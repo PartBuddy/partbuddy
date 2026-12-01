@@ -89,7 +89,8 @@ export class HeadlessEngine {
     const transport = new StdioClientTransport({
       command: options.cli,
       args,
-      env: Object.fromEntries(Object.entries(options.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
+      // Since 0.52 tools/list gives only 8 core tools (find_commands, call_command, …); PartBuddy's assistant and policy use the full set.
+      env: { ...Object.fromEntries(Object.entries(options.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string')), SOLIDCRAFT_MCP_ALL_TOOLS: '1' },
       stderr: 'ignore',
       // The SDK closes the connection on a line over 10 MiB; a mirror of a converted mesh of 20 000 triangles is 11.4 MB.
       maxBufferSize: MAX_REPLY_BYTES,

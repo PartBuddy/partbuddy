@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 
 import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSION } from '../src/main/agents/knownCommands';
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
+import { HeadlessEngine } from '../src/main/solidcraft/headless';
 import { launchApp } from './launch';
 
 /**
@@ -50,6 +51,22 @@ test('knows every command of the allowed groups of the installed SolidCraft (BC-
   // A new id runs only once someone has looked at it: refuse it in policy.ts or add it to knownCommands.ts (and its version).
   // The list holds older versions' ids too (0.40.1 is the minimum), so only ids missing from it count.
   expect(allowed.filter((id) => !KNOWN_COMMANDS.has(id)), `commands newer than SolidCraft ${KNOWN_COMMANDS_VERSION}`).toEqual([]);
+});
+
+test('the headless engine offers the full tool set, not only the core tools of 0.52+', async () => {
+  // Since SolidCraft 0.52 tools/list gives 8 core tools; PartBuddy asks for all (SOLIDCRAFT_MCP_ALL_TOOLS), so the assistant keeps execute, screenshot, undo.
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const folder = mkdtempSync(join(tmpdir(), 'pb-tools-'));
+  const engine = await HeadlessEngine.start({ cli: cliBeside(findExecutable(systemEnvironment) ?? ''), allowPaths: [folder], env: process.env });
+  try {
+    const names = (await engine.tools.listTools()).map((tool) => tool.name);
+    expect(names).toEqual(expect.arrayContaining(['execute', 'batch', 'screenshot', 'undo', 'redo', 'set_parameter', 'describe_command']));
+  } finally {
+    await engine.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('connects to a SolidCraft window the user opened and shows its design', async () => {

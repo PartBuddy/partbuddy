@@ -229,6 +229,9 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
   'assembly.bom': ['path'],
   'timeline.export_script': ['path'],
   'parameters.export': ['path'],
+  'frame.export_cope_dxf': ['path'],
+  'inspect.where_used': ['path', 'root'],
+  'assembly.propagate': ['path', 'root'],
   'inspect.compare_picture': ['reference'],
 };
 

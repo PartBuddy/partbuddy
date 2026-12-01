@@ -29,7 +29,8 @@ export class SolidCraftTools implements UpstreamTools {
     const transport = new StdioClientTransport({
       command: cli,
       args: ['mcp', '--connect', `127.0.0.1:${this.options.port}`, '--allow-path', this.options.allowPath],
-      env: Object.fromEntries(Object.entries(this.options.env).filter((e): e is [string, string] => typeof e[1] === 'string')),
+      // Since 0.52 tools/list gives only 8 core tools; the full set is what the policy and the assistant's notes expect.
+      env: { ...Object.fromEntries(Object.entries(this.options.env).filter((e): e is [string, string] => typeof e[1] === 'string')), SOLIDCRAFT_MCP_ALL_TOOLS: '1' },
       stderr: 'ignore',
     });
     const client = new Client({ name: 'partbuddy', version: '0.1.0' });
