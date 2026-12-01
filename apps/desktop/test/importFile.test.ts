@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { asksForUnit, boxSize, checkImportFile, insertIsLast, importKindOf, importName, insertCommand } from '../src/main/projects/importFile';
+import { asksForUnit, boxSize, checkImportFile, insertIsLast, importKindOf, importName, insertCommand, surfacesBesideSolids } from '../src/main/projects/importFile';
 import { describeCommands, describeUserAction } from '../src/shared/stepPhrases';
 
 const folders: string[] = [];
@@ -41,6 +41,25 @@ describe('import files (B4)', () => {
     expect(describeCommands([{ command: 'file.insert_mesh', params: { path: 'Teile\\Platine.stl' } }])).toEqual([{ key: 'insertFile', values: { name: 'Platine.stl' } }]);
     expect(describeCommands([{ command: 'mesh.convert', params: { body: 'Platine' } }])).toEqual([{ key: 'convertMesh', values: { name: 'Platine' } }]);
     expect(describeUserAction({ kind: 'repairBody', body: 'Gehäuse' })).toEqual({ key: 'repairBody', values: { name: 'Gehäuse' } });
+  });
+});
+
+describe('construction surfaces a STEP file brings beside its part', () => {
+  it('hides small open sheets beside a closed part, never an open part alone or a large open body', () => {
+    // nist_ctc_04_asme1_rd.stp (SolidCraft 0.53): the part, a fill and two reference planes, each surface one face.
+    const measured = {
+      bodies: [
+        { name: 'NIST_CTC_04', closed: true, faces: 211 },
+        { name: 'Fill.1', closed: false, faces: 1 },
+        { name: 'Angle Plane.2', closed: false, faces: 1 },
+        { name: 'Extrude.1', closed: false, faces: 2 },
+        { name: 'Broken housing', closed: false, faces: 28 },
+      ],
+    };
+    expect(surfacesBesideSolids(measured)).toEqual(['Fill.1', 'Angle Plane.2', 'Extrude.1']);
+    expect(surfacesBesideSolids(measured, ['NIST_CTC_04', 'Fill.1'])).toEqual(['Fill.1']);
+    expect(surfacesBesideSolids({ bodies: [{ name: 'Lid', closed: false, faces: 1 }] })).toEqual([]);
+    expect(surfacesBesideSolids(undefined)).toEqual([]);
   });
 });
 
