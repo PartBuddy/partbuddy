@@ -50,6 +50,7 @@ const mechanismTool: UpstreamTool = {
     'snap: cantilever hooks standing on the fixed body, each catching in a window cut through a wall of the moving body. Give from as the hook\'s foot (on the fixed body, at the inner face of that wall), up as the way the hook stands (the way the parts come apart), to as a point further into the wall, wall as its thickness, more for further hooks the same way; call again for the opposite wall. Not for a lid on a print-in-place hinge: use closure there. ' +
     'The wall must be whole round the window, which goes from ' + String(snapWindow(snapHook(DEFAULT_PRINTER)).from) + ' to ' + String(snapWindow(snapHook(DEFAULT_PRINTER)).to) + ' mm above the foot and is ' + String(2 * snapWindow(snapHook(DEFAULT_PRINTER)).half) + ' mm wide on a 0.4 mm nozzle in PLA (larger on a coarser nozzle: the answer gives the sizes). ' +
     'plug: to align and glue the halves of a split part or push one part onto another. shape peg (default): pegs on the fixed body, pockets in the moving one; from is a peg\'s foot on the face they meet at, to a point further into the moving body, more for further pegs (two or more, far apart). shape dovetail: as slide (from, to, up, width, height) but a close fit; pushed on from the end at from, it stops at to. ' +
+    'shape tabs: two plates that meet edge to face (a wall standing on a floor): tabs on the moving plate\'s edge go into slots cut through the fixed plate, no from needed. The moving plate must end inside the fixed plate\'s face, not flush with its edge. ' +
     'latch: a snap latch outside a box where the outer walls of lid and box lie in one plane: an arm from the lid hooks under a bead on the box. fixed is the box, moving the lid, from the latch\'s middle on the line where they meet on that wall, to a point straight out of the wall, up the way from box to lid. ' +
     'Both walls must be flat and ' + String(LATCH.into) + ' mm deep there: on a 0.4 mm nozzle in PLA the lid\'s from ' + String(LATCH.foot) + ' to ' + String(latchReach(latchArm(DEFAULT_PRINTER)).above) + ' mm above the joint, the box\'s from ' + String(LATCH.foot) + ' to ' + String(latchReach(latchArm(DEFAULT_PRINTER)).below) + ' mm below it (on a coarser nozzle the arm is thicker and needs more: the answer says). ' +
     'For a lid that lifts off: one on a long wall, or one on each of two opposite walls. A lid on a print-in-place hinge prints with its box, where hook and bead would fuse: use closure there. ' +
@@ -59,13 +60,13 @@ const mechanismTool: UpstreamTool = {
   inputSchema: {
     type: 'object',
     properties: {
-      kind: { type: 'string', enum: ['hinge', 'slide', 'closure', 'screw', 'lid', 'snap', 'plug', 'latch'], description: 'latch: a snap latch outside a box holds its lid down; plug: two parts are plugged together, by pegs in pockets or pushed onto a dovetail; hinge: turns about a line; slide: moves along a line; closure: a lid snaps shut on its box; screw: one body screwed onto the other; lid: a screw lid is made for a round container; snap: snap hooks on one body catch in windows of the other.' },
+      kind: { type: 'string', enum: ['hinge', 'slide', 'closure', 'screw', 'lid', 'snap', 'plug', 'latch'], description: 'latch: a snap latch outside a box holds its lid down; plug: two parts are plugged together, by pegs in pockets, pushed onto a dovetail, or two plates by tabs in slots; hinge: turns about a line; slide: moves along a line; closure: a lid snaps shut on its box; screw: one body screwed onto the other; lid: a screw lid is made for a round container; snap: snap hooks on one body catch in windows of the other.' },
       fixed: { type: 'string', description: 'The body that stays (exact name); it carries the pin or the rail. closure: the box.' },
       moving: { type: 'string', description: 'The body that moves (exact name). closure: the lid.' },
       from: { ...place, description: 'One end of the line in mm; hinge: may be left out with to. closure: one corner of the lid\'s inner room at its rim. lid: the centre of the container\'s rim. snap: the foot of the hook. latch: the middle of the latch on the line where lid and box meet, on their outer wall.' },
       to: { ...place, description: 'The other end of the line in mm. closure: the opposite corner, at the same height. lid: not needed. snap: a point further into the wall the catch goes into. latch: a point straight out of the wall.' },
       up: { ...vector, description: 'slide: the normal of the face of the fixed body the rail stands on; default +Z. closure: the way the lip stands out of the lid, +Z or -Z; default +Z. snap: the way the hook stands out of the fixed body; default +Z. latch: the way from the box to the lid; default +Z.' },
-      shape: { type: 'string', enum: ['peg', 'dovetail'], description: 'plug: pegs in pockets, or a dovetail to push together; default peg.' },
+      shape: { type: 'string', enum: ['peg', 'dovetail', 'tabs'], description: 'plug: pegs in pockets, a dovetail to push together, or tabs in slots between two plates; default peg.' },
       side: { type: 'string', enum: ['x-', 'x+', 'y-', 'y+'], description: 'closure: the wall of the lid\'s inner room with the catch and the notch; with a hinge line, the wall opposite it.' },
       wall: { type: 'number', minimum: 1.6, maximum: 10, description: 'closure: the lid\'s wall thickness in mm; default 2. snap: the thickness of the wall the window goes through; default 2. Not used by the other kinds: a hinge measures its walls itself.' },
       radius: { type: 'number', minimum: 0, description: 'closure: the radius of the inner room\'s corners in mm; default 0 (sharp); at most half the room\'s shorter side less 1 mm.' },
@@ -82,7 +83,7 @@ const mechanismTool: UpstreamTool = {
       knuckles: { type: 'integer', enum: [3, 5, 7, 9], description: `hinge: how many knuckles; default by the length of the line. Lying, the pin bridges each knuckle of the moving body and may bridge at most ${String(BRIDGE_SPAN)} mm.` },
       width: { type: 'number', minimum: 2, maximum: 60, description: 'slide: width of the rail at its foot in mm; default 6. It widens by its height on each side. latch: its width along the wall (5 to 40); default 10.' },
       height: { type: 'number', minimum: 1.5, maximum: 20, description: 'slide: height of the rail in mm; default 3, at most width.' },
-      gap: { type: 'number', minimum: 0.05, maximum: 1, description: "The gap between the parts in mm. hinge: default and least the printer's nozzle, at least 0.3 (up to 1). slide: default the printer's nozzle, at least 0.3 (allowed 0.2 to 1, the 0.2 growing with a nozzle over 0.4). lid: radial, default three quarters of the nozzle, 0.3 to 0.6 (allowed 0.2 to 0.6, the 0.2 growing with a nozzle over 0.4). plug with pegs: per side, default the material's push fit to slide and glue (" + String(fitClearance('push', DEFAULT_PRINTER)) + " in PLA), its clamp fit to press (allowed 0.05 to 0.5); plug dovetail: all round, default the push fit (allowed 0.1 to 1). Not used by closure, snap, latch and screw." },
+      gap: { type: 'number', minimum: 0.05, maximum: 1, description: "The gap between the parts in mm. hinge: default and least the printer's nozzle, at least 0.3 (up to 1). slide: default the printer's nozzle, at least 0.3 (allowed 0.2 to 1, the 0.2 growing with a nozzle over 0.4). lid: radial, default three quarters of the nozzle, 0.3 to 0.6 (allowed 0.2 to 0.6, the 0.2 growing with a nozzle over 0.4). plug with pegs: per side, default the material's push fit to slide and glue (" + String(fitClearance('push', DEFAULT_PRINTER)) + " in PLA), its clamp fit to press (allowed 0.05 to 0.5); plug dovetail: all round, default the push fit (allowed 0.1 to 1). plug tabs: each side of a tab in its slot, default the push fit (allowed 0.05 to 0.5). Not used by closure, snap, latch and screw." },
       name: { type: 'string', maxLength: 60, description: "The mechanism's name in the user's language, e.g. \"Lid hinge\"." },
     },
     required: ['kind', 'fixed', 'moving'],
@@ -251,6 +252,8 @@ const within = (value: number, [least, most]: readonly [number, number]) => Math
 /** What pegOf (pegProblem) and the dovetail (slideOf with its least) take for gap, mm. */
 const PEG_GAP = [0.05, 0.5] as const;
 const DOVETAIL_GAP = [0.1, 1] as const;
+/** How far a tab's tip is chamfered so it finds its slot (mm): two lines' worth on an 0.4 mm nozzle would leave short tabs nothing. */
+const TAB_TIP = 0.4;
 
 /** The latch the model asked for, with PartBuddy's defaults; or what is wrong with the request. */
 export function latchOf(args: Record<string, unknown>, nozzle = 0.4, material?: { name?: string | undefined }): LatchSpec | string {
@@ -273,11 +276,12 @@ const TAKES: Record<string, readonly string[]> = {
   latch: ['to', 'up', 'width'],
   peg: ['shape', 'to', 'more', 'diameter', 'gap'],
   dovetail: ['shape', 'to', 'up', 'width', 'height', 'gap'],
+  tabs: ['shape', 'gap'],
 };
 
 /** What the model gave that the kind does not read, said after the answer (audit W15: `gap` passed silently by closure, snap, latch and screw); empty when nothing. */
 export function unusedSaid(args: Record<string, unknown>): string {
-  const kind = args.kind === 'plug' ? (args.shape === 'dovetail' ? 'dovetail' : 'peg') : String(args.kind);
+  const kind = args.kind === 'plug' ? (args.shape === 'dovetail' || args.shape === 'tabs' ? args.shape : 'peg') : String(args.kind);
   const takes = TAKES[kind];
   if (!takes) return '';
   const unused = Object.keys(args).filter((key) => args[key] !== undefined && !['kind', 'fixed', 'moving', 'from', 'name', ...takes].includes(key));
@@ -2154,8 +2158,30 @@ async function mechanism(site: Site, args: Record<string, unknown>, printer: Too
       `It makes no joint: ${spec.moving} is pushed on along the line and stops where the groove ends inside it; where the groove runs through, nothing stops it. ${print} Not printed yet: when it binds or rattles, build it again with another gap.${held}${typeof args.gap === 'number' ? '' : unmeasuredSaid(printer)}${warnings}`
     );
   }
+  if (args.kind === 'plug' && args.shape === 'tabs') {
+    // SolidCraft's tab and slot (0.53) with the material's push fit each side, as round a peg; a chamfered tip finds its slot.
+    const name = typeof args.name === 'string' && args.name.trim() !== '' ? args.name : 'Tabs';
+    if (typeof args.fixed !== 'string' || typeof args.moving !== 'string' || args.fixed === args.moving) throw new Error('fixed and moving must be the two plates, by their names');
+    const gap = typeof args.gap === 'number' ? args.gap : within(fitClearance('push', printer), PEG_GAP);
+    if (!(gap >= PEG_GAP[0] && gap <= PEG_GAP[1])) throw new Error(`gap must be ${String(PEG_GAP[0])}–${String(PEG_GAP[1])} mm`);
+    const held = typeof args.gap === 'number' ? '' : heldSaid('a tab', 'push', fitClearance('push', printer), gap, `${String(PEG_GAP[0])} to ${String(PEG_GAP[1])} mm a side`);
+    if (held) site.log?.(`partbuddy_mechanism tabs:${held}`);
+    const spec = { fixed: args.fixed, moving: args.moving, name };
+    const steps: Step[] = [{ command: 'solid.tab_slot', params: { tab_plates: [spec.moving], slot_plates: [spec.fixed], clearance: gap, thickness_clearance: gap, tip_chamfer: TAB_TIP, name } }];
+    const warnings = await build(site, spec, steps, '').catch((cause: unknown) => {
+      // SolidCraft 0.53 refuses a tab plate whose end lies flush with the slot plate's edge: "a section that does not close".
+      const message = (cause as Error).message;
+      if (message.includes('section that does not close')) throw new Error(`SolidCraft cannot cut the slots where ${spec.moving} ends flush with an edge of ${spec.fixed}: let ${spec.moving} end at least a plate thickness inside ${spec.fixed}'s face, or use pegs (shape peg)`);
+      if (message.includes('no_plate_joint')) throw new Error(`${message}. The plates must meet edge to face, ${spec.moving}'s edge on ${spec.fixed}'s face, along a stretch of at least three times ${spec.moving}'s thickness`);
+      throw cause;
+    });
+    return (
+      `Built "${name}": tabs on the edge of ${spec.moving} where it meets ${spec.fixed}, in slots cut through ${spec.fixed}, ${String(gap)} mm clear each side as printed, the tabs' tips chamfered ${String(TAB_TIP)} mm. It makes no joint: ${spec.moving} is pushed into ${spec.fixed} and glued or held by the parts round it. ` +
+      `Both plates print lying flat on a broad face, so the tabs lie in the layers and the slots go straight through. Not printed yet: when it binds or rattles, build it again with another gap.${held}${typeof args.gap === 'number' ? '' : unmeasuredSaid(printer)}${warnings}`
+    );
+  }
   if (args.kind === 'plug') {
-    if (args.shape !== undefined && args.shape !== 'peg') throw new Error('shape must be peg or dovetail');
+    if (args.shape !== undefined && args.shape !== 'peg') throw new Error('shape must be peg, dovetail or tabs');
     const spec = pegOf(args, printer);
     if (typeof spec === 'string') throw new Error(spec);
     const held = typeof args.gap === 'number' ? '' : heldSaid('a peg', 'push', fitClearance('push', printer), spec.gap, `${String(PEG_GAP[0])} to ${String(PEG_GAP[1])} mm a side`);

@@ -492,6 +492,20 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "a wall plugged into a floor" (SolidCraft 0.53 tab and slot): first flush with the floor's ends, which SolidCraft
+    // refuses, then inside them; both answers are told.
+    if (content.includes('a wall plugged into a floor')) {
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 80, width: 40, height: 4, operation: 'new', body_name: 'Floor' } } });
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 80, width: 4, height: 30, corner: [0, 18, 4], operation: 'new', body_name: 'Flush' } } });
+      const flush = await client.callTool({ name: 'partbuddy_mechanism', arguments: { kind: 'plug', shape: 'tabs', fixed: 'Floor', moving: 'Flush' } });
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.remove', params: { bodies: ['Flush'] } } });
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 60, width: 4, height: 30, corner: [10, 18, 4], operation: 'new', body_name: 'Wall' } } });
+      const built = await client.callTool({ name: 'partbuddy_mechanism', arguments: { kind: 'plug', shape: 'tabs', fixed: 'Floor', moving: 'Wall' } });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: [flush, built].map((answer) => (answer.content ?? []).map((block) => block.text ?? '').join(' ')).join(' | ') }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     if (content.includes('a hinge')) {
       for (const step of HINGE) await client.callTool({ name: 'execute', arguments: step });
       await client.close();
