@@ -1,7 +1,7 @@
-<!-- v0.3.15 -->
+<!-- v0.3.16 -->
 ## What's new
 
-- **Ready for SolidCraft 0.52 and 0.53:** from 0.52 on, SolidCraft offers AI tools only a short list of its tools, so with PartBuddy 0.3.14 the assistant lost undo, pictures and some changes. PartBuddy now asks for the full set again.
-- **Plates that plug together:** the assistant can join two plates, such as a wall standing on a floor, with tabs on one and matching slots through the other, sized to your printer's fit. The wall must end inside the floor, not flush with its edge.
-- **Imported parts with real holes:** with SolidCraft 0.51 or later, "Convert to faces" turns the holes, pins and flat sides of a closed STL into real cylinders and planes you can resize, instead of thousands of facets.
-- **SolidCraft 0.53.0:** recommended now; 0.40.1 and later still work.
+- **Pick the font of a text:** the assistant can now set a name or label in any font installed on your computer, instead of offering a choice it could not build.
+- **Rounded rims count:** a cup or ring whose round rim is rounded off no longer gets a warning about sharp edges.
+- **Cleaner STEP imports:** CAD programs often send helper surfaces along with the part, such as fills and reference planes. PartBuddy now hides them, so they no longer stop the print check or offer Repair.
+- **Security fix:** a library PartBuddy uses to start programs could run injected commands on Windows. It is updated.
