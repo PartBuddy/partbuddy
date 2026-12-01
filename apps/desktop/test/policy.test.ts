@@ -151,6 +151,11 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     ['assembly.bom', 'path'],
     ['timeline.export_script', 'path'],
     ['parameters.export', 'path'],
+    ['frame.export_cope_dxf', 'path'],
+    ['inspect.where_used', 'path'],
+    ['inspect.where_used', 'root'],
+    ['assembly.propagate', 'path'],
+    ['assembly.propagate', 'root'],
     ['inspect.compare_picture', 'reference'],
   ];
 

@@ -39,11 +39,15 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * the simulator data body.collision, component.physical_override, joint.origin_frame and joint.dynamics, the read-only
  * inspect.hole_stacks, the history marker steps timeline.step_back, step_forward, roll_to_start and roll_to_end (like
  * roll_to), and body.remove_history, which policy.ts refuses.
+ * 0.53.0 (1012) adds 54 and removes none, among them solid.dome, solid.dogbone, solid.finger_joint, solid.tab_slot,
+ * solid.transform_face, surface.midsurface, surface.morph, the sketch ink and reference-link commands, inspect.section.* (named
+ * sections) and browser.isolate/opacity. Three read or write files and are refused in policy.ts: frame.export_cope_dxf {path}
+ * (without it the DXF comes back as text), inspect.where_used and assembly.propagate {path, root}.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.49.0';
+export const KNOWN_COMMANDS_VERSION = '0.53.0';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -126,6 +130,16 @@ timeline.add timeline.compute_all timeline.copy timeline.delete timeline.depende
 timeline.group timeline.inspect timeline.move_many timeline.move_to_group timeline.paste timeline.play timeline.redefine
 timeline.rename timeline.rename_group timeline.reorder timeline.reorder_many timeline.roll_to timeline.roll_to_end timeline.roll_to_start timeline.rollback timeline.step_back timeline.step_forward timeline.suppress
 timeline.ungroup
+assembly.propagate body.edge_lines browser.isolate browser.opacity browser.show_hidden_at browser.unisolate
+component.activate.parent component.link_mode frame.cope frame.export_cope_dxf inspect.fastener_rationalize
+inspect.section.delete inspect.section.list inspect.section.rename inspect.section.save inspect.section.show
+inspect.socket_reach inspect.where_used mesh.section_stack occurrence.enable sheet.corner_join sheet.hardware
+sketch.brush_3d sketch.constraint.horizontal sketch.constraint.pierce sketch.constraint.vertical sketch.create3d
+sketch.crosshairs sketch.detach_point sketch.edit_ink sketch.erase_ink sketch.freeze_link sketch.link_visibility
+sketch.merge_lines sketch.move_ink sketch.paste_ink sketch.references sketch.remove_link sketch.repair_link
+sketch.resume_link sketch.scale_ink sketch.spline.control_polygon sketch.unlink_curve_group sketch.update_references
+solid.dogbone solid.dome solid.finger_joint solid.tab_slot solid.transform_face surface.chamfer surface.midsurface
+surface.midsurface_analyze surface.morph surface.offset_curve
 view.apply view.list view.save
 `
     .split(/\s+/)
