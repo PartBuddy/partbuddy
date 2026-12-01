@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.15](https://github.com/PartBuddy/partbuddy/compare/v0.3.14...v0.3.15) (2026-12-01)
+
+
+### Features
+
+* **mechanism:** plug two plates together with tabs in slots ([#600](https://github.com/PartBuddy/partbuddy/issues/600)) ([00c3d1c](https://github.com/PartBuddy/partbuddy/commit/00c3d1cf2b1547e3a817fdae67043543acc9fac8))
+
+
+### Bug Fixes
+
+* **deps:** update ai sdk ([#598](https://github.com/PartBuddy/partbuddy/issues/598)) ([39ffb18](https://github.com/PartBuddy/partbuddy/commit/39ffb18c3abc51a4fc33b86b916f824742696876))
+
 ## [0.3.14](https://github.com/PartBuddy/partbuddy/compare/v0.3.13...v0.3.14) (2026-11-25)
 
 
