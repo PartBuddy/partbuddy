@@ -11,6 +11,7 @@ import { MAGNET, MAGNET_HOLDS, MAGNET_MORE, PRESS_INTERFERENCE, PRESS_RANGE, mag
 import { KEYHOLE, WALL, WALL_MORE, WOOD_SCREWS, WOOD_SCREW_UNDER, countersinkDepth, keyholeDepth, keyholeProblem, keyholeRoof, ROOF_LEAN, keyholeSteps, keyholeStock, wallSizes, woodScrewSteps, woodScrewStock, type WoodScrew } from '../../shared/wallMount';
 import { componentOf } from '../solidcraft/actions';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
+import { FONT_FAMILY } from './policy';
 import { ASK_TOOL } from './questions';
 import { markOf, TAKEN_BACK_SAID, takeBack } from './takeBack';
 
@@ -104,6 +105,7 @@ const blockTool: UpstreamTool = {
       flats: { type: 'number', description: `nutTrap: the pocket across its flats as printed; default the nut's plus the material's push fit on both sides (${String(2 * fitClearance('push', DEFAULT_PRINTER))} mm in PLA).` },
       gap: { type: 'number', description: `lip with type groove: the room beside the lip, default the material's slide fit (${String(fitClearance('slide', DEFAULT_PRINTER))} in PLA).` },
       bold: { type: 'boolean', description: 'text: bold (the default) or not; not bold needs taller capitals.' },
+      font: { type: 'string', description: 'text: a font family installed on this computer, by its name; default Arial for bold, else the built-in sans. Windows always has Arial, Segoe UI, Bahnschrift, Calibri, Georgia and Verdana; a family that is not installed is refused, so offer the user only those or one they name. Only Arial\'s and the built-in font\'s strokes are checked for printing.' },
       modeled: { type: 'boolean', description: 'tappedHole: the thread cut into the wall (the default) or only listed.' },
     },
     required: ['block', 'body', 'point'],
@@ -310,11 +312,13 @@ export function blockOf(args: Record<string, unknown>, printer: ToolPrinter = DE
   const standard = defaultBlock(kind as AssistantBlock, body, point, size, normal ?? [0, 0, 1], printer);
   const hasMore = ['screwHole', 'tappedHole', 'insertSeat'].includes(kind);
   const hasThrough = ['screwHole', 'tappedHole', 'slot', 'nutTrap'].includes(kind);
-  const takes = [...Object.keys(standard).filter((key) => !['block', 'body', 'point'].includes(key)), ...(needsNormal(kind as AssistantBlock) ? [] : ['normal']), ...(hasMore ? ['more'] : []), ...(hasThrough ? ['through'] : []), ...(NAMED.includes(kind) ? ['name'] : [])];
+  const takes = [...Object.keys(standard).filter((key) => !['block', 'body', 'point'].includes(key)), ...(kind === 'text' ? ['font'] : []), ...(needsNormal(kind as AssistantBlock) ? [] : ['normal']), ...(hasMore ? ['more'] : []), ...(hasThrough ? ['through'] : []), ...(NAMED.includes(kind) ? ['name'] : [])];
   const unused = unusedOf(args, takes);
   if (unused) return unused;
   // The fields of this kind are taken from the model; the schema then checks their values.
-  const given = Object.fromEntries(Object.keys(standard).flatMap((key) => (key in args && !['block', 'body', 'point', 'normal', 'size'].includes(key) ? [[key, args[key]]] : [])));
+  // A font is a family's name, never a file SolidCraft would read (as the policy's sketch.text).
+  if (kind === 'text' && args.font !== undefined && (typeof args.font !== 'string' || !args.font.trim() || !FONT_FAMILY.test(args.font.trim()))) return 'font must be the name of an installed font family, such as "Arial", not a file';
+  const given = Object.fromEntries([...Object.keys(standard), ...(kind === 'text' ? ['font'] : [])].flatMap((key) => (key in args && !['block', 'body', 'point', 'normal', 'size'].includes(key) ? [[key, args[key]]] : [])));
   const more = args.more !== undefined && hasMore ? { more: args.more } : {};
   const through = args.through !== undefined && hasThrough ? { through: args.through } : {};
   const parsed = featureBlockSchema.safeParse({ ...standard, ...given, ...more, ...through });

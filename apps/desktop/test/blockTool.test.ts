@@ -32,6 +32,10 @@ describe('the function blocks for the assistant (standards)', () => {
     expect(blockOf({ block: 'insertSeat', body: 'Plate', point: [0, 0, 0], size: 'M8' })).toBe('insertSeat has no size M8; it has M2, M2.5, M3, M4, M5, M6');
     expect(blockOf({ block: 'screwHole', body: 'Plate', point: [0, 0, 0], size: 'M2', head: 'countersunk' })).toContain('screwHole with head countersunk has no size M2');
     expect(blockOf({ block: 'text', body: 'Plate', point: [0, 0, 0], normal: [0, 0, 1], text: '' })).toContain('text');
+    // Becher-Lauf 0.3.14, Fund 1: the assistant offered a font its tool had no field for. A family by its name; never a file.
+    expect(blockOf({ block: 'text', body: 'Base', point: [0, 0, 20], normal: [0, 0, 1], text: 'MIA', height: 8, font: 'Segoe UI' })).toMatchObject({ text: 'MIA', font: 'Segoe UI', bold: true });
+    for (const font of ['C:\\Windows\\Fonts\\arial.ttf', 'fonts/x.otf', '', 3]) expect(blockOf({ block: 'text', body: 'Base', point: [0, 0, 20], normal: [0, 0, 1], text: 'MIA', font }), String(font)).toBe('font must be the name of an installed font family, such as "Arial", not a file');
+    expect(blockOf({ block: 'boss', body: 'Base', point: [0, 0, 20], font: 'Arial' })).toContain('font');
   });
 
   it('builds the block through one batch, with the body\'s component active for a sketched one, and is allowed and logged', async () => {
