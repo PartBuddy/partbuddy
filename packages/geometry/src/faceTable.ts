@@ -15,6 +15,8 @@ export interface FaceInfo {
         radius: number;
       }
     | undefined;
+  /** A torus (a fillet along a round edge, SolidCraft 0.53): the circle of tube centres round `axis` through `center`. */
+  torus?: { center: [number, number, number]; axis: [number, number, number]; major: number; minor: number } | undefined;
 }
 
 export interface FaceTable {
@@ -95,6 +97,11 @@ export function faceTableFromModelFaces(result: unknown, body: string, model: st
       const c = e.cylinder as Record<string, unknown>;
       if (!isVec3(c.origin) || !isVec3(c.axis) || typeof c.radius !== 'number') fail(i, 'cylinder malformed');
       face.cylinder = { origin: c.origin, axis: c.axis, radius: c.radius };
+    }
+    if (e.torus !== undefined && e.torus !== null) {
+      const r = e.torus as Record<string, unknown>;
+      if (!isVec3(r.center) || !isVec3(r.axis) || typeof r.major !== 'number' || typeof r.minor !== 'number') fail(i, 'torus malformed');
+      face.torus = { center: r.center, axis: r.axis, major: r.major, minor: r.minor };
     }
     return face;
   });

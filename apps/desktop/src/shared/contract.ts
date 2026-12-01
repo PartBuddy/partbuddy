@@ -27,6 +27,7 @@ export const faceInfoSchema = z
     point: vec3,
     planeNormal: vec3.optional(),
     cylinder: z.object({ origin: vec3, axis: vec3, radius: z.number() }).strict().optional(),
+    torus: z.object({ center: vec3, axis: vec3, major: z.number(), minor: z.number() }).strict().optional(),
   })
   .strict();
 

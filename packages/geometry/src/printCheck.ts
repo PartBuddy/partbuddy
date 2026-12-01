@@ -293,6 +293,16 @@ function hollowAt(model: PrintCheckBody['model'], t: number, normal: Vector3, ce
   return off.sub(axis.multiplyScalar(off.dot(axis))).dot(normal) < 0;
 }
 
+/** Whether a torus face is a concave fillet (the material outside its tube, an inner corner's), by one facet; a convex one rounds a rim. */
+function hollowTorus(torus: NonNullable<FaceInfo['torus']>, normal: Vector3, centroid: Vector3): boolean {
+  const axis = new Vector3(...torus.axis).normalize();
+  const off = centroid.clone().sub(new Vector3(...torus.center));
+  const radial = off.sub(axis.multiplyScalar(off.dot(axis)));
+  if (radial.lengthSq() < EPSILON) return false;
+  const tube = new Vector3(...torus.center).addScaledVector(radial.normalize(), torus.major);
+  return centroid.clone().sub(tube).dot(normal) < 0;
+}
+
 /**
  * A face runs along a hole when it lies within 15° of its axis: a side the hole breaks out of, not a rim it goes in or out at.
  * shortcut: a side that leans more than that (a drafted or slanted outer wall, from about 20°) is not found when a hole breaks
@@ -1464,7 +1474,7 @@ function faceEdges(model: ViewerModel, laid?: LaidBody): Map<number, FaceEdge> {
   return pairs;
 }
 
-/** Per face, whether it is a cylinder the material lies outside of (a hole, `hollowAt`), by one facet of it. */
+/** Per face, whether it is a cylinder or torus the material lies outside of (a hole, an inner fillet: `hollowAt`), by one facet of it. */
 function hollowFaces(model: ViewerModel): Uint8Array {
   const index = model.geometry.index?.array ?? [];
   const positions = model.geometry.getAttribute('position').array;
@@ -1472,11 +1482,13 @@ function hollowFaces(model: ViewerModel): Uint8Array {
   const seen = new Uint8Array(model.table.faces.length);
   for (let t = 0; t < index.length / 3; t += 1) {
     const face = model.triangleFaces[t] ?? 0;
-    if (seen[face] || !model.table.faces[face]?.cylinder) continue;
+    const info = model.table.faces[face];
+    if (seen[face] || !(info?.cylinder || info?.torus)) continue;
     const { normal, centroid } = triangle(positions, index, t);
     if (!normal) continue;
     seen[face] = 1;
-    if (hollowAt(model, t, normal, centroid)) hollow[face] = 1;
+    const torus = info.torus;
+    if (torus ? hollowTorus(torus, normal, centroid) : hollowAt(model, t, normal, centroid)) hollow[face] = 1;
   }
   return hollow;
 }
@@ -1553,7 +1565,7 @@ function upOf(model: ViewerModel, laid: LaidBody | undefined): Float64Array {
 const FACING_DOWN = -0.1;
 
 /**
- * Whether a body has an outer edge rounded or chamfered: a convex fillet (SolidCraft's `blend(` cylinder the material lies
+ * Whether a body has an outer edge rounded or chamfered: a convex fillet (SolidCraft's `blend(` cylinder or torus, a round rim's, the material lies
  * inside of) or a chamfer (a flat `blend(` face turning outwards to its neighbours), neither facing down as the body lies
  * (a bed chamfer is the bed's, BC-27); an import's fillet (a convex cylinder running on smoothly from a flat face); or a
  * chamfer made otherwise, a band turning 15° to 55° outwards to two neighbours all along (the knob block's top is a cone
@@ -1564,7 +1576,7 @@ function edgesTreated({ body, pairs, hollow, up }: DesignBody): boolean {
   const byFace = new Map<number, FaceEdge[]>();
   for (const pair of pairs) for (const face of [pair.a, pair.b]) byFace.set(face, [...(byFace.get(face) ?? []), pair]);
   const outward = (face: number) => (byFace.get(face) ?? []).some((pair) => pair.bevel > 0) && !(byFace.get(face) ?? []).some((pair) => pair.inward > NO_CORNER);
-  const blended = faces.some((face) => face.name.includes('blend(') && (up[face.index] ?? 0) > FACING_DOWN && ((!!face.cylinder && !hollow[face.index]) || (!!face.planeNormal && outward(face.index))));
+  const blended = faces.some((face) => face.name.includes('blend(') && (up[face.index] ?? 0) > FACING_DOWN && ((!!(face.cylinder || face.torus) && !hollow[face.index]) || (!!face.planeNormal && outward(face.index))));
   if (blended) return true;
   const curvedOut = (face: number) => !!faces[face]?.cylinder && !hollow[face] && (up[face] ?? 0) > FACING_DOWN;
   if (pairs.some((pair) => pair.smooth >= 1 && ((!!faces[pair.a]?.planeNormal && curvedOut(pair.b)) || (!!faces[pair.b]?.planeNormal && curvedOut(pair.a))))) return true;
