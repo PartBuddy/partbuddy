@@ -1,9 +1,7 @@
-<!-- v0.3.14 -->
+<!-- v0.3.15 -->
 ## What's new
 
-- **Names and logos on round parts:** text and SVG logos now go on a round wall such as a cup or a handle and wrap round it, through the block form or the assistant. A ring in a logo keeps its hole. One text or logo per wall; logos in colours stay on flat faces.
-- **Repair closes more parts:** an imported part with a whole face missing is now patched and closed where SolidCraft's own repair gives up. Most such holes on flat faces close; a missing curved face still stays open.
-- **Large STL files:** meshes over 20,000 triangles are thinned to that before they are turned into faces, and the notice says so. Before, SolidCraft refused anything over 50,000.
-- **Screw holes that miss:** the print check warns when holes in two touching parts nearly line up, so a screw would not pass through both.
-- **Steadier with big designs:** a large part no longer cuts PartBuddy off from SolidCraft.
-- **SolidCraft 0.49.0:** recommended now; 0.48 still works.
+- **Ready for SolidCraft 0.52 and 0.53:** from 0.52 on, SolidCraft offers AI tools only a short list of its tools, so with PartBuddy 0.3.14 the assistant lost undo, pictures and some changes. PartBuddy now asks for the full set again.
+- **Plates that plug together:** the assistant can join two plates, such as a wall standing on a floor, with tabs on one and matching slots through the other, sized to your printer's fit. The wall must end inside the floor, not flush with its edge.
+- **Imported parts with real holes:** with SolidCraft 0.51 or later, "Convert to faces" turns the holes, pins and flat sides of a closed STL into real cylinders and planes you can resize, instead of thousands of facets.
+- **SolidCraft 0.53.0:** recommended now; 0.40.1 and later still work.
