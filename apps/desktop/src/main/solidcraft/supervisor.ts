@@ -23,7 +23,7 @@ import { logoAt, planLogoMove } from './logoMove';
 import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
-import { boxSize, insertCommand, statesNoUnit, type ImportKind, type MeshUnit } from '../projects/importFile';
+import { boxSize, insertCommand, statesNoUnit, surfacesBesideSolids, type ImportKind, type MeshUnit } from '../projects/importFile';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
@@ -333,7 +333,7 @@ export class SolidCraftSupervisor {
       await copyFile(source, copy);
       const batch = await this.requester().request<BatchResult>(
         'engine.batch',
-        { commands: [insertCommand(kind, copy, units), ...(statesNoUnit(source) ? [{ command: 'inspect.measure', params: {} }] : [])], rollback: false, allow_paths: [this.options.cacheDir] },
+        { commands: [insertCommand(kind, copy, units), ...(statesNoUnit(source) || kind === 'step' ? [{ command: 'inspect.measure', params: {} }] : [])], rollback: false, allow_paths: [this.options.cacheDir] },
         10 * 60 * 1000,
       );
       // The measure failing after the insert went in leaves the file inserted, without a size.
@@ -342,7 +342,13 @@ export class SolidCraftSupervisor {
       await this.engine?.changed();
       const created = (batch.results[0] as { created_bodies?: unknown } | undefined)?.created_bodies;
       const bodies = Array.isArray(created) ? created.filter((name): name is string => typeof name === 'string') : [];
-      return { bodies, size: boxSize(batch.results[1], bodies) };
+      const surfaces = kind === 'step' ? surfacesBesideSolids(batch.results[1], bodies) : [];
+      if (surfaces.length > 0) {
+        const hidden = await this.requester().request<BatchResult>('engine.batch', { commands: [hideSurfaces(surfaces)], rollback: false }, 60_000);
+        this.options.log(`hid ${String(surfaces.length)} construction surface(s) the file brought beside its part${hidden.failed ? ` – failed: ${hidden.failed.error}` : ''}`);
+        await this.engine?.changed();
+      }
+      return { bodies, size: statesNoUnit(source) ? boxSize(batch.results[1], bodies) : null };
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
@@ -354,6 +360,14 @@ export class SolidCraftSupervisor {
    * box around what it holds, as `insertFile`.
    */
   async designFromFile(source: string, kind: Exclude<ImportKind, 'design' | 'package'>, target: string, units?: MeshUnit): Promise<[number, number, number] | null> {
+    if (kind === 'step') {
+      const surfaces = surfacesBesideSolids((await this.designFromSteps([insertCommand(kind, source, units), { command: 'inspect.measure', params: {} }], target, true)).at(-1));
+      if (surfaces.length > 0) {
+        await this.designFromSteps([hideSurfaces(surfaces)], target, false, target);
+        this.options.log(`hid ${String(surfaces.length)} construction surface(s) the file brought beside its part`);
+      }
+      return null;
+    }
     if (!statesNoUnit(source)) {
       await this.designFromSteps([insertCommand(kind, source, units)], target);
       return null;
@@ -367,7 +381,7 @@ export class SolidCraftSupervisor {
    * target that is no `.sc` is written as that format instead (the tolerance assistant's 3MF). With `results` it
    * gives what each step answered.
    */
-  async designFromSteps(steps: { command: string; params: Record<string, unknown> }[], target: string, results = false): Promise<unknown[]> {
+  async designFromSteps(steps: { command: string; params: Record<string, unknown> }[], target: string, results = false, from?: string): Promise<unknown[]> {
     const cli = this.cli();
     await mkdir(this.options.cacheDir, { recursive: true });
     await mkdir(dirname(target), { recursive: true });
@@ -376,7 +390,7 @@ export class SolidCraftSupervisor {
     try {
       // A mesh file (the test pieces' 3MF) follows round faces as finely as the export (audit D22).
       const design = /\.sc$/i.test(target);
-      const printed = await this.runCli(cli, ['run', script, design ? '--save' : '--out', target, ...(design ? [] : ['--quality', EXPORT_QUALITY]), '--quiet', ...(results ? ['--results'] : [])]);
+      const printed = await this.runCli(cli, ['run', script, ...(from ? ['--in', from] : []), design ? '--save' : '--out', target, ...(design ? [] : ['--quality', EXPORT_QUALITY]), '--quiet', ...(results ? ['--results'] : [])]);
       if (!existsSync(target)) throw new Error('SolidCraft wrote no design');
       if (!results) return [];
       try {
@@ -1730,4 +1744,9 @@ export async function startSlicer(program: string, file: string): Promise<void> 
       resolve();
     });
   });
+}
+
+/** Hides construction surfaces an imported file brought beside its part (importFile.ts surfacesBesideSolids). */
+function hideSurfaces(bodies: string[]): { command: string; params: Record<string, unknown> } {
+  return { command: 'browser.visibility', params: { visible: false, items: bodies } };
 }

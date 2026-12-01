@@ -83,6 +83,22 @@ export function boxSize(measured: unknown, bodies?: readonly string[]): [number,
   return [0, 1, 2].map((i) => Math.round(((max[i] ?? 0) - (min[i] ?? 0)) * 1000) / 1000) as [number, number, number];
 }
 
+/**
+ * The open bodies of an imported file that also brings a closed part, from `inspect.measure`: a CAD program's
+ * construction surfaces sent along (CATIA's fills, reference planes and extracts in 11 of 32 NIST test parts, 01.12.2026).
+ * They are hidden on import, so the print check does not block the part for them. A file of surfaces alone keeps them:
+ * that is an open part, for Repair.
+ */
+export function surfacesBesideSolids(measured: unknown, bodies?: readonly string[]): string[] {
+  const list = (measured as { bodies?: unknown } | null | undefined)?.bodies;
+  const entries = (Array.isArray(list) ? (list as { name?: unknown; closed?: unknown; faces?: unknown }[]) : []).filter(
+    (entry) => typeof entry.name === 'string' && (!bodies || bodies.includes(entry.name)),
+  );
+  if (!entries.some((entry) => entry.closed === true)) return [];
+  // shortcut: a sheet of at most two faces reads as construction, a larger open body as a broken part to repair; widen if real files disagree.
+  return entries.filter((entry) => entry.closed === false && typeof entry.faces === 'number' && entry.faces <= 2).map((entry) => entry.name as string);
+}
+
 /** Whether the file is an STL or OBJ, which state no unit (a 3MF, STEP or IGES file does). */
 export function statesNoUnit(file: string): boolean {
   return ['.stl', '.obj'].includes(extname(file).toLowerCase());
