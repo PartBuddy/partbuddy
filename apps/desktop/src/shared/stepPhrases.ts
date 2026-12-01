@@ -317,7 +317,7 @@ export function describeToolCall(tool: string, args: Params): StepPhrase[] {
     return [{ key: 'blockByAssistant', values: { block: text(args.block, 'block').slice(0, 20), body: text(args.body, '').slice(0, 60) } }];
   }
   if (tool === 'partbuddy_mechanism' && args.kind === 'latch') return [{ key: 'latch', values: { name: text(args.name, 'Latch').slice(0, 60) } }];
-  if (tool === 'partbuddy_mechanism' && args.kind === 'plug') return [{ key: 'plug', values: { name: text(args.name, args.shape === 'dovetail' ? 'Dovetail' : 'Peg').slice(0, 60) } }];
+  if (tool === 'partbuddy_mechanism' && args.kind === 'plug') return [{ key: 'plug', values: { name: text(args.name, args.shape === 'dovetail' ? 'Dovetail' : args.shape === 'tabs' ? 'Tabs' : 'Peg').slice(0, 60) } }];
   if (tool === 'partbuddy_mechanism' && args.kind === 'snap') return [{ key: 'snapHooks', values: { name: text(args.name, 'Snap hook').slice(0, 60) } }];
   if (tool === 'partbuddy_mechanism' && args.kind === 'lid') return [{ key: 'screwLid', values: { name: text(args.moving, 'Lid').slice(0, 60) } }];
   if (tool === 'partbuddy_mechanism' && args.kind === 'screw') return [{ key: 'screwJoint', values: { name: text(args.name, 'Screw').slice(0, 60) } }];

@@ -483,6 +483,7 @@ describe('tool policy: raw commands PartBuddy builds itself are refused with the
     'plastic.boss': '{"block": "boss"}',
     'plastic.snap_fit': '{"block": "snapFit"}',
     'plastic.lip': '{"block": "lip"}',
+    'solid.tab_slot': '"shape": "tabs"',
     'solid.scale': 'set_parameter',
   };
 

@@ -2003,7 +2003,7 @@ describe('a plugged connection (standards)', () => {
     expect(held).toContain("0.5 mm clear per side as printed");
     expect(held).toContain(" The profile's push fit makes it 0.6 mm, outside what a peg takes (0.05 to 0.5 mm a side); 0.5 mm used.");
     expect(lines).toEqual(["partbuddy_mechanism plug: The profile's push fit makes it 0.6 mm, outside what a peg takes (0.05 to 0.5 mm a side); 0.5 mm used."]);
-    expect(await tools.callTool('partbuddy_mechanism', { ...args, shape: 'star' })).toMatchObject({ isError: true, content: [{ text: 'Not built: shape must be peg or dovetail' }] });
+    expect(await tools.callTool('partbuddy_mechanism', { ...args, shape: 'star' })).toMatchObject({ isError: true, content: [{ text: 'Not built: shape must be peg, dovetail or tabs' }] });
     expect(describeToolCall('partbuddy_mechanism', { kind: 'plug' })).toEqual([{ key: 'plug', values: { name: 'Peg' } }]);
     expect(describeToolCall('partbuddy_mechanism', { kind: 'plug', shape: 'dovetail' })).toEqual([{ key: 'plug', values: { name: 'Dovetail' } }]);
   });
@@ -2051,6 +2051,20 @@ describe('a plugged connection (standards)', () => {
     expect(built).toContain('PartBuddy measured Right: each pocket has at least 2 mm of plastic round it and at least 0.9 mm under it.');
     expect(built).not.toContain('round each pocket\'s axis');
     expect(thick.sent.some((batch) => batch.includes('solid.cone'))).toBe(true);
+  });
+
+  it('plugs a wall into a floor with tabs in slots, the push fit each side (SolidCraft 0.53 solid.tab_slot)', async () => {
+    const calls: string[][] = [];
+    const world = (): Record<string, Box[]> => ({ Floor: [[[0, 0, 0], [80, 40, 4]]], Wall: [[[10, 18, 4], [70, 22, 34]]] });
+    const built = String((await withMechanismTool(boxWorld(world(), { sent: calls }), () => 0.4).callTool('partbuddy_mechanism', { kind: 'plug', shape: 'tabs', fixed: 'Floor', moving: 'Wall' })).content[0]?.text);
+    expect(built).toContain('Built "Tabs": tabs on the edge of Wall where it meets Floor, in slots cut through Floor, 0.15 mm clear each side as printed');
+    expect(calls.flat()).toContain('solid.tab_slot');
+    expect(calls.flat()).not.toContain('joint.as_built');
+    expect(String((await withMechanismTool(boxWorld(world()), () => 0.4).callTool('partbuddy_mechanism', { kind: 'plug', shape: 'tabs', fixed: 'Floor', moving: 'Wall', gap: 0.6 })).content[0]?.text)).toBe('Not built: gap must be 0.05–0.5 mm');
+    // A plate given twice is no joint.
+    expect(String((await withMechanismTool(boxWorld(world()), () => 0.4).callTool('partbuddy_mechanism', { kind: 'plug', shape: 'tabs', fixed: 'Wall', moving: 'Wall' })).content[0]?.text)).toContain('fixed and moving must be the two plates');
+    expect(describeToolCall('partbuddy_mechanism', { kind: 'plug', shape: 'tabs' })).toEqual([{ key: 'plug', values: { name: 'Tabs' } }]);
+    expect(unusedSaid({ kind: 'plug', shape: 'tabs', to: [0, 0, 0] })).toBe(' tabs takes no to: it was not used.');
   });
 
   it('builds a dovetail as the guide\'s rail and groove with a close fit, and makes no joint', async () => {

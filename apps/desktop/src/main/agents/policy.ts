@@ -185,6 +185,8 @@ export const CHECKED_WAYS: Record<string, string> = {
     'is an injection-moulding snap hook, and nothing tells its strain. Use partbuddy_block {"block": "snapFit"}, which says the strain at the arm\'s root, or partbuddy_mechanism {"kind": "snap"} for a part that clips onto another.',
   'plastic.lip':
     'is an injection-moulding lip (SolidCraft\'s plastic rules). Use partbuddy_block {"block": "lip"} (type lip or groove), or partbuddy_mechanism {"kind": "closure"} for a lid that snaps shut on its box.',
+  'solid.tab_slot':
+    'takes no clearance from the print profile and refuses plates that end flush with an edge. Use partbuddy_mechanism {"kind": "plug", "shape": "tabs"}, which gives the tabs the material\'s push fit and a chamfered tip.',
   // audit S-18: measured with 0.40.1, a screw hole of the block went from 3.4 to 1.7 mm at factor 0.5 without a word.
   'solid.scale':
     'scales the screw holes, insert seats, threads and gaps of the body with it, which then fit no screw or insert. Change the sizes with set_parameter, or build the part again at its size; if the user wants it scaled, tell them so.',
