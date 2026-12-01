@@ -1262,5 +1262,593 @@
         ]
       }
     ]
+  },
+  "RoundedCup": {
+    "model": "sharp",
+    "body": "RoundedCup",
+    "units": "mm",
+    "source": "SolidCraft CLI, tools/fixtures/sharp.script.json",
+    "faces": [
+      {
+        "index": 0,
+        "name": "F13:inner(F12:side)",
+        "exact": true,
+        "area": 23137.7042,
+        "centroid": [
+          300,
+          300,
+          51
+        ],
+        "point": [
+          308.7942,
+          337.1739,
+          25.2403
+        ],
+        "cylinder": {
+          "origin": [
+            300,
+            300,
+            1.8
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 38.2
+        }
+      },
+      {
+        "index": 1,
+        "name": "F14:blend(F12:top|F13:inner(F12:side))",
+        "exact": true,
+        "area": 303.9104,
+        "centroid": [
+          300,
+          300,
+          99.6014
+        ],
+        "point": [
+          297.2798,
+          261.7181,
+          99.7037
+        ],
+        "torus": {
+          "center": [
+            300,
+            300,
+            99.2
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "major": 39,
+          "minor": 0.8
+        }
+      },
+      {
+        "index": 2,
+        "name": "F12:top",
+        "exact": true,
+        "area": 49.1345,
+        "centroid": [
+          300,
+          300,
+          100
+        ],
+        "point": [
+          261.4649,
+          306.607,
+          100
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 3,
+        "name": "F14:blend(F12:side|F12:top)",
+        "exact": true,
+        "area": 313.532,
+        "centroid": [
+          300,
+          300,
+          99.6777
+        ],
+        "point": [
+          297.1805,
+          260.2796,
+          99.7052
+        ],
+        "torus": {
+          "center": [
+            300,
+            300,
+            99.2
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "major": 39.2,
+          "minor": 0.8
+        }
+      },
+      {
+        "index": 4,
+        "name": "F12:bottom",
+        "exact": true,
+        "area": 5026.5482,
+        "centroid": [
+          300,
+          300,
+          0
+        ],
+        "point": [
+          284.5204,
+          308.794,
+          0
+        ],
+        "planeNormal": [
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "index": 5,
+        "name": "F12:side",
+        "exact": true,
+        "area": 24751.5101,
+        "centroid": [
+          299.7232,
+          300.0014,
+          49.5971
+        ],
+        "point": [
+          336.6391,
+          283.9508,
+          49.9933
+        ],
+        "cylinder": {
+          "origin": [
+            300,
+            300,
+            0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 40
+        }
+      },
+      {
+        "index": 6,
+        "name": "F15:blend(F13:inner(F12:bottom)|F13:inner(F12:side))",
+        "exact": true,
+        "area": 373.4325,
+        "centroid": [
+          300,
+          300,
+          2.199
+        ],
+        "point": [
+          306.6096,
+          337.3962,
+          2.169
+        ],
+        "torus": {
+          "center": [
+            300,
+            300,
+            2.8
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "major": 37.2,
+          "minor": 1
+        }
+      },
+      {
+        "index": 7,
+        "name": "F13:inner(F12:bottom)",
+        "exact": true,
+        "area": 4347.4616,
+        "centroid": [
+          300,
+          300,
+          1.8
+        ],
+        "point": [
+          286.1519,
+          293.9269,
+          1.8
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 8,
+        "name": "F16:+z",
+        "exact": true,
+        "area": 7.4252,
+        "centroid": [
+          340.5437,
+          300,
+          65
+        ],
+        "point": [
+          340.4727,
+          297.5854,
+          65
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 9,
+        "name": "F16:+y",
+        "exact": true,
+        "area": 39.3798,
+        "centroid": [
+          340.5437,
+          303,
+          50
+        ],
+        "point": [
+          340.5451,
+          303,
+          45.0214
+        ],
+        "planeNormal": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "index": 10,
+        "name": "F16:-z",
+        "exact": true,
+        "area": 7.4252,
+        "centroid": [
+          340.5437,
+          300,
+          35
+        ],
+        "point": [
+          340.4727,
+          302.4146,
+          35
+        ],
+        "planeNormal": [
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "index": 11,
+        "name": "F16:+x",
+        "exact": true,
+        "area": 180,
+        "centroid": [
+          341.2,
+          300,
+          50
+        ],
+        "point": [
+          341.2,
+          299.7029,
+          37.7029
+        ],
+        "planeNormal": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 12,
+        "name": "F16:-y",
+        "exact": true,
+        "area": 39.3798,
+        "centroid": [
+          340.5437,
+          297,
+          50
+        ],
+        "point": [
+          340.5451,
+          297,
+          54.9786
+        ],
+        "planeNormal": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ]
+  },
+  "RawCup": {
+    "model": "sharp",
+    "body": "RawCup",
+    "units": "mm",
+    "source": "SolidCraft CLI, tools/fixtures/sharp.script.json",
+    "faces": [
+      {
+        "index": 0,
+        "name": "F18:inner(F17:side)",
+        "exact": true,
+        "area": 23329.7184,
+        "centroid": [
+          420,
+          300,
+          51.4
+        ],
+        "point": [
+          428.1806,
+          337.3138,
+          65.2122
+        ],
+        "cylinder": {
+          "origin": [
+            420,
+            300,
+            1.8
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 38.2
+        }
+      },
+      {
+        "index": 1,
+        "name": "F17:top",
+        "exact": true,
+        "area": 442.2106,
+        "centroid": [
+          420,
+          300,
+          100
+        ],
+        "point": [
+          458.5401,
+          292.5647,
+          100
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 2,
+        "name": "F17:side",
+        "exact": true,
+        "area": 24952.5721,
+        "centroid": [
+          419.7255,
+          300.0015,
+          50
+        ],
+        "point": [
+          456.6391,
+          283.9508,
+          50
+        ],
+        "cylinder": {
+          "origin": [
+            420,
+            300,
+            0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 40
+        }
+      },
+      {
+        "index": 3,
+        "name": "F17:bottom",
+        "exact": true,
+        "area": 5026.5482,
+        "centroid": [
+          420,
+          300,
+          0
+        ],
+        "point": [
+          426.8093,
+          287.8664,
+          0
+        ],
+        "planeNormal": [
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "index": 4,
+        "name": "F19:blend(F18:inner(F17:bottom)|F18:inner(F17:side))",
+        "exact": true,
+        "area": 373.4325,
+        "centroid": [
+          420,
+          300,
+          2.199
+        ],
+        "point": [
+          457.3962,
+          293.3904,
+          2.169
+        ],
+        "torus": {
+          "center": [
+            420,
+            300,
+            2.8
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "major": 37.2,
+          "minor": 1
+        }
+      },
+      {
+        "index": 5,
+        "name": "F18:inner(F17:bottom)",
+        "exact": true,
+        "area": 4347.4616,
+        "centroid": [
+          420,
+          300,
+          1.8
+        ],
+        "point": [
+          409.0183,
+          312.6933,
+          1.8
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 6,
+        "name": "F20:+z",
+        "exact": true,
+        "area": 7.4252,
+        "centroid": [
+          460.5437,
+          300,
+          65
+        ],
+        "point": [
+          460.4727,
+          297.5854,
+          65
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 7,
+        "name": "F20:+y",
+        "exact": true,
+        "area": 39.3798,
+        "centroid": [
+          460.5437,
+          303,
+          50
+        ],
+        "point": [
+          460.5451,
+          303,
+          45.0214
+        ],
+        "planeNormal": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "index": 8,
+        "name": "F20:-z",
+        "exact": true,
+        "area": 7.4252,
+        "centroid": [
+          460.5437,
+          300,
+          35
+        ],
+        "point": [
+          460.4727,
+          302.4146,
+          35
+        ],
+        "planeNormal": [
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "index": 9,
+        "name": "F20:+x",
+        "exact": true,
+        "area": 180,
+        "centroid": [
+          461.2,
+          300,
+          50
+        ],
+        "point": [
+          461.2,
+          299.7029,
+          37.7029
+        ],
+        "planeNormal": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 10,
+        "name": "F20:-y",
+        "exact": true,
+        "area": 39.3798,
+        "centroid": [
+          460.5437,
+          297,
+          50
+        ],
+        "point": [
+          460.5451,
+          297,
+          54.9786
+        ],
+        "planeNormal": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ]
   }
 }

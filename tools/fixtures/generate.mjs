@@ -133,6 +133,7 @@ function tableOf(faces, model, body, source) {
             },
           }
         : {}),
+      ...(face.torus ? { torus: { center: face.torus.center.map(round), axis: face.torus.axis.map(round), major: round(face.torus.major), minor: round(face.torus.minor) } } : {}),
     })),
   };
 }

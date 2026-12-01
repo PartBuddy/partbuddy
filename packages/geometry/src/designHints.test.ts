@@ -95,6 +95,10 @@ describe('bodies with no rounded or chamfered edge (sharpEdge)', () => {
     // Its corners cut at 45° in the sketch: a chamfer made otherwise, as the knob block's cone.
     ['sharp', 'Octagon', 'none'],
     ['edges', 'FilletTop2', 'none'],
+    // A pen cup with a raised letter stroke (marketing run 0.3.14, Fund 3): its rim rounded all round is a torus, a treatment;
+    // the floor's inner round is none. Without the rim's round the stroke's edges are told.
+    ['sharp', 'RoundedCup', 'none'],
+    ['sharp', 'RawCup', [3, 1.5, 3]],
   ];
 
   it.each(cases)('%s %s', (set, name, want) => {

@@ -11,6 +11,15 @@
     {"command":"solid.box","params":{"length":40,"width":4,"height":30,"corner":[140,50,0],"operation":"join","targets":["Bracket"]}},
     {"command":"sketch.create","params":{"plane":"XY","offset":0}},
     {"command":"sketch.polygon.inscribed","params":{"center":[220,80],"radius":20,"sides":8}},
-    {"command":"solid.extrude","params":{"distance":"15 mm","operation":"new","body_name":"Octagon"}}
+    {"command":"solid.extrude","params":{"distance":"15 mm","operation":"new","body_name":"Octagon"}},
+    {"command":"solid.cylinder","params":{"diameter":80,"height":100,"base":[300,300,0],"operation":"new","body_name":"RoundedCup"}},
+    {"command":"solid.shell","params":{"body":"RoundedCup","faces":[[300,300,100]],"thickness":1.8}},
+    {"command":"solid.fillet","params":{"edges":[[340,300,100],[338.2,300,100]],"radius":"0.8 mm","body":"RoundedCup"}},
+    {"command":"solid.fillet","params":{"edges":[[338.2,300,1.8]],"radius":"1 mm","body":"RoundedCup"}},
+    {"command":"solid.box","params":{"length":1.6,"width":6,"height":30,"corner":[339.6,297,35],"operation":"join","targets":["RoundedCup"]}},
+    {"command":"solid.cylinder","params":{"diameter":80,"height":100,"base":[420,300,0],"operation":"new","body_name":"RawCup"}},
+    {"command":"solid.shell","params":{"body":"RawCup","faces":[[420,300,100]],"thickness":1.8}},
+    {"command":"solid.fillet","params":{"edges":[[458.2,300,1.8]],"radius":"1 mm","body":"RawCup"}},
+    {"command":"solid.box","params":{"length":1.6,"width":6,"height":30,"corner":[459.6,297,35],"operation":"join","targets":["RawCup"]}}
   ]
 }
