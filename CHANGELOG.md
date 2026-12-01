@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.16](https://github.com/PartBuddy/partbuddy/compare/v0.3.15...v0.3.16) (2026-12-01)
+
+
+### Features
+
+* **blocks:** let the assistant choose the font of a text ([#605](https://github.com/PartBuddy/partbuddy/issues/605)) ([b085cee](https://github.com/PartBuddy/partbuddy/commit/b085ceea9e69e3564c6a7963f317fbf73610a6c5))
+
+
+### Bug Fixes
+
+* **check:** count a rounded round rim as a treated edge ([#603](https://github.com/PartBuddy/partbuddy/issues/603)) ([b826958](https://github.com/PartBuddy/partbuddy/commit/b8269581b4565281b78d16f5e36e4e53143b47a3))
+* **deps:** pin cross-spawn 7.1.2 for GHSA-ghv9-86vm-4v8m ([#606](https://github.com/PartBuddy/partbuddy/issues/606)) ([7db180e](https://github.com/PartBuddy/partbuddy/commit/7db180ef98328354b9783aa3665493baa4b2a674))
+* **import:** hide construction surfaces a STEP file brings beside its part ([#607](https://github.com/PartBuddy/partbuddy/issues/607)) ([0439653](https://github.com/PartBuddy/partbuddy/commit/04396533401ddf6cfb9a5684a3ddd752c7bc8ad9))
+
 ## [0.3.15](https://github.com/PartBuddy/partbuddy/compare/v0.3.14...v0.3.15) (2026-12-01)
 
 
