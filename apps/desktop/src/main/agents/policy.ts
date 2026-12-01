@@ -238,7 +238,7 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
 };
 
 /** A font family such as "Segoe UI", not a file: no dot, slash, colon or other sign a file name needs. */
-const FONT_FAMILY = /^[\p{L}\p{N} _-]{0,64}$/u;
+export const FONT_FAMILY = /^[\p{L}\p{N} _-]{0,64}$/u;
 
 /**
  * The only text a geometry `path` holds: a sketch curve id such as "l1". SolidCraft also uses
