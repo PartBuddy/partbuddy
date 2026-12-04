@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { useStudio } from '../state/store';
 import { textAreaClass, fieldLabelClass } from '../ui/Field';
 import { badgeClass } from '../ui/Feedback';
+import { TextTip, tipTextClass } from '../ui/Tooltip';
 
 /** Same limit as the main process (ADR 0020). */
 export const MAX_NOTE_TEXT = 1000;
@@ -79,7 +80,14 @@ export function NoteForm({
         <span className="text-xs text-text-subtle">{t('notes.saveHint')}</span>
         <div className="flex gap-1">
           <Button onPress={onCancel}>{t('notes.cancel')}</Button>
-          <Button variant="primary" isDisabled={empty || saving || disabled} onPress={() => void save()} data-testid={`${testId}-save`}>
+          <Button
+            variant="primary"
+            isDisabled={empty || disabled}
+            disabledReason={empty && !disabled ? t('reasons.writeFirst') : undefined}
+            isPending={saving}
+            onPress={() => void save()}
+            data-testid={`${testId}-save`}
+          >
             {t('notes.save')}
           </Button>
         </div>
@@ -108,10 +116,12 @@ export function NoteStatus({ note }: { note: NoteView }) {
         {t(`notes.status.${note.status}`)}
       </span>
       {note.own ? null : (
-        <span className={badgeClass('warning')} title={t('notes.foreignHint')}>
-          <IconUserQuestion className="size-icon-sm" aria-hidden />
-          {t('notes.foreign')}
-        </span>
+        <TextTip label={t('notes.foreignHint')}>
+          <span className={`${badgeClass('warning')} ${tipTextClass}`}>
+            <IconUserQuestion className="size-icon-sm" aria-hidden />
+            {t('notes.foreign')}
+          </span>
+        </TextTip>
       )}
     </span>
   );

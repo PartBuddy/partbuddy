@@ -42,6 +42,8 @@ export function ToleranceAssistant({
   const [picture, setPicture] = useState<string | null>(null);
   const [slicers, setSlicers] = useState<Slicer[]>([]);
   const [status, setStatus] = useState<string | null>(null);
+  /** The export that runs: `''` to a file, else the slicer's id; its button spins, the others wait. */
+  const [exporting, setExporting] = useState<string | null>(null);
   const number = useMemo(() => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }), [i18n.language]);
   const step: Step = STEPS[index] ?? 'material';
   const material = materials.find((item) => item.id === materialId) ?? materials[0];
@@ -87,6 +89,7 @@ export function ToleranceAssistant({
 
   const exportPieces = (slicer: string | null) => {
     setStatus(t('print.tolerance.working'));
+    setExporting(slicer ?? '');
     platform()
       .print.exportTestPieces({ nozzle: printer.nozzle, layer: printer.layer, holeShrink: material.holeShrink, slicer })
       .then((done) => {
@@ -94,6 +97,9 @@ export function ToleranceAssistant({
       })
       .catch(() => {
         setStatus(t('print.tolerance.exportFailed'));
+      })
+      .finally(() => {
+        setExporting(null);
       });
   };
 
@@ -171,11 +177,24 @@ export function ToleranceAssistant({
                   </p>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  <Button isDisabled={!layerFits} onPress={() => exportPieces(null)} data-testid="tolerance-save">
+                  <Button
+                    isPending={exporting === ''}
+                    isDisabled={!layerFits || (exporting !== null && exporting !== '')}
+                    disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
+                    onPress={() => exportPieces(null)}
+                    data-testid="tolerance-save"
+                  >
                     {t('print.tolerance.save3mf')}
                   </Button>
                   {slicers.map((slicer) => (
-                    <Button key={slicer.id} isDisabled={!layerFits} onPress={() => exportPieces(slicer.id)} data-testid="tolerance-slicer">
+                    <Button
+                      key={slicer.id}
+                      isPending={exporting === slicer.id}
+                      isDisabled={!layerFits || (exporting !== null && exporting !== slicer.id)}
+                      disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
+                      onPress={() => exportPieces(slicer.id)}
+                      data-testid="tolerance-slicer"
+                    >
                       {t('print.tolerance.openIn', { name: slicer.name })}
                     </Button>
                   ))}

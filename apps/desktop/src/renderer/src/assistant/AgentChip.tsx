@@ -8,6 +8,7 @@ import { useStudio } from '../state/store';
 import { StatusDot, badgeClass, dotTone } from '../ui/Feedback';
 import { selectedStatus, useAssistant } from './store';
 import { linkClass, pressable } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 import { choiceRowClass, RadioMark, segmentClass, segmentGroupClass, SelectField } from '../ui/Choice';
 import { popoverPanelClass } from '../ui/Overlay';
 
@@ -361,33 +362,35 @@ export function AgentChip() {
 
   return (
     <DialogTrigger>
-      <AriaButton
-        aria-label={t('assistant.chip.label', { status: label })}
-        className={`inline-flex h-control-md min-w-0 max-w-full items-center gap-2 rounded-full border border-border bg-surface-sunken pl-3 pr-2 text-sm text-text-muted hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed ${pressable}`}
-        data-testid="agent-status"
-      >
-        {/* One line, cut with an ellipsis when the chat is narrow; the full text is the tooltip and the label. */}
-        <span aria-hidden className={`size-dot shrink-0 rounded-full ${dotTone[toneOf(status)]}`} />
-        {/* When the chat is narrow the route gives way first, the model last (audit C-07). */}
-        <span className="flex min-w-0 whitespace-nowrap" title={label}>
-          {label.includes(' · ') ? (
-            // Below 1100 px only the model shows; route and effort stay in the tooltip (usability U-17).
-            <>
-              <span className="min-w-6 shrink-[8] truncate max-[1100px]:hidden">{label.slice(0, label.indexOf(' · '))}</span>
-              <span className="shrink-0 max-[1100px]:hidden">{' · '}</span>
-              <span className="min-w-0 truncate">
-                {label.slice(label.indexOf(' · ') + 3).split(' · ')[0]}
-                {label.slice(label.indexOf(' · ') + 3).includes(' · ') ? (
-                  <span className="max-[1100px]:hidden">{' · ' + label.slice(label.indexOf(' · ') + 3).split(' · ').slice(1).join(' · ')}</span>
-                ) : null}
-              </span>
-            </>
-          ) : (
-            <span className="min-w-0 truncate">{label}</span>
-          )}
-        </span>
-        <IconChevronDown className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
-      </AriaButton>
+      <Tip label={label} placement="top">
+        <AriaButton
+          aria-label={t('assistant.chip.label', { status: label })}
+          className={`inline-flex h-control-md min-w-0 max-w-full items-center gap-2 rounded-full border border-border bg-surface-sunken pl-3 pr-2 text-sm text-text-muted hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed ${pressable}`}
+          data-testid="agent-status"
+        >
+          {/* One line, cut with an ellipsis when the chat is narrow; the full text is the tooltip and the label. */}
+          <span aria-hidden className={`size-dot shrink-0 rounded-full ${dotTone[toneOf(status)]}`} />
+          {/* When the chat is narrow the route gives way first, the model last (audit C-07). */}
+          <span className="flex min-w-0 whitespace-nowrap">
+            {label.includes(' · ') ? (
+              // Below 1100 px only the model shows; route and effort stay in the tooltip (usability U-17).
+              <>
+                <span className="min-w-6 shrink-[8] truncate max-[1100px]:hidden">{label.slice(0, label.indexOf(' · '))}</span>
+                <span className="shrink-0 max-[1100px]:hidden">{' · '}</span>
+                <span className="min-w-0 truncate">
+                  {label.slice(label.indexOf(' · ') + 3).split(' · ')[0]}
+                  {label.slice(label.indexOf(' · ') + 3).includes(' · ') ? (
+                    <span className="max-[1100px]:hidden">{' · ' + label.slice(label.indexOf(' · ') + 3).split(' · ').slice(1).join(' · ')}</span>
+                  ) : null}
+                </span>
+              </>
+            ) : (
+              <span className="min-w-0 truncate">{label}</span>
+            )}
+          </span>
+          <IconChevronDown className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
+        </AriaButton>
+      </Tip>
       <Popover placement="top start" offset={6} className={popoverPanelClass}>
         {/* The popover gets the room the window has; the menu scrolls inside it instead of running out (audit C-08). */}
         <Dialog aria-label={t('assistant.title')} className="flex max-h-[inherit] flex-col gap-3 overflow-y-auto p-3 outline-none" data-testid="agent-menu">

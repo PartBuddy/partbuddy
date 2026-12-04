@@ -4,6 +4,7 @@ import { MaterialMenu } from '../print/MaterialMenu';
 import { PrintCheckChip } from '../print/PrintCheckChip';
 import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionOf } from '../viewer/viewState';
+import { TextTip, tipTextClass } from '../ui/Tooltip';
 
 export function StatusBar() {
   const { t, i18n } = useTranslation();
@@ -28,19 +29,19 @@ export function StatusBar() {
     <footer className="flex h-statusbar shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-border bg-surface px-3 text-xs text-text-muted">
       {homeOpen ? null : (
         <>
-          <span title={t('status.unitsTitle')}>{t('status.units')}</span>
+          <TextTip label={t('status.unitsTitle')}>
+            <span className={tipTextClass}>{t('status.units')}</span>
+          </TextTip>
           <MaterialMenu />
           <PrintCheckChip />
         </>
       )}
       {bodies.length > 0 && !homeOpen ? (
-        <span
-          data-testid="mesh-summary"
-          data-revision={model.status === 'ready' ? model.revision : undefined}
-          title={t('status.details', { triangles: number.format(triangles), ms: latency ? latency.mirrorMs + latency.parseMs : 0 })}
-        >
-          {t('status.mesh', { bodies: bodies.length, faces })}
-        </span>
+        <TextTip label={t('status.details', { triangles: number.format(triangles), ms: latency ? latency.mirrorMs + latency.parseMs : 0 })}>
+          <span className={tipTextClass} data-testid="mesh-summary" data-revision={model.status === 'ready' ? model.revision : undefined}>
+            {t('status.mesh', { bodies: bodies.length, faces })}
+          </span>
+        </TextTip>
       ) : null}
       {sketches.length > 0 && !homeOpen ? (
         <span data-testid="sketch-summary">
@@ -55,9 +56,11 @@ export function StatusBar() {
         </span>
       ) : (
         // The hint how to select and move the view lives here, not on top of the part.
-        <span className="truncate" title={t('viewer.hint')} data-testid="view-hint">
-          {t('viewer.hintShort')}
-        </span>
+        <TextTip label={t('viewer.hint')}>
+          <span className={`truncate ${tipTextClass}`} data-testid="view-hint">
+            {t('viewer.hintShort')}
+          </span>
+        </TextTip>
       )}
     </footer>
   );

@@ -311,6 +311,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
                   <IconButton
                     label={t(plays ? 'viewer.joints.pause' : 'viewer.joints.play', { name })}
                     isDisabled={busy || (play !== null && !plays)}
+                    disabledReason={busy ? t('reasons.waitForAction') : t('reasons.otherPlaying')}
                     onPress={() => {
                       setPlay(plays ? null : [key]);
                     }}

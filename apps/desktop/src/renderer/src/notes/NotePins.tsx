@@ -9,6 +9,7 @@ import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 import { NoteForm, NoteStatus, useNoteCommand } from './NoteParts';
 
 /** Pins sit a little in front of the face, so they do not sink into it. */
@@ -48,7 +49,7 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
         <NoteStatus note={note} />
         <IconButton
           label={t('notes.close')}
-          shortcut="Esc"
+          command="note.close"
           onPress={() => {
             setOpenNote(null);
           }}
@@ -134,20 +135,22 @@ export function NotePins({ bodies, busy }: { bodies: BodyModel[]; busy: boolean 
           <Html key={note.id} position={lifted(note)} zIndexRange={open ? [30, 25] : [18, 12]} style={{ pointerEvents: 'none' }}>
             {/* Zero-size anchor: the pin is centred on the note's point, the card opens to its right. */}
             <div className="relative">
-              <AriaButton
-                aria-label={t('notes.pin', { number, text: note.text.slice(0, 80) })}
-                aria-expanded={open}
-                onPress={() => {
-                  setOpenNote(open ? null : note.id);
-                }}
-                className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex size-control-sm items-center justify-center rounded-full border-2 text-xs font-semibold shadow-2 outline-none focus-visible:focus-ring ${
-                  note.own ? 'border-surface bg-note text-on-accent' : 'border-warning bg-surface-raised text-warning'
-                } ${note.status === 'attached' ? '' : 'ring-2 ring-warning'}`}
-                data-testid="note-pin"
-                data-note={note.id}
-              >
-                {number}
-              </AriaButton>
+              <Tip label={note.text.slice(0, 80)} isDisabled={open}>
+                <AriaButton
+                  aria-label={t('notes.pin', { number, text: note.text.slice(0, 80) })}
+                  aria-expanded={open}
+                  onPress={() => {
+                    setOpenNote(open ? null : note.id);
+                  }}
+                  className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex size-control-sm items-center justify-center rounded-full border-2 text-xs font-semibold shadow-2 outline-none focus-visible:focus-ring ${
+                    note.own ? 'border-surface bg-note text-on-accent' : 'border-warning bg-surface-raised text-warning'
+                  } ${note.status === 'attached' ? '' : 'ring-2 ring-warning'}`}
+                  data-testid="note-pin"
+                  data-note={note.id}
+                >
+                  {number}
+                </AriaButton>
+              </Tip>
               {open ? <NoteCard note={note} number={number} busy={busy} /> : null}
             </div>
           </Html>

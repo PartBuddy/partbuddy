@@ -233,3 +233,16 @@ export function commandFor(press: KeyPress, context: KeyContext, registered: (id
 export function keyLabel(key: string, t: (key: string, options: { defaultValue: string }) => string): string {
   return key.length === 1 ? key.toUpperCase() : t(`settings.keys.token.${key}`, { defaultValue: key.toUpperCase() });
 }
+
+/** The keys a command is shown with in tooltips and menus: its first combination, or none (mouse-only and unknown ids). */
+export function commandKeys(id: CommandId): readonly string[] | undefined {
+  const entry = COMMANDS.find((candidate) => candidate.id === id);
+  return entry && entry.via !== 'mouse' ? entry.keys[0] : undefined;
+}
+
+const ARIA_MODIFIERS: Readonly<Record<string, string>> = { ctrl: 'Control', shift: 'Shift', alt: 'Alt' };
+
+/** A combination as `aria-keyshortcuts` spells it ("Control+Shift+Z", "Escape"). */
+export function ariaKeys(combo: readonly string[]): string {
+  return combo.map((key) => ARIA_MODIFIERS[key] ?? (NAMED_KEYS[key] === ' ' ? 'Space' : NAMED_KEYS[key]) ?? key.toUpperCase()).join('+');
+}

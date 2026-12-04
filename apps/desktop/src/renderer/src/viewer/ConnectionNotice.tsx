@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { platform } from '../platform';
@@ -18,6 +18,7 @@ export function ConnectionNotice() {
   // A design with only sketches is a model too (#21): the view draws them.
   const hasModel = model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0);
   const busy = useAssistantBusy();
+  const [starting, setStarting] = useState(false);
 
   const retry = (
     <Button
@@ -31,8 +32,14 @@ export function ConnectionNotice() {
   const start = (
     <Button
       variant="primary"
+      isPending={starting}
       onPress={() => {
-        void platform().solidcraft.start();
+        setStarting(true);
+        void platform()
+          .solidcraft.start()
+          .finally(() => {
+            setStarting(false);
+          });
       }}
     >
       {t('connection.start')}

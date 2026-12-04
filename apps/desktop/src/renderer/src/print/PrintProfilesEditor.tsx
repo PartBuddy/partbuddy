@@ -162,11 +162,11 @@ function ProfileColumns<T extends { id: string; name: string }>({
         </ListBox>
         <div className="flex flex-wrap gap-2">
           {add}
-          <Button onPress={onCopy} isDisabled={full !== null} data-testid={`${testId}-copy`}>
+          <Button onPress={onCopy} isDisabled={full !== null} disabledReason={full ?? undefined} data-testid={`${testId}-copy`}>
             <IconCopy className="size-icon-sm" aria-hidden />
             {t('print.copy')}
           </Button>
-          <Button onPress={onDelete} isDisabled={items.length <= 1} data-testid={`${testId}-delete`}>
+          <Button onPress={onDelete} isDisabled={items.length <= 1} disabledReason={t('reasons.lastProfile')} data-testid={`${testId}-delete`}>
             <IconTrash className="size-icon-sm" aria-hidden />
             {t('print.delete')}
           </Button>

@@ -1,17 +1,30 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { DOMAttributes, ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tooltip as AriaTooltip, TooltipTrigger, type TooltipProps } from 'react-aria-components';
+import { Tooltip as AriaTooltip, Focusable, TooltipTrigger, type FocusableElement, type TooltipProps } from 'react-aria-components';
 
-/** The tooltip surface (Linear, Fluent 2): small, raised, framed so it reads on white panels too. */
+import type { CommandId } from '../commands/registry';
+import { KeyHint } from './KeyHint';
+
+/**
+ * Hover delay of every tooltip. After one closes, the next opens at once for a short while: React Aria's own
+ * warm window, fixed at 500 ms in react-stately (a 300 ms window would need a patch of the library).
+ */
+export const TOOLTIP_DELAY = 500;
+
+/**
+ * The tooltip surface (Linear, Fluent 2): small, raised, framed so it reads on white panels too; it rises out of
+ * its trigger; under reduced motion the global rule in styles.css shows it at once.
+ */
 export const tooltipClass =
   'max-w-text-max rounded-md border border-border bg-surface-raised px-2 py-1 text-xs text-text shadow-2 ' +
-  'entering:animate-pop-in exiting:animate-pop-out placement-bottom:[--cs-pop-y:calc(var(--cs-motion-offset)*-1)] ' +
+  'entering:animate-pop-in exiting:animate-pop-out ' +
+  'placement-bottom:[--cs-pop-y:calc(var(--cs-motion-offset)*-1)] ' +
   'placement-top:[--cs-pop-y:var(--cs-motion-offset)] placement-left:[--cs-pop-x:var(--cs-motion-offset)] placement-left:[--cs-pop-y:0] ' +
   'placement-right:[--cs-pop-x:calc(var(--cs-motion-offset)*-1)] placement-right:[--cs-pop-y:0]';
 
 /**
  * A shortcut such as "Ctrl+N" as the reader's keyboard names it ("Strg+N" in German), in the interface
- * font with even digits: one look in menus and tooltips (audit X-01, A-11).
+ * font with even digits: one look in menus (audit X-01, A-11). Tooltips show key caps (`KeyHint`).
  */
 export function Shortcut({ keys, className }: { keys: string; className?: string }) {
   const { t } = useTranslation();
@@ -22,34 +35,62 @@ export function Shortcut({ keys, className }: { keys: string; className?: string
   return <kbd className={`font-sans text-text-subtle tabular-nums ${className ?? ''}`}>{label}</kbd>;
 }
 
-/** Label and, when there is one, the shortcut beside it in a quieter tone. */
-export function TipText({ label, shortcut }: { label: ReactNode; shortcut?: string | undefined }) {
+export interface TipContentProps {
+  label?: ReactNode;
+  /** The command whose keys are shown as caps. */
+  command?: CommandId | undefined;
+  /** Why the control is locked; the second line. */
+  reason?: string | undefined;
+}
+
+/** Name, then why it is locked, then the keys (target picture `menue-tooltip.webp`). */
+export function TipContent({ label, command, reason }: TipContentProps) {
   return (
-    <>
-      {label}
-      {shortcut ? <Shortcut keys={shortcut} className="ml-2" /> : null}
-    </>
+    <span className="flex flex-col items-start gap-1">
+      {label ? <span>{label}</span> : null}
+      {reason ? <span className="text-text-muted" data-testid="tooltip-reason">{reason}</span> : null}
+      <KeyHint command={command} />
+    </span>
   );
 }
 
-export interface TipProps extends Omit<TooltipProps, 'children' | 'className' | 'placement'> {
+export interface TipProps extends Omit<TooltipProps, 'children' | 'className' | 'placement'>, TipContentProps {
   placement?: TooltipProps['placement'] | undefined;
-  /** The element that shows the tooltip; it must be focusable (a React Aria button or link). */
+  /**
+   * The element that shows the tooltip; it must be focusable (a React Aria button or link). A locked control
+   * stays focusable (`Button`/`IconButton` with `disabledReason`), so its tooltip opens on hover and focus.
+   */
   children: ReactElement;
-  label: ReactNode;
-  shortcut?: string | undefined;
   delay?: number;
   isDisabled?: boolean;
 }
 
 /** A tooltip for one control, shown on hover after a short delay and on keyboard focus at once. */
-export function Tip({ children, label, shortcut, delay = 500, isDisabled, offset = 6, placement, ...props }: TipProps) {
+export function Tip({ children, label, command, reason, delay = TOOLTIP_DELAY, isDisabled, offset = 6, placement, ...props }: TipProps) {
   return (
     <TooltipTrigger delay={delay} closeDelay={0} isDisabled={isDisabled ?? false}>
       {children}
       <AriaTooltip offset={offset} placement={placement ?? 'top'} {...props} className={tooltipClass}>
-        <TipText label={label} shortcut={shortcut} />
+        <TipContent label={label} command={command} reason={reason} />
       </AriaTooltip>
     </TooltipTrigger>
+  );
+}
+
+/** Focus look of text that carries a tooltip (`TextTip`): the one ring, no outline otherwise. */
+export const tipTextClass = 'rounded-sm outline-none focus-visible:focus-ring';
+
+/**
+ * A tooltip on text that is no control (the save state, the unit, a hint): the text becomes a tab stop, so the
+ * keyboard reaches what the mouse sees (WCAG 1.4.13, UI 2027 concept section 12 replaces native `title`). The child
+ * gets `tabIndex`; give it `tipTextClass` for the focus ring.
+ * shortcut: React Aria warns in development that such a child has no interactive role; a toggletip with an info
+ * button would satisfy it, worth it once a hint needs links or more than a line.
+ */
+export function TextTip({ children, ...props }: Omit<TipProps, 'children'> & { children: ReactElement<DOMAttributes<FocusableElement>, string> }) {
+  return (
+    <Tip {...props}>
+      <Focusable>{children}</Focusable>
+    </Tip>
   );
 }

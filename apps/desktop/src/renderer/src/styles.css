@@ -45,7 +45,7 @@ body,
   padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--cs-space-3));
 }
 
-.title-bar :is(button, a, input, [role="button"]) {
+.title-bar :is(button, a, input, [role="button"], [tabindex]) {
   app-region: no-drag;
 }
 

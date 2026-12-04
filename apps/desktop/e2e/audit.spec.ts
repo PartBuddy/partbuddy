@@ -291,6 +291,14 @@ for (const run of RUNS) {
 
       // Titelleiste und Menüs.
       await step('tooltip-home-button', () => hover(page.getByTestId('home-button')));
+      // A locked button says why, on hover and on keyboard focus (UI 2027, A3).
+      await step('tooltip-redo-locked', () => hover(page.getByTestId('redo')));
+      await step('tooltip-undo-keys', () => hover(page.getByTestId('undo')));
+      await step('tooltip-redo-focus', async () => {
+        await page.getByTestId('undo').focus();
+        await page.keyboard.press('Tab');
+        await page.waitForTimeout(400);
+      });
       await step('project-menu', async () => {
         await page.getByTestId('project-menu').click();
         await expect(page.getByRole('menu')).toBeVisible();

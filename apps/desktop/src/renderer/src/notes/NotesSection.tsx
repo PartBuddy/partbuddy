@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 
-import { buttonClass } from '../ui/Button';
+import { Button, buttonClass } from '../ui/Button';
 
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { platform } from '../platform';
@@ -93,9 +93,11 @@ export function NotesSection() {
                   </AriaButton>
                 )}
                 {note.status === 'orphaned' || note.status === 'ambiguous' ? (
-                  <AriaButton
-                    className={small}
+                  <Button
+                    variant="quiet"
+                    size="sm"
                     isDisabled={busy || !target}
+                    disabledReason={busy ? undefined : t('reasons.selectFirst')}
                     onPress={() => {
                       if (target) void run(() => platform().notes.reattach(note.id, target));
                     }}
@@ -103,7 +105,7 @@ export function NotesSection() {
                   >
                     <IconPin className="size-icon-sm" aria-hidden />
                     {t('notes.reattach')}
-                  </AriaButton>
+                  </Button>
                 ) : null}
               </TreeExtra>
             ) : null}

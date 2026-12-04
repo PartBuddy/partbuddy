@@ -39,7 +39,7 @@ export function DialogClose({ onPress }: { onPress?: () => void }) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [onPress, state]);
   return (
-    <IconButton ref={button} label={t('dialog.close')} shortcut="Esc" onPress={close} data-testid="dialog-close">
+    <IconButton ref={button} label={t('dialog.close')} command="app.closeOverlay" onPress={close} data-testid="dialog-close">
       <IconX className="size-icon-sm" aria-hidden />
     </IconButton>
   );

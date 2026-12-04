@@ -11,7 +11,7 @@ export function SettingsMenu() {
   return (
     <IconButton
       label={t('settings.title')}
-      shortcut="Ctrl+,"
+      command="app.settings"
       onPress={() => {
         setSection('general');
       }}

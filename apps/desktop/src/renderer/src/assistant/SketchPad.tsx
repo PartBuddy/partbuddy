@@ -269,16 +269,16 @@ async function render(state: SketchState, names: Record<SheetView, string>, view
   return { png, thumbnail: small.toDataURL('image/png'), elements: describeSheets(state) };
 }
 
-const TOOLS: { tool: Tool; key: string; icon: ReactNode }[] = [
-  { tool: 'select', key: 'v', icon: <IconPointer className="size-icon" aria-hidden /> },
-  { tool: 'pen', key: 'p', icon: <IconPencil className="size-icon" aria-hidden /> },
-  { tool: 'line', key: 'l', icon: <IconLine className="size-icon" aria-hidden /> },
-  { tool: 'rect', key: 'r', icon: <IconSquare className="size-icon" aria-hidden /> },
-  { tool: 'circle', key: 'c', icon: <IconCircle className="size-icon" aria-hidden /> },
-  { tool: 'arc', key: 'a', icon: <IconVectorBezierArc className="size-icon" aria-hidden /> },
-  { tool: 'dimension', key: 'm', icon: <IconRulerMeasure className="size-icon" aria-hidden /> },
-  { tool: 'text', key: 't', icon: <IconTypography className="size-icon" aria-hidden /> },
-  { tool: 'eraser', key: 'e', icon: <IconEraser className="size-icon" aria-hidden /> },
+const TOOLS: { tool: Tool; icon: ReactNode }[] = [
+  { tool: 'select', icon: <IconPointer className="size-icon" aria-hidden /> },
+  { tool: 'pen', icon: <IconPencil className="size-icon" aria-hidden /> },
+  { tool: 'line', icon: <IconLine className="size-icon" aria-hidden /> },
+  { tool: 'rect', icon: <IconSquare className="size-icon" aria-hidden /> },
+  { tool: 'circle', icon: <IconCircle className="size-icon" aria-hidden /> },
+  { tool: 'arc', icon: <IconVectorBezierArc className="size-icon" aria-hidden /> },
+  { tool: 'dimension', icon: <IconRulerMeasure className="size-icon" aria-hidden /> },
+  { tool: 'text', icon: <IconTypography className="size-icon" aria-hidden /> },
+  { tool: 'eraser', icon: <IconEraser className="size-icon" aria-hidden /> },
 ];
 
 /** A value being typed for a new or picked dimension or label, at its place on the paper. */
@@ -736,7 +736,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                   id={entry.tool}
                   size="md"
                   label={t(`assistant.sketch.tool.${entry.tool}`)}
-                  shortcut={entry.key.toUpperCase()}
+                  command={`sketch.${entry.tool}`}
                   className="border border-border selected:border-accent"
                   data-testid={`sketch-tool-${entry.tool}`}
                 >
@@ -779,7 +779,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 if (open) void platform().sketches.list().then(setKept);
               }}
             >
-              <IconButton size="md" tone="secondary" label={t('assistant.sketch.kept')} tooltip={kept?.length === 0 ? t('assistant.sketch.keptNone') : undefined} isDisabled={kept?.length === 0} data-testid="sketch-kept">
+              <IconButton size="md" tone="secondary" label={t('assistant.sketch.kept')} isDisabled={kept?.length === 0} disabledReason={t('assistant.sketch.keptNone')} data-testid="sketch-kept">
                 <IconHistory className="size-icon" aria-hidden />
               </IconButton>
               <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverClass}>
@@ -806,10 +806,10 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 </Menu>
               </Popover>
             </MenuTrigger>
-            <IconButton size="md" tone="secondary" onPress={undo} isDisabled={past.length === 0} label={t('assistant.sketch.undo')} shortcut="Ctrl+Z" data-testid="sketch-undo">
+            <IconButton size="md" tone="secondary" onPress={undo} isDisabled={past.length === 0} command="sketch.undo" label={t('assistant.sketch.undo')} disabledReason={t('reasons.nothingToUndo')} data-testid="sketch-undo">
               <IconArrowBackUp className="size-icon" aria-hidden />
             </IconButton>
-            <IconButton size="md" tone="secondary" onPress={redo} isDisabled={future.length === 0} label={t('assistant.sketch.redo')} shortcut="Ctrl+Y" data-testid="sketch-redo">
+            <IconButton size="md" tone="secondary" onPress={redo} isDisabled={future.length === 0} command="sketch.redo" label={t('assistant.sketch.redo')} disabledReason={t('reasons.nothingToRedo')} data-testid="sketch-redo">
               <IconArrowForwardUp className="size-icon" aria-hidden />
             </IconButton>
             <Button
@@ -818,6 +818,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 setSelected(null);
               }}
               isDisabled={items.length === 0}
+              disabledReason={t('reasons.sketchEmpty')}
               data-testid="sketch-clear"
             >
               <IconTrash className="size-icon" aria-hidden />
@@ -896,7 +897,9 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             <Button onPress={close}>{t('assistant.sketch.cancel')}</Button>
             <Button
               variant="primary"
-              isDisabled={drawnSheets(sketch).length === 0 || saving || scaleInvalid}
+              isDisabled={drawnSheets(sketch).length === 0 || scaleInvalid}
+              disabledReason={scaleInvalid ? t('reasons.scaleInvalid') : t('reasons.sketchEmpty')}
+              isPending={saving}
               onPress={() => {
                 setSaving(true);
                 const finished: SketchState = { ...sketch, scale: scaleValue > 0 ? scaleValue : null };

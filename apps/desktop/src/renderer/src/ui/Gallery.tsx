@@ -29,7 +29,7 @@ import {
 } from 'react-aria-components';
 
 import { Button, IconButton, IconToggle, ToggleButton, linkClass, type ButtonVariant } from './Button';
-import { TipText, tooltipClass } from './Tooltip';
+import { TipContent, tooltipClass } from './Tooltip';
 import { CheckMark, chipToggleClass, choiceInlineClass, choiceRowClass, RadioMark, segmentClass, segmentGroupClass, SelectField, SliderBar, SwitchMark } from './Choice';
 import { menuClass, menuHeaderClass, menuItemClass, menuItemTwoLineClass, menuSeparatorClass, popoverClass } from './Overlay';
 import { dialogTitleClass, modalClass } from './Dialog';
@@ -124,7 +124,7 @@ function buttonRow(variant: ButtonVariant, label: string) {
         Hover: <Force state="hover">{make()}</Force>,
         Focus: <Force state="focus">{make()}</Force>,
         Pressed: <Force state="pressed">{make()}</Force>,
-        Disabled: make({ isDisabled: true }),
+        Disabled: make({ isDisabled: true, disabledReason: 'Erst eine Fläche wählen' }),
         Busy: make({ isPending: true }),
       }}
     />
@@ -133,12 +133,12 @@ function buttonRow(variant: ButtonVariant, label: string) {
 
 function Actions() {
   const icon = (extra: object = {}) => (
-    <IconButton label="Rückgängig" shortcut="Strg+Z" onPress={noop} {...extra}>
+    <IconButton command="design.undo" onPress={noop} {...extra}>
       <IconArrowBackUp className="size-icon-sm" aria-hidden />
     </IconButton>
   );
   const toggle = (extra: object = {}) => (
-    <IconToggle label="Bemaßung" shortcut="M" {...extra}>
+    <IconToggle command="view.dimensions" label="Bemaßung" {...extra}>
       <IconPencil className="size-icon-sm" aria-hidden />
     </IconToggle>
   );
@@ -235,7 +235,7 @@ function Actions() {
             <span className="inline-flex items-center gap-2 text-xs">
               <IconEye className="size-icon-sm text-text-muted" aria-hidden />
               <span className={tooltipClass}>
-                <TipText label="Rückgängig" shortcut="Strg+Z" />
+                <TipContent label="Wiederholen" reason="Nichts zum Wiederholen" command="design.redo" />
               </span>
             </span>
           ),
@@ -489,7 +489,7 @@ function DialogsAndFeedback() {
             <div className={`${modalClass('sm')} flex flex-col gap-4 p-5`}>
               <div className="flex items-start gap-2">
                 <h3 className={`flex-1 ${dialogTitleClass}`}>Projekt in den Papierkorb?</h3>
-                <IconButton label="Schließen" shortcut="Esc" onPress={noop}>
+                <IconButton command="app.closeOverlay" label="Schließen" onPress={noop}>
                   <IconX className="size-icon-sm" aria-hidden />
                 </IconButton>
               </div>

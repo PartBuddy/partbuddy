@@ -1,5 +1,6 @@
 import { IconLoader2 } from '@tabler/icons-react';
-import type { ReactNode, Ref } from 'react';
+import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Button as AriaButton,
   ToggleButton as AriaToggleButton,
@@ -8,6 +9,7 @@ import {
   type ToggleButtonProps as AriaToggleButtonProps,
 } from 'react-aria-components';
 
+import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { Tip } from './Tooltip';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
@@ -16,10 +18,43 @@ export type ButtonSize = 'sm' | 'md';
 /**
  * Shared by every pressable control (Fluent 2, Linear): hover, pressed, focus ring, disabled and
  * busy look the same everywhere. Disabled and busy controls get no hover (React Aria sets no
- * `data-hovered` on them).
+ * `data-hovered` on them). Disabled is the disabled text step, not a faded control (UI 2027 concept, section 8).
  */
 export const pressable =
-  'outline-none transition-colors focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-disabled pending:cursor-wait';
+  'outline-none transition-colors focus-visible:focus-ring disabled:cursor-not-allowed disabled:text-text-disabled pending:cursor-wait';
+
+/** Press handlers go, focus, blur and hover stay: the set React Aria keeps for a pending button. */
+const KEPT_EVENTS = /^on(Focus|Blur|Hover|Pointer(Enter|Leave|Over|Out)|Mouse(Enter|Leave|Over|Out))/;
+
+/**
+ * A locked control (disabled with a reason): a button that stays focusable and hoverable, so its tooltip can say
+ * why, but does nothing when pressed (WAI-ARIA `aria-disabled`). React Aria shows no tooltip on a `disabled`
+ * button: it neither hovers nor focuses (audit SH-080, UI-012, VW-036).
+ */
+function renderLocked(props: ComponentPropsWithRef<'button'>) {
+  const kept = Object.fromEntries(Object.entries(props).filter(([key]) => !key.startsWith('on') || KEPT_EVENTS.test(key)));
+  return <button {...kept} type="button" aria-disabled="true" />;
+}
+
+/**
+ * What a locked control passes to React Aria: enabled, so it focuses and hovers, and rendered without press handlers.
+ * For the few buttons styled on their own (the round send button); they drop their hover look while locked.
+ */
+export function lockedProps(reason: string | undefined, isDisabled: boolean | undefined) {
+  return isDisabled && reason ? { isDisabled: false, render: renderLocked } : { isDisabled: isDisabled ?? false };
+}
+
+/**
+ * The same for an icon button, which also names its keys: React Aria passes no `aria-keyshortcuts` through to the
+ * element, so it goes on in the render function.
+ */
+function iconProps(reason: string | undefined, isDisabled: boolean | undefined, keys: string | undefined) {
+  const locked = Boolean(isDisabled && reason);
+  return {
+    isDisabled: locked ? false : (isDisabled ?? false),
+    render: (props: ComponentPropsWithRef<'button'>) => (locked ? renderLocked({ ...props, 'aria-keyshortcuts': keys }) : <button {...props} aria-keyshortcuts={keys} />),
+  };
+}
 
 const sizes: Record<ButtonSize, string> = {
   sm: 'h-control-sm gap-1 px-2 text-sm',
@@ -27,15 +62,23 @@ const sizes: Record<ButtonSize, string> = {
 };
 
 export const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed',
-  secondary: 'border border-border-strong bg-surface text-text hover:bg-surface-hover pressed:bg-surface-pressed',
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed disabled:bg-surface-sunken',
+  secondary: 'border border-border-strong bg-surface text-text hover:bg-surface-hover pressed:bg-surface-pressed disabled:border-border',
   quiet: 'text-text hover:bg-surface-hover pressed:bg-surface-pressed',
-  danger: 'bg-danger-solid text-on-accent hover:bg-danger-solid-hover pressed:bg-danger-solid-pressed',
+  danger: 'bg-danger-solid text-on-accent hover:bg-danger-solid-hover pressed:bg-danger-solid-pressed disabled:bg-surface-sunken',
+};
+
+/** The same variants locked: no hover or pressed look (a locked button still reports hover for its tooltip). */
+const lockedVariants: Record<ButtonVariant, string> = {
+  primary: 'cursor-not-allowed bg-surface-sunken text-text-disabled',
+  secondary: 'cursor-not-allowed border border-border bg-surface text-text-disabled',
+  quiet: 'cursor-not-allowed text-text-disabled',
+  danger: 'cursor-not-allowed bg-surface-sunken text-text-disabled',
 };
 
 /** Class of a text button, for the few places that style a React Aria trigger themselves. */
-export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md'): string {
-  return `relative inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md font-medium ${sizes[size]} ${pressable} ${buttonVariants[variant]}`;
+export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', locked = false): string {
+  return `relative inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md font-medium ${sizes[size]} ${pressable} ${locked ? lockedVariants[variant] : buttonVariants[variant]}`;
 }
 
 /** Spinner of a busy button: the label stays (and keeps the width), the spinner covers it. */
@@ -51,21 +94,39 @@ function Busy({ isPending, children }: { isPending: boolean; children: ReactNode
   );
 }
 
-export interface ButtonProps extends Omit<AriaButtonProps, 'className'> {
+export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'render'> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /**
+   * Why the button is disabled (translated, short: "Erst eine Fläche wählen"). With `isDisabled` the button stays
+   * focusable and shows this as its tooltip; nothing is grey without a reason (UI 2027 concept, principle 3).
+   */
+  disabledReason?: string | undefined;
   /** Extra layout classes (width, margin); never colours or states. */
   className?: string;
 }
 
 /** A text button: primary for the one main action of a view, secondary, quiet or danger. */
-export function Button({ variant = 'secondary', size = 'md', className, children, ...props }: ButtonProps) {
+export function Button({ variant = 'secondary', size = 'md', className, children, disabledReason, isDisabled, onKeyDown, ...props }: ButtonProps) {
+  const locked = Boolean(isDisabled && disabledReason);
+  // Always inside the tooltip trigger, so the button is not mounted anew (and loses the focus) when it unlocks.
   return (
-    <AriaButton {...props} className={`${buttonClass(variant, size)} ${className ?? ''}`}>
-      {composeRenderProps(children, (content, { isPending }) => (
-        <Busy isPending={isPending}>{content}</Busy>
-      ))}
-    </AriaButton>
+    <Tip reason={disabledReason} isDisabled={!locked}>
+      <AriaButton
+        {...props}
+        {...lockedProps(disabledReason, isDisabled)}
+        // The tooltip trigger would keep every key from the window (React Aria's keyboard default); a text button lets them through, as before.
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          event.continuePropagation();
+        }}
+        className={`${buttonClass(variant, size, locked)} ${className ?? ''}`}
+      >
+        {composeRenderProps(children, (content, { isPending }) => (
+          <Busy isPending={isPending}>{content}</Busy>
+        ))}
+      </AriaButton>
+    </Tip>
   );
 }
 
@@ -78,32 +139,53 @@ export const linkClass = `rounded-sm text-accent-text underline underline-offset
 const iconSizes: Record<ButtonSize, string> = { sm: 'size-control-sm', md: 'size-control-md' };
 
 /** Class of an icon-only button (quiet: no frame until hovered). */
-export function iconButtonClass(size: ButtonSize = 'sm', tone: 'quiet' | 'secondary' = 'quiet'): string {
-  const look =
-    tone === 'quiet'
+export function iconButtonClass(size: ButtonSize = 'sm', tone: 'quiet' | 'secondary' = 'quiet', locked = false): string {
+  const look = locked
+    ? `cursor-not-allowed text-text-disabled ${tone === 'secondary' ? 'border border-border bg-surface' : ''}`
+    : tone === 'quiet'
       ? 'text-text-muted hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed pressed:text-text'
-      : 'border border-border-strong bg-surface text-text hover:bg-surface-hover pressed:bg-surface-pressed';
+      : 'border border-border-strong bg-surface text-text hover:bg-surface-hover pressed:bg-surface-pressed disabled:border-border';
   return `inline-flex shrink-0 items-center justify-center rounded-md ${iconSizes[size]} ${pressable} ${look}`;
 }
 
-export interface IconButtonProps extends Omit<AriaButtonProps, 'className' | 'aria-label'> {
-  ref?: Ref<HTMLButtonElement>;
-  /** Accessible name and tooltip; icon-only buttons always have both. */
-  label: string;
-  shortcut?: string;
+/** Name and keys of an icon button: from the command register, the name overridable. */
+function useCommandName(command: CommandId | undefined, label: string | undefined) {
+  const { t } = useTranslation();
+  const keys = command ? commandKeys(command) : undefined;
+  return { name: label ?? (command ? t(`commands.${command}.label`) : ''), ariaKeys: keys ? ariaKeys(keys) : undefined };
+}
+
+interface IconCommonProps {
+  /** The command of the register this button runs: gives its name (unless `label` says otherwise) and its keys. */
+  command?: CommandId | undefined;
+  /** Accessible name and tooltip; icon-only buttons always have both. Required without `command`. */
+  label?: string | undefined;
   /** Tooltip text when it should say more than the name (a hint, the state). */
   tooltip?: ReactNode;
+  /** Why it is disabled; with `isDisabled` it stays focusable and its tooltip says why. */
+  disabledReason?: string | undefined;
   size?: ButtonSize;
-  tone?: 'quiet' | 'secondary';
   tooltipPlacement?: 'top' | 'bottom' | 'left' | 'right';
   className?: string;
 }
 
-/** An icon-only button with its name as tooltip and the shortcut beside it (Figma, Linear). */
-export function IconButton({ label, shortcut, tooltip, size = 'sm', tone = 'quiet', tooltipPlacement, className, ...props }: IconButtonProps) {
+export interface IconButtonProps extends Omit<AriaButtonProps, 'className' | 'aria-label' | 'render'>, IconCommonProps {
+  ref?: Ref<HTMLButtonElement>;
+  tone?: 'quiet' | 'secondary';
+}
+
+/** An icon-only button with its name as tooltip, the keys as caps below and, when locked, why (Figma, Linear). */
+export function IconButton({ command, label, tooltip, disabledReason, size = 'sm', tone = 'quiet', tooltipPlacement, className, isDisabled, ...props }: IconButtonProps) {
+  const { name, ariaKeys: keys } = useCommandName(command, label);
+  const locked = Boolean(isDisabled && disabledReason);
   return (
-    <Tip label={tooltip ?? label} shortcut={shortcut} placement={tooltipPlacement}>
-      <AriaButton aria-label={label} aria-keyshortcuts={shortcut} {...props} className={`${iconButtonClass(size, tone)} ${className ?? ''}`} />
+    <Tip label={tooltip ?? name} command={command} reason={locked ? disabledReason : undefined} placement={tooltipPlacement}>
+      <AriaButton
+        aria-label={name}
+        {...props}
+        {...iconProps(disabledReason, isDisabled, keys)}
+        className={`${iconButtonClass(size, tone, locked)} ${className ?? ''}`}
+      />
     </Tip>
   );
 }
@@ -127,25 +209,14 @@ export function ToggleButton({ size = 'md', className, ...props }: ToggleButtonP
   );
 }
 
-export interface IconToggleProps extends Omit<AriaToggleButtonProps, 'className' | 'aria-label'> {
-  label: string;
-  shortcut?: string;
-  tooltip?: ReactNode;
-  size?: ButtonSize;
-  tooltipPlacement?: 'top' | 'bottom' | 'left' | 'right';
-  className?: string;
-}
+export type IconToggleProps = Omit<AriaToggleButtonProps, 'className' | 'aria-label' | 'render'> & Omit<IconCommonProps, 'disabledReason'>;
 
 /** An icon-only toggle (a view tool that stays on), with tooltip. */
-export function IconToggle({ label, shortcut, tooltip, size = 'sm', tooltipPlacement, className, ...props }: IconToggleProps) {
+export function IconToggle({ command, label, tooltip, size = 'sm', tooltipPlacement, className, ...props }: IconToggleProps) {
+  const { name, ariaKeys: keys } = useCommandName(command, label);
   return (
-    <Tip label={tooltip ?? label} shortcut={shortcut} placement={tooltipPlacement}>
-      <AriaToggleButton
-        aria-label={label}
-        aria-keyshortcuts={shortcut}
-        {...props}
-        className={`${iconButtonClass(size)} ${toggleSelected} ${className ?? ''}`}
-      />
+    <Tip label={tooltip ?? name} command={command} placement={tooltipPlacement}>
+      <AriaToggleButton aria-label={name} {...props} {...iconProps(undefined, props.isDisabled, keys)} className={`${iconButtonClass(size)} ${toggleSelected} ${className ?? ''}`} />
     </Tip>
   );
 }

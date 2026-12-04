@@ -50,7 +50,9 @@ test('the mirrored model appears and follows design changes', async () => {
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '1');
   // SolidCraft's version where the program tells one (the test's stand-in does not); the model's revision on hover.
   await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft');
-  await expect(page.getByTestId('connection-status')).toHaveAttribute('title', 'Model revision 1');
+  await page.getByTestId('connection-status').hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Model revision 1');
+  await page.mouse.move(0, 0);
   await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
   await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 41 faces');
 
@@ -214,6 +216,26 @@ test('the user undoes, redoes and exports without the assistant (ADR 0016)', asy
   const redo = page.getByRole('button', { name: 'Redo' });
   await expect(undo).toBeEnabled();
   await expect(redo).toBeDisabled();
+  // Nothing is grey without a reason (UI 2027, A3): the locked button names it on hover and on keyboard focus,
+  // with its keys, and stays out of reach of a click.
+  const tooltip = page.getByRole('tooltip');
+  const saysWhy = async () => {
+    await expect(tooltip).toContainText('Redo');
+    await expect(tooltip.getByTestId('tooltip-reason')).toHaveText('Nothing to redo');
+    await expect(tooltip.locator('kbd kbd')).toHaveText(['Ctrl', 'Y']);
+  };
+  await redo.hover();
+  await saysWhy();
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+  await undo.focus();
+  await page.keyboard.press('Tab');
+  await expect(redo).toBeFocused();
+  await saysWhy();
+  await expect(redo).toHaveAttribute('aria-describedby', /.+/);
+  expect(await axeAtRest(page, '[data-testid="design-actions"]')).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '1');
   await undo.click();
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '2', { timeout: 15_000 });
   await expect(undo).toBeDisabled();
@@ -359,7 +381,9 @@ test('the view highlights the faces a step changed and can follow them', async (
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   // Triangles and mirror time are details for the curious, in the tooltip of the summary.
-  await expect(page.getByTestId('mesh-summary')).toHaveAttribute('title', /triangles · mirrored in [\d,]+ ms$/);
+  await page.getByTestId('mesh-summary').hover();
+  await expect(page.getByRole('tooltip')).toHaveText(/triangles · mirrored in [\d,]+ ms$/);
+  await page.mouse.move(0, 0);
   await expect(page.getByTestId('live-changes')).toBeHidden();
 
   // Each revision is mirrored in turn; under a busy CI runner that takes more than the default 5 s.

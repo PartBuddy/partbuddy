@@ -18,6 +18,8 @@ interface Props {
   item: QuestionItem;
   /** False while the assistant works or SolidCraft is not connected. */
   ready: boolean;
+  /** Why not ready, shown on the locked buttons. */
+  reason?: string | undefined;
   answer: (text: string, answer: MessageAnswer) => void;
   /** "Change": the user writes what to change in the composer. */
   change: () => void;
@@ -36,14 +38,14 @@ function Answered({ text }: { text: string }) {
  * A question or plan of the assistant (M2a) with buttons for the answer. The answer is the next
  * message; typing one works as well. PartBuddy refuses changes to the design until then.
  */
-export function QuestionCard({ item, ready, answer, change }: Props) {
+export function QuestionCard({ item, ready, reason, answer, change }: Props) {
   const { t } = useTranslation();
   const headingId = useId();
   const { question } = item;
   const open = !item.answered;
   const busy = selectedStatus(useAssistant((s) => s.state)).state === 'busy';
 
-  if (question.kind === 'ask') return <RoundCard round={question} open={open} ready={ready} answer={answer} />;
+  if (question.kind === 'ask') return <RoundCard round={question} open={open} ready={ready} reason={reason} answer={answer} />;
 
   // "Builds" only while the assistant still works; afterwards the card says it is built (audit C-02).
   const outcome = item.choice === 'go' ? (busy ? 'go' : 'built') : item.choice === 'cancel' ? 'cancel' : 'change';
@@ -64,6 +66,7 @@ export function QuestionCard({ item, ready, answer, change }: Props) {
           <Button
             variant="primary"
             isDisabled={!ready}
+            disabledReason={reason}
             onPress={() => {
               answer(t('assistant.planCard.goMessage'), { question: question.id, choice: 'go' });
             }}
@@ -71,7 +74,7 @@ export function QuestionCard({ item, ready, answer, change }: Props) {
             <IconPlayerPlay className="size-icon-sm" aria-hidden />
             {t('assistant.planCard.go')}
           </Button>
-          <Button isDisabled={!ready} onPress={change}>
+          <Button isDisabled={!ready} disabledReason={reason} onPress={change}>
             <IconPencil className="size-icon-sm" aria-hidden />
             {t('assistant.planCard.change')}
           </Button>
@@ -79,6 +82,7 @@ export function QuestionCard({ item, ready, answer, change }: Props) {
           <Button
             variant="quiet"
             isDisabled={!ready}
+            disabledReason={reason}
             onPress={() => {
               answer(t('assistant.planCard.cancelMessage'), { question: question.id, choice: 'cancel' });
             }}
@@ -118,7 +122,7 @@ function OptionText({ option }: { option: Option }) {
  * a question with multiSelect takes several, and each has a field for a different answer. One
  * button sends all answers as the next message.
  */
-function RoundCard({ round, open, ready, answer }: { round: Round; open: boolean; ready: boolean; answer: Props['answer'] }) {
+function RoundCard({ round, open, ready, reason, answer }: { round: Round; open: boolean; ready: boolean; reason: string | undefined; answer: Props['answer'] }) {
   const { t } = useTranslation();
   const baseId = useId();
   const [picks, setPicks] = useState<number[][]>(() =>
@@ -217,6 +221,7 @@ function RoundCard({ round, open, ready, answer }: { round: Round; open: boolean
           <Button
             variant="primary"
             isDisabled={!ready || !complete}
+            disabledReason={reason ?? t('assistant.question.incomplete')}
             onPress={() => {
               answer(roundMessage(round, answers), { question: round.id, choice: 'answered' });
             }}

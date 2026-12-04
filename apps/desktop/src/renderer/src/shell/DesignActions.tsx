@@ -1,18 +1,19 @@
 import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconDownload, IconExternalLink, IconFile3d, IconFileExport, IconHistory, IconPrinter, IconShare } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Separator } from 'react-aria-components';
+import { Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Separator } from 'react-aria-components';
 
 import type { ExportFormat, Slicer } from '../../../shared/contract';
 import { FINE_CHORD } from '../../../shared/exportQuality';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
+import type { CommandId } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
 import { useAssistant, selectedStatus } from '../assistant/store';
 import { ExportConfirm } from '../print/ExportConfirm';
 import { asksBeforeExport } from '../print/report';
 import { platform } from '../platform';
 import { useStudio, type ExportTarget } from '../state/store';
-import { buttonClass, IconButton } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import { VersionsDialog } from './VersionsDialog';
 import { POPOVER_OFFSET, menuClass, menuHeaderClass, menuItemTwoLineClass, menuSeparatorClass, popoverClass } from '../ui/Overlay';
 
@@ -20,9 +21,11 @@ const FORMATS: ExportFormat[] = ['3mf', 'stl', 'step'];
 const iconItemClass = `${menuItemTwoLineClass} flex-row! gap-2!`;
 const itemIcon = 'mt-hairline size-icon-sm shrink-0 text-text-muted';
 
-function ToolButton({ label, shortcut, isDisabled, onPress, children, testId }: { label: string; shortcut?: string; isDisabled: boolean; onPress: () => void; children: React.ReactNode; testId: string }) {
+type ToolButtonProps = { label: string; command?: CommandId; reason: string | null; onPress: () => void; children: React.ReactNode; testId: string };
+
+function ToolButton({ label, command, reason, onPress, children, testId }: ToolButtonProps) {
   return (
-    <IconButton label={label} {...(shortcut ? { shortcut } : {})} isDisabled={isDisabled} onPress={onPress} data-testid={testId}>
+    <IconButton label={label} command={command} isDisabled={reason !== null} disabledReason={reason ?? undefined} onPress={onPress} data-testid={testId}>
       {children}
     </IconButton>
   );
@@ -82,6 +85,12 @@ export function DesignActions() {
   // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (Cmd on macOS), except while typing in a field.
   const canUndo = idle && history.undo > 0;
   const canRedo = idle && history.redo > 0;
+  // Why an action waits (UI 2027 principle 3): no SolidCraft, the assistant at work, or nothing to do.
+  const waits = !connected ? t('reasons.notConnected') : assistantBusy ? t('reasons.assistantWorking') : null;
+  const undoReason = waits ?? (history.undo > 0 ? null : t('reasons.nothingToUndo'));
+  const redoReason = waits ?? (history.redo > 0 ? null : t('reasons.nothingToRedo'));
+  const versionsReason = !connected ? t('reasons.notConnected') : connection.engine !== 'headless' ? t('reasons.needsHeadless') : null;
+  const exportReason = waits ?? (hasBodies ? null : t('reasons.noBodies'));
   useCommand('design.undo', undo, { enabled: canUndo });
   useCommand('design.redo', redo, { enabled: canRedo });
 
@@ -162,22 +171,22 @@ export function DesignActions() {
 
   return (
     <div role="toolbar" aria-label={t('actions.toolbar')} className="flex items-center gap-1" data-testid="design-actions">
-      <ToolButton label={t('actions.undo')} shortcut="Ctrl+Z" isDisabled={!canUndo} onPress={undo} testId="undo">
+      <ToolButton label={t('actions.undo')} command="design.undo" reason={undoReason} onPress={undo} testId="undo">
         <IconArrowBackUp className="size-icon-sm" aria-hidden />
       </ToolButton>
-      <ToolButton label={t('actions.redo')} shortcut="Ctrl+Y" isDisabled={!canRedo} onPress={redo} testId="redo">
+      <ToolButton label={t('actions.redo')} command="design.redo" reason={redoReason} onPress={redo} testId="redo">
         <IconArrowForwardUp className="size-icon-sm" aria-hidden />
       </ToolButton>
-      <ToolButton label={t('versions.title')} isDisabled={connection.state !== 'connected' || connection.engine !== 'headless'} onPress={() => setVersionsOpen(true)} testId="versions-button">
+      <ToolButton label={t('versions.title')} reason={versionsReason} onPress={() => setVersionsOpen(true)} testId="versions-button">
         <IconHistory className="size-icon-sm" aria-hidden />
       </ToolButton>
       <span aria-hidden className="mx-1 h-icon w-hairline bg-border" />
       <MenuTrigger onOpenChange={loadSlicers}>
-        <AriaButton isDisabled={!idle || !hasBodies} className={buttonClass('quiet', 'sm')} data-testid="export">
+        <Button variant="quiet" size="sm" isDisabled={exportReason !== null} disabledReason={exportReason ?? undefined} data-testid="export">
           <IconDownload className="size-icon-sm" aria-hidden />
           {t('actions.export')}
           <IconChevronDown className="size-icon-sm text-text-subtle" aria-hidden />
-        </AriaButton>
+        </Button>
         <Popover placement="bottom start" offset={POPOVER_OFFSET} className={popoverClass}>
           <Menu
             aria-label={t('actions.export')}
@@ -246,7 +255,7 @@ export function DesignActions() {
         </Popover>
       </MenuTrigger>
       {connection.engine === 'headless' ? (
-        <ToolButton label={t('actions.openInSolidCraft')} isDisabled={!idle} onPress={openInSolidCraft} testId="open-in-solidcraft">
+        <ToolButton label={t('actions.openInSolidCraft')} reason={waits} onPress={openInSolidCraft} testId="open-in-solidcraft">
           <IconExternalLink className="size-icon-sm" aria-hidden />
         </ToolButton>
       ) : null}
