@@ -1429,5 +1429,697 @@
         }
       }
     ]
+  },
+  "ShellGroove": {
+    "model": "corners",
+    "body": "ShellGroove",
+    "units": "mm",
+    "source": "SolidCraft CLI, tools/fixtures/corners.script.json",
+    "faces": [
+      {
+        "index": 0,
+        "name": "F12:+z",
+        "exact": true,
+        "area": 238.3313,
+        "centroid": [
+          350,
+          20,
+          10
+        ],
+        "point": [
+          376.2323,
+          39.3823,
+          10
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 1,
+        "name": "F12:+y",
+        "exact": true,
+        "area": 537,
+        "centroid": [
+          350,
+          40,
+          5
+        ],
+        "point": [
+          375.235,
+          40,
+          8.2817
+        ],
+        "planeNormal": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "index": 2,
+        "name": "F12:-x",
+        "exact": true,
+        "area": 337,
+        "centroid": [
+          320,
+          20,
+          5
+        ],
+        "point": [
+          320,
+          35.2656,
+          8.2511
+        ],
+        "planeNormal": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 3,
+        "name": "F12:-y",
+        "exact": true,
+        "area": 537,
+        "centroid": [
+          350,
+          0,
+          5
+        ],
+        "point": [
+          324.765,
+          0,
+          8.2817
+        ],
+        "planeNormal": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "index": 4,
+        "name": "F12:+x",
+        "exact": true,
+        "area": 337,
+        "centroid": [
+          380,
+          20,
+          5
+        ],
+        "point": [
+          380,
+          4.7344,
+          8.2511
+        ],
+        "planeNormal": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 5,
+        "name": "F12:-z",
+        "exact": true,
+        "area": 2391.4825,
+        "centroid": [
+          350,
+          20,
+          0
+        ],
+        "point": [
+          364.8493,
+          24.8493,
+          0
+        ],
+        "planeNormal": [
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "index": 6,
+        "name": "F13:blend(F12:-x|F12:-y)",
+        "exact": true,
+        "area": 49.4801,
+        "centroid": [
+          321.1709,
+          1.1709,
+          5
+        ],
+        "point": [
+          320.6853,
+          1.1884,
+          6.3735
+        ],
+        "cylinder": {
+          "origin": [
+            323.15,
+            3.15,
+            0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 3.15
+        }
+      },
+      {
+        "index": 7,
+        "name": "F13:blend(F12:+x|F12:-y)",
+        "exact": true,
+        "area": 49.4801,
+        "centroid": [
+          378.8291,
+          1.1709,
+          5
+        ],
+        "point": [
+          379.3147,
+          1.1884,
+          3.6265
+        ],
+        "cylinder": {
+          "origin": [
+            376.85,
+            3.15,
+            0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 3.15
+        }
+      },
+      {
+        "index": 8,
+        "name": "F13:blend(F12:+x|F12:+y)",
+        "exact": true,
+        "area": 49.4801,
+        "centroid": [
+          378.8291,
+          38.8291,
+          5
+        ],
+        "point": [
+          378.8604,
+          39.275,
+          6.3735
+        ],
+        "cylinder": {
+          "origin": [
+            376.85,
+            36.85,
+            0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 3.15
+        }
+      },
+      {
+        "index": 9,
+        "name": "F13:blend(F12:+y|F12:-x)",
+        "exact": true,
+        "area": 49.4801,
+        "centroid": [
+          321.1709,
+          38.8291,
+          5
+        ],
+        "point": [
+          320.6853,
+          38.8116,
+          6.9598
+        ],
+        "cylinder": {
+          "origin": [
+            323.15,
+            36.85,
+            0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 3.15
+        }
+      },
+      {
+        "index": 10,
+        "name": "F14:inner(F12:-z)",
+        "exact": true,
+        "area": 1888.9862,
+        "centroid": [
+          350,
+          20,
+          2.7
+        ],
+        "point": [
+          335.1507,
+          24.8493,
+          2.7
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "index": 11,
+        "name": "F14:inner(F13:blend(F12:+y|F12:-x))",
+        "exact": true,
+        "area": 2.3326,
+        "centroid": [
+          322.8939,
+          37.1061,
+          4.35
+        ],
+        "point": [
+          322.8003,
+          37.1332,
+          5.9543
+        ],
+        "cylinder": {
+          "origin": [
+            323.15,
+            36.85,
+            2.7
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 0.45
+        }
+      },
+      {
+        "index": 12,
+        "name": "F14:inner(F12:-x)",
+        "exact": true,
+        "area": 111.21,
+        "centroid": [
+          322.7,
+          20,
+          4.35
+        ],
+        "point": [
+          322.7,
+          35.2806,
+          4.4306
+        ],
+        "planeNormal": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 13,
+        "name": "F14:inner(F12:+y)",
+        "exact": true,
+        "area": 177.21,
+        "centroid": [
+          350,
+          37.3,
+          4.35
+        ],
+        "point": [
+          324.7493,
+          37.3,
+          4.2993
+        ],
+        "planeNormal": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "index": 14,
+        "name": "F14:inner(F13:blend(F12:-x|F12:-y))",
+        "exact": true,
+        "area": 2.3326,
+        "centroid": [
+          322.8939,
+          2.8939,
+          4.35
+        ],
+        "point": [
+          322.8011,
+          2.8658,
+          5.9543
+        ],
+        "cylinder": {
+          "origin": [
+            323.15,
+            3.15,
+            2.7
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 0.45
+        }
+      },
+      {
+        "index": 15,
+        "name": "F14:inner(F12:-y)",
+        "exact": true,
+        "area": 177.21,
+        "centroid": [
+          350,
+          2.7,
+          4.35
+        ],
+        "point": [
+          375.2507,
+          2.7,
+          4.2993
+        ],
+        "planeNormal": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "index": 16,
+        "name": "F14:inner(F13:blend(F12:+x|F12:-y))",
+        "exact": true,
+        "area": 2.3326,
+        "centroid": [
+          377.1061,
+          2.8939,
+          4.35
+        ],
+        "point": [
+          377.1997,
+          2.8668,
+          5.9543
+        ],
+        "cylinder": {
+          "origin": [
+            376.85,
+            3.15,
+            2.7
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 0.45
+        }
+      },
+      {
+        "index": 17,
+        "name": "F14:inner(F12:+x)",
+        "exact": true,
+        "area": 111.21,
+        "centroid": [
+          377.3,
+          20,
+          4.35
+        ],
+        "point": [
+          377.3,
+          4.7194,
+          4.2694
+        ],
+        "planeNormal": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 18,
+        "name": "F14:inner(F13:blend(F12:+x|F12:+y))",
+        "exact": true,
+        "area": 2.3326,
+        "centroid": [
+          377.1061,
+          37.1061,
+          4.35
+        ],
+        "point": [
+          377.1989,
+          37.1342,
+          5.9543
+        ],
+        "cylinder": {
+          "origin": [
+            376.85,
+            36.85,
+            2.7
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 0.45
+        }
+      },
+      {
+        "index": 19,
+        "name": "F16:blend(F15:+x|F15:+y)",
+        "exact": true,
+        "area": 11.9381,
+        "centroid": [
+          377.9968,
+          37.9968,
+          8
+        ],
+        "point": [
+          378.3126,
+          38.0627,
+          7.8233
+        ],
+        "cylinder": {
+          "origin": [
+            376.85,
+            36.85,
+            6
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 1.9
+        }
+      },
+      {
+        "index": 20,
+        "name": "F15:+x",
+        "exact": true,
+        "area": 134.8,
+        "centroid": [
+          378.75,
+          20,
+          8
+        ],
+        "point": [
+          378.75,
+          4.1204,
+          9.0296
+        ],
+        "planeNormal": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 21,
+        "name": "F16:blend(F15:+x|F15:-y)",
+        "exact": true,
+        "area": 11.9381,
+        "centroid": [
+          377.9968,
+          2.0032,
+          8
+        ],
+        "point": [
+          378.3126,
+          1.9373,
+          9.8233
+        ],
+        "cylinder": {
+          "origin": [
+            376.85,
+            3.15,
+            6
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 1.9
+        }
+      },
+      {
+        "index": 22,
+        "name": "F15:-y",
+        "exact": true,
+        "area": 214.8,
+        "centroid": [
+          350,
+          1.25,
+          8
+        ],
+        "point": [
+          324.1314,
+          1.25,
+          9.0186
+        ],
+        "planeNormal": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "index": 23,
+        "name": "F16:blend(F15:-x|F15:-y)",
+        "exact": true,
+        "area": 11.9381,
+        "centroid": [
+          322.0032,
+          2.0032,
+          8
+        ],
+        "point": [
+          321.6874,
+          1.9373,
+          7.8233
+        ],
+        "cylinder": {
+          "origin": [
+            323.15,
+            3.15,
+            6
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 1.9
+        }
+      },
+      {
+        "index": 24,
+        "name": "F15:-x",
+        "exact": true,
+        "area": 134.8,
+        "centroid": [
+          321.25,
+          20,
+          8
+        ],
+        "point": [
+          321.25,
+          35.8796,
+          9.0296
+        ],
+        "planeNormal": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 25,
+        "name": "F16:blend(F15:+y|F15:-x)",
+        "exact": true,
+        "area": 11.9381,
+        "centroid": [
+          322.0032,
+          37.9968,
+          8
+        ],
+        "point": [
+          321.6633,
+          38.0331,
+          8.1767
+        ],
+        "cylinder": {
+          "origin": [
+            323.15,
+            36.85,
+            6
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "radius": 1.9
+        }
+      },
+      {
+        "index": 26,
+        "name": "F15:+y",
+        "exact": true,
+        "area": 214.8,
+        "centroid": [
+          350,
+          38.75,
+          8
+        ],
+        "point": [
+          375.8686,
+          38.75,
+          9.0186
+        ],
+        "planeNormal": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "index": 27,
+        "name": "F15:-z",
+        "exact": true,
+        "area": 264.165,
+        "centroid": [
+          350,
+          20,
+          6
+        ],
+        "point": [
+          376.1348,
+          1.9848,
+          6
+        ],
+        "planeNormal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ]
   }
 }

@@ -276,6 +276,9 @@ describe('shell corners rounded outside only (shellCorner)', () => {
     ['ShellAfterSmall', false],
     // No shell: a rounded block.
     ['SolidRound', false],
+    // Practice run 11: rounded before shelling (2.7 mm wall, 3.15 mm outside), and a groove inside leaves 1.25 mm all
+    // along the wall. The corner is as thin as the wall beside the groove, not thinned by the rounding.
+    ['ShellGroove', false],
   ];
 
   it.each(cases)('%s', (name, want) => {
