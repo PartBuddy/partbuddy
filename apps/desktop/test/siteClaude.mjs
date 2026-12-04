@@ -44,7 +44,7 @@ const CASE_AND_LID = [
 const HINGED_BOX = [
   {"command":"solid.box","params":{"length":60,"width":40,"height":8,"operation":"new","body_name":"Box","name":"Box"}},
   {"command":"solid.fillet","params":{"edges":[[0,0,4],[60,0,4],[0,40,4],[60,40,4]],"radius":3,"body":"Box","name":"Box corners"}},
-  {"command":"solid.box","params":{"length":56.8,"width":36.8,"height":7,"corner":[1.6,1.6,1],"operation":"cut","targets":["Box"],"name":"Hollow"}},
+  {"command":"solid.box","params":{"length":54.4,"width":34.4,"height":7,"corner":[2.8,2.8,1],"operation":"cut","targets":["Box"],"name":"Hollow"}},
   {"command":"solid.box","params":{"length":60,"width":40,"height":4,"corner":[0,44,0],"operation":"new","body_name":"Lid","name":"Lid"}},
   {"command":"solid.fillet","params":{"edges":[[0,44,2],[60,44,2],[0,84,2],[60,84,2]],"radius":3,"body":"Lid","name":"Lid corners"}},
   {"command":"solid.box","params":{"length":16,"width":1.2,"height":4,"corner":[22,82.8,4],"operation":"join","targets":["Lid"],"name":"Catch"}},
