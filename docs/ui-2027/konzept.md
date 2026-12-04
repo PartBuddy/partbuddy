@@ -264,9 +264,10 @@ Startansicht-Knopf und Projektionsumschalter; Kürzelübersicht `?` aus dem Regi
 
 **Grenze:** keine Schichtvorschau, keine Werkzeugwege, keine Stützstrukturen – nur Ansehen, Prüfen, Bedienen.
 
-## 14. Richtungsentscheidungen für die Freigabe
+## 14. Richtungsentscheidungen (Manuel, 04.12.2026)
 
-1. **Renderer:** WebGL bleibt + Nachbearbeitung (Empfehlung) · WebGPU mit WebGL2-Rückfall jetzt.
-2. **Neutralton:** warm (sand, Empfehlung) · neutral (gray) · kühl wie heute.
-3. **Schrift:** Inter 4.1 mitliefern (Empfehlung) · Segoe UI Variable behalten.
-4. **Viewport-Kontextmenü:** Rechtsklick = Menü, Rechts-Ziehen = Schwenken (Empfehlung) · Rechtsklick bleibt nur Schwenken, Menü über Taste/Auswahl-Leiste.
+1. **Renderer:** WebGL bleibt, neuer Look über Nachbearbeitung; WebGPU-Probe bei jedem three-/Chromium-Sprung neu.
+2. **Grundton:** warm `sand`; Akzent `#1f5fd1`.
+3. **Schrift:** Inter 4.x wird mitgeliefert (OFL).
+4. **Rechtsklick im Viewport:** kurzer Klick (< 4 px) öffnet das Kontextmenü, Rechts-Ziehen schwenkt.
+5. **Leistung:** nur relativ am Server gegen die Ausgangsbasis (keine absoluten Budgets); Optik beurteilt Manuel.
