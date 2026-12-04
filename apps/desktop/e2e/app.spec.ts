@@ -666,6 +666,33 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   await page.screenshot({ path: test.info().outputPath('sidebar-real-labels.png') });
 });
 
+test('a body picked in the tree moves and turns by numbers typed', async () => {
+  const { app, fake: solidcraft } = await connectedApp();
+  const { page } = app;
+  const moves: Record<string, unknown>[] = [];
+  solidcraft.answers['solid.move'] = (params) => {
+    moves.push(params);
+    return {};
+  };
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
+  await expect(page.getByTestId('move-fields')).toHaveCount(0);
+  await page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').first().click();
+  const fields = page.getByTestId('move-fields');
+  await expect(fields).toBeVisible();
+  // Nothing typed, nothing to move; the turn's axis waits for an angle.
+  await expect(fields.getByTestId('move-apply')).toBeDisabled();
+  await expect(fields.getByTestId('move-axis-z')).toBeDisabled();
+  await fields.getByTestId('move-x').getByRole('textbox').fill('5');
+  await fields.getByTestId('move-angle').getByRole('textbox').fill('90');
+  await fields.getByTestId('move-angle').getByRole('textbox').blur();
+  await expect(fields.getByTestId('move-axis-z')).toHaveAttribute('aria-checked', 'true');
+  await fields.getByTestId('move-apply').click();
+  await expect.poll(() => moves.length).toBe(1);
+  expect(moves[0]).toMatchObject({ translate: [5, 0, 0], axis: [0, 0, 1], angle: '90 deg' });
+  await page.screenshot({ path: test.info().outputPath('move-fields.png') });
+  delete solidcraft.answers['solid.move'];
+});
+
 test('the structure tree folds, selects, frames, renames and hides by mouse and keyboard', async () => {
   const { app, fake: solidcraft } = await connectedApp();
   const { page } = app;

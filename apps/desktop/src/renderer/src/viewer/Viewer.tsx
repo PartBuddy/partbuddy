@@ -46,7 +46,7 @@ import { NotePins } from '../notes/NotePins';
 import { DimensionMarks, useDimensionMarks } from './Dimensions';
 import { activeStep, type Vec3 as ExplodeVec } from './explode';
 import { Animator, ExplodeCamera, PlateBed, PlaybackCamera, PlaybackClock, usePlateLayout, usePlaySteps, useProjectViewData, useTargetPoses, type PlateLayout, type Pose } from './motion';
-import { MoveHandle } from './MoveHandle';
+import { MoveFields, MoveHandle } from './MoveHandle';
 
 import { PlateBar } from './PlateBar';
 import { AssemblyPlayer } from './AssemblyPlayer';
@@ -1245,7 +1245,12 @@ export function Viewer() {
           </div>
           <ViewCube />
           {viewportStats ? <StatsOverlay /> : null}
-          {plateOpen ? <PlateBar layout={layout} bed={bed} /> : playback ? <AssemblyPlayer steps={steps} source={source} /> : <SelectionDock bodies={model.bodies} />}
+          {plateOpen ? <PlateBar layout={layout} bed={bed} /> : playback ? <AssemblyPlayer steps={steps} source={source} /> : (
+            <>
+              <SelectionDock bodies={model.bodies} />
+              <MoveFields bodies={model.bodies} />
+            </>
+          )}
         </>
       ) : null}
       {/* One column at the top left: view tools first, then what the view reports; nothing overlaps at any width. */}

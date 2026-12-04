@@ -691,6 +691,14 @@
   "hud": {
     "cancel": "Abbrechen",
     "apply": "Übernehmen",
+    "move": {
+      "title": "{name} bewegen",
+      "hint": "Am Griff ziehen oder eintippen, wie weit, und um die Mitte drehen.",
+      "axis": "{axis} (mm)",
+      "turn": "Drehen (°)",
+      "turnAxis": "Drehen um",
+      "apply": "Bewegen"
+    },
     "group": {
       "change": "Ändern",
       "add": "Hinzufügen",
