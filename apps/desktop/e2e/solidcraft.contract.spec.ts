@@ -96,7 +96,7 @@ test('starts SolidCraft without a window when none runs, and ends it on quit (AD
    * machine (an audit, another session, a second test worker) turned the old machine-wide count red.
    */
   const startedBy = (root: number): { pid: number; image: string }[] => {
-    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId),$($_.ParentProcessId),$($_.Name)" }'], {
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId),$($_.ParentProcessId),$([int]($_.CommandLine -match \' --cli\')),$($_.Name)" }'], {
       encoding: 'utf8',
       windowsHide: true,
     });
@@ -104,8 +104,10 @@ test('starts SolidCraft without a window when none runs, and ends it on quit (AD
       .split(/\r?\n/)
       .filter(Boolean)
       .map((line) => {
-        const [pid = '', parent = '', ...name] = line.split(',');
-        return { pid: Number(pid), parent: Number(parent), image: name.join(',').toLowerCase() };
+        const [pid = '', parent = '', cli = '', ...name] = line.split(',');
+        // Since 0.54 solidcraft-cli.exe is a small launcher that runs the engine as `solidcraft.exe --cli`: no window.
+        const image = name.join(',').toLowerCase();
+        return { pid: Number(pid), parent: Number(parent), image: cli === '1' && image === 'solidcraft.exe' ? 'solidcraft.exe --cli' : image };
       });
     const tree = new Set([root]);
     // The list is in no particular order: repeat until no further descendant turns up.
