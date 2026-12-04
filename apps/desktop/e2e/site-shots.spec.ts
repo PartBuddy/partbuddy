@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -254,6 +254,9 @@ test('website pictures', async () => {
       await expect(name).toHaveText(title, { timeout: 60_000 });
       await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 60_000 });
       await expect.poll(() => existsSync(join(projects, title, 'preview.png')), { timeout: 30_000 }).toBe(true);
+      // And its light: leaving before the check is done leaves the tile without one (the hinged box in 0.3.17).
+      const light = () => { try { return (JSON.parse(readFileSync(join(projects, title, 'preview.json'), 'utf8')) as { check?: unknown }).check ?? null; } catch { return null; } };
+      await expect.poll(light, { timeout: 60_000 }).not.toBeNull();
     }
 
     // The cable clip, built by the assistant step by step.
