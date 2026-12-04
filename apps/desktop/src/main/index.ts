@@ -1068,7 +1068,9 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.designApplyAction, async (action) => {
       assistantIdle();
       const phrase =
-        action.action === 'mirror'
+        action.action === 'primitive'
+          ? describeUserAction({ kind: 'primitive', shape: action.shape })
+          : action.action === 'mirror'
           ? describeUserAction({ kind: 'mirror' })
           : action.action === 'patternLinear' || action.action === 'patternCircular'
             ? describeUserAction({ kind: 'pattern', count: action.count })

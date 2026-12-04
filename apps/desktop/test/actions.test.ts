@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, clearanceOf, commandOf, offsetHolesOf } from '../src/main/solidcraft/actions';
+import { ActionService, clearanceOf, commandOf, offsetHolesOf, primitiveLabel, primitiveSteps } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { dimensionFor, draggedValue, handleOf } from '../src/renderer/src/viewer/dimensionOf';
@@ -79,6 +79,30 @@ describe('actions at the selection (M1b-2)', () => {
     expect(designActionSchema.safeParse({ action: 'fillet', body: 'B', points: [], size: 1 }).success).toBe(false);
     expect(designActionSchema.safeParse({ action: 'hole', body: 'B', points: [[0, 0, 0], [1, 1, 1]], size: 3 }).success).toBe(false);
     expect(designActionSchema.safeParse({ action: 'delete', body: 'B', points: [[0, 0, 0]], size: 1 }).success).toBe(false);
+  });
+
+  it('adds a primitive with its named parameters, standing on the bed or on a face (plan "design it yourself", step 2)', () => {
+    // The first label no parameter is named after yet.
+    expect(primitiveLabel('box', [])).toBe('Box 1');
+    expect(primitiveLabel('box', ['box1_length', 'box2_height', 'cylinder1_diameter'])).toBe('Box 3');
+    expect(primitiveLabel('cone', ['box1_length'])).toBe('Cone 1');
+    // On the bed: parameters first, the box centred over the origin and standing on the bed whatever its height.
+    const bed = primitiveSteps({ action: 'primitive', shape: 'box', points: [[0, 0, 0]], normal: [0, 0, 1] }, 'Box 2');
+    expect(bed.slice(0, 3).map((step) => step.params)).toEqual([
+      { name: 'box2_length', expression: '20 mm', comment: '[Box 2] Length [1..500]' },
+      { name: 'box2_width', expression: '20 mm', comment: '[Box 2] Width [1..500]' },
+      { name: 'box2_height', expression: '20 mm', comment: '[Box 2] Height [1..500]' },
+    ]);
+    expect(bed[3]).toEqual({ command: 'solid.box', params: { length: 'box2_length', width: 'box2_width', height: 'box2_height', center: [0, 0, '0 mm + box2_height / 2'], operation: 'new', body_name: 'Box 2', name: 'Box 2' } });
+    // On a face square to X, joined with its body: the height goes along X (measured on 0.54.1: from 10 to 30 mm).
+    const side = primitiveSteps({ action: 'primitive', shape: 'box', body: 'Base', points: [[10, 0, 10]], normal: [1, 0, 0] }, 'Box 3');
+    expect(side.at(-1)?.params).toMatchObject({ length: 'box3_height', width: 'box3_length', height: 'box3_width', center: ['10 mm + box3_height / 2', 0, 10], operation: 'join', targets: ['Base'] });
+    // Round shapes stand on their base, along the normal; a ball's middle is half its diameter out.
+    expect(primitiveSteps({ action: 'primitive', shape: 'cylinder', body: 'Base', points: [[0, 0, 20]], normal: [0, 0, 1] }, 'Cylinder 1').at(-1)).toEqual({ command: 'solid.cylinder', params: { diameter: 'cylinder1_diameter', height: 'cylinder1_height', base: [0, 0, 20], axis: [0, 0, 1], operation: 'join', targets: ['Base'], name: 'Cylinder 1' } });
+    expect(primitiveSteps({ action: 'primitive', shape: 'sphere', points: [[60, 0, 0]], normal: [0, 0, 1] }, 'Sphere 1').at(-1)?.params).toMatchObject({ diameter: 'sphere1_diameter', center: [60, 0, '0 mm + sphere1_diameter / 2'] });
+    expect(primitiveSteps({ action: 'primitive', shape: 'cone', points: [[0, 0, 0]], normal: [0, 0, -1] }, 'Cone 1').at(-1)?.command).toBe('solid.cone');
+    // No ghost: it is built at once and taken back with undo.
+    expect(designActionSchema.safeParse({ action: 'primitive', shape: 'torus', points: [[0, 0, 0]], normal: [0, 0, 1] }).success).toBe(false);
   });
 
   it('offers only actions that fit everything selected', () => {

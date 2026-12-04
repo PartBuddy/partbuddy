@@ -21,6 +21,7 @@ export const STEP_PHRASE_KEYS = [
   'box',
   'cylinder',
   'sphere',
+  'cone',
   'fillet',
   'chamfer',
   // Fixes at the light, removed in plan step R1; kept so stored work logs still read.
@@ -184,6 +185,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
       return { key: 'cylinder', values: { diameter: diameter(params) ?? '?', height: size(params.height) ?? '?' } };
     case 'solid.sphere':
       return { key: 'sphere', values: { diameter: diameter(params) ?? '?' } };
+    case 'solid.cone':
+      return { key: 'cone', values: { diameter: diameter(params) ?? '?', height: size(params.height) ?? '?' } };
     case 'solid.fillet':
       return { key: 'fillet', values: { radius: size(params.radius) ?? '?', count: Math.max(1, count(params.edges)) } };
     case 'solid.chamfer':
@@ -343,7 +346,8 @@ export function describeUserAction(
     | { kind: 'printFace'; cleared: boolean }
     | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
     | { kind: 'mirror' }
-    | { kind: 'pattern'; count: number },
+    | { kind: 'pattern'; count: number }
+    | { kind: 'primitive'; shape: 'box' | 'cylinder' | 'sphere' | 'cone' },
 ): StepPhrase {
   const round = (value: number) => Math.round(value * 100) / 100;
   switch (action.kind) {
@@ -351,6 +355,9 @@ export function describeUserAction(
       return { key: 'mirror', values: {} };
     case 'pattern':
       return { key: 'pattern', values: { count: action.count } };
+    case 'primitive':
+      // Built at the primitives' first size (actions.ts PRIMITIVE_SIZE).
+      return action.shape === 'box' ? { key: 'box', values: { length: 20, width: 20, height: 20 } } : action.shape === 'sphere' ? { key: 'sphere', values: { diameter: 20 } } : { key: action.shape, values: { diameter: 20, height: 20 } };
     case 'jointMove':
       return { key: 'jointMove', values: { name: action.name.slice(0, 60), value: `${String(round(action.value))}${action.unit === 'deg' ? '°' : ' mm'}` } };
     case 'dimension':
@@ -428,6 +435,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     box: 'Box {length} × {width} × {height} mm',
     cylinder: 'Cylinder ⌀ {diameter} mm, {height} mm high',
     sphere: 'Sphere ⌀ {diameter} mm',
+    cone: 'Cone ⌀ {diameter} mm, {height} mm high',
     fillet: 'Fillet {radius} mm on {count, plural, one {# edge} other {# edges}}',
     chamfer: 'Chamfer {distance} mm on {count, plural, one {# edge} other {# edges}}',
     fixChamfer: 'Rounds facing the bed made chamfers ({count, plural, one {# fillet} other {# fillets}})',
@@ -502,6 +510,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     box: 'Quader {length} × {width} × {height} mm',
     cylinder: 'Zylinder ⌀ {diameter} mm, {height} mm hoch',
     sphere: 'Kugel ⌀ {diameter} mm',
+    cone: 'Kegel ⌀ {diameter} mm, {height} mm hoch',
     fillet: 'Verrundung {radius} mm an {count, plural, one {# Kante} other {# Kanten}}',
     chamfer: 'Fase {distance} mm an {count, plural, one {# Kante} other {# Kanten}}',
     fixChamfer: 'Rundungen zum Druckbett zu Fasen gemacht ({count, plural, one {# Verrundung} other {# Verrundungen}})',
