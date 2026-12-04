@@ -864,6 +864,9 @@
     "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers"
   },
   "timeline": {
+    "values": "Werte ändern",
+    "valuesOf": "Werte von {name}",
+    "noValues": "Dieser Schritt hat keine Werte, die sich hier ändern lassen.",
     "handle": "Rückroll-Balken",
     "handleHint": "Ziehen, oder Pfeiltasten und Enter, um das Teil zurückzurollen",
     "handleEnd": "am Ende, alle Schritte aktiv",
@@ -933,6 +936,7 @@
     "noneShort": "Fläche wählen, dann „Als Notiz merken“"
   },
   "dimensions": {
+    "problems": "Spätere Schritte kämen nicht mit: {list}",
     "tool": "Bemaßungen",
     "all": "Alle Bemaßungen",
     "loose": "Weitere Maße",

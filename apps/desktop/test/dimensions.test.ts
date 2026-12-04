@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { candidatesFor, DimensionService, featureIds, measured, nearFirst, type Parameter } from '../src/main/solidcraft/dimensions';
+import { candidatesFor, DimensionService, featureIds, measured, nearFirst, type Parameter, newProblems } from '../src/main/solidcraft/dimensions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 
 const dirs: string[] = [];
@@ -338,5 +338,15 @@ describe('parameter panel (UI upgrade step 6)', () => {
     expect(list[0]).toMatchObject({ favorite: true, comment: 'Plate width [30..60]', usedBy: 2, editable: true, error: null });
     expect(list[1]).toMatchObject({ expression: 'breite / 10', editable: false });
     expect(list[2]).toMatchObject({ unit: 'deg', editable: false });
+  });
+});
+
+describe('a value tried says which later steps it breaks (plan step 5)', () => {
+  it('names the steps that fail or warn only afterwards', () => {
+    const before = { timeline: [{ id: 1, name: 'Box1', error: null, warning: null }, { id: 4, name: 'Hole1', error: null, warning: null }, { id: 5, name: 'Old', error: null, warning: 'was already off' }] };
+    const after = { timeline: [{ id: 1, name: 'Box1', error: null, warning: null }, { id: 4, name: 'Hole1', error: null, warning: 'no longer on its face' }, { id: 5, name: 'Old', error: null, warning: 'was already off' }] };
+    expect(newProblems(before, after)).toEqual(['Hole1: no longer on its face']);
+    expect(newProblems(before, before)).toEqual([]);
+    expect(newProblems(undefined, { timeline: [{ id: 2, name: 'Fillet1', error: 'refused', warning: null }] })).toEqual(['Fillet1: refused']);
   });
 });

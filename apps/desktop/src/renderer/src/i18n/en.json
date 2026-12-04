@@ -864,6 +864,9 @@
     "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height"
   },
   "timeline": {
+    "values": "Change values",
+    "valuesOf": "Values of {name}",
+    "noValues": "This step has no values to change here.",
     "handle": "Rollback bar",
     "handleHint": "Drag, or use the arrow keys and Enter, to roll the design back",
     "handleEnd": "at the end, every step active",
@@ -933,6 +936,7 @@
     "noneShort": "Select a face, then “Keep as a note”"
   },
   "dimensions": {
+    "problems": "Later steps would not follow: {list}",
     "tool": "Dimensions",
     "all": "All dimensions",
     "loose": "More dimensions",
