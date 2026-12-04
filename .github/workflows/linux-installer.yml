@@ -90,9 +90,20 @@ jobs:
         env:
           PARTBUDDY_E2E_PACKAGED: '1'
           PARTBUDDY_E2E_EXECUTABLE: ${{ runner.temp }}/partbuddy-appimage/squashfs-root/AppRun
+          XDG_DATA_HOME: ${{ runner.temp }}/partbuddy-test-keyring/data
+          XDG_RUNTIME_DIR: ${{ runner.temp }}/partbuddy-test-keyring/runtime
         run: |
+          mkdir -p "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          unset GNOME_KEYRING_CONTROL
           dbus-run-session -- bash -euo pipefail -c '
-            printf "" | gnome-keyring-daemon --unlock --components=secrets
+            # Empty stdin means no password, so a fresh runner never creates its login keyring.
+            # This disposable password protects only the isolated test keyring.
+            printf "%s" "partbuddy-ci-keyring" | gnome-keyring-daemon --unlock --components=secrets
+            busctl --user --timeout=10 call org.freedesktop.secrets /org/freedesktop/secrets \
+              org.freedesktop.Secret.Service SetAlias so default /org/freedesktop/secrets/collection/login
+            test "$(busctl --user --timeout=10 get-property org.freedesktop.secrets \
+              /org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection Locked)" = "b false"
             xvfb-run --auto-servernum pnpm --filter @partbuddy/desktop exec playwright test e2e/package.spec.ts --project=app
           '
 

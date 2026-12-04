@@ -134,6 +134,8 @@ test entry. It needs an unlocked credential store and a display; headless runner
 including on pull requests that change the packaging definitions. On hosts without FUSE,
 `--appimage-extract` can be used to extract the package and `squashfs-root/AppRun` to start it.
 The smoke test checks that Chromium's sandbox stays enabled.
+CI creates an isolated GNOME login keyring with a disposable password and verifies that its
+default collection is unlocked before running the real credential write/read/delete check.
 
 AppImage updates use the existing user-approved download/install flow. The release job uploads
 the AppImage and `latest-linux.yml` together. Verify updating between two published versions on
