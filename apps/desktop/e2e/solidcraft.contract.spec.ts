@@ -3649,7 +3649,7 @@ test('a primitive stands on the picked face joined with its body, or on the bed 
   }
 });
 
-test('a ball cut out of the box takes its material, and a side face laid on the bed turns the box over', async () => {
+test('a cube put against the box joins it, a ball cut out of it takes its material, and a side face laid on the bed turns it over', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -3670,6 +3670,17 @@ test('a ball cut out of the box takes its material, and a side face laid on the 
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
+    // A 20 mm cube on the bed beside the box (x 50 to 70), its side at x = 50 put against the box's top: it turns onto it,
+    // picked spot on picked spot, and joined it makes a 20 × 20 × 30 mm column, so the steps below find the box as before.
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'primitive', shape: 'box', points: [[60, 10, 0]], normal: [0, 0, 1] }));
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    const beside = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'alignFace', body: 'Body1', tool: 'Box 1', points: [[10, 10, 10], [50, 10, 10]] }));
+    await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', beside ?? '', { timeout: 30_000 });
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'combineJoin', body: 'Body1', tool: 'Box 1', keep: false, points: [[10, 10, 10]] }));
+    // Joined face to face: one body, a plain column of six faces (a cube left beside it would not join).
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     // A 20 mm ball on the bed in the middle of the 20 × 20 × 10 mm box: a body of its own, overlapping it.
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'primitive', shape: 'sphere', points: [[10, 10, 0]], normal: [0, 0, 1] }));
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });

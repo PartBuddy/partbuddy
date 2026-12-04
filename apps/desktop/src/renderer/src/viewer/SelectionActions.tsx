@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconAlertCircle, IconArrowBarToDown } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowBarToDown, IconLayersLinked } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { CheckboxButton, CheckboxField, Input, Label, NumberField, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
@@ -34,10 +34,11 @@ const ICONS: Record<ActionKind, ReactNode> = {
   combineJoin: <CadIcon name="union" className="size-icon-sm" />,
   combineCut: <CadIcon name="subtract" className="size-icon-sm" />,
   combineIntersect: <CadIcon name="intersect" className="size-icon-sm" />,
+  alignFace: <IconLayersLinked className="size-icon-sm" aria-hidden />,
 };
 
 /** Actions without a size: chosen, they are previewed at once and wait for Apply. */
-const SIZELESS: readonly ActionKind[] = ['mirror', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect'];
+const SIZELESS: readonly ActionKind[] = ['mirror', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect', 'alignFace'];
 /** Actions that use a second body as a tool: it goes, unless kept. */
 const TOOLED: readonly ActionKind[] = ['combineJoin', 'combineCut', 'combineIntersect'];
 /** Actions that make copies: a count goes with them, the body counted. */
@@ -84,6 +85,8 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
     case 'combineCut':
     case 'combineIntersect':
       return { action: kind, body, tool, keep, points };
+    case 'alignFace':
+      return { action: 'alignFace', body, tool, points: [first, points[1] ?? first] };
     default:
       return { action: kind, body, points, size };
   }
