@@ -49,6 +49,10 @@ describe('actions at the selection (M1b-2)', () => {
     // Round the hub's axis by the round face's point (0.54.1: four arms round their hole, one body, the hole kept).
     expect(commandOf({ action: 'patternCircular', body: 'B', points: [[5, 0, 22]], count: 4 })).toEqual({ command: 'solid.pattern.circular', params: { bodies: ['B'], axis: { face: [5, 0, 22] }, count: 4, join: true } });
     expect(designActionSchema.safeParse({ action: 'patternCircular', body: 'B', points: [[0, 0, 0]], count: 1 }).success).toBe(false);
+    // The picked face onto the bed (0.54.1: a bar tilted 30° lay flat, z 0 to 5).
+    expect(commandOf({ action: 'layFlat', body: 'B', points: [[12.99, 5, 2.5]] })).toEqual({ command: 'solid.align', params: { bodies: ['B'], from_face: [12.99, 5, 2.5], to_plane: 'XY' } });
+    expect(commandOf({ action: 'combineCut', body: 'B', tool: 'T', keep: true, points: [[0, 0, 0], [1, 1, 1]] })).toEqual({ command: 'solid.combine', params: { target: 'B', tools: ['T'], operation: 'cut', keep_tools: true } });
+    expect(commandOf({ action: 'combineIntersect', body: 'B', tool: 'T', keep: false, points: [[0, 0, 0]] }).params).toMatchObject({ operation: 'intersect', keep_tools: false });
     expect(commandOf({ action: 'chamfer', body: 'B', points: [[1, 2, 3]], size: 0.5 })).toEqual({ command: 'solid.chamfer', params: { edges: [[1, 2, 3]], distance: '0.5 mm', body: 'B' } });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })).toEqual({
       command: 'solid.extrude',
@@ -112,14 +116,19 @@ describe('actions at the selection (M1b-2)', () => {
     const edge = (body = 0): Pick => ({ kind: 'edge', body, edge: 0, point: [0, 0, 0] });
     const faceAt = (index: number): Pick => ({ kind: 'face', body: 0, face: index, point: [0, 0, 0], normal: [0, 0, 1] });
     expect(actionsFor(bodies, [edge(), edge()])).toEqual(['fillet', 'chamfer']);
-    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear']);
+    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear', 'layFlat']);
+    // A body a joint moves is not laid down: the joint's slider moves it.
+    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear']);
+    // One pick on each of two bodies: the second combined with the first.
+    expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
     expect(actionsFor(bodies, [faceAt(1)])).toEqual(['shell']);
     // A round face: its axis carries copies round it, alone; with another face it is only a shell's opening.
     expect(actionsFor(bodies, [faceAt(2)])).toEqual(['shell', 'patternCircular']);
     expect(actionsFor(bodies, [faceAt(2), faceAt(0)])).toEqual(['shell']);
     expect(actionsFor(bodies, [faceAt(0), faceAt(1)])).toEqual(['shell']);
     expect(actionsFor(bodies, [edge(), faceAt(0)])).toEqual([]);
-    expect(actionsFor(bodies, [edge(0), edge(1)])).toEqual([]);
+    expect(actionsFor(bodies, [edge(0), edge(1)])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
+    expect(actionsFor(bodies, [edge(0), edge(1), edge(0)])).toEqual([]);
     expect(actionsFor(bodies, [{ kind: 'vertex', body: 0, vertex: 0, point: [0, 0, 0] }])).toEqual([]);
   });
 });

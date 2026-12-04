@@ -3649,6 +3649,46 @@ test('a primitive stands on the picked face joined with its body, or on the bed 
   }
 });
 
+test('a ball cut out of the box takes its material, and a side face laid on the bed turns the box over', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-combine-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7923',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Bridge = { partbuddy: { design: { applyAction(action: unknown): Promise<void> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // A 20 mm ball on the bed in the middle of the 20 × 20 × 10 mm box: a body of its own, overlapping it.
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'primitive', shape: 'sphere', points: [[10, 10, 0]], normal: [0, 0, 1] }));
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    // Cut out of the box, not kept: one body again, with a round hollow.
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'combineCut', body: 'Body1', tool: 'Sphere 1', keep: false, points: [[10, 10, 10]] }));
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
+    await expect(page.getByTestId('mesh-summary')).not.toContainText('· 6 faces');
+    // Its side at x = 0 onto the bed: the box turns over and still is one body.
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'layFlat', body: 'Body1', points: [[0, 15, 5]] }));
+    await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision ?? '', { timeout: 30_000 });
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a hinge the assistant joined moves with its slider and goes back to as designed (ADR 0027)', async () => {
   test.setTimeout(240_000);
   const { mkdtempSync, rmSync } = await import('node:fs');

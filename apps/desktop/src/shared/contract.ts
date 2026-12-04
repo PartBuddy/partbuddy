@@ -857,6 +857,12 @@ export const designActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('patternCircular'), body: bodyName, points: z.array(point3).length(1), count: z.number().int().min(2).max(50) }).strict(),
   // A primitive standing on the bed (`points` the origin, `normal` up), or on the picked flat face (its point and outward
   // normal) and joined with `body`, that face's body. Its name and its parameters' ("Box 2") come from the main process.
+  // The body turned and moved so the picked flat face lies on the bed (SolidCraft's align, face onto XY).
+  z.object({ action: z.literal('layFlat'), body: bodyName, points: z.array(point3).length(1) }).strict(),
+  // Two bodies picked: the second (`tool`) joined into, cut from or intersected with the first, kept only when asked.
+  z.object({ action: z.literal('combineJoin'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
+  z.object({ action: z.literal('combineCut'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
+  z.object({ action: z.literal('combineIntersect'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
   z.object({ action: z.literal('primitive'), shape: z.enum(['box', 'cylinder', 'sphere', 'cone']), body: bodyName.optional(), points: z.array(point3).length(1), normal: point3 }).strict(),
 ]);
 /** The standard part families PartBuddy offers (B7), metric, from SolidCraft's library, in the order of the menu; the countersunk screw since audit S-30. */

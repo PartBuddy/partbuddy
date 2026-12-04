@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconAlertCircle } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowBarToDown } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Input, Label, NumberField, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { CheckboxButton, CheckboxField, Input, Label, NumberField, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { DesignAction, MeasureItem, MeasureResult } from '../../../shared/contract';
 import { platform } from '../platform';
@@ -16,7 +16,7 @@ import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './mea
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
 import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
-import { chipToggleClass } from '../ui/Choice';
+import { CheckMark, choiceInlineClass, chipToggleClass } from '../ui/Choice';
 import { Tip } from '../ui/Tooltip';
 
 const PREVIEW_DELAY_MS = 250;
@@ -30,10 +30,16 @@ const ICONS: Record<ActionKind, ReactNode> = {
   mirror: <CadIcon name="mirror" className="size-icon-sm" />,
   patternLinear: <CadIcon name="patternLinear" className="size-icon-sm" />,
   patternCircular: <CadIcon name="patternCircular" className="size-icon-sm" />,
+  layFlat: <IconArrowBarToDown className="size-icon-sm" aria-hidden />,
+  combineJoin: <CadIcon name="union" className="size-icon-sm" />,
+  combineCut: <CadIcon name="subtract" className="size-icon-sm" />,
+  combineIntersect: <CadIcon name="intersect" className="size-icon-sm" />,
 };
 
 /** Actions without a size: chosen, they are previewed at once and wait for Apply. */
-const SIZELESS: readonly ActionKind[] = ['mirror', 'patternCircular'];
+const SIZELESS: readonly ActionKind[] = ['mirror', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect'];
+/** Actions that use a second body as a tool: it goes, unless kept. */
+const TOOLED: readonly ActionKind[] = ['combineJoin', 'combineCut', 'combineIntersect'];
 /** Actions that make copies: a count goes with them, the body counted. */
 const COUNTED: readonly ActionKind[] = ['patternLinear', 'patternCircular'];
 /** The gap between copies in a row at first (mm, own choice): they print apart. */
@@ -57,7 +63,7 @@ function extentAlong(body: BodyModel | undefined, direction: readonly number[]):
   return high > low ? high - low : 0;
 }
 
-function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null): DesignAction {
+function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false): DesignAction {
   const points = picks.map((pick) => pick.point);
   const [first] = points as [[number, number, number]];
   switch (kind) {
@@ -72,6 +78,12 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
       return { action: 'patternLinear', body, points: [first], direction: direction ?? [0, 0, 1], size, count };
     case 'patternCircular':
       return { action: 'patternCircular', body, points: [first], count };
+    case 'layFlat':
+      return { action: 'layFlat', body, points: [first] };
+    case 'combineJoin':
+    case 'combineCut':
+    case 'combineIntersect':
+      return { action: kind, body, tool, keep, points };
     default:
       return { action: kind, body, points, size };
   }
@@ -84,7 +96,12 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
 export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void }) {
   const { t, i18n } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
-  const kinds = actionsFor(bodies, picks);
+  // Bodies a joint moves keep their place: the joint's slider moves them (G1).
+  const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
+  const jointed = new Set((joints ?? []).flatMap((joint) => joint.bodies ?? []));
+  const kinds = actionsFor(bodies, picks, jointed);
+  const tool = picks.length === 2 ? (bodies[picks[1]?.body ?? -1]?.name ?? '') : '';
+  const [keep, setKeep] = useState(false);
   const [open, setOpen] = useState<ActionKind | null>(null);
   const [text, setText] = useState('');
   const [count, setCount] = useState(3);
@@ -124,7 +141,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     const typed = text;
     const timer = setTimeout(() => {
       platform()
-        .design.previewAction(actionOf(open, body, picks, built, at, count, direction))
+        .design.previewAction(actionOf(open, body, picks, built, at, count, direction, tool, keep))
         .then((result) => {
           if (latest.current !== id) return;
           setState(result.ok ? { text: typed, ok: true } : { text: typed, ok: false, error: result.error });
@@ -139,7 +156,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     };
     // at is derived from centre; its array is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join(), count]);
+  }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join(), count, keep]);
 
   useOneEditor('action', open !== null, () => {
     setOpen(null);
@@ -163,7 +180,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
 
   const apply = () => {
     if (!open || !valid || busy || refused || !current?.ok) return;
-    const action = actionOf(open, body, picks, built, at, count, direction);
+    const action = actionOf(open, body, picks, built, at, count, direction, tool, keep);
     choose(null);
     void platform()
       .design.applyAction(action)
@@ -185,7 +202,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
         className="flex flex-wrap gap-1"
       >
         {kinds.map((kind) => (
-          <Tip key={kind} label={t(`hud.actionHint.${kind}`)}>
+          <Tip key={kind} label={t(`hud.actionHint.${kind}`, { tool, body })}>
             <ToggleButton id={kind} className={chipToggleClass} data-testid={`action-${kind}`}>
               {ICONS[kind]}
               {t(`hud.action.${kind}`)}
@@ -202,7 +219,15 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
       ) : null}
       {open && sizeless ? (
         <div className="flex flex-col gap-1" data-testid="action-field">
-          <p className="text-xs text-text-muted">{t(`hud.actionHint.${open}`)}</p>
+          <p className="text-xs text-text-muted">{t(`hud.actionHint.${open}`, { tool, body })}</p>
+          {TOOLED.includes(open) ? (
+            <CheckboxField isSelected={keep} onChange={setKeep} isDisabled={busy} data-testid="action-keep">
+              <CheckboxButton className={choiceInlineClass}>
+                <CheckMark />
+                {t('hud.keepTool', { tool })}
+              </CheckboxButton>
+            </CheckboxField>
+          ) : null}
           <ProbeStatus state={!current ? 'probing' : current.ok ? 'ready' : 'refused'} error={current?.error} testId="action-status" />
           <div className="flex gap-2">
             <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} onPress={apply} className="flex-1" data-testid="action-apply">

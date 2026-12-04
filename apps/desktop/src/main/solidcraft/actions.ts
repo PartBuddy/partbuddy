@@ -75,6 +75,8 @@ export function primitiveLabel(shape: Extract<DesignAction, { action: 'primitive
  * body and cut 25 mm deep through the first box into the second, so an extrusion is `solid.extrude` from the face of the
  * body (`face_body`) into it alone (`targets`), which on a free face takes and adds what press-pull did (7200 / 8800 mm³).
  */
+const COMBINE = { combineJoin: 'join', combineCut: 'cut', combineIntersect: 'intersect' } as const;
+
 export function commandOf(action: Exclude<DesignAction, { action: 'primitive' }>): Step {
   const body = action.body;
   switch (action.action) {
@@ -101,6 +103,13 @@ export function commandOf(action: Exclude<DesignAction, { action: 'primitive' }>
     // Copies that touch or overlap the body are joined to it; the others stay bodies of their own (SolidCraft's `join`).
     case 'patternLinear':
       return { command: 'solid.pattern.rectangular', params: { bodies: [body], dir1: action.direction, count1: action.count, spacing1: mm(action.size), join: true } };
+    case 'layFlat':
+      // Measured on 0.54.1: a bar tilted 30° lay with that face on the bed, z 0 to 5.
+      return { command: 'solid.align', params: { bodies: [body], from_face: action.points[0], to_plane: 'XY' } };
+    case 'combineJoin':
+    case 'combineCut':
+    case 'combineIntersect':
+      return { command: 'solid.combine', params: { target: body, tools: [action.tool], operation: COMBINE[action.action], keep_tools: action.keep } };
     case 'patternCircular':
       return { command: 'solid.pattern.circular', params: { bodies: [body], axis: { face: action.points[0] }, count: action.count, join: true } };
   }

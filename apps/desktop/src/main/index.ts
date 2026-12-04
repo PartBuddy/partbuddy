@@ -38,7 +38,7 @@ import { DEFAULT_MATERIAL, DEFAULT_OVERHANG, type ToolPrinter } from '../shared/
 import { withStandardTool } from './agents/standardTool';
 import { withResizeCheck } from './agents/resizeCheck';
 import { withMechanismTool } from './agents/mechanismTool';
-import { blockPhrase, describeUserAction } from '../shared/stepPhrases';
+import { blockPhrase, describeCommands, describeUserAction } from '../shared/stepPhrases';
 import { ChatGptAccount } from './chatgpt/account';
 import { ChatGptAgent } from './chatgpt/chatgptAgent';
 import { LocalAgent } from './local/localAgent';
@@ -48,6 +48,7 @@ import { SecretStore } from './credentials/secretStore';
 import { loadNoteKey } from './notes/noteRecord';
 import { NotesService } from './notes/notesService';
 import { Bridge, trustedSender } from './bridge';
+import { commandOf } from './solidcraft/actions';
 import { findExecutable, programInBundle, systemEnvironment } from './solidcraft/discovery';
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
@@ -1070,6 +1071,8 @@ if (!app.requestSingleInstanceLock()) {
       const phrase =
         action.action === 'primitive'
           ? describeUserAction({ kind: 'primitive', shape: action.shape })
+          : action.action === 'layFlat' || action.action === 'combineJoin' || action.action === 'combineCut' || action.action === 'combineIntersect'
+          ? (describeCommands([commandOf(action)])[0] ?? describeUserAction({ kind: 'mirror' }))
           : action.action === 'mirror'
           ? describeUserAction({ kind: 'mirror' })
           : action.action === 'patternLinear' || action.action === 'patternCircular'
