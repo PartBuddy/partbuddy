@@ -1,6 +1,6 @@
 import { DESIGN_RULES, PRINT_HINTS } from '../../../shared/contract';
 import type { SettingsSection } from '../state/store';
-import { SHORTCUTS } from './shortcuts';
+import { COMMANDS, keyLabel, type Command } from '../commands/registry';
 
 /**
  * Every option of the settings with its section, group and the translation keys of its name and
@@ -43,7 +43,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: 'log', section: 'about', group: 'help', label: 'settings.about.revealLog', hint: 'settings.about.revealLogHint' },
   { id: 'resetAll', section: 'about', group: 'help', label: 'settings.reset.allTitle', hint: 'settings.reset.allHint' },
   { id: 'licence', section: 'about', group: 'app', label: 'settings.about.licenceTitle', hint: 'settings.about.licence' },
-  ...SHORTCUTS.map(({ id, group, label }) => ({ id: `key.${id}`, section: 'shortcuts' as const, group: `keys.${group}`, label })),
+  ...COMMANDS.filter((entry) => !entry.overviewAs).map(({ id, group, label, keywords }) => ({ id: `key.${id}`, section: 'shortcuts' as const, group: `keys.${group}`, label, keywords })),
 ];
 
 export function settingById(id: string): SettingEntry | undefined {
@@ -70,4 +70,19 @@ export function searchSettings(query: string, text: (key: string) => string): Se
     scored.push({ entry, score: words.filter((word) => label.includes(word)).length });
   }
   return scored.sort((a, b) => b.score - a.score).map(({ entry }) => entry);
+}
+
+/**
+ * The rows of the shortcut overview a filter keeps (UI 2027, A2): a single character finds the keys with it ("F" finds F
+ * and Shift+F, not every name with an f), longer words find by name, search words and key names ("strg z").
+ */
+export function filterShortcuts(query: string, text: (key: string, options?: { defaultValue: string }) => string): Command[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const rows: Command[] = COMMANDS.filter((entry) => !entry.overviewAs);
+  if (words.length === 0) return rows;
+  return rows.filter((entry) => {
+    const keys = entry.keys.flat().map((key) => fold(keyLabel(key, text)));
+    const all = `${fold(text(entry.label))} ${fold(text(entry.keywords))} ${keys.join(' ')}`;
+    return words.every((word) => (word.length === 1 ? keys.includes(word) : all.includes(word)));
+  });
 }

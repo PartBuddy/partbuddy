@@ -57,8 +57,9 @@ import { inputClass } from '../ui/Field';
 import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { EnginePanel } from './EnginePanel';
-import { searchSettings, settingById, type SettingEntry } from './settingsIndex';
-import { SHORTCUTS, type Shortcut } from './shortcuts';
+import { filterShortcuts, searchSettings, settingById, type SettingEntry } from './settingsIndex';
+import { COMMAND_GROUPS, keyLabel } from '../commands/registry';
+import { useCommand } from '../commands/useCommand';
 import { adapterName, isSoftware, type GraphicsInfo } from '../viewer/graphicsInfo';
 
 const SECTIONS: {
@@ -613,28 +614,51 @@ function CheckUpdatesToggle() {
 }
 
 /** One way to press a shortcut: its keys as caps, in the interface font with even digits. */
-function KeyCombo({ keys }: { keys: string[] }) {
+function KeyCombo({ keys }: { keys: readonly string[] }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-1">
-      {keys.map((key) => (
-        <kbd key={key} className="inline-flex h-control-sm min-w-control-sm items-center justify-center rounded-sm border border-border-strong bg-surface-sunken px-1 font-sans text-sm text-text tabular-nums shadow-1">
-          {t(`settings.keys.token.${key}`, { defaultValue: key })}
-        </kbd>
+      {keys.map((key, index) => (
+        <span key={key} className="inline-flex items-center gap-1">
+          {index > 0 ? <span aria-hidden>+</span> : null}
+          <kbd className="inline-flex h-control-sm min-w-control-sm items-center justify-center rounded-sm border border-border-strong bg-surface-sunken px-1 font-sans text-sm text-text tabular-nums shadow-1">
+            {keyLabel(key, (name, options) => t(name, options))}
+          </kbd>
+        </span>
       ))}
     </span>
   );
 }
 
-/** The overview of the shortcuts (2026-11-07), read-only, grouped like the app. */
+/**
+ * The overview of the shortcuts (2026-11-07), read-only, grouped by where they are used, the most used first, all
+ * from the command register (A2); the field above filters by name, search words and key.
+ */
 function ShortcutsSection() {
   const { t } = useTranslation();
-  const groups: Shortcut['group'][] = ['app', 'design', 'view', 'sketch'];
+  const [filter, setFilter] = useState('');
+  const rows = useMemo(() => filterShortcuts(filter, (name, options) => (options ? t(name, options) : t(name))), [filter, t]);
   return (
     <>
-      {groups.map((group) => (
+      <SearchField aria-label={t('settings.keys.filter')} value={filter} onChange={setFilter} className="group relative flex w-search items-center">
+        <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle" aria-hidden />
+        <Input
+          placeholder={t('settings.keys.filterPlaceholder')}
+          className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
+          data-testid="shortcuts-filter"
+        />
+        <AriaButton aria-label={t('settings.search.clear')} className={`absolute right-1 group-empty:hidden ${iconButtonClass('sm')}`}>
+          <IconX className="size-icon-sm" aria-hidden />
+        </AriaButton>
+      </SearchField>
+      {rows.length === 0 ? (
+        <p className="px-1 text-md text-text-muted" role="status" data-testid="shortcuts-empty">
+          {t('settings.keys.noMatch')}
+        </p>
+      ) : null}
+      {COMMAND_GROUPS.filter((group) => rows.some((row) => row.group === group)).map((group) => (
         <Group key={group} id={`keys.${group}`}>
-          {SHORTCUTS.filter((shortcut) => shortcut.group === group).map((shortcut) => (
+          {rows.filter((shortcut) => shortcut.group === group).map((shortcut) => (
             <Setting key={shortcut.id} id={`key.${shortcut.id}`}>
               <span className="flex items-center gap-2 text-sm text-text-muted" data-testid={`shortcut-${shortcut.id}`}>
                 {shortcut.keys.map((combo, index) => (
@@ -847,24 +871,13 @@ export function SettingsDialog() {
     setSection(null);
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      // "?" outside a text field lists the shortcuts (usability U-20), as in Gmail, GitHub and Linear.
-      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
-      if (event.key === '?' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && useStudio.getState().settingsSection === null) {
-        event.preventDefault();
-        setSection('shortcuts');
-        return;
-      }
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key !== ',') return;
-      event.preventDefault();
-      if (useStudio.getState().settingsSection === null) setSection('general');
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [setSection]);
+  // "?" outside a text field lists the shortcuts (usability U-20), as in Gmail, GitHub and Linear.
+  useCommand('app.shortcuts', () => {
+    setSection('shortcuts');
+  });
+  useCommand('app.settings', () => {
+    if (useStudio.getState().settingsSection === null) setSection('general');
+  });
 
   useEffect(() => {
     if (option === 'printers') setProfilesTab('printer');

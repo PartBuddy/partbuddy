@@ -1,0 +1,235 @@
+/**
+ * Every command of PartBuddy that has a key or a mouse gesture (UI 2027, A2): the one list the key handler,
+ * the shortcut overview in the settings and later the command search (A8) read. Name and search words are
+ * translation keys, `commands.<id>.label` and `commands.<id>.keywords`.
+ *
+ * `keys` are alternatives; each is a list of tokens, modifiers first: `ctrl` (also Cmd), `shift`, `alt`, then
+ * one key: a lower-case letter, a digit (by physical key, so it works on every layout), a sign such as `,`
+ * or `?` (as the layout types it), a named key (`NAMED_KEYS`), or a mouse token (`click`, `doubleClick`, `drag`, `rightDrag`, `wheel`).
+ *
+ * `scope` says where a key applies; the handler (`commands/keys.ts`) tries the scopes the focus is in first,
+ * then `home`, `note` and `viewport` (only while no dialog, menu or popover is open), then `global` (under an
+ * open overlay only with Ctrl or Alt).
+ *
+ * `via`: absent, the command runs through `useCommand` in the component that owns it; `local`, an
+ * `onKeyDown` of the field or control it acts on handles it (arrows in the tree, Enter in a field), and
+ * `mouse`, it is a gesture. Both are rows of the overview only.
+ *
+ * `fields`: in a text field keys without Ctrl or Alt stay with the field. `never` leaves even Ctrl keys to it
+ * (its own undo); `always` runs a plain key the field let through (Esc in an empty search closes the start page).
+ */
+export type CommandScope =
+  | 'global'
+  | 'viewport'
+  | 'home'
+  | 'note'
+  | 'sketch'
+  | 'tree'
+  | 'composer'
+  | 'field'
+  | 'dialog'
+  | 'search'
+  | 'timeline'
+  | 'resizer'
+  | 'panel';
+
+export type CommandGroup = 'app' | 'design' | 'view' | 'selection' | 'structure' | 'chat' | 'sketch' | 'home' | 'settings' | 'forms';
+
+export interface Command<I extends string = string> {
+  id: I;
+  group: CommandGroup;
+  scope: CommandScope;
+  label: string;
+  keywords: string;
+  keys: readonly (readonly string[])[];
+  via?: 'local' | 'mouse';
+  fields?: 'never' | 'always';
+  /** Shown in the overview as part of that command's row (the Esc keys that close what is open). */
+  overviewAs?: string;
+}
+
+function command<const I extends string>(
+  id: I,
+  group: CommandGroup,
+  scope: CommandScope,
+  keys: readonly (readonly string[])[],
+  extra: Pick<Command, 'via' | 'fields' | 'overviewAs'> = {},
+): Command<I> {
+  return { id, group, scope, label: `commands.${id}.label`, keywords: `commands.${id}.keywords`, keys, ...extra };
+}
+
+const local = { via: 'local' } as const;
+const mouse = { via: 'mouse' } as const;
+/** Esc that closes what is open: one row in the overview. */
+const closes = { overviewAs: 'app.closeOverlay' } as const;
+
+export const COMMANDS = [
+  // App
+  command('app.newProject', 'app', 'global', [['ctrl', 'n']]),
+  command('app.openProject', 'app', 'global', [['ctrl', 'o']]),
+  command('app.settings', 'app', 'global', [['ctrl', ',']]),
+  command('app.closeOverlay', 'app', 'dialog', [['esc']], local),
+  command('app.shortcuts', 'app', 'global', [['?']]),
+  // Design
+  command('design.undo', 'design', 'global', [['ctrl', 'z']], { fields: 'never' }),
+  command('design.redo', 'design', 'global', [['ctrl', 'y'], ['ctrl', 'shift', 'z']], { fields: 'never' }),
+  command('timeline.step', 'design', 'timeline', [['left'], ['right']], local),
+  command('timeline.ends', 'design', 'timeline', [['home'], ['end']], local),
+  command('timeline.apply', 'design', 'timeline', [['enter']], local),
+  command('timeline.cancel', 'design', 'timeline', [['esc']], local),
+  // View
+  command('view.fit', 'view', 'viewport', [['f']]),
+  command('view.selection', 'view', 'viewport', [['shift', 'f']]),
+  command('view.front', 'view', 'viewport', [['1']]),
+  command('view.right', 'view', 'viewport', [['3']]),
+  command('view.top', 'view', 'viewport', [['7']]),
+  command('view.iso', 'view', 'viewport', [['0']]),
+  command('view.back', 'view', 'viewport', [['ctrl', '1']]),
+  command('view.left', 'view', 'viewport', [['ctrl', '3']]),
+  command('view.bottom', 'view', 'viewport', [['ctrl', '7']]),
+  command('view.projection', 'view', 'viewport', [['5']]),
+  command('view.dimensions', 'view', 'viewport', [['m']]),
+  command('view.display.shadedEdges', 'view', 'viewport', [['shift', '1']]),
+  command('view.display.shaded', 'view', 'viewport', [['shift', '2']]),
+  command('view.display.hiddenEdges', 'view', 'viewport', [['shift', '3']]),
+  command('view.display.xray', 'view', 'viewport', [['shift', '4']]),
+  command('view.display.wireframe', 'view', 'viewport', [['shift', '5']]),
+  command('view.rotate', 'view', 'viewport', [['drag']], mouse),
+  command('view.pan', 'view', 'viewport', [['rightDrag']], mouse),
+  command('view.zoom', 'view', 'viewport', [['wheel']], mouse),
+  command('note.close', 'view', 'note', [['esc']], closes),
+  // Selection
+  command('selection.clear', 'selection', 'viewport', [['esc']]),
+  command('selection.toggle', 'selection', 'viewport', [['ctrl', 'click'], ['shift', 'click']], mouse),
+  command('selection.exact', 'selection', 'viewport', [['alt', 'click']], mouse),
+  command('move.fine', 'selection', 'viewport', [['alt', 'drag']], mouse),
+  // Structure
+  command('tree.move', 'structure', 'tree', [['up'], ['down']], local),
+  command('tree.ends', 'structure', 'tree', [['home'], ['end']], local),
+  command('tree.expand', 'structure', 'tree', [['right'], ['left']], local),
+  command('tree.select', 'structure', 'tree', [['enter']], local),
+  command('tree.toggle', 'structure', 'tree', [['space']], local),
+  command('tree.rename', 'structure', 'tree', [['f2']], local),
+  command('tree.menu', 'structure', 'tree', [['menu'], ['shift', 'f10']], local),
+  command('tree.frame', 'structure', 'tree', [['doubleClick']], mouse),
+  // Chat
+  command('composer.send', 'chat', 'composer', [['enter']], local),
+  command('composer.newline', 'chat', 'composer', [['shift', 'enter']], local),
+  command('composer.stop', 'chat', 'composer', [['esc']], local),
+  command('composer.paste', 'chat', 'composer', [['ctrl', 'v']], local),
+  command('layout.chatWidth', 'chat', 'resizer', [['left'], ['right']], local),
+  command('layout.chatWidthFast', 'chat', 'resizer', [['shift', 'left'], ['shift', 'right']], local),
+  command('layout.chatWidthEnds', 'chat', 'resizer', [['home'], ['end']], local),
+  command('layout.chatWidthReset', 'chat', 'resizer', [['enter'], ['doubleClick']], local),
+  // Sketch
+  command('sketch.select', 'sketch', 'sketch', [['v']]),
+  command('sketch.pen', 'sketch', 'sketch', [['p']]),
+  command('sketch.line', 'sketch', 'sketch', [['l']]),
+  command('sketch.rect', 'sketch', 'sketch', [['r']]),
+  command('sketch.circle', 'sketch', 'sketch', [['c']]),
+  command('sketch.arc', 'sketch', 'sketch', [['a']]),
+  command('sketch.dimension', 'sketch', 'sketch', [['m']]),
+  command('sketch.text', 'sketch', 'sketch', [['t']]),
+  command('sketch.eraser', 'sketch', 'sketch', [['e']]),
+  command('sketch.delete', 'sketch', 'sketch', [['del'], ['backspace']]),
+  command('sketch.undo', 'sketch', 'sketch', [['ctrl', 'z']], { fields: 'never' }),
+  command('sketch.redo', 'sketch', 'sketch', [['ctrl', 'y'], ['ctrl', 'shift', 'z']], { fields: 'never' }),
+  command('sketch.cancel', 'sketch', 'sketch', [['esc']], local),
+  command('sketch.editValue', 'sketch', 'sketch', [['doubleClick']], mouse),
+  // Start page
+  command('home.close', 'home', 'home', [['esc']], { fields: 'always', ...closes }),
+  // Settings
+  command('settings.searchResults', 'settings', 'search', [['down']], local),
+  command('settings.searchOpen', 'settings', 'search', [['enter']], local),
+  command('settings.searchClear', 'settings', 'search', [['esc']], { ...local, ...closes }),
+  // Forms and docks
+  command('field.commit', 'forms', 'field', [['enter']], local),
+  command('field.revert', 'forms', 'field', [['esc']], local),
+  command('field.step', 'forms', 'field', [['up'], ['down']], local),
+  command('field.stepLarge', 'forms', 'field', [['shift', 'up'], ['shift', 'down']], local),
+  command('field.stepFine', 'forms', 'field', [['alt', 'up'], ['alt', 'down']], local),
+  command('field.keepNote', 'forms', 'field', [['ctrl', 'enter']], local),
+  command('panel.back', 'forms', 'panel', [['esc']], { ...local, ...closes }),
+];
+
+export type CommandId = (typeof COMMANDS)[number]['id'];
+
+/** The groups of the overview, the most used first. */
+export const COMMAND_GROUPS: readonly CommandGroup[] = ['app', 'design', 'view', 'selection', 'structure', 'chat', 'sketch', 'home', 'settings', 'forms'];
+
+/** Named keys and the `KeyboardEvent.key` they stand for. */
+export const NAMED_KEYS: Readonly<Record<string, string>> = {
+  esc: 'Escape',
+  del: 'Delete',
+  backspace: 'Backspace',
+  enter: 'Enter',
+  space: ' ',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  home: 'Home',
+  end: 'End',
+  menu: 'ContextMenu',
+  f2: 'F2',
+  f10: 'F10',
+};
+
+/** The parts of a key event a combination is matched on. */
+export interface KeyPress {
+  key: string;
+  code: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}
+
+function hasModifier(combo: readonly string[]): boolean {
+  return combo.includes('ctrl') || combo.includes('alt');
+}
+
+/** Whether a key press is this combination: exactly its modifiers (Cmd counts as Ctrl), then its key. */
+export function matches(combo: readonly string[], press: KeyPress): boolean {
+  const key = combo.at(-1) ?? '';
+  if ((press.ctrlKey || press.metaKey) !== combo.includes('ctrl') || press.altKey !== combo.includes('alt')) return false;
+  const shift = press.shiftKey === combo.includes('shift');
+  if (/^\d$/.test(key)) return shift && (press.code === `Digit${key}` || press.code === `Numpad${key}`);
+  if (/^[a-z]$/.test(key)) return shift && press.key.toLowerCase() === key;
+  const named = NAMED_KEYS[key];
+  if (named) return shift && press.key === named;
+  // A sign such as "?" or ",": the keyboard layout decides whether it needs Shift.
+  return press.key === key;
+}
+
+/** Where a key press happens: the scopes around the focus (innermost first), an open overlay, a text field. */
+export interface KeyContext {
+  focusScopes: readonly CommandScope[];
+  overlay: boolean;
+  typing: boolean;
+}
+
+/**
+ * The command a key press runs among those with a handler, the most specific scope first. Under an open dialog,
+ * menu or popover only the scopes the focus is in and `global` with Ctrl or Alt are asked (UI 2027, A2).
+ */
+export function commandFor(press: KeyPress, context: KeyContext, registered: (id: CommandId) => boolean): Command<CommandId> | null {
+  const scopes: CommandScope[] = [...context.focusScopes, ...(context.overlay ? [] : (['home', 'note', 'viewport'] as const)), 'global'];
+  for (const scope of scopes) {
+    for (const entry of COMMANDS) {
+      if (entry.scope !== scope || entry.via || !registered(entry.id)) continue;
+      const combo = entry.keys.find((candidate) => matches(candidate, press));
+      if (!combo) continue;
+      const modifier = hasModifier(combo);
+      if (scope === 'global' && context.overlay && !modifier) continue;
+      if (context.typing && (entry.fields === 'never' || (!modifier && entry.fields !== 'always'))) continue;
+      return entry;
+    }
+  }
+  return null;
+}
+
+/** A key as the overview shows it: letters in capitals, named keys and mouse tokens translated (`settings.keys.token`). */
+export function keyLabel(key: string, t: (key: string, options: { defaultValue: string }) => string): string {
+  return key.length === 1 ? key.toUpperCase() : t(`settings.keys.token.${key}`, { defaultValue: key.toUpperCase() });
+}

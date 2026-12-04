@@ -2,6 +2,7 @@ import { I18nProvider } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
 import { AssistantPanel } from './assistant/AssistantPanel';
+import { useCommandKeys } from './commands/useCommand';
 import { HomePage } from './home/HomePage';
 import { useProjectPreview } from './home/useProjectPreview';
 import { useAssistantBridge, useChatPersistence } from './assistant/useAssistantBridge';
@@ -22,6 +23,7 @@ import { useMirror } from './viewer/useMirror';
 import { Viewer } from './viewer/Viewer';
 
 export function App() {
+  useCommandKeys();
   useMirror();
   useAssistantBridge();
   useChatPersistence();

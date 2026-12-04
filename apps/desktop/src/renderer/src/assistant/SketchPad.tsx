@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog, Heading, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { KeptSketch } from '../../../shared/sketch';
+import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { Button, IconButton, IconToggle } from '../ui/Button';
 import { parseLength } from '../viewer/lengthInput';
@@ -584,28 +585,46 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
     if (hasSize(done)) commit([...items, done]);
   };
 
+  // Tool keys, undo, redo and delete work wherever the focus is in the sketch (scope `sketch`).
+  useCommand('sketch.undo', undo);
+  useCommand('sketch.redo', redo);
+  useCommand('sketch.delete', removeSelected, { enabled: selected !== null });
+  useCommand('sketch.select', () => {
+    choose('select');
+  });
+  useCommand('sketch.pen', () => {
+    choose('pen');
+  });
+  useCommand('sketch.line', () => {
+    choose('line');
+  });
+  useCommand('sketch.rect', () => {
+    choose('rect');
+  });
+  useCommand('sketch.circle', () => {
+    choose('circle');
+  });
+  useCommand('sketch.arc', () => {
+    choose('arc');
+  });
+  useCommand('sketch.dimension', () => {
+    choose('dimension');
+  });
+  useCommand('sketch.text', () => {
+    choose('text');
+  });
+  useCommand('sketch.eraser', () => {
+    choose('eraser');
+  });
   const onKey = (event: React.KeyboardEvent) => {
     if (event.target instanceof HTMLInputElement) return;
-    const key = event.key.toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && (key === 'y' || (key === 'z' && event.shiftKey))) {
-      event.preventDefault();
-      redo();
-    } else if ((event.ctrlKey || event.metaKey) && key === 'z') {
-      event.preventDefault();
-      undo();
-    } else if ((key === 'delete' || key === 'backspace') && selected !== null) {
-      event.preventDefault();
-      removeSelected();
-    } else if (key === 'escape' && (arcEnds || draft || selected !== null)) {
+    if (event.key === 'Escape' && (arcEnds || draft || selected !== null)) {
       // The first Escape drops what is half drawn or picked; the next one closes the sketch.
       event.preventDefault();
       event.stopPropagation();
       setArcEnds(null);
       setDraft(null);
       setSelected(null);
-    } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-      const entry = TOOLS.find((candidate) => candidate.key === key);
-      if (entry) choose(entry.tool);
     }
   };
 
@@ -628,8 +647,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
       className={`${overlayClass} items-center! overflow-y-auto py-4!`}
     >
       <Modal className={modalClass('xl')}>
-        <Dialog className="outline-none" data-testid="sketch-pad">
-          {/* Tool keys, undo and redo work wherever the focus is in the sketch. */}
+        <Dialog className="outline-none" data-testid="sketch-pad" data-command-scope="sketch">
           <div
             className="flex flex-col gap-3 p-5"
             onKeyDown={onKey}

@@ -18,11 +18,12 @@ import {
 
 import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
+import { useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
 import { JointPanel, playableValues } from './JointPanel';
 import { bodiesBox, faceSection, sectionSpan } from './section';
 import { iconButtonClass, toggleSelected } from '../ui/Button';
-import { tooltipClass } from '../ui/Tooltip';
+import { Shortcut, tooltipClass } from '../ui/Tooltip';
 import { UnitInput } from '../ui/Field';
 import { segmentClass, segmentGroupClass, SliderBar } from '../ui/Choice';
 import { POPOVER_OFFSET, menuClass, menuItemClass, popoverClass } from '../ui/Overlay';
@@ -32,15 +33,6 @@ const tool = `${iconButtonClass('md')} text-xs font-semibold ${toggleSelected}`;
 
 /** The assembled/plate switch: a segmented control. */
 const segment = segmentClass('md');
-
-/** Keys as in Blender's number pad, which many makers know: 1 front, 3 right, 7 top, 0 iso, 5 projection. */
-const VIEW_KEYS: Record<string, StandardView> = { '1': 'front', '3': 'right', '7': 'top', '0': 'iso', f: 'fit' };
-/** Ctrl with the same keys (by physical key, so it works on every layout). */
-const OPPOSITE_KEYS: Record<string, StandardView> = { Digit1: 'back', Numpad1: 'back', Digit3: 'left', Numpad3: 'left', Digit7: 'bottom', Numpad7: 'bottom' };
-
-function inTextField(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select') !== null);
-}
 
 function Tip({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -54,8 +46,6 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const DISPLAY_MODES: DisplayMode[] = ['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe'];
-/** Shift with 1 to 5 picks a display mode, by physical key so it works on every keyboard layout. */
-const MODE_KEYS: Record<string, DisplayMode> = Object.fromEntries(DISPLAY_MODES.map((mode, i) => [`Digit${String(i + 1)}`, mode]));
 
 /** How the bodies are drawn (UI upgrade step 9): a menu with one choice. */
 function DisplayModeMenu() {
@@ -93,7 +83,9 @@ function DisplayModeMenu() {
                 <>
                   <span className="flex size-icon-sm items-center justify-center">{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
                   <span className="flex-1">{t(`viewer.display.${id}`)}</span>
-                  <kbd aria-hidden className="font-sans text-xs tabular-nums text-text-subtle">⇧{i + 1}</kbd>
+                  <span aria-hidden>
+                    <Shortcut keys={`Shift+${String(i + 1)}`} className="text-xs" />
+                  </span>
                 </>
               )}
             </MenuItem>
@@ -275,40 +267,57 @@ export function ViewTools() {
   const setJointPlay = useStudio((s) => s.setJointPlay);
   const playable = useMemo(() => (joints ? playableValues(joints).map((entry) => entry.key) : []), [joints]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.altKey || inTextField(event.target)) return;
-      const key = event.key.toLowerCase();
-      // Ctrl with a view key looks from the opposite side, as in Blender: back, left, bottom.
-      if (event.ctrlKey) {
-        const opposite = OPPOSITE_KEYS[event.code];
-        if (!opposite) return;
-        requestView(opposite);
-        event.preventDefault();
-        return;
-      }
-      if (event.shiftKey && key === 'f') {
-        requestView('selection');
-      } else if (event.shiftKey && MODE_KEYS[event.code]) {
-        useStudio.getState().setDisplayMode(MODE_KEYS[event.code] ?? 'shadedEdges');
-      } else if (event.shiftKey) {
-        return;
-      } else if (key === 'm') {
-        setDimensions(useStudio.getState().dimensions === 'off' ? 'feature' : 'off');
-      } else if (key === '5') {
-        setProjection(useStudio.getState().projection === 'orthographic' ? 'perspective' : 'orthographic');
-      } else if (VIEW_KEYS[key]) {
-        requestView(VIEW_KEYS[key]);
-      } else {
-        return;
-      }
-      event.preventDefault();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [requestView, setProjection, setDimensions]);
+  // Keys as in Blender's number pad, which many makers know: 1 front, 3 right, 7 top, 0 iso, 5 projection;
+  // Ctrl with them looks from the opposite side. Shift with 1 to 5 picks a display mode.
+  useCommand('view.fit', () => {
+    requestView('fit');
+  });
+  useCommand('view.selection', () => {
+    requestView('selection');
+  });
+  useCommand('view.front', () => {
+    requestView('front');
+  });
+  useCommand('view.right', () => {
+    requestView('right');
+  });
+  useCommand('view.top', () => {
+    requestView('top');
+  });
+  useCommand('view.iso', () => {
+    requestView('iso');
+  });
+  useCommand('view.back', () => {
+    requestView('back');
+  });
+  useCommand('view.left', () => {
+    requestView('left');
+  });
+  useCommand('view.bottom', () => {
+    requestView('bottom');
+  });
+  useCommand('view.projection', () => {
+    setProjection(useStudio.getState().projection === 'orthographic' ? 'perspective' : 'orthographic');
+  });
+  useCommand('view.dimensions', () => {
+    setDimensions(useStudio.getState().dimensions === 'off' ? 'feature' : 'off');
+  });
+  const setDisplayMode = useStudio((s) => s.setDisplayMode);
+  useCommand('view.display.shadedEdges', () => {
+    setDisplayMode('shadedEdges');
+  });
+  useCommand('view.display.shaded', () => {
+    setDisplayMode('shaded');
+  });
+  useCommand('view.display.hiddenEdges', () => {
+    setDisplayMode('hiddenEdges');
+  });
+  useCommand('view.display.xray', () => {
+    setDisplayMode('xray');
+  });
+  useCommand('view.display.wireframe', () => {
+    setDisplayMode('wireframe');
+  });
 
   // A view typed in the chat ("Ansicht von oben") turns the camera as its key does (issue #446).
   useEffect(() => {

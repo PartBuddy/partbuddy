@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 
 import type { NoteView } from '../../../shared/contract';
+import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
@@ -25,17 +26,14 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
   const setOpenNote = useStudio((s) => s.setOpenNote);
   const run = useNoteCommand();
   const [editing, setEditing] = useState(false);
-  // Escape closes the card also when the focus is still on the pin that opened it.
-  useEffect(() => {
-    if (editing) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenNote(null);
-    };
-    window.addEventListener('keydown', close);
-    return () => {
-      window.removeEventListener('keydown', close);
-    };
-  }, [editing, setOpenNote]);
+  // Escape closes the card also when the focus is still on the pin that opened it, and keeps the selection.
+  useCommand(
+    'note.close',
+    () => {
+      setOpenNote(null);
+    },
+    { enabled: !editing },
+  );
   return (
     <div
       role="dialog"
@@ -44,12 +42,6 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
       data-testid="note-card"
       onPointerDown={(event) => {
         event.stopPropagation();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !editing) {
-          event.stopPropagation();
-          setOpenNote(null);
-        }
       }}
     >
       <div className="flex items-start justify-between gap-2">

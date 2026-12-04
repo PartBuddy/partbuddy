@@ -817,6 +817,38 @@ test('a body picked in the tree moves and turns by numbers typed', async () => {
   delete solidcraft.answers['solid.move'];
 });
 
+test('view keys wait while a dialog is open, and Esc closes a menu before it clears the selection (UI 2027, A2)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
+  const projection = page.getByTestId('projection');
+  await expect(projection).not.toHaveAttribute('data-selected', 'true');
+  // With the settings open, 5 leaves the view under them as it is.
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('settings-general').focus();
+  await page.keyboard.press('5');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(projection).not.toHaveAttribute('data-selected', 'true');
+  await page.keyboard.press('5');
+  await expect(projection).toHaveAttribute('data-selected', 'true');
+
+  // A body picked in the tree: the first Esc closes the open menu only, the second clears the selection.
+  await page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').first().click();
+  const fields = page.getByTestId('move-fields');
+  await expect(fields).toBeVisible();
+  await page.getByTestId('display-mode').click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(fields).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(fields).toHaveCount(0);
+});
+
 test('the structure tree folds, selects, frames, renames and hides by mouse and keyboard', async () => {
   const { app, fake: solidcraft } = await connectedApp();
   const { page } = app;
@@ -1581,7 +1613,7 @@ test('interface size, start behaviour and update check are kept, and the shortcu
     await dialog.getByTestId('settings-search').fill('undo');
     await dialog.getByTestId('settings-search-results').getByRole('option', { name: /Undo/ }).click();
     await expect(page.getByTestId('settings-shortcuts')).toHaveAttribute('aria-selected', 'true');
-    await expect(dialog.getByTestId('shortcut-redo')).toContainText('Ctrl');
+    await expect(dialog.getByTestId('shortcut-design.redo')).toContainText('Ctrl');
     await page.screenshot({ path: test.info().outputPath('settings-shortcuts.png') });
 
     await launched.close();

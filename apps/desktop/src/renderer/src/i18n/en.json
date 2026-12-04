@@ -1049,7 +1049,13 @@
         "app": "General",
         "design": "Design",
         "view": "3D view",
-        "sketch": "Sketch"
+        "sketch": "Sketch",
+        "selection": "Selection",
+        "structure": "Structure",
+        "chat": "Chat",
+        "home": "Start page",
+        "settings": "Settings",
+        "forms": "Forms and docks"
       },
       "checks": "Print check hints"
     },
@@ -1137,24 +1143,31 @@
     },
     "keys": {
       "or": "or",
-      "openProject": "Open a project",
-      "close": "Close a dialog or menu",
-      "shortcuts": "Show the shortcuts",
-      "rotate": "Rotate the view",
-      "pan": "Pan the view",
-      "zoom": "Zoom",
-      "deselect": "Clear the selection",
-      "deleteItem": "Delete the chosen item",
       "token": {
         "ctrl": "Ctrl",
         "shift": "Shift",
         "esc": "Esc",
         "del": "Del",
-        "drag": "Drag",
+        "drag": "Left-drag",
         "rightDrag": "Right-drag",
         "wheel": "Mouse wheel",
-        "space": "Space"
-      }
+        "space": "Space",
+        "alt": "Alt",
+        "enter": "Enter",
+        "backspace": "Backspace",
+        "up": "↑",
+        "down": "↓",
+        "left": "←",
+        "right": "→",
+        "home": "Home",
+        "end": "End",
+        "menu": "Menu key",
+        "click": "Click",
+        "doubleClick": "Double-click"
+      },
+      "filter": "Filter shortcuts",
+      "filterPlaceholder": "Name or key, e.g. F",
+      "noMatch": "No shortcut matches"
     },
     "keywords": {
       "theme": "colour color design theme light dark mode",
@@ -1856,5 +1869,343 @@
     "noPrinter": "No printer chosen",
     "tooLarge": "{part} is larger than the bed",
     "tooTall": "{part} is taller than the build height"
+  },
+  "commands": {
+    "app": {
+      "settings": {
+        "label": "Settings",
+        "keywords": "preferences, options, configuration, Einstellungen"
+      },
+      "newProject": {
+        "label": "New project",
+        "keywords": "create, start, blank, neu, anlegen"
+      },
+      "openProject": {
+        "label": "Open project",
+        "keywords": "load, file, browse, öffnen, laden"
+      },
+      "shortcuts": {
+        "label": "Show shortcuts",
+        "keywords": "keyboard, hotkeys, keys, help, Tastenkürzel"
+      },
+      "closeOverlay": {
+        "label": "Closes what is open (menu, dialog, form, search)",
+        "keywords": "cancel, dismiss, back, schließen, start page, note, form, clear search, Startseite, Notiz"
+      }
+    },
+    "home": {
+      "close": {
+        "label": "Close the start page",
+        "keywords": "back to the project, home, Startseite"
+      }
+    },
+    "settings": {
+      "searchResults": {
+        "label": "To the results",
+        "keywords": "find, hits, Suche"
+      },
+      "searchOpen": {
+        "label": "Open the first result",
+        "keywords": "find, go to, Suche"
+      },
+      "searchClear": {
+        "label": "Clear the settings search",
+        "keywords": "find, reset, Suche"
+      }
+    },
+    "layout": {
+      "chatWidth": {
+        "label": "Resize the chat",
+        "keywords": "width, resize, divider, column, Breite"
+      },
+      "chatWidthFast": {
+        "label": "Resize the chat in large steps",
+        "keywords": "width, resize, divider, Breite"
+      },
+      "chatWidthEnds": {
+        "label": "Chat narrowest or widest",
+        "keywords": "width, resize, divider, Breite"
+      },
+      "chatWidthReset": {
+        "label": "Reset the chat width",
+        "keywords": "width, reset, default, Breite"
+      }
+    },
+    "design": {
+      "undo": {
+        "label": "Undo",
+        "keywords": "revert, step back, rückgängig"
+      },
+      "redo": {
+        "label": "Redo",
+        "keywords": "repeat, restore, wiederholen"
+      }
+    },
+    "timeline": {
+      "step": {
+        "label": "History: one step",
+        "keywords": "history, timeline, roll back, Verlauf"
+      },
+      "ends": {
+        "label": "History: start or end",
+        "keywords": "history, timeline, Verlauf"
+      },
+      "apply": {
+        "label": "Roll the history back to here",
+        "keywords": "history, rollback, Verlauf, zurückrollen"
+      },
+      "cancel": {
+        "label": "History: cancel the preview",
+        "keywords": "history, cancel, Verlauf"
+      }
+    },
+    "field": {
+      "commit": {
+        "label": "Apply the input",
+        "keywords": "confirm, enter, übernehmen"
+      },
+      "revert": {
+        "label": "Discard the input",
+        "keywords": "cancel, reset, verwerfen"
+      },
+      "step": {
+        "label": "Step the value",
+        "keywords": "arrow keys, increment, decrement, value, Maß"
+      },
+      "stepLarge": {
+        "label": "Step the value by 10",
+        "keywords": "arrow keys, increment, large steps, Maß"
+      },
+      "stepFine": {
+        "label": "Step the value by 0.1",
+        "keywords": "arrow keys, fine, precise, Maß"
+      },
+      "keepNote": {
+        "label": "Save as a note",
+        "keywords": "save, remember, Notiz"
+      }
+    },
+    "view": {
+      "fit": {
+        "label": "Fit all",
+        "keywords": "zoom to fit, frame all, einpassen"
+      },
+      "selection": {
+        "label": "Fit the selection",
+        "keywords": "zoom to selection, focus, frame, Auswahl"
+      },
+      "front": {
+        "label": "Front",
+        "keywords": "camera, Vorderansicht, vorne"
+      },
+      "right": {
+        "label": "Right",
+        "keywords": "side, camera, rechts"
+      },
+      "top": {
+        "label": "Top",
+        "keywords": "plan, from above, camera, Draufsicht"
+      },
+      "iso": {
+        "label": "Isometric",
+        "keywords": "iso, default view, isometrisch"
+      },
+      "back": {
+        "label": "Back",
+        "keywords": "rear, camera, hinten"
+      },
+      "left": {
+        "label": "Left",
+        "keywords": "side, camera, links"
+      },
+      "bottom": {
+        "label": "Bottom",
+        "keywords": "underside, from below, unten"
+      },
+      "projection": {
+        "label": "Orthographic / perspective",
+        "keywords": "projection, ortho, parallel, Perspektive"
+      },
+      "dimensions": {
+        "label": "Dimensions on/off",
+        "keywords": "measurements, sizes, Bemaßung, Maße"
+      },
+      "display": {
+        "shadedEdges": {
+          "label": "Display: shaded with edges",
+          "keywords": "render mode, shading, edges, Darstellung"
+        },
+        "shaded": {
+          "label": "Display: shaded",
+          "keywords": "render mode, shading, Darstellung"
+        },
+        "hiddenEdges": {
+          "label": "Display: hidden edges",
+          "keywords": "render mode, hidden lines, Darstellung"
+        },
+        "xray": {
+          "label": "Display: X-ray",
+          "keywords": "render mode, see-through, transparent, Röntgen"
+        },
+        "wireframe": {
+          "label": "Display: wireframe",
+          "keywords": "render mode, wire, mesh, Drahtgitter"
+        }
+      },
+      "rotate": {
+        "label": "Rotate",
+        "keywords": "orbit, turn, camera, drehen"
+      },
+      "pan": {
+        "label": "Pan",
+        "keywords": "move, shift, camera, verschieben"
+      },
+      "zoom": {
+        "label": "Zoom",
+        "keywords": "magnify, scroll, zoomen"
+      }
+    },
+    "note": {
+      "close": {
+        "label": "Close a note",
+        "keywords": "card, dismiss, Notiz"
+      }
+    },
+    "selection": {
+      "clear": {
+        "label": "Clear the selection",
+        "keywords": "deselect, unselect, aufheben"
+      },
+      "toggle": {
+        "label": "Add to or remove from the selection",
+        "keywords": "multi-select, several, Mehrfachauswahl"
+      },
+      "exact": {
+        "label": "Single face or edge",
+        "keywords": "face, edge, logo, exact, Fläche"
+      }
+    },
+    "move": {
+      "fine": {
+        "label": "Move finely",
+        "keywords": "precise, handle, drag, fein verschieben"
+      }
+    },
+    "tree": {
+      "move": {
+        "label": "Next or previous row",
+        "keywords": "structure, outline, row, Struktur"
+      },
+      "ends": {
+        "label": "First or last row",
+        "keywords": "structure, outline, first, last, Struktur"
+      },
+      "expand": {
+        "label": "Expand or collapse",
+        "keywords": "expand, collapse, parent, aufklappen"
+      },
+      "select": {
+        "label": "Pick the row",
+        "keywords": "select, choose, Zeile wählen"
+      },
+      "toggle": {
+        "label": "Show or hide",
+        "keywords": "visibility, hide, show, ausblenden"
+      },
+      "rename": {
+        "label": "Rename or edit the value",
+        "keywords": "rename, edit, parameter, umbenennen"
+      },
+      "menu": {
+        "label": "Context menu",
+        "keywords": "right click, actions, Kontextmenü"
+      },
+      "frame": {
+        "label": "Frame or edit the value",
+        "keywords": "frame, zoom, parameter, einpassen"
+      }
+    },
+    "sketch": {
+      "select": {
+        "label": "Pick and move",
+        "keywords": "sketch, drawing, tool, select, Skizze"
+      },
+      "pen": {
+        "label": "Freehand",
+        "keywords": "sketch, pen, draw, Freihand"
+      },
+      "line": {
+        "label": "Line",
+        "keywords": "sketch, segment, Linie"
+      },
+      "rect": {
+        "label": "Rectangle",
+        "keywords": "sketch, box, square, Rechteck"
+      },
+      "circle": {
+        "label": "Circle",
+        "keywords": "sketch, round, hole, Kreis"
+      },
+      "arc": {
+        "label": "Arc",
+        "keywords": "sketch, curve, Bogen"
+      },
+      "dimension": {
+        "label": "Dimension",
+        "keywords": "sketch, length, measure, Maß"
+      },
+      "text": {
+        "label": "Label",
+        "keywords": "sketch, text, note, Beschriftung"
+      },
+      "eraser": {
+        "label": "Eraser",
+        "keywords": "sketch, erase, rub out, Radierer"
+      },
+      "delete": {
+        "label": "Delete the chosen item",
+        "keywords": "sketch, remove, delete, löschen"
+      },
+      "undo": {
+        "label": "Step back",
+        "keywords": "sketch, undo, revert, rückgängig"
+      },
+      "redo": {
+        "label": "Step forward",
+        "keywords": "sketch, redo, repeat, wiederholen"
+      },
+      "cancel": {
+        "label": "Drop what is half drawn",
+        "keywords": "sketch, cancel, close, abbrechen"
+      },
+      "editValue": {
+        "label": "Edit a dimension or label",
+        "keywords": "sketch, edit, value, ändern"
+      }
+    },
+    "composer": {
+      "send": {
+        "label": "Send",
+        "keywords": "chat, assistant, submit, senden"
+      },
+      "newline": {
+        "label": "New line",
+        "keywords": "chat, line break, Zeilenumbruch"
+      },
+      "stop": {
+        "label": "Stop the assistant",
+        "keywords": "chat, cancel, halt, anhalten"
+      },
+      "paste": {
+        "label": "Paste an image or SVG",
+        "keywords": "chat, image, photo, drawing, einfügen"
+      }
+    },
+    "panel": {
+      "back": {
+        "label": "Close a form or go back a step",
+        "keywords": "back, cancel, form, zurück"
+      }
+    }
   }
 }

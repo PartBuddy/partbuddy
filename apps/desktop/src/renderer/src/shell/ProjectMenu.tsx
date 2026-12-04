@@ -20,6 +20,7 @@ import {
 
 import type { ProjectInfo } from '../../../shared/contract';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
+import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
@@ -31,11 +32,6 @@ import { POPOVER_OFFSET, menuClass, menuItemClass, menuSeparatorClass, popoverCl
 import { modalClass, overlayClass } from '../ui/Dialog';
 
 const itemClass = menuItemClass;
-
-function inTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"]') !== null;
-}
 
 function Item({ id, icon, label, shortcut, testId, isDisabled }: { id: string; icon: ReactNode; label: string; shortcut?: string; testId: string; isDisabled?: boolean }) {
   return (
@@ -84,21 +80,8 @@ export function ProjectMenu({ designName }: { designName: string }) {
     run(() => api.open());
   };
 
-  useEffect(() => {
-    if (!ready) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || inTextField(event.target)) return;
-      const key = event.key.toLowerCase();
-      if (key !== 'n' && key !== 'o') return;
-      event.preventDefault();
-      if (key === 'n') create();
-      else open();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  });
+  useCommand('app.newProject', create, { enabled: ready });
+  useCommand('app.openProject', open, { enabled: ready });
 
   return (
     <>

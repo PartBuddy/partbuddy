@@ -6,6 +6,7 @@ import { Button as AriaButton, Header, Menu, MenuItem, MenuSection, MenuTrigger,
 import type { ExportFormat, Slicer } from '../../../shared/contract';
 import { FINE_CHORD } from '../../../shared/exportQuality';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
+import { useCommand } from '../commands/useCommand';
 import { useAssistant, selectedStatus } from '../assistant/store';
 import { ExportConfirm } from '../print/ExportConfirm';
 import { asksBeforeExport } from '../print/report';
@@ -18,12 +19,6 @@ import { POPOVER_OFFSET, menuClass, menuHeaderClass, menuItemTwoLineClass, menuS
 const FORMATS: ExportFormat[] = ['3mf', 'stl', 'step'];
 const iconItemClass = `${menuItemTwoLineClass} flex-row! gap-2!`;
 const itemIcon = 'mt-hairline size-icon-sm shrink-0 text-text-muted';
-
-/** True when the key event comes from a field where Ctrl+Z belongs to the text. */
-function inTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"]') !== null;
-}
 
 function ToolButton({ label, shortcut, isDisabled, onPress, children, testId }: { label: string; shortcut?: string; isDisabled: boolean; onPress: () => void; children: React.ReactNode; testId: string }) {
   return (
@@ -87,23 +82,8 @@ export function DesignActions() {
   // Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (Cmd on macOS), except while typing in a field.
   const canUndo = idle && history.undo > 0;
   const canRedo = idle && history.redo > 0;
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || inTextField(event.target)) return;
-      const key = event.key.toLowerCase();
-      if (key === 'z' && !event.shiftKey && canUndo) {
-        event.preventDefault();
-        undo();
-      } else if ((key === 'y' || (key === 'z' && event.shiftKey)) && canRedo) {
-        event.preventDefault();
-        redo();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [canUndo, canRedo, undo, redo]);
+  useCommand('design.undo', undo, { enabled: canUndo });
+  useCommand('design.redo', redo, { enabled: canRedo });
 
   // Undo, redo and export typed in the chat run here, as their buttons (issue #446).
   const exportRef = useRef<(target: ExportTarget) => void>(() => undefined);
