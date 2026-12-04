@@ -264,6 +264,8 @@ test('website pictures', async () => {
       await fresh();
       await send('Build a cable clip for a 12 mm cable that I can screw under my desk');
       await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 60_000 });
+      // The whole answer: renaming stops a turn still at work, and the 0.3.17 shots got a clip cut off after five steps.
+      await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 3 * 60_000 });
       await rename('Cable clip');
       await page.keyboard.press('0');
     }
@@ -528,6 +530,7 @@ test('website pictures', async () => {
       await fresh();
       await send('Build a cable clip for a 12 mm cable that I can screw under my desk');
       await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 60_000 });
+      await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 3 * 60_000 });
       const views: string[] = [];
       for (const key of ['0', '1', '7']) {
         await page.keyboard.press(key);
