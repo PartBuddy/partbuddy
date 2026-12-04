@@ -20,53 +20,6 @@ type Step = { command: string; params: Record<string, unknown> };
 const UNDO_ALL: Step = { command: 'sketch.inspect', params: { sketch: 2147483647 } };
 const mm = (value: number) => `${Number(value.toFixed(6))} mm`;
 
-/** A primitive's size at first (mm, own choice): a 20 mm cube, cylinder, ball or cone, big enough to grab and change. */
-const PRIMITIVE_SIZE = 20;
-/** The range its parameters' sliders cover (mm). */
-const PRIMITIVE_RANGE = '[1..500]';
-
-/**
- * A primitive's steps: its named parameters ("box2_length", "[Box 2] Length [1..500]"), so the table, the sliders and the
- * dimension field take it at once, then the solid, placed by expressions over them so it stays standing where it was put
- * when they change: on the face's point, out along its normal (the bed's: up from the origin). A box takes no turn in
- * SolidCraft, so its height goes along the normal, which must lie along an axis (the renderer offers it only there).
- */
-export function primitiveSteps(action: Extract<DesignAction, { action: 'primitive' }>, label: string): Step[] {
-  const stem = label.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const group = label;
-  const parameter = (key: string, label: string): Step => ({ command: 'parameters.add', params: { name: `${stem}_${key}`, expression: mm(PRIMITIVE_SIZE), comment: `[${group}] ${label} ${PRIMITIVE_RANGE}` } });
-  const name = (key: string) => `${stem}_${key}`;
-  const [p, n] = [action.points[0] as [number, number, number], action.normal];
-  // A coordinate out along the normal by half of `size` (a parameter's name): the middle of a box or ball standing there.
-  const out = (i: number, half: string) => (Math.abs(n[i] ?? 0) < 1e-9 ? (p[i] ?? 0) : `${String(p[i] ?? 0)} mm ${(n[i] ?? 0) < 0 ? '-' : '+'} ${half} / 2`);
-  // shortcut: the place is numbers, so a primitive put on a face stays where the face was when that face moves; make it an
-  // expression over the face's parameters when that turns up.
-  const into = action.body ? { operation: 'join', targets: [action.body] } : { operation: 'new', body_name: label };
-  switch (action.shape) {
-    case 'box': {
-      const along = [0, 1, 2].find((i) => Math.abs(n[i] ?? 0) > 0.5) ?? 2;
-      // Length and width across the normal, height along it, in the order of the world's axes.
-      const across = [0, 1, 2].filter((i) => i !== along);
-      const size = (i: number) => (i === along ? name('height') : i === across[0] ? name('length') : name('width'));
-      return [parameter('length', 'Length'), parameter('width', 'Width'), parameter('height', 'Height'), { command: 'solid.box', params: { length: size(0), width: size(1), height: size(2), center: [0, 1, 2].map((i) => (i === along ? out(i, name('height')) : (p[i] ?? 0))), ...into, name: label } }];
-    }
-    case 'cylinder':
-      return [parameter('diameter', 'Diameter'), parameter('height', 'Height'), { command: 'solid.cylinder', params: { diameter: name('diameter'), height: name('height'), base: p, axis: n, ...into, name: label } }];
-    case 'cone':
-      return [parameter('diameter', 'Diameter'), parameter('height', 'Height'), { command: 'solid.cone', params: { diameter: name('diameter'), height: name('height'), base: p, axis: n, ...into, name: label } }];
-    case 'sphere':
-      return [parameter('diameter', 'Diameter'), { command: 'solid.sphere', params: { diameter: name('diameter'), center: [0, 1, 2].map((i) => out(i, name('diameter'))), ...into, name: label } }];
-  }
-}
-
-/** The first free label of a shape ("Box 2"): no parameter of the design is named after it yet. */
-export function primitiveLabel(shape: Extract<DesignAction, { action: 'primitive' }>['shape'], parameters: readonly string[]): string {
-  const word = shape.charAt(0).toUpperCase() + shape.slice(1);
-  let n = 1;
-  while (parameters.some((name) => name.startsWith(`${shape}${String(n)}_`))) n += 1;
-  return `${word} ${String(n)}`;
-}
-
 /**
  * The SolidCraft command of an action (checked with SolidCraft 0.30.1 on 2026-11-04), on the picked body alone (audit G6).
  * Measured with SolidCraft 0.40.1 on 2026-11-13, two boxes of 20 mm side by side: on the edge they share, `solid.fillet`
@@ -77,7 +30,7 @@ export function primitiveLabel(shape: Extract<DesignAction, { action: 'primitive
  */
 const COMBINE = { combineJoin: 'join', combineCut: 'cut', combineIntersect: 'intersect' } as const;
 
-export function commandOf(action: Exclude<DesignAction, { action: 'primitive' }>): Step {
+export function commandOf(action: DesignAction): Step {
   const body = action.body;
   switch (action.action) {
     case 'fillet':
@@ -143,7 +96,7 @@ interface BatchReply {
  * housing and lid: 4 of 12 flat faces out, 2 in; none on a box rounded all round), so then it is extruded from the face,
  * which was built on all 12 either way.
  */
-export function alternativesOf(action: Exclude<DesignAction, { action: 'primitive' }>): Step[][] {
+export function alternativesOf(action: DesignAction): Step[][] {
   if (action.action !== 'extrude') return [[commandOf(action)]];
   return [[{ command: 'solid.offset_face', params: { faces: action.points, distance: mm(action.size), body: action.body } }], [commandOf(action)]];
 }
@@ -163,8 +116,6 @@ export class ActionService {
 
   /** Builds the action on trial and exports the body for the ghost; SolidCraft's refusal comes back as text. */
   preview(action: DesignAction): Promise<ActionPreview> {
-    // A primitive is built at once and taken back with undo; it has no ghost.
-    if (action.action === 'primitive') return Promise.resolve({ ok: false, error: 'a primitive has no preview' });
     return this.previewFirst(alternativesOf(action), action.body);
   }
 
@@ -224,23 +175,17 @@ export class ActionService {
   }
 
   async apply(action: DesignAction): Promise<void> {
-    if (action.action !== 'primitive') {
-      // The first alternative SolidCraft builds; a refused one is rolled back (applySteps), the last refusal is thrown.
-      const [last, ...earlier] = alternativesOf(action).reverse();
-      for (const steps of earlier.reverse()) {
-        try {
-          await this.applySteps(steps);
-          return;
-        } catch {
-          // Refused: the next alternative.
-        }
+    // The first alternative SolidCraft builds; a refused one is rolled back (applySteps), the last refusal is thrown.
+    const [last, ...earlier] = alternativesOf(action).reverse();
+    for (const steps of earlier.reverse()) {
+      try {
+        await this.applySteps(steps);
+        return;
+      } catch {
+        // Refused: the next alternative.
       }
-      await this.applySteps(last ?? []);
-      return;
     }
-    const listed = await this.batch([{ command: 'parameters.list', params: {} }], false);
-    const names = ((listed.results?.[0] as { parameters?: { name?: unknown }[] } | undefined)?.parameters ?? []).map((entry) => String(entry.name));
-    await this.applySteps(primitiveSteps(action, primitiveLabel(action.shape, names)));
+    await this.applySteps(last ?? []);
   }
 
   /** Builds the steps for real; SolidCraft's warnings come back, for the caller to log (review of BC-17 S4: they were dropped). */

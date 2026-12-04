@@ -1,4 +1,4 @@
-import { IconArrowsExchange, IconArrowsSplit2, IconBox, IconBoxMultiple, IconCheck, IconCone, IconCube, IconCubePlus, IconCylinder, IconFocusCentered, IconSphere, IconHandMove, IconLayoutGrid, IconMaximize, IconPerspective, IconPlayerPause, IconPlayerPlay, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconArrowsExchange, IconArrowsSplit2, IconBox, IconBoxMultiple, IconCheck, IconCube, IconFocusCentered, IconHandMove, IconLayoutGrid, IconMaximize, IconPerspective, IconPlayerPause, IconPlayerPlay, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,8 +16,6 @@ import {
   TooltipTrigger,
 } from 'react-aria-components';
 
-import type { DesignAction } from '../../../shared/contract';
-import { platform } from '../platform';
 import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { CadIcon } from '../ui/CadIcon';
@@ -58,57 +56,6 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
 const DISPLAY_MODES: DisplayMode[] = ['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe'];
 /** Shift with 1 to 5 picks a display mode, by physical key so it works on every keyboard layout. */
 const MODE_KEYS: Record<string, DisplayMode> = Object.fromEntries(DISPLAY_MODES.map((mode, i) => [`Digit${String(i + 1)}`, mode]));
-
-type Shape = Extract<DesignAction, { action: 'primitive' }>['shape'];
-const SHAPES: { shape: Shape; icon: ReactNode }[] = [
-  { shape: 'box', icon: <IconCube className="size-icon-sm" aria-hidden /> },
-  { shape: 'cylinder', icon: <IconCylinder className="size-icon-sm" aria-hidden /> },
-  { shape: 'sphere', icon: <IconSphere className="size-icon-sm" aria-hidden /> },
-  { shape: 'cone', icon: <IconCone className="size-icon-sm" aria-hidden /> },
-];
-
-/**
- * A primitive (plan "design it yourself", step 2): on the bed in the middle, or standing on the picked flat face and joined
- * with its body. A box takes no turn in SolidCraft, so on a face it needs one square to an axis.
- */
-function PrimitiveMenu() {
-  const { t } = useTranslation();
-  const selection = useStudio((s) => s.selection);
-  const bodies = useStudio((s) => (s.model.status === 'ready' ? s.model.bodies : null));
-  const setNotice = useStudio((s) => s.setNotice);
-  const face = selection?.kind === 'face' ? bodies?.[selection.body]?.model.table.faces[selection.face] : undefined;
-  const length = face?.planeNormal ? Math.hypot(...face.planeNormal) : 0;
-  const normal = face?.planeNormal && length > 0 ? (face.planeNormal.map((value) => value / length) as [number, number, number]) : null;
-  const square = normal !== null && normal.some((value) => Math.abs(value) > 1 - 1e-6);
-  const on = normal && selection ? bodies?.[selection.body]?.name : undefined;
-  const add = (shape: Shape) => {
-    const action: DesignAction = on && normal && selection ? { action: 'primitive', shape, body: on, points: [selection.point], normal } : { action: 'primitive', shape, points: [[0, 0, 0]], normal: [0, 0, 1] };
-    platform()
-      .design.applyAction(action)
-      .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
-      });
-  };
-  return (
-    <MenuTrigger>
-      <Tip label={on ? t('viewer.primitive.onFace', { body: on }) : t('viewer.primitive.title')}>
-        <AriaButton aria-label={t('viewer.primitive.title')} className={tool} isDisabled={bodies === null} data-testid="primitive">
-          <IconCubePlus className="size-icon-sm" aria-hidden />
-        </AriaButton>
-      </Tip>
-      <Popover placement="bottom" offset={POPOVER_OFFSET} className={popoverClass}>
-        <Menu aria-label={t('viewer.primitive.title')} disabledKeys={on && !square ? ['box'] : []} onAction={(key) => add(key as Shape)} className={menuClass}>
-          {SHAPES.map(({ shape, icon }) => (
-            <MenuItem key={shape} id={shape} className={menuItemClass} data-testid={`primitive-${shape}`}>
-              <span className="flex size-icon-sm items-center justify-center">{icon}</span>
-              <span className="flex-1">{t(`viewer.primitive.${shape}`)}</span>
-            </MenuItem>
-          ))}
-        </Menu>
-      </Popover>
-    </MenuTrigger>
-  );
-}
 
 /** How the bodies are drawn (UI upgrade step 9): a menu with one choice. */
 function DisplayModeMenu() {
@@ -452,7 +399,6 @@ export function ViewTools() {
       </Tip>
       <span aria-hidden className="my-1 w-hairline self-stretch bg-border" />
       <DisplayModeMenu />
-      <PrimitiveMenu />
       <Tip label={t('viewer.section.title')}>
         <ToggleButton
           aria-label={t('viewer.section.title')}

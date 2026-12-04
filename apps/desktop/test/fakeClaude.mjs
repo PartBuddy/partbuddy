@@ -318,6 +318,19 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "a cube beside" / "a ball in the middle": a 20 mm body of its own beside the 20 mm box (x 50 to 70) or in its middle.
+    const extra = content.includes('a cube beside')
+      ? { command: 'solid.box', params: { length: 20, width: 20, height: 20, center: [60, 10, 10], operation: 'new', body_name: 'Box 1' } }
+      : content.includes('a ball in the middle')
+        ? { command: 'solid.sphere', params: { diameter: 20, center: [10, 10, 10], operation: 'new', body_name: 'Sphere 1' } }
+        : null;
+    if (extra) {
+      await client.callTool({ name: 'execute', arguments: extra });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Added.' }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "parts that clash" (F2): a case, a lid that sinks 1 mm into it and a clip 0.1 mm beside it.
     if (content.includes('parts that clash')) {
       for (const step of CLASHING_PARTS) await client.callTool({ name: 'execute', arguments: step });
