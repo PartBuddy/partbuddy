@@ -50,6 +50,7 @@ describe('actions at the selection (M1b-2)', () => {
     expect(commandOf({ action: 'patternCircular', body: 'B', points: [[5, 0, 22]], count: 4 })).toEqual({ command: 'solid.pattern.circular', params: { bodies: ['B'], axis: { face: [5, 0, 22] }, count: 4, join: true } });
     expect(designActionSchema.safeParse({ action: 'patternCircular', body: 'B', points: [[0, 0, 0]], count: 1 }).success).toBe(false);
     // The picked face onto the bed (0.54.1: a bar tilted 30° lay flat, z 0 to 5).
+    expect(commandOf({ action: 'alignFace', body: 'Plate', tool: 'Cube', points: [[33, 3, 5], [10, 2, 2]] })).toEqual({ command: 'solid.align', params: { bodies: ['Cube'], from_face: [10, 2, 2], to_face: [33, 3, 5] } });
     expect(commandOf({ action: 'layFlat', body: 'B', points: [[12.99, 5, 2.5]] })).toEqual({ command: 'solid.align', params: { bodies: ['B'], from_face: [12.99, 5, 2.5], to_plane: 'XY' } });
     // One pull of the handle: a move, or a turn about the handle's middle (0.54.1: turned 90° about its middle, then moved).
     expect(commandOf({ action: 'move', body: 'B', points: [[15, 5, 5.5]], translate: [5, 0, 3] })).toEqual({ command: 'solid.move', params: { bodies: ['B'], translate: [5, 0, 3] } });
@@ -124,6 +125,10 @@ describe('actions at the selection (M1b-2)', () => {
     expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear']);
     // One pick on each of two bodies: the second combined with the first.
     expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
+    // Two flat faces of two bodies: the second can also be put against the first, unless a joint moves it.
+    const two = [...bodies.slice(0, 1), { name: 'D', model: { table: { faces: [face(true)] } } }] as unknown as BodyModel[];
+    expect(actionsFor(two, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect', 'alignFace']);
+    expect(actionsFor(two, [faceAt(0), { ...faceAt(0), body: 1 }], new Set(['D']))).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
     expect(actionsFor(bodies, [faceAt(1)])).toEqual(['shell']);
     // A round face: its axis carries copies round it, alone; with another face it is only a shell's opening.
     expect(actionsFor(bodies, [faceAt(2)])).toEqual(['shell', 'patternCircular']);

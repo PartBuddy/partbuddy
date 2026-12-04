@@ -736,7 +736,8 @@
       "layFlat": "Aufs Bett legen",
       "combineJoin": "Vereinen",
       "combineCut": "Abziehen",
-      "combineIntersect": "Schnittmenge"
+      "combineIntersect": "Schnittmenge",
+      "alignFace": "Anlegen"
     },
     "size": {
       "fillet": "Radius",
@@ -766,7 +767,8 @@
       "layFlat": "Dreht und schiebt den Körper, bis die gewählte Fläche auf dem Bett liegt",
       "combineJoin": "Vereint {tool} mit {body}",
       "combineCut": "Zieht {tool} von {body} ab",
-      "combineIntersect": "Behält nur, was {body} und {tool} gemeinsam haben"
+      "combineIntersect": "Behält nur, was {body} und {tool} gemeinsam haben",
+      "alignFace": "Dreht und schiebt {tool}, bis die gewählte Fläche an {body} anliegt – genau dort, wo du geklickt hast"
     },
     "fold": "Einklappen: nur die Auswahl zeigen",
     "unfold": "Ausklappen",

@@ -863,6 +863,9 @@ export const designActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('combineJoin'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
   z.object({ action: z.literal('combineCut'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
   z.object({ action: z.literal('combineIntersect'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
+  // Two flat faces picked on two bodies: the second (`tool`) turned and moved so its face lies against the first's, the
+  // spot picked on it (`points[1]`) on the spot picked on the first (`points[0]`).
+  z.object({ action: z.literal('alignFace'), body: bodyName, tool: bodyName, points: z.array(point3).length(2) }).strict(),
   // The body moved by `translate` (mm), after turning it `angle` degrees about `axis` through `points[0]` when given:
   // what one pull of the move handle does.
   z.object({ action: z.literal('move'), body: bodyName, points: z.array(point3).length(1), translate: point3, axis: point3.optional(), angle: finite.min(-360).max(360).optional() }).strict(),

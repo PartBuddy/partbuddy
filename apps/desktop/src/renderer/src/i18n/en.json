@@ -736,7 +736,8 @@
       "layFlat": "Lay on the bed",
       "combineJoin": "Join",
       "combineCut": "Cut",
-      "combineIntersect": "Intersect"
+      "combineIntersect": "Intersect",
+      "alignFace": "Put against"
     },
     "size": {
       "fillet": "Radius",
@@ -766,7 +767,8 @@
       "layFlat": "Turns and moves the body so the picked face lies on the bed",
       "combineJoin": "Joins {tool} into {body}",
       "combineCut": "Cuts {tool} out of {body}",
-      "combineIntersect": "Keeps only what {body} and {tool} share"
+      "combineIntersect": "Keeps only what {body} and {tool} share",
+      "alignFace": "Turns and moves {tool} until the picked face lies against {body}, right where you clicked"
     },
     "fold": "Fold: show only the selection",
     "unfold": "Unfold",
