@@ -137,6 +137,17 @@ interface BatchReply {
   failed?: { index: number; command: string; error: string };
 }
 
+/**
+ * What an action may be built as, tried in order. A face pulled is first moved itself (`solid.offset_face`), so the rounds
+ * along it move with it and no step is left; SolidCraft 0.54.1 refuses that next to most rounds (probe 2026-12-04 on a real
+ * housing and lid: 4 of 12 flat faces out, 2 in; none on a box rounded all round), so then it is extruded from the face,
+ * which was built on all 12 either way.
+ */
+export function alternativesOf(action: Exclude<DesignAction, { action: 'primitive' }>): Step[][] {
+  if (action.action !== 'extrude') return [[commandOf(action)]];
+  return [[{ command: 'solid.offset_face', params: { faces: action.points, distance: mm(action.size), body: action.body } }], [commandOf(action)]];
+}
+
 /** `unmeasured`: a function block's cut goes through all of its body, as its reach could not be measured (audit W2). */
 export type ActionPreview = { ok: true; preview: Uint8Array<ArrayBuffer> | null; unmeasured?: true; root?: { applied: number | null; wanted: number } } | { ok: false; error: string };
 
@@ -154,7 +165,17 @@ export class ActionService {
   preview(action: DesignAction): Promise<ActionPreview> {
     // A primitive is built at once and taken back with undo; it has no ghost.
     if (action.action === 'primitive') return Promise.resolve({ ok: false, error: 'a primitive has no preview' });
-    return this.previewSteps([commandOf(action)], action.body);
+    return this.previewFirst(alternativesOf(action), action.body);
+  }
+
+  /** The first of the alternatives SolidCraft builds, on trial; the last one's refusal when none is. */
+  private async previewFirst(alternatives: Step[][], body: string): Promise<ActionPreview> {
+    let result: ActionPreview = { ok: false, error: 'SolidCraft did not build it' };
+    for (const steps of alternatives) {
+      result = await this.previewSteps(steps, body);
+      if (result.ok) return result;
+    }
+    return result;
   }
 
   /** Builds commands on trial and exports the body for the ghost (actions, function blocks F1). */
@@ -204,7 +225,17 @@ export class ActionService {
 
   async apply(action: DesignAction): Promise<void> {
     if (action.action !== 'primitive') {
-      await this.applySteps([commandOf(action)]);
+      // The first alternative SolidCraft builds; a refused one is rolled back (applySteps), the last refusal is thrown.
+      const [last, ...earlier] = alternativesOf(action).reverse();
+      for (const steps of earlier.reverse()) {
+        try {
+          await this.applySteps(steps);
+          return;
+        } catch {
+          // Refused: the next alternative.
+        }
+      }
+      await this.applySteps(last ?? []);
       return;
     }
     const listed = await this.batch([{ command: 'parameters.list', params: {} }], false);
