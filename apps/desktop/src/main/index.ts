@@ -1071,7 +1071,7 @@ if (!app.requestSingleInstanceLock()) {
       const phrase =
         action.action === 'primitive'
           ? describeUserAction({ kind: 'primitive', shape: action.shape })
-          : action.action === 'layFlat' || action.action === 'combineJoin' || action.action === 'combineCut' || action.action === 'combineIntersect'
+          : action.action === 'move' || action.action === 'layFlat' || action.action === 'combineJoin' || action.action === 'combineCut' || action.action === 'combineIntersect'
           ? (describeCommands([commandOf(action)])[0] ?? describeUserAction({ kind: 'mirror' }))
           : action.action === 'mirror'
           ? describeUserAction({ kind: 'mirror' })

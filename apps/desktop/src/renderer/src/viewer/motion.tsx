@@ -181,8 +181,11 @@ export function useTargetPoses(bodies: BodyModel[], steps: PlayStep[], layout: P
   const position = useStudio((s) => s.playback?.position ?? null);
   const preview = useStudio((s) => s.jointPreview);
   const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
+  const drag = useStudio((s) => s.moveDrag);
   return useMemo(() => {
     const poses = new Map<string, Pose>();
+    // The body the move handle pulls follows it at once.
+    if (drag && viewMode !== 'plate') poses.set(drag.body, { ...REST, position: drag.position, quaternion: drag.quaternion, snap: true });
     if (viewMode === 'plate' && layout.status === 'ready') {
       for (const body of bodies) {
         const pose = layout.poses.get(body.name);
@@ -201,7 +204,7 @@ export function useTargetPoses(bodies: BodyModel[], steps: PlayStep[], layout: P
       }
     }
     return poses;
-  }, [bodies, steps, boxes, explode, viewMode, plate, position, layout, preview, joints]);
+  }, [bodies, steps, boxes, explode, viewMode, plate, position, layout, preview, joints, drag]);
 }
 
 /** Plate and playback look from the front, above: the bed and each step read best that way. */

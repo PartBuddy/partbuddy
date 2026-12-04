@@ -46,6 +46,7 @@ import { NotePins } from '../notes/NotePins';
 import { DimensionMarks, useDimensionMarks } from './Dimensions';
 import { activeStep, type Vec3 as ExplodeVec } from './explode';
 import { Animator, ExplodeCamera, PlateBed, PlaybackCamera, PlaybackClock, usePlateLayout, usePlaySteps, useProjectViewData, useTargetPoses, type PlateLayout, type Pose } from './motion';
+import { MoveHandle } from './MoveHandle';
 import { PlateBar } from './PlateBar';
 import { AssemblyPlayer } from './AssemblyPlayer';
 
@@ -1119,6 +1120,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         />
       ))}
       <Animator bodies={bodies} groups={groups} targets={targets} />
+      <MoveHandle bodies={bodies} />
       <RecordingTap />
       <LineScale bounds={bounds} onChange={setLineScale} />
       <ShadowRefresh keys={[bodies, plane, displayMode]} />

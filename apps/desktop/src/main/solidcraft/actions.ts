@@ -103,6 +103,12 @@ export function commandOf(action: Exclude<DesignAction, { action: 'primitive' }>
     // Copies that touch or overlap the body are joined to it; the others stay bodies of their own (SolidCraft's `join`).
     case 'patternLinear':
       return { command: 'solid.pattern.rectangular', params: { bodies: [body], dir1: action.direction, count1: action.count, spacing1: mm(action.size), join: true } };
+    case 'move':
+      // SolidCraft turns first, then moves (0.54.1: a 20 mm bar turned 90° about its middle, then moved 5 mm).
+      return {
+        command: 'solid.move',
+        params: { bodies: [body], translate: action.translate, ...(action.axis && action.angle ? { axis: action.axis, angle: `${String(action.angle)} deg`, origin: action.points[0] } : {}) },
+      };
     case 'layFlat':
       // Measured on 0.54.1: a bar tilted 30° lay with that face on the bed, z 0 to 5.
       return { command: 'solid.align', params: { bodies: [body], from_face: action.points[0], to_plane: 'XY' } };

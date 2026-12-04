@@ -863,6 +863,9 @@ export const designActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('combineJoin'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
   z.object({ action: z.literal('combineCut'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
   z.object({ action: z.literal('combineIntersect'), body: bodyName, tool: bodyName, keep: z.boolean(), points: actionPoints }).strict(),
+  // The body moved by `translate` (mm), after turning it `angle` degrees about `axis` through `points[0]` when given:
+  // what one pull of the move handle does.
+  z.object({ action: z.literal('move'), body: bodyName, points: z.array(point3).length(1), translate: point3, axis: point3.optional(), angle: finite.min(-360).max(360).optional() }).strict(),
   z.object({ action: z.literal('primitive'), shape: z.enum(['box', 'cylinder', 'sphere', 'cone']), body: bodyName.optional(), points: z.array(point3).length(1), normal: point3 }).strict(),
 ]);
 /** The standard part families PartBuddy offers (B7), metric, from SolidCraft's library, in the order of the menu; the countersunk screw since audit S-30. */

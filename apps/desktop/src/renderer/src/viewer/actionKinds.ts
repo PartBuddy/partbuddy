@@ -5,8 +5,8 @@ import type { DesignAction, PartPrint } from '../../../shared/contract';
 import { lineWidth, snapSize, type FitPrinter } from '../../../shared/designFit';
 import type { BodyModel, Pick } from '../state/store';
 
-/** The actions at a selection; a primitive comes from the toolbar instead (PrimitiveMenu). */
-export type ActionKind = Exclude<DesignAction['action'], 'primitive'>;
+/** The actions at a selection; a primitive comes from the toolbar (PrimitiveMenu), a move from the handle (MoveHandle). */
+export type ActionKind = Exclude<DesignAction['action'], 'primitive' | 'move'>;
 
 type Vec3 = [number, number, number];
 
