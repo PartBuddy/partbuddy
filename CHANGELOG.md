@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.17](https://github.com/PartBuddy/partbuddy/compare/v0.3.16...v0.3.17) (2026-12-04)
+
+
+### Features
+
+* **solidcraft:** recommend SolidCraft 0.54.1 and let the assistant use its new commands (vertex chamfer, cam, 3D blend curve, hole, machinability, sweep-clearance and tolerance checks) ([79b7f86](https://github.com/PartBuddy/partbuddy/commit/79b7f869233ddd80bb33ae1973a594b2ba3d3ca8))
+
+
+### Bug Fixes
+
+* **chatgpt:** the browser page after signing in says the authorization arrived, not that the sign-in is done, until PartBuddy has verified it ([c7242d4](https://github.com/PartBuddy/partbuddy/commit/c7242d451abcfa39b099b7522136f546433e77b7))
+* **check:** measure the wall beside a rounded shell corner along its whole face ([#612](https://github.com/PartBuddy/partbuddy/issues/612)) ([38cef4e](https://github.com/PartBuddy/partbuddy/commit/38cef4e5b3b487dcd945eecf2df55db0c9e09b77))
+* **deps:** lift tar to 7.5.24 and accept its tar-8-only advisories ([#611](https://github.com/PartBuddy/partbuddy/issues/611)) ([e081887](https://github.com/PartBuddy/partbuddy/commit/e081887fee15c63f96139b45bd072ff26e354fd0))
+* **settings:** call the system choice "Like the system", not "Like Windows" ([#613](https://github.com/PartBuddy/partbuddy/issues/613)) ([686dc18](https://github.com/PartBuddy/partbuddy/commit/686dc18bcd8b80ed77ba54e626c5a0e5ecf2bcad))
+
 ## [0.3.16](https://github.com/PartBuddy/partbuddy/compare/v0.3.15...v0.3.16) (2026-12-01)
 
 
