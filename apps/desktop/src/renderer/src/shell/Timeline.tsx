@@ -203,7 +203,7 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
             {t('timeline.noValues')}
           </p>
         ) : (
-          <MarkList marks={marks} onGhost={setGhost} />
+          <MarkList marks={marks} onGhost={setGhost} bare />
         )}
       </Dialog>
     </Popover>

@@ -3677,8 +3677,12 @@ test("a step's values change afterwards from the timeline", async () => {
     const rows = card.getByTestId('loose-mark');
     await expect(rows.first()).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('step-values.png') });
+    // Under the step's name the rows name the value alone.
+    await expect(rows.first()).toContainText('Length');
+    await expect(rows.first()).not.toContainText('Box1');
     await rows.first().click();
     const input = card.getByTestId('mark-input');
+    await page.screenshot({ path: test.info().outputPath('step-values-open.png') });
     const before = await page.getByTestId('viewer').getAttribute('data-revision');
     await input.fill(String(Number((await input.inputValue()).replace(',', '.')) + 5));
     await expect(card.getByTestId('mark-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
