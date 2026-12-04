@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
 import { initI18n, localeFrom } from './i18n';
+import '@fontsource-variable/inter';
 import './styles.css';
 
 initI18n(localeFrom(navigator.language));

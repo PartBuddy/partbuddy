@@ -26,6 +26,13 @@
   --color-surface-pressed: var(--cs-color-surface-pressed);
   --color-border: var(--cs-color-border);
   --color-border-strong: var(--cs-color-border-strong);
+  --color-border-hover: var(--cs-color-border-hover);
+  --color-text-disabled: var(--cs-color-text-disabled);
+  --color-accent-border: var(--cs-color-accent-border);
+  --color-success-border: var(--cs-color-success-border);
+  --color-warning-border: var(--cs-color-warning-border);
+  --color-danger-border: var(--cs-color-danger-border);
+  --color-info-border: var(--cs-color-info-border);
   --color-text: var(--cs-color-text);
   --color-text-muted: var(--cs-color-text-muted);
   --color-text-subtle: var(--cs-color-text-subtle);
@@ -108,6 +115,7 @@
   --radius-sm: var(--cs-radius-sm);
   --radius-md: var(--cs-radius-md);
   --radius-lg: var(--cs-radius-lg);
+  --radius-xl: var(--cs-radius-xl);
   --radius-full: var(--cs-radius-full);
 
   --font-sans: var(--cs-font-sans);
