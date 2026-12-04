@@ -1,7 +1,7 @@
-<!-- v0.3.16 -->
+<!-- v0.3.17 -->
 ## What's new
 
-- **Pick the font of a text:** the assistant can now set a name or label in any font installed on your computer, instead of offering a choice it could not build.
-- **Rounded rims count:** a cup or ring whose round rim is rounded off no longer gets a warning about sharp edges.
-- **Cleaner STEP imports:** CAD programs often send helper surfaces along with the part, such as fills and reference planes. PartBuddy now hides them, so they no longer stop the print check or offer Repair.
-- **Security fix:** a library PartBuddy uses to start programs could run injected commands on Windows. It is updated.
+- **SolidCraft 0.54.1:** recommended now. Rounds, chamfers and shells build several times faster, and the assistant can use its new tools: corner chamfers, cams, and checks for holes, clearance along a path and tolerance stacks. 0.40.1 and later still work, but a design saved with 0.54 opens only in 0.54 or later.
+- **No false warning on lids with a groove:** a lid whose inside is rounded to match, with a centring groove inside, no longer gets a warning that its rounded corners are too thin.
+- **Honest ChatGPT sign-in page:** the browser page after signing in now says the authorization arrived and points back to PartBuddy, instead of claiming you are signed in before PartBuddy has checked it.
+- **"Like the system":** the appearance and language settings no longer say "Like Windows" on a Mac.
