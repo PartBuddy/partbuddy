@@ -47,6 +47,9 @@ import { DimensionMarks, useDimensionMarks } from './Dimensions';
 import { activeStep, type Vec3 as ExplodeVec } from './explode';
 import { Animator, ExplodeCamera, PlateBed, PlaybackCamera, PlaybackClock, usePlateLayout, usePlaySteps, useProjectViewData, useTargetPoses, type PlateLayout, type Pose } from './motion';
 import { MoveHandle } from './MoveHandle';
+
+/** The move handle (plan step 3b) is off until a pull on it works in the app (see where it is mounted); a build with VITE_MOVE_HANDLE=1 draws it to try. */
+const MOVE_HANDLE = import.meta.env.VITE_MOVE_HANDLE === '1';
 import { PlateBar } from './PlateBar';
 import { AssemblyPlayer } from './AssemblyPlayer';
 
@@ -1120,7 +1123,10 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         />
       ))}
       <Animator bodies={bodies} groups={groups} targets={targets} />
-      <MoveHandle bodies={bodies} />
+      {/* shortcut: the move handle is not drawn yet. In the app a pull on it orbits the camera: R3F's raycast never reaches
+          its meshes, not even on hover (checked 2026-12-04: events enabled, connected to the canvas's parent). Mount it again
+          once a pull moves the body there. */}
+      {MOVE_HANDLE ? <MoveHandle bodies={bodies} /> : null}
       <RecordingTap />
       <LineScale bounds={bounds} onChange={setLineScale} />
       <ShadowRefresh keys={[bodies, plane, displayMode]} />
