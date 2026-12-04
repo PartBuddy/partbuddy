@@ -713,7 +713,8 @@
       "chamfer": "Chamfer",
       "extrude": "Extrude",
       "hole": "Hole",
-      "shell": "Shell"
+      "shell": "Shell",
+      "mirror": "Mirror"
     },
     "size": {
       "fillet": "Radius",
@@ -734,7 +735,8 @@
       "chamfer": "Bevels the picked edge",
       "extrude": "Pulls the face out; a negative distance cuts in",
       "hole": "Drills a round hole into the face",
-      "shell": "Hollows the body out; the picked face stays open"
+      "shell": "Hollows the body out; the picked face stays open",
+      "mirror": "Mirrors the body about the plane of the picked face and joins the two: draw one half, get the whole"
     },
     "fold": "Fold: show only the selection",
     "unfold": "Unfold",

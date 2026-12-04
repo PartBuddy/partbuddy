@@ -1067,13 +1067,16 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.designApplyAction, async (action) => {
       assistantIdle();
-      const phrase = describeUserAction({
-        kind: 'action',
-        action: action.action,
-        size: action.size,
-        count: action.points.length,
-        depth: action.action === 'hole' ? action.depth : undefined,
-      });
+      const phrase =
+        action.action === 'mirror'
+          ? describeUserAction({ kind: 'mirror' })
+          : describeUserAction({
+              kind: 'action',
+              action: action.action,
+              size: action.size,
+              count: action.points.length,
+              depth: action.action === 'hole' ? action.depth : undefined,
+            });
       await steps.recordUser(phrase, () => supervisor.applyAction(action));
       log(`applied ${action.action} directly`);
       return undefined;
