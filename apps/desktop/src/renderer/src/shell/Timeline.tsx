@@ -105,7 +105,8 @@ function RollbackBar({
         // first frame. The list's own padding (`px-1`) is half a gap, which takes the half gap off again.
         style={{ left: `calc(${String(shown)} * (var(--cs-control-sm) + ${String(SLOT_GAP)}px) + ${String(HANDLE_EXTRA / 2)}px)` }}
         role="slider"
-        tabIndex={0}
+        // Out of the tab order while the assistant works: it would overlap the steps' targets; the reason shows on hover.
+        tabIndex={busy ? -1 : 0}
         aria-label={t('timeline.handle')}
         aria-valuemin={1}
         aria-valuemax={count}

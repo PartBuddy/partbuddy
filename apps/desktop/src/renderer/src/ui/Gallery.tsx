@@ -19,6 +19,7 @@ import {
   Slider,
   Tab,
   TabList,
+  TabPanel,
   Tabs,
   SwitchButton,
   SwitchField,
@@ -552,6 +553,10 @@ function Navigation() {
             Slicer
           </Tab>
         </TabList>
+        {/* The tab names its panel (aria-controls); the demo shows the tabs only. */}
+        <TabPanel id="printer" className="sr-only">
+          Drucker
+        </TabPanel>
       </Tabs>
     </Force>
   );

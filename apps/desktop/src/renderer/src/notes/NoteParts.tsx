@@ -97,8 +97,14 @@ export function NoteForm({
 }
 
 /** Where the note stands: on its face, moved, ambiguous, lost; and whether it comes from someone else. */
-export function NoteStatus({ note }: { note: NoteView }) {
+export function NoteStatus({ note, inRow = false }: { note: NoteView; inRow?: boolean }) {
   const { t } = useTranslation();
+  const foreign = (
+    <span className={`${badgeClass('warning')} ${inRow ? '' : tipTextClass}`}>
+      <IconUserQuestion className="size-icon-sm" aria-hidden />
+      {t('notes.foreign')}
+    </span>
+  );
   const icon =
     note.status === 'attached' ? (
       <IconLink className="size-icon-sm" aria-hidden />
@@ -116,12 +122,12 @@ export function NoteStatus({ note }: { note: NoteView }) {
         {t(`notes.status.${note.status}`)}
       </span>
       {note.own ? null : (
-        <TextTip label={t('notes.foreignHint')}>
-          <span className={`${badgeClass('warning')} ${tipTextClass}`}>
-            <IconUserQuestion className="size-icon-sm" aria-hidden />
-            {t('notes.foreign')}
-          </span>
-        </TextTip>
+        // In a tree row the badge is no tab stop of its own (the row is one); the hint is in the note's card.
+        inRow ? (
+          foreign
+        ) : (
+          <TextTip label={t('notes.foreignHint')}>{foreign}</TextTip>
+        )
       )}
     </span>
   );

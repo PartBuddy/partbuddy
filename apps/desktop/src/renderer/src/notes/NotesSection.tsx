@@ -81,7 +81,7 @@ export function NotesSection() {
                 {note.text}
               </span>
               <span className={plain ? 'sr-only' : 'shrink-0'}>
-                <NoteStatus note={note} />
+                <NoteStatus note={note} inRow />
                 <span className="sr-only">{where(note)}</span>
               </span>
             </TreeItem>

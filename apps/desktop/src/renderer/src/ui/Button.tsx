@@ -86,7 +86,8 @@ function Busy({ isPending, children }: { isPending: boolean; children: ReactNode
   if (!isPending) return children;
   return (
     <>
-      <span className="invisible contents">{children}</span>
+      {/* Hidden by colour only: the label stays the button's accessible name while it works. */}
+      <span className="contents text-transparent">{children}</span>
       <span aria-hidden className="absolute inset-0 inline-flex items-center justify-center">
         <IconLoader2 className="size-icon animate-spin" />
       </span>
