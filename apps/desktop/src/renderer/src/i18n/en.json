@@ -1572,7 +1572,8 @@
     "loading": "Loading projects …",
     "loadFailedTitle": "Projects could not be loaded",
     "loadFailedBody": "The projects folder cannot be read right now. Check that the drive is reachable and try again.",
-    "loadFailedRetry": "Try again"
+    "loadFailedRetry": "Try again",
+    "loadFailedFolder": "Change folder …"
   },
   "versions": {
     "title": "Versions",

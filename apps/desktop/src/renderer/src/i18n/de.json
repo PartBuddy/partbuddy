@@ -1572,7 +1572,8 @@
     "loading": "Projekte werden geladen …",
     "loadFailedTitle": "Projekte konnten nicht geladen werden",
     "loadFailedBody": "Der Projektordner ist gerade nicht lesbar. Prüf, ob das Laufwerk erreichbar ist, und versuch es noch einmal.",
-    "loadFailedRetry": "Erneut versuchen"
+    "loadFailedRetry": "Erneut versuchen",
+    "loadFailedFolder": "Projektordner ändern …"
   },
   "versions": {
     "title": "Versionen",

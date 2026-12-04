@@ -85,6 +85,10 @@ export function HomePage() {
   const [projects, setProjects] = useState<ProjectEntry[] | null>(null);
   // The list could not be read: say so instead of greeting with "your first part" (UI 2027, A0).
   const [loadFailed, setLoadFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  // The folder that could not be read, named in the notice so it can be checked.
+  const [failedFolder, setFailedFolder] = useState<string | null>(null);
+  const setSettingsSection = useStudio((s) => s.setSettingsSection);
   const [current, setCurrent] = useState<ProjectInfo>(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ProjectSort>(storedSort);
@@ -108,6 +112,7 @@ export function HomePage() {
         setNow(Date.now());
         setProjects(list);
         setLoadFailed(false);
+        setRetrying(false);
         setCurrent(info);
         setTrash(deleted);
       })
@@ -116,6 +121,13 @@ export function HomePage() {
         if (!live) return;
         setProjects([]);
         setLoadFailed(true);
+        setRetrying(false);
+        void platform()
+          .settings.general()
+          .then((general) => {
+            if (live) setFailedFolder(general.projectsFolder);
+          })
+          .catch(() => undefined);
       });
     return () => {
       live = false;
@@ -272,11 +284,31 @@ export function HomePage() {
         {projects === null ? (
           <Busy label={t('home.loading')} />
         ) : loadFailed ? (
-          <div className="flex flex-col items-center gap-2 py-7 text-center" role="alert" data-testid="home-load-failed">
-            <p className="text-md font-semibold text-text">{t('home.loadFailedTitle')}</p>
-            <p className="max-w-text-max text-sm text-text-muted">{t('home.loadFailedBody')}</p>
-            <Button variant="secondary" className="mt-2" onPress={reload} data-testid="home-load-retry">
+          // Same build as the SolidCraft notice above, in the danger tone: one look for every page-level problem.
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-danger bg-danger-subtle px-4 py-3" data-testid="home-load-failed">
+            <IconAlertTriangle className="size-icon shrink-0 text-danger" aria-hidden />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p className="text-sm font-semibold text-text">{t('home.loadFailedTitle')}</p>
+              <p className="text-sm text-text-muted">{t('home.loadFailedBody')}</p>
+              {failedFolder ? (
+                <p className="text-sm text-text-muted [overflow-wrap:anywhere]" data-testid="home-load-folder-path">
+                  {failedFolder}
+                </p>
+              ) : null}
+            </div>
+            <Button
+              variant="primary"
+              isPending={retrying}
+              onPress={() => {
+                setRetrying(true);
+                reload();
+              }}
+              data-testid="home-load-retry"
+            >
               {t('home.loadFailedRetry')}
+            </Button>
+            <Button onPress={() => setSettingsSection('general', 'projectsFolder')} data-testid="home-load-folder">
+              {t('home.loadFailedFolder')}
             </Button>
           </div>
         ) : projects.length === 0 && !ready ? null : projects.length === 0 ? (

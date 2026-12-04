@@ -422,11 +422,24 @@ test('the start page says when the project list cannot be read and loads it agai
   await page.reload();
   await expect(page.getByTestId('home-load-failed')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('home-empty')).toHaveCount(0);
+  // The keyboard reaches "Try again" from the folder button, with its focus ring in the pictures.
+  await page.getByTestId('home-load-retry').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('home-load-folder')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId('home-load-retry')).toBeFocused();
+  await expect(page.getByTestId('home-load-folder-path')).not.toBeEmpty();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForTimeout(300);
     await page.screenshot({ path: test.info().outputPath(`home-load-failed-${scheme}.png`) });
   }
+  await page.emulateMedia({ colorScheme: 'light' });
+  // "Change folder" opens the setting where the projects folder is chosen.
+  await page.getByTestId('home-load-folder').click();
+  await expect(page.getByTestId('settings-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-dialog')).toBeHidden();
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('project:list');
     ipcMain.handle('project:list', () => []);
