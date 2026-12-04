@@ -928,10 +928,10 @@
     "title": "Einstellungen",
     "theme": {
       "title": "Darstellung",
-      "system": "Wie Windows",
+      "system": "Wie das System",
       "light": "Hell",
       "dark": "Dunkel",
-      "hint": "Hell, dunkel oder wie in Windows eingestellt. Wirkt sofort, auch für die 3D-Ansicht."
+      "hint": "Hell, dunkel oder wie im System eingestellt. Wirkt sofort, auch für die 3D-Ansicht."
     },
     "section": {
       "general": "Allgemein",
@@ -943,7 +943,7 @@
     },
     "language": {
       "title": "Sprache",
-      "system": "Wie Windows",
+      "system": "Wie das System",
       "de": "Deutsch",
       "en": "English",
       "hint": "Die Sprache der Oberfläche und des Assistenten. Wirkt sofort."

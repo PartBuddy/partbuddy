@@ -1189,7 +1189,7 @@ test('the colour theme can be chosen in the settings and is kept', async () => {
     let { page } = launched;
     await page.getByTestId('settings').click();
     let themes = page.getByTestId('settings-theme');
-    await expect(themes.getByRole('radio', { name: 'Like Windows' })).toBeChecked();
+    await expect(themes.getByRole('radio', { name: 'Like the system' })).toBeChecked();
     await themes.getByText('Dark').click();
     await expect.poll(() => dark(page)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('theme-dark.png') });
@@ -1384,7 +1384,7 @@ test('an old profile opens with its settings, and reset puts a section back to t
     await dialog.getByTestId('settings-reset-general').click();
     await expect(page.getByTestId('settings-reset-confirm')).toContainText('project folder');
     await page.getByTestId('settings-reset-go').click();
-    // "Like Windows" may now show in German, as Windows' own language.
+    // "Like the system" may now show in German, as the system's own language.
     await expect(dialog.getByTestId('settings-language').getByRole('radio').first()).toBeChecked();
     await expect(dialog.getByTestId('settings-theme').getByRole('radio').first()).toBeChecked();
 
