@@ -3649,6 +3649,72 @@ test('a primitive stands on the picked face joined with its body, or on the bed 
   }
 });
 
+test('a body is put against another by picking a face on each in the view', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-align-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7925',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Bridge = { partbuddy: { design: { applyAction(action: unknown): Promise<void> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // A 20 mm cube on the bed beside the 20 × 20 × 10 mm box (x 50 to 70).
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'primitive', shape: 'box', points: [[60, 10, 0]], normal: [0, 0, 1] }));
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('7');
+    await page.keyboard.press('f');
+    await page.waitForTimeout(1500);
+    const view = await page.getByTestId('viewport').boundingBox();
+    if (!view) throw new Error('viewport not visible');
+    const at = (x: number, y: number) => [view.x + view.width * x, view.y + view.height * y] as const;
+    // The cube's top (right) first, as the dock then opens over that side; the box's top (left) with Ctrl: the box is put
+    // against the cube, upside down on its top.
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(...at(0.85, 0.5));
+      await expect(page.getByTestId('action-extrude')).toBeVisible({ timeout: 1500 });
+    }, 'the cube top').toPass({ timeout: 30_000, intervals: [500] });
+    await page.keyboard.down('Control');
+    await page.mouse.click(...at(0.18, 0.5));
+    await page.keyboard.up('Control');
+    await expect(page.getByTestId('hud-count')).toBeVisible();
+    await page.getByTestId('action-alignFace').click();
+    await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath('align-ghost.png') });
+    const before = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.getByTestId('action-apply').click();
+    await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', before ?? '', { timeout: 30_000 });
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('0');
+    await page.keyboard.press('f');
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: test.info().outputPath('align-done.png') });
+    await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 30_000 });
+    await page.getByTestId('print-check').click();
+    // Face on face: the print check finds the two touching ("combine them if they are one part").
+    await expect(page.locator('[data-testid="check-finding"][data-kind="separate"]')).toBeVisible();
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test("a step's values change afterwards from the timeline", async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
