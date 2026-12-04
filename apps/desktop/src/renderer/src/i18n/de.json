@@ -1128,7 +1128,9 @@
     },
     "viewportQuality": {
       "title": "Darstellungsqualität",
-      "hint": "Leistung zeichnet in der Grundauflösung des Bildschirms, ohne geglättete Kanten und Schatten: für langsame Grafik oder große Teile. Ausgewogen ist der Standard. Qualität behält beim Drehen die volle Auflösung und zeichnet einen feineren Schatten. Gilt sofort.",
+      "hint": "Automatisch (Standard) wählt nach der Grafik: Leistung, wenn der Prozessor zeichnet, Ausgewogen bei Grafik im Prozessor, Qualität bei einer eigenen Grafikkarte. Leistung zeichnet in der Grundauflösung des Bildschirms, ohne geglättete Kanten und Schatten: für langsame Grafik oder große Teile. Qualität behält beim Drehen die volle Auflösung und zeichnet einen feineren Schatten. Gilt sofort.",
+      "auto": "Automatisch",
+      "chosen": "Automatisch – {level} ({reason})",
       "performance": "Leistung",
       "balanced": "Ausgewogen",
       "quality": "Qualität"
@@ -1175,7 +1177,7 @@
       "projectsFolder": "Speicherort Ordner Pfad Dokumente",
       "graphics": "GPU Grafikkarte Grafik WebGL Renderer Software Hardware Beschleunigung Treiber",
       "viewportStats": "FPS Bildrate Bilder Leistung Performance Dreiecke Zeichenaufrufe Anzeige",
-      "viewportQuality": "Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil"
+      "viewportQuality": "Automatisch Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil"
     }
   },
   "print": {

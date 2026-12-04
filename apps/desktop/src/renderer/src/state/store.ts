@@ -371,7 +371,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   settingsSection: null,
   settingsOption: null,
   viewportStats: false,
-  viewportQuality: 'balanced',
+  viewportQuality: 'auto',
   setSettingsSection: (settingsSection, settingsOption = null) => {
     set({ settingsSection, settingsOption });
   },

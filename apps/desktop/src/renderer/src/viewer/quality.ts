@@ -1,4 +1,5 @@
-import type { ViewportQuality } from '../../../shared/contract';
+import type { QualityLevel, ViewportQuality } from '../../../shared/contract';
+import { isIntegrated, type GraphicsInfo } from './graphicsInfo';
 
 /** What a quality profile sets in the 3D view (issue #484). */
 export interface QualityProfile {
@@ -12,9 +13,21 @@ export interface QualityProfile {
   shadowMap: number;
 }
 
-export const QUALITY: Record<ViewportQuality, QualityProfile> = {
+export const QUALITY: Record<QualityLevel, QualityProfile> = {
   performance: { dpr: [1, 1], minDpr: 0.5, antialias: false, shadowMap: 0 },
   // How the view drew before the profiles came.
   balanced: { dpr: [1, 2], minDpr: 0.5, antialias: true, shadowMap: 1024 },
   quality: { dpr: [1, 2], minDpr: 1, antialias: true, shadowMap: 2048 },
 };
+
+/** The level "auto" stands for (UI 2027 B1): software or no WebGL → performance, integrated → balanced, dedicated → quality. */
+export function autoQuality(info: GraphicsInfo): QualityLevel {
+  if (info.backend === 'none' || info.software) return 'performance';
+  // A hidden adapter could be anything: the middle level.
+  if (info.adapter === null || isIntegrated(info.adapter)) return 'balanced';
+  return 'quality';
+}
+
+export function qualityLevel(choice: ViewportQuality, info: () => GraphicsInfo): QualityLevel {
+  return choice === 'auto' ? autoQuality(info()) : choice;
+}

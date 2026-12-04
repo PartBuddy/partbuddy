@@ -156,7 +156,7 @@ test('the settings say what the view draws with, and the frame counters show ove
   await expect(stats).toHaveAttribute('data-fps', '0', { timeout: 10_000 });
 });
 
-test('the display quality changes resolution, smoothed edges and shadow of the view at once (issue 484)', async () => {
+test('the display quality picks a level from the graphics and changes resolution, smoothed edges and shadow of the view at once (issue 484)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
@@ -167,14 +167,24 @@ test('the display quality changes resolution, smoothed edges and shadow of the v
       const gl = canvas?.__r3f?.().gl;
       return gl ? { antialias: gl.getContext().getContextAttributes()?.antialias ?? null, shadows: gl.shadowMap.enabled } : null;
     });
-  await expect.poll(look).toEqual({ antialias: true, shadows: true });
+  // Automatic by default; the tests draw with SwiftShader (launch.ts), so it picks performance and says why.
+  await expect.poll(look).toEqual({ antialias: false, shadows: false });
+  const dialog = page.getByTestId('settings-dialog');
+  const note = dialog.getByTestId('settings-viewport-quality-auto');
   const choose = async (label: string) => {
     await page.getByTestId('settings').click();
-    const dialog = page.getByTestId('settings-dialog');
-    await dialog.getByTestId('settings-viewport-quality').getByText(label).click();
+    await dialog.getByTestId('settings-viewport-quality').getByText(label, { exact: true }).click();
+    if (label !== 'Automatic') await expect(note).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   };
+  await page.getByTestId('settings').click();
+  await expect(note).toHaveText('Automatic – Performance (CPU (software))');
+  await page.keyboard.press('Escape');
+  await choose('Balanced');
+  await expect.poll(look).toEqual({ antialias: true, shadows: true });
+  await choose('Automatic');
+  await expect.poll(look).toEqual({ antialias: false, shadows: false });
   await choose('Performance');
   await expect.poll(look).toEqual({ antialias: false, shadows: false });
   // The new canvas still shows the part and can be picked.

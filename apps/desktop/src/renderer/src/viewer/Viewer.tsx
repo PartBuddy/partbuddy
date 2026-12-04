@@ -39,7 +39,8 @@ import { gridStep, lineScaleFor, needsReframe } from './framing';
 import { pickBox, selectionBox, VIEW_DIRECTIONS, type PickArrays } from './camera';
 import { ViewTools } from './ViewTools';
 import { StatsOverlay, StatsProbe } from './ViewportStats';
-import { QUALITY } from './quality';
+import { readGraphics } from './readGraphics';
+import { QUALITY, qualityLevel } from './quality';
 import { viewStateOf, type CameraView } from './viewState';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -1039,7 +1040,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const { t } = useTranslation();
   const displayMode = useStudio((s) => s.displayMode);
   const viewportStats = useStudio((s) => s.viewportStats);
-  const profileName = useStudio((s) => s.viewportQuality);
+  const profileName = qualityLevel(useStudio((s) => s.viewportQuality), readGraphics);
   const profile = QUALITY[profileName];
   const plane = useSectionPlane(bodies);
   const colors = useTokenColors();
