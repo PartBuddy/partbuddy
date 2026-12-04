@@ -6,18 +6,12 @@ import { ToggleButton } from 'react-aria-components';
 import type { PartFamily, PartsLibrary } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
+import { holeDiameter } from './holeWall';
 import { Button } from '../ui/Button';
 import { hasLength, suggestLength, suggestSize } from './partChoice';
 import { useOneEditor } from './dockEditor';
 import { chipToggleClass, SelectField as Choice } from '../ui/Choice';
 
-/** The diameter of the hole whose wall is picked, or null when the pick is no cylinder. */
-function holeDiameter(bodies: BodyModel[], picks: Pick[]): number | null {
-  const [pick] = picks;
-  if (picks.length !== 1 || pick?.kind !== 'face') return null;
-  const radius = bodies[pick.body]?.model.table.faces[pick.face]?.cylinder?.radius;
-  return radius ? radius * 2 : null;
-}
 
 /**
  * A standard part in the picked hole (plan step B7): screw, nut, washer, pin or bearing from
@@ -93,6 +87,7 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
         <IconNut className="size-icon-sm" aria-hidden />
         {t('parts.action')}
       </ToggleButton>
+      {open ? null : <p className="text-xs text-text-muted tabular-nums">{t('parts.fits', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</p>}
       {open && library && entry ? (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2" data-testid="part-form">
           <p className="text-xs text-text-muted tabular-nums">{t('parts.hole', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</p>

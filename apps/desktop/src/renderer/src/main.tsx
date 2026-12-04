@@ -3,6 +3,8 @@ import i18n from 'i18next';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
+import { platform } from './platform';
+import { buttonClass } from './ui/Button';
 import { initI18n, localeFrom } from './i18n';
 import '@fontsource-variable/inter';
 import './styles.css';
@@ -28,22 +30,37 @@ if (new URLSearchParams(location.search).has('gallery')) {
     onUncaughtError: (error) => {
       if (document.querySelector('[data-testid="crash-screen"]')) return;
       console.error(`interface crashed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+      const title = document.createElement('h1');
+      title.textContent = i18n.t('app.crashed.title');
+      title.className = 'text-lg font-semibold text-text';
       const message = document.createElement('p');
       message.textContent = i18n.t('app.crashed.text');
+      message.className = 'max-w-text-max text-center text-sm text-text-muted';
       const reload = document.createElement('button');
       reload.textContent = i18n.t('app.crashed.reload');
-      reload.className = 'rounded-md border border-border px-3 py-1';
+      reload.className = buttonClass('primary');
       reload.onclick = () => {
+        reload.disabled = true;
         location.reload();
       };
+      const log = document.createElement('button');
+      log.textContent = i18n.t('app.crashed.openLog');
+      log.className = buttonClass('secondary');
+      log.onclick = () => {
+        void platform().settings.revealLog();
+      };
+      const actions = document.createElement('div');
+      actions.className = 'flex gap-2';
+      actions.append(reload, log);
       // Outside React's container: React empties #root after this call, which left the screen blank (UI 2027 A0c).
       const screen = document.createElement('div');
       screen.setAttribute('role', 'alert');
       screen.dataset.testid = 'crash-screen';
-      screen.className = 'fixed inset-0 flex flex-col items-center justify-center gap-3 bg-surface p-6 text-md text-text';
-      screen.replaceChildren(message, reload);
+      screen.className = 'fixed inset-0 flex flex-col items-center justify-center gap-3 bg-canvas p-6 text-md text-text';
+      screen.replaceChildren(title, message, actions);
       root.hidden = true;
       document.body.append(screen);
+      reload.focus();
     },
   }).render(
     <StrictMode>

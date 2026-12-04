@@ -414,9 +414,9 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
           {logo === null && blockFace(bodies, picks) ? (
             <>
               <DockGroup title={t('hud.group.add')}>
-                <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={setActionGhost} />
-                {/* A standard part goes into a picked hole wall; PartPanel shows only there (it was behind the flat-face test, UI 2027 A0c). */}
+                {/* A standard part goes into a picked hole wall, the offer that fits it best, so it leads; PartPanel shows only there (it was behind the flat-face test, UI 2027 A0c). */}
                 <PartPanel bodies={bodies} picks={picks} busy={busy} />
+                <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={setActionGhost} />
               </DockGroup>
               {flatFace(bodies, picks) ? (
                 <DockGroup title={t('hud.group.print')}>

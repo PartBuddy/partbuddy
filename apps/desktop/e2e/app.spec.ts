@@ -417,10 +417,17 @@ test('a crashed interface says so and offers a reload instead of a blank window 
   await forceRenderError(page);
   const screen = page.getByTestId('crash-screen');
   await expect(screen).toBeVisible();
-  await expect(screen.getByRole('button')).toBeVisible();
+  await expect(screen.getByRole('heading', { name: 'The interface crashed' })).toBeVisible();
+  await expect(screen.getByRole('button', { name: 'Reload' })).toBeFocused();
+  await expect(screen.getByRole('button', { name: 'Show log file' })).toBeVisible();
   // React empties its container afterwards; the screen lives outside it and stays.
   await page.waitForTimeout(500);
   await expect(screen).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`crash-screen-${scheme}.png`) });
+  }
 });
 
 test('a picked hole wall offers a standard part (UI 2027, A0c)', async () => {
@@ -441,6 +448,11 @@ test('a picked hole wall offers a standard part (UI 2027, A0c)', async () => {
   // The panel is reachable again; its form needs SolidCraft's parts library, which the stand-in does not have.
   await expect(page.getByTestId('part-panel')).toBeVisible();
   await expect(page.getByTestId('action-part')).toBeEnabled();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`part-panel-${scheme}.png`) });
+  }
 });
 
 test('the start page says when the project list cannot be read and loads it again (UI 2027, A0)', async () => {
