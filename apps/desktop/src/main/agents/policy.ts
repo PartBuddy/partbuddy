@@ -234,6 +234,7 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
   'frame.export_cope_dxf': ['path'],
   'inspect.where_used': ['path', 'root'],
   'assembly.propagate': ['path', 'root'],
+  'motion.load_case': ['output_path'],
   'inspect.compare_picture': ['reference'],
 };
 
