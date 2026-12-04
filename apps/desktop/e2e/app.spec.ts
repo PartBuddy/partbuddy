@@ -25,6 +25,16 @@ async function axeAtRest(page: Page, include?: string): Promise<string[]> {
   return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 }
 
+/**
+ * Hovers a control and waits for its tooltip. React Aria opens tooltips on hover only after a pointer was pressed
+ * (interaction modality "pointer"); a press on the empty status bar gives it one without changing anything.
+ */
+async function hoverTip(page: Page, target: ReturnType<Page['getByTestId']>) {
+  await page.locator('footer').click({ position: { x: 2, y: 2 } });
+  await target.hover();
+  return page.getByRole('tooltip');
+}
+
 let launched: LaunchedApp | null = null;
 let fake: FakeSolidCraft | null = null;
 
@@ -50,8 +60,7 @@ test('the mirrored model appears and follows design changes', async () => {
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '1');
   // SolidCraft's version where the program tells one (the test's stand-in does not); the model's revision on hover.
   await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft');
-  await page.getByTestId('connection-status').hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Model revision 1');
+  await expect(await hoverTip(page, page.getByTestId('connection-status'))).toHaveText('Model revision 1');
   await page.mouse.move(0, 0);
   await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
   await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 41 faces');
@@ -224,7 +233,7 @@ test('the user undoes, redoes and exports without the assistant (ADR 0016)', asy
     await expect(tooltip.getByTestId('tooltip-reason')).toHaveText('Nothing to redo');
     await expect(tooltip.locator('kbd kbd')).toHaveText(['Ctrl', 'Y']);
   };
-  await redo.hover();
+  await hoverTip(page, redo);
   await saysWhy();
   await page.mouse.move(0, 0);
   await expect(tooltip).toHaveCount(0);
@@ -381,8 +390,7 @@ test('the view highlights the faces a step changed and can follow them', async (
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   // Triangles and mirror time are details for the curious, in the tooltip of the summary.
-  await page.getByTestId('mesh-summary').hover();
-  await expect(page.getByRole('tooltip')).toHaveText(/triangles · mirrored in [\d,]+ ms$/);
+  await expect(await hoverTip(page, page.getByTestId('mesh-summary'))).toHaveText(/triangles · mirrored in [\d,]+ ms$/);
   await page.mouse.move(0, 0);
   await expect(page.getByTestId('live-changes')).toBeHidden();
 
