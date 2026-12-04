@@ -500,8 +500,8 @@
       "title": "Next steps",
       "repair": "Repair {name}",
       "convert": "Convert {name} to faces",
-      "fixFindings": "Have the findings fixed",
-      "fixFindingsDraft": "Fix the findings of the print check.",
+      "fixFindings": "Have {count, plural, one {# finding} other {# findings}} fixed",
+      "fixFindingsDraft": "Fix these findings of the print check:",
       "parameters": "Have the sizes made parameters",
       "slicer": "Send to {name}",
       "export": "Export as 3MF"
