@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
+import { forceRenderError } from './crash';
 import { launchApp, type LaunchedApp } from './launch';
 
 // UI/UX audit (2026-11-09): every surface of the inventory (docs/audits/ui-inventar-*.md) opened in
@@ -630,9 +631,7 @@ for (const run of RUNS) {
             await page.waitForTimeout(80);
           }
         }
-        // As of 2026-12-04 the dock renders PartPanel only on a flat face (DimensionHud, since #589), and PartPanel shows
-        // only on a cylinder (holeDiameter): it never appears. Said here instead of a click that runs into its timeout.
-        if (!(await found())) throw new Error('action-part never shows: DimensionHud renders PartPanel only on a flat face, PartPanel needs a hole wall');
+        if (!(await found())) throw new Error('no hole wall picked: action-part did not show');
         await page.getByTestId('action-part').click();
         await expect(page.getByTestId('part-form')).toBeVisible();
       });
@@ -815,34 +814,8 @@ for (const run of RUNS) {
 
       // Absturzanzeige: a component of the interface throws while rendering (main.tsx onUncaughtError).
       await step('crash', async () => {
-        await page.evaluate(() => {
-          interface Fiber { tag: number; type: unknown; alternate: Fiber | null; child: Fiber | null; sibling: Fiber | null; memoizedState: unknown }
-          interface Hook { queue?: { dispatch?: (action: () => object) => void } | null; next: Hook | null }
-          const root = document.getElementById('root') as unknown as Record<string, Fiber> | null;
-          const key = root ? Object.keys(root).find((name) => name.startsWith('__reactContainer$')) : undefined;
-          const queue: (Fiber | null)[] = [key && root ? (root[key] ?? null) : null];
-          while (queue.length > 0) {
-            const fiber = queue.shift();
-            if (!fiber) continue;
-            queue.push(fiber.child, fiber.sibling);
-            // A function component with a state hook: its render now throws, and a state update makes React render it.
-            if (fiber.tag !== 0) continue;
-            let hook = fiber.memoizedState as Hook | null;
-            while (hook && !hook.queue?.dispatch) hook = hook.next;
-            const dispatch = hook?.queue?.dispatch;
-            if (!dispatch) continue;
-            const broken = () => {
-              throw new Error('audit: forced render error');
-            };
-            fiber.type = broken;
-            if (fiber.alternate) fiber.alternate.type = broken;
-            dispatch(() => ({}));
-            return;
-          }
-          throw new Error('no React component with state found');
-        });
-        // As of 2026-12-04 the page stays empty: React clears the root after onUncaughtError has filled it (finding).
-        await expect(page.locator('#root')).toHaveClass(/justify-center/, { timeout: 5000 });
+        await forceRenderError(page);
+        await expect(page.getByTestId('crash-screen')).toBeVisible({ timeout: 5000 });
         await page.waitForTimeout(500);
       });
 
