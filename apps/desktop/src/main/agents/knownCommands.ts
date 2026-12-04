@@ -43,11 +43,14 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * solid.transform_face, surface.midsurface, surface.morph, the sketch ink and reference-link commands, inspect.section.* (named
  * sections) and browser.isolate/opacity. Three read or write files and are refused in policy.ts: frame.export_cope_dxf {path}
  * (without it the DXF comes back as text), inspect.where_used and assembly.propagate {path, root}.
+ * 0.54.1 (1028) adds sixteen and removes none; ten fall in these groups: solid.vertex_chamfer, solid.cam, sketch.blend_curve3d,
+ * the read-only inspect.holes, inspect.machinability, inspect.sweep_clearance, inspect.tolerance_stack, inspect.free_occurrences
+ * and assembly.stability, and motion.load_case, whose `output_path` policy.ts refuses (without it the result comes back as text).
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.53.0';
+export const KNOWN_COMMANDS_VERSION = '0.54.1';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -140,6 +143,8 @@ sketch.merge_lines sketch.move_ink sketch.paste_ink sketch.references sketch.rem
 sketch.resume_link sketch.scale_ink sketch.spline.control_polygon sketch.unlink_curve_group sketch.update_references
 solid.dogbone solid.dome solid.finger_joint solid.tab_slot solid.transform_face surface.chamfer surface.midsurface
 surface.midsurface_analyze surface.morph surface.offset_curve
+assembly.stability inspect.free_occurrences inspect.holes inspect.machinability inspect.sweep_clearance
+inspect.tolerance_stack motion.load_case sketch.blend_curve3d solid.cam solid.vertex_chamfer
 view.apply view.list view.save
 `
     .split(/\s+/)

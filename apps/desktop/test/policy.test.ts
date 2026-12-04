@@ -156,6 +156,7 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     ['inspect.where_used', 'root'],
     ['assembly.propagate', 'path'],
     ['assembly.propagate', 'root'],
+    ['motion.load_case', 'output_path'],
     ['inspect.compare_picture', 'reference'],
   ];
 
