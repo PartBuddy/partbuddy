@@ -172,7 +172,15 @@
         "failed": "The recording failed. Please record again."
       }
     },
-    "hintShort": "Click selects · drag orbits · right-drag pans · scroll zooms"
+    "hintShort": "Click selects · drag orbits · right-drag pans · scroll zooms",
+    "primitive": {
+      "title": "Add a body",
+      "onFace": "Add a body on the picked face of {body}",
+      "box": "Box",
+      "cylinder": "Cylinder",
+      "sphere": "Sphere",
+      "cone": "Cone"
+    }
   },
   "status": {
     "units": "mm",

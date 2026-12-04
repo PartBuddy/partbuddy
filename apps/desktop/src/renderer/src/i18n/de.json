@@ -172,7 +172,15 @@
         "failed": "Die Aufnahme ist fehlgeschlagen. Bitte noch einmal aufnehmen."
       }
     },
-    "hintShort": "Klicken wählt · Ziehen dreht · Rechts verschiebt · Rad zoomt"
+    "hintShort": "Klicken wählt · Ziehen dreht · Rechts verschiebt · Rad zoomt",
+    "primitive": {
+      "title": "Körper hinzufügen",
+      "onFace": "Körper auf die gewählte Fläche von {body} setzen",
+      "box": "Quader",
+      "cylinder": "Zylinder",
+      "sphere": "Kugel",
+      "cone": "Kegel"
+    }
   },
   "status": {
     "units": "mm",

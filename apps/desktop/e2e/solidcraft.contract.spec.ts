@@ -3601,6 +3601,54 @@ test('a flat face lines its body up in a row: three copies apart by its thicknes
   }
 });
 
+test('a primitive stands on the picked face joined with its body, or on the bed as a body of its own, with its parameters', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-primitive-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7922',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('7');
+    await page.waitForTimeout(1000);
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+    // The top face picked: a cylinder stands on it and becomes part of the box.
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
+      await expect(page.getByTestId('action-extrude')).toBeVisible({ timeout: 1500 });
+    }, 'the top face').toPass({ timeout: 30_000, intervals: [500] });
+    await page.getByTestId('primitive').click();
+    await page.getByTestId('primitive-cylinder').click();
+    await expect(page.getByTestId('mesh-summary')).not.toContainText('· 6 faces', { timeout: 30_000 });
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+    // Nothing picked: a ball on the bed, a body of its own, with a parameter of its own.
+    await page.keyboard.press('Escape');
+    await page.getByTestId('primitive').click();
+    await page.getByTestId('primitive-sphere').click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await expect(page.getByTestId('parameters')).toContainText('Diameter', { timeout: 30_000 });
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a hinge the assistant joined moves with its slider and goes back to as designed (ADR 0027)', async () => {
   test.setTimeout(240_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
