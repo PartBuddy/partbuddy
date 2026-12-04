@@ -10,7 +10,7 @@ import { useStudio, type BodyModel } from '../state/store';
 import { Button } from '../ui/Button';
 import { chipToggleClass } from '../ui/Choice';
 import { fieldLabelClass, inputClass } from '../ui/Field';
-import { dockClass } from './DimensionHud';
+import { dockClass, useDockPassThrough } from './DimensionHud';
 import { pullOf } from './movePull';
 
 type Vec3 = [number, number, number];
@@ -138,6 +138,7 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
   const [angle, setAngle] = useState(0);
   const [axis, setAxis] = useState<(typeof AXES)[number]>('z');
   const [pending, setPending] = useState(false);
+  const passThrough = useDockPassThrough();
   const turned = angle !== 0;
   const idle = shift.every((value) => value === 0) && !turned;
   const apply = () => {
@@ -176,7 +177,7 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
     </NumberField>
   );
   return (
-    <div role="region" aria-label={t('hud.move.title', { name: body })} className={dockClass} data-testid="move-fields" data-view-overlay>
+    <div role="region" aria-label={t('hud.move.title', { name: body })} className={dockClass} style={passThrough} data-testid="move-fields" data-view-overlay>
       <div className="flex flex-col">
         <span className="truncate text-sm font-medium text-text">{t('hud.move.title', { name: body })}</span>
         <span className="text-xs text-text-subtle">{t('hud.move.hint')}</span>
