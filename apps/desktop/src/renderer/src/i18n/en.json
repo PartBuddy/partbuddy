@@ -1640,7 +1640,7 @@
       "dowel_pin": "Dowel pin",
       "bearing": "Ball bearing"
     },
-    "fits": "Fits this hole (Ø {diameter} mm)"
+    "fits": "fits Ø {diameter} mm"
   },
   "printFace": {
     "action": "Print on this face",

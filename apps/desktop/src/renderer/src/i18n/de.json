@@ -1640,7 +1640,7 @@
       "dowel_pin": "Zylinderstift",
       "bearing": "Kugellager"
     },
-    "fits": "Passt in diese Bohrung (Ø {diameter} mm)"
+    "fits": "passt in Ø {diameter} mm"
   },
   "printFace": {
     "action": "Auf dieser Fläche drucken",
