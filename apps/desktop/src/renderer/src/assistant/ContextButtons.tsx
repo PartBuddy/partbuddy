@@ -1,4 +1,4 @@
-import { IconDownload, IconPrinter, IconSparkles, IconTool, IconTransform } from '@tabler/icons-react';
+import { IconArrowUpRight, IconDownload, IconPrinter, IconSparkles, IconTool, IconTransform } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
@@ -11,13 +11,13 @@ import { pressable } from '../ui/Button';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from './localCommand';
 import { contextButtons, type ContextButton } from './contextRules';
 
-const ICONS = { repair: IconTool, convert: IconTransform, ask: IconSparkles, slicer: IconPrinter, export: IconDownload } as const;
+const ICONS = { repair: IconTool, convert: IconTransform, ask: IconSparkles, slicer: IconPrinter, export: IconDownload, suggest: IconArrowUpRight } as const;
 
 /**
  * The next steps that help now, above the chat's input (Manuel, 2026-12-04): a mesh to convert, an open part to repair,
  * findings to fix, sizes to name, a green part to print. Work for the assistant only fills the input (`ask`).
  */
-export function ContextButtons({ hidden, ask }: { hidden: boolean; ask: (text: string) => void }) {
+export function ContextButtons({ hidden, ask, suggestion }: { hidden: boolean; ask: (text: string) => void; suggestion: string | null }) {
   const { t } = useTranslation();
   const model = useStudio((s) => s.model);
   const check = checkNow(
@@ -71,10 +71,15 @@ export function ContextButtons({ hidden, ask }: { hidden: boolean; ask: (text: s
     findings: findings.length,
     parameters: parameters?.at === revision ? parameters.count : null,
     slicer: slicer ?? null,
+    suggestion,
   });
   if (hidden || buttons.length === 0) return null;
 
   const press = (button: ContextButton) => {
+    if (button.kind === 'suggest') {
+      ask(button.text);
+      return;
+    }
     if (button.kind === 'ask') {
       ask(t(button.ask === 'parameters' ? 'parameters.askDraft' : 'assistant.context.fixFindingsDraft'));
       return;
@@ -91,7 +96,7 @@ export function ContextButtons({ hidden, ask }: { hidden: boolean; ask: (text: s
     });
   };
   const label = (button: ContextButton) =>
-    button.kind === 'ask' ? t(`assistant.context.${button.ask}`) : button.kind === 'slicer' ? t('assistant.context.slicer', { name: button.name }) : button.kind === 'export' ? t('assistant.context.export') : t(`assistant.context.${button.kind}`, { name: button.body });
+    button.kind === 'suggest' ? button.text : button.kind === 'ask' ? t(`assistant.context.${button.ask}`) : button.kind === 'slicer' ? t('assistant.context.slicer', { name: button.name }) : button.kind === 'export' ? t('assistant.context.export') : t(`assistant.context.${button.kind}`, { name: button.body });
 
   return (
     <div className="flex flex-wrap gap-1 px-1" role="group" aria-label={t('assistant.context.title')} data-testid="context-buttons">
@@ -107,7 +112,7 @@ export function ContextButtons({ hidden, ask }: { hidden: boolean; ask: (text: s
             className={`inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-border bg-surface px-2 py-1 text-xs text-text hover:border-border-strong hover:bg-surface-hover pressed:bg-surface-pressed disabled:opacity-50 ${pressable}`}
             data-testid={`context-${button.kind === 'ask' ? button.ask : button.kind}`}
           >
-            <Icon className={`size-icon-sm shrink-0 ${button.kind === 'ask' ? 'text-accent' : 'text-text-subtle'}`} aria-hidden />
+            <Icon className={`size-icon-sm shrink-0 ${button.kind === 'ask' || button.kind === 'suggest' ? 'text-accent' : 'text-text-subtle'}`} aria-hidden />
             <span className="truncate">{label(button)}</span>
           </AriaButton>
         );

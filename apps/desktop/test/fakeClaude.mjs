@@ -595,8 +595,9 @@ if (args[0] === '--version') {
         : 'Built before the answer.'
       : result.isError
         ? `Refused: ${result.content[0].text}`
-        : 'The design has one body.';
-    for (const part of text.match(/.{1,8}/g)) {
+        : // "and suggest a next step": the last line the panel shows as a button (ANSWER_GUIDANCE).
+          `The design has one body.${content.includes('suggest a next step') ? '\n\nNext: Make the box 5 mm taller' : ''}`;
+    for (const part of text.match(/.{1,8}/gs)) {
       out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: part } } });
     }
     out({ type: 'assistant', message: { content: [{ type: 'text', text }] } });

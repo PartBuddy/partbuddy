@@ -41,6 +41,7 @@ import { AgentChip } from './AgentChip';
 import { sendToAssistant } from './send';
 import { LOCAL_COMMAND_EVENT, localCommand, type LocalCommand } from './localCommand';
 import { ContextButtons } from './ContextButtons';
+import { nextOf } from './contextRules';
 import { QuestionCard } from './QuestionCard';
 import { Answer } from './Answer';
 import { retryMessage, ROUNDS, rowsOf, sameEntries, sameList } from './rows';
@@ -318,7 +319,7 @@ function Item({
       );
     case 'assistant':
       return (
-        <Answer text={item.text} streaming={item.open} quiet={quiet} />
+        <Answer text={nextOf(item.text).text} streaming={item.open} quiet={quiet} />
       );
     case 'tool':
       return <ToolCall item={item} framed />;
@@ -910,6 +911,7 @@ export function AssistantPanel() {
         ) : null}
         <ContextButtons
           hidden={busy || !ready}
+          suggestion={newest?.kind === 'assistant' && !newest.open ? nextOf(newest.text).next : null}
           ask={(text) => {
             setDraft(text);
             composer.current?.focus();
