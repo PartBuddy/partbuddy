@@ -1536,7 +1536,10 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(notice).toContainText('is not closed', { timeout: 30_000 });
     await expect(bodies.filter({ hasText: 'Kaputt' })).toContainText('mesh');
     // Its findings measured, the chat offers to have them fixed.
-    await expect(page.getByTestId('context-fixFindings')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('context-fixFindings')).toContainText(/Have \d+ findings? fixed/, { timeout: 30_000 });
+    // Pressed, the findings go into the input in words, so it is plain what is to be fixed.
+    await page.getByTestId('context-fixFindings').click();
+    await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toHaveValue(/^Fix these findings of the print check:\n- /);
     await page.screenshot({ path: test.info().outputPath('import-three-bodies.png') });
 
     // A file of another kind is refused before SolidCraft sees it.

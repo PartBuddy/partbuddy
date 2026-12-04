@@ -500,8 +500,8 @@
       "title": "Nächste Schritte",
       "repair": "{name} reparieren",
       "convert": "{name} in Flächen umwandeln",
-      "fixFindings": "Befunde beheben lassen",
-      "fixFindingsDraft": "Behebe die Befunde der Druckprüfung.",
+      "fixFindings": "{count, plural, one {# Befund} other {# Befunde}} beheben lassen",
+      "fixFindingsDraft": "Behebe diese Befunde der Druckprüfung:",
       "parameters": "Maße als Parameter anlegen lassen",
       "slicer": "An {name} senden",
       "export": "Als 3MF exportieren"

@@ -5,6 +5,7 @@ import { Button as AriaButton } from 'react-aria-components';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { checkNow } from '../print/report';
+import { useFindingText } from '../print/PrintCheckChip';
 import { bodyKindOf } from '../shell/bodyKinds';
 import { useConvertMesh, useRepairBody } from '../shell/bodyFixes';
 import { pressable } from '../ui/Button';
@@ -25,6 +26,7 @@ export function ContextButtons({ hidden, ask, suggestion }: { hidden: boolean; a
     model,
     useStudio((s) => s.connection),
   );
+  const findingText = useFindingText();
   const repair = useRepairBody();
   const convert = useConvertMesh();
   const [working, setWorking] = useState(false);
@@ -81,7 +83,8 @@ export function ContextButtons({ hidden, ask, suggestion }: { hidden: boolean; a
       return;
     }
     if (button.kind === 'ask') {
-      ask(t(button.ask === 'parameters' ? 'parameters.askDraft' : 'assistant.context.fixFindingsDraft'));
+      // The findings in the message itself, so the user sees what is to be fixed (Manuel, 2026-12-04).
+      ask(button.ask === 'parameters' ? t('parameters.askDraft') : [t('assistant.context.fixFindingsDraft'), ...findings.map((finding) => `- ${findingText(finding)}`)].join('\n'));
       return;
     }
     if (button.kind === 'slicer' || button.kind === 'export') {
@@ -96,7 +99,7 @@ export function ContextButtons({ hidden, ask, suggestion }: { hidden: boolean; a
     });
   };
   const label = (button: ContextButton) =>
-    button.kind === 'suggest' ? button.text : button.kind === 'ask' ? t(`assistant.context.${button.ask}`) : button.kind === 'slicer' ? t('assistant.context.slicer', { name: button.name }) : button.kind === 'export' ? t('assistant.context.export') : t(`assistant.context.${button.kind}`, { name: button.body });
+    button.kind === 'suggest' ? button.text : button.kind === 'ask' ? t(`assistant.context.${button.ask}`, { count: findings.length }) : button.kind === 'slicer' ? t('assistant.context.slicer', { name: button.name }) : button.kind === 'export' ? t('assistant.context.export') : t(`assistant.context.${button.kind}`, { name: button.body });
 
   return (
     <div className="flex flex-wrap gap-1 px-1" role="group" aria-label={t('assistant.context.title')} data-testid="context-buttons">
