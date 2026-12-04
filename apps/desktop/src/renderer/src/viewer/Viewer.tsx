@@ -19,6 +19,7 @@ import { acceleratedRaycast } from 'three-mesh-bvh';
 
 import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
+import { useCommand } from '../commands/useCommand';
 import { samePick, useStudio, type BodyModel, type DisplayMode, type Pick } from '../state/store';
 import { Busy } from '../ui/Feedback';
 import { ConnectionNotice } from './ConnectionNotice';
@@ -457,6 +458,10 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
   const setHover = useStudio((s) => s.setHover);
   const select = useStudio((s) => s.select);
   const toggle = useStudio((s) => s.toggle);
+  // Escape in a field of the HUD resets the field first; outside it, with no menu or dialog open, it clears the selection.
+  useCommand('selection.clear', () => {
+    select(null);
+  });
 
   useEffect(() => {
     const dom = gl.domElement;
@@ -559,23 +564,16 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       if ((event.ctrlKey || event.shiftKey || event.metaKey) && pick) toggle(pick);
       else select(pick);
     };
-    const onKey = (event: KeyboardEvent) => {
-      // Escape in a field of the HUD resets the field first; outside it clears the selection.
-      const target = event.target as HTMLElement | null;
-      if (event.key === 'Escape' && !target?.closest('input, textarea')) select(null);
-    };
     dom.addEventListener('pointermove', onMove);
     dom.addEventListener('pointerleave', onLeave);
     dom.addEventListener('pointerdown', onDown);
     dom.addEventListener('pointerup', onUp);
-    window.addEventListener('keydown', onKey);
     return () => {
       cancelAnimationFrame(frame);
       dom.removeEventListener('pointermove', onMove);
       dom.removeEventListener('pointerleave', onLeave);
       dom.removeEventListener('pointerdown', onDown);
       dom.removeEventListener('pointerup', onUp);
-      window.removeEventListener('keydown', onKey);
     };
   }, [camera, gl, bodies, meshes, setHover, select, toggle, plane]);
   return null;

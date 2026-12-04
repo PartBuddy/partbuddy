@@ -221,9 +221,9 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-159 | Suchfeld | Feld | `shell/SettingsDialog.tsx:895-915` | 1 | sichtbar | Option finden | `settings.search.label`: „Einstellungen durchsuchen“ / „Search settings“ | Kein Kürzel zum Hineinspringen (Strg+F) | Strg+F im Dialog | |
 | SH-160 | Platzhalter Suche | Text | `shell/SettingsDialog.tsx:912` | 1 | bedingt (leer) | – | `settings.search.placeholder`: „Einstellungen durchsuchen“ / „Search settings“ | Gleicher Text wie der Name – kein Mehrwert | „z. B. Sprache, Grafik, Drucker“ | |
 | SH-161 | Suche leeren (X) | Icon-Knopf | `shell/SettingsDialog.tsx:916-918` | 1 | bedingt (Text im Feld) | – | `settings.search.clear`: „Suche leeren“ / „Clear search“ | Nur `aria-label`, kein Tooltip (alle anderen Icon-Knöpfe haben eines) | `IconButton` mit Tooltip „Suche leeren  Esc“ | |
-| SH-162 | Kürzel ↓ in die Treffer | Kürzel | `shell/SettingsDialog.tsx:905` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | Aufnehmen | |
+| SH-162 | Kürzel ↓ in die Treffer | Kürzel | `shell/SettingsDialog.tsx:905` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | Aufnehmen | A2 |
 | SH-163 | Kürzel Enter öffnet ersten Treffer | Kürzel | `shell/SettingsDialog.tsx:899-902` | Kürzel | nur Kürzel | – | – | Nicht angezeigt | Ersten Treffer optisch als „Enter“-Ziel markieren | |
-| SH-164 | Kürzel Esc leert zuerst die Suche | Kürzel | `shell/SettingsDialog.tsx:906` | Kürzel | nur Kürzel | – | – | – | – | |
+| SH-164 | Kürzel Esc leert zuerst die Suche | Kürzel | `shell/SettingsDialog.tsx:906` | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | SH-165 | Trefferzahl | Text | `shell/SettingsDialog.tsx:790-792` | 1 | bedingt (Suche) | – | `settings.search.count`: „{count} Einstellung(en)“ / „{count} setting(s)“ | – | – | |
 | SH-166 | Trefferliste | Auswahl | `shell/SettingsDialog.tsx:793-818` | 1 | bedingt (Suche) | – | `settings.search.results`: „Gefundene Einstellungen“ / „Matching settings“ | Navigation links bleibt auf dem alten Abschnitt markiert (N-04) | Auswahl in der Navigation aufheben, solange gesucht wird | |
 | SH-167 | Treffer: Name, Pfad „Abschnitt › Gruppe“, Hilfetext | Text | `shell/SettingsDialog.tsx:811-815` | 1 | bedingt | – | `t(entry.label)`, `settings.section.*` › `settings.group.*` | – | – | |
@@ -404,31 +404,31 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-314 | Gruppe Allgemein | Überschrift | `shell/SettingsDialog.tsx:636` | 2 | sichtbar | – | `settings.group.keys.app`: „Allgemein“ / „General“ | – | – | |
-| SH-315 | Einstellungen – Strg+, | Kürzel | `shell/shortcuts.ts:27` | 2 | sichtbar | – | `settings.title`: „Einstellungen“ / „Settings“ | – | – | |
-| SH-316 | Neues Projekt – Strg+N | Kürzel | `shell/shortcuts.ts:28` | 2 | sichtbar | – | `project.new`: „Neues Projekt“ / „New project“ | – | – | |
+| SH-315 | Einstellungen – Strg+, | Kürzel | `shell/shortcuts.ts:27` | 2 | sichtbar | – | `settings.title`: „Einstellungen“ / „Settings“ | – | – | A2 |
+| SH-316 | Neues Projekt – Strg+N | Kürzel | `shell/shortcuts.ts:28` | 2 | sichtbar | – | `project.new`: „Neues Projekt“ / „New project“ | – | – | A2 |
 | SH-317 | Projekt öffnen – Strg+O | Kürzel | `shell/shortcuts.ts:29` | 2 | sichtbar | – | `settings.keys.openProject`: „Projekt öffnen“ / „Open a project“ | Anderer Text als der Menüeintrag „Öffnen …“ | angleichen | |
-| SH-318 | Dialog oder Menü schließen – Esc | Kürzel | `shell/shortcuts.ts:30` | 2 | sichtbar | – | `settings.keys.close`: „Dialog oder Menü schließen“ / „Close a dialog or menu“ | Startseite schließen per Esc fehlt | „… oder Startseite schließen“ | |
-| SH-319 | Tastenkürzel zeigen – ? | Kürzel | `shell/shortcuts.ts:31` | 2 | sichtbar | – | `settings.keys.shortcuts`: „Tastenkürzel zeigen“ / „Show the shortcuts“ | – | – | |
+| SH-318 | Dialog oder Menü schließen – Esc | Kürzel | `shell/shortcuts.ts:30` | 2 | sichtbar | – | `settings.keys.close`: „Dialog oder Menü schließen“ / „Close a dialog or menu“ | Startseite schließen per Esc fehlt | „… oder Startseite schließen“ | A2 |
+| SH-319 | Tastenkürzel zeigen – ? | Kürzel | `shell/shortcuts.ts:31` | 2 | sichtbar | – | `settings.keys.shortcuts`: „Tastenkürzel zeigen“ / „Show the shortcuts“ | – | – | A2 |
 | SH-320 | Gruppe Konstruktion | Überschrift | `shell/SettingsDialog.tsx:636` | 2 | sichtbar | – | `settings.group.keys.design`: „Konstruktion“ / „Design“ | – | – | |
-| SH-321 | Rückgängig – Strg+Z | Kürzel | `shell/shortcuts.ts:32` | 2 | sichtbar | – | `actions.undo`: „Rückgängig“ / „Undo“ | – | – | |
-| SH-322 | Wiederholen – Strg+Y oder Strg+Umschalt+Z | Kürzel | `shell/shortcuts.ts:33` | 2 | sichtbar | – | `actions.redo`: „Wiederholen“ / „Redo“ | – | – | |
+| SH-321 | Rückgängig – Strg+Z | Kürzel | `shell/shortcuts.ts:32` | 2 | sichtbar | – | `actions.undo`: „Rückgängig“ / „Undo“ | – | – | A2 |
+| SH-322 | Wiederholen – Strg+Y oder Strg+Umschalt+Z | Kürzel | `shell/shortcuts.ts:33` | 2 | sichtbar | – | `actions.redo`: „Wiederholen“ / „Redo“ | – | – | A2 |
 | SH-323 | Trennwort „oder“ | Text | `shell/SettingsDialog.tsx:642` | 2 | bedingt (mehrere Tasten) | – | `settings.keys.or`: „oder“ / „or“ | – | – | |
 | SH-324 | Gruppe 3D-Ansicht | Überschrift | `shell/SettingsDialog.tsx:636` | 2 | sichtbar | – | `settings.group.keys.view`: „3D-Ansicht“ / „3D view“ | Enthält nur Maus und Esc; die Ansichtstasten fehlen (SH-572 ff.) | Vollständig aus einer gemeinsamen Quelle | |
-| SH-325 | Ansicht drehen – Linke Maustaste ziehen | Kürzel | `shell/shortcuts.ts:34` | 2 | sichtbar | – | `settings.keys.rotate`: „Ansicht drehen“ / „Rotate the view“; Taste `settings.keys.token.drag`: „Linke Maustaste ziehen“ / „Drag“ ⚠ | Tastenbeschriftung DE ausführlicher als EN | EN „Left-drag“ | |
-| SH-326 | Ansicht verschieben – Rechte Maustaste ziehen | Kürzel | `shell/shortcuts.ts:35` | 2 | sichtbar | – | `settings.keys.pan`: „Ansicht verschieben“ / „Pan the view“; `settings.keys.token.rightDrag`: „Rechte Maustaste ziehen“ / „Right-drag“ | – | – | |
-| SH-327 | Zoomen – Mausrad | Kürzel | `shell/shortcuts.ts:36` | 2 | sichtbar | – | `settings.keys.zoom`: „Zoomen“ / „Zoom“; `settings.keys.token.wheel`: „Mausrad“ / „Mouse wheel“ | – | – | |
-| SH-328 | Auswahl aufheben – Esc | Kürzel | `shell/shortcuts.ts:37` | 2 | sichtbar | – | `settings.keys.deselect`: „Auswahl aufheben“ / „Clear the selection“ | Esc zweimal mit verschiedener Bedeutung ohne Reihenfolge | „Esc (wenn kein Dialog offen)“ | |
+| SH-325 | Ansicht drehen – Linke Maustaste ziehen | Kürzel | `shell/shortcuts.ts:34` | 2 | sichtbar | – | `settings.keys.rotate`: „Ansicht drehen“ / „Rotate the view“; Taste `settings.keys.token.drag`: „Linke Maustaste ziehen“ / „Drag“ ⚠ | Tastenbeschriftung DE ausführlicher als EN | EN „Left-drag“ | A2 |
+| SH-326 | Ansicht verschieben – Rechte Maustaste ziehen | Kürzel | `shell/shortcuts.ts:35` | 2 | sichtbar | – | `settings.keys.pan`: „Ansicht verschieben“ / „Pan the view“; `settings.keys.token.rightDrag`: „Rechte Maustaste ziehen“ / „Right-drag“ | – | – | A2 |
+| SH-327 | Zoomen – Mausrad | Kürzel | `shell/shortcuts.ts:36` | 2 | sichtbar | – | `settings.keys.zoom`: „Zoomen“ / „Zoom“; `settings.keys.token.wheel`: „Mausrad“ / „Mouse wheel“ | – | – | A2 |
+| SH-328 | Auswahl aufheben – Esc | Kürzel | `shell/shortcuts.ts:37` | 2 | sichtbar | – | `settings.keys.deselect`: „Auswahl aufheben“ / „Clear the selection“ | Esc zweimal mit verschiedener Bedeutung ohne Reihenfolge | „Esc (wenn kein Dialog offen)“ | A2 |
 | SH-329 | Gruppe Skizze | Überschrift | `shell/SettingsDialog.tsx:636` | 2 | sichtbar | – | `settings.group.keys.sketch`: „Skizze“ / „Sketch“ | – | – | |
-| SH-330 | Auswählen und verschieben – V | Kürzel | `shell/shortcuts.ts:15` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.select`: „Auswählen und verschieben“ / „Pick and move“ | – | – | |
-| SH-331 | Freihand – P | Kürzel | `shell/shortcuts.ts:16` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.pen`: „Freihand“ / „Freehand“ | – | – | |
-| SH-332 | Linie – L | Kürzel | `shell/shortcuts.ts:17` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.line`: „Linie“ / „Line“ | – | – | |
-| SH-333 | Rechteck – R | Kürzel | `shell/shortcuts.ts:18` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.rect`: „Rechteck“ / „Rectangle“ | – | – | |
-| SH-334 | Kreis – C | Kürzel | `shell/shortcuts.ts:19` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.circle`: „Kreis“ / „Circle“ | – | – | |
-| SH-335 | Bogen – A | Kürzel | `shell/shortcuts.ts:20` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.arc`: „Bogen“ / „Arc“ | – | – | |
-| SH-336 | Maß – M | Kürzel | `shell/shortcuts.ts:21` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.dimension`: „Maß“ / „Dimension“ | „M“ schaltet in der 3D-Ansicht die Maße (`viewer/ViewTools.tsx:296`) – Kollision nicht geprüft | Kontext in der Übersicht nennen („in der Skizze“) | |
-| SH-337 | Beschriftung – T | Kürzel | `shell/shortcuts.ts:22` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.text`: „Beschriftung“ / „Label“ | – | – | |
-| SH-338 | Radierer – E | Kürzel | `shell/shortcuts.ts:23` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.eraser`: „Radierer“ / „Eraser“ | – | – | |
-| SH-339 | Gewähltes Element löschen – Entf | Kürzel | `shell/shortcuts.ts:39` | 2 | sichtbar | Skizze offen | `settings.keys.deleteItem`: „Gewähltes Element löschen“ / „Delete the chosen item“ | – | – | |
+| SH-330 | Auswählen und verschieben – V | Kürzel | `shell/shortcuts.ts:15` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.select`: „Auswählen und verschieben“ / „Pick and move“ | – | – | A2 |
+| SH-331 | Freihand – P | Kürzel | `shell/shortcuts.ts:16` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.pen`: „Freihand“ / „Freehand“ | – | – | A2 |
+| SH-332 | Linie – L | Kürzel | `shell/shortcuts.ts:17` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.line`: „Linie“ / „Line“ | – | – | A2 |
+| SH-333 | Rechteck – R | Kürzel | `shell/shortcuts.ts:18` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.rect`: „Rechteck“ / „Rectangle“ | – | – | A2 |
+| SH-334 | Kreis – C | Kürzel | `shell/shortcuts.ts:19` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.circle`: „Kreis“ / „Circle“ | – | – | A2 |
+| SH-335 | Bogen – A | Kürzel | `shell/shortcuts.ts:20` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.arc`: „Bogen“ / „Arc“ | – | – | A2 |
+| SH-336 | Maß – M | Kürzel | `shell/shortcuts.ts:21` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.dimension`: „Maß“ / „Dimension“ | „M“ schaltet in der 3D-Ansicht die Maße (`viewer/ViewTools.tsx:296`) – Kollision nicht geprüft | Kontext in der Übersicht nennen („in der Skizze“) | A2 |
+| SH-337 | Beschriftung – T | Kürzel | `shell/shortcuts.ts:22` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.text`: „Beschriftung“ / „Label“ | – | – | A2 |
+| SH-338 | Radierer – E | Kürzel | `shell/shortcuts.ts:23` | 2 | sichtbar | Skizze offen | `assistant.sketch.tool.eraser`: „Radierer“ / „Eraser“ | – | – | A2 |
+| SH-339 | Gewähltes Element löschen – Entf | Kürzel | `shell/shortcuts.ts:39` | 2 | sichtbar | Skizze offen | `settings.keys.deleteItem`: „Gewähltes Element löschen“ / „Delete the chosen item“ | – | – | A2 |
 | SH-340 | Tastenkappe (`kbd`) | Text | `shell/SettingsDialog.tsx:616-627` | 2 | sichtbar | – | `settings.keys.token.*`: Strg/Ctrl, Umschalt/Shift, Esc, Entf/Del, Leertaste/Space | – | – | |
 | SH-341 | Übersicht nur lesend | Zustand | `shell/SettingsDialog.tsx:630-653` | 2 | sichtbar | – | – | Kürzel nicht änderbar; die Übersicht ist kein Abbild der Handler (21 von 50+) | Eine Kürzel-Registry, aus der Handler **und** Übersicht lesen | |
 
@@ -534,12 +534,12 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-424 | Kontextmenü öffnen (Rechtsklick) | Kürzel | `shell/Tree.tsx:402-407` | 1 | nur Kontextmenü | – | – | Nicht entdeckbar; kein „⋯“-Knopf an der Zeile | „⋯“ bei Hover | |
-| SH-425 | Kontextmenü-Taste / Umschalt+F10 | Kürzel | `shell/Tree.tsx:384` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | aufnehmen | |
+| SH-425 | Kontextmenü-Taste / Umschalt+F10 | Kürzel | `shell/Tree.tsx:384` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | aufnehmen | A2 |
 | SH-426 | Menüname | Text | `shell/Tree.tsx:418` | 1 | unsichtbar | – | Zeilenname (oder interne ID `body:…`) | Rückfall auf interne ID | – | |
 | SH-427 | Umbenennen (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:192` | 1 | nur Kontextmenü | – | `structure.rename`: „Umbenennen“ / „Rename“ | – | – | |
-| SH-428 | Kürzel-Anzeige F2 | Kürzel | `shell/StructurePanel.tsx:192`, `shell/Tree.tsx:434` | 1 | nur Kontextmenü | – | „F2“ | – | – | |
+| SH-428 | Kürzel-Anzeige F2 | Kürzel | `shell/StructurePanel.tsx:192`, `shell/Tree.tsx:434` | 1 | nur Kontextmenü | – | „F2“ | – | – | A2 |
 | SH-429 | Ausblenden / Einblenden (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:193-199` | 1 | nur Kontextmenü | – | `structure.hideShort`: „Ausblenden“ / „Hide“; `structure.showShort`: „Einblenden“ / „Show“ | – | – | |
-| SH-430 | Kürzel-Anzeige Leertaste | Kürzel | `shell/StructurePanel.tsx:197` | 1 | nur Kontextmenü | – | `settings.keys.token.space`: „Leertaste“ / „Space“ | – | – | |
+| SH-430 | Kürzel-Anzeige Leertaste | Kürzel | `shell/StructurePanel.tsx:197` | 1 | nur Kontextmenü | – | `settings.keys.token.space`: „Leertaste“ / „Space“ | – | – | A2 |
 | SH-431 | Isolieren | Kontextmenüeintrag | `shell/StructurePanel.tsx:200-209` | 1 | nur Kontextmenü | – | `structure.isolate`: „Isolieren“ / „Isolate“ | Kein „Isolierung aufheben“ (nur „Alle Körper zeigen“), kein Hinweis/Undo | Umschalter „Isolierung aufheben“ | |
 | SH-432 | Alle Körper zeigen | Kontextmenüeintrag | `shell/StructurePanel.tsx:210-220` | 1 | bedingt (einer ausgeblendet) | – | `structure.showAll`: „Alle Körper zeigen“ / „Show all bodies“ | Verb „zeigen“ neben „Einblenden“ | „Alle einblenden“ | |
 | SH-433 | Heranzoomen (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:220` | 1 | nur Kontextmenü | – | `structure.focus`: „Heranzoomen“ / „Zoom to“ ⚠ | EN ohne Objekt; Doppelklick tut dasselbe, steht nicht da | „Zoom to fit“ / „In Ansicht einpassen“, Kürzel-Anzeige „Doppelklick“ | |
@@ -623,10 +623,10 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-496 | Wertansage nach Schritt | Text | `shell/Timeline.tsx:112` | 0 | unsichtbar | – | `timeline.handleAfter`: „nach {name}“ / „after {name}“ | – | – | |
 | SH-497 | Tooltip Rückroll-Balken | Tooltip | `shell/Timeline.tsx:114` | 0 | bei Hover (nativ) | – | `timeline.handleHint`: „Ziehen, oder Pfeiltasten und Enter, um das Teil zurückzurollen“ / „Drag, or use the arrow keys and Enter, to roll the design back“ | Natives `title` | `Tip` | |
 | SH-498 | Rückroll-Balken gesperrt | Zustand | `shell/Timeline.tsx:107,113,115` | 0 | bedingt (Assistent arbeitet) | – | – | Blass ohne Grund | Tooltip „Wartet auf den Assistenten“ | |
-| SH-499 | Kürzel ← / → am Balken | Kürzel | `shell/Timeline.tsx:139-140` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | aufnehmen | |
-| SH-500 | Kürzel Pos1 / Ende am Balken | Kürzel | `shell/Timeline.tsx:141-142` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | |
-| SH-501 | Kürzel Enter am Balken | Kürzel | `shell/Timeline.tsx:143` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | |
-| SH-502 | Kürzel Esc am Balken | Kürzel | `shell/Timeline.tsx:144` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | |
+| SH-499 | Kürzel ← / → am Balken | Kürzel | `shell/Timeline.tsx:139-140` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | aufnehmen | A2 |
+| SH-500 | Kürzel Pos1 / Ende am Balken | Kürzel | `shell/Timeline.tsx:141-142` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
+| SH-501 | Kürzel Enter am Balken | Kürzel | `shell/Timeline.tsx:143` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
+| SH-502 | Kürzel Esc am Balken | Kürzel | `shell/Timeline.tsx:144` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
 | SH-503 | Ans Ende (Knopf) | Knopf | `shell/Timeline.tsx:346-358` | 0 | bedingt (zurückgerollt) | – | `timeline.toEnd`: „Ans Ende“ / „To the end“ | Rand-Farbe als Einzelregel (`border border-accent`) | Variante im `Button` | |
 | SH-504 | Fehler der Zeitleiste | Toast | `shell/Timeline.tsx:238-240` | A | bedingt | – | `actions.failed` | wie SH-094 | – | |
 | SH-505 | Schlüssel `timeline.marker` | Text | – | – | nie | – | `timeline.marker`: „Zurückgerollt bis hier“ / „Rolled back to here“ | Ungenutzt | entfernen | |
@@ -716,11 +716,11 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-564 | Tooltip Struktur-Trenner | Tooltip | `shell/ChatResizer.tsx:124` | 0 | bei Hover (nativ) | – | `assistant.resizeHint` (Rückfall) | Text aus dem Namensraum `assistant` | eigener Schlüssel oder gemeinsamer `layout.resizeHint` | |
 | SH-565 | Abschnitts-Trenner | Regler | `shell/Tree.tsx:186-206` | 0 | bei Hover/Fokus (offener Abschnitt) | – | `structure.sectionHeight`: „Höhe von {name}“ / „Height of {name}“ | Steckt als `treeitem` im Baum (Screenreader hört eine Baumzeile); `aria-valuenow` 0 im Automatikzustand | `aria-valuetext` „automatisch“ | |
 | SH-566 | Tooltip Abschnitts-Trenner | Tooltip | `shell/Tree.tsx:202` | 0 | bei Hover (nativ) | – | `structure.sectionHeightHint`: „Ziehen ändert die Höhe · Doppelklick: so hoch wie die Einträge“ / „Drag to change the height · double-click: as high as its rows“ | Natives `title` | `Tip` | |
-| SH-567 | Kürzel Pfeiltasten | Kürzel | `shell/ChatResizer.tsx:149-150` | Kürzel | nur Kürzel | – | – | Nicht in der Übersicht | aufnehmen | |
-| SH-568 | Kürzel Umschalt+Pfeil (große Schritte) | Kürzel | `shell/ChatResizer.tsx:147` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | |
-| SH-569 | Kürzel Pos1 / Ende | Kürzel | `shell/ChatResizer.tsx:151-152` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | |
-| SH-570 | Kürzel Enter (Standard) | Kürzel | `shell/ChatResizer.tsx:153` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | |
-| SH-571 | Doppelklick (Standard) | Kürzel | `shell/ChatResizer.tsx:143-145` | 0 | bei Hover | – | – | – | – | |
+| SH-567 | Kürzel Pfeiltasten | Kürzel | `shell/ChatResizer.tsx:149-150` | Kürzel | nur Kürzel | – | – | Nicht in der Übersicht | aufnehmen | A2 |
+| SH-568 | Kürzel Umschalt+Pfeil (große Schritte) | Kürzel | `shell/ChatResizer.tsx:147` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | A2 |
+| SH-569 | Kürzel Pos1 / Ende | Kürzel | `shell/ChatResizer.tsx:151-152` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | A2 |
+| SH-570 | Kürzel Enter (Standard) | Kürzel | `shell/ChatResizer.tsx:153` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | A2 |
+| SH-571 | Doppelklick (Standard) | Kürzel | `shell/ChatResizer.tsx:143-145` | 0 | bei Hover | – | – | – | – | A2 |
 
 ## Tastenkürzel (Handler außerhalb der Übersicht)
 
@@ -728,30 +728,30 @@ Die Kürzel SH-315 bis SH-339 stehen in `shortcuts.ts` und der Übersicht. Die f
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SH-572 | 1 – Ansicht von vorn | Kürzel | `viewer/ViewTools.tsx:37,300` | Kürzel | nur Kürzel (Tooltip der Ansichtswerkzeuge, nicht geprüft) | – | – | Fehlt in der Übersicht | In `shortcuts.ts` aufnehmen | |
-| SH-573 | 3 – Ansicht von rechts | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-574 | 7 – Ansicht von oben | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-575 | 0 – Isometrisch | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-576 | F – Alles einpassen | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-577 | Strg+1 – von hinten | Kürzel | `viewer/ViewTools.tsx:39,283-288` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-578 | Strg+3 – von links | Kürzel | `viewer/ViewTools.tsx:39` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-579 | Strg+7 – von unten | Kürzel | `viewer/ViewTools.tsx:39` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-580 | Umschalt+F – Auswahl einpassen | Kürzel | `viewer/ViewTools.tsx:290-291` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-581 | Umschalt+1 … Umschalt+n – Darstellungsart | Kürzel | `viewer/ViewTools.tsx:58,292-293` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-582 | M – Maße ein/aus | Kürzel | `viewer/ViewTools.tsx:296-297` | Kürzel | nur Kürzel | – | – | wie SH-572; gleiche Taste wie Skizzen-Maß (SH-336) | – | |
-| SH-583 | 5 – Ortho/Perspektive | Kürzel | `viewer/ViewTools.tsx:298-299` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | |
-| SH-584 | Esc – Startseite schließen | Kürzel | `home/HomePage.tsx:130-139` | Kürzel | nur Kürzel | Startseite offen | – | wie SH-572 | – | |
-| SH-585 | ↑ / ↓ – Zeile im Baum | Kürzel | `shell/Tree.tsx:48-57` | Kürzel | nur Kürzel | Fokus im Baum | – | wie SH-572 | Gruppe „Struktur“ in der Übersicht | |
-| SH-586 | Pos1 / Ende – erste/letzte Zeile | Kürzel | `shell/Tree.tsx:53` | Kürzel | nur Kürzel | – | – | wie SH-585 | – | |
-| SH-587 | → / ← – aufklappen, zuklappen, zum Elternteil | Kürzel | `shell/Tree.tsx:158-163,381-383` | Kürzel | nur Kürzel | – | – | wie SH-585 | – | |
-| SH-588 | Enter – Zeile wählen / Abschnitt umschalten / Parameter bearbeiten | Kürzel | `shell/Tree.tsx:158,378`, `shell/ParametersSection.tsx:121` | Kürzel | nur Kürzel | – | – | wie SH-585 | – | |
-| SH-589 | Leertaste – ein-/ausblenden bzw. Abschnitt umschalten | Kürzel | `shell/Tree.tsx:158,380` | Kürzel | im Kontextmenü angezeigt | – | – | wie SH-585 | – | |
-| SH-590 | F2 – umbenennen bzw. Parameter bearbeiten | Kürzel | `shell/Tree.tsx:379`, `shell/ParametersSection.tsx:122` | Kürzel | im Kontextmenü angezeigt | – | – | wie SH-585 | – | |
-| SH-591 | Doppelklick – rahmen bzw. Parameter bearbeiten | Kürzel | `shell/Tree.tsx:400` | 0 | – | – | – | wie SH-585 | – | |
-| SH-592 | Enter / Esc im Parameterfeld | Kürzel | `shell/ParametersSection.tsx:151-164` | Kürzel | Hinweis SH-461 | – | – | – | – | |
-| SH-593 | Enter / Esc im Umbenennen-Feld | Kürzel | `shell/Tree.tsx:455-465` | Kürzel | nur Kürzel | – | – | – | – | |
-| SH-594 | Strg / Umschalt halten – Auswahl erweitern (Dock lässt durch) | Kürzel | `viewer/DimensionHud.tsx:84-99` | Kürzel | nur Kürzel | Mehrfachauswahl | – | Mehrfachauswahl fehlt in der Übersicht | aufnehmen | |
-| SH-595 | Alt halten – fein verschieben | Kürzel | `viewer/MoveHandle.tsx:57-64` | Kürzel | nur Kürzel | Verschieben | – | wie SH-594 | – | |
+| SH-572 | 1 – Ansicht von vorn | Kürzel | `viewer/ViewTools.tsx:37,300` | Kürzel | nur Kürzel (Tooltip der Ansichtswerkzeuge, nicht geprüft) | – | – | Fehlt in der Übersicht | In `shortcuts.ts` aufnehmen | A2 |
+| SH-573 | 3 – Ansicht von rechts | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-574 | 7 – Ansicht von oben | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-575 | 0 – Isometrisch | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-576 | F – Alles einpassen | Kürzel | `viewer/ViewTools.tsx:37` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-577 | Strg+1 – von hinten | Kürzel | `viewer/ViewTools.tsx:39,283-288` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-578 | Strg+3 – von links | Kürzel | `viewer/ViewTools.tsx:39` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-579 | Strg+7 – von unten | Kürzel | `viewer/ViewTools.tsx:39` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-580 | Umschalt+F – Auswahl einpassen | Kürzel | `viewer/ViewTools.tsx:290-291` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-581 | Umschalt+1 … Umschalt+n – Darstellungsart | Kürzel | `viewer/ViewTools.tsx:58,292-293` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-582 | M – Maße ein/aus | Kürzel | `viewer/ViewTools.tsx:296-297` | Kürzel | nur Kürzel | – | – | wie SH-572; gleiche Taste wie Skizzen-Maß (SH-336) | – | A2 |
+| SH-583 | 5 – Ortho/Perspektive | Kürzel | `viewer/ViewTools.tsx:298-299` | Kürzel | nur Kürzel | – | – | wie SH-572 | – | A2 |
+| SH-584 | Esc – Startseite schließen | Kürzel | `home/HomePage.tsx:130-139` | Kürzel | nur Kürzel | Startseite offen | – | wie SH-572 | – | A2 |
+| SH-585 | ↑ / ↓ – Zeile im Baum | Kürzel | `shell/Tree.tsx:48-57` | Kürzel | nur Kürzel | Fokus im Baum | – | wie SH-572 | Gruppe „Struktur“ in der Übersicht | A2 |
+| SH-586 | Pos1 / Ende – erste/letzte Zeile | Kürzel | `shell/Tree.tsx:53` | Kürzel | nur Kürzel | – | – | wie SH-585 | – | A2 |
+| SH-587 | → / ← – aufklappen, zuklappen, zum Elternteil | Kürzel | `shell/Tree.tsx:158-163,381-383` | Kürzel | nur Kürzel | – | – | wie SH-585 | – | A2 |
+| SH-588 | Enter – Zeile wählen / Abschnitt umschalten / Parameter bearbeiten | Kürzel | `shell/Tree.tsx:158,378`, `shell/ParametersSection.tsx:121` | Kürzel | nur Kürzel | – | – | wie SH-585 | – | A2 |
+| SH-589 | Leertaste – ein-/ausblenden bzw. Abschnitt umschalten | Kürzel | `shell/Tree.tsx:158,380` | Kürzel | im Kontextmenü angezeigt | – | – | wie SH-585 | – | A2 |
+| SH-590 | F2 – umbenennen bzw. Parameter bearbeiten | Kürzel | `shell/Tree.tsx:379`, `shell/ParametersSection.tsx:122` | Kürzel | im Kontextmenü angezeigt | – | – | wie SH-585 | – | A2 |
+| SH-591 | Doppelklick – rahmen bzw. Parameter bearbeiten | Kürzel | `shell/Tree.tsx:400` | 0 | – | – | – | wie SH-585 | – | A2 |
+| SH-592 | Enter / Esc im Parameterfeld | Kürzel | `shell/ParametersSection.tsx:151-164` | Kürzel | Hinweis SH-461 | – | – | – | – | A2 |
+| SH-593 | Enter / Esc im Umbenennen-Feld | Kürzel | `shell/Tree.tsx:455-465` | Kürzel | nur Kürzel | – | – | – | – | A2 |
+| SH-594 | Strg / Umschalt halten – Auswahl erweitern (Dock lässt durch) | Kürzel | `viewer/DimensionHud.tsx:84-99` | Kürzel | nur Kürzel | Mehrfachauswahl | – | Mehrfachauswahl fehlt in der Übersicht | aufnehmen | A2 |
+| SH-595 | Alt halten – fein verschieben | Kürzel | `viewer/MoveHandle.tsx:57-64` | Kürzel | nur Kürzel | Verschieben | – | wie SH-594 | – | A2 |
 | SH-596 | Fehlende übliche Kürzel | Kürzel | – | – | – | – | – | Kein Kürzel für Export, Versionen, Startseite, Struktur/Chat ein-/ausblenden, Oberflächengröße (Strg+Plus/Minus/0), Suche in den Einstellungen (Strg+F) | in eine gemeinsame Kürzel-Registry | |
 
 # Teil 2: Assistent, Startseite, UI-Bausteine
@@ -1011,7 +1011,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-193 | Nachricht | Feld | assistant/AssistantPanel.tsx:1081 | 0 | sichtbar (gesperrt, wenn nicht bereit) | – | `assistant.composer` „Nachricht an den Assistenten“ / „Message to the assistant“ | Gesperrt ohne Begründung am Feld, wenn die Hinweiskarte weit oben steht | – | |
 | AS-194 | Platzhalter | Text | assistant/AssistantPanel.tsx:1085 | 0 | bedingt (leer) | – | `assistant.placeholder` „Zum Beispiel: eine Platte 40 × 20 × 5 mm mit zwei 4-mm-Bohrungen“ / „…“ | Auch beim vorhandenen Teil „neues Teil“-Beispiel | Platzhalter wie Starttitel unterscheiden | |
 | AS-195 | Senden mit Eingabe | Kürzel | assistant/AssistantPanel.tsx:1105 | Kürzel | nur Kürzel | – | – | Umschalt+Eingabe für Zeilenumbruch nirgends genannt | Im Senden-Tooltip nennen | |
-| AS-196 | Stoppen mit Esc | Kürzel | assistant/AssistantPanel.tsx:1108 | Kürzel | nur Kürzel (arbeitet) | – | – | – | – | |
+| AS-196 | Stoppen mit Esc | Kürzel | assistant/AssistantPanel.tsx:1108 | Kürzel | nur Kürzel (arbeitet) | – | – | – | – | A2 |
 | AS-197 | Bild/SVG einfügen | Kürzel | assistant/AssistantPanel.tsx:1087 | Kürzel | nur Kürzel (Strg+V) | – | – | Geht auch während des Laufs, obwohl Foto-Knopf gesperrt | Verhalten angleichen | |
 | AS-198 | Lokale Befehle | Kürzel | assistant/localCommand.ts:40 | Kürzel | nur Eingabe („rückgängig“, „zeig oben“, „als stl exportieren“) | ohne Modellrunde | – | Läuft still: keine Zeile im Chat, nirgends dokumentiert | Kurze Bestätigungszeile im Chat | |
 | AS-199 | Foto zu viele | Fehlerzustand | assistant/AssistantPanel.tsx:1118 | 0 | bedingt | – | `assistant.photo.tooMany` „Höchstens {count} Fotos je Nachricht; weitere wurden nicht angehängt.“ / „…“ | Bleibt stehen bis zur nächsten Aktion | – | |
@@ -1137,23 +1137,23 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-299 | Maßstab-Hinweis | Text | assistant/SketchPad.tsx:692 | 1 | nur Screenreader | – | `assistant.sketch.scaleHint` „Optional: die Länge eines Kästchens in mm. …“ / „…“ | Sehende erfahren „optional“ nicht | Als Tooltip/Hinweis zeigen | |
 | AS-300 | Werkzeuge | Auswahl | assistant/SketchPad.tsx:696 | 1 | sichtbar | – | `assistant.sketch.tools` „Zeichenwerkzeuge“ / „Drawing tools“ | – | – | |
 | AS-301 | Auswählen | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.select` „Auswählen und verschieben“ / „Pick and move“ | – | – | |
-| AS-302 | Kürzel V | Kürzel | assistant/SketchPad.tsx:272 | Kürzel | nur Kürzel (+ Tooltip) | – | „V“ | – | – | |
+| AS-302 | Kürzel V | Kürzel | assistant/SketchPad.tsx:272 | Kürzel | nur Kürzel (+ Tooltip) | – | „V“ | – | – | A2 |
 | AS-303 | Freihand | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.pen` „Freihand“ / „Freehand“ | – | – | |
-| AS-304 | Kürzel P | Kürzel | assistant/SketchPad.tsx:273 | Kürzel | nur Kürzel | – | „P“ | – | – | |
+| AS-304 | Kürzel P | Kürzel | assistant/SketchPad.tsx:273 | Kürzel | nur Kürzel | – | „P“ | – | – | A2 |
 | AS-305 | Linie | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.line` „Linie“ / „Line“ | – | – | |
-| AS-306 | Kürzel L | Kürzel | assistant/SketchPad.tsx:274 | Kürzel | nur Kürzel | – | „L“ | – | – | |
+| AS-306 | Kürzel L | Kürzel | assistant/SketchPad.tsx:274 | Kürzel | nur Kürzel | – | „L“ | – | – | A2 |
 | AS-307 | Rechteck | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.rect` „Rechteck“ / „Rectangle“ | – | – | |
-| AS-308 | Kürzel R | Kürzel | assistant/SketchPad.tsx:275 | Kürzel | nur Kürzel | – | „R“ | – | – | |
+| AS-308 | Kürzel R | Kürzel | assistant/SketchPad.tsx:275 | Kürzel | nur Kürzel | – | „R“ | – | – | A2 |
 | AS-309 | Kreis | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.circle` „Kreis“ / „Circle“ | – | – | |
-| AS-310 | Kürzel C | Kürzel | assistant/SketchPad.tsx:276 | Kürzel | nur Kürzel | – | „C“ | – | – | |
+| AS-310 | Kürzel C | Kürzel | assistant/SketchPad.tsx:276 | Kürzel | nur Kürzel | – | „C“ | – | – | A2 |
 | AS-311 | Bogen | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.arc` „Bogen“ / „Arc“ | – | – | |
-| AS-312 | Kürzel A | Kürzel | assistant/SketchPad.tsx:277 | Kürzel | nur Kürzel | – | „A“ | – | – | |
+| AS-312 | Kürzel A | Kürzel | assistant/SketchPad.tsx:277 | Kürzel | nur Kürzel | – | „A“ | – | – | A2 |
 | AS-313 | Maß | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.dimension` „Maß“ / „Dimension“ | Lineal-Icon statt CAD-Glyphe `dimension` aus `zooIcons` | `CadIcon name="dimension"` | |
-| AS-314 | Kürzel M | Kürzel | assistant/SketchPad.tsx:278 | Kürzel | nur Kürzel | – | „M“ | – | – | |
+| AS-314 | Kürzel M | Kürzel | assistant/SketchPad.tsx:278 | Kürzel | nur Kürzel | – | „M“ | – | – | A2 |
 | AS-315 | Beschriftung | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.text` „Beschriftung“ / „Label“ | – | – | |
-| AS-316 | Kürzel T | Kürzel | assistant/SketchPad.tsx:279 | Kürzel | nur Kürzel | – | „T“ | – | – | |
+| AS-316 | Kürzel T | Kürzel | assistant/SketchPad.tsx:279 | Kürzel | nur Kürzel | – | „T“ | – | – | A2 |
 | AS-317 | Radierer | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.eraser` „Radierer“ / „Eraser“ | – | – | |
-| AS-318 | Kürzel E | Kürzel | assistant/SketchPad.tsx:280 | Kürzel | nur Kürzel | – | „E“ | – | – | |
+| AS-318 | Kürzel E | Kürzel | assistant/SketchPad.tsx:280 | Kürzel | nur Kürzel | – | „E“ | – | – | A2 |
 | AS-319 | Foto unter das Blatt | Icon-Knopf | assistant/SketchPad.tsx:727 | 1 | bedingt (kein Foto) | – | `assistant.sketch.photo` „Foto unter dieses Blatt“ / „Photo under this sheet“ | Kein Verb | „Foto unterlegen“ / „Put a photo under the sheet“ | |
 | AS-320 | Foto entfernen (Blatt) | Icon-Knopf | assistant/SketchPad.tsx:723 | 1 | bedingt (Foto da) | – | `assistant.sketch.photoRemove` „Foto unter diesem Blatt entfernen“ / „…“ | – | – | |
 | AS-321 | Frühere Skizzen | Icon-Knopf | assistant/SketchPad.tsx:756 | 1 | sichtbar (deaktiviert ohne frühere) | – | `assistant.sketch.kept` „Frühere Skizzen dieses Projekts“ / „Earlier sketches of this project“ | Grund-Tooltip am deaktivierten Knopf erscheint vermutlich nicht | Knopf aktiv lassen, leeres Menü zeigt den Grund | |
@@ -1161,9 +1161,9 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-323 | Eintrag frühere Skizze | Menüeintrag | assistant/SketchPad.tsx:770 | 2 | im Menü | – | Datum + `assistant.sketch.keptElements` „{count} Element(e)“ / „element(s)“ | Ersetzt die aktuelle Zeichnung (nur per Rückgängig zurück) | Hinweis „ersetzt die Zeichnung“ | |
 | AS-324 | Lädt frühere Skizzen | Ladezustand | assistant/SketchPad.tsx:764 | 2 | bedingt | – | `assistant.sketch.keptLoading` „Lese die Skizzen …“ / „Reading the sketches …“ | – | – | |
 | AS-325 | Rückgängig | Icon-Knopf | assistant/SketchPad.tsx:783 | 1 | sichtbar | – | `assistant.sketch.undo` „Rückgängig“ / „Undo“ | – | – | |
-| AS-326 | Kürzel Strg+Z | Kürzel | assistant/SketchPad.tsx:593 | Kürzel | Tooltip | – | `settings.keys.token.ctrl` „Strg“ / „Ctrl“ + „Z“ | – | – | |
+| AS-326 | Kürzel Strg+Z | Kürzel | assistant/SketchPad.tsx:593 | Kürzel | Tooltip | – | `settings.keys.token.ctrl` „Strg“ / „Ctrl“ + „Z“ | – | – | A2 |
 | AS-327 | Wiederholen | Icon-Knopf | assistant/SketchPad.tsx:786 | 1 | sichtbar | – | `assistant.sketch.redo` „Wiederholen“ / „Redo“ | – | – | |
-| AS-328 | Kürzel Strg+Y | Kürzel | assistant/SketchPad.tsx:590 | Kürzel | Tooltip | – | „Strg+Y“ / „Ctrl+Y“ | – | – | |
+| AS-328 | Kürzel Strg+Y | Kürzel | assistant/SketchPad.tsx:590 | Kürzel | Tooltip | – | „Strg+Y“ / „Ctrl+Y“ | – | – | A2 |
 | AS-329 | Kürzel Strg+Umschalt+Z | Kürzel | assistant/SketchPad.tsx:590 | Kürzel | nur Kürzel | – | – | Nirgends genannt | Im Tooltip ergänzen | |
 | AS-330 | Leeren | Knopf | assistant/SketchPad.tsx:789 | 1 | sichtbar | – | `assistant.sketch.clear` „Leeren“ / „Clear“ | Leert nur das offene Blatt, Text sagt es nicht | „Blatt leeren“ | |
 | AS-331 | Hinweis Auswählen | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.select` „Klick wählt ein Element, Ziehen verschiebt es, Entf löscht es. Doppelklick …“ / „…“ | – | – | |
@@ -1180,9 +1180,9 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-342 | Zeichenfläche | Feld | assistant/SketchPad.tsx:811 | 1 | sichtbar | – | `assistant.sketch.canvas` „Skizze mit {count} Element(en)“ / „Sketch with … element(s)“ | Fokussierbar ohne Fokusring; ohne Maus nicht bedienbar | Fokusring; Pfeiltasten für Auswahl/Verschieben | |
 | AS-343 | Wert des Maßes | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Maß gezogen) | – | `assistant.sketch.dimensionValue` „Wert des Maßes“ / „Size of the dimension“; Platzhalter `assistant.sketch.dimensionPlaceholder` „z. B. 40 oder Ø 8“ / „e.g. 40 or Ø 8“ | – | – | |
 | AS-344 | Text der Beschriftung | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Beschriftung) | – | `assistant.sketch.labelText` „Text der Beschriftung“ / „Label text“; Platzhalter `assistant.sketch.labelPlaceholder` „z. B. M3-Loch“ / „e.g. M3 hole“ | – | – | |
-| AS-345 | Entf/Rücktaste löscht | Kürzel | assistant/SketchPad.tsx:596 | Kürzel | nur Kürzel | – | – | – | – | |
+| AS-345 | Entf/Rücktaste löscht | Kürzel | assistant/SketchPad.tsx:596 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | AS-346 | Esc stufenweise | Kürzel | assistant/SketchPad.tsx:599 | Kürzel | nur Kürzel | – | – | Zweites Esc schließt und verwirft die Zeichnung ohne Rückfrage | Rückfrage bei ungesendeter Zeichnung | |
-| AS-347 | Doppelklick ändert Maß/Text | Kürzel | assistant/SketchPad.tsx:832 | Kürzel | nur Maus | – | – | Nur im Hinweis „Auswählen“ genannt | – | |
+| AS-347 | Doppelklick ändert Maß/Text | Kürzel | assistant/SketchPad.tsx:832 | Kürzel | nur Maus | – | – | Nur im Hinweis „Auswählen“ genannt | – | A2 |
 | AS-348 | Abbrechen | Knopf | assistant/SketchPad.tsx:870 | 1 | sichtbar | – | `assistant.sketch.cancel` „Abbrechen“ / „Cancel“ | Verwirft Gezeichnetes ohne Rückfrage; Klick neben den Dialog ebenso | Rückfrage oder Entwurf behalten | |
 | AS-349 | An die Nachricht hängen | Knopf | assistant/SketchPad.tsx:871 | 1 | sichtbar | – | `assistant.sketch.attach` „An die Nachricht hängen“ / „Attach to the message“ | Deaktiviert (leer / Maßstab ungültig) ohne Grund; kein Spinner beim Speichern | `isPending`, Grund nennen | |
 
@@ -1365,7 +1365,7 @@ Tiefe „–“: Baustein, nicht selbst eine Fläche.
 | UI-049 | Menükopf | Überschrift | ui/Overlay.tsx:33 | – | – | – | – | – | – | |
 | UI-050 | Menütrenner | Text | ui/Overlay.tsx:35 | – | – | – | – | – | – | |
 | UI-051 | Tooltip-Fläche | Tooltip | ui/Tooltip.tsx:6 | – | – | – | – | Native `title=` statt `Tip`: 15× AssistantPanel, 2× HomePage, 2× SourceCard | Wo Text abgeschnitten ist: `Tip` an fokussierbarem Element | |
-| UI-052 | Shortcut | Kürzel | ui/Tooltip.tsx:16 | – | – | – | `settings.keys.token.ctrl` „Strg“ / „Ctrl“, `…shift` „Umschalt“ / „Shift“, `…del` „Entf“ / „Del“, `…esc` „Esc“, `…space` „Leertaste“ / „Space“ | Kein Token für „Enter“ (Composer schreibt „Eingabe“ als Text) | Token `enter` „Eingabe“ / „Enter“ | |
+| UI-052 | Shortcut | Kürzel | ui/Tooltip.tsx:16 | – | – | – | `settings.keys.token.ctrl` „Strg“ / „Ctrl“, `…shift` „Umschalt“ / „Shift“, `…del` „Entf“ / „Del“, `…esc` „Esc“, `…space` „Leertaste“ / „Space“ | Kein Token für „Enter“ (Composer schreibt „Eingabe“ als Text) | Token `enter` „Eingabe“ / „Enter“ | A2 |
 | UI-053 | Tip | Tooltip | ui/Tooltip.tsx:46 | – | – | – | – | Umgangen: eigener `TooltipTrigger` in `AssistantPanel.tsx:1173` | `IconButton` mit wechselndem Inhalt | |
 | UI-054 | CadIcon | Icon | ui/CadIcon.tsx:13 | – | – | CAD-Operation | – | Im Skizzenblock nicht genutzt (Maß-Werkzeug mit Tabler-Lineal) | – | |
 | UI-055 | zooIcons | Icon | ui/zooIcons.ts:6 | – | – | – | – | – | – | |
@@ -1401,8 +1401,8 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-004 | Neuaufbau-Chip | Ladezustand | viewer/Viewer.tsx:1260 | 0 | bedingt: verbunden und Spiegel baut neu | nach jeder Änderung | „SolidCraft baut neu auf“ / “Rebuilding in SolidCraft” (`viewer.rebuilding`) | de „SolidCraft baut neu auf“ vs. Statusleiste `solidcraft.rebuilding` „{name} · baut neu auf“: zwei Formulierungen für denselben Zustand | Eine Formulierung, Name aus `solidcraft.label` | |
 | VW-005 | Klick wählt Fläche/Kante/Ecke | Mausgeste | viewer/Viewer.tsx:549 | 0 | sichtbar (Hover-Hervorhebung) | jede Bearbeitung | – (Hilfe steht nur in `viewer.hint`, außerhalb des 3D-Bereichs) | Auswahl im 3D-Bereich nur per Maus, keine Tastaturalternative (WCAG 2.1.1); einzig Körper über den Strukturbaum | Tastaturweg: Tab in den Canvas, Pfeiltasten/Tab durch Flächen eines Körpers, Enter wählt | |
 | VW-006 | Strg/Umschalt/Cmd+Klick: Auswahl ergänzen/entfernen | Kürzel | viewer/Viewer.tsx:559 | Kürzel | nur Kürzel | Abstand messen, Vereinen, Anlegen | – | Nirgends in der Oberfläche erklärt; Messen und Boolesche Aktionen brauchen es aber | In `hud.firstHint` und im Tooltip der Messzeile nennen | |
-| VW-007 | Alt+Klick: genau eine Fläche/Kante im Logo | Kürzel | viewer/Viewer.tsx:557 | Kürzel | nur Kürzel | Logo-Flächen einzeln wählen | erklärt in `logoMove.exactHint` (Dock) | – | – | |
-| VW-008 | Esc hebt die Auswahl auf | Kürzel | viewer/Viewer.tsx:562 | Kürzel | nur Kürzel | Auswahl verwerfen | – | Fenster-weiter Listener, nur Eingabefelder ausgenommen: Esc in einem offenen Menü/Popover schließt es und verwirft zugleich die Auswahl | `event.defaultPrevented` prüfen bzw. nur bei Fokus im Viewport/Dock reagieren | |
+| VW-007 | Alt+Klick: genau eine Fläche/Kante im Logo | Kürzel | viewer/Viewer.tsx:557 | Kürzel | nur Kürzel | Logo-Flächen einzeln wählen | erklärt in `logoMove.exactHint` (Dock) | – | – | A2 |
+| VW-008 | Esc hebt die Auswahl auf | Kürzel | viewer/Viewer.tsx:562 | Kürzel | nur Kürzel | Auswahl verwerfen | – | Fenster-weiter Listener, nur Eingabefelder ausgenommen: Esc in einem offenen Menü/Popover schließt es und verwirft zugleich die Auswahl | `event.defaultPrevented` prüfen bzw. nur bei Fokus im Viewport/Dock reagieren | A2 |
 | VW-009 | Hover-Hervorhebung | Zustand | viewer/Viewer.tsx:437 | 0 | bei Hover | Ziel vor dem Klick erkennen | – | Cursor bleibt Pfeil über wählbaren Elementen, kein Cursorwechsel im ganzen Viewport | `cursor: pointer` bzw. Fadenkreuz bei Treffer | |
 | VW-010 | Ziehen dreht um den Punkt unter dem Cursor | Mausgeste | viewer/Viewer.tsx:834 | 0 | sichtbar | Ansehen | – | Kein Greif-Cursor beim Drehen/Verschieben; Gesten nur über `viewer.hint` an anderer Stelle | `grabbing`-Cursor während Drag | |
 | VW-011 | Rechtsziehen verschiebt | Mausgeste | viewer/Viewer.tsx:1174 | 0 | sichtbar | Ansehen | – | Rechtsklick belegt; es gibt kein Kontextmenü (siehe nächste Zeile) | – | |
@@ -1418,28 +1418,28 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-016 | Werkzeugleiste | Text (ARIA) / Gruppe | viewer/ViewTools.tsx:334 | 0 | bedingt: Modell mit Körper oder Skizze | immer | „Ansicht“ / “View” (`viewer.views.toolbar`) | `role="toolbar"` auf einem `div` ohne Pfeiltasten-Navigation: jeder der bis zu 13 Knöpfe ist ein eigener Tab-Stopp (APG Toolbar) | React-Aria-`Toolbar` verwenden | |
 | VW-017 | Einpassen | Icon-Knopf | viewer/ViewTools.tsx:344 | 0 | sichtbar | Teil ganz sehen | „Einpassen“ / “Fit” (`viewer.views.fit`) | – | – | |
 | VW-018 | Tooltip Einpassen | Tooltip | viewer/ViewTools.tsx:343 | 0 | bei Hover | – | „Einpassen (F)“ / “Fit (F)” aus `viewer.views.fit` + Kürzel | Eigene `Tip`-Kopie (ViewTools.tsx:45) statt `ui/Tooltip`-`Tip` mit `shortcut` | `ui/Tooltip` `Tip` mit `shortcut`-Prop | |
-| VW-019 | F | Kürzel | viewer/ViewTools.tsx:37 | Kürzel | im Tooltip genannt | Einpassen | – | – | – | |
+| VW-019 | F | Kürzel | viewer/ViewTools.tsx:37 | Kürzel | im Tooltip genannt | Einpassen | – | – | – | A2 |
 | VW-020 | Auswahl einpassen | Icon-Knopf | viewer/ViewTools.tsx:344 | 0 | sichtbar | auf Auswahl zoomen | „Auswahl einpassen“ / “Fit selection” (`viewer.views.selection`) | Ohne Auswahl aktiv und macht still dasselbe wie Einpassen (Viewer.tsx:822) | Ohne Auswahl deaktivieren mit Grund im Tooltip | |
 | VW-021 | Tooltip Auswahl einpassen | Tooltip | viewer/ViewTools.tsx:343 | 0 | bei Hover | – | „Auswahl einpassen (Shift+F)“ / “Fit selection (Shift+F)” | Kürzel-Schreibweise uneinheitlich: hier „Shift+F“ (englisch in de), im Darstellungsmenü „⇧1“, in `dimensions.typeNew` „Umschalt“, in Notizen „Strg+Enter“ | Eine Kürzel-Darstellung (de „Umschalt+F“, en “Shift+F”) über eine gemeinsame Funktion | |
-| VW-022 | Umschalt+F | Kürzel | viewer/ViewTools.tsx:290 | Kürzel | im Tooltip genannt | Auswahl einpassen | – | – | – | |
+| VW-022 | Umschalt+F | Kürzel | viewer/ViewTools.tsx:290 | Kürzel | im Tooltip genannt | Auswahl einpassen | – | – | – | A2 |
 | VW-023 | Isometrisch | Icon-Knopf | viewer/ViewTools.tsx:344 | 0 | sichtbar | Standardansicht | „Isometrisch“ / “Isometric” (`viewer.views.iso`) | – | – | |
 | VW-024 | Tooltip Isometrisch | Tooltip | viewer/ViewTools.tsx:343 | 0 | bei Hover | – | „Isometrisch (0)“ / “Isometric (0)” | – | – | |
-| VW-025 | 0 | Kürzel | viewer/ViewTools.tsx:37 | Kürzel | im Tooltip genannt | Iso-Ansicht | – | – | – | |
+| VW-025 | 0 | Kürzel | viewer/ViewTools.tsx:37 | Kürzel | im Tooltip genannt | Iso-Ansicht | – | – | – | A2 |
 | VW-026 | 1 = Vorne | Kürzel | viewer/ViewTools.tsx:37 | Kürzel | nur Kürzel | Normalansicht | „Vorne“ / “Front” (`viewer.views.front`) | Nirgends angezeigt (ViewCube-Flächen ohne Kürzel-Tooltip) | Kürzel im ViewCube-Tooltip je Fläche | |
 | VW-027 | 3 = Rechts | Kürzel | viewer/ViewTools.tsx:37 | Kürzel | nur Kürzel | Normalansicht | „Rechts“ / “Right” (`viewer.views.right`) | wie oben | wie oben | |
 | VW-028 | 7 = Oben | Kürzel | viewer/ViewTools.tsx:37 | Kürzel | nur Kürzel | Normalansicht | „Oben“ / “Top” (`viewer.views.top`) | wie oben | wie oben | |
 | VW-029 | Strg+1 = Hinten | Kürzel | viewer/ViewTools.tsx:39 | Kürzel | nur Kürzel | Gegenansicht | „Hinten“ / “Back” (`viewer.views.back`) | Nicht auffindbar | wie oben | |
 | VW-030 | Strg+3 = Links | Kürzel | viewer/ViewTools.tsx:39 | Kürzel | nur Kürzel | Gegenansicht | „Links“ / “Left” (`viewer.views.left`) | Nicht auffindbar | wie oben | |
 | VW-031 | Strg+7 = Unten | Kürzel | viewer/ViewTools.tsx:39 | Kürzel | nur Kürzel | Gegenansicht | „Unten“ / “Bottom” (`viewer.views.bottom`) | Nicht auffindbar | wie oben | |
-| VW-032 | Kürzel-Empfänger der Ansicht | Kürzel | viewer/ViewTools.tsx:278 | Kürzel | – | alle Ansichts-Kürzel | – | Fenster-weit, ausgenommen nur Textfelder (ViewTools.tsx:280): bei offenem Einstellungsdialog oder Menü schalten M, 5, 0, F usw. die verdeckte Ansicht um | Nur auslösen, wenn kein Modal offen ist (`[aria-modal]` prüfen) | |
+| VW-032 | Kürzel-Empfänger der Ansicht | Kürzel | viewer/ViewTools.tsx:278 | Kürzel | – | alle Ansichts-Kürzel | – | Fenster-weit, ausgenommen nur Textfelder (ViewTools.tsx:280): bei offenem Einstellungsdialog oder Menü schalten M, 5, 0, F usw. die verdeckte Ansicht um | Nur auslösen, wenn kein Modal offen ist (`[aria-modal]` prüfen) | A2 |
 | VW-033 | Bemaßungen | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:358 | 0 | sichtbar | Maße sehen/ändern | „Bemaßungen“ / “Dimensions” (`dimensions.tool`) | – | – | |
 | VW-034 | Tooltip Bemaßungen | Tooltip | viewer/ViewTools.tsx:357 | 0 | bei Hover | – | „Bemaßungen (M)“ / “Dimensions (M)” | – | – | |
-| VW-035 | M | Kürzel | viewer/ViewTools.tsx:296 | Kürzel | im Tooltip genannt | Maße an/aus | – | – | – | |
+| VW-035 | M | Kürzel | viewer/ViewTools.tsx:296 | Kürzel | im Tooltip genannt | Maße an/aus | – | – | – | A2 |
 | VW-036 | Alle Bemaßungen | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:373 | 0 | sichtbar; deaktiviert, solange Bemaßungen aus | alle Maße statt nur des Features | „Alle Bemaßungen“ / “All dimensions” (`dimensions.all`) | Deaktiviert ohne Begründung: React-Aria-Tooltips erscheinen an deaktivierten Knöpfen nicht. Icon (Lineal) neben dem Bemaßungs-Icon schwer unterscheidbar | Begründung als Tooltip am Wrapper oder Knopf ganz ausblenden; eindeutigeres Icon bzw. Menü „Bemaßungen: aus / Feature / alle“ | |
 | VW-037 | Tooltip Alle Bemaßungen | Tooltip | viewer/ViewTools.tsx:372 | 0 | bei Hover (nur wenn aktiv) | – | „Alle Bemaßungen“ / “All dimensions” (`dimensions.all`) | Kein Kürzel | – | |
 | VW-038 | Orthografisch/Perspektivisch | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:387 | 0 | sichtbar | Projektion wechseln | „Orthografisch“ / “Orthographic” (`viewer.views.ortho`) | aria-label immer „Orthografisch“, Tooltip nennt den aktuellen Zustand, Icon zeigt ebenfalls den Zustand: unklar, ob Zustand oder Aktion | Segment „Perspektive / Orthografisch“ oder Tooltip „Projektion: …“ | |
 | VW-039 | Tooltip Projektion | Tooltip | viewer/ViewTools.tsx:386 | 0 | bei Hover | – | „Orthografisch (5)“ bzw. „Perspektivisch“ / “Perspective” (`viewer.views.perspective`) + „(5)“ | siehe oben | siehe oben | |
-| VW-040 | 5 | Kürzel | viewer/ViewTools.tsx:298 | Kürzel | im Tooltip genannt | Projektion | – | – | – | |
+| VW-040 | 5 | Kürzel | viewer/ViewTools.tsx:298 | Kürzel | im Tooltip genannt | Projektion | – | – | – | A2 |
 | VW-041 | Darstellung | Icon-Knopf (Menü) | viewer/ViewTools.tsx:68 | 0 | sichtbar | Darstellungsart wählen | „Darstellung“ / “Display” (`viewer.display.title`) | Icon (IconBoxMultiple) zeigt den aktiven Modus nicht | Icon des aktiven Modus im Knopf | |
 | VW-042 | Tooltip Darstellung | Tooltip | viewer/ViewTools.tsx:67 | 0 | bei Hover | – | „Darstellung“ / “Display” (`viewer.display.title`) | Kein Kürzel-Hinweis (Umschalt+1–5 nur im Menü) | „Darstellung (Umschalt+1–5)“ | |
 | VW-043 | Menü Darstellung | Menü | viewer/ViewTools.tsx:73 | 1 | im Menü | – | „Darstellung“ / “Display” (`viewer.display.title`) | – | – | |
@@ -1448,7 +1448,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-046 | Verdeckte Kanten | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Verdeckte Kanten“ / “Hidden edges” (`viewer.display.hiddenEdges`) + „⇧3“ | – | – | |
 | VW-047 | Röntgen | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Röntgen“ / “X-ray” (`viewer.display.xray`) + „⇧4“ | – | – | |
 | VW-048 | Drahtgitter | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Drahtgitter“ / “Wireframe” (`viewer.display.wireframe`) + „⇧5“ | – | – | |
-| VW-049 | Umschalt+1 … 5 | Kürzel | viewer/ViewTools.tsx:292 | Kürzel | im Menü genannt | Darstellung | – | „⇧“-Symbol unter Windows unüblich (Windows zeigt „Umschalt“) | Plattformübliche Schreibweise | |
+| VW-049 | Umschalt+1 … 5 | Kürzel | viewer/ViewTools.tsx:292 | Kürzel | im Menü genannt | Darstellung | – | „⇧“-Symbol unter Windows unüblich (Windows zeigt „Umschalt“) | Plattformübliche Schreibweise | A2 |
 | VW-050 | Schnitt | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:403 | 0 | sichtbar | ins Teil sehen | „Schnitt“ / “Section” (`viewer.section.title`) | Kein Kürzel | – | |
 | VW-051 | Tooltip Schnitt | Tooltip | viewer/ViewTools.tsx:402 | 0 | bei Hover | – | „Schnitt“ / “Section” (`viewer.section.title`) | – | – | |
 | VW-052 | Explosionsansicht | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:417 | 0 | bedingt: mehr als ein Körper | Baugruppe ansehen | „Explosionsansicht“ / “Exploded view” (`viewer.explode.title`) | Knopf erscheint/verschwindet je nach Teilezahl, die Leiste springt | – | |
@@ -1558,8 +1558,8 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-130 | Erst-Hinweis schließen | Icon-Knopf | viewer/DimensionHud.tsx:140 | 1 | bedingt | – | „Hinweis schließen“ / “Close hint” (`hud.firstHintOk`) | – | – | |
 | VW-131 | Maßfeld | Feld | viewer/DimensionHud.tsx:384 | 1 | bedingt: Kante/Zylinder mit Maß | Maß ändern | „Neue Kantenlänge“ / “New edge length” (`hud.field.length`) · „Neuer Radius“ / “New radius” (`hud.field.radius`) · „Neuer Durchmesser“ / “New diameter” (`hud.field.diameter`) · „Neuer Abstand“ / “New distance” (`hud.field.spacing`) | Kein Übernehmen-Knopf, nur Enter (Aktionen darunter haben Knöpfe) | „Übernehmen“-Knopf neben dem Feld | |
 | VW-132 | ↑ / ↓ (Umschalt 10, Alt 0,1) | Kürzel | viewer/DimensionHud.tsx:391 | Kürzel | nur Kürzel (aria-keyshortcuts) | Maß schrittweise | – | Im Dock nicht sichtbar erklärt (nur in `dimensions.typeNew` am Maßlabel) | Hinweis unter dem Feld | |
-| VW-133 | Enter übernimmt | Kürzel | viewer/DimensionHud.tsx:395 | Kürzel | im Status genannt | – | – | – | – | |
-| VW-134 | Esc setzt zurück | Kürzel | viewer/DimensionHud.tsx:398 | Kürzel | nur Kürzel | – | – | – | – | |
+| VW-133 | Enter übernimmt | Kürzel | viewer/DimensionHud.tsx:395 | Kürzel | im Status genannt | – | – | – | – | A2 |
+| VW-134 | Esc setzt zurück | Kürzel | viewer/DimensionHud.tsx:398 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | VW-135 | Status: wird geprüft | Ladezustand | viewer/DimensionHud.tsx:322 | 1 | bedingt | – | „Wird in SolidCraft geprüft …“ / “Trying it in SolidCraft …” (`hud.probing`) | Ohne Spinner (ProbeStatus hat einen) | ProbeStatus verwenden | |
 | VW-136 | Status: direkt | Text | viewer/DimensionHud.tsx:323 | 1 | bedingt | – | „Enter ändert direkt: {label}“ / “Enter changes it directly: {label}” (`hud.direct`) | – | – | |
 | VW-137 | Status: Maß wählen | Text | viewer/DimensionHud.tsx:324 | 1 | bedingt | – | „Mehrere Maße treiben das – eines wählen, dann Enter“ / “Several dimensions drive this – pick one, then Enter” (`hud.choose`) | – | – | |
@@ -1638,7 +1638,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-200 | Größenfeld Bohrung | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Durchmesser“ / “Diameter” (`hud.size.hole`) | – | – | |
 | VW-201 | Größenfeld Schale | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Wandstärke“ / “Wall thickness” (`hud.size.shell`) | – | – | |
 | VW-202 | Größenfeld Reihe | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Abstand“ / “Spacing” (`hud.size.patternLinear`) | de „Abstand“ = auch `hud.spacing`, en “Spacing” vs `hud.spacing` “Distance” | – | |
-| VW-203 | Enter / Esc im Größenfeld | Kürzel | viewer/SelectionActions.tsx:251 | Kürzel | Knöpfe daneben | – | – | – | – | |
+| VW-203 | Enter / Esc im Größenfeld | Kürzel | viewer/SelectionActions.tsx:251 | Kürzel | Knöpfe daneben | – | – | – | – | A2 |
 | VW-204 | Beschreibung ohne Größe | Text | viewer/SelectionActions.tsx:225 | 2 | bedingt: größenlose Aktion | – | Tooltip-Text `hud.actionHint.*` erneut | Wiederholt den Tooltip | – | |
 | VW-205 | Werkzeugkörper behalten | Schalter (Checkbox) | viewer/SelectionActions.tsx:227 | 2 | bedingt: Vereinen/Abziehen/Schnittmenge | – | „{tool} behalten“ / “Keep {tool}” (`hud.keepTool`) | – | – | |
 | VW-206 | Regel nicht baubar | Fehlerzustand | viewer/SelectionActions.tsx:262 | 2 | bedingt | – | Text aus `hud.rule.*` mit Ablehnung | – | – | |
@@ -1688,7 +1688,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-239 | Tooltip Einschmelzmutter | Tooltip | viewer/BlockPanel.tsx:301 | 1 | bei Hover | – | „Loch für eine Einschmelzmutter, auch als Reihe“ / “A hole for a heat-set insert, also as a row” (`blocks.tileHints.insertSeat`) | – | – | |
 | VW-240 | Mehr … | Knopf (Chip) | viewer/BlockPanel.tsx:320 | 1 | bedingt: ebene Fläche | weitere Bausteine | „Mehr …“ / “More …” (`blocks.more`) | Sechs Bausteine erst nach Öffnen und Auswahl in einer Liste: Klicktiefe 3 | – | |
 | VW-241 | Tooltip Mehr | Tooltip | viewer/BlockPanel.tsx:319 | 1 | bei Hover | – | „Weitere Bausteine: Gewindebohrung, Mutternfalle, Schraubdom, Langloch, Lippe oder Nut für Deckel, Schnapphaken“ / “More blocks: tapped hole, nut trap, screw boss, slot, lip or groove for a lid, snap fit” (`blocks.moreHint`) | – | – | |
-| VW-242 | Esc schließt das Formular | Kürzel | viewer/BlockPanel.tsx:342 | Kürzel | nur Kürzel | – | – | – | – | |
+| VW-242 | Esc schließt das Formular | Kürzel | viewer/BlockPanel.tsx:342 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | VW-243 | Baustein | Auswahl | viewer/BlockPanel.tsx:354 | 2 | bedingt: „Mehr …“ | – | „Baustein“ / “Block” (`blocks.kind`) | – | – | |
 | VW-244 | Option Gewindebohrung | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Gewindebohrung“ / “Tapped hole” (`blocks.kinds.tappedHole`) | – | – | |
 | VW-245 | Option Schraubdom | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Schraubdom“ / “Screw boss” (`blocks.kinds.boss`) | – | – | |
@@ -1888,7 +1888,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-409 | X / Y / Z (mm) | Feld | viewer/MoveHandle.tsx:188 | 1 | bedingt | – | „{axis} (mm)“ / “{axis} (mm)” (`hud.move.axis`) | Einheit im Label statt `UnitInput` wie überall sonst | `UnitInput` | |
 | VW-410 | Drehen (°) | Feld | viewer/MoveHandle.tsx:198 | 1 | bedingt | – | „Drehen (°)“ / “Turn (°)” (`hud.move.turn`) | – | – | |
 | VW-411 | Drehen um | Auswahl (Segment) | viewer/MoveHandle.tsx:199 | 1 | bedingt; deaktiviert bis Winkel ≠ 0 | – | „Drehen um“ / “Turn about” (`hud.move.turnAxis`) (nur ARIA); Chips „X“/„Y“/„Z“ | Keine sichtbare Beschriftung; deaktiviert ohne Grund | Label sichtbar; immer wählbar | |
-| VW-412 | Enter im Feld | Kürzel | viewer/MoveHandle.tsx:174 | Kürzel | nur Kürzel | – | – | – | – | |
+| VW-412 | Enter im Feld | Kürzel | viewer/MoveHandle.tsx:174 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | VW-413 | Bewegen | Knopf | viewer/MoveHandle.tsx:218 | 1 | bedingt | – | „Bewegen“ / “Move” (`hud.move.apply`) | Während des Bauens nur deaktiviert, kein `isPending` | `isPending` | |
 | VW-414 | Fehlermeldung Bewegen | Toast | viewer/MoveHandle.tsx:151 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | |
 
@@ -1913,7 +1913,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-429 | Maßname Horizontal | Text | viewer/Dimensions.tsx:85 | 2 | bedingt | – | „Horizontal“ / “Horizontal” (`dimensions.label.horizontal`) | – | – | |
 | VW-430 | Maßname Vertikal | Text | viewer/Dimensions.tsx:85 | 2 | bedingt | – | „Vertikal“ / “Vertical” (`dimensions.label.vertical`) | – | – | |
 | VW-431 | Maßfeld | Feld | viewer/Dimensions.tsx:169 | 2 | bedingt: Label angeklickt | – | Label „{Name} · mm“ bzw. „· °“ | Kein Übernehmen/Abbrechen-Knopf (nur Enter/Esc), anders als das Dock | Knöpfe ergänzen | |
-| VW-432 | ↑ ↓ / Enter / Esc | Kürzel | viewer/Dimensions.tsx:177 | Kürzel | im Status genannt | – | – | – | – | |
+| VW-432 | ↑ ↓ / Enter / Esc | Kürzel | viewer/Dimensions.tsx:177 | Kürzel | im Status genannt | – | – | – | – | A2 |
 | VW-433 | Status: folgt Parameter | Text | viewer/Dimensions.tsx:154 | 2 | bedingt | – | „Folgt dem Parameter {name}{count, plural, =0 {} one { (auch in # weiteren Maß)} other { (auch in # weiteren Maßen)}}“ / “Follows the parameter {name}{count, plural, =0 {} one { (used by # more dimension)} other { (used by # more dimensions)}}” (`dimensions.followsParameter`) | – | – | |
 | VW-434 | Status: neuen Wert eingeben | Text | viewer/Dimensions.tsx:154 | 2 | bedingt | – | „Neuen Wert eingeben oder mit ↑ ↓ ändern (Umschalt 10, Alt 0,1) – die Vorschau zeigt das Ergebnis“ / “Type a new value or use ↑ ↓ (Shift 10, Alt 0.1) – the preview shows the result” (`dimensions.typeNew`) | „Umschalt“ hier, „Shift“ in Tooltips | Einheitlich | |
 | VW-435 | Status: Formel | Text | viewer/Dimensions.tsx:154 | 2 | bedingt | – | „Folgt der Formel {expression}; die bleibt erhalten“ / “Follows the formula {expression}, which stays” (`dimensions.formula`) | – | – | |
@@ -2109,7 +2109,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-073 | Inzwischen fertig | Text | print/ExportConfirm.tsx:68 | 2 | bedingt | – | „Die Messung ist inzwischen fertig.“ / “The measuring has finished in the meantime.” (`check.confirm.done`) | Sagt nicht, ob jetzt alles grün ist | „… fertig: keine Befunde“ | |
 | DR-074 | Abbrechen | Knopf | print/ExportConfirm.tsx:71 | 2 | bedingt | – | „Abbrechen“ / “Cancel” (`check.confirm.cancel`) | – | – | |
 | DR-075 | Trotzdem exportieren | Knopf | print/ExportConfirm.tsx:74 | 2 | bedingt | – | „Trotzdem exportieren“ / “Export anyway” (`check.confirm.go`) | Primär-Stil für die riskante Wahl | `secondary`/`danger` | |
-| DR-076 | Esc / Klick daneben | Kürzel | print/ExportConfirm.tsx:40 | Kürzel | – | – | – | – | – | |
+| DR-076 | Esc / Klick daneben | Kürzel | print/ExportConfirm.tsx:40 | Kürzel | – | – | – | – | – | A2 |
 
 ## Katalog-Auswahl (`print/CatalogPicker.tsx`)
 
@@ -2238,7 +2238,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 |---|---|---|---|---|---|---|---|---|---|---|
 | NO-001 | Notiz-Pin | Knopf | notes/NotePins.tsx:145 | 0 | bedingt: Notizen vorhanden, Körper sichtbar, Ansicht nicht bewegt | Notiz öffnen | sichtbar Nummer; Name „Notiz {number}: {text}“ / “Note {number}: {text}” (`notes.pin`) | Fremde/verschobene Notizen nur über Farbe/Ring unterschieden; kein Tooltip mit Text beim Hover | Tooltip mit Notizanfang | |
 | NO-002 | Notizkarte | Dialog | notes/NotePins.tsx:41 | 1 | bedingt: Pin angeklickt | – | „Notiz {number}“ / “Note {number}” (`notes.card`) | `role="dialog"` ohne Fokusübernahme beim Öffnen | Fokus in die Karte | |
-| NO-003 | Esc schließt Karte | Kürzel | notes/NotePins.tsx:29 | Kürzel | im Tooltip „Esc“ | – | – | Fenster-weit: Esc schließt Karte und hebt zugleich die Auswahl auf (Viewer.tsx:565) | – | |
+| NO-003 | Esc schließt Karte | Kürzel | notes/NotePins.tsx:29 | Kürzel | im Tooltip „Esc“ | – | – | Fenster-weit: Esc schließt Karte und hebt zugleich die Auswahl auf (Viewer.tsx:565) | – | A2 |
 | NO-004 | Notiz schließen | Icon-Knopf | notes/NotePins.tsx:57 | 1 | bedingt | – | „Notiz schließen“ / “Close note” (`notes.close`) (+ Kürzel „Esc“) | – | – | |
 | NO-005 | Status angeheftet | Text | notes/NoteParts.tsx:108 | 1 | bedingt | – | „angeheftet“ / “attached” (`notes.status.attached`) | Kleingeschrieben als Kopfzeile der Karte (Audit B-14) | Großschreibung | |
 | NO-006 | Status verschoben | Text | notes/NoteParts.tsx:108 | 1 | bedingt | – | „verschoben“ / “moved” (`notes.status.moved`) | – | – | |
@@ -2251,8 +2251,8 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | NO-013 | Übernehmen (fremde Notiz) | Knopf | notes/NotePins.tsx:99 | 1 | bedingt: fremde Notiz | – | „Übernehmen“ / “Accept” (`notes.accept`) | – | – | |
 | NO-014 | Löschen | Knopf | notes/NotePins.tsx:103 | 1 | bedingt | – | „Löschen“ / “Delete” (`notes.delete`) | Löscht sofort ohne Rückfrage und ohne Rückgängig; `quiet` + rote Schrift statt Variante `danger` | Rückgängig-Toast; `danger`-Variante | |
 | NO-015 | Notiz ändern (Feld) | Feld | notes/NoteParts.tsx:59 | 2 | bedingt: Ändern | – | „Notiz ändern“ / “Change note” (`notes.editLabel`) | – | – | |
-| NO-016 | Strg+Enter speichert | Kürzel | notes/NoteParts.tsx:66 | Kürzel | angezeigt | – | „Strg+Enter speichert“ / “Ctrl+Enter saves” (`notes.saveHint`) | – | – | |
-| NO-017 | Esc bricht ab | Kürzel | notes/NoteParts.tsx:69 | Kürzel | nur Kürzel | – | – | – | – | |
+| NO-016 | Strg+Enter speichert | Kürzel | notes/NoteParts.tsx:66 | Kürzel | angezeigt | – | „Strg+Enter speichert“ / “Ctrl+Enter saves” (`notes.saveHint`) | – | – | A2 |
+| NO-017 | Esc bricht ab | Kürzel | notes/NoteParts.tsx:69 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | NO-018 | Abbrechen | Knopf | notes/NoteParts.tsx:81 | 2 | bedingt | – | „Abbrechen“ / “Cancel” (`notes.cancel`) | – | – | |
 | NO-019 | Speichern | Knopf | notes/NoteParts.tsx:82 | 2 | bedingt | – | „Speichern“ / “Save” (`notes.save`) | Kein `isPending` | – | |
 | NO-020 | Fehler beim Speichern | Toast | notes/NoteParts.tsx:24 | 1 | bedingt | – | „Die Notiz ließ sich nicht speichern: {detail}“ / “The note could not be saved: {detail}” (`notes.failed`) | – | – | |

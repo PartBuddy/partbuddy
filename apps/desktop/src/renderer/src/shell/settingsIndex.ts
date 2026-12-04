@@ -1,6 +1,6 @@
 import { DESIGN_RULES, PRINT_HINTS } from '../../../shared/contract';
 import type { SettingsSection } from '../state/store';
-import { SHORTCUTS } from './shortcuts';
+import { COMMANDS } from '../commands/registry';
 
 /**
  * Every option of the settings with its section, group and the translation keys of its name and
@@ -43,7 +43,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: 'log', section: 'about', group: 'help', label: 'settings.about.revealLog', hint: 'settings.about.revealLogHint' },
   { id: 'resetAll', section: 'about', group: 'help', label: 'settings.reset.allTitle', hint: 'settings.reset.allHint' },
   { id: 'licence', section: 'about', group: 'app', label: 'settings.about.licenceTitle', hint: 'settings.about.licence' },
-  ...SHORTCUTS.map(({ id, group, label }) => ({ id: `key.${id}`, section: 'shortcuts' as const, group: `keys.${group}`, label })),
+  ...COMMANDS.map(({ id, group, label, keywords }) => ({ id: `key.${id}`, section: 'shortcuts' as const, group: `keys.${group}`, label, keywords })),
 ];
 
 export function settingById(id: string): SettingEntry | undefined {

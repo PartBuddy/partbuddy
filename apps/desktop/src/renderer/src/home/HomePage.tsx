@@ -5,6 +5,7 @@ import { Button as AriaButton, Heading, Input, ListBox, ListBoxItem, Menu, MenuI
 
 import type { ProjectCheck, ProjectEntry, ProjectInfo, TrashEntry } from '../../../shared/contract';
 import { TEMPLATE_IDS, type TemplateId } from '../../../shared/templates';
+import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useFileImport } from '../shell/fileImport';
 import { exportProject, RenameDialog, TrashDialog } from '../shell/ProjectMenu';
@@ -145,17 +146,9 @@ export function HomePage() {
     else if (action === 'export') exportProject(api.exportPackage(project.folder), t);
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      setHomeOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [setHomeOpen]);
+  useCommand('home.close', () => {
+    setHomeOpen(false);
+  });
 
   const tags = useMemo(() => tagsOf(projects ?? [], i18n.language), [projects, i18n.language]);
   const shown = useMemo(() => {

@@ -43,7 +43,7 @@ describe('settings index', () => {
 
 describe('shortcut overview', () => {
   it('finds a shortcut by what it does', () => {
-    expect(searchSettings('rückgängig', german).map((entry) => entry.id)).toContain('key.undo');
+    expect(searchSettings('rückgängig', german).map((entry) => entry.id)).toContain('key.design.undo');
     expect(searchSettings('linie', german)[0]?.id).toBe('key.sketch.line');
   });
 });

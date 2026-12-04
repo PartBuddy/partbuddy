@@ -58,7 +58,8 @@ import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { EnginePanel } from './EnginePanel';
 import { searchSettings, settingById, type SettingEntry } from './settingsIndex';
-import { SHORTCUTS, type Shortcut } from './shortcuts';
+import { COMMAND_GROUPS, COMMANDS } from '../commands/registry';
+import { useCommand } from '../commands/useCommand';
 import { adapterName, isSoftware, type GraphicsInfo } from '../viewer/graphicsInfo';
 
 const SECTIONS: {
@@ -613,28 +614,30 @@ function CheckUpdatesToggle() {
 }
 
 /** One way to press a shortcut: its keys as caps, in the interface font with even digits. */
-function KeyCombo({ keys }: { keys: string[] }) {
+function KeyCombo({ keys }: { keys: readonly string[] }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-1">
-      {keys.map((key) => (
-        <kbd key={key} className="inline-flex h-control-sm min-w-control-sm items-center justify-center rounded-sm border border-border-strong bg-surface-sunken px-1 font-sans text-sm text-text tabular-nums shadow-1">
-          {t(`settings.keys.token.${key}`, { defaultValue: key })}
-        </kbd>
+      {keys.map((key, index) => (
+        <span key={key} className="inline-flex items-center gap-1">
+          {index > 0 ? <span aria-hidden>+</span> : null}
+          <kbd className="inline-flex h-control-sm min-w-control-sm items-center justify-center rounded-sm border border-border-strong bg-surface-sunken px-1 font-sans text-sm text-text tabular-nums shadow-1">
+            {key.length === 1 ? key.toUpperCase() : t(`settings.keys.token.${key}`, { defaultValue: key.toUpperCase() })}
+          </kbd>
+        </span>
       ))}
     </span>
   );
 }
 
-/** The overview of the shortcuts (2026-11-07), read-only, grouped like the app. */
+/** The overview of the shortcuts (2026-11-07), read-only, grouped like the app, all from the command register (A2). */
 function ShortcutsSection() {
   const { t } = useTranslation();
-  const groups: Shortcut['group'][] = ['app', 'design', 'view', 'sketch'];
   return (
     <>
-      {groups.map((group) => (
+      {COMMAND_GROUPS.map((group) => (
         <Group key={group} id={`keys.${group}`}>
-          {SHORTCUTS.filter((shortcut) => shortcut.group === group).map((shortcut) => (
+          {COMMANDS.filter((shortcut) => shortcut.group === group).map((shortcut) => (
             <Setting key={shortcut.id} id={`key.${shortcut.id}`}>
               <span className="flex items-center gap-2 text-sm text-text-muted" data-testid={`shortcut-${shortcut.id}`}>
                 {shortcut.keys.map((combo, index) => (
@@ -847,24 +850,13 @@ export function SettingsDialog() {
     setSection(null);
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      // "?" outside a text field lists the shortcuts (usability U-20), as in Gmail, GitHub and Linear.
-      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
-      if (event.key === '?' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && useStudio.getState().settingsSection === null) {
-        event.preventDefault();
-        setSection('shortcuts');
-        return;
-      }
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key !== ',') return;
-      event.preventDefault();
-      if (useStudio.getState().settingsSection === null) setSection('general');
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [setSection]);
+  // "?" outside a text field lists the shortcuts (usability U-20), as in Gmail, GitHub and Linear.
+  useCommand('app.shortcuts', () => {
+    setSection('shortcuts');
+  });
+  useCommand('app.settings', () => {
+    if (useStudio.getState().settingsSection === null) setSection('general');
+  });
 
   useEffect(() => {
     if (option === 'printers') setProfilesTab('printer');
