@@ -42,6 +42,8 @@ describe('actions at the selection (M1b-2)', () => {
   it('maps each action to one SolidCraft command with points and mm, on the picked body alone (audit G6)', () => {
     // The parameter each command takes for its body, measured with SolidCraft 0.40.1 on two boxes that share an edge and a face.
     expect(commandOf({ action: 'fillet', body: 'B', points: [[40, 0, 5]], size: 2 })).toEqual({ command: 'solid.fillet', params: { edges: [[40, 0, 5]], radius: '2 mm', body: 'B' } });
+    // Mirrored about the picked face's plane, by its point alone, and joined with its image (SolidCraft 0.54.1: 20 → 40 mm, one body).
+    expect(commandOf({ action: 'mirror', body: 'B', points: [[20, 5, 2.5]] })).toEqual({ command: 'solid.mirror', params: { bodies: ['B'], plane: { face: [20, 5, 2.5] }, combine: true } });
     expect(commandOf({ action: 'chamfer', body: 'B', points: [[1, 2, 3]], size: 0.5 })).toEqual({ command: 'solid.chamfer', params: { edges: [[1, 2, 3]], distance: '0.5 mm', body: 'B' } });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })).toEqual({
       command: 'solid.extrude',
@@ -80,7 +82,7 @@ describe('actions at the selection (M1b-2)', () => {
     const edge = (body = 0): Pick => ({ kind: 'edge', body, edge: 0, point: [0, 0, 0] });
     const faceAt = (index: number): Pick => ({ kind: 'face', body: 0, face: index, point: [0, 0, 0], normal: [0, 0, 1] });
     expect(actionsFor(bodies, [edge(), edge()])).toEqual(['fillet', 'chamfer']);
-    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell']);
+    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'mirror']);
     expect(actionsFor(bodies, [faceAt(1)])).toEqual(['shell']);
     expect(actionsFor(bodies, [faceAt(0), faceAt(1)])).toEqual(['shell']);
     expect(actionsFor(bodies, [edge(), faceAt(0)])).toEqual([]);

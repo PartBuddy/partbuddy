@@ -341,10 +341,13 @@ export function describeUserAction(
     | { kind: 'repairBody' | 'convertMesh'; body: string }
     | { kind: 'standardPart'; name: string }
     | { kind: 'printFace'; cleared: boolean }
-    | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' },
+    | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
+    | { kind: 'mirror' },
 ): StepPhrase {
   const round = (value: number) => Math.round(value * 100) / 100;
   switch (action.kind) {
+    case 'mirror':
+      return { key: 'mirror', values: {} };
     case 'jointMove':
       return { key: 'jointMove', values: { name: action.name.slice(0, 60), value: `${String(round(action.value))}${action.unit === 'deg' ? '°' : ' mm'}` } };
     case 'dimension':

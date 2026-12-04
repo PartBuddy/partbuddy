@@ -713,7 +713,8 @@
       "chamfer": "Fase",
       "extrude": "Extrusion",
       "hole": "Bohrung",
-      "shell": "Schale"
+      "shell": "Schale",
+      "mirror": "Spiegeln"
     },
     "size": {
       "fillet": "Radius",
@@ -734,7 +735,8 @@
       "chamfer": "Schrägt die gewählte Kante ab",
       "extrude": "Zieht die Fläche heraus; ein negativer Abstand schneidet hinein",
       "hole": "Bohrt ein rundes Loch in die Fläche",
-      "shell": "Höhlt den Körper aus; die gewählte Fläche bleibt offen"
+      "shell": "Höhlt den Körper aus; die gewählte Fläche bleibt offen",
+      "mirror": "Spiegelt den Körper an der Ebene der gewählten Fläche und vereint beide: eine Hälfte zeichnen, das Ganze bekommen"
     },
     "fold": "Einklappen: nur die Auswahl zeigen",
     "unfold": "Ausklappen",

@@ -14,12 +14,12 @@ function isPlane(bodies: BodyModel[], pick: Pick): boolean {
   return pick.kind === 'face' && bodies[pick.body]?.model.table.faces[pick.face]?.planeNormal !== undefined;
 }
 
-/** The actions that fit everything selected: edges round or chamfer, faces extrude, drill or shell. */
+/** The actions that fit everything selected: edges round or chamfer, faces extrude, drill or shell, a flat face mirrors its body. */
 export function actionsFor(bodies: BodyModel[], picks: Pick[]): ActionKind[] {
   if (picks.length === 0 || picks.some((pick) => pick.body !== picks[0]?.body)) return [];
   if (picks.every((pick) => pick.kind === 'edge')) return ['fillet', 'chamfer'];
   if (picks.every((pick) => pick.kind === 'face')) {
-    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell'];
+    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'mirror'];
     return ['shell'];
   }
   return [];
@@ -144,6 +144,9 @@ export function startSize(kind: ActionKind, printer: FitPrinter, facingBed: bool
       return 5;
     case 'hole':
       return 3;
+    case 'mirror':
+      // Takes no size.
+      return 0;
   }
 }
 

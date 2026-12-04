@@ -48,6 +48,9 @@ export function commandOf(action: DesignAction): Step {
       };
     case 'shell':
       return { command: 'solid.shell', params: { faces: action.points, thickness: mm(action.size), body } };
+    case 'mirror':
+      // The plane by the face's point alone: with `body` SolidCraft 0.54.1 also wants the face's index, and the plane is the same.
+      return { command: 'solid.mirror', params: { bodies: [body], plane: { face: action.points[0] }, combine: true } };
   }
 }
 

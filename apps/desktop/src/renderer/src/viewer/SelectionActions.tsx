@@ -27,7 +27,11 @@ const ICONS: Record<ActionKind, ReactNode> = {
   extrude: <CadIcon name="extrude" className="size-icon-sm" />,
   hole: <CadIcon name="hole" className="size-icon-sm" />,
   shell: <CadIcon name="shell" className="size-icon-sm" />,
+  mirror: <CadIcon name="mirror" className="size-icon-sm" />,
 };
+
+/** Actions without a size: chosen, they are previewed at once and wait for Apply. */
+const SIZELESS: readonly ActionKind[] = ['mirror'];
 
 function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null): DesignAction {
   const points = picks.map((pick) => pick.point);
@@ -38,6 +42,8 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
     case 'hole':
       // Where the fields and arrows put it on the face; at first where it was clicked.
       return { action: 'hole', body, points: [at ?? first], size };
+    case 'mirror':
+      return { action: 'mirror', body, points: [first] };
     default:
       return { action: kind, body, points, size };
   }
@@ -64,8 +70,9 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const bed = bedOf(bodies, picks[0]?.body ?? -1, printFaces, groups);
   const decimal = (1.5).toLocaleString(i18n.language).charAt(1);
   // Extrude also takes a negative distance (a cut); the others are positive lengths.
+  const sizeless = open !== null && SIZELESS.includes(open);
   const size = open === 'extrude' && text.trim().startsWith('-') ? -parseLength(text.trim().slice(1)) : parseLength(text);
-  const valid = Number.isFinite(size) && size !== 0;
+  const valid = sizeless || (Number.isFinite(size) && size !== 0);
   const plan = open && valid ? actionPlan(open, size, bodies, picks, bed, print) : null;
   const refused = plan?.notes.find((note) => 'refuse' in note);
   // What SolidCraft builds: the hole drilled with the allowance, otherwise the size typed.
@@ -154,7 +161,20 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
         ))}
       </ToggleButtonGroup>
       {open === 'hole' ? position : null}
-      {open ? (
+      {open && sizeless ? (
+        <div className="flex flex-col gap-1" data-testid="action-field">
+          <p className="text-xs text-text-muted">{t(`hud.actionHint.${open}`)}</p>
+          <ProbeStatus state={!current ? 'probing' : current.ok ? 'ready' : 'refused'} error={current?.error} testId="action-status" />
+          <div className="flex gap-2">
+            <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} onPress={apply} className="flex-1" data-testid="action-apply">
+              {t('hud.apply')}
+            </Button>
+            <Button size="sm" onPress={() => choose(null)} data-testid="action-cancel">
+              {t('hud.cancel')}
+            </Button>
+          </div>
+        </div>
+      ) : open ? (
         <TextField value={text} onChange={setText} inputMode="decimal" isDisabled={busy} className="flex flex-col gap-1" data-testid="action-field">
           <Label className={fieldLabelClass}>{t(`hud.size.${open}`)}</Label>
           <UnitInput
