@@ -9,6 +9,8 @@ export const appDir = resolve(__dirname, '..');
 // The runner's service session has no mouse, so `@media (hover: hover)` is false there and nothing shown
 // on hover ever appears (the eye of a body in the structure). Tests always run as on a PC with a mouse.
 const HOVER = '--blink-settings=primaryHoverType=2,availableHoverTypes=2';
+const SOFTWARE_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const GPU_ARGS: Record<string, string[]> = { high: ['--force_high_performance_gpu'], low: ['--force_low_power_gpu'] };
 
 export interface LaunchedApp {
   app: ElectronApplication;
@@ -76,7 +78,8 @@ export async function launchApp(
   const app = await electron.launch({
     // Software rendering keeps the pictures of tests alike on every machine, but a window drawn with it shows black on
     // the screen (seen 2026-11-15 over Remote Desktop): a window shown on purpose (leftmost) renders with the GPU.
-    args: [appDir, '--lang=en-US', ...(env.PARTBUDDY_WINDOW_DISPLAY === 'leftmost' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), `--user-data-dir=${join(work, 'profile')}`, HOVER, ...(options.args ?? [])],
+    // PARTBUDDY_E2E_GPU=high|low draws off screen with the real graphics adapter, for viewport measures.
+    args: [appDir, '--lang=en-US', ...(env.PARTBUDDY_WINDOW_DISPLAY === 'leftmost' ? [] : GPU_ARGS[env.PARTBUDDY_E2E_GPU ?? ''] ?? SOFTWARE_ARGS), `--user-data-dir=${join(work, 'profile')}`, HOVER, ...(options.args ?? [])],
     cwd: appDir,
     env,
     colorScheme: options.colorScheme === undefined ? 'light' : options.colorScheme,

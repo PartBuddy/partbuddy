@@ -1,0 +1,61 @@
+# UI 2027 – Fahrplan
+
+Zwei Stränge aus kleinen, einzeln mergebaren PRs. Strang A fasst nur `ui/`, `shell/`, `home/`, `assistant/`,
+`print/`, `notes/`, `i18n/` und `packages/design-tokens` an, Strang B nur `viewer/`, `workers/`,
+`packages/geometry`. Laufen sie parallel, dann in eigenen Worktrees. Je PR: eslint, Typen, Unit-Tests, betroffene
+E2E-Flows, Fotos hell/dunkel, Bewertung durch einen unabhängigen Subagenten (Raster in
+[konzept.md](konzept.md) bzw. Auftrag), bei B zusätzlich die Messwerte gegen die Ausgangsbasis in
+[viewport.md](viewport.md). Die Spalte „Zeilen“ verweist auf die IDs in [elemente.md](elemente.md).
+
+## Strang A – Oberfläche
+
+| PR | Inhalt | Zeilen | hängt ab von |
+|---|---|---|---|
+| A0 | Sofort-Fehler: Kontextanzeige `AgentChip.tsx:283` (i18n-Objekt), fehlender Schlüssel `assistant.working.opencode`, Startseite zeigt bei Ladefehler „Dein erstes Teil“, Skizze geht ohne Rückfrage verloren | AS, HO | – |
+| A0b | Aufnahme-Spec vollständig: `audit.spec.ts` um die 23 Bereiche ohne Foto ergänzen (Absturz, Toast, Größenregler, Abbruch-/Fehlerzeilen, Abschlussprüfung, Quellenkarte, wartende Nachricht, SVG-Hinweis, Chat-Ablagezone, Gelenk-Panel, Körper bewegen, Leistungsanzeige, Export trotz Befund, Galerie, Normteil-Panel), damit jeder PR Vorher/Nachher-Fotos hat | Foto-Lücken in bereiche.md | – |
+| A1 | Token-Schicht: neue Werte in `tokens.css` (Skalen, Ebenen, Bewegung, Zustände, Viewport-Farben), Inter 4.1 mitliefern, Kontrasttest auf alle Paare, `design-system.md` ersetzt, Monospace entfernt | alle „Einzelwert/Token“ | – |
+| A2 | Befehlsregister + ein Kürzel-Handler + vollständige Kürzelübersicht aus dem Register | SH Kürzel, VW Kürzel | A1 |
+| A3 | `Tooltip` (auch an gesperrten Elementen, mit Grund und Kürzel), `KeyHint`, `Button`/`IconButton` mit allen Zuständen und `isPending`; native `title` raus | quer | A2 |
+| A4 | `Menu`, `ContextMenu` (Symbolzeile, Gruppen, Grund), Typeahead, Umschalt+F10 | SH/HO Menüs | A3 |
+| A5 | `Dialog`/`AlertDialog`, `Toast` (7 s, Aktion, Fortschritt), Fehlertexte ohne Rohtext | quer | A3 |
+| A6 | Formular-Bausteine (TextField, NumberField mit Einheit, Select, Segment, Checkbox, Radio, Switch, Slider) mit Fehler/Hilfe | DR, SH Einstellungen | A3 |
+| A7 | `EmptyState`, `Skeleton`, Fehlerzustand mit Wiederholen – überall eingesetzt | quer | A3 |
+| A8 | Befehlssuche Strg+K (Befehle, Einstellungen, Projekte, Modell, Hilfe; de/en; Synonyme) | neu | A2, A4 |
+| A9 | Zustandsmodell `offers()` für alle Orte (Chat-Leiste, Leerzustände, Statusleiste, Befehlssuche) | AS Kontext | A8 |
+| A10 | Layout: Projekt-Paneel mit Tabs, Paneele einklappbar/ziehbar/gespeichert, F6-Reihum, Mindestgröße 1024 × 640, Chatbreite an echter Projektbreite | SH Layout | A1 |
+| A11 | Titelleiste und Statusleiste | SH | A3–A5 |
+| A12 | Startseite (Eingabe „Was willst du bauen?“, Raster/Liste, Kachel-Kontextmenü, Ladezustand) | HO | A4, A7 |
+| A13 | Erststart | SH | A6 |
+| A14 | Einstellungen (Suche, Gruppen, neue Viewport-Einstellungen) | SH | A6 |
+| A15 | Assistent-Panel: Verlauf, Werkzeugzeilen, Rückfrage, Fehler mit nächstem Schritt, Warteschlange | AS | A5, A7, A9 |
+| A16 | Strukturbaum, Zeitleiste, Parameter, Teile-Details | SH | A4, A6, A10 |
+| A17 | Druck: Prüfung, Material, Profile, Katalog, Toleranz-Assistent, Export | DR | A4–A6 |
+| A18 | Notizen und Versionen | NO, SH | A5, A6 |
+| A19 | Texte: Glossar verbindlich, de/en-Abgleich aller Schlüssel, Kürzelschreibweise | alle Texte | – |
+
+## Strang B – 3D-Viewport
+
+| PR | Inhalt | Messung gegen Basis |
+|---|---|---|
+| B1 | Messbasis (`viewport-baseline.spec.ts`), Qualitätsstufe automatisch aus der Grafikerkennung (Software → Leistung), Electron 45.6.1 | Öffnen, fps, Speicher |
+| B2 | Nachbearbeitung: `postprocessing` + MSAA im Composer/SMAA, N8AO, Bewegungsmodus (Effekte aus beim Drehen) | p95 Frame-Zeit je Karte |
+| B3 | Studio-Look: HDRI (Poly Haven CC0), Hintergrundverlauf, weiche Kontaktschatten, Raster mit Haupt-/Nebenlinien | Bildvergleich mit Zielbild |
+| B4 | Hover/Picking: BVH, Hover über Uniform statt Farbpuffer-Neuaufbau | Hover-Kosten je Mausbewegung |
+| B5 | Kanten und Auswahl: Fat Lines dpr-korrekt, Silhouette, Auswahl-Outline mit verdeckter Kontur | Draw Calls |
+| B6 | Bedienung sichtbar: neue Werkzeugleiste, Viewport-Kontextmenü, Auswahl-Leiste, ViewCube 24-px-Zonen + Startansicht + Projektion | – (nutzt A4) |
+| B7 | Darstellungsarten sauber (Röntgen sortiert, verdeckte Kanten), Tasten | fps je Modus |
+| B8 | Isolieren/Ausblenden als reine Ansichtsaktion | – |
+| B9 | Ansichten merken (benannt, je Projekt) | – |
+| B10 | Schnitt: bis 3 Ebenen, Kappe (Stencil), Schraffur, Kontur, 3D-Griff | fps mit Schnitt |
+| B11 | Messmodus mit Fang (Ecke, Kantenmitte, Kreismitte), Messlinien im Raum | – |
+| B12 | Druckbarkeit am Modell: Überhang nach Winkel, Wandstärken-Karte, Legende | fps mit Einfärbung |
+| B13 | Bildschirmfoto (PNG 1×/2×/4×, transparent) und Präsentationsansicht | – |
+| B14 | Navigations-Voreinstellungen (Fusion, SolidWorks, Onshape, Blender, Slicer) + Touchpad-Gesten | – |
+| B15 | 3D-Maus (`@3dconnexion/3dconnexionjs` nach Lizenzprüfung, Rückfall WebHID) | – |
+| B16 | Große Baugruppen als `BatchedMesh`, Normteile instanziert | Draw Calls, fps bei ≥ 20 Körpern |
+
+B6 braucht `ContextMenu` aus A4; sonst sind die Stränge unabhängig.
+
+## Reihenfolge, wenn nur eine Sitzung arbeitet
+A0 → A1 → B1 → A2 → A3 → B2 → A4 → B3 → A5 → B4 → A6 → B5 → A7 → B6 → A8 → … (abwechselnd, damit sichtbarer
+Fortschritt in beiden Strängen entsteht). Homepage und `site:shots` erst, wenn Manuel das neue UI für fertig erklärt.

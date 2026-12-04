@@ -79,3 +79,6 @@ renders/
 
 # Synthetic test fixtures are versioned (Git LFS, see .gitattributes)
 !packages/*/fixtures/*.3mf
+
+# Local reference material for docs/ui-2027 (third-party pictures stay off the public repo)
+docs/ui-2027/.lokal/

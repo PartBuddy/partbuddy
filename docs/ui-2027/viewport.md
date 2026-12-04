@@ -1,0 +1,470 @@
+# UI 2027 – 3D-Viewport: Audit und Ausgangsbasis
+
+Teil 1 aus dem Code (Funktionen, Technik, Lücken, Umbau-Risiken), Teil 2 die gemessene Ausgangsbasis auf diesem Rechner. Zielbild und Budgets: [konzept.md](konzept.md#13-viewport-zielbild), Verfahren und Referenzen: [referenzen.md](referenzen.md#teil-b-3d-viewport).
+
+# Teil 1: Funktionen und Technik
+
+
+Stand: `main` 1cdd26f6 (04.12.2026). Nur aus dem Code gelesen, nichts gestartet. three 0.187.0,
+@react-three/fiber 9.8.2, drei 10.7.9, three-mesh-bvh 0.9.18, Electron 45.3.2.
+Die Overlay-Bedienelemente (Leisten, Dock, Panels) inventarisiert ein eigenes Teil; hier stehen sie nur, soweit
+eine Funktion an ihnen hängt.
+
+Pfadkürzel: `V/` = `apps/desktop/src/renderer/src/viewer/`, `R/` = `apps/desktop/src/renderer/src/`,
+`G/` = `packages/geometry/src/`, `E/` = `apps/desktop/e2e/`, `T/` = `apps/desktop/test/`.
+Farben: Token hell / dunkel aus `packages/design-tokens/src/tokens.css:166-201, 243-263`.
+
+---
+
+## Funktionen von heute
+
+### 1. Kamera und Navigation
+- **Was:** drei `CameraControls` (camera-controls) mit `dollyToCursor`; beim Drücken setzt `CursorNavigation` den
+  Drehpunkt auf den Modellpunkt unter dem Cursor (Onshape/Fusion-Art), leerer Raum behält den letzten Drehpunkt.
+  `V/Viewer.tsx:838-871`, `:1174`.
+- **Finden:** direkt im Bild. Maus: links drehen, rechts schieben, Rad zoomt zum Cursor, Mitte = Dolly
+  (camera-controls-Standard, im Code nirgends umbelegt: kein `mouseButtons`/`touches`). Tasten: keine zum Drehen/Schieben.
+- **Güte:** Touchpad hat keinen eigenen Zweig: Chromium liefert Zwei-Finger-Wischen und Pinch als `wheel` → beides
+  zoomt; Schieben nur per Rechts-Ziehen. Drehpunkt-Wechsel nur in Ruhe (`controls.active`, `:851`). Jede Bewegung
+  meldet `regress()` → `AdaptiveDpr` senkt kurz die Auflösung (`:861-864`). Kein Trägheits-/Geschwindigkeits-Setting.
+- **Aussehen:** Kamerafahrten gleiten, unter „Bewegung reduzieren“ sofort (`animateCamera`, `V/ViewCube.tsx:10-12`).
+  Sichtfeld 32°, near 0,5 / far 5000 mm (`V/Viewer.tsx:60, 914`), Z oben (`:54`).
+
+### 2. ViewCube
+- **Was:** HTML-Würfel nach Bentleys iTwin.js CubeNavigationAid (MIT), 6 Flächen × 3×3 Zellen (Fläche, Kante, Ecke =
+  26 Richtungen); Klick dreht die Ansicht um das aktuelle Ziel, Abstand bleibt. `V/ViewCube.tsx:93-146`,
+  Geometrie `V/navCube.ts`, Kopplung pro Frame `ViewCubeSync` (`:64-77`).
+- **Finden:** immer sichtbar oben rechts (72 px Würfel in 104 px Box). Nur die Flächenmitten sind per Tab erreichbar.
+- **Güte:** `shortcut:` kein Ziehen am Würfel, keine 90°-Drehpfeile, kein Home (`V/ViewCube.tsx:20-21`). Audit B-21
+  (kleine/verzerrte Labels) mit 72 px und `text-md` angegangen.
+- **Aussehen:** Verlauf `surface-raised → surface-sunken`, 1-px-Rand `border-strong`, Hover `accent/35`, Systemschrift.
+
+### 3. Achsenkreuz und Ursprungsachsen
+- **Was:** drei `GizmoHelper` + `GizmoViewport` unten links (nur positive Achsen, nicht klickbar); dazu rote X- und
+  grüne Y-Linie durch den Ursprung auf dem Boden. `V/Viewer.tsx:1186-1190`, `:376-383`.
+- **Finden:** immer sichtbar.
+- **Güte:** `GizmoHelper` übernimmt mit `renderPriority={1}` das Zeichnen der ganzen Szene (zweiter Render-Durchgang).
+- **Aussehen:** Achsfarben `--cs-viewer-axis-x/y/z` (#d24545/#3c9a4c/#3f6fd6), Beschriftung weiß, Maßstab 40,
+  Ursprungslinien 1 px, Deckkraft 0,45, Länge = Raster-Ausblendradius.
+
+### 4. Standardansichten, Einpassen, automatisches Rahmen
+- **Was:** Iso/Vorne/Hinten/Rechts/Links/Oben/Unten, Alles einpassen, Auswahl einpassen (mind. 12 mm Umgebung).
+  Beim Öffnen eines Dokuments rahmt `FrameDesign` und rahmt nach, solange das Teil wächst/schrumpft
+  (`needsReframe`: > 5 % hinaus oder < 40 % Radius), bis der Nutzer die Kamera bewegt.
+  `V/Viewer.tsx:708-831`, `V/framing.ts:12-18`, `V/camera.ts:14-22, 47-88`.
+- **Finden:** Knöpfe Fit/Auswahl/Iso in der Ansichtsleiste; Tasten `F`, `Shift+F`, `0`, `1` vorne, `3` rechts,
+  `7` oben, `Ctrl+1/3/7` Gegenseite (Blender-Ziffernblock, `V/ViewTools.tsx:37-39, 279-311`); Chat-Befehl
+  „Ansicht von oben“ (`:314-323`); ViewCube.
+- **Güte:** Der Kommentar `V/ViewTools.tsx:328` nennt „Tasten 1–9“, belegt sind nur 1/3/7/0. Auswahl-Einpassen
+  nutzt eine Kugel, damit die Blickrichtung bleibt (`V/Viewer.tsx:823-825`).
+- **Aussehen:** animierte Fahrt, Fokusversatz wird zurückgesetzt (`centrePivot`, `:762-764`).
+
+### 5. Kamera folgt Änderungen / Fokus auf Befund
+- **Was:** Optional fährt die Kamera nach jedem Schritt auf die geänderten Flächen (mind. 40-mm-Umgebung,
+  `FollowChanges`, `V/Viewer.tsx:919-936`); ein Druckprüfungs-Befund, ein Strukturbaum-Fokus oder ein Gelenk-Stopp
+  fährt auf eine Box (mind. 30 mm, `FocusRequest`, `:939-954`).
+- **Finden:** Schalter im Änderungs-Chip (`V/LiveBar.tsx`), Klick auf Befund im Prüf-Chip der Statusleiste
+  (`R/print/PrintCheckChip.tsx:134-183`), Fokus im Strukturbaum.
+- **Güte:** `fitToBox` mit 12 px Polster; folgt nur bei eingeschaltetem Schalter.
+
+### 6. Projektion perspektivisch / orthografisch
+- **Was:** Wechsel tauscht die Kamera (`makeDefault`), Position/Ziel bleiben, der Ortho-Zoom wird aus dem
+  Perspektiv-Abstand berechnet, so bleibt die Bildgröße gleich. `V/Viewer.tsx:880-916`.
+- **Finden:** Knopf in der Ansichtsleiste, Taste `5`.
+- **Güte:** Zustand nur im Speicher (`R/state/store.ts:297`), nicht in den Einstellungen; Ortho near/far ±10 000 mm.
+
+### 7. Darstellungsarten
+- **Was:** fünf Arten: schattiert mit Kanten (Standard), schattiert, verdeckte Kanten gestrichelt, Röntgen (30 %),
+  Drahtmodell. `V/ViewTools.tsx:56-105`, Zeichnung `V/Viewer.tsx:241-271`.
+- **Finden:** Menü „Darstellung“ (1 Klick + Wahl), `Shift+1…5`.
+- **Güte:** Röntgen: transparent ohne Tiefenschreiben und ohne Sortierung → Überlagerungsfehler bei mehreren Körpern
+  möglich; Kanten dort nur 1-px-`lineBasic`. Drahtmodell blendet Flächen aus, sie bleiben pickbar. Verdeckte Kanten
+  über `depthFunc: GreaterDepth` (`:324-339`). Nicht gespeichert.
+- **Aussehen:** Kanten `--cs-viewer-edge` (#1f2328 / #0c0e10) 1,6 px × Linienmaßstab, verdeckte Kanten
+  `--cs-viewer-hidden-edge` gestrichelt, 70 % Deckkraft, Strichlänge nach Teilegröße (0,4–8 mm).
+
+### 8. Silhouetten und Kanten
+- **Was:** B-rep-Kanten als dicke Linien (drei `Line` → `LineSegments2`, `V/Viewer.tsx:369-373`); Umrisse gekrümmter
+  Flächen per „Inverted Hull“: Rückseiten um feste Pixelzahl entlang der Normalen nach außen geschoben, ein Draw Call
+  je Körper (`V/silhouette.ts`, `V/Viewer.tsx:342-366`).
+- **Finden:** in „schattiert mit Kanten“ und „verdeckte Kanten“, nicht bei Schnitt.
+- **Güte:** Linienbreite schrumpft mit der Teilegröße auf dem Schirm (0,5–1,0 ab 220 px Radius, `V/framing.ts:36-38`,
+  `LineScale` `V/Viewer.tsx:1010-1024`). Glatte Zylindernähte werden ausgelassen (`G/renderMesh.ts:53-57`).
+  Mit Schnitt fallen Silhouette und dicke Kanten weg (1-px-Linien, `:263-271`). drei `Outlines` ist laut
+  `docs/engineering-notes.md:140` unbrauchbar.
+- **Aussehen:** Silhouette 1,4 px, Farbe wie Kanten; im Baum gewählter Körper: Kanten in Auswahlfarbe, 2,5 px,
+  Silhouette 1,6-fach.
+
+### 9. Picking, Hover, Auswahl
+- **Was:** Ecke (8 px) vor Kante (6 px) im Bildschirmraum, dann Fläche per BVH-Raycast; verdeckte Ecken/Kanten
+  werden per Strahl verworfen, bei Schnitt die weggeschnittene Seite. `V/Viewer.tsx:453-582`, `V/picking.ts`.
+- **Finden:** Hover beim Überfahren, Klick wählt, `Ctrl/Shift/Cmd`+Klick ergänzt/entfernt, `Alt`+Klick wählt genau
+  die Fläche/Kante (auch auf Logos), `Esc` oder Klick ins Leere leert. Ziehen > 4 px ist Drehen, kein Klick.
+- **Güte:** Hover läuft je Animationsframe und projiziert dabei **alle** B-rep-Ecken und **alle** Kantensegmente
+  aller Körper in JS (`vertexCandidates`/`segmentCandidates`) – bei feinen Gewinden/Rändeln teuer. Jede
+  Hover-Änderung baut in **jedem** Körper den ganzen Farbpuffer neu und blendet 120 ms über (Effekt hängt an
+  `hover`/`selections`, `V/Viewer.tsx:164-219`) → Puffer-Upload aller Körper je Frame der Überblendung. Unit-Tests
+  `T/picking.test.ts`, `T/camera.test.ts`.
+- **Aussehen:** Hover: Fläche 35 % zu `--cs-viewer-hover` (#6f9ce8) getönt, Kante 3 px; Auswahl: Fläche 25 % zu
+  `--cs-viewer-selection` (#1f5fd1 / #4d86ec) plus 2,5-px-Umriss aus den Randkanten, Kante 3,5 px, Ecke 11-px-Punkt
+  ohne Tiefentest. Überblendung 120 ms über Vertex-Farben (Audit M-12 erledigt).
+
+### 10. Messen
+- **Was:** Eine Kreiskante zeigt Radius/Ø (`circleOf`, `V/measure.ts:41-61`, genutzt `V/SelectionInfo.tsx:53`); zwei
+  Picks zeigen Abstand und Winkel – sofort lokal (≈) aus dem Spiegel, dann exakt von SolidCraft
+  (`MeasureLine`, `V/SelectionActions.tsx:338-372`). Parallele Flächen: Ebene zu Ebene.
+- **Finden:** zwei Elemente mit `Ctrl/Shift` wählen → Zeile im Auswahl-Dock. Kein eigenes Messwerkzeug.
+- **Güte:** Fang nur Ecke/Kante/Fläche (Pick-Reihenfolge); kein Kantenmitten- oder Kreismittelpunkt-Fang, keine
+  Messlinie im Raum, Ergebnis nur als Text. Lokaler Wert nimmt die Klickpunkte, nicht die nächsten Punkte.
+  Tests `T/measure.test.ts`.
+
+### 11. Maßlinien (Bemaßung am Modell) und Ziehpfeile
+- **Was:** Maße der gewählten bzw. neuesten Funktion, oder alle, als technische Maßlinien mit Hilfslinien und Pfeilen
+  konstanter Pixelgröße (`V/DimensionLines.tsx:12-21, 84ff`); Label als drei `Html`, Klick öffnet Feld → Probe in
+  SolidCraft als Geisterbild → Enter übernimmt; Formeln gehen an den Assistenten. Ziehpfeil am Feld setzt den Wert
+  in mm (Alt: Zehntel). `V/Dimensions.tsx:379-452`, `V/DimensionArrow.tsx:20-91`.
+- **Finden:** Knopf „Maße“ + „Alle Maße“ in der Ansichtsleiste, Taste `M`.
+- **Güte:** Label-Layout je Frame: Anker hinter dem Teil (Raycast) → ausgeblendet, Überlappung → verschoben oder
+  weggelassen, Panels werden ausgespart (`V/Dimensions.tsx:283-376`, Test `T/labelLayout.test.ts`). Nicht platzierbare
+  Maße landen im Strukturpanel (`LooseDimensions`, `:459`).
+- **Aussehen:** `--cs-viewer-dimension` (#2462d6 / #7fa9f4), Maßlinie 1,25 px, Hilfslinie 1 px bei 65 %, Pfeil 9×6 px.
+
+### 12. Geisterbild-Vorschau (Dock, Parameter, Maße)
+- **Was:** Eine Probe von SolidCraft (getaggtes 3MF) wird als halbtransparenter Körper über das Teil gelegt, das Teil
+  blendet ab. `Ghost` `V/DimensionHud.tsx:35-62`, Gewichte `V/blend.ts`.
+- **Güte:** Parsen im Haupt-Thread (`parseTagged3mf` + `toCreasedNormals` in `useMemo`), nicht im Worker; Geometrie
+  wird freigegeben.
+- **Aussehen:** Auswahlfarbe, Deckkraft 0,85 × 0,5, `depthWrite` aus, `polygonOffset` −1/−4 gegen Flimmern.
+
+### 13. Schnitt
+- **Was:** eine Schnittebene entlang X/Y/Z oder an einer gewählten ebenen Fläche, Lage per Schieber oder mm-Feld,
+  Seite umkehrbar. Körper per `clippingPlanes`, Innenseite als flache Fläche in Schnittfarbe (Rückseiten-Trick),
+  dazu eine halbtransparente Ebenenmarke. `V/section.ts`, `V/ViewTools.tsx:108-215`, `V/Viewer.tsx:256-262, 280-297`.
+- **Finden:** Knopf „Schnitt“ in der Ansichtsleiste → Panel darunter. Kein Kürzel.
+- **Güte:** keine echte Kappe (offene Schalen, Netzkörper und Innenwände hohler Teile erscheinen falsch in
+  Kappenfarbe), keine Schraffur, keine Schnittkontur, nur eine Ebene, kein Griff im 3D. Schließt Explosion,
+  Platte und Montage aus (`R/state/store.ts:308`). Schnitt wirft keinen Schatten. Tests `T/section.test.ts`.
+- **Aussehen:** `--cs-viewer-section` (#e0915f / #c97a4a), Ebene 10 %, Rahmen 60 %.
+
+### 14. Explosionsansicht
+- **Was:** Teile fahren entgegen ihrer Fügerichtung aus der Montagereihenfolge auseinander (Faktor 1,4 je mm
+  Eigenmaß + 8 % Lücke, gestapelt je Gruppe); gestrichelte Wege; Kamera rahmt nach dem Schieber nach.
+  `V/explode.ts`, `V/motion.tsx:303-321`, `V/Viewer.tsx:300-318`.
+- **Finden:** Knopf in der Ansichtsleiste, nur bei > 1 Körper; startet bei 60 %, Schieber im Panel.
+- **Güte:** im Explosionszustand keine Auswahl, keine Pins, keine Maße (`moved`, `V/Viewer.tsx:1054, 1144`).
+  Reihenfolge aus Box-Heuristik, wenn der Assistent keine liefert (`shortcut:` `V/assemblyOrder.ts:9`).
+  Tests `T/explode.test.ts`, `T/assembly.test.ts`.
+- **Aussehen:** Wege in Kantenfarbe, 1 px, Strich 2 / Lücke 1,5 mm; Gleiten ~⅓ s (`V/motion.tsx:253-254`).
+
+### 15. Montage-Abspieler
+- **Was:** spielt die Montage Schritt für Schritt (1,6 s je Schritt), Kamera folgt dem Schritt, übrige Teile treten
+  zurück. `V/AssemblyPlayer.tsx`, `V/motion.tsx:283-345`.
+- **Finden:** Knopf „Montage“ (> 1 Körper) → Leiste unten statt Auswahl-Dock; Vor/Zurück, Zeitleiste, Schrittliste.
+- **Güte:** Quelle „Assistent“ oder „vorgeschlagen“ wird angezeigt. Keine Auswahl während der Wiedergabe.
+- **Aussehen:** inaktive Teile 60 % Richtung Hintergrund (`dimmedTint`), aktiver Schritt `accent-subtle` in der Liste.
+
+### 16. Bewegliche Teile und Videoaufnahme
+- **Was:** je Gelenkwert ein Schieber, Abspielen einzeln/nacheinander/gemeinsam, Stopp bei Kollision aus der Prüfung;
+  Video der Ansicht per `MediaRecorder` (MP4/H.264, sonst WebM, max. 1920 px, 8 Mbit/s, ≤ 30 s).
+  `V/JointPanel.tsx:44-62, 221-250`, `V/recording.ts`, Abgriff `RecordingTap` `V/Viewer.tsx:1033-1038`.
+- **Finden:** Knöpfe „Gelenke“ und Abspielen in der Ansichtsleiste (nur mit Gelenken) → Panel; Aufnahme-Knopf darin.
+- **Güte:** Video zeigt nur das 3D-Bild ohne Overlays. Leerer Encoder → Fehler statt leerer Datei.
+
+### 17. Verschiebe-Griff
+- **Was:** drei `PivotControls` am Mittelpunkt eines im Baum gewählten Körpers; Ziehen bewegt den Körper live, Loslassen
+  rastet (1 mm, Alt 0,1 mm, 15°) und baut einen Move in SolidCraft. Felder dazu im Dock (`MoveFields`).
+  `V/MoveHandle.tsx:51-116`, `V/movePull.ts`.
+- **Finden:** versteckt: nur nach Körper-Wahl **im Strukturbaum**, zusammengebaute Ansicht, Körper ohne Gelenk.
+- **Aussehen:** 90 px fest, ohne Tiefentest, drei-Standardfarben mit Annotationen.
+
+### 18. Platzieren auf Flächen (Logo, Block, Bohrung)
+- **Was:** quer/hoch ab Flächenmitte in Feldern, Zentrieren-Knöpfe, zwei Ziehpfeile auf dem Teil, Geisterbild.
+  `V/facePosition.tsx:46-146`, `V/LogoPanel.tsx:23-30`, `V/BlockPanel.tsx`, `V/DimensionArrow.tsx:27-37`.
+- **Finden:** ebene Fläche wählen → Aktion im Dock. Gewähltes Logo zeigt seine Kontur (`LogoOutline`, `V/Viewer.tsx:687`).
+
+### 19. Druckplatte
+- **Was:** legt alle Teile auf das Bett des Druckers (Nest-Worker, konvexe Hüllen, Drehungen probiert; passt etwas
+  nicht, zweiter Lauf ohne Rand), blättert zwischen Platten, markiert Teile, die nicht passen.
+  `V/motion.tsx:128-173, 347-389`, `R/workers/nest.worker.ts`, `V/nesting.ts`, `V/PlateBar.tsx`.
+- **Finden:** Segment „Zusammengebaut | Platte“ in der Ansichtsleiste, nur bei > 1 Körper.
+- **Güte:** `shortcut:` konvexe Hüllen, nichts schachtelt in Hohlräume (`V/nesting.ts:8`). Kein Raster/Ursprung auf
+  der Platte (Audit B-24), Bettmaße als `Html`-Labels. Keine Auswahl auf der Platte. Tests `T/nesting.test.ts`,
+  `T/platePieces.test.ts`.
+- **Aussehen:** Bett `--cs-viewer-bed`, Rand `--cs-viewer-bed-edge` 1,2 px, Nicht-Passer 60 % zu `--cs-viewer-misfit`.
+
+### 20. Druckfläche
+- **Was:** „Auf dieser Fläche drucken“ setzt SolidCrafts `body.print_face`; die Platte legt das Teil darauf.
+  `V/PrintFaceButton.tsx`.
+- **Finden:** eine ebene Fläche wählen → Knopf im Dock. Keine Anzeige der gesetzten Druckfläche im 3D.
+
+### 21. Notiz-Pins
+- **Was:** nummerierte Pins an Punkten des Modells, Karte mit Text und Aktionen; fremde Notizen in Warnfarbe bis zur
+  Annahme. `R/notes/NotePins.tsx:116-165`.
+- **Finden:** Fläche wählen → Text ins Dock-Feld → „Als Notiz“ (`V/DimensionHud.tsx:461-490`); Pins immer sichtbar.
+- **Güte:** drei `Html`, eine DOM-Ebene je Pin, hängt erst einen Frame nach dem Mount an. Keine Verdeckungsprüfung
+  wie bei den Maß-Labels.
+- **Aussehen:** `--cs-viewer-note` (#c2410c / #f28b4b).
+
+### 22. Live-Ansicht (Spiegel von SolidCraft)
+- **Was:** jede Revision exportiert SolidCraft je Körper als getaggtes 3MF (`quality: 'standard'`,
+  `apps/desktop/src/main/solidcraft/mirror.ts:523-528`), ein Worker parst und leitet Kanten ab, die Ansicht tauscht
+  das Modell in einem Schritt; geänderte Flächen leuchten 0,9 s und blenden 0,7 s aus.
+  `V/useMirror.ts:81-156`, `R/workers/geometry.worker.ts`, `V/LiveBar.tsx:11-40`.
+- **Finden:** automatisch; Chip „n Flächen geändert“ mit „Kamera folgt“-Schalter; „Wird neu aufgebaut“-Hinweis;
+  offline wird die Ansicht halb transparent und grau (`V/Viewer.tsx:1243`).
+- **Güte:** immer kompletter Neuaufbau aller Körper je Revision (kein Diff auf GPU-Ebene). Statusleiste zeigt Körper/
+  Flächen, Tooltip Dreiecke und Spiegel+Parse-Zeit (`R/shell/StatusBar.tsx:36-43`). Skizzen werden mitgespiegelt
+  (`Sketch`, `V/Viewer.tsx:628-684`).
+- **Aussehen:** Änderungstönung 35 % zu `--cs-viewer-changed`; Skizzen frei/bestimmt/Konstruktion
+  (#4338ca/#2a3038/#b45309 gestrichelt), aktive Skizze 2,25 px.
+
+### 23. Schrittvorschauen (Arbeitsprotokoll)
+- **Was:** nach jeder neuen Revision ein Bild 224 × 140 (WebP 0,8) aus der eigenen Ansicht, mittig zugeschnitten,
+  600 ms nach dem Mount, zwei Frames Abstand. `V/StepPreviews.tsx`.
+- **Finden:** unsichtbar, die Bilder erscheinen auf den Karten im Chat.
+- **Güte:** extra `gl.render` und `drawImage` direkt danach (liest den Canvas, bevor er geleert wird).
+
+### 24. Vorschaubilder der Startseite
+- **Was:** zweiter, dauerhaft gehaltener `WebGLRenderer` (480 × 360, transparent, `preserveDrawingBuffer`) zeichnet
+  die Geometrie der Ansicht aus der Iso-Ecke. `V/thumbnail.ts`, genutzt `R/home/useProjectPreview.ts:30`.
+- **Güte:** eigener Look (fest grau #b9bfc8, Kanten 55 %), keine Tokens, keine Silhouette; zweiter WebGL-Kontext.
+
+### 25. Druckprüfung am Modell
+- **Was:** Befunde (Überhang, dünne Wand …) stehen im Prüf-Chip der Statusleiste; Hover/Fokus färbt die betroffenen
+  Flächen in der Änderungsfarbe (`stepHighlight`), Klick fährt die Kamera hin.
+  `R/print/PrintCheckChip.tsx:134-183`, Färbung `V/Viewer.tsx:176-181`.
+- **Güte:** keine dauerhafte Einfärbung am Modell (kein Überhang-Winkel-Shading, keine Wandstärken-Karte).
+  Die Analyse selbst liegt in `G/overhang.ts`, `G/printCheck.ts`.
+
+### 26. Qualitätsstufen, Grafik-Info, Statistik
+- **Was:** drei Profile (Leistung / Ausgewogen / Qualität) schalten dpr, Mindest-dpr beim Bewegen, MSAA und
+  Schattengröße (`V/quality.ts`); Grafik-Block zeigt Backend, Adapter, Hardware/Software (`V/graphicsInfo.ts`,
+  `R/shell/SettingsDialog.tsx:480-505`); Statistik-Overlay fps/Frame-ms/Draw Calls/Dreiecke (`V/ViewportStats.tsx`).
+- **Finden:** Einstellungen → Gruppe „Ansicht“ (Segment, GPU-Wahl, Software-Rendering, Statistik-Schalter).
+- **Güte:** **keine Automatik**: Standard ist immer „Ausgewogen“ (`apps/desktop/src/shared/settings.ts:24`), auch bei
+  erkanntem SwiftShader. Profilwechsel baut den Canvas samt WebGL-Kontext neu (`key={profileName}`,
+  `V/Viewer.tsx:1080`). GPU-Wahl/Software greift erst nach Neustart.
+
+### 27. Ansichtsbericht an den Assistenten
+- **Was:** nach Ruhe der Kamera (300 ms) gehen Kamera, Auswahl und Änderungen an den Hauptprozess für das Werkzeug
+  `partbuddy_view`. `V/Viewer.tsx:964-996`, `V/viewState.ts`. Unsichtbar.
+
+### 28. Ausblenden/Isolieren
+- **Was:** im Strukturbaum: Ausblenden (Leertaste), Isolieren, Alle zeigen. `R/shell/StructurePanel.tsx:191-217`.
+- **Güte:** läuft über SolidCraft (`design.visibility` → neue Revision, `:131-133`), ist also eine Konstruktions-
+  änderung, keine reine Ansichtsaktion; im Viewport selbst kein Kontextmenü dafür.
+
+---
+
+## Technik von heute
+
+**Renderer und Canvas** (`V/Viewer.tsx:1076-1105`)
+- R3F `<Canvas>` mit `WebGLRenderer` (WebGL 2), `frameloop="demand"` (zeichnet nur nach `invalidate`, #484).
+- `gl={{ antialias }}` je Profil, `dpr` [1,1] bzw. [1,2], `performance.min` 0,5/1 + `AdaptiveDpr`.
+- toneMapping/colorSpace nicht gesetzt → R3F-Standard: `ACESFilmicToneMapping`, `SRGBColorSpace`
+  (fiber 9.8.2, `events-*.esm.js:1745-1752`). Die Silhouette rechnet ohne `tonemapping_fragment`, die übrigen
+  Materialien mit → Kanten- und Silhouettenfarbe sind nicht exakt gleich behandelt; Hintergrund (Clear Color)
+  wird nicht tonegemappt.
+- `localClippingEnabled = true`, `shadowMap.autoUpdate = false` (Schatten nur bei Änderung), `role="img"` +
+  `aria-label`, Test-Haken `canvas.__r3f = get` (`:1103`).
+- Kamera-Controls: drei `CameraControls`; Achsenkreuz über `GizmoHelper` (zweiter Durchgang je Frame).
+
+**Licht und Umgebung** (`V/SceneLook.tsx`, `V/Viewer.tsx:589-615, 1107-1113`)
+- `RoomEnvironment` → `PMREMGenerator` (64-px-Würfel, im Leerlauf gebaut), Intensität 0,45, um X gedreht für Z oben.
+- `hemisphereLight` (Token sky/ground, 0,45), Key `directionalLight` 0,85 von vorne links oben, Fill 0,3 von rechts.
+- `ContactLight`: Licht fast senkrecht von oben (0,35), Schattenkamera passt genau ums Teil.
+- Material Körper: `meshStandardMaterial`, Vertex-Farben, Rauheit 0,8, Metall 0, `polygonOffset` 1/1.
+
+**Schatten**
+- PCF (`shadows="percentage"`, Audit X-04: three 0.187 kennt `PCFSoftShadowMap` nicht mehr), Map 1024 bzw. 2048,
+  bei „Leistung“ aus. `shadow-radius={8}` ist bei PCF vermutlich wirkungslos (nicht geprüft).
+- Boden: `ShadowMaterial`-Ebene unter dem Teil (Deckkraft 0,12 hell / 0,35 dunkel). drei `ContactShadows` geht mit
+  Z oben nicht (`docs/engineering-notes.md:140-142`). Kein Schatten bei Schnitt, Explosion, Platte, Montage.
+- Neuzeichnen der Schattenkarte über `ShadowRefresh` (Körper, Schnitt, Darstellungsart) und den Animator.
+
+**Nachbearbeitung:** keine. Kein `EffectComposer`, keine postprocessing-Bibliothek, kein SSAO, kein SMAA/FXAA/TAA.
+
+**Kanten- und Silhouettenverfahren:** B-rep-Kanten im Worker aus den Flächen-Tags abgeleitet (`G/edges.ts`), als
+`LineSegments2` (Bildschirmbreite); Silhouette als Inverted Hull in eigenem GLSL (`V/silhouette.ts`); verdeckte
+Kanten mit `GreaterDepth`; Hervorhebungen als eigene drei `Line`.
+
+**Qualitätsstufen** (`V/quality.ts:15-20`)
+
+| Stufe | dpr | min. dpr beim Bewegen | MSAA | Schattenkarte |
+|---|---|---|---|---|
+| Leistung | 1 | 0,5 | aus | aus |
+| Ausgewogen (Standard) | 1–2 | 0,5 | an | 1024 |
+| Qualität | 1–2 | 1 | an | 2048 |
+
+Erkennung: nur Anzeige (`readGraphics` liest `UNMASKED_RENDERER_WEBGL`, `isSoftware` erkennt SwiftShader/llvmpipe/
+„Microsoft Basic“), keine automatische Stufenwahl.
+
+**Geometriepfad**
+1. SolidCraft exportiert je Körper ein getaggtes 3MF (Dreieck → B-rep-Fläche); Tessellierung macht SolidCraft
+   (`quality: 'standard'`), ebene Flächen seit 0.40.0-rc.4 nur als Rand vernetzt (Würfel = 12 Dreiecke).
+2. Worker (`R/workers/geometry.worker.ts`): `parseTagged3mf` (Regex-Parser, `G/tagged3mf.ts`), `buildRenderMesh`:
+   Ecken je Fläche getrennt (glatte Normalen nur innerhalb einer Fläche), Kanten-Ketten, B-rep-Ecken; Puffer werden
+   übertragen (transferable).
+3. UI-Thread (`G/viewerModel.ts:32-67`): eine `BufferGeometry` **je Körper** (alle Flächen zusammengeführt, Flächen
+   nur über Vertex-Farbe unterschieden), `computeVertexNormals`, BVH `computeBoundsTree({ indirect: true })`, eine
+   Kanten-Geometrie je Körper.
+4. **Draw-Call-Treiber ist die Körperzahl**, nicht die Flächenzahl. Je Körper (aus dem JSX abgeleitet, nicht
+   gemessen): schattiert mit Kanten 3 (Fläche, Silhouette, dicke Kanten), verdeckte Kanten 4, schattiert 1,
+   Röntgen 2, Drahtmodell 1, mit Schnitt 3. Fest dazu: Raster 1, Ursprungsachsen 2, Bodenschatten 1, Achsenkreuz
+   (eigene kleine Szene), je Hover/Auswahl eine Linie, je Maß mehrere Linien + Pfeile. Schattenkarte zusätzlich je
+   werfendem Körper, aber nur bei Änderung.
+
+**Picking:** `Mesh.prototype.raycast = acceleratedRaycast` global (`V/Viewer.tsx:55`), BVH je Körper,
+`firstHitOnly` außer bei Schnitt; Ecken/Kanten im Bildschirmraum (siehe Funktion 9). Drehpunkt-Raycast ebenso.
+
+**Speicherfreigabe**
+- Alte Revision: `disposeViewerModel` (Geometrie + Kanten) nach dem Tausch (`V/useMirror.ts:119, 153`); der BVH
+  bleibt bis zur Garbage Collection an der Geometrie (kein `disposeBoundsTree`).
+- Silhouette-Material, Geisterbild-Geometrie, PMREM-Umgebung werden freigegeben; JSX-Materialien gibt R3F beim
+  Unmount frei. Wechsel von Darstellungsart/Schnitt/Blende erzeugt per `key` neue Materialien (`V/Viewer.tsx:242`).
+- `FatEdges` kopiert alle Kantenkoordinaten je Körper und Revision in ein JS-Array (`Array.from`, `:370`).
+- Thumbnail-Renderer und seine zwei Materialien leben bis zum Prozessende (Absicht, `V/thumbnail.ts:42-47`).
+- Audit P-06: Renderer-Heap 35 → 63 MB, GPU-Prozess 241 → 354 MB über 60 min (`docs/audits/ui-ux-audit-2026-11-09.md:98`).
+
+**Raster und Druckplatte:** drei `Grid` (eigenes GLSL), XY-Ebene, `infiniteGrid`, Zelle 1-2-5-gestuft ≈ Radius/6
+(`V/framing.ts:24-29`), Hauptlinie alle 5 Zellen, Ausblendung ab max(120 mm, 6 Radien), Stärke 1,5; Farben
+`--cs-viewer-grid`/`-grid-section`. Druckbett als `meshStandardMaterial`-Ebene + Linie + `Html`-Maße, ohne Raster.
+
+**Transparenz:** Röntgen (0,3), Geisterbilder (≤ 0,85, `renderOrder` 3), Abblenden des Teils unter einem
+Geisterbild, Schnittebene (0,1, `renderOrder` 3), verdeckte Kanten (0,7). Keine Sortierung innerhalb eines Körpers,
+kein OIT.
+
+**Messpunkte, die es schon gibt**
+- `V/ViewportStats.tsx`: fps (Frames der letzten Sekunde, in Ruhe 0), Frame-ms (CPU vom ersten `useFrame` bis nach
+  dem letzten Render, **keine GPU-Zeit**), Draw Calls und Dreiecke summiert über Ansicht + Achsenkreuz.
+  Einschalten: Einstellungen → Ansicht → Statistik.
+- `E/viewport-shots.spec.ts` (opt-in `PARTBUDDY_VIEWPORT_SHOTS=<Ordner>`): Bilder hell/dunkel (Iso, Auswahl, Platte,
+  Explosion, Montage) und beim 2-s-Drehen Frames, Render-ms, Draw Calls und Dreiecke je Frame nur der Hauptszene
+  (umwickelt `gl.render`), Vorlagen Wandhalter (1 Körper) und Gehäuse (6 Körper) → `measures.json`.
+- `E/audit-performance.spec.ts` (opt-in `PARTBUDDY_AUDIT` + `PARTBUDDY_E2E_SOLIDCRAFT=1`): fps und p95-Frame-ms beim
+  Drehen, JS-Heap und `getAppMetrics` je Prozess (inkl. GPU) im Dauerlauf, React-Commits. Läuft mit SwiftShader →
+  Untergrenze (21,8 fps, p95 63 ms laut Audit P-04).
+- `E/app.spec.ts:95, 153`: Frame-Zähler (`gl.info.render.frame`) und Kontext-Antialias/Schatten je Profil.
+- Statusleiste: Dreiecke und Spiegel+Parse-ms im Tooltip (`R/shell/StatusBar.tsx:36-43`).
+- Fehlt: GPU-Zeit (Timer-Query), GPU-Speicher (`renderer.info.memory` wird nirgends gezeigt), Zeit bis zum ersten
+  Bild einer Revision im 3D (nur Spiegel+Parse).
+
+**Modelle für eine Messung**
+
+| Klasse | Modell | Körper | Dreiecke |
+|---|---|---|---|
+| klein | Vorlage `wallHolder` (`apps/desktop/src/shared/templates.ts:350`) | 1 | nicht ermittelt (gering; ebene Flächen als Rand vernetzt) |
+| mittel/Detail | Vorlage `sign` (Schild mit extrudiertem Schriftzug) | 1 | nicht ermittelt; Schrift erzeugt viele Kanten/Segmente → gut für den Hover-Pfad |
+| mittel, 2 Teile | Vorlagen `hingedBox` (Box + Deckel, Scharnier) bzw. `slideStop` (Grundplatte + Anschlag, Schiene) | 2 | nicht ermittelt |
+| Baugruppe | Vorlage `housing` (Gehäuse, Deckel, 4 × M3-Schraube via `parts.insert`) | 6 | nicht ermittelt |
+| groß | `docs/ui-2027/.lokal/modelle/knot-100k.stl` / `knot-500k.stl` (binär, git-ignoriert) | 1 Netzkörper | 102 400 / 512 000 (aus Dateigröße) |
+| groß, CAD | `docs/ui-2027/.lokal/modelle/01-fluxclick-v2.step` (0,9 MB) | unbekannt | nicht ermittelt |
+
+Hinweis: STL kommt über `file.insert_mesh` als Netzkörper mit **einer** Fläche (`docs/engineering-notes.md:83-87`) –
+also keine B-rep-Kanten, keine Silhouetten-Last aus Kanten, aber volle Dreieckslast und ein großer Farbpuffer
+für Hover. Für viele Körper/Kanten taugt nur der STEP-Import oder ein Skript-Bau. Fixtures mit Spiegel-3MF liegen in
+`packages/geometry/fixtures/` (größte: `sharp-RoundedCup.3mf` 1,2 MB, `sharp-RawCup.3mf` 0,6 MB).
+
+---
+
+## Lücken gegenüber professionellen CAD-Viewports
+
+| Punkt | Stand | Beleg |
+|---|---|---|
+| Orthografisch/perspektivisch | vorhanden | Taste 5/Knopf, Bildgröße bleibt (`V/Viewer.tsx:880-916`) |
+| Ansichten und Kamera merken | teilweise | nur `lastView` im Speicher für den Projektionswechsel (`V/Viewer.tsx:874`); keine benannten Ansichten, nichts je Dokument gespeichert; Projektion und Darstellungsart nicht in den Einstellungen (`apps/desktop/src/shared/settings.ts:22-24`) |
+| Isolieren/Ausblenden | teilweise | nur im Strukturbaum und als SolidCraft-Änderung (`R/shell/StructurePanel.tsx:131, 191-217`); keine reine Ansichtsaktion, nichts im Viewport |
+| Schnittebene mit Kappe | teilweise | eine Ebene, Achse oder Fläche, Schieber + mm (`V/ViewTools.tsx:108-215`); „Kappe“ = Rückseiten in Schnittfarbe (`V/Viewer.tsx:256-262`), keine Schraffur, keine Kontur, kein 3D-Griff |
+| Messen mit Fang | teilweise | Fang Ecke 8 px > Kante 6 px > Fläche (`V/picking.ts:63`); Radius aus Kreiskante; Abstand/Winkel zweier Picks; kein Kantenmitten-/Kreismittelpunkt-Fang, keine Messlinie im Raum, kein Messmodus |
+| Anmerkungen im Raum | teilweise | Notiz-Pins mit Text (`R/notes/NotePins.tsx`), Maß-Labels; keine Hinweislinien, kein 3D-Text, keine Verdeckungsprüfung der Pins |
+| Überhänge/dünne Wände am Modell | teilweise | nur Hover/Klick auf einen Befund färbt Flächen (`R/print/PrintCheckChip.tsx:158-176`); kein Überhang-Shading nach Winkel, keine Wandstärken-Karte |
+| Darstellungsarten | vorhanden | schattiert, mit Kanten, verdeckte Kanten, Röntgen, Draht (`V/ViewTools.tsx:56`) |
+| Hover-/Auswahl-Hervorhebung | vorhanden | Tönung + Umriss + 120-ms-Überblendung (`V/Viewer.tsx:164-219, 405-445`); Kosten siehe Funktion 9 |
+| Weiche Kontaktschatten | teilweise | Overhead-PCF auf `ShadowMaterial`-Ebene (`V/SceneLook.tsx:58-115`); hart-ish (PCF), bei „Leistung“ aus |
+| Umgebungsverdeckung (AO) | fehlt | keine Nachbearbeitung |
+| Bildbasierte Beleuchtung | teilweise | `RoomEnvironment` 64 px, fest (`V/Viewer.tsx:589-615`); keine HDRI, keine Wahl |
+| Kantenglättung | teilweise | nur MSAA über den Kontext, bei „Leistung“ keine (`V/quality.ts`); kein SMAA/FXAA/TAA |
+| Raster mit Horizont-Ausblendung | vorhanden | drei `Grid` infinite mit Fade (`V/Viewer.tsx:1160-1172`); nicht auf der Druckplatte, kein Raster-Fang |
+| Bildschirmfoto/Präsentation | fehlt | kein PNG-Export der Ansicht, kein Drehteller/Präsentationsmodus; nur Gelenk-Video (`V/recording.ts`) und interne Bilder (Schrittkarten, Startseite) |
+| Navigationsvoreinstellungen | fehlt | Maus fest auf camera-controls-Standard (kein `mouseButtons` im Code); nur Blender-Zifferntasten (`V/ViewTools.tsx:36-39`) |
+| 3D-Maus | fehlt | kein WebHID/3Dconnexion im Code |
+| Touchpad-Gesten | teilweise | kein eigener Zweig: Zwei-Finger-Wischen und Pinch kommen als `wheel` und zoomen beide; Schieben nur per Rechts-Ziehen |
+
+---
+
+## Umbau-Risiken: WebGPURenderer mit WebGL2-Rückfall
+
+Grundsatz: `WebGPURenderer` arbeitet in **beiden** Backends (WebGPU und WebGL2-Rückfall) nur mit Node-Materialien.
+Klassische Materialien (`MeshStandard`, `MeshBasic`, `LineBasic`, `LineDashed`, `Shadow`, `Points`) werden
+automatisch umgesetzt; eigenes GLSL (`ShaderMaterial`) und `onBeforeCompile` nicht. Der Rückfall rettet GLSL also
+nicht. Was „zu prüfen“ heißt, ist aus dem Code nicht entscheidbar und muss an three 0.187 nachgesehen werden.
+
+| Fundstelle | Was | Folge |
+|---|---|---|
+| `V/silhouette.ts:10-54`, `V/Viewer.tsx:342-366` | eigenes `ShaderMaterial` mit `#include`-Chunks (Inverted Hull) | bricht; in TSL neu (Vertex-Offset als `positionNode`), Uniform-Pflege `resolution/width/opacity` anpassen |
+| `V/Viewer.tsx:1160-1172` drei `Grid` | `shaderMaterial` mit GLSL | bricht; eigenes TSL-Raster oder Ersatz |
+| drei `Line` (`LineMaterial` aus three-stdlib, GLSL): `V/Viewer.tsx:294, 314, 372, 379-380, 421, 662-680, 690`; `V/motion.tsx` (`PlateBed` Rand); `V/DimensionLines.tsx`; intern in drei `PivotControls` (`V/MoveHandle.tsx:75`) | dicke Linien für Kanten, Hervorhebung, Skizzen, Maße, Griff | bricht überall; Ersatz `Line2NodeMaterial`/`LineSegments2` aus `three/webgpu` über eine eigene `Line`-Komponente; `PivotControls` ersetzen oder nachbauen |
+| `V/Viewer.tsx:427` drei `PointMaterial` | `onBeforeCompile` | bricht; `PointsNodeMaterial` oder Sprite |
+| `V/Viewer.tsx:589-615` | `PMREMGenerator(gl)` + `RoomEnvironment`, `environmentRotation` | auf den `PMREMGenerator` aus `three/webgpu` umstellen; Drehung prüfen |
+| `V/Viewer.tsx:1087, 1096-1097`, `V/SceneLook.tsx:45-47, 85-95` | `shadows="percentage"`, `gl.shadowMap.autoUpdate/needsUpdate`, `shadow-radius` | zu prüfen, ob WebGPU die Renderer-Schalter für Schatten-Neuzeichnen kennt (sonst je Licht `shadow.autoUpdate`); PCF-Weichheit anders |
+| `V/Viewer.tsx:1093`, `clippingPlanes` an `:253, 260, 269, 336` | lokales Clipping | zu prüfen (WebGPU-Pfad hat eigenes Clipping-Modell, `localClippingEnabled` evtl. ohne Wirkung) |
+| `V/Viewer.tsx:336` | `depthFunc: GreaterDepth` | geht, kehrt sich aber um, falls ein umgekehrter Tiefenpuffer eingeschaltet wird |
+| `V/Viewer.tsx:246-248`, `V/DimensionHud.tsx:57` | `polygonOffset` | zu prüfen (Depth-Bias im WebGPU-Backend) |
+| `V/Viewer.tsx:1081` | `gl={{ antialias }}` | Fabrik nötig: `gl={async (p) => { const r = new WebGPURenderer({ ...p, antialias }); await r.init(); return r; }}`; synchrones `gl.render` vor `init` ist unzulässig |
+| `V/Viewer.tsx:1186-1190` drei `GizmoHelper` | übernimmt das Rendern (`renderPriority`, `autoClear`, `clearDepth`, Scissor) | zu prüfen; Sprites mit `CanvasTexture` gehen |
+| `V/ViewportStats.tsx:17-33` | `gl.info.autoReset`, `info.render.calls/triangles` | Feldnamen und Reset-Verhalten im WebGPU-`Info` abgleichen |
+| `V/StepPreviews.tsx:55-67`, `V/recording.ts:31-33` + `V/Viewer.tsx:1033-1038` | Canvas direkt nach `gl.render` per `drawImage` lesen | zu prüfen: WebGPU übergibt asynchron; ggf. `renderAsync` + Kopie im selben Task |
+| `V/thumbnail.ts:50-58` | eigener `WebGLRenderer` mit `preserveDrawingBuffer` | kann WebGL bleiben (dann zwei Backends im Prozess) oder umziehen |
+| `R/shell/SettingsDialog.tsx:480-487`, `V/graphicsInfo.ts:3` | Backend-Erkennung nur `webgl2`/`none` | um `webgpu` und Adapter aus `GPUAdapter.info` erweitern; Software-Erkennung anpassen |
+| `E/viewport-shots.spec.ts:46-48, 60-95`, `E/app.spec.ts:95, 153-156`, `E/view.ts:61, 84` | `getContext().readPixels`, `getContextAttributes().antialias`, `getContext('webgl2')` | Tests brechen; Messung neu schreiben |
+| Testumgebung | alle E2E laufen mit SwiftShader (`docs/engineering-notes.md:144-145`) | WebGPU ist dort ohne Zusatzschalter nicht verfügbar → CI misst nur den WebGL2-Rückfall, nie WebGPU |
+| R3F-Standard `ACESFilmic` + `SRGB` | Ton/Farbe | bei eigener Renderer-Fabrik ausdrücklich setzen, sonst kippen alle Token-Farben |
+| unkritisch | drei `CameraControls`, `AdaptiveDpr`, `Html`, `OrthographicCamera`/`PerspectiveCamera`; three-mesh-bvh (CPU); `toCreasedNormals`; Vertex-Farben; `lineDashedMaterial` | laufen weiter (DOM bzw. CPU bzw. auto-umgesetzt) |
+
+Eigenes GLSL gibt es genau einmal (`V/silhouette.ts`); keine Nachbearbeitung, also kein `EffectComposer` umzubauen.
+Der größte Brocken ist drei `Line` (≈ 10 Fundstellen plus `PivotControls`).
+
+# Teil 2: Ausgangsbasis (gemessen)
+
+Gemessen 04.12.2026 mit [viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts) an `main` 1cdd26f6: echte App, headless SolidCraft, Fenster 1920×1032 außerhalb des Bildschirms, Qualitätsstufe „Ausgewogen“ (Standard). **Nur relativ zu lesen** (Entscheidung 04.12.2026): der Server hat keine Consumer-GPU; jeder Viewport-PR wird mit derselben Spec auf allen drei Stufen gemessen und darf in keiner Spalte schlechter werden.
+
+Spalten: *Öffnen* = Klick auf Vorlage/Import bis zum ersten Bild (enthält den SolidCraft-Bau); *fps, p95, max, >33* = Bildabstände per requestAnimationFrame beim 2,5-s-Drehen; *GPU-ms* = Renderzeit je Bild mit GPU-Synchronisation; *Calls/Dreiecke* je Bild; *Renderer-MB* = Arbeitsspeicher des Renderer-Prozesses. Modelle: Vorlagen Wandhalter (1 Körper), Schild (Schrift), Gehäuse (6 Körper + 4 Normteile), Scharnierbox (2), Torusknoten als STL mit 102 400 / 512 000 Dreiecken, fluxclick (Import-STEP, Baugruppe).
+
+**Quadro RTX 4000**
+
+| Modell | Öffnen s | fps | p95 ms | max ms | >33 ms | GPU-ms | Calls | Dreiecke | Renderer-MB |
+|---|---|---|---|---|---|---|---|---|---|
+| wallHolder | 3,4 | 65,9 | 15,5 | 30 | 0 | 4,1 | 8 | 48.601 | 302 |
+| sign | 5,0 | 66 | 15,5 | 15,7 | 0 | 4,3 | 7 | 35.654 | 299 |
+| housing | 10,9 | 54,8 | 15,5 | 939,5 | 2 | 3,9 | 22 | 318.828 | 544 |
+| hingedBox | 10,9 | 65,3 | 15,6 | 60,8 | 1 | 3,6 | 10 | 193.742 | 437 |
+| gross100k | 8,5 | 64,9 | 15,6 | 60,8 | 1 | 3,4 | 6 | 204.816 | 473 |
+| gross500k | 10,0 | 64,5 | 15,6 | 121,3 | 1 | 6 | 6 | 1.024.016 | 1383 |
+| fluxclick | 11,9 | 64,9 | 15,5 | 76,2 | 1 | 4,2 | 44 | 358.265 | 552 |
+
+**Intel UHD 770**
+
+| Modell | Öffnen s | fps | p95 ms | max ms | >33 ms | GPU-ms | Calls | Dreiecke | Renderer-MB |
+|---|---|---|---|---|---|---|---|---|---|
+| wallHolder | 3,3 | 65,8 | 15,6 | 30,1 | 0 | 5,5 | 8 | 48.600 | 300 |
+| sign | 8,0 | 66 | 15,6 | 15,9 | 0 | 5,4 | 8 | 35.654 | 318 |
+| housing | 11,8 | 36,1 | 30,4 | 1727,4 | 7 | 11 | 22 | 318.391 | 449 |
+| hingedBox | 11,9 | 65,1 | 15,6 | 60,7 | 1 | 10,4 | 10 | 193.742 | 475 |
+| gross100k | 13,7 | 65,4 | 15,6 | 45,3 | 1 | 6,4 | 6 | 204.816 | 627 |
+| gross500k | 28,1 | 65,1 | 15,6 | 75,4 | 1 | 9 | 6 | 1.024.016 | 1121 |
+| fluxclick | 15,8 | 64,9 | 15,6 | 60,2 | 1 | 7,2 | 44 | 358.265 | 387 |
+
+**Software (SwiftShader)**
+
+| Modell | Öffnen s | fps | p95 ms | max ms | >33 ms | GPU-ms | Calls | Dreiecke | Renderer-MB |
+|---|---|---|---|---|---|---|---|---|---|
+| wallHolder | 6,7 | 20 | 60,7 | 121,2 | 141 | 58,8 | 7 | 48.500 | 307 |
+| sign | 7,9 | 14,7 | 106 | 136,4 | 157 | 70,6 | 8 | 35.654 | 187 |
+| housing | 15,8 | 4 | 560,6 | 696,9 | 324 | 229,9 | 22 | 318.446 | 211 |
+| hingedBox | 21,9 | 5,5 | 409,1 | 454,5 | 190 | 163,9 | 11 | 193.933 | 199 |
+| gross100k | 4,0 | 10,7 | 121,2 | 333,3 | 152 | 93,6 | 6 | 204.816 | 704 |
+| gross500k | 32,2 | 2,6 | 818,1 | 893,9 | 301 | 415,4 | 6 | 1.024.016 | 276 |
+| fluxclick | 23,6 | 3 | 727,3 | 787,9 | 320 | 316,6 | 44 | 358.266 | 195 |
+
+**Auffällig:** Gehäuse ruckelt beim ersten Drehen (max 0,9 s Quadro, 1,7 s UHD 770, dort nur 36 fps) – vermutlich Shader-/Puffer-Aufbau beim ersten Bewegen (Hover-Neuaufbau, siehe Teil 1); der 500k-Knoten belegt 1,1–1,4 GB im Renderer; Software-Rendering ist ab ~200k Dreiecken unbedienbar (≤ 5 fps). Rohdaten und Fotos: `docs/ui-2027/.lokal/app-basis/` (nicht im Repo).
+
