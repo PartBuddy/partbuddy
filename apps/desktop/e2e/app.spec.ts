@@ -409,6 +409,32 @@ test('a sketch without a body is drawn in the view (#21)', async () => {
   await expect(page.getByTestId('sketch-summary')).toBeHidden();
 });
 
+test('the start page says when the project list cannot be read and loads it again (UI 2027, A0)', async () => {
+  launched = await launchApp({ env: { PARTBUDDY_START_PAGE: '1' } });
+  const { app, page } = launched;
+  await expect(page.getByTestId('home-page')).toBeVisible();
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('project:list');
+    ipcMain.handle('project:list', () => {
+      throw new Error('projects folder not readable');
+    });
+  });
+  await page.reload();
+  await expect(page.getByTestId('home-load-failed')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('home-empty')).toHaveCount(0);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`home-load-failed-${scheme}.png`) });
+  }
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('project:list');
+    ipcMain.handle('project:list', () => []);
+  });
+  await page.getByTestId('home-load-retry').click();
+  await expect(page.getByTestId('home-load-failed')).toHaveCount(0);
+});
+
 test('a drawn sketch asks before it is discarded, an untouched one closes at once (UI 2027, A0)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
@@ -428,6 +454,12 @@ test('a drawn sketch asks before it is discarded, an untouched one closes at onc
     await page.keyboard.press('Escape');
     await expect(ask).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 10_000 });
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`sketch-discard-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
   await ask.getByRole('button', { name: 'Keep drawing' }).click();
   await expect(ask).toBeHidden();
   await expect(pad).toBeVisible();
