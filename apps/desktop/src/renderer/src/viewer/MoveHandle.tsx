@@ -54,17 +54,22 @@ export function MoveHandle({ bodies }: { bodies: BodyModel[] }) {
   const last = useRef<Matrix4 | null>(null);
   if (!body || !middle || !start || jointed || viewMode === 'plate' || exploded) return null;
   return (
+    <group position={middle}>
     <PivotControls
       key={`${body.name}#${String(revision)}`}
-      matrix={start}
       // The same size on screen at any zoom (pixels).
       scale={90}
       fixed
       depthTest={false}
       annotations
-      onDrag={(world) => {
+      onDragStart={() => {
+        useStudio.setState({ handleDown: true });
+      }}
+      onDrag={(local) => {
         // How far the handle went from where it started: the body goes the same way about the same middle.
-        const delta = world.clone().multiply(start.clone().invert());
+        // The handle sits at the middle in a group of its own: its matrix is the pull, a turn about that middle. With the
+        // middle given as its `matrix` instead, drei 10.7.9 reported the start again on every drag (checked in the app).
+        const delta = start.clone().multiply(local).multiply(start.clone().invert());
         last.current = delta;
         const [position, turn] = [new Vector3(), new Quaternion()];
         delta.decompose(position, turn, new Vector3());
@@ -89,5 +94,6 @@ export function MoveHandle({ bodies }: { bodies: BodyModel[] }) {
           });
       }}
     />
+    </group>
   );
 }

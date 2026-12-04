@@ -158,6 +158,8 @@ interface StudioState {
   setJointPreview: (preview: JointPreview[] | null) => void;
   /** A body pulled by the move handle (plan step 3b): where the view shows it until the mirror shows it moved. */
   moveDrag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null;
+  /** The pointer went down on the move handle: the view's click that ends this gesture picks nothing (it reads and clears it). */
+  handleDown: boolean;
   setMoveDrag: (drag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null) => void;
   /** The moving-parts panel is open (ADR 0027). It shows the assembled part: the plate, the exploded view and the assembly playback close it, and it closes them. */
   jointsOpen: boolean;
@@ -309,6 +311,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   setExplode: (explode) => {
     set(explode === null ? { explode } : { explode, section: null, viewMode: 'assembled', playback: null, ...JOINTS_CLOSED });
   },
+  handleDown: false,
   moveDrag: null,
   setMoveDrag: (moveDrag) => {
     set({ moveDrag });
