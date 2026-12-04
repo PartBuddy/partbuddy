@@ -78,10 +78,11 @@ Eine Datei `renderer/src/commands/registry.ts` mit Einträgen:
 - Findet jeden Befehl, jede Einstellung (aus `settingsIndex.ts`), jedes Projekt, jede Vorlage, jeden Körper und
   jeden Parameter des offenen Projekts, und Hilfe-Infos („Was heißt TG?“).
 - **Rangfolge:** exakter Alias > Präfix > unscharfer Titel > Synonyme > Häufigkeit/Zuletzt (Raycast).
-  Suche auf Deutsch *und* Englisch; unter dem deutschen Namen steht klein der englische (VS-Code-Muster).
+  Suche auf Deutsch *und* Englisch (englische Namen und Synonyme sind Suchwörter), angezeigt wird nur die
+  UI-Sprache – die englische Zweitzeile fiel in der unabhängigen Bewertung als Sprachmischung durch.
 - **Abschnitte:** „Passt zur Auswahl“ (aus dem Zustandsmodell, Abschnitt 6) · „Zuletzt“ (50, einzeln löschbar) ·
   „Befehle“ · „Einstellungen“ · „Projekte“ · „Im Modell“.
-- Zeile: Icon · Name · englischer Name · Bereich · Kürzel rechtsbündig; deaktivierte zeigen den Grund.
+- Zeile: Icon · Name · Bereich · Kürzel rechtsbündig; deaktivierte zeigen den Grund.
 - Präfixe: `>` nur Befehle, `#` Körper/Parameter, `?` Hilfe. Enter führt aus, Tab füllt Parameter (z. B. „Wand 2“).
 - Vom Kontextangebot „Mehr…“ öffnet sie bereits gefiltert auf die Auswahl.
 
