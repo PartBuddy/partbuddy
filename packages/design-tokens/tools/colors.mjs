@@ -52,9 +52,10 @@ function block(mode) {
   const st = { success: read(`grass${sfx}.css`, 'grass'), warning: read(`amber${sfx}.css`, 'amber'), danger: read(`tomato${sfx}.css`, 'tomato'), info: read(`cyan${sfx}.css`, 'cyan') };
   const c = {
     canvas: dark ? n[0] : n[1],
-    surface: dark ? n[1] : n[0],
+    // Light panels are pure white: third-party text colours (Shiki's comments, #6E7781) keep 4.5:1 there (UI 2027, A1).
+    surface: dark ? n[1] : '#ffffff',
     'surface-sunken': dark ? n[0] : n[2],
-    'surface-raised': dark ? n[2] : n[0],
+    'surface-raised': dark ? n[2] : '#ffffff',
     'surface-hover': n[3],
     'surface-selected': a[3],
     'surface-pressed': n[4],

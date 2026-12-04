@@ -134,9 +134,9 @@
   /* Light theme colours */
   color-scheme: light;
   --cs-color-canvas: #f9f9f8;
-  --cs-color-surface: #fdfdfc;
+  --cs-color-surface: #ffffff;
   --cs-color-surface-sunken: #f1f0ef;
-  --cs-color-surface-raised: #fdfdfc;
+  --cs-color-surface-raised: #ffffff;
   --cs-color-surface-hover: #e9e8e6;
   --cs-color-surface-selected: #deeaff;
   --cs-color-surface-pressed: #e2e1de;
