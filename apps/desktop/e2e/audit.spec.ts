@@ -173,6 +173,13 @@ async function turnEnded(page: Page): Promise<void> {
 }
 
 async function hover(locator: Locator): Promise<void> {
+  // React Aria opens a tooltip on hover only after a pointer press (after keys it waits for one): a press on the empty
+  // status bar gives it one without changing anything.
+  await locator
+    .page()
+    .locator('footer')
+    .click({ position: { x: 2, y: 2 }, timeout: 2000 })
+    .catch(() => undefined);
   await locator.hover();
   await locator.page().waitForTimeout(900);
 }
@@ -350,6 +357,15 @@ for (const run of RUNS) {
           await page.waitForTimeout(300);
         });
       }
+      // A button at work keeps its label and width and shows a spinner (UI 2027, A3).
+      await step('button-pending', async () => {
+        if ((await settings.count()) === 0) await page.getByTestId('settings').click();
+        await page.getByTestId('settings-about').click();
+        await emit(app, 'updates:state-changed', { state: 'checking' });
+        await expect(page.getByTestId('updates-check')).toHaveAttribute('data-pending', 'true');
+        await page.waitForTimeout(300);
+      });
+      await emit(app, 'updates:state-changed', { state: 'idle' });
       await step('settings-search', async () => {
         await page.getByTestId('settings').click();
         await page.getByTestId('settings-search').fill(run.lang === 'de' ? 'Farbe' : 'colour');

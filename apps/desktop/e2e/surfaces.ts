@@ -32,7 +32,7 @@ export const SURFACES: Surface[] = [
   { area: 'Titelleiste', name: 'Export-Bestätigung', file: 'print/ExportConfirm.tsx', open: 'K Export bei Befunden', states: 'alertdialog', steps: [] },
   { area: 'Titelleiste', name: 'Versionen-Dialog', file: 'shell/VersionsDialog.tsx', open: 'K', states: 'leer, Einträge, Umbenennen, Wiederherstellen', steps: ['versions-empty', 'versions-one', 'versions-restore-confirm'] },
   { area: 'Titelleiste', name: 'Verbindungsstatus/Speicherstand', file: 'shell/TitleBar.tsx', open: 'A / H', states: 'verbunden, fehlt, getrennt', steps: ['save-state', 'connection-tooltip', 'home-no-solidcraft'] },
-  { area: 'Titelleiste', name: 'Tooltips der Titelleiste', file: 'ui/Tooltip.tsx', open: 'H / Fokus', states: 'mit Kürzel', steps: ['tooltip-home-button', 'tooltip-home-new', 'tooltip-redo-locked', 'tooltip-undo-keys', 'tooltip-redo-focus'], gallery: true },
+  { area: 'Titelleiste', name: 'Tooltips der Titelleiste', file: 'ui/Tooltip.tsx', open: 'H / Fokus', states: 'mit Kürzel', steps: ['tooltip-home-button', 'tooltip-home-new', 'tooltip-redo-locked', 'tooltip-undo-keys', 'tooltip-redo-focus', 'button-pending'], gallery: true },
   // Einstellungen
   { area: 'Einstellungen', name: 'Einstellungen (6 Bereiche)', file: 'shell/SettingsDialog.tsx', open: 'K / Strg+,', states: 'je Bereich', steps: ['settings-general', 'settings-solidcraft', 'settings-assistant', 'settings-print', 'settings-shortcuts', 'settings-about'] },
   { area: 'Einstellungen', name: 'Suche in Einstellungen', file: 'shell/SettingsDialog.tsx', open: 'Tippen', states: 'Treffer, leer', steps: ['settings-search', 'settings-search-empty'] },

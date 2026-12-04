@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { commandKeys, keyLabel, type CommandId } from '../commands/registry';
 
 const caps = {
-  sm: 'h-4 min-w-4 px-1 text-xs',
+  sm: 'h-4 min-w-4 px-1 text-xs leading-none',
   md: 'h-control-sm min-w-control-sm px-1 text-sm shadow-1',
 } as const;
 

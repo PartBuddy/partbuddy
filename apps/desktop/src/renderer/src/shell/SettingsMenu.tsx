@@ -10,6 +10,7 @@ export function SettingsMenu() {
   const setSection = useStudio((s) => s.setSettingsSection);
   return (
     <IconButton
+      tooltipPlacement="bottom"
       label={t('settings.title')}
       command="app.settings"
       onPress={() => {

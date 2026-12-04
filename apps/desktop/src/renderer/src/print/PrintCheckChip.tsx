@@ -239,13 +239,9 @@ export function PrintCheckChip() {
           <span aria-hidden className={`size-dot rounded-full ${dot}`} />
           <span className="inline-flex items-center gap-1">
             <span>{label}</span>
-            {checking ? (
-              open === 'measuring' ? (
-                <IconLoader2 className="size-icon-sm animate-spin motion-reduce:animate-none" aria-hidden />
-              ) : (
-                <IconLoader2 className="size-icon-sm animate-spin motion-reduce:animate-none" role="img" aria-label={t('check.status.measuring')} />
-              )
-            ) : null}
+            {/* The spinner goes with "checking": beside a finding count it says that the check goes on, in words too. */}
+            {checking && open !== 'measuring' ? <span>· {t('check.status.measuring')}</span> : null}
+            {checking ? <IconLoader2 className="size-icon-sm animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           </span>
         </AriaButton>
         <Popover placement="top start" offset={4} className={`${popoverPanelClass} p-2`}>

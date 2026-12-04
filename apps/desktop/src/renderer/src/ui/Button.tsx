@@ -103,16 +103,18 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'render
    * focusable and shows this as its tooltip; nothing is grey without a reason (UI 2027 concept, principle 3).
    */
   disabledReason?: string | undefined;
+  /** Where the reason shows; `bottom` for a button in a horizontal bar, so it covers none of its neighbours. */
+  tooltipPlacement?: 'top' | 'bottom' | 'left' | 'right';
   /** Extra layout classes (width, margin); never colours or states. */
   className?: string;
 }
 
 /** A text button: primary for the one main action of a view, secondary, quiet or danger. */
-export function Button({ variant = 'secondary', size = 'md', className, children, disabledReason, isDisabled, onKeyDown, ...props }: ButtonProps) {
+export function Button({ variant = 'secondary', size = 'md', className, children, disabledReason, tooltipPlacement, isDisabled, onKeyDown, ...props }: ButtonProps) {
   const locked = Boolean(isDisabled && disabledReason);
   // Always inside the tooltip trigger, so the button is not mounted anew (and loses the focus) when it unlocks.
   return (
-    <Tip reason={disabledReason} isDisabled={!locked}>
+    <Tip reason={disabledReason} isDisabled={!locked} placement={tooltipPlacement}>
       <AriaButton
         {...props}
         {...lockedProps(disabledReason, isDisabled)}

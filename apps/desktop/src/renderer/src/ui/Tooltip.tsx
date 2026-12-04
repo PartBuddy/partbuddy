@@ -4,6 +4,7 @@ import { Tooltip as AriaTooltip, Focusable, TooltipTrigger, type FocusableElemen
 
 import type { CommandId } from '../commands/registry';
 import { KeyHint } from './KeyHint';
+import { POPOVER_OFFSET } from './Overlay';
 
 /**
  * Hover delay of every tooltip. After one closes, the next opens at once for a short while: React Aria's own
@@ -16,7 +17,7 @@ export const TOOLTIP_DELAY = 500;
  * its trigger; under reduced motion the global rule in styles.css shows it at once.
  */
 export const tooltipClass =
-  'max-w-text-max rounded-md border border-border bg-surface-raised px-2 py-1 text-xs text-text shadow-2 ' +
+  'max-w-text-max rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text shadow-2 ' +
   'entering:animate-pop-in exiting:animate-pop-out ' +
   'placement-bottom:[--cs-pop-y:calc(var(--cs-motion-offset)*-1)] ' +
   'placement-top:[--cs-pop-y:var(--cs-motion-offset)] placement-left:[--cs-pop-x:var(--cs-motion-offset)] placement-left:[--cs-pop-y:0] ' +
@@ -43,13 +44,21 @@ export interface TipContentProps {
   reason?: string | undefined;
 }
 
-/** Name, then why it is locked, then the keys (target picture `menue-tooltip.webp`). */
+/** Name with its key caps on the right in one line, why it is locked below in a quieter tone (target picture `menue-tooltip.webp`). */
 export function TipContent({ label, command, reason }: TipContentProps) {
   return (
-    <span className="flex flex-col items-start gap-1">
-      {label ? <span>{label}</span> : null}
-      {reason ? <span className="text-text-muted" data-testid="tooltip-reason">{reason}</span> : null}
-      <KeyHint command={command} />
+    <span className="flex flex-col gap-hairline">
+      {label || command ? (
+        <span className="flex items-center justify-between gap-3">
+          {label ? <span>{label}</span> : null}
+          <KeyHint command={command} />
+        </span>
+      ) : null}
+      {reason ? (
+        <span className="text-text-muted" data-testid="tooltip-reason">
+          {reason}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -66,7 +75,7 @@ export interface TipProps extends Omit<TooltipProps, 'children' | 'className' | 
 }
 
 /** A tooltip for one control, shown on hover after a short delay and on keyboard focus at once. */
-export function Tip({ children, label, command, reason, delay = TOOLTIP_DELAY, isDisabled, offset = 6, placement, ...props }: TipProps) {
+export function Tip({ children, label, command, reason, delay = TOOLTIP_DELAY, isDisabled, offset = POPOVER_OFFSET, placement, ...props }: TipProps) {
   return (
     <TooltipTrigger delay={delay} closeDelay={0} isDisabled={isDisabled ?? false}>
       {children}

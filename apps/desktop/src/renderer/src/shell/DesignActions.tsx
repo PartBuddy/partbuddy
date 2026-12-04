@@ -25,7 +25,7 @@ type ToolButtonProps = { label: string; command?: CommandId; reason: string | nu
 
 function ToolButton({ label, command, reason, onPress, children, testId }: ToolButtonProps) {
   return (
-    <IconButton label={label} command={command} isDisabled={reason !== null} disabledReason={reason ?? undefined} onPress={onPress} data-testid={testId}>
+    <IconButton label={label} command={command} tooltipPlacement="bottom" isDisabled={reason !== null} disabledReason={reason ?? undefined} onPress={onPress} data-testid={testId}>
       {children}
     </IconButton>
   );
@@ -182,7 +182,7 @@ export function DesignActions() {
       </ToolButton>
       <span aria-hidden className="mx-1 h-icon w-hairline bg-border" />
       <MenuTrigger onOpenChange={loadSlicers}>
-        <Button variant="quiet" size="sm" isDisabled={exportReason !== null} disabledReason={exportReason ?? undefined} data-testid="export">
+        <Button variant="quiet" size="sm" isDisabled={exportReason !== null} disabledReason={exportReason ?? undefined} tooltipPlacement="bottom" data-testid="export">
           <IconDownload className="size-icon-sm" aria-hidden />
           {t('actions.export')}
           <IconChevronDown className="size-icon-sm text-text-subtle" aria-hidden />
