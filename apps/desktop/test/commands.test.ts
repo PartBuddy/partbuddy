@@ -39,6 +39,9 @@ describe('command register (UI 2027, A2)', () => {
 
   it('has unique ids and no key twice within a scope', () => {
     expect(new Set(COMMANDS.map((entry) => entry.id)).size).toBe(COMMANDS.length);
+    // A row that stands for others in the overview is itself a row.
+    const merged = COMMANDS.filter((entry) => entry.overviewAs).map((entry) => COMMANDS.find((row) => row.id === entry.overviewAs));
+    expect(merged.every((row) => row !== undefined && !row.overviewAs)).toBe(true);
     const seen = new Map<string, string>();
     const twice: string[] = [];
     for (const entry of COMMANDS) {

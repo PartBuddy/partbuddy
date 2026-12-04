@@ -33,7 +33,7 @@ export type CommandScope =
   | 'resizer'
   | 'panel';
 
-export type CommandGroup = 'app' | 'design' | 'view' | 'selection' | 'structure' | 'sketch' | 'assistant';
+export type CommandGroup = 'app' | 'design' | 'view' | 'selection' | 'structure' | 'chat' | 'sketch' | 'home' | 'settings' | 'forms';
 
 export interface Command<I extends string = string> {
   id: I;
@@ -44,6 +44,8 @@ export interface Command<I extends string = string> {
   keys: readonly (readonly string[])[];
   via?: 'local' | 'mouse';
   fields?: 'never' | 'always';
+  /** Shown in the overview as part of that command's row (the Esc keys that close what is open). */
+  overviewAs?: string;
 }
 
 function command<const I extends string>(
@@ -51,30 +53,23 @@ function command<const I extends string>(
   group: CommandGroup,
   scope: CommandScope,
   keys: readonly (readonly string[])[],
-  extra: Pick<Command, 'via' | 'fields'> = {},
+  extra: Pick<Command, 'via' | 'fields' | 'overviewAs'> = {},
 ): Command<I> {
   return { id, group, scope, label: `commands.${id}.label`, keywords: `commands.${id}.keywords`, keys, ...extra };
 }
 
 const local = { via: 'local' } as const;
 const mouse = { via: 'mouse' } as const;
+/** Esc that closes what is open: one row in the overview. */
+const closes = { overviewAs: 'app.closeOverlay' } as const;
 
 export const COMMANDS = [
   // App
-  command('app.settings', 'app', 'global', [['ctrl', ',']]),
   command('app.newProject', 'app', 'global', [['ctrl', 'n']]),
   command('app.openProject', 'app', 'global', [['ctrl', 'o']]),
-  command('app.shortcuts', 'app', 'global', [['?']]),
+  command('app.settings', 'app', 'global', [['ctrl', ',']]),
   command('app.closeOverlay', 'app', 'dialog', [['esc']], local),
-  command('home.close', 'app', 'home', [['esc']], { fields: 'always' }),
-  command('panel.back', 'app', 'panel', [['esc']], local),
-  command('settings.searchResults', 'app', 'search', [['down']], local),
-  command('settings.searchOpen', 'app', 'search', [['enter']], local),
-  command('settings.searchClear', 'app', 'search', [['esc']], local),
-  command('layout.chatWidth', 'app', 'resizer', [['left'], ['right']], local),
-  command('layout.chatWidthFast', 'app', 'resizer', [['shift', 'left'], ['shift', 'right']], local),
-  command('layout.chatWidthEnds', 'app', 'resizer', [['home'], ['end']], local),
-  command('layout.chatWidthReset', 'app', 'resizer', [['enter'], ['doubleClick']], local),
+  command('app.shortcuts', 'app', 'global', [['?']]),
   // Design
   command('design.undo', 'design', 'global', [['ctrl', 'z']], { fields: 'never' }),
   command('design.redo', 'design', 'global', [['ctrl', 'y'], ['ctrl', 'shift', 'z']], { fields: 'never' }),
@@ -82,12 +77,6 @@ export const COMMANDS = [
   command('timeline.ends', 'design', 'timeline', [['home'], ['end']], local),
   command('timeline.apply', 'design', 'timeline', [['enter']], local),
   command('timeline.cancel', 'design', 'timeline', [['esc']], local),
-  command('field.commit', 'design', 'field', [['enter']], local),
-  command('field.revert', 'design', 'field', [['esc']], local),
-  command('field.step', 'design', 'field', [['up'], ['down']], local),
-  command('field.stepLarge', 'design', 'field', [['shift', 'up'], ['shift', 'down']], local),
-  command('field.stepFine', 'design', 'field', [['alt', 'up'], ['alt', 'down']], local),
-  command('field.keepNote', 'design', 'field', [['ctrl', 'enter']], local),
   // View
   command('view.fit', 'view', 'viewport', [['f']]),
   command('view.selection', 'view', 'viewport', [['shift', 'f']]),
@@ -108,7 +97,7 @@ export const COMMANDS = [
   command('view.rotate', 'view', 'viewport', [['drag']], mouse),
   command('view.pan', 'view', 'viewport', [['rightDrag']], mouse),
   command('view.zoom', 'view', 'viewport', [['wheel']], mouse),
-  command('note.close', 'view', 'note', [['esc']]),
+  command('note.close', 'view', 'note', [['esc']], closes),
   // Selection
   command('selection.clear', 'selection', 'viewport', [['esc']]),
   command('selection.toggle', 'selection', 'viewport', [['ctrl', 'click'], ['shift', 'click']], mouse),
@@ -123,6 +112,15 @@ export const COMMANDS = [
   command('tree.rename', 'structure', 'tree', [['f2']], local),
   command('tree.menu', 'structure', 'tree', [['menu'], ['shift', 'f10']], local),
   command('tree.frame', 'structure', 'tree', [['doubleClick']], mouse),
+  // Chat
+  command('composer.send', 'chat', 'composer', [['enter']], local),
+  command('composer.newline', 'chat', 'composer', [['shift', 'enter']], local),
+  command('composer.stop', 'chat', 'composer', [['esc']], local),
+  command('composer.paste', 'chat', 'composer', [['ctrl', 'v']], local),
+  command('layout.chatWidth', 'chat', 'resizer', [['left'], ['right']], local),
+  command('layout.chatWidthFast', 'chat', 'resizer', [['shift', 'left'], ['shift', 'right']], local),
+  command('layout.chatWidthEnds', 'chat', 'resizer', [['home'], ['end']], local),
+  command('layout.chatWidthReset', 'chat', 'resizer', [['enter'], ['doubleClick']], local),
   // Sketch
   command('sketch.select', 'sketch', 'sketch', [['v']]),
   command('sketch.pen', 'sketch', 'sketch', [['p']]),
@@ -138,16 +136,26 @@ export const COMMANDS = [
   command('sketch.redo', 'sketch', 'sketch', [['ctrl', 'y'], ['ctrl', 'shift', 'z']], { fields: 'never' }),
   command('sketch.cancel', 'sketch', 'sketch', [['esc']], local),
   command('sketch.editValue', 'sketch', 'sketch', [['doubleClick']], mouse),
-  // Assistant
-  command('composer.send', 'assistant', 'composer', [['enter']], local),
-  command('composer.newline', 'assistant', 'composer', [['shift', 'enter']], local),
-  command('composer.stop', 'assistant', 'composer', [['esc']], local),
-  command('composer.paste', 'assistant', 'composer', [['ctrl', 'v']], local),
+  // Start page
+  command('home.close', 'home', 'home', [['esc']], { fields: 'always', ...closes }),
+  // Settings
+  command('settings.searchResults', 'settings', 'search', [['down']], local),
+  command('settings.searchOpen', 'settings', 'search', [['enter']], local),
+  command('settings.searchClear', 'settings', 'search', [['esc']], { ...local, ...closes }),
+  // Forms and docks
+  command('field.commit', 'forms', 'field', [['enter']], local),
+  command('field.revert', 'forms', 'field', [['esc']], local),
+  command('field.step', 'forms', 'field', [['up'], ['down']], local),
+  command('field.stepLarge', 'forms', 'field', [['shift', 'up'], ['shift', 'down']], local),
+  command('field.stepFine', 'forms', 'field', [['alt', 'up'], ['alt', 'down']], local),
+  command('field.keepNote', 'forms', 'field', [['ctrl', 'enter']], local),
+  command('panel.back', 'forms', 'panel', [['esc']], { ...local, ...closes }),
 ];
 
 export type CommandId = (typeof COMMANDS)[number]['id'];
 
-export const COMMAND_GROUPS: readonly CommandGroup[] = ['app', 'design', 'view', 'selection', 'structure', 'sketch', 'assistant'];
+/** The groups of the overview, the most used first. */
+export const COMMAND_GROUPS: readonly CommandGroup[] = ['app', 'design', 'view', 'selection', 'structure', 'chat', 'sketch', 'home', 'settings', 'forms'];
 
 /** Named keys and the `KeyboardEvent.key` they stand for. */
 export const NAMED_KEYS: Readonly<Record<string, string>> = {
@@ -219,4 +227,9 @@ export function commandFor(press: KeyPress, context: KeyContext, registered: (id
     }
   }
   return null;
+}
+
+/** A key as the overview shows it: letters in capitals, named keys and mouse tokens translated (`settings.keys.token`). */
+export function keyLabel(key: string, t: (key: string, options: { defaultValue: string }) => string): string {
+  return key.length === 1 ? key.toUpperCase() : t(`settings.keys.token.${key}`, { defaultValue: key.toUpperCase() });
 }
