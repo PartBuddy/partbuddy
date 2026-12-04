@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@import "@partbuddy/design-tokens/tokens.css";
+@import "@partbuddy/design-tokens/tailwind-theme.css";
+@plugin "tailwindcss-react-aria-components";
+
+/* Utilities for the 2027 tokens (docs/ui-2027/tokens-2027.css, loaded after this file in main.tsx). */
+@theme {
+  --color-separator: var(--cs-color-separator);
+  --color-border-hover: var(--cs-color-border-hover);
+  --color-surface-overlay: var(--cs-color-surface-overlay);
+  --color-surface-selected-hover: var(--cs-color-surface-selected-hover);
+  --color-text-disabled: var(--cs-color-text-disabled);
+  --color-accent-border: var(--cs-color-accent-border);
+  --color-success-solid: var(--cs-color-success-solid);
+  --color-success-border: var(--cs-color-success-border);
+  --color-warning-solid: var(--cs-color-warning-solid);
+  --color-warning-border: var(--cs-color-warning-border);
+  --color-danger-border: var(--cs-color-danger-border);
+  --color-info-border: var(--cs-color-info-border);
+  --color-scrim: var(--cs-scrim);
+  --color-viewer-top: var(--cs-viewer-background-top);
+  --color-viewer-bottom: var(--cs-viewer-background-bottom);
+  --color-material-pla: var(--cs-viewer-body);
+  --color-material-petg: var(--cs-viewer-body-standard);
+  --color-material-abs: var(--cs-viewer-hidden-edge);
+
+  --text-2xs: var(--cs-text-2xs);
+  --text-2xs--line-height: var(--cs-leading-2xs);
+  --text-xs--line-height: var(--cs-leading-xs);
+  --text-sm--line-height: var(--cs-leading-sm);
+  --text-md--line-height: var(--cs-leading-md);
+  --text-lg--line-height: var(--cs-leading-lg);
+  --text-xl--line-height: var(--cs-leading-xl);
+  --text-2xl: var(--cs-text-2xl);
+  --text-2xl--line-height: var(--cs-leading-2xl);
+
+  --shadow-tooltip: var(--cs-shadow-tooltip);
+  --shadow-popover: var(--cs-shadow-popover);
+  --shadow-dialog: var(--cs-shadow-dialog);
+  --shadow-floating: var(--cs-shadow-viewport-overlay);
+  --blur-floating: var(--cs-blur-floating);
+  --radius-xs: var(--cs-radius-xs);
+
+  --spacing-0_5: var(--cs-space-0_5);
+  --spacing-1_5: var(--cs-space-1_5);
+  --spacing-3_5: var(--cs-icon-sm);
+  --spacing-9: var(--cs-toolbar-height);
+  --spacing-8: var(--cs-space-8);
+  --spacing-10: var(--cs-space-10);
+  --spacing-12: var(--cs-space-12);
+  --spacing-control-xl: var(--cs-control-xl);
+  --spacing-row-dense: var(--cs-row-height-dense);
+  --spacing-toolbar: var(--cs-toolbar-height);
+  --spacing-rail: var(--cs-layout-rail-width);
+  --spacing-menu-min: var(--cs-size-menu-min);
+  --spacing-menu-wide: var(--cs-size-menu-max);
+  --spacing-tooltip-max: var(--cs-size-tooltip-max);
+  --spacing-dialog-sm: var(--cs-size-dialog-sm);
+  --spacing-dialog-md: var(--cs-size-dialog-md);
+  --spacing-dialog-lg: var(--cs-size-dialog-lg);
+  --spacing-dialog-xl: var(--cs-size-dialog-xl);
+  --spacing-palette: var(--cs-size-palette);
+  --spacing-toast: var(--cs-size-toast);
+  --spacing-icon-md: var(--cs-icon-md);
+  --spacing-icon-lg: var(--cs-icon-lg);
+  --container-wide: 90rem;
+  --spacing-palette-top: 14vh;
+  --spacing-palette-max: 72vh;
+}
+
+@utility grid-cols-palette-row {
+  grid-template-columns: var(--cs-icon-lg) minmax(0, 1fr) minmax(0, 12rem) auto;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--cs-color-canvas);
+  color: var(--cs-color-text);
+  font-family: var(--cs-font-sans);
+  font-size: var(--cs-text-md);
+  line-height: var(--cs-leading-md);
+  font-weight: var(--cs-weight-regular);
+  font-feature-settings: var(--cs-font-features);
+  letter-spacing: var(--cs-tracking-tight);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Viewport gradient (tokens viewer-background-top/bottom). */
+.pb-viewport-bg {
+  background: linear-gradient(var(--cs-viewer-background-top), var(--cs-viewer-background-bottom));
+}
+
+/* Floating viewport bars: light blur behind, off with "increase contrast". */
+.pb-floating {
+  background: color-mix(in srgb, var(--cs-color-surface-overlay) 92%, transparent);
+  backdrop-filter: blur(var(--cs-blur-floating));
+  box-shadow: var(--cs-shadow-viewport-overlay);
+}
+:root[data-contrast="more"] .pb-floating {
+  background: var(--cs-color-surface-overlay);
+}
+
+/* The app frame of the demo bar's window presets. */
+.pb-frame {
+  container-type: inline-size;
+}
+
+@keyframes pb-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.pb-spin {
+  animation: pb-spin var(--cs-duration-progress) linear infinite;
+}
+
+@keyframes pb-shimmer {
+  50% {
+    opacity: 0.55;
+  }
+}
+.pb-skeleton {
+  background: var(--cs-color-surface-hover);
+  animation: pb-shimmer var(--cs-duration-progress) var(--cs-easing-standard) infinite;
+}
+
+@keyframes pb-toast-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--cs-space-4);
+  }
+}
+.pb-toast-in {
+  animation: pb-toast-in var(--cs-duration-normal) var(--cs-easing-spring);
+}
+
+/* Reduced motion: only a 120 ms cross-fade, spinners and shimmer stand still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--cs-duration-fast) !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--cs-duration-fast) !important;
+    transition-property: opacity !important;
+  }
+}

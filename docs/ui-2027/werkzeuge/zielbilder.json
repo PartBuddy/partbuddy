@@ -1,0 +1,186 @@
+{
+  "style": "Font Inter (modern sans-serif) everywhere, numbers tabular; NEVER any monospace or terminal font. German UI text in informal 'du' form. Body text 13 px, labels 12 px, headings 15 px semibold, 28 px rows and controls, 4 px grid. Light theme colours: canvas #f9f9f8, panels #fdfdfc, sunken wells #f1f0ef, hover #e9e8e6, separators #dad9d6, borders #cfceca, text #21201c, secondary text #63635e. Exactly one accent blue #1f5fd1, used only for primary action, selection and focus ring (2 px ring with 2 px gap). Status: success #287c3a, warning #a15b00 on #fff7c2, danger #cd3010. Dark theme (when asked): canvas #111110, panels #191918, raised #222221, text #eeeeec, secondary #b5b3ad, accent #2f6ad6, 1 px outlines instead of shadows. Corners: 4 px controls, 8 px panels and cards, 12 px popovers and dialogs. Shadows only on floating layers, soft and short. Icons: thin 1.5 px line icons (Tabler style) at 16 px, consistent. Calm, dense, professional, lots of alignment, no decorative gradients, no emoji, no glassy refraction. 3D view: studio lighting, soft ambient occlusion, soft contact shadow, crisp thin dark feature edges and silhouette, grey part (#c9ccd1), subtle vertical background gradient #f6f6f5 to #e4e3e0, ground grid that fades towards the horizon. Keyboard shortcuts shown as small key caps (e.g. 'Strg K').",
+  "variants": {
+    "A": "'Ruhig und dicht' (like Linear and Figma 2026): panels flush to the window edges, very few lines, the navigation one step quieter than content, maximum clarity, content first.",
+    "B": "'Studio' (like Plasticity and Shapr3D): the 3D view fills the whole window edge to edge; panels and toolbars float above it as rounded cards with a slight backdrop blur and soft shadow, more air around the model.",
+    "C": "'Werkstatt-CAD' (like Fusion and Onshape): clearly labelled toolbar groups with icon + text, strong panel structure with tabs, higher information density, everything visible at once."
+  },
+  "jobs": [
+    {
+      "name": "arbeitsbereich-hell",
+      "images": [
+        "../.lokal/audit/de-wide/chat-answer-light.png"
+      ],
+      "subject": "The main work window in light theme, 1440x900: title bar (logo, project name, undo/redo, save state, export, command search field 'Suchen oder Befehl … Strg K', assistant model chip, window controls); left panel 'Projekt' with tabs Struktur · Zeitleiste · Parameter · Notizen and a body tree; centre the 3D view with a selected face highlighted in blue, a floating selection bar with 4 icon buttons next to it, a compact view toolbar top-centre (display mode, section, measure, explode, screenshot), view cube top-right; right panel 'Assistent' with a conversation, collapsed tool-call rows, and above the input three context buttons; status bar at the bottom.",
+      "content": "Project 'Akkuschrauber-Halter', Revision 7, 'Gespeichert'. Tree: Grundplatte, Haken, Senkbohrung 1, Senkbohrung 2. Parameters: Plattenhöhe 80 mm, Hakenweite 38 mm. Print check chip: 'Druckbereit · 2 Hinweise'. Chat: user 'Mach den Haken 5 mm tiefer.'; assistant 'Erledigt: Der Haken ist jetzt 45 mm tief, die Wand bleibt 3,2 mm. Die Druckprüfung ist grün.' with a folded row '2 Schritte · Haken geändert'. Context buttons: 'An Bambu Studio senden', 'Als 3MF exportieren', 'Haken als Parameter anlegen'. Input placeholder: 'Beschreib eine Änderung oder frag etwas …'. Status bar: 'SolidCraft verbunden', '4 Körper · 38 Flächen', 'Fläche F12 · 1.240 mm²', 'mm'."
+    },
+    {
+      "name": "arbeitsbereich-dunkel",
+      "images": [
+        "../.lokal/audit/de-wide/chat-answer-dark.png"
+      ],
+      "subject": "The same main work window as above in DARK theme, 1440x900, with the assistant currently working (streaming answer, a progress row 'Baut Haken … 12 s', a stop button in the input).",
+      "content": "Project 'Akkuschrauber-Halter'. Tree: Grundplatte, Haken, Senkbohrung 1, Senkbohrung 2. Assistant streaming: 'Ich ziehe den Haken um 5 mm nach unten und runde die Innenkante mit 2 mm ab …'. Button 'Anhalten'. Status bar 'SolidCraft verbunden'."
+    },
+    {
+      "name": "start",
+      "images": [
+        "../.lokal/audit/de-wide/home-projects-light.png"
+      ],
+      "subject": "The start page in light theme, 1440x900: on top a large input 'Was willst du bauen?' that starts the assistant, below 'Zuletzt geöffnet' as a grid of project tiles with 3D previews (star, menu, tags, print state), a grid/list switch, sort and search, a row of templates, and an entry to the recycle bin. Also show one tile with its right-click context menu open.",
+      "content": "Tiles: Akkuschrauber-Halter (vor 2 Std., Druckbereit), Kabelclip 10 mm (gestern, 2 Hinweise), Gehäuse Sensor (vor 3 Tagen), Scharnierbox (letzte Woche). Templates: Wandhalter, Gehäuse, Scharnierbox, Schild, Anschlag. Context menu: Öffnen, Im Ordner zeigen, Umbenennen F2, Duplizieren Strg D, Schlagwörter …, In den Papierkorb Entf."
+    },
+    {
+      "name": "assistent",
+      "images": [
+        "../.lokal/audit/de-wide/question-card-light.png",
+        "../.lokal/audit/de-wide/chat-work-log-light.png"
+      ],
+      "subject": "Only the assistant panel (420x900), light theme, in three stacked states side by side as three columns: (1) working: tool-call rows with status icons, elapsed time, stop button; (2) asking back: a question card with selectable answers, recommended option marked, own value field, 'Antworten' button; (3) error: assistant usage limit reached with a clear next step.",
+      "content": "Question: 'Wie breit soll die Rastöffnung für das 10-mm-Kabel sein?' options '7,5 mm (Empfohlen)', '8 mm', '7 mm', 'Eigener Wert'. Error: 'Dein Claude-Kontingent ist für heute aufgebraucht. Ab 18:00 geht es weiter.' buttons 'Zu ChatGPT wechseln', 'Details'. Tool rows: 'Skizze gelesen', 'Haken geändert', 'Druckprüfung: grün'."
+    },
+    {
+      "name": "befehlssuche",
+      "images": [],
+      "subject": "The command palette (Ctrl+K) open over the dimmed main window, light theme, 1440x900. Palette 640 px wide, 12 px corners: search field with typed query 'schn', sections 'Passt zur Auswahl', 'Befehle', 'Einstellungen', 'Im Modell'. Each row: icon, German name, small English name below, area label, key caps right-aligned. One row disabled with its reason. Footer hints: '↑↓ wählen · Enter ausführen · Tab Wert eingeben · > nur Befehle'.",
+      "content": "Rows: 'Schnitt an dieser Fläche' (Section at this face) Ansicht, Alt S; 'Schnittansicht' (Section view) Ansicht; 'Schnittkappe ein/aus' (Section cap) Ansicht; 'Schnell exportieren' (Quick export) Datei, Strg E; 'Schnittfarbe' Einstellung › Darstellung; disabled 'Schnitt mit Kappe aus Baugruppe' reason 'Erst zwei Körper wählen'; 'Schnapper Ø 4' (Körper)."
+    },
+    {
+      "name": "einstellungen",
+      "images": [
+        "../.lokal/audit/de-wide/settings-general-light.png"
+      ],
+      "subject": "The settings dialog over the dimmed main window, light theme, 1440x900: search on top, vertical section navigation left (Allgemein, Assistent, Druck, 3D-Ansicht, Tastenkürzel, Über), grouped settings with label, short hint and control on the right (segmented control, switch, select, number field with unit), 'Zurücksetzen' as a quiet danger link at the bottom.",
+      "content": "Allgemein: Sprache (Deutsch), Farbschema (Hell · Dunkel · System), UI-Zoom 100 %, Beim Start (Startseite · Letztes Projekt), Kontrast erhöhen (Schalter). 3D-Ansicht: Navigation wie (PartBuddy · Fusion · SolidWorks · Blender · Onshape), Qualität (Automatisch – Quadro RTX 4000 erkannt), Projektion (Perspektivisch · Orthografisch)."
+    },
+    {
+      "name": "erststart",
+      "images": [
+        "../.lokal/audit/de-wide/first-start-1-light.png",
+        "../.lokal/audit/de-wide/first-start-2-light.png"
+      ],
+      "subject": "The first-start setup as a centred card over a quiet background, light theme, 1440x900: step indicator (1 SolidCraft, 2 Assistent, 3 Drucker, 4 Los geht's), current step 2 'Assistent wählen' with two selectable cards (Claude, ChatGPT) showing status 'Angemeldet' / 'Nicht installiert' with a download link, 'Zurück', 'Überspringen', primary 'Weiter'.",
+      "content": "Claude Code – 'Angemeldet als Pro'; ChatGPT (Codex) – 'Nicht installiert · Herunterladen'. Hint: 'Du kannst das später in den Einstellungen ändern.'"
+    },
+    {
+      "name": "druckpruefung",
+      "images": [
+        "../.lokal/audit/de-wide/print-check-light.png"
+      ],
+      "subject": "The print-check popover opened from the title-bar chip, plus the 3D view behind it colouring the affected faces, light theme, 1440x900: summary 'Druckbereit mit 2 Hinweisen', material and printer selectors, a findings list (each: icon, title, number with unit, 'Am Modell zeigen', 'Beheben lassen'), checked levels R L TG SC SL PD as small badges with explanation tooltip.",
+      "content": "Material PLA Matt, Drucker Bambu Lab P1S 0,4 mm. Findings: 'Überhang 58° an Haken-Unterseite' (braucht Stütze), 'Wand 0,9 mm an Senkbohrung 2' (mindestens 1,2 mm). OK rows: 'Passt aufs Druckbett', 'Geschlossener Körper', 'Druckfläche: Grundplatte unten'."
+    },
+    {
+      "name": "kontextmenue",
+      "images": [],
+      "size": "1440x900",
+      "subject": "A component sheet for context menus, light and dark side by side: (1) right-click on a body in the 3D view: top row of 4 icon buttons (Kopieren, Duplizieren, Umbenennen, Löschen), then groups Bearbeiten / Ansicht / Struktur / Gefährlich separated by thin lines, key caps right-aligned, one submenu open, one disabled item with a small tooltip giving the reason; (2) the same menu on a tree row. Width about 260 px, 12 px corners.",
+      "content": "Bearbeiten: Maße ändern …, Material …, Verschieben G. Ansicht: Isolieren I, Ausblenden H, Zoom auf Auswahl F, Schnitt hier Alt S. Struktur: Umbenennen F2, Gruppieren Strg G, Als Normteil markieren. Gefährlich: Löschen Entf (red). Disabled: 'Mit Nachbar verbinden' – tooltip 'Erst zwei Körper wählen'."
+    },
+    {
+      "name": "menue-tooltip",
+      "images": [
+        "../.lokal/audit/de-wide/project-menu-light.png",
+        "../.lokal/audit/de-wide/export-menu-light.png"
+      ],
+      "subject": "A component sheet: a dropdown menu (project menu) with icons, sections, key caps and a checked item; a tooltip with name + key caps; a tooltip on a disabled button explaining why; a key-cap legend. Light theme top, dark theme bottom.",
+      "content": "Project menu: Neues Projekt Strg N, Öffnen … Strg O, Zuletzt ›, Umbenennen F2, Versionen … Strg Umschalt V, Exportieren ›, Im Ordner zeigen, In den Papierkorb. Tooltip 'Rückgängig  Strg Z'. Disabled tooltip 'Wiederholen – nichts zum Wiederholen'."
+    },
+    {
+      "name": "dialog",
+      "images": [
+        "../.lokal/audit/de-wide/project-trash-dialog-light.png"
+      ],
+      "subject": "A component sheet: a standard dialog (title, close X, body with a form, footer with secondary and primary button) and an alert dialog for data loss (danger icon, clear consequence, danger button, cancel focused by default). Light theme left, dark right, over a dimmed window.",
+      "content": "Dialog 'Version speichern': field 'Name' value 'Haken tiefer', field 'Notiz' optional, buttons 'Abbrechen', 'Speichern'. Alert 'Projekt endgültig löschen?' text 'Akkuschrauber-Halter und seine 7 Versionen werden gelöscht. Das lässt sich nicht rückgängig machen.' buttons 'Abbrechen', 'Endgültig löschen'."
+    },
+    {
+      "name": "toast-status",
+      "images": [],
+      "subject": "A component sheet of notifications bottom-right: success toast with 'Rückgängig' action, progress toast (export 64 %), warning toast with action, error toast with 'Details' and next step; plus inline status banners inside a panel. Light and dark.",
+      "content": "'In den Papierkorb gelegt – Rückgängig'; 'Exportiere Akkuschrauber-Halter.3mf … 64 %'; 'SolidCraft antwortet nicht. – Neu starten'; 'Export fehlgeschlagen: Datei ist schreibgeschützt. – Anderen Ort wählen · Details'."
+    },
+    {
+      "name": "formular",
+      "images": [
+        "../.lokal/audit/de-wide/print-profiles-printer-light.png",
+        "../.lokal/audit/de-wide/parameter-edit-light.png"
+      ],
+      "subject": "A component sheet of form controls in all states (rest, hover, focus, invalid with message, disabled with reason): text field, number field with unit and stepper, select, segmented control, checkbox, radio group, switch, slider with value field, search field. Light theme top half, dark bottom half.",
+      "content": "Labels: Name, Düsendurchmesser 0,4 mm, Material (PLA Matt), Ausrichtung (Automatisch · Liegend · Stehend), Stützen erlauben, Plattenhöhe 80 mm (Bereich 40–120 mm), invalid 'Wert muss zwischen 40 und 120 mm liegen'."
+    },
+    {
+      "name": "zustaende",
+      "images": [
+        "../.lokal/audit/de-wide/home-empty-light.png",
+        "../.lokal/audit/de-wide/chat-empty-light.png"
+      ],
+      "subject": "A component sheet of empty, loading (skeleton), error and success states for panels: empty structure panel with next step, loading project list skeleton, error state of the project list with retry, empty chat with three starter suggestions, success state after export. Use small line illustrations-free layouts (icon + text + action).",
+      "content": "Leer: 'Noch keine Körper – beschreib dein Teil im Chat oder importiere eine Datei.' Buttons 'Datei importieren', 'Vorlage wählen'. Fehler: 'Projekte konnten nicht geladen werden.' 'Erneut versuchen'. Chat-Start: 'Wandhalter für Akkuschrauber', 'Gehäuse für Platine 50 × 30 mm', 'Kabelclip für 10-mm-Kabel'."
+    },
+    {
+      "name": "viewport-leisten",
+      "images": [
+        "../.lokal/audit/de-wide/display-menu-light.png",
+        "../.lokal/audit/de-wide/section-panel-light.png"
+      ],
+      "subject": "Close-up 1440x900 of the 3D view's own controls: floating top toolbar with groups Ansicht (display mode, projection, fit) · Analyse (Schnitt, Messen, Überhang, Wandstärke) · Baugruppe (Explosion, Montage, Druckplatte) · Ausgabe (Bildschirmfoto), one group's popover open; the floating selection bar next to a selected face; a docked tool panel (section) with title, close X, slider + mm field and 'Übernehmen'; view cube with home and projection buttons.",
+      "content": "Section panel: 'Schnitt' – Ebene XY · YZ · XZ · An Fläche, Position 24,0 mm, Kappe (Schalter an), Schraffur (an), 'Umdrehen', 'Schließen Esc'."
+    },
+    {
+      "name": "darstellungsarten",
+      "images": [],
+      "size": "1536x1024",
+      "subject": "A 3x2 grid showing the same 3D-printable part (a wall holder for a cordless drill: base plate with two countersunk holes and an upward hook) in six viewport modes, each tile labelled: 'Schattiert', 'Schattiert mit Kanten', 'Verdeckte Kanten', 'Röntgen', 'Drahtmodell', 'Dunkel · Schattiert mit Kanten'. Same camera in every tile. Studio look as in the design system.",
+      "content": ""
+    },
+    {
+      "name": "viewcube-griffe",
+      "images": [],
+      "size": "1536x1024",
+      "subject": "A component sheet for 3D-view controls, light and dark: a view cube with labelled faces (Oben, Vorne, Rechts …), edge and corner zones visibly hoverable, a home button and an ortho/perspective toggle below it, a small XYZ axis triad; a move gizmo (three arrows X red, Y green, Z blue, plane squares) and a rotate ring gizmo on a part, with a live value label '+12,5 mm' while dragging.",
+      "content": ""
+    },
+    {
+      "name": "messen-schnitt",
+      "images": [],
+      "size": "1536x1024",
+      "subject": "Two 3D view close-ups side by side, light theme: (1) measuring with snapping: snap markers for vertex, edge midpoint and circle centre, a measurement line in space with a label card '42,0 mm · ΔX 40,0 · ΔZ 12,8', a second angle measurement '90,0°', a small measure toolbar; (2) a section through the same part with a solid coloured cap, fine hatching on the cap, a dark cut outline, and a plane handle with an arrow to drag.",
+      "content": ""
+    },
+    {
+      "name": "druckbarkeit-overlay",
+      "images": [],
+      "size": "1536x1024",
+      "subject": "3D view showing print-ability directly on the part, light theme: faces coloured by overhang angle (green ok, amber at the limit, red needs support) and a separate small inset with a wall-thickness map (thin walls highlighted violet); a compact legend card with the thresholds and an on/off switch; the print bed below the part. This is analysis only, no slicing, no toolpaths.",
+      "content": "Legend: 'Überhang: bis 45° ok · 45–55° Grenze · über 55° Stütze', 'Wandstärke unter 1,2 mm'."
+    },
+    {
+      "name": "arbeitsbereich-dunkel-2",
+      "images": [
+        "../.lokal/audit/de-wide/chat-answer-dark.png",
+        "../../../renders/marketing/logo.png"
+      ],
+      "subject": "The same main work window as above in DARK theme, 1440x900, with the assistant currently working (streaming answer, a progress row 'Baut Haken … 12 s', a stop button in the input). IMPORTANT: everything is dark, including the 3D view: 3D background gradient #232321 at the top to #161615 at the bottom, grid lines barely visible (white at 5–10 % opacity), part grey #9ea3aa with near-black edges, selection #3c77e4. Show the full title bar (logo, project name, revision, undo/redo, save state, export, command search, model chip, window controls) and the user message above the streaming answer. Use the attached PartBuddy logo exactly as given (top-left, 20 px high) and the product name \"PartBuddy\" only, nothing added.",
+      "content": "Project 'Akkuschrauber-Halter'. Tree: Grundplatte, Haken, Senkbohrung 1, Senkbohrung 2. Assistant streaming: 'Ich ziehe den Haken um 5 mm nach unten und runde die Innenkante mit 2 mm ab …'. Button 'Anhalten'. Status bar 'SolidCraft verbunden'."
+    },
+    {
+      "name": "messen-schnitt-2",
+      "images": [
+        "../../../renders/marketing/logo.png"
+      ],
+      "size": "1536x1024",
+      "subject": "Two 3D view close-ups side by side, light theme: (1) measuring with snapping: snap markers for vertex, edge midpoint and circle centre, a measurement line in space with a label card '42,0 mm · ΔX 40,0 · ΔZ 12,8', a second angle measurement '90,0°', a small measure toolbar; (2) a section through the same part with a solid coloured cap, fine hatching on the cap, a dark cut outline, and a plane handle with an arrow to drag. Colours are fixed: section cap fill #e0915f (muted terracotta) with fine diagonal hatching in #b0643a and a 1.5 px near-black cut outline #202124; measurement lines and labels in accent blue #1f5fd1 with white label cards; snap markers amber #ffc53d with a dark outline. No other colours.",
+      "content": ""
+    },
+    {
+      "name": "druckbarkeit-overlay-2",
+      "images": [
+        "../../../renders/marketing/logo.png"
+      ],
+      "size": "1536x1024",
+      "subject": "Light theme 3D view of a wall holder for a cordless drill (vertical back plate with two countersunk holes, a hook sticking out horizontally at the bottom) standing on a visible print bed (light plate #ecebe8 with a thin outline #92918b and a faint grid). The part is coloured by overhang angle against the build direction (Z up): faces facing down at more than 55° from vertical — the flat underside of the hook — in muted red #e54d2e; the chamfered transition faces at 45–55° in muted amber #ffc53d; all other faces keep the normal grey #c9ccd1 with a very subtle green tint #46a758 only on the underside resting on the bed. A small inset bottom-left shows the same part as a wall-thickness map: walls thinner than 1.2 mm in violet #8e4ec6, the rest grey. A compact legend card top-right with these thresholds and an on/off switch. Analysis only: no slicing layers, no toolpaths, no supports drawn.",
+      "content": "Legend: 'Überhang: bis 45° ok · 45–55° Grenze · über 55° Stütze', 'Wandstärke unter 1,2 mm'."
+    }
+  ]
+}

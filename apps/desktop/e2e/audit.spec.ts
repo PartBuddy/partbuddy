@@ -142,6 +142,10 @@ async function pick(page: Page, kind: 'face' | 'edge'): Promise<void> {
   const box = await page.getByTestId('viewport').boundingBox();
   if (!box) throw new Error('viewport not visible');
   const bar = page.getByTestId('selection-bar');
+  // Frame the part first: after the assistant's turns it may sit off centre and the scan missed it (04.12.2026).
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('f');
+  await page.waitForTimeout(800);
   for (let y = 0.35; y <= 0.65; y += 0.05) {
     for (let x = 0.3; x <= 0.7; x += kind === 'face' ? 0.05 : 0.006) {
       await page.keyboard.press('Escape');
