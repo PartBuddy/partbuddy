@@ -9,7 +9,8 @@ export type ContextButton =
   | { kind: 'convert'; body: string }
   | { kind: 'ask'; ask: 'fixFindings' | 'parameters' }
   | { kind: 'slicer'; id: string; name: string }
-  | { kind: 'export' };
+  | { kind: 'export' }
+  | { kind: 'suggest'; text: string };
 
 export interface ContextState {
   /** The visible bodies that are not bought standard parts. */
@@ -23,9 +24,11 @@ export interface ContextState {
   parameters: number | null;
   /** The first slicer SolidCraft finds, if any. */
   slicer: { id: string; name: string } | null;
+  /** The next step the assistant's last answer named (`Next:`), while nothing came after it. */
+  suggestion?: string | null;
 }
 
-/** At most three, the most pressing first; none that would not help now. */
+/** At most three, the most pressing first; none that would not help now. The assistant's suggestion keeps the last place. */
 export function contextButtons(state: ContextState): ContextButton[] {
   const buttons: ContextButton[] = [];
   const open = state.bodies.find((body) => body.kind === 'imported' && state.open.has(body.name));
@@ -40,5 +43,16 @@ export function contextButtons(state: ContextState): ContextButton[] {
     if (state.slicer) buttons.push({ kind: 'slicer', ...state.slicer });
     buttons.push({ kind: 'export' });
   }
-  return buttons.slice(0, 3);
+  if (!state.suggestion) return buttons.slice(0, 3);
+  return [...buttons.slice(0, 2), { kind: 'suggest', text: state.suggestion }];
+}
+
+// The assistant's last line "Next: …" (ANSWER_GUIDANCE), bold or not; longer ones are not a button's words.
+const NEXT = /\n[ \t]*(?:\*\*|__)?Next:(?:\*\*|__)?[ \t]*(.{3,120}?)[ \t]*(?:\*\*|__)?[ \t]*$/;
+
+/** An answer without its `Next:` line, and that line's step; the line is hidden while it streams in too. */
+export function nextOf(text: string): { text: string; next: string | null } {
+  const found = NEXT.exec(`\n${text.trimEnd()}`);
+  if (!found) return { text, next: null };
+  return { text: `\n${text.trimEnd()}`.slice(0, found.index).trim(), next: found[1]?.trim() ?? null };
 }

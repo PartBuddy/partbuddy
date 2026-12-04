@@ -3675,6 +3675,39 @@ test('a body is put against another by picking a face on each in the view', asyn
   }
 });
 
+test("the assistant's next step shows as a button above the input and goes into it", async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-next-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7929',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    const input = page.getByRole('textbox', { name: 'Message to the assistant' });
+    await input.fill('Build a box and suggest a next step');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // The answer without its "Next:" line; the line a button.
+    await expect(page.getByTestId('chat-list')).toContainText('The design has one body.');
+    await expect(page.getByTestId('chat-list')).not.toContainText('Next:');
+    await page.screenshot({ path: test.info().outputPath('next-step.png') });
+    await page.getByTestId('context-suggest').click();
+    await expect(input).toHaveValue('Make the box 5 mm taller');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test("a step's values change afterwards from the timeline", async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
