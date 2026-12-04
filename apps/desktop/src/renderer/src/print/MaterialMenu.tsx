@@ -1,15 +1,13 @@
-import { IconAdjustmentsHorizontal, IconCheck, IconPrinter } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconPrinter } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Separator, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, MenuTrigger, Tooltip, TooltipTrigger } from 'react-aria-components';
 
 import type { MaterialProfile } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { POPOVER_OFFSET, menuClass, menuHeaderClass, menuItemClass, menuSeparatorClass, popoverClass } from '../ui/Overlay';
+import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 import { tooltipClass } from '../ui/Tooltip';
-
-const itemClass = menuItemClass;
 
 /**
  * The part's material in the status bar (M7): what the part is printed with, always in sight, and
@@ -54,16 +52,10 @@ export function MaterialMenu() {
           {t('print.chipHint')}
         </Tooltip>
       </TooltipTrigger>
-      <Popover placement="top start" offset={POPOVER_OFFSET} className={popoverClass}>
-        <Menu
-          aria-label={t('print.menuLabel')}
-          className={menuClass}
-          onAction={(key) => {
-            if (key !== 'edit') return;
-            setSettingsSection('print', 'printers');
-          }}
-        >
+      <MenuPopover placement="top start">
+        <Menu aria-label={t('print.menuLabel')}>
           <MenuSection
+            heading={t('print.partMaterial')}
             selectionMode="single"
             disallowEmptySelection
             selectedKeys={[print.material.id]}
@@ -81,28 +73,23 @@ export function MaterialMenu() {
                 });
             }}
           >
-            <Header className={menuHeaderClass}>{t('print.partMaterial')}</Header>
             {materials.map((material) => (
-              <MenuItem key={material.id} id={material.id} textValue={material.name} className={itemClass} data-testid="material-option">
-                {({ isSelected }) => (
-                  <>
-                    <span className="flex-1">{material.name}</span>
-                    <span className="tabular-nums text-xs text-text-muted">{t('print.overhangShort', { degrees: material.overhang })}</span>
-                    <span className="flex size-icon-sm items-center">{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
-                  </>
-                )}
-              </MenuItem>
+              <MenuItem key={material.id} id={material.id} label={material.name} detail={t('print.overhangShort', { degrees: material.overhang })} testId="material-option" />
             ))}
           </MenuSection>
-          <Separator className={menuSeparatorClass} />
           <MenuSection>
-            <MenuItem id="edit" textValue={t('print.edit')} className={itemClass} data-testid="print-profiles-open">
-              <IconAdjustmentsHorizontal className="size-icon-sm text-text-muted" aria-hidden />
-              <span className="flex-1">{t('print.edit')}</span>
-            </MenuItem>
+            <MenuItem
+              id="edit"
+              icon={<IconAdjustmentsHorizontal className="size-icon-sm" aria-hidden />}
+              label={t('print.edit')}
+              onAction={() => {
+                setSettingsSection('print', 'printers');
+              }}
+              testId="print-profiles-open"
+            />
           </MenuSection>
         </Menu>
-      </Popover>
+      </MenuPopover>
     </MenuTrigger>
   );
 }

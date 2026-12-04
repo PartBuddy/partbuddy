@@ -1,12 +1,12 @@
 import { IconChevronRight } from '@tabler/icons-react';
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Menu, MenuItem, Popover } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import { ChatResizer } from './ChatResizer';
 import { pressable } from '../ui/Button';
 import { fieldBox } from '../ui/Field';
-import { POPOVER_OFFSET, menuClass, menuItemClass, popoverClass } from '../ui/Overlay';
-import { Shortcut } from '../ui/Tooltip';
+import type { CommandId } from '../commands/registry';
+import { ContextMenu, MENU_GROUPS, MenuItem, MenuSection, useContextMenu, useMenuGroupTitle, type MenuGroup } from '../ui/Menu';
 
 /**
  * The structure tree's frame (CAD-style browser): one ARIA tree with a roving tab stop, sections
@@ -313,7 +313,15 @@ export interface TreeAction {
   id: string;
   label: string;
   icon: ReactNode;
-  shortcut?: string;
+  /** The section of the context menu it sits in (UI 2027 concept, section 7). */
+  group: MenuGroup;
+  /** The command of the register whose keys the row shows. */
+  command?: CommandId;
+  /** Or keys that are no command of their own (a double click). */
+  keys?: readonly string[];
+  /** Why it cannot run now. */
+  reason?: string | undefined;
+  danger?: boolean;
   onAction: () => void;
 }
 
@@ -366,7 +374,8 @@ export function TreeItem({
 }) {
   const row = useRow(id);
   const ref = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState(false);
+  const menu = useContextMenu(ref);
+  const title = useMenuGroupTitle();
   const dataAttributes = Object.fromEntries(Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, String(value)]));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -381,7 +390,7 @@ export function TreeItem({
     else if (event.key === 'ArrowRight' && expanded === false) handled(() => onExpand?.(true));
     else if (event.key === 'ArrowLeft' && expanded === true) handled(() => onExpand?.(false));
     else if (event.key === 'ArrowLeft') handled(() => toParent(event.currentTarget)?.focus());
-    else if ((event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) && actions?.length) handled(() => setMenu(true));
+    else if (actions?.length) menu.onKeyDown(event);
   };
   return (
     <>
@@ -401,9 +410,8 @@ export function TreeItem({
         onKeyDown={onKeyDown}
         onContextMenu={(event) => {
           if (!actions?.length) return;
-          event.preventDefault();
           onSelect?.();
-          setMenu(true);
+          menu.onContextMenu(event);
         }}
         className={`relative mr-1 flex h-control-sm cursor-default items-center gap-2 rounded-r-sm pr-1 pl-5 text-sm outline-none select-none focus-visible:focus-ring-inset ${
           selected ? 'bg-surface-selected before:absolute before:top-0 before:bottom-0 before:left-3 before:border-l-2 before:border-accent' : 'hover:bg-surface-hover'
@@ -413,29 +421,27 @@ export function TreeItem({
         {rename ?? children}
       </div>
       {actions?.length ? (
-        <Popover triggerRef={ref} isOpen={menu} onOpenChange={setMenu} placement="bottom start" offset={POPOVER_OFFSET} className={popoverClass}>
-          <Menu
-            aria-label={label ?? id}
-            autoFocus="first"
-            onAction={(key) => {
-              actions.find((action) => action.id === key)?.onAction();
-            }}
-            onClose={() => {
-              setMenu(false);
-              ref.current?.focus();
-            }}
-            className={menuClass}
-            data-testid="tree-menu"
-          >
-            {actions.map((action) => (
-              <MenuItem key={action.id} id={action.id} textValue={action.label} className={menuItemClass}>
-                <span className="inline-flex text-text-muted">{action.icon}</span>
-                <span className="flex-1">{action.label}</span>
-                {action.shortcut ? <Shortcut keys={action.shortcut} className="text-xs" /> : null}
-              </MenuItem>
-            ))}
-          </Menu>
-        </Popover>
+        <ContextMenu menu={menu} triggerRef={ref} label={label ?? id} testId="tree-menu">
+          {MENU_GROUPS.filter((group) => actions.some((action) => action.group === group)).map((group) => (
+            <MenuSection key={group} heading={title(group)}>
+              {actions
+                .filter((action) => action.group === group)
+                .map((action) => (
+                  <MenuItem
+                    key={action.id}
+                    id={action.id}
+                    icon={action.icon}
+                    label={action.label}
+                    command={action.command}
+                    keys={action.keys}
+                    reason={action.reason}
+                    danger={action.danger ?? group === 'danger'}
+                    onAction={action.onAction}
+                  />
+                ))}
+            </MenuSection>
+          ))}
+        </ContextMenu>
       ) : null}
     </>
   );

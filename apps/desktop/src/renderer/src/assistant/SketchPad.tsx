@@ -17,7 +17,7 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, Heading, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Dialog, Heading, MenuTrigger, Modal, ModalOverlay, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { KeptSketch } from '../../../shared/sketch';
 import { useCommand } from '../commands/useCommand';
@@ -26,7 +26,7 @@ import { Button, IconButton, IconToggle } from '../ui/Button';
 import { parseLength } from '../viewer/lengthInput';
 import { fieldBox } from '../ui/Field';
 import { segmentClass, segmentGroupClass } from '../ui/Choice';
-import { POPOVER_OFFSET, menuClass, menuItemTwoLineClass, popoverClass } from '../ui/Overlay';
+import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
 import { modalClass, overlayClass } from '../ui/Dialog';
 import {
   arcCircle,
@@ -782,29 +782,25 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               <IconButton size="md" tone="secondary" label={t('assistant.sketch.kept')} isDisabled={kept?.length === 0} disabledReason={t('assistant.sketch.keptNone')} data-testid="sketch-kept">
                 <IconHistory className="size-icon" aria-hidden />
               </IconButton>
-              <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverClass}>
+              <MenuPopover placement="bottom end">
                 <Menu
                   aria-label={t('assistant.sketch.kept')}
-                  className={menuClass}
                   items={kept ?? []}
                   renderEmptyState={() => <p className="px-2 py-1 text-sm text-text-muted">{t(kept ? 'assistant.sketch.keptNone' : 'assistant.sketch.keptLoading')}</p>}
-                  onAction={(key) => {
-                    void openKept(String(key));
-                  }}
                 >
                   {(entry) => (
                     <MenuItem
                       id={entry.id}
-                      textValue={new Date(entry.savedAt).toLocaleString()}
-                      className={menuItemTwoLineClass}
-                      data-testid="sketch-kept-entry"
-                    >
-                      <span className="text-sm text-text tabular-nums">{new Date(entry.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                      <span className="text-xs text-text-muted">{t('assistant.sketch.keptElements', { count: entry.elements })}</span>
-                    </MenuItem>
+                      label={new Date(entry.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                      description={t('assistant.sketch.keptElements', { count: entry.elements })}
+                      onAction={() => {
+                        void openKept(entry.id);
+                      }}
+                      testId="sketch-kept-entry"
+                    />
                   )}
                 </Menu>
-              </Popover>
+              </MenuPopover>
             </MenuTrigger>
             <IconButton size="md" tone="secondary" onPress={undo} isDisabled={past.length === 0} command="sketch.undo" label={t('assistant.sketch.undo')} disabledReason={t('reasons.nothingToUndo')} data-testid="sketch-undo">
               <IconArrowBackUp className="size-icon" aria-hidden />

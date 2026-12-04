@@ -838,7 +838,7 @@
     "standardPart": "Normteil",
     "bodiesTitle": "Körper",
     "sketchesTitle": "Skizzen",
-    "insertFile": "Datei einfügen",
+    "insertFile": "Datei einfügen …",
     "drawSketch": "Skizze zeichnen",
     "rename": "Umbenennen",
     "renameLabel": "Neuer Name für {name}",
@@ -873,7 +873,7 @@
     "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers"
   },
   "timeline": {
-    "values": "Werte ändern",
+    "values": "Werte ändern …",
     "valuesOf": "Werte von {name}",
     "noValues": "Dieser Schritt hat keine Werte, die sich hier ändern lassen.",
     "handle": "Rückroll-Balken",
@@ -909,7 +909,8 @@
       "Combine": "Kombinieren",
       "Plane": "Ebene",
       "PressPull": "Drücken/Ziehen"
-    }
+    },
+    "atEnd": "Steht schon am Ende"
   },
   "notes": {
     "title": "Notizen ({count})",
@@ -1468,7 +1469,7 @@
     "title": "Projekt",
     "menu": "Projekt {name}",
     "new": "Neues Projekt",
-    "open": "Öffnen …",
+    "open": "Projekt öffnen …",
     "rename": "Umbenennen …",
     "duplicate": "Duplizieren",
     "reveal": "Im Explorer zeigen",
@@ -1574,7 +1575,7 @@
       "placeholder": "Zum Beispiel: Garage, Drucker",
       "hint": "Mehrere Tags mit Komma trennen. Die Startseite filtert danach.",
       "save": "Speichern",
-      "edit": "Tags …",
+      "edit": "Schlagwörter …",
       "filter": "Nach Tag filtern"
     },
     "mine": "Meine Projekte",
@@ -1590,7 +1591,9 @@
     "loadFailedTitle": "Projekte konnten nicht geladen werden",
     "loadFailedBody": "Der Projektordner ist gerade nicht lesbar. Prüf, ob das Laufwerk erreichbar ist, und versuch es noch einmal.",
     "loadFailedRetry": "Erneut versuchen",
-    "loadFailedFolder": "Projektordner ändern …"
+    "loadFailedFolder": "Projektordner ändern …",
+    "duplicated": "Kopie von „{name}“ angelegt",
+    "tileMenu": "Kontextmenü von {name}"
   },
   "versions": {
     "title": "Versionen",
@@ -1899,6 +1902,14 @@
       "close": {
         "label": "Startseite schließen",
         "keywords": "zurück zum Projekt, Start, home, back"
+      },
+      "rename": {
+        "label": "Projekt umbenennen",
+        "keywords": "Kachel, Name, Startseite, rename, tile"
+      },
+      "menu": {
+        "label": "Kontextmenü der Kachel",
+        "keywords": "Kachel, Menü, Rechtsklick, Startseite, context menu, tile"
       }
     },
     "settings": {
@@ -2228,6 +2239,15 @@
     "selectFirst": "Erst eine Fläche wählen",
     "sketchEmpty": "Noch nichts gezeichnet",
     "waitForAction": "Läuft gerade …",
-    "writeFirst": "Erst etwas schreiben"
+    "writeFirst": "Erst etwas schreiben",
+    "noProject": "Kein Projekt offen"
+  },
+  "menu": {
+    "group": {
+      "edit": "Bearbeiten",
+      "view": "Ansicht",
+      "structure": "Struktur",
+      "danger": "Gefährlich"
+    }
   }
 }

@@ -192,16 +192,17 @@ export function StructurePanel() {
           const open = expanded === body.name;
           const item = { kind: 'body', name: body.name } as const;
           const actions: TreeAction[] = [
-            { id: 'rename', label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, shortcut: 'F2', onAction: () => setRenaming(body.name) },
             {
               id: 'visibility',
+              group: 'view',
               label: t(body.visible ? 'structure.hideShort' : 'structure.showShort'),
               icon: body.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
-              shortcut: 'Space',
+              command: 'tree.toggle',
               onAction: () => toggle({ bodies: [body.name], sketches: [], visible: !body.visible }),
             },
             {
               id: 'isolate',
+              group: 'view',
               label: t('structure.isolate'),
               icon: <IconLayersSubtract className="size-icon-sm" aria-hidden />,
               onAction: () => {
@@ -214,13 +215,15 @@ export function StructurePanel() {
               ? [
                   {
                     id: 'showAll',
+                    group: 'view' as const,
                     label: t('structure.showAll'),
                     icon: <IconEye className="size-icon-sm" aria-hidden />,
                     onAction: () => toggle({ bodies: bodies.filter((other) => !other.visible).map((other) => other.name), sketches: [], visible: true }),
                   },
                 ]
               : []),
-            { id: 'focus', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+            { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, keys: ['doubleClick'], onAction: () => focus(item) },
+            { id: 'rename', group: 'structure', label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'tree.rename', onAction: () => setRenaming(body.name) },
           ];
           return (
             <Fragment key={body.name}>
@@ -298,11 +301,13 @@ export function StructurePanel() {
               actions={[
                 {
                   id: 'visibility',
+                  group: 'view',
                   label: t(sketch.visible ? 'structure.hideShort' : 'structure.showShort'),
                   icon: sketch.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
+                  command: 'tree.toggle',
                   onAction: () => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible }),
                 },
-                { id: 'focus', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+                { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, keys: ['doubleClick'], onAction: () => focus(item) },
               ]}
               testId="structure-sketch"
               data={{ visible: sketch.visible }}

@@ -38,6 +38,9 @@
   --cs-size-field-value: 64px;
   --cs-size-index-column: 24px;
   --cs-size-menu: 240px;
+  /* Menus and context menus: never narrower or wider (UI 2027 concept, section 7). */
+  --cs-size-menu-min: 200px;
+  --cs-size-menu-wide: 300px;
   --cs-size-menu-max-height: 70vh;
   --cs-size-text-max: 320px;
   --cs-size-chat-max: 560px;

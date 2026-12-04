@@ -73,19 +73,19 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-042 | Projektname mit Pfeil (Menü-Auslöser) | Knopf | `shell/ProjectMenu.tsx:106-115` | 0 | bedingt (Startseite zu) | Projektaktionen | Name des Projekts; zugänglich `project.menu`: „Projekt {name}“ / „Project {name}“ | Höhe nur durch Text (`px-1`, kein `h-control-sm`), Audit AX-04 maß 22 px | `h-control-sm` | |
 | SH-043 | Menü „Projekt“ (Name) | Text | `shell/ProjectMenu.tsx:118` | 1 | im Menü (Screenreader) | – | `project.title`: „Projekt“ / „Project“ | – | – | |
-| SH-044 | Neues Projekt | Menüeintrag | `shell/ProjectMenu.tsx:133` | 1 | im Menü | neues Teil beginnen | `project.new`: „Neues Projekt“ / „New project“ | Deaktiviert ohne Begründung, solange SolidCraft nicht headless verbunden ist (`:120`) | Grund als zweite Zeile/Tooltip („SolidCraft startet …“) | |
+| SH-044 | Neues Projekt | Menüeintrag | `shell/ProjectMenu.tsx:133` | 1 | im Menü | neues Teil beginnen | `project.new`: „Neues Projekt“ / „New project“ | Deaktiviert ohne Begründung, solange SolidCraft nicht headless verbunden ist (`:120`) | Grund als zweite Zeile/Tooltip („SolidCraft startet …“) | A4 |
 | SH-045 | Kürzel-Anzeige Strg+N im Menü | Kürzel | `shell/ProjectMenu.tsx:45,133` | 1 | im Menü | – | „Strg+N“ / „Ctrl+N“ (über `settings.keys.token.ctrl`) | – | – | |
-| SH-046 | Öffnen … | Menüeintrag | `shell/ProjectMenu.tsx:134` | 1 | im Menü | Projekt öffnen | `project.open`: „Öffnen …“ / „Open …“ | Gleiche Aktion heißt in der Kürzelübersicht „Projekt öffnen“ (`settings.keys.openProject`); deaktiviert ohne Begründung | Einheitlich „Projekt öffnen …“; Grund zeigen | |
+| SH-046 | Öffnen … | Menüeintrag | `shell/ProjectMenu.tsx:134` | 1 | im Menü | Projekt öffnen | `project.open`: „Öffnen …“ / „Open …“ | Gleiche Aktion heißt in der Kürzelübersicht „Projekt öffnen“ (`settings.keys.openProject`); deaktiviert ohne Begründung | Einheitlich „Projekt öffnen …“; Grund zeigen | A4 |
 | SH-047 | Kürzel-Anzeige Strg+O im Menü | Kürzel | `shell/ProjectMenu.tsx:134` | 1 | im Menü | – | „Strg+O“ / „Ctrl+O“ | – | – | |
-| SH-048 | Als neues Projekt importieren … | Menüeintrag | `shell/ProjectMenu.tsx:135` | 1 | im Menü | STEP/STL/… als Projekt | `project.import`: „Als neues Projekt importieren …“ / „Import as new project …“ | Deaktiviert ohne Begründung | Grund zeigen | |
-| SH-049 | Datei einfügen … | Menüeintrag | `shell/ProjectMenu.tsx:136` | 1 | im Menü | Datei ins Design | `project.insert`: „Datei einfügen …“ / „Insert file …“ | Gleiche Aktion im Baum ohne „…“ (`structure.insertFile`) | Ellipse vereinheitlichen | |
+| SH-048 | Als neues Projekt importieren … | Menüeintrag | `shell/ProjectMenu.tsx:135` | 1 | im Menü | STEP/STL/… als Projekt | `project.import`: „Als neues Projekt importieren …“ / „Import as new project …“ | Deaktiviert ohne Begründung | Grund zeigen | A4 |
+| SH-049 | Datei einfügen … | Menüeintrag | `shell/ProjectMenu.tsx:136` | 1 | im Menü | Datei ins Design | `project.insert`: „Datei einfügen …“ / „Insert file …“ | Gleiche Aktion im Baum ohne „…“ (`structure.insertFile`) | Ellipse vereinheitlichen | A4 |
 | SH-050 | Trenner nach Einfügen | Text | `shell/ProjectMenu.tsx:137` | 1 | im Menü | – | – | – | – | |
 | SH-051 | Umbenennen … | Menüeintrag | `shell/ProjectMenu.tsx:138` | 1 | im Menü | – | `project.rename`: „Umbenennen …“ / „Rename …“ | Kein Kürzel (Vorarbeit nennt F2, gilt nur im Baum) | F2 bei Fokus auf dem Projektnamen | |
 | SH-052 | Duplizieren | Menüeintrag | `shell/ProjectMenu.tsx:139` | 1 | im Menü | Kopie anlegen | `project.duplicate`: „Duplizieren“ / „Duplicate“ | Wechselt still ins Duplikat, kein Hinweis (`:128`) | Erfolgshinweis „Kopie „{name}“ ist offen“ | |
-| SH-053 | Im Explorer zeigen | Menüeintrag | `shell/ProjectMenu.tsx:140` | 1 | im Menü | Ordner öffnen | `project.reveal`: „Im Explorer zeigen“ / „Show in Explorer“ | Nie deaktiviert, auch ohne Projekt; `void api.reveal()` ohne `catch` (`:129`) → Fehler verschluckt; auf macOS „Finder“ | Wie die anderen an `project` koppeln, Fehler als Hinweis; Text je Plattform | |
+| SH-053 | Im Explorer zeigen | Menüeintrag | `shell/ProjectMenu.tsx:140` | 1 | im Menü | Ordner öffnen | `project.reveal`: „Im Explorer zeigen“ / „Show in Explorer“ | Nie deaktiviert, auch ohne Projekt; `void api.reveal()` ohne `catch` (`:129`) → Fehler verschluckt; auf macOS „Finder“ | Wie die anderen an `project` koppeln, Fehler als Hinweis; Text je Plattform | A4 |
 | SH-054 | Als Datei exportieren … | Menüeintrag | `shell/ProjectMenu.tsx:141` | 1 | im Menü | Projekt als .partbuddy weitergeben | `project.exportPackage`: „Als Datei exportieren …“ / „Export as a file …“ | Unklar neben „Exportieren“ (3MF/STL/STEP) in der Titelleiste; sagt nicht, welche Datei | „Projektdatei (.partbuddy) speichern …“ | |
 | SH-055 | Trenner vor Papierkorb | Text | `shell/ProjectMenu.tsx:142` | 1 | im Menü | – | – | – | – | |
-| SH-056 | In den Papierkorb … | Menüeintrag | `shell/ProjectMenu.tsx:143` | 1 | im Menü | Projekt löschen | `project.trash`: „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als destruktiv gekennzeichnet (gleiche Farbe wie alle) | Gefahrfarbe für Text/Icon | |
+| SH-056 | In den Papierkorb … | Menüeintrag | `shell/ProjectMenu.tsx:143` | 1 | im Menü | Projekt löschen | `project.trash`: „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als destruktiv gekennzeichnet (gleiche Farbe wie alle) | Gefahrfarbe für Text/Icon | A4 |
 | SH-057 | Kürzel Strg+N | Kürzel | `shell/ProjectMenu.tsx:87-101` | Kürzel | nur Kürzel | neues Projekt | – | Wirkt nur bei Headless-Verbindung, sonst ohne Rückmeldung | Hinweis „SolidCraft startet noch“ statt Stille | |
 | SH-058 | Kürzel Strg+O | Kürzel | `shell/ProjectMenu.tsx:87-101` | Kürzel | nur Kürzel | Projekt öffnen | – | wie SH-057 | wie SH-057 | |
 | SH-059 | Hinweis nach Papierkorb | Toast | `shell/ProjectMenu.tsx:161` | A | bedingt | nach Löschen | `project.trashed`: „„{name}“ liegt im Papierkorb auf der Startseite und lässt sich dort wiederherstellen.“ / „“{name}” is in the bin on the start page and can be restored there.“ | Kein „Rückgängig“ im Hinweis; EN „bin“, Dialog „recycle bin“ | Aktion „Wiederherstellen“; EN einheitlich „recycle bin“ | |
@@ -536,14 +536,14 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-424 | Kontextmenü öffnen (Rechtsklick) | Kürzel | `shell/Tree.tsx:402-407` | 1 | nur Kontextmenü | – | – | Nicht entdeckbar; kein „⋯“-Knopf an der Zeile | „⋯“ bei Hover | |
 | SH-425 | Kontextmenü-Taste / Umschalt+F10 | Kürzel | `shell/Tree.tsx:384` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | aufnehmen | A2 |
 | SH-426 | Menüname | Text | `shell/Tree.tsx:418` | 1 | unsichtbar | – | Zeilenname (oder interne ID `body:…`) | Rückfall auf interne ID | – | |
-| SH-427 | Umbenennen (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:192` | 1 | nur Kontextmenü | – | `structure.rename`: „Umbenennen“ / „Rename“ | – | – | |
+| SH-427 | Umbenennen (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:192` | 1 | nur Kontextmenü | – | `structure.rename`: „Umbenennen“ / „Rename“ | – | – | A4 |
 | SH-428 | Kürzel-Anzeige F2 | Kürzel | `shell/StructurePanel.tsx:192`, `shell/Tree.tsx:434` | 1 | nur Kontextmenü | – | „F2“ | – | – | A2 |
-| SH-429 | Ausblenden / Einblenden (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:193-199` | 1 | nur Kontextmenü | – | `structure.hideShort`: „Ausblenden“ / „Hide“; `structure.showShort`: „Einblenden“ / „Show“ | – | – | |
+| SH-429 | Ausblenden / Einblenden (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:193-199` | 1 | nur Kontextmenü | – | `structure.hideShort`: „Ausblenden“ / „Hide“; `structure.showShort`: „Einblenden“ / „Show“ | – | – | A4 |
 | SH-430 | Kürzel-Anzeige Leertaste | Kürzel | `shell/StructurePanel.tsx:197` | 1 | nur Kontextmenü | – | `settings.keys.token.space`: „Leertaste“ / „Space“ | – | – | A2 |
 | SH-431 | Isolieren | Kontextmenüeintrag | `shell/StructurePanel.tsx:200-209` | 1 | nur Kontextmenü | – | `structure.isolate`: „Isolieren“ / „Isolate“ | Kein „Isolierung aufheben“ (nur „Alle Körper zeigen“), kein Hinweis/Undo | Umschalter „Isolierung aufheben“ | |
 | SH-432 | Alle Körper zeigen | Kontextmenüeintrag | `shell/StructurePanel.tsx:210-220` | 1 | bedingt (einer ausgeblendet) | – | `structure.showAll`: „Alle Körper zeigen“ / „Show all bodies“ | Verb „zeigen“ neben „Einblenden“ | „Alle einblenden“ | |
 | SH-433 | Heranzoomen (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:220` | 1 | nur Kontextmenü | – | `structure.focus`: „Heranzoomen“ / „Zoom to“ ⚠ | EN ohne Objekt; Doppelklick tut dasselbe, steht nicht da | „Zoom to fit“ / „In Ansicht einpassen“, Kürzel-Anzeige „Doppelklick“ | |
-| SH-434 | Ausblenden / Einblenden (Skizze) | Kontextmenüeintrag | `shell/StructurePanel.tsx:296-301` | 1 | nur Kontextmenü | – | wie SH-429 | Ohne Kürzel-Anzeige, obwohl Leertaste wirkt | `shortcut: 'Space'` | |
+| SH-434 | Ausblenden / Einblenden (Skizze) | Kontextmenüeintrag | `shell/StructurePanel.tsx:296-301` | 1 | nur Kontextmenü | – | wie SH-429 | Ohne Kürzel-Anzeige, obwohl Leertaste wirkt | `shortcut: 'Space'` | A4 |
 | SH-435 | Heranzoomen (Skizze) | Kontextmenüeintrag | `shell/StructurePanel.tsx:302` | 1 | nur Kontextmenü | – | wie SH-433 | wie SH-433 | – | |
 | SH-436 | Fehlende Einträge | Kontextmenüeintrag | – | – | – | – | – | Kein Löschen, Kopieren/Duplizieren, Skizze umbenennen, Farbe setzen, Normteil umschalten | Je nach SolidCraft-Befehlen ergänzen | |
 
@@ -638,10 +638,10 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-506 | Menükopf Name · Art | Überschrift | `shell/Timeline.tsx:291-293` | 1 | im Menü | – | Name · `timeline.kind.*` | – | – | |
 | SH-507 | Tooltip Rechenzeit am Kopf | Tooltip | `shell/Timeline.tsx:291` | 1 | bei Hover (nativ) | – | `timeline.rebuild`: „{ms} ms“ / „{ms} ms“ | Ohne Erklärung, wofür | „Neuaufbau {ms} ms“ | |
 | SH-508 | Problemzeile | Fehlerzustand | `shell/Timeline.tsx:294-298` | 1 | bedingt (Fehler/Warnung) | – | Text von SolidCraft (roh) | Kein Weg zur Behebung („Assistent fragen“) | Aktion „Assistent fragen“ | |
-| SH-509 | Werte ändern | Menüeintrag | `shell/Timeline.tsx:301-303` | 1 | im Menü | – | `timeline.values`: „Werte ändern“ / „Change values“ | Öffnet ein Popover, ohne „…“ | „Werte ändern …“ | |
-| SH-510 | Bis hierher zurückrollen | Menüeintrag | `shell/Timeline.tsx:304-306` | 1 | im Menü | – | `timeline.rollTo`: „Bis hierher zurückrollen“ / „Roll back to here“ | – | – | |
-| SH-511 | Ans Ende | Menüeintrag | `shell/Timeline.tsx:307-309` | 1 | im Menü (gesperrt ohne Rückrollung) | – | `timeline.toEnd`: „Ans Ende“ / „To the end“ | Gesperrt ohne Grund | Nur zeigen, wenn zurückgerollt | |
-| SH-512 | Unterdrücken | Menüeintrag | `shell/Timeline.tsx:310-312` | 1 | im Menü | – | `timeline.suppress`: „Unterdrücken“ / „Suppress“ | – | – | |
+| SH-509 | Werte ändern | Menüeintrag | `shell/Timeline.tsx:301-303` | 1 | im Menü | – | `timeline.values`: „Werte ändern“ / „Change values“ | Öffnet ein Popover, ohne „…“ | „Werte ändern …“ | A4 |
+| SH-510 | Bis hierher zurückrollen | Menüeintrag | `shell/Timeline.tsx:304-306` | 1 | im Menü | – | `timeline.rollTo`: „Bis hierher zurückrollen“ / „Roll back to here“ | – | – | A4 |
+| SH-511 | Ans Ende | Menüeintrag | `shell/Timeline.tsx:307-309` | 1 | im Menü (gesperrt ohne Rückrollung) | – | `timeline.toEnd`: „Ans Ende“ / „To the end“ | Gesperrt ohne Grund | Nur zeigen, wenn zurückgerollt | A4 |
+| SH-512 | Unterdrücken | Menüeintrag | `shell/Timeline.tsx:310-312` | 1 | im Menü | – | `timeline.suppress`: „Unterdrücken“ / „Suppress“ | – | – | A4 |
 | SH-513 | Wieder aktivieren | Menüeintrag | `shell/Timeline.tsx:311` | 1 | bedingt (unterdrückt) | – | `timeline.unsuppress`: „Wieder aktivieren“ / „Activate again“ ⚠ | EN ungebräuchlich | „Unsuppress“ | |
 | SH-514 | Alles gesperrt (Assistent arbeitet) | Zustand | `shell/Timeline.tsx:288` | 1 | bedingt | – | – | Alle vier Einträge grau, kein Grund | Kopfzeile „Wartet auf den Assistenten“ | |
 | SH-515 | Fehlende Einträge | Menüeintrag | – | – | – | – | – | Kein Umbenennen, Löschen, Bearbeiten (B-13) | ergänzen, wo SolidCraft es kann | |
@@ -1258,13 +1258,13 @@ Tiefe ab Startseite.
 | HO-042 | Anheften | Schalter | home/HomePage.tsx:305 | 0 | bei Hover / Fokus (sichtbar, wenn angeheftet) | – | `home.favorite` „„{name}“ anheften“ / „Pin “{name}”“ | Stern-Icon, Text „anheften“ (Pin); kein Tooltip | Text „Als Favorit markieren“ oder Pin-Icon; `Tip` | A3 |
 | HO-043 | Nicht mehr anheften | Schalter | home/HomePage.tsx:308 | 0 | bedingt | – | `home.unfavorite` „„{name}“ nicht mehr anheften“ / „Unpin “{name}”“ | wie HO-042 | – | |
 | HO-044 | Aktionen (…) | Icon-Knopf | home/HomePage.tsx:444 | 0 | bei Hover / Fokus | – | `home.actions` „Aktionen für {name}“ / „Actions for {name}“ | Kein Tooltip | `Tip` „Weitere Aktionen“ | A3 |
-| HO-045 | Öffnen | Menüeintrag | home/HomePage.tsx:453 | 1 | im Menü | – | `home.openProject` „Öffnen“ / „Open“ | Gesperrt ohne SolidCraft ohne Grund | – | |
-| HO-046 | Umbenennen … | Menüeintrag | home/HomePage.tsx:454 | 1 | im Menü | – | `project.rename` „Umbenennen …“ / „Rename …“ | Beim offenen Projekt ohne SolidCraft gesperrt ohne Grund | – | |
-| HO-047 | Duplizieren | Menüeintrag | home/HomePage.tsx:455 | 1 | im Menü | – | `project.duplicate` „Duplizieren“ / „Duplicate“ | Keine Erfolgsmeldung, neue Kachel erscheint still | Toast „Kopie angelegt“ | |
-| HO-048 | Im Explorer zeigen | Menüeintrag | home/HomePage.tsx:456 | 1 | im Menü | – | `project.reveal` „Im Explorer zeigen“ / „Show in Explorer“ | – | – | |
-| HO-049 | Tags … | Menüeintrag | home/HomePage.tsx:457 | 1 | im Menü | – | `home.tags.edit` „Tags …“ / „Tags …“ | – | – | |
-| HO-050 | Als Datei exportieren … | Menüeintrag | home/HomePage.tsx:458 | 1 | im Menü | – | `project.exportPackage` „Als Datei exportieren …“ / „Export as a file …“ | – | – | |
-| HO-051 | In den Papierkorb … | Menüeintrag | home/HomePage.tsx:460 | 1 | im Menü | – | `project.trash` „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als Gefahr markiert | Gefahr-Variante für Menüeinträge | |
+| HO-045 | Öffnen | Menüeintrag | home/HomePage.tsx:453 | 1 | im Menü | – | `home.openProject` „Öffnen“ / „Open“ | Gesperrt ohne SolidCraft ohne Grund | – | A4 |
+| HO-046 | Umbenennen … | Menüeintrag | home/HomePage.tsx:454 | 1 | im Menü | – | `project.rename` „Umbenennen …“ / „Rename …“ | Beim offenen Projekt ohne SolidCraft gesperrt ohne Grund | – | A4 |
+| HO-047 | Duplizieren | Menüeintrag | home/HomePage.tsx:455 | 1 | im Menü | – | `project.duplicate` „Duplizieren“ / „Duplicate“ | Keine Erfolgsmeldung, neue Kachel erscheint still | Toast „Kopie angelegt“ | A4 |
+| HO-048 | Im Explorer zeigen | Menüeintrag | home/HomePage.tsx:456 | 1 | im Menü | – | `project.reveal` „Im Explorer zeigen“ / „Show in Explorer“ | – | – | A4 |
+| HO-049 | Tags … | Menüeintrag | home/HomePage.tsx:457 | 1 | im Menü | – | `home.tags.edit` „Tags …“ / „Tags …“ | – | – | A4 |
+| HO-050 | Als Datei exportieren … | Menüeintrag | home/HomePage.tsx:458 | 1 | im Menü | – | `project.exportPackage` „Als Datei exportieren …“ / „Export as a file …“ | – | – | A4 |
+| HO-051 | In den Papierkorb … | Menüeintrag | home/HomePage.tsx:460 | 1 | im Menü | – | `project.trash` „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als Gefahr markiert | Gefahr-Variante für Menüeinträge | A4 |
 | HO-052 | Aktion gescheitert | Toast | home/HomePage.tsx:120 | 1 | bedingt | – | `project.failed` „Das ging nicht: {detail}“ / „That did not work: {detail}“ | `detail` roh (oft englisch) | Aktion nennen: „Duplizieren ging nicht: …“ | |
 
 ## Startseite – Vorlagen
@@ -1360,8 +1360,8 @@ Tiefe „–“: Baustein, nicht selbst eine Fläche.
 | UI-044 | Listenzeile | Auswahl | ui/Navigation.tsx:22 | – | – | – | – | – | – | |
 | UI-045 | Popover | Karte | ui/Overlay.tsx:6 | – | – | – | – | – | – | |
 | UI-046 | Popover-Panel | Karte | ui/Overlay.tsx:11 | – | – | – | – | Chip-Menü `offset={6}` statt `POPOVER_OFFSET` (`AgentChip.tsx:391`) | Konstante | |
-| UI-047 | Menüeintrag | Menüeintrag | ui/Overlay.tsx:25 | – | – | – | – | Keine Gefahr-Variante | `menuItemDangerClass` | |
-| UI-048 | Menüeintrag zweizeilig | Menüeintrag | ui/Overlay.tsx:30 | – | – | – | – | – | – | |
+| UI-047 | Menüeintrag | Menüeintrag | ui/Overlay.tsx:25 | – | – | – | – | Keine Gefahr-Variante | `menuItemDangerClass` | A4 |
+| UI-048 | Menüeintrag zweizeilig | Menüeintrag | ui/Overlay.tsx:30 | – | – | – | – | – | – | A4 |
 | UI-049 | Menükopf | Überschrift | ui/Overlay.tsx:33 | – | – | – | – | – | – | |
 | UI-050 | Menütrenner | Text | ui/Overlay.tsx:35 | – | – | – | – | – | – | |
 | UI-051 | Tooltip-Fläche | Tooltip | ui/Tooltip.tsx:6 | – | – | – | – | Native `title=` statt `Tip`: 15× AssistantPanel, 2× HomePage, 2× SourceCard | Wo Text abgeschnitten ist: `Tip` an fokussierbarem Element | A3 |
@@ -1443,11 +1443,11 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-041 | Darstellung | Icon-Knopf (Menü) | viewer/ViewTools.tsx:68 | 0 | sichtbar | Darstellungsart wählen | „Darstellung“ / “Display” (`viewer.display.title`) | Icon (IconBoxMultiple) zeigt den aktiven Modus nicht | Icon des aktiven Modus im Knopf | |
 | VW-042 | Tooltip Darstellung | Tooltip | viewer/ViewTools.tsx:67 | 0 | bei Hover | – | „Darstellung“ / “Display” (`viewer.display.title`) | Kein Kürzel-Hinweis (Umschalt+1–5 nur im Menü) | „Darstellung (Umschalt+1–5)“ | |
 | VW-043 | Menü Darstellung | Menü | viewer/ViewTools.tsx:73 | 1 | im Menü | – | „Darstellung“ / “Display” (`viewer.display.title`) | – | – | |
-| VW-044 | Schattiert mit Kanten | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Schattiert mit Kanten“ / “Shaded with edges” (`viewer.display.shadedEdges`) + „⇧1“ | – | – | |
-| VW-045 | Schattiert | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Schattiert“ / “Shaded” (`viewer.display.shaded`) + „⇧2“ | – | – | |
-| VW-046 | Verdeckte Kanten | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Verdeckte Kanten“ / “Hidden edges” (`viewer.display.hiddenEdges`) + „⇧3“ | – | – | |
-| VW-047 | Röntgen | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Röntgen“ / “X-ray” (`viewer.display.xray`) + „⇧4“ | – | – | |
-| VW-048 | Drahtgitter | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Drahtgitter“ / “Wireframe” (`viewer.display.wireframe`) + „⇧5“ | – | – | |
+| VW-044 | Schattiert mit Kanten | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Schattiert mit Kanten“ / “Shaded with edges” (`viewer.display.shadedEdges`) + „⇧1“ | – | – | A4 |
+| VW-045 | Schattiert | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Schattiert“ / “Shaded” (`viewer.display.shaded`) + „⇧2“ | – | – | A4 |
+| VW-046 | Verdeckte Kanten | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Verdeckte Kanten“ / “Hidden edges” (`viewer.display.hiddenEdges`) + „⇧3“ | – | – | A4 |
+| VW-047 | Röntgen | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Röntgen“ / “X-ray” (`viewer.display.xray`) + „⇧4“ | – | – | A4 |
+| VW-048 | Drahtgitter | Menüeintrag | viewer/ViewTools.tsx:86 | 1 | im Menü | – | „Drahtgitter“ / “Wireframe” (`viewer.display.wireframe`) + „⇧5“ | – | – | A4 |
 | VW-049 | Umschalt+1 … 5 | Kürzel | viewer/ViewTools.tsx:292 | Kürzel | im Menü genannt | Darstellung | – | „⇧“-Symbol unter Windows unüblich (Windows zeigt „Umschalt“) | Plattformübliche Schreibweise | A2 |
 | VW-050 | Schnitt | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:403 | 0 | sichtbar | ins Teil sehen | „Schnitt“ / “Section” (`viewer.section.title`) | Kein Kürzel | – | |
 | VW-051 | Tooltip Schnitt | Tooltip | viewer/ViewTools.tsx:402 | 0 | bei Hover | – | „Schnitt“ / “Section” (`viewer.section.title`) | – | – | |
@@ -2030,7 +2030,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-004 | Überschrift Material | Überschrift | print/MaterialMenu.tsx:84 | 1 | im Menü | – | „Material dieses Teils“ / “Material of this part” (`print.partMaterial`) | Gleich wie Menüname | – | |
 | DR-005 | Materialeintrag | Menüeintrag | print/MaterialMenu.tsx:86 | 1 | im Menü | – | Materialname + „bis {degrees}°“ / “up to {degrees}°” (`print.overhangShort`) | „bis 45°“ ohne Bezug (Überhang) | „Überhang bis 45°“ als Tooltip | |
 | DR-006 | Häkchen aktives Material | Icon | print/MaterialMenu.tsx:91 | 1 | im Menü | – | – | – | – | |
-| DR-007 | Drucker und Material … | Menüeintrag | print/MaterialMenu.tsx:99 | 1 | im Menü | Profile bearbeiten | „Drucker und Material …“ / “Printer and material …” (`print.edit`) | – | – | |
+| DR-007 | Drucker und Material … | Menüeintrag | print/MaterialMenu.tsx:99 | 1 | im Menü | Profile bearbeiten | „Drucker und Material …“ / “Printer and material …” (`print.edit`) | – | – | A4 |
 | DR-008 | Material nicht gesetzt | Toast | print/MaterialMenu.tsx:77 | 1 | bedingt | – | „Das Material konnte nicht gesetzt werden.“ / “The material could not be set.” (`print.materialFailed`) | Ohne Ursache | – | |
 
 ## Druckprüfung (`print/PrintCheckChip.tsx`)

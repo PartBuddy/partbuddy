@@ -838,7 +838,7 @@
     "standardPart": "standard part",
     "bodiesTitle": "Bodies",
     "sketchesTitle": "Sketches",
-    "insertFile": "Insert file",
+    "insertFile": "Insert file …",
     "drawSketch": "Draw a sketch",
     "rename": "Rename",
     "renameLabel": "New name for {name}",
@@ -873,7 +873,7 @@
     "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height"
   },
   "timeline": {
-    "values": "Change values",
+    "values": "Change values …",
     "valuesOf": "Values of {name}",
     "noValues": "This step has no values to change here.",
     "handle": "Rollback bar",
@@ -909,7 +909,8 @@
       "Combine": "Combine",
       "Plane": "Plane",
       "PressPull": "Press/pull"
-    }
+    },
+    "atEnd": "Already at the end"
   },
   "notes": {
     "title": "Notes ({count})",
@@ -1468,7 +1469,7 @@
     "title": "Project",
     "menu": "Project {name}",
     "new": "New project",
-    "open": "Open …",
+    "open": "Open project …",
     "rename": "Rename …",
     "duplicate": "Duplicate",
     "reveal": "Show in Explorer",
@@ -1590,7 +1591,9 @@
     "loadFailedTitle": "Projects could not be loaded",
     "loadFailedBody": "The projects folder cannot be read right now. Check that the drive is reachable and try again.",
     "loadFailedRetry": "Try again",
-    "loadFailedFolder": "Change folder …"
+    "loadFailedFolder": "Change folder …",
+    "duplicated": "Copy of “{name}” created",
+    "tileMenu": "Context menu of {name}"
   },
   "versions": {
     "title": "Versions",
@@ -1899,6 +1902,14 @@
       "close": {
         "label": "Close the start page",
         "keywords": "back to the project, home, Startseite"
+      },
+      "rename": {
+        "label": "Rename the project",
+        "keywords": "tile, name, start page, umbenennen"
+      },
+      "menu": {
+        "label": "Context menu of the tile",
+        "keywords": "tile, menu, right click, start page, Kontextmenü"
       }
     },
     "settings": {
@@ -2228,6 +2239,15 @@
     "selectFirst": "Select a face first",
     "sketchEmpty": "Nothing drawn yet",
     "waitForAction": "Working …",
-    "writeFirst": "Write something first"
+    "writeFirst": "Write something first",
+    "noProject": "No project is open"
+  },
+  "menu": {
+    "group": {
+      "edit": "Edit",
+      "view": "View",
+      "structure": "Structure",
+      "danger": "Danger zone"
+    }
   }
 }

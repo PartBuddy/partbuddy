@@ -1,7 +1,7 @@
 import { IconAlertTriangle, IconArrowsDownUp, IconArrowsSort, IconChevronDown, IconCopy, IconCube, IconDots, IconFileExport, IconFileImport, IconFilePlus, IconFolderOpen, IconFolderSearch, IconPencil, IconSearch, IconStar, IconStarFilled, IconTags, IconTrash, IconX } from '@tabler/icons-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Heading, Input, ListBox, ListBoxItem, Menu, MenuItem, MenuTrigger, Popover, SearchField, Select, SelectValue, Separator, ToggleButton } from 'react-aria-components';
+import { Button as AriaButton, Heading, Input, ListBox, ListBoxItem, MenuTrigger, Popover, SearchField, Select, SelectValue, ToggleButton } from 'react-aria-components';
 
 import type { ProjectCheck, ProjectEntry, ProjectInfo, TrashEntry } from '../../../shared/contract';
 import { TEMPLATE_IDS, type TemplateId } from '../../../shared/templates';
@@ -25,7 +25,8 @@ import wallHolder from './templates/wallHolder.png';
 import { iconButtonClass, pressable } from '../ui/Button';
 import { inputClass } from '../ui/Field';
 import { chipToggleClass, ListCheck, listItemClass, selectTriggerClass } from '../ui/Choice';
-import { POPOVER_OFFSET, menuClass, menuItemClass, menuSeparatorClass, popoverClass } from '../ui/Overlay';
+import { popoverClass } from '../ui/Overlay';
+import { ContextMenu, Menu, MenuItem, MenuPopover, MenuSection, useContextMenu, useMenuGroupTitle, type ContextMenuHandle } from '../ui/Menu';
 
 /** Pictures of the templates, rendered by SolidCraft (tools/templates/render-previews.mjs). */
 const TEMPLATE_PICTURES: Record<TemplateId, string> = { hingedBox, slideStop, housing, sign, wallHolder };
@@ -64,8 +65,6 @@ function keepSort(sort: ProjectSort): void {
     // Without storage the order is only kept until the window closes.
   }
 }
-
-const itemClass = menuItemClass;
 
 /**
  * The start page (B3, decided 2026-11-05): the projects in the project folder as tiles with
@@ -142,7 +141,11 @@ export function HomePage() {
   const act = (project: ProjectEntry, action: string) => {
     if (action === 'open') openProject(project);
     else if (action === 'rename' || action === 'trash' || action === 'tags') setDialog({ kind: action, project });
-    else if (action === 'duplicate') void api.duplicate(project.folder).then(reload, failed);
+    else if (action === 'duplicate')
+      void api.duplicate(project.folder).then(() => {
+        reload();
+        useStudio.getState().setNotice({ tone: 'success', text: t('home.duplicated', { name: project.name }) });
+      }, failed);
     else if (action === 'reveal') void api.reveal(project.folder).catch(failed);
     else if (action === 'export') exportProject(api.exportPackage(project.folder), t);
   };
@@ -334,36 +337,23 @@ export function HomePage() {
         ) : (
           <ul aria-label={t('home.list', { count: shown.length })} className="grid grid-cols-[repeat(auto-fill,minmax(var(--cs-size-tile),1fr))] gap-4" data-testid="home-projects">
             {shown.map((project) => (
-              <li key={project.folder} className="group/tile relative">
-                <ProjectTile
-                  project={project}
-                  open={current?.folder === project.folder}
-                  disabled={!ready}
-                  when={relativeTime(project.modified, now, i18n.language) ?? t('home.justNow')}
-                  onOpen={() => {
-                    openProject(project);
-                  }}
-                />
-                <Tip label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}>
-                  <ToggleButton
-                    isSelected={project.favorite}
-                    onChange={(next) => favorite(project, next)}
-                    aria-label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}
-                    className={`absolute top-2 left-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted shadow-1 transition-[opacity,background-color,color] hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:opacity-100 selected:text-accent-text ${pressable} ${project.favorite ? '' : 'opacity-0 group-hover/tile:opacity-100'}`}
-                    data-testid="home-tile-favorite"
-                  >
-                    {project.favorite ? <IconStarFilled className="size-icon-sm" aria-hidden /> : <IconStar className="size-icon-sm" aria-hidden />}
-                  </ToggleButton>
-                </Tip>
-                <TileMenu
-                  project={project}
-                  ready={ready}
-                  open={current?.folder === project.folder}
-                  onAction={(action) => {
-                    act(project, action);
-                  }}
-                />
-              </li>
+              <TileItem
+                key={project.folder}
+                project={project}
+                open={current?.folder === project.folder}
+                ready={ready}
+                reason={notReady}
+                when={relativeTime(project.modified, now, i18n.language) ?? t('home.justNow')}
+                onOpen={() => {
+                  openProject(project);
+                }}
+                onFavorite={(next) => {
+                  favorite(project, next);
+                }}
+                onAction={(action) => {
+                  act(project, action);
+                }}
+              />
             ))}
           </ul>
         )}
@@ -478,53 +468,152 @@ function HomeConnection() {
   );
 }
 
+interface TileProps {
+  project: ProjectEntry;
+  /** The project open in the work area. */
+  open: boolean;
+  /** SolidCraft runs without a window: opening and the open project's rename and delete can switch the design. */
+  ready: boolean;
+  /** Why not, while not ready. */
+  reason: string;
+  when: string;
+  onOpen: () => void;
+  onFavorite: (next: boolean) => void;
+  onAction: (action: string) => void;
+}
+
 /**
- * The "…" menu of a tile (P1): every project action without opening the project first. Only
- * opening and the open project's rename and delete switch the design and wait for SolidCraft.
+ * The rows of a tile's menus, the "…" button's and the context menu's alike (UI 2027 concept, section 7): open and
+ * show first, then edit, the recycle bin last and red. Only opening and the open project's rename and delete
+ * switch the design and wait for SolidCraft.
  */
-function TileMenu({ project, ready, open, onAction }: { project: ProjectEntry; ready: boolean; open: boolean; onAction: (action: string) => void }) {
+function TileMenuItems({ open, ready, reason, onAction }: Pick<TileProps, 'open' | 'ready' | 'reason' | 'onAction'>) {
   const { t } = useTranslation();
-  const item = (id: string, icon: ReactNode, label: string) => (
-    <MenuItem id={id} textValue={label} className={itemClass} data-testid={`home-tile-${id}`}>
-      {icon}
-      <span className="flex-1">{label}</span>
-    </MenuItem>
+  const title = useMenuGroupTitle();
+  const locked = (needs: boolean) => (needs && !ready ? reason : undefined);
+  const row = (id: string, icon: ReactNode, label: string, extra: { command?: 'home.rename'; reason?: string | undefined; danger?: boolean } = {}) => (
+    <MenuItem id={id} icon={icon} label={label} {...extra} onAction={() => onAction(id)} testId={`home-tile-${id}`} />
   );
   return (
-    <MenuTrigger>
-      <Tip label={t('home.actions', { name: project.name })}>
-        <AriaButton
-          aria-label={t('home.actions', { name: project.name })}
-          className={`absolute top-2 right-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted opacity-0 shadow-1 transition-[opacity,background-color,color] group-hover/tile:opacity-100 hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed pressed:opacity-100 focus-visible:opacity-100 ${pressable}`}
-          data-testid="home-tile-menu"
-        >
-          <IconDots className="size-icon-sm" aria-hidden />
-        </AriaButton>
-      </Tip>
-      <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverClass}>
-        <Menu aria-label={t('home.actions', { name: project.name })} className={menuClass} disabledKeys={ready ? [] : open ? ['rename', 'trash'] : ['open']} onAction={(key) => onAction(String(key))}>
-          {item('open', <IconFolderOpen className="size-icon-sm text-text-muted" aria-hidden />, t('home.openProject'))}
-          {item('rename', <IconPencil className="size-icon-sm text-text-muted" aria-hidden />, t('project.rename'))}
-          {item('duplicate', <IconCopy className="size-icon-sm text-text-muted" aria-hidden />, t('project.duplicate'))}
-          {item('reveal', <IconFolderSearch className="size-icon-sm text-text-muted" aria-hidden />, t('project.reveal'))}
-          {item('tags', <IconTags className="size-icon-sm text-text-muted" aria-hidden />, t('home.tags.edit'))}
-          {item('export', <IconFileExport className="size-icon-sm text-text-muted" aria-hidden />, t('project.exportPackage'))}
-          <Separator className={menuSeparatorClass} />
-          {item('trash', <IconTrash className="size-icon-sm text-text-muted" aria-hidden />, t('project.trash'))}
-        </Menu>
-      </Popover>
-    </MenuTrigger>
+    <>
+      <MenuSection>
+        {row('open', <IconFolderOpen className="size-icon-sm" aria-hidden />, t('home.openProject'), { reason: locked(!open) })}
+        {row('reveal', <IconFolderSearch className="size-icon-sm" aria-hidden />, t('project.reveal'))}
+      </MenuSection>
+      <MenuSection heading={title('edit')}>
+        {row('rename', <IconPencil className="size-icon-sm" aria-hidden />, t('project.rename'), { command: 'home.rename', reason: locked(open) })}
+        {row('duplicate', <IconCopy className="size-icon-sm" aria-hidden />, t('project.duplicate'))}
+        {row('tags', <IconTags className="size-icon-sm" aria-hidden />, t('home.tags.edit'))}
+        {row('export', <IconFileExport className="size-icon-sm" aria-hidden />, t('project.exportPackage'))}
+      </MenuSection>
+      <MenuSection heading={title('danger')}>{row('trash', <IconTrash className="size-icon-sm" aria-hidden />, t('project.trash'), { reason: locked(open), danger: true })}</MenuSection>
+    </>
   );
 }
 
-function ProjectTile({ project, open, disabled, when, onOpen }: { project: ProjectEntry; open: boolean; disabled: boolean; when: string; onOpen: () => void }) {
+/**
+ * One project of the start page: the tile, its star, its "…" menu (P1) and its context menu (right click anywhere on
+ * it, the menu key or Shift+F10 on the tile; F2 renames).
+ */
+function TileItem({ project, open, ready, reason, when, onOpen, onFavorite, onAction }: TileProps) {
+  const { t } = useTranslation();
+  const tile = useRef<HTMLButtonElement>(null);
+  const menu = useContextMenu(tile);
+  const rename = open && !ready ? undefined : () => onAction('rename');
+  return (
+    <li className="group/tile relative" onContextMenu={menu.onContextMenu}>
+      <ProjectTile
+        project={project}
+        open={open}
+        disabled={!ready}
+        when={when}
+        menu={menu}
+        tileRef={tile}
+        onRename={rename}
+        onOpen={onOpen}
+      />
+      <Tip label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}>
+        <ToggleButton
+          isSelected={project.favorite}
+          onChange={onFavorite}
+          aria-label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}
+          className={`absolute top-2 left-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted shadow-1 transition-[opacity,background-color,color] hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:opacity-100 selected:text-accent-text ${pressable} ${project.favorite ? '' : 'opacity-0 group-hover/tile:opacity-100'}`}
+          data-testid="home-tile-favorite"
+        >
+          {project.favorite ? <IconStarFilled className="size-icon-sm" aria-hidden /> : <IconStar className="size-icon-sm" aria-hidden />}
+        </ToggleButton>
+      </Tip>
+      <MenuTrigger>
+        <Tip label={t('home.actions', { name: project.name })}>
+          <AriaButton
+            aria-label={t('home.actions', { name: project.name })}
+            className={`absolute top-2 right-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted opacity-0 shadow-1 transition-[opacity,background-color,color] group-hover/tile:opacity-100 hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed pressed:opacity-100 focus-visible:opacity-100 ${pressable}`}
+            data-testid="home-tile-menu"
+          >
+            <IconDots className="size-icon-sm" aria-hidden />
+          </AriaButton>
+        </Tip>
+        <MenuPopover placement="bottom end">
+          <Menu aria-label={t('home.actions', { name: project.name })}>
+            <TileMenuItems open={open} ready={ready} reason={reason} onAction={onAction} />
+          </Menu>
+        </MenuPopover>
+      </MenuTrigger>
+      <ContextMenu
+        menu={menu}
+        triggerRef={tile}
+        label={t('home.tileMenu', { name: project.name })}
+        testId="home-tile-context"
+        tools={[
+          { id: 'duplicate', label: t('project.duplicate'), icon: <IconCopy className="size-icon-sm" aria-hidden />, onAction: () => onAction('duplicate'), testId: 'home-tool-duplicate' },
+          { id: 'rename', label: t('project.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'home.rename', reason: open && !ready ? reason : undefined, onAction: () => onAction('rename'), testId: 'home-tool-rename' },
+          { id: 'trash', label: t('project.trash'), icon: <IconTrash className="size-icon-sm" aria-hidden />, reason: open && !ready ? reason : undefined, onAction: () => onAction('trash'), testId: 'home-tool-trash' },
+        ]}
+      >
+        <TileMenuItems open={open} ready={ready} reason={reason} onAction={onAction} />
+      </ContextMenu>
+    </li>
+  );
+}
+
+function ProjectTile({
+  project,
+  open,
+  disabled,
+  when,
+  menu,
+  tileRef,
+  onRename,
+  onOpen,
+}: {
+  project: ProjectEntry;
+  open: boolean;
+  disabled: boolean;
+  when: string;
+  menu: ContextMenuHandle;
+  tileRef: RefObject<HTMLButtonElement | null>;
+  onRename: (() => void) | undefined;
+  onOpen: () => void;
+}) {
   const { t } = useTranslation();
   const light = project.check ? t(`home.check.${project.check}`) : null;
+  // A tile that cannot open now stays focusable (aria-disabled), so the keys still reach its context menu.
+  const locked = disabled && !open;
   return (
     <AriaButton
-      onPress={onOpen}
-      isDisabled={disabled && !open}
-      className={`group flex w-full flex-col overflow-hidden rounded-lg border bg-surface text-left outline-none transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:focus-ring disabled:cursor-default ${open ? 'border-accent' : 'border-border'}`}
+      ref={tileRef}
+      {...(locked ? {} : { onPress: onOpen })}
+      render={(props) => <button {...props} aria-disabled={locked || undefined} />}
+      onKeyDown={(event) => {
+        if (menu.onKeyDown(event)) return;
+        if (event.key === 'F2' && onRename) {
+          event.preventDefault();
+          onRename();
+          return;
+        }
+        event.continuePropagation();
+      }}
+      className={`group flex w-full flex-col overflow-hidden rounded-lg border bg-surface text-left outline-none transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:focus-ring aria-disabled:cursor-default ${open ? 'border-accent' : 'border-border'}`}
       data-testid="home-tile"
       data-name={project.name}
       data-open={open}

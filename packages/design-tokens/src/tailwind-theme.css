@@ -84,6 +84,8 @@
   --spacing-field-value: var(--cs-size-field-value);
   --spacing-index-column: var(--cs-size-index-column);
   --spacing-menu: var(--cs-size-menu);
+  --spacing-menu-min: var(--cs-size-menu-min);
+  --spacing-menu-wide: var(--cs-size-menu-wide);
   --spacing-menu-max: var(--cs-size-menu-max-height);
   --spacing-text-max: var(--cs-size-text-max);
   --spacing-chat-max: var(--cs-size-chat-max);

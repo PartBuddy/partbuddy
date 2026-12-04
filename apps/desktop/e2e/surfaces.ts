@@ -21,6 +21,7 @@ export const SURFACES: Surface[] = [
   { area: 'Start', name: 'Startseite (leer, Vorlagen)', file: 'home/HomePage.tsx', open: 'A / K Logo', states: 'leer, Projekte, Suche, kein Treffer', steps: ['home-empty', 'home-projects', 'home-search', 'home-no-match', 'home-scrolled'] },
   { area: 'Start', name: 'Sortierung (Select)', file: 'home/HomePage.tsx', open: 'K', states: 'offen, gewählt', steps: ['home-sort'], gallery: true },
   { area: 'Start', name: 'Kachel-Menü', file: 'home/HomePage.tsx', open: 'K ⋯ (Hover)', states: 'offen, deaktiviert (offenes Projekt)', steps: ['home-tile-hover', 'home-tile-menu'] },
+  { area: 'Start', name: 'Kachel-Kontextmenü', file: 'ui/Menu.tsx', open: 'R / Menütaste / Shift+F10 auf der Kachel', states: 'offen mit Symbolzeile, gesperrter Eintrag mit Grund', steps: ['home-tile-context', 'home-tile-context-keys', 'timeline-menu-locked'], gallery: true },
   { area: 'Start', name: 'Schlagwörter-Dialog', file: 'home/TagsDialog.tsx', open: 'K Menü', states: 'leer, gefüllt', steps: ['home-tags-dialog'] },
   { area: 'Start', name: 'Papierkorb', file: 'home/TrashSection.tsx', open: 'K', states: 'leer, Einträge, Leeren-Bestätigung', steps: ['home-trash'] },
   { area: 'Start', name: 'Erststart (4 Schritte)', file: 'shell/FirstStart.tsx', open: 'A', states: 'Schritt 1–4, SolidCraft fehlt', steps: ['first-start-1', 'first-start-2', 'first-start-3', 'first-start-4'] },
@@ -72,7 +73,7 @@ export const SURFACES: Surface[] = [
   { area: 'Notizen', name: 'Notiz-Pin und Karte', file: 'notes/NotePins.tsx', open: 'K Pin', states: 'offen, bearbeiten', steps: ['note-pin', 'note-card'], inventory: true },
   { area: 'Notizen', name: 'Notizen im Baum', file: 'notes/NotesSection.tsx', open: 'K', states: 'leer, Einträge, wiederherstellbar', steps: ['notes-section'] },
   // Struktur, Parameter, Zeitleiste
-  { area: 'Struktur', name: 'Baum-Kontextmenü', file: 'shell/Tree.tsx', open: 'R / Shift+F10', states: 'offen', steps: ['tree-context-menu'] },
+  { area: 'Struktur', name: 'Baum-Kontextmenü', file: 'shell/Tree.tsx', open: 'R / Shift+F10', states: 'offen, Gruppen Ansicht und Struktur', steps: ['tree-context-menu', 'tree-context-keys'] },
   { area: 'Struktur', name: 'Umbenennen im Baum', file: 'shell/Tree.tsx', open: 'D / F2', states: 'Feld', steps: ['tree-rename'] },
   { area: 'Struktur', name: 'Zeilenwerkzeuge (Auge, Reparieren, Umwandeln) mit Tooltip', file: 'shell/StructurePanel.tsx', open: 'H', states: 'Tooltip mit Kürzel, arbeitet', steps: [] },
   { area: 'Struktur', name: 'Teil-Details', file: 'shell/PartDetails.tsx', open: 'K', states: 'eingeklappt, offen', steps: ['part-details'] },

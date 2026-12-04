@@ -1,14 +1,11 @@
-import { IconArrowsExchange, IconArrowsSplit2, IconBox, IconBoxMultiple, IconCheck, IconCube, IconFocusCentered, IconHandMove, IconLayoutGrid, IconMaximize, IconPerspective, IconPlayerPause, IconPlayerPlay, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconArrowsExchange, IconArrowsSplit2, IconBox, IconBoxMultiple, IconCube, IconFocusCentered, IconHandMove, IconLayoutGrid, IconMaximize, IconPerspective, IconPlayerPause, IconPlayerPlay, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button as AriaButton,
   Label,
-  Menu,
-  MenuItem,
   MenuTrigger,
   NumberField,
-  Popover,
   Slider,
   ToggleButton,
   ToggleButtonGroup,
@@ -22,10 +19,10 @@ import { JointPanel, playableValues } from './JointPanel';
 import { bodiesBox, faceSection, sectionSpan } from './section';
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
-import { Shortcut, Tip as UiTip, type TipProps } from '../ui/Tooltip';
+import { Tip as UiTip, type TipProps } from '../ui/Tooltip';
 import { UnitInput } from '../ui/Field';
 import { segmentClass, segmentGroupClass, SliderBar } from '../ui/Choice';
-import { POPOVER_OFFSET, menuClass, menuItemClass, popoverClass } from '../ui/Overlay';
+import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
 
 /** View tools: the shared icon button look; a tool that stays on shows the accent's quiet fill. */
 const tool = `${iconButtonClass('md')} text-xs font-semibold ${toggleSelected}`;
@@ -52,7 +49,7 @@ function DisplayModeMenu() {
           <IconBoxMultiple className="size-icon-sm" aria-hidden />
         </AriaButton>
       </Tip>
-      <Popover placement="bottom" offset={POPOVER_OFFSET} className={popoverClass}>
+      <MenuPopover placement="bottom">
         <Menu
           aria-label={t('viewer.display.title')}
           selectionMode="single"
@@ -63,28 +60,12 @@ function DisplayModeMenu() {
             const [key] = [...keys];
             if (DISPLAY_MODES.includes(key as DisplayMode)) setMode(key as DisplayMode);
           }}
-          className={menuClass}
         >
-          {DISPLAY_MODES.map((id, i) => (
-            <MenuItem
-              key={id}
-              id={id}
-              aria-keyshortcuts={`Shift+${String(i + 1)}`}
-              className={menuItemClass}
-            >
-              {({ isSelected }) => (
-                <>
-                  <span className="flex size-icon-sm items-center justify-center">{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
-                  <span className="flex-1">{t(`viewer.display.${id}`)}</span>
-                  <span aria-hidden>
-                    <Shortcut keys={`Shift+${String(i + 1)}`} className="text-xs" />
-                  </span>
-                </>
-              )}
-            </MenuItem>
+          {DISPLAY_MODES.map((id) => (
+            <MenuItem key={id} id={id} label={t(`viewer.display.${id}`)} command={`view.display.${id}`} />
           ))}
         </Menu>
-      </Popover>
+      </MenuPopover>
     </MenuTrigger>
   );
 }
