@@ -289,7 +289,8 @@ describe('the print-in-place hinge (ADR 0027, G3)', () => {
       // Where the line lies, measured on trial with a rod that is taken back.
       'solid.cylinder inspect.clearance inspect.measure sketch.inspect',
       // Audit W7, R11: the walls behind the knuckles' rooms, measured on trial with a rod behind each.
-      'solid.cylinder solid.cylinder solid.cylinder solid.cylinder inspect.clearance sketch.inspect',
+      // The rods behind the rooms: straight and turned 30° either way, for each body.
+      `${'solid.cylinder '.repeat(12)}inspect.clearance sketch.inspect`,
       // The design as it is, to come back to should a later step fail.
       'document.inspect joint.list',
       [...Array.from({ length: 11 }, () => 'solid.cylinder'), 'sketch.create', 'sketch.line', 'solid.extrude', 'solid.cylinder', ...Array.from({ length: 2 }, () => ['sketch.create', 'sketch.line', 'solid.extrude']).flat()].join(' '),
@@ -301,8 +302,12 @@ describe('the print-in-place hinge (ADR 0027, G3)', () => {
       'joint.limits',
     ]);
     // The rods behind the rooms: one just behind the room of 3.4 mm about the line, one just inside where two lines (0.9 mm) end, each the way to its body.
-    expect(batches[3]?.slice(0, 4).map((step) => (step.params.base as number[]).map((value) => Math.round(value * 1000) / 1000))).toEqual([[38.55, 0, 3], [37.75, 0, 3], [45.45, 0, 3], [46.25, 0, 3]]);
-    expect(batches[3]?.[4]?.params).toMatchObject({ min_volume: 0 });
+    const rodAt = (step: { params: Record<string, unknown> } | undefined) => ((step?.params.base as number[] | undefined) ?? []).map((value) => Math.round(value * 1000) / 1000);
+    expect([0, 1, 6, 7].map((i) => rodAt(batches[3]?.[i]))).toEqual([[38.55, 0, 3], [37.75, 0, 3], [45.45, 0, 3], [46.25, 0, 3]]);
+    // And the same turned 30° round the line, up and down: 3.45 mm out, 1.725 mm above the line.
+    expect(rodAt(batches[3]?.[2])).toEqual([39.012, 0, 4.725]);
+    expect(rodAt(batches[3]?.[4])).toEqual([39.012, 0, 1.275]);
+    expect(batches[3]?.[12]?.params).toMatchObject({ min_volume: 0 });
     expect(String(built.content[0]?.text)).toContain(" The knuckles' rooms go 1.4 mm into Base and 1.4 mm into Flap, measured from the face nearest the line, and PartBuddy measured the walls behind them on the way to that face: no room leaves a skin there under 0.9 mm of Base or 0.9 mm of Flap.");
     expect(batches[9]?.[0]?.params).toMatchObject({ type: 'revolute', a: 'Base:1', b: 'Flap:1', at: { occurrence: 'Base:1', point: [42, 15, 3], z: [0, 30, 0] }, name: 'Lid hinge' });
     // Audit 2026-11-12, G1: the hinge prints in place, so both components carry one mark (a label of their own) that the
@@ -564,7 +569,7 @@ describe('the print-in-place hinge (ADR 0027, G3)', () => {
     expect(both.text).toContain(' All 5 knuckles start above the bed and stand on webs at 45° that run from under the barrel down to their own wall, and the pin is flat underneath where it bridges from knuckle to knuckle, so the hinge prints as it stands, without support. ');
     expect(both.text).not.toContain('SolidCraft warns');
     // Each rod lies 0.25 mm inside its wall and 0.2 mm under the web's foot, 6.743 mm below the line: at z = 9.057.
-    const rods = both.sent.filter((step) => String(step.params.body_name).startsWith('PartBuddy probe ') && (step.params.base as number[])[2] !== 16);
+    const rods = both.sent.filter((step) => String(step.params.body_name).startsWith('PartBuddy probe ') && !/°( behind)?$/.test(String(step.params.body_name)) && (step.params.base as number[])[2] !== 16);
     expect(rods.map((step) => (step.params.base as number[]).map((value) => Math.round(value * 1000) / 1000))).toEqual([[39.75, 0, 9.057], [45.25, 0, 9.057]]);
     // The flap's wall ends above that: no web is drawn into the air under it, and the answer names what is left.
     const one = await answer(['Base']);
@@ -631,6 +636,15 @@ describe('the print-in-place hinge (ADR 0027, G3)', () => {
     expect((await call((step) => trial(step, { distance: 2.4, skin: { moving: 0 } }), { wall: 5 })).text).toContain('a skin of 0.8 mm');
     // The wall ends right behind the room, or the room opens through it: no skin to speak of.
     expect((await call((step) => trial(step, { open: ['fixed', 'moving'] }))).error).toBe(false);
+    // The website's hinged box (0.3.17): the rooms graze the inside of a thin wall. Straight on the rods find no wall, turned
+    // 30° the rod behind the room is in it and the outer one stands 0.2 mm past its inner face: a skin of 0.6 mm.
+    const grazed = await call((step) => {
+      if (step.command !== 'inspect.clearance' || !('clearance' in step.params) || (step.params.bodies as string[])[0] === 'PartBuddy probe') return trial(step);
+      const bodies = step.params.bodies as string[];
+      const whole = (Math.PI * 0.1 ** 2 * 30) / 4;
+      return { overlaps: bodies.filter((rod) => rod === 'PartBuddy probe fixed +30° behind' || rod.startsWith('PartBuddy probe moving')).map((rod) => ({ a: rod, b: rod.includes('fixed') ? 'Base' : 'Flap', volume_mm3: whole })), near: [{ a: 'PartBuddy probe fixed +30°', b: 'Base', distance_mm: 0.2 }] };
+    });
+    expect(grazed).toMatchObject({ error: true, built: false, text: expect.stringContaining("Not built: the rooms of the knuckles would leave a skin of 0.6 mm of Base's wall behind them") as string });
     // Audit W9: the line 0.5 mm inside the base's wall. The rod on the line overlaps it; the rod behind its rooms goes the
     // other way from the flap, and finds the base's back 0.3 mm short of it: a skin of 0.6 mm (the print check found 0.603).
     const sent: { command: string; params: Record<string, unknown> }[] = [];
@@ -641,9 +655,9 @@ describe('the print-in-place hinge (ADR 0027, G3)', () => {
     });
     expect(inside.text).toContain("Not built: the rooms of the knuckles would leave a skin of 0.6 mm of Base's wall behind them");
     const rods = sent.filter((step) => step.command === 'inspect.clearance').at(-1);
-    expect(rods?.params.bodies).toEqual(['PartBuddy probe fixed behind', 'PartBuddy probe fixed', 'PartBuddy probe moving behind', 'PartBuddy probe moving']);
+    expect(rods?.params.bodies).toEqual(['fixed', 'moving'].flatMap((key) => ['', ' +30°', ' -30°'].flatMap((turn) => [`PartBuddy probe ${key}${turn} behind`, `PartBuddy probe ${key}${turn}`])));
     // The base's rods go away from the flap, behind the wall the line runs in.
-    expect(sent.filter((step) => String(step.params.body_name).startsWith('PartBuddy probe fixed')).map((step) => Math.round((step.params.base as number[])[0] ?? 0) )).toEqual([39, 38]);
+    expect(sent.filter((step) => String(step.params.body_name).startsWith('PartBuddy probe fixed') && !String(step.params.body_name).includes('°')).map((step) => Math.round((step.params.base as number[])[0] ?? 0) )).toEqual([39, 38]);
     expect((await call((step) => (step.command === 'inspect.clearance' && (step.params.bodies as string[])[0] === 'PartBuddy probe' ? { overlaps: [{ a: 'PartBuddy probe', b: 'Base' }], near: [{ a: 'PartBuddy probe', b: 'Flap', distance_mm: 2.45, from: [42.05, 15, 3], to: [44.5, 15, 3] }] } : trial(step)))).text).toContain("The knuckles' rooms go 3.4 mm and more into Base (the line runs inside it) and 0.9 mm into Flap");
   });
 

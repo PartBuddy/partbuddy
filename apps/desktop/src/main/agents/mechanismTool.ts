@@ -1147,23 +1147,38 @@ export interface Skins {
  * for the whole line). Plastic behind the room that does not reach the least wall along more than a rod's width of the
  * line is a skin; where the outer rod lies wholly outside, the wall's back stands `distance` short of it and the skin is
  * that thin. A wall under or over the line is a floor and needs four layers, one beside it two lines. Throws, with why,
- * when it could not be measured.
- * shortcut: only the way to the nearest face is tried, so a body that wraps round the line (a corner) is not tried at
- * the sides; add rods round the room when hinges in corners turn up.
+ * when it could not be measured. The way is tried straight and turned 30° to either side round the line: a room that
+ * only grazes a wall's inner face leaves no skin straight on, but one beside it (the website's hinged box, 0.3.17: a
+ * 1.6 mm wall, its rooms tangent to the inside, the print check found 0 mm on 7 faces). 60° would take the wedge a
+ * flat plate keeps under a room down to the bed for a skin.
+ * shortcut: a body that wraps round the line (a corner) is tried only within 30° of the way to its nearest face; add
+ * rods further round when hinges in corners turn up.
  */
 export async function skins(upstream: UpstreamTools, spec: HingeSpec, lies: Pick<Lies, 'fixed' | 'moving'>, printer: FitPrinter, callId: string | undefined): Promise<Skins> {
   const axis = spec.to.map((value, i) => value - (spec.from[i] ?? 0));
   const length = Math.hypot(...axis);
   const room = spec.diameter / 2 + spec.gap;
   const rod = 0.1;
-  const rods = (['fixed', 'moving'] as const).map((key) => {
+  const along = axis.map((value) => value / length);
+  const rods = (['fixed', 'moving'] as const).flatMap((key) => {
     const [lie, other] = [lies[key], lies[key === 'fixed' ? 'moving' : 'fixed']];
     const toward = lie?.inside ? other?.toward?.map((value) => -value + 0) : lie?.toward;
     if (!toward) throw new Error(`the way from the line to the wall of ${spec[key]} is not known: ${lie?.inside ? `the line runs inside it, and ${spec[key === 'fixed' ? 'moving' : 'fixed']} gives no way out` : 'its nearest point lies on the line'}`);
-    const floor = Math.abs(toward[2] ?? 0) >= Math.SQRT1_2;
-    const least = leastAlong(toward as Vec3, printer);
-    const at = (offset: number) => spec.from.map((value, i) => value + (toward[i] ?? 0) * offset);
-    return { key, least, floor, inner: `${PROBE} ${key} behind`, outer: `${PROBE} ${key}`, bases: [at(room + rod / 2), at(room + least - rod / 2)] };
+    // The way square to the line, and the one square to both: the way turned round the line lies in their plane.
+    const dot = toward.reduce((sum, value, i) => sum + value * (along[i] ?? 0), 0);
+    const flat = toward.map((value, i) => value - dot * (along[i] ?? 0));
+    const size = Math.hypot(...flat) || 1;
+    const u = flat.map((value) => value / size);
+    const w = [0, 1, 2].map((i) => (along[(i + 1) % 3] ?? 0) * (u[(i + 2) % 3] ?? 0) - (along[(i + 2) % 3] ?? 0) * (u[(i + 1) % 3] ?? 0));
+    return [0, 30, -30].map((degrees) => {
+      const turn = (degrees * Math.PI) / 180;
+      const way = (degrees === 0 ? toward : u.map((value, i) => value * Math.cos(turn) + (w[i] ?? 0) * Math.sin(turn))) as Vec3;
+      const floor = Math.abs(way[2]) >= Math.SQRT1_2;
+      const least = leastAlong(way, printer);
+      const at = (offset: number) => spec.from.map((value, i) => value + (way[i] ?? 0) * offset);
+      const name = degrees === 0 ? `${PROBE} ${key}` : `${PROBE} ${key} ${degrees > 0 ? '+' : ''}${String(degrees)}°`;
+      return { key, straight: degrees === 0, least, floor, inner: `${name} behind`, outer: name, bases: [at(room + rod / 2), at(room + least - rod / 2)] };
+    });
   });
   const commands = [
     ...rods.flatMap((entry) => [entry.inner, entry.outer].map((name, n) => ({ command: 'solid.cylinder', params: { diameter: rod, height: length, base: entry.bases[n], axis, operation: 'new', body_name: name } }))),
@@ -1196,8 +1211,13 @@ export async function skins(upstream: UpstreamTools, spec: HingeSpec, lies: Pick
   for (const entry of rods) {
     const body = spec[entry.key];
     const [behind, deep] = [share(entry.inner, body), share(entry.outer, body)];
-    out.least[entry.key] = entry.least;
-    out.deep[entry.key] = deep;
+    // What the answer says of the wall (its least, how much of the line keeps it) is the straight way's.
+    if (entry.straight) {
+      out.least[entry.key] = entry.least;
+      out.deep[entry.key] = deep;
+    }
+    // The first skin found stands, the straight way's before those turned.
+    if (out[entry.key]) continue;
     const distance = near.find((pair) => both(pair, entry.outer, body))?.distance_mm;
     if (deep < 0.01 && typeof distance === 'number') {
       const mm = Math.round((entry.least - rod - distance) * 100) / 100;
@@ -1205,8 +1225,8 @@ export async function skins(upstream: UpstreamTools, spec: HingeSpec, lies: Pick
       continue;
     }
     // Plastic right behind the room along more of the line than reaches the least wall: a skin there, of unknown thickness.
-    const along = Math.max(0, behind - deep) * length;
-    if (along > ROD) out[entry.key] = { mm: null, least: entry.least, floor: entry.floor, along: Math.round(along * 10) / 10 };
+    const stretch = Math.max(0, behind - deep) * length;
+    if (stretch > ROD) out[entry.key] = { mm: null, least: entry.least, floor: entry.floor, along: Math.round(stretch * 10) / 10 };
   }
   return out;
 }
