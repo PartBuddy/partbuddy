@@ -74,7 +74,7 @@ export function useDimensionMarks(): void {
 }
 
 /** The label of a dimension: `40`, `Ø10`, `R2`, `30°`, and the formula when one drives it. */
-export function useMarkText(): (mark: DimensionMark) => { value: string; formula: string | null; name: string } {
+export function useMarkText(): (mark: DimensionMark) => { value: string; formula: string | null; name: string; label: string } {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   return (mark) => {
@@ -83,7 +83,7 @@ export function useMarkText(): (mark: DimensionMark) => { value: string; formula
     const value = `${prefix}${number.format(shown)}${mark.unit === 'deg' ? '°' : ''}`;
     const key = `dimensions.label.${mark.label.toLowerCase()}`;
     const label = i18n.exists(key) ? t(key) : mark.label;
-    return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${mark.feature.name} · ${label}` };
+    return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${mark.feature.name} · ${label}`, label };
   };
 }
 
@@ -92,7 +92,7 @@ export function useMarkText(): (mark: DimensionMark) => { value: string; formula
  * it. A plain number is changed directly; a dimension that follows one user parameter changes
  * that parameter; a formula is never overwritten and goes to the assistant (ADR 0017).
  */
-export function MarkField({ mark, onGhost, onClose }: { mark: DimensionMark; onGhost: (ghost: Uint8Array | null) => void; onClose: () => void }) {
+export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: DimensionMark; onGhost: (ghost: Uint8Array | null) => void; onClose: () => void; bare?: boolean }) {
   const { t, i18n } = useTranslation();
   const text = useMarkText()(mark);
   const setNotice = useStudio((s) => s.setNotice);
@@ -168,7 +168,7 @@ export function MarkField({ mark, onGhost, onClose }: { mark: DimensionMark; onG
     >
       <TextField value={draft} onChange={setDraft} inputMode="decimal" isDisabled={busy} className="flex flex-col gap-1">
         <Label className={fieldLabelClass}>
-          {text.name} · {mark.unit === 'deg' ? '°' : t('units.mmShort')}
+          {bare ? text.label : text.name} · {mark.unit === 'deg' ? '°' : t('units.mmShort')}
         </Label>
         <Input
           autoFocus
@@ -471,8 +471,11 @@ export function LooseDimensions() {
   );
 }
 
-/** Dimensions as rows of name and value; a press opens the row's field (the loose ones, a step's values). */
-export function MarkList({ marks, onGhost }: { marks: DimensionMark[]; onGhost: (ghost: Uint8Array | null) => void }) {
+/**
+ * Dimensions as rows of name and value; a press opens the row's field (the loose ones, a step's values). `bare`: the
+ * rows of one step, under its name, leave the step's name out.
+ */
+export function MarkList({ marks, onGhost, bare = false }: { marks: DimensionMark[]; onGhost: (ghost: Uint8Array | null) => void; bare?: boolean }) {
   const openMark = useStudio((s) => s.openMark);
   const setOpenMark = useStudio((s) => s.setOpenMark);
   const text = useMarkText();
@@ -491,13 +494,14 @@ export function MarkList({ marks, onGhost }: { marks: DimensionMark[]; onGhost: 
               className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm text-text outline-none transition-colors hover:bg-surface-hover pressed:bg-surface-pressed focus-visible:focus-ring"
               data-testid="loose-mark"
             >
-              <span className="truncate">{shown.name}</span>
+              <span className="truncate">{bare ? shown.label : shown.name}</span>
               <span className="shrink-0 tabular-nums">{shown.formula ? `${shown.formula} = ${shown.value}` : shown.value}</span>
             </AriaButton>
             {open ? (
               <MarkField
                 mark={mark}
                 onGhost={onGhost}
+                bare={bare}
                 onClose={() => {
                   setOpenMark(null);
                 }}
