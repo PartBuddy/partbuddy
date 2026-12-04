@@ -14,8 +14,10 @@
       "hint": "PartBuddy saves the part after every change."
     },
     "crashed": {
-      "text": "PartBuddy ran into an error. Your part is kept, the error is in the log.",
-      "reload": "Reload"
+      "title": "The interface crashed",
+      "text": "Reload it to carry on. Your part is kept; the cause is in the log file.",
+      "reload": "Reload",
+      "openLog": "Show log file"
     }
   },
   "units": {
@@ -1637,7 +1639,8 @@
       "washer": "Washer",
       "dowel_pin": "Dowel pin",
       "bearing": "Ball bearing"
-    }
+    },
+    "fits": "fits Ø {diameter} mm"
   },
   "printFace": {
     "action": "Print on this face",
