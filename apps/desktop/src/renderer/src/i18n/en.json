@@ -691,6 +691,14 @@
   "hud": {
     "cancel": "Cancel",
     "apply": "Apply",
+    "move": {
+      "title": "Move {name}",
+      "hint": "Pull the handle, or type how far and turn about the middle.",
+      "axis": "{axis} (mm)",
+      "turn": "Turn (°)",
+      "turnAxis": "Turn about",
+      "apply": "Move"
+    },
     "group": {
       "change": "Change",
       "add": "Add",

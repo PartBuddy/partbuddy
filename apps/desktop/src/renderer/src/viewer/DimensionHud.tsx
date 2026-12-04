@@ -75,6 +75,10 @@ export function SelectionGhost({ color }: { color: Color }) {
  * between two selections, and a text field that sends any wish about the selection to the
  * assistant. The part stays visible; the ghost of a tried value shows on it.
  */
+/** The dock's frame, also the move fields' (MoveHandle). */
+export const dockClass =
+  'pointer-events-auto absolute right-3 bottom-3 z-40 flex max-h-[calc(100%_-_10rem)] w-dialog-sm max-w-[calc(100%_-_1.5rem)] animate-panel-in flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-surface-raised p-3 shadow-2 @max-[40rem]:left-3 @max-[40rem]:max-h-[45%] @max-[40rem]:w-auto';
+
 export function SelectionDock({ bodies }: { bodies: BodyModel[] }) {
   const selection = useStudio((s) => s.selection);
   const selections = useStudio((s) => s.selections);
@@ -301,7 +305,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       // tools and the view cube stay free (audit N-06). In a narrow view it is a sheet along the bottom
       // that leaves the upper half to the part (B-05). Scrolls inside.
       // z-40: above the labels, pins and drag arrows drawn into the view (drei Html, z 11–32), which would cover its fields.
-      className="pointer-events-auto absolute right-3 bottom-3 z-40 flex max-h-[calc(100%_-_10rem)] w-dialog-sm max-w-[calc(100%_-_1.5rem)] animate-panel-in flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-surface-raised p-3 shadow-2 @max-[40rem]:left-3 @max-[40rem]:max-h-[45%] @max-[40rem]:w-auto"
+      className={dockClass}
       data-testid="selection-hud"
       data-view-overlay
     >
