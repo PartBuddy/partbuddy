@@ -240,7 +240,8 @@
     "working": {
       "claude-code": "Claude arbeitet",
       "chatgpt": "ChatGPT arbeitet",
-      "local": "Das lokale Modell arbeitet"
+      "local": "Das lokale Modell arbeitet",
+      "opencode": "OpenCode arbeitet"
     },
     "needsSolidCraft": "Verbinde zuerst SolidCraft; der Assistent arbeitet am offenen Teil.",
     "composer": "Nachricht an den Assistenten",
@@ -477,7 +478,11 @@
       "keptNone": "Aus diesem Projekt wurde noch keine Skizze geschickt.",
       "keptLoading": "Lese die Skizzen …",
       "keptElements": "{count, plural, one {# Element} other {# Elemente}}",
-      "reopen": "Diese Skizze wieder öffnen"
+      "reopen": "Diese Skizze wieder öffnen",
+      "discardTitle": "Skizze verwerfen?",
+      "discardBody": "Deine Zeichnung ist noch nicht angehängt und geht sonst verloren.",
+      "keepDrawing": "Weiterzeichnen",
+      "discard": "Verwerfen"
     },
     "photo": {
       "button": "Foto oder SVG",
@@ -593,7 +598,8 @@
       "signedOut": "Der Anbieter dieses Modells verlangt eine Anmeldung oder einen gültigen API-Schlüssel. Verbinde ihn in OpenCode und sende die Nachricht dann noch einmal.",
       "limit": "Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle im Chip ein anderes Modell oder verbinde einen eigenen Anbieter.",
       "model": "Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit (GitHub Copilot Free etwa stellt OpenCode keines bereit). Wähle im Chip ein anderes Modell."
-    }
+    },
+    "contextUsed": "Gesprächsgedächtnis: {used, number, percent} belegt"
   },
   "live": {
     "thinking": "Der Assistent plant den nächsten Schritt",
@@ -1562,7 +1568,12 @@
       "body": "Projekte lassen sich erst öffnen, anlegen und importieren, wenn SolidCraft läuft.",
       "settings": "SolidCraft einrichten …"
     },
-    "reverse": "Reihenfolge umkehren"
+    "reverse": "Reihenfolge umkehren",
+    "loading": "Projekte werden geladen …",
+    "loadFailedTitle": "Projekte konnten nicht geladen werden",
+    "loadFailedBody": "Der Projektordner ist gerade nicht lesbar. Prüf, ob das Laufwerk erreichbar ist, und versuch es noch einmal.",
+    "loadFailedRetry": "Erneut versuchen",
+    "loadFailedFolder": "Projektordner ändern …"
   },
   "versions": {
     "title": "Versionen",

@@ -609,11 +609,19 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
     }
   };
 
+  // A drawing not yet attached is asked about before it goes: a click beside the sheet, Escape or "Cancel" lost it (UI 2027, A0).
+  const dirty = sketch !== initial;
+  const [confirmClose, setConfirmClose] = useState(false);
+  const close = () => {
+    if (dirty) setConfirmClose(true);
+    else onClose();
+  };
+
   return (
     <ModalOverlay
       isOpen
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) close();
       }}
       isDismissable
       // Centred and within the window: the paper shrinks with the window's height (audit N-03).
@@ -867,7 +875,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             ) : null}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button onPress={onClose}>{t('assistant.sketch.cancel')}</Button>
+            <Button onPress={close}>{t('assistant.sketch.cancel')}</Button>
             <Button
               variant="primary"
               isDisabled={drawnSheets(sketch).length === 0 || saving || scaleInvalid}
@@ -890,6 +898,31 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
           </div>
         </Dialog>
       </Modal>
+      <ModalOverlay
+        isOpen={confirmClose}
+        onOpenChange={(next) => {
+          if (!next) setConfirmClose(false);
+        }}
+        isDismissable
+        className={overlayClass}
+      >
+        <Modal className={modalClass('sm')}>
+          <Dialog role="alertdialog" className="flex flex-col gap-4 p-5 outline-none" data-testid="sketch-discard">
+            <Heading slot="title" className="text-lg font-semibold text-text">
+              {t('assistant.sketch.discardTitle')}
+            </Heading>
+            <p className="text-sm text-text-muted">{t('assistant.sketch.discardBody')}</p>
+            <div className="flex justify-end gap-2">
+              <Button onPress={() => setConfirmClose(false)} autoFocus>
+                {t('assistant.sketch.keepDrawing')}
+              </Button>
+              <Button variant="danger" onPress={onClose} data-testid="sketch-discard-confirm">
+                {t('assistant.sketch.discard')}
+              </Button>
+            </div>
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
     </ModalOverlay>
   );
 }
