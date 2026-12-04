@@ -3677,9 +3677,15 @@ test('a ball cut out of the box takes its material, and a side face laid on the 
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'combineCut', body: 'Body1', tool: 'Sphere 1', keep: false, points: [[10, 10, 10]] }));
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
     await expect(page.getByTestId('mesh-summary')).not.toContainText('· 6 faces');
-    // Its side at x = 0 onto the bed: the box turns over and still is one body.
+    // One pull of the move handle each: 5 mm along X, then a quarter turn about Z through its middle.
+    for (const move of [{ translate: [5, 0, 0] }, { translate: [0, 0, 0], axis: [0, 0, 1], angle: 90 }]) {
+      const before = await page.getByTestId('viewer').getAttribute('data-revision');
+      await page.evaluate((pull) => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'move', body: 'Body1', points: [[15, 10, 5]], ...pull }), move);
+      await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', before ?? '', { timeout: 30_000 });
+    }
+    // Its side at y = 0 onto the bed (the 20 mm square box keeps its footprint through the moves): it turns over, one body.
     const revision = await page.getByTestId('viewer').getAttribute('data-revision');
-    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'layFlat', body: 'Body1', points: [[0, 15, 5]] }));
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'layFlat', body: 'Body1', points: [[15, 0, 5]] }));
     await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision ?? '', { timeout: 30_000 });
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
     await expect(page.getByTestId('notice')).toHaveCount(0);

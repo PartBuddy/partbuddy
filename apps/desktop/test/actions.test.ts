@@ -51,6 +51,9 @@ describe('actions at the selection (M1b-2)', () => {
     expect(designActionSchema.safeParse({ action: 'patternCircular', body: 'B', points: [[0, 0, 0]], count: 1 }).success).toBe(false);
     // The picked face onto the bed (0.54.1: a bar tilted 30° lay flat, z 0 to 5).
     expect(commandOf({ action: 'layFlat', body: 'B', points: [[12.99, 5, 2.5]] })).toEqual({ command: 'solid.align', params: { bodies: ['B'], from_face: [12.99, 5, 2.5], to_plane: 'XY' } });
+    // One pull of the handle: a move, or a turn about the handle's middle (0.54.1: turned 90° about its middle, then moved).
+    expect(commandOf({ action: 'move', body: 'B', points: [[15, 5, 5.5]], translate: [5, 0, 3] })).toEqual({ command: 'solid.move', params: { bodies: ['B'], translate: [5, 0, 3] } });
+    expect(commandOf({ action: 'move', body: 'B', points: [[15, 5, 5.5]], translate: [0, 0, 0], axis: [0, 0, 1], angle: 90 }).params).toEqual({ bodies: ['B'], translate: [0, 0, 0], axis: [0, 0, 1], angle: '90 deg', origin: [15, 5, 5.5] });
     expect(commandOf({ action: 'combineCut', body: 'B', tool: 'T', keep: true, points: [[0, 0, 0], [1, 1, 1]] })).toEqual({ command: 'solid.combine', params: { target: 'B', tools: ['T'], operation: 'cut', keep_tools: true } });
     expect(commandOf({ action: 'combineIntersect', body: 'B', tool: 'T', keep: false, points: [[0, 0, 0]] }).params).toMatchObject({ operation: 'intersect', keep_tools: false });
     expect(commandOf({ action: 'chamfer', body: 'B', points: [[1, 2, 3]], size: 0.5 })).toEqual({ command: 'solid.chamfer', params: { edges: [[1, 2, 3]], distance: '0.5 mm', body: 'B' } });

@@ -156,6 +156,9 @@ interface StudioState {
   /** Joint values as their sliders are dragged or as they play (ADR 0027, G4): the view moves the joints' bodies there until the mirror shows them there. */
   jointPreview: JointPreview[] | null;
   setJointPreview: (preview: JointPreview[] | null) => void;
+  /** A body pulled by the move handle (plan step 3b): where the view shows it until the mirror shows it moved. */
+  moveDrag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null;
+  setMoveDrag: (drag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null) => void;
   /** The moving-parts panel is open (ADR 0027). It shows the assembled part: the plate, the exploded view and the assembly playback close it, and it closes them. */
   jointsOpen: boolean;
   setJointsOpen: (open: boolean) => void;
@@ -305,6 +308,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   explode: null,
   setExplode: (explode) => {
     set(explode === null ? { explode } : { explode, section: null, viewMode: 'assembled', playback: null, ...JOINTS_CLOSED });
+  },
+  moveDrag: null,
+  setMoveDrag: (moveDrag) => {
+    set({ moveDrag });
   },
   jointPreview: null,
   setJointPreview: (jointPreview) => {
