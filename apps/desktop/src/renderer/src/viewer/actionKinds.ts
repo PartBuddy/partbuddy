@@ -21,11 +21,14 @@ function isRound(bodies: BodyModel[], pick: Pick): boolean {
 }
 
 /** The actions that fit everything selected: edges round or chamfer, faces extrude, drill or shell, a flat face mirrors its body. */
-export function actionsFor(bodies: BodyModel[], picks: Pick[]): ActionKind[] {
+export function actionsFor(bodies: BodyModel[], picks: Pick[], jointed: ReadonlySet<string> = new Set()): ActionKind[] {
+  // Two bodies, one pick on each: the second joined into, cut from or intersected with the first.
+  if (picks.length === 2 && picks[0]?.body !== picks[1]?.body) return ['combineJoin', 'combineCut', 'combineIntersect'];
   if (picks.length === 0 || picks.some((pick) => pick.body !== picks[0]?.body)) return [];
   if (picks.every((pick) => pick.kind === 'edge')) return ['fillet', 'chamfer'];
   if (picks.every((pick) => pick.kind === 'face')) {
-    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'mirror', 'patternLinear'];
+    // Laying a body down moves it: one a joint moves keeps its place, the joint's slider moves it (G1).
+    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'mirror', 'patternLinear', ...(jointed.has(bodies[picks[0]?.body ?? -1]?.name ?? '') ? [] : (['layFlat'] as const))];
     if (picks.length === 1 && isRound(bodies, picks[0] as Pick)) return ['shell', 'patternCircular'];
     return ['shell'];
   }
@@ -153,6 +156,10 @@ export function startSize(kind: ActionKind, printer: FitPrinter, facingBed: bool
       return 3;
     case 'mirror':
     case 'patternCircular':
+    case 'layFlat':
+    case 'combineJoin':
+    case 'combineCut':
+    case 'combineIntersect':
       // Takes no size.
       return 0;
     case 'patternLinear':

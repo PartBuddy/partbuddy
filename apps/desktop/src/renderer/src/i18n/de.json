@@ -724,7 +724,11 @@
       "shell": "Schale",
       "mirror": "Spiegeln",
       "patternLinear": "Reihe",
-      "patternCircular": "Rund"
+      "patternCircular": "Rund",
+      "layFlat": "Aufs Bett legen",
+      "combineJoin": "Vereinen",
+      "combineCut": "Abziehen",
+      "combineIntersect": "Schnittmenge"
     },
     "size": {
       "fillet": "Radius",
@@ -750,7 +754,11 @@
       "shell": "Höhlt den Körper aus; die gewählte Fläche bleibt offen",
       "mirror": "Spiegelt den Körper an der Ebene der gewählten Fläche und vereint beide: eine Hälfte zeichnen, das Ganze bekommen",
       "patternLinear": "Kopiert den Körper in einer Reihe von der gewählten Fläche weg; Kopien, die ihn berühren, werden mit ihm vereint",
-      "patternCircular": "Kopiert den Körper rund um die Achse der gewählten runden Fläche, etwa Speichen um eine Nabe; wo sie sich treffen, werden sie vereint"
+      "patternCircular": "Kopiert den Körper rund um die Achse der gewählten runden Fläche, etwa Speichen um eine Nabe; wo sie sich treffen, werden sie vereint",
+      "layFlat": "Dreht und schiebt den Körper, bis die gewählte Fläche auf dem Bett liegt",
+      "combineJoin": "Vereint {tool} mit {body}",
+      "combineCut": "Zieht {tool} von {body} ab",
+      "combineIntersect": "Behält nur, was {body} und {tool} gemeinsam haben"
     },
     "fold": "Einklappen: nur die Auswahl zeigen",
     "unfold": "Ausklappen",
@@ -782,7 +790,8 @@
       "wallThin": "Unter zwei Linien ({least} mm) druckt die Wand schlecht; {better} mm druckt massiv.",
       "wallLines": "Keine ganze Zahl an Linien von {line} mm; {better} mm druckt sauberer.",
       "floorThin": "Ein flacher Boden oder Deckel bekommt dieselbe Dicke: unter {least} mm ({layers} Schichten) druckt er schlecht; für ihn druckt {better} mm massiv."
-    }
+    },
+    "keepTool": "{tool} behalten"
   },
   "structure": {
     "sectionHeight": "Höhe von {name}",

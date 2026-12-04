@@ -724,7 +724,11 @@
       "shell": "Shell",
       "mirror": "Mirror",
       "patternLinear": "Row",
-      "patternCircular": "Round"
+      "patternCircular": "Round",
+      "layFlat": "Lay on the bed",
+      "combineJoin": "Join",
+      "combineCut": "Cut",
+      "combineIntersect": "Intersect"
     },
     "size": {
       "fillet": "Radius",
@@ -750,7 +754,11 @@
       "shell": "Hollows the body out; the picked face stays open",
       "mirror": "Mirrors the body about the plane of the picked face and joins the two: draw one half, get the whole",
       "patternLinear": "Copies the body in a row away from the picked face; copies that touch it are joined to it",
-      "patternCircular": "Copies the body round the axis of the picked round face, such as spokes round a hub; where they meet they are joined"
+      "patternCircular": "Copies the body round the axis of the picked round face, such as spokes round a hub; where they meet they are joined",
+      "layFlat": "Turns and moves the body so the picked face lies on the bed",
+      "combineJoin": "Joins {tool} into {body}",
+      "combineCut": "Cuts {tool} out of {body}",
+      "combineIntersect": "Keeps only what {body} and {tool} share"
     },
     "fold": "Fold: show only the selection",
     "unfold": "Unfold",
@@ -782,7 +790,8 @@
       "wallThin": "Under two lines ({least} mm) the wall prints poorly; {better} mm prints solid.",
       "wallLines": "Not a whole number of {line} mm lines; {better} mm prints cleaner.",
       "floorThin": "A flat floor or lid keeps this thickness too: under {least} mm ({layers} layers) it prints poorly; for it {better} mm prints solid."
-    }
+    },
+    "keepTool": "Keep {tool}"
   },
   "structure": {
     "sectionHeight": "Height of {name}",
