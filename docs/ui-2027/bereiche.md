@@ -26,8 +26,8 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Zweck: ersetzt die weiße Seite nach einem nicht abgefangenen React-Fehler durch Text und „Neu laden“.
 - Erreichbar über: automatisch nach einem Absturz.
 - Zustände: nur Fehler (`main.tsx:27-39`). Kein Weg zur Logdatei, keine Fehlerkennung zum Melden.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts (Absturz nicht auslösbar)
-- Auffälligkeiten: Knopf ohne `pressable`/Fokusring und ohne Autofokus (`main.tsx:33`); der Text verweist aufs Protokoll, nennt aber nicht, wo es liegt.
+- Foto: [hell](fotos/vorher/crash-light.webp) · [dunkel](fotos/vorher/crash-dark.webp) (Absturz per erzwungenem Renderfehler)
+- Auffälligkeiten: Die Anzeige bleibt leer: `onUncaughtError` füllt `#root`, React leert den Container danach beim Abbau (Audit A0b, 04.12.2026). Knopf ohne `pressable`/Fokusring und ohne Autofokus (`main.tsx:33`); der Text verweist aufs Protokoll, nennt aber nicht, wo es liegt.
 
 ### Titelleiste (`shell/TitleBar.tsx`, `shell/BrandMark.tsx`, `shell/SettingsMenu.tsx`)
 - Zweck: Logo als Umschalter Startseite/Projekt, Projektname mit Projektmenü, Speicherstand, Design-Aktionen, Verbindungsstatus zu SolidCraft, Einstellungen; zugleich Zugfläche des Fensters.
@@ -201,14 +201,14 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Zweck: Rückmeldung der letzten Aktion (Erfolg, Info, Fehler) mit optionaler Aktion und Schließen.
 - Erreichbar über: automatisch über der Zeitleiste.
 - Zustände: Erfolg (4 s, mit Aktion 8 s), Info und Fehler bleiben (`:51-59`); Update verfügbar (`:21-40`); SolidCraft neu gestartet (`:44-50`). Fehlt: Warteschlange (ein neuer Hinweis ersetzt den alten still), Pause beim Hovern/Fokus, „Rückgängig“ bei Papierkorb/Isolieren.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/notice-toast-light.webp) · [dunkel](fotos/vorher/notice-toast-dark.webp)
 - Auffälligkeiten: Fehlertexte enthalten rohe, oft englische Meldungen des Hauptprozesses (`{detail}`, gekürzt auf 200 Zeichen). Zwei Formeln für dasselbe: „Das ging nicht:“ (`project.failed`) und „Das hat nicht geklappt:“ (`actions.failed`). Einige Erfolgstexte sind 40–50 Wörter lang (`structure.convertReduced`, `project.importedMesh`).
 
 ### Größenregler (`shell/ChatResizer.tsx`)
 - Zweck: Breite von Chat und Struktur, Höhe der Baumabschnitte ziehen oder per Tastatur ändern.
 - Erreichbar über: Kante zwischen den Paneelen bzw. Unterkante eines offenen Abschnitts (Tiefe 0, unsichtbar bis Hover/Fokus).
 - Zustände: Ruhe (unsichtbar), Hover/Fokus (Linie), Ziehen (`:125`, `:161-163`). Fehlt: sichtbare Ruhe-Markierung.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts (nur im Arbeitsbild `work` als Trennlinie sichtbar)
+- Foto: Hover: [hell](fotos/vorher/chat-resizer-hover-light.webp) · [dunkel](fotos/vorher/chat-resizer-hover-dark.webp), Fokus: [hell](fotos/vorher/chat-resizer-focus-light.webp) · [dunkel](fotos/vorher/chat-resizer-focus-dark.webp)
 - Auffälligkeiten: X-06 offen: Griff in Ruhe `bg-transparent`, Trefferfläche 8 px. Hinweis nur als natives `title`. Der Struktur-Trenner nutzt den Chat-Hinweis aus `assistant.resizeHint` (Schlüssel im falschen Namensraum). Abschnitts-Trenner meldet `aria-valuenow` 0, solange der Abschnitt „so hoch wie seine Zeilen“ ist.
 
 ### Tastenkürzel (`shell/shortcuts.ts` und die Handler)
@@ -288,7 +288,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Zweck: Ruhige Zeilen im Verlauf: vom Nutzer gestoppt, frühere Sitzung, Fehlermeldung des Hauptprozesses.
 - Erreichbar über: Tiefe 0, bedingt.
 - Zustände: nur Anzeige.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts (Abbruch, Sitzungstrenner, Fehlerzeile nicht aufgenommen)
+- Foto: Abbruch: [hell](fotos/vorher/chat-stopped-light.webp) · [dunkel](fotos/vorher/chat-stopped-dark.webp), Sitzungstrenner: [hell](fotos/vorher/chat-earlier-session-light.webp) · [dunkel](fotos/vorher/chat-earlier-session-dark.webp), Fehlerzeile: [hell](fotos/vorher/chat-error-line-light.webp) · [dunkel](fotos/vorher/chat-error-line-dark.webp)
 - Auffälligkeiten: Fehlerzeile zeigt `item.message` ungefiltert (Sprache des Hauptprozesses), ohne Kopieren/Log.
 
 ### Arbeitsprotokoll: Arbeitsgruppe, Abfragen, Schritt, Werkzeugaufruf (`assistant/WorkGroup.tsx:48`, `:11`, `assistant/StepCard.tsx:30`, `assistant/ToolCall.tsx:13`, `assistant/Fold.tsx:21`)
@@ -309,21 +309,21 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Zweck: Zeigt, dass/wie der Assistent das Ergebnis vor „fertig“ geprüft hat, mit drei Ansichten.
 - Erreichbar über: Tiefe 0 (Zeile), 1 (Bilder), 2 (Bild groß).
 - Zustände: geprüft mit Bildern (`:44`), ohne Bilder (`:37`), Bilder fehlgeschlagen (`:33`), zurückgeschickt (`:18`), übersprungen.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/review-line-light.webp) · [dunkel](fotos/vorher/review-line-dark.webp)
 - Auffälligkeiten: –
 
 ### Quellenkarte (`assistant/SourceCard.tsx:22`)
 - Zweck: Websuche mit Treffern oder gelesene Seite der Recherche.
 - Erreichbar über: Tiefe 0, bedingt (Recherche aktiv).
 - Zustände: Suche mit/ohne Treffer (`:31`), Seite (`:47`), Seite ohne URL (unsichtbar, `:46`).
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/source-card-light.webp) · [dunkel](fotos/vorher/source-card-dark.webp)
 - Auffälligkeiten: Englisch „Read“ ist als Imperativ lesbar. Suchtreffer-Links ohne Extern-Symbol, Seitenlink mit (`:53`) – uneinheitlich.
 
 ### Wartende Nachricht (`assistant/AssistantPanel.tsx:831`)
 - Zweck: Nachricht, die während eines Laufs geschrieben wurde, wartet; „Jetzt senden“ stoppt den Lauf.
 - Erreichbar über: Tiefe 0, nach Senden während der Assistent arbeitet.
 - Zustände: wartet (`:835`), stoppt (`:835`, „Jetzt senden“ deaktiviert `:852`).
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/chat-queued-light.webp) · [dunkel](fotos/vorher/chat-queued-dark.webp)
 - Auffälligkeiten: Anhänge der wartenden Nachricht sind in der Karte nicht sichtbar, nur der Text (`:837`).
 
 ### Eingabe (Composer) (`assistant/AssistantPanel.tsx:886`)
@@ -344,7 +344,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Zweck: Warnt vor zu feinen Stellen für die Düse und bietet die passende Breite an.
 - Erreichbar über: Tiefe 0 im Composer, wenn eine SVG angehängt ist.
 - Zustände: Prüfung verzögert 300 ms (`:15`), grobes Raster (`:41`), zu fein (`:48`), alles fein (nichts).
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/drawing-detail-light.webp) · [dunkel](fotos/vorher/drawing-detail-dark.webp)
 - Auffälligkeiten: Text `drawingDetail.fine` ist ein sehr langer Satz in 12 px im Composer.
 
 ### Assistenten-Chip und -Menü (`assistant/AgentChip.tsx:356`, `AssistantChoice :238`)
@@ -372,7 +372,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Zweck: Bild/SVG auf den Chat ziehen.
 - Erreichbar über: Ziehen eines Bildes über das Panel (nur wenn bereit).
 - Zustände: aktiv. Fehlend: Hinweis, warum ein Bild bei „nicht bereit“ nicht angenommen wird (fällt dann an den Fenster-Import, `:752`).
-- Foto: keins – Aufnahme fehlt in audit.spec.ts (`file-drop` zeigt nur die Fenster-Ablage)
+- Foto: [hell](fotos/vorher/chat-drop-light.webp) · [dunkel](fotos/vorher/chat-drop-dark.webp)
 - Auffälligkeiten: –
 
 ---
@@ -390,7 +390,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Zweck: Erklärt die gesperrte Startseite und bietet „SolidCraft starten“ und Einrichten.
 - Erreichbar über: Startseite, Tiefe 0, bedingt.
 - Zustände: startet (`Busy`, `:393`), nicht verbunden/fehlt (`:400`), nicht installiert (ohne Start-Knopf, `:407`). Fehlend: eigener Text für „nicht installiert“ (Titel bleibt „SolidCraft läuft nicht“).
-- Foto: keins – Aufnahme fehlt im Regelbetrieb (nur Offline-Lauf); nur lokal: .lokal/audit/offline/home-no-solidcraft
+- Foto: [hell](fotos/vorher/home-no-solidcraft-light.webp) · [dunkel](fotos/vorher/home-no-solidcraft-dark.webp) (Regelbetrieb: SolidCraft beendet, Zustand „startet“)
 - Auffälligkeiten: –
 
 ### Projektliste und ihre Zustände (`home/HomePage.tsx:245-325`)
@@ -444,7 +444,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Varianten: `Button` primary/secondary/quiet/danger × sm (24 px)/md (28 px) (`:24-34`); `buttonClass` für RAC-Trigger (`:37`); `linkClass` (`:76`); `IconButton` quiet/secondary × sm/md mit Pflicht-Tooltip und Kürzel (`:103`); `IconToggle` (`:140`); `ToggleButton` (Text, `:121`).
 - Zustände: hover, pressed, focus-visible, disabled (`opacity-disabled` 0,45), pending (Spinner, `:42`), selected (Toggles, `:112`).
 - Umgangen: `AriaButton` mit eigenen Klassen in `assistant/AssistantPanel.tsx` (9×), `assistant/AgentChip.tsx` (8×), `home/HomePage.tsx` (5×, Kacheln, Stern, „…“, Sortier-Trigger), `assistant/ContextButtons.tsx`, `Fold.tsx`, `StepCard.tsx`, `ReviewLine.tsx`; RAC-`ToggleButton` direkt in 10 Dateien, `ui/ToggleButton` wird außerhalb der Galerie nirgends genutzt. `isPending` (Busy) nutzt kein einziger Aufrufer außerhalb `ui/`.
-- Foto: keins – Baustein ohne eigene Aufnahme in audit.spec.ts (nur im Einsatz sichtbar, Galerie nicht aufgenommen)
+- Foto: Galerie: [hell](fotos/vorher/gallery-full-light.webp) · [dunkel](fotos/vorher/gallery-full-dark.webp)
 - Auffälligkeiten: Tooltips an deaktivierten Knöpfen erscheinen vermutlich nicht (deaktivierter Knopf bekommt keinen Hover/Fokus), daher kann `tooltip=` keinen Sperrgrund liefern (z. B. `SketchPad.tsx:756`) – im Foto prüfen.
 
 ### Choice (`ui/Choice.tsx`)
@@ -452,7 +452,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Varianten: `choiceRowClass` (`:24`), `choiceInlineClass` (`:30`), `RadioMark`, `CheckMark` (mit unbestimmt), `SwitchMark`, `chipToggleClass`, `segmentGroupClass`/`segmentClass(sm|md)` (mit Kontrastmodus), `selectTriggerClass`, `listItemClass`+`ListCheck`, `SelectField`, `SliderBar` (16-px-Daumen, 24-px-Griff).
 - Zustände: hover, pressed, selected, focus-visible, disabled, invalid (Marken), open (Select), dragging (Regler).
 - Umgangen: `home/HomePage.tsx:187` baut ein Select selbst (wegen Icon im Trigger); `assistant/SketchPad.tsx:651` Segmente mit eigenem Zähler.
-- Foto: keins – Baustein ohne eigene Aufnahme in audit.spec.ts (nur im Einsatz sichtbar, Galerie nicht aufgenommen)
+- Foto: Galerie: [hell](fotos/vorher/gallery-full-light.webp) · [dunkel](fotos/vorher/gallery-full-dark.webp)
 - Auffälligkeiten: `listItemClass` zeigt Tastaturfokus nur als Fläche, ohne Ring (gewollt wie macOS-Menüs, aber anders als `choiceRowClass`).
 
 ### Dialog (`ui/Dialog.tsx`)
@@ -468,7 +468,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Varianten: `EmptyState` (`:7`), `Busy` (`:18`), `dotTone`, `badgeClass(tone, strong)` (`:49`), `StatusDot` (`:55`); Töne neutral/accent/success/warning/danger/info.
 - Zustände: –
 - Umgangen: `EmptyState` nutzt nur `viewer/ConnectionNotice.tsx`; Startseite (`home/HomePage.tsx:267`), Chat-Start (`AssistantPanel.tsx:795`) bauen ihn nach. Chat hat eigenes `Working` (`AssistantPanel.tsx:87`) statt `Busy`.
-- Foto: keins – Baustein ohne eigene Aufnahme in audit.spec.ts
+- Foto: Galerie: [hell](fotos/vorher/gallery-full-light.webp) · [dunkel](fotos/vorher/gallery-full-dark.webp)
 - Auffälligkeiten: `StatusDot` fest `text-sm` (`:57`), passt nicht in 12-px-Zeilen.
 
 ### Field (`ui/Field.tsx`)
@@ -508,7 +508,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Varianten: 20 Glyphen (`zooIcons.ts:7-25`).
 - Zustände: dekorativ oder mit `aria-label` als Bild.
 - Umgangen: im Umfang (Assistent/Start) keine CAD-Icons; Skizzenwerkzeuge nutzen Tabler.
-- Foto: keins – Baustein ohne eigene Aufnahme in audit.spec.ts (Galerie nicht aufgenommen)
+- Foto: keins – nicht in der Galerie und im Umfang nicht im Einsatz
 - Auffälligkeiten: –
 
 ### tokens.ts (`ui/tokens.ts:5`)
@@ -521,7 +521,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Zweck: Entwicklerseite `?gallery` mit allen Bausteinen in allen Zuständen für Screenshots.
 - Erreichbar über: nur Start mit `?gallery`.
 - Zustände: Default, Hover, Focus, Pressed, Selected, Disabled, Busy, Read-only, Invalid (`:72`).
-- Foto: keins – Aufnahme der Galerie fehlt in audit.spec.ts
+- Foto: Fenster: [hell](fotos/vorher/gallery-light.webp) · [dunkel](fotos/vorher/gallery-dark.webp), ganze Seite: [hell](fotos/vorher/gallery-full-light.webp) · [dunkel](fotos/vorher/gallery-full-dark.webp)
 - Auffälligkeiten: Texte fest deutsch (gewollt, nicht für Nutzer). Fehlen: Chip/Composer-Karte, Kontextknöpfe, Kachel – die häufigsten Eigenbauten.
 
 ## Teil 3: 3D-Bereich (Bedienelemente), Druck, Notizen
@@ -566,7 +566,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zweck: Gelenke per Regler stellen, abspielen, Tempo/Ablauf/Reihenfolge, Video, Stellung übernehmen oder zurücksetzen.
 - Erreichbar über: 1 (Werkzeug „Bewegliche Teile“, nur mit Gelenken) oder „Bewegung abspielen“.
 - Zustände: SolidCraft fährt (`busy`, Regler deaktiviert, JointPanel.tsx:286); nur in der Ansicht bewegt (JointPanel.tsx:258, 469); Anschlag (JointPanel.tsx:451); Video recording/saving/saved/cancelled/failed (JointPanel.tsx:470); Fehler (JointPanel.tsx:476). Fehlend: sichtbarer Fortschritt beim Fahren; Stopp einer laufenden Aufnahme; Titel/Schließen.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/joint-panel-light.webp) · [dunkel](fotos/vorher/joint-panel-dark.webp)
 - Auffälligkeiten: Gruppen „Tempo“, „Ablauf“, „Reihenfolge“ ohne sichtbare Beschriftung. Aufnahme nur an roter Icon-Farbe erkennbar. Fehlertext enthält die rohe SolidCraft-Meldung. de „Ablauf“ ≠ en “Repeat”.
 
 ### Ansichtswürfel (`viewer/ViewCube.tsx`)
@@ -636,7 +636,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zweck: Schraube, Mutter, Scheibe, Stift oder Lager aus der SolidCraft-Bibliothek in eine gewählte Bohrung setzen.
 - Erreichbar über: Chip 1, Formular 2.
 - Zustände: nur bei Zylinderfläche (PartPanel.tsx:68); Formular erst mit geladener Bibliothek (PartPanel.tsx:96). Fehlend: Laden und Fehler der Bibliothek (Fehler verschluckt, PartPanel.tsx:51), Abbrechen.
-- Foto: keins – Schritt `part-panel` scheitert: Timeout (Aktion `action-part` nicht gefunden)
+- Foto: keins – nicht erreichbar: `DimensionHud.tsx` zeigt `PartPanel` nur auf ebener Fläche (`flatFace`, seit #589), `PartPanel` erscheint nur auf einer Zylinderfläche (`holeDiameter`); der Schritt `part-panel` meldet das
 - Auffälligkeiten: Klick auf „Normteil“ kann sichtbar nichts tun. Kein Tooltip. Zahlformat nach Systemsprache.
 
 ### Druckfläche (`viewer/PrintFaceButton.tsx`)
@@ -650,7 +650,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zweck: Ganzen Körper per Griff im 3D oder per Feldern verschieben und drehen.
 - Erreichbar über: 1 (Körper im Strukturbaum wählen).
 - Zustände: nur zusammengebaut, ohne Gelenk, nicht in Explosion/Platte (MoveHandle.tsx:42); `pending` (MoveHandle.tsx:140); Auswahl im 3D verdrängt die Karte (MoveHandle.tsx:129). Fehlend: Schließen/Abbrechen, Pending-Anzeige.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/move-fields-light.webp) · [dunkel](fotos/vorher/move-fields-dark.webp)
 - Auffälligkeiten: Nicht per Klick im 3D erreichbar. „Drehen um“ ohne sichtbares Label und deaktiviert bis Winkel ≠ 0. Alt für feines Ziehen unerwähnt. drei-Beschriftungen am Griff am laufenden System prüfen.
 
 ### Bemaßungen im Modell (`viewer/Dimensions.tsx`, `viewer/DimensionLines.tsx`)
@@ -685,14 +685,14 @@ Raster) ist nicht Teil dieser Datei.
 - Zweck: Jeder Verbindungs- und Modellzustand mit nächster Aktion.
 - Erreichbar über: 0.
 - Zustände: searching, connecting, notInstalled, notRunning, starting, lost, failed, mirror failed, Modell unlesbar, leer, Assistent baut, lädt (ConnectionNotice.tsx:53–114). Fehlend: Hinweis über sichtbarem Modell bei searching/connecting; Aktion bei Spiegel-/Lesefehler; Download-Weg bei „nicht installiert“.
-- Foto: keins – Aufnahme fehlt im Regelbetrieb (nur Offline-Lauf); nur lokal: .lokal/audit/offline/connection-tooltip
+- Foto: Verbindung verloren: [hell](fotos/vorher/connection-lost-light.webp) · [dunkel](fotos/vorher/connection-lost-dark.webp), Tooltip: [hell](fotos/vorher/connection-tooltip-light.webp) · [dunkel](fotos/vorher/connection-tooltip-dark.webp)
 - Auffälligkeiten: „Erneut suchen“ auch bei verlorener Verbindung. `connection.connectingTitle` ungenutzt.
 
 ### Leistungsanzeige (`viewer/ViewportStats.tsx`)
 - Zweck: Bilder/s, Bildzeit, Zeichenaufrufe, Dreiecke.
 - Erreichbar über: Einstellungen (außerhalb dieses Umfangs), danach 0.
 - Zustände: an/aus. Fehlend: –
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/viewport-stats-light.webp) · [dunkel](fotos/vorher/viewport-stats-dark.webp)
 - Auffälligkeiten: Liegt unter dem Auswahl-Dock (gleiche Ecke, niedrigere Ebene).
 
 ### Schrittvorschauen (`viewer/StepPreviews.tsx`)
@@ -722,7 +722,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zweck: Rückfrage vor dem Export bei roter oder unfertiger Prüfung.
 - Erreichbar über: 2 (Export → Format, nur bei Befund/Messung).
 - Zustände: blockierende Befunde (ExportConfirm.tsx:50), misst noch (ExportConfirm.tsx:61), unvollständig (ExportConfirm.tsx:62), inzwischen fertig (ExportConfirm.tsx:68). Fehlend: Spinner während der Messung.
-- Foto: keins – Aufnahme fehlt in audit.spec.ts
+- Foto: [hell](fotos/vorher/export-confirm-light.webp) · [dunkel](fotos/vorher/export-confirm-dark.webp)
 - Auffälligkeiten: „ist rot“ verweist auf eine Farbe. „Trotzdem exportieren“ als Primärknopf.
 
 ### Katalog-Auswahl (`print/CatalogPicker.tsx`)

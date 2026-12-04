@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -180,6 +181,29 @@ function finish(report: Report, dir: string, work: string): void {
   writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2));
 }
 
+/** Ends this run's SolidCraft hard (as in e2e/usability.spec.ts), so the app shows its lost and not-running states. */
+function killSolidCraft(work: string): void {
+  const command = `Get-CimInstance Win32_Process -Filter "Name like 'solid%'" | Where-Object { $_.CommandLine.Contains('${work.replace(/'/g, "''")}') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }`;
+  if (!execFileSync('pwsh', ['-NoProfile', '-Command', command], { encoding: 'utf8' }).trim()) throw new Error(`no SolidCraft for ${work} found`);
+}
+
+/** An event of the main process as the renderer receives it (preload `subscribe`), for states no fake turn produces. */
+async function emit(app: ElectronApplication, channel: string, payload: unknown): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, message) => BrowserWindow.getAllWindows()[0]?.webContents.send(message.channel, message.payload), { channel, payload });
+}
+
+/** Drags files over the chat's input and, with `drop`, lets go of them there (as in the contract test). */
+async function dragOnComposer(page: Page, file: { name: string; type: string; data: number[] }, kinds: string[]): Promise<void> {
+  await page.getByTestId('composer').getByRole('textbox').first().evaluate(
+    (field, { file: picked, kinds: types }) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(picked.data)], picked.name, { type: picked.type }));
+      for (const type of types) field.dispatchEvent(new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true }));
+    },
+    { file, kinds },
+  );
+}
+
 for (const run of RUNS) {
   test(`audit: every surface (${run.name})`, async () => {
     test.setTimeout(30 * 60_000);
@@ -301,6 +325,12 @@ for (const run of RUNS) {
         await expect(page.getByTestId('export-share')).toBeVisible();
       });
       await step('save-state', () => hover(page.getByTestId('save-state')));
+      await step('connection-tooltip', () => hover(page.getByTestId('connection-status')));
+      await step('notice-toast', async () => {
+        await emit(app, 'updates:state-changed', { state: 'available', version: '0.4.0' });
+        await expect(page.getByTestId('notice')).toBeVisible({ timeout: 5000 });
+      });
+      await page.getByTestId('notice-close').click().catch(() => undefined);
 
       // Einstellungen.
       const settings = page.getByTestId('settings-dialog');
@@ -414,6 +444,59 @@ for (const run of RUNS) {
         await page.waitForTimeout(400);
       });
       await page.getByTestId('chat-to-latest').click().catch(() => undefined);
+      // The main process reports an error without a turn (agentService: SolidCraft gone when sending).
+      await step('chat-error-line', async () => {
+        await emit(app, 'agent:event', { type: 'error', message: 'SolidCraft is not connected' });
+        await expect(page.getByTestId('chat-list').getByRole('alert').last()).toBeVisible();
+      });
+      await step('chat-stopped', async () => {
+        await send(page, 'Take your time');
+        await page.waitForTimeout(1500);
+        await page.getByTestId('composer-stop').click();
+        await turnEnded(page);
+      });
+      await step('chat-queued', async () => {
+        await send(page, 'Take your time');
+        await page.waitForTimeout(800);
+        await page.getByTestId('composer').getByRole('textbox').first().fill(run.lang === 'de' ? 'Und die Bohrungen für die Deckelschrauben?' : 'What about the holes for the lid screws?');
+        await page.getByTestId('composer-queue').click();
+        await expect(page.getByTestId('chat-queued')).toBeVisible();
+      });
+      await expect(page.getByTestId('chat-queued')).toHaveCount(0, { timeout: 30_000 }).catch(() => undefined);
+      await turnEnded(page).catch(() => undefined);
+      // The final review (main/agents/review.ts) is off for the fake (e2e/launch.ts): its two events, with pictures of the window.
+      await step('review-line', async () => {
+        const src = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]?.webContents.capturePage())?.resize({ width: 640, height: 480 }).toDataURL() ?? '');
+        await emit(app, 'agent:event', { type: 'review', outcome: 'sentBack', pictures: [] });
+        await emit(app, 'agent:event', { type: 'review', outcome: 'reviewed', pictures: (['front', 'top', 'iso'] as const).map((view) => ({ view, src })) });
+        const line = page.getByTestId('review-line').last();
+        await line.getByRole('button').first().click();
+        await expect(line.getByTestId('review-picture')).toHaveCount(3);
+        await line.scrollIntoViewIfNeeded();
+      });
+      await step('source-card', async () => {
+        await send(page, 'Research a 608 bearing');
+        await expect(page.getByTestId('source-card')).toHaveCount(2, { timeout: 30_000 });
+        await turnEnded(page);
+      });
+      const png = [...readFileSync(join(__dirname, '..', 'src', 'renderer', 'src', 'home', 'templates', 'housing.png'))];
+      await step('chat-drop', async () => {
+        await dragOnComposer(page, { name: 'foto.png', type: 'image/png', data: png }, ['dragenter', 'dragover']);
+        await expect(page.getByTestId('chat-drop')).toBeVisible();
+      });
+      await page.getByTestId('assistant-panel').evaluate((panel) => panel.dispatchEvent(new DragEvent('dragleave', { bubbles: true }))).catch(() => undefined);
+      await step('drawing-detail', async () => {
+        const svg = [...readFileSync(join(__dirname, '..', 'test', 'fixtures', 'svg', 'thin-bar.svg'))];
+        await dragOnComposer(page, { name: 'thin-bar.svg', type: 'image/svg+xml', data: svg }, ['dragover', 'drop']);
+        await expect(page.getByTestId('drawing-detail')).toBeVisible({ timeout: 10_000 });
+      });
+      await page.getByTestId('composer-drawing-remove').click().catch(() => undefined);
+      await step('chat-resizer-hover', () => hover(page.getByTestId('chat-resizer')));
+      await step('chat-resizer-focus', async () => {
+        // Keyboard first, so the focus ring shows (focus-visible).
+        await page.keyboard.press('Shift');
+        await page.getByTestId('chat-resizer').focus();
+      });
       await step('sketch-pad', async () => {
         await page.getByTestId('composer-sketch-open').click();
         await expect(page.getByTestId('sketch-pad')).toBeVisible();
@@ -536,19 +619,22 @@ for (const run of RUNS) {
         await page.waitForTimeout(400);
       });
       await step('part-panel', async () => {
-        // The standard part offers itself on a hole: click across the view until one is picked.
+        // The standard part offers itself on a hole wall: click across the view until one is picked.
         const box = await page.getByTestId('viewport').boundingBox();
         if (!box) throw new Error('viewport not visible');
         const found = async () => (await page.getByTestId('action-part').count()) > 0;
-        for (let y = 0.25; y <= 0.75 && !(await found()); y += 0.025) {
-          for (let x = 0.2; x <= 0.8 && !(await found()); x += 0.01) {
+        for (let y = 0.3; y <= 0.7 && !(await found()); y += 0.04) {
+          for (let x = 0.25; x <= 0.75 && !(await found()); x += 0.02) {
             await page.keyboard.press('Escape');
             await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-            await page.waitForTimeout(60);
+            await page.waitForTimeout(80);
           }
         }
+        // As of 2026-12-04 the dock renders PartPanel only on a flat face (DimensionHud, since #589), and PartPanel shows
+        // only on a cylinder (holeDiameter): it never appears. Said here instead of a click that runs into its timeout.
+        if (!(await found())) throw new Error('action-part never shows: DimensionHud renders PartPanel only on a flat face, PartPanel needs a hole wall');
         await page.getByTestId('action-part').click();
-        await expect(page.getByTestId('part-panel')).toBeVisible();
+        await expect(page.getByTestId('part-form')).toBeVisible();
       });
       await step('note-composer', async () => {
         await pick(page, 'face');
@@ -571,6 +657,21 @@ for (const run of RUNS) {
         const cube = page.locator('[data-testid="viewer"] [aria-label*="Cube"], [data-testid="viewer"] [role="group"]').first();
         await hover(cube);
       });
+      await step('viewport-stats', async () => {
+        // Nothing picked: the stats sit under the selection dock (same corner).
+        await page.getByTestId('viewport').click({ position: { x: 5, y: 5 } });
+        await page.keyboard.press('Escape');
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-general').click();
+        await page.getByTestId('settings-viewport-stats').click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('viewport-stats')).toBeVisible();
+        await page.waitForTimeout(1500);
+      });
+      await page.getByTestId('settings').click().catch(() => undefined);
+      await page.getByTestId('settings-general').click().catch(() => undefined);
+      await page.getByTestId('settings-viewport-stats').click().catch(() => undefined);
+      await page.keyboard.press('Escape');
 
       // Struktur, Parameter, Notizen, Zeitleiste.
       await step('tree-context-menu', async () => {
@@ -582,6 +683,13 @@ for (const run of RUNS) {
         await page.keyboard.press('F2');
         await expect(page.getByTestId('tree-rename')).toBeVisible();
       });
+      await step('move-fields', async () => {
+        await page.keyboard.press('Escape');
+        await page.getByTestId('structure-body').first().click();
+        await expect(page.getByTestId('move-fields')).toBeVisible();
+        await page.getByTestId('move-fields').getByTestId('move-x').getByRole('textbox').fill('5');
+      });
+      await page.keyboard.press('Escape');
       await step('parameter-edit', async () => {
         await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
         await page.waitForTimeout(300);
@@ -592,6 +700,22 @@ for (const run of RUNS) {
         await page.keyboard.press('Enter');
         await page.waitForTimeout(1500);
       });
+      // The first parameter is the housing's length: 400 mm is too large for the printer, so the check turns red.
+      const setFirstParameter = async (value: string) => {
+        await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
+        await page.getByTestId('parameters').getByRole('textbox').first().fill(value);
+        await page.keyboard.press('Enter');
+      };
+      await step('export-confirm', async () => {
+        await setFirstParameter('400');
+        await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'block', { timeout: 60_000 });
+        await page.getByTestId('export').click();
+        await page.getByTestId('export-3mf').click();
+        await expect(page.getByTestId('export-confirm')).toBeVisible();
+      });
+      await page.keyboard.press('Escape');
+      await setFirstParameter('80').catch(() => undefined);
+      await page.waitForTimeout(1500);
       await step('notes-section', async () => {
         await page.getByTestId('notes').click();
         await page.waitForTimeout(300);
@@ -622,7 +746,15 @@ for (const run of RUNS) {
         });
         await expect(page.getByTestId('file-drop')).toBeVisible({ timeout: 3000 });
       });
-      await page.evaluate(() => document.body.dispatchEvent(new DragEvent('dragleave', { bubbles: true }))).catch(() => undefined);
+      // Two enters (window and body) need two leaves that carry files (FileDrop counts only those), or the overlay stays.
+      await page.evaluate(() => {
+        for (let i = 0; i < 2; i += 1) {
+          const transfer = new DataTransfer();
+          transfer.items.add(new File(['solid'], 'teil.stl'));
+          document.body.dispatchEvent(new DragEvent('dragleave', { dataTransfer: transfer, bubbles: true }));
+        }
+      }).catch(() => undefined);
+      await expect(page.getByTestId('file-drop')).toHaveCount(0).catch(() => undefined);
 
       // Windows-Kontrastdesign (forced colors).
       await step('forced-colors-work', async () => {
@@ -644,6 +776,89 @@ for (const run of RUNS) {
         });
       }
       await page.evaluate(() => (globalThis as unknown as { partbuddy: { settings: { setApp(v: unknown): Promise<unknown> } } }).partbuddy.settings.setApp({ key: 'zoom', value: 1 })).catch(() => undefined);
+      await page.waitForTimeout(800);
+
+      // Bewegliche Teile: the hinged box from its template.
+      await step('joint-panel', async () => {
+        await page.getByTestId('home-button').click();
+        await home.locator('[data-template="hingedBox"]').click();
+        await expect(home).toHaveCount(0, { timeout: 90_000 });
+        await expect(page.getByTestId('mesh-summary')).not.toBeEmpty({ timeout: 60_000 });
+        await page.waitForTimeout(2000);
+        await page.getByTestId('joints').click();
+        await expect(page.getByTestId('joint-panel')).toBeVisible();
+      });
+      await page.getByTestId('joints').click().catch(() => undefined);
+      // Back to the housing: its conversation comes back from the file, behind the line of the earlier session.
+      await step('chat-earlier-session', async () => {
+        await page.getByTestId('home-button').click();
+        await home.getByTestId('home-tile').filter({ hasText: run.lang === 'de' ? 'Gehäuse' : 'Housing' }).first().click();
+        await expect(home).toHaveCount(0, { timeout: 90_000 });
+        await expect(page.getByTestId('earlier-session')).toBeVisible({ timeout: 30_000 });
+        await page.getByTestId('earlier-session').scrollIntoViewIfNeeded();
+      });
+
+      // SolidCraft ended hard: the view's notice, then the start page's hint.
+      await step('connection-lost', async () => {
+        killSolidCraft(work);
+        await expect(page.getByTestId('connection-status')).not.toHaveAttribute('data-engine', 'headless', { timeout: 15_000 });
+        await page.waitForTimeout(1500);
+      });
+      // The app starts SolidCraft again within seconds: once it is back, the start page and a second end.
+      await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 }).catch(() => undefined);
+      await step('home-no-solidcraft', async () => {
+        await page.getByTestId('home-button').click();
+        await expect(home).toBeVisible();
+        killSolidCraft(work);
+        await expect(home.getByTestId('home-connection')).toBeVisible({ timeout: 15_000 });
+      });
+
+      // Absturzanzeige: a component of the interface throws while rendering (main.tsx onUncaughtError).
+      await step('crash', async () => {
+        await page.evaluate(() => {
+          interface Fiber { tag: number; type: unknown; alternate: Fiber | null; child: Fiber | null; sibling: Fiber | null; memoizedState: unknown }
+          interface Hook { queue?: { dispatch?: (action: () => object) => void } | null; next: Hook | null }
+          const root = document.getElementById('root') as unknown as Record<string, Fiber> | null;
+          const key = root ? Object.keys(root).find((name) => name.startsWith('__reactContainer$')) : undefined;
+          const queue: (Fiber | null)[] = [key && root ? (root[key] ?? null) : null];
+          while (queue.length > 0) {
+            const fiber = queue.shift();
+            if (!fiber) continue;
+            queue.push(fiber.child, fiber.sibling);
+            // A function component with a state hook: its render now throws, and a state update makes React render it.
+            if (fiber.tag !== 0) continue;
+            let hook = fiber.memoizedState as Hook | null;
+            while (hook && !hook.queue?.dispatch) hook = hook.next;
+            const dispatch = hook?.queue?.dispatch;
+            if (!dispatch) continue;
+            const broken = () => {
+              throw new Error('audit: forced render error');
+            };
+            fiber.type = broken;
+            if (fiber.alternate) fiber.alternate.type = broken;
+            dispatch(() => ({}));
+            return;
+          }
+          throw new Error('no React component with state found');
+        });
+        // As of 2026-12-04 the page stays empty: React clears the root after onUncaughtError has filled it (finding).
+        await expect(page.locator('#root')).toHaveClass(/justify-center/, { timeout: 5000 });
+        await page.waitForTimeout(500);
+      });
+
+      // The control gallery (`?gallery`, ui/Gallery.tsx): the window, and the whole page light and dark.
+      await step('gallery', async () => {
+        await page.goto(`${page.url().split('?')[0] ?? ''}?gallery`);
+        await expect(page.getByTestId('ui-gallery')).toBeVisible({ timeout: 15_000 });
+        // The app's layout keeps the page at window height; let it grow, so the full-page picture holds every section.
+        await page.addStyleTag({ content: 'html, body, #root { height: auto !important; overflow: visible !important; }' });
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+          await page.waitForTimeout(400);
+          await page.screenshot({ path: join(dir, `gallery-full-${colorScheme}.png`), fullPage: true });
+        }
+        await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+      });
     } finally {
       await launched?.close().catch(() => undefined);
       finish(report, dir, work);
