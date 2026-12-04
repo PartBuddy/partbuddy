@@ -714,15 +714,19 @@
       "extrude": "Extrusion",
       "hole": "Bohrung",
       "shell": "Schale",
-      "mirror": "Spiegeln"
+      "mirror": "Spiegeln",
+      "patternLinear": "Reihe",
+      "patternCircular": "Rund"
     },
     "size": {
       "fillet": "Radius",
       "chamfer": "Fase",
       "extrude": "Abstand (− schneidet)",
       "hole": "Durchmesser",
-      "shell": "Wandstärke"
+      "shell": "Wandstärke",
+      "patternLinear": "Abstand"
     },
+    "count": "Anzahl, der Körper mitgezählt",
     "invalid": "Gib eine Zahl ein",
     "actionReady": "Vorschau in der Ansicht – Enter übernimmt, Esc bricht ab",
     "distance": "Abstand {value} mm",
@@ -736,7 +740,9 @@
       "extrude": "Zieht die Fläche heraus; ein negativer Abstand schneidet hinein",
       "hole": "Bohrt ein rundes Loch in die Fläche",
       "shell": "Höhlt den Körper aus; die gewählte Fläche bleibt offen",
-      "mirror": "Spiegelt den Körper an der Ebene der gewählten Fläche und vereint beide: eine Hälfte zeichnen, das Ganze bekommen"
+      "mirror": "Spiegelt den Körper an der Ebene der gewählten Fläche und vereint beide: eine Hälfte zeichnen, das Ganze bekommen",
+      "patternLinear": "Kopiert den Körper in einer Reihe von der gewählten Fläche weg; Kopien, die ihn berühren, werden mit ihm vereint",
+      "patternCircular": "Kopiert den Körper rund um die Achse der gewählten runden Fläche, etwa Speichen um eine Nabe; wo sie sich treffen, werden sie vereint"
     },
     "fold": "Einklappen: nur die Auswahl zeigen",
     "unfold": "Ausklappen",

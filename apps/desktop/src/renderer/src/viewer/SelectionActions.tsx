@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconAlertCircle } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Label, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Input, Label, NumberField, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { DesignAction, MeasureItem, MeasureResult } from '../../../shared/contract';
 import { platform } from '../platform';
@@ -15,7 +15,7 @@ import { parseLength } from './lengthInput';
 import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './measure';
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
-import { fieldLabelClass, UnitInput } from '../ui/Field';
+import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
 import { chipToggleClass } from '../ui/Choice';
 import { Tip } from '../ui/Tooltip';
 
@@ -28,12 +28,36 @@ const ICONS: Record<ActionKind, ReactNode> = {
   hole: <CadIcon name="hole" className="size-icon-sm" />,
   shell: <CadIcon name="shell" className="size-icon-sm" />,
   mirror: <CadIcon name="mirror" className="size-icon-sm" />,
+  patternLinear: <CadIcon name="patternLinear" className="size-icon-sm" />,
+  patternCircular: <CadIcon name="patternCircular" className="size-icon-sm" />,
 };
 
 /** Actions without a size: chosen, they are previewed at once and wait for Apply. */
-const SIZELESS: readonly ActionKind[] = ['mirror'];
+const SIZELESS: readonly ActionKind[] = ['mirror', 'patternCircular'];
+/** Actions that make copies: a count goes with them, the body counted. */
+const COUNTED: readonly ActionKind[] = ['patternLinear', 'patternCircular'];
+/** The gap between copies in a row at first (mm, own choice): they print apart. */
+const PATTERN_GAP = 5;
 
-function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null): DesignAction {
+/** The picked flat face's outward normal, for a row of copies along it. */
+function faceNormal(bodies: BodyModel[], pick: Pick | undefined): [number, number, number] | null {
+  const normal = pick?.kind === 'face' ? bodies[pick.body]?.model.table.faces[pick.face]?.planeNormal : undefined;
+  const length = normal ? Math.hypot(...normal) : 0;
+  return normal && length > 0 ? [normal[0] / length, normal[1] / length, normal[2] / length] : null;
+}
+
+/** How thick the body is along a direction (mm): its mesh's extent. */
+function extentAlong(body: BodyModel | undefined, direction: readonly number[]): number {
+  let [low, high] = [Infinity, -Infinity];
+  const vertices = body?.model.vertices ?? [];
+  for (let k = 0; k + 2 < vertices.length; k += 3) {
+    const along = (vertices[k] ?? 0) * (direction[0] ?? 0) + (vertices[k + 1] ?? 0) * (direction[1] ?? 0) + (vertices[k + 2] ?? 0) * (direction[2] ?? 0);
+    [low, high] = [Math.min(low, along), Math.max(high, along)];
+  }
+  return high > low ? high - low : 0;
+}
+
+function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null): DesignAction {
   const points = picks.map((pick) => pick.point);
   const [first] = points as [[number, number, number]];
   switch (kind) {
@@ -44,6 +68,10 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
       return { action: 'hole', body, points: [at ?? first], size };
     case 'mirror':
       return { action: 'mirror', body, points: [first] };
+    case 'patternLinear':
+      return { action: 'patternLinear', body, points: [first], direction: direction ?? [0, 0, 1], size, count };
+    case 'patternCircular':
+      return { action: 'patternCircular', body, points: [first], count };
     default:
       return { action: kind, body, points, size };
   }
@@ -59,6 +87,8 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const kinds = actionsFor(bodies, picks);
   const [open, setOpen] = useState<ActionKind | null>(null);
   const [text, setText] = useState('');
+  const [count, setCount] = useState(3);
+  const direction = faceNormal(bodies, picks[0]);
   const [state, setState] = useState<{ text: string; ok: boolean; error?: string } | null>(null);
   const latest = useRef(0);
   const body = bodies[picks[0]?.body ?? -1]?.name;
@@ -94,7 +124,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     const typed = text;
     const timer = setTimeout(() => {
       platform()
-        .design.previewAction(actionOf(open, body, picks, built, at))
+        .design.previewAction(actionOf(open, body, picks, built, at, count, direction))
         .then((result) => {
           if (latest.current !== id) return;
           setState(result.ok ? { text: typed, ok: true } : { text: typed, ok: false, error: result.error });
@@ -109,7 +139,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     };
     // at is derived from centre; its array is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join()]);
+  }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join(), count]);
 
   useOneEditor('action', open !== null, () => {
     setOpen(null);
@@ -125,12 +155,15 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     setOpen(kind);
     setState(null);
     onGhost(null);
-    setText(kind ? String(start ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
+    setCount(kind === 'patternCircular' ? 4 : 3);
+    // A row's copies start apart by the body's own thickness along the face and a gap, rounded up to whole millimetres.
+    const spacing = kind === 'patternLinear' && direction ? Math.ceil(extentAlong(bodies[picks[0]?.body ?? -1], direction) + PATTERN_GAP) : undefined;
+    setText(kind ? String(start ?? spacing ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
   };
 
   const apply = () => {
     if (!open || !valid || busy || refused || !current?.ok) return;
-    const action = actionOf(open, body, picks, built, at);
+    const action = actionOf(open, body, picks, built, at, count, direction);
     choose(null);
     void platform()
       .design.applyAction(action)
@@ -161,6 +194,12 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
         ))}
       </ToggleButtonGroup>
       {open === 'hole' ? position : null}
+      {open && COUNTED.includes(open) ? (
+        <NumberField value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} className="flex flex-col gap-1" data-testid="action-count">
+          <Label className={fieldLabelClass}>{t('hud.count')}</Label>
+          <Input className={`${inputClass('md')} text-right tabular-nums`} />
+        </NumberField>
+      ) : null}
       {open && sizeless ? (
         <div className="flex flex-col gap-1" data-testid="action-field">
           <p className="text-xs text-text-muted">{t(`hud.actionHint.${open}`)}</p>

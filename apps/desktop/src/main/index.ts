@@ -1070,7 +1070,9 @@ if (!app.requestSingleInstanceLock()) {
       const phrase =
         action.action === 'mirror'
           ? describeUserAction({ kind: 'mirror' })
-          : describeUserAction({
+          : action.action === 'patternLinear' || action.action === 'patternCircular'
+            ? describeUserAction({ kind: 'pattern', count: action.count })
+            : describeUserAction({
               kind: 'action',
               action: action.action,
               size: action.size,

@@ -14,12 +14,18 @@ function isPlane(bodies: BodyModel[], pick: Pick): boolean {
   return pick.kind === 'face' && bodies[pick.body]?.model.table.faces[pick.face]?.planeNormal !== undefined;
 }
 
+/** A round face (cylinder) picked: its axis can carry a pattern. */
+function isRound(bodies: BodyModel[], pick: Pick): boolean {
+  return pick.kind === 'face' && bodies[pick.body]?.model.table.faces[pick.face]?.cylinder !== undefined;
+}
+
 /** The actions that fit everything selected: edges round or chamfer, faces extrude, drill or shell, a flat face mirrors its body. */
 export function actionsFor(bodies: BodyModel[], picks: Pick[]): ActionKind[] {
   if (picks.length === 0 || picks.some((pick) => pick.body !== picks[0]?.body)) return [];
   if (picks.every((pick) => pick.kind === 'edge')) return ['fillet', 'chamfer'];
   if (picks.every((pick) => pick.kind === 'face')) {
-    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'mirror'];
+    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'mirror', 'patternLinear'];
+    if (picks.length === 1 && isRound(bodies, picks[0] as Pick)) return ['shell', 'patternCircular'];
     return ['shell'];
   }
   return [];
@@ -145,8 +151,12 @@ export function startSize(kind: ActionKind, printer: FitPrinter, facingBed: bool
     case 'hole':
       return 3;
     case 'mirror':
+    case 'patternCircular':
       // Takes no size.
       return 0;
+    case 'patternLinear':
+      // Replaced by the body's thickness along the face and a gap (SelectionActions).
+      return 20;
   }
 }
 

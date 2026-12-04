@@ -714,15 +714,19 @@
       "extrude": "Extrude",
       "hole": "Hole",
       "shell": "Shell",
-      "mirror": "Mirror"
+      "mirror": "Mirror",
+      "patternLinear": "Row",
+      "patternCircular": "Round"
     },
     "size": {
       "fillet": "Radius",
       "chamfer": "Chamfer",
       "extrude": "Distance (− cuts)",
       "hole": "Diameter",
-      "shell": "Wall thickness"
+      "shell": "Wall thickness",
+      "patternLinear": "Spacing"
     },
+    "count": "Copies, the body counted",
     "invalid": "Type a number",
     "actionReady": "Preview in the view – Enter builds it, Escape cancels",
     "distance": "Distance {value} mm",
@@ -736,7 +740,9 @@
       "extrude": "Pulls the face out; a negative distance cuts in",
       "hole": "Drills a round hole into the face",
       "shell": "Hollows the body out; the picked face stays open",
-      "mirror": "Mirrors the body about the plane of the picked face and joins the two: draw one half, get the whole"
+      "mirror": "Mirrors the body about the plane of the picked face and joins the two: draw one half, get the whole",
+      "patternLinear": "Copies the body in a row away from the picked face; copies that touch it are joined to it",
+      "patternCircular": "Copies the body round the axis of the picked round face, such as spokes round a hub; where they meet they are joined"
     },
     "fold": "Fold: show only the selection",
     "unfold": "Unfold",
