@@ -415,8 +415,8 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
             <>
               <DockGroup title={t('hud.group.add')}>
                 <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={setActionGhost} />
-                {/* A part and a print face want a flat face; a round wall takes text and logos only. */}
-                {flatFace(bodies, picks) ? <PartPanel bodies={bodies} picks={picks} busy={busy} /> : null}
+                {/* A standard part goes into a picked hole wall; PartPanel shows only there (it was behind the flat-face test, UI 2027 A0c). */}
+                <PartPanel bodies={bodies} picks={picks} busy={busy} />
               </DockGroup>
               {flatFace(bodies, picks) ? (
                 <DockGroup title={t('hud.group.print')}>

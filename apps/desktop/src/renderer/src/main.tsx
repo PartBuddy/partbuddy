@@ -26,6 +26,7 @@ if (new URLSearchParams(location.search).has('gallery')) {
     // React drops the whole interface on an uncaught error; the stack goes to the log (main reads
     // console errors) and the window says so instead of turning white.
     onUncaughtError: (error) => {
+      if (document.querySelector('[data-testid="crash-screen"]')) return;
       console.error(`interface crashed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
       const message = document.createElement('p');
       message.textContent = i18n.t('app.crashed.text');
@@ -35,8 +36,14 @@ if (new URLSearchParams(location.search).has('gallery')) {
       reload.onclick = () => {
         location.reload();
       };
-      root.className = 'flex h-full flex-col items-center justify-center gap-3 bg-surface p-6 text-md text-text';
-      root.replaceChildren(message, reload);
+      // Outside React's container: React empties #root after this call, which left the screen blank (UI 2027 A0c).
+      const screen = document.createElement('div');
+      screen.setAttribute('role', 'alert');
+      screen.dataset.testid = 'crash-screen';
+      screen.className = 'fixed inset-0 flex flex-col items-center justify-center gap-3 bg-surface p-6 text-md text-text';
+      screen.replaceChildren(message, reload);
+      root.hidden = true;
+      document.body.append(screen);
     },
   }).render(
     <StrictMode>

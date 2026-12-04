@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
+import { forceRenderError } from './crash';
 import { countViewportPixels } from './pixels';
 import { cameraOf, cameraSettled, watchWebGl } from './view';
 import { launchApp, lookAgain, type LaunchedApp } from './launch';
@@ -407,6 +408,38 @@ test('a sketch without a body is drawn in the view (#21)', async () => {
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   await expect(page.getByTestId('viewer')).toHaveAttribute('data-sketches', '0');
   await expect(page.getByTestId('sketch-summary')).toBeHidden();
+});
+
+test('a crashed interface says so and offers a reload instead of a blank window (UI 2027, A0c)', async () => {
+  launched = await launchApp();
+  const { page } = launched;
+  await expect(page.getByTestId('connection-status')).toBeVisible();
+  await forceRenderError(page);
+  const screen = page.getByTestId('crash-screen');
+  await expect(screen).toBeVisible();
+  await expect(screen.getByRole('button')).toBeVisible();
+  // React empties its container afterwards; the screen lives outside it and stays.
+  await page.waitForTimeout(500);
+  await expect(screen).toBeVisible();
+});
+
+test('a picked hole wall offers a standard part (UI 2027, A0c)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  const found = async () => (await page.getByTestId('action-part').count()) > 0;
+  // The cable clip's mount holes: click across the view until a hole wall is picked.
+  for (let y = 0.3; y <= 0.75 && !(await found()); y += 0.03) {
+    for (let x = 0.2; x <= 0.8 && !(await found()); x += 0.015) {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      await page.waitForTimeout(40);
+    }
+  }
+  await page.getByTestId('action-part').click();
+  await expect(page.getByTestId('part-form')).toBeVisible();
 });
 
 test('the start page says when the project list cannot be read and loads it again (UI 2027, A0)', async () => {
