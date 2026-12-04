@@ -44,6 +44,11 @@ describe('actions at the selection (M1b-2)', () => {
     expect(commandOf({ action: 'fillet', body: 'B', points: [[40, 0, 5]], size: 2 })).toEqual({ command: 'solid.fillet', params: { edges: [[40, 0, 5]], radius: '2 mm', body: 'B' } });
     // Mirrored about the picked face's plane, by its point alone, and joined with its image (SolidCraft 0.54.1: 20 → 40 mm, one body).
     expect(commandOf({ action: 'mirror', body: 'B', points: [[20, 5, 2.5]] })).toEqual({ command: 'solid.mirror', params: { bodies: ['B'], plane: { face: [20, 5, 2.5] }, combine: true } });
+    // Copies in a row along the face's normal, joined where they touch (measured on 0.54.1: 10 mm blocks 15 mm apart stay three bodies).
+    expect(commandOf({ action: 'patternLinear', body: 'B', points: [[10, 5, 2]], direction: [1, 0, 0], size: 15, count: 3 })).toEqual({ command: 'solid.pattern.rectangular', params: { bodies: ['B'], dir1: [1, 0, 0], count1: 3, spacing1: '15 mm', join: true } });
+    // Round the hub's axis by the round face's point (0.54.1: four arms round their hole, one body, the hole kept).
+    expect(commandOf({ action: 'patternCircular', body: 'B', points: [[5, 0, 22]], count: 4 })).toEqual({ command: 'solid.pattern.circular', params: { bodies: ['B'], axis: { face: [5, 0, 22] }, count: 4, join: true } });
+    expect(designActionSchema.safeParse({ action: 'patternCircular', body: 'B', points: [[0, 0, 0]], count: 1 }).success).toBe(false);
     expect(commandOf({ action: 'chamfer', body: 'B', points: [[1, 2, 3]], size: 0.5 })).toEqual({ command: 'solid.chamfer', params: { edges: [[1, 2, 3]], distance: '0.5 mm', body: 'B' } });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })).toEqual({
       command: 'solid.extrude',
@@ -78,12 +83,16 @@ describe('actions at the selection (M1b-2)', () => {
 
   it('offers only actions that fit everything selected', () => {
     const face = (planar: boolean) => ({ name: 'F', planeNormal: planar ? [0, 0, 1] : undefined });
-    const bodies = [{ name: 'B', model: { table: { faces: [face(true), face(false)] } } }, { name: 'C', model: { table: { faces: [] } } }] as unknown as BodyModel[];
+    const round = { name: 'F:hole', planeNormal: undefined, cylinder: { origin: [0, 0, 0], axis: [0, 0, 1], radius: 2 } };
+    const bodies = [{ name: 'B', model: { table: { faces: [face(true), face(false), round] } } }, { name: 'C', model: { table: { faces: [] } } }] as unknown as BodyModel[];
     const edge = (body = 0): Pick => ({ kind: 'edge', body, edge: 0, point: [0, 0, 0] });
     const faceAt = (index: number): Pick => ({ kind: 'face', body: 0, face: index, point: [0, 0, 0], normal: [0, 0, 1] });
     expect(actionsFor(bodies, [edge(), edge()])).toEqual(['fillet', 'chamfer']);
-    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'mirror']);
+    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear']);
     expect(actionsFor(bodies, [faceAt(1)])).toEqual(['shell']);
+    // A round face: its axis carries copies round it, alone; with another face it is only a shell's opening.
+    expect(actionsFor(bodies, [faceAt(2)])).toEqual(['shell', 'patternCircular']);
+    expect(actionsFor(bodies, [faceAt(2), faceAt(0)])).toEqual(['shell']);
     expect(actionsFor(bodies, [faceAt(0), faceAt(1)])).toEqual(['shell']);
     expect(actionsFor(bodies, [edge(), faceAt(0)])).toEqual([]);
     expect(actionsFor(bodies, [edge(0), edge(1)])).toEqual([]);

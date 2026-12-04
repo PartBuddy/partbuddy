@@ -851,6 +851,10 @@ export const designActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('shell'), body: bodyName, points: actionPoints, size: length }).strict(),
   // The body mirrored about the plane of the picked flat face and joined with its mirror image: one half becomes the whole.
   z.object({ action: z.literal('mirror'), body: bodyName, points: z.array(point3).length(1) }).strict(),
+  // Copies of the body in a row along the picked flat face's normal (`direction`), `size` apart, the body counted.
+  z.object({ action: z.literal('patternLinear'), body: bodyName, points: z.array(point3).length(1), direction: point3, size: length, count: z.number().int().min(2).max(50) }).strict(),
+  // Copies of the body round the axis of the picked round face (a hub's hole), evenly on the full turn, the body counted.
+  z.object({ action: z.literal('patternCircular'), body: bodyName, points: z.array(point3).length(1), count: z.number().int().min(2).max(50) }).strict(),
 ]);
 /** The standard part families PartBuddy offers (B7), metric, from SolidCraft's library, in the order of the menu; the countersunk screw since audit S-30. */
 export const partFamilySchema = z.enum(['socket_head_cap_screw', 'button_head_cap_screw', 'countersunk_socket_screw', 'hex_bolt', 'set_screw', 'hex_nut', 'washer', 'dowel_pin', 'bearing']);

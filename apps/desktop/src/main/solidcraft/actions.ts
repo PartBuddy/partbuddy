@@ -51,6 +51,11 @@ export function commandOf(action: DesignAction): Step {
     case 'mirror':
       // The plane by the face's point alone: with `body` SolidCraft 0.54.1 also wants the face's index, and the plane is the same.
       return { command: 'solid.mirror', params: { bodies: [body], plane: { face: action.points[0] }, combine: true } };
+    // Copies that touch or overlap the body are joined to it; the others stay bodies of their own (SolidCraft's `join`).
+    case 'patternLinear':
+      return { command: 'solid.pattern.rectangular', params: { bodies: [body], dir1: action.direction, count1: action.count, spacing1: mm(action.size), join: true } };
+    case 'patternCircular':
+      return { command: 'solid.pattern.circular', params: { bodies: [body], axis: { face: action.points[0] }, count: action.count, join: true } };
   }
 }
 
