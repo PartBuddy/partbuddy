@@ -1519,7 +1519,9 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(bodies).toHaveCount(2, { timeout: 30_000 });
     const lid = bodies.filter({ hasText: 'Deckel' });
     await expect(lid).toContainText('mesh');
-    await lid.getByTestId('structure-convert').click();
+    // The chat offers the same above its input (context buttons): the mesh, by its name.
+    await expect(page.getByTestId('context-convert')).toContainText('Deckel', { timeout: 30_000 });
+    await page.getByTestId('context-convert').click();
     await expect(notice).toContainText('now has faces', { timeout: 30_000 });
     // How much the volume changed (audit S-28).
     await expect(notice).toContainText(/Volume: [-+−]?[\d.]+ %\./);
@@ -1533,6 +1535,8 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await bodies.filter({ hasText: 'Kaputt' }).getByTestId('structure-convert').click();
     await expect(notice).toContainText('is not closed', { timeout: 30_000 });
     await expect(bodies.filter({ hasText: 'Kaputt' })).toContainText('mesh');
+    // Its findings measured, the chat offers to have them fixed.
+    await expect(page.getByTestId('context-fixFindings')).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('import-three-bodies.png') });
 
     // A file of another kind is refused before SolidCraft sees it.

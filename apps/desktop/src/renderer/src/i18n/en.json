@@ -504,7 +504,16 @@
       "ready": "{server} · {model}",
       "unavailableTitle": "No local model ready"
     },
-    "context": "Context: {used, number, percent} of {size, number} tokens",
+    "context": {
+      "title": "Next steps",
+      "repair": "Repair {name}",
+      "convert": "Convert {name} to faces",
+      "fixFindings": "Have the findings fixed",
+      "fixFindingsDraft": "Fix the findings of the print check.",
+      "parameters": "Have the sizes made parameters",
+      "slicer": "Send to {name}",
+      "export": "Export as 3MF"
+    },
     "contextFull": "Context: {used, number, percent} of {size, number} tokens · start a new chat",
     "usage": {
       "title": "Plan usage",

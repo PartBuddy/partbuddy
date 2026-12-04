@@ -6,6 +6,7 @@ import { Box3, Vector3 } from 'three';
 
 import { NotesSection } from '../notes/NotesSection';
 import { bodyKindOf } from './bodyKinds';
+import { useConvertMesh, useRepairBody } from './bodyFixes';
 import { useFileImport } from './fileImport';
 import { ParametersSection } from './ParametersSection';
 import { ChatResizer, DEFAULT_SIDE_WIDTH, MAX_SIDE_WIDTH, MIN_SIDE_WIDTH, useSideWidth } from './ChatResizer';
@@ -35,28 +36,16 @@ function EyeToggle({ name, visible, onToggle }: { name: string; visible: boolean
   );
 }
 
-/**
- * "Repair" at an imported part the print check finds open (audit S-25, `body.repair`): SolidCraft sews its gaps and
- * patches its holes, one undoable step. Parts that are closed, mesh bodies (converted first) and modelled ones get nothing.
- */
+/** "Repair" at an imported part the print check finds open; parts that are closed, mesh bodies (converted first) and modelled ones get nothing. */
 function RepairButton({ body }: { body: string }) {
   const { t } = useTranslation();
-  const setNotice = useStudio((s) => s.setNotice);
+  const repair = useRepairBody();
   const [busy, setBusy] = useState(false);
   const run = () => {
     setBusy(true);
-    void platform()
-      .design.repairBody(body)
-      .then((result) => {
-        if (!result.ok) setNotice({ tone: 'danger', text: t('structure.repairRefused', { name: body, detail: result.detail.slice(0, 200) }) });
-        else setNotice(result.closed ? { tone: 'success', text: t('structure.repairDone', { name: body }) } : { tone: 'info', text: t('structure.repairOpen', { name: body }) });
-      })
-      .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    void repair(body).finally(() => {
+      setBusy(false);
+    });
   };
   return (
     <IconButton label={t('structure.repair', { name: body })} tooltip={t('structure.repairHint')} isDisabled={busy} onPress={run} excludeFromTabOrder data-testid="structure-repair">
@@ -67,30 +56,15 @@ function RepairButton({ body }: { body: string }) {
 
 /** "Convert to faces" at a mesh body (B4, `mesh.convert`, closed meshes only). */
 function ConvertButton({ body }: { body: string }) {
-  const { t, i18n } = useTranslation();
-  const setNotice = useStudio((s) => s.setNotice);
+  const { t } = useTranslation();
+  const convert = useConvertMesh();
   const [busy, setBusy] = useState(false);
   const label = t('structure.convert', { name: body });
   const run = () => {
     setBusy(true);
-    void platform()
-      .design.convertMesh(body)
-      .then((result) => {
-        // The volume's change, so a conversion that lost or added material shows (audit S-28).
-        if (result.ok) {
-          const count = new Intl.NumberFormat(i18n.language);
-          const reduced = result.reduced ? ` ${t('structure.convertReduced', { from: count.format(result.reduced.from), to: count.format(result.reduced.to), name: result.reduced.body })}` : '';
-          setNotice({ tone: 'success', text: t('structure.convertDone', { name: result.reduced?.body ?? body }) + reduced + (result.change === undefined ? '' : ` ${t('structure.convertChange', { change: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(result.change) })}`) });
-        }
-        else if (result.reason === 'openMesh') setNotice({ tone: 'danger', text: t('structure.openMesh', { name: body }) });
-        else setNotice({ tone: 'danger', text: t('actions.failed', { detail: result.detail.slice(0, 200) }) });
-      })
-      .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    void convert(body).finally(() => {
+      setBusy(false);
+    });
   };
   return (
     <IconButton label={label} tooltip={t('structure.convertHint')} isDisabled={busy} onPress={run} excludeFromTabOrder data-testid="structure-convert">
