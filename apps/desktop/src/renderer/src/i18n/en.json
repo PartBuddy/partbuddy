@@ -928,10 +928,10 @@
     "title": "Settings",
     "theme": {
       "title": "Appearance",
-      "system": "Like Windows",
+      "system": "Like the system",
       "light": "Light",
       "dark": "Dark",
-      "hint": "Light, dark or as set in Windows. Applies at once, the 3D view included."
+      "hint": "Light, dark or as set in the system. Applies at once, the 3D view included."
     },
     "section": {
       "general": "General",
@@ -943,7 +943,7 @@
     },
     "language": {
       "title": "Language",
-      "system": "Like Windows",
+      "system": "Like the system",
       "de": "Deutsch",
       "en": "English",
       "hint": "The language of the interface and the assistant. Applies at once."
