@@ -147,11 +147,15 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - name: Download the installers
+      - name: Download the Windows installer
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: partbuddy-*
-          merge-multiple: true
+          name: partbuddy-installer-windows
+
+      - name: Download the macOS dmg
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: partbuddy-dmg-macos
 
       # Lets anyone check with "gh attestation verify" that a download was built here from this tag.
       - name: Attest build provenance

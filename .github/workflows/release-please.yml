@@ -45,6 +45,20 @@ jobs:
       ref: ${{ needs.release-please.outputs.tag_name }}
       attach: true
 
+  # Linux is experimental: its failure remains visible, but publish does not wait for it.
+  linux-installer:
+    name: Attach the experimental Linux AppImage
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/linux-installer.yml # zizmor: ignore[self-repository]
+    with:
+      ref: ${{ needs.release-please.outputs.tag_name }}
+      attach: true
+
   publish:
     name: Publish the release
     needs: [release-please, installers]
