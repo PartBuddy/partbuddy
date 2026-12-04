@@ -15,10 +15,10 @@ const say = (text) => {
 };
 
 // The synthetic cable clip of the repository (tools/fixtures), built step by step.
-// For the pictures it gets the finish a real answer would add: rounded clip and root, engraved size.
+// For the pictures it gets the finish a real answer would add: rounded root, engraved size. Not its upright
+// corners: rounded alone, they leave the edges beside them sharp, and SolidCraft 0.54 warns about that.
 const CABLE_CLIP = [
   ...JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'tools', 'fixtures', 'cable-clip.script.json'), 'utf8')).commands,
-  {"command":"solid.fillet","params":{"edges":[[10,10,8],[-10,10,8],[10,-10,8],[-10,-10,8]],"radius":"1.5 mm","tangent_chain":false,"name":"ClipCorners"}},
   {"command":"solid.fillet","params":{"edges":[[0,10,4],[0,-10,4]],"radius":"1.5 mm","name":"ClipRoot"}},
   {"command":"sketch.create","params":{"plane":"XY","offset":3.5,"name":"Label"}},
   {"command":"sketch.text","params":{"text":"Ø12","at":[-4,-14.8],"height":3}},
