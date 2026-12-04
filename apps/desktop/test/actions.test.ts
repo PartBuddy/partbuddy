@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, clearanceOf, commandOf, offsetHolesOf, primitiveLabel, primitiveSteps } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf, primitiveLabel, primitiveSteps } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { dimensionFor, draggedValue, handleOf } from '../src/renderer/src/viewer/dimensionOf';
@@ -62,6 +62,10 @@ describe('actions at the selection (M1b-2)', () => {
       command: 'solid.extrude',
       params: { face: [20, 10, 10], face_body: 'B', distance: '-3 mm', operation: 'cut', targets: ['B'] },
     });
+    // A face pulled is moved itself first, extruded only when SolidCraft refuses that; other actions have one way.
+    expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 }).map((steps) => steps.map((step) => step.command))).toEqual([['solid.offset_face'], ['solid.extrude']]);
+    expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })[0]?.[0]?.params).toEqual({ faces: [[20, 10, 10]], distance: '-3 mm', body: 'B' });
+    expect(alternativesOf({ action: 'mirror', body: 'B', points: [[0, 0, 0]] })).toHaveLength(1);
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: 2 }).params).toMatchObject({ distance: '2 mm', operation: 'join', targets: ['B'] });
     expect(commandOf({ action: 'hole', body: 'B', points: [[20, 10, 10]], size: 4, depth: 6 })).toEqual({ command: 'solid.hole', params: { position: [20, 10, 10], diameter: '4 mm', depth: '6 mm', targets: ['B'] } });
     expect(commandOf({ action: 'shell', body: 'B', points: [[20, 10, 10]], size: 1.6 })).toEqual({ command: 'solid.shell', params: { faces: [[20, 10, 10]], thickness: '1.6 mm', body: 'B' } });
