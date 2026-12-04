@@ -231,7 +231,7 @@ test('the user undoes, redoes and exports without the assistant (ADR 0016)', asy
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
   }, target);
-  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   await page.getByTestId('export-3mf').click();
   await expect(page.getByTestId('notice')).toHaveText('Saved as clip.3mf');
   // The notice leads to the file (usability U-07; Explorer stays shut in tests).

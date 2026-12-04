@@ -305,7 +305,7 @@ test('the user undoes, exports and opens the headless design in the SolidCraft w
     }, target);
     // Checked first: until then the export asks (audit X-1).
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 30_000 });
-    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     await page.getByRole('menuitem', { name: /STL/ }).click();
     await expect(page.getByTestId('notice')).toHaveText('Saved as box.stl', { timeout: 30_000 });
     // The notice leads to the file (usability U-07).
