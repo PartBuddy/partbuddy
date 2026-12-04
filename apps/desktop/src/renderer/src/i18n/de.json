@@ -496,7 +496,16 @@
       "ready": "{server} · {model}",
       "unavailableTitle": "Kein lokales Modell bereit"
     },
-    "context": "Gesprächsgedächtnis: {used, number, percent} belegt",
+    "context": {
+      "title": "Nächste Schritte",
+      "repair": "{name} reparieren",
+      "convert": "{name} in Flächen umwandeln",
+      "fixFindings": "Befunde beheben lassen",
+      "fixFindingsDraft": "Behebe die Befunde der Druckprüfung.",
+      "parameters": "Maße als Parameter anlegen lassen",
+      "slicer": "An {name} senden",
+      "export": "Als 3MF exportieren"
+    },
     "contextFull": "Gesprächsgedächtnis: {used, number, percent} belegt · neuer Chat empfohlen",
     "usage": {
       "title": "Verbrauch",

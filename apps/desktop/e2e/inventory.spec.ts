@@ -165,7 +165,7 @@ test('inventory: real part, every state, light and dark', async () => {
       await page.getByTestId('dimensions').click();
     });
     await step(report, '16-export', async () => {
-      await page.getByRole('button', { name: 'Export' }).click();
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
       await page.waitForTimeout(400);
       await shot(page, '16-export');
       await page.keyboard.press('Escape');

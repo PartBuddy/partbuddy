@@ -40,6 +40,7 @@ import { ChatResizer, useChatWidth } from '../shell/ChatResizer';
 import { AgentChip } from './AgentChip';
 import { sendToAssistant } from './send';
 import { LOCAL_COMMAND_EVENT, localCommand, type LocalCommand } from './localCommand';
+import { ContextButtons } from './ContextButtons';
 import { QuestionCard } from './QuestionCard';
 import { Answer } from './Answer';
 import { retryMessage, ROUNDS, rowsOf, sameEntries, sameList } from './rows';
@@ -907,6 +908,13 @@ export function AssistantPanel() {
             {t('assistant.usage.high', { window: t(`assistant.usage.windows.${fullest.window}`, { defaultValue: fullest.window }), used: fullest.used })}
           </p>
         ) : null}
+        <ContextButtons
+          hidden={busy || !ready}
+          ask={(text) => {
+            setDraft(text);
+            composer.current?.focus();
+          }}
+        />
         {/* One floating card (chat polish): what goes along, the text, then tools, route and Send. */}
         <div
           className={`flex min-w-0 flex-col gap-1 rounded-lg border bg-surface-raised p-2 shadow-2 transition-colors has-[textarea:focus-visible]:border-accent ${writable ? 'border-border-strong' : 'border-border'}`}
