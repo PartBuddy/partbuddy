@@ -22,7 +22,8 @@ param(
     # user@host des PCs; ohne Angabe aus %USERPROFILE%\.partbuddy\test-pc.txt (Konto und Adresse
     # gehören nicht ins Repository).
     [string]$Target,
-    [string]$KeyFile = (Join-Path $env:USERPROFILE '.ssh\gamingpc_ed25519'),
+    # Der Gaming-PC nimmt jeden Schlüssel nur von einer Adresse an (seit 29.11.2026); der Server hat seinen eigenen.
+    [string]$KeyFile = (Join-Path $env:USERPROFILE '.ssh\gamingpc_server_ed25519'),
     [switch]$SkipBuild
 )
 
