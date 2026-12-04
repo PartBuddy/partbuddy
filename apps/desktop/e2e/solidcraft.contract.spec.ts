@@ -3680,16 +3680,19 @@ test('a body is put against another by picking a face on each in the view', asyn
     const view = await page.getByTestId('viewport').boundingBox();
     if (!view) throw new Error('viewport not visible');
     const at = (x: number, y: number) => [view.x + view.width * x, view.y + view.height * y] as const;
-    // The cube's top (right) first, as the dock then opens over that side; the box's top (left) with Ctrl: the box is put
-    // against the cube, upside down on its top.
+    // The box's top (left) first; the dock then opens over the cube (bottom right). With Ctrl held it fades and lets the
+    // click through, so the cube's top is added: the cube is put against the box, upside down on its top.
     await expect(async () => {
       await page.keyboard.press('Escape');
-      await page.mouse.click(...at(0.85, 0.5));
+      await page.mouse.click(...at(0.18, 0.5));
       await expect(page.getByTestId('action-extrude')).toBeVisible({ timeout: 1500 });
-    }, 'the cube top').toPass({ timeout: 30_000, intervals: [500] });
+    }, 'the box top').toPass({ timeout: 30_000, intervals: [500] });
     await page.keyboard.down('Control');
-    await page.mouse.click(...at(0.18, 0.5));
+    await expect(page.getByTestId('selection-hud')).toHaveAttribute('data-pass-through', 'true');
+    await page.screenshot({ path: test.info().outputPath('align-pass-through.png') });
+    await page.mouse.click(...at(0.85, 0.5));
     await page.keyboard.up('Control');
+    await expect(page.getByTestId('selection-hud')).not.toHaveAttribute('data-pass-through', 'true');
     await expect(page.getByTestId('hud-count')).toBeVisible();
     await page.getByTestId('action-alignFace').click();
     await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });

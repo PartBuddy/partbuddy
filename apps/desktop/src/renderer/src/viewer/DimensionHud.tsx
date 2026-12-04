@@ -8,7 +8,7 @@ import { PrintFaceButton } from './PrintFaceButton';
 import { ActionPanel, MeasureLine } from './SelectionActions';
 import { MAX_NOTE_TEXT, useNoteCommand } from '../notes/NoteParts';
 import { sendToAssistant } from '../assistant/send';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, Label, RadioButton, RadioField, RadioGroup, TextField, TextArea } from 'react-aria-components';
 import { BufferAttribute, BufferGeometry, type Color } from 'three';
@@ -78,6 +78,32 @@ export function SelectionGhost({ color }: { color: Color }) {
 /** The dock's frame, also the move fields' (MoveHandle). */
 export const dockClass =
   'pointer-events-auto absolute right-3 bottom-3 z-40 flex max-h-[calc(100%_-_10rem)] w-dialog-sm max-w-[calc(100%_-_1.5rem)] animate-panel-in flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-surface-raised p-3 shadow-2 @max-[40rem]:left-3 @max-[40rem]:max-h-[45%] @max-[40rem]:w-auto';
+
+/**
+ * While Ctrl, Shift or Cmd is held (a pick added to the selection) and no field is being typed in, the dock fades and lets
+ * clicks through to the view: it sits over the part's bottom right, where a second face otherwise could not be added.
+ */
+export function useDockPassThrough(): CSSProperties | undefined {
+  const [through, setThrough] = useState(false);
+  useEffect(() => {
+    const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, [contenteditable="true"]');
+    const on = (event: KeyboardEvent) => {
+      setThrough((event.ctrlKey || event.shiftKey || event.metaKey) && !typing());
+    };
+    const off = () => {
+      setThrough(false);
+    };
+    window.addEventListener('keydown', on);
+    window.addEventListener('keyup', on);
+    window.addEventListener('blur', off);
+    return () => {
+      window.removeEventListener('keydown', on);
+      window.removeEventListener('keyup', on);
+      window.removeEventListener('blur', off);
+    };
+  }, []);
+  return through ? { pointerEvents: 'none', opacity: 0.35 } : undefined;
+}
 
 export function SelectionDock({ bodies }: { bodies: BodyModel[] }) {
   const selection = useStudio((s) => s.selection);
@@ -155,6 +181,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
   const [actionGhost, setActionGhost] = useState<Uint8Array | null>(null);
   const [wish, setWish] = useState('');
   const [folded, setFolded] = useState(readFolded);
+  const passThrough = useDockPassThrough();
   // The same words kept as a note on the one picked spot, for later or for the assistant to read.
   const runNote = useNoteCommand();
   const latest = useRef(0);
@@ -306,6 +333,8 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       // that leaves the upper half to the part (B-05). Scrolls inside.
       // z-40: above the labels, pins and drag arrows drawn into the view (drei Html, z 11–32), which would cover its fields.
       className={dockClass}
+      style={passThrough}
+      data-pass-through={passThrough ? 'true' : undefined}
       data-testid="selection-hud"
       data-view-overlay
     >
