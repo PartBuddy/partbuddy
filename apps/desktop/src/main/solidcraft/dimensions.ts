@@ -196,6 +196,22 @@ function designOf(results: unknown[] | undefined): { parameters: Parameter[]; st
   return { parameters, timeline, state: JSON.stringify([parameters.map((p) => [p.name, p.expression, p.value]), shape, inspected.marker ?? null]) };
 }
 
+/** The steps that fail or warn in `after` but did not in `before` (two `document.inspect` answers), as "Hole1: its words". */
+export function newProblems(before: unknown, after: unknown): string[] {
+  const steps = (inspected: unknown) => {
+    const timeline = (inspected as { timeline?: unknown } | undefined)?.timeline;
+    return Array.isArray(timeline) ? (timeline as { id?: unknown; name?: unknown; error?: unknown; warning?: unknown }[]) : [];
+  };
+  const problem = (step: { error?: unknown; warning?: unknown }) => (typeof step.error === 'string' && step.error ? step.error : typeof step.warning === 'string' && step.warning ? step.warning : null);
+  const had = new Set(steps(before).flatMap((step) => (problem(step) ? [step.id] : [])));
+  return steps(after)
+    .flatMap((step) => {
+      const words = problem(step);
+      return words && !had.has(step.id) ? [`${String(step.name)}: ${words}`.slice(0, 300)] : [];
+    })
+    .slice(0, 20);
+}
+
 export class DimensionService {
   constructor(
     private readonly engine: () => ControlRequester,
@@ -420,15 +436,23 @@ export class DimensionService {
    * Tries `value` for a known length parameter (a dimension label in the view, M2b-3): whether
    * SolidCraft can build it, and the body for the ghost when one is named. Nothing changes.
    */
-  async previewParameter(parameter: string, value: number, body: string | null): Promise<{ ok: true; preview: Uint8Array<ArrayBuffer> | null } | { ok: false; error: string }> {
+  async previewParameter(parameter: string, value: number, body: string | null): Promise<{ ok: true; preview: Uint8Array<ArrayBuffer> | null; problems?: string[] } | { ok: false; error: string }> {
     const known = (await this.parameters()).find((entry) => entry.name === parameter);
     if (!known || known.unit !== 'mm' || !PLAIN_NUMBER.test(known.expression)) return { ok: false, error: `${parameter} is not a plain length parameter` };
-    if (body) {
-      const preview = await this.preview(body, parameter, value);
-      return preview ? { ok: true, preview } : { ok: false, error: 'SolidCraft cannot build the part with this value' };
+    // The timeline before and after: SolidCraft takes a value that later steps cannot follow (a fillet of 20 mm on a 10 mm
+    // box, 0.54.1) and says so only on them, so the steps that fail or warn only after it are told (plan step 5).
+    const file = join(this.cacheDir, `preview-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.3mf`);
+    const inspect = { command: 'document.inspect', params: {} };
+    const steps = [inspect, { command: 'parameters.change', params: { name: parameter, expression: mm(value) } }, ...(body ? [{ command: 'file.export', params: { path: file, format: '3mf-tagged', bodies: [body], quality: 'standard' } }] : []), inspect];
+    try {
+      const reply = await this.batch([...steps, UNDO_ALL], true);
+      // With a ghost, the plain words the panels show; without one, SolidCraft's own, as before.
+      if (reply.failed?.index !== steps.length) return { ok: false, error: body ? 'SolidCraft cannot build the part with this value' : (reply.failed?.error ?? 'SolidCraft refused the value').slice(0, 300) };
+      const problems = newProblems(reply.results?.[0], reply.results?.[steps.length - 1]);
+      return { ok: true, preview: body ? new Uint8Array(await readFile(file)) : null, ...(problems.length > 0 ? { problems } : {}) };
+    } finally {
+      await rm(file, { force: true });
     }
-    const reply = await this.batch([{ command: 'parameters.change', params: { name: parameter, expression: mm(value) } }, UNDO_ALL], true);
-    return reply.failed?.index === 1 ? { ok: true, preview: null } : { ok: false, error: (reply.failed?.error ?? 'SolidCraft refused the value').slice(0, 300) };
   }
 
   /**

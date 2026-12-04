@@ -3649,6 +3649,48 @@ test('a primitive stands on the picked face joined with its body, or on the bed 
   }
 });
 
+test("a step's values change afterwards from the timeline", async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-step-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7924',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // The last step's menu opens its values; each is a row that opens its field.
+    await page.getByTestId('timeline-feature').last().click();
+    await page.getByRole('menuitem', { name: 'Change values' }).click();
+    const card = page.getByTestId('step-values');
+    await expect(card).toBeVisible();
+    const rows = card.getByTestId('loose-mark');
+    await expect(rows.first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath('step-values.png') });
+    await rows.first().click();
+    const input = card.getByTestId('mark-input');
+    const before = await page.getByTestId('viewer').getAttribute('data-revision');
+    await input.fill(String(Number((await input.inputValue()).replace(',', '.')) + 5));
+    await expect(card.getByTestId('mark-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    await input.press('Enter');
+    await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', before ?? '', { timeout: 30_000 });
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a cube put against the box joins it, a ball cut out of it takes its material, and a side face laid on the bed turns it over', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

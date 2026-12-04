@@ -1,9 +1,9 @@
 import { IconAlertCircle, IconAlertTriangle, IconBox, IconCylinder, IconPlayerTrackNext, IconPoint } from '@tabler/icons-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, Dialog, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
 
-import type { TimelineCommand, TimelineFeature } from '../../../shared/contract';
+import type { DimensionMark, TimelineCommand, TimelineFeature } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
@@ -11,6 +11,7 @@ import { CadIcon, type CadIconName } from '../ui/CadIcon';
 import { buttonClass, pressable } from '../ui/Button';
 import { tooltipClass } from '../ui/Tooltip';
 import { POPOVER_OFFSET, menuClass, menuHeaderClass, menuItemClass, popoverClass } from '../ui/Overlay';
+import { MarkList } from '../viewer/Dimensions';
 
 /** "ExtrudeFeature" → "Extrude": the kind of step, as the timeline names it. */
 export function featureKind(type: string): string {
@@ -154,6 +155,62 @@ function RollbackBar({
 }
 
 /**
+ * A step's values to change afterwards (plan step 5): its dimensions as the view has them (`design.dimensions`), each
+ * field tried on SolidCraft first, which also says which later steps would fail or warn; Enter changes it.
+ */
+function StepValues({ feature, anchor, onClose }: { feature: { id: number; name: string }; anchor: HTMLElement; onClose: () => void }) {
+  const { t } = useTranslation();
+  const revision = useStudio((s) => (s.model.status === 'ready' ? `${s.model.documentId}:${String(s.model.revision)}` : ''));
+  const setGhost = useStudio((s) => s.setMarkGhost);
+  const [marks, setMarks] = useState<DimensionMark[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    platform()
+      .design.dimensions([feature.id])
+      .then((found) => {
+        if (live) setMarks(found);
+      })
+      .catch(() => {
+        if (live) setMarks([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [feature.id, revision]);
+  useEffect(
+    () => () => {
+      setGhost(null);
+    },
+    [setGhost],
+  );
+  return (
+    <Popover
+      triggerRef={{ current: anchor }}
+      isOpen
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      placement="top start"
+      offset={POPOVER_OFFSET}
+      className={`${popoverClass} w-menu p-2`}
+    >
+      <Dialog aria-label={t('timeline.valuesOf', { name: feature.name })} className="flex flex-col gap-1 outline-none" data-testid="step-values">
+        <p className="px-2 text-xs font-medium text-text-subtle">{t('timeline.valuesOf', { name: feature.name })}</p>
+        {marks === null ? (
+          <p className="px-2 text-xs text-text-muted">{t('hud.probing')}</p>
+        ) : marks.length === 0 ? (
+          <p className="px-2 text-xs text-text-muted" data-testid="step-values-none">
+            {t('timeline.noValues')}
+          </p>
+        ) : (
+          <MarkList marks={marks} onGhost={setGhost} />
+        )}
+      </Dialog>
+    </Popover>
+  );
+}
+
+/**
  * The timeline under the view (M1c, compact in UI upgrade step 14): every step of the design in
  * order as an icon with its name in a tooltip, errors and warnings marked, suppressed and
  * rolled-back steps faded, and the rollback bar after the last active step. A step's menu rolls
@@ -167,6 +224,9 @@ export function Timeline() {
   const list = useRef<HTMLOListElement>(null);
   // Where the rollback bar is while the user moves it; null when it rests at the design's place.
   const [moving, setMoving] = useState<number | null>(null);
+  // The step whose values are open, and the step buttons the card is placed at.
+  const [values, setValues] = useState<{ id: number; name: string; anchor: HTMLElement } | null>(null);
+  const anchors = useRef(new Map<number, HTMLElement>());
   if (model.status !== 'ready' || model.structure.features.length === 0) return null;
   const { features, marker } = model.structure;
   const position = marker ?? features.length;
@@ -193,6 +253,10 @@ export function Timeline() {
               <MenuTrigger>
                 <TooltipTrigger delay={500} closeDelay={0}>
                 <AriaButton
+                  ref={(element) => {
+                    if (element) anchors.current.set(feature.id, element);
+                    else anchors.current.delete(feature.id);
+                  }}
                   className={`relative inline-flex size-control-sm items-center justify-center rounded-md border hover:bg-surface-hover pressed:bg-surface-pressed ${pressable} ${
                     feature.error ? 'border-danger text-danger' : feature.warning ? 'border-warning text-text' : 'border-transparent text-text'
                   } ${faded ? 'opacity-40' : ''}`}
@@ -215,11 +279,13 @@ export function Timeline() {
                     aria-label={feature.name}
                     className={menuClass}
                     onAction={(key) => {
+                      const anchor = anchors.current.get(feature.id);
+                      if (key === 'values' && anchor) setValues({ id: feature.id, name: feature.name, anchor });
                       if (key === 'roll') run({ action: 'rollTo', position: index + 1 });
                       if (key === 'end') run({ action: 'rollTo', position: 'end' });
                       if (key === 'suppress') run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed });
                     }}
-                    disabledKeys={busy ? ['roll', 'end', 'suppress'] : marker === null ? ['end'] : []}
+                    disabledKeys={busy ? ['values', 'roll', 'end', 'suppress'] : marker === null ? ['end'] : []}
                   >
                     <MenuSection>
                       <Header className={menuHeaderClass} title={t('timeline.rebuild', { ms: Math.round(feature.ms) })}>
@@ -232,6 +298,9 @@ export function Timeline() {
                       ) : null}
                     </MenuSection>
                     <MenuSection>
+                      <MenuItem id="values" className={menuItemClass}>
+                        {t('timeline.values')}
+                      </MenuItem>
                       <MenuItem id="roll" className={menuItemClass}>
                         {t('timeline.rollTo')}
                       </MenuItem>
@@ -264,6 +333,16 @@ export function Timeline() {
         />
         </li>
       </ol>
+      {values ? (
+        <StepValues
+          key={values.id}
+          feature={values}
+          anchor={values.anchor}
+          onClose={() => {
+            setValues(null);
+          }}
+        />
+      ) : null}
       {marker !== null ? (
         <AriaButton
           isDisabled={busy}

@@ -100,7 +100,7 @@ export function MarkField({ mark, onGhost, onClose }: { mark: DimensionMark; onG
   const busy = assistant.state === 'busy';
   const decimal = (1.5).toLocaleString(i18n.language).charAt(1);
   const [draft, setDraft] = useState(() => String(Math.round(mark.value * 1000) / 1000).replace('.', decimal));
-  const [probe, setProbe] = useState<{ value: number; ok: boolean; error?: string } | null>(null);
+  const [probe, setProbe] = useState<{ value: number; ok: boolean; error?: string; problems?: string[] } | null>(null);
   const latest = useRef(0);
   const value = parseLength(draft);
   const changed = Number.isFinite(value) && value > 0 && Math.abs(value - mark.value) > 1e-6;
@@ -118,7 +118,7 @@ export function MarkField({ mark, onGhost, onClose }: { mark: DimensionMark; onG
         .design.probeParameter(parameter, value, mark.body)
         .then((result) => {
           if (latest.current !== id) return;
-          setProbe(result.ok ? { value, ok: true } : { value, ok: false, error: result.error });
+          setProbe(result.ok ? { value, ok: true, ...(result.problems ? { problems: result.problems } : {}) } : { value, ok: false, error: result.error });
           onGhost(result.ok ? result.preview : null);
         })
         .catch(() => {
@@ -197,6 +197,12 @@ export function MarkField({ mark, onGhost, onClose }: { mark: DimensionMark; onG
         {!direct ? <IconSparkles className="size-icon-sm shrink-0 text-accent" aria-hidden /> : null}
         {status}
       </p>
+      {/* SolidCraft builds it, but later steps fail or warn with it (plan step 5): said before Enter. */}
+      {current?.ok && current.problems ? (
+        <p className="text-xs text-warning" role="status" data-testid="mark-problems">
+          {t('dimensions.problems', { list: current.problems.join(' · ') })}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -454,15 +460,24 @@ export function LooseDimensions() {
   const { t } = useTranslation();
   const all = useStudio((s) => s.marks);
   const marks = all.filter((mark) => mark.geometry === null);
-  const openMark = useStudio((s) => s.openMark);
-  const setOpenMark = useStudio((s) => s.setOpenMark);
-  const text = useMarkText();
   if (marks.length === 0) return null;
   return (
     <TreeExtra className="flex flex-col gap-1 pl-5" testId="loose-dimensions">
       <p className="px-2 pt-1 text-xs font-medium text-text-subtle">
         {t('dimensions.loose')}
       </p>
+      <MarkList marks={marks} onGhost={() => undefined} />
+    </TreeExtra>
+  );
+}
+
+/** Dimensions as rows of name and value; a press opens the row's field (the loose ones, a step's values). */
+export function MarkList({ marks, onGhost }: { marks: DimensionMark[]; onGhost: (ghost: Uint8Array | null) => void }) {
+  const openMark = useStudio((s) => s.openMark);
+  const setOpenMark = useStudio((s) => s.setOpenMark);
+  const text = useMarkText();
+  return (
+    <>
       {marks.map((mark) => {
         const shown = text(mark);
         const open = openMark === mark.id;
@@ -482,7 +497,7 @@ export function LooseDimensions() {
             {open ? (
               <MarkField
                 mark={mark}
-                onGhost={() => undefined}
+                onGhost={onGhost}
                 onClose={() => {
                   setOpenMark(null);
                 }}
@@ -491,6 +506,6 @@ export function LooseDimensions() {
           </div>
         );
       })}
-    </TreeExtra>
+    </>
   );
 }
