@@ -1398,8 +1398,6 @@ interface FaceEdge {
   bed: boolean;
   /** The sharp stretches, xyz xyz each. */
   segments: number[];
-  /** A facet of each face at a smooth stretch (-1: none), to measure from. */
-  smoothAt: [number, number];
 }
 
 /**
@@ -1454,15 +1452,13 @@ function faceEdges(model: ViewerModel, laid?: LaidBody): Map<number, FaceEdge> {
       const id = a * faces.length + b;
       let pair = pairs.get(id);
       if (!pair) {
-        pair = { a, b, length: 0, sharpOut: 0, sharpIn: 0, inward: 0, smooth: 0, bevel: 0, bed: false, segments: [], smoothAt: [-1, -1] };
+        pair = { a, b, length: 0, sharpOut: 0, sharpIn: 0, inward: 0, smooth: 0, bevel: 0, bed: false, segments: [] };
         pairs.set(id, pair);
       }
       pair.length += length;
       const cos = n1.dot(n2);
-      if (cos > SMOOTH) {
-        pair.smooth += length;
-        pair.smoothAt = other < face ? [first, t] : [t, first];
-      } else if (side > EPSILON) pair.inward += length;
+      if (cos > SMOOTH) pair.smooth += length;
+      else if (side > EPSILON) pair.inward += length;
       else if (cos < BEVEL[0] && cos > BEVEL[1]) pair.bevel += length;
       if (cos >= SHARP) continue;
       if (side > EPSILON) pair.sharpIn += length;
@@ -1888,7 +1884,7 @@ const CORNER_SHARE = 0.5;
  * `shellCorner` (research O1, H7): a shell's outer edge rounded (a convex fillet between two of its walls) while its inside
  * stays sharp or rounds otherwise, so the wall thins in the corner under half of what it is beside it. Concentric, the
  * inside rounds to the outer radius less the wall (fillet before shelling, D19) and the wall stays even. The wall beside the
- * fillet: from the walls it runs into, straight in, at most 5 mm (else no shell); in the corner: from every facet of the
+ * fillet: the thinnest of the walls it runs into, straight in from each of their facets, at most 5 mm (else no shell); in the corner: from every facet of the
  * fillet towards its axis. The finding names the thinnest corner, the wall beside it and the radius the inside wants.
  * shortcut: fillets along straight edges only (cylinders); a corner patch where three fillets meet is not looked at.
  */
@@ -1913,16 +1909,31 @@ function shellCorners(bodies: readonly DesignBody[]): PrintFinding | null {
       if (!hit?.face || (back && hit.face.normal.dot(normal) > -0.9)) return null;
       return hit.distance + EPSILON;
     };
-    // Per convex fillet: the wall of the flat faces it runs into smoothly, measured from the facet beside it.
-    const beside = new Map<number, number>();
+    // Per convex fillet: the thinnest wall of the flat faces it runs into smoothly, over all their facets. One facet beside
+    // it is not enough (practice run 11): a groove inside a lid thins the wall along part of its height, and the corner,
+    // as thin as the wall beside the groove, read as thinned against the full wall a sample elsewhere found.
+    const flatsOf = new Map<number, number[]>();
     for (const pair of pairs) {
       if (pair.smooth < 1) continue;
-      for (const [fillet, flat, at] of [[pair.a, pair.b, pair.smoothAt[1]], [pair.b, pair.a, pair.smoothAt[0]]] as const) {
+      for (const [fillet, flat] of [[pair.a, pair.b], [pair.b, pair.a]] as const) {
         const face = faces[fillet];
-        if (!face?.cylinder || !face.name.includes('blend(') || hollow[fillet] || !faces[flat]?.planeNormal || at < 0) continue;
-        const thick = depth(at, SHELL_WALL, true);
-        if (thick !== null) beside.set(fillet, Math.min(beside.get(fillet) ?? Infinity, thick));
+        if (!face?.cylinder || !face.name.includes('blend(') || hollow[fillet] || !faces[flat]?.planeNormal) continue;
+        flatsOf.set(fillet, [...(flatsOf.get(fillet) ?? []), flat]);
       }
+    }
+    if (flatsOf.size === 0) return tally;
+    const wallOf = new Map<number, number>();
+    const flats = new Set([...flatsOf.values()].flat());
+    for (let t = 0; t < index.length / 3; t += 1) {
+      const face = model.triangleFaces[t] ?? 0;
+      if (!flats.has(face)) continue;
+      const thick = depth(t, SHELL_WALL, true);
+      if (thick !== null) wallOf.set(face, Math.min(wallOf.get(face) ?? Infinity, thick));
+    }
+    const beside = new Map<number, number>();
+    for (const [fillet, besideFlats] of flatsOf) {
+      const thick = Math.min(...besideFlats.map((flat) => wallOf.get(flat) ?? Infinity));
+      if (thick < Infinity) beside.set(fillet, thick);
     }
     if (beside.size === 0) return tally;
     const least = new Map<number, number>();

@@ -71,7 +71,9 @@ try {
   // apps/desktop/src/shared/mechanisms.ts, audit G1): one body each, a tagged 3MF per body (flat, so Git LFS takes them) and their face tables.
   for (const set of [HOLES, HINGE, WALLHOLDER, EDGES, DETAIL, ...DESIGN]) {
     const script = JSON.parse(readFileSync(join(here, `${set}.script.json`), 'utf8'));
-    const bodies = script.commands.filter((step) => step.params.operation === 'new').map((step) => step.params.body_name);
+    // A tool body that a combine uses up is not a fixture of its own.
+    const used = new Set(script.commands.filter((step) => step.command === 'solid.combine' && !step.params.keep_tools).flatMap((step) => step.params.tools));
+    const bodies = script.commands.filter((step) => step.params.operation === 'new' && !used.has(step.params.body_name)).map((step) => step.params.body_name);
     for (const body of bodies) {
       script.commands.push(
         { command: 'model.faces', params: { body } },
