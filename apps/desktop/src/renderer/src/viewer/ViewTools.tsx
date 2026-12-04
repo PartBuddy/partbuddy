@@ -12,8 +12,6 @@ import {
   Slider,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
-  TooltipTrigger,
 } from 'react-aria-components';
 
 import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
@@ -22,8 +20,9 @@ import { useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
 import { JointPanel, playableValues } from './JointPanel';
 import { bodiesBox, faceSection, sectionSpan } from './section';
-import { iconButtonClass, toggleSelected } from '../ui/Button';
-import { Shortcut, tooltipClass } from '../ui/Tooltip';
+import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
+import { iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
+import { Shortcut, Tip as UiTip, type TipProps } from '../ui/Tooltip';
 import { UnitInput } from '../ui/Field';
 import { segmentClass, segmentGroupClass, SliderBar } from '../ui/Choice';
 import { POPOVER_OFFSET, menuClass, menuItemClass, popoverClass } from '../ui/Overlay';
@@ -34,15 +33,9 @@ const tool = `${iconButtonClass('md')} text-xs font-semibold ${toggleSelected}`;
 /** The assembled/plate switch: a segmented control. */
 const segment = segmentClass('md');
 
-function Tip({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <TooltipTrigger delay={500} closeDelay={0}>
-      {children}
-      <Tooltip placement="bottom" offset={6} className={tooltipClass}>
-        {label}
-      </Tooltip>
-    </TooltipTrigger>
-  );
+/** The tools' tooltips open below them, away from the model. */
+function Tip(props: Omit<TipProps, 'placement'>) {
+  return <UiTip placement="bottom" {...props} />;
 }
 
 const DISPLAY_MODES: DisplayMode[] = ['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe'];
@@ -133,9 +126,11 @@ function SectionPanel({ section }: { section: Section }) {
           className="flex gap-1"
         >
           {(['x', 'y', 'z'] as const).map((axis) => (
-            <ToggleButton key={axis} id={axis} aria-label={t('viewer.section.along', { axis: axis.toUpperCase() })} className={tool}>
-              {axis.toUpperCase()}
-            </ToggleButton>
+            <Tip key={axis} label={t('viewer.section.along', { axis: axis.toUpperCase() })}>
+              <ToggleButton id={axis} aria-label={t('viewer.section.along', { axis: axis.toUpperCase() })} className={tool}>
+                {axis.toUpperCase()}
+              </ToggleButton>
+            </Tip>
           ))}
         </ToggleButtonGroup>
         <Tip label={t('viewer.section.alignFace')}>
@@ -331,12 +326,13 @@ export function ViewTools() {
     };
   }, [requestView]);
 
-  const views: { view: StandardView; key: string; icon: ReactNode }[] = [
-    { view: 'fit', key: 'F', icon: <IconMaximize className="size-icon-sm" aria-hidden /> },
-    { view: 'selection', key: 'Shift+F', icon: <IconFocusCentered className="size-icon-sm" aria-hidden /> },
+  const views: { view: StandardView; command: CommandId; icon: ReactNode }[] = [
+    { view: 'fit', command: 'view.fit', icon: <IconMaximize className="size-icon-sm" aria-hidden /> },
+    { view: 'selection', command: 'view.selection', icon: <IconFocusCentered className="size-icon-sm" aria-hidden /> },
     // Front, right, top and the rest come from the view cube and the keys 1–9 (audit B-17): one row.
-    { view: 'iso', key: '0', icon: <IconCube className="size-icon-sm" aria-hidden /> },
+    { view: 'iso', command: 'view.iso', icon: <IconCube className="size-icon-sm" aria-hidden /> },
   ];
+  const keysOf = (command: CommandId) => ariaKeys(commandKeys(command) ?? []);
 
   return (
     <>
@@ -348,11 +344,11 @@ export function ViewTools() {
       data-view-overlay
       data-testid="view-tools"
     >
-      {views.map(({ view, key, icon }) => (
-        <Tip key={view} label={`${t(`viewer.views.${view}`)} (${key})`}>
+      {views.map(({ view, command, icon }) => (
+        <Tip key={view} label={t(`viewer.views.${view}`)} command={command}>
           <AriaButton
             aria-label={t(`viewer.views.${view}`)}
-            aria-keyshortcuts={key}
+            aria-keyshortcuts={keysOf(command)}
             className={tool}
             onPress={() => {
               requestView(view);
@@ -363,10 +359,10 @@ export function ViewTools() {
         </Tip>
       ))}
       <span aria-hidden className="my-1 w-hairline self-stretch bg-border" />
-      <Tip label={`${t('dimensions.tool')} (M)`}>
+      <Tip label={t('dimensions.tool')} command="view.dimensions">
         <ToggleButton
           aria-label={t('dimensions.tool')}
-          aria-keyshortcuts="M"
+          aria-keyshortcuts={keysOf('view.dimensions')}
           isSelected={dimensions !== 'off'}
           onChange={(on) => {
             setDimensions(on ? 'feature' : 'off');
@@ -378,24 +374,24 @@ export function ViewTools() {
         </ToggleButton>
       </Tip>
       {/* Always there, greyed while dimensions are off, so the tools after it keep their place (B-28). */}
-      <Tip label={t('dimensions.all')}>
-          <ToggleButton
-            aria-label={t('dimensions.all')}
-            isDisabled={dimensions === 'off'}
-            isSelected={dimensions === 'all'}
-            onChange={(all) => {
-              setDimensions(all ? 'all' : 'feature');
-            }}
-            className={tool}
-            data-testid="dimensions-all"
-          >
-            <IconRulerMeasure className="size-icon-sm" aria-hidden />
-          </ToggleButton>
+      <Tip label={t('dimensions.all')} reason={dimensions === 'off' ? t('reasons.dimensionsOff') : undefined}>
+        <ToggleButton
+          aria-label={t('dimensions.all')}
+          {...lockedProps(t('reasons.dimensionsOff'), dimensions === 'off')}
+          isSelected={dimensions === 'all'}
+          onChange={(all) => {
+            setDimensions(all ? 'all' : 'feature');
+          }}
+          className={dimensions === 'off' ? iconButtonClass('md', 'quiet', true) : tool}
+          data-testid="dimensions-all"
+        >
+          <IconRulerMeasure className="size-icon-sm" aria-hidden />
+        </ToggleButton>
       </Tip>
-      <Tip label={`${t(ortho ? 'viewer.views.ortho' : 'viewer.views.perspective')} (5)`}>
+      <Tip label={t(ortho ? 'viewer.views.ortho' : 'viewer.views.perspective')} command="view.projection">
         <ToggleButton
           aria-label={t('viewer.views.ortho')}
-          aria-keyshortcuts="5"
+          aria-keyshortcuts={keysOf('view.projection')}
           isSelected={ortho}
           onChange={(selected) => {
             setProjection(selected ? 'orthographic' : 'perspective');

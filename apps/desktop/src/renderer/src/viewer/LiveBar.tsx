@@ -6,6 +6,7 @@ import { SwitchButton, SwitchField } from 'react-aria-components';
 import { useStudio } from '../state/store';
 import { BuildLine } from './BuildStatus';
 import { IconButton } from '../ui/Button';
+import { TextTip, tipTextClass } from '../ui/Tooltip';
 import { choiceInlineClass, SwitchMark } from '../ui/Choice';
 
 /** How many faces and sketch curves the latest step changed, with the camera follow switch. */
@@ -58,7 +59,6 @@ function Changes() {
           role="status"
           className="flex items-center gap-1"
           data-testid="live-changes"
-          title={t('live.showChanged')}
           onPointerEnter={() => {
             setHovered(true);
           }}
@@ -66,13 +66,26 @@ function Changes() {
             setHovered(false);
           }}
         >
-          <span aria-hidden className="size-dot rounded-full bg-changed" />
-          {[
-            changes.count > 0 ? t('live.changed', { count: changes.count }) : null,
-            changes.sketchCurves > 0 ? t('live.sketchChanged', { count: changes.sketchCurves }) : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {/* The keyboard lights the changed faces too: focus on the count does what pointing at it does (audit VW-466). */}
+          <TextTip label={t('live.showChanged')}>
+            <span
+              className={`flex items-center gap-1 ${tipTextClass}`}
+              onFocus={() => {
+                setHovered(true);
+              }}
+              onBlur={() => {
+                setHovered(false);
+              }}
+            >
+              <span aria-hidden className="size-dot rounded-full bg-changed" />
+              {[
+                changes.count > 0 ? t('live.changed', { count: changes.count }) : null,
+                changes.sketchCurves > 0 ? t('live.sketchChanged', { count: changes.sketchCurves }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </TextTip>
           <IconButton label={t('live.clear')} onPress={clear} className="-my-1">
             <IconX className="size-icon-sm" aria-hidden />
           </IconButton>

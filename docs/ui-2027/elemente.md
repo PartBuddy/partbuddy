@@ -24,7 +24,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-007 | Mauszeiger | Cursor | `shell/Tree.tsx:166,259,408` (`cursor-default`), `shell/ChatResizer.tsx:125` (col/row-resize), `shell/Timeline.tsx:115` (`ew-resize`), `ui/Button.tsx:22` (`disabled:cursor-not-allowed`) | 0 | sichtbar | Hover | – | Je Datei gesetzt, kein globaler Default; gleiche Geste (horizontal ziehen) mit `col-resize` und `ew-resize` | Cursor-Regeln zentral in `styles.css`/Utility; einheitlich `col-resize` für horizontale Griffe | |
 | SH-008 | Fokusring `focus-ring` / `focus-ring-inset` | Fokus | `packages/design-tokens/src/tailwind-theme.css:179-188` | 0 | bei Tastaturfokus | Tastaturbedienung | – | `styles.css:165-168` baut den Ring für Tabellen von Hand nach (2 px, Versatz 1 px) | Utility `focus-ring` per `@apply` nutzen | |
 | SH-009 | Reduzierte Bewegung | – | `styles.css:52-73` | 0 | bedingt (System-Einstellung) | `prefers-reduced-motion` | – | – (CSS-Animationen und Übergänge abgedeckt; Kamerafahrten der 3D-Ansicht nicht Teil dieser Aufnahme) | – | |
-| SH-010 | Titelleiste als Zugfläche (`app-region: drag`, Platz für Fensterknöpfe) | Layout | `styles.css:42-50` | 0 | sichtbar | Fenster ziehen | – | Nur `button, a, input, [role=button]` sind ausgenommen; `title`-Tooltips von Speicherstand und Verbindungsstatus liegen in der Zugfläche und erscheinen nicht | Statuselemente `app-region: no-drag` und echte `Tip`-Tooltips | |
+| SH-010 | Titelleiste als Zugfläche (`app-region: drag`, Platz für Fensterknöpfe) | Layout | `styles.css:42-50` | 0 | sichtbar | Fenster ziehen | – | Nur `button, a, input, [role=button]` sind ausgenommen; `title`-Tooltips von Speicherstand und Verbindungsstatus liegen in der Zugfläche und erscheinen nicht | Statuselemente `app-region: no-drag` und echte `Tip`-Tooltips | A3 |
 | SH-011 | Dunkles Thema (`dark:`-Variante) | – | `styles.css:14-23` | 0 | bedingt | Thema dunkel | – | – | – | |
 | SH-012 | Paneelgrenzen als Konstanten (Struktur 200/240/480, Chat 320/420/760) | Regler | `shell/ChatResizer.tsx:49-51`, `shell/chatWidth.ts:7-9` | 0 | sichtbar | ziehen | – | Einzelwerte im Code statt Tokens | Tokens `--cs-size-side-*`, `--cs-size-chat-*` | |
 | SH-013 | Gemerkte Breiten und Abschnittszustände (`localStorage` `partbuddy.*`) | – | `shell/ChatResizer.tsx:8,52`, `shell/Tree.tsx:20-39` | 0 | unsichtbar | Neustart | – | „Alles zurücksetzen“ läuft im Hauptprozess und lässt diese Werte stehen (Renderer-Speicher) | Layout in „Alles zurücksetzen“ aufnehmen oder eigenen Eintrag „Layout zurücksetzen“ | |
@@ -51,7 +51,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-024 | Speicherstand „Speichert …“ | Text | `shell/TitleBar.tsx:142-143,157` | 0 | bedingt (`connection.save` = saving) | nach jeder Änderung | `app.save.saving`: „Speichert …“ / „Saving …“ | – | – | |
 | SH-025 | Speicherstand „Gespeichert“ | Text | `shell/TitleBar.tsx:144-145,157` | 0 | bedingt (saved) | – | `app.save.saved`: „Gespeichert“ / „Saved“ | – | – | |
 | SH-026 | Speicherstand „Nicht gespeichert“ | Fehlerzustand | `shell/TitleBar.tsx:146-147,153` | 0 | bedingt (failed) | Speichern scheiterte | `app.save.failed`: „Nicht gespeichert“ / „Not saved“ | Kein Grund, keine Aktion („Erneut speichern“), kein Hinweis/Toast | Klickbar machen: Grund im Popover + „Erneut versuchen“; zusätzlich Fehler-Hinweis | |
-| SH-027 | Tooltip am Speicherstand | Tooltip | `shell/TitleBar.tsx:152` | 0 | bei Hover (nativ) | – | `app.save.hint`: „PartBuddy speichert das Teil nach jeder Änderung.“ / „PartBuddy saves the part after every change.“ | Natives `title` in der Zugfläche: erscheint nicht; per Tastatur nie | `Tip` an einem fokussierbaren Element mit `no-drag` | |
+| SH-027 | Tooltip am Speicherstand | Tooltip | `shell/TitleBar.tsx:152` | 0 | bei Hover (nativ) | – | `app.save.hint`: „PartBuddy speichert das Teil nach jeder Änderung.“ / „PartBuddy saves the part after every change.“ | Natives `title` in der Zugfläche: erscheint nicht; per Tastatur nie | `Tip` an einem fokussierbaren Element mit `no-drag` | A3 |
 | SH-028 | Verbindungsstatus „sucht“ | Text | `shell/TitleBar.tsx:127-130` | 0 | bedingt | Start | `solidcraft.searching`: „SolidCraft wird gesucht“ / „Looking for SolidCraft“ | Statuswechsel werden nicht angesagt (`StatusDot` ohne `role="status"`) | Live-Region um den Status | |
 | SH-029 | Verbindungsstatus „nicht installiert“ | Fehlerzustand | `shell/TitleBar.tsx:20,127-130` | 0 | bedingt | SolidCraft fehlt | `solidcraft.notInstalled`: „SolidCraft nicht installiert“ / „SolidCraft not installed“ | Nicht klickbar, kein Weg zu Download oder Einstellungen › SolidCraft | Status als Knopf, öffnet `setSettingsSection('solidcraft', 'engine')` | |
 | SH-030 | Verbindungsstatus „läuft nicht“ | Text | `shell/TitleBar.tsx:21,127-130` | 0 | bedingt | – | `solidcraft.notRunning`: „SolidCraft läuft nicht“ / „SolidCraft not running“ | Keine Aktion („SolidCraft starten“ gibt es nur in der Ansicht) | Status-Popover mit „SolidCraft starten“ | |
@@ -62,7 +62,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-035 | Verbindungsstatus „verloren“ | Fehlerzustand | `shell/TitleBar.tsx:21` | 0 | bedingt | SolidCraft beendet | `solidcraft.lost`: „Verbindung zu {name} verloren“ / „Connection to {name} lost“ | – | – | |
 | SH-036 | Verbindungsstatus „nicht erreichbar“ | Fehlerzustand | `shell/TitleBar.tsx:20` | 0 | bedingt | Verbindung scheitert | `solidcraft.failed`: „{name} nicht erreichbar“ / „{name} could not be reached“ | Keine Details, keine Aktion | Popover mit Detail und „Erneut suchen“ (`connection.retry`) | |
 | SH-037 | Spiegelung fehlgeschlagen (Punkt gelb bei „verbunden“) | Fehlerzustand | `shell/TitleBar.tsx:19` | 0 | bedingt (`mirror` = failed) | – | – (nur Farbe) | Nur Farbwechsel, Text bleibt „SolidCraft 0.54.1“ | Text ergänzen („· Anzeige veraltet“) | |
-| SH-038 | Tooltip Modell-Revision | Tooltip | `shell/TitleBar.tsx:125` | 0 | bei Hover (nativ) | – | `solidcraft.revision`: „Modell-Revision {revision}“ / „Model revision {revision}“ | Entwicklerangabe; natives `title` in der Zugfläche erscheint nicht | Ins Diagnose-/Über-Fenster verschieben | |
+| SH-038 | Tooltip Modell-Revision | Tooltip | `shell/TitleBar.tsx:125` | 0 | bei Hover (nativ) | – | `solidcraft.revision`: „Modell-Revision {revision}“ / „Model revision {revision}“ | Entwicklerangabe; natives `title` in der Zugfläche erscheint nicht | Ins Diagnose-/Über-Fenster verschieben | A3 |
 | SH-039 | Einstellungen (Zahnrad) | Icon-Knopf | `shell/SettingsMenu.tsx:12-21` | 0 | sichtbar | Einstellungen öffnen | `settings.title`: „Einstellungen“ / „Settings“ | – | – | |
 | SH-040 | Tooltip Einstellungen mit Kürzel | Tooltip | `shell/SettingsMenu.tsx:13-14`, `ui/Button.tsx:105` | 0 | bei Hover/Fokus | – | „Einstellungen  Strg+,“ / „Settings  Ctrl+,“ | – | – | |
 | SH-041 | Fensterknöpfe des Systems (Farben aus Tokens) | Icon | `shell/TitleBar.tsx:56-78` | 0 | sichtbar | – | – | – | – | |
@@ -107,7 +107,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-070 | Fehler: beschäftigt | Fehlerzustand | `shell/ProjectMenu.tsx:204` | 2 | bedingt | – | `project.renameError.busy`: „Gerade nicht möglich.“ / „Not possible right now.“ | Kein Grund | „Der Assistent arbeitet gerade – gleich noch einmal.“ | |
 | SH-071 | Fehler: technisch | Fehlerzustand | `shell/ProjectMenu.tsx:207` | 2 | bedingt | – | `project.failed` (siehe SH-061) | wie SH-061 | wie SH-061 | |
 | SH-072 | Abbrechen | Knopf | `shell/ProjectMenu.tsx:249` | 2 | sichtbar | – | `project.cancel`: „Abbrechen“ / „Cancel“ | – | – | |
-| SH-073 | Umbenennen (Bestätigen) | Knopf | `shell/ProjectMenu.tsx:250-252` | 2 | sichtbar | – | `project.renameSave`: „Umbenennen“ / „Rename“ | Während der Arbeit nur gesperrt, keine Lade-Anzeige; Erfolg ohne Rückmeldung | `isPending={busy}`; kurzer Erfolgshinweis | |
+| SH-073 | Umbenennen (Bestätigen) | Knopf | `shell/ProjectMenu.tsx:250-252` | 2 | sichtbar | – | `project.renameSave`: „Umbenennen“ / „Rename“ | Während der Arbeit nur gesperrt, keine Lade-Anzeige; Erfolg ohne Rückmeldung | `isPending={busy}`; kurzer Erfolgshinweis | A3 |
 
 ## Papierkorb-Bestätigung
 
@@ -124,7 +124,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-079 | Werkzeugleiste (Name) | Text | `shell/DesignActions.tsx:184` | 0 | unsichtbar (Screenreader) | – | `actions.toolbar`: „Design-Aktionen“ / „Design actions“ | Denglisch, Begriff „Design“ | „Aktionen am Teil“ | |
-| SH-080 | Rückgängig | Icon-Knopf | `shell/DesignActions.tsx:185-187` | 0 | sichtbar (gesperrt ohne Verlauf) | Schritt zurück | `actions.undo`: „Rückgängig“ / „Undo“ | Gesperrt ohne Begründung (Verbindung? Assistent? kein Verlauf?); React-Aria zeigt an gesperrten Knöpfen kein Tooltip | Tooltip-Wrapper auch im gesperrten Zustand, Text mit Grund | |
+| SH-080 | Rückgängig | Icon-Knopf | `shell/DesignActions.tsx:185-187` | 0 | sichtbar (gesperrt ohne Verlauf) | Schritt zurück | `actions.undo`: „Rückgängig“ / „Undo“ | Gesperrt ohne Begründung (Verbindung? Assistent? kein Verlauf?); React-Aria zeigt an gesperrten Knöpfen kein Tooltip | Tooltip-Wrapper auch im gesperrten Zustand, Text mit Grund | A3 |
 | SH-081 | Tooltip Rückgängig | Tooltip | `shell/DesignActions.tsx:185`, `ui/Button.tsx:105` | 0 | bei Hover/Fokus (nur aktiv) | – | „Rückgängig  Strg+Z“ / „Undo  Ctrl+Z“ | Nennt nicht, was zurückgenommen wird | „Rückgängig: {Schrittname}“ aus dem Verlauf | |
 | SH-082 | Wiederholen | Icon-Knopf | `shell/DesignActions.tsx:188-190` | 0 | sichtbar | Schritt wiederholen | `actions.redo`: „Wiederholen“ / „Redo“ | wie SH-080 | wie SH-080 | |
 | SH-083 | Tooltip Wiederholen | Tooltip | `shell/DesignActions.tsx:188` | 0 | bei Hover/Fokus | – | „Wiederholen  Strg+Y“ / „Redo  Ctrl+Y“ | Strg+Umschalt+Z wirkt auch, steht nicht da | Beide Kürzel zeigen | |
@@ -134,7 +134,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-087 | Versionen | Icon-Knopf | `shell/DesignActions.tsx:191-193` | 0 | sichtbar | Versionen öffnen | `versions.title`: „Versionen“ / „Versions“ | Gesperrt ohne Headless-Verbindung, ohne Begründung; kein Kürzel | Grund im Tooltip; Kürzel (z. B. Strg+Umschalt+H) | |
 | SH-088 | Tooltip Versionen | Tooltip | `shell/DesignActions.tsx:191` | 0 | bei Hover/Fokus | – | „Versionen“ / „Versions“ | – | – | |
 | SH-089 | Trennstrich | Icon | `shell/DesignActions.tsx:194` | 0 | sichtbar | – | – | – | – | |
-| SH-090 | Exportieren (Menü-Auslöser) | Knopf | `shell/DesignActions.tsx:195-200` | 0 | sichtbar | 3MF/STL/STEP/Slicer | `actions.export`: „Exportieren“ / „Export“ | Gesperrt ohne Körper/Verbindung/während der Assistent arbeitet, ohne Tooltip und ohne Grund; kein Kürzel | Tooltip mit Grund; Strg+E | |
+| SH-090 | Exportieren (Menü-Auslöser) | Knopf | `shell/DesignActions.tsx:195-200` | 0 | sichtbar | 3MF/STL/STEP/Slicer | `actions.export`: „Exportieren“ / „Export“ | Gesperrt ohne Körper/Verbindung/während der Assistent arbeitet, ohne Tooltip und ohne Grund; kein Kürzel | Tooltip mit Grund; Strg+E | A3 |
 | SH-091 | In SolidCraft öffnen | Icon-Knopf | `shell/DesignActions.tsx:268-272` | 0 | bedingt (Headless) | Design im CAD bearbeiten | `actions.openInSolidCraft`: „In SolidCraft öffnen“ / „Open in SolidCraft“ | Icon `ExternalLink` liest sich wie ein Web-Link | SolidCraft-/App-Symbol (freies Paket) | |
 | SH-092 | Tooltip In SolidCraft öffnen | Tooltip | `shell/DesignActions.tsx:269` | 0 | bei Hover/Fokus | – | „In SolidCraft öffnen“ / „Open in SolidCraft“ | – | – | |
 | SH-093 | Hinweis nach „In SolidCraft öffnen“ | Toast | `shell/DesignActions.tsx:176-181` | A | bedingt | – | `actions.openedInSolidCraft`: „Das Design liegt in Dokumente\\PartBuddy und öffnet sich in SolidCraft. PartBuddy zeigt deine Änderungen dort live.“ / „The design is in Documents\\PartBuddy and opens in SolidCraft. PartBuddy shows your changes there live.“ | Pfad fest im Text, falsch bei geändertem Projektordner; „dort live“ missverständlich (Änderungen in SolidCraft erscheinen in PartBuddy) | Pfad als Parameter; „Änderungen in SolidCraft erscheinen hier sofort.“ | |
@@ -174,7 +174,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-117 | Tooltip Schließen mit Esc | Tooltip | `shell/VersionsDialog.tsx:277` | 1 | bei Hover/Fokus | – | „Versionen schließen  Esc“ / „Close versions  Esc“ | – | – | |
 | SH-118 | Feld „Name der Version“ | Feld | `shell/VersionsDialog.tsx:288-296` | 1 | sichtbar | Version sichern | `versions.name`: „Name der Version“ / „Name of the version“ | – | – | |
 | SH-119 | Platzhalter Name | Text | `shell/VersionsDialog.tsx:292` | 1 | bedingt (Feld leer) | – | `versions.namePlaceholder`: „Zum Beispiel: vor dem Deckel“ / „For example: before the lid“ | – | – | |
-| SH-120 | Version speichern | Knopf | `shell/VersionsDialog.tsx:297-299` | 1 | sichtbar | – | `versions.save`: „Version speichern“ / „Save version“ | Gesperrt bei leerem Namen ohne Hinweis; keine Lade-Anzeige | `isPending`; Name optional mit Standard „Version {Zeit}“ | |
+| SH-120 | Version speichern | Knopf | `shell/VersionsDialog.tsx:297-299` | 1 | sichtbar | – | `versions.save`: „Version speichern“ / „Save version“ | Gesperrt bei leerem Namen ohne Hinweis; keine Lade-Anzeige | `isPending`; Name optional mit Standard „Version {Zeit}“ | A3 |
 | SH-121 | Fehlermeldung | Fehlerzustand | `shell/VersionsDialog.tsx:301-305` | 1 | bedingt | – | `project.failed` | Gilt für Speichern, Wiederherstellen und „Als Projekt“, steht aber oben am Speichern-Feld | Fehler an der auslösenden Zeile zeigen | |
 | SH-122 | Hinweis automatische Versionen | Text | `shell/VersionsDialog.tsx:307` | 1 | sichtbar | – | `versions.hint`: „PartBuddy speichert außerdem bei jedem Export und vor jeder Anfrage an den Assistenten eine Version, wenn sich das Teil geändert hat.“ / „PartBuddy also saves a version at every export and before each request to the assistant when the design changed.“ | Doppelt mit `versions.empty` | Im Leerzustand nur einmal sagen | |
 | SH-123 | Nur Meilensteine | Schalter | `shell/VersionsDialog.tsx:308-316` | 1 | sichtbar | Liste filtern | `versions.milestonesOnly`: „Nur Meilensteine“ / „Milestones only“ | Mit Filter und ohne Meilenstein bleibt die Fläche leer, kein Text | Leerzustand „Noch kein Meilenstein – „Als Meilenstein behalten“ an einer Version“ | |
@@ -191,7 +191,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-134 | Wiederherstellen … | Knopf | `shell/VersionsDialog.tsx:136-138` | 1 | sichtbar | – | `versions.restore` + „ …“ im Code: „Wiederherstellen …“ / „Restore …“ | Ellipse im Code statt im Text | Eigenen Schlüssel mit „…“ | |
 | SH-135 | Rückfrage Wiederherstellen | Text | `shell/VersionsDialog.tsx:118-119` | 2 | bedingt | – | `versions.restoreQuestion`: „Aktuellen Stand als Version sichern und diese öffnen?“ / „Keep the current state as a version and open this one?“ | – | – | |
 | SH-136 | Abbrechen (Rückfrage) | Knopf | `shell/VersionsDialog.tsx:120` | 2 | bedingt | – | `project.cancel`: „Abbrechen“ / „Cancel“ | – | – | |
-| SH-137 | Wiederherstellen (bestätigen) | Knopf | `shell/VersionsDialog.tsx:121-132` | 2 | bedingt | – | `versions.restore`: „Wiederherstellen“ / „Restore“ | Keine Lade-Anzeige | `isPending` | |
+| SH-137 | Wiederherstellen (bestätigen) | Knopf | `shell/VersionsDialog.tsx:121-132` | 2 | bedingt | – | `versions.restore`: „Wiederherstellen“ / „Restore“ | Keine Lade-Anzeige | `isPending` | A3 |
 | SH-138 | Mit jetzt vergleichen | Knopf | `shell/VersionsDialog.tsx:139-141` | 1 | sichtbar | – | `versions.compare`: „Mit jetzt vergleichen“ / „Compare with now“ | Ergebnis nicht wieder schließbar | Umschalter „Vergleich ausblenden“ | |
 | SH-139 | Vergleich läuft | Ladezustand | `shell/VersionsDialog.tsx:150-153` | 2 | bedingt | – | `versions.comparing`: „Vergleiche …“ / „Comparing …“ | – | – | |
 | SH-140 | Vergleich fehlgeschlagen | Fehlerzustand | `shell/VersionsDialog.tsx:154-157` | 2 | bedingt | – | `project.failed` | wie SH-061 | – | |
@@ -220,7 +220,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-158 | Überschrift | Überschrift | `shell/SettingsDialog.tsx:892-894` | 1 | sichtbar | – | `settings.title`: „Einstellungen“ / „Settings“ | – | – | |
 | SH-159 | Suchfeld | Feld | `shell/SettingsDialog.tsx:895-915` | 1 | sichtbar | Option finden | `settings.search.label`: „Einstellungen durchsuchen“ / „Search settings“ | Kein Kürzel zum Hineinspringen (Strg+F) | Strg+F im Dialog | |
 | SH-160 | Platzhalter Suche | Text | `shell/SettingsDialog.tsx:912` | 1 | bedingt (leer) | – | `settings.search.placeholder`: „Einstellungen durchsuchen“ / „Search settings“ | Gleicher Text wie der Name – kein Mehrwert | „z. B. Sprache, Grafik, Drucker“ | |
-| SH-161 | Suche leeren (X) | Icon-Knopf | `shell/SettingsDialog.tsx:916-918` | 1 | bedingt (Text im Feld) | – | `settings.search.clear`: „Suche leeren“ / „Clear search“ | Nur `aria-label`, kein Tooltip (alle anderen Icon-Knöpfe haben eines) | `IconButton` mit Tooltip „Suche leeren  Esc“ | |
+| SH-161 | Suche leeren (X) | Icon-Knopf | `shell/SettingsDialog.tsx:916-918` | 1 | bedingt (Text im Feld) | – | `settings.search.clear`: „Suche leeren“ / „Clear search“ | Nur `aria-label`, kein Tooltip (alle anderen Icon-Knöpfe haben eines) | `IconButton` mit Tooltip „Suche leeren  Esc“ | A3 |
 | SH-162 | Kürzel ↓ in die Treffer | Kürzel | `shell/SettingsDialog.tsx:905` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | Aufnehmen | A2 |
 | SH-163 | Kürzel Enter öffnet ersten Treffer | Kürzel | `shell/SettingsDialog.tsx:899-902` | Kürzel | nur Kürzel | – | – | Nicht angezeigt | Ersten Treffer optisch als „Enter“-Ziel markieren | |
 | SH-164 | Kürzel Esc leert zuerst die Suche | Kürzel | `shell/SettingsDialog.tsx:906` | Kürzel | nur Kürzel | – | – | – | – | A2 |
@@ -261,7 +261,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-194 | Rückfrage Drucker und Material | Text | `shell/SettingsDialog.tsx:186` | 3 | bedingt | – | `settings.reset.what.print`: „Drucker und Materialien kommen auf die Startprofile zurück; eigene Profile werden entfernt. Die Hinweise der Druckprüfung werden alle wieder eingeschaltet. Die Konstruktionsregeln des Assistenten bleiben.“ / „Printers and materials go back to the starting profiles; your own profiles are removed. The print check's hints are all turned on again. The assistant's design rules stay.“ | Löscht eigene Profile endgültig, Bestätigung ist trotzdem ein blauer Hauptknopf | Gefahr-Knopf, Text „Eigene Profile löschen und zurücksetzen“ | |
 | SH-195 | Rückfrage Alles | Text | `shell/SettingsDialog.tsx:186` | 4 | bedingt | – | `settings.reset.what.all`: „Alle Einstellungen kommen auf die Standardwerte zurück, auch die Hinweise der Druckprüfung. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben.“ / „All settings go back to the defaults, the print check's hints too. Printer and material profiles, projects and sign-ins stay.“ | – | – | |
 | SH-196 | Abbrechen | Knopf | `shell/SettingsDialog.tsx:188` | 2–4 | bedingt | – | `settings.reset.cancel`: „Abbrechen“ / „Cancel“ | – | – | |
-| SH-197 | Zurücksetzen (bestätigen) | Knopf | `shell/SettingsDialog.tsx:189-203` | 2–4 | bedingt | – | `settings.reset.go`: „Zurücksetzen“ / „Reset“ | `primary` statt `danger`; kein `catch` (Popover bleibt bei Fehler stumm offen); keine Lade-Anzeige | `variant="danger"`, `isPending`, Fehler-Hinweis | |
+| SH-197 | Zurücksetzen (bestätigen) | Knopf | `shell/SettingsDialog.tsx:189-203` | 2–4 | bedingt | – | `settings.reset.go`: „Zurücksetzen“ / „Reset“ | `primary` statt `danger`; kein `catch` (Popover bleibt bei Fehler stumm offen); keine Lade-Anzeige | `variant="danger"`, `isPending`, Fehler-Hinweis | A3 |
 
 ## Einstellungen › Allgemein
 
@@ -292,7 +292,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-220 | Pfad des Projektordners | Text | `shell/SettingsDialog.tsx:280-285` | 1 | sichtbar | – | Pfad | Nicht anklickbar (kein „Im Explorer zeigen“) | Pfad als Link „Im Explorer zeigen“ | |
 | SH-221 | Herkunft Standard | Text | `shell/SettingsDialog.tsx:286-288` | 1 | bedingt | – | `settings.projects.source.default`: „Der Standardordner unter Dokumente.“ / „The standard folder under Documents.“ | – | – | |
 | SH-222 | Herkunft gewählt | Text | `shell/SettingsDialog.tsx:286-288` | 1 | bedingt | – | `settings.projects.source.setting`: „Von dir gewählt.“ / „Chosen by you.“ | – | – | |
-| SH-223 | Herkunft vorgegeben | Text | `shell/SettingsDialog.tsx:286-288` | 1 | bedingt | Umgebungsvariable | `settings.projects.source.override`: „Vorgegeben – hier nicht änderbar.“ / „Set from outside – cannot be changed here.“ | Ursache nur im nativen `title` (`PARTBUDDY_PROJECTS_DIR`) | – (Testfall) | |
+| SH-223 | Herkunft vorgegeben | Text | `shell/SettingsDialog.tsx:286-288` | 1 | bedingt | Umgebungsvariable | `settings.projects.source.override`: „Vorgegeben – hier nicht änderbar.“ / „Set from outside – cannot be changed here.“ | Ursache nur im nativen `title` (`PARTBUDDY_PROJECTS_DIR`) | – (Testfall) | A3 |
 | SH-224 | Anderen Ordner wählen … | Knopf | `shell/SettingsDialog.tsx:290-292` | 1 | sichtbar | – | `settings.projects.choose`: „Anderen Ordner wählen …“ / „Choose another folder …“ | Gesperrt bei Vorgabe ohne Tooltip | – | |
 | SH-225 | Zurück zu Dokumente\PartBuddy | Knopf | `shell/SettingsDialog.tsx:293-297` | 1 | bedingt (eigener Ordner) | – | `settings.projects.reset`: „Zurück zu Dokumente\\PartBuddy“ / „Back to Documents\\PartBuddy“ | Windows-Pfad fest im Text | Pfad als Parameter vom Hauptprozess | |
 | SH-226 | Neustart-Hinweis Projektordner | Text | `shell/SettingsDialog.tsx:299-301` | 1 | bedingt | – | `settings.projects.restartHint`: „Der neue Projektordner gilt nach einem Neustart.“ / „The new project folder applies after a restart.“ | – | – | |
@@ -350,7 +350,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-273 | Neustart nötig | Text | `shell/EnginePanel.tsx:89-93` | 2 | bedingt | – | `engine.restartHint`: „Das gewählte SolidCraft gilt nach einem Neustart von PartBuddy. Dein Teil wird vorher gesichert.“ / „The chosen SolidCraft applies after PartBuddy restarts. Your design is saved first.“ | – | – | |
 | SH-274 | Wird geprüft | Ladezustand | `shell/EnginePanel.tsx:96` | 2 | bedingt | – | `engine.reading`: „SolidCraft wird geprüft …“ / „Checking SolidCraft …“ | Bleibt für immer, wenn `engine()` scheitert (kein `catch`, `:31-37`) | Fehlerzustand mit „Erneut prüfen“ | |
 | SH-275 | Automatisch suchen | Knopf | `shell/EnginePanel.tsx:99-103` | 2 | bedingt (selbst gewählt) | – | `engine.automatic`: „Automatisch suchen“ / „Search automatically“ | – | – | |
-| SH-276 | Programm wählen … | Knopf | `shell/EnginePanel.tsx:104-106` | 2 | sichtbar | – | `engine.choose`: „Programm wählen …“ / „Choose program …“ | Gesperrt bei Vorgabe ohne Grund am Knopf | – | |
+| SH-276 | Programm wählen … | Knopf | `shell/EnginePanel.tsx:104-106` | 2 | sichtbar | – | `engine.choose`: „Programm wählen …“ / „Choose program …“ | Gesperrt bei Vorgabe ohne Grund am Knopf | – | A3 |
 | SH-277 | PartBuddy neu starten | Knopf | `shell/EnginePanel.tsx:107-111` | 2 | bedingt | – | `engine.restart`: „PartBuddy neu starten“ / „Restart PartBuddy“ | – | – | |
 
 ## Einstellungen › Assistent
@@ -473,7 +473,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-372 | Statusleiste (Rahmen) | Layout | `shell/StatusBar.tsx:28` | 0 | sichtbar | – | – | 11 px Schrift (`text-xs`) in 24 px; `overflow-hidden whitespace-nowrap` schneidet ohne Priorität ab | Feste Reihenfolge, was zuerst wegfällt; `text-sm` | |
 | SH-373 | Einheit „mm“ | Text | `shell/StatusBar.tsx:31` | 0 | bedingt (Startseite zu) | – | `status.units`: „mm“ / „mm“ | Ohne Funktion (A-29), wirkt wie ein Knopf | Entfernen oder Einheiten-Auswahl | |
-| SH-374 | Tooltip Einheit | Tooltip | `shell/StatusBar.tsx:31` | 0 | bei Hover (nativ) | – | `status.unitsTitle`: „Alle Maße in Millimetern“ / „All sizes in millimetres“ | Natives `title`, nicht per Tastatur | – | |
+| SH-374 | Tooltip Einheit | Tooltip | `shell/StatusBar.tsx:31` | 0 | bei Hover (nativ) | – | `status.unitsTitle`: „Alle Maße in Millimetern“ / „All sizes in millimetres“ | Natives `title`, nicht per Tastatur | – | A3 |
 | SH-375 | Material-Menü | Auswahl | `shell/StatusBar.tsx:32` (Inhalt `print/MaterialMenu.tsx`) | 0 | bedingt | – | (in `print/`, nicht aufgenommen) | – | – | |
 | SH-376 | Druckprüfungs-Chip | Knopf | `shell/StatusBar.tsx:33` (Inhalt `print/PrintCheckChip.tsx`) | 0 | bedingt | – | (in `print/`, nicht aufgenommen) | – | – | |
 | SH-377 | Körper- und Flächenzahl | Text | `shell/StatusBar.tsx:36-44` | 0 | bedingt (Körper vorhanden) | – | `status.mesh`: „{bodies} Körper · {faces} Fläche(n)“ / „{bodies} body/bodies · {faces} face(s)“ | Fachinfo ohne Nutzen für Einsteiger | Nur im Tooltip/Diagnose | |
@@ -482,7 +482,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-380 | Skizze in Bearbeitung | Text | `shell/StatusBar.tsx:48` | 0 | bedingt | Skizze aktiv | `status.sketchesEditing`: „{count} Skizze(n) · {name} in Bearbeitung“ / „{count} sketch(es) · editing {name}“ | – | – | |
 | SH-381 | Name unter Zeiger/Auswahl | Text | `shell/StatusBar.tsx:52-55` | 0 | bedingt (Hover/Auswahl) | – | `selectionLabel` · Körpername | Voller Name nur im nativen `title` | – | |
 | SH-382 | Bedienhinweis kurz | Text | `shell/StatusBar.tsx:58-60` | 0 | bedingt (nichts gewählt) | – | `viewer.hintShort`: „Klicken wählt · Ziehen dreht · Rechts verschiebt · Rad zoomt“ / „Click selects · drag orbits · right-drag pans · scroll zooms“ ⚠ | DE „Rechts verschiebt“ unklar (EN „right-drag“); schneidet bei 960 px ab | „Rechtsziehen verschiebt“ | |
-| SH-383 | Tooltip Bedienhinweis | Tooltip | `shell/StatusBar.tsx:58` | 0 | bei Hover (nativ) | – | `viewer.hint`: „Klicke auf eine Fläche, Kante oder Ecke, um sie auszuwählen. Ziehen dreht, Rechtsziehen verschiebt, Mausrad zoomt.“ / „Click a face, edge or vertex to select it. Drag to orbit, right-drag to pan, scroll to zoom.“ | Natives `title` | – | |
+| SH-383 | Tooltip Bedienhinweis | Tooltip | `shell/StatusBar.tsx:58` | 0 | bei Hover (nativ) | – | `viewer.hint`: „Klicke auf eine Fläche, Kante oder Ecke, um sie auszuwählen. Ziehen dreht, Rechtsziehen verschiebt, Mausrad zoomt.“ / „Click a face, edge or vertex to select it. Drag to orbit, right-drag to pan, scroll to zoom.“ | Natives `title` | – | A3 |
 | SH-384 | Schlüssel `status.noFace` | Text | – | – | nie | – | `status.noFace`: „Nichts ausgewählt“ / „Nothing selected“ | Ungenutzt | entfernen | |
 
 ## Strukturpaneel
@@ -504,15 +504,15 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-397 | Farbpunkt des Körpers | Icon | `shell/StructurePanel.tsx:245` | 0 | bedingt (Körperfarbe) | Mehrfarbdruck | Hex-Wert im nativen `title` | 12 px (`size-3`) Einzelwert; Hex statt Farbname | Token-Größe, Name des Filaments | |
 | SH-398 | Marke Normteil | Text | `shell/StructurePanel.tsx:248` | 0 | bedingt | – | `structure.standardPart`: „Normteil“ / „standard part“ ⚠ | EN klein, an anderer Stelle „Standard part“ (`parts.action`) | „Standard part“ | |
 | SH-399 | Marke Netz | Text | `shell/StructurePanel.tsx:248` | 0 | bedingt (Netzkörper) | – | `structure.mesh`: „Netz“ / „mesh“ ⚠ | EN klein | „Mesh“ | |
-| SH-400 | In Flächen umwandeln | Icon-Knopf | `shell/StructurePanel.tsx:58-74,249` | 0 | bedingt (Netz, kein Normteil) | Netz bearbeitbar machen | `structure.convert`: „{name} in Flächen umwandeln“ / „Convert {name} to faces“ | Nicht per Tab erreichbar (`excludeFromTabOrder`), auch nicht über das Kontextmenü; beschäftigt ohne Spinner | Eintrag im Kontextmenü; `isPending` | |
+| SH-400 | In Flächen umwandeln | Icon-Knopf | `shell/StructurePanel.tsx:58-74,249` | 0 | bedingt (Netz, kein Normteil) | Netz bearbeitbar machen | `structure.convert`: „{name} in Flächen umwandeln“ / „Convert {name} to faces“ | Nicht per Tab erreichbar (`excludeFromTabOrder`), auch nicht über das Kontextmenü; beschäftigt ohne Spinner | Eintrag im Kontextmenü; `isPending` | A3 |
 | SH-401 | Tooltip Umwandeln | Tooltip | `shell/StructurePanel.tsx:70` | 0 | bei Hover | – | `structure.convertHint`: „Baut das Netz auf 0,05 mm genau als bearbeitbare Flächen nach: ebene und runde Flächen, die SolidCraft erkennt, als echte Flächen, alles andere als Facetten. Geht bei geschlossenen Netzen.“ / „…“ | 30 Wörter im Tooltip | Kurzform + Details im Hinweis danach | |
 | SH-402 | Reparieren | Icon-Knopf | `shell/StructurePanel.tsx:40-55,250` | 0 | bedingt (importiert, offen) | – | `structure.repair`: „{name} reparieren“ / „Repair {name}“ | wie SH-400 | wie SH-400 | |
 | SH-403 | Tooltip Reparieren | Tooltip | `shell/StructurePanel.tsx:51` | 0 | bei Hover | – | `structure.repairHint`: „Schließt Lücken bis 0,2 mm und flickt offene Stellen. Rückgängig wie jeder Schritt.“ / „Closes gaps up to 0.2 mm and patches open spots. Undo like any step.“ | – | – | |
 | SH-404 | Gedruckt-Schalter | Schalter | `shell/PartDetails.tsx:55-73`, `shell/StructurePanel.tsx:251` | 0 | bedingt (kein Normteil) | Teileliste abhaken | zugänglich wie Tooltip | Nicht per Tab erreichbar, kein Kürzel im Baum | Taste (z. B. P) an der Zeile | |
 | SH-405 | Tooltip als gedruckt markieren | Tooltip | `shell/PartDetails.tsx:60` | 0 | bei Hover | – | `parts.markPrinted`: „{name} als gedruckt markieren“ / „Mark {name} as printed“ | – | – | |
 | SH-406 | Tooltip als offen markieren | Tooltip | `shell/PartDetails.tsx:60` | 0 | bei Hover | – | `parts.markOpen`: „{name} als offen markieren“ / „Mark {name} as open“ | „offen“ mehrdeutig (offenes Netz, SH-402) | „als nicht gedruckt markieren“ | |
-| SH-407 | Teile-Details aufklappen | Icon-Knopf | `shell/PartDetails.tsx:75-89`, `shell/StructurePanel.tsx:252` | 0 | sichtbar | – | `parts.details`: „Teileliste für {name}“ / „Parts list for {name}“ | Kein Tooltip (nur `aria-label`); zweiter Pfeil in derselben Zeile neben dem Abschnittspfeil-Muster | `IconButton` mit Tooltip; Pfeil an den Zeilenanfang wie bei Ordnern | |
-| SH-408 | Auge (ein-/ausblenden) | Icon-Knopf | `shell/StructurePanel.tsx:23-37,253` | 0 | bei Hover/Fokus/Auswahl; immer bei ausgeblendet | – | `structure.hide`: „{name} ausblenden“ / „Hide {name}“; `structure.show`: „{name} einblenden“ / „Show {name}“ | Kein Tooltip; bei sichtbaren Körpern unsichtbar bis Hover | `Tip` mit Kürzel „Leertaste“ | |
+| SH-407 | Teile-Details aufklappen | Icon-Knopf | `shell/PartDetails.tsx:75-89`, `shell/StructurePanel.tsx:252` | 0 | sichtbar | – | `parts.details`: „Teileliste für {name}“ / „Parts list for {name}“ | Kein Tooltip (nur `aria-label`); zweiter Pfeil in derselben Zeile neben dem Abschnittspfeil-Muster | `IconButton` mit Tooltip; Pfeil an den Zeilenanfang wie bei Ordnern | A3 |
+| SH-408 | Auge (ein-/ausblenden) | Icon-Knopf | `shell/StructurePanel.tsx:23-37,253` | 0 | bei Hover/Fokus/Auswahl; immer bei ausgeblendet | – | `structure.hide`: „{name} ausblenden“ / „Hide {name}“; `structure.show`: „{name} einblenden“ / „Show {name}“ | Kein Tooltip; bei sichtbaren Körpern unsichtbar bis Hover | `Tip` mit Kürzel „Leertaste“ | A3 |
 | SH-409 | Umbenennen-Feld | Feld | `shell/Tree.tsx:445-476`, `shell/StructurePanel.tsx:236` | 1 | bedingt (F2/Menü) | – | `structure.renameLabel`: „Neuer Name für {name}“ / „New name for {name}“ | Wegklicken verwirft still (`:466-468`), Explorer übernimmt den Namen | Bei `blur` übernehmen, Esc verwirft | |
 | SH-410 | Abschnittskopf Skizzen | Überschrift | `shell/StructurePanel.tsx:266-274` | 0 | sichtbar | – | `structure.sketchesTitle`: „Skizzen“ / „Sketches“; zugänglich `structure.sketches`: „Skizzen ({count})“ / „Sketches ({count})“ | – | – | |
 | SH-411 | Leerzustand Skizzen | Leerzustand | `shell/StructurePanel.tsx:276-280` | 0 | bedingt | – | `structure.noSketches`: „Keine Skizzen“ / „No sketches“ | Ton anders als „Noch kein Körper“ | „Noch keine Skizze“ | |
@@ -621,8 +621,8 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-494 | Rückroll-Balken | Regler | `shell/Timeline.tsx:65-155` | 0 | sichtbar | Design zurückrollen | `timeline.handle`: „Rückroll-Balken“ / „Rollback bar“ | „Rückroll-Balken“ Fachjargon; Cursor `ew-resize` | „Stand der Zeitleiste“ | |
 | SH-495 | Wertansage Ende | Text | `shell/Timeline.tsx:112` | 0 | unsichtbar (Screenreader) | – | `timeline.handleEnd`: „am Ende, alle Schritte aktiv“ / „at the end, every step active“ | – | – | |
 | SH-496 | Wertansage nach Schritt | Text | `shell/Timeline.tsx:112` | 0 | unsichtbar | – | `timeline.handleAfter`: „nach {name}“ / „after {name}“ | – | – | |
-| SH-497 | Tooltip Rückroll-Balken | Tooltip | `shell/Timeline.tsx:114` | 0 | bei Hover (nativ) | – | `timeline.handleHint`: „Ziehen, oder Pfeiltasten und Enter, um das Teil zurückzurollen“ / „Drag, or use the arrow keys and Enter, to roll the design back“ | Natives `title` | `Tip` | |
-| SH-498 | Rückroll-Balken gesperrt | Zustand | `shell/Timeline.tsx:107,113,115` | 0 | bedingt (Assistent arbeitet) | – | – | Blass ohne Grund | Tooltip „Wartet auf den Assistenten“ | |
+| SH-497 | Tooltip Rückroll-Balken | Tooltip | `shell/Timeline.tsx:114` | 0 | bei Hover (nativ) | – | `timeline.handleHint`: „Ziehen, oder Pfeiltasten und Enter, um das Teil zurückzurollen“ / „Drag, or use the arrow keys and Enter, to roll the design back“ | Natives `title` | `Tip` | A3 |
+| SH-498 | Rückroll-Balken gesperrt | Zustand | `shell/Timeline.tsx:107,113,115` | 0 | bedingt (Assistent arbeitet) | – | – | Blass ohne Grund | Tooltip „Wartet auf den Assistenten“ | A3 |
 | SH-499 | Kürzel ← / → am Balken | Kürzel | `shell/Timeline.tsx:139-140` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | aufnehmen | A2 |
 | SH-500 | Kürzel Pos1 / Ende am Balken | Kürzel | `shell/Timeline.tsx:141-142` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
 | SH-501 | Kürzel Enter am Balken | Kürzel | `shell/Timeline.tsx:143` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
@@ -711,11 +711,11 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-561 | Chat-Trenner | Regler | `shell/ChatResizer.tsx:115-166`, `assistant/AssistantPanel.tsx:776` | 0 | bei Hover/Fokus | Chat breiter | `assistant.resize`: „Chatbreite“ / „Chat width“ | In Ruhe unsichtbar (`bg-transparent`, X-06); Trefferfläche 8 px | 1 px Linie in Ruhe, 6–8 px Griff mit `col-resize` sichtbar | |
-| SH-562 | Tooltip Chat-Trenner | Tooltip | `shell/ChatResizer.tsx:124` | 0 | bei Hover (nativ) | – | `assistant.resizeHint`: „Ziehen ändert die Breite · Doppelklick stellt die Standardbreite her“ / „Drag to change the width · double-click for the standard width“ | Natives `title` | `Tip` | |
+| SH-562 | Tooltip Chat-Trenner | Tooltip | `shell/ChatResizer.tsx:124` | 0 | bei Hover (nativ) | – | `assistant.resizeHint`: „Ziehen ändert die Breite · Doppelklick stellt die Standardbreite her“ / „Drag to change the width · double-click for the standard width“ | Natives `title` | `Tip` | A3 |
 | SH-563 | Struktur-Trenner | Regler | `shell/StructurePanel.tsx:317` | 0 | bei Hover/Fokus | – | `structure.resize`: „Breite der Struktur“ / „Width of the structure“ | wie SH-561 | wie SH-561 | |
 | SH-564 | Tooltip Struktur-Trenner | Tooltip | `shell/ChatResizer.tsx:124` | 0 | bei Hover (nativ) | – | `assistant.resizeHint` (Rückfall) | Text aus dem Namensraum `assistant` | eigener Schlüssel oder gemeinsamer `layout.resizeHint` | |
 | SH-565 | Abschnitts-Trenner | Regler | `shell/Tree.tsx:186-206` | 0 | bei Hover/Fokus (offener Abschnitt) | – | `structure.sectionHeight`: „Höhe von {name}“ / „Height of {name}“ | Steckt als `treeitem` im Baum (Screenreader hört eine Baumzeile); `aria-valuenow` 0 im Automatikzustand | `aria-valuetext` „automatisch“ | |
-| SH-566 | Tooltip Abschnitts-Trenner | Tooltip | `shell/Tree.tsx:202` | 0 | bei Hover (nativ) | – | `structure.sectionHeightHint`: „Ziehen ändert die Höhe · Doppelklick: so hoch wie die Einträge“ / „Drag to change the height · double-click: as high as its rows“ | Natives `title` | `Tip` | |
+| SH-566 | Tooltip Abschnitts-Trenner | Tooltip | `shell/Tree.tsx:202` | 0 | bei Hover (nativ) | – | `structure.sectionHeightHint`: „Ziehen ändert die Höhe · Doppelklick: so hoch wie die Einträge“ / „Drag to change the height · double-click: as high as its rows“ | Natives `title` | `Tip` | A3 |
 | SH-567 | Kürzel Pfeiltasten | Kürzel | `shell/ChatResizer.tsx:149-150` | Kürzel | nur Kürzel | – | – | Nicht in der Übersicht | aufnehmen | A2 |
 | SH-568 | Kürzel Umschalt+Pfeil (große Schritte) | Kürzel | `shell/ChatResizer.tsx:147` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | A2 |
 | SH-569 | Kürzel Pos1 / Ende | Kürzel | `shell/ChatResizer.tsx:151-152` | Kürzel | nur Kürzel | – | – | wie SH-567 | – | A2 |
@@ -769,7 +769,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-001 | Panelüberschrift | Überschrift | assistant/AssistantPanel.tsx:783 | 0 | nur Screenreader | Orientierung | `assistant.title` „Assistent“ / „Assistant“ | Kein sichtbarer Kopf; kein Ort für „Neuer Chat“ | Schmalen Kopf mit „Neuer Chat“ prüfen (Kontext-Empfehlung braucht ihn) | |
 | AS-002 | Ansage „Antwort da“ | Text | assistant/AssistantPanel.tsx:779 | 0 | nur Screenreader | Antwort fertig | `assistant.announce` „Der Assistent hat geantwortet.“ / „The assistant has answered.“ | – | – | |
 | AS-003 | Chatbreite ziehen | Regler | shell/ChatResizer.tsx:118 (eingebunden assistant/AssistantPanel.tsx:776) | 0 | bei Hover (Kante) | Chat breiter/schmaler | `assistant.resize` „Chatbreite“ / „Chat width“ | – | – | |
-| AS-004 | Tooltip Chatbreite | Tooltip | shell/ChatResizer.tsx:124 | 0 | bei Hover | Bedienung erklären | `assistant.resizeHint` „Ziehen ändert die Breite · Doppelklick stellt die Standardbreite her“ / „Drag to change the width · double-click for the standard width“ | Nativer `title`, nicht per Tastatur | `Tip` verwenden | |
+| AS-004 | Tooltip Chatbreite | Tooltip | shell/ChatResizer.tsx:124 | 0 | bei Hover | Bedienung erklären | `assistant.resizeHint` „Ziehen ändert die Breite · Doppelklick stellt die Standardbreite her“ / „Drag to change the width · double-click for the standard width“ | Nativer `title`, nicht per Tastatur | `Tip` verwenden | A3 |
 | AS-005 | Zur neuesten Nachricht | Icon-Knopf | assistant/AssistantPanel.tsx:873 | 0 | bedingt (nicht am Ende, Chat nicht leer) | weit hochgescrollt | `assistant.scroll.toLatest` „Zur neuesten Nachricht“ / „Jump to the latest message“ | – | – | |
 | AS-006 | Tooltip „Zur neuesten Nachricht“ | Tooltip | assistant/AssistantPanel.tsx:872 | 0 | bei Hover | – | `assistant.scroll.toLatest` (wie AS-005) | – | – | |
 | AS-007 | „Arbeitet“-Zeile (Claude) | Ladezustand | assistant/AssistantPanel.tsx:866 | 0 | bedingt (arbeitet, kein Streaming) | Warten | `assistant.working.claude-code` „Claude arbeitet“ / „Claude is working“ | Eigenbau statt `Busy` | `Busy` um Shimmer-Variante erweitern | |
@@ -786,7 +786,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | AS-015 | Hinweiskarte (Rahmen) | Karte | assistant/AssistantPanel.tsx:71 | 0 | bedingt | Weg nicht bereit | – | Langer Detailtext auf 4 Zeilen gekappt, Rest nur im nativen `title` (`:78`) | Aufklappbar „Details“ wie bei ToolCall | |
-| AS-016 | Erneut prüfen (Karte) | Knopf | assistant/AssistantPanel.tsx:102 | 0 | bedingt | nach Installation/Anmeldung | `assistant.refresh` „Erneut prüfen“ / „Check again“ | Kein Ladezustand während der Prüfung (`isPending` ungenutzt) | `isPending` setzen | |
+| AS-016 | Erneut prüfen (Karte) | Knopf | assistant/AssistantPanel.tsx:102 | 0 | bedingt | nach Installation/Anmeldung | `assistant.refresh` „Erneut prüfen“ / „Check again“ | Kein Ladezustand während der Prüfung (`isPending` ungenutzt) | `isPending` setzen | A3 |
 | AS-017 | OpenCode wird gesucht | Ladezustand | assistant/AssistantPanel.tsx:111 | 0 | bedingt | – | `assistant.state.opencode.checking` „Suche OpenCode“ / „Looking for OpenCode“ | – | – | |
 | AS-018 | OpenCode nicht installiert, Titel | Überschrift | assistant/AssistantPanel.tsx:114 | 0 | bedingt | – | `assistant.opencode.notInstalledTitle` „OpenCode ist nicht installiert“ / „OpenCode is not installed“ | – | – | |
 | AS-019 | OpenCode nicht installiert, Text | Text | assistant/AssistantPanel.tsx:114 | 0 | bedingt | – | `assistant.opencode.notInstalledBody` „Installiere OpenCode 2 von opencode.ai und prüfe dann erneut. …“ / „Install OpenCode 2 from opencode.ai, then check again. …“ | Kein Link/Knopf zum Download | Knopf „opencode.ai öffnen“ | |
@@ -839,12 +839,12 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-056 | Zähler Kanten | Text | assistant/AssistantPanel.tsx:226 | 0 | bedingt | – | `assistant.selected.edges` „Kante/Kanten“ / „edge/edges“ | – | – | |
 | AS-057 | Zähler Ecken | Text | assistant/AssistantPanel.tsx:227 | 0 | bedingt | – | `assistant.selected.vertices` „Ecke/Ecken“ / „vertex/vertices“ | – | – | |
 | AS-058 | Auswahlzeile (alt) | Text | assistant/AssistantPanel.tsx:265 | 0 | bedingt (ohne Zähldaten) | – | `assistant.withSelection` „Mit Auswahl {face}“ / „With selection {face}“ | Interne Namen sichtbar | – | |
-| AS-059 | Tooltip Auswahlnamen | Tooltip | assistant/AssistantPanel.tsx:263 | 0 | bei Hover | genaue Namen | (Rohnamen) | Nativer `title`, nicht per Tastatur | `Tip` an fokussierbarem Element | |
+| AS-059 | Tooltip Auswahlnamen | Tooltip | assistant/AssistantPanel.tsx:263 | 0 | bei Hover | genaue Namen | (Rohnamen) | Nativer `title`, nicht per Tastatur | `Tip` an fokussierbarem Element | A3 |
 | AS-060 | „Mit Skizze“ | Text | assistant/AssistantPanel.tsx:271 | 0 | bedingt | – | `assistant.sketch.sent` „Mit Skizze“ / „With a sketch“ | – | – | |
 | AS-061 | „Mit SVG-Zeichnung“ | Text | assistant/AssistantPanel.tsx:277 | 0 | bedingt | – | `assistant.drawing.sent` „Mit SVG-Zeichnung“ / „With SVG drawing“ | – | – | |
 | AS-062 | „Mit Foto“ | Text | assistant/AssistantPanel.tsx:283 | 0 | bedingt | – | `assistant.photo.sent` „Mit Foto / Mit # Fotos“ / „With a photo / With # photos“ | – | – | |
-| AS-063 | Vorschaubild Skizze | Knopf | assistant/AssistantPanel.tsx:290 | 0 | bedingt | Skizze wieder öffnen | `assistant.sketch.reopen` „Diese Skizze wieder öffnen“ / „Open this sketch again“ | Kein Tooltip | `Tip` mit gleichem Text | |
-| AS-064 | Vorschaubild Foto | Knopf | assistant/AssistantPanel.tsx:290 | 0 | bedingt | Foto groß | `assistant.photo.show` „Foto groß zeigen“ / „Show the photo large“ | Kein Tooltip; `h-[5rem]` Einzelwert | Token + `Tip` | |
+| AS-063 | Vorschaubild Skizze | Knopf | assistant/AssistantPanel.tsx:290 | 0 | bedingt | Skizze wieder öffnen | `assistant.sketch.reopen` „Diese Skizze wieder öffnen“ / „Open this sketch again“ | Kein Tooltip | `Tip` mit gleichem Text | A3 |
+| AS-064 | Vorschaubild Foto | Knopf | assistant/AssistantPanel.tsx:290 | 0 | bedingt | Foto groß | `assistant.photo.show` „Foto groß zeigen“ / „Show the photo large“ | Kein Tooltip; `h-[5rem]` Einzelwert | Token + `Tip` | A3 |
 | AS-065 | Nachrichtenblase | Text | assistant/AssistantPanel.tsx:316 | 0 | sichtbar | – | (Nutzertext) | `max-w-[85%]`, `ml-6` Einzelwerte | Token für Blasenbreite | |
 
 ## Assistent – Antwort, Markdown, Nachrichtenaktionen
@@ -861,7 +861,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-073 | Aktionsleiste | Karte | assistant/MessageActions.tsx:42 | 0 | bei Hover / Fokus | – | `assistant.message.actions` „Aktionen zur Nachricht“ / „Message actions“ | Über Antworten absolut oben rechts, deckt die erste Zeile (`Answer.tsx:53`) | Leiste rechts außerhalb des Textflusses oder unter der Antwort | |
 | AS-074 | Kopieren | Icon-Knopf | assistant/MessageActions.tsx:48 | 0 | bei Hover / Fokus | Text übernehmen | `assistant.message.copy` „Kopieren“ / „Copy“ | Kopierfehler nur in der Konsole | Toast bei Fehler | |
 | AS-075 | Kopiert | Tooltip | assistant/MessageActions.tsx:48 | 0 | bedingt (1,5 s) | – | `assistant.message.copied` „Kopiert“ / „Copied“ | – | – | |
-| AS-076 | Erneut senden | Icon-Knopf | assistant/MessageActions.tsx:52 | 0 | bei Hover / Fokus (nur eigene) | gleiche Frage nochmal | `assistant.message.resend` „Erneut senden“ / „Ask again“ | de/en ungleich; gleicher Text wie `failed.retry`; deaktiviert ohne Grund; Anhänge gehen nicht mit | „Nochmal fragen“ / „Ask again“; Hinweis „nur Text“ | |
+| AS-076 | Erneut senden | Icon-Knopf | assistant/MessageActions.tsx:52 | 0 | bei Hover / Fokus (nur eigene) | gleiche Frage nochmal | `assistant.message.resend` „Erneut senden“ / „Ask again“ | de/en ungleich; gleicher Text wie `failed.retry`; deaktiviert ohne Grund; Anhänge gehen nicht mit | „Nochmal fragen“ / „Ask again“; Hinweis „nur Text“ | A3 |
 
 ## Assistent – Fehlerkarte
 
@@ -906,7 +906,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-108 | Badge aktueller Stand (Schritt) | Text | assistant/StepCard.tsx:89 | 1 | bedingt | – | `assistant.step.current` (wie AS-100) | – | – | |
 | AS-109 | Zustand rückgängig | Text | assistant/StepCard.tsx:95 | 1 | bedingt | – | `assistant.step.state.undone` „rückgängig gemacht“ / „undone“ | – | – | |
 | AS-110 | Zustand ersetzt | Text | assistant/StepCard.tsx:95 | 1 | bedingt | – | `assistant.step.state.discarded` „durch spätere Änderungen ersetzt“ / „replaced by later changes“ | Zusätzlich durchgestrichen – doppelt | – | |
-| AS-111 | Zurück zu diesem Stand | Icon-Knopf | assistant/StepCard.tsx:102 | 1 | bei Hover / Fokus | Stand wiederherstellen | `assistant.step.goTo` „Zurück zu diesem Stand“ / „Go back to this state“ | Deaktiviert (arbeitet/ohne SolidCraft) ohne Grund; kein Spinner beim Gehen | Sperrgrund + `isPending` | |
+| AS-111 | Zurück zu diesem Stand | Icon-Knopf | assistant/StepCard.tsx:102 | 1 | bei Hover / Fokus | Stand wiederherstellen | `assistant.step.goTo` „Zurück zu diesem Stand“ / „Go back to this state“ | Deaktiviert (arbeitet/ohne SolidCraft) ohne Grund; kein Spinner beim Gehen | Sperrgrund + `isPending` | A3 |
 | AS-112 | Diesen Stand wiederherstellen | Icon-Knopf | assistant/StepCard.tsx:103 | 1 | bei Hover / Fokus (Schritt rückgängig) | – | `assistant.step.restore` „Diesen Stand wiederherstellen“ / „Bring back this state“ | Gleiches Icon wie AS-111 bei anderer Bedeutung | Icon „Wiederherstellen“ | |
 | AS-113 | Zurückgehen gescheitert | Toast | assistant/StepCard.tsx:50 | 1 | bedingt | – | `assistant.step.goToFailed` „PartBuddy konnte nicht zu diesem Stand zurück.“ / „…“ | Kein Grund, kein Weg weiter | Grund anhängen | |
 | AS-114 | Vorschau nach dem Schritt | Text | assistant/StepCard.tsx:114 | 2 | bedingt | – | (Bild, `alt=""`) | – | – | |
@@ -923,7 +923,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | AS-122 | Kopf Plan | Überschrift | assistant/QuestionCard.tsx:54 | 0 | bedingt | – | `assistant.planCard.title` „Plan“ / „Plan“ | – | – | |
-| AS-123 | Bauen | Knopf | assistant/QuestionCard.tsx:64 | 0 | bedingt (offen) | Plan freigeben | `assistant.planCard.go` „Bauen“ / „Build“ | Deaktiviert ohne Grund (arbeitet / SolidCraft fehlt) | Grund unter den Knöpfen | |
+| AS-123 | Bauen | Knopf | assistant/QuestionCard.tsx:64 | 0 | bedingt (offen) | Plan freigeben | `assistant.planCard.go` „Bauen“ / „Build“ | Deaktiviert ohne Grund (arbeitet / SolidCraft fehlt) | Grund unter den Knöpfen | A3 |
 | AS-124 | Ändern | Knopf | assistant/QuestionCard.tsx:74 | 0 | bedingt | Plan anpassen | `assistant.planCard.change` „Ändern“ / „Change“ | wie AS-123 | – | |
 | AS-125 | Abbrechen (Plan) | Knopf | assistant/QuestionCard.tsx:79 | 0 | bedingt | nicht bauen | `assistant.planCard.cancel` „Abbrechen“ / „Cancel“ | Klingt nach „Karte schließen“, sendet aber eine Nachricht | „Nicht bauen“ / „Don’t build“ | |
 | AS-126 | Gesendeter Text „Bauen“ | Text | assistant/QuestionCard.tsx:68 | 0 | als Nutzernachricht | – | `assistant.planCard.goMessage` „Los, bau es so.“ / „Go ahead, build it like this.“ | – | – | |
@@ -939,7 +939,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-136 | Badge Empfehlung | Text | assistant/QuestionCard.tsx:107 | 0 | bedingt | – | `assistant.question.recommended` „Empfehlung“ / „Recommended“ | – | – | |
 | AS-137 | Andere Antwort | Feld | assistant/QuestionCard.tsx:198 | 0 | bedingt (offen) | – | `assistant.question.other` „Andere Antwort auf {question}“ / „Other answer to {question}“ | – | – | |
 | AS-138 | Platzhalter andere Antwort | Text | assistant/QuestionCard.tsx:207 | 0 | bedingt | – | `assistant.question.otherPlaceholder` „Andere Antwort …“ / „Other answer …“ | – | – | |
-| AS-139 | Antworten | Knopf | assistant/QuestionCard.tsx:217 | 0 | bedingt (offen) | Antworten senden | `assistant.question.send` „Antworten“ / „Answer“ | Deaktiviert bei „nicht bereit“ ohne Grund; kein Fehler, wenn Senden scheitert | Grund + Fehlerzustand | |
+| AS-139 | Antworten | Knopf | assistant/QuestionCard.tsx:217 | 0 | bedingt (offen) | Antworten senden | `assistant.question.send` „Antworten“ / „Answer“ | Deaktiviert bei „nicht bereit“ ohne Grund; kein Fehler, wenn Senden scheitert | Grund + Fehlerzustand | A3 |
 | AS-140 | Unvollständig | Text | assistant/QuestionCard.tsx:227 | 0 | bedingt | – | `assistant.question.incomplete` „Jede Frage braucht eine Antwort.“ / „Every question needs an answer.“ | – | – | |
 | AS-141 | Gewählte Antwort | Text | assistant/QuestionCard.tsx:156 | 0 | bedingt (beantwortet) | – | „→ …“ | – | – | |
 | AS-142 | Beantwortet | Text | assistant/QuestionCard.tsx:230 | 0 | bedingt | – | `assistant.question.answered` „Im Chat beantwortet“ / „Answered in the chat“ | Irreführend bei Antwort über die Karte | „Beantwortet“ / „Answered“ | |
@@ -952,7 +952,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-144 | Ansicht vorn (Wort) | Text | assistant/ReviewLine.tsx:32 | 0 | bedingt | – | `assistant.review.view.front` „vorn“ / „front“ | – | – | |
 | AS-145 | Ansicht oben (Wort) | Text | assistant/ReviewLine.tsx:32 | 0 | bedingt | – | `assistant.review.view.top` „oben“ / „top“ | – | – | |
 | AS-146 | Ansicht schräg (Wort) | Text | assistant/ReviewLine.tsx:32 | 0 | bedingt | – | `assistant.review.view.iso` „schräg“ / „angled“ | – | – | |
-| AS-147 | Prüfbild vorn | Knopf | assistant/ReviewLine.tsx:50 | 1 | bedingt | groß zeigen | `assistant.review.picture.front` „Ansicht von vorn“ / „View from the front“ | Kein Tooltip | `Tip` | |
+| AS-147 | Prüfbild vorn | Knopf | assistant/ReviewLine.tsx:50 | 1 | bedingt | groß zeigen | `assistant.review.picture.front` „Ansicht von vorn“ / „View from the front“ | Kein Tooltip | `Tip` | A3 |
 | AS-148 | Prüfbild oben | Knopf | assistant/ReviewLine.tsx:50 | 1 | bedingt | – | `assistant.review.picture.top` „Ansicht von oben“ / „View from above“ | wie AS-147 | – | |
 | AS-149 | Prüfbild schräg | Knopf | assistant/ReviewLine.tsx:50 | 1 | bedingt | – | `assistant.review.picture.iso` „Schräge Ansicht“ / „View at an angle“ | wie AS-147 | – | |
 | AS-150 | Geprüft ohne Bilder | Text | assistant/ReviewLine.tsx:33 | 0 | bedingt | – | `assistant.review.text` „Geprüft: Ansicht, Druckprüfung und Checkliste“ / „…“ | – | – | |
@@ -960,7 +960,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-152 | Zurückgeschickt | Text | assistant/ReviewLine.tsx:23 | 0 | bedingt | – | `assistant.review.sentBack` „Einmal zur Abschlussprüfung zurückgeschickt“ / „…“ | – | – | |
 | AS-153 | Ohne Prüfung beendet | Text | assistant/ReviewLine.tsx:23 | 0 | bedingt | – | `assistant.review.skipped` „Ohne Abschlussprüfung beendet“ / „Ended without the final review“ | – | – | |
 | AS-154 | Gesucht | Text | assistant/SourceCard.tsx:29 | 0 | bedingt (Recherche) | – | `assistant.source.search` „Gesucht: {query}“ / „Searched: {query}“ | – | – | |
-| AS-155 | Suchtreffer-Link | Knopf | assistant/SourceCard.tsx:35 | 0 | bedingt | Quelle öffnen | (Seitentitel) | Kein Extern-Icon (Seitenlink hat eins); URL nur im nativen `title` | Icon angleichen | |
+| AS-155 | Suchtreffer-Link | Knopf | assistant/SourceCard.tsx:35 | 0 | bedingt | Quelle öffnen | (Seitentitel) | Kein Extern-Icon (Seitenlink hat eins); URL nur im nativen `title` | Icon angleichen | A3 |
 | AS-156 | Gelesen | Text | assistant/SourceCard.tsx:50 | 0 | bedingt | – | `assistant.source.page` „Gelesen“ / „Read“ | en mehrdeutig (Imperativ) | „Read page“ | |
 | AS-157 | Seitenlink | Knopf | assistant/SourceCard.tsx:51 | 0 | bedingt | – | (Titel oder Host) | – | – | |
 
@@ -989,17 +989,17 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-171 | Auswahl-Chip | Text | assistant/AssistantPanel.tsx:931 | 0 | bedingt | – | (Name, nativer `title`) | – | – | |
 | AS-172 | Aus Auswahl nehmen | Icon-Knopf | assistant/AssistantPanel.tsx:934 | 0 | bedingt | – | `assistant.removeSelection` „{name} aus der Auswahl nehmen“ / „Remove {name} from the selection“ | – | – | |
 | AS-173 | Einzelauswahl geht mit | Text | assistant/AssistantPanel.tsx:951 | 0 | bedingt (1) | – | `assistant.selectionGoesWith` „Ausgewählte Fläche/Kante/Ecke geht mit: {name}“ / „Selected … goes with the message: {name}“ | Kein Entfernen-Knopf (anders als Mehrfachauswahl) | X wie AS-172 | |
-| AS-174 | Skizze bearbeiten | Knopf | assistant/AssistantPanel.tsx:959 | 0 | bedingt | – | `assistant.sketch.edit` „Skizze bearbeiten“ / „Edit the sketch“ | Kein Tooltip | `Tip` | |
+| AS-174 | Skizze bearbeiten | Knopf | assistant/AssistantPanel.tsx:959 | 0 | bedingt | – | `assistant.sketch.edit` „Skizze bearbeiten“ / „Edit the sketch“ | Kein Tooltip | `Tip` | A3 |
 | AS-175 | Skizze (Chip) | Text | assistant/AssistantPanel.tsx:969 | 0 | bedingt | – | `assistant.sketch.button` „Skizze“ / „Sketch“ | – | – | |
-| AS-176 | Tooltip Skizze geht mit | Tooltip | assistant/AssistantPanel.tsx:968 | 0 | bei Hover | – | `assistant.sketch.goesWith` „Die Skizze geht mit deiner Nachricht“ / „…“ | Nativer `title` | – | |
+| AS-176 | Tooltip Skizze geht mit | Tooltip | assistant/AssistantPanel.tsx:968 | 0 | bei Hover | – | `assistant.sketch.goesWith` „Die Skizze geht mit deiner Nachricht“ / „…“ | Nativer `title` | – | A3 |
 | AS-177 | Skizze entfernen | Icon-Knopf | assistant/AssistantPanel.tsx:971 | 0 | bedingt | – | `assistant.sketch.remove` „Skizze entfernen“ / „Remove the sketch“ | – | – | |
-| AS-178 | Foto groß zeigen (Chip) | Knopf | assistant/AssistantPanel.tsx:984 | 0 | bedingt | – | `assistant.photo.show` „Foto groß zeigen“ / „Show the photo large“ | Kein Tooltip | `Tip` | |
+| AS-178 | Foto groß zeigen (Chip) | Knopf | assistant/AssistantPanel.tsx:984 | 0 | bedingt | – | `assistant.photo.show` „Foto groß zeigen“ / „Show the photo large“ | Kein Tooltip | `Tip` | A3 |
 | AS-179 | Fotoname | Text | assistant/AssistantPanel.tsx:995 | 0 | bedingt | – | Name · MB oder `assistant.photo.pasted` „Eingefügtes Bild“ / „Pasted picture“ | – | – | |
-| AS-180 | Tooltip Foto geht mit | Tooltip | assistant/AssistantPanel.tsx:993 | 0 | bei Hover | – | `assistant.photo.goesWith` „Das Foto geht mit deiner Nachricht“ / „…“ | Nativer `title` | – | |
+| AS-180 | Tooltip Foto geht mit | Tooltip | assistant/AssistantPanel.tsx:993 | 0 | bei Hover | – | `assistant.photo.goesWith` „Das Foto geht mit deiner Nachricht“ / „…“ | Nativer `title` | – | A3 |
 | AS-181 | Foto entfernen | Icon-Knopf | assistant/AssistantPanel.tsx:997 | 0 | bedingt | – | `assistant.photo.remove` „Foto entfernen“ / „Remove the photo“ | – | – | |
-| AS-182 | Zeichnung groß zeigen | Knopf | assistant/AssistantPanel.tsx:1011 | 0 | bedingt (SVG) | – | `assistant.drawing.show` „Zeichnung groß zeigen“ / „Show the drawing large“ | Kein Tooltip | `Tip` | |
+| AS-182 | Zeichnung groß zeigen | Knopf | assistant/AssistantPanel.tsx:1011 | 0 | bedingt (SVG) | – | `assistant.drawing.show` „Zeichnung groß zeigen“ / „Show the drawing large“ | Kein Tooltip | `Tip` | A3 |
 | AS-183 | Zeichnungsname | Text | assistant/AssistantPanel.tsx:1021 | 0 | bedingt | – | Dateiname oder `assistant.drawing.pasted` „Eingefügte Zeichnung“ / „Pasted drawing“ | – | – | |
-| AS-184 | Tooltip Zeichnung geht mit | Tooltip | assistant/AssistantPanel.tsx:1020 | 0 | bei Hover | – | `assistant.drawing.goesWith` „Die SVG-Zeichnung geht mit deiner Nachricht – ihre Konturen exakt, nicht nur als Bild“ / „…“ | Nativer `title` | – | |
+| AS-184 | Tooltip Zeichnung geht mit | Tooltip | assistant/AssistantPanel.tsx:1020 | 0 | bei Hover | – | `assistant.drawing.goesWith` „Die SVG-Zeichnung geht mit deiner Nachricht – ihre Konturen exakt, nicht nur als Bild“ / „…“ | Nativer `title` | – | A3 |
 | AS-185 | Breite der Zeichnung | Feld | assistant/AssistantPanel.tsx:1024 | 0 | bedingt | Größe festlegen | `assistant.drawing.width` „Breite der Zeichnung“ / „Width of the drawing“ + `units.mmShort` „mm“ | Kein sichtbares Label; `w-[5.5rem]` Einzelwert | „B“-Präfix oder Tooltip | |
 | AS-186 | Höhe der Zeichnung | Text | assistant/AssistantPanel.tsx:1039 | 0 | bedingt | – | `assistant.drawing.height` „{height} mm“ / „{height} mm“ | – | – | |
 | AS-187 | Zeichnung entfernen | Icon-Knopf | assistant/AssistantPanel.tsx:1041 | 0 | bedingt | – | `assistant.drawing.remove` „Zeichnung entfernen“ / „Remove the drawing“ | – | – | |
@@ -1022,7 +1022,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-204 | SVG: zu verschachtelt | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.tooComplex` „… zu viele Formen für eine Skizze.“ / „…“ | „Skizze“ meint hier Logo – verwechselbar mit der Handskizze | „… für ein Logo“ | |
 | AS-205 | SVG: unlesbar | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.unreadable` „Die Datei ließ sich nicht lesen.“ / „The file could not be read.“ | – | – | |
 | AS-206 | SVG: unsicher | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.unsafe` „Die Datei enthält Skripte, … liest PartBuddy sie nicht.“ / „…“ | – | – | |
-| AS-207 | Skizze öffnen | Icon-Knopf | assistant/AssistantPanel.tsx:1143 | 0 | sichtbar | Skizze zeichnen | `assistant.sketch.open` „Eine grobe Skizze für den Assistenten zeichnen“ / „Draw a rough sketch for the assistant“ | Während des Laufs deaktiviert ohne Grund | Während des Laufs erlauben (Text geht ja auch) | |
+| AS-207 | Skizze öffnen | Icon-Knopf | assistant/AssistantPanel.tsx:1143 | 0 | sichtbar | Skizze zeichnen | `assistant.sketch.open` „Eine grobe Skizze für den Assistenten zeichnen“ / „Draw a rough sketch for the assistant“ | Während des Laufs deaktiviert ohne Grund | Während des Laufs erlauben (Text geht ja auch) | A3 |
 | AS-208 | Tooltip Skizze | Tooltip | assistant/AssistantPanel.tsx:1150 | 0 | bei Hover | – | `assistant.sketch.button` „Skizze“ / „Sketch“ | Tooltip kürzer als der Name – sagt nicht, was passiert | Tooltip = Name | |
 | AS-209 | Foto oder SVG anhängen | Icon-Knopf | assistant/AssistantPanel.tsx:1156 | 0 | sichtbar | – | `assistant.photo.open` „Ein Foto des Gegenstands oder eine SVG-Zeichnung an den Assistenten hängen“ / „…“ | wie AS-207 | wie AS-207 | |
 | AS-210 | Tooltip Foto | Tooltip | assistant/AssistantPanel.tsx:1163 | 0 | bei Hover | – | `assistant.photo.button` „Foto oder SVG“ / „Photo or SVG“ | – | – | |
@@ -1047,7 +1047,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-224 | An Slicer senden | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (grün, Slicer gefunden) | – | `assistant.context.slicer` „An {name} senden“ / „Send to {name}“ | Slicer-Suche scheitert still | – | |
 | AS-225 | Als 3MF exportieren | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (grün) | – | `assistant.context.export` „Als 3MF exportieren“ / „Export as 3MF“ | – | – | |
 | AS-226 | Vorschlag des Assistenten | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (Antwort endet mit „Next:“) | – | (Modelltext, bis 120 Zeichen) | Abgeschnitten ohne Tooltip; Sprache folgt dem Modell | `Tip` mit vollem Text | |
-| AS-227 | Knöpfe gesperrt | Ladezustand | assistant/ContextButtons.tsx:111 | 0 | bedingt (Reparatur läuft) | – | – | Nur Abblendung (`opacity-50` statt Token), kein Spinner am gedrückten Knopf | `isPending` am gedrückten Knopf | |
+| AS-227 | Knöpfe gesperrt | Ladezustand | assistant/ContextButtons.tsx:111 | 0 | bedingt (Reparatur läuft) | – | – | Nur Abblendung (`opacity-50` statt Token), kein Spinner am gedrückten Knopf | `isPending` am gedrückten Knopf | A3 |
 
 ## Assistent – Hinweis zur SVG-Zeichnung
 
@@ -1062,7 +1062,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-232 | Assistenten-Chip | Knopf | assistant/AgentChip.tsx:364 | 0 | sichtbar | Weg/Modell sehen und wählen | `assistant.chip.label` „Assistent: {status}“ / „Assistant: {status}“ | Unter 1100 px nur Modellname, Weg nur im nativen `title` | – | |
+| AS-232 | Assistenten-Chip | Knopf | assistant/AgentChip.tsx:364 | 0 | sichtbar | Weg/Modell sehen und wählen | `assistant.chip.label` „Assistent: {status}“ / „Assistant: {status}“ | Unter 1100 px nur Modellname, Weg nur im nativen `title` | – | A3 |
 | AS-233 | Chipteil Weg Claude Code | Text | assistant/AgentChip.tsx:376 | 0 | sichtbar (≥ 1100 px) | – | `assistant.routes.claude-code` „Claude Code“ | – | – | |
 | AS-234 | Chipteil Weg ChatGPT | Text | assistant/AgentChip.tsx:376 | 0 | bedingt | – | `assistant.routes.chatgpt` „ChatGPT“ | – | – | |
 | AS-235 | Chipteil Weg lokal | Text | assistant/AgentChip.tsx:376 | 0 | bedingt | – | `assistant.routes.local` „Lokales Modell“ / „Local model“ | – | – | |
@@ -1184,7 +1184,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-346 | Esc stufenweise | Kürzel | assistant/SketchPad.tsx:599 | Kürzel | nur Kürzel | – | – | Zweites Esc schließt und verwirft die Zeichnung ohne Rückfrage | Rückfrage bei ungesendeter Zeichnung | |
 | AS-347 | Doppelklick ändert Maß/Text | Kürzel | assistant/SketchPad.tsx:832 | Kürzel | nur Maus | – | – | Nur im Hinweis „Auswählen“ genannt | – | A2 |
 | AS-348 | Abbrechen | Knopf | assistant/SketchPad.tsx:870 | 1 | sichtbar | – | `assistant.sketch.cancel` „Abbrechen“ / „Cancel“ | Verwirft Gezeichnetes ohne Rückfrage; Klick neben den Dialog ebenso | Rückfrage oder Entwurf behalten | |
-| AS-349 | An die Nachricht hängen | Knopf | assistant/SketchPad.tsx:871 | 1 | sichtbar | – | `assistant.sketch.attach` „An die Nachricht hängen“ / „Attach to the message“ | Deaktiviert (leer / Maßstab ungültig) ohne Grund; kein Spinner beim Speichern | `isPending`, Grund nennen | |
+| AS-349 | An die Nachricht hängen | Knopf | assistant/SketchPad.tsx:871 | 1 | sichtbar | – | `assistant.sketch.attach` „An die Nachricht hängen“ / „Attach to the message“ | Deaktiviert (leer / Maßstab ungültig) ohne Grund; kein Spinner beim Speichern | `isPending`, Grund nennen | A3 |
 
 ## Assistent – Foto groß
 
@@ -1201,7 +1201,7 @@ Tiefe ab Startseite.
 |---|---|---|---|---|---|---|---|---|---|---|
 | HO-001 | Titel | Überschrift | home/HomePage.tsx:173 | 0 | sichtbar | – | `home.title` „Projekte“ / „Projects“ | – | – | |
 | HO-002 | Projekte suchen | Feld | home/HomePage.tsx:176 | 0 | sichtbar | – | `home.search` „Projekte suchen“ / „Search projects“ (auch Platzhalter) | Sucht auch Vorlagen, Name sagt nur Projekte; kein Kürzel (Strg+F) | „Projekte und Vorlagen suchen“ | |
-| HO-003 | Suche leeren (X) | Icon-Knopf | home/HomePage.tsx:183 | 0 | bedingt (Text eingegeben) | – | `home.searchClear` „Suche leeren“ / „Clear search“ | Kein Tooltip | `IconButton` | |
+| HO-003 | Suche leeren (X) | Icon-Knopf | home/HomePage.tsx:183 | 0 | bedingt (Text eingegeben) | – | `home.searchClear` „Suche leeren“ / „Clear search“ | Kein Tooltip | `IconButton` | A3 |
 | HO-004 | Sortieren | Auswahl | home/HomePage.tsx:187 | 0 | sichtbar | – | `home.sort` „Sortieren“ / „Sort“ | – | – | |
 | HO-005 | Tooltip Sortieren | Tooltip | home/HomePage.tsx:197 | 0 | bei Hover | – | `home.sort` | – | – | |
 | HO-006 | Zuletzt geändert | Menüeintrag | home/HomePage.tsx:207 | 1 | im Menü | – | `home.modified` „Zuletzt geändert“ / „Last changed“ | – | – | |
@@ -1221,7 +1221,7 @@ Tiefe ab Startseite.
 | HO-015 | SolidCraft startet | Ladezustand | home/HomePage.tsx:396 | 0 | bedingt | – | `home.offline.starting` „SolidCraft startet – gleich lassen sich Projekte öffnen.“ / „SolidCraft is starting – projects open in a moment.“ | – | – | |
 | HO-016 | Titel läuft nicht | Überschrift | home/HomePage.tsx:404 | 0 | bedingt | – | `home.offline.title` „SolidCraft läuft nicht“ / „SolidCraft is not running“ | Auch bei „nicht installiert“ | Eigener Titel „SolidCraft ist nicht installiert“ | |
 | HO-017 | Text läuft nicht | Text | home/HomePage.tsx:405 | 0 | bedingt | – | `home.offline.body` „Projekte lassen sich erst öffnen, anlegen und importieren, wenn SolidCraft läuft.“ / „Projects open, start and import once SolidCraft runs.“ | en holprig (Projekte „öffnen sich“) | „You can open, create and import projects once SolidCraft is running.“ | |
-| HO-018 | SolidCraft starten | Knopf | home/HomePage.tsx:408 | 0 | bedingt (installiert) | – | `connection.start` „SolidCraft starten“ / „Start SolidCraft“ | Kein Ladezustand nach Klick | `isPending` | |
+| HO-018 | SolidCraft starten | Knopf | home/HomePage.tsx:408 | 0 | bedingt (installiert) | – | `connection.start` „SolidCraft starten“ / „Start SolidCraft“ | Kein Ladezustand nach Klick | `isPending` | A3 |
 | HO-019 | SolidCraft einrichten … | Knopf | home/HomePage.tsx:418 | 0 | bedingt | – | `home.offline.settings` „SolidCraft einrichten …“ / „Set up SolidCraft …“ | – | – | |
 
 ## Startseite – Projektliste
@@ -1255,9 +1255,9 @@ Tiefe ab Startseite.
 | HO-039 | Druckbereit | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.ready` „Druckbereit“ / „Ready to print“ | `StatusDot` in `text-sm` in einer `text-xs`-Zeile | `StatusDot` mit Größe | |
 | HO-040 | Hinweise | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.warn` „Hinweise“ / „Hints“ | Unklar, dass es um den Druck geht | „Druckbar mit Hinweisen“ / „Printable with notes“ | |
 | HO-041 | Nicht druckbereit | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.block` „Nicht druckbereit“ / „Not ready to print“ | – | – | |
-| HO-042 | Anheften | Schalter | home/HomePage.tsx:305 | 0 | bei Hover / Fokus (sichtbar, wenn angeheftet) | – | `home.favorite` „„{name}“ anheften“ / „Pin “{name}”“ | Stern-Icon, Text „anheften“ (Pin); kein Tooltip | Text „Als Favorit markieren“ oder Pin-Icon; `Tip` | |
+| HO-042 | Anheften | Schalter | home/HomePage.tsx:305 | 0 | bei Hover / Fokus (sichtbar, wenn angeheftet) | – | `home.favorite` „„{name}“ anheften“ / „Pin “{name}”“ | Stern-Icon, Text „anheften“ (Pin); kein Tooltip | Text „Als Favorit markieren“ oder Pin-Icon; `Tip` | A3 |
 | HO-043 | Nicht mehr anheften | Schalter | home/HomePage.tsx:308 | 0 | bedingt | – | `home.unfavorite` „„{name}“ nicht mehr anheften“ / „Unpin “{name}”“ | wie HO-042 | – | |
-| HO-044 | Aktionen (…) | Icon-Knopf | home/HomePage.tsx:444 | 0 | bei Hover / Fokus | – | `home.actions` „Aktionen für {name}“ / „Actions for {name}“ | Kein Tooltip | `Tip` „Weitere Aktionen“ | |
+| HO-044 | Aktionen (…) | Icon-Knopf | home/HomePage.tsx:444 | 0 | bei Hover / Fokus | – | `home.actions` „Aktionen für {name}“ / „Actions for {name}“ | Kein Tooltip | `Tip` „Weitere Aktionen“ | A3 |
 | HO-045 | Öffnen | Menüeintrag | home/HomePage.tsx:453 | 1 | im Menü | – | `home.openProject` „Öffnen“ / „Open“ | Gesperrt ohne SolidCraft ohne Grund | – | |
 | HO-046 | Umbenennen … | Menüeintrag | home/HomePage.tsx:454 | 1 | im Menü | – | `project.rename` „Umbenennen …“ / „Rename …“ | Beim offenen Projekt ohne SolidCraft gesperrt ohne Grund | – | |
 | HO-047 | Duplizieren | Menüeintrag | home/HomePage.tsx:455 | 1 | im Menü | – | `project.duplicate` „Duplizieren“ / „Duplicate“ | Keine Erfolgsmeldung, neue Kachel erscheint still | Toast „Kopie angelegt“ | |
@@ -1289,10 +1289,10 @@ Tiefe ab Startseite.
 | HO-063 | Papierkorb leeren … | Knopf | home/TrashSection.tsx:64 | 1 | bedingt | – | `home.trash.empty` „Papierkorb leeren …“ / „Empty recycle bin …“ | – | – | |
 | HO-064 | Leeren-Frage | Text | home/TrashSection.tsx:57 | 2 | bedingt | – | `home.trash.emptyQuestion` „{Das Projekt / Alle # Projekte} in den Windows-Papierkorb geben?“ / „Hand {the project / all # projects} to the Windows recycle bin?“ | en „Hand … to“ ungelenk | „Move … to the Windows recycle bin?“ | |
 | HO-065 | Abbrechen (Leeren) | Knopf | home/TrashSection.tsx:58 | 2 | bedingt | – | `project.cancel` „Abbrechen“ / „Cancel“ | – | – | |
-| HO-066 | Leeren (bestätigen) | Knopf | home/TrashSection.tsx:59 | 2 | bedingt | – | `home.trash.emptyConfirm` „Leeren“ / „Empty“ | Kein Spinner, kein Erfolgs-Toast | `isPending`; Toast | |
+| HO-066 | Leeren (bestätigen) | Knopf | home/TrashSection.tsx:59 | 2 | bedingt | – | `home.trash.emptyConfirm` „Leeren“ / „Empty“ | Kein Spinner, kein Erfolgs-Toast | `isPending`; Toast | A3 |
 | HO-067 | Eintrag Name | Text | home/TrashSection.tsx:76 | 1 | bedingt | – | (Name) | – | – | |
 | HO-068 | Gelöscht vor … | Text | home/TrashSection.tsx:79 | 1 | bedingt | – | `home.trash.deleted` „Gelöscht {when}“ / „Deleted {when}“ | – | – | |
-| HO-069 | Wiederherstellen | Knopf | home/TrashSection.tsx:81 | 1 | bedingt | – | `home.trash.restore` „Wiederherstellen“ / „Restore“ | Kein Spinner (nur alle gesperrt) | `isPending` am gedrückten | |
+| HO-069 | Wiederherstellen | Knopf | home/TrashSection.tsx:81 | 1 | bedingt | – | `home.trash.restore` „Wiederherstellen“ / „Restore“ | Kein Spinner (nur alle gesperrt) | `isPending` am gedrückten | A3 |
 | HO-070 | Wiederhergestellt | Toast | home/TrashSection.tsx:26 | 1 | bedingt | – | `home.trash.restored` „„{name}“ ist wieder da.“ / „“{name}” is back.“ | – | – | |
 | HO-071 | Papierkorb-Fehler | Toast | home/TrashSection.tsx:29 | 1 | bedingt | – | `project.failed` (wie HO-052) | – | – | |
 
@@ -1306,7 +1306,7 @@ Tiefe ab Startseite.
 | HO-075 | Hinweis | Text | home/TagsDialog.tsx:52 | 2 | sichtbar | – | `home.tags.hint` „Mehrere Tags mit Komma trennen. Die Startseite filtert danach.“ / „…“ | – | – | |
 | HO-076 | Fehler | Fehlerzustand | home/TagsDialog.tsx:45 | 2 | bedingt | – | `project.failed` „Das ging nicht: {detail}“ | – | – | |
 | HO-077 | Abbrechen | Knopf | home/TagsDialog.tsx:55 | 2 | sichtbar | – | `project.cancel` „Abbrechen“ / „Cancel“ | – | – | |
-| HO-078 | Speichern | Knopf | home/TagsDialog.tsx:56 | 2 | sichtbar | – | `home.tags.save` „Speichern“ / „Save“ | Kein `isPending`, Doppelklick sendet zweimal | `isPending` | |
+| HO-078 | Speichern | Knopf | home/TagsDialog.tsx:56 | 2 | sichtbar | – | `home.tags.save` „Speichern“ / „Save“ | Kein `isPending`, Doppelklick sendet zweimal | `isPending` | A3 |
 
 ## Gemeinsame Bausteine (`ui/`)
 
@@ -1320,12 +1320,12 @@ Tiefe „–“: Baustein, nicht selbst eine Fläche.
 | UI-004 | Button quiet | Knopf | ui/Button.tsx:32 | – | – | – | – | – | – | |
 | UI-005 | Button danger | Knopf | ui/Button.tsx:33 | – | – | – | – | – | – | |
 | UI-006 | Größen sm 24 / md 28 | Knopf | ui/Button.tsx:24 | – | – | – | – | – | – | |
-| UI-007 | Busy (`isPending`) | Ladezustand | ui/Button.tsx:42 | – | – | Aktion läuft | – | Außerhalb `ui/` nirgends genutzt; Knöpfe sperren sich stattdessen still | Bei allen async Knöpfen `isPending` | |
+| UI-007 | Busy (`isPending`) | Ladezustand | ui/Button.tsx:42 | – | – | Aktion läuft | – | Außerhalb `ui/` nirgends genutzt; Knöpfe sperren sich stattdessen still | Bei allen async Knöpfen `isPending` | A3 |
 | UI-008 | `buttonClass` | Knopf | ui/Button.tsx:37 | – | – | RAC-Trigger | – | – | – | |
 | UI-009 | `linkClass` | Knopf | ui/Button.tsx:76 | – | – | Link-Knopf | – | Als eigenständiger Knopf in 12 px ohne Mindesthöhe (AgentChip, Answer) – Ziel < 24 px | Variante `link` mit `min-h-control-sm` | |
 | UI-010 | IconButton quiet | Icon-Knopf | ui/Button.tsx:81 | – | – | – | Pflicht-`label` = Name + Tooltip | – | – | |
 | UI-011 | IconButton secondary | Icon-Knopf | ui/Button.tsx:85 | – | – | – | – | – | – | |
-| UI-012 | IconButton `tooltip`-Abweichung | Tooltip | ui/Button.tsx:105 | – | – | – | – | Tooltip kann vom Namen abweichen (AS-208: „Skizze“ vs. langer Name); Tooltip an deaktiviertem Knopf erscheint vermutlich nicht | Sperrgrund außerhalb des Knopfes zeigen | |
+| UI-012 | IconButton `tooltip`-Abweichung | Tooltip | ui/Button.tsx:105 | – | – | – | – | Tooltip kann vom Namen abweichen (AS-208: „Skizze“ vs. langer Name); Tooltip an deaktiviertem Knopf erscheint vermutlich nicht | Sperrgrund außerhalb des Knopfes zeigen | A3 |
 | UI-013 | IconToggle | Schalter | ui/Button.tsx:140 | – | – | – | – | Umgangen: Startseite „Umkehren“, Stern (RAC `ToggleButton` direkt) | `IconToggle` nutzen | |
 | UI-014 | ToggleButton (Text) | Schalter | ui/Button.tsx:121 | – | – | – | – | Außerhalb der Galerie ungenutzt; 10 Dateien nehmen RAC `ToggleButton` direkt | Entweder nutzen oder entfernen | |
 | UI-015 | `toggleSelected` | Schalter | ui/Button.tsx:112 | – | – | – | – | – | – | |
@@ -1364,7 +1364,7 @@ Tiefe „–“: Baustein, nicht selbst eine Fläche.
 | UI-048 | Menüeintrag zweizeilig | Menüeintrag | ui/Overlay.tsx:30 | – | – | – | – | – | – | |
 | UI-049 | Menükopf | Überschrift | ui/Overlay.tsx:33 | – | – | – | – | – | – | |
 | UI-050 | Menütrenner | Text | ui/Overlay.tsx:35 | – | – | – | – | – | – | |
-| UI-051 | Tooltip-Fläche | Tooltip | ui/Tooltip.tsx:6 | – | – | – | – | Native `title=` statt `Tip`: 15× AssistantPanel, 2× HomePage, 2× SourceCard | Wo Text abgeschnitten ist: `Tip` an fokussierbarem Element | |
+| UI-051 | Tooltip-Fläche | Tooltip | ui/Tooltip.tsx:6 | – | – | – | – | Native `title=` statt `Tip`: 15× AssistantPanel, 2× HomePage, 2× SourceCard | Wo Text abgeschnitten ist: `Tip` an fokussierbarem Element | A3 |
 | UI-052 | Shortcut | Kürzel | ui/Tooltip.tsx:16 | – | – | – | `settings.keys.token.ctrl` „Strg“ / „Ctrl“, `…shift` „Umschalt“ / „Shift“, `…del` „Entf“ / „Del“, `…esc` „Esc“, `…space` „Leertaste“ / „Space“ | Kein Token für „Enter“ (Composer schreibt „Eingabe“ als Text) | Token `enter` „Eingabe“ / „Enter“ | A2 |
 | UI-053 | Tip | Tooltip | ui/Tooltip.tsx:46 | – | – | – | – | Umgangen: eigener `TooltipTrigger` in `AssistantPanel.tsx:1173` | `IconButton` mit wechselndem Inhalt | |
 | UI-054 | CadIcon | Icon | ui/CadIcon.tsx:13 | – | – | CAD-Operation | – | Im Skizzenblock nicht genutzt (Maß-Werkzeug mit Tabler-Lineal) | – | |
@@ -1435,7 +1435,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-033 | Bemaßungen | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:358 | 0 | sichtbar | Maße sehen/ändern | „Bemaßungen“ / “Dimensions” (`dimensions.tool`) | – | – | |
 | VW-034 | Tooltip Bemaßungen | Tooltip | viewer/ViewTools.tsx:357 | 0 | bei Hover | – | „Bemaßungen (M)“ / “Dimensions (M)” | – | – | |
 | VW-035 | M | Kürzel | viewer/ViewTools.tsx:296 | Kürzel | im Tooltip genannt | Maße an/aus | – | – | – | A2 |
-| VW-036 | Alle Bemaßungen | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:373 | 0 | sichtbar; deaktiviert, solange Bemaßungen aus | alle Maße statt nur des Features | „Alle Bemaßungen“ / “All dimensions” (`dimensions.all`) | Deaktiviert ohne Begründung: React-Aria-Tooltips erscheinen an deaktivierten Knöpfen nicht. Icon (Lineal) neben dem Bemaßungs-Icon schwer unterscheidbar | Begründung als Tooltip am Wrapper oder Knopf ganz ausblenden; eindeutigeres Icon bzw. Menü „Bemaßungen: aus / Feature / alle“ | |
+| VW-036 | Alle Bemaßungen | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:373 | 0 | sichtbar; deaktiviert, solange Bemaßungen aus | alle Maße statt nur des Features | „Alle Bemaßungen“ / “All dimensions” (`dimensions.all`) | Deaktiviert ohne Begründung: React-Aria-Tooltips erscheinen an deaktivierten Knöpfen nicht. Icon (Lineal) neben dem Bemaßungs-Icon schwer unterscheidbar | Begründung als Tooltip am Wrapper oder Knopf ganz ausblenden; eindeutigeres Icon bzw. Menü „Bemaßungen: aus / Feature / alle“ | A3 |
 | VW-037 | Tooltip Alle Bemaßungen | Tooltip | viewer/ViewTools.tsx:372 | 0 | bei Hover (nur wenn aktiv) | – | „Alle Bemaßungen“ / “All dimensions” (`dimensions.all`) | Kein Kürzel | – | |
 | VW-038 | Orthografisch/Perspektivisch | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:387 | 0 | sichtbar | Projektion wechseln | „Orthografisch“ / “Orthographic” (`viewer.views.ortho`) | aria-label immer „Orthografisch“, Tooltip nennt den aktuellen Zustand, Icon zeigt ebenfalls den Zustand: unklar, ob Zustand oder Aktion | Segment „Perspektive / Orthografisch“ oder Tooltip „Projektion: …“ | |
 | VW-039 | Tooltip Projektion | Tooltip | viewer/ViewTools.tsx:386 | 0 | bei Hover | – | „Orthografisch (5)“ bzw. „Perspektivisch“ / “Perspective” (`viewer.views.perspective`) + „(5)“ | siehe oben | siehe oben | |
@@ -1470,7 +1470,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-063 | Schnitt-Panel | Gruppe | viewer/ViewTools.tsx:123 | 1 | bedingt: Schnitt an | – | „Schnitt“ / “Section” (`viewer.section.title`) | Kein Schließen-Knopf im Panel, Esc schließt nicht | Esc und ×-Knopf | |
 | VW-064 | Überschrift Schnitt | Überschrift | viewer/ViewTools.tsx:130 | 1 | bedingt | – | „Schnitt“ / “Section” (`viewer.section.title`) | Explosions- und Gelenk-Panel haben keine sichtbare Überschrift: uneinheitlich | Alle Ansichts-Panels mit Titel | |
 | VW-065 | Schnittachse (Gruppe) | Auswahl (Segment) | viewer/ViewTools.tsx:132 | 1 | bedingt | Achse wählen | „Schnittachse“ / “Section axis” (`viewer.section.axis`) | Bei Flächenausrichtung ist keine Achse gewählt (leere Auswahl), ohne Hinweis | – | |
-| VW-066 | X / Y / Z | Knopf (Schalter) | viewer/ViewTools.tsx:144 | 1 | bedingt | – | sichtbar „X“/„Y“/„Z“; Name „Quer zu {axis} schneiden“ / “Cut across {axis}” (`viewer.section.along`) | Kein Tooltip (nur ARIA-Name) | `Tip` mit „Quer zu X schneiden“ | |
+| VW-066 | X / Y / Z | Knopf (Schalter) | viewer/ViewTools.tsx:144 | 1 | bedingt | – | sichtbar „X“/„Y“/„Z“; Name „Quer zu {axis} schneiden“ / “Cut across {axis}” (`viewer.section.along`) | Kein Tooltip (nur ARIA-Name) | `Tip` mit „Quer zu X schneiden“ | A3 |
 | VW-067 | An der gewählten Fläche ausrichten | Icon-Knopf (Schalter) | viewer/ViewTools.tsx:150 | 1 | bedingt; deaktiviert ohne ebene Fläche | Schnitt an einer Fläche | „An der gewählten Fläche ausrichten“ / “Align to the selected face” (`viewer.section.alignFace`) | Deaktiviert ohne sichtbaren Grund am Knopf (Tooltip fehlt bei disabled); Grund steht nur im Hinweis darunter | Tooltip am Wrapper | |
 | VW-068 | Tooltip Ausrichten | Tooltip | viewer/ViewTools.tsx:149 | 1 | bei Hover (nur aktiv) | – | „An der gewählten Fläche ausrichten“ / “Align to the selected face” (`viewer.section.alignFace`) | – | – | |
 | VW-069 | Andere Seite zeigen | Icon-Knopf | viewer/ViewTools.tsx:165 | 1 | bedingt | Schnittseite wechseln | „Andere Seite zeigen“ / “Show the other side” (`viewer.section.flip`) | Wirkt als Umschalter, zeigt aber keinen gedrückten Zustand | `ToggleButton` mit `isSelected={flip}` | |
@@ -1498,7 +1498,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-081 | Regler je Gelenkwert | Regler | viewer/JointPanel.tsx:280 | 1 | bedingt | Gelenk stellen | Beschriftung = Gelenkname aus SolidCraft (JointPanel.tsx:304) | Während SolidCraft fährt nur deaktiviert, kein Fortschritt | `Busy`/Spinner neben dem Regler | |
 | VW-082 | Folger-Beschriftung | Text | viewer/JointPanel.tsx:278 | 1 | bedingt: gekoppeltes Gelenk | – | „{name} (folgt {driver}, nur in der Ansicht gekoppelt)“ / “{name} (follows {driver}, coupled in the view only)” (`viewer.joints.follows`) | Lang; Regler deaktiviert ohne weiteren Hinweis | – | |
 | VW-083 | Wertanzeige | Text | viewer/JointPanel.tsx:306 | 1 | bedingt | – | Zahl mit Einheit (Intl) | – | – | |
-| VW-084 | Abspielen je Gelenk | Icon-Knopf | viewer/JointPanel.tsx:311 | 1 | bedingt: abspielbar | – | „{name} abspielen“ / “Play {name}” (`viewer.joints.play`) · „{name} anhalten“ / “Pause {name}” (`viewer.joints.pause`) | Deaktiviert, wenn ein anderes spielt, ohne Grund | – | |
+| VW-084 | Abspielen je Gelenk | Icon-Knopf | viewer/JointPanel.tsx:311 | 1 | bedingt: abspielbar | – | „{name} abspielen“ / “Play {name}” (`viewer.joints.play`) · „{name} anhalten“ / “Pause {name}” (`viewer.joints.pause`) | Deaktiviert, wenn ein anderes spielt, ohne Grund | – | A3 |
 | VW-085 | Alle abspielen / anhalten | Knopf | viewer/JointPanel.tsx:333 | 1 | bedingt: > 1 abspielbar | – | „Alle abspielen“ / “Play all” (`viewer.joints.playAll`) · „Alle anhalten“ / “Pause all” (`viewer.joints.pauseAll`) | – | – | |
 | VW-086 | Reihenfolge | Auswahl (Segment) | viewer/JointPanel.tsx:346 | 1 | bedingt: > 1 abspielbar | – | „Reihenfolge“ / “Order” (`viewer.joints.order`) (nur ARIA) | Keine sichtbare Beschriftung der Gruppe | – | |
 | VW-087 | Nacheinander | Icon-Knopf (Segment) | viewer/JointPanel.tsx:358 | 1 | bedingt | – | „Nacheinander“ / “One after the other” (`viewer.joints.inTurn`) | – | – | |
@@ -1573,12 +1573,12 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-145 | Platzhalter Wunschfeld | Text | viewer/DimensionHud.tsx:467 | 1 | bei leerem Feld | – | „z. B. hier 3 mm Wand lassen“ / “e.g. keep 3 mm of wall here” (`hud.wishExample`) | – | – | |
 | VW-146 | Enter sendet an den Assistenten | Kürzel | viewer/DimensionHud.tsx:473 | Kürzel | nur Kürzel | – | – | Ohne bereiten Assistenten passiert bei Enter still nichts | Statuszeile „Assistent nicht bereit“ | |
 | VW-147 | Strg+Enter merkt als Notiz | Kürzel | viewer/DimensionHud.tsx:470 | Kürzel | nur Kürzel | – | – | Nirgends angezeigt | Kürzel im Tooltip von „Als Notiz merken“ | |
-| VW-148 | Jetzt machen | Knopf | viewer/DimensionHud.tsx:482 | 1 | sichtbar im Dock | – | „Jetzt machen“ / “Do it now” (`hud.doNow`) | Deaktiviert ohne Grund, wenn der Assistent nicht bereit ist | Tooltip mit Grund | |
+| VW-148 | Jetzt machen | Knopf | viewer/DimensionHud.tsx:482 | 1 | sichtbar im Dock | – | „Jetzt machen“ / “Do it now” (`hud.doNow`) | Deaktiviert ohne Grund, wenn der Assistent nicht bereit ist | Tooltip mit Grund | A3 |
 | VW-149 | Als Notiz merken | Knopf | viewer/DimensionHud.tsx:487 | 1 | bedingt: genau eine Auswahl | – | „Als Notiz merken“ / “Keep as a note” (`hud.keepNote`) | Verschwindet bei Mehrfachauswahl ohne Hinweis | Deaktiviert lassen mit Grund | |
 | VW-150 | Text an den Assistenten | Text | viewer/DimensionHud.tsx:298 | 1 | im Chat | Maß ohne Parameter ändern | „Ändere {what} von {name} von {from} mm auf {to} mm. Behalte den Rest des Teils bei.“ / “Change the {what} of {name} from {from} mm to {to} mm. Keep the rest of the part as it is.” (`hud.assistantRequest`) | – | – | |
 | VW-151 | Fehlermeldung Maß | Toast | viewer/DimensionHud.tsx:197 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | Rohe Fehlermeldung bis 200 Zeichen | – | |
 | VW-152 | Messzeile | Maßanzeige | viewer/SelectionActions.tsx:367 | 1 | bedingt: zwei Elemente | Abstand/Winkel | „Abstand {value} mm“ / “Distance {value} mm” (`hud.distance`) · „Winkel {value}°“ / “Angle {value}°” (`hud.angle`) (≈ vorangestellt, solange geschätzt) | – | – | |
-| VW-153 | Tooltip geschätzt | Tooltip | viewer/SelectionActions.tsx:367 | 1 | bei Hover (nativ `title`) | – | „Aus der Ansicht gelesen; das genaue Maß von SolidCraft folgt“ / “Read from the view; SolidCraft's exact measure follows” (`hud.approximate`) | Natives `title`: nicht per Tastatur, anderer Stil | `Tip` | |
+| VW-153 | Tooltip geschätzt | Tooltip | viewer/SelectionActions.tsx:367 | 1 | bei Hover (nativ `title`) | – | „Aus der Ansicht gelesen; das genaue Maß von SolidCraft folgt“ / “Read from the view; SolidCraft's exact measure follows” (`hud.approximate`) | Natives `title`: nicht per Tastatur, anderer Stil | `Tip` | A3 |
 | VW-154 | Ziehpfeil Maß | Griff | viewer/DimensionArrow.tsx:23 | 1 | bedingt: Maßfeld aktiv | Maß ziehen | „Ziehen ändert das Maß (Alt: Zehntel), Loslassen übernimmt“ / “Drag to change the dimension (Alt: tenths); let go to apply” (`hud.dragArrow`) (nativ `title`) | `aria-hidden`, nur Maus; Esc bricht das Ziehen nicht ab | Esc während Drag = zurück | |
 | VW-155 | Cursor Greifen | Cursor | viewer/DimensionArrow.tsx:63 | 1 | bei Hover/Ziehen | – | – | – | – | |
 
@@ -1604,7 +1604,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| VW-169 | Aktionen | Gruppe | viewer/SelectionActions.tsx:197 | 1 | bedingt: Aktionen passen | – | „Aktionen“ / “Actions” (`hud.actions`) | Während der Assistent arbeitet alle deaktiviert, ohne Grund | – | |
+| VW-169 | Aktionen | Gruppe | viewer/SelectionActions.tsx:197 | 1 | bedingt: Aktionen passen | – | „Aktionen“ / “Actions” (`hud.actions`) | Während der Assistent arbeitet alle deaktiviert, ohne Grund | – | A3 |
 | VW-170 | Verrundung | Knopf (Chip) | viewer/SelectionActions.tsx:209 | 1 | bedingt: Kante | – | „Verrundung“ / “Fillet” (`hud.action.fillet`) | – | – | |
 | VW-171 | Tooltip Verrundung | Tooltip | viewer/SelectionActions.tsx:208 | 1 | bei Hover | – | „Rundet die gewählte Kante mit einem Radius ab“ / “Rounds the picked edge off with a radius” (`hud.actionHint.fillet`) | – | – | |
 | VW-172 | Fase | Knopf (Chip) | viewer/SelectionActions.tsx:209 | 1 | bedingt: Kante | – | „Fase“ / “Chamfer” (`hud.action.chamfer`) | – | – | |
@@ -1836,7 +1836,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-372 | Mittig quer | Knopf | viewer/LogoPanel.tsx:315 | 1 | bedingt: Logo auf ebener Fläche | – | „Mittig quer“ / “Centre across” (`logoMove.centreAcross`) | Wirkt sofort (baut), anders als die Felder (Vorschau + Übernehmen) | Gleiches Verhalten | |
 | VW-373 | Mittig hoch | Knopf | viewer/LogoPanel.tsx:316 | 1 | bedingt | – | „Mittig hoch“ / “Centre up” (`logoMove.centreUp`) | wie oben | – | |
 | VW-374 | Mittig | Knopf | viewer/LogoPanel.tsx:317 | 1 | bedingt | – | „Mittig“ / “Centre” (`logoMove.centre`) | wie oben | – | |
-| VW-375 | 90° nach links | Knopf | viewer/LogoPanel.tsx:320 | 1 | bedingt | – | sichtbar „90°“; Name „Um 90° nach links drehen“ / “Turn 90° to the left” (`logoMove.turnLeft`) | Zwei Knöpfe mit gleichem sichtbarem Text „90°“, Richtung nur über Icon; kein Tooltip | Tooltip mit Namen | |
+| VW-375 | 90° nach links | Knopf | viewer/LogoPanel.tsx:320 | 1 | bedingt | – | sichtbar „90°“; Name „Um 90° nach links drehen“ / “Turn 90° to the left” (`logoMove.turnLeft`) | Zwei Knöpfe mit gleichem sichtbarem Text „90°“, Richtung nur über Icon; kein Tooltip | Tooltip mit Namen | A3 |
 | VW-376 | 90° nach rechts | Knopf | viewer/LogoPanel.tsx:324 | 1 | bedingt | – | sichtbar „90°“; Name „Um 90° nach rechts drehen“ / “Turn 90° to the right” (`logoMove.turnRight`) | wie oben | wie oben | |
 | VW-377 | Ziehpfeil quer | Griff | viewer/DimensionArrow.tsx:33 | 1 | bedingt | – | „Ziehen verschiebt das Logo quer (Alt: Zehntel), Loslassen übernimmt“ / “Drag to move the logo across (Alt: tenths); let go to apply” (`logoMove.dragAcross`) | Nur Maus | – | |
 | VW-378 | Ziehpfeil hoch | Griff | viewer/DimensionArrow.tsx:33 | 1 | bedingt | – | „Ziehen verschiebt das Logo hoch (Alt: Zehntel), Loslassen übernimmt“ / “Drag to move the logo up (Alt: tenths); let go to apply” (`logoMove.dragUp`) | Nur Maus | – | |
@@ -1848,7 +1848,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| VW-382 | Normteil | Knopf (Chip) | viewer/PartPanel.tsx:86 | 1 | bedingt: Zylinderfläche (Bohrung) gewählt | Schraube/Mutter einsetzen | „Normteil“ / “Standard part” (`parts.action`) | Kein Tooltip (anders als die Bausteinkacheln daneben); Bibliothek lädt ohne Anzeige, Fehler wird verschluckt (PartPanel.tsx:51): nach Klick passiert sichtbar nichts | Tooltip `parts.hint`; Lade- und Fehlerzustand | |
+| VW-382 | Normteil | Knopf (Chip) | viewer/PartPanel.tsx:86 | 1 | bedingt: Zylinderfläche (Bohrung) gewählt | Schraube/Mutter einsetzen | „Normteil“ / “Standard part” (`parts.action`) | Kein Tooltip (anders als die Bausteinkacheln daneben); Bibliothek lädt ohne Anzeige, Fehler wird verschluckt (PartPanel.tsx:51): nach Klick passiert sichtbar nichts | Tooltip `parts.hint`; Lade- und Fehlerzustand | A3 |
 | VW-383 | Bohrungsangabe | Text | viewer/PartPanel.tsx:98 | 2 | bedingt | – | „Bohrung ⌀ {diameter} mm“ / “Hole ⌀ {diameter} mm” (`parts.hole`) | Zahlformat mit Systemsprache statt UI-Sprache (`Intl.NumberFormat(undefined)`) | `i18n.language` | |
 | VW-384 | Art | Auswahl | viewer/PartPanel.tsx:100 | 2 | bedingt | – | „Art“ / “Kind” (`parts.family`) | – | – | |
 | VW-385 | Option Zylinderschraube | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Zylinderschraube“ / “Socket head cap screw” (`parts.families.socket_head_cap_screw`) | – | – | |
@@ -1889,7 +1889,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-410 | Drehen (°) | Feld | viewer/MoveHandle.tsx:198 | 1 | bedingt | – | „Drehen (°)“ / “Turn (°)” (`hud.move.turn`) | – | – | |
 | VW-411 | Drehen um | Auswahl (Segment) | viewer/MoveHandle.tsx:199 | 1 | bedingt; deaktiviert bis Winkel ≠ 0 | – | „Drehen um“ / “Turn about” (`hud.move.turnAxis`) (nur ARIA); Chips „X“/„Y“/„Z“ | Keine sichtbare Beschriftung; deaktiviert ohne Grund | Label sichtbar; immer wählbar | |
 | VW-412 | Enter im Feld | Kürzel | viewer/MoveHandle.tsx:174 | Kürzel | nur Kürzel | – | – | – | – | A2 |
-| VW-413 | Bewegen | Knopf | viewer/MoveHandle.tsx:218 | 1 | bedingt | – | „Bewegen“ / “Move” (`hud.move.apply`) | Während des Bauens nur deaktiviert, kein `isPending` | `isPending` | |
+| VW-413 | Bewegen | Knopf | viewer/MoveHandle.tsx:218 | 1 | bedingt | – | „Bewegen“ / “Move” (`hud.move.apply`) | Während des Bauens nur deaktiviert, kein `isPending` | `isPending` | A3 |
 | VW-414 | Fehlermeldung Bewegen | Toast | viewer/MoveHandle.tsx:151 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | |
 
 ## Bemaßungen im Modell (`viewer/Dimensions.tsx`, `viewer/DimensionLines.tsx`)
@@ -1962,7 +1962,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 |---|---|---|---|---|---|---|---|---|---|---|
 | VW-464 | Geänderte Flächen | Text | viewer/LiveBar.tsx:71 | 0 | bedingt: letzter Schritt änderte etwas | – | „{count, plural, one {# Fläche geändert} other {# Flächen geändert}}“ / “{count, plural, one {# face changed} other {# faces changed}}” (`live.changed`) | – | – | |
 | VW-465 | Geänderte Skizzenkurven | Text | viewer/LiveBar.tsx:72 | 0 | bedingt | – | „{count, plural, one {# Skizzenkurve geändert} other {# Skizzenkurven geändert}}“ / “{count, plural, one {# sketch curve changed} other {# sketch curves changed}}” (`live.sketchChanged`) | – | – | |
-| VW-466 | Tooltip Änderungen zeigen | Tooltip | viewer/LiveBar.tsx:61 | 0 | bei Hover (nativ `title`) | – | „Zeige hierauf, um die vom letzten Schritt geänderten Flächen zu sehen“ / “Point here to see the faces the latest step changed” (`live.showChanged`) | Hervorheben nur per Maus-Hover (`onPointerEnter`), nicht per Tastatur | Fokus löst ebenfalls aus; `Tip` | |
+| VW-466 | Tooltip Änderungen zeigen | Tooltip | viewer/LiveBar.tsx:61 | 0 | bei Hover (nativ `title`) | – | „Zeige hierauf, um die vom letzten Schritt geänderten Flächen zu sehen“ / “Point here to see the faces the latest step changed” (`live.showChanged`) | Hervorheben nur per Maus-Hover (`onPointerEnter`), nicht per Tastatur | Fokus löst ebenfalls aus; `Tip` | A3 |
 | VW-467 | Markierung ausblenden | Icon-Knopf | viewer/LiveBar.tsx:76 | 0 | bedingt | – | „Markierung der Änderung ausblenden“ / “Hide the change highlight” (`live.clear`) | – | – | |
 | VW-468 | Kamera folgt Änderungen | Schalter | viewer/LiveBar.tsx:81 | 0 | sichtbar bei Modell | – | „Kamera folgt Änderungen“ / “Camera follows changes” (`live.follow`) | Dauerhaft im Bild über dem Modell, auch ohne laufenden Assistenten; laut Audit B-14/N-06 verdeckt | Nur während der Assistent arbeitet oder in die Werkzeugleiste | |
 | VW-469 | Bau-Zeile | Ladezustand | viewer/BuildStatus.tsx:58 | 0 | bedingt: Assistent arbeitet, Modell sichtbar | – | Plan des Assistenten + Tätigkeit | – | – | |
@@ -1984,7 +1984,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-480 | Erneut suchen | Knopf | viewer/ConnectionNotice.tsx:28 | 0 | bedingt | – | „Erneut suchen“ / “Look again” (`connection.retry`) | Bei „Verbindung verloren“ passt „suchen“ nicht | „Neu verbinden“ | |
 | VW-481 | Läuft nicht (Titel) | Fehlerzustand | viewer/ConnectionNotice.tsx:65 | 0 | bedingt | – | „SolidCraft läuft nicht“ / “SolidCraft is not running” (`connection.notRunningTitle`) | – | – | |
 | VW-482 | Läuft nicht (Text) | Text | viewer/ConnectionNotice.tsx:66 | 0 | bedingt | – | „Starte SolidCraft hier oder öffne es selbst; PartBuddy findet es von allein.“ / “Start SolidCraft here, or open it yourself; PartBuddy finds it on its own.” (`connection.notRunningBody`) | – | – | |
-| VW-483 | SolidCraft starten | Knopf | viewer/ConnectionNotice.tsx:38 | 0 | bedingt | – | „SolidCraft starten“ / “Start SolidCraft” (`connection.start`) | Kein `isPending` nach Klick | – | |
+| VW-483 | SolidCraft starten | Knopf | viewer/ConnectionNotice.tsx:38 | 0 | bedingt | – | „SolidCraft starten“ / “Start SolidCraft” (`connection.start`) | Kein `isPending` nach Klick | – | A3 |
 | VW-484 | Startet (Chip) | Ladezustand | viewer/ConnectionNotice.tsx:76 | 0 | bedingt: Modell sichtbar | – | „{name} startet“ / “Starting {name}” (`solidcraft.starting`) | – | – | |
 | VW-485 | Startet (Titel) | Ladezustand | viewer/ConnectionNotice.tsx:79 | 0 | bedingt: ohne Modell | – | „SolidCraft startet“ / “Starting SolidCraft” (`connection.startingTitle`) | – | – | |
 | VW-486 | Startet (Text) | Text | viewer/ConnectionNotice.tsx:79 | 0 | bedingt | – | „SolidCraft wird gestartet, ohne eigenes Fenster: PartBuddy zeigt das Modell selbst. Das dauert meist nur einen Moment.“ / “SolidCraft is starting without a window of its own: PartBuddy shows the model itself. This usually takes a moment.” (`connection.startingBody`) | – | – | |
@@ -2120,7 +2120,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-079 | Katalog (Popover) | Dialog | print/CatalogPicker.tsx:82 | 3 | im Popover | – | „Druckerkatalog“ / “Printer catalog” (`print.catalog`) · „Materialkatalog“ / “Material catalog” (`print.materialCatalog.catalog`) | – | – | |
 | DR-080 | Suche Drucker | Feld | print/CatalogPicker.tsx:86 | 3 | im Popover | – | „Marke oder Modell suchen“ / “Search brand or model” (`print.catalogSearch`) | – | – | |
 | DR-081 | Suche Material | Feld | print/CatalogPicker.tsx:86 | 3 | im Popover | – | „Material suchen“ / “Search material” (`print.materialCatalog.catalogSearch`) | – | – | |
-| DR-082 | Suche leeren | Icon-Knopf | print/CatalogPicker.tsx:92 | 3 | bedingt: Text im Feld | – | „Suche leeren“ / “Clear search” (`settings.search.clear`) | Kein Tooltip | – | |
+| DR-082 | Suche leeren | Icon-Knopf | print/CatalogPicker.tsx:92 | 3 | bedingt: Text im Feld | – | „Suche leeren“ / “Clear search” (`settings.search.clear`) | Kein Tooltip | – | A3 |
 | DR-083 | Herstellerüberschrift | Überschrift | print/CatalogPicker.tsx:109 | 3 | im Popover | – | Markenname | – | – | |
 | DR-084 | Katalogeintrag | Menüeintrag | print/CatalogPicker.tsx:111 | 3 | im Popover | – | Modell + „X × Y × Z mm“ bzw. „45°“ | „45°“ ohne Bezug | „Überhang 45°“ | |
 | DR-085 | Kein Drucker passt | Leerzustand | print/CatalogPicker.tsx:104 | 3 | bedingt | – | „Kein Drucker passt. Kopiere einen vorhandenen und trage die Werte von Hand ein.“ / “No printer matches. Copy an existing one and enter the values by hand.” (`print.catalogEmpty`) | – | – | |
@@ -2140,7 +2140,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-094 | Badge in Gebrauch | Text (Badge) | print/PrintProfilesEditor.tsx:426 | 2 | bedingt | – | „in Gebrauch“ / “in use” (`print.inUse`) | – | – | |
 | DR-095 | Kopieren | Knopf | print/PrintProfilesEditor.tsx:165 | 2 | sichtbar | – | „Kopieren“ / “Copy” (`print.copy`) | – | – | |
 | DR-096 | Namenszusatz Kopie | Text | print/PrintProfilesEditor.tsx:428 | 2 | bedingt | – | „(Kopie)“ / “(copy)” (`print.copySuffix`) | – | – | |
-| DR-097 | Löschen | Knopf | print/PrintProfilesEditor.tsx:169 | 2 | sichtbar; deaktiviert bei nur einem Profil | – | „Löschen“ / “Delete” (`print.delete`) | Löscht ohne Rückfrage und ohne Rückgängig, gespeichert nach 400 ms; deaktiviert ohne Grund | Rückgängig-Toast oder Bestätigung; Grund am deaktivierten Knopf | |
+| DR-097 | Löschen | Knopf | print/PrintProfilesEditor.tsx:169 | 2 | sichtbar; deaktiviert bei nur einem Profil | – | „Löschen“ / “Delete” (`print.delete`) | Löscht ohne Rückfrage und ohne Rückgängig, gespeichert nach 400 ms; deaktiviert ohne Grund | Rückgängig-Toast oder Bestätigung; Grund am deaktivierten Knopf | A3 |
 | DR-098 | Liste voll Drucker | Text | print/PrintProfilesEditor.tsx:175 | 2 | bedingt | – | „Mehr als {count} Drucker gehen nicht. Lösche einen, um einen neuen anzulegen.“ / “At most {count} printers. Delete one to add another.” (`print.printersFull`) | – | – | |
 | DR-099 | Name | Feld | print/PrintProfilesEditor.tsx:98 | 2 | sichtbar | – | „Name“ / “Name” (`print.name`) | – | – | |
 | DR-100 | Name fehlt | Fehlerzustand | print/PrintProfilesEditor.tsx:101 | 2 | bedingt | – | „Bitte einen Namen eingeben.“ / “Give it a name.” (`print.nameRequired`) | de höflich-formell („Bitte … eingeben“), en knapp – Ton ungleich | – | |
@@ -2194,7 +2194,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-143 | Anleitung abkühlen | Text | print/ToleranceAssistant.tsx:160 | 5 | Schritt 2 | – | „Erst abkühlen lassen, dann messen.“ / “Let them cool before you measure.” (`print.tolerance.guide.cool`) | – | – | |
 | DR-144 | Schicht dicker als Düse | Fehlerzustand | print/ToleranceAssistant.tsx:165 | 5 | bedingt | – | „Die Schichthöhe dieses Druckers, {layer} mm, ist dicker als seine Düse, {nozzle} mm: das drucken Slicer nicht, deshalb gibt es dafür keine Prüfkörper. Zuerst im Druckerprofil die Schichthöhe auf höchstens die Düse setzen.“ / “The layer height of this printer, {layer} mm, is thicker than its nozzle, {nozzle} mm: slicers do not print that, so there are no test pieces for it. Set the layer height to at most the nozzle in the printer profile first.” (`print.tolerance.layerOverNozzle`) | – | – | |
 | DR-145 | Prüfkörper zu groß | Text | print/ToleranceAssistant.tsx:170 | 5 | bedingt | – | „Ein Prüfkörper ist {length} × {width} mm groß und passt auch gedreht nicht auf das Druckbett dieses Druckers ({x} × {y} mm). Druck es auf einem größeren Drucker mit derselben Düse, oder prüf das Druckbett im Druckerprofil.“ / “A test piece is {length} × {width} mm and does not fit this printer's bed of {x} × {y} mm, not even turned. Print it on a larger printer with the same nozzle, or check the bed in the printer profile.” (`print.tolerance.piecesTooLarge`) | – | – | |
-| DR-146 | Als 3MF speichern … | Knopf | print/ToleranceAssistant.tsx:174 | 5 | Schritt 2 | – | „Als 3MF speichern …“ / “Save as 3MF …” (`print.tolerance.save3mf`) | Während des Bauens weiter klickbar (kein `isPending`) | `isPending` | |
+| DR-146 | Als 3MF speichern … | Knopf | print/ToleranceAssistant.tsx:174 | 5 | Schritt 2 | – | „Als 3MF speichern …“ / “Save as 3MF …” (`print.tolerance.save3mf`) | Während des Bauens weiter klickbar (kein `isPending`) | `isPending` | A3 |
 | DR-147 | In Slicer öffnen | Knopf | print/ToleranceAssistant.tsx:178 | 5 | bedingt: Slicer gefunden | – | „In {name} öffnen“ / “Open in {name}” (`print.tolerance.openIn`) | wie oben | wie oben | |
 | DR-148 | Baut die Prüfkörper | Ladezustand | print/ToleranceAssistant.tsx:89 | 5 | bedingt | – | „SolidCraft baut die Prüfkörper …“ / “SolidCraft is building the test pieces …” (`print.tolerance.working`) | Ohne Spinner | `Busy` | |
 | DR-149 | Gespeichert | Text | print/ToleranceAssistant.tsx:93 | 5 | bedingt | – | „Gespeichert als {file}.“ / “Saved as {file}.” (`print.tolerance.saved`) | Kein „Im Ordner zeigen“ | – | |
@@ -2236,7 +2236,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| NO-001 | Notiz-Pin | Knopf | notes/NotePins.tsx:145 | 0 | bedingt: Notizen vorhanden, Körper sichtbar, Ansicht nicht bewegt | Notiz öffnen | sichtbar Nummer; Name „Notiz {number}: {text}“ / “Note {number}: {text}” (`notes.pin`) | Fremde/verschobene Notizen nur über Farbe/Ring unterschieden; kein Tooltip mit Text beim Hover | Tooltip mit Notizanfang | |
+| NO-001 | Notiz-Pin | Knopf | notes/NotePins.tsx:145 | 0 | bedingt: Notizen vorhanden, Körper sichtbar, Ansicht nicht bewegt | Notiz öffnen | sichtbar Nummer; Name „Notiz {number}: {text}“ / “Note {number}: {text}” (`notes.pin`) | Fremde/verschobene Notizen nur über Farbe/Ring unterschieden; kein Tooltip mit Text beim Hover | Tooltip mit Notizanfang | A3 |
 | NO-002 | Notizkarte | Dialog | notes/NotePins.tsx:41 | 1 | bedingt: Pin angeklickt | – | „Notiz {number}“ / “Note {number}” (`notes.card`) | `role="dialog"` ohne Fokusübernahme beim Öffnen | Fokus in die Karte | |
 | NO-003 | Esc schließt Karte | Kürzel | notes/NotePins.tsx:29 | Kürzel | im Tooltip „Esc“ | – | – | Fenster-weit: Esc schließt Karte und hebt zugleich die Auswahl auf (Viewer.tsx:565) | – | A2 |
 | NO-004 | Notiz schließen | Icon-Knopf | notes/NotePins.tsx:57 | 1 | bedingt | – | „Notiz schließen“ / “Close note” (`notes.close`) (+ Kürzel „Esc“) | – | – | |
@@ -2245,7 +2245,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | NO-007 | Status unklar | Text | notes/NoteParts.tsx:108 | 1 | bedingt | – | „unklar, wo sie hingehört“ / “unclear where it belongs” (`notes.status.ambiguous`) | – | – | |
 | NO-008 | Status Platz verloren | Text | notes/NoteParts.tsx:108 | 0 | bedingt (nur Liste) | – | „Platz verloren“ / “lost its place” (`notes.status.orphaned`) | – | – | |
 | NO-009 | Badge fremd | Text (Badge) | notes/NoteParts.tsx:111 | 1 | bedingt: fremde Notiz | – | „fremd“ / “foreign” (`notes.foreign`) | „fremd“ wertend/unklar | „aus der Datei“ / “from file” | |
-| NO-010 | Tooltip fremd | Tooltip | notes/NoteParts.tsx:111 | 1 | bei Hover (nativ `title`) | – | „Diese Notiz stammt aus der Datei, nicht von dir. Der Assistent sieht sie erst, wenn du sie übernimmst.“ / “This note comes from the file, not from you. The assistant sees it only after you accept it.” (`notes.foreignHint`) | Natives `title`, nicht per Tastatur | `Tip` | |
+| NO-010 | Tooltip fremd | Tooltip | notes/NoteParts.tsx:111 | 1 | bei Hover (nativ `title`) | – | „Diese Notiz stammt aus der Datei, nicht von dir. Der Assistent sieht sie erst, wenn du sie übernimmst.“ / “This note comes from the file, not from you. The assistant sees it only after you accept it.” (`notes.foreignHint`) | Natives `title`, nicht per Tastatur | `Tip` | A3 |
 | NO-011 | Notiztext | Text | notes/NotePins.tsx:83 | 1 | bedingt | – | Notiztext | – | – | |
 | NO-012 | Ändern | Knopf | notes/NotePins.tsx:90 | 1 | bedingt: eigene Notiz | – | „Ändern“ / “Change” (`notes.edit`) | – | – | |
 | NO-013 | Übernehmen (fremde Notiz) | Knopf | notes/NotePins.tsx:99 | 1 | bedingt: fremde Notiz | – | „Übernehmen“ / “Accept” (`notes.accept`) | – | – | |
@@ -2254,7 +2254,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | NO-016 | Strg+Enter speichert | Kürzel | notes/NoteParts.tsx:66 | Kürzel | angezeigt | – | „Strg+Enter speichert“ / “Ctrl+Enter saves” (`notes.saveHint`) | – | – | A2 |
 | NO-017 | Esc bricht ab | Kürzel | notes/NoteParts.tsx:69 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | NO-018 | Abbrechen | Knopf | notes/NoteParts.tsx:81 | 2 | bedingt | – | „Abbrechen“ / “Cancel” (`notes.cancel`) | – | – | |
-| NO-019 | Speichern | Knopf | notes/NoteParts.tsx:82 | 2 | bedingt | – | „Speichern“ / “Save” (`notes.save`) | Kein `isPending` | – | |
+| NO-019 | Speichern | Knopf | notes/NoteParts.tsx:82 | 2 | bedingt | – | „Speichern“ / “Save” (`notes.save`) | Kein `isPending` | – | A3 |
 | NO-020 | Fehler beim Speichern | Toast | notes/NoteParts.tsx:24 | 1 | bedingt | – | „Die Notiz ließ sich nicht speichern: {detail}“ / “The note could not be saved: {detail}” (`notes.failed`) | – | – | |
 
 ## Notizen im Strukturpanel (`notes/NotesSection.tsx`)
@@ -2271,7 +2271,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | NO-028 | Tooltip Notizzeile | Tooltip | notes/NotesSection.tsx:80 | 0 | bei Hover (nativ `title`) | – | Text + „{Art} · {Körper}“ aus „Ebene“ / “Plane” (`viewer.surface.plane`) / „Kante“ / “Edge” (`viewer.kind.edge`) … | – | – | |
 | NO-029 | Ortsangabe | Text (ARIA) | notes/NotesSection.tsx:85 | 0 | nur Screenreader | – | wie Tooltip | – | – | |
 | NO-030 | Übernehmen | Knopf | notes/NotesSection.tsx:91 | 0 | bedingt: fremde Notiz | – | „Übernehmen“ / “Accept” (`notes.accept`) | – | – | |
-| NO-031 | An Auswahl anheften | Knopf | notes/NotesSection.tsx:96 | 0 | bedingt: Platz verloren/unklar | – | „An Auswahl anheften“ / “Pin to selection” (`notes.reattach`) | Deaktiviert ohne Grund, solange nichts gewählt ist | Grund im Tooltip | |
+| NO-031 | An Auswahl anheften | Knopf | notes/NotesSection.tsx:96 | 0 | bedingt: Platz verloren/unklar | – | „An Auswahl anheften“ / “Pin to selection” (`notes.reattach`) | Deaktiviert ohne Grund, solange nichts gewählt ist | Grund im Tooltip | A3 |
 | NO-032 | Notiz ohne Platz bearbeiten/löschen | – | notes/NotesSection.tsx:67 | – | fehlt | – | – | Notizen mit „Platz verloren“ haben keinen Pin (NotePins.tsx:138) und öffnen keine Karte (NotesSection.tsx:67): weder änderbar noch löschbar | Ändern/Löschen direkt in der Liste | |
 | NO-033 | Unlesbare Notizen | Text | notes/NotesSection.tsx:116 | 0 | bedingt | – | „{count, plural, one {# Notiz} other {# Notizen}} in der Datei nicht lesbar“ / “{count, plural, one {# note} other {# notes}} in the file could not be read” (`notes.unreadable`) | Keine Aktion/Erklärung | – | |
 | NO-034 | Ungenutzte Schlüssel | – | i18n/de.json | – | – | – | `notes.add`, `notes.newLabel`, `notes.none` | Im Code nicht verwendet | Entfernen oder nutzen | |

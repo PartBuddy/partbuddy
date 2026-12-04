@@ -17,7 +17,7 @@ import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
 import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
 import { CheckMark, choiceInlineClass, chipToggleClass } from '../ui/Choice';
-import { Tip } from '../ui/Tooltip';
+import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
 
 const PREVIEW_DELAY_MS = 250;
 
@@ -213,6 +213,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
           </Tip>
         ))}
       </ToggleButtonGroup>
+      {busy ? <p className="text-xs text-text-muted" data-testid="hud-actions-wait">{t('reasons.assistantWorking')}</p> : null}
       {open === 'hole' ? position : null}
       {open && COUNTED.includes(open) ? (
         <NumberField value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} className="flex flex-col gap-1" data-testid="action-count">
@@ -233,7 +234,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
           ) : null}
           <ProbeStatus state={!current ? 'probing' : current.ok ? 'ready' : 'refused'} error={current?.error} testId="action-status" />
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} onPress={apply} className="flex-1" data-testid="action-apply">
+            <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} disabledReason={busy ? t('reasons.assistantWorking') : undefined} onPress={apply} className="flex-1" data-testid="action-apply">
               {t('hud.apply')}
             </Button>
             <Button size="sm" onPress={() => choose(null)} data-testid="action-cancel">
@@ -281,7 +282,15 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
             ))}
           {/* Enter and Esc do the same; the buttons show that there is a way on and a way back. */}
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" isDisabled={busy || !valid || Boolean(refused) || !current?.ok} onPress={apply} className="flex-1" data-testid="action-apply">
+            <Button
+              variant="primary"
+              size="sm"
+              isDisabled={busy || !valid || Boolean(refused) || !current?.ok}
+              disabledReason={busy ? t('reasons.assistantWorking') : undefined}
+              onPress={apply}
+              className="flex-1"
+              data-testid="action-apply"
+            >
               {t('hud.apply')}
             </Button>
             <Button size="sm" onPress={() => choose(null)} data-testid="action-cancel">
@@ -363,11 +372,12 @@ export function MeasureLine({ bodies, picks }: { bodies: BodyModel[]; picks: Pic
   if (!result || result.distance === null) return null;
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   const approximate = result === local;
-  return (
-    <p className="text-sm tabular-nums text-text" data-testid="hud-measure" data-exact={String(!approximate)} title={approximate ? t('hud.approximate') : undefined}>
+  const text = (
+    <p className={`text-sm tabular-nums text-text ${tipTextClass}`} data-testid="hud-measure" data-exact={String(!approximate)}>
       {approximate ? '≈ ' : ''}
       {t('hud.distance', { value: number.format(result.distance) })}
       {result.angle !== null ? ` · ${t('hud.angle', { value: number.format(result.angle) })}` : ''}
     </p>
   );
+  return approximate ? <TextTip label={t('hud.approximate')}>{text}</TextTip> : text;
 }

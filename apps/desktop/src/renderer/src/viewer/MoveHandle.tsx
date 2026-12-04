@@ -215,7 +215,7 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
           ))}
         </ToggleButtonGroup>
       </div>
-      <Button variant="primary" size="sm" isDisabled={idle || pending} onPress={apply} data-testid="move-apply">
+      <Button variant="primary" size="sm" isDisabled={idle} disabledReason={t('reasons.nothingToMove')} isPending={pending} onPress={apply} data-testid="move-apply">
         {t('hud.move.apply')}
       </Button>
     </div>

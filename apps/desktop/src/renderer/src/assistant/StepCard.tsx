@@ -32,6 +32,7 @@ export function StepCard({ item, tools, disabled }: { item: StepItem; tools: Too
   const setStepHighlight = useStudio((s) => s.setStepHighlight);
   const setNotice = useStudio((s) => s.setNotice);
   const [going, setGoing] = useState(false);
+  const connected = useStudio((s) => s.connection.state === 'connected');
   const [open, setOpen] = useState(false);
   const body = useId();
   const { step, state, current } = item;
@@ -102,7 +103,9 @@ export function StepCard({ item, tools, disabled }: { item: StepItem; tools: Too
             <IconButton
               label={state === 'undone' ? t('assistant.step.restore') : t('assistant.step.goTo')}
               onPress={goTo}
-              isDisabled={disabled || going}
+              isDisabled={disabled}
+              disabledReason={connected ? t('reasons.assistantWorking') : t('reasons.notConnected')}
+              isPending={going}
             >
               <IconArrowBackUp className="size-icon-sm" aria-hidden />
             </IconButton>

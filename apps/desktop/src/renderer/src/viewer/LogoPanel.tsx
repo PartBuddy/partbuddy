@@ -9,6 +9,7 @@ import { isPlacedName, LOGO_DEPTH_MAX, LOGO_WIDTH_MAX, logoTitle, type Vec3 } fr
 import { platform } from '../platform';
 import { useStudio, type DraggedDimension, type Pick } from '../state/store';
 import { buttonClass } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 import { CheckMark, choiceInlineClass } from '../ui/Choice';
 import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
 import { boldable as canBold, FontChoice, setFont as fontFor, useFontFaces } from './FontChoice';
@@ -317,14 +318,19 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
             {centre('both', IconFocusCentered, t('logoMove.centre'), 'logo-centre')}
           </>
         ) : null}
-        <AriaButton isDisabled={busy} onPress={() => move({ by: null, centre: null, rotate: 90 })} aria-label={t('logoMove.turnLeft')} className={buttonClass('secondary', 'sm')} data-testid="logo-turn-left">
-          <IconRotate className="size-icon-sm" aria-hidden />
-          90°
-        </AriaButton>
-        <AriaButton isDisabled={busy} onPress={() => move({ by: null, centre: null, rotate: -90 })} aria-label={t('logoMove.turnRight')} className={buttonClass('secondary', 'sm')} data-testid="logo-turn-right">
-          <IconRotateClockwise className="size-icon-sm" aria-hidden />
-          90°
-        </AriaButton>
+        {/* Both read "90°": the tooltip names the way it turns (audit VW-375). */}
+        <Tip label={t('logoMove.turnLeft')}>
+          <AriaButton isDisabled={busy} onPress={() => move({ by: null, centre: null, rotate: 90 })} aria-label={t('logoMove.turnLeft')} className={buttonClass('secondary', 'sm')} data-testid="logo-turn-left">
+            <IconRotate className="size-icon-sm" aria-hidden />
+            90°
+          </AriaButton>
+        </Tip>
+        <Tip label={t('logoMove.turnRight')}>
+          <AriaButton isDisabled={busy} onPress={() => move({ by: null, centre: null, rotate: -90 })} aria-label={t('logoMove.turnRight')} className={buttonClass('secondary', 'sm')} data-testid="logo-turn-right">
+            <IconRotateClockwise className="size-icon-sm" aria-hidden />
+            90°
+          </AriaButton>
+        </Tip>
       </div>
     </section>
   );

@@ -479,12 +479,19 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
           />
         </TextField>
         <div className="flex flex-wrap gap-1">
-          <Button variant="primary" size="sm" isDisabled={busy || !assistantReady || wish.trim() === ''} onPress={ask} data-testid="hud-do">
+          <Button
+            variant="primary"
+            size="sm"
+            isDisabled={busy || !assistantReady || wish.trim() === ''}
+            disabledReason={busy ? t('reasons.assistantWorking') : !assistantReady ? t('reasons.assistantNotReady') : t('reasons.writeFirst')}
+            onPress={ask}
+            data-testid="hud-do"
+          >
             <IconSparkles className="size-icon-sm" aria-hidden />
             {t('hud.doNow')}
           </Button>
           {picks.length === 1 ? (
-            <Button size="sm" isDisabled={busy || wish.trim() === ''} onPress={() => void keep()} data-testid="hud-note">
+            <Button size="sm" isDisabled={busy || wish.trim() === ''} disabledReason={busy ? t('reasons.assistantWorking') : t('reasons.writeFirst')} onPress={() => void keep()} data-testid="hud-note">
               <IconNote className="size-icon-sm" aria-hidden />
               {t('hud.keepNote')}
             </Button>

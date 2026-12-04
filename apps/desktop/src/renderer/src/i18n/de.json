@@ -564,8 +564,8 @@
     "scroll": {
       "toLatest": "Zur neuesten Nachricht"
     },
-    "sendHint": "Senden (Eingabe)",
-    "stopHint": "Stoppen (Esc)",
+    "sendHint": "Senden",
+    "stopHint": "Stoppen",
     "start": {
       "title": "Was soll entstehen?",
       "titleShaped": "Was soll anders werden?"
@@ -2207,5 +2207,25 @@
         "keywords": "zurück, abbrechen, Formular, back, cancel"
       }
     }
+  },
+  "reasons": {
+    "assistantNotReady": "Der Assistent ist noch nicht bereit",
+    "assistantWorking": "Wartet, bis der Assistent fertig ist",
+    "dimensionsOff": "Erst die Bemaßung einschalten",
+    "lastProfile": "Das letzte Profil bleibt",
+    "layerOverNozzle": "Schichthöhe größer als die Düse",
+    "nameFirst": "Erst einen Namen eingeben",
+    "needsHeadless": "Nur, wenn PartBuddy SolidCraft ohne Fenster führt",
+    "noBodies": "Noch kein Körper zum Exportieren",
+    "notConnected": "SolidCraft ist nicht verbunden",
+    "nothingToMove": "Erst verschieben oder drehen",
+    "nothingToRedo": "Nichts zum Wiederholen",
+    "nothingToUndo": "Nichts zum Rückgängigmachen",
+    "otherPlaying": "Ein anderes Gelenk spielt gerade",
+    "scaleInvalid": "Maßstab zwischen 0 und 1000 mm angeben",
+    "selectFirst": "Erst eine Fläche wählen",
+    "sketchEmpty": "Noch nichts gezeichnet",
+    "waitForAction": "Läuft gerade …",
+    "writeFirst": "Erst etwas schreiben"
   }
 }

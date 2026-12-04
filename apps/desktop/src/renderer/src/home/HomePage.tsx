@@ -11,7 +11,7 @@ import { useFileImport } from '../shell/fileImport';
 import { exportProject, RenameDialog, TrashDialog } from '../shell/ProjectMenu';
 import { useProjectSwitch } from '../shell/projectSwitch';
 import { useStudio } from '../state/store';
-import { Button } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import { Busy, StatusDot, type Tone } from '../ui/Feedback';
 import { Tip } from '../ui/Tooltip';
 import { TagsDialog } from './TagsDialog';
@@ -99,6 +99,7 @@ export function HomePage() {
   const [now, setNow] = useState(() => Date.now());
   const [trash, setTrash] = useState<TrashEntry[]>([]);
   const ready = connection.state === 'connected' && connection.engine === 'headless';
+  const notReady = connection.state === 'connected' ? t('reasons.needsHeadless') : t('reasons.notConnected');
   const api = platform().project;
 
   const [loads, setLoads] = useState(0);
@@ -191,9 +192,9 @@ export function HomePage() {
               className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
               data-testid="home-search"
             />
-            <AriaButton aria-label={t('home.searchClear')} className={`absolute right-1 group-empty:hidden ${iconButtonClass('sm')}`}>
+            <IconButton label={t('home.searchClear')} className="absolute right-1 group-empty:hidden">
               <IconX className="size-icon-sm" aria-hidden />
-            </AriaButton>
+            </IconButton>
           </SearchField>
           <Select
             aria-label={t('home.sort')}
@@ -237,15 +238,15 @@ export function HomePage() {
               <IconArrowsDownUp className="size-icon-sm" aria-hidden />
             </ToggleButton>
           </Tip>
-          <Button variant="primary" isDisabled={!ready} onPress={() => run(() => api.create())} data-testid="home-new">
+          <Button variant="primary" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.create())} data-testid="home-new">
             <IconFilePlus className="size-icon" aria-hidden />
             {t('project.new')}
           </Button>
-          <Button isDisabled={!ready} onPress={() => run(() => api.open())} data-testid="home-open">
+          <Button isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.open())} data-testid="home-open">
             <IconFolderOpen className="size-icon" aria-hidden />
             {t('project.open')}
           </Button>
-          <Button isDisabled={!ready} onPress={() => asProject()} data-testid="home-import">
+          <Button isDisabled={!ready} disabledReason={notReady} onPress={() => asProject()} data-testid="home-import">
             <IconFileImport className="size-icon" aria-hidden />
             {t('home.import')}
           </Button>
@@ -343,15 +344,17 @@ export function HomePage() {
                     openProject(project);
                   }}
                 />
-                <ToggleButton
-                  isSelected={project.favorite}
-                  onChange={(next) => favorite(project, next)}
-                  aria-label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}
-                  className={`absolute top-2 left-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted shadow-1 transition-[opacity,background-color,color] hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:opacity-100 selected:text-accent-text ${pressable} ${project.favorite ? '' : 'opacity-0 group-hover/tile:opacity-100'}`}
-                  data-testid="home-tile-favorite"
-                >
-                  {project.favorite ? <IconStarFilled className="size-icon-sm" aria-hidden /> : <IconStar className="size-icon-sm" aria-hidden />}
-                </ToggleButton>
+                <Tip label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}>
+                  <ToggleButton
+                    isSelected={project.favorite}
+                    onChange={(next) => favorite(project, next)}
+                    aria-label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}
+                    className={`absolute top-2 left-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted shadow-1 transition-[opacity,background-color,color] hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:opacity-100 selected:text-accent-text ${pressable} ${project.favorite ? '' : 'opacity-0 group-hover/tile:opacity-100'}`}
+                    data-testid="home-tile-favorite"
+                  >
+                    {project.favorite ? <IconStarFilled className="size-icon-sm" aria-hidden /> : <IconStar className="size-icon-sm" aria-hidden />}
+                  </ToggleButton>
+                </Tip>
                 <TileMenu
                   project={project}
                   ready={ready}
@@ -430,6 +433,7 @@ export function HomePage() {
 function HomeConnection() {
   const { t } = useTranslation();
   const connection = useStudio((s) => s.connection);
+  const [starting, setStarting] = useState(false);
   if (connection.state === 'connected') return null;
   if (connection.state === 'searching' || connection.state === 'connecting' || connection.state === 'starting') {
     return (
@@ -448,8 +452,14 @@ function HomeConnection() {
       {connection.state === 'notInstalled' ? null : (
         <Button
           variant="primary"
+          isPending={starting}
           onPress={() => {
-            void platform().solidcraft.start();
+            setStarting(true);
+            void platform()
+              .solidcraft.start()
+              .finally(() => {
+                setStarting(false);
+              });
           }}
           data-testid="home-connection-start"
         >
@@ -482,13 +492,15 @@ function TileMenu({ project, ready, open, onAction }: { project: ProjectEntry; r
   );
   return (
     <MenuTrigger>
-      <AriaButton
-        aria-label={t('home.actions', { name: project.name })}
-        className={`absolute top-2 right-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted opacity-0 shadow-1 transition-[opacity,background-color,color] group-hover/tile:opacity-100 hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed pressed:opacity-100 focus-visible:opacity-100 ${pressable}`}
-        data-testid="home-tile-menu"
-      >
-        <IconDots className="size-icon-sm" aria-hidden />
-      </AriaButton>
+      <Tip label={t('home.actions', { name: project.name })}>
+        <AriaButton
+          aria-label={t('home.actions', { name: project.name })}
+          className={`absolute top-2 right-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted opacity-0 shadow-1 transition-[opacity,background-color,color] group-hover/tile:opacity-100 hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed pressed:opacity-100 focus-visible:opacity-100 ${pressable}`}
+          data-testid="home-tile-menu"
+        >
+          <IconDots className="size-icon-sm" aria-hidden />
+        </AriaButton>
+      </Tip>
       <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverClass}>
         <Menu aria-label={t('home.actions', { name: project.name })} className={menuClass} disabledKeys={ready ? [] : open ? ['rename', 'trash'] : ['open']} onAction={(key) => onAction(String(key))}>
           {item('open', <IconFolderOpen className="size-icon-sm text-text-muted" aria-hidden />, t('home.openProject'))}

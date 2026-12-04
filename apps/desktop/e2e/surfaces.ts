@@ -32,7 +32,7 @@ export const SURFACES: Surface[] = [
   { area: 'Titelleiste', name: 'Export-Bestätigung', file: 'print/ExportConfirm.tsx', open: 'K Export bei Befunden', states: 'alertdialog', steps: [] },
   { area: 'Titelleiste', name: 'Versionen-Dialog', file: 'shell/VersionsDialog.tsx', open: 'K', states: 'leer, Einträge, Umbenennen, Wiederherstellen', steps: ['versions-empty', 'versions-one', 'versions-restore-confirm'] },
   { area: 'Titelleiste', name: 'Verbindungsstatus/Speicherstand', file: 'shell/TitleBar.tsx', open: 'A / H', states: 'verbunden, fehlt, getrennt', steps: ['save-state', 'connection-tooltip', 'home-no-solidcraft'] },
-  { area: 'Titelleiste', name: 'Tooltips der Titelleiste', file: 'ui/Tooltip.tsx', open: 'H / Fokus', states: 'mit Kürzel', steps: ['tooltip-home-button', 'tooltip-home-new'], gallery: true },
+  { area: 'Titelleiste', name: 'Tooltips der Titelleiste', file: 'ui/Tooltip.tsx', open: 'H / Fokus', states: 'mit Kürzel', steps: ['tooltip-home-button', 'tooltip-home-new', 'tooltip-redo-locked', 'tooltip-undo-keys', 'tooltip-redo-focus', 'button-pending'], gallery: true },
   // Einstellungen
   { area: 'Einstellungen', name: 'Einstellungen (6 Bereiche)', file: 'shell/SettingsDialog.tsx', open: 'K / Strg+,', states: 'je Bereich', steps: ['settings-general', 'settings-solidcraft', 'settings-assistant', 'settings-print', 'settings-shortcuts', 'settings-about'] },
   { area: 'Einstellungen', name: 'Suche in Einstellungen', file: 'shell/SettingsDialog.tsx', open: 'Tippen', states: 'Treffer, leer', steps: ['settings-search', 'settings-search-empty'] },
@@ -74,6 +74,7 @@ export const SURFACES: Surface[] = [
   // Struktur, Parameter, Zeitleiste
   { area: 'Struktur', name: 'Baum-Kontextmenü', file: 'shell/Tree.tsx', open: 'R / Shift+F10', states: 'offen', steps: ['tree-context-menu'] },
   { area: 'Struktur', name: 'Umbenennen im Baum', file: 'shell/Tree.tsx', open: 'D / F2', states: 'Feld', steps: ['tree-rename'] },
+  { area: 'Struktur', name: 'Zeilenwerkzeuge (Auge, Reparieren, Umwandeln) mit Tooltip', file: 'shell/StructurePanel.tsx', open: 'H', states: 'Tooltip mit Kürzel, arbeitet', steps: [] },
   { area: 'Struktur', name: 'Teil-Details', file: 'shell/PartDetails.tsx', open: 'K', states: 'eingeklappt, offen', steps: ['part-details'] },
   { area: 'Parameter', name: 'Parameter bearbeiten', file: 'shell/ParametersSection.tsx', open: 'D', states: 'Feld, Schieber, ungültig', steps: ['parameter-edit', 'parameter-invalid'] },
   { area: 'Zeitleiste', name: 'Schritt-Tooltip', file: 'shell/Timeline.tsx', open: 'H', states: 'ok, Warnung, Fehler', steps: ['timeline-tooltip'] },
@@ -85,6 +86,7 @@ export const SURFACES: Surface[] = [
   { area: 'Assistent', name: 'Rückfragen-Karte', file: 'assistant/QuestionCard.tsx', open: 'A', states: 'offen, beantwortet', steps: ['question-card', 'question-answered'], inventory: true },
   { area: 'Assistent', name: 'Plankarte', file: 'assistant/QuestionCard.tsx', open: 'A', states: 'offen, gebaut', steps: ['plan-card', 'plan-built'], inventory: true },
   { area: 'Assistent', name: 'Fehlgeschlagene Antwort', file: 'assistant/AssistantPanel.tsx', open: 'A', states: 'Fehler, abgemeldet', steps: ['chat-failed'] },
+  { area: 'Assistent', name: 'Prüfbilder der Abschlussprüfung (Tooltip)', file: 'assistant/ReviewLine.tsx', open: 'K / H', states: 'zu, offen', steps: [] },
   { area: 'Assistent', name: 'Arbeitsprotokoll (Fold)', file: 'assistant/WorkGroup.tsx', open: 'K', states: 'zu, offen', steps: ['chat-work-log'] },
   { area: 'Assistent', name: 'Nachrichten-Aktionen', file: 'assistant/MessageActions.tsx', open: 'H', states: 'Kopieren', steps: ['chat-message-actions'] },
   { area: 'Assistent', name: 'Zum Ende springen', file: 'assistant/AssistantPanel.tsx', open: 'A Scrollen', states: 'sichtbar', steps: ['chat-scrolled-up'] },

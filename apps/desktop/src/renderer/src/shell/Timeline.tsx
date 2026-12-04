@@ -9,7 +9,7 @@ import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { CadIcon, type CadIconName } from '../ui/CadIcon';
 import { buttonClass, pressable } from '../ui/Button';
-import { tooltipClass } from '../ui/Tooltip';
+import { TextTip, tooltipClass } from '../ui/Tooltip';
 import { POPOVER_OFFSET, menuClass, menuHeaderClass, menuItemClass, popoverClass } from '../ui/Overlay';
 import { MarkList } from '../viewer/Dimensions';
 
@@ -98,59 +98,61 @@ function RollbackBar({
       }).length,
     );
   return (
-    <span
-      // In the middle of the widened gap after the last active step. Every step is a button of the
-      // same width, so the place follows from the count alone: nothing to measure, right from the
-      // first frame. The list's own padding (`px-1`) is half a gap, which takes the half gap off again.
-      style={{ left: `calc(${String(shown)} * (var(--cs-control-sm) + ${String(SLOT_GAP)}px) + ${String(HANDLE_EXTRA / 2)}px)` }}
-      role="slider"
-      tabIndex={busy ? -1 : 0}
-      aria-label={t('timeline.handle')}
-      aria-valuemin={1}
-      aria-valuemax={count}
-      aria-valuenow={shown}
-      aria-valuetext={shown === count ? t('timeline.handleEnd') : t('timeline.handleAfter', { name: names[shown - 1] ?? '' })}
-      aria-disabled={busy}
-      title={t('timeline.handleHint')}
-      className={`group absolute top-1/2 flex h-control-sm w-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-sm outline-none focus-visible:focus-ring ${busy ? 'opacity-disabled' : ''}`}
-      data-testid="timeline-handle"
-      data-position={shown}
-      onPointerDown={(event) => {
-        if (busy || event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        dragging.current = true;
-        onMove(position);
-      }}
-      onPointerMove={(event) => {
-        if (dragging.current) onMove(at(event.clientX));
-      }}
-      onPointerUp={(event) => {
-        if (!dragging.current) return;
-        dragging.current = false;
-        commit(at(event.clientX));
-      }}
-      onPointerCancel={() => {
-        dragging.current = false;
-        onMove(null);
-      }}
-      onKeyDown={(event) => {
-        if (busy) return;
-        if (event.key === 'ArrowLeft') onMove(clamp(shown - 1));
-        else if (event.key === 'ArrowRight') onMove(clamp(shown + 1));
-        else if (event.key === 'Home') onMove(1);
-        else if (event.key === 'End') onMove(count);
-        else if (event.key === 'Enter') commit(shown);
-        else if (event.key === 'Escape') onMove(null);
-        else return;
-        event.preventDefault();
-      }}
-      onBlur={() => {
-        if (!dragging.current) onMove(null);
-      }}
-    >
-      <span aria-hidden className={`h-full w-1 rounded-full ${shown !== position ? 'bg-accent-hover' : 'bg-accent group-hover:bg-accent-hover'}`} />
-    </span>
+    <TextTip label={t('timeline.handleHint')} reason={busy ? t('reasons.assistantWorking') : undefined}>
+      <span
+        // In the middle of the widened gap after the last active step. Every step is a button of the
+        // same width, so the place follows from the count alone: nothing to measure, right from the
+        // first frame. The list's own padding (`px-1`) is half a gap, which takes the half gap off again.
+        style={{ left: `calc(${String(shown)} * (var(--cs-control-sm) + ${String(SLOT_GAP)}px) + ${String(HANDLE_EXTRA / 2)}px)` }}
+        role="slider"
+        // Out of the tab order while the assistant works: it would overlap the steps' targets; the reason shows on hover.
+        tabIndex={busy ? -1 : 0}
+        aria-label={t('timeline.handle')}
+        aria-valuemin={1}
+        aria-valuemax={count}
+        aria-valuenow={shown}
+        aria-valuetext={shown === count ? t('timeline.handleEnd') : t('timeline.handleAfter', { name: names[shown - 1] ?? '' })}
+        aria-disabled={busy}
+        className={`group absolute top-1/2 flex h-control-sm w-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-sm outline-none focus-visible:focus-ring ${busy ? 'opacity-disabled' : ''}`}
+        data-testid="timeline-handle"
+        data-position={shown}
+        onPointerDown={(event) => {
+          if (busy || event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          dragging.current = true;
+          onMove(position);
+        }}
+        onPointerMove={(event) => {
+          if (dragging.current) onMove(at(event.clientX));
+        }}
+        onPointerUp={(event) => {
+          if (!dragging.current) return;
+          dragging.current = false;
+          commit(at(event.clientX));
+        }}
+        onPointerCancel={() => {
+          dragging.current = false;
+          onMove(null);
+        }}
+        onKeyDown={(event) => {
+          if (busy) return;
+          if (event.key === 'ArrowLeft') onMove(clamp(shown - 1));
+          else if (event.key === 'ArrowRight') onMove(clamp(shown + 1));
+          else if (event.key === 'Home') onMove(1);
+          else if (event.key === 'End') onMove(count);
+          else if (event.key === 'Enter') commit(shown);
+          else if (event.key === 'Escape') onMove(null);
+          else return;
+          event.preventDefault();
+        }}
+        onBlur={() => {
+          if (!dragging.current) onMove(null);
+        }}
+      >
+        <span aria-hidden className={`h-full w-1 rounded-full ${shown !== position ? 'bg-accent-hover' : 'bg-accent group-hover:bg-accent-hover'}`} />
+      </span>
+    </TextTip>
   );
 }
 

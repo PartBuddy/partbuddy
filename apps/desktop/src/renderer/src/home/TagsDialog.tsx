@@ -14,6 +14,7 @@ export function TagsDialog({ project, onClose, onDone }: { project: ProjectEntry
   const { t } = useTranslation();
   const [value, setValue] = useState(project.tags.join(', '));
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   return (
     <ModalOverlay
       isOpen
@@ -35,6 +36,8 @@ export function TagsDialog({ project, onClose, onDone }: { project: ProjectEntry
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
+              if (saving) return;
+              setSaving(true);
               void platform()
                 .project.setMeta(project.folder, { tags: parseTags(value) })
                 .then(() => {
@@ -43,6 +46,9 @@ export function TagsDialog({ project, onClose, onDone }: { project: ProjectEntry
                 })
                 .catch((failure: unknown) => {
                   setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
+                })
+                .finally(() => {
+                  setSaving(false);
                 });
             }}
           >
@@ -53,7 +59,7 @@ export function TagsDialog({ project, onClose, onDone }: { project: ProjectEntry
             </TextField>
             <div className="flex justify-end gap-2">
               <Button onPress={onClose}>{t('project.cancel')}</Button>
-              <Button type="submit" variant="primary" data-testid="project-tags-save">
+              <Button type="submit" variant="primary" isPending={saving} data-testid="project-tags-save">
                 {t('home.tags.save')}
               </Button>
             </div>

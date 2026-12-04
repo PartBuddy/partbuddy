@@ -76,12 +76,15 @@ function NameForm({ version, onDone, onCancel }: { version: VersionEntry; onDone
   );
 }
 
-function VersionRow({ version, now, busy, onRestore, onAsProject, onChanged }: { version: VersionEntry; now: number; busy: boolean; onRestore: () => void; onAsProject: () => void; onChanged: () => void }) {
+function VersionRow({ version, now, busy, onRestore, onAsProject, onChanged }: { version: VersionEntry; now: number; busy: string | null; onRestore: () => void; onAsProject: () => void; onChanged: () => void }) {
   const { t, i18n } = useTranslation();
   const [confirming, setConfirming] = useState(false);
   const [naming, setNaming] = useState(false);
   const [comparison, setComparison] = useState<VersionComparison | 'loading' | { error: string } | null>(null);
   const when = relativeTime(version.created, now, i18n.language) ?? t('home.justNow');
+  const restoring = busy === `restore:${version.id}`;
+  const opening = busy === `project:${version.id}`;
+  const wait = t('reasons.waitForAction');
   const compare = () => {
     setComparison('loading');
     void platform()
@@ -121,7 +124,8 @@ function VersionRow({ version, now, busy, onRestore, onAsProject, onChanged }: {
             <Button
               size="sm"
               variant="primary"
-              isDisabled={busy}
+              isDisabled={busy !== null}
+              disabledReason={wait}
               onPress={() => {
                 setConfirming(false);
                 onRestore();
@@ -133,16 +137,16 @@ function VersionRow({ version, now, busy, onRestore, onAsProject, onChanged }: {
           </div>
         ) : (
           <div className="flex flex-wrap gap-1">
-            <Button size="sm" isDisabled={busy} onPress={() => setConfirming(true)} data-testid="version-restore">
+            <Button size="sm" isDisabled={busy !== null && !restoring} disabledReason={wait} isPending={restoring} onPress={() => setConfirming(true)} data-testid="version-restore">
               {t('versions.restore')} …
             </Button>
-            <Button size="sm" variant="quiet" isDisabled={busy || comparison === 'loading'} onPress={compare} data-testid="version-compare">
+            <Button size="sm" variant="quiet" isDisabled={busy !== null} disabledReason={wait} isPending={comparison === 'loading'} onPress={compare} data-testid="version-compare">
               {t('versions.compare')}
             </Button>
-            <Button size="sm" variant="quiet" isDisabled={busy} onPress={() => setNaming(true)} data-testid="version-rename">
+            <Button size="sm" variant="quiet" isDisabled={busy !== null} disabledReason={wait} onPress={() => setNaming(true)} data-testid="version-rename">
               {version.reason === 'manual' ? t('versions.rename') : t('versions.keep')} …
             </Button>
-            <Button size="sm" variant="quiet" isDisabled={busy} onPress={onAsProject} data-testid="version-as-project">
+            <Button size="sm" variant="quiet" isDisabled={busy !== null && !opening} disabledReason={wait} isPending={opening} onPress={onAsProject} data-testid="version-as-project">
               {t('versions.asProject')}
             </Button>
           </div>
@@ -172,7 +176,8 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
   const { t } = useTranslation();
   const [versions, setVersions] = useState<VersionEntry[] | null>(null);
   const [label, setLabel] = useState('');
-  const [busy, setBusy] = useState(false);
+  /** What runs: `save`, `restore:<id>` or `project:<id>`; its button spins, the others wait. */
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -209,7 +214,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
   const save = () => {
     // The save button is disabled at once: the focus goes to the field first, so Escape still closes the dialog while it saves.
     nameField.current?.focus();
-    setBusy(true);
+    setBusy('save');
     setError(null);
     void platform()
       .project.saveVersion(label)
@@ -221,13 +226,13 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
         setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
       })
       .finally(() => {
-        setBusy(false);
+        setBusy(null);
         // The save button is disabled while it works; keep the focus in the dialog (Escape closes it).
         nameField.current?.focus();
       });
   };
   const asProject = (id: string) => {
-    setBusy(true);
+    setBusy(`project:${id}`);
     void beforeProjectSwitch()
       .then(() => platform().project.versionAsProject(id))
       .then(() => {
@@ -239,11 +244,11 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
         setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
       })
       .finally(() => {
-        setBusy(false);
+        setBusy(null);
       });
   };
   const restore = (id: string) => {
-    setBusy(true);
+    setBusy(`restore:${id}`);
     void beforeProjectSwitch()
       .then(() => platform().project.restoreVersion(id))
       .then(() => {
@@ -254,7 +259,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
         setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
       })
       .finally(() => {
-        setBusy(false);
+        setBusy(null);
       });
   };
 
@@ -274,7 +279,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
             <Heading slot="title" className="flex-1 text-lg font-semibold text-text">
               {t('versions.title')}
             </Heading>
-            <IconButton label={t('versions.close')} shortcut="Esc" onPress={onClose}>
+            <IconButton label={t('versions.close')} command="app.closeOverlay" onPress={onClose}>
               <IconX className="size-icon-sm" aria-hidden />
             </IconButton>
           </div>
@@ -282,7 +287,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
             className="flex items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              if (label.trim()) save();
+              if (label.trim() && busy === null) save();
             }}
           >
             <TextField value={label} onChange={setLabel} className="flex flex-1 flex-col gap-1">
@@ -294,7 +299,14 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
                 data-testid="version-name"
               />
             </TextField>
-            <Button type="submit" variant="primary" isDisabled={busy || label.trim() === ''} data-testid="version-save">
+            <Button
+              type="submit"
+              variant="primary"
+              isDisabled={(busy !== null && busy !== 'save') || label.trim() === ''}
+              disabledReason={busy !== null ? t('reasons.waitForAction') : t('reasons.nameFirst')}
+              isPending={busy === 'save'}
+              data-testid="version-save"
+            >
               {t('versions.save')}
             </Button>
           </form>

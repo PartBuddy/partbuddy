@@ -58,16 +58,16 @@ export function PrintedToggle({ body, note, onChange }: { body: string; note: Pa
   // The circle says what it is for on hover (usability U-19).
   return (
     <Tip label={t(done ? 'parts.markOpen' : 'parts.markPrinted', { name: body })}>
-    <ToggleButton
-      isSelected={done}
-      onChange={(next) => onChange({ ...note, printed: next ? note.quantity : 0 })}
-      aria-label={t(done ? 'parts.markOpen' : 'parts.markPrinted', { name: body })}
-      excludeFromTabOrder
-      className={`inline-flex size-control-sm shrink-0 items-center justify-center rounded-md hover:bg-surface-hover pressed:bg-surface-pressed ${pressable} ${done ? 'text-success' : 'text-text-subtle hover:text-text'}`}
-      data-testid="part-printed"
-    >
-      {done ? <IconCircleCheckFilled className="size-icon-sm" aria-hidden /> : <IconCircleDashed className="size-icon-sm" aria-hidden />}
-    </ToggleButton>
+      <ToggleButton
+        isSelected={done}
+        onChange={(next) => onChange({ ...note, printed: next ? note.quantity : 0 })}
+        aria-label={t(done ? 'parts.markOpen' : 'parts.markPrinted', { name: body })}
+        excludeFromTabOrder
+        className={`inline-flex size-control-sm shrink-0 items-center justify-center rounded-md hover:bg-surface-hover pressed:bg-surface-pressed ${pressable} ${done ? 'text-success' : 'text-text-subtle hover:text-text'}`}
+        data-testid="part-printed"
+      >
+        {done ? <IconCircleCheckFilled className="size-icon-sm" aria-hidden /> : <IconCircleDashed className="size-icon-sm" aria-hidden />}
+      </ToggleButton>
     </Tip>
   );
 }
@@ -75,16 +75,18 @@ export function PrintedToggle({ body, note, onChange }: { body: string; note: Pa
 export function ExpandToggle({ body, open, onToggle }: { body: string; open: boolean; onToggle: () => void }) {
   const { t } = useTranslation();
   return (
-    <AriaButton
-      aria-label={t('parts.details', { name: body })}
-      aria-expanded={open}
-      onPress={onToggle}
-      excludeFromTabOrder
-      className={iconButtonClass('sm')}
-      data-testid="part-expand"
-    >
-      <IconChevronRight className={`size-icon-sm transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
-    </AriaButton>
+    <Tip label={t('parts.details', { name: body })}>
+      <AriaButton
+        aria-label={t('parts.details', { name: body })}
+        aria-expanded={open}
+        onPress={onToggle}
+        excludeFromTabOrder
+        className={iconButtonClass('sm')}
+        data-testid="part-expand"
+      >
+        <IconChevronRight className={`size-icon-sm transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
+      </AriaButton>
+    </Tip>
   );
 }
 

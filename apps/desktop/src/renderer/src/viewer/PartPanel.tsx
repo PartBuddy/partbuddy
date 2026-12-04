@@ -8,6 +8,7 @@ import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { holeDiameter } from './holeWall';
 import { Button } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 import { hasLength, suggestLength, suggestSize } from './partChoice';
 import { useOneEditor } from './dockEditor';
 import { chipToggleClass, SelectField as Choice } from '../ui/Choice';
@@ -77,18 +78,20 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
 
   return (
     <div className="flex flex-col gap-2" data-testid="part-panel">
-      <ToggleButton
-        isSelected={open}
-        onChange={setOpen}
-        isDisabled={busy}
-        className={`${chipToggleClass} self-start`}
-        data-testid="action-part"
-      >
-        <IconNut className="size-icon-sm" aria-hidden />
-        {t('parts.action')}
-        {/* Why it is offered here: it fits the picked hole (UI 2027, A0c). */}
-        <span className="text-text-muted tabular-nums">· {t('parts.fits', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</span>
-      </ToggleButton>
+      <Tip label={t('parts.hint')}>
+        <ToggleButton
+          isSelected={open}
+          onChange={setOpen}
+          isDisabled={busy}
+          className={`${chipToggleClass} self-start`}
+          data-testid="action-part"
+        >
+          <IconNut className="size-icon-sm" aria-hidden />
+          {t('parts.action')}
+          {/* Why it is offered here: it fits the picked hole (UI 2027, A0c). */}
+          <span className="text-text-muted tabular-nums">· {t('parts.fits', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</span>
+        </ToggleButton>
+      </Tip>
       {open && library && entry ? (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2" data-testid="part-form">
           <p className="text-xs text-text-muted tabular-nums">{t('parts.hole', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</p>

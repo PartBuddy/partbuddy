@@ -17,10 +17,11 @@ export function TrashSection({ entries, now, onChange }: { entries: TrashEntry[]
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** What runs: `empty` or the id of the entry being restored; its button spins, the others wait. */
+  const [busy, setBusy] = useState<string | null>(null);
   if (entries.length === 0) return null;
-  const work = (task: () => Promise<void>, done?: string) => {
-    setBusy(true);
+  const work = (what: string, task: () => Promise<void>, done?: string) => {
+    setBusy(what);
     void task()
       .then(() => {
         if (done) useStudio.getState().setNotice({ tone: 'success', text: done });
@@ -29,7 +30,7 @@ export function TrashSection({ entries, now, onChange }: { entries: TrashEntry[]
         useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
       })
       .finally(() => {
-        setBusy(false);
+        setBusy(null);
         setConfirming(false);
         onChange();
       });
@@ -56,12 +57,12 @@ export function TrashSection({ entries, now, onChange }: { entries: TrashEntry[]
               <div role="group" aria-label={t('home.trash.emptyQuestion', { count: entries.length })} className="flex flex-wrap items-center gap-2">
                 <span className="text-sm text-text">{t('home.trash.emptyQuestion', { count: entries.length })}</span>
                 <Button onPress={() => setConfirming(false)}>{t('project.cancel')}</Button>
-                <Button variant="danger" isDisabled={busy} onPress={() => work(() => platform().project.emptyTrash())} data-testid="home-trash-empty-confirm">
+                <Button variant="danger" isPending={busy === 'empty'} isDisabled={busy !== null && busy !== 'empty'} disabledReason={t('reasons.waitForAction')} onPress={() => work('empty', () => platform().project.emptyTrash())} data-testid="home-trash-empty-confirm">
                   {t('home.trash.emptyConfirm')}
                 </Button>
               </div>
             ) : (
-              <Button isDisabled={busy} onPress={() => setConfirming(true)} data-testid="home-trash-empty">
+              <Button isDisabled={busy !== null} disabledReason={t('reasons.waitForAction')} onPress={() => setConfirming(true)} data-testid="home-trash-empty">
                 {t('home.trash.empty')}
               </Button>
             )}
@@ -79,8 +80,10 @@ export function TrashSection({ entries, now, onChange }: { entries: TrashEntry[]
                   <span className="text-xs text-text-subtle tabular-nums">{t('home.trash.deleted', { when: relativeTime(entry.trashed, now, i18n.language) ?? t('home.justNow') })}</span>
                 </div>
                 <Button
-                  isDisabled={busy}
-                  onPress={() => work(() => platform().project.restoreTrashed(entry.id), t('home.trash.restored', { name: entry.name }))}
+                  isPending={busy === entry.id}
+                  isDisabled={busy !== null && busy !== entry.id}
+                  disabledReason={t('reasons.waitForAction')}
+                  onPress={() => work(entry.id, () => platform().project.restoreTrashed(entry.id), t('home.trash.restored', { name: entry.name }))}
                   data-testid="home-trash-restore"
                 >
                   <IconRestore className="size-icon-sm" aria-hidden />

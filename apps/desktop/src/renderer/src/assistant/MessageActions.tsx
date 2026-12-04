@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 
 import { IconButton } from '../ui/Button';
 
-function Action({ label, onPress, isDisabled, children, testId }: { label: string; onPress: () => void; isDisabled?: boolean; children: React.ReactNode; testId: string }) {
+function Action({ label, onPress, reason, children, testId }: { label: string; onPress: () => void; reason?: string | undefined; children: React.ReactNode; testId: string }) {
   return (
-    <IconButton label={label} onPress={onPress} isDisabled={isDisabled ?? false} tooltipPlacement="bottom" data-testid={testId}>
+    <IconButton label={label} onPress={onPress} isDisabled={reason !== undefined} disabledReason={reason} tooltipPlacement="bottom" data-testid={testId}>
       {children}
     </IconButton>
   );
@@ -49,7 +49,7 @@ export function MessageActions({ text, resend }: { text: string; resend?: (() =>
         {copied ? <IconCheck className="size-icon-sm text-success" aria-hidden /> : <IconCopy className="size-icon-sm" aria-hidden />}
       </Action>
       {resend !== undefined ? (
-        <Action label={t('assistant.message.resend')} onPress={() => resend?.()} isDisabled={!resend} testId="message-resend">
+        <Action label={t('assistant.message.resend')} onPress={() => resend?.()} reason={resend ? undefined : t('reasons.assistantNotReady')} testId="message-resend">
           <IconRefresh className="size-icon-sm" aria-hidden />
         </Action>
       ) : null}

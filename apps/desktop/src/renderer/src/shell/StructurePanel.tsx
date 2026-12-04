@@ -15,6 +15,7 @@ import { RenameField, Tree, TreeEmpty, TreeExtra, TreeItem, TreeSection, type Tr
 import { platform } from '../platform';
 import { useStudio, type ModelState } from '../state/store';
 import { IconButton, iconButtonClass } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 import { CadIcon } from '../ui/CadIcon';
 
 /** Row tools in the tree: as tall as the row, reached by the tree's own keys, not by Tab. */
@@ -23,16 +24,18 @@ const tool = iconButtonClass('sm');
 function EyeToggle({ name, visible, onToggle }: { name: string; visible: boolean; onToggle: (visible: boolean) => void }) {
   const { t } = useTranslation();
   return (
-    <ToggleButton
-      aria-label={t(visible ? 'structure.hide' : 'structure.show', { name })}
-      isSelected={visible}
-      onChange={onToggle}
-      excludeFromTabOrder
-      // Shown on hover, focus and selection, always for a hidden item, like a CAD browser; otherwise it takes no room, so the name keeps it.
-      className={`${tool} ${visible ? 'hidden! group-hover/row:inline-flex! group-focus-visible/row:inline-flex! group-aria-selected/row:inline-flex!' : ''}`}
-    >
-      {visible ? <IconEye className="size-icon-sm" aria-hidden /> : <IconEyeOff className="size-icon-sm" aria-hidden />}
-    </ToggleButton>
+    <Tip label={t(visible ? 'structure.hide' : 'structure.show', { name })} command="tree.toggle">
+      <ToggleButton
+        aria-label={t(visible ? 'structure.hide' : 'structure.show', { name })}
+        isSelected={visible}
+        onChange={onToggle}
+        excludeFromTabOrder
+        // Shown on hover, focus and selection, always for a hidden item, like a CAD browser; otherwise it takes no room, so the name keeps it.
+        className={`${tool} ${visible ? 'hidden! group-hover/row:inline-flex! group-focus-visible/row:inline-flex! group-aria-selected/row:inline-flex!' : ''}`}
+      >
+        {visible ? <IconEye className="size-icon-sm" aria-hidden /> : <IconEyeOff className="size-icon-sm" aria-hidden />}
+      </ToggleButton>
+    </Tip>
   );
 }
 
@@ -48,7 +51,7 @@ function RepairButton({ body }: { body: string }) {
     });
   };
   return (
-    <IconButton label={t('structure.repair', { name: body })} tooltip={t('structure.repairHint')} isDisabled={busy} onPress={run} excludeFromTabOrder data-testid="structure-repair">
+    <IconButton label={t('structure.repair', { name: body })} tooltip={t('structure.repairHint')} isPending={busy} onPress={run} excludeFromTabOrder data-testid="structure-repair">
       <IconTool className="size-icon-sm" aria-hidden />
     </IconButton>
   );
@@ -67,7 +70,7 @@ function ConvertButton({ body }: { body: string }) {
     });
   };
   return (
-    <IconButton label={label} tooltip={t('structure.convertHint')} isDisabled={busy} onPress={run} excludeFromTabOrder data-testid="structure-convert">
+    <IconButton label={label} tooltip={t('structure.convertHint')} isPending={busy} onPress={run} excludeFromTabOrder data-testid="structure-convert">
       <IconTransform className="size-icon-sm" aria-hidden />
     </IconButton>
   );

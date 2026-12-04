@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Autocomplete,
-  Button as AriaButton,
   Dialog,
   DialogTrigger,
   Header,
@@ -16,7 +15,7 @@ import {
   useFilter,
 } from 'react-aria-components';
 
-import { Button, iconButtonClass } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import { listItemClass } from '../ui/Choice';
 import { inputClass } from '../ui/Field';
 import { popoverPanelClass } from '../ui/Overlay';
@@ -89,9 +88,9 @@ export function CatalogPicker({
                 className={`${inputClass('md')} w-full pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
                 data-testid={`${testId}-search`}
               />
-              <AriaButton aria-label={t('settings.search.clear')} className={`absolute right-1 group-empty:hidden ${iconButtonClass('sm')}`}>
+              <IconButton label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
                 <IconX className="size-icon-sm" aria-hidden />
-              </AriaButton>
+              </IconButton>
             </SearchField>
             <ListBox
               aria-label={t(`${texts}.catalog`)}

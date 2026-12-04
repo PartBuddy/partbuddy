@@ -29,7 +29,8 @@ export function ContextButtons({ hidden, ask, suggestion }: { hidden: boolean; a
   const findingText = useFindingText();
   const repair = useRepairBody();
   const convert = useConvertMesh();
-  const [working, setWorking] = useState(false);
+  /** The repair or conversion that runs: its button spins, the others wait. */
+  const [working, setWorking] = useState<string | null>(null);
   const structure = model.status === 'ready' ? model.structure : null;
   const bodies = structure ? structure.bodies.filter((body) => body.visible && !structure.standardParts?.includes(body.name)).map((body) => ({ name: body.name, kind: bodyKindOf(body, structure.features) })) : [];
   const imported = bodies.some((body) => body.kind === 'imported');
@@ -93,9 +94,9 @@ export function ContextButtons({ hidden, ask, suggestion }: { hidden: boolean; a
       window.dispatchEvent(new CustomEvent(LOCAL_COMMAND_EVENT, { detail: command }));
       return;
     }
-    setWorking(true);
+    setWorking(button.kind);
     void (button.kind === 'repair' ? repair(button.body) : convert(button.body)).finally(() => {
-      setWorking(false);
+      setWorking(null);
     });
   };
   const label = (button: ContextButton) =>
@@ -108,11 +109,12 @@ export function ContextButtons({ hidden, ask, suggestion }: { hidden: boolean; a
         return (
           <AriaButton
             key={button.kind === 'ask' ? button.ask : button.kind}
-            isDisabled={working}
+            isDisabled={working !== null && working !== button.kind}
+            isPending={working === button.kind}
             onPress={() => {
               press(button);
             }}
-            className={`inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-border bg-surface px-2 py-1 text-xs text-text hover:border-border-strong hover:bg-surface-hover pressed:bg-surface-pressed disabled:opacity-50 ${pressable}`}
+            className={`inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-border bg-surface px-2 py-1 text-xs text-text hover:border-border-strong hover:bg-surface-hover pressed:bg-surface-pressed ${pressable}`}
             data-testid={`context-${button.kind === 'ask' ? button.ask : button.kind}`}
           >
             <Icon className={`size-icon-sm shrink-0 ${button.kind === 'ask' || button.kind === 'suggest' ? 'text-accent' : 'text-text-subtle'}`} aria-hidden />

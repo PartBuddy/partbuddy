@@ -564,8 +564,8 @@
     "scroll": {
       "toLatest": "Jump to the latest message"
     },
-    "sendHint": "Send (Enter)",
-    "stopHint": "Stop (Esc)",
+    "sendHint": "Send",
+    "stopHint": "Stop",
     "start": {
       "title": "What shall we make?",
       "titleShaped": "What should change?"
@@ -2207,5 +2207,25 @@
         "keywords": "back, cancel, form, zurück"
       }
     }
+  },
+  "reasons": {
+    "assistantNotReady": "The assistant is not ready yet",
+    "assistantWorking": "Waits until the assistant is done",
+    "dimensionsOff": "Turn on dimensions first",
+    "lastProfile": "The last profile stays",
+    "layerOverNozzle": "Layer height above the nozzle",
+    "nameFirst": "Enter a name first",
+    "needsHeadless": "Only while PartBuddy runs SolidCraft without a window",
+    "noBodies": "No body to export yet",
+    "notConnected": "SolidCraft is not connected",
+    "nothingToMove": "Move or turn it first",
+    "nothingToRedo": "Nothing to redo",
+    "nothingToUndo": "Nothing to undo",
+    "otherPlaying": "Another joint is playing",
+    "scaleInvalid": "Give a scale between 0 and 1000 mm",
+    "selectFirst": "Select a face first",
+    "sketchEmpty": "Nothing drawn yet",
+    "waitForAction": "Working …",
+    "writeFirst": "Write something first"
   }
 }

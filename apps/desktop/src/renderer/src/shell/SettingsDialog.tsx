@@ -21,7 +21,6 @@ import i18next from 'i18next';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Button as AriaButton,
   Dialog,
   DialogTrigger,
   Popover,
@@ -50,7 +49,8 @@ import { withSwitch } from '../print/settingsMerge';
 import { PrintProfilesEditor } from '../print/PrintProfilesEditor';
 import { platform } from '../platform';
 import { useStudio, type SettingsSection } from '../state/store';
-import { Button, iconButtonClass, linkClass } from '../ui/Button';
+import { Button, IconButton, linkClass } from '../ui/Button';
+import { KeyHint } from '../ui/KeyHint';
 import { SelectField, SwitchMark, segmentClass, segmentGroupClass } from '../ui/Choice';
 import { DialogClose, dialogTitleClass, modalClass, overlayClass } from '../ui/Dialog';
 import { inputClass } from '../ui/Field';
@@ -58,7 +58,7 @@ import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { EnginePanel } from './EnginePanel';
 import { filterShortcuts, searchSettings, settingById, type SettingEntry } from './settingsIndex';
-import { COMMAND_GROUPS, keyLabel } from '../commands/registry';
+import { COMMAND_GROUPS } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
 import { adapterName, isSoftware, type GraphicsInfo } from '../viewer/graphicsInfo';
 
@@ -174,6 +174,7 @@ function applyLanguage(info: GeneralSettingsInfo) {
 /** Puts a section (or all) back to the defaults after asking once; `done` reloads the shown values. */
 function ResetButton({ section, done, label }: { section: SettingsReset; done: () => void; label: string }) {
   const { t } = useTranslation();
+  const [resetting, setResetting] = useState(false);
   return (
     <DialogTrigger>
       <Button variant="quiet" size="sm" data-testid={`settings-reset-${section}`}>
@@ -188,14 +189,19 @@ function ResetButton({ section, done, label }: { section: SettingsReset; done: (
               <div className="flex justify-end gap-2">
                 <Button onPress={close}>{t('settings.reset.cancel')}</Button>
                 <Button
-                  variant="primary"
+                  variant="danger"
+                  isPending={resetting}
                   onPress={() => {
+                    setResetting(true);
                     void platform()
                       .settings.reset(section)
                       .then((info) => {
                         applyLanguage(info);
                         close();
                         done();
+                      })
+                      .finally(() => {
+                        setResetting(false);
                       });
                   }}
                   data-testid="settings-reset-go"
@@ -284,11 +290,13 @@ export function ProjectsFolderField({ info, onChange, titled = true }: { info: G
           {info.projectsFolder}
         </span>
       </div>
-      <p className="text-xs text-text-subtle" title={info.projectsSource === 'override' ? 'PARTBUDDY_PROJECTS_DIR' : undefined}>
+      <p className="text-xs text-text-subtle">
         {t(`settings.projects.source.${info.projectsSource}`)}
+        {/* The variable that sets it, for whoever set it (audit SH-223): written out instead of a hover-only title. */}
+        {info.projectsSource === 'override' ? <span className="ml-1">(PARTBUDDY_PROJECTS_DIR)</span> : null}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button isDisabled={info.projectsSource === 'override'} onPress={() => void platform().settings.chooseProjectsFolder().then(onChange)} data-testid="settings-projects-choose">
+        <Button isDisabled={info.projectsSource === 'override'} disabledReason={t('settings.projects.source.override')} onPress={() => void platform().settings.chooseProjectsFolder().then(onChange)} data-testid="settings-projects-choose">
           {t('settings.projects.choose')}
         </Button>
         {info.projectsSource === 'setting' ? (
@@ -613,23 +621,6 @@ function CheckUpdatesToggle() {
   );
 }
 
-/** One way to press a shortcut: its keys as caps, in the interface font with even digits. */
-function KeyCombo({ keys }: { keys: readonly string[] }) {
-  const { t } = useTranslation();
-  return (
-    <span className="inline-flex items-center gap-1">
-      {keys.map((key, index) => (
-        <span key={key} className="inline-flex items-center gap-1">
-          {index > 0 ? <span aria-hidden>+</span> : null}
-          <kbd className="inline-flex h-control-sm min-w-control-sm items-center justify-center rounded-sm border border-border-strong bg-surface-sunken px-1 font-sans text-sm text-text tabular-nums shadow-1">
-            {keyLabel(key, (name, options) => t(name, options))}
-          </kbd>
-        </span>
-      ))}
-    </span>
-  );
-}
-
 /**
  * The overview of the shortcuts (2026-11-07), read-only, grouped by where they are used, the most used first, all
  * from the command register (A2); the field above filters by name, search words and key.
@@ -647,9 +638,9 @@ function ShortcutsSection() {
           className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
           data-testid="shortcuts-filter"
         />
-        <AriaButton aria-label={t('settings.search.clear')} className={`absolute right-1 group-empty:hidden ${iconButtonClass('sm')}`}>
+        <IconButton label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
           <IconX className="size-icon-sm" aria-hidden />
-        </AriaButton>
+        </IconButton>
       </SearchField>
       {rows.length === 0 ? (
         <p className="px-1 text-md text-text-muted" role="status" data-testid="shortcuts-empty">
@@ -664,7 +655,7 @@ function ShortcutsSection() {
                 {shortcut.keys.map((combo, index) => (
                   <span key={combo.join('+')} className="inline-flex items-center gap-2">
                     {index > 0 ? t('settings.keys.or') : null}
-                    <KeyCombo keys={combo} />
+                    <KeyHint keys={combo} size="md" />
                   </span>
                 ))}
               </span>
@@ -712,7 +703,7 @@ function UpdatesBlock() {
           {t('updates.install')}
         </Button>
       ) : state.state !== 'unavailable' ? (
-        <Button isDisabled={state.state === 'checking' || state.state === 'downloading'} onPress={() => void api.check().then(setState)} data-testid="updates-check">
+        <Button isPending={state.state === 'checking' || state.state === 'downloading'} onPress={() => void api.check().then(setState)} data-testid="updates-check">
           {t('updates.check')}
         </Button>
       ) : null}
@@ -926,9 +917,9 @@ export function SettingsDialog() {
                 className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
                 data-testid="settings-search"
               />
-              <AriaButton aria-label={t('settings.search.clear')} className={`absolute right-1 group-empty:hidden ${iconButtonClass('sm')}`}>
+              <IconButton command="settings.searchClear" label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
                 <IconX className="size-icon-sm" aria-hidden />
-              </AriaButton>
+              </IconButton>
             </SearchField>
             <DialogClose onPress={close} />
           </div>

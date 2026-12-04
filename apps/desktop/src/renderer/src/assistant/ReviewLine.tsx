@@ -5,6 +5,7 @@ import { Button as AriaButton } from 'react-aria-components';
 import { Fold } from './Fold';
 import type { ConversationItem } from './store';
 import { pressable } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 
 export type ReviewItem = Extract<ConversationItem, { kind: 'review' }>;
 
@@ -47,16 +48,17 @@ export function ReviewLine({ item, show }: { item: ReviewItem; show?: ((src: str
         {item.pictures.map((picture) => {
           const label = t(`assistant.review.picture.${picture.view}`);
           return (
-            <AriaButton
-              key={picture.view}
-              onPress={() => show?.(picture.src, label)}
-              aria-label={label}
-              className={`overflow-hidden rounded-md border border-border hover:border-border-strong pressed:border-accent ${pressable}`}
-              data-testid="review-picture"
-            >
-              {/* 640 × 480 from SolidCraft, shown small by CSS; the button's label names it. */}
-              <img src={picture.src} alt="" className="block aspect-[4/3] w-[6rem] object-cover" draggable={false} />
-            </AriaButton>
+            <Tip key={picture.view} label={label}>
+              <AriaButton
+                onPress={() => show?.(picture.src, label)}
+                aria-label={label}
+                className={`overflow-hidden rounded-md border border-border hover:border-border-strong pressed:border-accent ${pressable}`}
+                data-testid="review-picture"
+              >
+                {/* 640 × 480 from SolidCraft, shown small by CSS; the button's label names it. */}
+                <img src={picture.src} alt="" className="block aspect-[4/3] w-[6rem] object-cover" draggable={false} />
+              </AriaButton>
+            </Tip>
           );
         })}
       </div>

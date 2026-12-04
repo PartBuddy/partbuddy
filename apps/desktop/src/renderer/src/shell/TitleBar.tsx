@@ -5,7 +5,7 @@ import { Button as AriaButton } from 'react-aria-components';
 
 import type { ConnectionStatus } from '../../../shared/contract';
 import { platform } from '../platform';
-import { Tip } from '../ui/Tooltip';
+import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
 import { useStudio } from '../state/store';
 import { StatusDot, type Tone } from '../ui/Feedback';
 import { BrandMark } from './BrandMark';
@@ -90,6 +90,13 @@ export function TitleBar() {
   const untitled = model.status === 'ready' && (model.designName.trim() === '' || model.designName === 'Untitled');
   const designName = model.status !== 'ready' ? t('app.noDesign') : untitled ? t('app.untitled') : model.designName;
 
+  const status = (
+    <StatusDot
+      tone={connectionTone(connection)}
+      label={t(connectionLabelKey(connection), { name: version ? `${t('solidcraft.label')} ${version}` : t('solidcraft.label') })}
+    />
+  );
+
   return (
     <header className="title-bar flex h-titlebar shrink-0 items-center gap-3 border-b border-border bg-surface select-none" data-testid="title-bar">
       {/* The logo opens the start page with the projects (B3) and closes it again. */}
@@ -118,18 +125,17 @@ export function TitleBar() {
       )}
       {homeOpen ? null : <DesignActions />}
       {/* The bar names SolidCraft's version; the model's revision stays on hover (14 November 2026). */}
-      <div
-        className="ml-auto flex items-center gap-2"
-        data-testid="connection-status"
-        data-engine={connection.engine}
-        data-revision={connection.revision}
-        title={connection.revision === undefined ? undefined : t('solidcraft.revision', { revision: connection.revision })}
-      >
-        <StatusDot
-          tone={connectionTone(connection)}
-          label={t(connectionLabelKey(connection), { name: version ? `${t('solidcraft.label')} ${version}` : t('solidcraft.label') })}
-        />
-      </div>
+      {connection.revision === undefined ? (
+        <div className="ml-auto flex items-center gap-2" data-testid="connection-status" data-engine={connection.engine}>
+          {status}
+        </div>
+      ) : (
+        <TextTip label={t('solidcraft.revision', { revision: connection.revision })} placement="bottom">
+          <div className={`ml-auto flex items-center gap-2 ${tipTextClass}`} data-testid="connection-status" data-engine={connection.engine} data-revision={connection.revision}>
+            {status}
+          </div>
+        </TextTip>
+      )}
       <SettingsMenu />
     </header>
   );
@@ -147,15 +153,16 @@ function SaveState({ state }: { state: NonNullable<ConnectionStatus['save']> }) 
       <IconAlertTriangle className="size-icon-sm text-warning" aria-hidden />
     );
   return (
-    <span
-      role="status"
-      title={t('app.save.hint')}
-      className={`flex shrink-0 items-center gap-1 text-xs ${state === 'failed' ? 'text-warning' : 'text-text-subtle'}`}
-      data-testid="save-state"
-      data-state={state}
-    >
-      {icon}
-      {t(`app.save.${state}`)}
-    </span>
+    <TextTip label={t('app.save.hint')} placement="bottom">
+      <span
+        role="status"
+        className={`flex shrink-0 items-center gap-1 text-xs ${state === 'failed' ? 'text-warning' : 'text-text-subtle'} ${tipTextClass}`}
+        data-testid="save-state"
+        data-state={state}
+      >
+        {icon}
+        {t(`app.save.${state}`)}
+      </span>
+    </TextTip>
   );
 }

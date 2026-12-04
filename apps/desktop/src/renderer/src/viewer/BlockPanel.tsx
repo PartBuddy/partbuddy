@@ -568,7 +568,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
             <ProbeStatus state={!tried ? 'probing' : tried.ok ? 'ready' : 'refused'} error={tried?.error} ready={`${tried?.unmeasured ? t('blocks.unmeasured') : t('blocks.ready')}${block.block === 'text' && !strokesKnown(block) ? ` ${t('blocks.strokeUnchecked')}` : ''}${rootNote(tried?.root, t)}`} testId="block-status" />
           )}
           <div className="flex gap-2">
-            <Button variant="primary" isDisabled={busy || !tried?.ok} onPress={apply} className="flex-1" data-testid="block-apply">
+            <Button variant="primary" isDisabled={busy || !tried?.ok} disabledReason={busy ? t('reasons.assistantWorking') : undefined} onPress={apply} className="flex-1" data-testid="block-apply">
               {t('blocks.apply')}
             </Button>
             <Button onPress={close} data-testid="block-cancel">

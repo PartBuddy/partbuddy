@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ResearchSource } from '../../../shared/contract';
 import { card } from './Fold';
 import { linkClass } from '../ui/Button';
+import { TextTip } from '../ui/Tooltip';
 
 function host(url: string): string {
   try {
@@ -32,9 +33,11 @@ export function SourceCard({ source }: { source: ResearchSource }) {
           <ul className="flex flex-col gap-1 pl-5">
             {source.links.map((link) => (
               <li key={link.url} className="flex min-w-0 items-baseline gap-2">
-                <a href={link.url} target="_blank" rel="noreferrer" className={sourceLink} title={link.url}>
-                  <span className="truncate">{link.title}</span>
-                </a>
+                <TextTip label={link.url}>
+                  <a href={link.url} target="_blank" rel="noreferrer" className={sourceLink}>
+                    <span className="truncate">{link.title}</span>
+                  </a>
+                </TextTip>
                 <span className="shrink-0 text-xs text-text-subtle">{host(link.url)}</span>
               </li>
             ))}
@@ -48,10 +51,12 @@ export function SourceCard({ source }: { source: ResearchSource }) {
     <div className={`${card} flex-row items-center gap-2 border-border px-3 py-2 text-sm`} data-testid="source-card" data-kind="page">
       <IconWorld className="size-icon-sm shrink-0 text-text-muted" aria-hidden />
       <span className="shrink-0 text-text-muted">{t('assistant.source.page')}</span>
-      <a href={source.url} target="_blank" rel="noreferrer" className={sourceLink} title={source.url}>
-        <span className="truncate">{source.title ?? host(source.url)}</span>
-        <IconExternalLink className="size-icon-sm shrink-0" aria-hidden />
-      </a>
+      <TextTip label={source.url}>
+        <a href={source.url} target="_blank" rel="noreferrer" className={sourceLink}>
+          <span className="truncate">{source.title ?? host(source.url)}</span>
+          <IconExternalLink className="size-icon-sm shrink-0" aria-hidden />
+        </a>
+      </TextTip>
     </div>
   );
 }

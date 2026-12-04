@@ -31,8 +31,8 @@ import type { OutgoingDrawingMessage } from '../../../shared/api';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState';
-import { Button, IconButton, pressable } from '../ui/Button';
-import { Tip, tooltipClass } from '../ui/Tooltip';
+import { Button, IconButton, lockedProps, pressable } from '../ui/Button';
+import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tooltip';
 import { DialogClose } from '../ui/Dialog';
 import { UnitInput } from '../ui/Field';
 import { Busy } from '../ui/Feedback';
@@ -98,10 +98,15 @@ export function AssistantSetup() {
   const { t } = useTranslation();
   const status = selectedStatus(useAssistant((s) => s.state));
   const api = platform().agent;
+  const [checking, setChecking] = useState(false);
   const refresh = (
     <Button
+      isPending={checking}
       onPress={() => {
-        void api.refresh();
+        setChecking(true);
+        void api.refresh().finally(() => {
+          setChecking(false);
+        });
       }}
     >
       {t('assistant.refresh')}
@@ -260,10 +265,12 @@ function Item({
         <div className="group/message ml-6 flex max-w-[85%] min-w-0 flex-col items-end gap-1 self-end not-first:mt-4">
           {item.selection ? (
             // The count and the body; the exact names, which mean little to most people, on hover.
-            <span className="flex items-center gap-1 text-xs text-text-muted" data-testid="message-selection" title={item.selection}>
-              <IconPointer className="size-icon-sm shrink-0" aria-hidden />
-              {item.selected ? selectionSummary(t, item.selected) : t('assistant.withSelection', { face: item.selection })}
-            </span>
+            <TextTip label={item.selection}>
+              <span className={`flex items-center gap-1 text-xs text-text-muted ${tipTextClass}`} data-testid="message-selection">
+                <IconPointer className="size-icon-sm shrink-0" aria-hidden />
+                {item.selected ? selectionSummary(t, item.selected) : t('assistant.withSelection', { face: item.selection })}
+              </span>
+            </TextTip>
           ) : null}
           {item.sketch ? (
             <span className="flex items-center gap-1 text-xs text-text-muted" data-testid="message-sketch">
@@ -287,17 +294,18 @@ function Item({
             // The pictures that went along; a sketch opens again to change it, a photo shows large.
             <div className="flex flex-wrap justify-end gap-1">
               {item.attachments.map((attachment, index) => (
-                <AriaButton
-                  key={index}
-                  onPress={() => {
-                    open(attachment);
-                  }}
-                  aria-label={t(attachment.sketch ? 'assistant.sketch.reopen' : 'assistant.photo.show')}
-                  className={`overflow-hidden rounded-md border border-border hover:border-border-strong pressed:border-accent ${pressable}`}
-                  data-testid="message-attachment"
-                >
-                  <img src={attachment.thumbnail} alt="" className="block h-[5rem] w-auto" draggable={false} />
-                </AriaButton>
+                <Tip key={index} label={t(attachment.sketch ? 'assistant.sketch.reopen' : 'assistant.photo.show')}>
+                  <AriaButton
+                    onPress={() => {
+                      open(attachment);
+                    }}
+                    aria-label={t(attachment.sketch ? 'assistant.sketch.reopen' : 'assistant.photo.show')}
+                    className={`overflow-hidden rounded-md border border-border hover:border-border-strong pressed:border-accent ${pressable}`}
+                    data-testid="message-attachment"
+                  >
+                    <img src={attachment.thumbnail} alt="" className="block h-[5rem] w-auto" draggable={false} />
+                  </AriaButton>
+                </Tip>
               ))}
             </div>
           ) : null}
@@ -494,6 +502,16 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
 
 /** What goes along with the next message, as chips in the composer. */
 const chip = 'inline-flex max-w-full min-w-0 items-center gap-2 rounded-md border border-border bg-surface text-xs text-text tabular-nums';
+/** Tooltip of an attached picture: what pressing it does, then that it goes along with the message. */
+function Attached({ action, goes }: { action: string; goes: string }) {
+  return (
+    <>
+      {action}
+      <span className="block text-text-muted">{goes}</span>
+    </>
+  );
+}
+
 const chipPicture = `shrink-0 overflow-hidden rounded-sm border border-border hover:border-border-strong pressed:border-accent ${pressable}`;
 /** Send and Stop: a round button at the composer's end. */
 const round = `inline-flex size-control-md shrink-0 items-center justify-center rounded-full ${pressable}`;
@@ -545,6 +563,8 @@ export function AssistantPanel() {
   const ready = status.state === 'ready' && connected;
   // The composer takes text while it can send or while the assistant works on the last message.
   const writable = ready || (busy && connected);
+  // Why sketch, photo and send wait (UI 2027 principle 3).
+  const waitReason = !connected ? t('reasons.notConnected') : busy ? t('reasons.assistantWorking') : ready ? null : t('reasons.assistantNotReady');
   const [width, setWidth, maxWidth] = useChatWidth();
   const documentId = useStudio((s) => (s.model.status === 'ready' ? s.model.documentId : null));
   const { list, content, atEnd, toEnd, handlers } = useChatScroll(documentId);
@@ -602,6 +622,8 @@ export function AssistantPanel() {
   const [dropping, setDropping] = useState(false);
   // An SVG drawing (logo, outline) whose shapes go along exactly; it takes the photo's place.
   const [drawing, setDrawing] = useState<OutgoingDrawing | null>(null);
+  const empty = draft.trim() === '' && !sketch && photos.length === 0 && !drawing;
+  const sendReason = waitReason ?? (empty ? t('reasons.writeFirst') : null);
   const [drawingProblem, setDrawingProblem] = useState<DrawingProblem | 'unreadable' | null>(null);
   const takeDrawing = (next: OutgoingDrawing | { problem: DrawingProblem | 'unreadable' }) => {
     if ('problem' in next) {
@@ -817,7 +839,7 @@ export function AssistantPanel() {
         ) : null}
         {rowsOf(items, busy).map((row) =>
           row.kind === 'item' && row.item.kind === 'question' ? (
-            <QuestionRow key={row.item.key} item={row.item} ready={ready} answer={answer} change={change} />
+            <QuestionRow key={row.item.key} item={row.item} ready={ready} reason={waitReason ?? undefined} answer={answer} change={change} />
           ) : row.kind === 'step' ? (
             <StepRow key={row.item.key} item={row.item} tools={row.tools} disabled={busy || !connected} />
           ) : row.kind === 'queries' ? (
@@ -956,18 +978,18 @@ export function AssistantPanel() {
             <div className="flex flex-wrap gap-1">
               {sketch ? (
                 <span className={`${chip} p-1 pr-1`} data-testid="composer-sketch">
-                  <AriaButton
-                    aria-label={t('assistant.sketch.edit')}
-                    onPress={() => {
-                      setSketching(true);
-                    }}
-                    className={chipPicture}
-                  >
-                    <img src={sketch.picture.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
-                  </AriaButton>
-                  <span className="truncate" title={t('assistant.sketch.goesWith')}>
-                    {t('assistant.sketch.button')}
-                  </span>
+                  <Tip label={<Attached action={t('assistant.sketch.edit')} goes={t('assistant.sketch.goesWith')} />}>
+                    <AriaButton
+                      aria-label={t('assistant.sketch.edit')}
+                      onPress={() => {
+                        setSketching(true);
+                      }}
+                      className={chipPicture}
+                    >
+                      <img src={sketch.picture.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
+                    </AriaButton>
+                  </Tip>
+                  <span className="truncate">{t('assistant.sketch.button')}</span>
                   <IconButton
                     label={t('assistant.sketch.remove')}
                     onPress={() => {
@@ -981,17 +1003,19 @@ export function AssistantPanel() {
               ) : null}
               {photos.map(({ picture, name }, index) => (
                 <span key={picture.thumbnail} className={`${chip} p-1 pr-1`} data-testid="composer-photo">
-                  <AriaButton
-                    aria-label={t('assistant.photo.show')}
-                    onPress={() => {
-                      openAttachment({ thumbnail: picture.thumbnail, photo: picture.png });
-                    }}
-                    className={chipPicture}
-                  >
-                    <img src={picture.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
-                  </AriaButton>
-                  <span className="truncate" title={`${name}
-${t('assistant.photo.goesWith')}`}>
+                  <Tip label={<Attached action={t('assistant.photo.show')} goes={t('assistant.photo.goesWith')} />}>
+                    <AriaButton
+                      aria-label={t('assistant.photo.show')}
+                      onPress={() => {
+                        openAttachment({ thumbnail: picture.thumbnail, photo: picture.png });
+                      }}
+                      className={chipPicture}
+                    >
+                      <img src={picture.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
+                    </AriaButton>
+                  </Tip>
+                  {/* A long file name is cut; the whole of it on hover. */}
+                  <span className="truncate" title={name}>
                     {name}
                   </span>
                   <IconButton
@@ -1008,16 +1032,18 @@ ${t('assistant.photo.goesWith')}`}>
               ))}
               {drawing ? (
                 <span className={`${chip} p-1 pr-1`} data-testid="composer-drawing">
-                  <AriaButton
-                    aria-label={t('assistant.drawing.show')}
-                    onPress={() => {
-                      openAttachment({ thumbnail: drawing.thumbnail, photo: drawing.png });
-                    }}
-                    className={chipPicture}
-                  >
-                    <img src={drawing.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
-                  </AriaButton>
-                  <span className="min-w-0 truncate" title={t('assistant.drawing.goesWith')} data-testid="composer-drawing-name">
+                  <Tip label={<Attached action={t('assistant.drawing.show')} goes={t('assistant.drawing.goesWith')} />}>
+                    <AriaButton
+                      aria-label={t('assistant.drawing.show')}
+                      onPress={() => {
+                        openAttachment({ thumbnail: drawing.thumbnail, photo: drawing.png });
+                      }}
+                      className={chipPicture}
+                    >
+                      <img src={drawing.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
+                    </AriaButton>
+                  </Tip>
+                  <span className="min-w-0 truncate" title={drawing.name} data-testid="composer-drawing-name">
                     {drawing.name}
                   </span>
                   {/* The size it is built at; the height follows, aspect kept. */}
@@ -1145,7 +1171,8 @@ ${t('assistant.photo.goesWith')}`}>
               onPress={() => {
                 setSketching(true);
               }}
-              isDisabled={!ready}
+              isDisabled={waitReason !== null}
+              disabledReason={waitReason ?? undefined}
               label={t('assistant.sketch.open')}
               tooltip={t('assistant.sketch.button')}
               tooltipPlacement="top"
@@ -1158,7 +1185,8 @@ ${t('assistant.photo.goesWith')}`}>
               onPress={() => {
                 photoInput.current?.click();
               }}
-              isDisabled={!ready}
+              isDisabled={waitReason !== null}
+              disabledReason={waitReason ?? undefined}
               label={t('assistant.photo.open')}
               tooltip={t('assistant.photo.button')}
               tooltipPlacement="top"
@@ -1194,16 +1222,22 @@ ${t('assistant.photo.goesWith')}`}>
               ) : (
                 <AriaButton
                   type="submit"
-                  isDisabled={!ready || (draft.trim() === '' && !sketch && photos.length === 0 && !drawing)}
+                  {...lockedProps(sendReason ?? undefined, sendReason !== null)}
                   aria-label={t('assistant.send')}
-                  className={`${round} bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed`}
+                  className={`${round} ${sendReason === null ? 'bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed' : 'cursor-not-allowed bg-surface-sunken text-text-disabled'}`}
                   data-testid="composer-send"
                 >
                   <IconArrowUp className="size-icon-sm" aria-hidden />
                 </AriaButton>
               )}
               <Tooltip placement="top" offset={6} className={tooltipClass}>
-                {busy && (draft.trim() !== '' || sketch || photos.length > 0 || drawing) ? t('assistant.queued.sendHint') : busy ? t('assistant.stopHint') : t('assistant.sendHint')}
+                {busy && !empty ? (
+                  <TipContent label={t('assistant.queued.sendHint')} />
+                ) : busy ? (
+                  <TipContent label={t('assistant.stopHint')} command="composer.stop" />
+                ) : (
+                  <TipContent label={t('assistant.sendHint')} command="composer.send" reason={sendReason ?? undefined} />
+                )}
               </Tooltip>
             </TooltipTrigger>
           </div>

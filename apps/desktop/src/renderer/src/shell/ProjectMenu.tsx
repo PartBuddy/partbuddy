@@ -230,7 +230,7 @@ export function RenameDialog({ open, name, folder, onClose, onDone }: { open: bo
             </TextField>
             <div className="flex justify-end gap-2">
               <Button onPress={onClose}>{t('project.cancel')}</Button>
-              <Button type="submit" variant="primary" isDisabled={busy || value.trim() === '' || forbidden} data-testid="project-rename-save">
+              <Button type="submit" variant="primary" isDisabled={value.trim() === '' || forbidden} isPending={busy} data-testid="project-rename-save">
                 {t('project.renameSave')}
               </Button>
             </div>
