@@ -30,20 +30,24 @@ produces nothing. ESLint rejects hex colour literals in UI code.
 
 ### Colour (light / dark)
 
+Since the UI 2027 round (A1, decision 2026-12-04) the colours come from 12-step scales of
+[Radix Colors](https://www.radix-ui.com/colors) 3.0.0 (MIT): a warm neutral (`sand`), an accent scale
+built from the brand blue `#1f5fd1` (Radix indigo's lightness and chroma, the brand hue, step 9 = brand)
+and grass / amber / tomato / cyan for states. `packages/design-tokens/tools/colors.mjs` generates the
+values; where a Radix step misses a pair of `contrast-pairs.js`, it moves the step in OKLCH lightness until
+it passes. Text only uses steps 11 and 12.
+
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `canvas` | `#f3f4f6` | `#15181c` | App background behind panels |
-| `surface` | `#ffffff` | `#1c2025` | Panels, inputs |
-| `surface-sunken` | `#eceef1` | `#121417` | Tab strips, wells, 3D view frame |
-| `surface-raised` | `#ffffff` | `#242930` | Menus, dialogs, popovers |
-| `surface-hover` / `surface-selected` | `#e8ebef` / `#dde8fb` | `#2a3037` / `#1d3354` | List rows |
-| `border` / `border-strong` | `#d5d9df` / `#828a94` | `#2f353d` / `#6a727d` | Dividers / control outlines (3:1) |
-| `text` / `text-muted` / `text-subtle` | `#1b1f24` / `#545c66` / `#5f6670` | `#e7eaee` / `#a9b0b9` / `#939ba5` | Text hierarchy (all ≥ 4.5:1) |
-| `accent` / `accent-hover` | `#1f5fd1` / `#1a52b6` | `#2f6ad6` / `#265cbf` | Primary buttons, selection fill |
-| `accent-text` / `accent-subtle` | `#1f5fd1` / `#e6efff` | `#7aa7f6` / `#1b2c47` | Accent text, selected backgrounds |
-| `focus` | `#1f5fd1` | `#6e9ff5` | Focus ring (2 px, ≥ 3:1) |
-| `success`, `warning`, `danger`, `info` (+ `-subtle`) | see tokens | see tokens | States only |
-| `viewer-*` | see tokens | see tokens | 3D view background, body, edges, hover, selection, notes, faces changed by the latest step |
+| `canvas` / `surface` / `surface-sunken` / `surface-raised` | `#f9f9f8` / `#fdfdfc` / `#f1f0ef` / `#fdfdfc` | `#111110` / `#191918` / `#111110` / `#222221` | App background, panels, wells, floating layers |
+| `surface-hover` / `surface-pressed` / `surface-selected` | `#e9e8e6` / `#e2e1de` / `#deeaff` | `#2a2a28` / `#31312e` / `#153062` | Rows and controls |
+| `border` / `border-hover` / `border-strong` | `#dad9d6` / `#bcbbb5` / `#898883` | `#3b3a37` / `#62605b` / `#6f6d67` | Dividers / hovered outlines / control outlines (3:1) |
+| `text` / `text-muted` / `text-subtle` / `text-disabled` | `#21201c` / `#63635e` / `#64645e` / `#8d8d86` | `#eeeeec` / `#b5b3ad` / `#9b9a93` / `#6f6d66` | Text hierarchy (all but disabled ≥ 4.5:1 on every surface and row) |
+| `accent` / `accent-hover` / `accent-pressed` | `#1f5fd1` / `#1152c3` / `#0146b6` | `#2f6ad6` / `#3670dd` / `#2661cc` | Primary action, selection, focus |
+| `accent-text` / `accent-subtle` / `accent-border` | `#255fc6` / `#ecf2fe` / `#a0c1f9` | `#8db6ff` / `#122549` / `#2d5297` | Accent text, selected backgrounds |
+| `focus` | `#1f5fd1` | `#2f6ad6` | Focus ring (2 px with 2 px gap, ≥ 3:1) |
+| `success`, `warning`, `danger`, `info` (+ `-subtle`, `-border`), `danger-solid` | see tokens | see tokens | States only, always with text or an icon |
+| `viewer-*` | see tokens | see tokens | 3D view (strand B of UI 2027 renews these) |
 | `brand-ink`, `brand-paper`, `brand-accent`, `brand-accent-on-ink` | fixed | fixed | Logo and brand graphics only ([brand guide](brand.md#colour)) |
 
 Contrast is verified by a test (`packages/design-tokens/test/contrast.test.js`) for every text and
@@ -56,14 +60,14 @@ forced two fixes during Phase 1: white text on the dark accent (4.0:1) and contr
 | --- | --- |
 | Space (4 px grid; layout steps in 8 px) | `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-5` 24 · `space-6` 32 · `space-7` 48 |
 | Controls | `control-sm` 24 · `control-md` 28 · `control-lg` 32 · `row-height` 28 · `titlebar` 40 · `statusbar` 24 |
-| Type | Segoe UI Variable everywhere, also for names, numbers and code blocks (no monospace in the app, Manuel 2026-11-05 and 2026-11-07; Shiki colours and a sunken surface mark code); sizes 11 / 12 / 13 / 15 / 18 px; weights 400 / 500 / 600; numbers use tabular figures |
-| Radii | `sm` 3 · `md` 5 · `lg` 8 · `full` |
-| Elevation | `shadow-1` (raised controls), `shadow-2` (popovers, overlays in the view), `shadow-3` (dialogs) |
-| Motion | 90 ms and 160 ms with a standard easing; panels and cards 220 ms on `easing-spring` (critically damped, no overshoot, `animate-panel-in`); camera moves 250 ms (`duration-camera`); overlays enter with `easing-enter` (decelerate, rising `motion-offset` 4 px) and leave with `easing-exit` (`animate-pop-in/out`, `animate-fade-in/out`, `animate-dialog-in`); all motion off under `prefers-reduced-motion` |
+| Type | Inter 4 (variable, SIL OFL 1.1, bundled through `@fontsource-variable/inter` 5.3.0, the family of the wordmark) everywhere, also for names, numbers and code blocks: no monospace in the app (`--cs-font-mono` resolves to the UI face); sizes 11 / 12 / 13 / 15 / 18 px; weights 400 / 500 / 600; numbers use tabular figures |
+| Radii | `sm` 2 (chips, inline code) · `md` 4 (controls) · `lg` 8 (cards, panels) · `xl` 12 (popovers, menus, dialogs) · `full` |
+| Elevation | `shadow-1` (tooltips, raised controls), `shadow-2` (popovers, overlays in the view), `shadow-3` (dialogs); in dark a 1 px `border` outline carries the layer instead of a shadow |
+| Motion | `duration-instant` 70 ms (press), `fast` 120 ms, `normal` 180 ms with a standard easing; panels and cards 240 ms on `easing-spring` (critically damped, no overshoot, `animate-panel-in`); camera moves 320 ms (`duration-camera`); overlays enter with `easing-enter` (decelerate, rising `motion-offset` 4 px) and leave with `easing-exit` (`animate-pop-in/out`, `animate-fade-in/out`, `animate-dialog-in`); all motion off under `prefers-reduced-motion` |
 | States | `surface-pressed`, `accent-pressed`, `danger-solid` (+ `-hover`, `-pressed`, white text ≥ 4.5:1); disabled controls fade to `opacity-disabled` (0.45) |
-| Focus | One ring for every control: `focus-visible:focus-ring` (2 px `focus`, 1 px off), `focus-ring-inset` inside lists and menus |
+| Focus | One ring for every control: `focus-visible:focus-ring` (2 px `focus`, 2 px off), `focus-ring-inset` inside lists and menus |
 
-The UI uses the native Windows fonts; no webfonts are bundled (no licence or download needed).
+The UI face is bundled with the app, so Windows and macOS look alike; Segoe UI Variable remains the fallback.
 
 ## Icons
 

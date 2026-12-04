@@ -126,7 +126,7 @@ in brand graphics.
 | --- | --- | --- | --- |
 | Wordmark | Inter Display SemiBold, outlined | SIL Open Font License 1.1 | Inter 4.1 (`Inter-4.1.zip` from the rsms/inter GitHub release v4.1, SHA-256 `9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`) |
 | Text in brand graphics (tagline, social preview) | Inter Regular and Medium, outlined | SIL OFL 1.1 | same release |
-| App UI | Segoe UI Variable, Cascadia Mono | Shipped with Windows | Not bundled ([design system](design-system.md)) |
+| App UI | Inter 4 (variable), no monospace | SIL OFL 1.1 | `@fontsource-variable/inter` 5.3.0, bundled with the app since UI 2027 ([design system](design-system.md)) |
 
 The wordmark is set as one word with two capitals, **PartBuddy**, with the font's own kerning
 (HarfBuzz) and no tracking changes. Inter is close to Segoe UI in proportion, so logo and UI feel
