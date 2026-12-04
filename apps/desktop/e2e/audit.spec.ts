@@ -121,6 +121,9 @@ function recorder(app: ElectronApplication, page: Page, report: Report, dir: str
     // Close only what the step opened: Escape also leaves the start page and ends the first start.
     const open = page.locator(':is([role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [data-testid="note-card"]):not([data-testid="first-start"], [data-testid="first-start"] *)');
     for (let tries = 0; tries < 3 && (await open.count()) > 0; tries += 1) {
+      // A drawn sketch asks before it goes: answer "Discard" (UI 2027, A0).
+      const discard = page.getByTestId('sketch-discard-confirm');
+      if (await discard.isVisible().catch(() => false)) await discard.click().catch(() => undefined);
       await page.keyboard.press('Escape').catch(() => undefined);
       await page.waitForTimeout(200);
     }

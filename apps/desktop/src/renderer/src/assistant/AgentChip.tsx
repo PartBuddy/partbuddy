@@ -280,7 +280,7 @@ export function AssistantChoice({ setup = false }: { setup?: boolean }) {
         {status.usage && status.usage.length > 0 ? <UsageLine usage={status.usage} /> : null}
         {status.context ? (
           <span className={`text-xs tabular-nums ${contextShare(status) >= CONTEXT_FULL ? 'text-warning' : 'text-text-muted'}`} data-testid="agent-context">
-            {t(contextShare(status) >= CONTEXT_FULL ? 'assistant.contextFull' : 'assistant.context', { used: contextShare(status), size: status.context.size })}
+            {t(contextShare(status) >= CONTEXT_FULL ? 'assistant.contextFull' : 'assistant.contextUsed', { used: contextShare(status), size: status.context.size })}
           </span>
         ) : null}
         {status.agent === 'chatgpt' && signedIn(status) ? (

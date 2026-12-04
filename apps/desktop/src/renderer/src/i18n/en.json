@@ -240,7 +240,8 @@
     "working": {
       "claude-code": "Claude is working",
       "chatgpt": "ChatGPT is working",
-      "local": "The local model is working"
+      "local": "The local model is working",
+      "opencode": "OpenCode is working"
     },
     "needsSolidCraft": "Connect SolidCraft first; the assistant works on the open design.",
     "composer": "Message to the assistant",
@@ -477,7 +478,11 @@
       "keptNone": "No sketch sent from this project yet.",
       "keptLoading": "Reading the sketches …",
       "keptElements": "{count, plural, one {# element} other {# elements}}",
-      "reopen": "Open this sketch again"
+      "reopen": "Open this sketch again",
+      "discardTitle": "Discard the sketch?",
+      "discardBody": "Your drawing is not attached yet and will be lost.",
+      "keepDrawing": "Keep drawing",
+      "discard": "Discard"
     },
     "photo": {
       "button": "Photo or SVG",
@@ -593,7 +598,8 @@
       "signedOut": "The model's provider wants a sign-in or a valid API key. Connect it in OpenCode, then send the message again.",
       "limit": "The free models or the provider's limit are used up. Pick another model in the chip, or connect a provider of your own.",
       "model": "The provider does not serve this model with your plan (GitHub Copilot Free, for example, serves none to OpenCode). Pick another model in the chip."
-    }
+    },
+    "contextUsed": "Context: {used, number, percent} of {size, number} tokens"
   },
   "live": {
     "thinking": "The assistant is planning the next step",
@@ -1562,7 +1568,11 @@
       "body": "Projects open, start and import once SolidCraft runs.",
       "settings": "Set up SolidCraft …"
     },
-    "reverse": "Reverse the order"
+    "reverse": "Reverse the order",
+    "loading": "Loading projects …",
+    "loadFailedTitle": "Projects could not be loaded",
+    "loadFailedBody": "The projects folder cannot be read right now. Check that the drive is reachable and try again.",
+    "loadFailedRetry": "Try again"
   },
   "versions": {
     "title": "Versions",

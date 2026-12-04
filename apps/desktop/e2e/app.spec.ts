@@ -409,6 +409,39 @@ test('a sketch without a body is drawn in the view (#21)', async () => {
   await expect(page.getByTestId('sketch-summary')).toBeHidden();
 });
 
+test('a drawn sketch asks before it is discarded, an untouched one closes at once (UI 2027, A0)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  const pad = page.getByTestId('sketch-pad');
+  await page.getByTestId('composer-sketch-open').click();
+  await pad.getByTestId('sketch-sheet-free').click();
+  await pad.getByTestId('sketch-tool-line').click();
+  const box = await pad.getByTestId('sketch-canvas').boundingBox();
+  if (!box) throw new Error('sketch canvas not visible');
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 8 });
+  await page.mouse.up();
+  // The first Escape may only drop a picked line; the next one asks.
+  const ask = page.getByTestId('sketch-discard');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await ask.getByRole('button', { name: 'Keep drawing' }).click();
+  await expect(ask).toBeHidden();
+  await expect(pad).toBeVisible();
+  await pad.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByTestId('sketch-discard-confirm').click();
+  await expect(pad).toBeHidden();
+
+  await page.getByTestId('composer-sketch-open').click();
+  await expect(pad).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pad).toBeHidden();
+  await expect(ask).toHaveCount(0);
+});
+
 test('the camera keeps a growing design in view until the user moves it', async () => {
   // The assistant starts with a small sketch; what follows is much larger.
   launched = await launchApp();

@@ -83,6 +83,8 @@ export function HomePage() {
   const [building, setBuilding] = useState<TemplateId | null>(null);
   const { asProject } = useFileImport();
   const [projects, setProjects] = useState<ProjectEntry[] | null>(null);
+  // The list could not be read: say so instead of greeting with "your first part" (UI 2027, A0).
+  const [loadFailed, setLoadFailed] = useState(false);
   const [current, setCurrent] = useState<ProjectInfo>(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ProjectSort>(storedSort);
@@ -105,11 +107,15 @@ export function HomePage() {
         if (!live) return;
         setNow(Date.now());
         setProjects(list);
+        setLoadFailed(false);
         setCurrent(info);
         setTrash(deleted);
       })
-      .catch(() => {
-        if (live) setProjects([]);
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: the project list could not be read', error);
+        if (!live) return;
+        setProjects([]);
+        setLoadFailed(true);
       });
     return () => {
       live = false;
@@ -263,7 +269,17 @@ export function HomePage() {
           </div>
         ) : null}
 
-        {projects === null ? null : projects.length === 0 && !ready ? null : projects.length === 0 ? (
+        {projects === null ? (
+          <Busy label={t('home.loading')} />
+        ) : loadFailed ? (
+          <div className="flex flex-col items-center gap-2 py-7 text-center" role="alert" data-testid="home-load-failed">
+            <p className="text-md font-semibold text-text">{t('home.loadFailedTitle')}</p>
+            <p className="max-w-text-max text-sm text-text-muted">{t('home.loadFailedBody')}</p>
+            <Button variant="secondary" className="mt-2" onPress={reload} data-testid="home-load-retry">
+              {t('home.loadFailedRetry')}
+            </Button>
+          </div>
+        ) : projects.length === 0 && !ready ? null : projects.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-7 text-center" data-testid="home-empty">
             <p className="text-md font-semibold text-text">{t('home.emptyTitle')}</p>
             <p className="max-w-text-max text-sm text-text-muted">{t('home.emptyBody')}</p>
