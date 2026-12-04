@@ -342,6 +342,8 @@ test('website pictures', async () => {
       await page.getByTestId('home-button').click();
       await expect(home.getByTestId('home-tile')).toHaveCount(4);
       await expect(home.getByTestId('home-preview')).toHaveCount(4, { timeout: 30_000 });
+      // Each tile's light too: the 0.3.17 shot caught the hinged box before its check was written.
+      await expect(home.getByTestId('home-tile').filter({ hasText: /Ready to print|Hints|Not ready to print/ })).toHaveCount(4, { timeout: 30_000 });
       await shot('start');
     });
     await step('view', async () => {

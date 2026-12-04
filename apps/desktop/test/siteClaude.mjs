@@ -21,7 +21,8 @@ const CABLE_CLIP = [
   ...JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'tools', 'fixtures', 'cable-clip.script.json'), 'utf8')).commands,
   {"command":"solid.fillet","params":{"edges":[[0,10,4],[0,-10,4]],"radius":"1.5 mm","name":"ClipRoot"}},
   {"command":"sketch.create","params":{"plane":"XY","offset":3.5,"name":"Label"}},
-  {"command":"sketch.text","params":{"text":"Ø12","at":[-4,-14.8],"height":3}},
+  // 4 mm high: at 3 mm the gaps inside "Ø" are 0.29 mm, under the nozzle, and the print check says so.
+  {"command":"sketch.text","params":{"text":"Ø12","at":[-5,-15.3],"height":4}},
   {"command":"solid.extrude","params":{"sketch":"Label","distance":1,"operation":"cut","targets":["CableClip"],"name":"LabelEngraved"}},
   {"command":"browser.visibility","params":{"visible":false,"folder":"sketches"}},
 ];
