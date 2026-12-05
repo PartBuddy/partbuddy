@@ -1078,14 +1078,21 @@ test('the view switches display modes and opens a section with its own controls'
   await page.getByRole('menuitemradio', { name: 'X-ray' }).click();
   await page.getByTestId('display-mode').click();
   await expect(page.getByRole('menuitemradio', { name: 'X-ray' })).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('Escape');
+  // Esc right after the menu opened can come before React Aria moved the focus into it and then closes nothing;
+  // a mode key under the still open menu is ignored on purpose (CI flake, #655).
+  const closeMenu = () =>
+    expect(async () => {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+  await closeMenu();
   await shot('xray');
   // Every mode has a key: Shift+3 shows the hidden edges, Shift+5 the wireframe (viewport CAD round).
   for (const [key, name] of [['Shift+3', 'Hidden edges'], ['Shift+5', 'Wireframe'], ['Shift+2', 'Shaded']] as const) {
     await page.keyboard.press(key);
     await page.getByTestId('display-mode').click();
     await expect(page.getByRole('menuitemradio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.keyboard.press('Escape');
+    await closeMenu();
     await shot(name.toLowerCase().replace(' ', '-'));
   }
   expect(await countViewportPixels(page, '--cs-viewer-body', 30)).toBeGreaterThan(500);
