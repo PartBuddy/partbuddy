@@ -468,3 +468,56 @@ Spalten: *Öffnen* = Klick auf Vorlage/Import bis zum ersten Bild (enthält den 
 
 **Auffällig:** Gehäuse ruckelt beim ersten Drehen (max 0,9 s Quadro, 1,7 s UHD 770, dort nur 36 fps) – vermutlich Shader-/Puffer-Aufbau beim ersten Bewegen (Hover-Neuaufbau, siehe Teil 1); der 500k-Knoten belegt 1,1–1,4 GB im Renderer; Software-Rendering ist ab ~200k Dreiecken unbedienbar (≤ 5 fps). Rohdaten und Fotos: `docs/ui-2027/.lokal/app-basis/` (nicht im Repo).
 
+
+## Messung nach B1
+
+Gemessen 04./05.12.2026 mit derselben Spec am Zweig `feat/ui-2027-b1-quality` (Qualitätsstufe „Automatisch“, Electron 45.3.2). „Automatisch“ wählte auf der Quadro **Qualität**, auf der UHD 770 **Ausgewogen** (also wie vorher), in Software **Leistung**.
+
+**Vorher neu gemessen.** Der Bildtakt am Server hat sich seit der Ausgangsbasis oben geändert: rAF-Median 20 statt 15,1 ms (~50 statt 66 Hz), auch mit unverändertem Code. Kontrolllauf mit `main`-Stand (Electron 45.3.2, Ausgewogen): ebenfalls ~50 fps. Ursache ist die Umgebung (Sitzung getrennt), nicht B1. Deshalb steht hier „vorher“ für eine am selben Abend neu gemessene Basis (Electron 45.3.2, Stufe Ausgewogen per `PARTBUDDY_BASELINE_QUALITY=balanced`); die Tabellen oben sind mit diesen Werten nicht mehr vergleichbar. Fett = schlechter als vorher, Einordnung unter den Tabellen. Rohdaten: `docs/ui-2027/.lokal/b1-kontrolle-e4532/`, `b1-messung-e4532/`, `b1-flux/`, `b1-open/`.
+
+**Quadro RTX 4000 → Qualität**
+
+| Modell | Öffnen s | fps | p95 ms | max ms | GPU-ms | Calls | Renderer-MB |
+|---|---|---|---|---|---|---|---|
+| wallHolder | 3,4 → **4,3** | 53,8 → **49,9** | 19,1 → **21,5** | 19,7 → **22,5** | 2,4 → **6,1** | 8 → 7 | 303 → 300 |
+| sign | 6,1 → 5,4 | 50 → 50,3 | 21,6 → 21,6 | 23,2 → 22,1 | 4,8 → **6,5** | 8 → 8 | 295 → 287 |
+| housing | 12,2 → 11,6 | 48,6 → 53,2 | 21,7 → 19,1 | 94,8 → 90,8 | 6,8 → 6,2 | 21,7 → 21,7 | 462 → 452 |
+| hingedBox | 12,6 → **13,7** | 53,3 → **49,5** | 19,1 → **21,5** | 73,8 → 73 | 4,7 → **6,6** | 10 → 10 | 473 → **479** |
+| gross100k | 11,7 → 9,3 | 48,9 → **48,5** | 21,6 → 21,6 | 74,4 → **75,3** | 5 → **6,1** | 6 → 6 | 561 → **770** |
+| gross500k | 6,8 → **24,7** | 52,8 → **50** | 19,1 → **21,5** | 112,7 → 94,2 | 4,9 → **8,3** | 6 → 6 | 2215 → 856 |
+| fluxclick | 16,3 → 8,2 | 48,7 → **48,4** | 21,7 → 21,6 | 93,1 → 73,4 | 5,6 → **6,1** | 44 → 44 | 377 → **525** |
+
+
+**Intel UHD 770 → Ausgewogen**
+
+| Modell | Öffnen s | fps | p95 ms | max ms | GPU-ms | Calls | Renderer-MB |
+|---|---|---|---|---|---|---|---|
+| wallHolder | 3,4 → **3,4** | 52,1 → **46** | 21,1 → **21,3** | 23,8 → **538** | 6,2 → 3,5 | 7 → 7 | 304 → 302 |
+| sign | 7,1 → 5,4 | 53,9 → **53,6** | 19,1 → **19,6** | 19,4 → **22,3** | 3,5 → **3,6** | 8 → 8 | 290 → **328** |
+| housing | 12,9 → 11,5 | 40,8 → 42,3 | 21,6 → 21,5 | 1247,3 → 1191,8 | 12 → 6,4 | 21,6 → 21,6 | 438 → 431 |
+| hingedBox | 12 → **14,6** | 51,1 → 52,9 | 21,1 → 19,2 | 74,5 → **94,5** | 11 → 9,9 | 11 → 10 | 483 → **490** |
+| gross100k | 11,8 → **11,9** | 53 → **48,6** | 19,1 → **21,6** | 74,5 → 56 | 4,9 → **6,8** | 6 → 6 | 655 → 473 |
+| gross500k | 8,2 → **10,7** | 51,3 → 53,2 | 20,1 → 19,1 | 55,3 → **73,5** | 8,6 → 7,7 | 6 → 6 | 842 → 779 |
+| fluxclick | 13,4 → 11,2 | 49,5 → 50,5 | 21,5 → 21,5 | 76 → 55 | 7,5 → **8** | 44 → 44 | 438 → 296 |
+
+
+**Software (SwiftShader) → Leistung**
+
+| Modell | Öffnen s | fps | p95 ms | max ms | GPU-ms | Calls | Renderer-MB |
+|---|---|---|---|---|---|---|---|
+| wallHolder | 5 → 4,6 | 23,3 → 46,7 | 50,1 → 33,4 | 66,6 → 50,1 | 68 → 28,2 | 7 → 6 | 303 → 301 |
+| sign | 10,5 → 9,5 | 20 → 26,7 | 66,7 → 50,1 | 83,2 → **204,2** | 53,8 → 38,2 | 8 → 7 | 281 → **304** |
+| housing | 20,9 → 19,3 | 4,2 → 6,6 | 550 → 233,4 | 700 → 416,6 | 238,9 → 130,5 | 21,6 → 20,6 | 217 → **220** |
+| hingedBox | 20,8 → 20,2 | 5,1 → 7,5 | 450 → 283,3 | 600 → 366,7 | 167,9 → 111,8 | 11 → 10 | 214 → 213 |
+| gross100k | 17,6 → 17 | 12,5 → 35,5 | 100 → 37,5 | 116,7 → 66,8 | 86,8 → 31,7 | 6 → 5 | 205 → **307** |
+| gross500k | 7,9 → **49,8** | 2,8 → 10,9 | 750,1 → 116,7 | 916,6 → 200 | 348,3 → 97,2 | 6 → 5 | 268 → **283** |
+| fluxclick | 14,7 → **16,9** | 3,8 → 6,3 | 566,6 → 166,8 | 600 → 350 | 259,6 → 162,1 | 44 → 43 | 203 → **206** |
+
+
+**Einordnung der Abweichungen**
+- **Software:** fps 1,3–3,9× höher, p95 um 25–85 % niedriger, GPU-ms um 30–70 % niedriger: der Zweck von „Leistung“. Fett bleiben eine Einzelspitze (sign max 204 ms), Renderer-MB +3 bis +100 MB (Streuung, siehe Quadro) und Öffnen (siehe unten).
+- **Quadro (Qualität):** fps und p95 liegen in allen Läufen im selben Band; p95 springt je Lauf zwischen 19,1 und 21,6 ms (zwei Takt-Lagen), daher die fetten Paare in beide Richtungen. GPU-ms steigt um bis zu 3,7 ms (volle Auflösung beim Drehen, Schattenkarte 2048) – gewollt, solange der Takt hält. Renderer-MB streut zwischen Läufen gleicher Stufe um ±200 MB (gross500k vorher 2215, nachher 856; gross100k in anderen Läufen 656).
+- **UHD 770 (Ausgewogen wie vorher):** gleiche Stufe, also nur Streuung; wallHolder max 538 ms ist ein einzelner Hänger beim ersten Drehen.
+- **Öffnen:** enthält den SolidCraft-Import und streut stark (gross500k: 7–50 s). Abwechselnd gemessen (Quadro, nur gross500k) Ausgewogen 35,4 / 24,3 s gegen Automatisch 24,3 / 24,2 s – kein Einfluss von B1.
+
+**Electron bleibt bei 45.3.2.** 45.6.1 (03.12.) sperrt `minimumReleaseAge` (7 Tage) bis 10.12.2026; die neueste zulässige Version 45.5.0 wurde gemessen und verworfen: fluxclick auf der UHD 770 hing beim ersten Drehen in 3 von 6 Läufen 3–4 s (max 3060–4237 ms, fps 30), mit 45.3.2 in 0 von 5 Läufen (max ≤ 173 ms), bei gleicher Stufe. Nach dem 10.12. 45.6.1 mit derselben Probe (`b1-flux`: nur fluxclick, UHD, 3 Läufe) prüfen.

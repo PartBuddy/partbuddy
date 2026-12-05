@@ -10,7 +10,8 @@ import { launchApp, type LaunchedApp } from './launch';
 // opening to the first drawn frame, frame pacing while orbiting (requestAnimationFrame, no GPU sync),
 // GPU-synced render time, draw calls, triangles and memory. The adapter comes from PARTBUDDY_E2E_GPU
 // (high, low, or software when unset). Models: templates by id, files by path (PARTBUDDY_BASELINE_FILES,
-// "name=path;name=path"). Opt in with PARTBUDDY_VIEWPORT_BASELINE set to the output folder.
+// "name=path;name=path"). Opt in with PARTBUDDY_VIEWPORT_BASELINE set to the output folder. The display quality is
+// the default (auto) unless PARTBUDDY_BASELINE_QUALITY names a level, e.g. balanced to compare like with like.
 const folder = process.env.PARTBUDDY_VIEWPORT_BASELINE;
 test.skip(!folder, 'needs SolidCraft; set PARTBUDDY_VIEWPORT_BASELINE to a folder');
 
@@ -130,6 +131,7 @@ test('viewport baseline', async () => {
   test.setTimeout(1_800_000);
   mkdirSync(folder ?? '', { recursive: true });
   const gpu = process.env.PARTBUDDY_E2E_GPU ?? 'software';
+  const tag = process.env.PARTBUDDY_BASELINE_QUALITY ? `${gpu}-${process.env.PARTBUDDY_BASELINE_QUALITY}` : gpu;
   const results: Record<string, unknown> = {};
   const models: { name: string; open: (page: Page, launched: LaunchedApp) => Promise<void> }[] = [
     ...TEMPLATES.map((id) => ({ name: id, open: (page: Page) => page.getByTestId('home-page').locator(`[data-template="${id}"]`).click() })),
@@ -146,6 +148,10 @@ test('viewport baseline', async () => {
   for (const model of models) {
     // The long path: SolidCraft refuses short (8.3) names such as ADMINI~1 in TEMP.
     const work = realpathSync.native(mkdtempSync(join(tmpdir(), 'partbuddy-baseline-')));
+    if (process.env.PARTBUDDY_BASELINE_QUALITY) {
+      mkdirSync(join(work, 'profile'), { recursive: true });
+      writeFileSync(join(work, 'profile', 'settings.json'), JSON.stringify({ viewportQuality: process.env.PARTBUDDY_BASELINE_QUALITY }));
+    }
     let launched: LaunchedApp | null = null;
     try {
       launched = await launchApp({
@@ -174,7 +180,7 @@ test('viewport baseline', async () => {
       const openMs = Date.now() - started;
       const summary = await page.getByTestId('mesh-summary').innerText();
       await page.waitForTimeout(2000);
-      await page.getByTestId('viewer').screenshot({ path: join(folder ?? '', `${gpu}-${model.name}.png`) });
+      await page.getByTestId('viewer').screenshot({ path: join(folder ?? '', `${tag}-${model.name}.png`) });
       results[model.name] = { openMs, summary: summary.replace(/\s+/g, ' '), pacing: await pacing(page), gpu: await gpuTime(page), memory: await memory(launched, page) };
     } catch (error) {
       results[model.name] = { error: (error as Error).message.split('\n')[0] };
@@ -182,6 +188,6 @@ test('viewport baseline', async () => {
       await launched?.close();
       rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
     }
-    writeFileSync(join(folder ?? '', `baseline-${gpu}.json`), JSON.stringify(results, null, 2));
+    writeFileSync(join(folder ?? '', `baseline-${tag}.json`), JSON.stringify(results, null, 2));
   }
 });
