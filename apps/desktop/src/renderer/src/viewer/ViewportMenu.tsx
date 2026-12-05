@@ -385,11 +385,16 @@ export function ViewportControls({ bodies }: { bodies: BodyModel[] }) {
     const onDown = (event: PointerEvent) => {
       down = event.button === 2 ? { x: event.clientX, y: event.clientY } : null;
     };
+    // The browser's own menu never shows on the view. Linux and macOS send `contextmenu` when the button goes down,
+    // Windows when it comes up: the menu opens on the button's release, once it is clear the pointer did not drag.
     const onContextMenu = (event: MouseEvent) => {
-      if (!(event.target instanceof HTMLCanvasElement)) return;
-      event.preventDefault();
-      const start = down ?? { x: event.clientX, y: event.clientY };
+      if (event.target instanceof HTMLCanvasElement) event.preventDefault();
+    };
+    const onUp = (event: PointerEvent) => {
+      if (event.button !== 2) return;
+      const start = down;
       down = null;
+      if (!start || !(event.target instanceof HTMLCanvasElement)) return;
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP) return;
       const { menu: handle, selections: picks, select: pick, open: openFor } = live.current;
       const hit = pickerLink.pickAt?.(event.clientX, event.clientY) ?? null;
@@ -409,10 +414,12 @@ export function ViewportControls({ bodies }: { bodies: BodyModel[] }) {
       handle.onKeyDown(event);
     };
     main.addEventListener('pointerdown', onDown, true);
+    main.addEventListener('pointerup', onUp, true);
     main.addEventListener('contextmenu', onContextMenu, true);
     main.addEventListener('keydown', onKeyDown);
     return () => {
       main.removeEventListener('pointerdown', onDown, true);
+      main.removeEventListener('pointerup', onUp, true);
       main.removeEventListener('contextmenu', onContextMenu, true);
       main.removeEventListener('keydown', onKeyDown);
     };
