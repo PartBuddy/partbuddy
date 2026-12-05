@@ -12,7 +12,7 @@ import { platform } from '../platform';
 import { Button, buttonClass, pressable } from '../ui/Button';
 import { AlertDialog, Dialog } from '../ui/Dialog';
 import { Busy, ErrorState, StatusDot, type Tone } from '../ui/Feedback';
-import { EnginePanel } from './EnginePanel';
+import { EnginePanel, SOLIDCRAFT_RELEASE } from './EnginePanel';
 import { ProjectsFolderField } from './SettingsDialog';
 
 const STEPS = ['solidcraft', 'assistant', 'print', 'projects'] as const;
@@ -26,7 +26,6 @@ const stateTone: Record<StepState, Tone> = { done: 'success', open: 'neutral', s
  * main process (`EngineInfo.recommended`), not from here, so a newer SolidCraft the app was not checked on is not what
  * a new user installs.
  */
-const SOLIDCRAFT_RELEASE = 'https://github.com/tangency-labs/solidcraft/releases/tag/v';
 
 /** Where SolidCraft stands: still read, missing, too old, found but running only after a restart, or ready. */
 export type EngineState = 'searching' | 'missing' | 'tooOld' | 'restart' | 'ready';

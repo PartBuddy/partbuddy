@@ -387,6 +387,12 @@ export const viewportQualitySchema = z.enum(['auto', 'performance', 'balanced', 
 export type ViewportQuality = z.infer<typeof viewportQualitySchema>;
 /** A level the view draws with: the choice once "auto" is resolved. */
 export type QualityLevel = Exclude<ViewportQuality, 'auto'>;
+/** How the 3D view projects: with depth, or true to scale (key 5); the settings choose the one it starts with (A14). */
+export const projectionSchema = z.enum(['perspective', 'orthographic']);
+export type Projection = z.infer<typeof projectionSchema>;
+/** How bodies are drawn (keys Shift+1 to Shift+5); the settings choose the one the 3D view starts with (A14). */
+export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe']);
+export type DisplayMode = z.infer<typeof displayModeSchema>;
 /** One graphics card as Windows' graphics settings name it: vendor, device and subsystem in hex. */
 export const gpuAdapterIdSchema = z.string().regex(/^[0-9A-F]{4}&[0-9A-F]{4}&[0-9A-F]{8}$/);
 /**
@@ -403,6 +409,8 @@ export const appSettingsSchema = z
     checkUpdates: z.boolean(),
     viewportStats: z.boolean(),
     viewportQuality: viewportQualitySchema,
+    projection: projectionSchema,
+    displayMode: displayModeSchema,
     gpuPreference: gpuPreferenceSchema,
     softwareRendering: z.boolean(),
     /** The graphics cards of this computer to choose one by one (Windows, empty elsewhere). */
@@ -417,11 +425,13 @@ export const appSettingRequestSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('checkUpdates'), value: z.boolean() }).strict(),
   z.object({ key: z.literal('viewportStats'), value: z.boolean() }).strict(),
   z.object({ key: z.literal('viewportQuality'), value: viewportQualitySchema }).strict(),
+  z.object({ key: z.literal('projection'), value: projectionSchema }).strict(),
+  z.object({ key: z.literal('displayMode'), value: displayModeSchema }).strict(),
   z.object({ key: z.literal('gpuPreference'), value: gpuPreferenceSchema }).strict(),
   z.object({ key: z.literal('softwareRendering'), value: z.boolean() }).strict(),
 ]);
 /** A section of the settings to put back to its defaults, or all of them. */
-export const settingsResetSchema = z.enum(['general', 'solidcraft', 'assistant', 'print', 'all']);
+export const settingsResetSchema = z.enum(['general', 'viewport', 'solidcraft', 'assistant', 'print', 'all']);
 export const languageRequestSchema = z.object({ language: languageSchema }).strict();
 /**
  * General settings (B6): the language, Windows' own language (for "follow Windows") and the project

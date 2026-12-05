@@ -144,8 +144,14 @@ async function region(app: ElectronApplication, page: Page, selector: string, na
 
 async function german(page: Page): Promise<void> {
   await page.getByTestId('settings').click();
-  await page.getByTestId('settings-dialog').getByTestId('settings-language').getByText('Deutsch').click();
+  const language = page.getByTestId('settings-dialog').getByTestId('settings-language').getByRole('button');
+  await language.click();
+  await page.getByRole('option', { name: 'Deutsch' }).click();
+  await expect(page.getByTestId('settings-dialog').getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
+  // Esc once the list has closed and the focus is back in the dialog, so it closes the settings.
+  await expect(language).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-dialog')).toHaveCount(0);
 }
 
 // UI 2027, A11: title bar and status bar at 1440 and 1024 px, the print check opened from the title bar, the start
@@ -457,5 +463,88 @@ test('first: the first start after the target picture', async () => {
   } finally {
     await offline?.close();
     rmSync(missing, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+// UI 2027, A14: the settings over the housing at 1440 and 1024 px, every section once, the search with and without
+// hits and the question before a reset. Same opt-in as above.
+test('settings: the settings after the target picture', async () => {
+  test.setTimeout(10 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-settings-'));
+  let launched: LaunchedApp | null = null;
+  try {
+    launched = await launchApp({
+      isolated: false,
+      work,
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7951',
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_START_PAGE: '1',
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+    });
+    const { app, page } = launched;
+    const size = async (width: number, height: number) => {
+      await app.evaluate(
+        ({ BrowserWindow }, [w = 0, h = 0]) => {
+          const window = BrowserWindow.getAllWindows()[0];
+          if (!window) return;
+          window.setSize(w, h);
+          const [cw = w, ch = h] = window.getContentSize();
+          window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+          window.setSize(w - (cw - w), h - (ch - h));
+        },
+        [width, height],
+      );
+      await page.waitForTimeout(800);
+    };
+    await size(1440, 900);
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    await german(page);
+    const home = page.getByTestId('home-page');
+    await home.locator('[data-template="housing"]').click();
+    await expect(home).toHaveCount(0, { timeout: 90_000 });
+    await expect(page.getByTestId('structure-body').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', { timeout: 60_000 });
+    await page.waitForTimeout(3000);
+    const dialog = page.getByTestId('settings-dialog');
+    const search = dialog.getByTestId('settings-search');
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 640],
+    ] as const) {
+      await size(width, height);
+      const at = `${String(width)}x${String(height)}`;
+      if ((await dialog.count()) === 0) await page.getByTestId('settings').click();
+      for (const [n, section] of (['general', 'assistant', 'print', 'viewport', 'solidcraft', 'shortcuts', 'about'] as const).entries()) {
+        await page.getByTestId(`settings-${section}`).click();
+        await expect(page.getByTestId(`settings-${section}`)).toHaveAttribute('aria-selected', 'true');
+        await expect(dialog.getByTestId('settings-loading')).toHaveCount(0);
+        await page.mouse.move(2, height - 40);
+        await page.waitForTimeout(400);
+        await shot(app, page, `settings-${String(n + 1)}-${section}-${at}`);
+      }
+      await search.fill('Grafik');
+      await expect(dialog.getByTestId('settings-search-results')).toBeVisible();
+      await page.mouse.move(2, height - 40);
+      await shot(app, page, `settings-search-${at}`);
+      await search.fill('xyzzy');
+      await expect(dialog.getByTestId('settings-search-empty')).toBeVisible();
+      await shot(app, page, `settings-search-empty-${at}`);
+      await search.fill('');
+      await page.getByTestId('settings-viewport').click();
+      await dialog.getByTestId('settings-reset-viewport').click();
+      await expect(page.getByTestId('settings-reset-confirm')).toBeVisible();
+      await page.mouse.move(2, height - 40);
+      await shot(app, page, `settings-reset-${at}`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('settings-reset-confirm')).toHaveCount(0);
+    }
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true });
   }
 });

@@ -39,7 +39,7 @@ export const SURFACES: Surface[] = [
   { area: 'Titelleiste', name: 'Verbindungsstatus/Speicherstand', file: 'shell/TitleBar.tsx', open: 'A / H', states: 'verbunden, fehlt, getrennt', steps: ['save-state', 'connection-tooltip', 'home-no-solidcraft'] },
   { area: 'Titelleiste', name: 'Tooltips der Titelleiste', file: 'ui/Tooltip.tsx', open: 'H / Fokus', states: 'mit Kürzel', steps: ['tooltip-home-button', 'tooltip-home-new', 'tooltip-redo-locked', 'tooltip-undo-keys', 'tooltip-redo-focus', 'button-pending'], gallery: true },
   // Einstellungen
-  { area: 'Einstellungen', name: 'Einstellungen (6 Bereiche)', file: 'shell/SettingsDialog.tsx', open: 'K / Strg+,', states: 'je Bereich', steps: ['settings-general', 'settings-solidcraft', 'settings-assistant', 'settings-print', 'settings-shortcuts', 'settings-about'] },
+  { area: 'Einstellungen', name: 'Einstellungen (7 Bereiche)', file: 'shell/SettingsDialog.tsx', open: 'K / Strg+,', states: 'je Bereich', steps: ['settings-general', 'settings-assistant', 'settings-print', 'settings-viewport', 'settings-solidcraft', 'settings-shortcuts', 'settings-about'] },
   { area: 'Einstellungen', name: 'Suche in Einstellungen', file: 'shell/SettingsDialog.tsx', open: 'Tippen', states: 'Treffer, leer', steps: ['settings-search', 'settings-search-empty'] },
   { area: 'Einstellungen', name: 'Zurücksetzen-Bestätigung (Popover)', file: 'shell/SettingsDialog.tsx', open: 'K', states: 'offen', steps: ['settings-reset-confirm'] },
   { area: 'Einstellungen', name: 'Auswahllisten (Choice/Select)', file: 'ui/Choice.tsx', open: 'K', states: 'offen', steps: ['home-sort'], gallery: true },

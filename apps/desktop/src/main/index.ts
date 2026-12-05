@@ -584,6 +584,8 @@ if (!app.requestSingleInstanceLock()) {
       checkUpdates: settingsStore.get('checkUpdates'),
       viewportStats: settingsStore.get('viewportStats'),
       viewportQuality: settingsStore.get('viewportQuality'),
+      projection: settingsStore.get('projection'),
+      displayMode: settingsStore.get('displayMode'),
       gpuPreference: settingsStore.get('gpuPreference'),
       softwareRendering: settingsStore.get('softwareRendering'),
       gpuAdapters: await gpuCards,
@@ -907,6 +909,9 @@ if (!app.requestSingleInstanceLock()) {
         applyZoom();
         german = app.getSystemLocale().toLowerCase().startsWith('de');
       }
+      if (section === 'viewport' || section === 'all') settingsStore.reset(RESET_KEYS.viewport);
+      // The update check stands under About: only "reset everything" puts it back.
+      if (section === 'all') settingsStore.reset(['checkUpdates']);
       if (section === 'assistant' || section === 'all') {
         settingsStore.reset(RESET_KEYS.assistant);
         printProfiles.save({ ...printProfiles.settings(), design: DESIGN_DEFAULTS });

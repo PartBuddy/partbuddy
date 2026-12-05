@@ -78,6 +78,7 @@ export const COMMANDS = [
   command('settings.solidcraft', 'settings', 'global', []),
   command('settings.assistant', 'settings', 'global', []),
   command('settings.print', 'settings', 'global', []),
+  command('settings.viewport', 'settings', 'global', []),
   command('settings.about', 'settings', 'global', []),
   // Layout (UI 2027, A10): fold the panels, go round the regions, back to the standard layout
   command('layout.toggleProject', 'app', 'global', [['ctrl', 'b']]),
@@ -170,6 +171,7 @@ export const COMMANDS = [
   command('home.trash', 'home', 'home', [['del']], local),
   command('home.menu', 'home', 'home', [['menu'], ['shift', 'f10']], local),
   // Settings
+  command('settings.find', 'settings', 'dialog', [['ctrl', 'f']], local),
   command('settings.searchResults', 'settings', 'search', [['down']], local),
   command('settings.searchOpen', 'settings', 'search', [['enter']], local),
   command('settings.searchClear', 'settings', 'search', [['esc']], { ...local, ...closes }),

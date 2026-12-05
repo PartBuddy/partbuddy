@@ -133,10 +133,17 @@ test('the settings say what the view draws with, and the frame counters show ove
   await expect(page.getByTestId('viewport-stats')).toHaveCount(0);
   await page.getByTestId('settings').click();
   const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
   // The tests draw with SwiftShader (launch.ts): the CPU, said as such.
   const graphics = dialog.getByTestId('settings-graphics');
   await expect(graphics).toContainText('WebGL 2');
   await expect(graphics).toContainText('CPU (software)');
+  expect(await axeAtRest(page, '[data-testid="settings-dialog"]')).toEqual([]);
+  // The search results, with no section marked beside them (audit N-04), pass as well.
+  await dialog.getByTestId('settings-search').fill('graphics');
+  await expect(dialog.getByTestId('settings-search-results')).toBeVisible();
+  expect(await axeAtRest(page, '[data-testid="settings-dialog"]')).toEqual([]);
+  await dialog.getByTestId('settings-search').fill('');
   await dialog.getByTestId('settings-viewport-stats').click();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -173,15 +180,19 @@ test('the display quality picks a level from the graphics and changes resolution
   await expect.poll(look).toEqual({ antialias: false, shadows: false });
   const dialog = page.getByTestId('settings-dialog');
   const note = dialog.getByTestId('settings-viewport-quality-auto');
-  const choose = async (label: string) => {
+  const open = async () => {
     await page.getByTestId('settings').click();
+    await page.getByTestId('settings-viewport').click();
+  };
+  const choose = async (label: string) => {
+    await open();
     await dialog.getByTestId('settings-viewport-quality').getByText(label, { exact: true }).click();
     if (label !== 'Automatic') await expect(note).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   };
-  await page.getByTestId('settings').click();
-  await expect(note).toHaveText('Automatic – Performance (CPU (software))');
+  await open();
+  await expect(note).toHaveText('Automatic – Performance, CPU (software)');
   await page.keyboard.press('Escape');
   await choose('Balanced');
   await expect.poll(look).toEqual({ antialias: true, shadows: true });
@@ -198,19 +209,34 @@ test('the display quality picks a level from the graphics and changes resolution
   }).toPass({ timeout: 30_000 });
   await choose('Quality');
   await expect.poll(look).toEqual({ antialias: true, shadows: true });
+
+  // The projection and display mode the view starts with (A14) show at once in the view.
+  await open();
+  await dialog.getByTestId('settings-projection').getByText('Orthographic', { exact: true }).click();
+  const mode = dialog.getByTestId('settings-display-mode').getByRole('button');
+  await mode.click();
+  await page.getByRole('option', { name: 'Wireframe' }).click();
+  await expect(mode).toContainText('Wireframe');
+  await expect(mode).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('display-mode').click();
+  await expect(page.getByRole('menuitemradio', { name: /Wireframe/ })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('the graphics card and drawing without it are chosen in the settings and apply after a restart (issue 484)', async () => {
   launched = await launchApp();
   const { page } = launched;
   await page.getByTestId('settings').click();
+  await page.getByTestId('settings-viewport').click();
   const dialog = page.getByTestId('settings-dialog');
   const hint = dialog.getByTestId('settings-graphics-restart');
   await expect(dialog.getByTestId('setting-gpuPreference-restart')).toBeVisible();
   await expect(hint).toHaveCount(0);
   const gpu = dialog.getByTestId('settings-gpu-preference');
   await gpu.getByRole('button').click();
-  await page.getByRole('option', { name: 'Fast' }).click();
+  await page.getByRole('option', { name: 'High performance' }).click();
   await expect(hint).toBeVisible();
   // Back to what PartBuddy started with: nothing waits for a restart.
   await gpu.getByRole('button').click();
@@ -221,6 +247,7 @@ test('the graphics card and drawing without it are chosen in the settings and ap
   await page.keyboard.press('Escape');
   // Kept: the settings open with it again.
   await page.getByTestId('settings').click();
+  await page.getByTestId('settings-viewport').click();
   await expect(dialog.getByTestId('settings-graphics-restart')).toBeVisible();
 });
 
@@ -1537,7 +1564,7 @@ test('the colour theme can be chosen in the settings and is kept', async () => {
     let { page } = launched;
     await page.getByTestId('settings').click();
     let themes = page.getByTestId('settings-theme');
-    await expect(themes.getByRole('radio', { name: 'Like the system' })).toBeChecked();
+    await expect(themes.getByRole('radio', { name: 'System' })).toBeChecked();
     await themes.getByText('Dark').click();
     await expect.poll(() => dark(page)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('theme-dark.png') });
@@ -1571,7 +1598,8 @@ test('the settings switch the language at once and show the project folder and t
     // Tests set the project folder themselves, so it cannot be changed here.
     await expect(dialog.getByTestId('settings-projects-folder')).toHaveText(join(work, 'projects'));
     await expect(dialog.getByTestId('settings-projects-choose')).toBeDisabled();
-    await dialog.getByTestId('settings-language').getByText('Deutsch').click();
+    await dialog.getByTestId('settings-language').getByRole('button').click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
     await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
     await expect(page.getByTestId('settings-about')).toHaveText('Über');
     // A reload (the crash screen's "Reload") keeps the language chosen in this session.
@@ -1586,8 +1614,10 @@ test('the settings switch the language at once and show the project folder and t
     await expect(dialog.getByTestId('updates')).toHaveAttribute('data-state', 'unavailable');
     await page.screenshot({ path: test.info().outputPath('settings-about.png') });
     await page.getByTestId('settings-general').click();
-    await dialog.getByTestId('settings-language').getByText('English').click();
+    await dialog.getByTestId('settings-language').getByRole('button').click();
+    await page.getByRole('option', { name: 'English' }).click();
     await expect(dialog.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(dialog.getByTestId('settings-language').getByRole('button')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   } finally {
@@ -1718,14 +1748,19 @@ test('the settings open with Ctrl+comma, find every option by search and open on
     // The arrow keys move through the sections.
     await page.getByTestId('settings-general').focus();
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByTestId('settings-solidcraft')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('settings-assistant')).toHaveAttribute('aria-selected', 'true');
 
-    // Search across sections; Enter opens the first hit and highlights it.
+    // Search across sections; Ctrl+F goes there from anywhere in the settings, Enter opens the first hit and highlights it.
     const search = dialog.getByTestId('settings-search');
+    await expect(page.getByTestId('settings-assistant')).toBeFocused();
+    await page.keyboard.press('Control+f');
+    await expect(search).toBeFocused();
     await search.fill('dark');
     const results = dialog.getByTestId('settings-search-results');
     await expect(results.getByRole('option')).toHaveCount(1);
-    await expect(results.getByRole('option')).toContainText('Appearance');
+    await expect(results.getByRole('option')).toContainText('Theme');
+    // No section is marked while the results from all of them show (audit N-04).
+    await expect(page.getByTestId('settings-general')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await search.press('Enter');
     await expect(page.getByTestId('settings-general')).toHaveAttribute('aria-selected', 'true');
     await expect(dialog.locator('[data-setting="theme"]')).toHaveAttribute('data-highlighted', 'true');
@@ -1739,6 +1774,10 @@ test('the settings open with Ctrl+comma, find every option by search and open on
     await expect(dialog.locator('[data-setting="research"]')).toBeInViewport();
     await search.fill('nothing like this');
     await expect(dialog.getByTestId('settings-search-empty')).toBeVisible();
+    // The empty result offers to clear the search.
+    await dialog.getByTestId('settings-search-empty').getByRole('button', { name: 'Clear search' }).click();
+    await expect(search).toHaveValue('');
+    await search.fill('nothing like this');
     // Esc clears the search first, then closes the settings.
     await search.press('Escape');
     await expect(search).toHaveValue('');
@@ -1859,7 +1898,7 @@ test('an old profile opens with its settings, and reset puts a section back to t
     const dialog = page.getByTestId('settings-dialog');
     await page.getByTestId('settings').click();
     // The test launcher fixes the window language with --lang; the choice itself is what was stored.
-    await expect(dialog.getByTestId('settings-language').getByRole('radio', { name: 'Deutsch' })).toBeChecked();
+    await expect(dialog.getByTestId('settings-language').getByRole('button')).toContainText('Deutsch');
     await expect(dialog.getByTestId('settings-theme').getByRole('radio', { name: 'Dark' })).toBeChecked();
     await page.getByTestId('settings-assistant').click();
     await expect(dialog.getByTestId('research').getByRole('switch')).not.toBeChecked();
@@ -1872,9 +1911,9 @@ test('an old profile opens with its settings, and reset puts a section back to t
     await dialog.getByTestId('settings-reset-general').click();
     await expect(page.getByTestId('settings-reset-confirm')).toContainText('project folder');
     await page.getByTestId('settings-reset-go').click();
-    // "Like the system" may now show in German, as the system's own language.
-    await expect(dialog.getByTestId('settings-language').getByRole('radio').first()).toBeChecked();
-    await expect(dialog.getByTestId('settings-theme').getByRole('radio').first()).toBeChecked();
+    // "System language" may now show in German, as the system's own language.
+    await expect(dialog.getByTestId('settings-language').getByRole('button')).toContainText(/System language|Systemsprache/);
+    await expect(dialog.getByTestId('settings-theme').getByRole('radio').last()).toBeChecked();
 
     // Survives a restart.
     await launched.close();
@@ -1882,7 +1921,7 @@ test('an old profile opens with its settings, and reset puts a section back to t
     ({ page } = launched);
     const again = page.getByTestId('settings-dialog');
     await page.getByTestId('settings').click();
-    await expect(again.getByTestId('settings-theme').getByRole('radio').first()).toBeChecked();
+    await expect(again.getByTestId('settings-theme').getByRole('radio').last()).toBeChecked();
     await page.getByTestId('settings-assistant').click();
     await expect(again.getByTestId('research').getByRole('switch')).not.toBeChecked();
     await again.getByTestId('settings-reset-assistant').click();
@@ -1905,7 +1944,8 @@ test('interface size, start behaviour and update check are kept, and the shortcu
     await expect(page.getByTestId('settings')).toBeVisible();
     await page.keyboard.press('Control+Comma');
     let dialog = page.getByTestId('settings-dialog');
-    await dialog.getByTestId('settings-zoom').getByText(/^125\s?%$/).click();
+    await dialog.getByTestId('settings-zoom').getByRole('button').click();
+    await page.getByRole('option', { name: /^125\s?%$/ }).click();
     await expect.poll(() => zoom(app)).toBe(1.25);
     await dialog.getByTestId('settings-start-page').getByText('Last project').click();
     await page.getByTestId('settings-about').click();
@@ -1951,7 +1991,7 @@ test('the settings show which SolidCraft runs and its version (R0)', async () =>
   await expect(dialog).toBeVisible();
   // The test environment names the program; it is no SolidCraft, so its version stays unknown.
   await expect(dialog.getByText('Set from outside – cannot be changed here')).toBeVisible();
-  await expect(page.getByTestId('engine-version')).toHaveText('unknown');
+  await expect(page.getByTestId('engine-version')).toHaveText('Unknown');
   await expect(page.getByTestId('engine-support')).toHaveCount(0);
   await expect(page.getByTestId('engine-choose')).toBeDisabled();
   await expect(page.getByTestId('engine-restart')).toHaveCount(0);

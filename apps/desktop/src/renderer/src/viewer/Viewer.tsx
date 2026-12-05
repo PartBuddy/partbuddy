@@ -1211,7 +1211,11 @@ export function Viewer() {
     void platform()
       .settings.app()
       .then((app) => {
-        useStudio.setState({ viewportStats: app.viewportStats, viewportQuality: app.viewportQuality });
+        // The projection and display mode the view starts with (settings › 3D view, A14); keys switch them later.
+        useStudio.setState({ viewportStats: app.viewportStats, viewportQuality: app.viewportQuality, projection: app.projection, displayMode: app.displayMode });
+      })
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the view settings failed', error);
       });
   }, []);
   // Leaving a design of several parts for one of a single part closes what only the first had.

@@ -139,8 +139,12 @@ function recorder(app: ElectronApplication, page: Page, report: Report, dir: str
 async function toGerman(page: Page): Promise<void> {
   await page.getByTestId('settings').click();
   const dialog = page.getByTestId('settings-dialog');
-  await dialog.getByTestId('settings-language').getByText('Deutsch').click();
+  const language = dialog.getByTestId('settings-language').getByRole('button');
+  await language.click();
+  await page.getByRole('option', { name: 'Deutsch' }).click();
   await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
+  // Esc once the list has closed and the focus is back in the dialog, so it closes the settings.
+  await expect(language).toBeFocused();
   await page.keyboard.press('Escape');
 }
 
@@ -431,7 +435,7 @@ for (const run of RUNS) {
 
       // Einstellungen.
       const settings = page.getByTestId('settings-dialog');
-      for (const section of ['general', 'solidcraft', 'assistant', 'print', 'shortcuts', 'about']) {
+      for (const section of ['general', 'assistant', 'print', 'viewport', 'solidcraft', 'shortcuts', 'about']) {
         await step(`settings-${section}`, async () => {
           if ((await settings.count()) === 0) await page.getByTestId('settings').click();
           await page.getByTestId(`settings-${section}`).click();
@@ -811,14 +815,14 @@ for (const run of RUNS) {
         await page.getByTestId('viewport').click({ position: { x: 40, y: 200 } });
         await page.keyboard.press('Escape');
         await page.getByTestId('settings').click();
-        await page.getByTestId('settings-general').click();
+        await page.getByTestId('settings-viewport').click();
         await page.getByTestId('settings-viewport-stats').click();
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('viewport-stats')).toBeVisible();
         await page.waitForTimeout(1500);
       });
       await page.getByTestId('settings').click().catch(() => undefined);
-      await page.getByTestId('settings-general').click().catch(() => undefined);
+      await page.getByTestId('settings-viewport').click().catch(() => undefined);
       await page.getByTestId('settings-viewport-stats').click().catch(() => undefined);
       await page.keyboard.press('Escape');
 
