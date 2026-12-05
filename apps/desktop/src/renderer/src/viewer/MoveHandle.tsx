@@ -12,6 +12,7 @@ import { chipToggleClass } from '../ui/Choice';
 import { fieldLabelClass, inputClass } from '../ui/Field';
 import { dockClass, useDockPassThrough } from './DimensionHud';
 import { pullOf } from './movePull';
+import { failureNotice } from '../ui/failure';
 
 type Vec3 = [number, number, number];
 
@@ -104,7 +105,7 @@ export function MoveHandle({ bodies }: { bodies: BodyModel[] }) {
         platform()
           .design.applyAction(action)
           .catch((error: unknown) => {
-            setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+            setNotice(failureNotice(error, t));
           })
           .finally(() => {
             setDrag(null);
@@ -148,7 +149,7 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
     platform()
       .design.applyAction(action)
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       })
       .finally(() => {
         setPending(false);

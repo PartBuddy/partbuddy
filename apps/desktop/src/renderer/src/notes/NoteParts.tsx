@@ -9,6 +9,7 @@ import { useStudio } from '../state/store';
 import { textAreaClass, fieldLabelClass } from '../ui/Field';
 import { badgeClass } from '../ui/Feedback';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
+import { failureNotice } from '../ui/failure';
 
 /** Same limit as the main process (ADR 0020). */
 export const MAX_NOTE_TEXT = 1000;
@@ -22,7 +23,7 @@ export function useNoteCommand(): (command: () => Promise<void>) => Promise<bool
       await command();
       return true;
     } catch (error) {
-      setNotice({ tone: 'danger', text: t('notes.failed', { detail: (error as Error).message.slice(0, 200) }) });
+      setNotice(failureNotice(error, t));
       return false;
     }
   };

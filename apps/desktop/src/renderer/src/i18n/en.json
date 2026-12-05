@@ -1,6 +1,8 @@
 {
   "dialog": {
-    "close": "Close"
+    "close": "Close",
+    "cancel": "Cancel",
+    "undo": "Undo"
   },
   "app": {
     "name": "PartBuddy",
@@ -497,7 +499,8 @@
       "defaultText": "Make a part that fits the object in the photo.",
       "show": "Show the photo large",
       "pasted": "Pasted picture",
-      "tooMany": "At most {count} photos per message; the others were not attached."
+      "tooMany": "At most {count} photos per message; the others were not attached.",
+      "title": "Photo"
     },
     "local": {
       "ready": "{server} · {model}",
@@ -644,7 +647,6 @@
     "hiddenLeftOut": "Hidden, so left out: {bodies}.",
     "openInSolidCraft": "Open in SolidCraft",
     "openedInSolidCraft": "The design is in Documents\\PartBuddy and opens in SolidCraft. PartBuddy shows your changes there live.",
-    "failed": "That did not work: {detail}",
     "sentToSlicer": "Opened in {name}.",
     "uncheckedParts": "Included as printed parts, because PartBuddy could not check here whether they are bought standard parts (SolidCraft's command-line program is missing): {bodies}.",
     "slicer": {
@@ -659,7 +661,11 @@
       "done": "Sharing package saved in exports\\{folder}",
       "short": "For Printables and MakerWorld"
     },
-    "showInFolder": "Show in folder"
+    "showInFolder": "Show in folder",
+    "exporting": "Exporting …",
+    "exportingAs": "Exporting {format} …",
+    "exportFailed": "Export failed.",
+    "sharePackage": "sharing package"
   },
   "drawingDetail": {
     "fine": "{places, plural, one {One place is} other {# places are}} too fine for the {nozzle, number} mm nozzle, the narrowest {thinnest, number} mm: a stroke under {stroke, number} mm (two lines) does not print solid, a gap under {gap, number} mm closes up. From {fineFrom, number} mm wide everything fits.",
@@ -836,7 +842,7 @@
     "repairHint": "Closes gaps up to 0.2 mm and patches open spots. Undo like any step.",
     "repairDone": "{name} is repaired and closed.",
     "repairOpen": "{name} was repaired but is still open. The print check shows where.",
-    "repairRefused": "{name} could not be repaired: {detail}",
+    "repairRefused": "{name} could not be repaired. Ask the assistant whether it can close the gaps another way.",
     "convertChange": "Volume: {change} %.",
     "convertReduced": "The mesh had {from} triangles; PartBuddy converts at most {to}, so that the part can still be shown and checked. A copy reduced to {to} was converted as {name} and the original mesh removed.",
     "openMesh": "{name} is not closed, so SolidCraft cannot turn it into faces. It can still be exported; the slicer repairs small holes itself.",
@@ -885,7 +891,10 @@
     "name": "Name",
     "invalid": "Type a length greater than 0",
     "discarded": "“{value}” discarded, {kept} stays",
-    "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height"
+    "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height",
+    "loading": "Loading parameters …",
+    "loadFailed": "The parameters could not be read.",
+    "refused": "SolidCraft cannot build this value. Try another one."
   },
   "timeline": {
     "values": "Change values …",
@@ -925,7 +934,9 @@
       "Plane": "Plane",
       "PressPull": "Press/pull"
     },
-    "atEnd": "Already at the end"
+    "atEnd": "Already at the end",
+    "valuesLoading": "Loading values …",
+    "valuesFailed": "The values could not be read."
   },
   "notes": {
     "title": "Notes ({count})",
@@ -956,9 +967,13 @@
     "dismissShort": "Discard",
     "dismiss": "Discard removed note: {text}",
     "unreadable": "{count, plural, one {# note} other {# notes}} in the file could not be read",
-    "failed": "The note could not be saved: {detail}",
     "titleShort": "Notes",
-    "noneShort": "Select a face, then “Keep as a note”"
+    "noneShort": "Select a face, then “Keep as a note”",
+    "deleteTitle": "Delete note?",
+    "deleteBody": "“{text}” will be deleted. This cannot be undone.",
+    "deleteConfirm": "Delete for good",
+    "dismissTitle": "Discard removed note?",
+    "dismissBody": "“{text}” leaves the list to restore. This cannot be undone."
   },
   "dimensions": {
     "problems": "Later steps would not follow: {list}",
@@ -1194,7 +1209,9 @@
       "graphics": "gpu graphics card adapter webgl renderer software hardware acceleration driver",
       "viewportStats": "fps frame rate performance triangles draw calls overlay",
       "viewportQuality": "automatic quality performance speed resolution anti-aliasing shadow slow profile"
-    }
+    },
+    "loading": "Loading settings …",
+    "loadFailed": "The settings could not be read."
   },
   "print": {
     "nameRequired": "Give it a name.",
@@ -1337,7 +1354,9 @@
         "oversize": "The holes came out {by, number} mm larger than drawn on average, so the hole allowance stays 0. Measure them again; if they really are larger, the slicer's hole compensation is likely widening them."
       },
       "backToMaterials": "Back to materials",
-      "layerOverNozzle": "The layer height of this printer, {layer} mm, is thicker than its nozzle, {nozzle} mm: slicers do not print that, so there are no test pieces for it. Set the layer height to at most the nozzle in the printer profile first."
+      "layerOverNozzle": "The layer height of this printer, {layer} mm, is thicker than its nozzle, {nozzle} mm: slicers do not print that, so there are no test pieces for it. Set the layer height to at most the nozzle in the printer profile first.",
+      "pictureFailed": "The picture of the test pieces is missing. Exporting still works.",
+      "pictureLoading": "Making the picture of the test pieces"
     },
     "hints": {
       "smallHole": {
@@ -1372,7 +1391,12 @@
         "label": "Uneven shell corners",
         "hint": "Says where a shell is rounded outside but not inside, so its wall gets too thin in the corner. A hint only."
       }
-    }
+    },
+    "deleteTitle": "Delete “{name}”?",
+    "deleteBody": "The profile and its values will be deleted. This cannot be undone.",
+    "deleteConfirm": "Delete for good",
+    "loadFailed": "The profiles could not be read.",
+    "materialsFailed": "The material list could not be read."
   },
   "check": {
     "title": "Ready to print?",
@@ -1478,7 +1502,8 @@
     "restart": "Restart PartBuddy",
     "reading": "Checking SolidCraft …",
     "works": "PartBuddy works with this version.",
-    "detailsTitle": "About SolidCraft versions"
+    "detailsTitle": "About SolidCraft versions",
+    "readFailed": "SolidCraft could not be checked. Try again or choose the program yourself."
   },
   "project": {
     "title": "Project",
@@ -1488,8 +1513,7 @@
     "rename": "Rename …",
     "duplicate": "Duplicate",
     "reveal": "Show in Explorer",
-    "trash": "Move to recycle bin …",
-    "failed": "That did not work: {detail}",
+    "trash": "Move to recycle bin",
     "imported": "The file became a new project; the original stays unchanged.",
     "renameTitle": "Rename project",
     "name": "Name",
@@ -1503,9 +1527,6 @@
       "busy": "Not possible right now.",
       "chars": "A name cannot contain any of these characters: \\ / : * ? \" | nor angle brackets."
     },
-    "trashTitle": "Move \"{name}\" to the recycle bin?",
-    "trashBody": "The project folder with design, chat, versions and exports goes to the bin at the bottom of the start page and can be restored there for 30 days. PartBuddy then shows the start page.",
-    "trashConfirm": "Move to recycle bin",
     "import": "Import as new project …",
     "insert": "Insert file …",
     "inserted": "Inserted {name} ({count, plural, one {# body} other {# bodies}}).",
@@ -1514,12 +1535,12 @@
     "dropKinds": "STEP, IGES, STL, 3MF, OBJ, a SolidCraft design or a PartBuddy project",
     "dropUnknown": "PartBuddy imports STEP, IGES, STL, 3MF, OBJ, SolidCraft designs and PartBuddy projects (.partbuddy).",
     "dropNoPath": "This file has no place on the disk yet. Save it first, then drop it from Explorer.",
-    "trashBodyKeep": "The project folder with design, conversation, versions and exports goes to the recycle bin at the bottom of the start page and can be restored there for 30 days.",
     "exportPackage": "Export as a file …",
     "exportedPackage": "The project is saved as a .partbuddy file, with conversation, versions and sketches.",
-    "trashed": "“{name}” is in the bin on the start page and can be restored there.",
+    "trashed": "“{name}” is in the recycle bin.",
     "importedMesh": "The file became a new project (the original stays unchanged). A mesh from STL, 3MF or OBJ has no sizes to change: tell the assistant what should be different, or turn it into faces in the structure with “Convert to faces”.",
-    "importedSize": "Size: {size} mm."
+    "importedSize": "Size: {size} mm.",
+    "untrashed": "“{name}” is back."
   },
   "home": {
     "title": "Projects",
@@ -1617,7 +1638,7 @@
     "namePlaceholder": "For example: before the lid",
     "save": "Save version",
     "hint": "PartBuddy also saves a version at every export and before each request to the assistant when the design changed.",
-    "empty": "No version saved yet. Type a name above; PartBuddy also keeps one at every export and before every request to the assistant.",
+    "empty": "Type a name above. PartBuddy also keeps one at every export and before every request to the assistant.",
     "list": "{count, plural, one {# version} other {# versions}}",
     "compare": "Compare with now",
     "comparing": "Comparing …",
@@ -1641,7 +1662,10 @@
     "rename": "Rename",
     "asProject": "Open as new project",
     "openedAsProject": "The version is now a project of its own; the original stays as it was.",
-    "milestonesOnly": "Milestones only"
+    "milestonesOnly": "Milestones only",
+    "loading": "Loading versions …",
+    "loadFailed": "The versions could not be read.",
+    "emptyTitle": "No version yet"
   },
   "parts": {
     "progress": "{printed} of {total} printed",
@@ -1673,7 +1697,9 @@
       "dowel_pin": "Dowel pin",
       "bearing": "Ball bearing"
     },
-    "fits": "fits Ø {diameter} mm"
+    "fits": "fits Ø {diameter} mm",
+    "loading": "Loading standard parts …",
+    "loadFailed": "The standard part library could not be read."
   },
   "printFace": {
     "action": "Print on this face",
@@ -1859,7 +1885,9 @@
       "nutHeight": "An {size} nut is {least, number} mm high and would stand out of a pocket {value, number} mm deep: the standard is {standard, number} mm.",
       "strain": "The arm bends {strain, number} % at its root as the catch snaps in, more than the {most, number} % PartBuddy allows printed {material}: make it at least {least, number} mm long, or thinner, or the catch shallower."
     },
-    "strokeUnchecked": "The strokes of this font were not checked: PartBuddy knows them for Arial and its built-in font alone."
+    "strokeUnchecked": "The strokes of this font were not checked: PartBuddy knows them for Arial and its built-in font alone.",
+    "fontsLoading": "Loading fonts …",
+    "fontNone": "No font matches."
   },
   "assembly": {
     "title": "Assembly",
@@ -2266,6 +2294,29 @@
     },
     "tool": {
       "trash": "Bin"
+    }
+  },
+  "errors": {
+    "failed": "That did not work.",
+    "details": "Details",
+    "retry": "Try again",
+    "action": {
+      "settings": "SolidCraft settings",
+      "log": "Show log file",
+      "otherPlace": "Choose another place"
+    },
+    "kind": {
+      "missing": "SolidCraft is not installed. The settings say where to get it.",
+      "offline": "SolidCraft is not connected right now. Try again once it runs.",
+      "busy": "The assistant is at work. Wait until it is done, then try again.",
+      "locked": "The file is locked or read-only. Close it in other programs or choose another place.",
+      "diskFull": "The drive is full. Free some space and try again.",
+      "notFound": "The file or folder is gone. Check whether it was moved or deleted.",
+      "tooLarge": "The file is larger than 512 MB. Choose a smaller one.",
+      "unknownFile": "PartBuddy cannot read this file. STEP, STL, 3MF, OBJ and PartBuddy packages work.",
+      "network": "No connection to the internet. Check it and try again.",
+      "refused": "SolidCraft refused the step. Try another value or ask the assistant.",
+      "unknown": "Try again. If it keeps failing, the log file helps."
     }
   }
 }

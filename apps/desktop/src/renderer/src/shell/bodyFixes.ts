@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
+import { failureNotice } from '../ui/failure';
 
 /**
  * "Repair" an imported part the print check finds open (audit S-25, `body.repair`): SolidCraft sews its gaps and patches
@@ -13,11 +14,11 @@ export function useRepairBody(): (body: string) => Promise<void> {
     platform()
       .design.repairBody(body)
       .then((result) => {
-        if (!result.ok) setNotice({ tone: 'danger', text: t('structure.repairRefused', { name: body, detail: result.detail.slice(0, 200) }) });
+        if (!result.ok) setNotice({ tone: 'danger', text: t('structure.repairRefused', { name: body }), detail: result.detail });
         else setNotice(result.closed ? { tone: 'success', text: t('structure.repairDone', { name: body }) } : { tone: 'info', text: t('structure.repairOpen', { name: body }) });
       })
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
 }
 
@@ -25,6 +26,7 @@ export function useRepairBody(): (body: string) => Promise<void> {
 export function useConvertMesh(): (body: string) => Promise<void> {
   const { t, i18n } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
+  const repair = useRepairBody();
   return (body) =>
     platform()
       .design.convertMesh(body)
@@ -34,10 +36,12 @@ export function useConvertMesh(): (body: string) => Promise<void> {
           const count = new Intl.NumberFormat(i18n.language);
           const reduced = result.reduced ? ` ${t('structure.convertReduced', { from: count.format(result.reduced.from), to: count.format(result.reduced.to), name: result.reduced.body })}` : '';
           setNotice({ tone: 'success', text: t('structure.convertDone', { name: result.reduced?.body ?? body }) + reduced + (result.change === undefined ? '' : ` ${t('structure.convertChange', { change: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(result.change) })}`) });
-        } else if (result.reason === 'openMesh') setNotice({ tone: 'danger', text: t('structure.openMesh', { name: body }) });
-        else setNotice({ tone: 'danger', text: t('actions.failed', { detail: result.detail.slice(0, 200) }) });
+        } else if (result.reason === 'openMesh')
+          // The way on in the notice itself (audit SH-419): repair closes it, then it converts.
+          setNotice({ tone: 'warning', text: t('structure.openMesh', { name: body }), action: { label: t('structure.repair', { name: body }), testId: 'notice-repair', run: () => void repair(body) } });
+        else setNotice(failureNotice(new Error(result.detail), t));
       })
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
 }

@@ -1231,11 +1231,11 @@ test('a part becomes a project folder that is renamed, duplicated, opened, start
     expect(existsSync(join(projects, 'Bracket', 'Bracket.sc'))).toBe(true);
     expect(existsSync(join(outside, 'Bracket.sc'))).toBe(true);
 
-    // Trash: after a confirmation the folder goes whole into PartBuddy's recycle bin (P2).
+    // Trash: the folder goes whole into PartBuddy's recycle bin (P2), the notice offers Undo (UI 2027, A5).
     await menu.click();
     await page.getByTestId('project-trash').click();
-    await expect(page.getByTestId('project-trash-dialog')).toContainText('Move "Bracket" to the recycle bin?');
-    await page.getByTestId('project-trash-confirm').click();
+    await expect(page.getByTestId('notice')).toHaveText('“Bracket” is in the recycle bin.', { timeout: 30_000 });
+    await expect(page.getByTestId('notice-undo')).toBeVisible();
     // The start page names no project (usability U-11).
     await expect(name).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => existsSync(join(projects, 'Bracket')), { timeout: 15_000 }).toBe(false);

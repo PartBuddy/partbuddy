@@ -20,6 +20,9 @@ import { FIT_KINDS, fitsInOrder, layerFitsNozzle, MAX_MATERIALS, MAX_PRINTERS, p
 import { platform } from '../platform';
 import { useStudio, type ProfilesTab } from '../state/store';
 import { Button } from '../ui/Button';
+import { AlertDialog } from '../ui/Dialog';
+import { ErrorState, Skeleton } from '../ui/Feedback';
+import { rawMessage } from '../ui/failure';
 import { FieldMessage, fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
 import { CheckMark, choiceInlineClass } from '../ui/Choice';
 import { MATERIAL_CATALOG } from '../../../shared/materialCatalog';
@@ -132,8 +135,21 @@ function ProfileColumns<T extends { id: string; name: string }>({
   full?: string | null;
 }) {
   const { t } = useTranslation();
+  // A deleted profile is gone with its values: ask first (UI 2027 A5, audit "Löschen ohne Rückfrage").
+  const [confirming, setConfirming] = useState(false);
+  const name = items.find((item) => item.id === selected)?.name ?? '';
   return (
     <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4">
+      <AlertDialog
+        isOpen={confirming}
+        onClose={() => setConfirming(false)}
+        title={t('print.deleteTitle', { name })}
+        body={<p>{t('print.deleteBody')}</p>}
+        confirmLabel={t('print.deleteConfirm')}
+        onConfirm={onDelete}
+        testId={`${testId}-delete-dialog`}
+        confirmTestId={`${testId}-delete-confirm`}
+      />
       <div className="flex min-w-0 flex-col gap-2">
         <ListBox
           aria-label={label}
@@ -166,7 +182,7 @@ function ProfileColumns<T extends { id: string; name: string }>({
             <IconCopy className="size-icon-sm" aria-hidden />
             {t('print.copy')}
           </Button>
-          <Button onPress={onDelete} isDisabled={items.length <= 1} disabledReason={t('reasons.lastProfile')} data-testid={`${testId}-delete`}>
+          <Button onPress={() => setConfirming(true)} isDisabled={items.length <= 1} disabledReason={t('reasons.lastProfile')} data-testid={`${testId}-delete`}>
             <IconTrash className="size-icon-sm" aria-hidden />
             {t('print.delete')}
           </Button>
@@ -309,6 +325,9 @@ export function PrintProfilesEditor() {
   // Measuring tolerances replaces the profiles; coming back puts the focus on its button again (APG dialog).
   const [measuring, setMeasuring] = useState(false);
   const [returned, setReturned] = useState(false);
+  // Why the profiles could not be read (the raw message, for "Details"); "Try again" reads them once more.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loads, setLoads] = useState(0);
   useEffect(() => {
     let live = true;
     void platform()
@@ -317,13 +336,17 @@ export function PrintProfilesEditor() {
         if (!live) return;
         setLoaded(settings);
         setMaterialId(part?.material.id ?? settings.material);
+      })
+      .catch((reason: unknown) => {
+        console.warn('PartBuddy: reading the print profiles failed', reason);
+        if (live) setLoadError(rawMessage(reason));
       });
     return () => {
       live = false;
     };
-    // Loaded once when the dialog opens; the draft is the user's from then on.
+    // Loaded once when the dialog opens (and again on "Try again"); the draft is the user's from then on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loads]);
   const write = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -358,7 +381,20 @@ export function PrintProfilesEditor() {
     },
     [],
   );
-  if (!draft) return <p className="text-sm text-text-muted">{t('print.loading')}</p>;
+  if (!draft)
+    return loadError === null ? (
+      <Skeleton label={t('print.loading')} rows={4} testId="print-loading" />
+    ) : (
+      <ErrorState
+        text={t('print.loadFailed')}
+        detail={loadError}
+        onRetry={() => {
+          setLoadError(null);
+          setLoads((count) => count + 1);
+        }}
+        testId="print-load-failed"
+      />
+    );
 
   const printer = draft.printers.find((item) => item.id === draft.printer) ?? draft.printers[0];
   const material = draft.materials.find((item) => item.id === materialId) ?? draft.materials[0];

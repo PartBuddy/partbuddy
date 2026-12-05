@@ -17,6 +17,7 @@ import { useStudio, type ModelState } from '../state/store';
 import { IconButton, iconButtonClass } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
 import { CadIcon } from '../ui/CadIcon';
+import { failureNotice } from '../ui/failure';
 
 /** Row tools in the tree: as tall as the row, reached by the tree's own keys, not by Tab. */
 const tool = iconButtonClass('sm');
@@ -131,7 +132,7 @@ export function StructurePanel() {
   const pickedInView = new Set(picks.map((pick) => model.bodies[pick.body]?.name));
 
   const fail = (error: unknown) => {
-    setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+    setNotice(failureNotice(error, t));
   };
   const toggle = (command: { bodies: string[]; sketches: number[]; visible: boolean }) => {
     void platform().design.visibility(command).catch(fail);

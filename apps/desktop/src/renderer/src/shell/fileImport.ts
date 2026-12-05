@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { useProjectSwitch } from './projectSwitch';
+import { failureNotice } from '../ui/failure';
 
 /** The kinds of file PartBuddy imports (B4); the main process checks them again. */
 const PROJECT_FILES = /\.(partbuddy|sc|step|stp|iges|igs|stl|3mf|obj)$/i;
@@ -40,7 +41,7 @@ export function useFileImport(): { asProject: (path?: string) => void; intoDesig
           if (result.inserted) setNotice({ tone: 'success', text: t('project.inserted', { name: result.name ?? '', count: result.bodies.length }) });
         })
         .catch((error: unknown) => {
-          setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+          setNotice(failureNotice(error, t));
         });
     },
     [t],

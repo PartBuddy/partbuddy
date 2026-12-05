@@ -1,5 +1,9 @@
-import type { ReactNode } from 'react';
-import { ProgressBar } from 'react-aria-components';
+import { IconAlertCircle, IconRefresh } from '@tabler/icons-react';
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button as AriaButton, ProgressBar } from 'react-aria-components';
+
+import { Button, pressable } from './Button';
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -10,6 +14,59 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
       <p className="text-md font-semibold text-text">{title}</p>
       <p className="max-w-text-max text-sm text-text-muted">{body}</p>
       {action}
+    </div>
+  );
+}
+
+/**
+ * Placeholder lines while content loads (UI 2027 concept, section 10): the shape of what comes, so nothing jumps
+ * when it arrives; announced once as busy with its label.
+ */
+export function Skeleton({ label, rows = 3, testId }: { label: string; rows?: number; testId?: string }) {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-3 py-1" data-testid={testId}>
+      <p className="text-xs text-text-muted">{label}</p>
+      {Array.from({ length: rows }, (_, i) => (
+        // Placeholders in the border colour: visible on every surface, light and dark (3:1 is for controls, not these).
+        <div key={i} aria-hidden className="flex items-center gap-3 motion-safe:animate-skeleton">
+          <span className="h-control-sm w-control-sm shrink-0 rounded-md bg-border" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className={`h-2 rounded-full bg-border ${i % 2 === 0 ? 'w-2/3' : 'w-1/2'}`} />
+            <span className="h-2 w-1/3 rounded-full bg-border" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Something could not load (UI 2027 concept, section 11): what happened, the way on ("Erneut versuchen"), and the
+ * raw message folded under "Details".
+ */
+export function ErrorState({ text, detail, onRetry, compact = false, testId }: { text: string; detail?: string; onRetry?: () => void; compact?: boolean; testId?: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <div role="alert" className={`flex flex-col items-start gap-2 ${compact ? '' : 'py-3'}`} data-testid={testId}>
+      <p className="flex items-start gap-2 text-sm text-text">
+        <IconAlertCircle className="mt-px size-icon-sm shrink-0 text-danger" aria-hidden />
+        {text}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {onRetry ? (
+          <Button size="sm" onPress={onRetry} data-testid={testId ? `${testId}-retry` : 'error-retry'}>
+            <IconRefresh className="size-icon-sm" aria-hidden />
+            {t('errors.retry')}
+          </Button>
+        ) : null}
+        {detail ? (
+          <AriaButton className={`rounded-sm text-sm text-accent-text underline-offset-2 hover:underline ${pressable}`} aria-expanded={open} onPress={() => setOpen(!open)}>
+            {t('errors.details')}
+          </AriaButton>
+        ) : null}
+      </div>
+      {open && detail ? <p className="max-h-toast-detail select-text overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-surface-sunken px-2 py-1 text-xs text-text-muted">{detail}</p> : null}
     </div>
   );
 }

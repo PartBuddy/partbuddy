@@ -17,7 +17,7 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, Heading, MenuTrigger, Modal, ModalOverlay, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { MenuTrigger, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { KeptSketch } from '../../../shared/sketch';
 import { useCommand } from '../commands/useCommand';
@@ -27,7 +27,7 @@ import { parseLength } from '../viewer/lengthInput';
 import { fieldBox } from '../ui/Field';
 import { segmentClass, segmentGroupClass } from '../ui/Choice';
 import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
-import { modalClass, overlayClass } from '../ui/Dialog';
+import { AlertDialog, Dialog } from '../ui/Dialog';
 import {
   arcCircle,
   BACKGROUND_SIZE,
@@ -637,19 +637,44 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
   };
 
   return (
-    <ModalOverlay
-      isOpen
-      onOpenChange={(next) => {
-        if (!next) close();
-      }}
-      isDismissable
-      // Centred and within the window: the paper shrinks with the window's height (audit N-03).
-      className={`${overlayClass} items-center! overflow-y-auto py-4!`}
+    <>
+    <Dialog
+      onClose={close}
+      size="xl"
+      centered
+      className=""
+      title={t('assistant.sketch.title')}
+      testId="sketch-pad"
+      data={{ 'data-command-scope': 'sketch' }}
+      bodyClassName="px-5 py-4"
+      footer={
+        <>
+            <Button onPress={close}>{t('assistant.sketch.cancel')}</Button>
+            <Button
+              variant="primary"
+              isDisabled={drawnSheets(sketch).length === 0 || scaleInvalid}
+              disabledReason={scaleInvalid ? t('reasons.scaleInvalid') : t('reasons.sketchEmpty')}
+              isPending={saving}
+              onPress={() => {
+                setSaving(true);
+                const finished: SketchState = { ...sketch, scale: scaleValue > 0 ? scaleValue : null };
+                void pictureOf(finished, names)
+                  .then((picture) => {
+                    onAttach(finished, picture);
+                  })
+                  .finally(() => {
+                    setSaving(false);
+                  });
+              }}
+              data-testid="sketch-attach"
+            >
+              {t('assistant.sketch.attach')}
+            </Button>
+        </>
+      }
     >
-      <Modal className={modalClass('xl')}>
-        <Dialog className="outline-none" data-testid="sketch-pad" data-command-scope="sketch">
           <div
-            className="flex flex-col gap-3 p-5"
+            className="flex flex-col gap-3"
             onKeyDown={onKey}
             onPaste={(event) => {
               const file = imageIn(event.clipboardData.files);
@@ -669,9 +694,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             }}
             data-testid="sketch-drop"
           >
-          <Heading slot="title" className="text-lg font-semibold text-text">
-            {t('assistant.sketch.title')}
-          </Heading>
+
           <p className="text-sm text-text-muted [@media(max-height:720px)]:hidden">{t('assistant.sketch.body')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <ToggleButtonGroup
@@ -889,57 +912,19 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               />
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button onPress={close}>{t('assistant.sketch.cancel')}</Button>
-            <Button
-              variant="primary"
-              isDisabled={drawnSheets(sketch).length === 0 || scaleInvalid}
-              disabledReason={scaleInvalid ? t('reasons.scaleInvalid') : t('reasons.sketchEmpty')}
-              isPending={saving}
-              onPress={() => {
-                setSaving(true);
-                const finished: SketchState = { ...sketch, scale: scaleValue > 0 ? scaleValue : null };
-                void pictureOf(finished, names)
-                  .then((picture) => {
-                    onAttach(finished, picture);
-                  })
-                  .finally(() => {
-                    setSaving(false);
-                  });
-              }}
-              data-testid="sketch-attach"
-            >
-              {t('assistant.sketch.attach')}
-            </Button>
           </div>
-          </div>
-        </Dialog>
-      </Modal>
-      <ModalOverlay
-        isOpen={confirmClose}
-        onOpenChange={(next) => {
-          if (!next) setConfirmClose(false);
-        }}
-        isDismissable
-        className={overlayClass}
-      >
-        <Modal className={modalClass('sm')}>
-          <Dialog role="alertdialog" className="flex flex-col gap-4 p-5 outline-none" data-testid="sketch-discard">
-            <Heading slot="title" className="text-lg font-semibold text-text">
-              {t('assistant.sketch.discardTitle')}
-            </Heading>
-            <p className="text-sm text-text-muted">{t('assistant.sketch.discardBody')}</p>
-            <div className="flex justify-end gap-2">
-              <Button onPress={() => setConfirmClose(false)} autoFocus>
-                {t('assistant.sketch.keepDrawing')}
-              </Button>
-              <Button variant="danger" onPress={onClose} data-testid="sketch-discard-confirm">
-                {t('assistant.sketch.discard')}
-              </Button>
-            </div>
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
-    </ModalOverlay>
+    </Dialog>
+    <AlertDialog
+      isOpen={confirmClose}
+      onClose={() => setConfirmClose(false)}
+      title={t('assistant.sketch.discardTitle')}
+      body={<p>{t('assistant.sketch.discardBody')}</p>}
+      cancelLabel={t('assistant.sketch.keepDrawing')}
+      confirmLabel={t('assistant.sketch.discard')}
+      onConfirm={onClose}
+      testId="sketch-discard"
+      confirmTestId="sketch-discard-confirm"
+    />
+    </>
   );
 }

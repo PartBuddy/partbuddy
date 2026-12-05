@@ -115,8 +115,8 @@ for (const size of WIDTHS) {
       await page.keyboard.press('Escape');
       await step('11-trash', async () => {
         await page.getByTestId('project-menu').click();
-        await page.getByTestId('project-trash').click();
-        await expect(page.getByTestId('project-trash-dialog')).toBeVisible();
+        // The bin needs no question since UI 2027 A5 (Undo in the notice): the picture shows the menu entry.
+        await page.getByTestId('project-trash').hover();
       });
       await page.keyboard.press('Escape');
       await step('12-versions-empty', async () => {

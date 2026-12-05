@@ -15,6 +15,9 @@ const STEPS = ['material', 'pieces', 'results', 'preview'] as const;
 type Step = (typeof STEPS)[number];
 const NONE = 'none';
 
+/** Stands in for the picture when it could not be made. */
+const PICTURE_FAILED = 'failed';
+
 /**
  * »Measure tolerances« (decided 2026-11-08): test pieces from SolidCraft for the printer in use, a
  * short print guide, the readings and a before/after preview. Applying writes the material into
@@ -70,6 +73,8 @@ export function ToleranceAssistant({
         })
         .catch((reason: unknown) => {
           console.warn('PartBuddy: the test pieces could not be pictured', reason);
+          // The step works without it; it says the picture is missing instead of leaving a gap (audit DR-139).
+          if (live) setPicture(PICTURE_FAILED);
         });
     void platform()
       .design.slicers()
@@ -95,7 +100,8 @@ export function ToleranceAssistant({
       .then((done) => {
         setStatus(done ? (done.slicer ? t('print.tolerance.opened', { name: done.slicer }) : t('print.tolerance.saved', { file: done.file ?? '' })) : null);
       })
-      .catch(() => {
+      .catch((reason: unknown) => {
+        console.warn('PartBuddy: exporting the test pieces failed', reason);
         setStatus(t('print.tolerance.exportFailed'));
       })
       .finally(() => {
@@ -159,7 +165,15 @@ export function ToleranceAssistant({
               </div>
             ) : step === 'pieces' ? (
               <div className="flex flex-col gap-3">
-                {picture ? <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-tile w-full rounded-md border border-border bg-surface object-cover" data-testid="tolerance-picture" /> : null}
+                {picture === PICTURE_FAILED ? (
+                  <p className="flex h-tile w-full items-center justify-center rounded-md border border-dashed border-border bg-surface-sunken px-4 text-center text-sm text-text-muted" data-testid="tolerance-picture-failed">
+                    {t('print.tolerance.pictureFailed')}
+                  </p>
+                ) : picture ? (
+                  <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-tile w-full rounded-md border border-border bg-surface object-cover" data-testid="tolerance-picture" />
+                ) : layerFits ? (
+                  <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="h-tile w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
+                ) : null}
                 <p className="text-sm text-text">{t('print.tolerance.pieces')}</p>
                 <ul className="list-disc pl-5 text-sm text-text">
                   {(['print', 'noCompensation', 'cool'] as const).map((key) => (

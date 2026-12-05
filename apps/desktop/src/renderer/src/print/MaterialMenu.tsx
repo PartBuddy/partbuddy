@@ -1,4 +1,4 @@
-import { IconAdjustmentsHorizontal, IconPrinter } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconAlertCircle, IconLoader2, IconPrinter } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, MenuTrigger, Tooltip, TooltipTrigger } from 'react-aria-components';
@@ -8,6 +8,7 @@ import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 import { tooltipClass } from '../ui/Tooltip';
+import { rawMessage } from '../ui/failure';
 
 /**
  * The part's material in the status bar (M7): what the part is printed with, always in sight, and
@@ -18,7 +19,10 @@ export function MaterialMenu() {
   const print = useStudio((s) => s.print);
   const setSettingsSection = useStudio((s) => s.setSettingsSection);
   const setNotice = useStudio((s) => s.setNotice);
-  const [materials, setMaterials] = useState<MaterialProfile[]>([]);
+  // null while the list loads; the failure is said in the menu instead of an empty one (audit DR-003).
+  const [materials, setMaterials] = useState<MaterialProfile[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loads, setLoads] = useState(0);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -26,13 +30,18 @@ export function MaterialMenu() {
     void platform()
       .print.settings()
       .then((settings) => {
-        if (live) setMaterials(settings.materials);
+        if (!live) return;
+        setMaterials(settings.materials);
+        setFailed(false);
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the materials failed', error);
+        if (live) setFailed(true);
+      });
     return () => {
       live = false;
     };
-  }, [open, print]);
+  }, [open, print, loads]);
   if (!print) return null;
 
   return (
@@ -65,18 +74,36 @@ export function MaterialMenu() {
               if (typeof key !== 'string' || key === print.material.id) return;
               void platform()
                 .print.setMaterial(key)
-                .catch(() => {
-                  setNotice({
-                    tone: 'danger',
-                    text: t('print.materialFailed'),
-                  });
+                .catch((error: unknown) => {
+                  setNotice({ tone: 'danger', text: t('print.materialFailed'), detail: rawMessage(error) });
                 });
             }}
           >
-            {materials.map((material) => (
+            {(failed ? [] : (materials ?? [])).map((material) => (
               <MenuItem key={material.id} id={material.id} label={material.name} detail={t('print.overhangShort', { degrees: material.overhang })} testId="material-option" />
             ))}
           </MenuSection>
+          {materials === null || failed ? (
+            <MenuSection>
+              {failed ? (
+                <MenuItem
+                  id="retry"
+                  icon={<IconAlertCircle className="size-icon-sm text-danger" aria-hidden />}
+                  label={t('print.materialsFailed')}
+                  description={t('errors.retry')}
+                  onAction={() => {
+                    setFailed(false);
+                    setLoads((count) => count + 1);
+                    // The menu closes after an action; open it again on the new list.
+                    setTimeout(() => setOpen(true));
+                  }}
+                  testId="material-retry"
+                />
+              ) : (
+                <MenuItem id="loading" icon={<IconLoader2 className="size-icon-sm animate-spin" aria-hidden />} label={t('print.loading')} isDisabled testId="material-loading" />
+              )}
+            </MenuSection>
+          ) : null}
           <MenuSection>
             <MenuItem
               id="edit"

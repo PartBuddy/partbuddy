@@ -200,6 +200,32 @@ async function emit(app: ElectronApplication, channel: string, payload: unknown)
   await app.evaluate(({ BrowserWindow }, message) => BrowserWindow.getAllWindows()[0]?.webContents.send(message.channel, message.payload), { channel, payload });
 }
 
+/**
+ * For `windowMs` every call on `channel` waits `delayMs` and then fails with `message`; afterwards the real handler
+ * answers again (Electron keeps it in `ipcMain._invokeHandlers`). Pictures loading and failure states (UI 2027, A7).
+ */
+async function failFor(app: ElectronApplication, channel: string, windowMs: number, delayMs: number, message: string): Promise<void> {
+  await app.evaluate(
+    ({ ipcMain }, { channel: name, windowMs: span, delayMs: delay, message: text }) => {
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers;
+      const original = handlers.get(name);
+      if (!original) return;
+      const until = Date.now() + span;
+      ipcMain.removeHandler(name);
+      ipcMain.handle(name, async (...args: unknown[]) => {
+        if (Date.now() > until) return original(...args);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        throw new Error(text);
+      });
+      setTimeout(() => {
+        ipcMain.removeHandler(name);
+        ipcMain.handle(name, original as Parameters<typeof ipcMain.handle>[1]);
+      }, span + delay + 1000);
+    },
+    { channel, windowMs, delayMs, message },
+  );
+}
+
 /** Drags files over the chat's input and, with `drop`, lets go of them there (as in the contract test). */
 async function dragOnComposer(page: Page, file: { name: string; type: string; data: number[] }, kinds: string[]): Promise<void> {
   await page.getByTestId('composer').getByRole('textbox').first().evaluate(
@@ -290,12 +316,16 @@ for (const run of RUNS) {
         await expect(home.getByTestId('home-no-match')).toBeVisible();
       });
       await home.getByTestId('home-search').fill('');
-      await step('home-trash', async () => {
-        // The trash shows once a project is in it: the second template project goes there.
+      // No question before the bin, Undo in the notice instead (UI 2027, A5): the second template project goes there.
+      await step('notice-undo', async () => {
         await home.getByTestId('home-tile').last().hover();
         await home.getByTestId('home-tile-menu').last().click();
         await page.getByTestId('home-tile-trash').click();
-        await page.getByRole('alertdialog').getByRole('button').last().click();
+        await expect(page.getByTestId('notice-undo')).toBeVisible();
+        await page.mouse.move(4, 4);
+      });
+      await step('home-trash', async () => {
+        await page.getByTestId('notice-close').click().catch(() => undefined);
         await home.getByTestId('home-trash-toggle').click();
         await page.waitForTimeout(300);
       });
@@ -328,11 +358,22 @@ for (const run of RUNS) {
         await page.getByTestId('project-name-input').fill('a/b');
         await page.waitForTimeout(300);
       });
-      await step('project-trash-dialog', async () => {
-        await page.getByTestId('project-menu').click();
-        await page.getByTestId('project-trash').click();
-        await expect(page.getByTestId('project-trash-dialog')).toBeVisible();
+      // A failure says what happened and what to do; the raw message waits under "Details" (UI 2027, A5).
+      await step('notice-error', async () => {
+        await app.evaluate(({ ipcMain }) => {
+          ipcMain.removeHandler('design:export');
+          ipcMain.handle('design:export', () => {
+            throw new Error("EBUSY: resource busy or locked, open 'Gehäuse.3mf'");
+          });
+        });
+        await page.getByTestId('export').click();
+        await page.getByTestId('export-3mf').click();
+        const go = page.getByTestId('export-confirm-go');
+        if (await go.isVisible({ timeout: 1500 }).catch(() => false)) await go.click();
+        await page.getByTestId('notice-details').click();
+        await expect(page.getByTestId('notice-detail')).toBeVisible();
       });
+      await page.getByTestId('notice-close').click().catch(() => undefined);
       await step('versions-empty', async () => {
         await page.getByTestId('versions-button').click();
         await expect(page.getByTestId('versions-dialog')).toBeVisible();
@@ -348,12 +389,37 @@ for (const run of RUNS) {
         await page.getByTestId('version-restore').first().click();
         await page.waitForTimeout(300);
       });
+      // Loading and failure states (A7): the settings while they load, the versions when they cannot be read.
+      await step('settings-loading', async () => {
+        await failFor(app, 'settings:general', 2000, 8000, 'EBUSY: resource busy or locked');
+        await page.getByTestId('settings').click();
+        await expect(page.getByTestId('settings-loading')).toBeVisible();
+      });
+      await page.waitForTimeout(9500);
+      await step('versions-load-failed', async () => {
+        await failFor(app, 'project:versions', 2000, 0, 'EBUSY: resource busy or locked');
+        await page.getByTestId('versions-button').click();
+        await expect(page.getByTestId('versions-load-failed')).toBeVisible();
+      });
       await step('export-menu', async () => {
         await page.getByTestId('export').click();
         await expect(page.getByTestId('export-share')).toBeVisible();
         // The slicers are read when the menu opens: both pictures show them once they are there.
         await page.getByTestId('export-slicer').first().waitFor({ timeout: 5000 }).catch(() => undefined);
       });
+      // An export that takes a while shows its progress until the result replaces it (UI 2027, A5).
+      await step('notice-progress', async () => {
+        await app.evaluate(({ ipcMain }) => {
+          ipcMain.removeHandler('design:export');
+          ipcMain.handle('design:export', () => new Promise((resolve) => setTimeout(() => resolve(null), 6000)));
+        });
+        await page.getByTestId('export').click();
+        await page.getByTestId('export-3mf').click();
+        const confirm = page.getByTestId('export-confirm-go');
+        if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click();
+        await expect(page.locator('[data-testid="notice-card"][data-tone="progress"]')).toBeVisible();
+      });
+      await expect(page.locator('[data-testid="notice-card"][data-tone="progress"]')).toHaveCount(0, { timeout: 15_000 }).catch(() => undefined);
       await step('save-state', () => hover(page.getByTestId('save-state')));
       await step('connection-tooltip', () => hover(page.getByTestId('connection-status')));
       await step('notice-toast', async () => {
@@ -412,6 +478,36 @@ for (const run of RUNS) {
           await page.waitForTimeout(300);
         });
       }
+      // Deleting a profile asks first, the safe Cancel focused (UI 2027, A5).
+      await step('profile-delete-dialog', async () => {
+        if ((await page.getByTestId('print-tab-material').count()) === 0) {
+          await page.getByTestId('material-chip').click();
+          await page.getByTestId('print-profiles-open').click();
+        }
+        await page.getByTestId('print-tab-material').click({ timeout: 3000 });
+        await page.getByTestId('materials-delete').click();
+        await expect(page.getByTestId('materials-delete-dialog')).toBeVisible();
+      });
+      await step('print-load-failed', async () => {
+        await failFor(app, 'print:settings', 3000, 0, 'ENOENT: no such file or directory');
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-print').click();
+        await expect(page.getByTestId('print-load-failed')).toBeVisible();
+      });
+      await page.waitForTimeout(3500);
+      await step('material-load-failed', async () => {
+        await failFor(app, 'print:settings', 3000, 0, 'ENOENT: no such file or directory');
+        await page.getByTestId('material-chip').click();
+        await expect(page.getByTestId('material-retry')).toBeVisible();
+      });
+      await page.waitForTimeout(3500);
+      await step('engine-read-failed', async () => {
+        await failFor(app, 'solidcraft:engine', 3000, 0, 'spawn solidcraft-cli ENOENT');
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-solidcraft').click();
+        await expect(page.getByTestId('engine-read-failed')).toBeVisible();
+      });
+      await page.waitForTimeout(3500);
       await step('print-catalog', async () => {
         await page.getByTestId('material-chip').click();
         await page.getByTestId('print-profiles-open').click();
@@ -684,6 +780,11 @@ for (const run of RUNS) {
       await step('note-card', async () => {
         await page.getByTestId('note-pin').first().click();
         await expect(page.getByTestId('note-card')).toBeVisible();
+      });
+      await step('note-delete-dialog', async () => {
+        if ((await page.getByTestId('note-card').count()) === 0) await page.getByTestId('note-pin').first().click();
+        await page.getByTestId('note-delete').click();
+        await expect(page.getByTestId('note-delete-dialog')).toBeVisible();
       });
       await step('edge-selected', () => pick(page, 'edge'));
       await step('dimension-preview', async () => {

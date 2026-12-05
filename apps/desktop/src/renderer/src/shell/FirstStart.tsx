@@ -1,7 +1,6 @@
 import { IconDownload } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 
 import type { GeneralSettingsInfo } from '../../../shared/contract';
 import { AssistantChoice } from '../assistant/AgentChip';
@@ -11,7 +10,7 @@ import { platform } from '../platform';
 import { Button, linkClass } from '../ui/Button';
 import { EnginePanel } from './EnginePanel';
 import { ProjectsFolderField } from './SettingsDialog';
-import { modalClass, overlayClass } from '../ui/Dialog';
+import { Dialog } from '../ui/Dialog';
 
 const STEPS = ['solidcraft', 'assistant', 'print', 'projects'] as const;
 type Step = (typeof STEPS)[number];
@@ -59,38 +58,51 @@ export function FirstStart() {
   };
 
   return (
-    <ModalOverlay
+    <Dialog
       isOpen={open}
-      onOpenChange={(stillOpen) => {
-        if (!stillOpen) finish();
-      }}
-      className={overlayClass.replace('z-10', 'z-20')}
+      onClose={finish}
+      isDismissable={false}
+      raised
+      size="lg"
+      title={t('firstStart.title')}
+      className="max-h-[min(var(--cs-size-dialog-max-height),calc(100dvh_-_4rem))]"
+      testId="first-start"
+      data={{ 'data-step': step }}
+      footer={
+        <>
+          <Button onPress={finish} data-testid="first-start-skip">
+            {t('firstStart.skip')}
+          </Button>
+          <span className="flex-1" />
+          {index > 0 ? (
+            <Button onPress={() => setIndex(index - 1)} data-testid="first-start-back">
+              {t('firstStart.back')}
+            </Button>
+          ) : null}
+          <Button variant="primary" onPress={next} data-testid="first-start-next">
+            {last ? t('firstStart.done') : t('firstStart.next')}
+          </Button>
+        </>
+      }
     >
-      <Modal className={modalClass('lg')}>
-        <Dialog className="flex max-h-[min(var(--cs-size-dialog-max-height),calc(100dvh_-_4rem))] flex-col gap-4 p-5 outline-none" data-testid="first-start" data-step={step}>
-          <div className="flex flex-col gap-1">
-            <Heading slot="title" className="text-lg font-semibold text-text">
-              {t('firstStart.title')}
-            </Heading>
-            <ol aria-label={t('firstStart.progress', { step: index + 1, count: STEPS.length, name: t(`firstStart.step.${step}`) })} className="flex flex-wrap items-center gap-1 text-xs" data-testid="first-start-steps">
-              {STEPS.map((name, n) => (
-                <li key={name} className="flex items-center gap-1">
-                  {n > 0 ? <span aria-hidden className="h-hairline w-4 bg-border" /> : null}
-                  <button
-                    type="button"
-                    disabled={n >= index}
-                    aria-current={n === index ? 'step' : undefined}
-                    onClick={() => setIndex(n)}
-                    className={`flex items-center gap-1 rounded-full px-2 py-px outline-none focus-visible:focus-ring ${n === index ? 'bg-accent-subtle font-semibold text-accent-text' : n < index ? 'text-text hover:bg-surface-hover' : 'text-text-subtle'}`}
-                  >
-                    <span className="tabular-nums">{n + 1}</span>
-                    {t(`firstStart.step.${name}`)}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1">
+      <div className="flex flex-col gap-4">
+        <ol aria-label={t('firstStart.progress', { step: index + 1, count: STEPS.length, name: t(`firstStart.step.${step}`) })} className="flex flex-wrap items-center gap-1 text-xs" data-testid="first-start-steps">
+          {STEPS.map((name, n) => (
+            <li key={name} className="flex items-center gap-1">
+              {n > 0 ? <span aria-hidden className="h-hairline w-4 bg-border" /> : null}
+              <button
+                type="button"
+                disabled={n >= index}
+                aria-current={n === index ? 'step' : undefined}
+                onClick={() => setIndex(n)}
+                className={`flex items-center gap-1 rounded-full px-2 py-px outline-none focus-visible:focus-ring ${n === index ? 'bg-accent-subtle font-semibold text-accent-text' : n < index ? 'text-text hover:bg-surface-hover' : 'text-text-subtle'}`}
+              >
+                <span className="tabular-nums">{n + 1}</span>
+                {t(`firstStart.step.${name}`)}
+              </button>
+            </li>
+          ))}
+        </ol>
           {step === 'solidcraft' ? (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-text">{t('firstStart.solidcraft')}</p>
@@ -123,23 +135,7 @@ export function FirstStart() {
               <ProjectsFolderField info={info} onChange={setInfo} />
             </div>
           ) : null}
-          </div>
-          <div className="flex items-center gap-2 border-t border-border pt-3">
-            <Button onPress={finish} data-testid="first-start-skip">
-              {t('firstStart.skip')}
-            </Button>
-            <span className="flex-1" />
-            {index > 0 ? (
-              <Button onPress={() => setIndex(index - 1)} data-testid="first-start-back">
-                {t('firstStart.back')}
-              </Button>
-            ) : null}
-            <Button variant="primary" onPress={next} data-testid="first-start-next">
-              {last ? t('firstStart.done') : t('firstStart.next')}
-            </Button>
-          </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+      </div>
+    </Dialog>
   );
 }

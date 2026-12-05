@@ -8,6 +8,7 @@ import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
 import { relativeTime } from './projectTiles';
+import { failureNotice } from '../ui/failure';
 
 /**
  * PartBuddy's recycle bin on the start page (P2): deleted projects with restore, folded away until
@@ -27,7 +28,7 @@ export function TrashSection({ entries, now, onChange }: { entries: TrashEntry[]
         if (done) useStudio.getState().setNotice({ tone: 'success', text: done });
       })
       .catch((error: unknown) => {
-        useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        useStudio.getState().setNotice(failureNotice(error, t));
       })
       .finally(() => {
         setBusy(null);

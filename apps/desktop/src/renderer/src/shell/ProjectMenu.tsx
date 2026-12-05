@@ -2,17 +2,7 @@ import { IconChevronDown, IconCopy, IconFileExport, IconFileImport, IconFilePlus
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button as AriaButton,
-  Dialog,
-  Heading,
-  Input,
-  Label,
-  MenuTrigger,
-  Modal,
-  ModalOverlay,
-  TextField,
-} from 'react-aria-components';
+import { Button as AriaButton, Input, Label, MenuTrigger, TextField } from 'react-aria-components';
 
 import type { ProjectInfo } from '../../../shared/contract';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
@@ -24,7 +14,8 @@ import { useFileImport } from './fileImport';
 import { useProjectSwitch } from './projectSwitch';
 import { FieldMessage, fieldLabelClass, inputClass } from '../ui/Field';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
-import { modalClass, overlayClass } from '../ui/Dialog';
+import { Dialog } from '../ui/Dialog';
+import { failureNotice, failureText } from '../ui/failure';
 
 /**
  * The project of the open design in the title bar (B2, decided 2026-11-05): its name, and a menu to
@@ -39,7 +30,7 @@ export function ProjectMenu({ designName }: { designName: string }) {
   const run = useProjectSwitch();
   const files = useFileImport();
   const [project, setProject] = useState<ProjectInfo>(null);
-  const [dialog, setDialog] = useState<'rename' | 'trash' | null>(null);
+  const [dialog, setDialog] = useState<'rename' | null>(null);
   const ready = connection.state === 'connected' && connection.engine === 'headless';
   // Why a row is locked (UI 2027 concept, principle 3): SolidCraft missing, or running with its window.
   const notConnected = connection.state === 'connected' ? undefined : t('reasons.notConnected');
@@ -67,7 +58,7 @@ export function ProjectMenu({ designName }: { designName: string }) {
     run(() => api.open());
   };
   const failed = (error: unknown) => {
-    useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+    useStudio.getState().setNotice(failureNotice(error, t));
   };
 
   useCommand('app.newProject', create, { enabled: ready });
@@ -101,45 +92,33 @@ export function ProjectMenu({ designName }: { designName: string }) {
               <MenuItem id="export" icon={<IconFileExport className="size-icon-sm" aria-hidden />} label={t('project.exportPackage')} reason={noProject} onAction={() => exportProject(api.exportPackage(), t)} testId="project-export-package" />
             </MenuSection>
             <MenuSection>
-              <MenuItem id="trash" icon={<IconTrash className="size-icon-sm" aria-hidden />} label={t('project.trash')} reason={noProject ?? notReady} danger onAction={() => setDialog('trash')} testId="project-trash" />
+              <MenuItem id="trash" icon={<IconTrash className="size-icon-sm" aria-hidden />} label={t('project.trash')} reason={noProject ?? notReady} danger onAction={() => {
+                if (!project) return;
+                // Afterwards the start page with the bin, and Undo in the notice (audit A-22, UI 2027 A5).
+                const name = project.name;
+                void beforeProjectSwitch().then(() => {
+                  trashProject(undefined, name, t, () => useStudio.getState().setHomeOpen(true));
+                }, failed);
+              }} testId="project-trash" />
             </MenuSection>
           </Menu>
         </MenuPopover>
       </MenuTrigger>
       {project ? <RenameDialog open={dialog === 'rename'} name={project.name} onClose={() => setDialog(null)} /> : null}
-      {project ? (
-        <TrashDialog
-          open={dialog === 'trash'}
-          name={project.name}
-          opensNew
-          onClose={() => setDialog(null)}
-          onConfirm={() => {
-            // Afterwards the start page with the bin, and a note where it went (audit A-22).
-            const name = project.name;
-            void beforeProjectSwitch()
-              .then(() => api.trash())
-              .then(() => {
-                useStudio.getState().setHomeOpen(true);
-                useStudio.getState().setNotice({ tone: 'success', text: t('project.trashed', { name }) });
-              })
-              .catch((error: unknown) => {
-                useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
-              });
-          }}
-        />
-      ) : null}
     </>
   );
 }
 
 /** Reports how writing a project package (P3) went; a cancelled save dialog says nothing. */
 export function exportProject(work: Promise<{ saved: boolean }>, t: TFunction): void {
+  useStudio.getState().setNotice({ tone: 'progress', text: t('actions.exporting') });
   void work
     .then((result) => {
       if (result.saved) useStudio.getState().setNotice({ tone: 'success', text: t('project.exportedPackage') });
+      else useStudio.getState().setNotice(null);
     })
     .catch((error: unknown) => {
-      useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+      useStudio.getState().setNotice(failureNotice(error, t));
     });
 }
 
@@ -166,95 +145,75 @@ export function RenameDialog({ open, name, folder, onClose, onDone }: { open: bo
         else setError(t(`project.renameError.${result.reason}`));
       })
       .catch((failure: unknown) => {
-        setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
+        setError(failureText(failure, t));
       })
       .finally(() => {
         setBusy(false);
       });
   };
   return (
-    <ModalOverlay
+    <Dialog
       isOpen={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      isDismissable
-      className={overlayClass}
+      onClose={onClose}
+      onSubmit={submit}
+      title={t('project.renameTitle')}
+      testId="project-rename-dialog"
+      footer={
+        <>
+          <Button onPress={onClose}>{t('project.cancel')}</Button>
+          <Button type="submit" variant="primary" isDisabled={value.trim() === '' || forbidden} isPending={busy} data-testid="project-rename-save">
+            {t('project.renameSave')}
+          </Button>
+        </>
+      }
     >
-      <Modal className={modalClass('sm')}>
-        <Dialog className="flex flex-col gap-4 p-5 outline-none" data-testid="project-rename-dialog">
-          <Heading slot="title" className="text-lg font-semibold text-text">
-            {t('project.renameTitle')}
-          </Heading>
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit();
-            }}
-          >
-            <TextField
-              value={value}
-              onChange={(next) => {
-                setValue(next);
-                setError(null);
-              }}
-              autoFocus
-              isInvalid={shown !== null}
-              className="flex flex-col gap-1"
-            >
-              <Label className={fieldLabelClass}>{t('project.name')}</Label>
-              <Input className={inputClass('md')} data-testid="project-name-input" />
-              <FieldMessage error={shown} hint={t('project.renameHint')} testId="project-rename-error" />
-            </TextField>
-            <div className="flex justify-end gap-2">
-              <Button onPress={onClose}>{t('project.cancel')}</Button>
-              <Button type="submit" variant="primary" isDisabled={value.trim() === '' || forbidden} isPending={busy} data-testid="project-rename-save">
-                {t('project.renameSave')}
-              </Button>
-            </div>
-          </form>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+      <TextField
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          setError(null);
+        }}
+        autoFocus
+        isInvalid={shown !== null}
+        className="flex flex-col gap-1"
+      >
+        <Label className={fieldLabelClass}>{t('project.name')}</Label>
+        <Input className={inputClass('md')} data-testid="project-name-input" />
+        <FieldMessage error={shown} hint={t('project.renameHint')} testId="project-rename-error" />
+      </TextField>
+    </Dialog>
   );
 }
 
-/** Asks before a project goes to the recycle bin; `opensNew` when it is the open one and a new design follows. */
-export function TrashDialog({ open, name, opensNew, onClose, onConfirm }: { open: boolean; name: string; opensNew?: boolean; onClose: () => void; onConfirm: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <ModalOverlay
-      isOpen={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      isDismissable
-      className={overlayClass}
-    >
-      <Modal className={modalClass('sm')}>
-        <Dialog role="alertdialog" className="flex flex-col gap-4 p-5 outline-none" data-testid="project-trash-dialog">
-          <Heading slot="title" className="text-lg font-semibold text-text">
-            {t('project.trashTitle', { name })}
-          </Heading>
-          <p className="text-sm text-text-muted">{t(opensNew ? 'project.trashBody' : 'project.trashBodyKeep')}</p>
-          <div className="flex justify-end gap-2">
-            <Button onPress={onClose} autoFocus>
-              {t('project.cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              onPress={() => {
-                onClose();
-                onConfirm();
-              }}
-              data-testid="project-trash-confirm"
-            >
-              {t('project.trashConfirm')}
-            </Button>
-          </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+/**
+ * Moves a project to the bin at once and offers Undo for 10 s (UI 2027 A5): the bin keeps it for 30 days anyway, so a
+ * question before would only slow down. Undo restores the newest entry of that name; the start page reads its list again.
+ */
+export function trashProject(folder: string | undefined, name: string, t: TFunction, after: () => void): void {
+  const api = platform().project;
+  const studio = useStudio.getState();
+  const undo = () =>
+    void api
+      .trashList()
+      .then((entries) => {
+        const entry = entries.find((item) => item.name === name);
+        if (!entry) throw new Error(`no entry "${name}" in the bin`);
+        return api.restoreTrashed(entry.id);
+      })
+      .then(() => {
+        studio.noteProjectsChanged();
+        studio.setNotice({ tone: 'success', text: t('project.untrashed', { name }) });
+      })
+      .catch((error: unknown) => {
+        studio.setNotice(failureNotice(error, t));
+      });
+  void api.trash(folder).then(
+    () => {
+      after();
+      studio.setNotice({ tone: 'success', text: t('project.trashed', { name }), action: { label: t('dialog.undo'), testId: 'notice-undo', run: undo } });
+    },
+    (error: unknown) => {
+      studio.setNotice(failureNotice(error, t));
+    },
   );
 }

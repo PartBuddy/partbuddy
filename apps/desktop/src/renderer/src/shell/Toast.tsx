@@ -1,22 +1,50 @@
-import { IconAlertCircle, IconCircleCheck, IconInfoCircle, IconX } from '@tabler/icons-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { Button, IconButton } from '../ui/Button';
-
-/** How long a success stays (Sonner, Carbon: 3–5 s); an error stays until it is closed or replaced. */
-const SUCCESS_MS = 4000;
+import { NoticeCard, noticeDuration } from '../ui/NoticeCard';
 
 /**
- * The feedback of the last action (saved, inserted, failed) as a card above the timeline, with an icon
- * and a close button, instead of plain text at the right end of the status bar (audit X-05, M-10).
+ * How far the 3D view ends from the right and the bottom of the area the notice sits in: the notice stands at the
+ * bottom right of the view, clear of the chat beside it and of the timeline under it (axe target-size).
+ */
+function useViewInset(region: RefObject<HTMLDivElement | null>, active: boolean): { right: number; bottom: number } {
+  const [inset, setInset] = useState({ right: 0, bottom: 0 });
+  useEffect(() => {
+    const view = active ? document.querySelector<HTMLElement>('[data-testid="viewer"]') : null;
+    const area = region.current?.parentElement;
+    if (!view || !area) return;
+    const measure = () => {
+      const outer = area.getBoundingClientRect();
+      const inner = view.getBoundingClientRect();
+      setInset({ right: Math.max(0, outer.right - inner.right), bottom: Math.max(0, outer.bottom - inner.bottom) });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(view);
+    observer.observe(area);
+    return () => {
+      observer.disconnect();
+    };
+  }, [active, region]);
+  // Over the start page there is neither chat nor timeline beside it.
+  return active ? inset : { right: 0, bottom: 0 };
+}
+
+/**
+ * The feedback of the last action (saved, moved to the bin, failed) at the bottom right of the view (UI 2027 concept,
+ * section 10). It rises in from below, pauses while the pointer or the focus is on it (WCAG 2.2.1), and is announced:
+ * failures as an alert, the rest as a status.
  */
 export function Toast() {
   const { t } = useTranslation();
   const notice = useStudio((s) => s.notice);
   const setNotice = useStudio((s) => s.setNotice);
+  const homeOpen = useStudio((s) => s.homeOpen);
+  const region = useRef<HTMLDivElement>(null);
+  const inset = useViewInset(region, !homeOpen);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   // A new version found by the look after the start stays until it is closed: the user decides in the settings.
   useEffect(
     () =>
@@ -24,6 +52,7 @@ export function Toast() {
         if (state.state === 'available')
           setNotice({
             tone: 'info',
+            sticky: true,
             text: t('updates.notice', { version: state.version }),
             // Download at once; the settings show its progress and the install (usability U-16).
             action: {
@@ -48,48 +77,48 @@ export function Toast() {
       setNotice({ tone: 'info', text: t('connection.restarted') });
     }
   }, [connection, setNotice, t]);
+  const paused = hovered || focused;
   useEffect(() => {
-    if (notice?.tone !== 'success') return;
+    const duration = notice ? noticeDuration(notice) : null;
+    if (duration === null || paused) return;
+    // Paused and let go, the notice gets its full time again (Sonner does the same).
     const timer = setTimeout(() => {
       setNotice(null);
-    }, notice.action ? SUCCESS_MS * 2 : SUCCESS_MS);
+    }, duration);
     return () => {
       clearTimeout(timer);
     };
-  }, [notice, setNotice]);
-  const danger = notice?.tone === 'danger';
+  }, [notice, paused, setNotice]);
+  const alert = notice?.tone === 'danger' || notice?.tone === 'warning';
   return (
-    // The live region stays mounted so screen readers announce every new text.
-    <div role={danger ? 'alert' : 'status'} className="pointer-events-none absolute inset-x-0 bottom-7 z-30 flex justify-center px-3">
+    // The live region stays mounted so screen readers announce every new text. As React Aria's top layer it stays
+    // readable, focusable and clickable while a dialog is open (an Undo in the settings must not close them).
+    <div
+      role={alert ? 'alert' : 'status'}
+      data-react-aria-top-layer="true"
+      ref={region}
+      className="pointer-events-none absolute left-0 z-30 flex justify-end p-3"
+      style={{ right: inset.right, bottom: inset.bottom }}
+    >
       {notice ? (
         <div
-          key={notice.text}
-          className={`pointer-events-auto flex max-w-text-max animate-panel-in items-start gap-2 rounded-lg border bg-surface-raised py-2 pr-1 pl-3 text-sm text-text shadow-3 ${danger ? 'border-danger' : 'border-border'}`}
-          data-tone={notice.tone}
+          className="pointer-events-auto w-full max-w-toast"
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={() => setFocused(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+          }}
         >
-          {danger ? (
-            <IconAlertCircle className="mt-px size-icon-sm shrink-0 text-danger" aria-hidden />
-          ) : notice.tone === 'info' ? (
-            <IconInfoCircle className="mt-px size-icon-sm shrink-0 text-accent" aria-hidden />
-          ) : <IconCircleCheck className="mt-px size-icon-sm shrink-0 text-success" aria-hidden />}
-          <span className="min-w-0 py-px" data-testid="notice">
-            {notice.text}
-          </span>
-          {notice.action ? (
-            <Button
-              size="sm"
-              onPress={() => {
-                notice.action?.run();
-                setNotice(null);
-              }}
-              data-testid={notice.action.testId ?? 'notice-action'}
-            >
-              {notice.action.label}
-            </Button>
-          ) : null}
-          <IconButton label={t('dialog.close')} onPress={() => setNotice(null)} data-testid="notice-close">
-            <IconX className="size-icon-sm" aria-hidden />
-          </IconButton>
+          <NoticeCard
+            key={`${notice.tone}:${notice.text}`}
+            notice={notice}
+            onClose={() => {
+              setNotice(null);
+              setHovered(false);
+              setFocused(false);
+            }}
+          />
         </div>
       ) : null}
     </div>

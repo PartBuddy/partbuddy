@@ -64,6 +64,9 @@
   --cs-size-tile: 220px;
   --cs-size-page-max: 1200px;
   --cs-size-search: 280px;
+  /* Notices at the bottom right of the view (A5) and the raw message they fold away. */
+  --cs-size-toast: 400px;
+  --cs-size-toast-detail: 160px;
 
   /* Default panel layout (dockview reads these in pixels) */
   --cs-layout-navigation-width: 280px;

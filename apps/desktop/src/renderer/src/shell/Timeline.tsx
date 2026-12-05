@@ -13,6 +13,9 @@ import { TextTip, tooltipClass } from '../ui/Tooltip';
 import { POPOVER_OFFSET, popoverClass } from '../ui/Overlay';
 import { Menu, MenuItem, MenuPopover, MenuSection, menuHeadingClass } from '../ui/Menu';
 import { MarkList } from '../viewer/Dimensions';
+import { failureNotice, rawMessage } from '../ui/failure';
+import { DialogClose } from '../ui/Dialog';
+import { ErrorState, Skeleton } from '../ui/Feedback';
 
 /** "ExtrudeFeature" → "Extrude": the kind of step, as the timeline names it. */
 export function featureKind(type: string): string {
@@ -114,7 +117,7 @@ function RollbackBar({
         aria-valuenow={shown}
         aria-valuetext={shown === count ? t('timeline.handleEnd') : t('timeline.handleAfter', { name: names[shown - 1] ?? '' })}
         aria-disabled={busy}
-        className={`group absolute top-1/2 flex h-control-sm w-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-sm outline-none focus-visible:focus-ring ${busy ? 'opacity-disabled' : ''}`}
+        className={`group absolute top-1/2 flex h-control-sm w-control-sm -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-sm outline-none focus-visible:focus-ring ${busy ? 'opacity-disabled' : ''}`}
         data-testid="timeline-handle"
         data-position={shown}
         onPointerDown={(event) => {
@@ -166,20 +169,26 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
   const revision = useStudio((s) => (s.model.status === 'ready' ? `${s.model.documentId}:${String(s.model.revision)}` : ''));
   const setGhost = useStudio((s) => s.setMarkGhost);
   const [marks, setMarks] = useState<DimensionMark[] | null>(null);
+  // A failed read is no "no values" (audit SH-518): it says so and reads again on request.
+  const [failed, setFailed] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     let live = true;
     platform()
       .design.dimensions([feature.id])
       .then((found) => {
-        if (live) setMarks(found);
+        if (!live) return;
+        setMarks(found);
+        setFailed(null);
       })
-      .catch(() => {
-        if (live) setMarks([]);
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the values of a step failed', error);
+        if (live) setFailed(rawMessage(error));
       });
     return () => {
       live = false;
     };
-  }, [feature.id, revision]);
+  }, [feature.id, revision, reads]);
   useEffect(
     () => () => {
       setGhost(null);
@@ -198,9 +207,27 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
       className={`${popoverClass} w-menu p-2`}
     >
       <Dialog aria-label={t('timeline.valuesOf', { name: feature.name })} className="flex flex-col gap-1 outline-none" data-testid="step-values">
-        <p className="px-2 text-xs font-medium text-text-subtle">{t('timeline.valuesOf', { name: feature.name })}</p>
-        {marks === null ? (
-          <p className="px-2 text-xs text-text-muted">{t('hud.probing')}</p>
+        <div className="flex items-center gap-1 pl-2">
+          <p className="flex-1 text-xs font-medium text-text-subtle">{t('timeline.valuesOf', { name: feature.name })}</p>
+          <DialogClose onPress={onClose} />
+        </div>
+        {failed !== null ? (
+          <div className="px-2">
+            <ErrorState
+              compact
+              text={t('timeline.valuesFailed')}
+              detail={failed}
+              onRetry={() => {
+                setFailed(null);
+                setReads((count) => count + 1);
+              }}
+              testId="step-values-failed"
+            />
+          </div>
+        ) : marks === null ? (
+          <div className="px-2">
+            <Skeleton label={t('timeline.valuesLoading')} rows={2} testId="step-values-loading" />
+          </div>
         ) : marks.length === 0 ? (
           <p className="px-2 text-xs text-text-muted" data-testid="step-values-none">
             {t('timeline.noValues')}
@@ -239,7 +266,7 @@ export function Timeline() {
     void platform()
       .design.timeline(command)
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
   };
 

@@ -6,6 +6,7 @@ import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { buttonClass } from '../ui/Button';
 import { tooltipClass } from '../ui/Tooltip';
+import { failureNotice } from '../ui/failure';
 
 /**
  * "Print on this face" at one picked flat face (plan step B8): SolidCraft's own print face
@@ -28,7 +29,7 @@ export function PrintFaceButton({ bodies, picks, busy }: { bodies: BodyModel[]; 
         useStudio.getState().setNotice({ tone: 'success', text: t('printFace.done', { name: body.name }) });
       })
       .catch((error: unknown) => {
-        useStudio.getState().setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        useStudio.getState().setNotice(failureNotice(error, t));
       });
   };
   return (

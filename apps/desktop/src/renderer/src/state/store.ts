@@ -101,10 +101,16 @@ export interface History {
 
 /** A short message about the user's own action (export saved, undo failed), read by screen readers. */
 export interface Notice {
-  tone: 'success' | 'info' | 'danger';
+  /** `progress` runs until replaced (an export); `danger` and `warning` stay until closed. */
+  tone: 'success' | 'info' | 'warning' | 'danger' | 'progress';
+  /** What happened and what to do; never a raw message from the main process or SolidCraft. */
   text: string;
-  /** One way on, as a button in the notice (usability U-07, U-16). */
+  /** One way on, as a button in the notice (usability U-07, U-16); an undo keeps the notice 10 s. */
   action?: { label: string; run: () => void; testId?: string };
+  /** The raw message behind a failure, folded away under "Details" (UI 2027 concept, section 11). */
+  detail?: string;
+  /** Stays until closed although it is no failure (a new version to download). */
+  sticky?: boolean;
 }
 
 export type Projection = 'perspective' | 'orthographic';
@@ -196,6 +202,9 @@ interface StudioState {
   /** The start page with the project tiles (B3), over the work area; the logo opens it. */
   homeOpen: boolean;
   setHomeOpen: (open: boolean) => void;
+  /** Counts changes to the project list made outside the start page (an undone move to the bin), so it reads it again. */
+  projectsChanged: number;
+  noteProjectsChanged: () => void;
   /** The settings (B6) at this section, or null while they are closed. */
   settingsSection: SettingsSection | null;
   /** The option the settings were opened at (a `SETTINGS` id); it is scrolled to and highlighted once. */
@@ -367,6 +376,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   homeOpen: true,
   setHomeOpen: (homeOpen) => {
     set({ homeOpen });
+  },
+  projectsChanged: 0,
+  noteProjectsChanged: () => {
+    set((state) => ({ projectsChanged: state.projectsChanged + 1 }));
   },
   settingsSection: null,
   settingsOption: null,

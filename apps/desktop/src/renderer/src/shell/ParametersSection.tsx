@@ -15,6 +15,8 @@ import { commentText, groupParameters, labelOf, rangeOf } from './parameterRange
 import { TreeEmpty, TreeExtra, TreeFolder, TreeItem, TreeSection } from './Tree';
 import { fieldBox } from '../ui/Field';
 import { SliderBar } from '../ui/Choice';
+import { failureNotice, rawMessage } from '../ui/failure';
+import { ErrorState, Skeleton } from '../ui/Feedback';
 
 const PREVIEW_DELAY_MS = 250;
 
@@ -65,6 +67,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
         .then((result) => {
           if (latest.current !== id) return;
           setGhost(result.ok ? result.preview : null);
+          if (!result.ok) console.warn('PartBuddy: SolidCraft refused the value', result.error);
           setTrial({ text: tried, error: result.ok ? null : result.error });
         })
         .catch((error: unknown) => {
@@ -88,7 +91,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
     void platform()
       .design.applyDimension({ parameter: parameter.name, value: next, factor: 1, label: labelOf(parameter.comment) || parameter.name })
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
   };
   const apply = () => {
@@ -99,7 +102,8 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
   // The plain label ("Ultrawide-Höhe"); the name formulas use shows on hover (decided 2026-11-14).
   const label = labelOf(parameter.comment) || parameter.name;
   const invalid = editing && !valid ? t('parameters.invalid') : null;
-  const hint = problem ?? invalid ?? (outside ? t('parameters.outside', { min: format(outside.min), max: format(outside.max) }) : null);
+  // SolidCraft's refusal is English and technical: the row says what it means, the console keeps the text (audit SH-460).
+  const hint = (problem === null ? null : t('parameters.refused')) ?? invalid ?? (outside ? t('parameters.outside', { min: format(outside.min), max: format(outside.max) }) : null);
   const box = useRef<HTMLDivElement>(null);
   const start = () => {
     if (parameter.editable && !busy && !editing) setDraft(format(parameter.value));
@@ -245,21 +249,31 @@ export function ParametersSection() {
   const width = valueWidth([...favorites, ...groups.flatMap((group) => group.values)]);
   const body = model.status === 'ready' ? (model.structure.bodies.find((entry) => entry.visible)?.name ?? null) : null;
 
+  // A design's first list is still on its way: neither "no parameters" nor rows yet (audit SH-445, it flashed).
+  const loading = documentId !== null && loaded?.documentId !== documentId;
+  // Why the list could not be read (raw, for "Details"); "Try again" reads it once more.
+  const [failed, setFailed] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     if (revision === null || documentId === null) return;
     let current = true;
     void platform()
       .design.parameters()
       .then((list) => {
-        if (current) setLoaded({ documentId, list });
+        if (!current) return;
+        setLoaded({ documentId, list });
+        setFailed(null);
       })
-      .catch(() => {
-        if (current) setLoaded({ documentId, list: [] });
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the parameters failed', error);
+        if (!current) return;
+        setLoaded({ documentId, list: [] });
+        setFailed(rawMessage(error));
       });
     return () => {
       current = false;
     };
-  }, [revision, documentId]);
+  }, [revision, documentId, reads]);
 
   // No ghost outlives the panel or a new revision.
   useEffect(
@@ -277,10 +291,26 @@ export function ParametersSection() {
       title={t('parameters.titleShort')}
       label={t('parameters.title', { count: parameters.length })}
       count={parameters.length}
-      empty={parameters.length === 0 && !loose}
+      empty={parameters.length === 0 && !loose && !loading && failed === null}
       testId="parameters"
     >
-      {parameters.length === 0 ? (
+      {loading ? (
+        <TreeExtra className="mr-2 mb-2 ml-5">
+          <Skeleton label={t('parameters.loading')} rows={2} testId="parameters-loading" />
+        </TreeExtra>
+      ) : failed !== null ? (
+        <TreeExtra className="mr-2 mb-2 ml-5">
+          <ErrorState
+            compact
+            text={t('parameters.loadFailed')}
+            detail={failed}
+            onRetry={() => {
+              setReads((count) => count + 1);
+            }}
+            testId="parameters-load-failed"
+          />
+        </TreeExtra>
+      ) : parameters.length === 0 ? (
         <TreeEmpty
           icon={<IconVariable className="size-icon" aria-hidden />}
           text={t('parameters.noneShort')}

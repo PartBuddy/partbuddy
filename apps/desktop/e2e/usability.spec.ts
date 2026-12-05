@@ -372,11 +372,11 @@ for (const run of RUNS) {
       await closeOverlays(page);
       await step('t5-trash', async () => {
         await page.getByTestId('project-menu').click();
-        await page.getByTestId('project-trash').click();
-        await expect(page.getByTestId('project-trash-dialog')).toBeVisible();
+        await page.getByTestId('project-trash').hover();
       });
       await step('t5-trashed', async () => {
-        await page.getByTestId('project-trash-confirm').click();
+        // No question since UI 2027 A5: the bin keeps it, the notice offers Undo.
+        await page.getByTestId('project-trash').click();
         await page.waitForTimeout(1500);
       });
       await step('t5-trash-list', async () => {

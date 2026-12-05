@@ -28,7 +28,9 @@ export const SURFACES: Surface[] = [
   // Titelleiste und Menüs
   { area: 'Titelleiste', name: 'Projektmenü', file: 'shell/ProjectMenu.tsx', open: 'K / Strg+…', states: 'offen, deaktiviert', steps: ['project-menu'] },
   { area: 'Titelleiste', name: 'Umbenennen-Dialog', file: 'shell/ProjectMenu.tsx', open: 'K Menü / F2', states: 'leer, ungültig', steps: ['project-rename-invalid'] },
-  { area: 'Titelleiste', name: 'Papierkorb-Bestätigung', file: 'shell/ProjectMenu.tsx', open: 'K Menü', states: 'alertdialog', steps: ['project-trash-dialog'] },
+  { area: 'Titelleiste', name: 'Papierkorb mit Rückgängig (Hinweis)', file: 'shell/Toast.tsx', open: 'K Menü', states: 'Erfolg mit Rückgängig 10 s', steps: ['notice-undo'] },
+  { area: 'Quer', name: 'Dialog und AlertDialog (Baustein)', file: 'ui/Dialog.tsx', open: 'K', states: 'Kopf mit X, Fuß, Gefahr rot, Fokus auf Abbrechen', steps: ['project-rename-invalid', 'profile-delete-dialog', 'note-delete-dialog'], gallery: true },
+  { area: 'Quer', name: 'Hinweis (Toast)', file: 'ui/NoticeCard.tsx', open: 'A', states: 'Erfolg, Fortschritt, Warnung, Fehler mit Details', steps: ['notice-undo', 'notice-progress', 'notice-error', 'notice-toast'], gallery: true },
   { area: 'Titelleiste', name: 'Export-Menü', file: 'shell/DesignActions.tsx', open: 'K', states: 'Formate, Slicer, Teilen', steps: ['export-menu'], inventory: true },
   { area: 'Titelleiste', name: 'Export-Bestätigung', file: 'print/ExportConfirm.tsx', open: 'K Export bei Befunden', states: 'alertdialog', steps: [] },
   { area: 'Titelleiste', name: 'Versionen-Dialog', file: 'shell/VersionsDialog.tsx', open: 'K', states: 'leer, Einträge, Umbenennen, Wiederherstellen', steps: ['versions-empty', 'versions-one', 'versions-restore-confirm'] },
