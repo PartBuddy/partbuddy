@@ -120,6 +120,9 @@ export const COMMANDS = [
   command('view.section', 'view', 'viewport', []),
   command('view.explode', 'view', 'viewport', []),
   command('view.plate', 'view', 'viewport', []),
+  // The 3D view's context menu and the bar at the selection (UI 2027, B6).
+  command('view.sectionHere', 'view', 'viewport', []),
+  command('view.menu', 'view', 'viewport', [['menu'], ['shift', 'f10']], local),
   command('view.rotate', 'view', 'viewport', [['drag']], mouse),
   command('view.pan', 'view', 'viewport', [['rightDrag']], mouse),
   command('view.zoom', 'view', 'viewport', [['wheel']], mouse),
@@ -128,6 +131,7 @@ export const COMMANDS = [
   command('selection.clear', 'selection', 'viewport', [['esc']]),
   command('selection.toggle', 'selection', 'viewport', [['ctrl', 'click'], ['shift', 'click']], mouse),
   command('selection.exact', 'selection', 'viewport', [['alt', 'click']], mouse),
+  command('selection.moveBody', 'selection', 'viewport', []),
   command('move.fine', 'selection', 'viewport', [['alt', 'drag']], mouse),
   // Structure
   command('tree.move', 'structure', 'tree', [['up'], ['down']], local),

@@ -439,7 +439,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('plate-label')).toContainText(/Plate 1 of/, { timeout: 30_000 });
       await page.waitForTimeout(1500);
       await shot('plate');
-      await page.getByTestId('view-assembled').click();
+      await page.getByTestId('view-plate').click();
       await page.waitForTimeout(800);
     });
     await step('assembly', async () => {

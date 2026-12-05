@@ -1,4 +1,5 @@
 import type { BodyKind } from '../shell/bodyKinds';
+import type { ActionKind } from '../viewer/actionKinds';
 import type { CommandId } from './registry';
 
 /**
@@ -13,9 +14,11 @@ export type Offer =
   | { kind: 'slicer'; id: string; name: string }
   | { kind: 'export' }
   | { kind: 'suggest'; text: string }
-  | { kind: 'command'; id: CommandId };
+  | { kind: 'command'; id: CommandId }
+  /** A change of the selection the dock carries out (fillet, extrude …): opens it there. */
+  | { kind: 'action'; action: ActionKind };
 
-/** Where offers show. `selection` (the bar at the selection in the view) and `context` (the menu's head) come with B6. */
+/** Where offers show: `selection` is the bar at the selection in the 3D view, `context` the symbol row of its menu (B6). */
 export type OfferPlace = 'chat' | 'selection' | 'context' | 'empty' | 'status' | 'palette';
 
 export const OFFER_LIMITS: Readonly<Record<OfferPlace, number>> = { chat: 3, selection: 4, context: 4, empty: 2, status: 1, palette: 6 };
@@ -44,6 +47,8 @@ export interface OfferState {
   selection?: SelectionKind | undefined;
   /** A section cuts the view. */
   section?: boolean | undefined;
+  /** The changes the dock offers for the selection, its order (`actionsFor`). */
+  actions?: readonly ActionKind[] | undefined;
 }
 
 interface Rule {
@@ -76,8 +81,11 @@ const RULES: readonly Rule[] = [
       return mesh ? [{ kind: 'convert', body: mesh.name }] : [];
     },
   },
-  { weight: 70, places: AT_SELECTION, offers: (s) => (s.selection === 'face' ? command('view.section', 'view.selection') : []) },
-  { weight: 70, places: AT_SELECTION, offers: (s) => (s.selection === 'edge' || s.selection === 'body' ? command('view.selection', 'selection.clear') : []) },
+  // The first two changes the dock has for the pick lead at the selection (concept: face → pull it, edge → fillet).
+  { weight: 72, places: ['selection', 'context'], offers: (s) => (s.actions ?? []).slice(0, 2).map((action) => ({ kind: 'action', action })) },
+  { weight: 70, places: AT_SELECTION, offers: (s) => (s.selection === 'face' ? command('view.sectionHere', 'selection.moveBody', 'view.selection') : []) },
+  { weight: 70, places: AT_SELECTION, offers: (s) => (s.selection === 'edge' ? command('selection.moveBody', 'view.selection', 'selection.clear') : []) },
+  { weight: 70, places: AT_SELECTION, offers: (s) => (s.selection === 'body' ? command('view.selection', 'selection.clear') : []) },
   { weight: 70, places: AT_SELECTION, offers: (s) => (s.selection === 'bodies' ? command('view.selection', 'view.explode', 'selection.clear') : []) },
   { weight: 65, places: ['selection', 'palette'], offers: (s) => (s.section ? command('view.section') : []) },
   { weight: 60, places: ['chat', 'status', 'palette'], offers: (s) => ((s.status === 'warn' || s.status === 'block') && s.findings > 0 ? [{ kind: 'ask', ask: 'fixFindings' }] : []) },
@@ -93,7 +101,7 @@ const RULES: readonly Rule[] = [
 
 /** A stable key for an offer (React keys, test ids). */
 export function offerKey(offer: Offer): string {
-  return offer.kind === 'command' ? offer.id : offer.kind === 'ask' ? offer.ask : offer.kind;
+  return offer.kind === 'command' ? offer.id : offer.kind === 'ask' ? offer.ask : offer.kind === 'action' ? `action.${offer.action}` : offer.kind;
 }
 
 /**

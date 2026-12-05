@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { COMMANDS, commandFor, type CommandId, type CommandScope } from './registry';
 
@@ -10,6 +10,26 @@ interface Handler {
 
 const handlers = new Map<CommandId, { current: Handler }>();
 
+// Whether commands can run changes after their owners render; places that show it in the same render (the 3D view's
+// bar and menu, UI 2027 B6) follow these changes.
+const listeners = new Set<() => void>();
+let version = 0;
+function changed(): void {
+  version += 1;
+  for (const listener of listeners) listener();
+}
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Renders again when a command starts or stops being able to run; read `commandState` then. */
+export function useCommandStates(): number {
+  return useSyncExternalStore(subscribe, () => version);
+}
+
 /**
  * Runs a command of the register (`commands/registry.ts`) from the component that owns it. The key comes from
  * the register, the one key handler (`useCommandKeys`) calls `run`. While `enabled` is not `true` the key does
@@ -18,13 +38,17 @@ const handlers = new Map<CommandId, { current: Handler }>();
 export function useCommand(id: CommandId, run: () => void, options: { enabled?: boolean | string } = {}): void {
   const latest = useRef<Handler>({ run, enabled: options.enabled ?? true });
   useEffect(() => {
+    const before = latest.current.enabled;
     latest.current = { run, enabled: options.enabled ?? true };
+    if (before !== latest.current.enabled) changed();
   });
   useEffect(() => {
     if (handlers.has(id)) console.warn(`PartBuddy: the command ${id} has a second handler; the newer one runs`);
     handlers.set(id, latest);
+    changed();
     return () => {
       if (handlers.get(id) === latest) handlers.delete(id);
+      changed();
     };
   }, [id]);
 }

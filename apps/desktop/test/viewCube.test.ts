@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cellDirection, FACE_ORDER, faceTransform, viewRotation, type Mat3 } from '../src/renderer/src/viewer/navCube';
+import { cellDirection, FACE_ORDER, faceFacing, faceTransform, viewRotation, type Mat3 } from '../src/renderer/src/viewer/navCube';
 
 const I: Mat3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -34,6 +34,13 @@ describe('view cube transform', () => {
   it('lays the faces out as a cube for a view from the top', () => {
     expect(faceTransform(I, 'top', 32)).toBe('matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)');
     expect(faceTransform(I, 'front', 32)).toContain('matrix3d(');
+  });
+
+  it('lets only the faces towards the viewer take the focus', () => {
+    expect(FACE_ORDER.filter((face) => faceFacing(I, face))).toEqual(['top']);
+    // From the front (camera at -Y, Z up): the front face only.
+    const front = viewRotation([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, -5, 0, 1]);
+    expect(FACE_ORDER.filter((face) => faceFacing(front, face))).toEqual(['front']);
   });
 
   it('reads the view rotation from a camera world matrix', () => {

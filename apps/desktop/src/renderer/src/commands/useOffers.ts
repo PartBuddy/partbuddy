@@ -8,7 +8,8 @@ import { useFindingText } from '../print/PrintCheckChip';
 import { checkNow } from '../print/report';
 import { bodyKindOf } from '../shell/bodyKinds';
 import { useConvertMesh, useRepairBody } from '../shell/bodyFixes';
-import { useStudio } from '../state/store';
+import { useStudio, type BodyModel } from '../state/store';
+import { requestAction, useActionKinds } from '../viewer/SelectionActions';
 import type { Offer, OfferState, SelectionKind } from './offers';
 import { runCommand } from './useCommand';
 
@@ -18,6 +19,8 @@ export const ASK_EVENT = 'partbuddy:ask';
 export function askAssistant(text: string): void {
   window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: text }));
 }
+
+const NO_BODIES: BodyModel[] = [];
 
 // The parameters of a revision and the slicers are read once, however many places show offers.
 let parametersRead: { at: string; count: Promise<number> } | null = null;
@@ -52,6 +55,7 @@ export function useOfferState(suggestion: string | null = null): OfferState & { 
   const selections = useStudio((s) => s.selections);
   const treeSelection = useStudio((s) => s.treeSelection);
   const section = useStudio((s) => s.section !== null);
+  const actions = useActionKinds(model.status === 'ready' ? model.bodies : NO_BODIES, selections);
   const structure = model.status === 'ready' ? model.structure : null;
   const bodies = structure ? structure.bodies.filter((body) => body.visible && !structure.standardParts?.includes(body.name)).map((body) => ({ name: body.name, kind: bodyKindOf(body, structure.features) })) : [];
   const imported = bodies.some((body) => body.kind === 'imported');
@@ -101,6 +105,7 @@ export function useOfferState(suggestion: string | null = null): OfferState & { 
     bodyCount: model.status === 'ready' ? model.bodies.length : 0,
     selection: kind,
     section,
+    actions,
   };
 }
 
@@ -112,7 +117,9 @@ export function useOfferLabel(findings: number): (offer: Offer) => string {
       ? offer.text
       : offer.kind === 'command'
         ? t(`commands.${offer.id}.label`)
-        : offer.kind === 'ask'
+        : offer.kind === 'action'
+          ? t(`hud.action.${offer.action}`)
+          : offer.kind === 'ask'
           ? t(`assistant.context.${offer.ask}`, { count: findings })
           : offer.kind === 'slicer'
             ? t('assistant.context.slicer', { name: offer.name })
@@ -133,6 +140,10 @@ export function useRunOffer(findingList: readonly PrintFinding[], ask: (text: st
   return async (offer) => {
     if (offer.kind === 'command') {
       runCommand(offer.id);
+      return;
+    }
+    if (offer.kind === 'action') {
+      requestAction(offer.action);
       return;
     }
     if (offer.kind === 'suggest') {

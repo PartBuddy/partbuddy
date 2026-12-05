@@ -91,7 +91,8 @@
       "front": "Vorne",
       "top": "Oben",
       "bottom": "Unten",
-      "title": "Ansichtswürfel"
+      "title": "Ansichtswürfel",
+      "projection": "Projektion"
     },
     "kind": {
       "face": "Fläche",
@@ -101,17 +102,10 @@
     "length": "Länge",
     "views": {
       "toolbar": "Ansicht",
-      "fit": "Einpassen",
-      "iso": "Isometrisch",
-      "front": "Vorne",
-      "right": "Rechts",
-      "top": "Oben",
+      "fit": "Alles einpassen",
       "ortho": "Orthografisch",
       "perspective": "Perspektivisch",
-      "selection": "Auswahl einpassen",
-      "back": "Hinten",
-      "left": "Links",
-      "bottom": "Unten"
+      "selection": "Auswahl einpassen"
     },
     "display": {
       "title": "Darstellung",
@@ -173,7 +167,31 @@
         "failed": "Die Aufnahme ist fehlgeschlagen. Bitte noch einmal aufnehmen."
       }
     },
-    "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Mausrad zoomt"
+    "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Mausrad zoomt",
+    "tools": {
+      "more": "Mehr",
+      "group": {
+        "view": "Ansicht",
+        "analysis": "Analyse",
+        "assembly": "Baugruppe"
+      }
+    },
+    "bar": {
+      "label": "Aktionen an der Auswahl",
+      "title": "{kind, select, face {{count, plural, one {# Fläche} other {# Flächen}}} edge {{count, plural, one {# Kante} other {# Kanten}}} vertex {{count, plural, one {# Ecke} other {# Ecken}}} other {{count, plural, other {# ausgewählt}}}}",
+      "more": "Mehr …"
+    },
+    "menu": {
+      "label": "Menü der 3D-Ansicht",
+      "selection": "Auswahl",
+      "hide": "Körper ausblenden",
+      "isolate": "Körper isolieren",
+      "short": {
+        "moveBody": "Verschieben",
+        "selection": "Einpassen",
+        "clear": "Aufheben"
+      }
+    }
   },
   "status": {
     "units": "mm",
@@ -1733,7 +1751,7 @@
         },
         "housing": {
           "name": "Gehäuse",
-          "body": "Für Elektronik: Dome für M3-Einschmelzmuttern, Deckel mit vier M3-Schrauben, Lüftungsschlitze. „Zusammenbau“ und „Druckplatte“ zeigen Montage und Druck."
+          "body": "Für Elektronik: Dome für M3-Einschmelzmuttern, Deckel mit vier M3-Schrauben, Lüftungsschlitze. „Montage“ und „Druckplatte“ zeigen, wie es zusammenkommt und gedruckt wird."
         },
         "wallHolder": {
           "name": "Wandhalter",
@@ -2112,12 +2130,12 @@
     "modeledHint": "Druckbar etwa ab M5; kleinere besser nachschneiden."
   },
   "assembly": {
-    "title": "Zusammenbau",
-    "play": "Zusammenbau abspielen",
+    "title": "Montage",
+    "play": "Montage abspielen",
     "pause": "Anhalten",
     "previous": "Schritt zurück",
     "next": "Schritt vor",
-    "timeline": "Zeitleiste des Zusammenbaus",
+    "timeline": "Zeitleiste der Montage",
     "steps": "Montageschritte",
     "stepOf": "Schritt {step} von {steps}",
     "join": "{part} an {target}",
@@ -2127,9 +2145,6 @@
   },
   "plate": {
     "title": "Druckplatte",
-    "switch": "Zusammengebaut oder auf der Druckplatte zeigen",
-    "assembled": "Zusammengebaut",
-    "plate": "Druckplatte",
     "of": "Platte {plate} von {plates}",
     "previous": "Vorige Platte",
     "next": "Nächste Platte",
@@ -2349,8 +2364,8 @@
         "keywords": "Draufsicht, Kamera, top, plan"
       },
       "iso": {
-        "label": "Isometrisch",
-        "keywords": "iso, Standardansicht, isometric"
+        "label": "Startansicht",
+        "keywords": "iso, isometrisch, Standardansicht, Home, isometric, home view"
       },
       "back": {
         "label": "Hinten",
@@ -2417,6 +2432,14 @@
       "plate": {
         "label": "Druckplatte ein/aus",
         "keywords": "Druckplatte, Druckbett, Anordnung, Platte, plate, print bed, layout, arrange"
+      },
+      "sectionHere": {
+        "label": "Schnitt hier",
+        "keywords": "Schnitt, an der Fläche schneiden, Querschnitt, section here, cut at face"
+      },
+      "menu": {
+        "label": "Menü der 3D-Ansicht",
+        "keywords": "Kontextmenü, Rechtsklick, Menütaste, context menu, right click"
       }
     },
     "note": {
@@ -2437,6 +2460,10 @@
       "exact": {
         "label": "Einzelne Fläche oder Kante",
         "keywords": "Fläche, Kante, Logo, exakt, face, edge"
+      },
+      "moveBody": {
+        "label": "Körper verschieben",
+        "keywords": "bewegen, verschieben, Griff, move body, handle"
       }
     },
     "move": {
@@ -2644,7 +2671,10 @@
     "noCheck": "Noch keine Druckprüfung",
     "assistantSetup": "Erst den Assistenten einrichten",
     "trashEmpty": "Der Papierkorb ist leer",
-    "pickPlace": "Erst eine Fläche, Kante oder Ecke wählen"
+    "pickPlace": "Erst eine Fläche, Kante oder Ecke wählen",
+    "flatFace": "Nur an einer ebenen Fläche",
+    "oneBody": "Nur für einen Körper",
+    "jointMoves": "Sein Gelenk bewegt diesen Körper"
   },
   "menu": {
     "group": {

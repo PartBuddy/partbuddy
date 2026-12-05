@@ -29,11 +29,13 @@ import { Tip, tooltipClass } from './Tooltip';
  * pulled the focus back out of the next menu and swallowed keys pressed right after Escape (A4 E2E, 05.12.2026).
  */
 export const menuPopoverClass =
-  'min-w-menu-min max-w-menu-wide rounded-xl border border-border bg-surface-raised p-1 shadow-2 outline-none ' +
+  // A column that keeps its head and symbol row and scrolls the list when the window leaves less room (B6 review).
+  'flex flex-col overflow-hidden min-w-menu-min max-w-menu-wide rounded-xl border border-border bg-surface-raised p-1 shadow-2 outline-none ' +
   'entering:animate-pop-in placement-top:[--cs-pop-y:var(--cs-motion-offset)]';
 
 /** The list: scrolls when it is taller than most of the window. */
-const listClass = 'max-h-menu-max overflow-auto outline-none';
+// A thin scrollbar without arrows when the list scrolls (B6 review: the classic bar looked heavy in a menu).
+const listClass = 'max-h-menu-max min-h-0 overflow-auto outline-none [scrollbar-width:thin]';
 
 /**
  * A row: lit when pointed at, and in the accent's selected step when reached with the keys, so the keyboard's place
@@ -89,7 +91,7 @@ export interface MenuItemProps {
   /** Deletes or cannot be undone: red. */
   danger?: boolean;
   onAction?: () => void;
-  testId?: string;
+  testId?: string | undefined;
   /** More `data-*` attributes for tests. */
   data?: Record<string, string>;
 }
@@ -115,7 +117,7 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
     >
       {({ isSelected, selectionMode, hasSubmenu, isFocused }) => (
         <>
-          {selectionMode === 'none' ? (
+          {selectionMode === 'none' || icon ? (
             icon ? <span className={`${iconClass} ${danger ? 'text-danger' : 'text-text-muted'}`}>{icon}</span> : null
           ) : (
             <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
@@ -133,6 +135,8 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
             {hint && !locked ? <span className="sr-only">{`, ${hint}`}</span> : null}
           </span>
           {detail ? <span className="shrink-0 text-xs text-text-muted tabular-nums">{detail}</span> : null}
+          {/* A switch with its own symbol (the 3D view's menus) keeps the symbol in front and shows its check here. */}
+          {selectionMode !== 'none' && icon ? <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span> : null}
           {/* Assistive technology hears the keys from aria-keyshortcuts; the name stays the name. */}
           {shownKeys ? (
             <span aria-hidden className="ml-2 shrink-0">

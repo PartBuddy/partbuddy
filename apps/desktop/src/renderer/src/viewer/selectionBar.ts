@@ -1,0 +1,64 @@
+import type { BodyModel, Pick } from '../state/store';
+import { edgePoints } from './measure';
+
+export type Vec3 = [number, number, number];
+
+/** At most this many points of a pick are projected each frame to find where it lies on the screen. */
+const MAX_POINTS = 256;
+
+/** Points spread over the picks (the bar at the selection, UI 2027 B6): a face's mesh vertices, an edge's polyline, a vertex; always where it was clicked. */
+export function selectionPoints(bodies: readonly BodyModel[], picks: readonly Pick[]): Vec3[] {
+  const points: Vec3[] = [];
+  for (const pick of picks) {
+    points.push(pick.point);
+    const model = bodies[pick.body]?.model;
+    if (!model) continue;
+    if (pick.kind === 'edge') points.push(...edgePoints(model.edgeSegments, model.edgeRanges, pick.edge));
+    if (pick.kind !== 'face') continue;
+    const positions = model.geometry.getAttribute('position').array;
+    const own: number[] = [];
+    model.vertexFaces.forEach((face, index) => {
+      if (face === pick.face) own.push(index);
+    });
+    const stride = Math.max(1, Math.ceil(own.length / MAX_POINTS));
+    for (let i = 0; i < own.length; i += stride) {
+      const at = (own[i] ?? 0) * 3;
+      points.push([positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0]);
+    }
+  }
+  return points;
+}
+
+/** Room the bar keeps: from the pick, from the view's edges, and under the view tools at the top (px). */
+const BAR_GAP = 12;
+const BAR_EDGE = 8;
+const BAR_TOP = 56;
+
+export interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const overlaps = (a: Rect, b: Rect) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+/**
+ * Where the bar at the selection goes (target picture arbeitsbereich-hell): centred above what is picked, so it never
+ * covers it; below when there is no room above or the tools, the cube or a panel (`avoid`) are in the way; always inside
+ * the view. When both are taken it keeps above, as far down as it must.
+ */
+export function placeBar(
+  box: { minX: number; maxX: number; minY: number; maxY: number },
+  bar: { width: number; height: number },
+  view: { width: number; height: number },
+  avoid: readonly Rect[] = [],
+): { left: number; top: number } {
+  const left = Math.min(Math.max(BAR_EDGE, (box.minX + box.maxX) / 2 - bar.width / 2), Math.max(BAR_EDGE, view.width - bar.width - BAR_EDGE));
+  const above = box.minY - BAR_GAP - bar.height;
+  const below = box.maxY + BAR_GAP;
+  const free = (top: number) => top >= BAR_EDGE && top + bar.height <= view.height - BAR_EDGE && !avoid.some((rect) => overlaps({ left, top, width: bar.width, height: bar.height }, rect));
+  if (free(above)) return { left, top: above };
+  if (free(below)) return { left, top: below };
+  return { left, top: above >= BAR_TOP ? above : below + bar.height <= view.height - BAR_EDGE ? below : Math.min(Math.max(BAR_TOP, above), view.height - bar.height - BAR_EDGE) };
+}

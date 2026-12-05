@@ -57,3 +57,9 @@ export function viewRotation(world: ArrayLike<number>): Mat3 {
   // Rows of the world-to-view rotation are the camera's axes: the transpose of the world matrix's rotation.
   return [0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => at(world, i)) as Mat3;
 }
+
+/** Whether a face looks towards the viewer for the view rotation `rotation`: only those take the keyboard focus. */
+export function faceFacing(rotation: Mat3, face: CubeFace): boolean {
+  // The face's outward normal is the third column of its placement; turned into the view, +Z points at the viewer.
+  return at(mul(rotation, FACES[face].position), 8) > 1e-3;
+}

@@ -1,7 +1,7 @@
-import { IconArrowsExchange, IconArrowsSplit2, IconBox, IconBoxMultiple, IconCube, IconFocusCentered, IconHandMove, IconLayoutGrid, IconMaximize, IconPerspective, IconPlayerPause, IconPlayerPlay, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { IconArrowsExchange, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, MenuTrigger, ToggleButton } from 'react-aria-components';
+import { Button as AriaButton, MenuTrigger, Separator, ToggleButton, Toolbar } from 'react-aria-components';
 
 import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
@@ -14,48 +14,70 @@ import { iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
 import { Tip as UiTip, type TipProps } from '../ui/Tooltip';
 import { NumberField } from '../ui/Field';
 import { SegmentedControl, Slider } from '../ui/Choice';
-import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
+import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 
 /** View tools: the shared icon button look; a tool that stays on shows the accent's quiet fill. */
 const tool = `${iconButtonClass('md')} text-xs font-semibold ${toggleSelected}`;
+
+/**
+ * In a wide 3D view the tools say their names beside the symbols (target picture viewport-leisten); narrower, the
+ * symbols alone, with the names in the tooltips. "More" measures what fits either way.
+ */
+const wide = '@min-[64rem]:w-auto @min-[64rem]:gap-1 @min-[64rem]:px-2';
+const barTool = `${tool} ${wide}`;
+
+function ToolWord({ children }: { children: string }) {
+  return <span className="hidden text-sm font-normal @min-[64rem]:inline">{children}</span>;
+}
 
 /** The tools' tooltips open below them, away from the model. */
 function Tip(props: Omit<TipProps, 'placement'>) {
   return <UiTip placement="bottom" {...props} />;
 }
 
-const DISPLAY_MODES: DisplayMode[] = ['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe'];
+export const DISPLAY_MODES: DisplayMode[] = ['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe'];
 
 /** How the bodies are drawn (UI upgrade step 9): a menu with one choice. */
 function DisplayModeMenu() {
   const { t } = useTranslation();
-  const mode = useStudio((s) => s.displayMode);
-  const setMode = useStudio((s) => s.setDisplayMode);
   return (
     <MenuTrigger>
       <Tip label={t('viewer.display.title')}>
-        <AriaButton aria-label={t('viewer.display.title')} className={tool} data-testid="display-mode">
+        {/* The arrow says it opens a menu (target picture viewport-leisten). */}
+        <AriaButton aria-label={t('viewer.display.title')} className={`${iconButtonClass('md')} w-auto gap-hairline px-1 @min-[64rem]:gap-1 @min-[64rem]:px-2`} data-testid="display-mode" data-slot="display">
           <IconBoxMultiple className="size-icon-sm" aria-hidden />
+          <ToolWord>{t('viewer.display.title')}</ToolWord>
+          <IconChevronDown className="size-icon-sm text-text-subtle" aria-hidden />
         </AriaButton>
       </Tip>
       <MenuPopover placement="bottom">
-        <Menu
-          aria-label={t('viewer.display.title')}
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[mode]}
-          onSelectionChange={(keys) => {
-            if (keys === 'all') return;
-            const [key] = [...keys];
-            if (DISPLAY_MODES.includes(key as DisplayMode)) setMode(key as DisplayMode);
-          }}
-        >
-          {DISPLAY_MODES.map((id) => (
-            <MenuItem key={id} id={id} label={t(`viewer.display.${id}`)} command={`view.display.${id}`} />
-          ))}
-        </Menu>
+        <DisplayModeList />
       </MenuPopover>
     </MenuTrigger>
+  );
+}
+
+/** The five display modes, one chosen: in the bar's menu and in the 3D view's menu. */
+export function DisplayModeList() {
+  const { t } = useTranslation();
+  const mode = useStudio((s) => s.displayMode);
+  const setMode = useStudio((s) => s.setDisplayMode);
+  return (
+    <Menu
+      aria-label={t('viewer.display.title')}
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[mode]}
+      onSelectionChange={(keys) => {
+        if (keys === 'all') return;
+        const [key] = [...keys];
+        if (DISPLAY_MODES.includes(key as DisplayMode)) setMode(key as DisplayMode);
+      }}
+    >
+      {DISPLAY_MODES.map((id) => (
+        <MenuItem key={id} id={id} label={t(`viewer.display.${id}`)} command={`view.display.${id}`} />
+      ))}
+    </Menu>
   );
 }
 
@@ -193,10 +215,8 @@ function ExplodePanel({ amount }: { amount: number }) {
 /** Standard views and the projection switch, beside the view cube (M1a). */
 export function ViewTools() {
   const { t } = useTranslation();
-  const projection = useStudio((s) => s.projection);
   const setProjection = useStudio((s) => s.setProjection);
   const requestView = useStudio((s) => s.requestView);
-  const ortho = projection === 'orthographic';
   const dimensions = useStudio((s) => s.dimensions);
   const setDimensions = useStudio((s) => s.setDimensions);
   const section = useStudio((s) => s.section);
@@ -216,15 +236,25 @@ export function ViewTools() {
   const playing = useStudio((s) => s.jointPlay !== null);
   const setJointPlay = useStudio((s) => s.setJointPlay);
   const playable = useMemo(() => (joints ? playableValues(joints).map((entry) => entry.key) : []), [joints]);
+  // Fitting the selection needs one: in the view or the tree (VW-020: it fitted everything without saying so).
+  const picked = useStudio((s) => s.selection !== null || s.treeSelection !== null);
+  const play = () => {
+    if (!moving) setMoving(true);
+    setJointPlay(playing ? null : playable);
+  };
 
   // Keys as in Blender's number pad, which many makers know: 1 front, 3 right, 7 top, 0 iso, 5 projection;
   // Ctrl with them looks from the opposite side. Shift with 1 to 5 picks a display mode.
   useCommand('view.fit', () => {
     requestView('fit');
   });
-  useCommand('view.selection', () => {
-    requestView('selection');
-  });
+  useCommand(
+    'view.selection',
+    () => {
+      requestView('selection');
+    },
+    { enabled: picked || 'reasons.pickPlace' },
+  );
   useCommand('view.front', () => {
     requestView('front');
   });
@@ -303,171 +333,456 @@ export function ViewTools() {
     };
   }, [requestView]);
 
-  const views: { view: StandardView; command: CommandId; icon: ReactNode }[] = [
-    { view: 'fit', command: 'view.fit', icon: <IconMaximize className="size-icon-sm" aria-hidden /> },
-    { view: 'selection', command: 'view.selection', icon: <IconFocusCentered className="size-icon-sm" aria-hidden /> },
-    // Front, right, top and the rest come from the view cube and the keys 1–9 (audit B-17): one row.
-    { view: 'iso', command: 'view.iso', icon: <IconCube className="size-icon-sm" aria-hidden /> },
-  ];
   const keysOf = (command: CommandId) => ariaKeys(commandKeys(command) ?? []);
+  const fit = (view: StandardView) => () => {
+    requestView(view);
+  };
+
+  // The tools in their groups (concept section 13): view, analysis, assembly. One that does not fit moves into
+  // "More" from the end instead of wrapping (elemente.md VW-016, B-17); the display menu always stays.
+  const slots: Slot[] = [
+    {
+      id: 'fit',
+      group: 'view',
+      control: (
+        <Tip label={t('viewer.views.fit')} command="view.fit">
+          <AriaButton aria-label={t('viewer.views.fit')} aria-keyshortcuts={keysOf('view.fit')} className={barTool} onPress={fit('fit')} data-slot="fit">
+            <IconMaximize className="size-icon-sm" aria-hidden />
+            <ToolWord>{t('viewer.views.fit')}</ToolWord>
+          </AriaButton>
+        </Tip>
+      ),
+      row: { label: t('viewer.views.fit'), icon: <IconMaximize className="size-icon-sm" aria-hidden />, command: 'view.fit', run: fit('fit') },
+    },
+    {
+      id: 'selection',
+      group: 'view',
+      control: (
+        <Tip label={t('viewer.views.selection')} command="view.selection" reason={picked ? undefined : t('reasons.pickPlace')}>
+          <AriaButton
+            aria-label={t('viewer.views.selection')}
+            aria-keyshortcuts={keysOf('view.selection')}
+            {...lockedProps(t('reasons.pickPlace'), !picked)}
+            className={picked ? tool : `${iconButtonClass('md', 'quiet', true)} ${wide}`}
+            onPress={fit('selection')}
+            data-slot="selection"
+          >
+            <IconFocusCentered className="size-icon-sm" aria-hidden />
+            <ToolWord>{t('viewer.views.selection')}</ToolWord>
+          </AriaButton>
+        </Tip>
+      ),
+      row: { label: t('viewer.views.selection'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, command: 'view.selection', reason: picked ? undefined : t('reasons.pickPlace'), run: fit('selection') },
+    },
+    {
+      id: 'dimensions',
+      group: 'view',
+      control: (
+        <Tip label={t('dimensions.tool')} command="view.dimensions">
+          <ToggleButton
+            aria-label={t('dimensions.tool')}
+            aria-keyshortcuts={keysOf('view.dimensions')}
+            isSelected={dimensions !== 'off'}
+            onChange={(on) => {
+              setDimensions(on ? 'feature' : 'off');
+            }}
+            className={barTool}
+            data-testid="dimensions"
+            data-slot="dimensions"
+          >
+            <CadIcon name="dimension" className="size-icon-sm" />
+            <ToolWord>{t('dimensions.tool')}</ToolWord>
+          </ToggleButton>
+        </Tip>
+      ),
+      row: {
+        label: t('dimensions.tool'),
+        icon: <CadIcon name="dimension" className="size-icon-sm" />,
+        command: 'view.dimensions',
+        selected: dimensions !== 'off',
+        run: () => {
+          setDimensions(dimensions === 'off' ? 'feature' : 'off');
+        },
+      },
+    },
+    {
+      id: 'dimensions-all',
+      group: 'view',
+      // Always there, greyed while dimensions are off, so the tools after it keep their place (B-28).
+      control: (
+        <Tip label={t('dimensions.all')} reason={dimensions === 'off' ? t('reasons.dimensionsOff') : undefined}>
+          <ToggleButton
+            aria-label={t('dimensions.all')}
+            {...lockedProps(t('reasons.dimensionsOff'), dimensions === 'off')}
+            isSelected={dimensions === 'all'}
+            onChange={(all) => {
+              setDimensions(all ? 'all' : 'feature');
+            }}
+            className={dimensions === 'off' ? `${iconButtonClass('md', 'quiet', true)} ${wide}` : tool}
+            data-testid="dimensions-all"
+            data-slot="dimensions-all"
+          >
+            <IconRulerMeasure className="size-icon-sm" aria-hidden />
+            <ToolWord>{t('dimensions.all')}</ToolWord>
+          </ToggleButton>
+        </Tip>
+      ),
+      row: {
+        label: t('dimensions.all'),
+        icon: <IconRulerMeasure className="size-icon-sm" aria-hidden />,
+        reason: dimensions === 'off' ? t('reasons.dimensionsOff') : undefined,
+        selected: dimensions === 'all',
+        run: () => {
+          setDimensions(dimensions === 'all' ? 'feature' : 'all');
+        },
+      },
+    },
+    {
+      id: 'section',
+      group: 'analysis',
+      control: (
+        <Tip label={t('viewer.section.title')} command="view.section">
+          <ToggleButton
+            aria-label={t('viewer.section.title')}
+            isSelected={section !== null}
+            onChange={(on) => {
+              setSection(on ? { axis: 'z', position: 0.5, flip: false } : null);
+            }}
+            className={barTool}
+            data-testid="section"
+            data-slot="section"
+          >
+            <IconSlice className="size-icon-sm" aria-hidden />
+            <ToolWord>{t('viewer.section.title')}</ToolWord>
+          </ToggleButton>
+        </Tip>
+      ),
+      row: {
+        label: t('viewer.section.title'),
+        icon: <IconSlice className="size-icon-sm" aria-hidden />,
+        selected: section !== null,
+        run: () => {
+          setSection(section ? null : { axis: 'z', position: 0.5, flip: false });
+        },
+      },
+    },
+    ...(parts > 1
+      ? [
+          {
+            id: 'explode',
+            group: 'assembly',
+            control: (
+              <Tip label={t('viewer.explode.title')} command="view.explode">
+                <ToggleButton
+                  aria-label={t('viewer.explode.title')}
+                  isSelected={explode !== null}
+                  onChange={(on) => {
+                    setExplode(on ? 0.6 : null);
+                  }}
+                  className={barTool}
+                  data-testid="explode"
+                  data-slot="explode"
+                >
+                  <IconArrowsSplit2 className="size-icon-sm" aria-hidden />
+                  <ToolWord>{t('viewer.explode.title')}</ToolWord>
+                </ToggleButton>
+              </Tip>
+            ),
+            row: {
+              label: t('viewer.explode.title'),
+              icon: <IconArrowsSplit2 className="size-icon-sm" aria-hidden />,
+              selected: explode !== null,
+              run: () => {
+                setExplode(explode === null ? 0.6 : null);
+              },
+            },
+          } satisfies Slot,
+        ]
+      : []),
+    ...(joints
+      ? [
+          {
+            id: 'joints',
+            group: 'assembly',
+            control: (
+              <Tip label={t('viewer.joints.title')}>
+                <ToggleButton aria-label={t('viewer.joints.title')} isSelected={moving} onChange={setMoving} className={barTool} data-testid="joints" data-slot="joints">
+                  <IconRotate3d className="size-icon-sm" aria-hidden />
+                  <ToolWord>{t('viewer.joints.title')}</ToolWord>
+                </ToggleButton>
+              </Tip>
+            ),
+            row: {
+              label: t('viewer.joints.title'),
+              icon: <IconRotate3d className="size-icon-sm" aria-hidden />,
+              selected: moving,
+              run: () => {
+                setMoving(!moving);
+              },
+            },
+          } satisfies Slot,
+        ]
+      : []),
+    // One click from a design with a joint to its parts moving, and one to pause them.
+    ...(joints && playable.length > 0
+      ? [
+          {
+            id: 'joints-play',
+            group: 'assembly',
+            control: (
+              <Tip label={t(playing ? 'viewer.joints.pauseTool' : 'viewer.joints.playTool')}>
+                <AriaButton
+                  aria-label={t(playing ? 'viewer.joints.pauseTool' : 'viewer.joints.playTool')}
+                  className={barTool}
+                  onPress={play}
+                  data-testid="joints-play"
+                  data-playing={String(playing)}
+                  data-slot="joints-play"
+                >
+                  {playing ? <IconPlayerPause className="size-icon-sm" aria-hidden /> : <IconPlayerPlay className="size-icon-sm" aria-hidden />}
+                  <ToolWord>{t(playing ? 'viewer.joints.pauseTool' : 'viewer.joints.playTool')}</ToolWord>
+                </AriaButton>
+              </Tip>
+            ),
+            row: {
+              label: t(playing ? 'viewer.joints.pauseTool' : 'viewer.joints.playTool'),
+              icon: playing ? <IconPlayerPause className="size-icon-sm" aria-hidden /> : <IconPlayerPlay className="size-icon-sm" aria-hidden />,
+              run: play,
+            },
+          } satisfies Slot,
+        ]
+      : []),
+    ...(parts > 1
+      ? [
+          {
+            id: 'assembly',
+            group: 'assembly',
+            control: (
+              <Tip label={t('assembly.title')}>
+                <ToggleButton
+                  aria-label={t('assembly.title')}
+                  isSelected={playback}
+                  onChange={(on) => {
+                    // Opens at the start and plays at once; closing glides the parts back together.
+                    setPlayback(on ? { position: 0, playing: true } : null);
+                  }}
+                  className={barTool}
+                  data-testid="assembly"
+                  data-slot="assembly"
+                >
+                  <IconStack2 className="size-icon-sm" aria-hidden />
+                  <ToolWord>{t('assembly.title')}</ToolWord>
+                </ToggleButton>
+              </Tip>
+            ),
+            row: {
+              label: t('assembly.title'),
+              icon: <IconStack2 className="size-icon-sm" aria-hidden />,
+              selected: playback,
+              run: () => {
+                setPlayback(playback ? null : { position: 0, playing: true });
+              },
+            },
+          } satisfies Slot,
+          // The print plate as a tool like the others (target picture viewport-leisten); the text segment wrapped (B-17).
+          {
+            id: 'plate',
+            group: 'assembly',
+            control: (
+              <Tip label={t('plate.title')} command="view.plate">
+                <ToggleButton
+                  aria-label={t('plate.title')}
+                  isSelected={viewMode === 'plate'}
+                  onChange={(on) => {
+                    setViewMode(on ? 'plate' : 'assembled');
+                  }}
+                  className={barTool}
+                  data-testid="view-plate"
+                  data-slot="plate"
+                >
+                  <IconLayoutGrid className="size-icon-sm" aria-hidden />
+                  <ToolWord>{t('plate.title')}</ToolWord>
+                </ToggleButton>
+              </Tip>
+            ),
+            row: {
+              label: t('plate.title'),
+              icon: <IconLayoutGrid className="size-icon-sm" aria-hidden />,
+              selected: viewMode === 'plate',
+              run: () => {
+                setViewMode(viewMode === 'plate' ? 'assembled' : 'plate');
+              },
+            },
+          } satisfies Slot,
+        ]
+      : []),
+  ];
+  const { room, bar, hidden } = useOverflow();
+  const shown = slots.slice(0, slots.length - hidden);
+  const more = slots.slice(slots.length - hidden);
 
   return (
     <>
-    <div
-      role="toolbar"
-      aria-orientation="horizontal"
-      aria-label={t('viewer.views.toolbar')}
-      className="pointer-events-auto relative flex max-w-full flex-row flex-wrap items-center gap-1 rounded-lg border border-border bg-surface-raised p-1 shadow-2"
-      data-view-overlay
-      data-testid="view-tools"
-    >
-      {views.map(({ view, command, icon }) => (
-        <Tip key={view} label={t(`viewer.views.${view}`)} command={command}>
-          <AriaButton
-            aria-label={t(`viewer.views.${view}`)}
-            aria-keyshortcuts={keysOf(command)}
-            className={tool}
-            onPress={() => {
-              requestView(view);
-            }}
-          >
-            {icon}
-          </AriaButton>
-        </Tip>
-      ))}
-      <span aria-hidden className="my-1 w-hairline self-stretch bg-border" />
-      <Tip label={t('dimensions.tool')} command="view.dimensions">
-        <ToggleButton
-          aria-label={t('dimensions.tool')}
-          aria-keyshortcuts={keysOf('view.dimensions')}
-          isSelected={dimensions !== 'off'}
-          onChange={(on) => {
-            setDimensions(on ? 'feature' : 'off');
-          }}
-          className={tool}
-          data-testid="dimensions"
+      <div ref={room} className="flex w-full min-w-0 justify-start">
+        <Toolbar
+          ref={bar}
+          aria-label={t('viewer.views.toolbar')}
+          className="pointer-events-auto flex w-max shrink-0 flex-row items-center gap-1 rounded-lg border border-border bg-surface-raised p-1 shadow-2"
+          data-view-overlay
+          data-testid="view-tools"
+          data-slots={slots.map((slot) => slot.id).join(',')}
+          data-hidden={hidden}
         >
-          <CadIcon name="dimension" className="size-icon-sm" />
-        </ToggleButton>
-      </Tip>
-      {/* Always there, greyed while dimensions are off, so the tools after it keep their place (B-28). */}
-      <Tip label={t('dimensions.all')} reason={dimensions === 'off' ? t('reasons.dimensionsOff') : undefined}>
-        <ToggleButton
-          aria-label={t('dimensions.all')}
-          {...lockedProps(t('reasons.dimensionsOff'), dimensions === 'off')}
-          isSelected={dimensions === 'all'}
-          onChange={(all) => {
-            setDimensions(all ? 'all' : 'feature');
-          }}
-          className={dimensions === 'off' ? iconButtonClass('md', 'quiet', true) : tool}
-          data-testid="dimensions-all"
-        >
-          <IconRulerMeasure className="size-icon-sm" aria-hidden />
-        </ToggleButton>
-      </Tip>
-      <Tip label={t(ortho ? 'viewer.views.ortho' : 'viewer.views.perspective')} command="view.projection">
-        <ToggleButton
-          aria-label={t('viewer.views.ortho')}
-          aria-keyshortcuts={keysOf('view.projection')}
-          isSelected={ortho}
-          onChange={(selected) => {
-            setProjection(selected ? 'orthographic' : 'perspective');
-          }}
-          className={tool}
-          data-testid="projection"
-        >
-          {ortho ? <IconBox className="size-icon-sm" aria-hidden /> : <IconPerspective className="size-icon-sm" aria-hidden />}
-        </ToggleButton>
-      </Tip>
-      <span aria-hidden className="my-1 w-hairline self-stretch bg-border" />
-      <DisplayModeMenu />
-      <Tip label={t('viewer.section.title')}>
-        <ToggleButton
-          aria-label={t('viewer.section.title')}
-          isSelected={section !== null}
-          onChange={(on) => {
-            setSection(on ? { axis: 'z', position: 0.5, flip: false } : null);
-          }}
-          className={tool}
-          data-testid="section"
-        >
-          <IconSlice className="size-icon-sm" aria-hidden />
-        </ToggleButton>
-      </Tip>
-      {parts > 1 ? (
-        <Tip label={t('viewer.explode.title')}>
-          <ToggleButton
-            aria-label={t('viewer.explode.title')}
-            isSelected={explode !== null}
-            onChange={(on) => {
-              setExplode(on ? 0.6 : null);
-            }}
-            className={tool}
-            data-testid="explode"
-          >
-            <IconArrowsSplit2 className="size-icon-sm" aria-hidden />
-          </ToggleButton>
-        </Tip>
-      ) : null}
-      {joints ? (
-        <Tip label={t('viewer.joints.title')}>
-          <ToggleButton aria-label={t('viewer.joints.title')} isSelected={moving} onChange={setMoving} className={tool} data-testid="joints">
-            <IconHandMove className="size-icon-sm" aria-hidden />
-          </ToggleButton>
-        </Tip>
-      ) : null}
-      {/* One click from a design with a joint to its parts moving, and one to pause them. */}
-      {joints && playable.length > 0 ? (
-        <Tip label={t(playing ? 'viewer.joints.pauseTool' : 'viewer.joints.playTool')}>
-          <AriaButton
-            aria-label={t(playing ? 'viewer.joints.pauseTool' : 'viewer.joints.playTool')}
-            className={tool}
-            onPress={() => {
-              if (!moving) setMoving(true);
-              setJointPlay(playing ? null : playable);
-            }}
-            data-testid="joints-play"
-            data-playing={String(playing)}
-          >
-            {playing ? <IconPlayerPause className="size-icon-sm" aria-hidden /> : <IconPlayerPlay className="size-icon-sm" aria-hidden />}
-          </AriaButton>
-        </Tip>
-      ) : null}
-      {parts > 1 ? (
-        <Tip label={t('assembly.title')}>
-          <ToggleButton
-            aria-label={t('assembly.title')}
-            isSelected={playback}
-            onChange={(on) => {
-              // Opens at the start and plays at once; closing glides the parts back together.
-              setPlayback(on ? { position: 0, playing: true } : null);
-            }}
-            className={tool}
-            data-testid="assembly"
-          >
-            <IconStack2 className="size-icon-sm" aria-hidden />
-          </ToggleButton>
-        </Tip>
-      ) : null}
-      {parts > 1 ? (
-        <>
-          <span aria-hidden className="my-1 w-hairline self-stretch bg-border" />
-          <SegmentedControl
-            aria-label={t('plate.switch')}
-            size="md"
-            value={viewMode}
-            options={[
-              { id: 'assembled', label: t('plate.assembled'), icon: IconBox, testId: 'view-assembled' },
-              { id: 'plate', label: t('plate.plate'), icon: IconLayoutGrid, testId: 'view-plate' },
-            ]}
-            onChange={setViewMode}
-          />
-        </>
-      ) : null}
-    </div>
-    {section ? <SectionPanel section={section} /> : null}
-    {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
-    {moving && joints ? <JointPanel joints={joints} /> : null}
+          <DisplayModeMenu />
+          {shown.map((slot, index) => (
+            <Fragment key={slot.id}>
+              {index > 0 && shown[index - 1]?.group !== slot.group ? <Separator orientation="vertical" className="my-1 w-hairline self-stretch border-0 bg-border" /> : null}
+              {slot.control}
+            </Fragment>
+          ))}
+          {more.length > 0 ? <MoreMenu slots={more} /> : null}
+        </Toolbar>
+      </div>
+      {section ? <SectionPanel section={section} /> : null}
+      {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
+      {moving && joints ? <JointPanel joints={joints} /> : null}
     </>
+  );
+}
+
+type ToolGroup = 'view' | 'analysis' | 'assembly';
+
+/** One tool of the bar and its row in "More". */
+interface Slot {
+  id: string;
+  group: ToolGroup;
+  control: ReactNode;
+  row: Omit<ToolRow, 'id'>;
+}
+
+/** A row of a view menu ("More", the 3D view's menu); `selected` marks a switch, whose row shows a check. */
+export interface ToolRow {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  command?: CommandId | undefined;
+  reason?: string | undefined;
+  hint?: string | undefined;
+  selected?: boolean;
+  run: () => void;
+  testId?: string | undefined;
+}
+
+/**
+ * One group of a view menu under its heading: actions first, then switches with their checks. They stand apart: a check
+ * belongs to a switch only (menuitemcheckbox), an action is a plain item.
+ */
+export function rowSections(key: string, heading: string | undefined, rows: readonly ToolRow[], extra?: ReactNode): ReactNode[] {
+  const item = (row: ToolRow) => (
+    <MenuItem key={row.id} id={row.id} label={row.label} icon={row.icon} command={row.command} reason={row.reason} hint={row.hint} onAction={row.run} testId={row.testId} />
+  );
+  const actions = rows.filter((row) => row.selected === undefined);
+  const switches = rows.filter((row) => row.selected !== undefined);
+  const lead = actions.length > 0 || extra !== undefined;
+  return [
+    ...(lead
+      ? [
+          <MenuSection key={`${key}-actions`} heading={heading}>
+            {actions.map(item)}
+            {extra}
+          </MenuSection>,
+        ]
+      : []),
+    ...(switches.length > 0
+      ? [
+          <MenuSection
+            key={`${key}-switches`}
+            heading={lead ? undefined : heading}
+            selectionMode="multiple"
+            selectedKeys={switches.filter((row) => row.selected).map((row) => row.id)}
+            shouldCloseOnSelect
+          >
+            {switches.map(item)}
+          </MenuSection>,
+        ]
+      : []),
+  ];
+}
+
+/** Room a tool takes beside its neighbours: the gap, and a divider with its gap where a group starts (px, upper bound). */
+const SLOT_EXTRA = 12;
+const CUBE_SHIFT = 64;
+
+/**
+ * How many tools at the end go into "More": the bar never wraps (elemente.md, 1024 px). Measured after layout on every
+ * change of the room or the bar; a tool comes back only when it surely fits, so it never flickers between the two.
+ */
+function useOverflow() {
+  const room = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState(0);
+  useEffect(() => {
+    const roomElement = room.current;
+    const barElement = bar.current;
+    if (!roomElement || !barElement) return;
+    const widths = new Map<string, number>();
+    let frame = 0;
+    let rounds = 0;
+    const check = () => {
+      for (const element of barElement.querySelectorAll<HTMLElement>('[data-slot]')) widths.set(element.dataset.slot ?? '', element.offsetWidth);
+      const ids = (barElement.dataset.slots ?? '').split(',').filter(Boolean);
+      const more = barElement.querySelector<HTMLElement>('[data-more]')?.offsetWidth ?? 0;
+      const free = roomElement.clientWidth - barElement.offsetWidth;
+      const current = Math.min(Number(barElement.dataset.hidden ?? 0), ids.length);
+      const next = ids[ids.length - current] ?? '';
+      const need = (widths.get(next) ?? more) + SLOT_EXTRA - (current === 1 ? more + 4 : 0);
+      const wanted = free < 0 ? Math.min(ids.length, current + 1) : current > 0 && free >= need ? current - 1 : current;
+      // Centred over the whole view where it fits: the room ends at the cube, so the middle lies half the cube's room
+      // (140 px less the 12 px margin on the left) further right than the room's own.
+      barElement.style.marginLeft = `${String(Math.max(0, Math.min(free, free / 2 + CUBE_SHIFT)))}px`;
+      if (wanted === current) {
+        rounds = 0;
+        return;
+      }
+      setHidden(wanted);
+      // The first tool that goes leaves the bar as wide as before ("More" takes its place): no resize reports it, so
+      // look again once React has drawn the change.
+      if (rounds++ < 20) frame = requestAnimationFrame(check);
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(roomElement);
+    observer.observe(barElement);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+  return { room, bar, hidden };
+}
+
+const GROUP_ORDER: readonly ToolGroup[] = ['view', 'analysis', 'assembly'];
+
+/** The tools that did not fit, in their groups; a switch shows a check while it is on. */
+function MoreMenu({ slots }: { slots: Slot[] }) {
+  const { t } = useTranslation();
+  return (
+    <MenuTrigger>
+      <Tip label={t('viewer.tools.more')}>
+        <AriaButton aria-label={t('viewer.tools.more')} className={tool} data-testid="view-tools-more" data-more>
+          <IconDots className="size-icon-sm" aria-hidden />
+        </AriaButton>
+      </Tip>
+      <MenuPopover placement="bottom end">
+        <Menu aria-label={t('viewer.tools.more')} data-testid="view-tools-more-menu">
+          {GROUP_ORDER.flatMap((group) =>
+            rowSections(
+              group,
+              t(`viewer.tools.group.${group}`),
+              slots.filter((slot) => slot.group === group).map((slot) => ({ id: slot.id, ...slot.row, testId: `more-${slot.id}` })),
+            ),
+          )}
+        </Menu>
+      </MenuPopover>
+    </MenuTrigger>
   );
 }

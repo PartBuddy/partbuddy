@@ -22,7 +22,8 @@ import { failureNotice } from '../ui/failure';
 
 const PREVIEW_DELAY_MS = 250;
 
-const ICONS: Record<ActionKind, ReactNode> = {
+/** The symbol of each change, in the dock, the bar at the selection and the 3D view's menu. */
+export const ACTION_ICONS: Record<ActionKind, ReactNode> = {
   fillet: <CadIcon name="fillet" className="size-icon-sm" />,
   chamfer: <CadIcon name="chamfer" className="size-icon-sm" />,
   extrude: <CadIcon name="extrude" className="size-icon-sm" />,
@@ -93,6 +94,22 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
   }
 }
 
+/** The changes that fit the picks, as the dock offers them: a body a joint moves keeps its place (G1). */
+export function useActionKinds(bodies: BodyModel[], picks: Pick[]): ActionKind[] {
+  const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
+  return actionsFor(bodies, picks, new Set((joints ?? []).flatMap((joint) => joint.bodies ?? [])));
+}
+
+/** A change asked for outside the dock (the bar at the selection, the 3D view's menu, UI 2027 B6): the dock opens it. */
+export const OPEN_ACTION_EVENT = 'partbuddy:open-action';
+// With the time asked: a dock that was not there to take it (a logo picked) must not open it later.
+let asked: { kind: ActionKind; at: number } | null = null;
+
+export function requestAction(kind: ActionKind): void {
+  asked = { kind, at: Date.now() };
+  window.dispatchEvent(new Event(OPEN_ACTION_EVENT));
+}
+
 /**
  * Buttons for the actions that fit the selection; the chosen one opens a size field. Typing builds
  * it on trial for the ghost preview, Enter builds it for real, Escape closes it (M1b-2).
@@ -100,10 +117,7 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
 export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void }) {
   const { t, i18n } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
-  // Bodies a joint moves keep their place: the joint's slider moves them (G1).
-  const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
-  const jointed = new Set((joints ?? []).flatMap((joint) => joint.bodies ?? []));
-  const kinds = actionsFor(bodies, picks, jointed);
+  const kinds = useActionKinds(bodies, picks);
   const tool = picks.length === 2 ? (bodies[picks[1]?.body ?? -1]?.name ?? '') : '';
   const [keep, setKeep] = useState(false);
   const [open, setOpen] = useState<ActionKind | null>(null);
@@ -162,6 +176,30 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join(), count, keep]);
 
+  const choose = (kind: ActionKind | null, start?: number) => {
+    setOpen(kind);
+    setState(null);
+    onGhost(null);
+    setCount(kind === 'patternCircular' ? 4 : 3);
+    // A row's copies start apart by the body's own thickness along the face and a gap, rounded up to whole millimetres.
+    const spacing = kind === 'patternLinear' && direction ? Math.ceil(extentAlong(bodies[picks[0]?.body ?? -1], direction) + PATTERN_GAP) : undefined;
+    setText(kind ? String(start ?? spacing ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
+  };
+
+  // Asked for from the bar or the menu: opens here, also when the dock mounts for it.
+  useEffect(() => {
+    const take = () => {
+      const kind = asked && Date.now() - asked.at < 2000 ? asked.kind : null;
+      asked = null;
+      if (kind && kinds.includes(kind)) choose(kind);
+    };
+    take();
+    window.addEventListener(OPEN_ACTION_EVENT, take);
+    return () => {
+      window.removeEventListener(OPEN_ACTION_EVENT, take);
+    };
+  });
+
   useOneEditor('action', open !== null, () => {
     setOpen(null);
     setState(null);
@@ -172,15 +210,6 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const current = state?.text === text ? state : null;
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
 
-  const choose = (kind: ActionKind | null, start?: number) => {
-    setOpen(kind);
-    setState(null);
-    onGhost(null);
-    setCount(kind === 'patternCircular' ? 4 : 3);
-    // A row's copies start apart by the body's own thickness along the face and a gap, rounded up to whole millimetres.
-    const spacing = kind === 'patternLinear' && direction ? Math.ceil(extentAlong(bodies[picks[0]?.body ?? -1], direction) + PATTERN_GAP) : undefined;
-    setText(kind ? String(start ?? spacing ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
-  };
 
   const apply = () => {
     if (!open || !valid || busy || refused || !current?.ok) return;
@@ -208,7 +237,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
         {kinds.map((kind) => (
           <Tip key={kind} label={t(`hud.actionHint.${kind}`, { tool, body })}>
             <ToggleButton id={kind} className={chipToggleClass} data-testid={`action-${kind}`}>
-              {ICONS[kind]}
+              {ACTION_ICONS[kind]}
               {t(`hud.action.${kind}`)}
             </ToggleButton>
           </Tip>

@@ -367,6 +367,8 @@ für Hover. Für viele Körper/Kanten taugt nur der STEP-Import oder ein Skript-
 
 ---
 
+**Umsetzung B6** (Bedienung sichtbar, Details in [bereiche.md](bereiche.md)): Werkzeugleiste oben mittig in Gruppen mit Überlauf „Mehr“ statt Umbruch, Kontextmenü der 3D-Ansicht (Rechtsklick < 4 px, Menütaste, Umschalt+F10; Rechtsziehen schwenkt weiter), Auswahl-Leiste an der Auswahl, ViewCube mit 24-px-Zonen, Startansicht und Projektion. Alle Funktionen 1–28 bleiben erreichbar; Iso und Projektion sitzen jetzt am Würfel, „Zusammengebaut/Platte“ ist der Schalter „Druckplatte“.
+
 ## Lücken gegenüber professionellen CAD-Viewports
 
 | Punkt | Stand | Beleg |

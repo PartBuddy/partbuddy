@@ -5,7 +5,7 @@ import { LogoPanel, logoTitleOf, useLogoSpot } from './LogoPanel';
 import { actionsFor } from './actionKinds';
 import { PartPanel } from './PartPanel';
 import { PrintFaceButton } from './PrintFaceButton';
-import { ActionPanel, MeasureLine } from './SelectionActions';
+import { ActionPanel, MeasureLine, OPEN_ACTION_EVENT } from './SelectionActions';
 import { MAX_NOTE_TEXT, useNoteCommand } from '../notes/NoteParts';
 import { sendToAssistant } from '../assistant/send';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -183,6 +183,16 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
   const [actionGhost, setActionGhost] = useState<Uint8Array | null>(null);
   const [wish, setWish] = useState('');
   const [folded, setFolded] = useState(readFolded);
+  // A change asked for from the bar at the selection or the menu opens in the dock: folded, it unfolds for it.
+  useEffect(() => {
+    const unfold = () => {
+      setFolded(false);
+    };
+    window.addEventListener(OPEN_ACTION_EVENT, unfold);
+    return () => {
+      window.removeEventListener(OPEN_ACTION_EVENT, unfold);
+    };
+  }, []);
   const passThrough = useDockPassThrough();
   // The same words kept as a note on the one picked spot, for later or for the assistant to read.
   const runNote = useNoteCommand();

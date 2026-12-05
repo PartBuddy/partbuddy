@@ -1,46 +1,23 @@
 import {
   IconApps,
-  IconArrowBackUp,
-  IconArrowForwardUp,
-  IconArrowsSplit2,
   IconArrowUpRight,
   IconBox,
-  IconChecklist,
-  IconCube,
   IconDownload,
-  IconExternalLink,
   IconEye,
-  IconFile3d,
-  IconFileImport,
-  IconFilePlus,
   IconFolder,
-  IconFolderOpen,
-  IconFocusCentered,
   IconHelpCircle,
-  IconHistory,
   IconHome,
-  IconKeyboard,
-  IconLayoutGrid,
-  IconMaximize,
   IconMessage,
-  IconPackageImport,
   IconPencil,
-  IconPencilPlus,
-  IconPerspective,
   IconPointer,
   IconPrinter,
-  IconRuler2,
   IconSearch,
   IconSettings,
-  IconShare,
-  IconSlice,
   IconSparkles,
-  IconStack2,
   IconTemplate,
   IconTool,
   IconTransform,
   IconVariable,
-  IconX,
   type Icon,
 } from '@tabler/icons-react';
 import { useEffect, useState, type KeyboardEvent } from 'react';
@@ -58,6 +35,7 @@ import { useStudio } from '../state/store';
 import { raisedOverlayClass, modalClass } from '../ui/Dialog';
 import { KeyHint } from '../ui/KeyHint';
 import { MenuItem, MenuSection } from '../ui/Menu';
+import { COMMAND_ICONS } from './icons';
 import { offerKey, offers, type Offer } from './offers';
 import { COMMANDS, type Command, type CommandId } from './registry';
 import { keywordList, rank, readRecent, splitPrefix, withRecent, writeRecent, type SearchEntry } from './search';
@@ -67,38 +45,6 @@ import { useOfferLabel, useOfferState, useRunOffer } from './useOffers';
 /** The check levels a "?" explains (concept section 5: "Was heißt TG?"). */
 const HELP_TERMS = ['R', 'L', 'TG', 'SC', 'SL', 'PD'] as const;
 
-const COMMAND_ICONS: Partial<Record<CommandId, Icon>> = {
-  'app.newProject': IconFilePlus,
-  'app.openProject': IconFolderOpen,
-  'app.settings': IconSettings,
-  'app.shortcuts': IconKeyboard,
-  'app.commandSearch': IconSearch,
-  'project.import': IconFileImport,
-  'project.insert': IconPackageImport,
-  'project.fromTemplate': IconTemplate,
-  'design.undo': IconArrowBackUp,
-  'design.redo': IconArrowForwardUp,
-  'sketch.undo': IconArrowBackUp,
-  'sketch.redo': IconArrowForwardUp,
-  'design.versions': IconHistory,
-  'design.openInSolidCraft': IconExternalLink,
-  'export.3mf': IconStack2,
-  'export.stl': IconFile3d,
-  'export.step': IconCube,
-  'export.share': IconShare,
-  'print.check': IconChecklist,
-  'view.fit': IconMaximize,
-  'view.selection': IconFocusCentered,
-  'view.iso': IconCube,
-  'view.projection': IconPerspective,
-  'view.dimensions': IconRuler2,
-  'view.section': IconSlice,
-  'view.explode': IconArrowsSplit2,
-  'view.plate': IconLayoutGrid,
-  'selection.clear': IconX,
-  'assistant.describe': IconMessage,
-  'assistant.sketch': IconPencilPlus,
-};
 const GROUP_ICONS: Record<Command['group'], Icon> = {
   app: IconApps,
   design: IconTool,
@@ -111,7 +57,7 @@ const GROUP_ICONS: Record<Command['group'], Icon> = {
   settings: IconSettings,
   forms: IconApps,
 };
-const OFFER_ICONS = { repair: IconTool, convert: IconTransform, ask: IconSparkles, slicer: IconPrinter, export: IconDownload, suggest: IconArrowUpRight } as const;
+const OFFER_ICONS = { repair: IconTool, action: IconTool, convert: IconTransform, ask: IconSparkles, slicer: IconPrinter, export: IconDownload, suggest: IconArrowUpRight } as const;
 
 /** What the search lists: the commands a user runs, not the keys a field or the tree handles itself. */
 const SEARCHED: Command<CommandId>[] = COMMANDS.filter((entry) => !entry.via && !entry.overviewAs && entry.id !== 'app.commandSearch');
