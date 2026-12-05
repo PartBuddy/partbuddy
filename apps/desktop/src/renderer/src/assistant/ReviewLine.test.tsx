@@ -23,7 +23,7 @@ describe('the review in the chat', () => {
   });
 
   it('says when pictures were due and none could be rendered', () => {
-    expect(render({ outcome: 'reviewed', pictures: [], picturesFailed: true })).toContain('Geprüft ohne Bilder (Ansichten nicht gerendert)');
+    expect(render({ outcome: 'reviewed', pictures: [], picturesFailed: true })).toContain('Geprüft ohne Bilder (die Ansichten ließen sich nicht erzeugen)');
   });
 
   it('is a line alone without pictures, and a quiet note when sent back or ended without it', () => {

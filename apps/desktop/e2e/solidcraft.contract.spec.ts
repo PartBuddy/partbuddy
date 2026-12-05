@@ -815,7 +815,7 @@ test('a round of questions comes with the recommendation picked and answers in o
 
     await card.getByRole('button', { name: 'Answer' }).click();
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Got the card answers: Mounting: Screws | Openings: USB-C, Camera, the speaker', { timeout: 30_000 });
-    await expect(card.getByTestId('question-answered')).toHaveText('Answered in the chat');
+    await expect(card.getByTestId('question-answered')).toHaveText('Answered');
     await expect(card.getByRole('button', { name: 'Answer' })).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('round-answered.png') });
   } catch (error) {
@@ -1286,7 +1286,7 @@ test('a failed turn says why: the plan used up until a time, no connection, or t
     await composer.fill('Hit my limit');
     await composer.press('Enter');
     await expect(card).toHaveAttribute('data-detail', 'limit', { timeout: 30_000 });
-    await expect(card).toContainText(/plan is used up – it continues at \d/);
+    await expect(card).toContainText(/plan is used up. It continues at \d/);
     // Sending again before that time fails the same way.
     await expect(card.getByTestId('turn-retry')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('limit.png') });

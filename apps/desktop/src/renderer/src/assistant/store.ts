@@ -43,6 +43,9 @@ export type ConversationItem =
       ok?: boolean | undefined;
       /** The work-log step this call made, shown inside that step's card. */
       step?: string | undefined;
+      /** When this window saw the call start and end (ms since 1970), for its duration in the work log; not kept in the archive. */
+      startedAt?: number | undefined;
+      endedAt?: number | undefined;
     }
   | {
       kind: 'step';
@@ -215,6 +218,18 @@ export function fromStored(chat: StoredChat): ConversationItem[] {
   return [...items, { kind: 'session', key: nextKey++, savedAt: chat.savedAt }];
 }
 
+/** The tool call `id` with the time it started (kept from before) and, once it has a result, ended. */
+function timed(before: readonly ConversationItem[], after: ConversationItem[], id: string, done: boolean): ConversationItem[] {
+  const old = before.find((item) => item.kind === 'tool' && item.id === id);
+  const now = Date.now();
+  return after.map((item) => {
+    if (item.kind !== 'tool' || item.id !== id) return item;
+    const startedAt = old?.kind === 'tool' ? (old.startedAt ?? now) : now;
+    const endedAt = done ? (old?.kind === 'tool' && old.endedAt !== undefined ? old.endedAt : now) : undefined;
+    return { ...item, startedAt, endedAt };
+  });
+}
+
 export const useAssistant = create<AssistantStore>()((set) => ({
   state: { selected: 'claude-code', agents: [] },
   items: [],
@@ -223,7 +238,7 @@ export const useAssistant = create<AssistantStore>()((set) => ({
   },
   apply: (event) => {
     set((state) => {
-      const items = reduce(state.items, event);
+      const items = event.type === 'tool' ? timed(state.items, reduce(state.items, event), event.id, event.ok !== undefined) : reduce(state.items, event);
       // The message with a picture takes the picture this window sent with it.
       const last = items.at(-1);
       if (event.type !== 'user' || !state.nextAttachment || last?.kind !== 'user' || !(last.sketch || last.photo || last.drawing)) return { items };

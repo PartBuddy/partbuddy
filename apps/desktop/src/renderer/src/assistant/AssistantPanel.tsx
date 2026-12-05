@@ -1,27 +1,32 @@
 import {
   IconAlertTriangle,
+  IconArrowDown,
+  IconArrowRight,
+  IconArrowUp,
+  IconCheck,
+  IconChevronDown,
   IconClockHour4,
   IconCopy,
-  IconFileText,
-  IconArrowDown,
-  IconArrowUp,
-  IconArrowUpRight,
   IconDownload,
+  IconFileText,
+  IconLoader2,
   IconLock,
   IconLogin,
   IconPencil,
   IconPhoto,
-  IconVectorBezier2,
   IconPlayerStopFilled,
   IconPlugConnectedX,
   IconPointer,
   IconRefresh,
+  IconSend,
   IconServerOff,
-  IconSparkles,
+  IconSettings,
+  IconTrash,
+  IconVectorBezier2,
   IconWifiOff,
   IconX,
 } from '@tabler/icons-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Button as AriaButton, Form, ProgressBar, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
@@ -35,7 +40,8 @@ import { Button, IconButton, lockedProps, pressable } from '../ui/Button';
 import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tooltip';
 import { Dialog } from '../ui/Dialog';
 import { NumberField } from '../ui/Field';
-import { Busy } from '../ui/Feedback';
+import { Busy, ErrorState } from '../ui/Feedback';
+import { failureKind, failureText, showFailure } from '../ui/failure';
 import { AgentChip } from './AgentChip';
 import { sendToAssistant } from './send';
 import { LOCAL_COMMAND_EVENT, localCommand, type LocalCommand } from './localCommand';
@@ -64,31 +70,112 @@ import { MessageActions } from './MessageActions';
 
 type IconType = React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 
-/** Why the assistant cannot work yet and what helps (chat polish: a card with its sign). */
-function Notice({ title, body, icon: Icon, children }: { title: string; body: string; icon: IconType; children?: React.ReactNode }) {
+/** A program's own words without terminal colour codes. */
+function plainText(text: string): string {
   // eslint-disable-next-line no-control-regex -- terminal colour codes in a program's output
-  const plain = body.replace(/\u001b\[[0-9;]*m/g, '');
+  return text.replace(/\u001b\[[0-9;]*m/g, '');
+}
+
+/** "Details" that open to a program's raw words, with a button to copy them (concept §11: raw texts only under Details). */
+function RawDetails({ text, testId }: { text: string; testId?: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [copied]);
+  const body = useId();
+  const plain = plainText(text);
   return (
-    <div role="status" className={`${card} gap-2 border-border p-3 text-sm text-text-muted`} data-testid="assistant-notice">
-      <p className="flex items-center gap-2 font-semibold text-text">
-        <Icon className="size-icon shrink-0 text-accent" aria-hidden />
-        {title}
-      </p>
-      {/* Details from a program can be a long path or a stack: they wrap anywhere, lose terminal colour
-          codes and stop after four lines; the whole text is in the tooltip and the log file. */}
-      <p className="line-clamp-4 [overflow-wrap:anywhere]" title={plain}>
-        {plain}
-      </p>
-      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
+    <div className="flex min-w-0 flex-col gap-1">
+      <AriaButton
+        aria-expanded={open}
+        aria-controls={body}
+        onPress={() => {
+          setOpen(!open);
+        }}
+        className={`inline-flex min-h-control-sm items-center gap-hairline self-start text-sm font-medium text-accent-text underline-offset-2 hover:underline ${pressable}`}
+        data-testid={testId ? `${testId}-details` : undefined}
+      >
+        {t('errors.details')}
+        <IconChevronDown className={`size-icon-sm transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </AriaButton>
+      {open ? (
+        <div id={body} className="flex min-w-0 flex-col items-start gap-1">
+          {/* A long path or a stack wraps anywhere and scrolls; the log file keeps the whole of it. */}
+          <p className="max-h-toast-detail w-full select-text overflow-y-auto rounded-md border border-border bg-surface px-2 py-1 text-xs break-words whitespace-pre-wrap text-text [overflow-wrap:anywhere]" data-testid={testId}>
+            {plain}
+          </p>
+          <Button
+            size="sm"
+            variant="quiet"
+            onPress={() => {
+              void navigator.clipboard.writeText(plain).then(
+                () => {
+                  setCopied(true);
+                },
+                (error: unknown) => {
+                  console.warn('PartBuddy: copying the details failed', error);
+                },
+              );
+            }}
+            data-testid={testId ? `${testId}-copy` : undefined}
+          >
+            {copied ? <IconCheck className="size-icon-sm text-success" aria-hidden /> : <IconCopy className="size-icon-sm" aria-hidden />}
+            {t(copied ? 'assistant.message.copied' : 'assistant.failed.copy')}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-/** The assistant thinks or works between visible output (chat polish): its name with a passing light. */
+/** "Show log file": the way on for what PartBuddy cannot name itself (audit C-04). */
+function LogButton({ testId }: { testId?: string }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant="quiet"
+      onPress={() => {
+        void platform().settings.revealLog();
+      }}
+      data-testid={testId}
+    >
+      <IconFileText className="size-icon-sm" aria-hidden />
+      {t('assistant.failed.openLog')}
+    </Button>
+  );
+}
+
+/**
+ * Why the assistant cannot work yet and what helps (UI 2027 A15): a calm card with its sign and title, one sentence
+ * what to do, the buttons for it, and a program's own words only under "Details".
+ */
+function Notice({ title, body, detail, icon: Icon, tone = 'info', children }: { title: string; body: string; detail?: string | undefined; icon: IconType; tone?: 'info' | 'warning'; children?: React.ReactNode }) {
+  return (
+    <div role="status" className={`${card} gap-2 p-4 text-sm text-text`} data-testid="assistant-notice">
+      <h3 className="flex items-center gap-2 text-md font-semibold">
+        <Icon className={`size-icon shrink-0 ${tone === 'warning' ? 'text-warning' : 'text-accent-text'}`} aria-hidden />
+        {title}
+      </h3>
+      <p className="text-text-muted">{body}</p>
+      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
+      {detail ? <RawDetails text={detail} testId="setup-detail" /> : null}
+    </div>
+  );
+}
+
+/** The assistant thinks or works between visible output (chat polish): a turning ring and its name with a passing light. */
 function Working({ label }: { label: string }) {
   return (
-    <ProgressBar isIndeterminate aria-label={label} className="flex items-center gap-2 px-1 text-sm" data-testid="assistant-working">
-      <IconSparkles className="size-icon-sm shrink-0 text-accent" aria-hidden />
+    <ProgressBar isIndeterminate aria-label={label} className="flex min-h-control-sm items-center gap-2 px-1 text-sm" data-testid="assistant-working">
+      <IconLoader2 className="size-icon-sm shrink-0 animate-spin text-accent" aria-hidden />
       <span className="cs-shimmer">{label}</span>
     </ProgressBar>
   );
@@ -113,11 +200,46 @@ export function AssistantSetup() {
       {t('assistant.refresh')}
     </Button>
   );
+  const settings = (
+    <Button
+      onPress={() => {
+        useStudio.getState().setSettingsSection('assistant');
+      }}
+      data-testid="setup-settings"
+    >
+      <IconSettings className="size-icon-sm" aria-hidden />
+      {t('assistant.openSettings')}
+    </Button>
+  );
   if (status.agent === 'opencode') {
     if (status.state === 'checking') return <Busy label={t('assistant.state.opencode.checking')} />;
-    if (status.state === 'notInstalled' || status.state === 'unavailable') {
+    if (status.state === 'notInstalled') {
       return (
-        <Notice icon={IconDownload} title={t(`assistant.opencode.${status.state}Title`)} body={status.detail ?? t('assistant.opencode.notInstalledBody')}>
+        <Notice icon={IconDownload} title={t('assistant.opencode.notInstalledTitle')} body={t('assistant.opencode.notInstalledBody')} detail={status.detail}>
+          {refresh}
+        </Notice>
+      );
+    }
+    if (status.state === 'unavailable') {
+      return (
+        <Notice icon={IconAlertTriangle} tone="warning" title={t('assistant.opencode.unavailableTitle')} body={t('assistant.opencode.unavailableBody')} detail={status.detail}>
+          {refresh}
+          <LogButton />
+        </Notice>
+      );
+    }
+    // A provider wants a sign-in (AS-021): connect it in OpenCode.
+    if (status.state === 'signedOut') {
+      return (
+        <Notice icon={IconLogin} title={t('assistant.state.opencode.signedOut')} body={t('assistant.opencode.signedOut')}>
+          <Button
+            variant="primary"
+            onPress={() => {
+              void api.signIn();
+            }}
+          >
+            {t('assistant.opencode.connect')}
+          </Button>
           {refresh}
         </Notice>
       );
@@ -127,8 +249,10 @@ export function AssistantSetup() {
   if (status.agent === 'local') {
     if (status.state === 'checking') return <Busy label={t('assistant.state.local.checking')} />;
     if (status.state === 'unavailable') {
+      // Where a local model is set up, besides looking again (AS-024).
       return (
-        <Notice icon={IconServerOff} title={t('assistant.local.unavailableTitle')} body={status.detail ?? t('assistant.state.local.unavailable')}>
+        <Notice icon={IconServerOff} tone="warning" title={t('assistant.local.unavailableTitle')} body={t('assistant.local.unavailableBody')} detail={status.detail}>
+          {settings}
           {refresh}
         </Notice>
       );
@@ -150,13 +274,9 @@ export function AssistantSetup() {
         </Notice>
       );
     }
-    if (status.state === 'signedOut' || status.state === 'unavailable') {
+    if (status.state === 'signedOut') {
       return (
-        <Notice
-          icon={status.state === 'signedOut' ? IconLogin : IconLock}
-          title={t(status.state === 'signedOut' ? 'assistant.chatgpt.signedOutTitle' : 'assistant.chatgpt.planDisabledTitle')}
-          body={status.detail ?? t('assistant.chatgpt.signedOutBody')}
-        >
+        <Notice icon={IconLogin} title={t('assistant.chatgpt.signedOutTitle')} body={t('assistant.chatgpt.signedOutBody')} detail={status.detail}>
           <Button
             variant="primary"
             onPress={() => {
@@ -168,12 +288,20 @@ export function AssistantSetup() {
         </Notice>
       );
     }
+    // Signing in again does not allow the plan (AS-030, AS-031): say where, then look again.
+    if (status.state === 'unavailable') {
+      return (
+        <Notice icon={IconLock} tone="warning" title={t('assistant.chatgpt.planDisabledTitle')} body={t('assistant.chatgpt.planDisabledBody')} detail={status.detail}>
+          {refresh}
+        </Notice>
+      );
+    }
     return null;
   }
   if (status.state === 'checking') return <Busy label={t('assistant.state.claude-code.checking')} />;
   if (status.state === 'notInstalled') {
     return (
-      <Notice icon={IconDownload} title={t('assistant.notInstalledTitle')} body={t('assistant.notInstalledBody')}>
+      <Notice icon={IconDownload} title={t('assistant.notInstalledTitle')} body={t('assistant.notInstalledBody')} detail={status.detail}>
         {refresh}
       </Notice>
     );
@@ -205,7 +333,9 @@ export function AssistantSetup() {
           {t('assistant.signIn')}
         </Button>
         {refresh}
+        {/* Costs money of its own: the quiet last way, not beside "Check again" (AS-041). */}
         <Button
+          variant="quiet"
           onPress={() => {
             void api.allowApiBilling(true);
           }}
@@ -215,10 +345,12 @@ export function AssistantSetup() {
       </Notice>
     );
   }
+  // "Claude could not be started": what to do in words, the program's own message only under Details (AS-043).
   if (status.state === 'unavailable') {
     return (
-      <Notice icon={IconAlertTriangle} title={t('assistant.unavailableTitle')} body={t('assistant.unavailableBody', { detail: status.detail ?? '–' })}>
+      <Notice icon={IconAlertTriangle} tone="warning" title={t('assistant.unavailableTitle')} body={t('assistant.unavailableBody')} detail={status.detail}>
         {refresh}
+        <LogButton />
       </Notice>
     );
   }
@@ -262,8 +394,8 @@ function Item({
   switch (item.kind) {
     case 'user':
       return (
-        // A new request starts a new round: 24 px above it, 8 px between the parts of one (audit C-17).
-        <div className="group/message ml-6 flex max-w-[85%] min-w-0 flex-col items-end gap-1 self-end not-first:mt-4">
+        // A new request starts a new round: more room above it than between the parts of one (audit C-17).
+        <div className="group/message ml-6 flex max-w-[85%] min-w-0 flex-col items-end gap-1 self-end not-first:mt-3">
           {item.selection ? (
             // The count and the body; the exact names, which mean little to most people, on hover.
             <TextTip label={item.selection}>
@@ -322,7 +454,10 @@ function Item({
                   : null
               }
             />
-            <p className="min-w-0 rounded-lg bg-accent-subtle px-3 py-2 text-md break-words whitespace-pre-wrap text-text">{item.text}</p>
+            {/* A calm grey bubble (target picture): the accent stays for actions and the selection. */}
+            <p className="min-w-0 rounded-lg bg-surface-sunken px-3 py-2 text-md break-words whitespace-pre-wrap text-text" data-testid="message-text">
+              {item.text}
+            </p>
           </div>
         </div>
       );
@@ -355,11 +490,11 @@ function Item({
         </div>
       );
     case 'error':
+      // The main process's message is English and technical: what it means and what to do, its words under Details (AS-013).
       return (
-        <p role="alert" className="flex items-start gap-2 rounded-md bg-danger-subtle px-3 py-2 text-sm text-text [overflow-wrap:anywhere]">
-          <IconAlertTriangle className="mt-hairline size-icon-sm shrink-0 text-danger" aria-hidden />
-          {item.message}
-        </p>
+        <div className={`${card} ${toneClass.danger} gap-2 px-4 py-3`} data-testid="chat-error">
+          <ErrorState compact text={failureText(item.message, t)} detail={plainText(item.message)} action={failureKind(item.message) === 'unknown' ? <LogButton /> : undefined} />
+        </div>
       );
     case 'source':
       return <SourceCard source={item.source} />;
@@ -400,12 +535,26 @@ function limitResetsAt(status: ReturnType<typeof selectedStatus>): number | null
   return times.length > 0 ? Math.max(...times) : null;
 }
 
-/** A turn that failed: why, in words, and the way on (polish round 1, usability U-04, U-05, U-13). */
+/** Failures the user solves (sign in, wait, go online, go on): a warning; anything else failed. */
+const USER_SOLVES = new Set(['limit', 'signedOut', 'offline', ROUNDS, 'error_max_turns', 'model']);
+
+/** The fill of a failure by its tone, as the notices have it (ui/NoticeCard). */
+const toneClass = { warning: 'border-warning-border bg-warning-subtle', danger: 'border-danger-border bg-danger-subtle' } as const;
+
+/** The plan's name in a failure's words; OpenCode's providers have texts of their own. */
+function providerOf(agent: string): string {
+  return agent === 'chatgpt' ? 'ChatGPT' : 'Claude';
+}
+
+/**
+ * A turn that failed (polish round 1, usability U-04, U-05, U-13; UI 2027 A15, target picture): a title that names
+ * what happened, one sentence with the way on, the button for it first, and the program's own words only under
+ * "Details". The log file only where PartBuddy cannot name the cause (AS-096).
+ */
 function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 'stopped' }>; retry: (() => void) | null }) {
   const { t, i18n } = useTranslation();
   const state = useAssistant((s) => s.state);
   const status = selectedStatus(state);
-  const [copied, setCopied] = useState(false);
   const detail = item.detail ?? 'other';
   const resetsAt = detail === 'limit' ? limitResetsAt(status) : null;
   // Sending again before the limit is free fails the same way; "Send again" comes back at the time.
@@ -419,85 +568,79 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
   const chatgpt = state.agents.find((agent) => agent.agent === 'chatgpt');
   const otherRoute = detail === 'limit' && state.selected !== 'chatgpt' && (chatgpt?.state === 'ready' || chatgpt?.state === 'busy');
   const time = resetsAt === null ? null : new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(new Date(resetsAt));
+  const opencode = state.selected === 'opencode' && ['limit', 'signedOut', 'model'].includes(detail);
+  const provider = providerOf(state.selected);
   const reasonText =
     // On OpenCode the limit, the sign-in and the plan are a provider's, not Claude Code's (issue 489).
-    state.selected === 'opencode' && ['limit', 'signedOut', 'model'].includes(detail)
+    opencode
       ? t(`assistant.opencode.${detail}`)
       : detail === 'limit'
-        ? t(time ? 'assistant.failed.reason.limit' : 'assistant.failed.reason.limitLater', { time })
-        : t(`assistant.failed.reason.${FAILURE_REASONS.has(detail) ? detail : 'other'}`);
+        ? t(time ? 'assistant.failed.reason.limit' : 'assistant.failed.reason.limitLater', { time, provider })
+        : t(`assistant.failed.reason.${FAILURE_REASONS.has(detail) ? detail : 'other'}`, { provider: state.selected === 'chatgpt' ? 'ChatGPT' : 'Claude Code' });
+  const title = t(`assistant.failed.titles.${detail === 'error_max_turns' ? ROUNDS : ['limit', 'signedOut', 'offline', ROUNDS, 'model'].includes(detail) ? detail : 'other'}`);
+  // Only the newest failure is loud; an earlier one stays as a calm card in the history.
+  const latest = useAssistant((s) => s.items.at(-1)?.key === item.key);
+  const tone = USER_SOLVES.has(detail) ? 'warning' : 'danger';
+  const Icon = detail === 'limit' ? IconClockHour4 : detail === 'offline' ? IconWifiOff : detail === 'signedOut' ? IconLogin : IconAlertTriangle;
   // The words of the program itself, for what has no plain text of its own.
   const raw = item.reason && !['signedOut', 'limit', 'offline', ROUNDS].includes(detail) ? item.reason : null;
+  const unknown = !USER_SOLVES.has(detail);
+  // The first way on is the primary button; send again stays secondary beside another way.
+  const signIn = detail === 'signedOut';
+  const retryShown = retry !== null && !waiting;
   return (
-    <div role="alert" className={`${card} items-start gap-1 border-danger px-3 py-2`} data-testid="turn-failed" data-detail={detail}>
-      <p className="flex items-center gap-2 text-sm font-medium text-danger">
-        <IconAlertTriangle className="size-icon-sm shrink-0" aria-hidden />
-        {t('assistant.failed.title')}
-      </p>
-      <p className="text-sm text-text-muted">{reasonText}</p>
-      {raw ? (
-        <p className="max-h-[4rem] overflow-hidden text-xs break-words text-text-subtle" data-testid="turn-reason">
-          {raw}
-        </p>
-      ) : null}
-      {/* Signed out mid-chat: the way back sits in the card; the sign-in notice is far up the chat. */}
-      {item.detail === 'signedOut' ? (
-        <Button
-          variant="primary"
-          onPress={() => {
-            void platform().agent.signIn();
-          }}
-          data-testid="turn-sign-in"
-        >
-          <IconLogin className="size-icon-sm" aria-hidden />
-          {t(state.selected === 'opencode' ? 'assistant.opencode.connect' : 'assistant.signIn')}
-        </Button>
-      ) : null}
-      {otherRoute ? (
-        <Button
-          variant="primary"
-          onPress={() => {
-            void platform().agent.select('chatgpt');
-          }}
-          data-testid="turn-other-route"
-        >
-          {t('assistant.failed.useChatgpt')}
-        </Button>
-      ) : null}
+    <section role="alert" aria-labelledby={`failed-${String(item.key)}`} className={`${card} ${latest ? toneClass[tone] : ''} gap-2 p-4`} data-testid="turn-failed" data-detail={detail} data-latest={latest}>
+      <h3 id={`failed-${String(item.key)}`} className="flex items-center gap-2 text-md font-semibold text-text">
+        <Icon className={`size-icon shrink-0 ${!latest ? 'text-text-subtle' : tone === 'warning' ? 'text-warning' : 'text-danger'}`} aria-hidden />
+        {title}
+      </h3>
+      <p className="text-sm text-text">{reasonText}</p>
       <div className="flex flex-wrap gap-2">
-        {retry && !waiting ? (
-          <Button onPress={retry} data-testid="turn-retry">
-            <IconRefresh className="size-icon-sm" aria-hidden />
-            {t(item.detail === ROUNDS ? 'assistant.failed.continue' : 'assistant.failed.retry')}
-          </Button>
-        ) : null}
-        {raw ? (
+        {/* Signed out mid-chat: the way back sits in the card; the sign-in notice is far up the chat. */}
+        {signIn ? (
           <Button
-            variant="quiet"
+            variant="primary"
             onPress={() => {
-              void navigator.clipboard.writeText(raw).then(() => {
-                setCopied(true);
-              });
+              void platform().agent.signIn();
             }}
-            data-testid="turn-copy"
+            data-testid="turn-sign-in"
           >
-            <IconCopy className="size-icon-sm" aria-hidden />
-            {t(copied ? 'assistant.message.copied' : 'assistant.failed.copy')}
+            <IconLogin className="size-icon-sm" aria-hidden />
+            {t(state.selected === 'opencode' ? 'assistant.opencode.connect' : 'assistant.failed.signInAgain')}
           </Button>
         ) : null}
-        {/* The details are one click away, not a path to look up (audit C-04). */}
-        <Button
-          variant="quiet"
-          onPress={() => {
-            void platform().settings.revealLog();
-          }}
-          data-testid="turn-log"
-        >
-          <IconFileText className="size-icon-sm" aria-hidden />
-          {t('assistant.failed.openLog')}
-        </Button>
+        {otherRoute ? (
+          <Button
+            variant="primary"
+            onPress={() => {
+              void platform().agent.select('chatgpt');
+            }}
+            data-testid="turn-other-route"
+          >
+            {t('assistant.failed.useChatgpt')}
+          </Button>
+        ) : null}
+        {retryShown ? (
+          <Button variant={signIn || otherRoute ? 'secondary' : 'primary'} onPress={retry} data-testid="turn-retry">
+            <IconRefresh className="size-icon-sm" aria-hidden />
+            {t(detail === ROUNDS || detail === 'error_max_turns' ? 'assistant.failed.continue' : 'assistant.failed.retry')}
+          </Button>
+        ) : null}
+        {/* Waiting for the plan with no other route ready: another assistant is chosen in the settings. */}
+        {detail === 'limit' && !otherRoute && !retryShown ? (
+          <Button
+            onPress={() => {
+              useStudio.getState().setSettingsSection('assistant');
+            }}
+            data-testid="turn-choose-route"
+          >
+            {t('assistant.failed.chooseRoute')}
+          </Button>
+        ) : null}
+        {unknown ? <LogButton testId="turn-log" /> : null}
       </div>
-    </div>
+      {raw ? <RawDetails text={raw} testId="turn-reason" /> : null}
+    </section>
   );
 }
 
@@ -579,7 +722,8 @@ export function AssistantPanel() {
       .then((parameters) => {
         if (!current) return;
         const editable = parameters.filter((parameter) => parameter.editable && parameter.unit === 'mm' && parameter.value > 0 && labelOf(parameter.comment));
-        setSizes(editable.slice(0, 2).map((parameter) => t('assistant.examples.size', { name: labelOf(parameter.comment), value: Math.round(parameter.value * 1.2) })));
+        // A fifth more, to a round 5 mm (AS-051): a value that looks chosen, not computed.
+        setSizes(editable.slice(0, 2).map((parameter) => t('assistant.examples.size', { name: labelOf(parameter.comment), value: Math.max(5, Math.round((parameter.value * 1.2) / 5) * 5) })));
       })
       .catch(() => {
         if (current) setSizes([]);
@@ -772,13 +916,21 @@ export function AssistantPanel() {
   const online = useOnline();
   const newest = items.at(-1);
   const streamingNow = newest?.kind === 'assistant' && newest.open;
+  const rows = rowsOf(items, busy);
+  // A working log says "Working" in its head already: no second turning ring under it.
+  const lastRow = rows.at(-1);
+  const logWorks = lastRow?.kind === 'work' && lastRow.live;
   const resend = useMemo(() => (ready ? (text: string) => void sendToAssistant(text) : null), [ready]);
   const answer = useCallback(
     (text: string, choice: MessageAnswer) => {
       toEnd();
-      void platform().agent.send(text, [], choice);
+      platform()
+        .agent.send(text, [], choice)
+        .catch((error: unknown) => {
+          showFailure(error, t);
+        });
     },
-    [toEnd],
+    [toEnd, t],
   );
   const change = useCallback(() => {
     setDraft(t('assistant.planCard.changeDraft'));
@@ -789,7 +941,8 @@ export function AssistantPanel() {
     <aside
       aria-labelledby="assistant-title"
       // Its frame, width and title are the layout's panel (shell/Panel.tsx, UI 2027 A10).
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      // A hairline under the panel's title, as in the target picture; the chat starts 12 px below it.
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col border-t border-border"
       data-testid="assistant-panel"
       // A picture dropped anywhere on the chat goes with the next message; the window's own drop
       // (FileDrop) sees the handled event and leaves it, other files still import there.
@@ -829,14 +982,11 @@ export function AssistantPanel() {
         <AssistantSetup />
       </div>
       <div ref={list} {...handlers} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="chat-list">
-      <div ref={content} className="cs-chat-list flex flex-col gap-2 p-3 pb-7">
+      <div ref={content} className="cs-chat-list flex flex-col gap-3 px-3 pt-3 pb-7">
         {items.length === 0 && (status.state === 'ready' || busy) ? (
           // A way in for an empty chat (polish round 1): examples fill the input, they do not send.
-          <div className="flex flex-col gap-2 pt-4" data-testid="chat-start">
-            <p className="flex items-center gap-2 text-lg font-semibold text-text">
-              <IconSparkles className="size-icon shrink-0 text-accent" aria-hidden />
-              {t(shaped ? 'assistant.start.titleShaped' : 'assistant.start.title')}
-            </p>
+          <div className="flex flex-col gap-2" data-testid="chat-start">
+            <h3 className="text-md font-semibold text-text">{t(shaped ? 'assistant.start.titleShaped' : 'assistant.start.title')}</h3>
             <p className="text-sm text-text-muted">{t(shaped ? 'assistant.emptyShaped' : 'assistant.empty')}</p>
             {examples.map((example) => (
               <AriaButton
@@ -845,23 +995,23 @@ export function AssistantPanel() {
                   setDraft(example);
                   composer.current?.focus();
                 }}
-                className={`${card} flex-row items-start gap-2 border-border px-3 py-2 text-left text-sm text-text hover:border-border-strong hover:bg-surface-hover pressed:bg-surface-pressed ${pressable}`}
+                className={`flex min-h-control-lg items-center gap-2 rounded-md border border-border px-3 py-1 text-left text-sm text-text hover:border-border-strong hover:bg-surface-hover pressed:bg-surface-pressed ${pressable}`}
                 data-testid="chat-example"
               >
-                <IconArrowUpRight className="mt-hairline size-icon-sm shrink-0 text-text-subtle" aria-hidden />
-                {example}
+                <span className="min-w-0 flex-1">{example}</span>
+                <IconArrowRight className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
               </AriaButton>
             ))}
             <p className="text-xs text-text-muted">{t('assistant.examples.hint')}</p>
           </div>
         ) : null}
-        {rowsOf(items, busy).map((row) =>
+        {rows.map((row) =>
           row.kind === 'item' && row.item.kind === 'question' ? (
             <QuestionRow key={row.item.key} item={row.item} ready={ready} reason={waitReason ?? undefined} answer={answer} change={change} />
           ) : row.kind === 'step' ? (
-            <StepRow key={row.item.key} item={row.item} tools={row.tools} disabled={busy || !connected} />
+            <StepRow key={row.item.key} item={row.item} tools={row.tools} disabled={busy || !connected} framed />
           ) : row.kind === 'queries' ? (
-            <QueriesRow key={row.tools[0]?.key} tools={row.tools} />
+            <QueriesRow key={row.tools[0]?.key} tools={row.tools} framed />
           ) : row.kind === 'work' ? (
             <WorkRow key={row.key} entries={row.entries} live={row.live} disabled={busy || !connected} />
           ) : (
@@ -869,40 +1019,70 @@ export function AssistantPanel() {
           ),
         )}
         {queued ? (
-          <div className={`${card} ml-6 gap-2 self-end border-dashed border-border-strong px-3 py-2`} data-testid="chat-queued">
-            <p className="flex items-center gap-1 text-xs text-text-muted">
-              <IconClockHour4 className="size-icon-sm shrink-0" aria-hidden />
+          // Where the message will stand, as a waiting bubble: its words, the pictures that go with it, and the ways out.
+          <section aria-label={t('assistant.queued.label')} className="ml-6 flex min-w-0 flex-col items-end gap-1 self-end" data-testid="chat-queued">
+            <p className="flex items-center gap-1 text-xs text-text-muted" role="status">
+              {sendNow ? <IconLoader2 className="size-icon-sm shrink-0 animate-spin" aria-hidden /> : <IconClockHour4 className="size-icon-sm shrink-0" aria-hidden />}
               {sendNow ? t('assistant.queued.stopping') : t('assistant.queued.title')}
             </p>
-            <p className="text-md break-words whitespace-pre-wrap text-text">{queued.text}</p>
-            <div className="flex flex-wrap justify-end gap-2">
+            {queued.attachments ? (
+              // What goes along shows too, not only the words (AS-158).
+              <div className="flex flex-wrap justify-end gap-1" data-testid="chat-queued-pictures">
+                {queued.attachments.map((attachment, index) => (
+                  <img key={index} src={attachment.thumbnail} alt="" className="block h-control-xl w-auto rounded-md border border-border" draggable={false} />
+                ))}
+              </div>
+            ) : null}
+            <p className="min-w-0 rounded-lg border border-dashed border-border-strong px-3 py-2 text-md break-words whitespace-pre-wrap text-text">{queued.text}</p>
+            <div className="flex flex-wrap justify-end gap-1">
+              {/* Back into the input to change it: nothing is lost (AS-160). */}
               <Button
                 size="sm"
+                variant="quiet"
+                isDisabled={sendNow}
+                disabledReason={t('assistant.queued.stopping')}
+                onPress={() => {
+                  const waiting = queued;
+                  setQueued(null);
+                  setDraft((current) => (current.trim() ? `${waiting.text}\n\n${current}` : waiting.text));
+                  composer.current?.focus();
+                }}
+                data-testid="chat-queued-edit"
+              >
+                <IconPencil className="size-icon-sm" aria-hidden />
+                {t('assistant.queued.edit')}
+              </Button>
+              <Button
+                size="sm"
+                variant="quiet"
                 onPress={() => {
                   setQueued(null);
                   setSendNow(false);
                 }}
                 data-testid="chat-queued-drop"
               >
+                <IconTrash className="size-icon-sm" aria-hidden />
                 {t('assistant.queued.drop')}
               </Button>
               <Button
                 size="sm"
-                variant="primary"
                 isDisabled={sendNow}
+                disabledReason={t('assistant.queued.stopping')}
+                tooltip={t('assistant.queued.nowHint')}
                 onPress={() => {
                   setSendNow(true);
                   void platform().agent.stop();
                 }}
                 data-testid="chat-queued-now"
               >
+                <IconSend className="size-icon-sm" aria-hidden />
                 {t('assistant.queued.now')}
               </Button>
             </div>
-          </div>
+          </section>
         ) : null}
-        {/* While words stream in, the answer itself shows the work; otherwise a quiet "working" line. */}
-        {busy && !streamingNow ? (
+        {/* While words stream in, the answer itself shows the work, while the log works its head; otherwise a quiet "working" line. */}
+        {busy && !streamingNow && !logWorks ? (
           <Working label={t(`assistant.working.${status.agent}`)} />
         ) : null}
       </div>

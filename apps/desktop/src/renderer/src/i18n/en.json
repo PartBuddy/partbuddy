@@ -235,13 +235,13 @@
       }
     },
     "notInstalledTitle": "Claude Code is not installed",
-    "notInstalledBody": "PartBuddy uses your own Claude Code with your Claude subscription. Install Claude Code from Anthropic, then look again.",
+    "notInstalledBody": "PartBuddy uses your own Claude Code with your Claude subscription. Install Claude Code from Anthropic, then check again.",
     "signedOutTitle": "Sign in to Claude Code",
     "signedOutBody": "Claude Code opens Anthropic’s sign-in page in your browser. PartBuddy never sees your account data.",
     "signIn": "Sign in with Claude",
     "refresh": "Check again",
     "unavailableTitle": "Claude Code could not be started",
-    "unavailableBody": "Details: {detail}",
+    "unavailableBody": "PartBuddy could not start Claude Code. Check again; if that does not help, the log file has the reason.",
     "empty": "Describe what you need – the assistant builds it step by step in the 3D view.",
     "emptyShaped": "Change a value on the left, or say here what should be different. Every step appears in the 3D view.",
     "working": {
@@ -261,7 +261,32 @@
       "done": "done",
       "failed": "failed",
       "denied": "refused by PartBuddy",
-      "details": "Details"
+      "details": "Details",
+      "name": {
+        "inspect_design": "Look at the part",
+        "measure": "Measure",
+        "batch": "Several commands",
+        "list_commands": "Look up commands",
+        "describe_command": "Look up a command",
+        "body_topology": "Examine a body",
+        "check_parameters": "Check parameters",
+        "set_parameter": "Set a parameter",
+        "new_design": "Start a new part",
+        "compare_picture": "Compare with the picture",
+        "skill_reference": "Read a guide",
+        "crash_reports": "Read crash reports",
+        "partbuddy_view": "Look at the view",
+        "partbuddy_design_rules": "Read the design rules",
+        "partbuddy_ask": "Ask a question",
+        "partbuddy_plan": "Present a plan",
+        "partbuddy_review": "Final review",
+        "partbuddy_ping": "Check the connection",
+        "partbuddy_assembly": "Arrange the assembly",
+        "partbuddy_standard": "Insert a standard part",
+        "WebSearch": "Search the web",
+        "WebFetch": "Read a page"
+      },
+      "partly": "partly failed"
     },
     "route": "Assistant route",
     "routes": {
@@ -281,7 +306,8 @@
       "signedOutTitle": "Use your ChatGPT plan",
       "signedOutBody": "Sign in with your ChatGPT account. Requests count towards your ChatGPT Plus or Pro plan; PartBuddy keeps the sign-in only in the Windows credential store.",
       "planDisabledTitle": "ChatGPT plan usage is not allowed",
-      "continue": "Continue with ChatGPT"
+      "continue": "Continue with ChatGPT",
+      "planDisabledBody": "Your ChatGPT account does not allow its plan in other apps. Allow it in your account, then check again."
     },
     "needsSubscriptionTitle": "Sign in to Claude Code with your Claude subscription",
     "needsSubscriptionBody": "Claude Code is signed in with an API key, which Anthropic bills separately from your plan. By default PartBuddy uses only your Claude subscription: sign in with your Claude account and check again. You can also allow the API key on purpose.",
@@ -297,7 +323,7 @@
       "skipped": "Ended without the final review",
       "views": "Checked: {views}",
       "text": "Checked: view, print check and checklist",
-      "noPictures": "Checked without pictures (the views could not be rendered)",
+      "noPictures": "Checked without pictures (the views could not be made)",
       "view": {
         "front": "front",
         "top": "top",
@@ -327,20 +353,21 @@
       }
     },
     "question": {
-      "title": "{count, plural, one {Question from the assistant} other {Questions from the assistant}}",
-      "recommended": "Recommended",
+      "title": "{count, plural, one {Question} other {# questions}}",
+      "recommended": "(recommended)",
       "several": "pick one or more",
       "other": "Other answer to {question}",
-      "otherPlaceholder": "Other answer …",
+      "otherPlaceholder": "Your own answer …",
       "send": "Answer",
       "incomplete": "Every question needs an answer.",
-      "answered": "Answered in the chat"
+      "answered": "Answered",
+      "own": "Own value"
     },
     "planCard": {
       "title": "Plan",
       "go": "Build",
       "change": "Change",
-      "cancel": "Cancel",
+      "cancel": "Discard plan",
       "goMessage": "Go ahead, build it like this.",
       "cancelMessage": "Cancel, please do not build it.",
       "changeDraft": "Change the plan: ",
@@ -378,7 +405,11 @@
     "showLess": "Show less",
     "work": {
       "steps": "{count, plural, one {# step} other {# steps}}",
-      "queries": "{count, plural, one {# query} other {# queries}}"
+      "queries": "{count, plural, one {# query} other {# queries}}",
+      "working": "Working",
+      "underSecond": "< 1 s",
+      "seconds": "{seconds} s",
+      "minutes": "{minutes} min {seconds} s"
     },
     "selected": {
       "faces": "{count, plural, one {# face} other {# faces}}",
@@ -423,7 +454,7 @@
     },
     "source": {
       "search": "Searched: {query}",
-      "page": "Read"
+      "page": "Read page"
     },
     "sketch": {
       "button": "Sketch",
@@ -507,7 +538,8 @@
     },
     "local": {
       "ready": "{server} · {model}",
-      "unavailableTitle": "No local model ready"
+      "unavailableTitle": "No local model ready",
+      "unavailableBody": "Start Ollama, LM Studio or another local server with a model, or pick another assistant in the settings."
     },
     "context": {
       "title": "Next steps",
@@ -533,23 +565,32 @@
       }
     },
     "failed": {
-      "title": "The answer failed.",
       "reason": {
-        "failed": "The assistant stopped with an error.",
-        "error_during_execution": "An error stopped the assistant while it worked.",
-        "error_max_turns": "The assistant took too many steps and stopped.",
-        "rounds": "The assistant used all tool rounds of this answer and stopped; the part may be unfinished. Continue picks up where it stopped.",
-        "signedOut": "Your Claude Code sign-in has expired. Sign in again, then send the message again.",
-        "other": "The assistant stopped before it finished.",
-        "limit": "Your Claude plan is used up – it continues at {time}.",
-        "limitLater": "Your Claude plan is used up. Try again later.",
+        "failed": "The assistant stopped with an error. Send the message again; if it stays, the log file helps.",
+        "error_during_execution": "An error stopped the assistant while it worked. Send the message again; if it stays, the log file helps.",
+        "error_max_turns": "The assistant took too many steps and stopped. Continue picks up where it stopped.",
+        "rounds": "The assistant reached its step limit; the part may be unfinished. Continue picks up where it stopped.",
+        "signedOut": "Your {provider} sign-in has expired. Sign in again, then send the message again.",
+        "other": "The assistant stopped before it finished. Send the message again.",
+        "limit": "Your {provider} plan is used up. It continues at {time}.",
+        "limitLater": "Your {provider} plan is used up. Try again later or pick another assistant.",
         "offline": "No connection to the assistant – check the internet connection, then send again."
       },
       "retry": "Send again",
       "continue": "Continue",
       "openLog": "Show log file",
-      "useChatgpt": "Continue with ChatGPT",
-      "copy": "Copy details"
+      "useChatgpt": "Switch to ChatGPT",
+      "copy": "Copy details",
+      "titles": {
+        "limit": "Plan limit reached",
+        "signedOut": "Sign-in expired",
+        "offline": "No connection",
+        "rounds": "Step limit reached",
+        "model": "Model not available",
+        "other": "The answer did not come through"
+      },
+      "signInAgain": "Sign in again",
+      "chooseRoute": "Pick another assistant"
     },
     "examples": {
       "holder": "A wall holder for a cordless drill: a plate with two countersunk screws and a hook for a 35 mm wide grip",
@@ -565,7 +606,8 @@
       "copyCode": "Copy code",
       "resend": "Ask again",
       "actions": "Message actions",
-      "table": "Table"
+      "table": "Table",
+      "copyFailed": "Copying did not work. Try again."
     },
     "scroll": {
       "toLatest": "Jump to the latest message"
@@ -591,11 +633,14 @@
     "queriesFailed": "{count, plural, one {# failed} other {# failed}}",
     "queued": {
       "title": "Waits until the assistant is done",
-      "stopping": "Stopping the run, then it goes …",
+      "stopping": "Stopping the answer, then sending …",
       "now": "Send now",
       "drop": "Discard",
       "send": "Send once the assistant is done",
-      "sendHint": "Goes once the run ends"
+      "sendHint": "Goes once the run ends",
+      "label": "Waiting message",
+      "edit": "Edit",
+      "nowHint": "Stops the current answer and sends at once"
     },
     "opencode": {
       "ready": "OpenCode {version}",
@@ -605,9 +650,12 @@
       "notInstalledBody": "Install OpenCode 2 from opencode.ai, then check again. Without a sign-in it offers free models; GitHub Copilot or your own API key you connect in OpenCode.",
       "signedOut": "The model's provider wants a sign-in or a valid API key. Connect it in OpenCode, then send the message again.",
       "limit": "The free models or the provider's limit are used up. Pick another model in the chip, or connect a provider of your own.",
-      "model": "The provider does not serve this model with your plan (GitHub Copilot Free, for example, serves none to OpenCode). Pick another model in the chip."
+      "model": "The provider does not serve this model with your plan (GitHub Copilot Free, for example, serves none to OpenCode). Pick another model in the chip.",
+      "unavailableBody": "OpenCode is installed but does not start. Check again; if that does not help, the log file has the reason."
     },
-    "contextUsed": "Context: {used, number, percent} of {size, number} tokens"
+    "contextUsed": "Context: {used, number, percent} of {size, number} tokens",
+    "openSettings": "Open settings",
+    "queriesFailedNote": "The assistant sees failed queries and went on without them."
   },
   "live": {
     "thinking": "The assistant is planning the next step",

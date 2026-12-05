@@ -67,6 +67,7 @@ describe('send again after a failed turn', () => {
   it('sends "continue" after the round limit, not the request that would build the part twice (audit R57, review S1)', () => {
     expect(ROUNDS).toBe(ROUNDS_DETAIL);
     expect(retryMessage({ kind: 'stopped', key: 1, detail: ROUNDS_DETAIL }, 'Build a case', 'Continue')).toBe('Continue');
+    expect(retryMessage({ kind: 'stopped', key: 1, detail: 'error_max_turns' }, 'Build a case', 'Continue')).toBe('Continue');
     expect(retryMessage({ kind: 'stopped', key: 1, detail: 'failed' }, 'Build a case', 'Continue')).toBe('Build a case');
     expect(retryMessage({ kind: 'stopped', key: 1, detail: null }, 'Build a case', 'Continue')).toBe('Build a case');
     expect(retryMessage(undefined, 'Build a case', 'Continue')).toBe('Build a case');
