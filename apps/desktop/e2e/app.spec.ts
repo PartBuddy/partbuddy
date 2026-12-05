@@ -2520,9 +2520,13 @@ test('the ChatGPT route offers the sign-in when no account is stored', async () 
   await page.getByTestId('agent-status').click();
   await page.getByTestId('agent-menu').getByText('ChatGPT', { exact: true }).click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Not signed in to ChatGPT');
-  await page.keyboard.press('Escape');
+  // The menu shows the sign-in too (A15b); Esc can come before the focus is inside it, so it is pressed until it closed.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('agent-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await expect(page.getByTestId('agent-status')).toHaveText('ChatGPT · not signed in');
-  await expect(page.getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
+  await expect(page.getByTestId('chat-setup').getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
 });
 
 test('the main view has no WCAG 2.2 AA violations that axe can detect', async () => {
