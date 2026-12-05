@@ -223,6 +223,14 @@ function createWindow(): BrowserWindow {
     if (placement) window.showInactive();
     else window.show();
   });
+  if (placement?.hidden) {
+    // A test may make the window larger (photos at 1920 px): it stays beside all displays and never reaches into one.
+    window.on('resize', () => {
+      const { x, y, width } = window.getBounds();
+      const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x));
+      if (x + width > left - 400) window.setPosition(left - width - 400, y);
+    });
+  }
   // No remote content and no new windows in the privileged window (architecture: security).
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url);
