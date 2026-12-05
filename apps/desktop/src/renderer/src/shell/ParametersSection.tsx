@@ -230,7 +230,8 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
  * with its computed values folded away; a design without groups lists them in one, its formulas folded too. A plain length changes in place with a
  * ghost preview like a dimension in the view; a formula stays the designer's intent (ADR 0017).
  */
-export function ParametersSection() {
+/** `bare`: the parameters fill a tab of the project panel (UI 2027, A10). */
+export function ParametersSection({ bare = false }: { bare?: boolean }) {
   const { t } = useTranslation();
   const model = useStudio((s) => s.model);
   const setGhost = useStudio((s) => s.setParameterGhost);
@@ -292,6 +293,7 @@ export function ParametersSection() {
       label={t('parameters.title', { count: parameters.length })}
       count={parameters.length}
       empty={parameters.length === 0 && !loose && !loading && failed === null}
+      bare={bare}
       testId="parameters"
     >
       {loading ? (

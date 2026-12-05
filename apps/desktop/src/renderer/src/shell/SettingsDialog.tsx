@@ -47,6 +47,7 @@ import { SearchField } from '../ui/Field';
 import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { EnginePanel } from './EnginePanel';
+import { useLayout } from './layout';
 import { filterShortcuts, searchSettings, settingById, type SettingEntry } from './settingsIndex';
 import { COMMAND_GROUPS } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
@@ -386,6 +387,16 @@ function GeneralSection() {
             }}
             testId="settings-zoom"
           />
+        </Setting>
+        <Setting id="layout">
+          <Button
+            onPress={() => {
+              useLayout.getState().reset();
+            }}
+            data-testid="settings-layout-reset"
+          >
+            {t('commands.layout.reset.label')}
+          </Button>
         </Setting>
       </Group>
       <Group id="startup">

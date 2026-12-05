@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchApp } from './launch';
+import { launchApp, projectTab } from './launch';
 import { answerRound, converse, waitForTurn } from './practice';
 
 // Practice run (decided 2026-11-04): five real parts, built with the user's own Claude Code
@@ -196,6 +196,7 @@ async function designInRounds(id: string, port: number, request: string, photo?:
     // innerText keeps the paragraphs apart; textContent runs them together.
     report.sources = await page.getByTestId('source-card').allInnerTexts();
     report.answers = await page.getByTestId('assistant-text').allInnerTexts();
+    await projectTab(page, 'parameters');
     report.parameters = await page.getByTestId('parameter').allInnerTexts();
     report.steps = await page.getByTestId('step-text').allTextContents();
     report.mesh = await page.getByTestId('mesh-summary').textContent().catch(() => null);

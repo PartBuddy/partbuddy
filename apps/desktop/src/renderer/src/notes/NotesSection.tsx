@@ -22,7 +22,8 @@ const small = buttonClass('quiet', 'sm');
  * foreign ones with "Accept", lost ones with "Pin to selection", and the notes undo or "go back"
  * removed, to put back.
  */
-export function NotesSection() {
+/** `bare`: the notes fill a tab of the project panel (UI 2027, A10). */
+export function NotesSection({ bare = false }: { bare?: boolean }) {
   const { t } = useTranslation();
   const state = useStudio((s) => s.notes);
   const model = useStudio((s) => s.model);
@@ -43,7 +44,7 @@ export function NotesSection() {
 
   return (
     <>
-    <TreeSection id="section:notes" icon={<IconNote className="size-icon-sm" aria-hidden />} title={t('notes.titleShort')} label={t('notes.title', { count: state.notes.length })} count={state.notes.length} empty={state.notes.length === 0 && state.restorable.length === 0} testId="notes">
+    <TreeSection id="section:notes" icon={<IconNote className="size-icon-sm" aria-hidden />} title={t('notes.titleShort')} label={t('notes.title', { count: state.notes.length })} count={state.notes.length} empty={state.notes.length === 0 && state.restorable.length === 0} bare={bare} testId="notes">
       {state.restorable.length > 0 ? (
         <TreeExtra className="mr-2 mb-2 ml-5 flex flex-col gap-1 rounded-md bg-info-subtle p-2" testId="notes-restorable">
           <p className="text-xs text-text">{t('notes.removed', { count: state.restorable.length })}</p>

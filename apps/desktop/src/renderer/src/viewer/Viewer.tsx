@@ -1231,8 +1231,11 @@ export function Viewer() {
     <main
       // isolate: pins and dimension labels (drei Html, z 11–32) stay under dialogs, menus and the start page.
       // select-none: a drag in the view must not select the labels of the tools around it.
-      className="@container relative isolate min-h-0 flex-1 select-none bg-surface-sunken"
+      className="@container relative isolate min-h-0 flex-1 select-none bg-surface-sunken outline-none focus-visible:focus-ring-inset"
       aria-label={t('viewer.canvasLabel')}
+      // An F6 region of the work area (UI 2027, A10): reached by F6, not by Tab.
+      data-region="viewport"
+      tabIndex={-1}
       data-testid="viewer"
       data-revision={model.status === 'ready' ? model.revision : undefined}
       data-sketches={model.status === 'ready' ? model.sketches.length : undefined}

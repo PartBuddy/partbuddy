@@ -15,10 +15,10 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SH-001 | Fenstergröße (Start 1440 × 900, min. 960 × 600) | Fenster | `main/index.ts:168-198` (HP) | 0 | sichtbar | immer | – | Mindestbreite passt nicht zu den Paneel-Grenzen: Struktur bis 480 + Chat min. 320 lässt bei 960 px nur 160 px Ansicht | Mindestbreite der Ansicht (480) erzwingen: Seitenbreite und Chatbreite gemeinsam am Fenster begrenzen | |
-| SH-002 | Grundlayout Titelleiste / Struktur · Ansicht+Zeitleiste · Chat / Statusleiste | Layout | `App.tsx:38-53` | 0 | sichtbar | immer | – | Kein Paneel ein-/ausklappbar, kein Kürzel dafür; bei 960 px bleibt der Ansicht wenig Platz | Klappknöpfe für Struktur und Chat (Titelleiste) mit Kürzel (z. B. Strg+B / Strg+J) und gemerktem Zustand | |
+| SH-001 | Fenstergröße (Start 1440 × 900, min. 960 × 600) | Fenster | `main/index.ts:168-198` (HP) | 0 | sichtbar | immer | – | Mindestbreite passt nicht zu den Paneel-Grenzen: Struktur bis 480 + Chat min. 320 lässt bei 960 px nur 160 px Ansicht | Mindestbreite der Ansicht (480) erzwingen: Seitenbreite und Chatbreite gemeinsam am Fenster begrenzen | A10 |
+| SH-002 | Grundlayout Titelleiste / Struktur · Ansicht+Zeitleiste · Chat / Statusleiste | Layout | `App.tsx:38-53` | 0 | sichtbar | immer | – | Kein Paneel ein-/ausklappbar, kein Kürzel dafür; bei 960 px bleibt der Ansicht wenig Platz | Klappknöpfe für Struktur und Chat (Titelleiste) mit Kürzel (z. B. Strg+B / Strg+J) und gemerktem Zustand | A10 |
 | SH-003 | Arbeitsbereich `inert` unter der Startseite | Zustand | `App.tsx:42` | 0 | bedingt (Startseite offen) | Startseite offen | – | – | – | |
-| SH-004 | Max. Chatbreite-Rechnung `MIN_VIEW = 240 + 480` | Layout | `shell/chatWidth.ts:11` | 0 | sichtbar | Chat ziehen | – | Rechnet mit fester Strukturbreite 240, seit N-09 ist sie 200–480 | `maxChatWidth(windowWidth, sideWidth)` mit der aktuellen Seitenbreite | |
+| SH-004 | Max. Chatbreite-Rechnung `MIN_VIEW = 240 + 480` | Layout | `shell/chatWidth.ts:11` | 0 | sichtbar | Chat ziehen | – | Rechnet mit fester Strukturbreite 240, seit N-09 ist sie 200–480 | `maxChatWidth(windowWidth, sideWidth)` mit der aktuellen Seitenbreite | A10 |
 | SH-005 | Fenster scrollt nie (`overflow: clip`) | Scrollleiste | `styles.css:25-36` | 0 | sichtbar | immer | – | – | – | |
 | SH-006 | Scrollleisten der Paneele | Scrollleiste | `shell/Tree.tsx:180`, `shell/Timeline.tsx:246` (inline `scrollbarWidth: 'thin'`), sonst Standard | 0 | bedingt (Überlauf) | Inhalt länger als Paneel | – | Kein gemeinsamer Stil, kein Farb-Token; zwei Stellen dünn per Inline-Stil, Dialoge/Chat/Einstellungen mit System-Leiste | Globale Regel in `styles.css` (`scrollbar-width: thin; scrollbar-color: var(--cs-color-border-strong) transparent`), Inline-Stile entfernen | |
 | SH-007 | Mauszeiger | Cursor | `shell/Tree.tsx:166,259,408` (`cursor-default`), `shell/ChatResizer.tsx:125` (col/row-resize), `shell/Timeline.tsx:115` (`ew-resize`), `ui/Button.tsx:22` (`disabled:cursor-not-allowed`) | 0 | sichtbar | Hover | – | Je Datei gesetzt, kein globaler Default; gleiche Geste (horizontal ziehen) mit `col-resize` und `ew-resize` | Cursor-Regeln zentral in `styles.css`/Utility; einheitlich `col-resize` für horizontale Griffe | |
@@ -26,8 +26,8 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-009 | Reduzierte Bewegung | – | `styles.css:52-73` | 0 | bedingt (System-Einstellung) | `prefers-reduced-motion` | – | – (CSS-Animationen und Übergänge abgedeckt; Kamerafahrten der 3D-Ansicht nicht Teil dieser Aufnahme) | – | |
 | SH-010 | Titelleiste als Zugfläche (`app-region: drag`, Platz für Fensterknöpfe) | Layout | `styles.css:42-50` | 0 | sichtbar | Fenster ziehen | – | Nur `button, a, input, [role=button]` sind ausgenommen; `title`-Tooltips von Speicherstand und Verbindungsstatus liegen in der Zugfläche und erscheinen nicht | Statuselemente `app-region: no-drag` und echte `Tip`-Tooltips | A3 |
 | SH-011 | Dunkles Thema (`dark:`-Variante) | – | `styles.css:14-23` | 0 | bedingt | Thema dunkel | – | – | – | |
-| SH-012 | Paneelgrenzen als Konstanten (Struktur 200/240/480, Chat 320/420/760) | Regler | `shell/ChatResizer.tsx:49-51`, `shell/chatWidth.ts:7-9` | 0 | sichtbar | ziehen | – | Einzelwerte im Code statt Tokens | Tokens `--cs-size-side-*`, `--cs-size-chat-*` | |
-| SH-013 | Gemerkte Breiten und Abschnittszustände (`localStorage` `partbuddy.*`) | – | `shell/ChatResizer.tsx:8,52`, `shell/Tree.tsx:20-39` | 0 | unsichtbar | Neustart | – | „Alles zurücksetzen“ läuft im Hauptprozess und lässt diese Werte stehen (Renderer-Speicher) | Layout in „Alles zurücksetzen“ aufnehmen oder eigenen Eintrag „Layout zurücksetzen“ | |
+| SH-012 | Paneelgrenzen als Konstanten (Struktur 200/240/480, Chat 320/420/760) | Regler | `shell/ChatResizer.tsx:49-51`, `shell/chatWidth.ts:7-9` | 0 | sichtbar | ziehen | – | Einzelwerte im Code statt Tokens | Tokens `--cs-size-side-*`, `--cs-size-chat-*` | A10 |
+| SH-013 | Gemerkte Breiten und Abschnittszustände (`localStorage` `partbuddy.*`) | – | `shell/ChatResizer.tsx:8,52`, `shell/Tree.tsx:20-39` | 0 | unsichtbar | Neustart | – | „Alles zurücksetzen“ läuft im Hauptprozess und lässt diese Werte stehen (Renderer-Speicher) | Layout in „Alles zurücksetzen“ aufnehmen oder eigenen Eintrag „Layout zurücksetzen“ | A10 |
 
 ## Absturzanzeige
 
@@ -490,7 +490,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-385 | Strukturbaum (Name) | Text | `shell/StructurePanel.tsx:160`, `shell/Tree.tsx:65` | 0 | unsichtbar (Screenreader) | – | `structure.title`: „Struktur“ / „Structure“ | Paneel ohne sichtbare Überschrift | Kopfzeile „Struktur“ mit Klappknopf (SH-002) | |
-| SH-386 | Paneel fehlt ohne Modell | Ladezustand | `shell/StructurePanel.tsx:120` | 0 | bedingt | Verbindung/Laden | – (Paneel `null`) | Paneel verschwindet ganz, Ansicht springt in der Breite | Paneel stehen lassen mit Skelett/„Wartet auf SolidCraft“ | |
+| SH-386 | Paneel fehlt ohne Modell | Ladezustand | `shell/StructurePanel.tsx:120` | 0 | bedingt | Verbindung/Laden | – (Paneel `null`) | Paneel verschwindet ganz, Ansicht springt in der Breite | Paneel stehen lassen mit Skelett/„Wartet auf SolidCraft“ | A10 |
 | SH-387 | Abschnittskopf Körper | Überschrift | `shell/StructurePanel.tsx:161-174`, `shell/Tree.tsx:148-178` | 0 | sichtbar | – | `structure.bodiesTitle`: „Körper“ / „Bodies“; zugänglich `structure.bodies`: „Körper ({count})“ / „Bodies ({count})“ | – | – | |
 | SH-388 | Auf-/Zuklapp-Pfeil Abschnitt | Icon | `shell/Tree.tsx:168` | 0 | sichtbar | – | – | Drehung ohne Höhenanimation (M-06) | – | |
 | SH-389 | Zähler-Plakette Abschnitt | Text | `shell/Tree.tsx:175-177` | 0 | sichtbar | – | Zahl | – | – | |
@@ -590,8 +590,8 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SH-466 | Zeitleiste (Rahmen) | Layout | `shell/Timeline.tsx:244` | 0 | bedingt (Schritte vorhanden) | – | `timeline.title`: „Zeitleiste“ / „Timeline“ | Ohne Schritte verschwindet die Leiste, die Ansicht springt in der Höhe | Leere Leiste mit Hinweis | |
-| SH-467 | Beschriftung „ZEITLEISTE“ | Text | `shell/Timeline.tsx:245` | 0 | sichtbar | – | `timeline.title` in Großbuchstaben | Nimmt bei 960 px Platz für Schritte | Symbol statt Text | |
+| SH-466 | Zeitleiste (Rahmen) | Layout | `shell/Timeline.tsx:244` | 0 | bedingt (Schritte vorhanden) | – | `timeline.title`: „Zeitleiste“ / „Timeline“ | Ohne Schritte verschwindet die Leiste, die Ansicht springt in der Höhe | Leere Leiste mit Hinweis | A10 |
+| SH-467 | Beschriftung „ZEITLEISTE“ | Text | `shell/Timeline.tsx:245` | 0 | sichtbar | – | `timeline.title` in Großbuchstaben | Nimmt bei 960 px Platz für Schritte | Symbol statt Text | A10 |
 | SH-468 | Schritt-Knopf | Knopf | `shell/Timeline.tsx:255-271` | 0 | sichtbar | Schritt-Menü | zugänglich `timeline.step`: „{name}, {kind}“ / „{name}, {kind}“ | Nur Linksklick öffnet das Menü, Rechtsklick nichts (Baum: umgekehrt) | Beides zulassen | |
 | SH-469 | Schritt-Symbol je Art | Icon | `shell/Timeline.tsx:41-52` | 0 | sichtbar | – | – | Unbekannte Arten als Punkt | – | |
 | SH-470 | Schritt mit Fehler | Fehlerzustand | `shell/Timeline.tsx:42,261` | 0 | bedingt | – | – (Symbol, roter Rand) | – | – | |
@@ -710,9 +710,9 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SH-561 | Chat-Trenner | Regler | `shell/ChatResizer.tsx:115-166`, `assistant/AssistantPanel.tsx:776` | 0 | bei Hover/Fokus | Chat breiter | `assistant.resize`: „Chatbreite“ / „Chat width“ | In Ruhe unsichtbar (`bg-transparent`, X-06); Trefferfläche 8 px | 1 px Linie in Ruhe, 6–8 px Griff mit `col-resize` sichtbar | |
+| SH-561 | Chat-Trenner | Regler | `shell/ChatResizer.tsx:115-166`, `assistant/AssistantPanel.tsx:776` | 0 | bei Hover/Fokus | Chat breiter | `assistant.resize`: „Chatbreite“ / „Chat width“ | In Ruhe unsichtbar (`bg-transparent`, X-06); Trefferfläche 8 px | 1 px Linie in Ruhe, 6–8 px Griff mit `col-resize` sichtbar | A10 |
 | SH-562 | Tooltip Chat-Trenner | Tooltip | `shell/ChatResizer.tsx:124` | 0 | bei Hover (nativ) | – | `assistant.resizeHint`: „Ziehen ändert die Breite · Doppelklick stellt die Standardbreite her“ / „Drag to change the width · double-click for the standard width“ | Natives `title` | `Tip` | A3 |
-| SH-563 | Struktur-Trenner | Regler | `shell/StructurePanel.tsx:317` | 0 | bei Hover/Fokus | – | `structure.resize`: „Breite der Struktur“ / „Width of the structure“ | wie SH-561 | wie SH-561 | |
+| SH-563 | Struktur-Trenner | Regler | `shell/StructurePanel.tsx:317` | 0 | bei Hover/Fokus | – | `structure.resize`: „Breite der Struktur“ / „Width of the structure“ | wie SH-561 | wie SH-561 | A10 |
 | SH-564 | Tooltip Struktur-Trenner | Tooltip | `shell/ChatResizer.tsx:124` | 0 | bei Hover (nativ) | – | `assistant.resizeHint` (Rückfall) | Text aus dem Namensraum `assistant` | eigener Schlüssel oder gemeinsamer `layout.resizeHint` | |
 | SH-565 | Abschnitts-Trenner | Regler | `shell/Tree.tsx:186-206` | 0 | bei Hover/Fokus (offener Abschnitt) | – | `structure.sectionHeight`: „Höhe von {name}“ / „Height of {name}“ | Steckt als `treeitem` im Baum (Screenreader hört eine Baumzeile); `aria-valuenow` 0 im Automatikzustand | `aria-valuetext` „automatisch“ | |
 | SH-566 | Tooltip Abschnitts-Trenner | Tooltip | `shell/Tree.tsx:202` | 0 | bei Hover (nativ) | – | `structure.sectionHeightHint`: „Ziehen ändert die Höhe · Doppelklick: so hoch wie die Einträge“ / „Drag to change the height · double-click: as high as its rows“ | Natives `title` | `Tip` | A3 |

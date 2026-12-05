@@ -120,13 +120,16 @@ export function TitleBar() {
       {/* The start page is no project: its name, save state and actions come with one (usability U-11, audit A-14). */}
       {homeOpen ? null : (
         <nav aria-label={t('app.design')} className="flex min-w-0 items-center gap-2 text-md">
-          <span className="text-text-subtle">/</span>
+          <span aria-hidden className="h-5 w-hairline shrink-0 bg-border" />
           <ProjectMenu designName={designName} />
           {model.status === 'ready' && connection.save ? <SaveState state={connection.save} /> : null}
         </nav>
       )}
       {homeOpen ? null : <DesignActions />}
-      <CommandSearchField />
+      {/* The command search (UI 2027, A8) in its room centre right; it grows and shrinks with the window. */}
+      <div className="flex min-w-0 flex-1" data-testid="title-search-slot">
+        <CommandSearchField />
+      </div>
       {/* The bar names SolidCraft's version; the model's revision stays on hover (14 November 2026). */}
       {connection.revision === undefined ? (
         <div className="ml-auto flex items-center gap-2" data-testid="connection-status" data-engine={connection.engine}>

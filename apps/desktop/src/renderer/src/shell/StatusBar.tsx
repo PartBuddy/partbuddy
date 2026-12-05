@@ -27,7 +27,13 @@ export function StatusBar() {
   const triangles = bodies.reduce((sum, body) => sum + body.model.triangleFaces.length, 0);
 
   return (
-    <footer className="flex h-statusbar shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-border bg-surface px-3 text-xs text-text-muted">
+    // The last F6 region of the work area (UI 2027, A10).
+    <footer
+      data-region="status"
+      tabIndex={-1}
+      aria-label={t('layout.status')}
+      className="flex h-statusbar shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-border bg-surface px-3 text-xs text-text-muted outline-none focus-visible:focus-ring-inset"
+    >
       {homeOpen ? null : (
         <>
           <TextTip label={t('status.unitsTitle')}>

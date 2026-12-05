@@ -860,7 +860,6 @@
     "focus": "Zoom to",
     "isolate": "Isolate",
     "showAll": "Show all bodies",
-    "resize": "Width of the structure",
     "convertShort": "Convert to faces",
     "repairShort": "Repair",
     "markPrinted": "Mark as printed",
@@ -1210,10 +1209,15 @@
       "projectsFolder": "location folder path documents",
       "graphics": "gpu graphics card adapter webgl renderer software hardware acceleration driver",
       "viewportStats": "fps frame rate performance triangles draw calls overlay",
-      "viewportQuality": "automatic quality performance speed resolution anti-aliasing shadow slow profile"
+      "viewportQuality": "automatic quality performance speed resolution anti-aliasing shadow slow profile",
+      "layout": "layout panels sidebar width reset standard fold rail"
     },
     "loading": "Loading settings …",
-    "loadFailed": "The settings could not be read."
+    "loadFailed": "The settings could not be read.",
+    "layout": {
+      "title": "Panels",
+      "hint": "Project and assistant back to their standard widths, both open."
+    }
   },
   "print": {
     "nameRequired": "Give it a name.",
@@ -2010,6 +2014,26 @@
       "chatWidthReset": {
         "label": "Reset the chat width",
         "keywords": "width, reset, default, Breite"
+      },
+      "toggleProject": {
+        "label": "Show or hide the project panel",
+        "keywords": "panel, sidebar, structure, fold, collapse, expand, Seitenleiste, einklappen, Projekt"
+      },
+      "toggleAssistant": {
+        "label": "Show or hide the assistant",
+        "keywords": "chat, panel, sidebar, fold, collapse, expand, einklappen, Assistent"
+      },
+      "nextRegion": {
+        "label": "Next area",
+        "keywords": "F6, focus, region, panel, move, Fokus, Bereich"
+      },
+      "previousRegion": {
+        "label": "Previous area",
+        "keywords": "F6, focus, region, panel, back, Fokus, Bereich"
+      },
+      "reset": {
+        "label": "Reset the layout",
+        "keywords": "panels, widths, standard, default, restore, Layout zurücksetzen, Breiten"
       }
     },
     "design": {
@@ -2033,7 +2057,7 @@
     "timeline": {
       "step": {
         "label": "History: one step",
-        "keywords": "history, timeline, roll back, Verlauf"
+        "keywords": "history, timeline, roll back, Verlauf, up, down"
       },
       "ends": {
         "label": "History: start or end",
@@ -2491,6 +2515,32 @@
         "name": "Confirmed by a print",
         "text": "A measurement record of a real print confirms it."
       }
+    }
+  },
+  "layout": {
+    "project": "Project",
+    "projectViews": "Project views",
+    "tab": {
+      "structure": "Structure",
+      "timeline": "Timeline",
+      "parameters": "Parameters",
+      "notes": "Notes"
+    },
+    "projectCollapse": "Collapse the project panel",
+    "projectExpand": "Expand the project panel",
+    "assistantCollapse": "Collapse the assistant",
+    "assistantExpand": "Expand the assistant",
+    "assistantBusy": "The assistant is working",
+    "projectResize": "Width of the project panel",
+    "status": "Status bar",
+    "empty": {
+      "noPart": "No part open yet",
+      "structure": "Once SolidCraft has the part, its bodies and sketches show here.",
+      "parameters": "Once a part is open, its parameters show here.",
+      "notes": "Once a part is open, its notes show here.",
+      "noSteps": "No steps yet",
+      "timeline": "Every change to the part becomes a step here, to roll back or change later.",
+      "describe": "Describe a part"
     }
   }
 }

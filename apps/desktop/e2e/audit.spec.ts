@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
 import { forceRenderError } from './crash';
-import { launchApp, type LaunchedApp } from './launch';
+import { launchApp, type LaunchedApp, projectTab } from './launch';
 
 // UI/UX audit (2026-11-09): every surface of the inventory (docs/audits/ui-inventar-*.md) opened in
 // the real app with a headless SolidCraft and the fake Claude, pictured light and dark at 960×600
@@ -684,7 +684,7 @@ for (const run of RUNS) {
       await page.getByTestId('composer-photo-remove').click().catch(() => undefined);
 
       // 3D-Ansicht.
-      await page.getByTestId('viewport').click({ position: { x: 5, y: 5 } }).catch(() => undefined);
+      await page.getByTestId('viewport').click({ position: { x: 40, y: 200 } }).catch(() => undefined);
       await page.keyboard.press('0').catch(() => undefined);
       await page.waitForTimeout(800);
       await step('view-tools-tooltip', () => hover(page.getByTestId('section')));
@@ -808,7 +808,7 @@ for (const run of RUNS) {
       });
       await step('viewport-stats', async () => {
         // Nothing picked: the stats sit under the selection dock (same corner).
-        await page.getByTestId('viewport').click({ position: { x: 5, y: 5 } });
+        await page.getByTestId('viewport').click({ position: { x: 40, y: 200 } });
         await page.keyboard.press('Escape');
         await page.getByTestId('settings').click();
         await page.getByTestId('settings-general').click();
@@ -824,6 +824,7 @@ for (const run of RUNS) {
 
       // Struktur, Parameter, Notizen, Zeitleiste.
       await step('tree-context-menu', async () => {
+        await projectTab(page, 'structure');
         await page.getByTestId('structure-body').first().click({ button: 'right' });
         await expect(page.getByTestId('tree-menu')).toBeVisible();
       });
@@ -845,6 +846,7 @@ for (const run of RUNS) {
       });
       await page.keyboard.press('Escape');
       await step('parameter-edit', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
         await page.waitForTimeout(300);
       });
@@ -871,13 +873,16 @@ for (const run of RUNS) {
       await setFirstParameter('80').catch(() => undefined);
       await page.waitForTimeout(1500);
       await step('notes-section', async () => {
+        await projectTab(page, 'notes');
         await page.getByTestId('notes').click();
         await page.waitForTimeout(300);
       });
+      await projectTab(page, 'structure');
       await step('part-details', async () => {
         await page.getByTestId('part-expand').first().click({ timeout: 3000 });
         await page.waitForTimeout(300);
       });
+      await projectTab(page, 'timeline');
       await step('timeline-tooltip', () => hover(page.getByTestId('timeline-feature').first()));
       await step('timeline-menu', async () => {
         await page.getByTestId('timeline-feature').nth(1).click();

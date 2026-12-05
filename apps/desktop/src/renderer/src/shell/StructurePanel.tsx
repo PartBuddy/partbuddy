@@ -4,12 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
 import { Box3, Vector3 } from 'three';
 
-import { NotesSection } from '../notes/NotesSection';
 import { bodyKindOf } from './bodyKinds';
 import { useConvertMesh, useRepairBody } from './bodyFixes';
 import { useFileImport } from './fileImport';
-import { ParametersSection } from './ParametersSection';
-import { ChatResizer, DEFAULT_SIDE_WIDTH, MAX_SIDE_WIDTH, MIN_SIDE_WIDTH, useSideWidth } from './ChatResizer';
 import { ExpandToggle, NEW_PART, PartDetails, PrintedToggle, useParts } from './PartDetails';
 import { RenameField, Tree, TreeEmpty, TreeExtra, TreeItem, TreeSection, type TreeAction } from './Tree';
 import { platform } from '../platform';
@@ -18,6 +15,7 @@ import { IconButton, iconButtonClass } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
 import { CadIcon } from '../ui/CadIcon';
 import { failureNotice } from '../ui/failure';
+import { EmptyState } from '../ui/Feedback';
 
 /** Row tools in the tree: as tall as the row, reached by the tree's own keys, not by Tab. */
 const tool = iconButtonClass('sm');
@@ -97,8 +95,8 @@ export function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kin
 }
 
 /**
- * The structure tree on the left (M1c, CAD-style browser): bodies, parameters, notes and sketches
- * in folding sections. A row selects its body or sketch in the view and the view's selection marks
+ * The structure tab of the project panel (M1c, CAD-style browser; UI 2027, A10): bodies and sketches
+ * in folding sections; parameters and notes have tabs of their own. A row selects its body or sketch in the view and the view's selection marks
  * its body's row; a double click frames it. The eye shows or hides it; SolidCraft hides a sketch
  * once a feature uses it.
  */
@@ -120,10 +118,9 @@ export function StructurePanel() {
   const { parts, save } = useParts(ready?.documentId ?? null, printable);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  // As wide as the user drags it (audit N-09), kept for the next start.
-  const [width, setWidth] = useSideWidth();
   const findings = useStudio((s) => s.printCheck?.result.findings);
-  if (model.status !== 'ready') return null;
+  // The panel stays and says why it is empty (UI 2027 concept, section 3).
+  if (model.status !== 'ready') return <EmptyState title={t('layout.empty.noPart')} body={t('layout.empty.structure')} />;
   const { bodies, sketches } = model.structure;
   // Imported parts the print check found open get a repair (audit S-25).
   const openBodies = new Set(findings?.flatMap((finding) => (finding.kind === 'open' ? finding.bodies : [])));
@@ -161,11 +158,11 @@ export function StructurePanel() {
   };
 
   return (
-    <div className="relative flex min-h-0 shrink-0" style={{ width }}>
-    {/* Bodies, parameters, notes, sketches (decided 2026-11-14): what the part is made of first, sketches last. */}
+    // What the part is made of first, sketches last (decided 2026-11-14).
     <Tree label={t('structure.title')} first="section:bodies" testId="structure">
       <TreeSection
         id="section:bodies"
+        testId="bodies"
         icon={<IconBox className="size-icon-sm" aria-hidden />}
         title={t('structure.bodiesTitle')}
         label={t('structure.bodies', { count: bodies.length })}
@@ -296,8 +293,6 @@ export function StructurePanel() {
           );
         })}
       </TreeSection>
-      <ParametersSection />
-      <NotesSection />
       <TreeSection
         id="section:sketches"
         icon={<CadIcon name="sketch" className="size-icon-sm" />}
@@ -351,7 +346,5 @@ export function StructurePanel() {
         })}
       </TreeSection>
     </Tree>
-    <ChatResizer edge="right" width={width} min={MIN_SIDE_WIDTH} max={MAX_SIDE_WIDTH} standard={DEFAULT_SIDE_WIDTH} onChange={setWidth} label={t('structure.resize')} testId="structure-resizer" />
-    </div>
   );
 }

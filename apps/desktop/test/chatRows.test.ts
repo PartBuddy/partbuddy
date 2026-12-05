@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { ROUNDS_DETAIL } from '../src/main/agents/loop';
 import { retryMessage, ROUNDS, rowsOf, sameEntries } from '../src/renderer/src/assistant/rows';
 import type { ConversationItem } from '../src/renderer/src/assistant/store';
-import { clampChatWidth, DEFAULT_CHAT_WIDTH, MAX_CHAT_WIDTH, maxChatWidth, MIN_CHAT_WIDTH } from '../src/renderer/src/shell/chatWidth';
 
 let key = 0;
 const user = (text: string): ConversationItem => ({ kind: 'user', key: ++key, text });
@@ -47,20 +46,6 @@ describe('the chat as rows (UI upgrade, chat)', () => {
     expect(rows.map((row) => (row.kind === 'item' ? row.item.kind : row.kind))).toEqual(['user', 'work', 'review', 'assistant']);
     expect(rows[1]?.kind === 'work' ? rows[1].entries.map((entry) => entry.kind) : []).toEqual(['step', 'step']);
     expect(rowsOf([user('Build'), step('r3'), tool(false)]).map((row) => row.kind)).toEqual(['item', 'step', 'queries']);
-  });
-});
-
-describe('chat width', () => {
-  it('stays between the narrow chat and what the window leaves the view', () => {
-    expect(clampChatWidth(100, 1800)).toBe(MIN_CHAT_WIDTH);
-    expect(clampChatWidth(5000, 3000)).toBe(MAX_CHAT_WIDTH);
-    expect(clampChatWidth(600, 1300)).toBe(580);
-    expect(clampChatWidth(Number.NaN, 1800)).toBe(DEFAULT_CHAT_WIDTH);
-    // A window too small for both keeps the chat usable.
-    expect(clampChatWidth(500, 900)).toBe(MIN_CHAT_WIDTH);
-    // The separator's largest value is the real limit, not the standard width.
-    expect(maxChatWidth(1280)).toBe(560);
-    expect(maxChatWidth(1824)).toBe(MAX_CHAT_WIDTH);
   });
 });
 
