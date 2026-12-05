@@ -24,7 +24,7 @@ import {
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button as AriaButton, Dialog, Form, NumberField, ProgressBar, Modal, ModalOverlay, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, Form, NumberField, ProgressBar, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
 
 import { MAX_PHOTOS, type MessageAnswer, type Selection } from '../../../shared/contract';
 import type { OutgoingDrawingMessage } from '../../../shared/api';
@@ -33,7 +33,7 @@ import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState';
 import { Button, IconButton, lockedProps, pressable } from '../ui/Button';
 import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tooltip';
-import { DialogClose } from '../ui/Dialog';
+import { Dialog } from '../ui/Dialog';
 import { UnitInput } from '../ui/Field';
 import { Busy } from '../ui/Feedback';
 import { ChatResizer, useChatWidth } from '../shell/ChatResizer';
@@ -1261,27 +1261,21 @@ export function AssistantPanel() {
         />
       ) : null}
       {shownPhoto ? (
-        <ModalOverlay
-          isOpen
-          isDismissable
-          onOpenChange={(next) => {
-            if (next) return;
+        <Dialog
+          onClose={() => {
             // A data URL (a review picture) has nothing to revoke.
             if (shownPhoto.src.startsWith('blob:')) URL.revokeObjectURL(shownPhoto.src);
             setShownPhoto(null);
           }}
-          // A darker backdrop than a dialog's: the picture is the only thing to look at (audit C-13).
-          className="fixed inset-0 z-10 flex items-center justify-center bg-black/60 p-6 entering:animate-fade-in"
+          size="xl"
+          centered
+          className=""
+          title={shownPhoto.label}
+          testId="photo-large"
+          bodyClassName="flex justify-center bg-surface-sunken"
         >
-          <Modal className="relative max-h-full max-w-full overflow-hidden rounded-lg border border-border bg-surface-raised shadow-3 entering:animate-dialog-in">
-            <Dialog aria-label={shownPhoto.label} className="outline-none" data-testid="photo-large">
-              <img src={shownPhoto.src} alt="" className="block max-h-[90vh] min-h-[min(60vh,30rem)] max-w-[90vw] object-contain" />
-              <span className="absolute top-2 right-2 rounded-md bg-surface-raised/90 shadow-1">
-                <DialogClose />
-              </span>
-            </Dialog>
-          </Modal>
-        </ModalOverlay>
+          <img src={shownPhoto.src} alt="" className="block max-h-[80vh] min-h-[min(60vh,30rem)] max-w-full object-contain" />
+        </Dialog>
       ) : null}
     </aside>
   );

@@ -9,6 +9,7 @@ import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
+import { AlertDialog } from '../ui/Dialog';
 import { Tip } from '../ui/Tooltip';
 import { NoteForm, NoteStatus, useNoteCommand } from './NoteParts';
 
@@ -27,13 +28,14 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
   const setOpenNote = useStudio((s) => s.setOpenNote);
   const run = useNoteCommand();
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   // Escape closes the card also when the focus is still on the pin that opened it, and keeps the selection.
   useCommand(
     'note.close',
     () => {
       setOpenNote(null);
     },
-    { enabled: !editing },
+    { enabled: !editing && !confirming },
   );
   return (
     <div
@@ -93,11 +95,22 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
               {t('notes.accept')}
             </Button>
           )}
-          <Button variant="quiet" className="text-danger" isDisabled={busy} onPress={() => void run(() => platform().notes.delete(note.id))} data-testid="note-delete">
+          <Button variant="quiet" className="text-danger" isDisabled={busy} onPress={() => setConfirming(true)} data-testid="note-delete">
             {t('notes.delete')}
           </Button>
         </div>
       )}
+      {/* A deleted note cannot be restored (only undo's removals can): ask first (UI 2027 A5). */}
+      <AlertDialog
+        isOpen={confirming}
+        onClose={() => setConfirming(false)}
+        title={t('notes.deleteTitle')}
+        body={<p>{t('notes.deleteBody', { text: note.text.slice(0, 80) })}</p>}
+        confirmLabel={t('notes.deleteConfirm')}
+        onConfirm={() => void run(() => platform().notes.delete(note.id))}
+        testId="note-delete-dialog"
+        confirmTestId="note-delete-confirm"
+      />
     </div>
   );
 }

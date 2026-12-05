@@ -1,17 +1,19 @@
-import { IconCheck, IconCube, IconHistory, IconX } from '@tabler/icons-react';
+import { IconCheck, IconCube, IconHistory } from '@tabler/icons-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, Heading, Input, Label, Modal, ModalOverlay, TextField, ToggleButton } from 'react-aria-components';
+import { Input, Label, TextField, ToggleButton } from 'react-aria-components';
 
 import type { VersionComparison, VersionEntry } from '../../../shared/contract';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
 import { relativeTime } from '../home/projectTiles';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { inputClass, fieldLabelClass } from '../ui/Field';
 import { chipToggleClass } from '../ui/Choice';
-import { modalClass, overlayClass } from '../ui/Dialog';
+import { Dialog } from '../ui/Dialog';
+import { failureText, rawMessage } from '../ui/failure';
+import { ErrorState, Skeleton } from '../ui/Feedback';
 
 const volume = (mm3: number, language: string) => new Intl.NumberFormat(language, { maximumFractionDigits: mm3 < 10 ? 1 : 0 }).format(mm3);
 
@@ -55,7 +57,7 @@ function NameForm({ version, onDone, onCancel }: { version: VersionEntry; onDone
           .project.nameVersion(version.id, value)
           .then(onDone)
           .catch((failure: unknown) => {
-            setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
+            setError(failureText(failure, t));
           });
       }}
     >
@@ -157,7 +159,7 @@ function VersionRow({ version, now, busy, onRestore, onAsProject, onChanged }: {
           </p>
         ) : comparison && 'error' in comparison ? (
           <p className="text-sm text-danger" role="alert">
-            {t('project.failed', { detail: comparison.error })}
+            {failureText(new Error(comparison.error), t)}
           </p>
         ) : comparison ? (
           <ChangeList comparison={comparison} />
@@ -179,6 +181,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
   /** What runs: `save`, `restore:<id>` or `project:<id>`; its button spins, the others wait. */
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const [milestones, setMilestones] = useState(false);
@@ -202,9 +205,12 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
       .then((list) => {
         setNow(Date.now());
         setVersions(list);
+        setLoadError(null);
       })
-      .catch(() => {
-        setVersions([]);
+      .catch((failure: unknown) => {
+        // A failed read is no empty list (audit SH-124): it says so and offers to read again.
+        console.warn('PartBuddy: reading the versions failed', failure);
+        setLoadError(rawMessage(failure));
       });
   }, []);
   useEffect(() => {
@@ -223,7 +229,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
         load();
       })
       .catch((failure: unknown) => {
-        setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
+        setError(failureText(failure, t));
       })
       .finally(() => {
         setBusy(null);
@@ -241,7 +247,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
         useStudio.getState().setNotice({ tone: 'success', text: t('versions.openedAsProject') });
       })
       .catch((failure: unknown) => {
-        setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
+        setError(failureText(failure, t));
       })
       .finally(() => {
         setBusy(null);
@@ -256,7 +262,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
         useStudio.getState().setNotice({ tone: 'success', text: t('versions.restored') });
       })
       .catch((failure: unknown) => {
-        setError(t('project.failed', { detail: (failure as Error).message.slice(0, 200) }));
+        setError(failureText(failure, t));
       })
       .finally(() => {
         setBusy(null);
@@ -264,25 +270,15 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
   };
 
   return (
-    <ModalOverlay
+    <Dialog
       isOpen={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      isDismissable
-      className={overlayClass}
+      onClose={onClose}
+      size="lg"
+      icon={<IconHistory className="size-icon text-text-muted" aria-hidden />}
+      title={t('versions.title')}
+      testId="versions-dialog"
+      bodyClassName="flex flex-col gap-4 px-5 py-4"
     >
-      <Modal className={modalClass('lg')}>
-        <Dialog className="flex max-h-dialog-max flex-col gap-4 p-5 outline-none" data-testid="versions-dialog">
-          <div className="flex items-center gap-2">
-            <IconHistory className="size-icon text-text-muted" aria-hidden />
-            <Heading slot="title" className="flex-1 text-lg font-semibold text-text">
-              {t('versions.title')}
-            </Heading>
-            <IconButton label={t('versions.close')} command="app.closeOverlay" onPress={onClose}>
-              <IconX className="size-icon-sm" aria-hidden />
-            </IconButton>
-          </div>
           <form
             className="flex items-end gap-2"
             onSubmit={(event) => {
@@ -328,7 +324,19 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
             </ToggleButton>
           </div>
           <div className="min-h-0 overflow-y-auto">
-            {versions === null ? null : versions.length === 0 ? (
+            {loadError !== null ? (
+              <ErrorState
+                text={t('versions.loadFailed')}
+                detail={loadError}
+                onRetry={() => {
+                  setLoadError(null);
+                  load();
+                }}
+                testId="versions-load-failed"
+              />
+            ) : versions === null ? (
+              <Skeleton label={t('versions.loading')} rows={3} testId="versions-loading" />
+            ) : versions.length === 0 ? (
               <p className="py-5 text-center text-sm text-text-muted" data-testid="versions-empty">
                 {t('versions.empty')}
               </p>
@@ -347,8 +355,6 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
               </ul>
             )}
           </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+    </Dialog>
   );
 }

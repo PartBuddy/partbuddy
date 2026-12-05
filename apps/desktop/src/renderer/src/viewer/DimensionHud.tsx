@@ -28,6 +28,7 @@ import { Tip } from '../ui/Tooltip';
 import { fieldLabelClass, textAreaClass, UnitInput } from '../ui/Field';
 import { badgeClass } from '../ui/Feedback';
 import { RadioMark, choiceRowClass } from '../ui/Choice';
+import { failureNotice } from '../ui/failure';
 
 /** Quiet time after typing before PartBuddy tries the value in SolidCraft. */
 const PROBE_DELAY_MS = 250;
@@ -194,7 +195,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       void platform()
         .design.applyDimension({ parameter: driver.parameter, value: shown * dimension.scale, factor: driver.factor, label: driver.label })
         .catch((error: unknown) => {
-          setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+          setNotice(failureNotice(error, t));
         });
     },
     [dimension, setNotice, t],

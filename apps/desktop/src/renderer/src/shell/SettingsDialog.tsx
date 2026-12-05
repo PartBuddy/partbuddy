@@ -21,15 +21,12 @@ import i18next from 'i18next';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Dialog,
+  Dialog as AriaDialog,
   DialogTrigger,
   Popover,
-  Heading,
   Input,
   ListBox,
   ListBoxItem,
-  Modal,
-  ModalOverlay,
   RadioButton,
   RadioField,
   RadioGroup,
@@ -52,7 +49,9 @@ import { useStudio, type SettingsSection } from '../state/store';
 import { Button, IconButton, linkClass } from '../ui/Button';
 import { KeyHint } from '../ui/KeyHint';
 import { SelectField, SwitchMark, segmentClass, segmentGroupClass } from '../ui/Choice';
-import { DialogClose, dialogTitleClass, modalClass, overlayClass } from '../ui/Dialog';
+import { Dialog } from '../ui/Dialog';
+import { rawMessage, showFailure } from '../ui/failure';
+import { ErrorState, Skeleton } from '../ui/Feedback';
 import { inputClass } from '../ui/Field';
 import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
@@ -184,7 +183,7 @@ function ResetButton({ section, done, label }: { section: SettingsReset; done: (
         {label}
       </Button>
       <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverPanelClass}>
-        <Dialog aria-label={label} className="flex flex-col gap-3 p-4 outline-none" data-testid="settings-reset-confirm">
+        <AriaDialog aria-label={label} className="flex flex-col gap-3 p-4 outline-none" data-testid="settings-reset-confirm">
           {({ close }) => (
             <>
               <p className="text-md text-text">{t(`settings.reset.what.${section}`)}</p>
@@ -202,6 +201,9 @@ function ResetButton({ section, done, label }: { section: SettingsReset; done: (
                         close();
                         done();
                       })
+                      .catch((error: unknown) => {
+                        showFailure(error, t);
+                      })
                       .finally(() => {
                         setResetting(false);
                       });
@@ -213,7 +215,7 @@ function ResetButton({ section, done, label }: { section: SettingsReset; done: (
               </div>
             </>
           )}
-        </Dialog>
+        </AriaDialog>
       </Popover>
     </DialogTrigger>
   );
@@ -325,19 +327,39 @@ function GeneralSection() {
   const [info, setInfo] = useState<GeneralSettingsInfo | null>(null);
   const [theme, setTheme] = useState<Theme | null>(null);
   const [app, setApp] = useState<AppSettings | null>(null);
+  // Why the settings could not be read (raw, for "Details"); "Try again" reads them once more (audit SH-188).
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loads, setLoads] = useState(0);
   useEffect(() => {
     let live = true;
-    void Promise.all([platform().settings.general(), platform().window.theme(), platform().settings.app()]).then(([general, stored, appSettings]) => {
-      if (!live) return;
-      setInfo(general);
-      setTheme(stored);
-      setApp(appSettings);
-    });
+    void Promise.all([platform().settings.general(), platform().window.theme(), platform().settings.app()])
+      .then(([general, stored, appSettings]) => {
+        if (!live) return;
+        setInfo(general);
+        setTheme(stored);
+        setApp(appSettings);
+      })
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the general settings failed', error);
+        if (live) setLoadError(rawMessage(error));
+      });
     return () => {
       live = false;
     };
-  }, []);
-  if (!info || !theme || !app) return null;
+  }, [loads]);
+  if (loadError !== null)
+    return (
+      <ErrorState
+        text={t('settings.loadFailed')}
+        detail={loadError}
+        onRetry={() => {
+          setLoadError(null);
+          setLoads((count) => count + 1);
+        }}
+        testId="settings-load-failed"
+      />
+    );
+  if (!info || !theme || !app) return <Skeleton label={t('settings.loading')} rows={5} testId="settings-loading" />;
   const setLanguage = (language: Language) => {
     void platform()
       .settings.setLanguage(language)
@@ -375,8 +397,14 @@ function GeneralSection() {
               { id: 'dark', label: t('settings.theme.dark'), icon: IconMoon },
             ]}
             onChange={(next: Theme) => {
+              const before = theme;
               setTheme(next);
-              void platform().window.setTheme(next);
+              void platform()
+                .window.setTheme(next)
+                .catch((error: unknown) => {
+                  setTheme(before);
+                  showFailure(error, t);
+                });
             }}
             testId="settings-theme"
           />
@@ -387,7 +415,9 @@ function GeneralSection() {
             value={String(app.zoom)}
             options={ZOOM_STEPS.map((step) => ({ id: String(step), label: `${Math.round(step * 100)} %` }))}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'zoom', value: Number(next) }).then(setApp);
+              void platform().settings.setApp({ key: 'zoom', value: Number(next) }).then(setApp, (error: unknown) => {
+                showFailure(error, t);
+              });
             }}
             testId="settings-zoom"
           />
@@ -400,7 +430,9 @@ function GeneralSection() {
             value={app.startPage}
             options={(['home', 'last'] as const).map((id) => ({ id, label: t(`settings.startPage.${id}`) }))}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'startPage', value: next }).then(setApp);
+              void platform().settings.setApp({ key: 'startPage', value: next }).then(setApp, (error: unknown) => {
+                showFailure(error, t);
+              });
             }}
             testId="settings-start-page"
           />
@@ -440,7 +472,9 @@ function GeneralSection() {
               ...app.gpuAdapters.map(({ id, name }) => ({ id, label: name })),
             ]}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'gpuPreference', value: next }).then(setApp);
+              void platform().settings.setApp({ key: 'gpuPreference', value: next }).then(setApp, (error: unknown) => {
+                showFailure(error, t);
+              });
             }}
             className="w-[16rem]"
             testId="settings-gpu-preference"
@@ -451,7 +485,9 @@ function GeneralSection() {
             id="softwareRendering"
             isSelected={app.softwareRendering}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'softwareRendering', value: next }).then(setApp);
+              void platform().settings.setApp({ key: 'softwareRendering', value: next }).then(setApp, (error: unknown) => {
+                showFailure(error, t);
+              });
             }}
             testId="settings-software-rendering"
           />
@@ -524,6 +560,7 @@ function GraphicsBlock() {
 
 /** Research on the web (B7): Claude Code's WebSearch and WebFetch, ChatGPT's web search. */
 function ResearchToggle() {
+  const { t } = useTranslation();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
@@ -543,7 +580,13 @@ function ResearchToggle() {
       isSelected={allowed}
       onChange={(allow) => {
         setAllowed(allow);
-        void platform().agent.setResearch(allow).then(setAllowed);
+        // A save that fails puts the switch back and says so (audit SH-189).
+        void platform()
+          .agent.setResearch(allow)
+          .then(setAllowed, (error: unknown) => {
+            setAllowed(!allow);
+            showFailure(error, t);
+          });
       }}
       testId="research"
     />
@@ -555,6 +598,7 @@ function ResearchToggle() {
  * which the assistant reads. One copy for all rows, so no switch saves over another with a stale one.
  */
 function PrintRuleSettings({ group }: { group: 'design' | 'hints' }) {
+  const { t } = useTranslation();
   const [settings, setSettings] = useState<PrintSettings | null>(null);
   useEffect(() => {
     let live = true;
@@ -570,11 +614,15 @@ function PrintRuleSettings({ group }: { group: 'design' | 'hints' }) {
   if (!settings) return null;
   // On the profiles as saved now: the profile editor beside the hints saves printers and materials of its own (BC-24).
   const save = (rule: string, on: boolean) => {
+    const before = settings;
     setSettings(withSwitch(settings, group, rule, on));
     void platform()
       .print.settings()
       .then((stored) => platform().print.saveSettings(withSwitch(stored, group, rule, on)))
-      .then(setSettings);
+      .then(setSettings, (error: unknown) => {
+        setSettings(before);
+        showFailure(error, t);
+      });
   };
   return (
     <>
@@ -596,6 +644,7 @@ function PrintRuleSettings({ group }: { group: 'design' | 'hints' }) {
 
 /** Whether the installed app looks for a new version after the start; applies at the next start. */
 function CheckUpdatesToggle() {
+  const { t } = useTranslation();
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
@@ -617,9 +666,15 @@ function CheckUpdatesToggle() {
         setOn(next);
         void platform()
           .settings.setApp({ key: 'checkUpdates', value: next })
-          .then((app) => {
-            setOn(app.checkUpdates);
-          });
+          .then(
+            (app) => {
+              setOn(app.checkUpdates);
+            },
+            (error: unknown) => {
+              setOn(!next);
+              showFailure(error, t);
+            },
+          );
       }}
       testId="settings-check-updates"
     />
@@ -887,47 +942,42 @@ export function SettingsDialog() {
   const searching = query.trim() !== '';
 
   return (
-    <ModalOverlay
+    <Dialog
       isOpen={section !== null}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) close();
-      }}
-      isDismissable
-      className={overlayClass}
+      onClose={close}
+      size="settings"
+      title={t('settings.title')}
+      className="h-[min(54rem,calc(100dvh_-_7rem))]"
+      bodyClassName="flex p-0"
+      testId="settings-dialog"
+      headExtra={
+        <SearchField
+          aria-label={t('settings.search.label')}
+          value={query}
+          onChange={setQuery}
+          onSubmit={() => {
+            const first = results[0];
+            if (first) open(first);
+          }}
+          onKeyDown={(event) => {
+            // Down moves into the results; Esc stays with the field (it clears it first).
+            if (event.key === 'ArrowDown' && searching) listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
+            else if (event.key !== 'Escape' || query === '') event.continuePropagation();
+          }}
+          className="group relative flex w-search items-center"
+        >
+          <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle" aria-hidden />
+          <Input
+            placeholder={t('settings.search.placeholder')}
+            className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
+            data-testid="settings-search"
+          />
+          <IconButton command="settings.searchClear" label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
+            <IconX className="size-icon-sm" aria-hidden />
+          </IconButton>
+        </SearchField>
+      }
     >
-      <Modal className={modalClass('settings')}>
-        <Dialog className="flex h-[min(54rem,calc(100dvh_-_7rem))] flex-col outline-none" data-testid="settings-dialog">
-          <div className="flex items-center gap-3 border-b border-border py-2 pr-2 pl-5">
-            <Heading slot="title" className={`mr-auto ${dialogTitleClass}`}>
-              {t('settings.title')}
-            </Heading>
-            <SearchField
-              aria-label={t('settings.search.label')}
-              value={query}
-              onChange={setQuery}
-              onSubmit={() => {
-                const first = results[0];
-                if (first) open(first);
-              }}
-              onKeyDown={(event) => {
-                // Down moves into the results; Esc stays with the field (it clears it first).
-                if (event.key === 'ArrowDown' && searching) listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
-                else if (event.key !== 'Escape' || query === '') event.continuePropagation();
-              }}
-              className="group relative flex w-search items-center"
-            >
-              <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle" aria-hidden />
-              <Input
-                placeholder={t('settings.search.placeholder')}
-                className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
-                data-testid="settings-search"
-              />
-              <IconButton command="settings.searchClear" label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
-                <IconX className="size-icon-sm" aria-hidden />
-              </IconButton>
-            </SearchField>
-            <DialogClose onPress={close} />
-          </div>
           <div className="flex min-h-0 flex-1">
             <Tabs
               orientation="vertical"
@@ -1000,8 +1050,6 @@ export function SettingsDialog() {
             </Tabs>
             {searching ? <SearchResults results={results} query={query.trim()} open={open} listRef={listRef} /> : null}
           </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+    </Dialog>
   );
 }

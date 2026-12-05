@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
 import { useStudio } from '../state/store';
+import { failureNotice } from '../ui/failure';
 
 /**
  * Runs a project action that switches the design (new, open, import, duplicate, trash): the
@@ -28,7 +29,7 @@ export function useProjectSwitch(): (work: () => Promise<unknown>) => void {
           }
         })
         .catch((error: unknown) => {
-          useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+          useStudio.getState().setNotice(failureNotice(error, t));
         });
     },
     [t, i18n.language],

@@ -575,6 +575,104 @@ test('a drawn sketch asks before it is discarded, an untouched one closes at onc
   await expect(ask).toHaveCount(0);
 });
 
+test('deleting a note asks first with the safe choice focused, and discarding a removed one too (UI 2027, A5)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  // The calls the dialogs lead to, recorded in place of the notes service.
+  await app.app.evaluate(({ ipcMain }) => {
+    const calls: string[] = [];
+    Object.assign(globalThis, { noteCalls: calls });
+    for (const channel of ['notes:delete', 'notes:dismiss']) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (_event, request: { id: string }) => {
+        calls.push(`${channel} ${request.id}`);
+      });
+    }
+  });
+  const note = { id: 'note01', text: 'Wall 2 mm here', kind: 'face', body: 'CableClip', target: 'F1', status: 'attached', own: true, world: [0, 0, 0], normal: [0, 0, 1], created: '2026-12-05T10:00:00Z' };
+  await app.app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('notes:changed', state), {
+    documentId: null,
+    notes: [note],
+    restorable: [{ id: 'note02', text: 'Old hint', target: null }],
+    unreadable: 0,
+  });
+  await page.getByTestId('note-row').first().click();
+  const card = page.getByTestId('note-card');
+  await expect(card).toBeVisible();
+  await card.getByTestId('note-delete').click();
+  const ask = page.getByTestId('note-delete-dialog');
+  await expect(ask).toBeVisible();
+  await expect(ask).toHaveAttribute('role', 'alertdialog');
+  await expect(ask).toContainText('“Wall 2 mm here” will be deleted. This cannot be undone.');
+  // Enter right after opening must not delete: the focus starts on Cancel.
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`note-delete-dialog-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.keyboard.press('Escape');
+  await expect(ask).toBeHidden();
+  await expect(card).toBeVisible();
+  expect(await app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls)).toEqual([]);
+  await card.getByTestId('note-delete').click();
+  await page.getByTestId('note-delete-confirm').click();
+  await expect.poll(() => app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls)).toEqual(['notes:delete note01']);
+
+  // Discarding a note undo removed takes it out of the restore list for good: asked as well.
+  await page.getByTestId('note-dismiss').click();
+  const discard = page.getByTestId('note-dismiss-dialog');
+  await expect(discard).toContainText('“Old hint” leaves the list to restore.');
+  await page.getByTestId('note-dismiss-confirm').click();
+  await expect.poll(() => app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls)).toEqual(['notes:delete note01', 'notes:dismiss note02']);
+});
+
+test('a failure says what happened and what to do, the raw message only under Details (UI 2027, A5)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  await app.app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('design:export');
+    ipcMain.handle('design:export', () => {
+      throw new Error("EBUSY: resource busy or locked, open 'Cable clip.3mf'");
+    });
+  });
+  await page.getByTestId('export').click();
+  await page.getByTestId('export-3mf').click();
+  // A red print check asks first; the export goes on.
+  const go = page.getByTestId('export-confirm-go');
+  if (await go.isVisible({ timeout: 1500 }).catch(() => false)) await go.click();
+  const notice = page.getByTestId('notice');
+  await expect(notice).toHaveText('That did not work. The file is locked or read-only. Close it in other programs or choose another place.');
+  await expect(page.getByRole('alert').filter({ has: notice })).toBeVisible();
+  await expect(page.getByTestId('notice-detail')).toHaveCount(0);
+  // Bottom right of the view, left of the chat (UI 2027 concept, section 10).
+  const card = await page.getByTestId('notice-card').boundingBox();
+  const chat = await page.getByTestId('assistant-panel').boundingBox();
+  if (!card || !chat) throw new Error('notice or chat not visible');
+  expect(card.x + card.width).toBeLessThanOrEqual(chat.x);
+  expect(card.x + card.width).toBeGreaterThan(chat.x - 40);
+  // The keyboard reaches "Details" and the close button.
+  await page.getByTestId('notice-details').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('notice-detail')).toContainText('EBUSY: resource busy or locked');
+  await expect(page.getByTestId('notice-details')).toHaveAttribute('aria-expanded', 'true');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`notice-error-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  // A failure stays until it is closed.
+  await page.waitForTimeout(7500);
+  await expect(notice).toBeVisible();
+  await page.getByTestId('notice-close').focus();
+  await page.keyboard.press('Enter');
+  await expect(notice).toHaveCount(0);
+});
+
 test('the camera keeps a growing design in view until the user moves it', async () => {
   // The assistant starts with a small sketch; what follows is much larger.
   launched = await launchApp();
@@ -687,7 +785,7 @@ test('the parameter panel lists the design parameters and changes a length with 
   // F2 opens it again; a value SolidCraft cannot build is refused before Enter; Escape keeps the current value.
   await page.keyboard.press('F2');
   await field.fill('2000');
-  await expect(panel.getByText('SolidCraft cannot build the part with this value')).toBeVisible();
+  await expect(panel.getByText('SolidCraft cannot build this value. Try another one.')).toBeVisible();
   await field.press('Escape');
   await expect(field).toHaveCount(0);
   await expect(rows.first()).toHaveAccessibleName('Favourite Plate width 50 mm');
@@ -2492,9 +2590,24 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     writeFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), '[]');
     await menuOf('Cable holder copy');
     await page.getByTestId('home-tile-trash').click();
-    await page.getByTestId('project-trash-confirm').click();
+    await expect(tiles).toHaveCount(3);
+    // No question before the bin: the notice offers Undo for 10 s (UI 2027, A5).
+    await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is in the recycle bin.');
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: test.info().outputPath(`notice-undo-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.getByTestId('notice-undo').click();
+    await expect(tiles).toHaveCount(4);
+    await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is back.');
+    expect(readFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), 'utf8')).toBe('[]');
+    await menuOf('Cable holder copy');
+    await page.getByTestId('home-tile-trash').click();
     await expect(tiles).toHaveCount(3);
     expect(existsSync(join(projects, 'Cable holder copy'))).toBe(false);
+    await page.getByTestId('notice-close').click();
     await page.getByTestId('home-trash-toggle').click();
     const deleted = page.getByTestId('home-trash-entry');
     await expect(deleted).toHaveCount(1);

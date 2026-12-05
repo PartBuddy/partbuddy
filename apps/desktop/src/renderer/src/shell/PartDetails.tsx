@@ -10,6 +10,7 @@ import type { PartNote, PartsState } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { fieldLabelClass, inputClass } from '../ui/Field';
+import { failureNotice } from '../ui/failure';
 
 /** A body without an entry: one copy, none printed. */
 export const NEW_PART: PartNote = { quantity: 1, printed: 0, filament: '', note: '' };
@@ -44,7 +45,7 @@ export function useParts(documentId: string | null, printable: string[]): { part
         setParts(state.parts);
       })
       .catch((error: unknown) => {
-        useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        useStudio.getState().setNotice(failureNotice(error, t));
       });
   };
   return { parts, save };

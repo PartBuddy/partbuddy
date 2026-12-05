@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { EngineChoiceError, EngineInfo } from '../../../shared/contract';
 import { platform } from '../platform';
 import { Button } from '../ui/Button';
-import { badgeClass, type Tone } from '../ui/Feedback';
+import { badgeClass, Busy, ErrorState, type Tone } from '../ui/Feedback';
+import { rawMessage, showFailure } from '../ui/failure';
 
 const supportTone: Record<EngineInfo['support'], Tone> = {
   recommended: 'success',
@@ -27,6 +28,10 @@ export function EnginePanel() {
   /** The choice that runs (`auto` or `choose`): its button spins, the other waits. */
   const [busy, setBusy] = useState<'auto' | 'choose' | null>(null);
 
+  // Why the check failed (raw, for "Details"): without it "Checking …" stood for ever (audit SH-274).
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
+
   useEffect(() => {
     let current = true;
     void platform()
@@ -35,11 +40,15 @@ export function EnginePanel() {
         if (!current) return;
         setInfo(next);
         setError(null);
+      })
+      .catch((failure: unknown) => {
+        console.warn('PartBuddy: checking SolidCraft failed', failure);
+        if (current) setReadError(rawMessage(failure));
       });
     return () => {
       current = false;
     };
-  }, []);
+  }, [reads]);
 
   const choose = async (automatic: boolean) => {
     setBusy(automatic ? 'auto' : 'choose');
@@ -47,6 +56,8 @@ export function EnginePanel() {
       const result = await platform().solidcraft.chooseEngine(automatic);
       setInfo(result.info);
       if (!result.cancelled) setError(result.error);
+    } catch (failure) {
+      showFailure(failure, t);
     } finally {
       setBusy(null);
     }
@@ -95,8 +106,18 @@ export function EnginePanel() {
           </p>
         ) : null}
       </div>
+    ) : readError !== null ? (
+      <ErrorState
+        text={t('engine.readFailed')}
+        detail={readError}
+        onRetry={() => {
+          setReadError(null);
+          setReads((count) => count + 1);
+        }}
+        testId="engine-read-failed"
+      />
     ) : (
-      <p className="text-sm text-text-muted">{t('engine.reading')}</p>
+      <Busy label={t('engine.reading')} />
     )}
     <div className="flex flex-wrap justify-end gap-2">
       {info?.source === 'setting' ? (

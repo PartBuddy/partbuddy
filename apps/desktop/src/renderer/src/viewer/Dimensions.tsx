@@ -20,6 +20,7 @@ import { refusalText } from './refusal';
 import { edgeLabel } from './viewState';
 import { TreeExtra } from '../shell/Tree';
 import { inputClass, fieldLabelClass } from '../ui/Field';
+import { failureNotice } from '../ui/failure';
 
 type MeshList = RefObject<(Mesh | null)[]>;
 const PROBE_DELAY_MS = 250;
@@ -139,7 +140,7 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
       void platform()
         .design.applyDimension({ parameter, value, factor: 1, label: text.name })
         .catch((error: unknown) => {
-          setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+          setNotice(failureNotice(error, t));
         });
       return;
     }

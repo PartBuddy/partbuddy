@@ -8,11 +8,11 @@ import { TEMPLATE_IDS, type TemplateId } from '../../../shared/templates';
 import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useFileImport } from '../shell/fileImport';
-import { exportProject, RenameDialog, TrashDialog } from '../shell/ProjectMenu';
+import { exportProject, RenameDialog, trashProject } from '../shell/ProjectMenu';
 import { useProjectSwitch } from '../shell/projectSwitch';
 import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
-import { Busy, StatusDot, type Tone } from '../ui/Feedback';
+import { Busy, Skeleton, StatusDot, type Tone } from '../ui/Feedback';
 import { Tip } from '../ui/Tooltip';
 import { TagsDialog } from './TagsDialog';
 import { TrashSection } from './TrashSection';
@@ -27,6 +27,7 @@ import { inputClass } from '../ui/Field';
 import { chipToggleClass, ListCheck, listItemClass, selectTriggerClass } from '../ui/Choice';
 import { popoverClass } from '../ui/Overlay';
 import { ContextMenu, Menu, MenuItem, MenuPopover, MenuSection, useContextMenu, type ContextMenuHandle } from '../ui/Menu';
+import { failureNotice } from '../ui/failure';
 
 /** Pictures of the templates, rendered by SolidCraft (tools/templates/render-previews.mjs). */
 const TEMPLATE_PICTURES: Record<TemplateId, string> = { hingedBox, slideStop, housing, sign, wallHolder };
@@ -76,6 +77,7 @@ function keepSort(sort: ProjectSort): void {
 export function HomePage() {
   const { t, i18n } = useTranslation();
   const connection = useStudio((s) => s.connection);
+  const projectsChanged = useStudio((s) => s.projectsChanged);
   const setHomeOpen = useStudio((s) => s.setHomeOpen);
   const requestAssistant = useStudio((s) => s.requestAssistant);
   const run = useProjectSwitch();
@@ -93,7 +95,7 @@ export function HomePage() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ProjectSort>(storedSort);
   const [reversed, setReversed] = useState(storedReversed);
-  const [dialog, setDialog] = useState<{ kind: 'rename' | 'trash' | 'tags'; project: ProjectEntry } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: 'rename' | 'tags'; project: ProjectEntry } | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [trash, setTrash] = useState<TrashEntry[]>([]);
@@ -134,13 +136,14 @@ export function HomePage() {
       live = false;
     };
   // A rename of the open project returns before SolidCraft has reopened it: load again with its new document.
-  }, [api, loads, connection.documentId]);
+  }, [api, loads, connection.documentId, projectsChanged]);
   const failed = (error: unknown) => {
-    useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+    useStudio.getState().setNotice(failureNotice(error, t));
   };
   const act = (project: ProjectEntry, action: string) => {
     if (action === 'open') openProject(project);
-    else if (action === 'rename' || action === 'trash' || action === 'tags') setDialog({ kind: action, project });
+    else if (action === 'rename' || action === 'tags') setDialog({ kind: action, project });
+    else if (action === 'trash') trashProject(project.folder, project.name, t, reload);
     else if (action === 'duplicate')
       void api.duplicate(project.folder).then(() => {
         reload();
@@ -279,7 +282,7 @@ export function HomePage() {
         ) : null}
 
         {projects === null ? (
-          <Busy label={t('home.loading')} />
+          <Skeleton label={t('home.loading')} rows={4} testId="home-loading" />
         ) : loadFailed ? (
           // Same build as the SolidCraft notice above, in the danger tone: one look for every page-level problem.
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-danger bg-danger-subtle px-4 py-3" data-testid="home-load-failed">
@@ -401,17 +404,6 @@ export function HomePage() {
       </div>
       {dialog?.kind === 'rename' ? <RenameDialog key={dialog.project.folder} open name={dialog.project.name} folder={dialog.project.folder} onClose={() => setDialog(null)} onDone={reload} /> : null}
       {dialog?.kind === 'tags' ? <TagsDialog project={dialog.project} onClose={() => setDialog(null)} onDone={reload} /> : null}
-      {dialog?.kind === 'trash' ? (
-        <TrashDialog
-          open
-          name={dialog.project.name}
-          opensNew={current?.folder === dialog.project.folder}
-          onClose={() => setDialog(null)}
-          onConfirm={() => {
-            void api.trash(dialog.project.folder).then(reload, failed);
-          }}
-        />
-      ) : null}
     </section>
   );
 }

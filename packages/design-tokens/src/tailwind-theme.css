@@ -103,6 +103,8 @@
   --spacing-tile: var(--cs-size-tile);
   --spacing-page-max: var(--cs-size-page-max);
   --spacing-search: var(--cs-size-search);
+  --spacing-toast: var(--cs-size-toast);
+  --spacing-toast-detail: var(--cs-size-toast-detail);
 
   --animate-progress: cs-progress var(--cs-duration-slow) var(--cs-easing-standard) infinite;
   /* Overlays: popovers, menus and tooltips rise in from their trigger; dialogs scale in slightly. */
@@ -113,6 +115,10 @@
   --animate-dialog-in: cs-dialog-in var(--cs-duration-normal) var(--cs-easing-enter);
   /* Panels and cards that open in place rise a little and land on a spring. */
   --animate-panel-in: cs-pop-in var(--cs-duration-panel) var(--cs-easing-spring);
+  /* Notices rise in from below (UI 2027 concept, section 8). */
+  --animate-toast-in: cs-pop-in var(--cs-duration-panel) var(--cs-easing-enter);
+  /* Placeholders breathe while their content loads. */
+  --animate-skeleton: cs-skeleton var(--cs-duration-slow) var(--cs-easing-standard) infinite alternate;
 
   --radius-sm: var(--cs-radius-sm);
   --radius-md: var(--cs-radius-md);
@@ -165,6 +171,11 @@
   from {
     opacity: 0;
     translate: var(--cs-pop-x, 0) var(--cs-pop-y, calc(var(--cs-motion-offset) * -1));
+  }
+}
+@keyframes cs-skeleton {
+  to {
+    opacity: 0.5;
   }
 }
 @keyframes cs-fade-in {

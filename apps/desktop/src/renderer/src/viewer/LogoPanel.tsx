@@ -14,6 +14,7 @@ import { CheckMark, choiceInlineClass } from '../ui/Choice';
 import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
 import { boldable as canBold, FontChoice, setFont as fontFor, useFontFaces } from './FontChoice';
 import { useLivePreview } from './livePreview';
+import { failureNotice } from '../ui/failure';
 
 const round = (value: number) => Math.round(value * 1000) / 1000 || 0;
 /** The drawing's width as the dock shows it, to a hundredth of a mm. */
@@ -98,7 +99,7 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
     void platform()
       .design.moveLogo({ logo: spot.logo, ...request })
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
   };
 

@@ -23,6 +23,7 @@ import { useOneEditor } from './dockEditor';
 import { boldable as canBold, FontChoice, setFont, useFontFaces } from './FontChoice';
 import { inputClass, fieldLabelClass, UnitInput } from '../ui/Field';
 import { CheckMark, choiceInlineClass, chipToggleClass, SelectField as Choice } from '../ui/Choice';
+import { failureNotice } from '../ui/failure';
 
 function Length({ label, value, onChange, testId }: { label: string; value: number; onChange: (value: number) => void; testId: string }) {
   const { t, i18n } = useTranslation();
@@ -285,10 +286,11 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
       .design.applyBlock(sent(block))
       // A snap fit that came out without its root's radius: said after the form has closed (second review of BC-17).
       .then((built) => {
-        if (built?.rootSharp) useStudio.getState().setNotice({ tone: 'danger', text: t('blocks.rootSharp') });
+        // Built, with a sharp root: a warning, not a failure (audit VW-326).
+        if (built?.rootSharp) useStudio.getState().setNotice({ tone: 'warning', text: t('blocks.rootSharp') });
       })
       .catch((error: unknown) => {
-        useStudio.getState().setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        useStudio.getState().setNotice(failureNotice(error, t));
       });
   };
   const sizes = sizesOf(block.block, block.block === 'screwHole' ? block.head : 'none');

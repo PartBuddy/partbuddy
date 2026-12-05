@@ -1,6 +1,8 @@
 {
   "dialog": {
-    "close": "Schließen"
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "undo": "Rückgängig"
   },
   "app": {
     "name": "PartBuddy",
@@ -644,7 +646,6 @@
     "hiddenLeftOut": "Ausgeblendet und deshalb nicht dabei: {bodies}.",
     "openInSolidCraft": "In SolidCraft öffnen",
     "openedInSolidCraft": "Das Design liegt in Dokumente\\PartBuddy und öffnet sich in SolidCraft. PartBuddy zeigt deine Änderungen dort live.",
-    "failed": "Das hat nicht geklappt: {detail}",
     "sentToSlicer": "In {name} geöffnet.",
     "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy hier nicht prüfen konnte, ob es gekaufte Normteile sind (das Kommandozeilenprogramm von SolidCraft fehlt): {bodies}.",
     "slicer": {
@@ -659,7 +660,8 @@
       "done": "Teilen-Paket gespeichert in exports\\{folder}",
       "short": "Für Printables und MakerWorld"
     },
-    "showInFolder": "Im Ordner zeigen"
+    "showInFolder": "Im Ordner zeigen",
+    "exporting": "Exportiert …"
   },
   "drawingDetail": {
     "fine": "{places, plural, one {Eine Stelle ist} other {# Stellen sind}} zu fein für die Düse ({nozzle, number} mm), die schmalste {thinnest, number} mm: Ein Strich unter {stroke, number} mm (zwei Bahnen) druckt nicht fest, ein Spalt unter {gap, number} mm schließt sich. Ab {fineFrom, number} mm Breite passt alles.",
@@ -836,7 +838,7 @@
     "repairHint": "Schließt Lücken bis 0,2 mm und flickt offene Stellen. Rückgängig wie jeder Schritt.",
     "repairDone": "{name} ist repariert und geschlossen.",
     "repairOpen": "{name} wurde repariert, ist aber noch offen. Die Druckprüfung zeigt, wo.",
-    "repairRefused": "{name} ließ sich nicht reparieren: {detail}",
+    "repairRefused": "{name} ließ sich nicht reparieren. Frag den Assistenten, ob er die Lücken anders schließen kann.",
     "convertChange": "Volumen: {change} %.",
     "convertReduced": "Das Netz hatte {from} Dreiecke; PartBuddy wandelt höchstens {to} um, damit das Teil noch angezeigt und geprüft werden kann. Eine auf {to} ausgedünnte Kopie wurde als {name} umgewandelt und das ursprüngliche Netz entfernt.",
     "openMesh": "{name} ist nicht geschlossen, deshalb kann SolidCraft es nicht in Flächen umwandeln. Exportieren geht trotzdem; kleine Löcher repariert der Slicer selbst.",
@@ -885,7 +887,10 @@
     "name": "Name",
     "invalid": "Eine Länge größer als 0 eingeben",
     "discarded": "„{value}“ verworfen, {kept} bleibt",
-    "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers"
+    "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers",
+    "loading": "Parameter werden geladen …",
+    "loadFailed": "Die Parameter ließen sich nicht lesen.",
+    "refused": "SolidCraft kann diesen Wert nicht bauen. Versuch einen anderen."
   },
   "timeline": {
     "values": "Werte ändern …",
@@ -925,7 +930,9 @@
       "Plane": "Ebene",
       "PressPull": "Drücken/Ziehen"
     },
-    "atEnd": "Steht schon am Ende"
+    "atEnd": "Steht schon am Ende",
+    "valuesLoading": "Werte werden geladen …",
+    "valuesFailed": "Die Werte ließen sich nicht lesen."
   },
   "notes": {
     "title": "Notizen ({count})",
@@ -956,9 +963,13 @@
     "dismissShort": "Verwerfen",
     "dismiss": "Entfernte Notiz verwerfen: {text}",
     "unreadable": "{count, plural, one {# Notiz} other {# Notizen}} in der Datei nicht lesbar",
-    "failed": "Die Notiz ließ sich nicht speichern: {detail}",
     "titleShort": "Notizen",
-    "noneShort": "Fläche wählen, dann „Als Notiz merken“"
+    "noneShort": "Fläche wählen, dann „Als Notiz merken“",
+    "deleteTitle": "Notiz löschen?",
+    "deleteBody": "„{text}“ wird gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteConfirm": "Löschen",
+    "dismissTitle": "Entfernte Notiz verwerfen?",
+    "dismissBody": "„{text}“ verschwindet aus der Liste zum Wiederherstellen. Das lässt sich nicht rückgängig machen."
   },
   "dimensions": {
     "problems": "Spätere Schritte kämen nicht mit: {list}",
@@ -1194,7 +1205,9 @@
       "graphics": "GPU Grafikkarte Grafik WebGL Renderer Software Hardware Beschleunigung Treiber",
       "viewportStats": "FPS Bildrate Bilder Leistung Performance Dreiecke Zeichenaufrufe Anzeige",
       "viewportQuality": "Automatisch Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil"
-    }
+    },
+    "loading": "Einstellungen werden geladen …",
+    "loadFailed": "Die Einstellungen ließen sich nicht lesen."
   },
   "print": {
     "nameRequired": "Bitte einen Namen eingeben.",
@@ -1337,7 +1350,9 @@
         "oversize": "Die Löcher sind im Mittel {by, number} mm größer als gezeichnet; die Lochzugabe bleibt deshalb 0. Miss sie noch einmal nach; sind sie wirklich größer, weitet sie wahrscheinlich der Lochausgleich des Slicers."
       },
       "backToMaterials": "Zurück zu Material",
-      "layerOverNozzle": "Die Schichthöhe dieses Druckers, {layer} mm, ist dicker als seine Düse, {nozzle} mm: das drucken Slicer nicht, deshalb gibt es dafür keine Prüfkörper. Zuerst im Druckerprofil die Schichthöhe auf höchstens die Düse setzen."
+      "layerOverNozzle": "Die Schichthöhe dieses Druckers, {layer} mm, ist dicker als seine Düse, {nozzle} mm: das drucken Slicer nicht, deshalb gibt es dafür keine Prüfkörper. Zuerst im Druckerprofil die Schichthöhe auf höchstens die Düse setzen.",
+      "pictureFailed": "Das Bild der Prüfkörper fehlt. Exportieren geht trotzdem.",
+      "pictureLoading": "Bild der Prüfkörper wird erstellt"
     },
     "hints": {
       "smallHole": {
@@ -1372,7 +1387,12 @@
         "label": "Ungleiche Schalenecken",
         "hint": "Meldet Ecken einer Schale, die innen nicht mitgerundet sind und dort zu dünn werden. Nur ein Hinweis."
       }
-    }
+    },
+    "deleteTitle": "„{name}“ löschen?",
+    "deleteBody": "Das Profil und seine Werte werden gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteConfirm": "Löschen",
+    "loadFailed": "Die Profile ließen sich nicht lesen.",
+    "materialsFailed": "Die Materialliste ließ sich nicht lesen."
   },
   "check": {
     "title": "Druckbereit?",
@@ -1478,7 +1498,8 @@
     "restart": "PartBuddy neu starten",
     "reading": "SolidCraft wird geprüft …",
     "works": "Mit dieser Version arbeitet PartBuddy.",
-    "detailsTitle": "Mehr zu den SolidCraft-Versionen"
+    "detailsTitle": "Mehr zu den SolidCraft-Versionen",
+    "readFailed": "SolidCraft ließ sich nicht prüfen."
   },
   "project": {
     "title": "Projekt",
@@ -1488,8 +1509,7 @@
     "rename": "Umbenennen …",
     "duplicate": "Duplizieren",
     "reveal": "Im Explorer zeigen",
-    "trash": "In den Papierkorb …",
-    "failed": "Das ging nicht: {detail}",
+    "trash": "In den Papierkorb",
     "imported": "Die Datei ist jetzt ein neues Projekt; das Original bleibt unverändert.",
     "renameTitle": "Projekt umbenennen",
     "name": "Name",
@@ -1503,9 +1523,6 @@
       "busy": "Gerade nicht möglich.",
       "chars": "Ein Name darf keines dieser Zeichen enthalten: \\ / : * ? \" | und keine spitzen Klammern."
     },
-    "trashTitle": "„{name}“ in den Papierkorb?",
-    "trashBody": "Der Projektordner mit dem Teil, Chat, Versionen und Exporten kommt in den Papierkorb unten auf der Startseite und lässt sich dort 30 Tage lang wiederherstellen. Danach zeigt PartBuddy die Startseite.",
-    "trashConfirm": "In den Papierkorb",
     "import": "Als neues Projekt importieren …",
     "insert": "Datei einfügen …",
     "inserted": "{name} eingefügt ({count, plural, one {# Körper} other {# Körper}}).",
@@ -1514,12 +1531,12 @@
     "dropKinds": "STEP, IGES, STL, 3MF, OBJ, ein SolidCraft-Design oder ein PartBuddy-Projekt",
     "dropUnknown": "PartBuddy importiert STEP, IGES, STL, 3MF, OBJ, SolidCraft-Designs und PartBuddy-Projekte (.partbuddy).",
     "dropNoPath": "Diese Datei liegt noch nicht auf dem Datenträger. Erst speichern, dann aus dem Explorer ziehen.",
-    "trashBodyKeep": "Der Projektordner mit dem Teil, Chat, Versionen und Exporten kommt in den Papierkorb unten auf der Startseite und lässt sich dort 30 Tage lang wiederherstellen.",
     "exportPackage": "Als Datei exportieren …",
     "exportedPackage": "Das Projekt ist als .partbuddy-Datei gespeichert, mit Chat, Versionen und Skizzen.",
-    "trashed": "„{name}“ liegt im Papierkorb auf der Startseite und lässt sich dort wiederherstellen.",
+    "trashed": "„{name}“ liegt im Papierkorb.",
     "importedMesh": "Die Datei ist jetzt ein neues Projekt (das Original bleibt unverändert). Ein Netz aus STL, 3MF oder OBJ hat keine Maße zum Ändern: Sag dem Assistenten, was anders sein soll, oder wandle es in der Struktur mit „In Flächen umwandeln“ um.",
-    "importedSize": "Größe: {size} mm."
+    "importedSize": "Größe: {size} mm.",
+    "untrashed": "„{name}“ ist wieder da."
   },
   "home": {
     "title": "Projekte",
@@ -1641,7 +1658,9 @@
     "rename": "Umbenennen",
     "asProject": "Als neues Projekt öffnen",
     "openedAsProject": "Die Version ist jetzt ein eigenes Projekt; das ursprüngliche bleibt unverändert.",
-    "milestonesOnly": "Nur Meilensteine"
+    "milestonesOnly": "Nur Meilensteine",
+    "loading": "Versionen werden geladen …",
+    "loadFailed": "Die Versionen ließen sich nicht lesen."
   },
   "parts": {
     "progress": "{printed} von {total} gedruckt",
@@ -1673,7 +1692,9 @@
       "dowel_pin": "Zylinderstift",
       "bearing": "Kugellager"
     },
-    "fits": "passt in Ø {diameter} mm"
+    "fits": "passt in Ø {diameter} mm",
+    "loading": "Normteile werden geladen …",
+    "loadFailed": "Die Normteil-Bibliothek ließ sich nicht lesen."
   },
   "printFace": {
     "action": "Auf dieser Fläche drucken",
@@ -1859,7 +1880,9 @@
       "nutHeight": "Eine {size}-Mutter ist {least, number} mm hoch und stünde aus einer Tasche mit {value, number} mm Tiefe heraus: Standard sind {standard, number} mm.",
       "strain": "Der Arm dehnt sich beim Einrasten an der Wurzel um {strain, number} %, mehr als die {most, number} %, die PartBuddy gedrucktem {material} zugesteht: mindestens {least, number} mm lang machen, dünner oder die Nase flacher."
     },
-    "strokeUnchecked": "Die Striche dieser Schrift sind nicht geprüft: PartBuddy kennt sie nur für Arial und die eingebaute Schrift."
+    "strokeUnchecked": "Die Striche dieser Schrift sind nicht geprüft: PartBuddy kennt sie nur für Arial und die eingebaute Schrift.",
+    "fontsLoading": "Schriften werden geladen …",
+    "fontNone": "Keine Schrift passt."
   },
   "assembly": {
     "title": "Zusammenbau",
@@ -2266,6 +2289,28 @@
     },
     "tool": {
       "trash": "Papierkorb"
+    }
+  },
+  "errors": {
+    "failed": "Das hat nicht geklappt.",
+    "details": "Details",
+    "retry": "Erneut versuchen",
+    "action": {
+      "settings": "SolidCraft-Einstellungen",
+      "log": "Logdatei zeigen"
+    },
+    "kind": {
+      "missing": "SolidCraft ist nicht installiert. In den Einstellungen steht, woher du es bekommst.",
+      "offline": "SolidCraft ist gerade nicht verbunden. Sobald es wieder läuft, noch einmal versuchen.",
+      "busy": "Der Assistent arbeitet gerade. Warte, bis er fertig ist, und versuch es dann noch einmal.",
+      "locked": "Die Datei ist gesperrt oder schreibgeschützt. Schließe sie in anderen Programmen oder wähle einen anderen Ort.",
+      "diskFull": "Auf dem Laufwerk ist kein Platz mehr. Mach Platz frei und versuch es noch einmal.",
+      "notFound": "Die Datei oder der Ordner ist nicht mehr da. Prüf, ob sie verschoben oder gelöscht wurde.",
+      "tooLarge": "Die Datei ist größer als 512 MB. Wähle eine kleinere.",
+      "unknownFile": "Diese Datei kann PartBuddy nicht lesen. STEP, STL, 3MF, OBJ und PartBuddy-Pakete gehen.",
+      "network": "Keine Verbindung zum Internet. Prüf die Verbindung und versuch es noch einmal.",
+      "refused": "SolidCraft hat den Schritt abgelehnt. Versuch einen anderen Wert oder frag den Assistenten.",
+      "unknown": "Versuch es noch einmal. Bleibt der Fehler, hilft die Logdatei weiter."
     }
   }
 }

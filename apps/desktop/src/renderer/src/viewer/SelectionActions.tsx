@@ -18,6 +18,7 @@ import { useOneEditor } from './dockEditor';
 import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
 import { CheckMark, choiceInlineClass, chipToggleClass } from '../ui/Choice';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
+import { failureNotice } from '../ui/failure';
 
 const PREVIEW_DELAY_MS = 250;
 
@@ -188,7 +189,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     void platform()
       .design.applyAction(action)
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
   };
 

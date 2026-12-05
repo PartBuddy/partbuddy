@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
+import { IconAlertTriangle } from '@tabler/icons-react';
 
 import { useStudio, type ExportTarget } from '../state/store';
 import { Button } from '../ui/Button';
 import { useFindingText, useLackingLines } from './PrintCheckChip';
 import { asksBeforeExport, checkNow } from './report';
-import { modalClass, overlayClass } from '../ui/Dialog';
+import { Dialog } from '../ui/Dialog';
 
 /**
  * Asks once before an export while the ready-to-print check is red (decided 2026-11-05): the user
@@ -31,61 +31,55 @@ export function ExportConfirm({ onConfirm }: { onConfirm: (target: ExportTarget)
   const text = useFindingText();
   const lacking = useLackingLines()(check?.unmeasured ?? [], true);
   const blocking = findings.filter((finding) => finding.severity === 'block');
+  const close = () => setFormat(null);
   return (
-    <ModalOverlay
+    <Dialog
       isOpen={format !== null}
-      onOpenChange={(open) => {
-        if (!open) setFormat(null);
-      }}
-      isDismissable
-      className={overlayClass}
+      onClose={close}
+      role="alertdialog"
+      closeButton={false}
+      title={t('check.confirm.title')}
+      icon={<IconAlertTriangle className="size-icon shrink-0 text-warning" aria-hidden />}
+      testId="export-confirm"
+      bodyClassName="flex flex-col gap-3 overflow-y-auto px-5 py-4"
+      footer={
+        <>
+          <Button onPress={close} data-testid="export-confirm-cancel" autoFocus>
+            {t('check.confirm.cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            data-testid="export-confirm-go"
+            onPress={() => {
+              if (format) onConfirm(format);
+              close();
+            }}
+          >
+            {t('check.confirm.go')}
+          </Button>
+        </>
+      }
     >
-      <Modal className={modalClass('sm')}>
-        <Dialog role="alertdialog" className="flex flex-col gap-3 p-5 outline-none" data-testid="export-confirm">
-          {({ close }) => (
-            <>
-              <Heading slot="title" className="text-lg font-semibold text-text">
-                {t('check.confirm.title')}
-              </Heading>
-              {blocking.length > 0 ? (
-                <>
-                  <p className="text-sm text-text-muted">{t('check.confirm.body')}</p>
-                  <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-text">
-                    {blocking.map((finding, i) => (
-                      <li key={`${finding.kind}-${String(i)}`}>{text(finding)}</li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-              <div role="status" className="flex flex-col gap-3 empty:hidden">
-                {check?.measuring ? <p className="text-sm text-text-muted">{t('check.confirm.measuring')}</p> : null}
-                {lacking.map((line) => (
-                  <p key={line} className="text-sm text-text-muted">
-                    {line}
-                  </p>
-                ))}
-                {/* The measure came in green while the dialog stood open. */}
-                {openedMeasuring && !asksBeforeExport(stored, model, connection) ? <p className="text-sm text-text-muted">{t('check.confirm.done')}</p> : null}
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button onPress={close} data-testid="export-confirm-cancel" autoFocus>
-                  {t('check.confirm.cancel')}
-                </Button>
-                <Button
-                  variant="primary"
-                  data-testid="export-confirm-go"
-                  onPress={() => {
-                    if (format) onConfirm(format);
-                    close();
-                  }}
-                >
-                  {t('check.confirm.go')}
-                </Button>
-              </div>
-            </>
-          )}
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+      {blocking.length > 0 ? (
+        <>
+          <p className="text-sm text-text-muted">{t('check.confirm.body')}</p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-text">
+            {blocking.map((finding, i) => (
+              <li key={`${finding.kind}-${String(i)}`}>{text(finding)}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <div role="status" className="flex flex-col gap-3 empty:hidden">
+        {check?.measuring ? <p className="text-sm text-text-muted">{t('check.confirm.measuring')}</p> : null}
+        {lacking.map((line) => (
+          <p key={line} className="text-sm text-text-muted">
+            {line}
+          </p>
+        ))}
+        {/* The measure came in green while the dialog stood open. */}
+        {openedMeasuring && !asksBeforeExport(stored, model, connection) ? <p className="text-sm text-text-muted">{t('check.confirm.done')}</p> : null}
+      </div>
+    </Dialog>
   );
 }

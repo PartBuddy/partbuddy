@@ -88,15 +88,15 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-056 | In den Papierkorb … | Menüeintrag | `shell/ProjectMenu.tsx:143` | 1 | im Menü | Projekt löschen | `project.trash`: „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als destruktiv gekennzeichnet (gleiche Farbe wie alle) | Gefahrfarbe für Text/Icon | A4 |
 | SH-057 | Kürzel Strg+N | Kürzel | `shell/ProjectMenu.tsx:87-101` | Kürzel | nur Kürzel | neues Projekt | – | Wirkt nur bei Headless-Verbindung, sonst ohne Rückmeldung | Hinweis „SolidCraft startet noch“ statt Stille | |
 | SH-058 | Kürzel Strg+O | Kürzel | `shell/ProjectMenu.tsx:87-101` | Kürzel | nur Kürzel | Projekt öffnen | – | wie SH-057 | wie SH-057 | |
-| SH-059 | Hinweis nach Papierkorb | Toast | `shell/ProjectMenu.tsx:161` | A | bedingt | nach Löschen | `project.trashed`: „„{name}“ liegt im Papierkorb auf der Startseite und lässt sich dort wiederherstellen.“ / „“{name}” is in the bin on the start page and can be restored there.“ | Kein „Rückgängig“ im Hinweis; EN „bin“, Dialog „recycle bin“ | Aktion „Wiederherstellen“; EN einheitlich „recycle bin“ | |
+| SH-059 | Hinweis nach Papierkorb | Toast | `shell/ProjectMenu.tsx:161` | A | bedingt | nach Löschen | `project.trashed`: „„{name}“ liegt im Papierkorb auf der Startseite und lässt sich dort wiederherstellen.“ / „“{name}” is in the bin on the start page and can be restored there.“ | Kein „Rückgängig“ im Hinweis; EN „bin“, Dialog „recycle bin“ | Aktion „Wiederherstellen“; EN einheitlich „recycle bin“ | A5 |
 | SH-060 | Hinweis Projekt exportiert | Toast | `shell/ProjectMenu.tsx:177` | A | bedingt | nach Export | `project.exportedPackage`: „Das Projekt ist als .partbuddy-Datei gespeichert, mit Chat, Versionen und Skizzen.“ / „The project is saved as a .partbuddy file, with conversation, versions and sketches.“ | Kein „Im Ordner zeigen“ (anders als beim 3MF-Export) | Aktion `actions.showInFolder` | |
-| SH-061 | Hinweis Projektfehler | Toast | `shell/ProjectMenu.tsx:164,180`, `shell/projectSwitch.ts:31` | A | bedingt | Fehler | `project.failed`: „Das ging nicht: {detail}“ / „That did not work: {detail}“ | `{detail}` ist die rohe, meist englische Fehlermeldung; zweite Formel neben `actions.failed` | Fehlercodes übersetzen, eine Formel für beide | |
+| SH-061 | Hinweis Projektfehler | Toast | `shell/ProjectMenu.tsx:164,180`, `shell/projectSwitch.ts:31` | A | bedingt | Fehler | `project.failed`: „Das ging nicht: {detail}“ / „That did not work: {detail}“ | `{detail}` ist die rohe, meist englische Fehlermeldung; zweite Formel neben `actions.failed` | Fehlercodes übersetzen, eine Formel für beide | A5 |
 
 ## Projekt umbenennen
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SH-062 | Dialog „Projekt umbenennen“ | Dialog | `shell/ProjectMenu.tsx:214-258` | 2 | bedingt | Umbenennen | – | Kein Schließen-X (Versionen und Einstellungen haben eines) | `DialogClose` im Kopf | |
+| SH-062 | Dialog „Projekt umbenennen“ | Dialog | `shell/ProjectMenu.tsx:214-258` | 2 | bedingt | Umbenennen | – | Kein Schließen-X (Versionen und Einstellungen haben eines) | `DialogClose` im Kopf | A5 |
 | SH-063 | Überschrift | Überschrift | `shell/ProjectMenu.tsx:224-226` | 2 | sichtbar | – | `project.renameTitle`: „Projekt umbenennen“ / „Rename project“ | Klassenkette von Hand statt `dialogTitleClass` | `dialogTitleClass` | |
 | SH-064 | Feld „Name“ | Feld | `shell/ProjectMenu.tsx:234-245` | 2 | sichtbar | – | `project.name`: „Name“ / „Name“ | – | – | |
 | SH-065 | Hilfetext unter dem Feld | Text | `shell/ProjectMenu.tsx:246` | 2 | sichtbar | – | `project.renameHint`: „Ordner und Dateien im Projektordner bekommen diesen Namen.“ / „The folder and files in the project folder get this name.“ | – | – | |
@@ -105,7 +105,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-068 | Fehler: Name vergeben | Fehlerzustand | `shell/ProjectMenu.tsx:204` | 2 | bedingt | – | `project.renameError.exists`: „Es gibt schon ein Projekt mit diesem Namen.“ / „A project of this name exists already.“ | – | – | |
 | SH-069 | Fehler: noch kein Projekt | Fehlerzustand | `shell/ProjectMenu.tsx:204` | 2 | bedingt | – | `project.renameError.noProject`: „Das Design hat noch kein Projekt; es bekommt eines, sobald es Inhalt hat.“ / „The design has no project yet; it gets one once it has content.“ | Fall ist vorab bekannt (Menü sperrt bei `project` null) – Text erklärt Interna | Text kürzen: „Erst etwas konstruieren, dann umbenennen.“ | |
 | SH-070 | Fehler: beschäftigt | Fehlerzustand | `shell/ProjectMenu.tsx:204` | 2 | bedingt | – | `project.renameError.busy`: „Gerade nicht möglich.“ / „Not possible right now.“ | Kein Grund | „Der Assistent arbeitet gerade – gleich noch einmal.“ | |
-| SH-071 | Fehler: technisch | Fehlerzustand | `shell/ProjectMenu.tsx:207` | 2 | bedingt | – | `project.failed` (siehe SH-061) | wie SH-061 | wie SH-061 | |
+| SH-071 | Fehler: technisch | Fehlerzustand | `shell/ProjectMenu.tsx:207` | 2 | bedingt | – | `project.failed` (siehe SH-061) | wie SH-061 | wie SH-061 | A5 |
 | SH-072 | Abbrechen | Knopf | `shell/ProjectMenu.tsx:249` | 2 | sichtbar | – | `project.cancel`: „Abbrechen“ / „Cancel“ | – | – | |
 | SH-073 | Umbenennen (Bestätigen) | Knopf | `shell/ProjectMenu.tsx:250-252` | 2 | sichtbar | – | `project.renameSave`: „Umbenennen“ / „Rename“ | Während der Arbeit nur gesperrt, keine Lade-Anzeige; Erfolg ohne Rückmeldung | `isPending={busy}`; kurzer Erfolgshinweis | A3 |
 
@@ -117,7 +117,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-075 | Text (offenes Projekt) | Text | `shell/ProjectMenu.tsx:278` | 2 | bedingt (`opensNew`) | – | `project.trashBody`: „Der Projektordner mit dem Teil, Chat, Versionen und Exporten kommt in den Papierkorb unten auf der Startseite und lässt sich dort 30 Tage lang wiederherstellen. Danach zeigt PartBuddy die Startseite.“ / „The project folder with design, chat, versions and exports goes to the bin at the bottom of the start page and can be restored there for 30 days. PartBuddy then shows the start page.“ ⚠ | EN „bin“/„chat“, Schwestertext „recycle bin“/„conversation“ | EN angleichen | |
 | SH-076 | Text (anderes Projekt) | Text | `shell/ProjectMenu.tsx:278` | – | bedingt (Startseite) | – | `project.trashBodyKeep`: „Der Projektordner mit dem Teil, Chat, Versionen und Exporten kommt in den Papierkorb unten auf der Startseite und lässt sich dort 30 Tage lang wiederherstellen.“ / „The project folder with design, conversation, versions and exports goes to the recycle bin at the bottom of the start page and can be restored there for 30 days.“ | – | – | |
 | SH-077 | Abbrechen (Autofokus) | Knopf | `shell/ProjectMenu.tsx:280-282` | 2 | sichtbar | – | `project.cancel`: „Abbrechen“ / „Cancel“ | – | – | |
-| SH-078 | In den Papierkorb (Gefahr) | Knopf | `shell/ProjectMenu.tsx:283-292` | 2 | sichtbar | – | `project.trashConfirm`: „In den Papierkorb“ / „Move to recycle bin“ | – | – | |
+| SH-078 | In den Papierkorb (Gefahr) | Knopf | `shell/ProjectMenu.tsx:283-292` | 2 | sichtbar | – | `project.trashConfirm`: „In den Papierkorb“ / „Move to recycle bin“ | – | – | A5 |
 
 ## Design-Aktionen
 
@@ -138,7 +138,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-091 | In SolidCraft öffnen | Icon-Knopf | `shell/DesignActions.tsx:268-272` | 0 | bedingt (Headless) | Design im CAD bearbeiten | `actions.openInSolidCraft`: „In SolidCraft öffnen“ / „Open in SolidCraft“ | Icon `ExternalLink` liest sich wie ein Web-Link | SolidCraft-/App-Symbol (freies Paket) | |
 | SH-092 | Tooltip In SolidCraft öffnen | Tooltip | `shell/DesignActions.tsx:269` | 0 | bei Hover/Fokus | – | „In SolidCraft öffnen“ / „Open in SolidCraft“ | – | – | |
 | SH-093 | Hinweis nach „In SolidCraft öffnen“ | Toast | `shell/DesignActions.tsx:176-181` | A | bedingt | – | `actions.openedInSolidCraft`: „Das Design liegt in Dokumente\\PartBuddy und öffnet sich in SolidCraft. PartBuddy zeigt deine Änderungen dort live.“ / „The design is in Documents\\PartBuddy and opens in SolidCraft. PartBuddy shows your changes there live.“ | Pfad fest im Text, falsch bei geändertem Projektordner; „dort live“ missverständlich (Änderungen in SolidCraft erscheinen in PartBuddy) | Pfad als Parameter; „Änderungen in SolidCraft erscheinen hier sofort.“ | |
-| SH-094 | Hinweis Aktion fehlgeschlagen | Toast | `shell/DesignActions.tsx:66` | A | bedingt | Fehler | `actions.failed`: „Das hat nicht geklappt: {detail}“ / „That did not work: {detail}“ | Rohes `{detail}`, zweite Formel neben `project.failed` | siehe SH-061 | |
+| SH-094 | Hinweis Aktion fehlgeschlagen | Toast | `shell/DesignActions.tsx:66` | A | bedingt | Fehler | `actions.failed`: „Das hat nicht geklappt: {detail}“ / „That did not work: {detail}“ | Rohes `{detail}`, zweite Formel neben `project.failed` | siehe SH-061 | A5 |
 
 ## Export-Menü
 
@@ -162,13 +162,13 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-110 | Hinweis Teilen-Paket gespeichert | Toast | `shell/DesignActions.tsx:144` | A | bedingt | – | `actions.share.done`: „Teilen-Paket gespeichert in exports\\{folder}“ / „Sharing package saved in exports\\{folder}“ | Relativer Pfad ohne Bezug; keine Aktion „Im Ordner zeigen“ (öffnet Explorer selbst, ungefragt) | Aktion „Im Ordner zeigen“ statt automatischem Öffnen | |
 | SH-111 | Zusatz ungeprüfte Normteile | Toast | `shell/DesignActions.tsx:124` | A | bedingt | Normteile ungeprüft | `actions.uncheckedParts`: „Als Druckteile enthalten, weil PartBuddy hier nicht prüfen konnte, ob es gekaufte Normteile sind (das Kommandozeilenprogramm von SolidCraft fehlt): {bodies}.“ / „Included as printed parts, because PartBuddy could not check here whether they are bought standard parts (SolidCraft's command-line program is missing): {bodies}.“ | Lang, technisch, hängt an einen Erfolgstext | Eigener Warnhinweis mit Link zu Einstellungen › SolidCraft | |
 | SH-112 | Zusatz ausgeblendete Körper | Toast | `shell/DesignActions.tsx:130` | A | bedingt | Körper ausgeblendet | `actions.hiddenLeftOut`: „Ausgeblendet und deshalb nicht dabei: {bodies}.“ / „Hidden, so left out: {bodies}.“ | Kommt erst nach dem Export | Vorher im Menü anzeigen („2 ausgeblendete Körper fehlen“) | |
-| SH-113 | Export-Rückfrage bei Druckbefunden | Dialog | `shell/DesignActions.tsx:152-159,273` (Inhalt `print/ExportConfirm.tsx`) | 2 | bedingt (rote Druckprüfung) | – | (in `print/`, nicht aufgenommen) | – | – | |
+| SH-113 | Export-Rückfrage bei Druckbefunden | Dialog | `shell/DesignActions.tsx:152-159,273` (Inhalt `print/ExportConfirm.tsx`) | 2 | bedingt (rote Druckprüfung) | – | (in `print/`, nicht aufgenommen) | – | – | A5 |
 
 ## Versionen
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SH-114 | Dialog Versionen | Dialog | `shell/VersionsDialog.tsx:262-340` | 1 | bedingt | – | – | Kein Ladezustand: `versions === null` zeigt nichts (`:319`) | Skelett/„Lädt …“ | |
+| SH-114 | Dialog Versionen | Dialog | `shell/VersionsDialog.tsx:262-340` | 1 | bedingt | – | – | Kein Ladezustand: `versions === null` zeigt nichts (`:319`) | Skelett/„Lädt …“ | A5 |
 | SH-115 | Überschrift mit Symbol | Überschrift | `shell/VersionsDialog.tsx:273-276` | 1 | sichtbar | – | `versions.title`: „Versionen“ / „Versions“ | – | – | |
 | SH-116 | Schließen-X | Icon-Knopf | `shell/VersionsDialog.tsx:277-279` | 1 | sichtbar | – | `versions.close`: „Versionen schließen“ / „Close versions“ | Eigenes `IconButton` statt `DialogClose` (dort Esc-Sonderbehandlung U-03) | `DialogClose` verwenden | |
 | SH-117 | Tooltip Schließen mit Esc | Tooltip | `shell/VersionsDialog.tsx:277` | 1 | bei Hover/Fokus | – | „Versionen schließen  Esc“ / „Close versions  Esc“ | – | – | |
@@ -178,7 +178,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-121 | Fehlermeldung | Fehlerzustand | `shell/VersionsDialog.tsx:301-305` | 1 | bedingt | – | `project.failed` | Gilt für Speichern, Wiederherstellen und „Als Projekt“, steht aber oben am Speichern-Feld | Fehler an der auslösenden Zeile zeigen | |
 | SH-122 | Hinweis automatische Versionen | Text | `shell/VersionsDialog.tsx:307` | 1 | sichtbar | – | `versions.hint`: „PartBuddy speichert außerdem bei jedem Export und vor jeder Anfrage an den Assistenten eine Version, wenn sich das Teil geändert hat.“ / „PartBuddy also saves a version at every export and before each request to the assistant when the design changed.“ | Doppelt mit `versions.empty` | Im Leerzustand nur einmal sagen | |
 | SH-123 | Nur Meilensteine | Schalter | `shell/VersionsDialog.tsx:308-316` | 1 | sichtbar | Liste filtern | `versions.milestonesOnly`: „Nur Meilensteine“ / „Milestones only“ | Mit Filter und ohne Meilenstein bleibt die Fläche leer, kein Text | Leerzustand „Noch kein Meilenstein – „Als Meilenstein behalten“ an einer Version“ | |
-| SH-124 | Leerzustand | Leerzustand | `shell/VersionsDialog.tsx:319-322` | 1 | bedingt (keine Version) | – | `versions.empty`: „Noch keine Version gespeichert. Gib oben einen Namen ein; beim Exportieren und vor jeder Anfrage an den Assistenten legt PartBuddy selbst eine an.“ / „No version saved yet. Type a name above; PartBuddy also keeps one at every export and before every request to the assistant.“ | Auch nach einem Ladefehler sichtbar (`:201-203`) | Ladefehler eigener Zustand | |
+| SH-124 | Leerzustand | Leerzustand | `shell/VersionsDialog.tsx:319-322` | 1 | bedingt (keine Version) | – | `versions.empty`: „Noch keine Version gespeichert. Gib oben einen Namen ein; beim Exportieren und vor jeder Anfrage an den Assistenten legt PartBuddy selbst eine an.“ / „No version saved yet. Type a name above; PartBuddy also keeps one at every export and before every request to the assistant.“ | Auch nach einem Ladefehler sichtbar (`:201-203`) | Ladefehler eigener Zustand | A5 |
 | SH-125 | Listenname | Text | `shell/VersionsDialog.tsx:324` | 1 | unsichtbar (Screenreader) | – | `versions.list`: „{count} Version(en)“ / „{count} version(s)“ | Zählt alle, nicht die gefilterten | Gefilterte Zahl | |
 | SH-126 | Tagesüberschrift | Überschrift | `shell/VersionsDialog.tsx:327-329` | 1 | sichtbar | – | Datum `Intl` „full“ (z. B. „Freitag, 4. Dezember 2026“) | Steht als `li` in der Liste, nicht als Überschrift | `role="presentation"` + echte Gruppen (`ul` je Tag mit `aria-labelledby`) | |
 | SH-127 | Vorschaubild / Platzhalter | Icon | `shell/VersionsDialog.tsx:96-98` | 1 | sichtbar | – | – (Bild `alt=""`) | – | – | |
@@ -194,7 +194,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-137 | Wiederherstellen (bestätigen) | Knopf | `shell/VersionsDialog.tsx:121-132` | 2 | bedingt | – | `versions.restore`: „Wiederherstellen“ / „Restore“ | Keine Lade-Anzeige | `isPending` | A3 |
 | SH-138 | Mit jetzt vergleichen | Knopf | `shell/VersionsDialog.tsx:139-141` | 1 | sichtbar | – | `versions.compare`: „Mit jetzt vergleichen“ / „Compare with now“ | Ergebnis nicht wieder schließbar | Umschalter „Vergleich ausblenden“ | |
 | SH-139 | Vergleich läuft | Ladezustand | `shell/VersionsDialog.tsx:150-153` | 2 | bedingt | – | `versions.comparing`: „Vergleiche …“ / „Comparing …“ | – | – | |
-| SH-140 | Vergleich fehlgeschlagen | Fehlerzustand | `shell/VersionsDialog.tsx:154-157` | 2 | bedingt | – | `project.failed` | wie SH-061 | – | |
+| SH-140 | Vergleich fehlgeschlagen | Fehlerzustand | `shell/VersionsDialog.tsx:154-157` | 2 | bedingt | – | `project.failed` | wie SH-061 | – | A5 |
 | SH-141 | Vergleich: beide ohne Körper | Leerzustand | `shell/VersionsDialog.tsx:21` | 2 | bedingt | – | `versions.compareEmpty`: „Weder die Version noch das Teil hat einen Körper.“ / „Neither the version nor the design has a body.“ | – | – | |
 | SH-142 | Vergleich: nichts geändert | Text | `shell/VersionsDialog.tsx:25` | 2 | bedingt | – | `versions.compareSame`: „Seit dieser Version hat sich nichts geändert.“ / „Nothing changed since this version.“ | – | – | |
 | SH-143 | Vergleich: Körper geändert | Text | `shell/VersionsDialog.tsx:31-32` | 2 | bedingt | – | `versions.changed`: „{added} mm³ dazu, {removed} mm³ weg ({regions} Stelle/n)“ / „{added} mm³ added, {removed} mm³ removed ({regions} place/s)“ | Stellen nicht in der Ansicht zeigbar | „Zeigen“ markiert die Stellen in der 3D-Ansicht | |
@@ -207,7 +207,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-150 | Feld Name (Meilenstein) | Feld | `shell/VersionsDialog.tsx:62-65` | 2 | bedingt | – | `versions.name`: „Name der Version“ / „Name of the version“ | – | – | |
 | SH-151 | Abbrechen (Name) | Knopf | `shell/VersionsDialog.tsx:66` | 2 | bedingt | – | `project.cancel` | Esc im Feld schließt den ganzen Dialog statt nur das Formular | Esc im Formular abfangen | |
 | SH-152 | Behalten / Umbenennen (bestätigen) | Knopf | `shell/VersionsDialog.tsx:67-69` | 2 | bedingt | – | `versions.keep` / `versions.rename` | – | – | |
-| SH-153 | Fehler beim Benennen | Fehlerzustand | `shell/VersionsDialog.tsx:70-74` | 2 | bedingt | – | `project.failed` | – | – | |
+| SH-153 | Fehler beim Benennen | Fehlerzustand | `shell/VersionsDialog.tsx:70-74` | 2 | bedingt | – | `project.failed` | – | – | A5 |
 | SH-154 | Als neues Projekt öffnen | Knopf | `shell/VersionsDialog.tsx:145-147` | 1 | sichtbar | – | `versions.asProject`: „Als neues Projekt öffnen“ / „Open as new project“ | Vier gleichrangige Knöpfe je Zeile | Seltenes in ein „⋯“-Menü | |
 | SH-155 | Hinweis wiederhergestellt | Toast | `shell/VersionsDialog.tsx:251` | A | bedingt | – | `versions.restored`: „Die Version ist wieder offen; der Stand davor ist als Version gesichert.“ / „The version is open again; the state before is kept as a version.“ | – | – | |
 | SH-156 | Hinweis als Projekt geöffnet | Toast | `shell/VersionsDialog.tsx:236` | A | bedingt | – | `versions.openedAsProject`: „Die Version ist jetzt ein eigenes Projekt; das ursprüngliche bleibt unverändert.“ / „The version is now a project of its own; the original stays as it was.“ | – | – | |
@@ -247,8 +247,8 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-185 | Optionshilfe | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `t(entry.hint)` | Mehrere Hilfetexte 40–70 Wörter (siehe SH-230, SH-235) | Hilfetext ≤ 25 Wörter, Rest hinter „Mehr“ | |
 | SH-186 | Marke „Gilt nach Neustart“ | Text | `shell/SettingsDialog.tsx:139-144` | 1 | bedingt (`restart`) | – | `settings.restartNote`: „Gilt nach Neustart“ / „Applies after a restart“ | Fehlt bei „Im Web recherchieren“ (gilt erst ab dem nächsten Gespräch) | Zweite Marke „Ab nächstem Gespräch“ | |
 | SH-187 | Hervorhebung beim Sprung zu einer Option | Fokus | `shell/SettingsDialog.tsx:84-110,132` | 1 | bedingt (`settingsOption`) | Sprung aus der App | – | – | – | |
-| SH-188 | Ladezustand je Abschnitt | Ladezustand | `shell/SettingsDialog.tsx:329,525,556,597,671` | 1 | bedingt | Öffnen | – (Abschnitt bzw. Schalter fehlt, bis geladen) | Kein Platzhalter; Inhalt springt beim Laden | Skelettzeilen in Höhe der Optionen | |
-| SH-189 | Fehlerzustand beim Speichern | Fehlerzustand | `shell/SettingsDialog.tsx:331-336,368,379,392,410-415,429,440,461-466,532,562,605-608` | 1 | – (fehlt) | Speichern scheitert | – | Kein `catch`: eine gescheiterte Speicherung lässt den Schalter im neuen Zustand stehen | Fehler-Hinweis und Wert zurücksetzen | |
+| SH-188 | Ladezustand je Abschnitt | Ladezustand | `shell/SettingsDialog.tsx:329,525,556,597,671` | 1 | bedingt | Öffnen | – (Abschnitt bzw. Schalter fehlt, bis geladen) | Kein Platzhalter; Inhalt springt beim Laden | Skelettzeilen in Höhe der Optionen | A5 |
+| SH-189 | Fehlerzustand beim Speichern | Fehlerzustand | `shell/SettingsDialog.tsx:331-336,368,379,392,410-415,429,440,461-466,532,562,605-608` | 1 | – (fehlt) | Speichern scheitert | – | Kein `catch`: eine gescheiterte Speicherung lässt den Schalter im neuen Zustand stehen | Fehler-Hinweis und Wert zurücksetzen | A5 |
 
 ## Einstellungen › Zurücksetzen-Bestätigung
 
@@ -348,7 +348,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-271 | Fehler: keine Version | Fehlerzustand | `shell/EnginePanel.tsx:84-88` | 2 | bedingt | – | `engine.error.noVersion`: „Dieses SolidCraft nennt keine Version.“ / „This SolidCraft does not tell its version.“ | Was tun? | „… Bitte eine offizielle Version installieren.“ | |
 | SH-272 | Fehler: zu alt | Fehlerzustand | `shell/EnginePanel.tsx:84-88` | 2 | bedingt | – | `engine.error.tooOld`: „Dieses SolidCraft ist zu alt. PartBuddy braucht mindestens {minimum}.“ / „This SolidCraft is too old. PartBuddy needs at least {minimum}.“ | Kein Download-Link | Link ergänzen | |
 | SH-273 | Neustart nötig | Text | `shell/EnginePanel.tsx:89-93` | 2 | bedingt | – | `engine.restartHint`: „Das gewählte SolidCraft gilt nach einem Neustart von PartBuddy. Dein Teil wird vorher gesichert.“ / „The chosen SolidCraft applies after PartBuddy restarts. Your design is saved first.“ | – | – | |
-| SH-274 | Wird geprüft | Ladezustand | `shell/EnginePanel.tsx:96` | 2 | bedingt | – | `engine.reading`: „SolidCraft wird geprüft …“ / „Checking SolidCraft …“ | Bleibt für immer, wenn `engine()` scheitert (kein `catch`, `:31-37`) | Fehlerzustand mit „Erneut prüfen“ | |
+| SH-274 | Wird geprüft | Ladezustand | `shell/EnginePanel.tsx:96` | 2 | bedingt | – | `engine.reading`: „SolidCraft wird geprüft …“ / „Checking SolidCraft …“ | Bleibt für immer, wenn `engine()` scheitert (kein `catch`, `:31-37`) | Fehlerzustand mit „Erneut prüfen“ | A5 |
 | SH-275 | Automatisch suchen | Knopf | `shell/EnginePanel.tsx:99-103` | 2 | bedingt (selbst gewählt) | – | `engine.automatic`: „Automatisch suchen“ / „Search automatically“ | – | – | |
 | SH-276 | Programm wählen … | Knopf | `shell/EnginePanel.tsx:104-106` | 2 | sichtbar | – | `engine.choose`: „Programm wählen …“ / „Choose program …“ | Gesperrt bei Vorgabe ohne Grund am Knopf | – | A3 |
 | SH-277 | PartBuddy neu starten | Knopf | `shell/EnginePanel.tsx:107-111` | 2 | bedingt | – | `engine.restart`: „PartBuddy neu starten“ / „Restart PartBuddy“ | – | – | |
@@ -523,11 +523,11 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-416 | Hinweis umgewandelt | Toast | `shell/bodyFixes.ts:36` | A | bedingt | – | `structure.convertDone`: „{name} hat jetzt bearbeitbare Flächen, auf 0,05 mm genau nach dem Netz; was SolidCraft nicht als eben oder rund erkennt, bleibt facettiert.“ / „…“ | Lang | Kurz „{name} ist jetzt bearbeitbar.“ | |
 | SH-417 | Zusatz ausgedünnt | Toast | `shell/bodyFixes.ts:35` | A | bedingt | großes Netz | `structure.convertReduced`: „Das Netz hatte {from} Dreiecke; PartBuddy wandelt höchstens {to} um, damit das Teil noch angezeigt und geprüft werden kann. Eine auf {to} ausgedünnte Kopie wurde als {name} umgewandelt und das ursprüngliche Netz entfernt.“ / „…“ | 45 Wörter im Toast; dass das Original entfernt wurde, verdient eine Rückfrage vorher | Vorher fragen; Toast kurz | |
 | SH-418 | Zusatz Volumenänderung | Toast | `shell/bodyFixes.ts:36` | A | bedingt | – | `structure.convertChange`: „Volumen: {change} %.“ / „Volume: {change} %.“ | – | – | |
-| SH-419 | Hinweis Netz offen | Toast | `shell/bodyFixes.ts:37` | A | bedingt | – | `structure.openMesh`: „{name} ist nicht geschlossen, deshalb kann SolidCraft es nicht in Flächen umwandeln. Exportieren geht trotzdem; kleine Löcher repariert der Slicer selbst.“ / „…“ | Kein Angebot „Reparieren“ | Aktion „Reparieren“ im Hinweis | |
+| SH-419 | Hinweis Netz offen | Toast | `shell/bodyFixes.ts:37` | A | bedingt | – | `structure.openMesh`: „{name} ist nicht geschlossen, deshalb kann SolidCraft es nicht in Flächen umwandeln. Exportieren geht trotzdem; kleine Löcher repariert der Slicer selbst.“ / „…“ | Kein Angebot „Reparieren“ | Aktion „Reparieren“ im Hinweis | A5 |
 | SH-420 | Hinweis repariert | Toast | `shell/bodyFixes.ts:17` | A | bedingt | – | `structure.repairDone`: „{name} ist repariert und geschlossen.“ / „{name} is repaired and closed.“ | – | – | |
 | SH-421 | Hinweis noch offen | Toast | `shell/bodyFixes.ts:17` | A | bedingt | – | `structure.repairOpen`: „{name} wurde repariert, ist aber noch offen. Die Druckprüfung zeigt, wo.“ / „…“ | – | Aktion „Druckprüfung öffnen“ | |
-| SH-422 | Hinweis Reparatur abgelehnt | Toast | `shell/bodyFixes.ts:16` | A | bedingt | – | `structure.repairRefused`: „{name} ließ sich nicht reparieren: {detail}“ / „{name} could not be repaired: {detail}“ | Rohes `{detail}` | – | |
-| SH-423 | Hinweis Sichtbarkeit/Umbenennen fehlgeschlagen | Toast | `shell/StructurePanel.tsx:128-130` | A | bedingt | – | `actions.failed` | wie SH-094 | – | |
+| SH-422 | Hinweis Reparatur abgelehnt | Toast | `shell/bodyFixes.ts:16` | A | bedingt | – | `structure.repairRefused`: „{name} ließ sich nicht reparieren: {detail}“ / „{name} could not be repaired: {detail}“ | Rohes `{detail}` | – | A5 |
+| SH-423 | Hinweis Sichtbarkeit/Umbenennen fehlgeschlagen | Toast | `shell/StructurePanel.tsx:128-130` | A | bedingt | – | `actions.failed` | wie SH-094 | – | A5 |
 
 ## Baum-Kontextmenü
 
@@ -564,7 +564,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-444 | Abschnittskopf Parameter | Überschrift | `shell/ParametersSection.tsx:274-282` | 0 | sichtbar | – | `parameters.titleShort`: „Parameter“ / „Parameters“; zugänglich `parameters.title`: „Parameter ({count})“ / „Parameters ({count})“ | – | – | |
-| SH-445 | Leerzustand (auch beim Laden) | Leerzustand | `shell/ParametersSection.tsx:243,283-288` | 0 | bedingt | – | `parameters.noneShort`: „Noch keine Parameter“ / „No parameters yet“ | Blitzt bei jedem Öffnen/jeder Revision kurz auf, solange die Liste lädt | Ladezustand getrennt von „leer“ | |
+| SH-445 | Leerzustand (auch beim Laden) | Leerzustand | `shell/ParametersSection.tsx:243,283-288` | 0 | bedingt | – | `parameters.noneShort`: „Noch keine Parameter“ / „No parameters yet“ | Blitzt bei jedem Öffnen/jeder Revision kurz auf, solange die Liste lädt | Ladezustand getrennt von „leer“ | A5 |
 | SH-446 | Assistent fragen | Knopf | `shell/ParametersSection.tsx:287` | 0 | bedingt (leer) | – | `parameters.ask`: „Assistent fragen“ / „Ask the assistant“ | – | – | |
 | SH-447 | Spaltenkopf Name | Text | `shell/ParametersSection.tsx:291` | 0 | bedingt (Parameter da) | – | `parameters.name`: „Name“ / „Name“ | – | – | |
 | SH-448 | Spaltenkopf Wert | Text | `shell/ParametersSection.tsx:292` | 0 | bedingt | – | `parameters.valueIn`: „Wert ({unit})“ / „Value ({unit})“ | – | – | |
@@ -579,7 +579,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-457 | Schieberegler (Favorit mit Bereich) | Regler | `shell/ParametersSection.tsx:185-206` | 1 | bedingt | – | `parameters.slider`: „{name}, Schieberegler“ / „{name}, slider“ | – | – | |
 | SH-458 | Hinweis ungültig | Fehlerzustand | `shell/ParametersSection.tsx:101` | 1 | bedingt | – | `parameters.invalid`: „Eine Länge größer als 0 eingeben“ / „Type a length greater than 0“ | – | – | |
 | SH-459 | Hinweis außerhalb des Bereichs | Fehlerzustand | `shell/ParametersSection.tsx:102` | 1 | bedingt | – | `parameters.outside`: „Außerhalb des vorgesehenen Bereichs {min} bis {max}“ / „Outside the intended range {min} to {max}“ | – | – | |
-| SH-460 | Ablehnung durch SolidCraft | Fehlerzustand | `shell/ParametersSection.tsx:53,102` | 1 | bedingt | – | `trial.error` (roh) | Roher Fehlertext | – | |
+| SH-460 | Ablehnung durch SolidCraft | Fehlerzustand | `shell/ParametersSection.tsx:53,102` | 1 | bedingt | – | `trial.error` (roh) | Roher Fehlertext | – | A5 |
 | SH-461 | Hinweis Vorschau/Enter | Text | `shell/ParametersSection.tsx:214-218` | 1 | bedingt (geändert) | – | `parameters.enter`: „Vorschau in der Ansicht – Enter ändert, Escape verwirft“ / „Preview in the view – Enter changes it, Escape cancels“ | DE „Escape“, sonst überall „Esc“ | „Esc“ | |
 | SH-462 | Hinweis verworfen | Toast | `shell/ParametersSection.tsx:170` | A | bedingt | – | `parameters.discarded`: „„{value}“ verworfen, {kept} bleibt“ / „“{value}” discarded, {kept} stays“ | – | – | |
 | SH-463 | Ordner Berechnet | Text | `shell/ParametersSection.tsx:309`, `shell/Tree.tsx:216-277` | 0 | bedingt | – | `parameters.computed`: „Berechnet“ / „Computed“ | – | – | |
@@ -628,7 +628,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-501 | Kürzel Enter am Balken | Kürzel | `shell/Timeline.tsx:143` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
 | SH-502 | Kürzel Esc am Balken | Kürzel | `shell/Timeline.tsx:144` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
 | SH-503 | Ans Ende (Knopf) | Knopf | `shell/Timeline.tsx:346-358` | 0 | bedingt (zurückgerollt) | – | `timeline.toEnd`: „Ans Ende“ / „To the end“ | Rand-Farbe als Einzelregel (`border border-accent`) | Variante im `Button` | |
-| SH-504 | Fehler der Zeitleiste | Toast | `shell/Timeline.tsx:238-240` | A | bedingt | – | `actions.failed` | wie SH-094 | – | |
+| SH-504 | Fehler der Zeitleiste | Toast | `shell/Timeline.tsx:238-240` | A | bedingt | – | `actions.failed` | wie SH-094 | – | A5 |
 | SH-505 | Schlüssel `timeline.marker` | Text | – | – | nie | – | `timeline.marker`: „Zurückgerollt bis hier“ / „Rolled back to here“ | Ungenutzt | entfernen | |
 
 ## Zeitleiste › Schritt-Menü und Werte
@@ -645,9 +645,9 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-513 | Wieder aktivieren | Menüeintrag | `shell/Timeline.tsx:311` | 1 | bedingt (unterdrückt) | – | `timeline.unsuppress`: „Wieder aktivieren“ / „Activate again“ ⚠ | EN ungebräuchlich | „Unsuppress“ | |
 | SH-514 | Alles gesperrt (Assistent arbeitet) | Zustand | `shell/Timeline.tsx:288` | 1 | bedingt | – | – | Alle vier Einträge grau, kein Grund | Kopfzeile „Wartet auf den Assistenten“ | |
 | SH-515 | Fehlende Einträge | Menüeintrag | – | – | – | – | – | Kein Umbenennen, Löschen, Bearbeiten (B-13) | ergänzen, wo SolidCraft es kann | |
-| SH-516 | Werte-Popover (Titel) | Dialog | `shell/Timeline.tsx:187-210` | 2 | bedingt | – | `timeline.valuesOf`: „Werte von {name}“ / „Values of {name}“ | Kein Schließen-Knopf | `DialogClose` | |
-| SH-517 | Werte laden | Ladezustand | `shell/Timeline.tsx:199-200` | 2 | bedingt | – | `hud.probing`: „Wird in SolidCraft geprüft …“ / „Trying it in SolidCraft …“ | Falscher Text: es wird gelesen, nicht geprüft | eigener Schlüssel „Lädt die Werte …“ | |
-| SH-518 | Keine Werte | Leerzustand | `shell/Timeline.tsx:201-204` | 2 | bedingt | – | `timeline.noValues`: „Dieser Schritt hat keine Werte, die sich hier ändern lassen.“ / „This step has no values to change here.“ | Erscheint auch bei Ladefehler (`:173-175`); Eintrag „Werte ändern“ ist trotzdem immer da | Eintrag nur zeigen, wenn es Werte gibt; Fehler getrennt | |
+| SH-516 | Werte-Popover (Titel) | Dialog | `shell/Timeline.tsx:187-210` | 2 | bedingt | – | `timeline.valuesOf`: „Werte von {name}“ / „Values of {name}“ | Kein Schließen-Knopf | `DialogClose` | A5 |
+| SH-517 | Werte laden | Ladezustand | `shell/Timeline.tsx:199-200` | 2 | bedingt | – | `hud.probing`: „Wird in SolidCraft geprüft …“ / „Trying it in SolidCraft …“ | Falscher Text: es wird gelesen, nicht geprüft | eigener Schlüssel „Lädt die Werte …“ | A5 |
+| SH-518 | Keine Werte | Leerzustand | `shell/Timeline.tsx:201-204` | 2 | bedingt | – | `timeline.noValues`: „Dieser Schritt hat keine Werte, die sich hier ändern lassen.“ / „This step has no values to change here.“ | Erscheint auch bei Ladefehler (`:173-175`); Eintrag „Werte ändern“ ist trotzdem immer da | Eintrag nur zeigen, wenn es Werte gibt; Fehler getrennt | A5 |
 | SH-519 | Werteliste | Feld | `shell/Timeline.tsx:206` (Inhalt `viewer/Dimensions.tsx`) | 2 | bedingt | – | (in `viewer/`, nicht aufgenommen) | – | – | |
 
 ## Erststart
@@ -701,7 +701,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-554 | Hinweistext | Text | `shell/Toast.tsx:75-77` | A | sichtbar | – | je Auslöser | Fehlertexte mit rohem `{detail}` | – | |
 | SH-555 | Aktion im Hinweis | Knopf | `shell/Toast.tsx:78-89` | A | bedingt | – | je Auslöser | – | – | |
 | SH-556 | Schließen-X | Icon-Knopf | `shell/Toast.tsx:90-92` | A | sichtbar | – | `dialog.close`: „Schließen“ / „Close“ | Kein Kürzel (Esc ist anderweitig belegt) | – | |
-| SH-557 | Automatisches Ausblenden | Zustand | `shell/Toast.tsx:51-59` | A | – | Erfolg | – | Erfolg verschwindet nach 4/8 s auch unter Maus oder Fokus (WCAG 2.2.1) | Pausieren bei Hover/Fokus | |
+| SH-557 | Automatisches Ausblenden | Zustand | `shell/Toast.tsx:51-59` | A | – | Erfolg | – | Erfolg verschwindet nach 4/8 s auch unter Maus oder Fokus (WCAG 2.2.1) | Pausieren bei Hover/Fokus | A5 |
 | SH-558 | Hinweis Update verfügbar | Toast | `shell/Toast.tsx:21-40` | A | bedingt | neue Version | `updates.notice`: „PartBuddy {version} ist verfügbar.“ / „PartBuddy {version} is available.“ | Kein „Später“; bleibt stehen, bis geschlossen | – | |
 | SH-559 | Aktion Herunterladen | Knopf | `shell/Toast.tsx:30-36` | A | bedingt | – | `updates.download`: „Herunterladen“ / „Download“ | Öffnet zusätzlich die Einstellungen – nicht angekündigt | „Herunterladen …“ | |
 | SH-560 | Hinweis SolidCraft wieder da | Toast | `shell/Toast.tsx:44-50` | A | bedingt | nach Absturz von SolidCraft | `connection.restarted`: „SolidCraft hatte sich beendet und läuft wieder. Dein Teil ist wie zuletzt gespeichert.“ / „SolidCraft had stopped and runs again. Your part is as last saved.“ | – | – | |
@@ -1190,7 +1190,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-350 | Bildfenster | Dialog | assistant/AssistantPanel.tsx:1230 | 1 | bedingt | – | Name = `assistant.photo.show` bzw. Prüfansicht | `bg-black/60` ohne Token – Abdunkelung vermutlich wirkungslos; `min-h-[min(60vh,30rem)]` Einzelwert | Token `overlay-strong` | |
+| AS-350 | Bildfenster | Dialog | assistant/AssistantPanel.tsx:1230 | 1 | bedingt | – | Name = `assistant.photo.show` bzw. Prüfansicht | `bg-black/60` ohne Token – Abdunkelung vermutlich wirkungslos; `min-h-[min(60vh,30rem)]` Einzelwert | Token `overlay-strong` | A5 |
 | AS-351 | Schließen | Icon-Knopf | assistant/AssistantPanel.tsx:1246 | 1 | sichtbar | – | `dialog.close` „Schließen“ / „Close“ (Kürzel Esc) | – | – | |
 
 ## Startseite – Kopfzeile
@@ -1233,7 +1233,7 @@ Tiefe ab Startseite.
 | HO-022 | Liste (Name) | Text | home/HomePage.tsx:293 | 0 | nur Screenreader | – | `home.list` „{count} Projekt(e)“ / „project(s)“ | – | – | |
 | HO-023 | Tag-Filter | Auswahl | home/HomePage.tsx:249 | 0 | bedingt (Tags vorhanden) | – | `home.tags.filter` „Nach Tag filtern“ / „Filter by tag“ | Kein „Alle“-Chip; Tag-Icon ohne Text | „Alle“ voranstellen | |
 | HO-024 | Tag-Chip | Schalter | home/HomePage.tsx:252 | 0 | bedingt | – | (Tagname) | – | – | |
-| HO-025 | Liste lädt | Ladezustand | home/HomePage.tsx:266 | 0 | bedingt (`projects === null`) | – | – | **Fehlt:** nichts wird gezeigt | Kachel-Platzhalter oder `Busy` | |
+| HO-025 | Liste lädt | Ladezustand | home/HomePage.tsx:266 | 0 | bedingt (`projects === null`) | – | – | **Fehlt:** nichts wird gezeigt | Kachel-Platzhalter oder `Busy` | A5 |
 | HO-026 | Liste nicht lesbar | Fehlerzustand | home/HomePage.tsx:111 | 0 | bedingt | – | – | **Fehlt:** Fehler wird als leere Liste behandelt → „Dein erstes Teil“ | Fehlerzustand mit „Erneut laden“ | |
 | HO-027 | Leer: Titel | Überschrift | home/HomePage.tsx:268 | 0 | bedingt (keine Projekte, SolidCraft da) | – | `home.emptyTitle` „Dein erstes Teil“ / „Your first part“ | Baut `EmptyState` nach | `EmptyState` nutzen | |
 | HO-028 | Leer: Text | Text | home/HomePage.tsx:269 | 0 | bedingt | – | `home.emptyBody` „Beschreib, was du brauchst – der Assistent baut es Schritt für Schritt. Oder fang unten mit einer Vorlage an.“ / „…“ | „Beschreib“ vs. „Beschreibe“ (AS-046) | Eine Form | |
@@ -1265,7 +1265,7 @@ Tiefe ab Startseite.
 | HO-049 | Tags … | Menüeintrag | home/HomePage.tsx:457 | 1 | im Menü | – | `home.tags.edit` „Tags …“ / „Tags …“ | – | – | A4 |
 | HO-050 | Als Datei exportieren … | Menüeintrag | home/HomePage.tsx:458 | 1 | im Menü | – | `project.exportPackage` „Als Datei exportieren …“ / „Export as a file …“ | – | – | A4 |
 | HO-051 | In den Papierkorb … | Menüeintrag | home/HomePage.tsx:460 | 1 | im Menü | – | `project.trash` „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als Gefahr markiert | Gefahr-Variante für Menüeinträge | A4 |
-| HO-052 | Aktion gescheitert | Toast | home/HomePage.tsx:120 | 1 | bedingt | – | `project.failed` „Das ging nicht: {detail}“ / „That did not work: {detail}“ | `detail` roh (oft englisch) | Aktion nennen: „Duplizieren ging nicht: …“ | |
+| HO-052 | Aktion gescheitert | Toast | home/HomePage.tsx:120 | 1 | bedingt | – | `project.failed` „Das ging nicht: {detail}“ / „That did not work: {detail}“ | `detail` roh (oft englisch) | Aktion nennen: „Duplizieren ging nicht: …“ | A5 |
 
 ## Startseite – Vorlagen
 
@@ -1294,7 +1294,7 @@ Tiefe ab Startseite.
 | HO-068 | Gelöscht vor … | Text | home/TrashSection.tsx:79 | 1 | bedingt | – | `home.trash.deleted` „Gelöscht {when}“ / „Deleted {when}“ | – | – | |
 | HO-069 | Wiederherstellen | Knopf | home/TrashSection.tsx:81 | 1 | bedingt | – | `home.trash.restore` „Wiederherstellen“ / „Restore“ | Kein Spinner (nur alle gesperrt) | `isPending` am gedrückten | A3 |
 | HO-070 | Wiederhergestellt | Toast | home/TrashSection.tsx:26 | 1 | bedingt | – | `home.trash.restored` „„{name}“ ist wieder da.“ / „“{name}” is back.“ | – | – | |
-| HO-071 | Papierkorb-Fehler | Toast | home/TrashSection.tsx:29 | 1 | bedingt | – | `project.failed` (wie HO-052) | – | – | |
+| HO-071 | Papierkorb-Fehler | Toast | home/TrashSection.tsx:29 | 1 | bedingt | – | `project.failed` (wie HO-052) | – | – | A5 |
 
 ## Startseite – Tags-Dialog
 
@@ -1340,8 +1340,8 @@ Tiefe „–“: Baustein, nicht selbst eine Fläche.
 | UI-024 | Listeneintrag + Häkchen | Menüeintrag | ui/Choice.tsx:100, :104 | – | – | – | – | Tastaturfokus nur als Fläche | – | |
 | UI-025 | SelectField | Auswahl | ui/Choice.tsx:120 | – | – | – | – | `offset={4}` statt `POPOVER_OFFSET` (`:137`) | Konstante | |
 | UI-026 | SliderBar | Regler | ui/Choice.tsx:156 | – | – | – | – | – | – | |
-| UI-027 | Overlay (Hintergrund) | Dialog | ui/Dialog.tsx:11 | – | – | – | – | Umgangen: Foto-Lightbox (`bg-black/60`), SketchPad überschreibt mit `!` | Variante „zentriert“ und „stark abgedunkelt“ | |
-| UI-028 | Dialogfläche sm/lg/xl/settings | Dialog | ui/Dialog.tsx:17 | – | – | – | – | – | – | |
+| UI-027 | Overlay (Hintergrund) | Dialog | ui/Dialog.tsx:11 | – | – | – | – | Umgangen: Foto-Lightbox (`bg-black/60`), SketchPad überschreibt mit `!` | Variante „zentriert“ und „stark abgedunkelt“ | A5 |
+| UI-028 | Dialogfläche sm/lg/xl/settings | Dialog | ui/Dialog.tsx:17 | – | – | – | – | – | – | A5 |
 | UI-029 | Dialogtitel | Überschrift | ui/Dialog.tsx:21 | – | – | – | – | – | – | |
 | UI-030 | DialogClose | Icon-Knopf | ui/Dialog.tsx:42 | – | – | – | `dialog.close` „Schließen“ / „Close“ | Skizzenblock hat keins (AS-291) | – | |
 | UI-031 | Kürzel Esc (DialogClose) | Kürzel | ui/Dialog.tsx:42 | – | Tooltip | – | `settings.keys.token.esc` „Esc“ / „Esc“ | – | – | |
@@ -1576,7 +1576,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-148 | Jetzt machen | Knopf | viewer/DimensionHud.tsx:482 | 1 | sichtbar im Dock | – | „Jetzt machen“ / “Do it now” (`hud.doNow`) | Deaktiviert ohne Grund, wenn der Assistent nicht bereit ist | Tooltip mit Grund | A3 |
 | VW-149 | Als Notiz merken | Knopf | viewer/DimensionHud.tsx:487 | 1 | bedingt: genau eine Auswahl | – | „Als Notiz merken“ / “Keep as a note” (`hud.keepNote`) | Verschwindet bei Mehrfachauswahl ohne Hinweis | Deaktiviert lassen mit Grund | |
 | VW-150 | Text an den Assistenten | Text | viewer/DimensionHud.tsx:298 | 1 | im Chat | Maß ohne Parameter ändern | „Ändere {what} von {name} von {from} mm auf {to} mm. Behalte den Rest des Teils bei.“ / “Change the {what} of {name} from {from} mm to {to} mm. Keep the rest of the part as it is.” (`hud.assistantRequest`) | – | – | |
-| VW-151 | Fehlermeldung Maß | Toast | viewer/DimensionHud.tsx:197 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | Rohe Fehlermeldung bis 200 Zeichen | – | |
+| VW-151 | Fehlermeldung Maß | Toast | viewer/DimensionHud.tsx:197 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | Rohe Fehlermeldung bis 200 Zeichen | – | A5 |
 | VW-152 | Messzeile | Maßanzeige | viewer/SelectionActions.tsx:367 | 1 | bedingt: zwei Elemente | Abstand/Winkel | „Abstand {value} mm“ / “Distance {value} mm” (`hud.distance`) · „Winkel {value}°“ / “Angle {value}°” (`hud.angle`) (≈ vorangestellt, solange geschätzt) | – | – | |
 | VW-153 | Tooltip geschätzt | Tooltip | viewer/SelectionActions.tsx:367 | 1 | bei Hover (nativ `title`) | – | „Aus der Ansicht gelesen; das genaue Maß von SolidCraft folgt“ / “Read from the view; SolidCraft's exact measure follows” (`hud.approximate`) | Natives `title`: nicht per Tastatur, anderer Stil | `Tip` | A3 |
 | VW-154 | Ziehpfeil Maß | Griff | viewer/DimensionArrow.tsx:23 | 1 | bedingt: Maßfeld aktiv | Maß ziehen | „Ziehen ändert das Maß (Alt: Zehntel), Loslassen übernimmt“ / “Drag to change the dimension (Alt: tenths); let go to apply” (`hud.dragArrow`) (nativ `title`) | `aria-hidden`, nur Maus; Esc bricht das Ziehen nicht ab | Esc während Drag = zurück | |
@@ -1655,7 +1655,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-217 | Regel: Boden dünn | Text | viewer/SelectionActions.tsx:319 | 2 | bedingt | – | „Ein flacher Boden oder Deckel bekommt dieselbe Dicke: unter {least} mm ({layers} Schichten) druckt er schlecht; für ihn druckt {better} mm massiv.“ / “A flat floor or lid keeps this thickness too: under {least} mm ({layers} layers) it prints poorly; for it {better} mm prints solid.” (`hud.rule.floorThin`) | wie oben | wie oben | |
 | VW-218 | Übernehmen | Knopf | viewer/SelectionActions.tsx:284 | 2 | bedingt: Aktion offen | – | „Übernehmen“ / “Apply” (`hud.apply`) | Deaktiviert, bis SolidCraft geprüft hat; kein `isPending` | – | |
 | VW-219 | Abbrechen | Knopf | viewer/SelectionActions.tsx:287 | 2 | bedingt | – | „Abbrechen“ / “Cancel” (`hud.cancel`) | – | – | |
-| VW-220 | Fehlermeldung Aktion | Toast | viewer/SelectionActions.tsx:191 | 2 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | Rohe Fehlermeldung | – | |
+| VW-220 | Fehlermeldung Aktion | Toast | viewer/SelectionActions.tsx:191 | 2 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | Rohe Fehlermeldung | – | A5 |
 
 ## Prüfzeile unter Feldern (`viewer/ProbeStatus.tsx`)
 
@@ -1772,7 +1772,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-323 | Status bereit | Text | viewer/BlockPanel.tsx:568 | 2 | bedingt | – | „In der Ansicht gezeigt – Bauen übernimmt es“ / “Shown in the view – Build makes it” (`blocks.ready`) | Nennt „Bauen“, der Knopf heißt „Übernehmen“ (en “Build” vs “Apply”) | Knopf und Text gleich benennen | |
 | VW-324 | Status ungemessen | Text | viewer/BlockPanel.tsx:568 | 2 | bedingt | – | „In der Ansicht gezeigt – die Wand hier ließ sich nicht messen, darum geht der Schnitt durch das ganze Teil, auch durch gegenüberliegende Wände“ / “Shown in the view – the wall here could not be measured, so this cut goes through the whole part, far walls too” (`blocks.unmeasured`) | Warnung im Muted-Stil | Warnfarbe | |
 | VW-325 | Striche ungeprüft | Text | viewer/BlockPanel.tsx:568 | 2 | bedingt | – | „Die Striche dieser Schrift sind nicht geprüft: PartBuddy kennt sie nur für Arial und die eingebaute Schrift.“ / “The strokes of this font were not checked: PartBuddy knows them for Arial and its built-in font alone.” (`blocks.strokeUnchecked`) | – | – | |
-| VW-326 | Wurzel scharf | Text / Toast | viewer/BlockPanel.tsx:153 | 2 | bedingt | – | „SolidCraft kann die Wurzel des Arms hier nicht runden: sie bleibt scharfkantig und bricht eher. Auf eine ebene Stelle der Fläche setzen.“ / “SolidCraft cannot round the arm's root here: it stays sharp and cracks sooner. Move it to a flat stretch of the face.” (`blocks.rootSharp`) | Nach dem Bauen als Danger-Toast (BlockPanel.tsx:288), obwohl gebaut wurde | Warn-Ton | |
+| VW-326 | Wurzel scharf | Text / Toast | viewer/BlockPanel.tsx:153 | 2 | bedingt | – | „SolidCraft kann die Wurzel des Arms hier nicht runden: sie bleibt scharfkantig und bricht eher. Auf eine ebene Stelle der Fläche setzen.“ / “SolidCraft cannot round the arm's root here: it stays sharp and cracks sooner. Move it to a flat stretch of the face.” (`blocks.rootSharp`) | Nach dem Bauen als Danger-Toast (BlockPanel.tsx:288), obwohl gebaut wurde | Warn-Ton | A5 |
 | VW-327 | Wurzel kleiner | Text | viewer/BlockPanel.tsx:154 | 2 | bedingt | – | „SolidCraft rundet die Wurzel des Arms hier nur mit {applied, number} statt {wanted, number} mm, weil die Fläche nahe daneben endet.“ / “SolidCraft rounds the arm's root only {applied, number} mm of {wanted, number} mm here, as the face ends close to it.” (`blocks.rootSmall`) | – | – | |
 | VW-328 | Wurzel zu klein | Text | viewer/BlockPanel.tsx:154 | 2 | bedingt | – | „SolidCraft rundet die Wurzel des Arms hier nur mit {applied, number} mm, unter den {least, number} mm, die eine Wurzel mindestens braucht: weiter vom Rand der Fläche weg setzen.“ / “SolidCraft rounds the arm's root only {applied, number} mm here, under the {least, number} mm a root needs at the least: move it away from the face's edge.” (`blocks.rootTooSmall`) | – | – | |
 | VW-329 | Grenze: gedrucktes Gewinde | Fehlerzustand | viewer/refusal.ts:37 | 2 | bedingt | – | „Ein gedrucktes {size}-Gewinde reißt aus: Haken bei „Gewinde modellieren“ weg, dann wird zum Nachschneiden gebohrt, oder einen Einsatz-Sitz nehmen, oder ein Gewinde ab M{from, number}.“ / “A printed {size} thread strips: untick the modelled thread to drill it for tapping, use an insert seat, or a thread from M{from, number}.” (`blocks.limit.printedThread`) | – | – | |
@@ -1790,7 +1790,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-341 | Grenze: Dehnung | Fehlerzustand | viewer/refusal.ts:37 | 2 | bedingt | – | „Der Arm dehnt sich beim Einrasten an der Wurzel um {strain, number} %, mehr als die {most, number} %, die PartBuddy gedrucktem {material} zugesteht: mindestens {least, number} mm lang machen, dünner oder die Nase flacher.“ / “The arm bends {strain, number} % at its root as the catch snaps in, more than the {most, number} % PartBuddy allows printed {material}: make it at least {least, number} mm long, or thinner, or the catch shallower.” (`blocks.limit.strain`) | – | – | |
 | VW-342 | Übernehmen | Knopf | viewer/BlockPanel.tsx:571 | 2 | bedingt: Formular offen | – | „Übernehmen“ / “Apply” (`blocks.apply`) | Kein `isPending` | – | |
 | VW-343 | Abbrechen | Knopf | viewer/BlockPanel.tsx:574 | 2 | bedingt | – | „Abbrechen“ / “Cancel” (`hud.cancel`) | – | – | |
-| VW-344 | Fehlermeldung Baustein | Toast | viewer/BlockPanel.tsx:291 | 2 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | |
+| VW-344 | Fehlermeldung Baustein | Toast | viewer/BlockPanel.tsx:291 | 2 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | A5 |
 
 ## Schriftauswahl (`viewer/FontChoice.tsx`)
 
@@ -1800,7 +1800,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-346 | Liste öffnen (Chevron) | Icon-Knopf | viewer/FontChoice.tsx:102 | 2 | bedingt | – | – (kein Name) | Ohne zugänglichen Namen und mit `outline-none` ohne Fokusring | `aria-label` + Fokusring | |
 | VW-347 | Eintrag eingebaute Schrift | Menüeintrag | viewer/FontChoice.tsx:81 | 3 | im Menü | – | „Standard (Liberation Sans)“ / “Default (Liberation Sans)” (`blocks.fontBuiltIn`) | – | – | |
 | VW-348 | Einträge installierte Schriften | Menüeintrag | viewer/FontChoice.tsx:110 | 3 | im Menü | – | Schriftname, in eigener Schrift | – | – | |
-| VW-349 | Keine Treffer | Leerzustand | viewer/FontChoice.tsx:108 | 3 | fehlt | – | – | Leere Liste ohne Text | `renderEmptyState` „Keine Schrift passt“ | |
+| VW-349 | Keine Treffer | Leerzustand | viewer/FontChoice.tsx:108 | 3 | fehlt | – | – | Leere Liste ohne Text | `renderEmptyState` „Keine Schrift passt“ | A5 |
 
 ## Positionssteuerung auf der Fläche (`viewer/facePosition.tsx`)
 
@@ -1842,13 +1842,13 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-378 | Ziehpfeil hoch | Griff | viewer/DimensionArrow.tsx:33 | 1 | bedingt | – | „Ziehen verschiebt das Logo hoch (Alt: Zehntel), Loslassen übernimmt“ / “Drag to move the logo up (Alt: tenths); let go to apply” (`logoMove.dragUp`) | Nur Maus | – | |
 | VW-379 | Ziehpfeil Größe | Griff | viewer/LogoPanel.tsx:152 | 1 | bedingt | – | „Ziehen ändert die Größe (Alt: Zehntel), Loslassen übernimmt“ / “Drag to change the size (Alt: tenths); let go to apply” (`logoMove.dragSize`) | Nur Maus | – | |
 | VW-380 | Ziehpfeil Tiefe | Griff | viewer/LogoPanel.tsx:174 | 1 | bedingt | – | „Ziehen ändert die Tiefe (Alt: Zehntel), Loslassen übernimmt“ / “Drag to change the depth (Alt: tenths); let go to apply” (`logoMove.dragDepth`) · „Ziehen ändert die Höhe (Alt: Zehntel), Loslassen übernimmt“ / “Drag to change the height (Alt: tenths); let go to apply” (`logoMove.dragHeight`) | Nur Maus | – | |
-| VW-381 | Fehlermeldung Logo | Toast | viewer/LogoPanel.tsx:100 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | |
+| VW-381 | Fehlermeldung Logo | Toast | viewer/LogoPanel.tsx:100 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | A5 |
 
 ## Normteil (`viewer/PartPanel.tsx`)
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| VW-382 | Normteil | Knopf (Chip) | viewer/PartPanel.tsx:86 | 1 | bedingt: Zylinderfläche (Bohrung) gewählt | Schraube/Mutter einsetzen | „Normteil“ / “Standard part” (`parts.action`) | Kein Tooltip (anders als die Bausteinkacheln daneben); Bibliothek lädt ohne Anzeige, Fehler wird verschluckt (PartPanel.tsx:51): nach Klick passiert sichtbar nichts | Tooltip `parts.hint`; Lade- und Fehlerzustand | A3 |
+| VW-382 | Normteil | Knopf (Chip) | viewer/PartPanel.tsx:86 | 1 | bedingt: Zylinderfläche (Bohrung) gewählt | Schraube/Mutter einsetzen | „Normteil“ / “Standard part” (`parts.action`) | Kein Tooltip (anders als die Bausteinkacheln daneben); Bibliothek lädt ohne Anzeige, Fehler wird verschluckt (PartPanel.tsx:51): nach Klick passiert sichtbar nichts | Tooltip `parts.hint`; Lade- und Fehlerzustand | A3, A5 |
 | VW-383 | Bohrungsangabe | Text | viewer/PartPanel.tsx:98 | 2 | bedingt | – | „Bohrung ⌀ {diameter} mm“ / “Hole ⌀ {diameter} mm” (`parts.hole`) | Zahlformat mit Systemsprache statt UI-Sprache (`Intl.NumberFormat(undefined)`) | `i18n.language` | |
 | VW-384 | Art | Auswahl | viewer/PartPanel.tsx:100 | 2 | bedingt | – | „Art“ / “Kind” (`parts.family`) | – | – | |
 | VW-385 | Option Zylinderschraube | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Zylinderschraube“ / “Socket head cap screw” (`parts.families.socket_head_cap_screw`) | – | – | |
@@ -1865,7 +1865,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-396 | Hinweis Gegenstück | Text | viewer/PartPanel.tsx:127 | 2 | bedingt | – | „Ein Gegenstück aus der SolidCraft-Bibliothek: Es erscheint in der Ansicht, wird aber weder exportiert noch gedruckt.“ / “A counterpart from SolidCraft's library: it shows in the view, but is neither exported nor printed.” (`parts.hint`) | – | – | |
 | VW-397 | In die Bohrung setzen | Knopf | viewer/PartPanel.tsx:128 | 2 | bedingt | – | „In die Bohrung setzen“ / “Seat in the hole” (`parts.insert`) | Kein Abbrechen-Knopf (anders als Bausteine/Aktionen) | „Abbrechen“ ergänzen | |
 | VW-398 | Eingesetzt | Toast | viewer/PartPanel.tsx:77 | 2 | bedingt | – | „{name} als Gegenstück eingesetzt.“ / “{name} seated as a counterpart.” (`parts.inserted`) | – | – | |
-| VW-399 | Fehlermeldung Normteil | Toast | viewer/PartPanel.tsx:80 | 2 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | |
+| VW-399 | Fehlermeldung Normteil | Toast | viewer/PartPanel.tsx:80 | 2 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | A5 |
 
 ## Druckfläche (`viewer/PrintFaceButton.tsx`)
 
@@ -1874,7 +1874,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-400 | Auf dieser Fläche drucken | Knopf | viewer/PrintFaceButton.tsx:36 | 1 | bedingt: genau eine ebene Fläche, kein Normteil | Druckausrichtung festlegen | „Auf dieser Fläche drucken“ / “Print on this face” (`printFace.action`) | Zeigt nicht, ob diese Fläche schon die Druckfläche ist; kein Weg zurück (Druckfläche entfernen) | Zustand „Druckfläche ✓“ und „Zurücksetzen“ | |
 | VW-401 | Tooltip Druckfläche | Tooltip | viewer/PrintFaceButton.tsx:45 | 1 | bei Hover | – | „Prüfung, 3MF-Export und Slicer legen den Körper auf diese Fläche. Eine Fläche je Körper; eine andere ersetzt sie.“ / “The check, the 3MF export and the slicer lay the body on this face. One face per body; choosing another replaces it.” (`printFace.hint`) | Lang für einen Tooltip | – | |
 | VW-402 | Gesetzt | Toast | viewer/PrintFaceButton.tsx:28 | 1 | bedingt | – | „{name} liegt beim Drucken auf dieser Fläche.“ / “{name} lies on this face when printed.” (`printFace.done`) | – | – | |
-| VW-403 | Fehlermeldung Druckfläche | Toast | viewer/PrintFaceButton.tsx:31 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | |
+| VW-403 | Fehlermeldung Druckfläche | Toast | viewer/PrintFaceButton.tsx:31 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | A5 |
 
 ## Körper bewegen (`viewer/MoveHandle.tsx`)
 
@@ -1890,7 +1890,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-411 | Drehen um | Auswahl (Segment) | viewer/MoveHandle.tsx:199 | 1 | bedingt; deaktiviert bis Winkel ≠ 0 | – | „Drehen um“ / “Turn about” (`hud.move.turnAxis`) (nur ARIA); Chips „X“/„Y“/„Z“ | Keine sichtbare Beschriftung; deaktiviert ohne Grund | Label sichtbar; immer wählbar | |
 | VW-412 | Enter im Feld | Kürzel | viewer/MoveHandle.tsx:174 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | VW-413 | Bewegen | Knopf | viewer/MoveHandle.tsx:218 | 1 | bedingt | – | „Bewegen“ / “Move” (`hud.move.apply`) | Während des Bauens nur deaktiviert, kein `isPending` | `isPending` | A3 |
-| VW-414 | Fehlermeldung Bewegen | Toast | viewer/MoveHandle.tsx:151 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | |
+| VW-414 | Fehlermeldung Bewegen | Toast | viewer/MoveHandle.tsx:151 | 1 | bedingt | – | „Das hat nicht geklappt: {detail}“ / “That did not work: {detail}” (`actions.failed`) | – | – | A5 |
 
 ## Bemaßungen im Modell (`viewer/Dimensions.tsx`, `viewer/DimensionLines.tsx`)
 
@@ -2026,12 +2026,12 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 |---|---|---|---|---|---|---|---|---|---|---|
 | DR-001 | Material-Chip | Knopf (Menü) | print/MaterialMenu.tsx:44 | 0 | bedingt: Druckprofil geladen | Material wechseln | sichtbar „{Material} · {Drucker}“ | Zeigt den Drucker, das Menü wechselt aber nur das Material; `text-xs` in `h-full` der Statusleiste, Zielhöhe hängt von der Leiste ab | Druckerwechsel ins Menü oder Drucker aus dem Chip nehmen | |
 | DR-002 | Tooltip Material-Chip | Tooltip | print/MaterialMenu.tsx:53 | 0 | bei Hover | – | „Material dieses Teils und Drucker ändern“ / “Change the material of this part and the printer” (`print.chipHint`) | Verspricht „Drucker ändern“, das Menü bietet nur „Drucker und Material …“ (Einstellungen) | „Material wechseln; Drucker in den Einstellungen“ | |
-| DR-003 | Menü | Menü | print/MaterialMenu.tsx:58 | 1 | im Menü | – | „Material dieses Teils“ / “Material of this part” (`print.menuLabel`) | Materialliste lädt ohne Anzeige, Ladefehler wird verschluckt (MaterialMenu.tsx:33): leeres Menü bis auf „Drucker und Material …“ | Lade- und Fehlerzeile | |
+| DR-003 | Menü | Menü | print/MaterialMenu.tsx:58 | 1 | im Menü | – | „Material dieses Teils“ / “Material of this part” (`print.menuLabel`) | Materialliste lädt ohne Anzeige, Ladefehler wird verschluckt (MaterialMenu.tsx:33): leeres Menü bis auf „Drucker und Material …“ | Lade- und Fehlerzeile | A5 |
 | DR-004 | Überschrift Material | Überschrift | print/MaterialMenu.tsx:84 | 1 | im Menü | – | „Material dieses Teils“ / “Material of this part” (`print.partMaterial`) | Gleich wie Menüname | – | |
 | DR-005 | Materialeintrag | Menüeintrag | print/MaterialMenu.tsx:86 | 1 | im Menü | – | Materialname + „bis {degrees}°“ / “up to {degrees}°” (`print.overhangShort`) | „bis 45°“ ohne Bezug (Überhang) | „Überhang bis 45°“ als Tooltip | |
 | DR-006 | Häkchen aktives Material | Icon | print/MaterialMenu.tsx:91 | 1 | im Menü | – | – | – | – | |
 | DR-007 | Drucker und Material … | Menüeintrag | print/MaterialMenu.tsx:99 | 1 | im Menü | Profile bearbeiten | „Drucker und Material …“ / “Printer and material …” (`print.edit`) | – | – | A4 |
-| DR-008 | Material nicht gesetzt | Toast | print/MaterialMenu.tsx:77 | 1 | bedingt | – | „Das Material konnte nicht gesetzt werden.“ / “The material could not be set.” (`print.materialFailed`) | Ohne Ursache | – | |
+| DR-008 | Material nicht gesetzt | Toast | print/MaterialMenu.tsx:77 | 1 | bedingt | – | „Das Material konnte nicht gesetzt werden.“ / “The material could not be set.” (`print.materialFailed`) | Ohne Ursache | – | A5 |
 
 ## Druckprüfung (`print/PrintCheckChip.tsx`)
 
@@ -2100,7 +2100,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| DR-067 | Dialog | Dialog | print/ExportConfirm.tsx:44 | 2 | bedingt: Export bei roter oder unfertiger Prüfung | – | – | – | – | |
+| DR-067 | Dialog | Dialog | print/ExportConfirm.tsx:44 | 2 | bedingt: Export bei roter oder unfertiger Prüfung | – | – | – | – | A5 |
 | DR-068 | Titel | Überschrift | print/ExportConfirm.tsx:47 | 2 | bedingt | – | „Trotzdem exportieren?“ / “Export anyway?” (`check.confirm.title`) | – | – | |
 | DR-069 | Text rot | Text | print/ExportConfirm.tsx:52 | 2 | bedingt: blockierende Befunde | – | „Die Druckprüfung ist rot. So wird das Teil voraussichtlich nicht sauber gedruckt:“ / “The print check is red. As it is, the part will likely not print cleanly:” (`check.confirm.body`) | Verweist auf eine Farbe („ist rot“), WCAG 1.4.1 | „… meldet Fehler, die den Druck verhindern“ | |
 | DR-070 | Befundliste | Text | print/ExportConfirm.tsx:53 | 2 | bedingt | – | Befundtexte | Ohne „Stelle zeigen“ | – | |
@@ -2132,7 +2132,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| DR-089 | Profile werden geladen | Ladezustand | print/PrintProfilesEditor.tsx:361 | 2 | bedingt | – | „Profile werden geladen …“ / “Loading profiles …” (`print.loading`) | Ladefehler ohne `catch` (PrintProfilesEditor.tsx:314): bleibt für immer „wird geladen“ | Fehlerzustand mit „Erneut“ | |
+| DR-089 | Profile werden geladen | Ladezustand | print/PrintProfilesEditor.tsx:361 | 2 | bedingt | – | „Profile werden geladen …“ / “Loading profiles …” (`print.loading`) | Ladefehler ohne `catch` (PrintProfilesEditor.tsx:314): bleibt für immer „wird geladen“ | Fehlerzustand mit „Erneut“ | A5 |
 | DR-090 | Reiterleiste | Gruppe | print/PrintProfilesEditor.tsx:406 | 2 | sichtbar | – | „Drucker und Material“ / “Printer and material” (`print.title`) | – | – | |
 | DR-091 | Reiter Drucker | Knopf (Reiter) | print/PrintProfilesEditor.tsx:408 | 2 | sichtbar | – | „Drucker“ / “Printer” (`print.tab.printer`) | – | – | |
 | DR-092 | Reiter Material | Knopf (Reiter) | print/PrintProfilesEditor.tsx:408 | 2 | sichtbar | – | „Material“ / “Material” (`print.tab.material`) | – | – | |
@@ -2140,7 +2140,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-094 | Badge in Gebrauch | Text (Badge) | print/PrintProfilesEditor.tsx:426 | 2 | bedingt | – | „in Gebrauch“ / “in use” (`print.inUse`) | – | – | |
 | DR-095 | Kopieren | Knopf | print/PrintProfilesEditor.tsx:165 | 2 | sichtbar | – | „Kopieren“ / “Copy” (`print.copy`) | – | – | |
 | DR-096 | Namenszusatz Kopie | Text | print/PrintProfilesEditor.tsx:428 | 2 | bedingt | – | „(Kopie)“ / “(copy)” (`print.copySuffix`) | – | – | |
-| DR-097 | Löschen | Knopf | print/PrintProfilesEditor.tsx:169 | 2 | sichtbar; deaktiviert bei nur einem Profil | – | „Löschen“ / “Delete” (`print.delete`) | Löscht ohne Rückfrage und ohne Rückgängig, gespeichert nach 400 ms; deaktiviert ohne Grund | Rückgängig-Toast oder Bestätigung; Grund am deaktivierten Knopf | A3 |
+| DR-097 | Löschen | Knopf | print/PrintProfilesEditor.tsx:169 | 2 | sichtbar; deaktiviert bei nur einem Profil | – | „Löschen“ / “Delete” (`print.delete`) | Löscht ohne Rückfrage und ohne Rückgängig, gespeichert nach 400 ms; deaktiviert ohne Grund | Rückgängig-Toast oder Bestätigung; Grund am deaktivierten Knopf | A3, A5 |
 | DR-098 | Liste voll Drucker | Text | print/PrintProfilesEditor.tsx:175 | 2 | bedingt | – | „Mehr als {count} Drucker gehen nicht. Lösche einen, um einen neuen anzulegen.“ / “At most {count} printers. Delete one to add another.” (`print.printersFull`) | – | – | |
 | DR-099 | Name | Feld | print/PrintProfilesEditor.tsx:98 | 2 | sichtbar | – | „Name“ / “Name” (`print.name`) | – | – | |
 | DR-100 | Name fehlt | Fehlerzustand | print/PrintProfilesEditor.tsx:101 | 2 | bedingt | – | „Bitte einen Namen eingeben.“ / “Give it a name.” (`print.nameRequired`) | de höflich-formell („Bitte … eingeben“), en knapp – Ton ungleich | – | |
@@ -2187,7 +2187,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-136 | Einleitung | Text | print/ToleranceAssistant.tsx:150 | 4 | Schritt 1 | – | „Drei kleine Prüfkörper zeigen, welche Spiele, welche Lochzugabe und welchen Überhang dein Drucker mit diesem Material schafft. Gemessen werden nur diese Konstruktionswerte; Temperatur, Fluss und Ähnliches bleiben Sache des Slicers.“ / “Three small test pieces show which clearances, hole allowance and overhang your printer manages with this material. Only these design values are measured; temperature, flow and the like stay with the slicer.” (`print.tolerance.intro`) | – | – | |
 | DR-137 | Material | Auswahl | print/ToleranceAssistant.tsx:151 | 4 | Schritt 1 | – | „Material“ / “Material” (`print.tolerance.material`) | – | – | |
 | DR-138 | Passend zu Drucker | Text | print/ToleranceAssistant.tsx:152 | 4 | Schritt 1 | – | „Passend zu {name}: Düse {nozzle} mm, Schicht {layer} mm.“ / “Made for {name}: nozzle {nozzle} mm, layer {layer} mm.” (`print.tolerance.printer`) | – | – | |
-| DR-139 | Bild der Prüfkörper | Icon (Bild) | print/ToleranceAssistant.tsx:156 | 5 | bedingt: Bild geladen | – | „Die Prüfkörper: Passungskamm mit Stift, Lochplatte und Überhang-Treppe“ / “The test pieces: fit comb with pin, hole plate and overhang staircase” (`print.tolerance.pictureAlt`) | Kein Platzhalter beim Laden, Fehler nur in der Konsole (ToleranceAssistant.tsx:70) | Platzhalter fester Höhe | |
+| DR-139 | Bild der Prüfkörper | Icon (Bild) | print/ToleranceAssistant.tsx:156 | 5 | bedingt: Bild geladen | – | „Die Prüfkörper: Passungskamm mit Stift, Lochplatte und Überhang-Treppe“ / “The test pieces: fit comb with pin, hole plate and overhang staircase” (`print.tolerance.pictureAlt`) | Kein Platzhalter beim Laden, Fehler nur in der Konsole (ToleranceAssistant.tsx:70) | Platzhalter fester Höhe | A5 |
 | DR-140 | Beschreibung Prüfkörper | Text | print/ToleranceAssistant.tsx:157 | 5 | Schritt 2 | – | „Passungskamm mit Stift, Lochplatte mit 3, 5, 8 und 10 mm und Überhang-Treppe von 20° bis 70°; jede Stufe trägt ihren Wert.“ / “A fit comb with a pin, a hole plate with 3, 5, 8 and 10 mm and an overhang staircase from 20° to 70°; every step carries its value.” (`print.tolerance.pieces`) | – | – | |
 | DR-141 | Anleitung drucken | Text | print/ToleranceAssistant.tsx:160 | 5 | Schritt 2 | – | „Mit {material} und deinem üblichen Profil drucken, ohne Stützen und ohne Skalierung.“ / “Print with {material} and your usual profile, without supports and without scaling.” (`print.tolerance.guide.print`) | – | – | |
 | DR-142 | Anleitung Kompensation aus | Text | print/ToleranceAssistant.tsx:160 | 5 | Schritt 2 | – | „Lochkompensation und XY-Ausgleich im Slicer ausschalten, sonst misst du den Ausgleich mit.“ / “Turn off hole and XY compensation in the slicer, or you measure the compensation too.” (`print.tolerance.guide.noCompensation`) | – | – | |
@@ -2249,13 +2249,13 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | NO-011 | Notiztext | Text | notes/NotePins.tsx:83 | 1 | bedingt | – | Notiztext | – | – | |
 | NO-012 | Ändern | Knopf | notes/NotePins.tsx:90 | 1 | bedingt: eigene Notiz | – | „Ändern“ / “Change” (`notes.edit`) | – | – | |
 | NO-013 | Übernehmen (fremde Notiz) | Knopf | notes/NotePins.tsx:99 | 1 | bedingt: fremde Notiz | – | „Übernehmen“ / “Accept” (`notes.accept`) | – | – | |
-| NO-014 | Löschen | Knopf | notes/NotePins.tsx:103 | 1 | bedingt | – | „Löschen“ / “Delete” (`notes.delete`) | Löscht sofort ohne Rückfrage und ohne Rückgängig; `quiet` + rote Schrift statt Variante `danger` | Rückgängig-Toast; `danger`-Variante | |
+| NO-014 | Löschen | Knopf | notes/NotePins.tsx:103 | 1 | bedingt | – | „Löschen“ / “Delete” (`notes.delete`) | Löscht sofort ohne Rückfrage und ohne Rückgängig; `quiet` + rote Schrift statt Variante `danger` | Rückgängig-Toast; `danger`-Variante | A5 |
 | NO-015 | Notiz ändern (Feld) | Feld | notes/NoteParts.tsx:59 | 2 | bedingt: Ändern | – | „Notiz ändern“ / “Change note” (`notes.editLabel`) | – | – | |
 | NO-016 | Strg+Enter speichert | Kürzel | notes/NoteParts.tsx:66 | Kürzel | angezeigt | – | „Strg+Enter speichert“ / “Ctrl+Enter saves” (`notes.saveHint`) | – | – | A2 |
 | NO-017 | Esc bricht ab | Kürzel | notes/NoteParts.tsx:69 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | NO-018 | Abbrechen | Knopf | notes/NoteParts.tsx:81 | 2 | bedingt | – | „Abbrechen“ / “Cancel” (`notes.cancel`) | – | – | |
 | NO-019 | Speichern | Knopf | notes/NoteParts.tsx:82 | 2 | bedingt | – | „Speichern“ / “Save” (`notes.save`) | Kein `isPending` | – | A3 |
-| NO-020 | Fehler beim Speichern | Toast | notes/NoteParts.tsx:24 | 1 | bedingt | – | „Die Notiz ließ sich nicht speichern: {detail}“ / “The note could not be saved: {detail}” (`notes.failed`) | – | – | |
+| NO-020 | Fehler beim Speichern | Toast | notes/NoteParts.tsx:24 | 1 | bedingt | – | „Die Notiz ließ sich nicht speichern: {detail}“ / “The note could not be saved: {detail}” (`notes.failed`) | – | – | A5 |
 
 ## Notizen im Strukturpanel (`notes/NotesSection.tsx`)
 
@@ -2266,7 +2266,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | NO-023 | Keine Notiz | Leerzustand | notes/NotesSection.tsx:64 | 0 | bedingt | – | „Fläche wählen, dann „Als Notiz merken““ / “Select a face, then “Keep as a note”” (`notes.noneShort`) | Nennt nur „Fläche“, möglich sind auch Kante/Ecke; keine Aktion (Design-System verlangt eine) | `notes.none` (ungenutzt) kürzen und nutzen; Aktion „Notiz an Auswahl“ | |
 | NO-024 | Entfernte Notizen | Text | notes/NotesSection.tsx:45 | 0 | bedingt | – | „{count, plural, one {# Notiz} other {# Notizen}} durch Rückgängig oder Zurückgehen entfernt“ / “{count, plural, one {# note} other {# notes}} removed by undo or going back” (`notes.removed`) | – | – | |
 | NO-025 | Wiederherstellen | Knopf | notes/NotesSection.tsx:52 | 0 | bedingt | – | „Wiederherstellen“ / “Restore” (`notes.restore`) | – | – | |
-| NO-026 | Verwerfen | Knopf | notes/NotesSection.tsx:56 | 0 | bedingt | – | sichtbar „Verwerfen“ / “Discard” (`notes.dismissShort`); Name „Entfernte Notiz verwerfen: {text}“ / “Discard removed note: {text}” (`notes.dismiss`) | Bei laufendem Assistenten aktiv, „Wiederherstellen“ daneben deaktiviert: uneinheitlich; endgültig ohne Rückfrage | – | |
+| NO-026 | Verwerfen | Knopf | notes/NotesSection.tsx:56 | 0 | bedingt | – | sichtbar „Verwerfen“ / “Discard” (`notes.dismissShort`); Name „Entfernte Notiz verwerfen: {text}“ / “Discard removed note: {text}” (`notes.dismiss`) | Bei laufendem Assistenten aktiv, „Wiederherstellen“ daneben deaktiviert: uneinheitlich; endgültig ohne Rückfrage | – | A5 |
 | NO-027 | Notizzeile | Knopf (Baumeintrag) | notes/NotesSection.tsx:73 | 0 | bedingt | Notiz finden | Nummer + Text | Öffnet die Karte, dreht die Kamera aber nicht hin: Pin kann außerhalb des Bildes liegen | Kamera auf den Pin | |
 | NO-028 | Tooltip Notizzeile | Tooltip | notes/NotesSection.tsx:80 | 0 | bei Hover (nativ `title`) | – | Text + „{Art} · {Körper}“ aus „Ebene“ / “Plane” (`viewer.surface.plane`) / „Kante“ / “Edge” (`viewer.kind.edge`) … | – | – | |
 | NO-029 | Ortsangabe | Text (ARIA) | notes/NotesSection.tsx:85 | 0 | nur Screenreader | – | wie Tooltip | – | – | |

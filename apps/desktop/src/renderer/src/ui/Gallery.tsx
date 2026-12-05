@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconDownload, IconEye, IconPencil, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowBackUp, IconDownload, IconEye, IconPencil, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
   CheckboxButton,
@@ -29,7 +29,8 @@ import { TipContent, tooltipClass } from './Tooltip';
 import { CheckMark, chipToggleClass, choiceInlineClass, choiceRowClass, RadioMark, segmentClass, segmentGroupClass, SelectField, SliderBar, SwitchMark } from './Choice';
 import { Menu, MenuItem, MenuSection, menuPopoverClass } from './Menu';
 import { dialogTitleClass, modalClass } from './Dialog';
-import { badgeClass, Busy, EmptyState, StatusDot, type Tone } from './Feedback';
+import { badgeClass, Busy, EmptyState, ErrorState, Skeleton, StatusDot, type Tone } from './Feedback';
+import { NoticeCard } from './NoticeCard';
 import { listRowClass, tabClass, tabListClass } from './Navigation';
 import { FieldMessage, fieldLabelClass, inputClass, textAreaClass, UnitInput } from './Field';
 
@@ -473,18 +474,38 @@ function DialogsAndFeedback() {
         name="dialog"
         cells={{
           Default: (
-            <div className={`${modalClass('sm')} flex flex-col gap-4 p-5`}>
-              <div className="flex items-start gap-2">
-                <h3 className={`flex-1 ${dialogTitleClass}`}>Projekt in den Papierkorb?</h3>
+            <div className={`${modalClass('sm')} flex flex-col`}>
+              <div className="flex items-center gap-2 border-b border-border py-2 pr-2 pl-5">
+                <h3 className={`mr-auto py-1 ${dialogTitleClass}`}>Version speichern</h3>
                 <IconButton command="app.closeOverlay" label="Schließen" onPress={noop}>
                   <IconX className="size-icon-sm" aria-hidden />
                 </IconButton>
               </div>
-              <p className="text-sm text-text-muted">Der Projektordner kommt in den Papierkorb und lässt sich 30 Tage lang wiederherstellen.</p>
-              <div className="flex justify-end gap-2">
+              <p className="px-5 py-4 text-sm text-text-muted">Speichert den Stand des Teils mit diesem Namen.</p>
+              <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
                 <Button onPress={noop}>Abbrechen</Button>
                 <Button variant="primary" onPress={noop}>
-                  In den Papierkorb
+                  Speichern
+                </Button>
+              </div>
+            </div>
+          ),
+        }}
+      />
+      <Row
+        name="alert dialog"
+        cells={{
+          Default: (
+            <div className={`${modalClass('sm')} flex flex-col`}>
+              <div className="flex items-center gap-2 border-b border-border py-2 pr-2 pl-5">
+                <IconAlertTriangle className="size-icon shrink-0 text-danger" aria-hidden />
+                <h3 className={`mr-auto py-1 ${dialogTitleClass}`}>Notiz löschen?</h3>
+              </div>
+              <p className="px-5 py-4 text-sm text-text">Gelöschte Notizen lassen sich nicht wiederherstellen.</p>
+              <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+                <Button onPress={noop}>Abbrechen</Button>
+                <Button variant="danger" onPress={noop}>
+                  Löschen
                 </Button>
               </div>
             </div>
@@ -520,6 +541,26 @@ function DialogsAndFeedback() {
         }}
       />
       <Row name="empty" cells={{ Default: <div className="w-dialog-sm"><EmptyState title="Noch keine Notizen" body="Wähle eine Fläche und hefte eine Notiz daran." /></div> }} />
+      <Row
+        name="states"
+        cells={{
+          Busy: <div className="w-dialog-sm"><Skeleton label="Lädt" rows={3} /></div>,
+          Invalid: <div className="w-dialog-sm"><ErrorState text="Die Versionen ließen sich nicht lesen." detail="EBUSY: resource busy or locked" onRetry={noop} /></div>,
+        }}
+      />
+      <Row
+        name="toast"
+        cells={{
+          Default: (
+            <div className="flex w-toast flex-col gap-2">
+              <NoticeCard notice={{ tone: 'success', text: '„Halter“ liegt im Papierkorb.', action: { label: 'Rückgängig', run: noop } }} onClose={noop} />
+              <NoticeCard notice={{ tone: 'progress', text: 'Exportiert halter.3mf …' }} onClose={noop} />
+              <NoticeCard notice={{ tone: 'warning', text: 'Halter ist nicht geschlossen.', action: { label: 'Reparieren', run: noop } }} onClose={noop} />
+              <NoticeCard notice={{ tone: 'danger', text: 'Das hat nicht geklappt. Die Datei ist gesperrt.', detail: 'EBUSY: resource busy or locked' }} onClose={noop} />
+            </div>
+          ),
+        }}
+      />
     </Section>
   );
 }

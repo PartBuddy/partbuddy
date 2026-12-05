@@ -16,6 +16,7 @@ import { useStudio, type ExportTarget } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
 import { VersionsDialog } from './VersionsDialog';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
+import { failureNotice } from '../ui/failure';
 
 const FORMATS: ExportFormat[] = ['3mf', 'stl', 'step'];
 /** One symbol per format, so 3MF and STL tell apart at a glance. */
@@ -64,8 +65,10 @@ export function DesignActions() {
         if (typeof done === 'object' && done !== null)
           setNotice({ tone: 'success', text: done.text, action: { label: t('actions.showInFolder'), testId: 'notice-reveal', run: () => void platform().design.revealExport() } });
         else if (done) setNotice({ tone: 'success', text: done });
+        // A cancelled save dialog leaves no "Exporting …" behind.
+        else if (useStudio.getState().notice?.tone === 'progress') setNotice(null);
       } catch (error) {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       } finally {
         working.current = false;
       }
@@ -125,6 +128,8 @@ export function DesignActions() {
 
   // A red ready-to-print check, or one still measuring or not fully measured, asks once before the export (M7, X-1); it does not stop it.
   const exportNow = (target: ExportTarget) => {
+    // Writing and checking take seconds on a large part: the notice says it runs until the result replaces it.
+    setNotice({ tone: 'progress', text: t('actions.exporting') });
     void run(async () => {
       if (target.startsWith('slicer:')) {
         // To the slicer (B8): SolidCraft starts it with the printable bodies on their print faces.

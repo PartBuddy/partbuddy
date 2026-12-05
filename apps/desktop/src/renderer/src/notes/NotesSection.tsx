@@ -1,9 +1,10 @@
 import { IconArrowBackUp, IconNote, IconPin } from '@tabler/icons-react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 
 import { Button, buttonClass } from '../ui/Button';
+import { AlertDialog } from '../ui/Dialog';
 
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { platform } from '../platform';
@@ -31,6 +32,8 @@ export function NotesSection() {
   const busy = selectedStatus(useAssistant((s) => s.state)).state === 'busy';
   const run = useNoteCommand();
   const target = selections.length === 1 ? selectionOf(model, selection) : null;
+  // Dismissing takes a removed note out of the restore list for good: ask first (UI 2027 A5).
+  const [dismissing, setDismissing] = useState<{ id: string; text: string } | null>(null);
   // Where a note sits, readable like the status bar ("Ebene · Gehäuse"); SolidCraft's name on hover.
   const where = (note: (typeof state.notes)[number]): string => {
     const face = model.status === 'ready' ? model.bodies.find((body) => body.name === note.body)?.model.table.faces.find((entry) => entry.name === note.target) : undefined;
@@ -39,6 +42,7 @@ export function NotesSection() {
   };
 
   return (
+    <>
     <TreeSection id="section:notes" icon={<IconNote className="size-icon-sm" aria-hidden />} title={t('notes.titleShort')} label={t('notes.title', { count: state.notes.length })} count={state.notes.length} empty={state.notes.length === 0 && state.restorable.length === 0} testId="notes">
       {state.restorable.length > 0 ? (
         <TreeExtra className="mr-2 mb-2 ml-5 flex flex-col gap-1 rounded-md bg-info-subtle p-2" testId="notes-restorable">
@@ -53,7 +57,7 @@ export function NotesSection() {
                   <IconArrowBackUp className="size-icon-sm" aria-hidden />
                   {t('notes.restore')}
                 </AriaButton>
-                <AriaButton className={small} onPress={() => void run(() => platform().notes.dismiss(entry.id))} aria-label={t('notes.dismiss', { text: entry.text.slice(0, 60) })}>
+                <AriaButton className={small} onPress={() => setDismissing(entry)} aria-label={t('notes.dismiss', { text: entry.text.slice(0, 60) })} data-testid="note-dismiss">
                   {t('notes.dismissShort')}
                 </AriaButton>
               </li>
@@ -119,5 +123,18 @@ export function NotesSection() {
         </TreeExtra>
       ) : null}
     </TreeSection>
+    <AlertDialog
+      isOpen={dismissing !== null}
+      onClose={() => setDismissing(null)}
+      title={t('notes.dismissTitle')}
+      body={<p>{t('notes.dismissBody', { text: dismissing?.text.slice(0, 80) ?? '' })}</p>}
+      confirmLabel={t('notes.dismissShort')}
+      onConfirm={() => {
+        if (dismissing) void run(() => platform().notes.dismiss(dismissing.id));
+      }}
+      testId="note-dismiss-dialog"
+      confirmTestId="note-dismiss-confirm"
+    />
+    </>
   );
 }
