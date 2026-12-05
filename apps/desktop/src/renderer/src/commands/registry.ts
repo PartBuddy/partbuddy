@@ -138,6 +138,8 @@ export const COMMANDS = [
   command('sketch.editValue', 'sketch', 'sketch', [['doubleClick']], mouse),
   // Start page
   command('home.close', 'home', 'home', [['esc']], { fields: 'always', ...closes }),
+  command('home.rename', 'home', 'home', [['f2']], local),
+  command('home.menu', 'home', 'home', [['menu'], ['shift', 'f10']], local),
   // Settings
   command('settings.searchResults', 'settings', 'search', [['down']], local),
   command('settings.searchOpen', 'settings', 'search', [['enter']], local),

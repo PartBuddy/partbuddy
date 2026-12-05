@@ -626,15 +626,18 @@
     "format": {
       "3mf": {
         "name": "3MF",
-        "hint": "Für Bambu Studio, PrusaSlicer und Orca – empfohlen. Jedes Teil liegt richtig auf dem Druckbett."
+        "hint": "Für Bambu Studio, PrusaSlicer und Orca – empfohlen. Jedes Teil liegt richtig auf dem Druckbett.",
+        "short": "Für Bambu, Prusa und Orca – empfohlen"
       },
       "stl": {
         "name": "STL",
-        "hint": "Für jeden Slicer. Mehrere Teile kommen so heraus, wie sie konstruiert sind."
+        "hint": "Für jeden Slicer. Mehrere Teile kommen so heraus, wie sie konstruiert sind.",
+        "short": "Für jeden Slicer"
       },
       "step": {
         "name": "STEP",
-        "hint": "Zum Weiterbearbeiten in einem anderen CAD-Programm."
+        "hint": "Zum Weiterbearbeiten in einem anderen CAD-Programm.",
+        "short": "Für andere CAD-Programme"
       }
     },
     "exported": "Gespeichert als {file}",
@@ -647,12 +650,14 @@
     "slicer": {
       "title": "Im Slicer öffnen",
       "open": "In {name} öffnen",
-      "hint": "Druckbare Körper auf ihrer Druckfläche; Normteile bleiben draußen"
+      "hint": "Druckbare Körper auf ihrer Druckfläche; Normteile bleiben draußen",
+      "short": "Druckbare Körper, ohne Normteile"
     },
     "share": {
       "name": "Teilen-Paket …",
       "hint": "3MF (jedes Teil auf seiner Druckfläche, wo eine gesetzt ist), STEP, vier Bilder und eine Beschreibung für Printables oder MakerWorld; ausgeblendete Körper bleiben draußen",
-      "done": "Teilen-Paket gespeichert in exports\\{folder}"
+      "done": "Teilen-Paket gespeichert in exports\\{folder}",
+      "short": "Für Printables und MakerWorld"
     },
     "showInFolder": "Im Ordner zeigen"
   },
@@ -838,7 +843,7 @@
     "standardPart": "Normteil",
     "bodiesTitle": "Körper",
     "sketchesTitle": "Skizzen",
-    "insertFile": "Datei einfügen",
+    "insertFile": "Datei einfügen …",
     "drawSketch": "Skizze zeichnen",
     "rename": "Umbenennen",
     "renameLabel": "Neuer Name für {name}",
@@ -847,7 +852,17 @@
     "focus": "Heranzoomen",
     "isolate": "Isolieren",
     "showAll": "Alle Körper zeigen",
-    "resize": "Breite der Struktur"
+    "resize": "Breite der Struktur",
+    "convertShort": "In Flächen umwandeln",
+    "repairShort": "Reparieren",
+    "markPrinted": "Als gedruckt markieren",
+    "markOpen": "Als offen markieren",
+    "reason": {
+      "meshOnly": "Nur bei Netzkörpern",
+      "notOpen": "Nur bei offenen importierten Teilen",
+      "allShown": "Alle Körper sind sichtbar",
+      "standardPart": "Nicht bei Normteilen"
+    }
   },
   "parameters": {
     "changeIn": "{name} in {unit} ändern",
@@ -873,7 +888,7 @@
     "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers"
   },
   "timeline": {
-    "values": "Werte ändern",
+    "values": "Werte ändern …",
     "valuesOf": "Werte von {name}",
     "noValues": "Dieser Schritt hat keine Werte, die sich hier ändern lassen.",
     "handle": "Rückroll-Balken",
@@ -909,7 +924,8 @@
       "Combine": "Kombinieren",
       "Plane": "Ebene",
       "PressPull": "Drücken/Ziehen"
-    }
+    },
+    "atEnd": "Steht schon am Ende"
   },
   "notes": {
     "title": "Notizen ({count})",
@@ -1468,7 +1484,7 @@
     "title": "Projekt",
     "menu": "Projekt {name}",
     "new": "Neues Projekt",
-    "open": "Öffnen …",
+    "open": "Projekt öffnen …",
     "rename": "Umbenennen …",
     "duplicate": "Duplizieren",
     "reveal": "Im Explorer zeigen",
@@ -1574,7 +1590,7 @@
       "placeholder": "Zum Beispiel: Garage, Drucker",
       "hint": "Mehrere Tags mit Komma trennen. Die Startseite filtert danach.",
       "save": "Speichern",
-      "edit": "Tags …",
+      "edit": "Schlagwörter …",
       "filter": "Nach Tag filtern"
     },
     "mine": "Meine Projekte",
@@ -1590,7 +1606,9 @@
     "loadFailedTitle": "Projekte konnten nicht geladen werden",
     "loadFailedBody": "Der Projektordner ist gerade nicht lesbar. Prüf, ob das Laufwerk erreichbar ist, und versuch es noch einmal.",
     "loadFailedRetry": "Erneut versuchen",
-    "loadFailedFolder": "Projektordner ändern …"
+    "loadFailedFolder": "Projektordner ändern …",
+    "duplicated": "Kopie von „{name}“ angelegt",
+    "tileMenu": "Kontextmenü von {name}"
   },
   "versions": {
     "title": "Versionen",
@@ -1899,6 +1917,14 @@
       "close": {
         "label": "Startseite schließen",
         "keywords": "zurück zum Projekt, Start, home, back"
+      },
+      "rename": {
+        "label": "Projekt umbenennen",
+        "keywords": "Kachel, Name, Startseite, rename, tile"
+      },
+      "menu": {
+        "label": "Kontextmenü der Kachel",
+        "keywords": "Kachel, Menü, Rechtsklick, Startseite, context menu, tile"
       }
     },
     "settings": {
@@ -2228,6 +2254,18 @@
     "selectFirst": "Erst eine Fläche wählen",
     "sketchEmpty": "Noch nichts gezeichnet",
     "waitForAction": "Läuft gerade …",
-    "writeFirst": "Erst etwas schreiben"
+    "writeFirst": "Erst etwas schreiben",
+    "noProject": "Kein Projekt offen"
+  },
+  "menu": {
+    "group": {
+      "edit": "Bearbeiten",
+      "view": "Ansicht",
+      "structure": "Struktur",
+      "danger": "Gefährlich"
+    },
+    "tool": {
+      "trash": "Papierkorb"
+    }
   }
 }

@@ -264,6 +264,18 @@ for (const run of RUNS) {
         await home.getByTestId('home-tile-menu').first().click();
         await expect(page.getByRole('menu')).toBeVisible();
       });
+      // The tile's context menu (A4): at the pointer after a right click, at the tile after Shift+F10.
+      await step('home-tile-context', async () => {
+        const box = await home.getByTestId('home-tile').first().boundingBox();
+        if (!box) throw new Error('tile not visible');
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3, { button: 'right' });
+        await expect(page.getByTestId('home-tile-context')).toBeVisible();
+      });
+      await step('home-tile-context-keys', async () => {
+        await home.getByTestId('home-tile').first().focus();
+        await page.keyboard.press('Shift+F10');
+        await expect(page.getByTestId('home-tile-context')).toBeVisible();
+      });
       await step('home-tags-dialog', async () => {
         await home.getByTestId('home-tile-menu').first().click();
         await page.getByTestId('home-tile-tags').first().click({ timeout: 3000 }).catch(async () => {
@@ -339,6 +351,8 @@ for (const run of RUNS) {
       await step('export-menu', async () => {
         await page.getByTestId('export').click();
         await expect(page.getByTestId('export-share')).toBeVisible();
+        // The slicers are read when the menu opens: both pictures show them once they are there.
+        await page.getByTestId('export-slicer').first().waitFor({ timeout: 5000 }).catch(() => undefined);
       });
       await step('save-state', () => hover(page.getByTestId('save-state')));
       await step('connection-tooltip', () => hover(page.getByTestId('connection-status')));
@@ -701,6 +715,11 @@ for (const run of RUNS) {
         await page.getByTestId('structure-body').first().click({ button: 'right' });
         await expect(page.getByTestId('tree-menu')).toBeVisible();
       });
+      await step('tree-context-keys', async () => {
+        await page.getByTestId('structure-body').first().focus();
+        await page.keyboard.press('Shift+F10');
+        await expect(page.getByTestId('tree-menu')).toBeVisible();
+      });
       await step('tree-rename', async () => {
         await page.getByTestId('structure-body').first().click();
         await page.keyboard.press('F2');
@@ -751,6 +770,12 @@ for (const run of RUNS) {
       await step('timeline-menu', async () => {
         await page.getByTestId('timeline-feature').nth(1).click();
         await expect(page.getByRole('menu')).toBeVisible();
+      });
+      // A locked row says why (A4): "To the end" while nothing is rolled back.
+      await step('timeline-menu-locked', async () => {
+        await page.getByTestId('timeline-feature').nth(1).click();
+        await page.getByRole('menuitem', { name: /Ans Ende|To the end/ }).hover();
+        await expect(page.getByTestId('menu-reason')).toBeVisible();
       });
       await step('timeline-rolled-back', async () => {
         await page.getByTestId('timeline-feature').nth(1).click();

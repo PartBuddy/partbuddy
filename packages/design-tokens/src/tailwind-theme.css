@@ -84,6 +84,8 @@
   --spacing-field-value: var(--cs-size-field-value);
   --spacing-index-column: var(--cs-size-index-column);
   --spacing-menu: var(--cs-size-menu);
+  --spacing-menu-min: var(--cs-size-menu-min);
+  --spacing-menu-wide: var(--cs-size-menu-wide);
   --spacing-menu-max: var(--cs-size-menu-max-height);
   --spacing-text-max: var(--cs-size-text-max);
   --spacing-chat-max: var(--cs-size-chat-max);
@@ -125,6 +127,8 @@
   --font-weight-normal: var(--cs-weight-regular);
   --font-weight-medium: var(--cs-weight-medium);
   --font-weight-semibold: var(--cs-weight-semibold);
+  --font-weight-menu: var(--cs-weight-menu);
+  --font-weight-menu-heading: var(--cs-weight-menu-heading);
   --tracking-wide: var(--cs-tracking-label);
   --ease-standard: var(--cs-easing-standard);
   --ease-enter: var(--cs-easing-enter);

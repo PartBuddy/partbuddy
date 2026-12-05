@@ -1,4 +1,4 @@
-import { IconBox, IconEye, IconEyeOff, IconFileImport, IconFocusCentered, IconLayersSubtract, IconPencil, IconPencilPlus, IconNut, IconTransform, IconTool } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconFocusCentered, IconPencil, IconPencilPlus, IconNut, IconTransform, IconTool } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
@@ -103,6 +103,8 @@ function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kind: 'ske
  */
 export function StructurePanel() {
   const { t } = useTranslation();
+  const convertMesh = useConvertMesh();
+  const repairBody = useRepairBody();
   const model = useStudio((s) => s.model);
   const setNotice = useStudio((s) => s.setNotice);
   const treeSelection = useStudio((s) => s.treeSelection);
@@ -191,36 +193,65 @@ export function StructurePanel() {
           };
           const open = expanded === body.name;
           const item = { kind: 'body', name: body.name } as const;
+          const done = note.printed >= note.quantity;
+          const hidden = bodies.filter((other) => !other.visible).map((other) => other.name);
+          // UI 2027 concept, section 7: symbol row, then edit, view, structure; a row that does not fit says why.
           const actions: TreeAction[] = [
-            { id: 'rename', label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, shortcut: 'F2', onAction: () => setRenaming(body.name) },
+            { id: 'rename', group: 'edit', tool: true, label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'tree.rename', onAction: () => setRenaming(body.name) },
+            {
+              id: 'printed',
+              group: 'edit',
+              label: t(done ? 'structure.markOpen' : 'structure.markPrinted'),
+              icon: done ? <IconCircleDashed className="size-icon-sm" aria-hidden /> : <IconCircleCheck className="size-icon-sm" aria-hidden />,
+              reason: standard ? t('structure.reason.standardPart') : undefined,
+              onAction: () => keep({ ...note, printed: done ? 0 : note.quantity }),
+            },
             {
               id: 'visibility',
+              group: 'view',
+              tool: true,
               label: t(body.visible ? 'structure.hideShort' : 'structure.showShort'),
               icon: body.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
-              shortcut: 'Space',
+              command: 'tree.toggle',
               onAction: () => toggle({ bodies: [body.name], sketches: [], visible: !body.visible }),
             },
             {
               id: 'isolate',
+              group: 'view',
+              tool: true,
               label: t('structure.isolate'),
-              icon: <IconLayersSubtract className="size-icon-sm" aria-hidden />,
+              icon: <IconFocus2 className="size-icon-sm" aria-hidden />,
               onAction: () => {
                 const others = bodies.filter((other) => other.name !== body.name && other.visible).map((other) => other.name);
                 if (others.length > 0) toggle({ bodies: others, sketches: [], visible: false });
                 if (!body.visible) toggle({ bodies: [body.name], sketches: [], visible: true });
               },
             },
-            ...(bodies.some((other) => !other.visible)
-              ? [
-                  {
-                    id: 'showAll',
-                    label: t('structure.showAll'),
-                    icon: <IconEye className="size-icon-sm" aria-hidden />,
-                    onAction: () => toggle({ bodies: bodies.filter((other) => !other.visible).map((other) => other.name), sketches: [], visible: true }),
-                  },
-                ]
-              : []),
-            { id: 'focus', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+            {
+              id: 'showAll',
+              group: 'view',
+              label: t('structure.showAll'),
+              icon: <IconEyeCheck className="size-icon-sm" aria-hidden />,
+              reason: hidden.length === 0 ? t('structure.reason.allShown') : undefined,
+              onAction: () => toggle({ bodies: hidden, sketches: [], visible: true }),
+            },
+            { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+            {
+              id: 'convert',
+              group: 'structure',
+              label: t('structure.convertShort'),
+              icon: <IconTransform className="size-icon-sm" aria-hidden />,
+              reason: kind !== 'mesh' ? t('structure.reason.meshOnly') : standard ? t('structure.reason.standardPart') : undefined,
+              onAction: () => void convertMesh(body.name),
+            },
+            {
+              id: 'repair',
+              group: 'structure',
+              label: t('structure.repairShort'),
+              icon: <IconTool className="size-icon-sm" aria-hidden />,
+              reason: kind === 'imported' && !standard && openBodies.has(body.name) ? undefined : t('structure.reason.notOpen'),
+              onAction: () => void repairBody(body.name),
+            },
           ];
           return (
             <Fragment key={body.name}>
@@ -298,11 +329,13 @@ export function StructurePanel() {
               actions={[
                 {
                   id: 'visibility',
+                  group: 'view',
                   label: t(sketch.visible ? 'structure.hideShort' : 'structure.showShort'),
                   icon: sketch.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
+                  command: 'tree.toggle',
                   onAction: () => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible }),
                 },
-                { id: 'focus', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+                { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
               ]}
               testId="structure-sketch"
               data={{ visible: sketch.visible }}

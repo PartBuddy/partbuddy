@@ -481,7 +481,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 
 ### Overlay (`ui/Overlay.tsx`)
 - Zweck: Popover-, Menü- und Panel-Flächen.
-- Varianten: `popoverClass`, `popoverPanelClass`, `POPOVER_OFFSET` (4), `menuClass`, `menuItemClass`, `menuItemTwoLineClass`, `menuHeaderClass`, `menuSeparatorClass`.
+- Varianten: `popoverClass`, `popoverPanelClass`, `POPOVER_OFFSET` (4), Menüs seit A4 in `ui/Menu.tsx` (`Menu`, `MenuItem`, `MenuSection`, `ContextMenu`).
 - Zustände: entering, focus (Eintrag), pressed, disabled.
 - Umgangen: Sortier-Popover und `SelectField` mit `offset={4}` als Zahl statt `POPOVER_OFFSET` (`home/HomePage.tsx:204`, `ui/Choice.tsx:137`); Chip-Menü mit `offset={6}` (`AgentChip.tsx:391`).
 - Foto: [hell](fotos/vorher/export-menu-light.webp) · [dunkel](fotos/vorher/export-menu-dark.webp)

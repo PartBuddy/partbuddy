@@ -1,7 +1,7 @@
-import { IconAlertCircle, IconAlertTriangle, IconBox, IconCylinder, IconPlayerTrackNext, IconPoint } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconBan, IconBox, IconCylinder, IconPlayerTrackNext, IconPlayerTrackPrev, IconPoint, IconRestore, IconVariable } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Dialog, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, Dialog, Header, MenuSection as AriaMenuSection, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
 
 import type { DimensionMark, TimelineCommand, TimelineFeature } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -10,7 +10,8 @@ import { useStudio } from '../state/store';
 import { CadIcon, type CadIconName } from '../ui/CadIcon';
 import { buttonClass, pressable } from '../ui/Button';
 import { TextTip, tooltipClass } from '../ui/Tooltip';
-import { POPOVER_OFFSET, menuClass, menuHeaderClass, menuItemClass, popoverClass } from '../ui/Overlay';
+import { POPOVER_OFFSET, popoverClass } from '../ui/Overlay';
+import { Menu, MenuItem, MenuPopover, MenuSection, menuHeadingClass } from '../ui/Menu';
 import { MarkList } from '../viewer/Dimensions';
 
 /** "ExtrudeFeature" → "Extrude": the kind of step, as the timeline names it. */
@@ -276,21 +277,10 @@ export function Timeline() {
                   <span className="text-text-subtle"> · {t(`timeline.kind.${kind}`, { defaultValue: kind })}</span>
                 </Tooltip>
                 </TooltipTrigger>
-                <Popover placement="top start" offset={POPOVER_OFFSET} className={`${popoverClass} max-w-text-max`}>
-                  <Menu
-                    aria-label={feature.name}
-                    className={menuClass}
-                    onAction={(key) => {
-                      const anchor = anchors.current.get(feature.id);
-                      if (key === 'values' && anchor) setValues({ id: feature.id, name: feature.name, anchor });
-                      if (key === 'roll') run({ action: 'rollTo', position: index + 1 });
-                      if (key === 'end') run({ action: 'rollTo', position: 'end' });
-                      if (key === 'suppress') run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed });
-                    }}
-                    disabledKeys={busy ? ['values', 'roll', 'end', 'suppress'] : marker === null ? ['end'] : []}
-                  >
-                    <MenuSection>
-                      <Header className={menuHeaderClass} title={t('timeline.rebuild', { ms: Math.round(feature.ms) })}>
+                <MenuPopover placement="top start">
+                  <Menu aria-label={feature.name}>
+                    <AriaMenuSection>
+                      <Header className={`${menuHeadingClass} truncate`} title={t('timeline.rebuild', { ms: Math.round(feature.ms) })}>
                         {feature.name} · {t(`timeline.kind.${kind}`, { defaultValue: kind })}
                       </Header>
                       {feature.error || feature.warning ? (
@@ -298,23 +288,44 @@ export function Timeline() {
                           {feature.error ?? feature.warning}
                         </Header>
                       ) : null}
+                    </AriaMenuSection>
+                    <MenuSection>
+                      <MenuItem
+                        id="values"
+                        icon={<IconVariable className="size-icon-sm" aria-hidden />}
+                        label={t('timeline.values')}
+                        reason={busy ? t('reasons.waitForAction') : undefined}
+                        onAction={() => {
+                          const anchor = anchors.current.get(feature.id);
+                          if (anchor) setValues({ id: feature.id, name: feature.name, anchor });
+                        }}
+                      />
+                      <MenuItem
+                        id="suppress"
+                        icon={feature.suppressed ? <IconRestore className="size-icon-sm" aria-hidden /> : <IconBan className="size-icon-sm" aria-hidden />}
+                        label={feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
+                        reason={busy ? t('reasons.waitForAction') : undefined}
+                        onAction={() => run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed })}
+                      />
                     </MenuSection>
                     <MenuSection>
-                      <MenuItem id="values" className={menuItemClass}>
-                        {t('timeline.values')}
-                      </MenuItem>
-                      <MenuItem id="roll" className={menuItemClass}>
-                        {t('timeline.rollTo')}
-                      </MenuItem>
-                      <MenuItem id="end" className={menuItemClass}>
-                        {t('timeline.toEnd')}
-                      </MenuItem>
-                      <MenuItem id="suppress" className={menuItemClass}>
-                        {feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
-                      </MenuItem>
+                      <MenuItem
+                        id="roll"
+                        icon={<IconPlayerTrackPrev className="size-icon-sm" aria-hidden />}
+                        label={t('timeline.rollTo')}
+                        reason={busy ? t('reasons.waitForAction') : undefined}
+                        onAction={() => run({ action: 'rollTo', position: index + 1 })}
+                      />
+                      <MenuItem
+                        id="end"
+                        icon={<IconPlayerTrackNext className="size-icon-sm" aria-hidden />}
+                        label={t('timeline.toEnd')}
+                        reason={busy ? t('reasons.waitForAction') : marker === null ? t('timeline.atEnd') : undefined}
+                        onAction={() => run({ action: 'rollTo', position: 'end' })}
+                      />
                     </MenuSection>
                   </Menu>
-                </Popover>
+                </MenuPopover>
               </MenuTrigger>
             </li>
           );

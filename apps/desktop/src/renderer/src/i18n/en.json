@@ -626,15 +626,18 @@
     "format": {
       "3mf": {
         "name": "3MF",
-        "hint": "For Bambu Studio, PrusaSlicer and Orca – recommended. Every part lies the right way on the bed."
+        "hint": "For Bambu Studio, PrusaSlicer and Orca – recommended. Every part lies the right way on the bed.",
+        "short": "For Bambu, Prusa and Orca – recommended"
       },
       "stl": {
         "name": "STL",
-        "hint": "For any slicer. Several parts come out as designed."
+        "hint": "For any slicer. Several parts come out as designed.",
+        "short": "For any slicer"
       },
       "step": {
         "name": "STEP",
-        "hint": "To keep working in another CAD program."
+        "hint": "To keep working in another CAD program.",
+        "short": "For other CAD programs"
       }
     },
     "exported": "Saved as {file}",
@@ -647,12 +650,14 @@
     "slicer": {
       "title": "Open in the slicer",
       "open": "Open in {name}",
-      "hint": "Printable bodies on their print face; standard parts stay out"
+      "hint": "Printable bodies on their print face; standard parts stay out",
+      "short": "Printable bodies, no standard parts"
     },
     "share": {
       "name": "Sharing package …",
       "hint": "3MF (each part on its print face where one is set), STEP, four pictures and a description for Printables or MakerWorld; hidden bodies stay out",
-      "done": "Sharing package saved in exports\\{folder}"
+      "done": "Sharing package saved in exports\\{folder}",
+      "short": "For Printables and MakerWorld"
     },
     "showInFolder": "Show in folder"
   },
@@ -838,7 +843,7 @@
     "standardPart": "standard part",
     "bodiesTitle": "Bodies",
     "sketchesTitle": "Sketches",
-    "insertFile": "Insert file",
+    "insertFile": "Insert file …",
     "drawSketch": "Draw a sketch",
     "rename": "Rename",
     "renameLabel": "New name for {name}",
@@ -847,7 +852,17 @@
     "focus": "Zoom to",
     "isolate": "Isolate",
     "showAll": "Show all bodies",
-    "resize": "Width of the structure"
+    "resize": "Width of the structure",
+    "convertShort": "Convert to faces",
+    "repairShort": "Repair",
+    "markPrinted": "Mark as printed",
+    "markOpen": "Mark as open",
+    "reason": {
+      "meshOnly": "Only for mesh bodies",
+      "notOpen": "Only for open imported parts",
+      "allShown": "All bodies are shown",
+      "standardPart": "Not for standard parts"
+    }
   },
   "parameters": {
     "changeIn": "Change {name} in {unit}",
@@ -873,7 +888,7 @@
     "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height"
   },
   "timeline": {
-    "values": "Change values",
+    "values": "Change values …",
     "valuesOf": "Values of {name}",
     "noValues": "This step has no values to change here.",
     "handle": "Rollback bar",
@@ -909,7 +924,8 @@
       "Combine": "Combine",
       "Plane": "Plane",
       "PressPull": "Press/pull"
-    }
+    },
+    "atEnd": "Already at the end"
   },
   "notes": {
     "title": "Notes ({count})",
@@ -1468,7 +1484,7 @@
     "title": "Project",
     "menu": "Project {name}",
     "new": "New project",
-    "open": "Open …",
+    "open": "Open project …",
     "rename": "Rename …",
     "duplicate": "Duplicate",
     "reveal": "Show in Explorer",
@@ -1590,7 +1606,9 @@
     "loadFailedTitle": "Projects could not be loaded",
     "loadFailedBody": "The projects folder cannot be read right now. Check that the drive is reachable and try again.",
     "loadFailedRetry": "Try again",
-    "loadFailedFolder": "Change folder …"
+    "loadFailedFolder": "Change folder …",
+    "duplicated": "Copy of “{name}” created",
+    "tileMenu": "Context menu of {name}"
   },
   "versions": {
     "title": "Versions",
@@ -1899,6 +1917,14 @@
       "close": {
         "label": "Close the start page",
         "keywords": "back to the project, home, Startseite"
+      },
+      "rename": {
+        "label": "Rename the project",
+        "keywords": "tile, name, start page, umbenennen"
+      },
+      "menu": {
+        "label": "Context menu of the tile",
+        "keywords": "tile, menu, right click, start page, Kontextmenü"
       }
     },
     "settings": {
@@ -2228,6 +2254,18 @@
     "selectFirst": "Select a face first",
     "sketchEmpty": "Nothing drawn yet",
     "waitForAction": "Working …",
-    "writeFirst": "Write something first"
+    "writeFirst": "Write something first",
+    "noProject": "No project is open"
+  },
+  "menu": {
+    "group": {
+      "edit": "Edit",
+      "view": "View",
+      "structure": "Structure",
+      "danger": "Danger zone"
+    },
+    "tool": {
+      "trash": "Bin"
+    }
   }
 }

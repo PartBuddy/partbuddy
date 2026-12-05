@@ -949,10 +949,22 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(body).toHaveAttribute('aria-label', 'Clip', { timeout: 15_000 });
   expect(solidcraft.bodies).toEqual(['Clip']);
 
-  // The context menu hides it.
+  // The context menu hides it; Shift+F10 opens it from the keyboard, grouped (A4), with the keys of the register.
   await body.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Hide' }).click();
   await expect(body).toHaveAttribute('data-visible', 'false', { timeout: 15_000 });
+  await body.focus();
+  await page.keyboard.press('Shift+F10');
+  const treeMenu = page.getByTestId('tree-menu');
+  await expect(treeMenu).toBeVisible();
+  await expect(treeMenu.getByText('View', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('tree-tool-rename')).toBeVisible();
+  await expect(page.getByTestId('tree-tool-isolate')).toBeVisible();
+  await expect(treeMenu.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute('aria-keyshortcuts', 'F2');
+  await expect(treeMenu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(treeMenu).toHaveCount(0);
+  await expect(body).toBeFocused();
   await expect(page.getByTestId('mesh-summary')).toBeHidden();
 });
 
@@ -2512,6 +2524,55 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await page.getByTestId('home-search').fill('');
 
     expect(await axeAtRest(page, '[data-testid="home-page"]')).toEqual([]);
+
+    // The context menu of a tile (A4): a right click opens it at the pointer, with the symbol row on top.
+      const context = page.getByTestId('home-tile-context');
+    const wall = home.locator('[data-testid="home-tile"][data-name="Wall holder"]');
+    const tileBox = await wall.boundingBox();
+    if (!tileBox) throw new Error('tile not visible');
+    await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
+    await expect(context).toBeVisible();
+    const toolsBox = await page.getByTestId('context-menu-tools').boundingBox();
+    expect(Math.abs((toolsBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
+    expect(Math.abs((toolsBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
+    // The symbol row's commands are not repeated in the list.
+    await expect(page.getByTestId('home-tool-rename')).toBeVisible();
+    await expect(context.getByTestId('home-tile-rename')).toHaveCount(0);
+    // Without SolidCraft, opening is locked: the row stays, says why in its second line, and a press does nothing.
+    const openRow = context.getByTestId('home-tile-open');
+    await expect(openRow).toHaveAttribute('aria-disabled', 'true');
+    await expect(openRow.getByTestId('menu-reason')).toHaveText(/SolidCraft/);
+    await openRow.hover();
+    await openRow.click({ force: true });
+    await expect(context).toBeVisible();
+    // Typing a letter jumps to the row; Escape closes and gives the focus back to the tile.
+    await page.keyboard.press('t');
+    await expect(context.getByTestId('home-tile-tags')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(context).toHaveCount(0);
+    await expect(wall).toBeFocused();
+    // Shift+F10 and the menu key open it at the focused tile, F2 renames.
+    await page.keyboard.press('Shift+F10');
+    await expect(context).toBeVisible();
+    await expect(context.getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(context).toHaveCount(0);
+    await expect(wall).toBeFocused();
+    // Chromium sends a contextmenu event after the key too; the open menu stays at the tile.
+    await page.keyboard.press('ContextMenu');
+    await expect(context).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(wall).toBeFocused();
+    await page.keyboard.press('F2');
+    await expect(page.getByTestId('project-rename-dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('project-rename-dialog')).toHaveCount(0);
+    // The symbol row duplicates, and says so.
+    await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
+    await page.getByTestId('home-tool-duplicate').click();
+    await expect(context).toHaveCount(0);
+    await expect(home.locator('[data-testid="home-tile"][data-name="Wall holder copy"]')).toBeVisible();
+    await expect(page.getByTestId('notice')).toHaveText(/Copy of “Wall holder” created/);
 
     // Escape and the logo both go back to the work area.
     await page.keyboard.press('Escape');

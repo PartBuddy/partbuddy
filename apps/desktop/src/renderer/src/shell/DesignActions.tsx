@@ -1,7 +1,7 @@
-import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconDownload, IconExternalLink, IconFile3d, IconFileExport, IconHistory, IconPrinter, IconShare } from '@tabler/icons-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconDownload, IconExternalLink, IconCube, IconFile3d, IconHistory, IconStack2, IconPrinter, IconShare } from '@tabler/icons-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Separator } from 'react-aria-components';
+import { MenuTrigger } from 'react-aria-components';
 
 import type { ExportFormat, Slicer } from '../../../shared/contract';
 import { FINE_CHORD } from '../../../shared/exportQuality';
@@ -15,11 +15,15 @@ import { platform } from '../platform';
 import { useStudio, type ExportTarget } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
 import { VersionsDialog } from './VersionsDialog';
-import { POPOVER_OFFSET, menuClass, menuHeaderClass, menuItemTwoLineClass, menuSeparatorClass, popoverClass } from '../ui/Overlay';
+import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 
 const FORMATS: ExportFormat[] = ['3mf', 'stl', 'step'];
-const iconItemClass = `${menuItemTwoLineClass} flex-row! gap-2!`;
-const itemIcon = 'mt-hairline size-icon-sm shrink-0 text-text-muted';
+/** One symbol per format, so 3MF and STL tell apart at a glance. */
+const FORMAT_ICONS: Record<ExportFormat, ReactNode> = {
+  '3mf': <IconStack2 className="size-icon-sm" aria-hidden />,
+  stl: <IconFile3d className="size-icon-sm" aria-hidden />,
+  step: <IconCube className="size-icon-sm" aria-hidden />,
+};
 
 type ToolButtonProps = { label: string; command?: CommandId; reason: string | null; onPress: () => void; children: React.ReactNode; testId: string };
 
@@ -187,72 +191,58 @@ export function DesignActions() {
           {t('actions.export')}
           <IconChevronDown className="size-icon-sm text-text-subtle" aria-hidden />
         </Button>
-        <Popover placement="bottom start" offset={POPOVER_OFFSET} className={popoverClass}>
-          <Menu
-            aria-label={t('actions.export')}
-            className={menuClass}
-            onAction={(key) => {
-              exportAs(key as ExportTarget);
-            }}
-          >
+        <MenuPopover placement="bottom start">
+          <Menu aria-label={t('actions.export')}>
             <MenuSection>
               {FORMATS.map((format) => (
                 <MenuItem
                   key={format}
                   id={format}
-                  textValue={t(`actions.format.${format}.name`)}
-                  className={iconItemClass}
-                  data-testid={`export-${format}`}
-                >
-                  {format === 'step' ? <IconFileExport className={itemIcon} aria-hidden /> : <IconFile3d className={itemIcon} aria-hidden />}
-                  <span className="flex flex-col">
-                    <span className="text-sm font-medium text-text">{t(`actions.format.${format}.name`)}</span>
-                    <span className="text-xs text-text-muted">{t(`actions.format.${format}.hint`, { chord: FINE_CHORD * 100 })}</span>
-                  </span>
-                </MenuItem>
+                  icon={FORMAT_ICONS[format]}
+                  label={t(`actions.format.${format}.name`)}
+                  description={t(`actions.format.${format}.short`)}
+                  hint={t(`actions.format.${format}.hint`, { chord: FINE_CHORD * 100 })}
+                  onAction={() => {
+                    exportAs(format);
+                  }}
+                  testId={`export-${format}`}
+                />
               ))}
             </MenuSection>
-            <Separator className={menuSeparatorClass} />
             <MenuSection>
               <MenuItem
                 id="share"
-                textValue={t('actions.share.name')}
-                className={iconItemClass}
-                data-testid="export-share"
-              >
-                <IconShare className={itemIcon} aria-hidden />
-                <span className="flex flex-col">
-                  <span className="text-sm font-medium text-text">{t('actions.share.name')}</span>
-                  <span className="text-xs text-text-muted">{t('actions.share.hint')}</span>
-                </span>
-              </MenuItem>
+                icon={<IconShare className="size-icon-sm" aria-hidden />}
+                label={t('actions.share.name')}
+                description={t('actions.share.short')}
+                hint={t('actions.share.hint')}
+                onAction={() => {
+                  exportAs('share');
+                }}
+                testId="export-share"
+              />
             </MenuSection>
             {slicers.length > 0 ? (
-              <>
-                <Separator className={menuSeparatorClass} />
-                <MenuSection>
-                  <Header className={`${menuHeaderClass} uppercase tracking-wide`}>{t('actions.slicer.title')}</Header>
-                  {slicers.map((slicer) => (
-                    <MenuItem
-                      key={slicer.id}
-                      id={`slicer:${slicer.id}`}
-                      textValue={t('actions.slicer.open', { name: slicer.name })}
-                      className={iconItemClass}
-                      data-testid="export-slicer"
-                      data-slicer={slicer.id}
-                    >
-                      <IconPrinter className={itemIcon} aria-hidden />
-                      <span className="flex flex-col">
-                        <span className="text-sm font-medium text-text">{t('actions.slicer.open', { name: slicer.name })}</span>
-                        <span className="text-xs text-text-muted">{t('actions.slicer.hint')}</span>
-                      </span>
-                    </MenuItem>
-                  ))}
-                </MenuSection>
-              </>
+              <MenuSection aria-label={t('actions.slicer.title')}>
+                {slicers.map((slicer) => (
+                  <MenuItem
+                    key={slicer.id}
+                    id={`slicer:${slicer.id}`}
+                    icon={<IconPrinter className="size-icon-sm" aria-hidden />}
+                    label={t('actions.slicer.open', { name: slicer.name })}
+                    description={t('actions.slicer.short')}
+                    hint={t('actions.slicer.hint')}
+                    onAction={() => {
+                      exportAs(`slicer:${slicer.id}`);
+                    }}
+                    testId="export-slicer"
+                    data={{ slicer: slicer.id }}
+                  />
+                ))}
+              </MenuSection>
             ) : null}
           </Menu>
-        </Popover>
+        </MenuPopover>
       </MenuTrigger>
       {connection.engine === 'headless' ? (
         <ToolButton label={t('actions.openInSolidCraft')} reason={waits} onPress={openInSolidCraft} testId="open-in-solidcraft">

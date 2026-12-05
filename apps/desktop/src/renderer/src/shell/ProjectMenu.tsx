@@ -1,6 +1,6 @@
 import { IconChevronDown, IconCopy, IconFileExport, IconFileImport, IconFilePlus, IconFolderOpen, IconFolderSearch, IconPackageImport, IconPencil, IconTrash } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button as AriaButton,
@@ -8,13 +8,9 @@ import {
   Heading,
   Input,
   Label,
-  Menu,
-  MenuItem,
   MenuTrigger,
   Modal,
   ModalOverlay,
-  Popover,
-  Separator,
   TextField,
 } from 'react-aria-components';
 
@@ -24,24 +20,11 @@ import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
-import { Shortcut } from '../ui/Tooltip';
 import { useFileImport } from './fileImport';
 import { useProjectSwitch } from './projectSwitch';
 import { FieldMessage, fieldLabelClass, inputClass } from '../ui/Field';
-import { POPOVER_OFFSET, menuClass, menuItemClass, menuSeparatorClass, popoverClass } from '../ui/Overlay';
+import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 import { modalClass, overlayClass } from '../ui/Dialog';
-
-const itemClass = menuItemClass;
-
-function Item({ id, icon, label, shortcut, testId, isDisabled }: { id: string; icon: ReactNode; label: string; shortcut?: string; testId: string; isDisabled?: boolean }) {
-  return (
-    <MenuItem id={id} textValue={label} className={itemClass} data-testid={testId} isDisabled={isDisabled ?? false}>
-      {icon}
-      <span className="flex-1">{label}</span>
-      {shortcut ? <Shortcut keys={shortcut} className="text-xs" /> : null}
-    </MenuItem>
-  );
-}
 
 /**
  * The project of the open design in the title bar (B2, decided 2026-11-05): its name, and a menu to
@@ -58,6 +41,10 @@ export function ProjectMenu({ designName }: { designName: string }) {
   const [project, setProject] = useState<ProjectInfo>(null);
   const [dialog, setDialog] = useState<'rename' | 'trash' | null>(null);
   const ready = connection.state === 'connected' && connection.engine === 'headless';
+  // Why a row is locked (UI 2027 concept, principle 3): SolidCraft missing, or running with its window.
+  const notConnected = connection.state === 'connected' ? undefined : t('reasons.notConnected');
+  const notReady = ready ? undefined : (notConnected ?? t('reasons.needsHeadless'));
+  const noProject = project ? undefined : t('reasons.noProject');
   const api = platform().project;
 
   useEffect(() => {
@@ -79,6 +66,9 @@ export function ProjectMenu({ designName }: { designName: string }) {
   const open = () => {
     run(() => api.open());
   };
+  const failed = (error: unknown) => {
+    useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+  };
 
   useCommand('app.newProject', create, { enabled: ready });
   useCommand('app.openProject', open, { enabled: ready });
@@ -96,36 +86,25 @@ export function ProjectMenu({ designName }: { designName: string }) {
           </span>
           <IconChevronDown className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
         </AriaButton>
-        <Popover placement="bottom start" offset={POPOVER_OFFSET} className={popoverClass}>
-          <Menu
-            aria-label={t('project.title')}
-            className={menuClass}
-            disabledKeys={[...(ready ? [] : ['new', 'open', 'import']), ...(connection.state === 'connected' ? [] : ['insert']), ...(ready && project ? [] : ['rename', 'duplicate', 'trash']), ...(project ? [] : ['export'])]}
-            onAction={(key) => {
-              if (key === 'new') create();
-              else if (key === 'open') open();
-              else if (key === 'import') files.asProject();
-              else if (key === 'insert') files.intoDesign();
-              else if (key === 'rename') setDialog('rename');
-              else if (key === 'trash') setDialog('trash');
-              else if (key === 'duplicate') run(() => api.duplicate());
-              else if (key === 'reveal') void api.reveal();
-              else if (key === 'export') exportProject(api.exportPackage(), t);
-            }}
-          >
-            <Item id="new" icon={<IconFilePlus className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.new')} shortcut="Ctrl+N" testId="project-new" />
-            <Item id="open" icon={<IconFolderOpen className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.open')} shortcut="Ctrl+O" testId="project-open" />
-            <Item id="import" icon={<IconFileImport className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.import')} testId="project-import" />
-            <Item id="insert" icon={<IconPackageImport className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.insert')} testId="project-insert" />
-            <Separator className={menuSeparatorClass} />
-            <Item id="rename" icon={<IconPencil className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.rename')} testId="project-rename" />
-            <Item id="duplicate" icon={<IconCopy className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.duplicate')} testId="project-duplicate" />
-            <Item id="reveal" icon={<IconFolderSearch className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.reveal')} testId="project-reveal" />
-            <Item id="export" icon={<IconFileExport className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.exportPackage')} testId="project-export-package" />
-            <Separator className={menuSeparatorClass} />
-            <Item id="trash" icon={<IconTrash className="size-icon-sm text-text-muted" aria-hidden />} label={t('project.trash')} testId="project-trash" />
+        <MenuPopover placement="bottom start">
+          <Menu aria-label={t('project.title')}>
+            <MenuSection>
+              <MenuItem id="new" icon={<IconFilePlus className="size-icon-sm" aria-hidden />} label={t('project.new')} command="app.newProject" reason={notReady} onAction={create} testId="project-new" />
+              <MenuItem id="open" icon={<IconFolderOpen className="size-icon-sm" aria-hidden />} label={t('project.open')} command="app.openProject" reason={notReady} onAction={open} testId="project-open" />
+              <MenuItem id="import" icon={<IconFileImport className="size-icon-sm" aria-hidden />} label={t('project.import')} reason={notReady} onAction={files.asProject} testId="project-import" />
+              <MenuItem id="insert" icon={<IconPackageImport className="size-icon-sm" aria-hidden />} label={t('project.insert')} reason={notConnected} onAction={files.intoDesign} testId="project-insert" />
+            </MenuSection>
+            <MenuSection>
+              <MenuItem id="rename" icon={<IconPencil className="size-icon-sm" aria-hidden />} label={t('project.rename')} reason={noProject ?? notReady} onAction={() => setDialog('rename')} testId="project-rename" />
+              <MenuItem id="duplicate" icon={<IconCopy className="size-icon-sm" aria-hidden />} label={t('project.duplicate')} reason={noProject ?? notReady} onAction={() => run(() => api.duplicate())} testId="project-duplicate" />
+              <MenuItem id="reveal" icon={<IconFolderSearch className="size-icon-sm" aria-hidden />} label={t('project.reveal')} reason={noProject} onAction={() => void api.reveal().catch(failed)} testId="project-reveal" />
+              <MenuItem id="export" icon={<IconFileExport className="size-icon-sm" aria-hidden />} label={t('project.exportPackage')} reason={noProject} onAction={() => exportProject(api.exportPackage(), t)} testId="project-export-package" />
+            </MenuSection>
+            <MenuSection>
+              <MenuItem id="trash" icon={<IconTrash className="size-icon-sm" aria-hidden />} label={t('project.trash')} reason={noProject ?? notReady} danger onAction={() => setDialog('trash')} testId="project-trash" />
+            </MenuSection>
           </Menu>
-        </Popover>
+        </MenuPopover>
       </MenuTrigger>
       {project ? <RenameDialog open={dialog === 'rename'} name={project.name} onClose={() => setDialog(null)} /> : null}
       {project ? (

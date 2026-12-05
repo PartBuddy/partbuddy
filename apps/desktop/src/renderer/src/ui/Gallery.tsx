@@ -2,11 +2,6 @@ import { IconArrowBackUp, IconDownload, IconEye, IconPencil, IconSettings, IconT
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
   CheckboxButton,
-  Header,
-  Menu,
-  MenuItem,
-  MenuSection,
-  Separator,
   CheckboxField,
   Input,
   Label,
@@ -32,7 +27,7 @@ import {
 import { Button, IconButton, IconToggle, ToggleButton, linkClass, type ButtonVariant } from './Button';
 import { TipContent, tooltipClass } from './Tooltip';
 import { CheckMark, chipToggleClass, choiceInlineClass, choiceRowClass, RadioMark, segmentClass, segmentGroupClass, SelectField, SliderBar, SwitchMark } from './Choice';
-import { menuClass, menuHeaderClass, menuItemClass, menuItemTwoLineClass, menuSeparatorClass, popoverClass } from './Overlay';
+import { Menu, MenuItem, MenuSection, menuPopoverClass } from './Menu';
 import { dialogTitleClass, modalClass } from './Dialog';
 import { badgeClass, Busy, EmptyState, StatusDot, type Tone } from './Feedback';
 import { listRowClass, tabClass, tabListClass } from './Navigation';
@@ -449,25 +444,16 @@ function Selection() {
 function Menus() {
   const menu = (focused?: string) => (
     <Force state="focused" target={focused === 'rename' ? '[role=menuitem]' : focused ? '[role=menuitem] ~ [role=menuitem]' : 'none'}>
-      <div className={`${popoverClass} w-menu`}>
-        <Menu aria-label="Projekt" className={menuClass} disabledKeys={['delete']} onAction={noop}>
-          <MenuSection>
-            <Header className={menuHeaderClass}>Projekt</Header>
-            <MenuItem id="rename" className={menuItemClass}>
-              <IconPencil className="size-icon-sm text-text-muted" aria-hidden />
-              <span className="flex-1">Umbenennen …</span>
-              <kbd className="font-sans text-xs text-text-subtle tabular-nums">F2</kbd>
-            </MenuItem>
-            <MenuItem id="export" className={menuItemTwoLineClass}>
-              <span className="text-sm font-medium text-text">3MF für den Slicer</span>
-              <span className="text-xs text-text-muted">Mit Farben, Material und Platte</span>
-            </MenuItem>
+      <div className={menuPopoverClass}>
+        <Menu aria-label="Projekt">
+          <MenuSection heading="Bearbeiten">
+            <MenuItem id="rename" icon={<IconPencil className="size-icon-sm" aria-hidden />} label="Umbenennen …" command="tree.rename" onAction={noop} />
+            <MenuItem id="export" icon={<IconDownload className="size-icon-sm" aria-hidden />} label="3MF für den Slicer" description="Mit Farben, Material und Platte" onAction={noop} />
+            <MenuItem id="locked" icon={<IconEye className="size-icon-sm" aria-hidden />} label="Mit Nachbar verbinden" reason="Erst zwei Körper wählen" />
           </MenuSection>
-          <Separator className={menuSeparatorClass} />
-          <MenuItem id="delete" className={menuItemClass}>
-            <IconTrash className="size-icon-sm text-text-muted" aria-hidden />
-            In den Papierkorb
-          </MenuItem>
+          <MenuSection>
+            <MenuItem id="delete" icon={<IconTrash className="size-icon-sm" aria-hidden />} label="In den Papierkorb …" danger onAction={noop} />
+          </MenuSection>
         </Menu>
       </div>
     </Force>
