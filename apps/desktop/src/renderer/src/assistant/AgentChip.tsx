@@ -202,7 +202,7 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
         listClassName="-mx-2 flex max-h-menu-max flex-col gap-hairline overflow-auto"
       >
         {models.map((model) => (
-          <Radio key={model.id} value={model.id} neutral testId="model-option">
+          <Radio key={model.id} value={model.id} testId="model-option">
             <span className="flex flex-col">
               <span className="text-sm text-text">{modelName(t, model)}</span>
               {model.description ? <span className="text-xs text-text-muted">{modelDescription(t, model.id, model.description)}</span> : null}
@@ -270,7 +270,7 @@ export function AssistantChoice({ setup = false, menu = false, focusUsage = fals
         }}
       >
         {ROUTES.map((kind) => (
-          <Radio key={kind} value={kind} neutral>
+          <Radio key={kind} value={kind}>
             <span className="flex flex-col">
               <span className="text-sm font-medium text-text">{t(`assistant.routes.${kind}`)}</span>
               <span className="text-xs text-text-muted">{t(`assistant.chip.describe.${kind}`)}</span>

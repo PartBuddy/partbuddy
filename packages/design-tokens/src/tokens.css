@@ -250,7 +250,8 @@
   --cs-shadow-1: 0 1px 2px rgb(20 20 18 / 0.08), 0 2px 8px rgb(20 20 18 / 0.1);
   --cs-shadow-2: 0 2px 4px rgb(20 20 18 / 0.06), 0 8px 24px rgb(20 20 18 / 0.12);
   --cs-shadow-3: 0 4px 8px rgb(20 20 18 / 0.06), 0 24px 64px rgb(20 20 18 / 0.2);
-  --cs-overlay: rgb(20 20 18 / 0.32);
+  /* Behind a dialog: clearly dimmed, the dialog stands out (target picture review `einstellungen`, `dialog`; A19a). */
+  --cs-overlay: rgb(20 20 18 / 0.4);
 }
 
 @media (prefers-color-scheme: dark) {
