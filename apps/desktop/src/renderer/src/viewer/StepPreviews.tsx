@@ -1,5 +1,6 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
+import { ACESFilmicToneMapping } from 'three';
 
 import { useAssistant, type ChangedFaces } from '../assistant/store';
 import { useStudio } from '../state/store';
@@ -51,14 +52,21 @@ export function StepPreviews() {
       if (ids.length === 0) return;
       let preview: string | null = null;
       try {
-        // Drawing right after the render reads the picture before the browser clears it.
+        // Drawing right after the render reads the picture before the browser clears it. A composer
+        // (PostEffects) turns the renderer's tone mapping off; the picture keeps the view's colours.
+        const toneMapping = gl.toneMapping;
+        gl.toneMapping = ACESFilmicToneMapping;
         gl.render(scene, camera);
+        gl.toneMapping = toneMapping;
         const source = gl.domElement;
         const canvas = document.createElement('canvas');
         canvas.width = PREVIEW_WIDTH;
         canvas.height = PREVIEW_HEIGHT;
         const context = canvas.getContext('2d');
         if (context && source.width > 0 && source.height > 0) {
+          // With post-processing the scene has no background of its own (PostEffects): lay it over the view's.
+          context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--cs-viewer-background');
+          context.fillRect(0, 0, PREVIEW_WIDTH, PREVIEW_HEIGHT);
           // Crop the middle of the view to the card's 16:10.
           const scale = Math.min(source.width / PREVIEW_WIDTH, source.height / PREVIEW_HEIGHT);
           const width = PREVIEW_WIDTH * scale;

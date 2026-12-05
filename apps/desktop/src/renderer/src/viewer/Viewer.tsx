@@ -41,6 +41,7 @@ import { ViewTools } from './ViewTools';
 import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
+import { PostEffects } from './PostEffects';
 import { viewStateOf, type CameraView } from './viewState';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -1106,10 +1107,13 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         gl.domElement.setAttribute('aria-label', t('viewer.canvasLabel'));
         // Frame and draw-call counters for the viewport measures (e2e/viewport-shots.spec.ts).
         (gl.domElement as HTMLCanvasElement & { __r3f?: unknown }).__r3f = get;
+        // How the edges are smoothed, for the tests: by the context's MSAA, the composer's or not at all.
+        gl.domElement.dataset.smoothing = profile.post ? 'composer-msaa' : profile.antialias ? 'msaa' : 'none';
       }}
     >
       <Cameras />
-      <color attach="background" args={[colors.background]} />
+      {/* With post-processing the composer lays the scene over the background (PostEffects). */}
+      {profile.post ? null : <color attach="background" args={[colors.background]} />}
       <StudioLight />
       <SkyLight sky={colors.sky} ground={colors.ground} />
       <directionalLight position={scene.keyLight} intensity={0.85} />
@@ -1187,8 +1191,9 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <StepPreviews />
       <ViewCubeSync />
       {viewportStats ? <StatsProbe /> : null}
-      {/* The axis triad's helper draws the scene and the triad. */}
-      <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={1}>
+      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe'} background={colors.background} /> : null}
+      {/* Without a composer the axis triad's helper draws the scene and the triad (priority 1); with one the composer draws the scene (1) and the helper only adds the triad (1.5). */}
+      <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={profile.post ? 1.5 : 1}>
         <GizmoViewport
           axisColors={[`#${colors.axisX.getHexString()}`, `#${colors.axisY.getHexString()}`, `#${colors.axisZ.getHexString()}`]}
           labelColor={`#${colors.axisLabel.getHexString()}`} hideNegativeAxes axisHeadScale={0.8} scale={scene.triadScale} disabled />

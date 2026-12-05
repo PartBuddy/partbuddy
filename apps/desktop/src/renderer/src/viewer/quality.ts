@@ -5,19 +5,34 @@ import { isIntegrated, type GraphicsInfo } from './graphicsInfo';
 export interface QualityProfile {
   /** Device pixel ratio range of the canvas. */
   dpr: [number, number];
-  /** How far the resolution may drop while the camera moves (AdaptiveDpr); 1 keeps it. */
+  /**
+   * How far the resolution may drop while the camera moves (AdaptiveDpr); 1 keeps it. With
+   * post-processing it stays: every change of resolution builds all its buffers anew, a visible jolt.
+   */
   minDpr: number;
   /** Multisampled edges; a property of the WebGL context, so a change builds the canvas anew. */
   antialias: boolean;
   /** Side of the contact shadow's map in pixels; 0 draws no shadow. */
   shadowMap: number;
+  /** Post-processing (UI 2027 B2); null draws straight to the canvas. */
+  post: PostProfile | null;
+}
+
+/**
+ * The composer (MSAA 4× in its buffer) and its ambient occlusion (N8AO), which draws only at rest.
+ * SMAA instead of MSAA was measured on the UHD 770 (B2, viewport.md): no cheaper at the same
+ * resolution, and it leaves steps on the 1-px edge lines that MSAA smooths.
+ */
+export interface PostProfile {
+  /** Ambient occlusion at half resolution: integrated graphics. */
+  aoHalfRes: boolean;
 }
 
 export const QUALITY: Record<QualityLevel, QualityProfile> = {
-  performance: { dpr: [1, 1], minDpr: 0.5, antialias: false, shadowMap: 0 },
-  // How the view drew before the profiles came.
-  balanced: { dpr: [1, 2], minDpr: 0.5, antialias: true, shadowMap: 1024 },
-  quality: { dpr: [1, 2], minDpr: 1, antialias: true, shadowMap: 2048 },
+  performance: { dpr: [1, 1], minDpr: 0.5, antialias: false, shadowMap: 0, post: null },
+  // The context draws without MSAA while a composer smooths: its own MSAA would only cost.
+  balanced: { dpr: [1, 2], minDpr: 1, antialias: false, shadowMap: 1024, post: { aoHalfRes: true } },
+  quality: { dpr: [1, 2], minDpr: 1, antialias: false, shadowMap: 2048, post: { aoHalfRes: false } },
 };
 
 /** The level "auto" stands for (UI 2027 B1): software or no WebGL → performance, integrated → balanced, dedicated → quality. */
