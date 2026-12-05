@@ -402,7 +402,7 @@ test('the view highlights the faces a step changed and can follow them', async (
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   // Triangles and mirror time are details for the curious, in the tooltip of the summary.
-  await expect(await hoverTip(page, page.getByTestId('mesh-summary'))).toHaveText(/triangles · mirrored in [\d,]+ ms$/);
+  await expect(await hoverTip(page, page.getByTestId('mesh-summary'))).toHaveText(/triangles · transferred in [\d,]+ ms$/);
   await page.mouse.move(0, 0);
   await expect(page.getByTestId('live-changes')).toBeHidden();
 
