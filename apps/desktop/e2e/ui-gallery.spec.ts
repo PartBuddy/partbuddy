@@ -35,7 +35,7 @@ test('control gallery and screens, light and dark', async () => {
     await shoot(page, 'work');
 
     // Print profiles (fields with units, list, tabs) and the settings (radios, checkbox, tabs).
-    await page.getByTestId('material-chip').click();
+    await page.getByTestId('print-check').click();
     await page.waitForTimeout(400);
     await shoot(page, 'menu');
     await page.getByTestId('print-profiles-open').click();

@@ -468,16 +468,12 @@ for (const run of RUNS) {
         await expect(page.getByTestId('settings-reset-confirm')).toBeVisible();
       });
 
-      // Druck: Material, Profile, Toleranz, Prüfung.
-      await step('material-menu', async () => {
-        await page.getByTestId('material-chip').click();
-        await expect(page.getByRole('menu')).toBeVisible();
-      });
+      // Druck: Profile, Toleranz, Prüfung mit Material und Drucker (A17).
       for (const tab of ['printer', 'material']) {
         await step(`print-profiles-${tab}`, async () => {
           if ((await page.getByTestId('print-tab-printer').count()) === 0) {
-            await page.getByTestId('material-chip').click();
-            await page.getByTestId('print-profiles-open').click();
+            await page.getByTestId('settings').click();
+            await page.getByTestId('settings-print').click();
           }
           await page.getByTestId(`print-tab-${tab}`).click({ timeout: 3000 });
           await page.waitForTimeout(300);
@@ -486,8 +482,8 @@ for (const run of RUNS) {
       // Deleting a profile asks first, the safe Cancel focused (UI 2027, A5).
       await step('profile-delete-dialog', async () => {
         if ((await page.getByTestId('print-tab-material').count()) === 0) {
-          await page.getByTestId('material-chip').click();
-          await page.getByTestId('print-profiles-open').click();
+          await page.getByTestId('settings').click();
+          await page.getByTestId('settings-print').click();
         }
         await page.getByTestId('print-tab-material').click({ timeout: 3000 });
         await page.getByTestId('materials-delete').click();
@@ -502,8 +498,8 @@ for (const run of RUNS) {
       await page.waitForTimeout(3500);
       await step('material-load-failed', async () => {
         await failFor(app, 'print:settings', 3000, 0, 'ENOENT: no such file or directory');
-        await page.getByTestId('material-chip').click();
-        await expect(page.getByTestId('material-retry')).toBeVisible();
+        await page.getByTestId('print-check').click();
+        await expect(page.getByTestId('check-choices-failed')).toBeVisible();
       });
       await page.waitForTimeout(3500);
       await step('engine-read-failed', async () => {
@@ -514,16 +510,16 @@ for (const run of RUNS) {
       });
       await page.waitForTimeout(3500);
       await step('print-catalog', async () => {
-        await page.getByTestId('material-chip').click();
-        await page.getByTestId('print-profiles-open').click();
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-print').click();
         await page.getByTestId('print-tab-printer').click();
         await page.getByTestId('printers-add').click();
         await page.waitForTimeout(400);
       });
       // A value outside the range stays in the field with the range below it and is not taken (UI 2027, A6).
       await step('profile-range', async () => {
-        await page.getByTestId('material-chip').click();
-        await page.getByTestId('print-profiles-open').click();
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-print').click();
         await page.getByTestId('print-tab-printer').click();
         const nozzle = page.getByTestId('printer-nozzle').getByRole('textbox');
         await nozzle.fill('5');
@@ -531,8 +527,8 @@ for (const run of RUNS) {
         await expect(page.getByTestId('printer-nozzle-error')).toBeVisible();
       });
       await step('tolerance-assistant', async () => {
-        await page.getByTestId('material-chip').click();
-        await page.getByTestId('print-profiles-open').click();
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-print').click();
         await page.getByTestId('print-tab-material').click();
         await page.getByTestId('tolerance-start').click({ timeout: 5000 });
         await expect(page.getByTestId('tolerance-assistant')).toBeVisible();

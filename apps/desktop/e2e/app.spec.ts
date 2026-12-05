@@ -1749,7 +1749,9 @@ test('the first start walks through SolidCraft, assistant, printer and project f
     await setup.getByTestId('first-start-next').click();
     await setup.getByTestId('first-start-next').click();
     await expect(setup).toHaveCount(0);
-    await expect(page.getByTestId('material-chip')).toContainText('Werkstatt');
+    await expect
+      .poll(() => page.evaluate(() => (globalThis as unknown as { partbuddy: { print: { part: () => Promise<{ printer: { name: string } }> } } }).partbuddy.print.part().then((part) => part.printer.name)))
+      .toBe('Werkstatt');
 
     // Once done, it does not come back.
     await launched.close();
@@ -2292,11 +2294,11 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   };
   // Logo | project, versions | undo, redo … print check, export, search, the assistant (A15b), settings.
   await inOrder(['home-button', 'project-menu', 'versions-button', 'undo', 'redo', 'print-check', 'export', 'command-search-field', 'agent-status', 'settings']);
-  // Connection | bodies and faces | how to pick … material | unit.
+  // Connection | bodies and faces | how to pick … unit; material and printer moved into the print check (A17).
   const status = page.locator('footer');
   await expect(status.getByTestId('connection-status')).toHaveText('SolidCraft connected');
   await expect(status.getByTestId('view-hint')).toBeVisible();
-  await inOrder(['connection-status', 'mesh-summary', 'view-hint', 'material-chip']);
+  await inOrder(['connection-status', 'mesh-summary', 'view-hint', 'status-material']);
   await expect(status).toHaveCSS('font-size', '12px');
   await page.screenshot({ path: test.info().outputPath('bars-1440.png') });
 
@@ -2535,24 +2537,38 @@ test('the main view has no WCAG 2.2 AA violations that axe can detect', async ()
   expect(await axeAtRest(app.page)).toEqual([]);
 });
 
-test('the part material is chosen in the status bar and the profiles are edited in a dialog (M7)', async () => {
+test('the part material is chosen in the print check and the profiles are edited in the settings (M7, A17)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
-  const chip = page.getByTestId('material-chip');
-  await expect(chip).toHaveAttribute('data-material', 'pla');
-  await expect(page.getByTestId('print-check')).toBeVisible();
-  // The chips fit the status bar: the window never scrolls.
+  const chip = page.getByTestId('print-check');
+  await expect(chip).toHaveAttribute('data-material', 'pla', { timeout: 15_000 });
+  await expect(page.getByTestId('material-chip')).toHaveCount(0);
+  const panel = page.getByTestId('print-check-panel');
+  const closePanel = async () => {
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+  };
+  // The window never scrolls.
   const overflow = await page.evaluate(() => {
     const root = (globalThis as unknown as { document: { documentElement: { scrollHeight: number; clientHeight: number } } }).document.documentElement;
     return root.scrollHeight - root.clientHeight;
   });
   expect(overflow).toBe(0);
 
-  // The part's material from the status bar.
+  // The part's material from the print check's popover (A17); the list says each one's overhang.
   await chip.click();
-  await page.getByTestId('material-option').filter({ hasText: /^PETG(?!-)/ }).click();
+  await panel.getByTestId('check-material').getByRole('button').click();
+  await expect(page.getByTestId('check-material-option').first()).toContainText('Overhang up to');
+  await page.getByTestId('check-material-option').filter({ hasText: /^PETG(?!-)/ }).click();
   await expect(chip).toHaveAttribute('data-material', 'petg');
+  // The status bar shows it, without a way to change it there (A17).
+  await expect(page.getByTestId('status-material')).toHaveText('PETG');
+  await expect(panel.getByTestId('check-printer').getByRole('button')).toContainText('My printer');
+  expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);
+  await closePanel();
 
   // The profiles in their dialog, opened from the settings; changes apply on save.
   await page.getByTestId('settings').click();
@@ -2570,7 +2586,9 @@ test('the part material is chosen in the status bar and the profiles are edited 
   // Every change applies at once (audit A-23); closing the settings writes what still waits.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(chip).toContainText('Werkstatt');
+  await chip.click();
+  await expect(panel.getByTestId('check-printer').getByRole('button')).toContainText('Werkstatt');
+  await closePanel();
 
   // The design rule groups sit with the assistant (B6).
   await page.getByTestId('settings').click();
@@ -2589,7 +2607,9 @@ test('the part material is chosen in the status bar and the profiles are edited 
   await expect(dialog.getByTestId('print-unsaved')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(chip).toContainText('Werkstatt');
+  await chip.click();
+  await expect(panel.getByTestId('check-printer').getByRole('button')).toContainText('Werkstatt');
+  await closePanel();
   await page.getByTestId('settings').click();
   await page.getByTestId('settings-assistant').click();
   await expect(page.getByTestId('settings-assistant-panel').getByTestId('design-rounding').getByRole('switch')).not.toBeChecked();
@@ -2619,6 +2639,13 @@ test('a printer from the catalog becomes an ordinary profile that can be changed
   await expect(catalog).toHaveCount(0);
 
   await expect(dialog.getByTestId('printers-list').getByRole('option', { selected: true })).toContainText('Prusa MK4S');
+  // Added from the list, it is one more profile; which printer is in use is chosen above it (A17, audit DR-093).
+  // The select's own button: the list beside it holds every printer's name.
+  const inUse = dialog.getByTestId('printer-in-use').getByRole('button');
+  await expect(inUse).toHaveText('My printer');
+  await inUse.click();
+  await page.getByTestId('printer-in-use-option').filter({ hasText: 'Prusa MK4S' }).click();
+  await expect(inUse).toHaveText('Prusa MK4S');
   await expect(dialog.getByTestId('printer-name').getByRole('textbox')).toHaveValue('Prusa MK4S');
   await expect(dialog.getByTestId('printer-bed-x').getByRole('textbox')).toHaveValue('250');
   await expect(dialog.getByTestId('printer-bed-y').getByRole('textbox')).toHaveValue('210');
@@ -2821,17 +2848,31 @@ test('the ready-to-print light follows the printer, points at its findings and a
   // Green, the panel offers the next step: the export for the slicer (usability U-15).
   await light.click();
   await expect(page.getByTestId('print-check-export')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('print-check-panel')).toBeHidden();
+  await expect(page.getByTestId('print-check-banner')).toHaveText('Ready to print – nothing found');
+  await expect(page.getByTestId('print-check-passed')).toContainText('Fits the build volume');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('print-check-panel')).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 
   // A hidden body is neither checked nor exported: the light says so, the panel names it (audit D24).
   solidcraft.bodies = ['CableClip', 'Spacer'];
   solidcraft.hidden.add('Spacer');
   solidcraft.change();
-  await expect(light).toHaveText('Ready to print, 1 hidden', { timeout: 15_000 });
+  await expect(light).toHaveText('Ready to print, 1 body hidden', { timeout: 15_000 });
   await light.click();
   await expect(page.getByTestId('print-check-hidden')).toHaveText('Hidden, so neither checked nor exported: Spacer');
-  await page.keyboard.press('Escape');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('print-check-panel')).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  // The export menu says so before an export too (audit SH-112).
+  await page.getByTestId('export').click();
+  await expect(page.getByTestId('export-hidden')).toContainText('1 hidden body stays out');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('export-hidden')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   solidcraft.hidden.delete('Spacer');
   solidcraft.bodies = ['CableClip'];
   solidcraft.change();
@@ -2848,19 +2889,28 @@ test('the ready-to-print light follows the printer, points at its findings and a
   }
   await page.keyboard.press('Escape');
   await expect(light).toHaveAttribute('data-status', 'block');
-  await expect(light).toHaveText('Not ready to print');
+  await expect(light).toHaveText('Not ready to print · 1 finding');
   await light.click();
   const panel = page.getByTestId('print-check-panel');
+  await expect(panel.getByTestId('print-check-banner')).toHaveText('Not ready to print: 1 finding stops the print');
   await expect(panel.getByTestId('check-finding').first()).toHaveAttribute('data-kind', 'size');
+  // No export while red; the finding's own way out goes to the assistant's input (Manuel, 2026-12-04).
+  await expect(page.getByTestId('print-check-export')).toHaveCount(0);
+  await expect(panel.getByTestId('check-fix')).toBeVisible();
   await expect(panel).toContainText('Too large for the build volume: CableClip, 64 × 32 × 20 mm, the printer takes 50 × 50 × 256 mm');
   expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);
-  await page.keyboard.press('Escape');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 
-  // Exporting while red asks once; cancelling exports nothing.
+  // Exporting while red asks once; cancelling exports nothing. The menu says when no slicer is found (audit SH-105).
   await page.getByTestId('export').click();
+  await expect(page.getByTestId('export-slicer-none')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('export-3mf').click();
   const confirm = page.getByTestId('export-confirm');
   await expect(confirm).toContainText('Too large for the build volume');
+  await expect(confirm).toContainText('The print check reports findings');
   await page.screenshot({ path: test.info().outputPath('export-confirm.png') });
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);
@@ -2899,7 +2949,7 @@ test('the light says when it still measures or a measure failed, and an export a
   await expect(confirm).toContainText('The print check has not finished yet.');
   // The dialog follows the light: the measure comes in while it stands open.
   measured();
-  await expect(confirm).toContainText('The measuring has finished in the meantime.');
+  await expect(confirm).toContainText('The check has finished in the meantime');
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);
   await expect(light).toHaveText('Ready to print');
@@ -2916,8 +2966,8 @@ test('the light says when it still measures or a measure failed, and an export a
   await expect(confirm).toContainText('The print check has not finished yet.');
   measured();
   // Hints still print: the chip says so first (UI 2027, A11).
-  await expect(light).toHaveText('Ready to print · 1 warning');
-  await expect(confirm).toContainText('The measuring has finished in the meantime.');
+  await expect(light).toHaveText('Ready to print · 1 finding');
+  await expect(confirm).toContainText('The check has finished in the meantime');
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);
   solidcraft.sweepStops.clear();
@@ -2931,14 +2981,16 @@ test('the light says when it still measures or a measure failed, and an export a
   await expect(light).toHaveText('Not fully checked');
   await light.click();
   await expect(page.getByTestId('print-check-unmeasured')).toHaveText('Not measured, or not all of it: the travel of the joints. Findings there may be missing.');
-  await expect(page.getByTestId('print-check-panel')).toContainText('No problems found so far.');
+  await expect(page.getByTestId('print-check-banner')).toContainText('Not fully checked – no findings so far');
+  // A measure that failed can be run again from here (audit DR-062).
+  await expect(page.getByTestId('print-check-retry')).toBeVisible();
   await expect(async () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('print-check-panel')).toBeHidden({ timeout: 1000 });
   }).toPass({ timeout: 45_000 });
   await page.getByTestId('export').click();
   await page.getByTestId('export-share').click();
-  await expect(confirm).toContainText('The print check did not run in full. Not measured, or not all of it: the travel of the joints.');
+  await expect(confirm).toContainText('Not measured, or not all of it: the travel of the joints. Findings there may be missing.');
   await expect(confirm).not.toContainText('finished in the meantime');
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);

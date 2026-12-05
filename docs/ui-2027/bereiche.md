@@ -74,6 +74,7 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Zustände: Slicer-Abschnitt nur, wenn SolidCraft welche findet (`:241`); Rückfrage bei roter Druckprüfung über `print/ExportConfirm` (`:152-159`); Erfolg mit „Im Ordner zeigen“ (`:63`), Fehler (`:66`). Fehlt: Ladezustand der Slicer-Liste (wird bei jedem Öffnen nachgeladen, `:166-174`), Hinweis wenn kein Slicer gefunden.
 - Foto: [hell](fotos/vorher/export-menu-light.webp) · [dunkel](fotos/vorher/export-menu-dark.webp)
 - Auffälligkeiten: Auslassungspunkte vertauscht: 3MF/STL/STEP öffnen einen Speichern-Dialog (`main/index.ts:961`, Hauptprozess), tragen aber kein „…“; „Teilen-Paket …“ trägt eines, legt aber ohne Dialog direkt einen Ordner an (`main/index.ts:990-997`). Fehlertexte aus dem Hauptprozess kommen englisch roh in den deutschen Hinweis (`throw new Error('the design has no project yet')`, 19 solcher Würfe in `main/index.ts`).
+- Umsetzung A17: Formate tragen „…“ (Speichern-Dialog folgt), 3MF mit Marke „Empfohlen“; „Paket zum Teilen“ ohne „…“ und mit kurzer Beschreibung; Slicer-Abschnitt immer da mit Überschrift in normaler Schreibung, „Sucht Slicer …“ beim Laden und „Kein Slicer gefunden“ mit Hinweis; ausgeblendete Körper stehen vorher im Menü („1 ausgeblendeter Körper bleibt draußen“). Offen: Teilen-Paket öffnet den Explorer weiter selbst (Hauptprozess), Fehlertexte des Hauptprozesses roh.
 
 ### Versionen (`shell/VersionsDialog.tsx`)
 - Zweck: Version mit Namen sichern, Liste nach Tagen, vergleichen, wiederherstellen, als Meilenstein behalten/umbenennen, als neues Projekt öffnen.
@@ -124,6 +125,7 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Zustände: Hinweise erst nach Laden (`:556`). Fehlt: Lade-/Fehlerzustand der Schalter.
 - Foto: [hell](fotos/vorher/settings-print-light.webp) · [dunkel](fotos/vorher/settings-print-dark.webp)
 - Auffälligkeiten: Hilfetexte der Hinweise enden uneinheitlich („Nur ein Hinweis.“ gegen „Nur ein Hinweis, nie eine Sperre.“) und beginnen mal mit „Zeigt“, mal mit „Meldet“. Profileditor liegt in `print/` und ist nicht Teil dieser Aufnahme.
+- Umsetzung A17: Inhalt neu im A14-Rahmen: Karte „Im Einsatz“ mit Zeilen „Drucker“ (Auswahl, setzt den Drucker in Gebrauch) und „Material für neue Teile“ (Auswahl statt Kontrollkästchen); Karte „Profile“ mit Reitern Drucker/Material, Liste mit ruhiger Fläche statt Akzent (Wählen = Öffnen, nicht mehr Aktivieren), Kopieren/Löschen als Symbolknöpfe, Marken „Im Einsatz“/„Dieses Teil“/„Standard“, leise „Gespeichert“-Zeile nach jedem Speichern; Karte „Zusätzliche Prüfungen“ (vorher „Hinweise der Druckprüfung“) mit einem Satz für alle, ausgeblendet solange der Toleranz-Assistent offen ist. Das Material steht wieder als reiner Text in der Statusleiste (wie im Zielbild), gewählt wird es in der Druckprüfung. `Group`/`Setting` dafür nach `shell/SettingsParts.tsx` gezogen.
 
 ### Einstellungen › Tastenkürzel (`shell/SettingsDialog.tsx`, `shell/shortcuts.ts`)
 - Zweck: Übersicht der Kürzel, nur lesend, nach Allgemein, Konstruktion, 3D-Ansicht, Skizze.
@@ -727,6 +729,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zustände: ohne Druckprofil unsichtbar (MaterialMenu.tsx:38); Fehler beim Setzen als Toast (MaterialMenu.tsx:77). Fehlend: Laden und Ladefehler der Materialliste (MaterialMenu.tsx:33).
 - Foto: [hell](fotos/vorher/material-menu-light.webp) · [dunkel](fotos/vorher/material-menu-dark.webp)
 - Auffälligkeiten: Chip und Tooltip versprechen Druckerwechsel, das Menü kann nur Material.
+- Umsetzung A17: entfallen. Material und Drucker stehen im Popover der Druckprüfung (Klickdummy `CheckChip`), das Material mit „Überhang bis …°“ je Eintrag, Lade- und Fehlerzustand mit „Erneut versuchen“; „Profile bearbeiten …“ führt von dort in die Einstellungen.
 
 ### Druckprüfung (`print/PrintCheckChip.tsx`)
 - Zweck: Ampel „druckbereit?“ mit Befunden, die zur Stelle im Modell führen; Export bei Grün.
@@ -734,6 +737,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zustände: ready/warn/block/measuring/unmeasured/readyHidden (PrintCheckChip.tsx:212–213); keine Befunde/bisher keine (PrintCheckChip.tsx:257); Messung läuft (PrintCheckChip.tsx:265); nicht gemessen/abgebrochen (PrintCheckChip.tsx:266); ohne Verbindung ausgeblendet (PrintCheckChip.tsx:218). Fehlend: „nicht geprüft“ statt Verschwinden ohne SolidCraft; „Erneut prüfen“ nach Abbruch.
 - Foto: [hell](fotos/vorher/print-check-light.webp) · [dunkel](fotos/vorher/print-check-dark.webp)
 - Auffälligkeiten: de „Hinweise“ vs en “warnings”. Befunde ohne direkte Aktion (Hinlegen, Vereinen). `{message}` roh aus SolidCraft.
+- Umsetzung A17: neu nach Zielbild `druckpruefung.webp` (A, Popover am Chip wie B) und Klickdummy: Begriff durchgehend „Befund“ (Chip „Druckbereit · 2 Befunde“ / „Nicht druckbereit · 1 Befund“, Statusleiste „2 Befunde beheben lassen“, Startseite „Druckbereit mit Befunden“, Glossar ergänzt); Popover mit Pfeil am Chip, Titel „Druckprüfung“ und Schließen, Banner im Ton des Chips, Material und Drucker, Befunde mit Kopf und Erklärung, je „Am Modell zeigen“ und „Beheben lassen“ (füllt nur das Eingabefeld), Liste des Bestandenen (Bauraum, Wände, Überhang, geschlossen), Zustände misst/nicht vollständig/fehlgeschlagen mit „Erneut prüfen“ (bei Befunden mit fehlender Messung ein gestrichelter Kreis am Chip, „unvollständig“ für Screenreader), „2 von 3 Befunden verhindern den Druck“, Grundlage der Prüfung hinter einem Info-Symbol, Fuß mit „Profile bearbeiten …“ und bei Grün „Für den Slicer exportieren (3MF)“ als ruhiger Knopf; im schmalen Fenster bleibt bei Befunden die Zahl („1 Befund“), bei Rot „Nicht druckbereit“. Offen: Chip verschwindet weiter ohne SolidCraft (U-24), Nummern-Marker an Befund und Modell (brauchen Marken in der 3D-Ansicht, Strang B), Befundtexte selbst nicht gekürzt (A19).
 
 ### Export trotz Befund (`print/ExportConfirm.tsx`)
 - Zweck: Rückfrage vor dem Export bei roter oder unfertiger Prüfung.
@@ -741,6 +745,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zustände: blockierende Befunde (ExportConfirm.tsx:50), misst noch (ExportConfirm.tsx:61), unvollständig (ExportConfirm.tsx:62), inzwischen fertig (ExportConfirm.tsx:68). Fehlend: Spinner während der Messung.
 - Foto: [hell](fotos/vorher/export-confirm-light.webp) · [dunkel](fotos/vorher/export-confirm-dark.webp)
 - Auffälligkeiten: „ist rot“ verweist auf eine Farbe. „Trotzdem exportieren“ als Primärknopf.
+- Umsetzung A17: Text ohne Farbwort („meldet Befunde, mit denen …“), Symbol rot bei verhinderndem Befund, laufende Prüfung mit Fortschrittsbalken, „Trotzdem exportieren“ nicht mehr Primärknopf, „inzwischen fertig“ sagt, dass nichts den Druck verhindert.
 
 ### Katalog-Auswahl (`print/CatalogPicker.tsx`)
 - Zweck: Drucker oder Material aus einem Katalog als neues Profil anlegen.
@@ -748,6 +753,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zustände: deaktiviert bei voller Liste (CatalogPicker.tsx:76), keine Treffer (CatalogPicker.tsx:104). Fehlend: –
 - Foto: [hell](fotos/vorher/print-catalog-light.webp) · [dunkel](fotos/vorher/print-catalog-dark.webp)
 - Auffälligkeiten: Zwei Knopftexte nach verschiedenem Muster („Drucker aus der Liste …“ / „Material hinzufügen“).
+- Umsetzung A17: gleiches Muster „Drucker aus der Liste …“ / „Material aus der Liste …“, Knopf sekundär wie Kopieren/Löschen, Material mit „Überhang bis …°“; ein Drucker aus dem Katalog ist ein weiteres Profil, welcher im Einsatz ist, wählt nur die Zeile „Drucker“.
 
 ### Druckprofile (`print/PrintProfilesEditor.tsx`)
 - Zweck: Drucker (Bauraum, Düse, Schicht) und Materialien (Überhang, Lochzugabe, Passungen, Standard) pflegen; speichert sofort.
@@ -755,6 +761,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zustände: lädt (PrintProfilesEditor.tsx:361), Feldfehler (PrintProfilesEditor.tsx:101, 223, 274), nicht gespeichert (PrintProfilesEditor.tsx:512), Liste voll (PrintProfilesEditor.tsx:174), Toleranz-Assistent ersetzt die Ansicht (PrintProfilesEditor.tsx:385). Fehlend: Ladefehler (kein `catch`, bleibt „wird geladen“), Gespeichert-Rückmeldung, Rückgängig nach Löschen.
 - Foto: Drucker: [hell](fotos/vorher/print-profiles-printer-light.webp) · [dunkel](fotos/vorher/print-profiles-printer-dark.webp), Material: [hell](fotos/vorher/print-profiles-material-light.webp) · [dunkel](fotos/vorher/print-profiles-material-dark.webp)
 - Auffälligkeiten: Drucker auswählen = Drucker aktivieren, Material auswählen = nur ansehen. Löschen ohne Rückfrage. Passungen ohne Erklärung. en-Hinweis mit deutschen Guillemets.
+- Umsetzung A17: siehe Einstellungen › Drucker und Material; dazu „Lochzugabe (Ø)“ mit Hilfe, Passungen 2 × 2 mit ihrer Bedeutung unter dem Feld, Hinweis „älterer Passungskamm“ gekürzt im Warnton, Druckerhinweis ohne „markiert“, „Toleranzen einmessen …“ unter dem Materialhinweis. Offen: Rückgängig nach Löschen (Rückfrage bleibt).
 
 ### Toleranz-Assistent (`print/ToleranceAssistant.tsx`)
 - Zweck: Vier Schritte: Material wählen, Prüfkörper drucken, Messwerte eintragen, Vorschau übernehmen.
@@ -762,6 +769,7 @@ Raster) ist nicht Teil dieser Datei.
 - Zustände: Schicht über Düse (ToleranceAssistant.tsx:163), Prüfkörper zu groß (ToleranceAssistant.tsx:168), Export läuft/gespeichert/geöffnet/Fehler (ToleranceAssistant.tsx:88–97), Probleme sperren Übernehmen (ToleranceAssistant.tsx:292). Fehlend: Platzhalter fürs Bild, Pending der Export-Knöpfe, Rückfrage vor Verwerfen der Messwerte.
 - Foto: [hell](fotos/vorher/tolerance-assistant-light.webp) · [dunkel](fotos/vorher/tolerance-assistant-dark.webp)
 - Auffälligkeiten: `print.tolerance.applyHint` verweist auf einen „Speichern“-Knopf, den es nicht mehr gibt. Exportfehler im gedämpften Stil statt als Fehler. Zurück/Weiter aus dem `firstStart`-Namensraum.
+- Umsetzung A17: Schrittleiste wie im Erststart (A13, `StepMark` nach `ui/Navigation.tsx`), „Zurück zu den Profilen“ als ruhiger Knopf, Zurück/Weiter bleiben am Fuß stehen, die Einstellungssuche findet „Toleranz“, Rückfrage „Messwerte verwerfen?“ beim Verlassen mit Eingaben, Export der Prüfkörper mit Fortschrittsbalken und Fehler in Fehlerfarbe, Vorschau mit Marke „geändert“, eigene Zurück/Weiter-Schlüssel, Übernehmen-Hinweis korrigiert, Prüfkörperbild in voller Breite. Offen: das Bild rendert SolidCraft mit hellem Grund (auch im Dunkelthema); „Bereich zurücksetzen“ steht auch unter dem offenen Assistenten.
 
 # Notizen (`notes/`)
 

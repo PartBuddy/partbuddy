@@ -394,8 +394,8 @@ for (const run of RUNS) {
       await page.getByTestId('home-tile').first().click().catch(() => undefined);
       await expect(page.getByTestId('home-page')).toHaveCount(0, { timeout: 60_000 }).catch(() => undefined);
       await step('t6-material-menu', async () => {
-        await page.getByTestId('material-chip').click();
-        await expect(page.getByRole('menu')).toBeVisible();
+        await page.getByTestId('print-check').click();
+        await expect(page.getByTestId('check-material')).toBeVisible();
       });
       await step('t6-print-profiles-printer', async () => {
         await page.getByTestId('print-profiles-open').click();
@@ -407,7 +407,7 @@ for (const run of RUNS) {
       });
       await closeOverlays(page);
       await step('t6-print-profiles-material', async () => {
-        await page.getByTestId('material-chip').click();
+        await page.getByTestId('print-check').click();
         await page.getByTestId('print-profiles-open').click();
         await page.getByTestId('print-tab-material').click();
       });

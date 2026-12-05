@@ -176,7 +176,7 @@ test('audit: start, reaction, orbit, commits, memory', async () => {
     result.reactionMs = {
       projectMenu: await reaction(page, 'project-menu', '[role="menu"]'),
       settings: await reaction(page, 'settings', '[data-testid="settings-dialog"]'),
-      materialMenu: await reaction(page, 'material-chip', '[role="menu"]'),
+      materialMenu: await reaction(page, 'print-check', '[data-testid="print-check-panel"]'),
       agentMenu: await reaction(page, 'agent-status', '[data-testid="agent-menu"]'),
       exportMenu: await reaction(page, 'export', '[role="menu"]'),
       displayMenu: await reaction(page, 'display-mode', '[role="menu"]'),
@@ -217,7 +217,7 @@ test('audit: start, reaction, orbit, commits, memory', async () => {
       loop += 1;
       try {
         await orbit(page, 1);
-        for (const id of ['project-menu', 'material-chip', 'display-mode', 'export']) {
+        for (const id of ['project-menu', 'print-check', 'display-mode', 'export']) {
           await page.getByTestId(id).click();
           await page.waitForTimeout(150);
           await page.keyboard.press('Escape');

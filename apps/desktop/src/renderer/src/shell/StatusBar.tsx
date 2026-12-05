@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
 import { OfferActions } from '../commands/OfferActions';
-import { MaterialMenu } from '../print/MaterialMenu';
 import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionOf } from '../viewer/viewState';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
@@ -12,7 +11,8 @@ const group = `${barGroup} shrink-0 gap-3`;
 
 /**
  * The status bar after the target picture (UI 2027, A11): connection | bodies and faces | selection or how to pick |
- * the offer, then material | unit on the right. On a narrow window the hint goes first, then the offer (SH-372).
+ * the offer, then material | unit on the right. On a narrow window the hint goes first, then the offer (SH-372). The
+ * material is only shown here: it and the printer are chosen in the print check's popover (A17).
  */
 export function StatusBar() {
   const { t, i18n } = useTranslation();
@@ -22,6 +22,8 @@ export function StatusBar() {
   const homeOpen = useStudio((s) => s.homeOpen);
   const hover = useStudio((s) => s.hover);
   const latency = useStudio((s) => s.latency);
+  // The part's material in sight, as the target picture shows it; it is chosen in the print check (A17).
+  const material = useStudio((s) => s.print?.material.name);
   const number = new Intl.NumberFormat(i18n.language);
   const focus = hover ?? selection;
   const bodies = model.status === 'ready' ? model.bodies : [];
@@ -84,7 +86,15 @@ export function StatusBar() {
             <OfferActions place="status" />
           </span>
           <span aria-hidden className="flex-1" />
-          <MaterialMenu />
+          {material ? (
+            <span className={group}>
+              <TextTip label={t('status.material')}>
+                <span className={tipTextClass} data-testid="status-material">
+                  {material}
+                </span>
+              </TextTip>
+            </span>
+          ) : null}
           <span className={group}>
             <TextTip label={t('status.unitsTitle')}>
               <span className={tipTextClass}>{t('status.units')}</span>

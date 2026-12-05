@@ -403,8 +403,14 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.mirrorCurrent, () => supervisor.currentRevision());
 
+    // The language the interface shows, as the renderer picks it: the choice, else the window's own (navigator.language).
+    // The starting printer read "My printer" in an interface switched to German (target picture review, A11).
+    const interfaceGerman = () => {
+      const language = general.language();
+      return (language === 'system' ? app.getLocale() : language).toLowerCase().startsWith('de');
+    };
     // Printer and material profiles (M7); the part's material lives next to its design file.
-    const printProfiles = new PrintProfiles({ file: join(app.getPath('userData'), 'print-profiles.json'), designFile: () => supervisor.designPath(), log, printerName: () => (german ? 'Mein Drucker' : 'My printer') });
+    const printProfiles = new PrintProfiles({ file: join(app.getPath('userData'), 'print-profiles.json'), designFile: () => supervisor.designPath(), log, printerName: () => (interfaceGerman() ? 'Mein Drucker' : 'My printer') });
     prints = printProfiles;
     const profileNote = new ProfileNote();
     // The ready-to-print check (M7), as the renderer last reported it.
@@ -534,6 +540,12 @@ if (!app.requestSingleInstanceLock()) {
       general.setLanguage(language);
       german = (language === 'system' ? app.getSystemLocale() : language).toLowerCase().startsWith('de');
       log(`the interface language is now ${language}`);
+      // The starting printer's name follows the language: the part's print profile is sent again.
+      try {
+        printChanged();
+      } catch (error) {
+        log(`the print profile was not sent again after the language change: ${(error as Error).message}`);
+      }
       return generalInfo();
     });
     bridge.handle(invokeChannels.settingsChooseProjectsFolder, async () => {

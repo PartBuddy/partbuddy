@@ -16,7 +16,7 @@ import {
 import { Button } from '../ui/Button';
 import { listItemClass } from '../ui/Choice';
 import { SearchField } from '../ui/Field';
-import { popoverPanelClass } from '../ui/Overlay';
+import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 
 /** One entry of a catalog: its id, the line shown and an optional value on the right. */
 export interface CatalogItem {
@@ -46,7 +46,7 @@ function FocusOnEntry({ entering, target }: { entering: boolean; target: RefObje
 }
 
 /**
- * »Add printer« and »Add material«: a searchable list of known entries; the pick becomes an ordinary
+ * "Printer from the list …" and "Material from the list …": a searchable list of known entries; the pick becomes an ordinary
  * profile. The texts are the i18n keys `${texts}.add`, `.catalog`, `.catalogSearch`, `.catalogEmpty` and `.catalogHint`.
  */
 export function CatalogPicker({
@@ -70,11 +70,12 @@ export function CatalogPicker({
   const search = useRef<HTMLInputElement>(null);
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
-      <Button variant="primary" isDisabled={isDisabled} data-testid={addTestId}>
+      {/* Secondary, as Copy and Delete beside it: the row's actions weigh alike (calm design, A17). */}
+      <Button size="sm" isDisabled={isDisabled} data-testid={addTestId}>
         <IconPlus className="size-icon-sm" aria-hidden />
         {t(`${texts}.add`)}
       </Button>
-      <Popover placement="bottom start" offset={4} className={popoverPanelClass}>
+      <Popover placement="bottom start" offset={POPOVER_OFFSET} className={popoverPanelClass}>
         {({ isEntering }) => (
         <Dialog aria-label={t(`${texts}.catalog`)} className="flex flex-col gap-2 p-2 outline-none" data-testid={testId}>
           <Autocomplete filter={contains}>

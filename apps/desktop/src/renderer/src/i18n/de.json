@@ -188,7 +188,8 @@
     "details": "{triangles} Dreiecke · übertragen in {ms, number} ms",
     "unitsTitle": "Alle Maße in Millimetern",
     "offer": "Nächster Schritt: {action}",
-    "connectionStart": "Starten"
+    "connectionStart": "Starten",
+    "material": "Material dieses Teils; wählbar in der Druckprüfung"
   },
   "assistant": {
     "title": "Assistent",
@@ -691,17 +692,17 @@
     "export": "Exportieren",
     "format": {
       "3mf": {
-        "name": "3MF",
+        "name": "3MF …",
         "hint": "Für Bambu Studio, PrusaSlicer und Orca – empfohlen. Jedes Teil liegt richtig auf dem Druckbett.",
-        "short": "Für Bambu, Prusa und Orca – empfohlen"
+        "short": "Für Bambu, Prusa und Orca"
       },
       "stl": {
-        "name": "STL",
+        "name": "STL …",
         "hint": "Für jeden Slicer. Mehrere Teile kommen so heraus, wie sie konstruiert sind.",
         "short": "Für jeden Slicer"
       },
       "step": {
-        "name": "STEP",
+        "name": "STEP …",
         "hint": "Zum Weiterbearbeiten in einem anderen CAD-Programm.",
         "short": "Für andere CAD-Programme"
       }
@@ -716,19 +717,24 @@
       "title": "Im Slicer öffnen",
       "open": "In {name} öffnen",
       "hint": "Druckbare Körper auf ihrer Druckfläche; Normteile bleiben draußen",
-      "short": "Druckbare Körper, ohne Normteile"
+      "short": "Druckbare Körper, ohne Normteile",
+      "loading": "Sucht Slicer …",
+      "none": "Kein Slicer gefunden",
+      "noneHint": "Bambu Studio, PrusaSlicer oder Orca öffnen das 3MF."
     },
     "share": {
-      "name": "Teilen-Paket …",
-      "hint": "3MF (jedes Teil auf seiner Druckfläche, wo eine gesetzt ist), STEP, vier Bilder und eine Beschreibung für Printables oder MakerWorld; ausgeblendete Körper bleiben draußen",
-      "done": "Teilen-Paket gespeichert in exports\\{folder}",
+      "name": "Paket zum Teilen",
+      "hint": "3MF, STEP, vier Bilder und eine Beschreibung in einem Ordner; ausgeblendete Körper bleiben draußen.",
+      "done": "Paket zum Teilen gespeichert in exports\\{folder}",
       "short": "Für Printables und MakerWorld"
     },
     "showInFolder": "Im Ordner zeigen",
     "exporting": "Exportiert …",
     "exportingAs": "Exportiert {format} …",
     "exportFailed": "Export fehlgeschlagen.",
-    "sharePackage": "Teilen-Paket"
+    "sharePackage": "Paket zum Teilen",
+    "recommended": "Empfohlen",
+    "hiddenNote": "{count, plural, one {# ausgeblendeter Körper bleibt} other {# ausgeblendete Körper bleiben}} draußen"
   },
   "drawingDetail": {
     "coarse": "Bei dieser Größe werden die Details auf einem Raster von {mmPerPx, number} mm geprüft: Eine Stelle um {gap, number} mm kann dabei übersehen werden.",
@@ -1166,9 +1172,10 @@
         "settings": "Einstellungen",
         "forms": "Formulare und Docks"
       },
-      "checks": "Hinweise der Druckprüfung",
+      "checks": "Zusätzliche Prüfungen",
       "display": "Darstellung",
-      "graphics": "Grafikkarte"
+      "graphics": "Grafikkarte",
+      "inUse": "Im Einsatz"
     },
     "engine": {
       "hint": "PartBuddy sucht SolidCraft selbst; hier wählst du ein anderes Programm.",
@@ -1180,7 +1187,10 @@
     },
     "profiles": {
       "printers": "Bauraum, Düse und Schichthöhe deiner Drucker.",
-      "materials": "Überhang, Lochausgleich und Passungsspiele je Material."
+      "materials": "Überhang, Lochausgleich und Passungsspiele je Material.",
+      "printerInUse": "Bauraum, Düse und Schicht dieses Druckers gelten für Prüfung und Konstruktion.",
+      "defaultMaterial": "Jedes Teil kann sein eigenes Material haben, in der Druckprüfung gewählt.",
+      "tolerance": "Prüfkörper drucken und Passungen, Lochzugabe und Überhang eines Materials nachmessen."
     },
     "reset": {
       "section": "Bereich zurücksetzen",
@@ -1192,8 +1202,8 @@
         "general": "Sprache, Farbschema, Oberflächengröße, Startverhalten und Projektordner kommen auf die Standardwerte zurück. Ein anderer Projektordner gilt nach einem Neustart.",
         "solidcraft": "PartBuddy sucht SolidCraft wieder selbst. Das gilt nach einem Neustart.",
         "assistant": "Web-Recherche, die Konstruktionsregeln sowie Modell und Aufwand je Assistent kommen auf die Standardwerte zurück. Anmeldungen bleiben.",
-        "print": "Drucker und Materialien kommen auf die Startprofile zurück; eigene Profile werden entfernt. Die Hinweise der Druckprüfung werden alle wieder eingeschaltet. Die Konstruktionsregeln des Assistenten bleiben.",
-        "all": "Alle Einstellungen kommen auf die Standardwerte zurück, auch die Hinweise der Druckprüfung. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben.",
+        "print": "Drucker und Materialien kommen auf die Startprofile zurück; eigene Profile werden entfernt. Die zusätzlichen Prüfungen werden alle wieder eingeschaltet. Die Konstruktionsregeln des Assistenten bleiben.",
+        "all": "Alle Einstellungen kommen auf die Standardwerte zurück, auch die zusätzlichen Prüfungen. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben.",
         "viewport": "Darstellungsqualität, Projektion, Darstellungsart, Bildrate und die Wahl der Grafikkarte kommen auf die Standardwerte zurück. Die Grafikkarte gilt nach einem Neustart."
       }
     },
@@ -1284,7 +1294,9 @@
       "viewportQuality": "Automatisch Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil",
       "layout": "layout paneele seitenleiste breite zurücksetzen standard einklappen leiste",
       "projection": "Perspektive perspektivisch orthografisch ortho parallel Projektion Kamera",
-      "displayMode": "Darstellung Kanten schattiert Röntgen Drahtgitter verdeckt Ansicht"
+      "displayMode": "Darstellung Kanten schattiert Röntgen Drahtgitter verdeckt Ansicht",
+      "printerInUse": "Bambu, Prusa, Bauraum, Düse, printer, nozzle",
+      "tolerance": "Toleranz, Passung, Spiel, kalibrieren, Prüfkörper, tolerance, fit, calibrate"
     },
     "loading": "Einstellungen werden geladen …",
     "loadFailed": "Die Einstellungen ließen sich nicht lesen.",
@@ -1292,7 +1304,7 @@
       "title": "Seitenleisten",
       "hint": "Projekt und Assistent wieder in Standardbreite, beide ausgeklappt."
     },
-    "checksHint": "Jeder dieser Hinweise zeigt eine Stelle nur an; keiner sperrt etwas.",
+    "checksHint": "Diese Prüfungen melden Stellen als Befund; keine sperrt den Export.",
     "projection": {
       "title": "Projektion beim Start",
       "hint": "Womit die 3D-Ansicht beginnt. Die Taste 5 wechselt jederzeit."
@@ -1307,13 +1319,10 @@
     }
   },
   "print": {
-    "nameRequired": "Bitte einen Namen eingeben.",
+    "nameRequired": "Der Name fehlt.",
     "title": "Drucker und Material",
-    "edit": "Drucker und Material …",
-    "chipHint": "Material dieses Teils und Drucker ändern",
-    "menuLabel": "Material dieses Teils",
-    "partMaterial": "Material dieses Teils",
-    "overhangShort": "bis {degrees}°",
+    "edit": "Profile bearbeiten …",
+    "overhangShort": "Überhang bis {degrees}°",
     "materialFailed": "Das Material konnte nicht gesetzt werden.",
     "loading": "Profile werden geladen …",
     "tab": {
@@ -1322,8 +1331,8 @@
     },
     "printers": "Drucker",
     "materials": "Materialien",
-    "inUse": "in Gebrauch",
-    "thisPart": "dieses Teil",
+    "inUse": "Im Einsatz",
+    "thisPart": "Dieses Teil",
     "default": "Standard",
     "copy": "Kopieren",
     "copySuffix": "(Kopie)",
@@ -1332,9 +1341,9 @@
     "bed": "Bauraum",
     "nozzle": "Düse",
     "layer": "Schichthöhe",
-    "printerHint": "Der markierte Drucker ist in Gebrauch. Wände unter zwei Linienbreiten druckt er schlecht; das bekommt der Assistent mit.",
+    "printerHint": "Wände unter zwei Linienbreiten druckt dieser Drucker schlecht; der Assistent hält sich daran.",
     "overhang": "Überhang ohne Stütze bis",
-    "holeShrink": "Löcher kleiner um (Ø)",
+    "holeShrink": "Lochzugabe (Ø)",
     "clearance": "Spiel je Seite",
     "fit": {
       "clamp": "Klemmen",
@@ -1342,13 +1351,13 @@
       "slide": "Gleiten",
       "turn": "Drehen"
     },
-    "defaultMaterial": "Standard für neue Teile",
-    "materialHint": "Startwerte, nicht für deinen Drucker gemessen. Miss sie mit „Toleranzen einmessen …“ an drei kleinen Prüfkörpern nach; der Assistent baut mit diesen Spielen.",
+    "defaultMaterial": "Material für neue Teile",
+    "materialHint": "Startwerte, nicht für deinen Drucker gemessen; der Assistent baut mit diesen Spielen. Miss sie mit dem Toleranz-Assistenten an drei kleinen Prüfkörpern nach.",
     "nameMissing": "Jedes Profil braucht einen Namen. Bis dahin bleibt der zuletzt gespeicherte Stand.",
     "layerOverNozzle": "Dicker als die Düse: das drucken Slicer nicht. Höchstens die Düse angeben.",
     "layerUnsaved": "Die Schichthöhe von {name} ist dicker als ihre Düse. Bis das behoben ist, bleibt der zuletzt gespeicherte Stand.",
     "fitOrder": "Die Spiele müssen von Klemmen bis Drehen wachsen.",
-    "fitsOlderComb": "Diese Spiele wurden am älteren Passungskamm abgelesen, der ohne Lochaufmaß gebohrt war: PartBuddys Bausteine und Mechaniken geben das Aufmaß jetzt dazu, sie fallen so zu locker aus. Lies die Passungen mit dem Toleranz-Assistenten neu ab.",
+    "fitsOlderComb": "Diese Spiele stammen vom älteren Passungskamm und fallen jetzt zu locker aus. Miss sie neu ein.",
     "fitOrderUnsaved": "Bei {name} wachsen die Spiele nicht von Klemmen bis Drehen. Bis dahin bleibt der zuletzt gespeicherte Stand.",
     "saveFailed": "Die Profile konnten nicht gespeichert werden.",
     "cancel": "Abbrechen",
@@ -1383,7 +1392,7 @@
     "catalogHint": "Werte laut Hersteller. Daraus wird ein eigenes Profil, das du frei ändern kannst.",
     "printersFull": "Mehr als {count} Drucker gehen nicht. Lösche einen, um einen neuen anzulegen.",
     "materialCatalog": {
-      "add": "Material hinzufügen",
+      "add": "Material aus der Liste …",
       "catalog": "Materialkatalog",
       "catalogSearch": "Material suchen",
       "catalogEmpty": "Kein Material passt. Kopiere ein vorhandenes und trage die Werte von Hand ein.",
@@ -1437,7 +1446,7 @@
       "value": "Wert",
       "before": "Bisher",
       "after": "Neu",
-      "applyHint": "Übernehmen schreibt die Werte ins Material; gespeichert wird mit „Speichern“.",
+      "applyHint": "Übernehmen schreibt die Werte ins Material und speichert sie.",
       "apply": "Übernehmen",
       "problem": {
         "fit": "{fit}: keine Stufe des Kamms.",
@@ -1446,10 +1455,16 @@
         "order": "Die Spiele müssen von Klemmen bis Drehen wachsen. Prüfe die gewählten Stufen.",
         "oversize": "Die Löcher sind im Mittel {by, number} mm größer als gezeichnet; die Lochzugabe bleibt deshalb 0. Miss sie noch einmal nach; sind sie wirklich größer, weitet sie wahrscheinlich der Lochausgleich des Slicers."
       },
-      "backToMaterials": "Zurück zu Material",
+      "backToMaterials": "Zurück zu den Profilen",
       "layerOverNozzle": "Die Schichthöhe dieses Druckers, {layer} mm, ist dicker als seine Düse, {nozzle} mm: das drucken Slicer nicht, deshalb gibt es dafür keine Prüfkörper. Zuerst im Druckerprofil die Schichthöhe auf höchstens die Düse setzen.",
       "pictureFailed": "Das Bild der Prüfkörper fehlt. Exportieren geht trotzdem.",
-      "pictureLoading": "Bild der Prüfkörper wird erstellt"
+      "pictureLoading": "Bild der Prüfkörper wird erstellt",
+      "back": "Zurück",
+      "next": "Weiter",
+      "changed": "geändert",
+      "discardTitle": "Messwerte verwerfen?",
+      "discardBody": "Die eingetragenen Messwerte gehen verloren; das Material bleibt, wie es war.",
+      "discard": "Verwerfen"
     },
     "hints": {
       "smallHole": {
@@ -1489,17 +1504,24 @@
     "deleteBody": "Das Profil und seine Werte werden gelöscht. Das lässt sich nicht rückgängig machen.",
     "deleteConfirm": "Endgültig löschen",
     "loadFailed": "Die Profile ließen sich nicht lesen.",
-    "materialsFailed": "Die Materialliste ließ sich nicht lesen."
+    "materialsFailed": "Die Materialliste ließ sich nicht lesen.",
+    "printerShort": "Düse {nozzle} mm, {bed} mm",
+    "printerFailed": "Der Drucker konnte nicht gewechselt werden.",
+    "printerInUse": "Drucker",
+    "holeShrinkHint": "Um so viel bohrt PartBuddy Löcher größer.",
+    "saved": "Gespeichert"
   },
   "check": {
-    "title": "Druckbereit?",
+    "title": "Druckprüfung",
     "status": {
       "ready": "Druckbereit",
-      "warn": "{count, plural, one {# Hinweis} other {# Hinweise}}",
       "block": "Nicht druckbereit",
       "measuring": "Prüft noch",
       "unmeasured": "Nicht vollständig geprüft",
-      "readyHidden": "Druckbereit, {count} ausgeblendet"
+      "readyHidden": "Druckbereit, {count, plural, one {# Körper} other {# Körper}} ausgeblendet",
+      "findings": "{count, plural, one {# Befund} other {# Befunde}}",
+      "failed": "Prüfung fehlgeschlagen",
+      "partly": "unvollständig"
     },
     "none": "Keine Probleme gefunden: Das Teil passt in den Bauraum, die Wände sind dick genug, nichts neigt sich über den Überhangwinkel.",
     "noneSoFar": "Bisher keine Probleme gefunden.",
@@ -1518,7 +1540,7 @@
     },
     "faces": "{count, plural, one {# Fläche} other {# Flächen}}",
     "more": "{count, plural, one {# weiterer} other {# weitere}}",
-    "show": "Stelle zeigen",
+    "show": "Am Modell zeigen",
     "finding": {
       "size": "Zu groß für den Bauraum: {body}, {size} mm, Platz ist {bed} mm",
       "sizeLying": "Zu groß für den Bauraum: {body}, {size} mm, Platz ist {bed} mm. Auf eine andere Seite gelegt würde es passen.",
@@ -1555,14 +1577,34 @@
     },
     "confirm": {
       "title": "Trotzdem exportieren?",
-      "body": "Die Druckprüfung ist rot. So wird das Teil voraussichtlich nicht sauber gedruckt:",
+      "body": "Die Druckprüfung meldet Befunde, mit denen das Teil voraussichtlich nicht sauber druckt:",
       "cancel": "Abbrechen",
       "go": "Trotzdem exportieren",
       "measuring": "Die Druckprüfung ist noch nicht fertig. Es können noch Befunde dazukommen, etwa Überschneidungen oder ein blockiertes Gelenk.",
-      "unmeasured": "Die Druckprüfung ist nicht vollständig gelaufen. Nicht oder nicht vollständig gemessen: {what}.",
-      "done": "Die Messung ist inzwischen fertig."
+      "unmeasured": "Nicht oder nicht vollständig gemessen: {what}. Befunde dazu können fehlen.",
+      "done": "Die Prüfung ist inzwischen fertig; nichts davon verhindert den Druck."
     },
-    "export": "Für den Slicer exportieren (3MF)"
+    "export": "Für den Slicer exportieren (3MF)",
+    "banner": {
+      "ready": "Druckbereit – nichts gefunden",
+      "warn": "Druckbereit mit {count, plural, one {# Befund} other {# Befunden}}",
+      "block": "Nicht druckbereit: {count, plural, one {# Befund verhindert} other {# Befunde verhindern}} den Druck",
+      "measuring": "Prüft noch – bisher keine Befunde",
+      "unmeasured": "Nicht vollständig geprüft – bisher keine Befunde",
+      "failed": "Die Prüfung ist fehlgeschlagen",
+      "blockOf": "Nicht druckbereit: {count, plural, one {# von {total} Befunden verhindert} other {# von {total} Befunden verhindern}} den Druck"
+    },
+    "findings": "Befunde",
+    "fix": "Beheben lassen",
+    "fixHint": "Schreibt den Befund als Auftrag ins Eingabefeld des Assistenten.",
+    "recheck": "Erneut prüfen",
+    "passed": {
+      "size": "Passt in den Bauraum",
+      "walls": "Wände und Böden dick genug",
+      "overhang": "Kein Überhang über {limit}°",
+      "closed": "Alle Körper geschlossen"
+    },
+    "basisLabel": "Worauf die Prüfung beruht"
   },
   "engine": {
     "menu": "SolidCraft …",
@@ -1652,7 +1694,7 @@
     "justNow": "gerade eben",
     "check": {
       "ready": "Druckbereit",
-      "warn": "Druckbereit mit Hinweisen",
+      "warn": "Druckbereit mit Befunden",
       "block": "Nicht druckbereit",
       "none": "Nicht geprüft"
     },

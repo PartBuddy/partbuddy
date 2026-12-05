@@ -10,7 +10,6 @@ import {
   IconMoon,
   IconPlug,
   IconPrinter,
-  IconRefresh,
   IconRestore,
   IconSearch,
   IconSettings,
@@ -61,7 +60,8 @@ import { autoQuality } from '../viewer/quality';
 import { readGraphics } from '../viewer/readGraphics';
 import { EnginePanel, SOLIDCRAFT_RELEASE } from './EnginePanel';
 import { useLayout } from './layout';
-import { filterShortcuts, searchSettings, settingById, type SettingEntry } from './settingsIndex';
+import { filterShortcuts, searchSettings, type SettingEntry } from './settingsIndex';
+import { Group, labelId, Setting } from './SettingsParts';
 
 /** The sections as in the approved click dummy (UI 2027, A14), with SolidCraft beside the 3D view. */
 const SECTIONS: { id: SettingsSection; icon: Icon }[] = [
@@ -77,8 +77,6 @@ const SECTIONS: { id: SettingsSection; icon: Icon }[] = [
 const DONATE = 'https://ko-fi.com/partbuddy';
 const SOURCE = 'https://github.com/PartBuddy/partbuddy';
 const LICENCE = 'https://www.gnu.org/licenses/gpl-3.0.html';
-
-const labelId = (id: string) => `setting-${id}-label`;
 
 /**
  * Reads what a part of the settings shows, once and again after "Try again": the value, or in its place a skeleton
@@ -127,93 +125,6 @@ function useLoaded<T>(read: () => Promise<T>, what: string, rows = 3) {
 function LoadingControl() {
   const { t } = useTranslation();
   return <span role="status" aria-busy="true" aria-label={t('settings.loading')} className="h-control-sm w-control-lg rounded-full bg-border motion-safe:animate-skeleton" />;
-}
-
-/** Scrolls to, focuses and briefly highlights the option the settings were opened at. */
-function useHighlight(ids: readonly string[]) {
-  const target = useStudio((s) => s.settingsOption);
-  const ref = useRef<HTMLDivElement>(null);
-  const hit = target !== null && ids.includes(target);
-  useEffect(() => {
-    if (!hit) return;
-    const node = ref.current;
-    // The control may still be loading, and the dialog moves focus to itself when it opens: try each frame for a moment.
-    let tries = 0;
-    let frame = 0;
-    const reach = () => {
-      const control = node?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), a[href]');
-      node?.scrollIntoView({ block: 'center' });
-      if (control) control.focus({ preventScroll: true });
-      if ((!control || document.activeElement !== control) && tries++ < 30) frame = requestAnimationFrame(reach);
-    };
-    frame = requestAnimationFrame(reach);
-    const timer = window.setTimeout(() => {
-      useStudio.setState({ settingsOption: null });
-    }, 2000);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [hit]);
-  return { ref, hit };
-}
-
-function entryOf(id: string): SettingEntry {
-  const entry = settingById(id);
-  if (!entry) throw new Error(`unknown setting ${id}`);
-  return entry;
-}
-
-/**
- * One row of a card (target picture `einstellungen.webp`): the name and its help text from the settings index, a
- * note if it needs a restart, and the control right beside them (`row`) or below them (`block`).
- */
-function Setting({ id, layout = 'row', children }: { id: string; layout?: 'row' | 'block'; children: ReactNode }) {
-  const { t } = useTranslation();
-  const entry = entryOf(id);
-  const { ref, hit } = useHighlight([id]);
-  return (
-    <div
-      ref={ref}
-      id={`setting-${id}`}
-      data-setting={id}
-      data-highlighted={hit || undefined}
-      className={`scroll-m-4 px-4 py-3 transition-shadow data-[highlighted]:ring-2 data-[highlighted]:ring-accent data-[highlighted]:ring-inset ${layout === 'row' ? 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2' : 'flex flex-col gap-3'}`}
-    >
-      <div className={`flex min-w-0 flex-col gap-hairline ${layout === 'row' ? 'flex-1 basis-text-max' : ''}`}>
-        <span className="flex flex-wrap items-center gap-2">
-          <span id={labelId(id)} className="text-md font-medium text-text">
-            {t(entry.label)}
-          </span>
-          {/* When it applies, as a note beside the name rather than a sentence in the help (A14). */}
-          {entry.applies ? (
-            <span className="inline-flex items-center gap-1 rounded-sm bg-surface-sunken px-1 text-xs text-text-muted" data-testid={`setting-${id}-${entry.applies}`}>
-              <IconRefresh className="size-icon-sm" aria-hidden />
-              {entry.applies === 'restart' ? t('settings.restartNote') : t(`settings.appliesNote.${entry.applies}`)}
-            </span>
-          ) : null}
-        </span>
-        {entry.hint ? <p className="max-w-chat-max text-sm text-text-muted">{t(entry.hint)}</p> : null}
-      </div>
-      {layout === 'row' ? <div className="flex shrink-0 items-center">{children}</div> : children}
-    </div>
-  );
-}
-
-/** A titled group of a section as one card of rows; `hint` says once what holds for all of them. */
-function Group({ id, hint, children }: { id: string; hint?: string; children: ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <section aria-labelledby={`settings-group-${id}`} className="flex flex-col gap-2">
-      <div className="flex flex-col gap-hairline px-1">
-        <h3 id={`settings-group-${id}`} className="text-md font-semibold text-text">
-          {t(`settings.group.${id}`)}
-        </h3>
-        {hint ? <p className="max-w-chat-max text-sm text-text-muted">{hint}</p> : null}
-      </div>
-      <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">{children}</div>
-    </section>
-  );
 }
 
 /** Puts a section (or all) back to the defaults after asking once; `done` reads the shown values again. */
@@ -864,18 +775,21 @@ function AboutSection({ done }: { done: () => void }) {
   );
 }
 
-/** The print profiles keep their own tabs; a link to printers or materials opens the right one. */
+/**
+ * Printer and material (A17): what is in use and the profiles from the editor, then the extra checks; a link to
+ * printers or materials opens the right tab.
+ */
 function PrintSection() {
   const { t } = useTranslation();
-  const { ref, hit } = useHighlight(['printers', 'materials']);
   return (
     <>
-      <div ref={ref} data-highlighted={hit || undefined} className="rounded-lg data-[highlighted]:outline-2 data-[highlighted]:outline-offset-8 data-[highlighted]:outline-accent">
-        <PrintProfilesEditor />
-      </div>
-      <Group id="checks" hint={t('settings.checksHint')}>
-        <PrintRuleSettings group="hints" />
-      </Group>
+      <PrintProfilesEditor
+        after={
+          <Group id="checks" hint={t('settings.checksHint')}>
+            <PrintRuleSettings group="hints" />
+          </Group>
+        }
+      />
     </>
   );
 }
@@ -1008,7 +922,7 @@ export function SettingsDialog() {
 
   useEffect(() => {
     if (option === 'printers') setProfilesTab('printer');
-    if (option === 'materials') setProfilesTab('material');
+    if (option === 'materials' || option === 'tolerance') setProfilesTab('material');
   }, [option, setProfilesTab]);
 
   const open = (entry: SettingEntry) => {

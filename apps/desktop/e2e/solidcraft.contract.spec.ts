@@ -1325,7 +1325,7 @@ test('on an empty start page "Describe a part" leads to the question, which star
     const home = page.getByTestId('home-page');
     // The start page is no project: no name, no printer or print light in the bars.
     await expect(page.getByTestId('project-menu')).toHaveCount(0);
-    await expect(page.getByTestId('material-chip')).toHaveCount(0);
+    await expect(page.getByTestId('print-check')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('home-empty.png') });
     await home.getByTestId('home-describe').click();
     await expect(home.getByTestId('home-ask')).toBeFocused();
@@ -1337,7 +1337,7 @@ test('on an empty start page "Describe a part" leads to the question, which star
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 60_000 });
     await turnEnded(page);
     await expect(page.getByTestId('assistant-panel').getByText('Build a box', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('material-chip')).toBeVisible();
+    await expect(page.getByTestId('print-check')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

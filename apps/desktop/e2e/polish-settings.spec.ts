@@ -77,11 +77,6 @@ for (const size of WIDTHS) {
       await expect(page.getByTestId('mesh-summary')).toContainText('2', { timeout: 60_000 });
       await page.waitForTimeout(1500);
 
-      await step('1-material-menu', async () => {
-        await page.getByTestId('material-chip').click();
-        await page.waitForTimeout(300);
-      });
-      await page.keyboard.press('Escape');
       await step('2-print-check', async () => {
         await page.getByTestId('print-check').click();
         await expect(page.getByTestId('print-check-panel')).toBeVisible();

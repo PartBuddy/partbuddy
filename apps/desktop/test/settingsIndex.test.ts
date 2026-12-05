@@ -40,7 +40,8 @@ describe('settings index', () => {
 
   it('puts options whose name matches before those that only mention the word', () => {
     const ids = searchSettings('material', german).map((entry) => entry.id);
-    expect(ids[0]).toBe('materials');
+    // Two names hold the word: the materials and the material for new parts (A17).
+    expect(ids.slice(0, 2).sort()).toEqual(['defaultMaterial', 'materials']);
   });
 });
 
