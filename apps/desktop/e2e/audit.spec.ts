@@ -387,11 +387,11 @@ for (const run of RUNS) {
         await page.getByTestId('version-restore').first().click();
         await page.waitForTimeout(300);
       });
-      // Loading and failure states (A7): versions while they load, and when they cannot be read.
-      await step('versions-loading', async () => {
-        await failFor(app, 'project:versions', 2000, 8000, 'EBUSY: resource busy or locked');
-        await page.getByTestId('versions-button').click();
-        await expect(page.getByTestId('versions-loading')).toBeVisible();
+      // Loading and failure states (A7): the settings while they load, the versions when they cannot be read.
+      await step('settings-loading', async () => {
+        await failFor(app, 'settings:general', 2000, 8000, 'EBUSY: resource busy or locked');
+        await page.getByTestId('settings').click();
+        await expect(page.getByTestId('settings-loading')).toBeVisible();
       });
       await page.waitForTimeout(9500);
       await step('versions-load-failed', async () => {
