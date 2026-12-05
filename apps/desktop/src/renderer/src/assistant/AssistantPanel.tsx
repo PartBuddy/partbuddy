@@ -594,11 +594,16 @@ export function AssistantPanel() {
   const [sketch, setSketch] = useState<{ state: SketchState; picture: SketchPicture } | null>(null);
   // The structure tree's empty states: "Ask the assistant" drafts a message, "Draw a sketch" opens the pad.
   const request = useStudio((s) => s.assistantRequest);
+  // A message sent while the assistant works waits and goes once the run ends (decided 2026-11-10);
+  // "Send now" stops the run first. One waits at a time; a further one adds its words to it.
+  const [queued, setQueued] = useState<Outgoing | null>(null);
   const [handled, setHandled] = useState(() => request?.serial ?? 0);
   if (request && request.serial !== handled) {
     setHandled(request.serial);
     if (request.what === 'sketch') setSketching(true);
     else if (request.what === 'parameters') setDraft((current) => current || t('parameters.askDraft'));
+    // The start page's question goes as the first message, once the assistant can take one (A12).
+    if (request.text) setQueued({ text: request.text, selections: [], attachments: null, sketch: undefined, photos: undefined, drawing: undefined });
   }
   // Once per request, as soon as the composer takes text: a new project's composer opens locked until its design is ready.
   // The start page gives the focus back to its own button as it closes: only after that.
@@ -690,9 +695,6 @@ export function AssistantPanel() {
     useAssistant.getState().attachNext(message.attachments);
     void sendToAssistant(message.text, message.selections, undefined, message.sketch, message.photos, message.drawing);
   };
-  // A message sent while the assistant works waits and goes once the run ends (decided 2026-11-10);
-  // "Send now" stops the run first. One waits at a time; a further one adds its words to it.
-  const [queued, setQueued] = useState<Outgoing | null>(null);
   const [sendNow, setSendNow] = useState(false);
   // The message last handed over, so a repeated effect (development's double run) never sends it twice.
   const delivered = useRef<Outgoing | null>(null);

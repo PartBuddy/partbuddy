@@ -7,10 +7,11 @@ import { Button, pressable } from './Button';
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
 
-/** Designed empty state: what is missing, why, and the next action. */
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+/** Designed empty state: what is missing, why, and the next action; a Tabler icon above where a picture helps. */
+export function EmptyState({ title, body, action, icon, testId }: { title: string; body: string; action?: ReactNode; icon?: ReactNode; testId?: string }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center">
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center" data-testid={testId}>
+      {icon ? <span className="text-text-subtle">{icon}</span> : null}
       <p className="text-md font-semibold text-text">{title}</p>
       <p className="max-w-text-max text-sm text-text-muted">{body}</p>
       {action}
@@ -22,11 +23,26 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
  * Placeholder lines while content loads (UI 2027 concept, section 10): the shape of what comes, so nothing jumps
  * when it arrives; announced once as busy with its label.
  */
-export function Skeleton({ label, rows = 3, testId }: { label: string; rows?: number; testId?: string }) {
+export function Skeleton({ label, rows = 3, tiles = false, testId }: { label: string; rows?: number; tiles?: boolean; testId?: string }) {
   return (
     <div role="status" aria-busy="true" className="flex flex-col gap-3 py-1" data-testid={testId}>
       <p className="text-xs text-text-muted">{label}</p>
-      {Array.from({ length: rows }, (_, i) => (
+      {/* As tiles where tiles will come (start page grid), so the grid does not jump when they arrive. */}
+      {tiles ? (
+        <div aria-hidden className="grid grid-cols-[repeat(auto-fill,minmax(var(--cs-size-tile),1fr))] gap-3 motion-safe:animate-skeleton">
+          {Array.from({ length: rows }, (_, i) => (
+            <span key={i} className="flex flex-col overflow-hidden rounded-lg border border-border">
+              <span className="aspect-video bg-border" />
+              <span className="flex flex-col gap-3 px-3 pt-3 pb-4">
+                <span className="h-2 w-2/3 rounded-full bg-border" />
+                <span className="h-2 w-1/3 rounded-full bg-border" />
+                <span className="h-2 w-1/2 rounded-full bg-border" />
+              </span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {tiles ? null : Array.from({ length: rows }, (_, i) => (
         // Placeholders in the border colour: visible on every surface, light and dark (3:1 is for controls, not these).
         <div key={i} aria-hidden className="flex items-center gap-3 motion-safe:animate-skeleton">
           <span className="h-control-sm w-control-sm shrink-0 rounded-md bg-border" />
@@ -44,7 +60,7 @@ export function Skeleton({ label, rows = 3, testId }: { label: string; rows?: nu
  * Something could not load (UI 2027 concept, section 11): what happened, the way on ("Erneut versuchen"), and the
  * raw message folded under "Details".
  */
-export function ErrorState({ text, detail, onRetry, compact = false, testId }: { text: string; detail?: string; onRetry?: () => void; compact?: boolean; testId?: string }) {
+export function ErrorState({ text, detail, onRetry, action, compact = false, testId }: { text: string; detail?: string | undefined; onRetry?: () => void; action?: ReactNode; compact?: boolean; testId?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -60,6 +76,7 @@ export function ErrorState({ text, detail, onRetry, compact = false, testId }: {
             {t('errors.retry')}
           </Button>
         ) : null}
+        {action}
         {detail ? (
           <AriaButton className={`rounded-sm text-sm text-accent-text underline-offset-2 hover:underline ${pressable}`} aria-expanded={open} onPress={() => setOpen(!open)}>
             {t('errors.details')}

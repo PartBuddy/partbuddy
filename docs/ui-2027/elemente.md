@@ -1199,7 +1199,7 @@ Tiefe ab Startseite.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| HO-001 | Titel | Überschrift | home/HomePage.tsx:173 | 0 | sichtbar | – | `home.title` „Projekte“ / „Projects“ | – | – | |
+| HO-001 | Titel | Überschrift | home/HomePage.tsx:173 | 0 | sichtbar | – | `home.title` „Projekte“ / „Projects“ | – | – | A12 |
 | HO-002 | Projekte suchen | Feld | home/HomePage.tsx:176 | 0 | sichtbar | – | `home.search` „Projekte suchen“ / „Search projects“ (auch Platzhalter) | Sucht auch Vorlagen, Name sagt nur Projekte; kein Kürzel (Strg+F) | „Projekte und Vorlagen suchen“ | |
 | HO-003 | Suche leeren (X) | Icon-Knopf | home/HomePage.tsx:183 | 0 | bedingt (Text eingegeben) | – | `home.searchClear` „Suche leeren“ / „Clear search“ | Kein Tooltip | `IconButton` | A3 |
 | HO-004 | Sortieren | Auswahl | home/HomePage.tsx:187 | 0 | sichtbar | – | `home.sort` „Sortieren“ / „Sort“ | – | – | A6 |
@@ -1219,8 +1219,8 @@ Tiefe ab Startseite.
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | HO-015 | SolidCraft startet | Ladezustand | home/HomePage.tsx:396 | 0 | bedingt | – | `home.offline.starting` „SolidCraft startet – gleich lassen sich Projekte öffnen.“ / „SolidCraft is starting – projects open in a moment.“ | – | – | |
-| HO-016 | Titel läuft nicht | Überschrift | home/HomePage.tsx:404 | 0 | bedingt | – | `home.offline.title` „SolidCraft läuft nicht“ / „SolidCraft is not running“ | Auch bei „nicht installiert“ | Eigener Titel „SolidCraft ist nicht installiert“ | |
-| HO-017 | Text läuft nicht | Text | home/HomePage.tsx:405 | 0 | bedingt | – | `home.offline.body` „Projekte lassen sich erst öffnen, anlegen und importieren, wenn SolidCraft läuft.“ / „Projects open, start and import once SolidCraft runs.“ | en holprig (Projekte „öffnen sich“) | „You can open, create and import projects once SolidCraft is running.“ | |
+| HO-016 | Titel läuft nicht | Überschrift | home/HomePage.tsx:404 | 0 | bedingt | – | `home.offline.title` „SolidCraft läuft nicht“ / „SolidCraft is not running“ | Auch bei „nicht installiert“ | Eigener Titel „SolidCraft ist nicht installiert“ | A12 |
+| HO-017 | Text läuft nicht | Text | home/HomePage.tsx:405 | 0 | bedingt | – | `home.offline.body` „Projekte lassen sich erst öffnen, anlegen und importieren, wenn SolidCraft läuft.“ / „Projects open, start and import once SolidCraft runs.“ | en holprig (Projekte „öffnen sich“) | „You can open, create and import projects once SolidCraft is running.“ | A12 |
 | HO-018 | SolidCraft starten | Knopf | home/HomePage.tsx:408 | 0 | bedingt (installiert) | – | `connection.start` „SolidCraft starten“ / „Start SolidCraft“ | Kein Ladezustand nach Klick | `isPending` | A3 |
 | HO-019 | SolidCraft einrichten … | Knopf | home/HomePage.tsx:418 | 0 | bedingt | – | `home.offline.settings` „SolidCraft einrichten …“ / „Set up SolidCraft …“ | – | – | |
 
@@ -1228,16 +1228,16 @@ Tiefe ab Startseite.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| HO-020 | Meine Projekte | Überschrift | home/HomePage.tsx:246 | 0 | sichtbar | – | `home.mine` „Meine Projekte“ / „My projects“ | – | – | |
+| HO-020 | Meine Projekte | Überschrift | home/HomePage.tsx:246 | 0 | sichtbar | – | `home.mine` „Meine Projekte“ / „My projects“ | – | – | A12 |
 | HO-021 | Trefferzahl | Überschrift | home/HomePage.tsx:246 | 0 | bedingt (Suche) | – | `home.found` „{count} Treffer“ / „{count} match(es)“ | Zählt nur Projekte, Vorlagen-Treffer nicht | – | |
 | HO-022 | Liste (Name) | Text | home/HomePage.tsx:293 | 0 | nur Screenreader | – | `home.list` „{count} Projekt(e)“ / „project(s)“ | – | – | |
 | HO-023 | Tag-Filter | Auswahl | home/HomePage.tsx:249 | 0 | bedingt (Tags vorhanden) | – | `home.tags.filter` „Nach Tag filtern“ / „Filter by tag“ | Kein „Alle“-Chip; Tag-Icon ohne Text | „Alle“ voranstellen | |
 | HO-024 | Tag-Chip | Schalter | home/HomePage.tsx:252 | 0 | bedingt | – | (Tagname) | – | – | |
-| HO-025 | Liste lädt | Ladezustand | home/HomePage.tsx:266 | 0 | bedingt (`projects === null`) | – | – | **Fehlt:** nichts wird gezeigt | Kachel-Platzhalter oder `Busy` | A5 |
-| HO-026 | Liste nicht lesbar | Fehlerzustand | home/HomePage.tsx:111 | 0 | bedingt | – | – | **Fehlt:** Fehler wird als leere Liste behandelt → „Dein erstes Teil“ | Fehlerzustand mit „Erneut laden“ | |
-| HO-027 | Leer: Titel | Überschrift | home/HomePage.tsx:268 | 0 | bedingt (keine Projekte, SolidCraft da) | – | `home.emptyTitle` „Dein erstes Teil“ / „Your first part“ | Baut `EmptyState` nach | `EmptyState` nutzen | |
+| HO-025 | Liste lädt | Ladezustand | home/HomePage.tsx:266 | 0 | bedingt (`projects === null`) | – | – | **Fehlt:** nichts wird gezeigt | Kachel-Platzhalter oder `Busy` | A5, A12 |
+| HO-026 | Liste nicht lesbar | Fehlerzustand | home/HomePage.tsx:111 | 0 | bedingt | – | – | **Fehlt:** Fehler wird als leere Liste behandelt → „Dein erstes Teil“ | Fehlerzustand mit „Erneut laden“ | A12 |
+| HO-027 | Leer: Titel | Überschrift | home/HomePage.tsx:268 | 0 | bedingt (keine Projekte, SolidCraft da) | – | `home.emptyTitle` „Dein erstes Teil“ / „Your first part“ | Baut `EmptyState` nach | `EmptyState` nutzen | A12 |
 | HO-028 | Leer: Text | Text | home/HomePage.tsx:269 | 0 | bedingt | – | `home.emptyBody` „Beschreib, was du brauchst – der Assistent baut es Schritt für Schritt. Oder fang unten mit einer Vorlage an.“ / „…“ | „Beschreib“ vs. „Beschreibe“ (AS-046) | Eine Form | |
-| HO-029 | Teil beschreiben | Knopf | home/HomePage.tsx:271 | 0 | bedingt | – | `home.describe` „Teil beschreiben“ / „Describe a part“ | – | – | |
+| HO-029 | Teil beschreiben | Knopf | home/HomePage.tsx:271 | 0 | bedingt | – | `home.describe` „Teil beschreiben“ / „Describe a part“ | – | – | A12 |
 | HO-030 | Kein Treffer | Text | home/HomePage.tsx:287 | 0 | bedingt | – | `home.noMatch` „Kein Projekt passt zu „{query}“.“ / „No project matches “{query}”.“ | – | – | |
 | HO-031 | Suche leeren (Leerzustand) | Knopf | home/HomePage.tsx:288 | 0 | bedingt | – | `home.searchClear` „Suche leeren“ / „Clear search“ | – | – | |
 
@@ -1245,19 +1245,19 @@ Tiefe ab Startseite.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| HO-032 | Projektkachel | Karte | home/HomePage.tsx:471 | 0 | sichtbar | Projekt öffnen | (Projektname, Name der Schaltfläche) | Deaktiviert ohne Abblendung – wirkt klickbar; kein Rechtsklick-Menü | `opacity-disabled`; `onContextMenu` öffnet Kachelmenü | |
+| HO-032 | Projektkachel | Karte | home/HomePage.tsx:471 | 0 | sichtbar | Projekt öffnen | (Projektname, Name der Schaltfläche) | Deaktiviert ohne Abblendung – wirkt klickbar; kein Rechtsklick-Menü | `opacity-disabled`; `onContextMenu` öffnet Kachelmenü | A12 |
 | HO-033 | Vorschaubild / Platzhalter | Icon | home/HomePage.tsx:480 | 0 | sichtbar | – | – | Kein Ladezustand der Vorschau | – | |
-| HO-034 | Projektname | Text | home/HomePage.tsx:487 | 0 | sichtbar | – | (Name, nativer `title`) | – | – | |
+| HO-034 | Projektname | Text | home/HomePage.tsx:487 | 0 | sichtbar | – | (Name, nativer `title`) | – | – | A12 |
 | HO-035 | Tags auf der Kachel | Text | home/HomePage.tsx:491 | 0 | bedingt | – | (Tags · getrennt) | – | – | |
 | HO-036 | Zuletzt geändert | Text | home/HomePage.tsx:496 | 0 | sichtbar | – | relativ (Intl) oder `home.justNow` „gerade eben“ / „just now“ | – | – | |
-| HO-037 | Gerade geöffnet | Text | home/HomePage.tsx:496 | 0 | bedingt (offenes Projekt) | – | `home.openNow` „Gerade geöffnet“ / „Open now“ | „Gerade geöffnet“ klingt nach Zeitpunkt, gemeint ist „ist offen“ | „Geöffnet“ / „Open“ | |
+| HO-037 | Gerade geöffnet | Text | home/HomePage.tsx:496 | 0 | bedingt (offenes Projekt) | – | `home.openNow` „Gerade geöffnet“ / „Open now“ | „Gerade geöffnet“ klingt nach Zeitpunkt, gemeint ist „ist offen“ | „Geöffnet“ / „Open“ | A12 |
 | HO-038 | Druckfortschritt | Text | home/HomePage.tsx:498 | 0 | bedingt | – | `parts.tile` „{printed}/{total} gedruckt“ / „{printed}/{total} printed“ | – | – | |
-| HO-039 | Druckbereit | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.ready` „Druckbereit“ / „Ready to print“ | `StatusDot` in `text-sm` in einer `text-xs`-Zeile | `StatusDot` mit Größe | |
-| HO-040 | Hinweise | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.warn` „Hinweise“ / „Hints“ | Unklar, dass es um den Druck geht | „Druckbar mit Hinweisen“ / „Printable with notes“ | |
+| HO-039 | Druckbereit | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.ready` „Druckbereit“ / „Ready to print“ | `StatusDot` in `text-sm` in einer `text-xs`-Zeile | `StatusDot` mit Größe | A12 |
+| HO-040 | Hinweise | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.warn` „Hinweise“ / „Hints“ | Unklar, dass es um den Druck geht | „Druckbar mit Hinweisen“ / „Printable with notes“ | A12 |
 | HO-041 | Nicht druckbereit | Text | home/HomePage.tsx:502 | 0 | bedingt | – | `home.check.block` „Nicht druckbereit“ / „Not ready to print“ | – | – | |
-| HO-042 | Anheften | Schalter | home/HomePage.tsx:305 | 0 | bei Hover / Fokus (sichtbar, wenn angeheftet) | – | `home.favorite` „„{name}“ anheften“ / „Pin “{name}”“ | Stern-Icon, Text „anheften“ (Pin); kein Tooltip | Text „Als Favorit markieren“ oder Pin-Icon; `Tip` | A3 |
-| HO-043 | Nicht mehr anheften | Schalter | home/HomePage.tsx:308 | 0 | bedingt | – | `home.unfavorite` „„{name}“ nicht mehr anheften“ / „Unpin “{name}”“ | wie HO-042 | – | |
-| HO-044 | Aktionen (…) | Icon-Knopf | home/HomePage.tsx:444 | 0 | bei Hover / Fokus | – | `home.actions` „Aktionen für {name}“ / „Actions for {name}“ | Kein Tooltip | `Tip` „Weitere Aktionen“ | A3 |
+| HO-042 | Anheften | Schalter | home/HomePage.tsx:305 | 0 | bei Hover / Fokus (sichtbar, wenn angeheftet) | – | `home.favorite` „„{name}“ anheften“ / „Pin “{name}”“ | Stern-Icon, Text „anheften“ (Pin); kein Tooltip | Text „Als Favorit markieren“ oder Pin-Icon; `Tip` | A3, A12 |
+| HO-043 | Nicht mehr anheften | Schalter | home/HomePage.tsx:308 | 0 | bedingt | – | `home.unfavorite` „„{name}“ nicht mehr anheften“ / „Unpin “{name}”“ | wie HO-042 | – | A12 |
+| HO-044 | Aktionen (…) | Icon-Knopf | home/HomePage.tsx:444 | 0 | bei Hover / Fokus | – | `home.actions` „Aktionen für {name}“ / „Actions for {name}“ | Kein Tooltip | `Tip` „Weitere Aktionen“ | A3, A12 |
 | HO-045 | Öffnen | Menüeintrag | home/HomePage.tsx:453 | 1 | im Menü | – | `home.openProject` „Öffnen“ / „Open“ | Gesperrt ohne SolidCraft ohne Grund | – | A4 |
 | HO-046 | Umbenennen … | Menüeintrag | home/HomePage.tsx:454 | 1 | im Menü | – | `project.rename` „Umbenennen …“ / „Rename …“ | Beim offenen Projekt ohne SolidCraft gesperrt ohne Grund | – | A4 |
 | HO-047 | Duplizieren | Menüeintrag | home/HomePage.tsx:455 | 1 | im Menü | – | `project.duplicate` „Duplizieren“ / „Duplicate“ | Keine Erfolgsmeldung, neue Kachel erscheint still | Toast „Kopie angelegt“ | A4 |
@@ -1277,14 +1277,14 @@ Tiefe ab Startseite.
 | HO-056 | Vorlage Gehäuse | Karte | home/HomePage.tsx:334 | 0 | sichtbar | – | `home.templates.items.housing.name` „Gehäuse“ / „Housing“; `…body` „Für Elektronik: Dome für M3-Einschmelzmuttern, … „Montage“ und „Druckplatte“ zeigen …“ / „…“ | Zwei Sätze, auf 3 Zeilen gekappt | Kürzen | |
 | HO-057 | Vorlage Schild mit Text | Karte | home/HomePage.tsx:334 | 0 | sichtbar | – | `home.templates.items.sign.name` „Schild mit Text“ / „Sign with text“; `…body` „Ein Schild zum Anschrauben. Der Text ist ein Parameter: einfach den eigenen eintippen.“ / „…“ | – | – | |
 | HO-058 | Vorlage Wandhalter | Karte | home/HomePage.tsx:334 | 0 | sichtbar | – | `home.templates.items.wallHolder.name` „Wandhalter“ / „Wall holder“; `…body` „Ein Haken für die Wand mit zwei Senkbohrungen.“ / „…“ | – | – | |
-| HO-059 | Tooltip Vorlagentext | Tooltip | home/HomePage.tsx:355 | 0 | bei Hover | – | `home.templates.items.*.body` | Nativer `title` | – | |
+| HO-059 | Tooltip Vorlagentext | Tooltip | home/HomePage.tsx:355 | 0 | bei Hover | – | `home.templates.items.*.body` | Nativer `title` | – | A12 |
 | HO-060 | Vorlage wird gebaut | Ladezustand | home/HomePage.tsx:353 | 0 | bedingt | – | `home.templates.building` „Wird gebaut …“ / „Building …“ | Kein Fortschritt, kein Abbrechen bei ~18 s (P-02) | Schritte anzeigen, Abbrechen | |
 
 ## Startseite – Papierkorb
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| HO-061 | Papierkorb aufklappen | Knopf | home/TrashSection.tsx:40 | 0 | bedingt (Einträge vorhanden) | – | `home.trash.title` „Papierkorb ({count} Projekt(e))“ / „Recycle bin (… project(s))“ | – | – | |
+| HO-061 | Papierkorb aufklappen | Knopf | home/TrashSection.tsx:40 | 0 | bedingt (Einträge vorhanden) | – | `home.trash.title` „Papierkorb ({count} Projekt(e))“ / „Recycle bin (… project(s))“ | – | – | A12 |
 | HO-062 | Hinweis 30 Tage | Text | home/TrashSection.tsx:54 | 1 | bedingt | – | `home.trash.hint` „Gelöschte Projekte bleiben 30 Tage hier und gehen danach in den Windows-Papierkorb.“ / „…“ | – | – | |
 | HO-063 | Papierkorb leeren … | Knopf | home/TrashSection.tsx:64 | 1 | bedingt | – | `home.trash.empty` „Papierkorb leeren …“ / „Empty recycle bin …“ | – | – | |
 | HO-064 | Leeren-Frage | Text | home/TrashSection.tsx:57 | 2 | bedingt | – | `home.trash.emptyQuestion` „{Das Projekt / Alle # Projekte} in den Windows-Papierkorb geben?“ / „Hand {the project / all # projects} to the Windows recycle bin?“ | en „Hand … to“ ungelenk | „Move … to the Windows recycle bin?“ | |

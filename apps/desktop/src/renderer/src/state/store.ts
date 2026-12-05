@@ -228,9 +228,12 @@ interface StudioState {
   /** A place the camera should move to (a finding of the check), with a serial to repeat it. */
   focusRequest: { box: FindingBox; serial: number } | null;
   requestFocus: (box: FindingBox) => void;
-  /** An empty state of the structure tree asks the chat for something: a draft about parameters, or the sketch pad. */
-  assistantRequest: { what: 'parameters' | 'sketch' | 'describe'; serial: number } | null;
-  requestAssistant: (what: 'parameters' | 'sketch' | 'describe') => void;
+  /**
+   * An empty state of the structure tree asks the chat for something: a draft about parameters, or the sketch pad;
+   * with `text`, a message that goes to the assistant as soon as it can take one (the start page's question, A12).
+   */
+  assistantRequest: { what: 'parameters' | 'sketch' | 'describe'; serial: number; text?: string } | null;
+  requestAssistant: (what: 'parameters' | 'sketch' | 'describe', text?: string) => void;
   /** An export waiting for the user to confirm it despite a red check. */
   exportConfirm: ExportTarget | null;
   setExportConfirm: (target: ExportTarget | null) => void;
@@ -412,8 +415,8 @@ export const useStudio = create<StudioState>()((set, get) => ({
     set((state) => ({ focusRequest: { box, serial: (state.focusRequest?.serial ?? 0) + 1 } }));
   },
   assistantRequest: null,
-  requestAssistant: (what) => {
-    set((state) => ({ assistantRequest: { what, serial: (state.assistantRequest?.serial ?? 0) + 1 } }));
+  requestAssistant: (what, text) => {
+    set((state) => ({ assistantRequest: { what, serial: (state.assistantRequest?.serial ?? 0) + 1, ...(text ? { text } : {}) } }));
   },
   exportConfirm: null,
   setExportConfirm: (exportConfirm) => {

@@ -1,18 +1,49 @@
-import { IconAlertTriangle, IconArrowsDownUp, IconArrowsSort, IconCopy, IconCube, IconDots, IconFileExport, IconFileImport, IconFilePlus, IconFolderOpen, IconFolderSearch, IconPencil, IconStar, IconStarFilled, IconTags, IconTrash } from '@tabler/icons-react';
+import {
+  IconAlertCircle,
+  IconAlertTriangle,
+  IconArrowsDownUp,
+  IconArrowsSort,
+  IconCircleCheckFilled,
+  IconCircleDashed,
+  IconCopy,
+  IconCube,
+  IconDots,
+  IconFileExport,
+  IconFileImport,
+  IconFilePlus,
+  IconFolderOpen,
+  IconFolders,
+  IconFolderSearch,
+  IconLayoutGrid,
+  IconList,
+  IconPencil,
+  IconSparkles,
+  IconStack2,
+  IconStar,
+  IconStarFilled,
+  IconTags,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Heading, MenuTrigger, ToggleButton } from 'react-aria-components';
+import { Button as AriaButton, Heading, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
-import type { ProjectCheck, ProjectEntry, ProjectInfo, TrashEntry } from '../../../shared/contract';
+import type { ProjectEntry, ProjectInfo, TrashEntry } from '../../../shared/contract';
 import { TEMPLATE_IDS, type TemplateId } from '../../../shared/templates';
+import { selectedStatus, useAssistant } from '../assistant/store';
+import { askOnNextDesign } from '../assistant/useAssistantBridge';
 import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useFileImport } from '../shell/fileImport';
 import { exportProject, RenameDialog, trashProject } from '../shell/ProjectMenu';
 import { useProjectSwitch } from '../shell/projectSwitch';
 import { useStudio } from '../state/store';
-import { Button, IconToggle } from '../ui/Button';
-import { Busy, Skeleton, StatusDot, type Tone } from '../ui/Feedback';
+import { Button, IconButton, IconToggle, pressable } from '../ui/Button';
+import { SegmentedControl, Select } from '../ui/Choice';
+import { rawMessage, failureNotice } from '../ui/failure';
+import { badgeClass, Busy, EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
+import { SearchField, TextField } from '../ui/Field';
+import { ContextMenu, MenuItem, MenuSection, useContextMenu, type ContextMenuHandle } from '../ui/Menu';
 import { Tip } from '../ui/Tooltip';
 import { TagsDialog } from './TagsDialog';
 import { TrashSection } from './TrashSection';
@@ -22,84 +53,89 @@ import housing from './templates/housing.png';
 import sign from './templates/sign.png';
 import slideStop from './templates/slideStop.png';
 import wallHolder from './templates/wallHolder.png';
-import { pressable } from '../ui/Button';
-import { SearchField } from '../ui/Field';
-import { chipToggleClass, Select } from '../ui/Choice';
-import { ContextMenu, Menu, MenuItem, MenuPopover, MenuSection, useContextMenu, type ContextMenuHandle } from '../ui/Menu';
-import { failureNotice } from '../ui/failure';
 
 /** Pictures of the templates, rendered by SolidCraft (tools/templates/render-previews.mjs). */
 const TEMPLATE_PICTURES: Record<TemplateId, string> = { hingedBox, slideStop, housing, sign, wallHolder };
 
-const CHECK_TONE: Record<ProjectCheck, Tone> = { ready: 'success', warn: 'warning', block: 'danger' };
+/** The tiles' grid; the loading skeleton has the same. */
+const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(var(--cs-size-tile),1fr))] gap-3';
+/** A section of the start page (target picture `start.webp`): a framed surface on the canvas. */
+const CARD = 'flex flex-col gap-3 rounded-lg border border-border bg-surface p-4';
+const CARD_TITLE = 'flex items-center gap-2 text-lg font-semibold text-text';
+/**
+ * "All" and "Favourites": a filter in the toolbar's height, chosen in a neutral fill, not the accent (target picture
+ * review: one accent per view; click dummy).
+ */
+const FILTER_CLASS =
+  'inline-flex h-control-md items-center gap-1 rounded-md px-3 text-md text-text-muted hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed ' +
+  `selected:bg-surface-sunken selected:font-semibold selected:text-text ${pressable}`;
 
-/** The chosen order of the start page, kept in the renderer's localStorage (P1). */
+const LAYOUTS = ['grid', 'list'] as const;
+type Layout = (typeof LAYOUTS)[number];
+const FILTERS = ['all', 'favorites'] as const;
+type Filter = (typeof FILTERS)[number];
+/** The tag filter's "all tags". */
+const ANY_TAG = '*';
+
+/** The start page's choices (order, direction, grid or list), kept in the renderer's localStorage (P1). */
 const SORT_KEY = 'partbuddy.home.sort';
-function storedSort(): ProjectSort {
-  try {
-    const stored = window.localStorage.getItem(SORT_KEY);
-    return PROJECT_SORTS.find((sort) => sort === stored) ?? 'modified';
-  } catch {
-    return 'modified';
-  }
-}
 const REVERSED_KEY = 'partbuddy.homeSortReversed';
-function storedReversed(): boolean {
+const LAYOUT_KEY = 'partbuddy.home.layout';
+function stored<T extends string>(key: string, values: readonly T[], fallback: T): T {
   try {
-    return window.localStorage.getItem(REVERSED_KEY) === '1';
+    const value = window.localStorage.getItem(key);
+    return values.find((item) => item === value) ?? fallback;
   } catch {
-    return false;
+    return fallback;
   }
 }
-function keepReversed(reversed: boolean): void {
+function keep(key: string, value: string): void {
   try {
-    window.localStorage.setItem(REVERSED_KEY, reversed ? '1' : '0');
+    window.localStorage.setItem(key, value);
   } catch {
-    // Without storage the direction is only kept until the window closes.
-  }
-}
-function keepSort(sort: ProjectSort): void {
-  try {
-    window.localStorage.setItem(SORT_KEY, sort);
-  } catch {
-    // Without storage the order is only kept until the window closes.
+    // Without storage the choice is only kept until the window closes.
   }
 }
 
 /**
- * The start page (B3, decided 2026-11-05): the projects in the project folder as tiles with
- * preview, name, last change and ready-to-print light, a search, and new, open and import, and
- * templates to start from (F3). The
- * logo in the title bar opens it over the work area, which stays as it is underneath; Escape or
- * the open project's tile goes back.
+ * The start page (B3, rebuilt after the target picture in UI 2027, A12): the project actions, the question "What do
+ * you want to build?" that starts a project with the assistant, the projects as tiles or a list with search, order and
+ * favourites, the templates, and the recycle bin. The logo in the title bar opens it over the work area, which stays
+ * as it is underneath; Escape or the open project's tile goes back.
  */
 export function HomePage() {
   const { t, i18n } = useTranslation();
   const connection = useStudio((s) => s.connection);
   const projectsChanged = useStudio((s) => s.projectsChanged);
   const setHomeOpen = useStudio((s) => s.setHomeOpen);
-  const requestAssistant = useStudio((s) => s.requestAssistant);
   const run = useProjectSwitch();
   // The template SolidCraft is building: its tile says so, and the others wait (audit P-02).
   const [building, setBuilding] = useState<TemplateId | null>(null);
   const { asProject } = useFileImport();
   const [projects, setProjects] = useState<ProjectEntry[] | null>(null);
   // The list could not be read: say so instead of greeting with "your first part" (UI 2027, A0).
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   // The folder that could not be read, named in the notice so it can be checked.
   const [failedFolder, setFailedFolder] = useState<string | null>(null);
-  const setSettingsSection = useStudio((s) => s.setSettingsSection);
   const [current, setCurrent] = useState<ProjectInfo>(null);
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<ProjectSort>(storedSort);
-  const [reversed, setReversed] = useState(storedReversed);
+  const [sort, setSort] = useState<ProjectSort>(() => stored(SORT_KEY, PROJECT_SORTS, 'modified'));
+  const [reversed, setReversed] = useState(() => stored(REVERSED_KEY, ['0', '1'], '0') === '1');
+  const [layout, setLayout] = useState<Layout>(() => stored(LAYOUT_KEY, LAYOUTS, 'grid'));
+  const [filter, setFilter] = useState<Filter>('all');
   const [dialog, setDialog] = useState<{ kind: 'rename' | 'tags'; project: ProjectEntry } | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [trash, setTrash] = useState<TrashEntry[]>([]);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [question, setQuestion] = useState('');
+  const questionField = useRef<HTMLInputElement>(null);
+  const agent = useAssistant((s) => selectedStatus(s.state).state);
   const ready = connection.state === 'connected' && connection.engine === 'headless';
   const notReady = connection.state === 'connected' ? t('reasons.needsHeadless') : t('reasons.notConnected');
+  // The question needs a project (SolidCraft) and an assistant that can answer (A12).
+  const needsSetup = ready && agent !== 'ready' && agent !== 'busy' && agent !== 'checking';
+  const askReason = !ready ? notReady : agent === 'ready' || agent === 'busy' ? undefined : needsSetup ? t('reasons.assistantSetup') : t('reasons.assistantNotReady');
   const api = platform().project;
 
   const [loads, setLoads] = useState(0);
@@ -113,17 +149,16 @@ export function HomePage() {
         if (!live) return;
         setNow(Date.now());
         setProjects(list);
-        setLoadFailed(false);
-        setRetrying(false);
+        setLoadError(null);
         setCurrent(info);
         setTrash(deleted);
+        if (deleted.length === 0) setTrashOpen(false);
       })
       .catch((error: unknown) => {
         console.warn('PartBuddy: the project list could not be read', error);
         if (!live) return;
         setProjects([]);
-        setLoadFailed(true);
-        setRetrying(false);
+        setLoadError(rawMessage(error));
         void platform()
           .settings.general()
           .then((general) => {
@@ -158,9 +193,11 @@ export function HomePage() {
 
   const tags = useMemo(() => tagsOf(projects ?? [], i18n.language), [projects, i18n.language]);
   const shown = useMemo(() => {
-    const tagged = tag === null ? (projects ?? []) : (projects ?? []).filter((project) => project.tags.some((own) => own.toLocaleLowerCase() === tag.toLocaleLowerCase()));
-    return sortProjects(matching(tagged, query), sort, i18n.language, reversed);
-  }, [projects, query, sort, tag, reversed, i18n.language]);
+    const kept = (projects ?? []).filter(
+      (project) => (filter === 'all' || project.favorite) && (tag === null || project.tags.some((own) => own.toLocaleLowerCase() === tag.toLocaleLowerCase())),
+    );
+    return sortProjects(matching(kept, query), sort, i18n.language, reversed);
+  }, [projects, query, sort, tag, filter, reversed, i18n.language]);
   // The search narrows the templates too (audit A-16).
   const templates = useMemo(() => {
     const words = query.trim().toLocaleLowerCase(i18n.language);
@@ -177,203 +214,309 @@ export function HomePage() {
     }
     run(() => api.openFolder(project.folder));
   };
+  // A new project whose first message is the question; it goes once the project's conversation is loaded. Pressed
+  // with nothing typed, the button leads to the field.
+  const ask = () => {
+    if (askReason) return;
+    const text = question.trim();
+    if (!text) {
+      questionField.current?.focus();
+      return;
+    }
+    askOnNextDesign(text);
+    run(() =>
+      api.create().catch((error: unknown) => {
+        askOnNextDesign(null);
+        throw error;
+      }),
+    );
+  };
+
+  let list: ReactNode;
+  if (projects === null) list = <Skeleton label={t('home.loading')} rows={4} tiles={layout === 'grid'} testId="home-loading" />;
+  else if (loadError !== null)
+    list = (
+      <ErrorState
+        text={failedFolder ? t('home.loadFailedIn', { folder: failedFolder }) : t('home.loadFailed')}
+        detail={loadError || undefined}
+        onRetry={reload}
+        action={
+          <Button size="sm" onPress={() => useStudio.getState().setSettingsSection('general', 'projectsFolder')} data-testid="home-load-folder">
+            {t('home.loadFailedFolder')}
+          </Button>
+        }
+        testId="home-load-failed"
+      />
+    );
+  else if (projects.length === 0)
+    list = (
+      <EmptyState
+        icon={<IconSparkles className="size-control-md" stroke={1.5} aria-hidden />}
+        title={t('home.emptyTitle')}
+        body={t('home.emptyBody')}
+        // The way to a first part for someone new: the question above, ready to type (usability U-06). While it is
+        // locked the notice above says why, and the templates below remain.
+        action={
+          askReason ? undefined : (
+            <Button className="mt-2" onPress={() => questionField.current?.focus()} data-testid="home-describe">
+              <IconSparkles className="size-icon-sm" aria-hidden />
+              {t('home.describe')}
+            </Button>
+          )
+        }
+        testId="home-empty"
+      />
+    );
+  else if (shown.length === 0)
+    list = (
+      <div className="flex flex-col items-center gap-2 py-5 text-center" role="status" data-testid="home-no-match">
+        <p className="text-sm text-text-muted">{query.trim() ? t('home.noMatch', { query }) : t('home.noFavorites')}</p>
+        {query.trim() ? (
+          <Button size="sm" onPress={() => setQuery('')} data-testid="home-no-match-clear">
+            {t('home.searchClear')}
+          </Button>
+        ) : null}
+      </div>
+    );
+  else
+    list = (
+      <ul aria-label={t('home.list', { count: shown.length })} className={layout === 'grid' ? TILE_GRID : 'flex flex-col gap-1'} data-testid="home-projects" data-layout={layout}>
+        {shown.map((project) => (
+          <TileItem
+            key={project.folder}
+            project={project}
+            list={layout === 'list'}
+            open={current?.folder === project.folder}
+            ready={ready}
+            reason={notReady}
+            when={relativeTime(project.modified, now, i18n.language) ?? t('home.justNow')}
+            onOpen={() => {
+              openProject(project);
+            }}
+            onFavorite={(next) => {
+              favorite(project, next);
+            }}
+            onAction={(action) => {
+              act(project, action);
+            }}
+          />
+        ))}
+      </ul>
+    );
 
   return (
-    <section
-      aria-labelledby="home-title"
-      className="absolute inset-0 z-5 animate-fade-in overflow-y-auto bg-canvas"
-      data-testid="home-page"
-    >
-      <div className="mx-auto flex max-w-[100rem] flex-col gap-5 px-6 pb-6">
-        {/* Stays on top while the page scrolls (audit A-33). */}
-        <div className="sticky top-0 z-10 -mx-6 flex flex-wrap items-center gap-3 border-b border-border bg-canvas px-6 pt-6 pb-3">
-          <Heading id="home-title" level={1} className="mr-auto font-display text-xl font-semibold text-text">
-            {t('home.title')}
-          </Heading>
-          <SearchField aria-label={t('home.search')} value={query} onChange={setQuery} placeholder={t('home.search')} clearLabel={t('home.searchClear')} className="w-search" inputTestId="home-search" />
-          <Select
-            aria-label={t('home.sort')}
-            tooltip={t('home.sort')}
-            icon={IconArrowsSort}
-            size="md"
-            value={sort}
-            items={PROJECT_SORTS.map((item) => ({ id: item, label: t(`home.${item}`) }))}
-            onChange={(next) => {
-              setSort(next);
-              keepSort(next);
-            }}
-            testId="home-sort"
-            itemTestId="home-sort-option"
-          />
-          <IconToggle
-            size="md"
-            label={t('home.reverse')}
-            isSelected={reversed}
-            onChange={(next) => {
-              setReversed(next);
-              keepReversed(next);
-            }}
-            data-testid="home-sort-reverse"
-          >
-            <IconArrowsDownUp className="size-icon-sm" aria-hidden />
-          </IconToggle>
-          <Button variant="primary" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.create())} data-testid="home-new">
+    <section aria-labelledby="home-title" className="absolute inset-0 z-5 animate-fade-in overflow-y-auto bg-canvas" data-testid="home-page">
+      <div className="flex flex-col gap-4 p-5">
+        <Heading id="home-title" level={1} className="sr-only">
+          {t('home.heading')}
+        </Heading>
+        {/* Plain buttons, no ribbon with group names: enough for a start page (target picture review). */}
+        <nav aria-label={t('home.bar')} className="flex flex-wrap items-center gap-1">
+          <Button variant="quiet" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.create())} data-testid="home-new">
             <IconFilePlus className="size-icon" aria-hidden />
             {t('project.new')}
           </Button>
-          <Button isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.open())} data-testid="home-open">
+          <Button variant="quiet" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.open())} data-testid="home-open">
             <IconFolderOpen className="size-icon" aria-hidden />
             {t('project.open')}
           </Button>
-          <Button isDisabled={!ready} disabledReason={notReady} onPress={() => asProject()} data-testid="home-import">
+          <Button variant="quiet" isDisabled={!ready} disabledReason={notReady} onPress={() => asProject()} data-testid="home-import">
             <IconFileImport className="size-icon" aria-hidden />
             {t('home.import')}
           </Button>
-        </div>
-
+          <Button
+            variant="quiet"
+            className="ml-auto"
+            isDisabled={trash.length === 0}
+            disabledReason={projects === null || loadError !== null ? t('reasons.notNow') : t('reasons.trashEmpty')}
+            aria-expanded={trashOpen && trash.length > 0}
+            aria-controls="home-trash"
+            onPress={() => {
+              setTrashOpen(!trashOpen);
+              // The section sits below the templates: brought into view as it opens.
+              if (!trashOpen) requestAnimationFrame(() => document.getElementById('home-trash')?.scrollIntoView({ block: 'nearest' }));
+            }}
+            data-testid="home-trash-toggle"
+          >
+            <IconTrash className="size-icon" aria-hidden />
+            <span className="tabular-nums">{t('home.trashButton', { count: trash.length })}</span>
+          </Button>
+        </nav>
 
         <HomeConnection />
-        <Heading level={2} className="text-sm font-semibold text-text-muted" data-testid="home-mine">
-          {query.trim() && projects?.length ? t('home.found', { count: shown.length }) : t('home.mine')}
-        </Heading>
-        {tags.length > 0 ? (
-          <div role="group" aria-label={t('home.tags.filter')} className="flex flex-wrap items-center gap-2" data-testid="home-tags">
-            <IconTags className="size-icon-sm text-text-subtle" aria-hidden />
-            {tags.map((name) => (
-              <ToggleButton
-                key={name}
-                isSelected={tag !== null && tag.toLocaleLowerCase() === name.toLocaleLowerCase()}
-                onChange={(on) => setTag(on ? name : null)}
-                className={chipToggleClass}
-                data-testid="home-tag"
-                data-tag={name}
-              >
-                {name}
-              </ToggleButton>
-            ))}
-          </div>
-        ) : null}
 
-        {projects === null ? (
-          <Skeleton label={t('home.loading')} rows={4} testId="home-loading" />
-        ) : loadFailed ? (
-          // Same build as the SolidCraft notice above, in the danger tone: one look for every page-level problem.
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-danger bg-danger-subtle px-4 py-3" data-testid="home-load-failed">
-            <IconAlertTriangle className="size-icon shrink-0 text-danger" aria-hidden />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <p className="text-sm font-semibold text-text">{t('home.loadFailedTitle')}</p>
-              <p className="text-sm text-text-muted">{t('home.loadFailedBody')}</p>
-              {failedFolder ? (
-                <p className="text-sm text-text-muted [overflow-wrap:anywhere]" data-testid="home-load-folder-path">
-                  {failedFolder}
-                </p>
-              ) : null}
-            </div>
-            <Button
-              variant="primary"
-              isPending={retrying}
-              onPress={() => {
-                setRetrying(true);
-                reload();
-              }}
-              data-testid="home-load-retry"
-            >
-              {t('home.loadFailedRetry')}
-            </Button>
-            <Button onPress={() => setSettingsSection('general', 'projectsFolder')} data-testid="home-load-folder">
-              {t('home.loadFailedFolder')}
-            </Button>
-          </div>
-        ) : projects.length === 0 && !ready ? null : projects.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-7 text-center" data-testid="home-empty">
-            <p className="text-md font-semibold text-text">{t('home.emptyTitle')}</p>
-            <p className="max-w-text-max text-sm text-text-muted">{t('home.emptyBody')}</p>
-            {/* The way to a first part for someone new: a project, and the chat ready to type (usability U-06). */}
-            <Button
-              variant="primary"
-              className="mt-2"
-              onPress={() =>
-                run(async () => {
-                  await api.create();
-                  requestAssistant('describe');
-                })
-              }
-              data-testid="home-describe"
-            >
-              {t('home.describe')}
-            </Button>
-          </div>
-        ) : shown.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-7 text-center" role="status" data-testid="home-no-match">
-            <p className="text-sm text-text-muted">{t('home.noMatch', { query })}</p>
-            <Button size="sm" onPress={() => setQuery('')} data-testid="home-no-match-clear">
-              {t('home.searchClear')}
-            </Button>
-          </div>
-        ) : (
-          <ul aria-label={t('home.list', { count: shown.length })} className="grid grid-cols-[repeat(auto-fill,minmax(var(--cs-size-tile),1fr))] gap-4" data-testid="home-projects">
-            {shown.map((project) => (
-              <TileItem
-                key={project.folder}
-                project={project}
-                open={current?.folder === project.folder}
-                ready={ready}
-                reason={notReady}
-                when={relativeTime(project.modified, now, i18n.language) ?? t('home.justNow')}
-                onOpen={() => {
-                  openProject(project);
-                }}
-                onFavorite={(next) => {
-                  favorite(project, next);
-                }}
-                onAction={(action) => {
-                  act(project, action);
-                }}
-              />
-            ))}
-          </ul>
-        )}
-        {templates.length > 0 ? (
-        <section aria-labelledby="home-templates-title" className="flex flex-col gap-2" data-testid="home-templates">
-          <Heading id="home-templates-title" level={2} className="text-sm font-semibold text-text-muted">
-            {t('home.templates.title')}
+        <section aria-labelledby="home-ask-title" className={CARD}>
+          <Heading id="home-ask-title" level={2} className={CARD_TITLE}>
+            <IconSparkles className="size-icon text-accent-text" aria-hidden />
+            {t('assistant.title')}
           </Heading>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(var(--cs-size-tile),1fr))] gap-4">
-            {templates.map((id) => (
-              <li key={id}>
-                <AriaButton
-                  isDisabled={!ready || building !== null}
-                  onPress={() => {
-                    setBuilding(id);
-                    run(() =>
-                      api.fromTemplate(id, t(`home.templates.items.${id}.name`)).finally(() => {
-                        setBuilding(null);
-                      }),
-                    );
-                  }}
-                  data-building={building === id || undefined}
-                  className="group flex w-full items-center gap-3 overflow-hidden rounded-lg border border-border bg-surface p-2 text-left outline-none transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:focus-ring disabled:cursor-default disabled:opacity-disabled data-[building]:opacity-100"
-                  data-testid="home-template"
-                  data-template={id}
-                >
-                  <img src={TEMPLATE_PICTURES[id]} alt="" className="aspect-[4/3] w-1/3 shrink-0 rounded-md object-cover" draggable={false} />
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate text-sm font-medium text-text">{t(`home.templates.items.${id}.name`)}</span>
-                    {building === id ? (
-                      <Busy label={t('home.templates.building')} />
-                    ) : (
-                      <span className="line-clamp-3 text-xs text-text-subtle" title={t(`home.templates.items.${id}.body`)}>
-                        {t(`home.templates.items.${id}.body`)}
-                      </span>
-                    )}
-                  </span>
-                </AriaButton>
-              </li>
-            ))}
-          </ul>
+          <form
+            className="flex items-start gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              ask();
+            }}
+          >
+            <TextField
+              aria-label={t('home.ask.label')}
+              placeholder={t('home.ask.label')}
+              value={question}
+              onChange={setQuestion}
+              isDisabled={askReason !== undefined}
+              disabledReason={askReason}
+              inputRef={questionField}
+              className="flex-1"
+              inputClassName="h-control-xl! px-3! text-lg!"
+              inputTestId="home-ask"
+            />
+            <Button type="submit" variant="primary" className="h-control-xl! px-4! text-lg!" isDisabled={askReason !== undefined} disabledReason={askReason} data-testid="home-ask-send">
+              <IconSparkles className="size-icon" aria-hidden />
+              {t('home.ask.send')}
+            </Button>
+          </form>
+          {/* Without an assistant the question has nobody to go to: the way to set one up, beside it (A12 review). */}
+          {needsSetup ? (
+            <p className="flex flex-wrap items-center gap-2 text-sm text-text-muted" data-testid="home-ask-setup">
+              {t(`home.ask.state.${agent}`)}
+              <Button size="sm" onPress={() => useStudio.getState().setSettingsSection('assistant')}>
+                {t('home.ask.setup')}
+              </Button>
+            </p>
+          ) : null}
         </section>
+
+        <section aria-labelledby="home-projects-title" className={CARD}>
+          <Heading id="home-projects-title" level={2} className="sr-only">
+            {t('home.title')}
+          </Heading>
+          {/* Filters and order only where there is something to filter and order. */}
+          {projects && projects.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* A filter, not tabs: tabs would point to panels that do not exist (click dummy). */}
+              <ToggleButtonGroup
+                aria-label={t('home.filter.label')}
+                selectionMode="single"
+                disallowEmptySelection
+                selectedKeys={[filter]}
+                onSelectionChange={(keys) => setFilter(FILTERS.find((id) => keys.has(id)) ?? 'all')}
+                className="flex gap-1"
+              >
+                <ToggleButton id="all" className={FILTER_CLASS} data-testid="home-filter-all">
+                  <IconFolders className="size-icon-sm" aria-hidden />
+                  {t('home.filter.all')}
+                </ToggleButton>
+                <ToggleButton id="favorites" className={FILTER_CLASS} data-testid="home-filter-favorites">
+                  <IconStar className="size-icon-sm" aria-hidden />
+                  {t('home.filter.favorites')}
+                </ToggleButton>
+              </ToggleButtonGroup>
+              <span className="flex-1" />
+              <SearchField aria-label={t('home.search')} value={query} onChange={setQuery} placeholder={t('home.search')} clearLabel={t('home.searchClear')} className="w-search" inputTestId="home-search" />
+              {tags.length > 0 ? (
+                <Select
+                  aria-label={t('home.tags.filter')}
+                  tooltip={t('home.tags.filter')}
+                  icon={IconTags}
+                  size="md"
+                  value={tag ?? ANY_TAG}
+                  items={[{ id: ANY_TAG, label: t('home.tags.all') }, ...tags.map((name) => ({ id: name, label: name }))]}
+                  onChange={(next) => setTag(next === ANY_TAG ? null : next)}
+                  testId="home-tag-filter"
+                  itemTestId="home-tag"
+                />
+              ) : null}
+              <Select
+                aria-label={t('home.sort')}
+                tooltip={t('home.sort')}
+                icon={IconArrowsSort}
+                size="md"
+                value={sort}
+                items={PROJECT_SORTS.map((item) => ({ id: item, label: t(`home.${item}`) }))}
+                onChange={(next) => {
+                  setSort(next);
+                  keep(SORT_KEY, next);
+                }}
+                testId="home-sort"
+                itemTestId="home-sort-option"
+              />
+              <IconToggle
+                size="md"
+                label={t('home.reverse')}
+                isSelected={reversed}
+                onChange={(next) => {
+                  setReversed(next);
+                  keep(REVERSED_KEY, next ? '1' : '0');
+                }}
+                data-testid="home-sort-reverse"
+              >
+                <IconArrowsDownUp className="size-icon-sm" aria-hidden />
+              </IconToggle>
+              <SegmentedControl
+                aria-label={t('home.layout.label')}
+                size="md"
+                value={layout}
+                options={[
+                  { id: 'grid', label: t('home.layout.grid'), icon: IconLayoutGrid, iconOnly: true, testId: 'home-layout-grid' },
+                  { id: 'list', label: t('home.layout.list'), icon: IconList, iconOnly: true, testId: 'home-layout-list' },
+                ]}
+                onChange={(next) => {
+                  setLayout(next);
+                  keep(LAYOUT_KEY, next);
+                }}
+                testId="home-layout"
+              />
+            </div>
+          ) : null}
+          {query.trim() && shown.length > 0 ? (
+            <p role="status" className="text-sm text-text-muted tabular-nums" data-testid="home-found">
+              {t('home.found', { count: shown.length })}
+            </p>
+          ) : null}
+          {list}
+        </section>
+
+        {templates.length > 0 ? (
+          <section aria-labelledby="home-templates-title" className={CARD} data-testid="home-templates">
+            <Heading id="home-templates-title" level={2} className={CARD_TITLE}>
+              <IconStack2 className="size-icon text-text-muted" aria-hidden />
+              {t('home.templates.title')}
+            </Heading>
+            <ul className="grid grid-cols-5 gap-3">
+              {templates.map((id) => (
+                <li key={id}>
+                  <Tip label={t(`home.templates.items.${id}.body`)} reason={!ready ? notReady : building !== null ? t('reasons.waitForAction') : undefined}>
+                    <AriaButton
+                      {...(ready && building === null
+                        ? {
+                            onPress: () => {
+                              setBuilding(id);
+                              run(() =>
+                                api.fromTemplate(id, t(`home.templates.items.${id}.name`)).finally(() => {
+                                  setBuilding(null);
+                                }),
+                              );
+                            },
+                          }
+                        : {})}
+                      // Locked, not disabled: it keeps its tooltip with the reason (UI 2027 principle 3).
+                      render={(props) => <button {...props} aria-disabled={!ready || building !== null || undefined} />}
+                      data-building={building === id || undefined}
+                      className="flex w-full flex-col overflow-hidden rounded-md border border-border bg-surface text-left outline-none transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:focus-ring aria-disabled:cursor-not-allowed aria-disabled:hover:border-border aria-disabled:hover:bg-surface"
+                      data-testid="home-template"
+                      data-template={id}
+                    >
+                      <img src={TEMPLATE_PICTURES[id]} alt="" className="aspect-video w-full bg-surface-sunken object-contain" draggable={false} />
+                      <span className="flex min-h-control-lg items-center px-3 py-2 text-md font-semibold text-text">
+                        {building === id ? <Busy label={t('home.templates.building')} /> : t(`home.templates.items.${id}.name`)}
+                      </span>
+                    </AriaButton>
+                  </Tip>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
-        <TrashSection entries={trash} now={now} onChange={reload} />
+        {trashOpen ? <TrashSection id="home-trash" entries={trash} now={now} onChange={reload} /> : null}
       </div>
       {dialog?.kind === 'rename' ? <RenameDialog key={dialog.project.folder} open name={dialog.project.name} folder={dialog.project.folder} onClose={() => setDialog(null)} onDone={reload} /> : null}
       {dialog?.kind === 'tags' ? <TagsDialog project={dialog.project} onClose={() => setDialog(null)} onDone={reload} /> : null}
@@ -397,14 +540,15 @@ function HomeConnection() {
       </div>
     );
   }
+  const missing = connection.state === 'notInstalled';
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-warning bg-warning-subtle px-4 py-3" data-testid="home-connection">
       <IconAlertTriangle className="size-icon shrink-0 text-warning" aria-hidden />
       <div className="flex min-w-0 flex-1 flex-col">
-        <p className="text-sm font-semibold text-text">{t('home.offline.title')}</p>
+        <p className="text-sm font-semibold text-text">{missing ? t('home.offline.missingTitle') : t('home.offline.title')}</p>
         <p className="text-sm text-text-muted">{t('home.offline.body')}</p>
       </div>
-      {connection.state === 'notInstalled' ? null : (
+      {missing ? null : (
         <Button
           variant="primary"
           isPending={starting}
@@ -433,8 +577,12 @@ function HomeConnection() {
   );
 }
 
+type KeyEvent = { key: string; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; preventDefault: () => void };
+
 interface TileProps {
   project: ProjectEntry;
+  /** A row of the list instead of a tile of the grid. */
+  list: boolean;
   /** The project open in the work area. */
   open: boolean;
   /** SolidCraft runs without a window: opening and the open project's rename and delete can switch the design. */
@@ -448,167 +596,210 @@ interface TileProps {
 }
 
 /**
- * The rows of a tile's menus (UI 2027 concept, section 7): open and show first, then edit, the recycle bin last and
- * red, groups by dividers only. The context menu has duplicate, rename and the bin in its symbol row (`withTools`),
- * so its list leaves them out. Only opening and the open project's rename and delete switch the design and wait for
- * SolidCraft.
+ * A tile's menu (UI 2027 concept, section 7), the same from the "…" button and as context menu: duplicate, rename and
+ * the bin in the symbol row with their keys, then open and show, then tags and export. Only opening and the open
+ * project's rename and delete switch the design and wait for SolidCraft.
  */
-function TileMenuItems({ open, ready, reason, withTools, onAction }: Pick<TileProps, 'open' | 'ready' | 'reason' | 'onAction'> & { withTools?: boolean }) {
+function TileMenu({ menu, trigger, label, testId, open, ready, reason, onAction }: Pick<TileProps, 'open' | 'ready' | 'reason' | 'onAction'> & { menu: ContextMenuHandle; trigger: RefObject<HTMLElement | null>; label: string; testId: string }) {
   const { t } = useTranslation();
   const locked = (needs: boolean) => (needs && !ready ? reason : undefined);
-  const row = (id: string, icon: ReactNode, label: string, extra: { command?: 'home.rename'; reason?: string | undefined; danger?: boolean } = {}) => (
-    <MenuItem id={id} icon={icon} label={label} {...extra} onAction={() => onAction(id)} testId={`home-tile-${id}`} />
+  const row = (id: string, icon: ReactNode, text: string, rowReason?: string) => (
+    <MenuItem id={id} icon={icon} label={text} reason={rowReason} onAction={() => onAction(id)} testId={`home-tile-${id}`} />
   );
   return (
-    <>
+    <ContextMenu
+      menu={menu}
+      triggerRef={trigger}
+      label={label}
+      testId={testId}
+      tools={[
+        { id: 'duplicate', label: t('project.duplicate'), icon: <IconCopy className="size-icon-sm" aria-hidden />, command: 'home.duplicate', onAction: () => onAction('duplicate'), testId: 'home-tool-duplicate' },
+        { id: 'rename', label: t('project.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'home.rename', reason: locked(open), onAction: () => onAction('rename'), testId: 'home-tool-rename' },
+        { id: 'trash', label: t('project.trash'), caption: t('menu.tool.trash'), danger: true, icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'home.trash', reason: locked(open), onAction: () => onAction('trash'), testId: 'home-tool-trash' },
+      ]}
+    >
       <MenuSection>
-        {row('open', <IconFolderOpen className="size-icon-sm" aria-hidden />, t('home.openProject'), { reason: locked(!open) })}
+        {row('open', <IconFolderOpen className="size-icon-sm" aria-hidden />, t('home.openProject'), locked(!open))}
         {row('reveal', <IconFolderSearch className="size-icon-sm" aria-hidden />, t('project.reveal'))}
       </MenuSection>
       <MenuSection>
-        {withTools ? null : row('rename', <IconPencil className="size-icon-sm" aria-hidden />, t('project.rename'), { command: 'home.rename', reason: locked(open) })}
-        {withTools ? null : row('duplicate', <IconCopy className="size-icon-sm" aria-hidden />, t('project.duplicate'))}
         {row('tags', <IconTags className="size-icon-sm" aria-hidden />, t('home.tags.edit'))}
         {row('export', <IconFileExport className="size-icon-sm" aria-hidden />, t('project.exportPackage'))}
       </MenuSection>
-      {withTools ? null : <MenuSection>{row('trash', <IconTrash className="size-icon-sm" aria-hidden />, t('project.trash'), { reason: locked(open), danger: true })}</MenuSection>}
-    </>
+    </ContextMenu>
   );
 }
 
 /**
- * One project of the start page: the tile, its star, its "…" menu (P1) and its context menu (right click anywhere on
- * it, the menu key or Shift+F10 on the tile; F2 renames).
+ * One project of the start page: the tile (or list row), its star and its "…" menu (P1), and the same menu as context
+ * menu (right click anywhere on it, the menu key or Shift+F10 on the tile). F2 renames, Ctrl+D duplicates, Delete
+ * moves it to the recycle bin.
  */
-function TileItem({ project, open, ready, reason, when, onOpen, onFavorite, onAction }: TileProps) {
+function TileItem({ project, list, open, ready, reason, when, onOpen, onFavorite, onAction }: TileProps) {
   const { t } = useTranslation();
   const tile = useRef<HTMLButtonElement>(null);
+  const dots = useRef<HTMLButtonElement>(null);
   const menu = useContextMenu(tile);
-  const rename = open && !ready ? undefined : () => onAction('rename');
+  const dotsMenu = useContextMenu(dots);
+  // Rename and delete switch the design when it is the open project: then they wait for SolidCraft.
+  const switches = open && !ready;
+  const keys = (event: KeyEvent): boolean => {
+    const plain = !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
+    const action = plain && event.key === 'F2' ? 'rename' : plain && event.key === 'Delete' ? 'trash' : event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd' ? 'duplicate' : null;
+    if (!action) return false;
+    event.preventDefault();
+    if (action !== 'duplicate' && switches) {
+      useStudio.getState().setNotice({ tone: 'info', text: reason });
+      return true;
+    }
+    onAction(action);
+    return true;
+  };
+  const shared = { open, ready, reason, onAction };
   return (
-    <li className="group/tile relative" onContextMenu={menu.onContextMenu}>
-      <ProjectTile
-        project={project}
-        open={open}
-        disabled={!ready}
-        when={when}
-        menu={menu}
-        tileRef={tile}
-        onRename={rename}
-        onOpen={onOpen}
-      />
-      <Tip label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}>
-        <ToggleButton
-          isSelected={project.favorite}
-          onChange={onFavorite}
-          aria-label={t(project.favorite ? 'home.unfavorite' : 'home.favorite', { name: project.name })}
-          className={`absolute top-2 left-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted shadow-1 transition-[opacity,background-color,color] hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:opacity-100 selected:text-accent-text ${pressable} ${project.favorite ? '' : 'opacity-0 group-hover/tile:opacity-100'}`}
-          data-testid="home-tile-favorite"
-        >
+    <li
+      className={`group/tile relative rounded-lg border bg-surface transition-colors hover:border-border-strong ${open ? 'border-border-strong' : 'border-border'} ${list ? 'flex items-center gap-2 pr-2' : ''}`}
+      onContextMenu={menu.onContextMenu}
+    >
+      <ProjectTile project={project} list={list} open={open} disabled={!ready} reason={reason} when={when} menu={menu} tileRef={tile} onKeys={keys} onOpen={onOpen} />
+      <span className={`flex gap-hairline ${list ? '' : 'absolute top-2 right-2 rounded-md border border-border bg-surface-raised p-hairline shadow-1'}`}>
+        <IconToggle label={t('home.favorite', { name: project.name })} isSelected={project.favorite} onChange={onFavorite} data-testid="home-tile-favorite">
           {project.favorite ? <IconStarFilled className="size-icon-sm" aria-hidden /> : <IconStar className="size-icon-sm" aria-hidden />}
-        </ToggleButton>
-      </Tip>
-      <MenuTrigger>
-        <Tip label={t('home.actions', { name: project.name })}>
-          <AriaButton
-            aria-label={t('home.actions', { name: project.name })}
-            className={`absolute top-2 right-2 inline-flex size-control-sm items-center justify-center rounded-md border border-border bg-surface-raised text-text-muted opacity-0 shadow-1 transition-[opacity,background-color,color] group-hover/tile:opacity-100 hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed pressed:opacity-100 focus-visible:opacity-100 ${pressable}`}
-            data-testid="home-tile-menu"
-          >
-            <IconDots className="size-icon-sm" aria-hidden />
-          </AriaButton>
-        </Tip>
-        <MenuPopover placement="bottom end">
-          <Menu aria-label={t('home.actions', { name: project.name })}>
-            <TileMenuItems open={open} ready={ready} reason={reason} onAction={onAction} />
-          </Menu>
-        </MenuPopover>
-      </MenuTrigger>
-      <ContextMenu
-        menu={menu}
-        triggerRef={tile}
-        label={t('home.tileMenu', { name: project.name })}
-        testId="home-tile-context"
-        tools={[
-          { id: 'duplicate', label: t('project.duplicate'), icon: <IconCopy className="size-icon-sm" aria-hidden />, onAction: () => onAction('duplicate'), testId: 'home-tool-duplicate' },
-          { id: 'rename', label: t('project.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'home.rename', reason: open && !ready ? reason : undefined, onAction: () => onAction('rename'), testId: 'home-tool-rename' },
-          { id: 'trash', label: t('project.trash'), caption: t('menu.tool.trash'), danger: true, icon: <IconTrash className="size-icon-sm" aria-hidden />, reason: open && !ready ? reason : undefined, onAction: () => onAction('trash'), testId: 'home-tool-trash' },
-        ]}
-      >
-        <TileMenuItems open={open} ready={ready} reason={reason} withTools onAction={onAction} />
-      </ContextMenu>
+        </IconToggle>
+        <IconButton ref={dots} label={t('home.actions', { name: project.name })} aria-haspopup="menu" aria-expanded={dotsMenu.anchor !== null} onPress={() => dotsMenu.open('element')} data-testid="home-tile-menu">
+          <IconDots className="size-icon-sm" aria-hidden />
+        </IconButton>
+      </span>
+      <TileMenu menu={menu} trigger={tile} label={t('home.tileMenu', { name: project.name })} testId="home-tile-context" {...shared} />
+      <TileMenu menu={dotsMenu} trigger={dots} label={t('home.actions', { name: project.name })} testId="home-tile-actions" {...shared} />
     </li>
+  );
+}
+
+/** The print check of a project's last preview in words with its icon; every tile has one, "Not checked" included. */
+function CheckLine({ check }: { check: ProjectEntry['check'] }) {
+  const { t } = useTranslation();
+  if (check === 'ready')
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-success">
+        <IconCircleCheckFilled className="size-icon-sm" aria-hidden />
+        {t('home.check.ready')}
+      </span>
+    );
+  if (check === 'warn')
+    return (
+      <span className={badgeClass('warning')}>
+        <IconAlertTriangle className="size-icon-sm" aria-hidden />
+        {t('home.check.warn')}
+      </span>
+    );
+  if (check === 'block')
+    return (
+      <span className={badgeClass('danger')}>
+        <IconAlertCircle className="size-icon-sm" aria-hidden />
+        {t('home.check.block')}
+      </span>
+    );
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-text-muted">
+      <IconCircleDashed className="size-icon-sm" aria-hidden />
+      {t('home.check.none')}
+    </span>
   );
 }
 
 function ProjectTile({
   project,
+  list,
   open,
   disabled,
+  reason,
   when,
   menu,
   tileRef,
-  onRename,
+  onKeys,
   onOpen,
 }: {
   project: ProjectEntry;
+  list: boolean;
   open: boolean;
   disabled: boolean;
+  reason: string;
   when: string;
   menu: ContextMenuHandle;
   tileRef: RefObject<HTMLButtonElement | null>;
-  onRename: (() => void) | undefined;
+  onKeys: (event: KeyEvent) => boolean;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const light = project.check ? t(`home.check.${project.check}`) : null;
-  // A tile that cannot open now stays focusable (aria-disabled), so the keys still reach its context menu.
+  // A tile that cannot open now stays focusable (aria-disabled), so the keys still reach its context menu and its
+  // tooltip says why.
   const locked = disabled && !open;
+  const picture = project.preview ? (
+    <img src={project.preview} alt="" className="size-full object-contain" draggable={false} data-testid="home-preview" />
+  ) : (
+    <IconCube className={list ? 'size-icon-sm text-text-subtle' : 'size-control-lg text-text-subtle'} stroke={1.25} aria-hidden />
+  );
+  const meta = (
+    <>
+      <span className="truncate text-sm text-text-muted tabular-nums">{when}</span>
+      {open ? (
+        <span className={badgeClass('neutral', true)} data-testid="home-tile-open-now">
+          {t('home.openNow')}
+        </span>
+      ) : null}
+      {project.progress && project.progress.total > 0 ? (
+        <span className="shrink-0 text-sm text-text-muted tabular-nums" data-testid="home-tile-progress">
+          {t('parts.tile', project.progress)}
+        </span>
+      ) : null}
+    </>
+  );
+  const tags =
+    project.tags.length > 0 ? (
+      <span className={`${badgeClass()} min-w-0 max-w-full shrink!`} data-testid="home-tile-tags">
+        <span className="truncate">{project.tags.join(' · ')}</span>
+      </span>
+    ) : null;
   return (
-    <AriaButton
-      ref={tileRef}
-      {...(locked ? {} : { onPress: onOpen })}
-      render={(props) => <button {...props} aria-disabled={locked || undefined} />}
-      onKeyDown={(event) => {
-        if (menu.onKeyDown(event)) return;
-        if (event.key === 'F2' && onRename) {
-          event.preventDefault();
-          onRename();
-          return;
-        }
-        event.continuePropagation();
-      }}
-      className={`group flex w-full flex-col overflow-hidden rounded-lg border bg-surface text-left outline-none transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:focus-ring aria-disabled:cursor-default ${open ? 'border-accent' : 'border-border'}`}
-      data-testid="home-tile"
-      data-name={project.name}
-      data-open={open}
-    >
-      <div className="flex aspect-[4/3] w-full items-center justify-center border-b border-border bg-surface-sunken">
-        {project.preview ? (
-          <img src={project.preview} alt="" className="size-full object-contain" draggable={false} data-testid="home-preview" />
-        ) : (
-          <IconCube className="size-control-lg text-text-subtle" stroke={1.25} aria-hidden />
-        )}
-      </div>
-      <div className="flex flex-col gap-1 px-3 py-2">
-        <span className="truncate text-md font-medium text-text" title={project.name}>
-          {project.name}
-        </span>
-        {project.tags.length > 0 ? (
-          <span className="truncate text-xs text-text-muted" data-testid="home-tile-tags">
-            {project.tags.join(' · ')}
-          </span>
-        ) : null}
-        <span className="flex items-center justify-between gap-2 text-xs text-text-subtle">
-          <span className="truncate tabular-nums">{open ? t('home.openNow') : when}</span>
-          {project.progress && project.progress.total > 0 ? (
-            <span className="shrink-0 tabular-nums" data-testid="home-tile-progress">
-              {t('parts.tile', project.progress)}
+    <Tip reason={locked ? reason : undefined} isDisabled={!locked}>
+      <AriaButton
+        ref={tileRef}
+        {...(locked ? {} : { onPress: onOpen })}
+        render={(props) => <button {...props} aria-disabled={locked || undefined} aria-keyshortcuts="F2 Control+D Delete Shift+F10" />}
+        onKeyDown={(event) => {
+          if (menu.onKeyDown(event) || onKeys(event)) return;
+          event.continuePropagation();
+        }}
+        className={`flex min-w-0 overflow-hidden rounded-lg text-left text-sm outline-none focus-visible:focus-ring aria-disabled:cursor-not-allowed ${list ? 'flex-1 items-center gap-3 p-1' : 'w-full flex-col'}`}
+        data-testid="home-tile"
+        data-name={project.name}
+        data-open={open}
+      >
+        {list ? (
+          <>
+            <span className="flex h-control-lg w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-sunken">{picture}</span>
+            <span className={`min-w-0 flex-1 truncate text-md font-semibold ${locked ? 'text-text-muted' : 'text-text'}`}>{project.name}</span>
+            <span className="flex w-1/6 min-w-0 items-center gap-2">{meta}</span>
+            <span className="flex w-1/5 min-w-0">
+              <CheckLine check={project.check} />
             </span>
-          ) : null}
-          {project.check && light ? <StatusDot tone={CHECK_TONE[project.check]} label={light} /> : null}
-        </span>
-      </div>
-    </AriaButton>
+            <span className="flex w-1/6 min-w-0 justify-end">{tags}</span>
+          </>
+        ) : (
+          <>
+            <span className="flex aspect-video min-h-0 w-full items-center justify-center overflow-hidden rounded-t-lg bg-surface-sunken">{picture}</span>
+            <span className="flex flex-col gap-1 px-3 pt-2 pb-3">
+              <span className={`truncate text-lg font-semibold ${locked ? 'text-text-muted' : 'text-text'}`}>{project.name}</span>
+              <span className="flex items-center justify-between gap-2">{meta}</span>
+              <span className="mt-1 flex min-h-control-sm min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <CheckLine check={project.check} />
+                {tags}
+              </span>
+            </span>
+          </>
+        )}
+      </AriaButton>
+    </Tip>
   );
 }

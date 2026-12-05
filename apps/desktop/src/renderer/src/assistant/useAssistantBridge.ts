@@ -12,6 +12,19 @@ let restored = false;
 let reloadOnNextDesign = false;
 /** Writes a conversation change that still waits for its quiet time; set while a design is shown. */
 let saveNow: (() => Promise<void>) | null = null;
+/** The start page's question (A12): it goes to the assistant once the new project's conversation is in place. */
+let firstMessage: string | null = null;
+/** Set when the next design is the one the question was asked for. */
+let firstMessageArmed = false;
+
+/**
+ * The message for the project about to open, or `null` when its opening failed. It waits until that project's
+ * conversation is loaded, so the reset for the new project cannot drop it.
+ */
+export function askOnNextDesign(text: string | null): void {
+  firstMessage = text;
+  firstMessageArmed = false;
+}
 
 /**
  * Before another project opens (B2): the conversation of this one is written now, and the next
@@ -35,6 +48,7 @@ export function useChatPersistence(): void {
       reloadOnNextDesign = false;
       restored = false;
       useAssistant.getState().reset();
+      firstMessageArmed = firstMessage !== null;
     }
     let live = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -53,6 +67,11 @@ export function useChatPersistence(): void {
         if (!live) return;
         if (chat && !restored) useAssistant.getState().restore(chat);
         restored = true;
+        if (firstMessageArmed && firstMessage) {
+          const text = firstMessage;
+          askOnNextDesign(null);
+          useStudio.getState().requestAssistant('describe', text);
+        }
         // Saving starts only now, so an empty chat never overwrites the saved one.
         off = useAssistant.subscribe((state, previous) => {
           if (state.items === previous.items || state.items.length === 0) return;

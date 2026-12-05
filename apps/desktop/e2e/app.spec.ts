@@ -513,12 +513,15 @@ test('the start page says when the project list cannot be read and loads it agai
   await expect(page.getByTestId('home-load-failed')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('home-empty')).toHaveCount(0);
   // The keyboard reaches "Try again" from the folder button, with its focus ring in the pictures.
-  await page.getByTestId('home-load-retry').focus();
+  await page.getByTestId('home-load-failed-retry').focus();
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('home-load-folder')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(page.getByTestId('home-load-retry')).toBeFocused();
-  await expect(page.getByTestId('home-load-folder-path')).not.toBeEmpty();
+  await expect(page.getByTestId('home-load-failed-retry')).toBeFocused();
+  // The folder is named; the raw message only under "Details" (A7). The templates stay: they need no folder.
+  await expect(page.getByTestId('home-load-failed')).toContainText(/project folder .+ cannot be read/);
+  await expect(page.getByTestId('home-load-failed')).not.toContainText('projects folder not readable');
+  await expect(page.getByTestId('home-templates')).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForTimeout(300);
@@ -534,7 +537,7 @@ test('the start page says when the project list cannot be read and loads it agai
     ipcMain.removeHandler('project:list');
     ipcMain.handle('project:list', () => []);
   });
-  await page.getByTestId('home-load-retry').click();
+  await page.getByTestId('home-load-failed-retry').click();
   await expect(page.getByTestId('home-load-failed')).toHaveCount(0);
 });
 
@@ -2844,9 +2847,15 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     const { page } = launched;
     // The window opens on the start page, without the logo.
     const home = page.getByTestId('home-page');
-    await expect(home.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+    await expect(home.getByRole('heading', { name: 'Start page', level: 1 })).toBeAttached();
     const tiles = home.getByTestId('home-tile');
     await expect(tiles).toHaveCount(3);
+    // Without SolidCraft the question to the assistant waits, and says why (UI 2027, A12).
+    await expect(page.getByTestId('home-ask')).toBeDisabled();
+    await expect(await hoverTip(page, page.getByTestId('home-ask'))).toContainText('SolidCraft is not connected');
+    await expect(page.getByTestId('home-ask-send')).toHaveAttribute('aria-disabled', 'true');
+    // Every tile has the same build: a tile without a print check says so.
+    await expect(tiles.nth(2)).toContainText('Not checked');
     // Newest first, with the last change and the light at the last preview.
     await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Wall holder');
     await expect(tiles.nth(0)).toContainText('5 minutes ago');
@@ -2876,13 +2885,13 @@ test('PartBuddy starts on the start page with the projects, which searches and c
       await tile.getByTestId('home-tile-menu').click();
     };
     await menuOf('Cable clip');
-    await page.getByTestId('home-tile-rename').click();
+    await page.getByTestId('home-tool-rename').click();
     await page.getByTestId('project-name-input').fill('Cable holder');
     await page.getByTestId('project-rename-save').click();
     await expect(home.locator('[data-testid="home-tile"][data-name="Cable holder"]')).toBeVisible();
     expect(existsSync(join(projects, 'Cable holder', 'Cable holder.sc'))).toBe(true);
     await menuOf('Cable holder');
-    await page.getByTestId('home-tile-duplicate').click();
+    await page.getByTestId('home-tool-duplicate').click();
     await expect(tiles).toHaveCount(4);
     await expect(home.locator('[data-testid="home-tile"][data-name="Cable holder copy"]')).toBeVisible();
     await expect(home).toBeVisible();
@@ -2890,7 +2899,7 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     // Deleted into PartBuddy's recycle bin (P2) and restored with everything in it.
     writeFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), '[]');
     await menuOf('Cable holder copy');
-    await page.getByTestId('home-tile-trash').click();
+    await page.getByTestId('home-tool-trash').click();
     await expect(tiles).toHaveCount(3);
     // No question before the bin: the notice offers Undo for 10 s (UI 2027, A5).
     await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is in the recycle bin.');
@@ -2905,7 +2914,7 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is back.');
     expect(readFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), 'utf8')).toBe('[]');
     await menuOf('Cable holder copy');
-    await page.getByTestId('home-tile-trash').click();
+    await page.getByTestId('home-tool-trash').click();
     await expect(tiles).toHaveCount(3);
     expect(existsSync(join(projects, 'Cable holder copy'))).toBe(false);
     await page.getByTestId('notice-close').click();
@@ -2929,13 +2938,21 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await page.getByTestId('project-tags-save').click();
     await expect(tileOf('Übersicht').getByTestId('home-tile-tags')).toHaveText('Garage · Küche');
     expect(JSON.parse(readFileSync(join(projects, 'Übersicht', 'project.json'), 'utf8'))).toMatchObject({ tags: ['Garage', 'Küche'] });
-    await page.locator('[data-testid="home-tag"][data-tag="Küche"]').click();
+    await page.getByTestId('home-tag-filter').getByRole('button').click();
+    await page.locator('[data-testid="home-tag"][data-id="Küche"]').click();
     await expect(tiles).toHaveCount(1);
-    await page.locator('[data-testid="home-tag"][data-tag="Küche"]').click();
+    await page.getByTestId('home-tag-filter').getByRole('button').click();
+    await page.locator('[data-testid="home-tag"][data-id="*"]').click();
     await expect(tiles).toHaveCount(4);
     await page.getByTestId('home-search').fill('garage');
     await expect(tiles).toHaveCount(1);
     await page.getByTestId('home-search').fill('');
+    // The favourites alone (A12).
+    await page.getByTestId('home-filter-favorites').click();
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles.first()).toHaveAttribute('data-name', 'Wall holder');
+    await page.getByTestId('home-filter-all').click();
+    await expect(tiles).toHaveCount(4);
 
     expect(await axeAtRest(page, '[data-testid="home-page"]')).toEqual([]);
 
@@ -2988,7 +3005,30 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await expect(home.locator('[data-testid="home-tile"][data-name="Wall holder copy"]')).toBeVisible();
     await expect(page.getByTestId('notice')).toHaveText(/Copy of “Wall holder” created/);
 
+    // Grid or list, kept over a reload (A12).
+    await page.getByTestId('home-layout-list').click();
+    await expect(page.getByTestId('home-projects')).toHaveAttribute('data-layout', 'list');
+    await expect(tiles).toHaveCount(5);
+    await page.reload();
+    await expect(page.getByTestId('home-projects')).toHaveAttribute('data-layout', 'list');
+    await expect(tiles).toHaveCount(5);
+    await page.getByTestId('home-layout-grid').click();
+    await expect(page.getByTestId('home-projects')).toHaveAttribute('data-layout', 'grid');
+
+    // Ctrl+D duplicates and Delete moves to the recycle bin from the focused tile, as the menu's keys say (A12).
+    const copy = home.locator('[data-testid="home-tile"][data-name="Wall holder copy"]');
+    await copy.focus();
+    await page.keyboard.press('Delete');
+    await expect(copy).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toHaveText('“Wall holder copy” is in the recycle bin.');
+    await page.getByTestId('notice-undo').click();
+    await expect(copy).toBeVisible();
+    await copy.focus();
+    await page.keyboard.press('Control+d');
+    await expect(tiles).toHaveCount(6);
+
     // Escape and the logo both go back to the work area.
+    await page.mouse.move(0, 0);
     await page.keyboard.press('Escape');
     await expect(home).toHaveCount(0);
     await page.getByTestId('home-button').click();

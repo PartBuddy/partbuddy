@@ -1561,15 +1561,16 @@
     "emptyBody": "Beschreib, was du brauchst – der Assistent baut es Schritt für Schritt. Oder fang unten mit einer Vorlage an.",
     "describe": "Teil beschreiben",
     "noMatch": "Kein Projekt passt zu „{query}“.",
-    "openNow": "Gerade geöffnet",
+    "openNow": "Geöffnet",
     "justNow": "gerade eben",
     "check": {
       "ready": "Druckbereit",
-      "warn": "Hinweise",
-      "block": "Nicht druckbereit"
+      "warn": "Druckbereit mit Hinweisen",
+      "block": "Nicht druckbereit",
+      "none": "Nicht geprüft"
     },
     "templates": {
-      "title": "Mit einer Vorlage beginnen",
+      "title": "Vorlagen",
       "items": {
         "hingedBox": {
           "name": "Dose mit Scharnier",
@@ -1610,8 +1611,7 @@
       "emptyQuestion": "{count, plural, one {Das Projekt} other {Alle # Projekte}} in den Windows-Papierkorb geben?",
       "emptyConfirm": "Leeren"
     },
-    "favorite": "„{name}“ anheften",
-    "unfavorite": "„{name}“ nicht mehr anheften",
+    "favorite": "Favorit: {name}",
     "tags": {
       "title": "Schlagwörter für „{name}“",
       "label": "Schlagwörter",
@@ -1619,24 +1619,49 @@
       "hint": "Mehrere Schlagwörter mit Komma trennen. Die Startseite filtert danach.",
       "save": "Speichern",
       "edit": "Schlagwörter …",
-      "filter": "Nach Schlagwort filtern"
+      "filter": "Nach Schlagwort filtern",
+      "all": "Alle Schlagwörter"
     },
-    "mine": "Meine Projekte",
     "found": "{count, plural, one {# Treffer} other {# Treffer}}",
     "offline": {
       "starting": "SolidCraft startet – gleich lassen sich Projekte öffnen.",
       "title": "SolidCraft läuft nicht",
       "body": "Projekte lassen sich erst öffnen, anlegen und importieren, wenn SolidCraft läuft.",
-      "settings": "SolidCraft einrichten …"
+      "settings": "SolidCraft einrichten …",
+      "missingTitle": "SolidCraft ist nicht installiert"
     },
     "reverse": "Reihenfolge umkehren",
     "loading": "Projekte werden geladen …",
-    "loadFailedTitle": "Projekte konnten nicht geladen werden",
-    "loadFailedBody": "Der Projektordner ist gerade nicht lesbar. Prüf, ob das Laufwerk erreichbar ist, und versuch es noch einmal.",
-    "loadFailedRetry": "Erneut versuchen",
     "loadFailedFolder": "Projektordner ändern …",
     "duplicated": "Kopie von „{name}“ angelegt",
-    "tileMenu": "Kontextmenü von {name}"
+    "tileMenu": "Kontextmenü von {name}",
+    "heading": "Startseite",
+    "bar": "Projektaktionen",
+    "ask": {
+      "label": "Was willst du bauen?",
+      "send": "Assistent starten",
+      "setup": "Assistent einrichten …",
+      "state": {
+        "notInstalled": "Der Assistent ist noch nicht eingerichtet.",
+        "signedOut": "Der Assistent ist abgemeldet.",
+        "needsSubscription": "Für den Assistenten fehlt ein passendes Abo.",
+        "unavailable": "Der Assistent ist gerade nicht erreichbar."
+      }
+    },
+    "filter": {
+      "label": "Projekte filtern",
+      "all": "Alle",
+      "favorites": "Favoriten"
+    },
+    "layout": {
+      "label": "Darstellung der Projekte",
+      "grid": "Als Raster",
+      "list": "Als Liste"
+    },
+    "trashButton": "Papierkorb ({count, number})",
+    "noFavorites": "Noch keine Favoriten. Der Stern auf einer Kachel holt ein Projekt hierher.",
+    "loadFailed": "Die Projekte konnten nicht geladen werden: Der Projektordner ist gerade nicht lesbar. Ist das Laufwerk erreichbar?",
+    "loadFailedIn": "Die Projekte konnten nicht geladen werden: Der Projektordner {folder} ist gerade nicht lesbar. Ist das Laufwerk erreichbar?"
   },
   "versions": {
     "title": "Versionen",
@@ -1967,6 +1992,14 @@
       "menu": {
         "label": "Kontextmenü der Kachel",
         "keywords": "Kachel, Menü, Rechtsklick, Startseite, context menu, tile"
+      },
+      "duplicate": {
+        "label": "Projekt duplizieren",
+        "keywords": "Kachel, Kopie, Startseite, duplicate, copy, tile"
+      },
+      "trash": {
+        "label": "Projekt in den Papierkorb",
+        "keywords": "Kachel, löschen, entfernen, Startseite, delete, remove, tile"
       }
     },
     "settings": {
@@ -2411,7 +2444,9 @@
     "notNow": "Gerade nicht möglich",
     "noBody": "Erst einen Körper anlegen",
     "twoBodies": "Braucht mindestens zwei Körper",
-    "noCheck": "Noch keine Druckprüfung"
+    "noCheck": "Noch keine Druckprüfung",
+    "assistantSetup": "Erst den Assistenten einrichten",
+    "trashEmpty": "Der Papierkorb ist leer"
   },
   "menu": {
     "group": {

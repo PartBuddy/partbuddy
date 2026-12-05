@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -232,5 +232,140 @@ test('bars: title bar and status bar after the target picture', async () => {
   } finally {
     await offline?.close();
     rmSync(plain, { recursive: true, force: true });
+  }
+});
+
+// UI 2027, A12: the start page with projects as grid and list at 1440 and 1024 px, a tile's context menu, loading,
+// error, empty, and SolidCraft not running. The projects are stand-ins with the template pictures as previews. Same
+// opt-in as above.
+test('home: the start page after the target picture', async () => {
+  test.setTimeout(10 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-home-shots-'));
+  const projects = join(work, 'projects');
+  const pictures = join(__dirname, '..', 'src', 'renderer', 'src', 'home', 'templates');
+  const seed = (name: string, picture: string | null, ageMinutes: number, meta: { check?: string; favorite?: boolean; tags?: string[] }) => {
+    mkdirSync(join(projects, name), { recursive: true });
+    const design = join(projects, name, `${name}.sc`);
+    writeFileSync(design, 'design');
+    const time = (Date.now() - ageMinutes * 60_000) / 1000;
+    utimesSync(design, time, time);
+    if (picture) {
+      copyFileSync(join(pictures, `${picture}.png`), join(projects, name, 'preview.png'));
+      if (meta.check) writeFileSync(join(projects, name, 'preview.json'), JSON.stringify({ check: meta.check }));
+    }
+    writeFileSync(join(projects, name, 'project.json'), JSON.stringify({ schema: 1, favorite: meta.favorite === true, tags: meta.tags ?? [] }));
+  };
+  seed('Akkuschrauber-Halter', 'wallHolder', 120, { check: 'ready', favorite: true, tags: ['Werkstatt'] });
+  seed('Kabelclip 10 mm', 'slideStop', 60 * 24, { check: 'warn', tags: ['Montage'] });
+  seed('Gehäuse Sensor', 'housing', 60 * 24 * 3, { tags: ['Elektronik'] });
+  seed('Scharnierbox', 'hingedBox', 60 * 24 * 8, { check: 'block', tags: ['Mechanik'] });
+  seed('Türschild', 'sign', 60 * 24 * 20, { check: 'ready' });
+  seed('Neues Teil', null, 60 * 24 * 40, {});
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7951',
+    PARTBUDDY_PROJECTS_DIR: projects,
+    PARTBUDDY_START_PAGE: '1',
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const sized = (app: ElectronApplication, page: Page) => async (width: number, height: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, [w = 0, h = 0]) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (!window) return;
+        window.setSize(w, h);
+        const [cw = w, ch = h] = window.getContentSize();
+        window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+        window.setSize(w - (cw - w), h - (ch - h));
+      },
+      [width, height],
+    );
+    await page.waitForTimeout(800);
+  };
+  let launched: LaunchedApp | null = null;
+  try {
+    launched = await launchApp({ isolated: false, work, env });
+    const { app, page } = launched;
+    const size = sized(app, page);
+    await size(1440, 900);
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    await german(page);
+    const home = page.getByTestId('home-page');
+    await expect(home.getByTestId('home-tile')).toHaveCount(6);
+    await expect(page.getByTestId('home-ask')).toBeEnabled({ timeout: 30_000 });
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 640],
+    ] as const) {
+      await size(width, height);
+      await page.mouse.move(2, height - 40);
+      await page.getByTestId('home-layout-grid').click();
+      await page.mouse.move(2, height - 40);
+      await shot(app, page, `home-grid-${String(width)}x${String(height)}`);
+      await page.getByTestId('home-layout-list').click();
+      await page.mouse.move(2, height - 40);
+      await shot(app, page, `home-list-${String(width)}x${String(height)}`);
+    }
+    await page.getByTestId('home-layout-grid').click();
+    await size(1440, 900);
+    // The question typed, ready to start.
+    await page.getByTestId('home-ask').fill('Ein Halter für meinen Akkuschrauber an der Wand');
+    await page.mouse.move(2, 860);
+    await shot(app, page, 'home-ask-1440x900');
+    await page.getByTestId('home-ask').fill('');
+    // A tile's context menu, opened with a right click.
+    const tile = home.locator('[data-testid="home-tile"][data-name="Akkuschrauber-Halter"]');
+    const box = await tile.boundingBox();
+    if (!box) throw new Error('tile not visible');
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4, { button: 'right' });
+    await expect(page.getByTestId('home-tile-context')).toBeVisible();
+    await shot(app, page, 'home-menu-1440x900');
+    await page.keyboard.press('Escape');
+    // Loading, failing and empty: the list's answer held back, refused, or empty.
+    const list = async (answer: 'wait' | 'fail' | 'empty') => {
+      await app.evaluate(({ ipcMain }, kind) => {
+        ipcMain.removeHandler('project:list');
+        ipcMain.handle('project:list', () => {
+          if (kind === 'fail') throw new Error('EACCES: permission denied, scandir');
+          return kind === 'wait' ? new Promise(() => undefined) : [];
+        });
+      }, answer);
+      await page.reload();
+      await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+      // The language follows the settings only once they are read again after a reload.
+      await german(page);
+      // Away from the settings button, so neither its focus ring nor its tooltip is in the picture.
+      await page.locator('footer').click({ position: { x: 2, y: 2 } });
+      await page.mouse.move(2, 860);
+    };
+    await list('wait');
+    await expect(page.getByTestId('home-loading')).toBeVisible();
+    await shot(app, page, 'home-loading-1440x900');
+    await list('fail');
+    await expect(page.getByTestId('home-load-failed')).toBeVisible();
+    await shot(app, page, 'home-error-1440x900');
+    await list('empty');
+    await expect(page.getByTestId('home-empty')).toBeVisible();
+    await shot(app, page, 'home-empty-1440x900');
+  } finally {
+    await launched?.close();
+  }
+
+  // SolidCraft not running: everything that needs it locked, with the way to start it.
+  let offline: LaunchedApp | null = null;
+  try {
+    offline = await launchApp({ work: mkdtempSync(join(tmpdir(), 'partbuddy-home-off-')), env: { PARTBUDDY_PROJECTS_DIR: projects, PARTBUDDY_START_PAGE: '1' } });
+    const { app, page } = offline;
+    await sized(app, page)(1440, 900);
+    await expect(page.getByTestId('home-connection-settings')).toBeVisible({ timeout: 30_000 });
+    await german(page);
+    await page.locator('footer').click({ position: { x: 2, y: 2 } });
+    await page.mouse.move(2, 860);
+    await shot(app, page, 'home-offline-1440x900');
+  } finally {
+    await offline?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
