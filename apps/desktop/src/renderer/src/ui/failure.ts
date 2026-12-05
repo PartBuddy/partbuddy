@@ -43,17 +43,30 @@ export function failureKind(message: string): FailureKind {
   return KINDS.find(([, pattern]) => pattern.test(message))?.[0] ?? 'unknown';
 }
 
-/** "Das hat nicht geklappt." and what to do next, for a field or a line that has no room for details. */
-export function failureText(error: unknown, t: TFunction): string {
-  return `${t('errors.failed')} ${t(`errors.kind.${failureKind(rawMessage(error))}`)}`;
+/**
+ * What failed ("Export fehlgeschlagen:", or "Das hat nicht geklappt.") and what to do next, for a field or a line that
+ * has no room for details.
+ */
+export function failureText(error: unknown, t: TFunction, title?: string): string {
+  return `${title ?? t('errors.failed')} ${t(`errors.kind.${failureKind(rawMessage(error))}`)}`;
+}
+
+export interface FailureOptions {
+  /** Names the action: "Export fehlgeschlagen:". */
+  title?: string;
+  /** Runs the action again; for a locked file it is "Choose another place" (the save dialog asks again). */
+  retry?: () => void;
 }
 
 /** A failure as a notice: the explained text, a button for the next step where there is one, the raw message as details. */
-export function failureNotice(error: unknown, t: TFunction): Notice {
+export function failureNotice(error: unknown, t: TFunction, options: FailureOptions = {}): Notice {
   const detail = rawMessage(error).slice(0, 2000);
   const kind = failureKind(detail);
-  const notice: Notice = { tone: 'danger', text: failureText(error, t), detail };
-  if (kind === 'missing' || kind === 'offline')
+  const notice: Notice = { tone: 'danger', text: failureText(error, t, options.title), detail };
+  const retry = options.retry;
+  if (retry && kind !== 'missing' && kind !== 'offline' && kind !== 'busy')
+    notice.action = { label: t(kind === 'locked' || kind === 'diskFull' ? 'errors.action.otherPlace' : 'errors.retry'), testId: 'notice-retry', run: retry };
+  else if (kind === 'missing' || kind === 'offline')
     notice.action = { label: t('errors.action.settings'), testId: 'notice-settings', run: () => useStudio.getState().setSettingsSection('solidcraft') };
   else if (kind === 'unknown') notice.action = { label: t('errors.action.log'), testId: 'notice-log', run: () => void platform().settings.revealLog() };
   return notice;

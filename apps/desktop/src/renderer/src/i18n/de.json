@@ -499,7 +499,8 @@
       "defaultText": "Mach mir ein passendes Teil für den Gegenstand auf dem Foto.",
       "show": "Foto groß zeigen",
       "pasted": "Eingefügtes Bild",
-      "tooMany": "Höchstens {count} Fotos je Nachricht; weitere wurden nicht angehängt."
+      "tooMany": "Höchstens {count} Fotos je Nachricht; weitere wurden nicht angehängt.",
+      "title": "Foto"
     },
     "local": {
       "ready": "{server} · {model}",
@@ -661,7 +662,10 @@
       "short": "Für Printables und MakerWorld"
     },
     "showInFolder": "Im Ordner zeigen",
-    "exporting": "Exportiert …"
+    "exporting": "Exportiert …",
+    "exportingAs": "Exportiert {format} …",
+    "exportFailed": "Export fehlgeschlagen.",
+    "sharePackage": "Teilen-Paket"
   },
   "drawingDetail": {
     "fine": "{places, plural, one {Eine Stelle ist} other {# Stellen sind}} zu fein für die Düse ({nozzle, number} mm), die schmalste {thinnest, number} mm: Ein Strich unter {stroke, number} mm (zwei Bahnen) druckt nicht fest, ein Spalt unter {gap, number} mm schließt sich. Ab {fineFrom, number} mm Breite passt alles.",
@@ -967,7 +971,7 @@
     "noneShort": "Fläche wählen, dann „Als Notiz merken“",
     "deleteTitle": "Notiz löschen?",
     "deleteBody": "„{text}“ wird gelöscht. Das lässt sich nicht rückgängig machen.",
-    "deleteConfirm": "Löschen",
+    "deleteConfirm": "Endgültig löschen",
     "dismissTitle": "Entfernte Notiz verwerfen?",
     "dismissBody": "„{text}“ verschwindet aus der Liste zum Wiederherstellen. Das lässt sich nicht rückgängig machen."
   },
@@ -1390,7 +1394,7 @@
     },
     "deleteTitle": "„{name}“ löschen?",
     "deleteBody": "Das Profil und seine Werte werden gelöscht. Das lässt sich nicht rückgängig machen.",
-    "deleteConfirm": "Löschen",
+    "deleteConfirm": "Endgültig löschen",
     "loadFailed": "Die Profile ließen sich nicht lesen.",
     "materialsFailed": "Die Materialliste ließ sich nicht lesen."
   },
@@ -1602,13 +1606,13 @@
     "favorite": "„{name}“ anheften",
     "unfavorite": "„{name}“ nicht mehr anheften",
     "tags": {
-      "title": "Tags für „{name}“",
-      "label": "Tags",
+      "title": "Schlagwörter für „{name}“",
+      "label": "Schlagwörter",
       "placeholder": "Zum Beispiel: Garage, Drucker",
-      "hint": "Mehrere Tags mit Komma trennen. Die Startseite filtert danach.",
+      "hint": "Mehrere Schlagwörter mit Komma trennen. Die Startseite filtert danach.",
       "save": "Speichern",
       "edit": "Schlagwörter …",
-      "filter": "Nach Tag filtern"
+      "filter": "Nach Schlagwort filtern"
     },
     "mine": "Meine Projekte",
     "found": "{count, plural, one {# Treffer} other {# Treffer}}",
@@ -1660,7 +1664,8 @@
     "openedAsProject": "Die Version ist jetzt ein eigenes Projekt; das ursprüngliche bleibt unverändert.",
     "milestonesOnly": "Nur Meilensteine",
     "loading": "Versionen werden geladen …",
-    "loadFailed": "Die Versionen ließen sich nicht lesen."
+    "loadFailed": "Die Versionen ließen sich nicht lesen.",
+    "emptyTitle": "Noch keine Version"
   },
   "parts": {
     "progress": "{printed} von {total} gedruckt",
@@ -2297,7 +2302,8 @@
     "retry": "Erneut versuchen",
     "action": {
       "settings": "SolidCraft-Einstellungen",
-      "log": "Logdatei zeigen"
+      "log": "Logdatei zeigen",
+      "otherPlace": "Anderen Ort wählen"
     },
     "kind": {
       "missing": "SolidCraft ist nicht installiert. In den Einstellungen steht, woher du es bekommst.",

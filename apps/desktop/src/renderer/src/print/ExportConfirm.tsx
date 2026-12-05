@@ -62,7 +62,7 @@ export function ExportConfirm({ onConfirm }: { onConfirm: (target: ExportTarget)
     >
       {blocking.length > 0 ? (
         <>
-          <p className="text-sm text-text-muted">{t('check.confirm.body')}</p>
+          <p className="text-sm text-text">{t('check.confirm.body')}</p>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-text">
             {blocking.map((finding, i) => (
               <li key={`${finding.kind}-${String(i)}`}>{text(finding)}</li>

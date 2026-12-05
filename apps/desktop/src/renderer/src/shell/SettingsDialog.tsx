@@ -841,7 +841,7 @@ function AboutSection({ done }: { done: () => void }) {
 function PrintSection() {
   const { ref, hit } = useHighlight(['printers', 'materials']);
   return (
-    <div ref={ref} data-highlighted={hit || undefined} className="flex flex-col gap-4 rounded-lg transition-shadow data-[highlighted]:ring-2 data-[highlighted]:ring-accent data-[highlighted]:ring-inset">
+    <div ref={ref} data-highlighted={hit || undefined} className="flex flex-col gap-4 rounded-lg data-[highlighted]:outline-2 data-[highlighted]:outline-offset-8 data-[highlighted]:outline-accent">
       <PrintProfilesEditor />
       <Group id="checks">
         <PrintRuleSettings group="hints" />

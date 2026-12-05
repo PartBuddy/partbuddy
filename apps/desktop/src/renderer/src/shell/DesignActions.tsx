@@ -16,7 +16,7 @@ import { useStudio, type ExportTarget } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
 import { VersionsDialog } from './VersionsDialog';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
-import { failureNotice } from '../ui/failure';
+import { failureNotice, type FailureOptions } from '../ui/failure';
 
 const FORMATS: ExportFormat[] = ['3mf', 'stl', 'step'];
 /** One symbol per format, so 3MF and STL tell apart at a glance. */
@@ -56,7 +56,7 @@ export function DesignActions() {
   const hasBodies = model.status === 'ready' && model.bodies.length > 0;
 
   const run = useCallback(
-    async (action: () => Promise<string | null | { text: string; reveal: true }>) => {
+    async (action: () => Promise<string | null | { text: string; reveal: true }>, failure: FailureOptions = {}) => {
       if (working.current) return;
       working.current = true;
       try {
@@ -68,7 +68,7 @@ export function DesignActions() {
         // A cancelled save dialog leaves no "Exporting …" behind.
         else if (useStudio.getState().notice?.tone === 'progress') setNotice(null);
       } catch (error) {
-        setNotice(failureNotice(error, t));
+        setNotice(failureNotice(error, t, failure));
       } finally {
         working.current = false;
       }
@@ -129,7 +129,8 @@ export function DesignActions() {
   // A red ready-to-print check, or one still measuring or not fully measured, asks once before the export (M7, X-1); it does not stop it.
   const exportNow = (target: ExportTarget) => {
     // Writing and checking take seconds on a large part: the notice says it runs until the result replaces it.
-    setNotice({ tone: 'progress', text: t('actions.exporting') });
+    const format = target.startsWith('slicer:') ? target.slice('slicer:'.length) : target === 'share' ? t('actions.sharePackage') : target.toUpperCase();
+    setNotice({ tone: 'progress', text: t('actions.exportingAs', { format }) });
     void run(async () => {
       if (target.startsWith('slicer:')) {
         // To the slicer (B8): SolidCraft starts it with the printable bodies on their print faces.
@@ -144,7 +145,7 @@ export function DesignActions() {
       const result = await platform().design.export(target as ExportFormat);
       if (!result) return null;
       return { text: `${t('actions.exported', { file: result.file })}${unchecked(result.unverified)}${hidden()}`, reveal: true as const };
-    });
+    }, { title: t('actions.exportFailed'), retry: () => exportNow(target) });
   };
 
   const exportAs = (target: ExportTarget) => {

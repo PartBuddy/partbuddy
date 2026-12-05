@@ -337,9 +337,10 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
             ) : versions === null ? (
               <Skeleton label={t('versions.loading')} rows={3} testId="versions-loading" />
             ) : versions.length === 0 ? (
-              <p className="py-5 text-center text-sm text-text-muted" data-testid="versions-empty">
-                {t('versions.empty')}
-              </p>
+              <div className="flex flex-col gap-1 py-3" data-testid="versions-empty">
+                <p className="text-md font-semibold text-text">{t('versions.emptyTitle')}</p>
+                <p className="text-sm text-text-muted">{t('versions.empty')}</p>
+              </div>
             ) : (
               <ul aria-label={t('versions.list', { count: versions.length })} data-testid="versions">
                 {days.map((group) => (

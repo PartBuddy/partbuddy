@@ -645,7 +645,9 @@ test('a failure says what happened and what to do, the raw message only under De
   const go = page.getByTestId('export-confirm-go');
   if (await go.isVisible({ timeout: 1500 }).catch(() => false)) await go.click();
   const notice = page.getByTestId('notice');
-  await expect(notice).toHaveText('That did not work. The file is locked or read-only. Close it in other programs or choose another place.');
+  await expect(notice).toHaveText('Export failed. The file is locked or read-only. Close it in other programs or choose another place.');
+  // The way on: the save dialog again, for another place.
+  await expect(page.getByTestId('notice-retry')).toHaveText('Choose another place');
   await expect(page.getByRole('alert').filter({ has: notice })).toBeVisible();
   await expect(page.getByTestId('notice-detail')).toHaveCount(0);
   // Bottom right of the view, left of the chat (UI 2027 concept, section 10).

@@ -734,7 +734,7 @@ export function AssistantPanel() {
       setPadStart(attachment.sketch);
       setSketching(true);
     } else if (attachment.photo) {
-      setShownPhoto({ src: URL.createObjectURL(new Blob([new Uint8Array(attachment.photo)], { type: 'image/png' })), label: t('assistant.photo.show') });
+      setShownPhoto({ src: URL.createObjectURL(new Blob([new Uint8Array(attachment.photo)], { type: 'image/png' })), label: t('assistant.photo.title') });
     }
   }, [setPadStart, setSketching, setShownPhoto, t]);
   const showPicture = useCallback((src: string, label: string) => {

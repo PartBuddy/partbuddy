@@ -73,8 +73,14 @@ export function NoticeCard({ notice, onClose }: { notice: Notice; onClose: () =>
           <IconX className="size-icon-sm" aria-hidden />
         </IconButton>
       </div>
+      {notice.tone === 'progress' ? (
+        // Indeterminate: the main process reports no share of the work (shortcut: a percentage needs progress events from the export).
+        <span aria-hidden className="mb-2 mr-2 ml-7 h-1 overflow-hidden rounded-full bg-surface-sunken">
+          <span className="block h-full w-1/3 animate-progress rounded-full bg-accent" />
+        </span>
+      ) : null}
       {open && notice.detail ? (
-        <p className="mb-2 mr-2 ml-6 max-h-toast-detail select-text overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-surface px-2 py-1 text-xs text-text-muted" data-testid="notice-detail">
+        <p className="mb-2 mr-2 ml-7 max-h-toast-detail select-text overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-surface px-2 py-1 text-xs text-text" data-testid="notice-detail">
           {notice.detail}
         </p>
       ) : null}

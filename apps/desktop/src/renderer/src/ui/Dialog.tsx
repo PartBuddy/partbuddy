@@ -193,7 +193,8 @@ export function AlertDialog({
       bodyClassName="flex flex-col gap-2 overflow-y-auto px-5 py-4 text-sm text-text"
       footer={
         <>
-          <Button onPress={onClose} autoFocus data-testid={cancelTestId}>
+          {/* The ring shows where Enter goes also after a click opened the question (target picture). */}
+          <Button onPress={onClose} autoFocus className="data-[focused]:focus-ring" data-testid={cancelTestId}>
             {cancelLabel ?? t('dialog.cancel')}
           </Button>
           <Button

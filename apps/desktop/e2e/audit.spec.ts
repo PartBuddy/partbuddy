@@ -200,6 +200,32 @@ async function emit(app: ElectronApplication, channel: string, payload: unknown)
   await app.evaluate(({ BrowserWindow }, message) => BrowserWindow.getAllWindows()[0]?.webContents.send(message.channel, message.payload), { channel, payload });
 }
 
+/**
+ * For `windowMs` every call on `channel` waits `delayMs` and then fails with `message`; afterwards the real handler
+ * answers again (Electron keeps it in `ipcMain._invokeHandlers`). Pictures loading and failure states (UI 2027, A7).
+ */
+async function failFor(app: ElectronApplication, channel: string, windowMs: number, delayMs: number, message: string): Promise<void> {
+  await app.evaluate(
+    ({ ipcMain }, { channel: name, windowMs: span, delayMs: delay, message: text }) => {
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers;
+      const original = handlers.get(name);
+      if (!original) return;
+      const until = Date.now() + span;
+      ipcMain.removeHandler(name);
+      ipcMain.handle(name, async (...args: unknown[]) => {
+        if (Date.now() > until) return original(...args);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        throw new Error(text);
+      });
+      setTimeout(() => {
+        ipcMain.removeHandler(name);
+        ipcMain.handle(name, original as Parameters<typeof ipcMain.handle>[1]);
+      }, span + delay + 1000);
+    },
+    { channel, windowMs, delayMs, message },
+  );
+}
+
 /** Drags files over the chat's input and, with `drop`, lets go of them there (as in the contract test). */
 async function dragOnComposer(page: Page, file: { name: string; type: string; data: number[] }, kinds: string[]): Promise<void> {
   await page.getByTestId('composer').getByRole('textbox').first().evaluate(
@@ -361,6 +387,18 @@ for (const run of RUNS) {
         await page.getByTestId('version-restore').first().click();
         await page.waitForTimeout(300);
       });
+      // Loading and failure states (A7): versions while they load, and when they cannot be read.
+      await step('versions-loading', async () => {
+        await failFor(app, 'project:versions', 2000, 8000, 'EBUSY: resource busy or locked');
+        await page.getByTestId('versions-button').click();
+        await expect(page.getByTestId('versions-loading')).toBeVisible();
+      });
+      await page.waitForTimeout(9500);
+      await step('versions-load-failed', async () => {
+        await failFor(app, 'project:versions', 2000, 0, 'EBUSY: resource busy or locked');
+        await page.getByTestId('versions-button').click();
+        await expect(page.getByTestId('versions-load-failed')).toBeVisible();
+      });
       await step('export-menu', async () => {
         await page.getByTestId('export').click();
         await expect(page.getByTestId('export-share')).toBeVisible();
@@ -448,6 +486,26 @@ for (const run of RUNS) {
         await page.getByTestId('materials-delete').click();
         await expect(page.getByTestId('materials-delete-dialog')).toBeVisible();
       });
+      await step('print-load-failed', async () => {
+        await failFor(app, 'print:settings', 3000, 0, 'ENOENT: no such file or directory');
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-print').click();
+        await expect(page.getByTestId('print-load-failed')).toBeVisible();
+      });
+      await page.waitForTimeout(3500);
+      await step('material-load-failed', async () => {
+        await failFor(app, 'print:settings', 3000, 0, 'ENOENT: no such file or directory');
+        await page.getByTestId('material-chip').click();
+        await expect(page.getByTestId('material-retry')).toBeVisible();
+      });
+      await page.waitForTimeout(3500);
+      await step('engine-read-failed', async () => {
+        await failFor(app, 'solidcraft:engine', 3000, 0, 'spawn solidcraft-cli ENOENT');
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-solidcraft').click();
+        await expect(page.getByTestId('engine-read-failed')).toBeVisible();
+      });
+      await page.waitForTimeout(3500);
       await step('print-catalog', async () => {
         await page.getByTestId('material-chip').click();
         await page.getByTestId('print-profiles-open').click();

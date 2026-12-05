@@ -499,7 +499,8 @@
       "defaultText": "Make a part that fits the object in the photo.",
       "show": "Show the photo large",
       "pasted": "Pasted picture",
-      "tooMany": "At most {count} photos per message; the others were not attached."
+      "tooMany": "At most {count} photos per message; the others were not attached.",
+      "title": "Photo"
     },
     "local": {
       "ready": "{server} · {model}",
@@ -661,7 +662,10 @@
       "short": "For Printables and MakerWorld"
     },
     "showInFolder": "Show in folder",
-    "exporting": "Exporting …"
+    "exporting": "Exporting …",
+    "exportingAs": "Exporting {format} …",
+    "exportFailed": "Export failed.",
+    "sharePackage": "sharing package"
   },
   "drawingDetail": {
     "fine": "{places, plural, one {One place is} other {# places are}} too fine for the {nozzle, number} mm nozzle, the narrowest {thinnest, number} mm: a stroke under {stroke, number} mm (two lines) does not print solid, a gap under {gap, number} mm closes up. From {fineFrom, number} mm wide everything fits.",
@@ -967,7 +971,7 @@
     "noneShort": "Select a face, then “Keep as a note”",
     "deleteTitle": "Delete note?",
     "deleteBody": "“{text}” will be deleted. This cannot be undone.",
-    "deleteConfirm": "Delete",
+    "deleteConfirm": "Delete for good",
     "dismissTitle": "Discard removed note?",
     "dismissBody": "“{text}” leaves the list to restore. This cannot be undone."
   },
@@ -1390,7 +1394,7 @@
     },
     "deleteTitle": "Delete “{name}”?",
     "deleteBody": "The profile and its values will be deleted. This cannot be undone.",
-    "deleteConfirm": "Delete",
+    "deleteConfirm": "Delete for good",
     "loadFailed": "The profiles could not be read.",
     "materialsFailed": "The material list could not be read."
   },
@@ -1660,7 +1664,8 @@
     "openedAsProject": "The version is now a project of its own; the original stays as it was.",
     "milestonesOnly": "Milestones only",
     "loading": "Loading versions …",
-    "loadFailed": "The versions could not be read."
+    "loadFailed": "The versions could not be read.",
+    "emptyTitle": "No version yet"
   },
   "parts": {
     "progress": "{printed} of {total} printed",
@@ -2297,7 +2302,8 @@
     "retry": "Try again",
     "action": {
       "settings": "SolidCraft settings",
-      "log": "Show log file"
+      "log": "Show log file",
+      "otherPlace": "Choose another place"
     },
     "kind": {
       "missing": "SolidCraft is not installed. The settings say where to get it.",
