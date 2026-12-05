@@ -268,6 +268,28 @@ export function ViewTools() {
   useCommand('view.display.wireframe', () => {
     setDisplayMode('wireframe');
   });
+  // Without a key; the command search runs them (A8). A section needs a part to cut, the exploded and plate views two.
+  useCommand(
+    'view.section',
+    () => {
+      setSection(useStudio.getState().section ? null : { axis: 'z', position: 0.5, flip: false });
+    },
+    { enabled: parts > 0 || 'reasons.noBody' },
+  );
+  useCommand(
+    'view.explode',
+    () => {
+      setExplode(useStudio.getState().explode === null ? 0.6 : null);
+    },
+    { enabled: parts > 1 || 'reasons.twoBodies' },
+  );
+  useCommand(
+    'view.plate',
+    () => {
+      setViewMode(useStudio.getState().viewMode === 'plate' ? 'assembled' : 'plate');
+    },
+    { enabled: parts > 1 || 'reasons.twoBodies' },
+  );
 
   // A view typed in the chat ("Ansicht von oben") turns the camera as its key does (issue #446).
   useEffect(() => {

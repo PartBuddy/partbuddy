@@ -186,7 +186,8 @@
     "sketches": "{count, plural, one {# sketch} other {# sketches}}",
     "sketchesEditing": "{count, plural, one {# sketch} other {# sketches}} · editing {name}",
     "details": "{triangles} triangles · mirrored in {ms, number} ms",
-    "unitsTitle": "All sizes in millimetres"
+    "unitsTitle": "All sizes in millimetres",
+    "offer": "Next step: {action}"
   },
   "assistant": {
     "title": "Assistant",
@@ -1943,6 +1944,10 @@
       "closeOverlay": {
         "label": "Closes what is open (menu, dialog, form, search)",
         "keywords": "cancel, dismiss, back, schließen, start page, note, form, clear search, Startseite, Notiz"
+      },
+      "commandSearch": {
+        "label": "Command search",
+        "keywords": "search, command, palette, find anything, Befehl, suchen"
       }
     },
     "home": {
@@ -1971,6 +1976,22 @@
       "searchClear": {
         "label": "Clear the settings search",
         "keywords": "find, reset, Suche"
+      },
+      "solidcraft": {
+        "label": "SolidCraft settings",
+        "keywords": "program, CAD, engine, connection, Programm, Verbindung"
+      },
+      "assistant": {
+        "label": "Assistant settings",
+        "keywords": "sign in, account, AI, Claude, ChatGPT, anmelden, Konto"
+      },
+      "print": {
+        "label": "Set up printers and materials",
+        "keywords": "printer, material, filament, profile, Drucker, Profil"
+      },
+      "about": {
+        "label": "About PartBuddy",
+        "keywords": "version, updates, licence, log, Lizenz, Protokoll"
       }
     },
     "layout": {
@@ -1999,6 +2020,14 @@
       "redo": {
         "label": "Redo",
         "keywords": "repeat, restore, wiederholen"
+      },
+      "versions": {
+        "label": "Show versions",
+        "keywords": "history, earlier states, restore, versions, Verlauf, wiederherstellen"
+      },
+      "openInSolidCraft": {
+        "label": "Open in SolidCraft",
+        "keywords": "SolidCraft, open CAD, window, in SolidCraft öffnen, Fenster"
       }
     },
     "timeline": {
@@ -2123,6 +2152,18 @@
       "zoom": {
         "label": "Zoom",
         "keywords": "magnify, scroll, zoomen"
+      },
+      "section": {
+        "label": "Section view on/off",
+        "keywords": "section, cut, cross section, clip, Schnitt, schneiden, Querschnitt"
+      },
+      "explode": {
+        "label": "Exploded view on/off",
+        "keywords": "explode, apart, separate parts, Explosion, auseinander"
+      },
+      "plate": {
+        "label": "Print plate on/off",
+        "keywords": "plate, print bed, layout, arrange, Druckplatte, Druckbett"
       }
     },
     "note": {
@@ -2266,6 +2307,54 @@
         "label": "Close a form or go back a step",
         "keywords": "back, cancel, form, zurück"
       }
+    },
+    "project": {
+      "import": {
+        "label": "Import a file as a project",
+        "keywords": "import, open, STEP, STL, 3MF, file, importieren, Datei"
+      },
+      "insert": {
+        "label": "Insert a file into the design",
+        "keywords": "insert, add, import, part, einfügen, hinzufügen"
+      },
+      "fromTemplate": {
+        "label": "Start from a template",
+        "keywords": "template, new, start page, example, Vorlage, neu"
+      }
+    },
+    "export": {
+      "3mf": {
+        "label": "Export as 3MF",
+        "keywords": "3mf, save, file, print, exportieren, speichern"
+      },
+      "stl": {
+        "label": "Export as STL",
+        "keywords": "stl, mesh, save, file, exportieren, Netz"
+      },
+      "step": {
+        "label": "Export as STEP",
+        "keywords": "step, stp, CAD, solid, exportieren, Volumenkörper"
+      },
+      "share": {
+        "label": "Save a package to share",
+        "keywords": "share, package, send, teilen, Paket"
+      }
+    },
+    "print": {
+      "check": {
+        "label": "Open the print check",
+        "keywords": "check, findings, printability, overhang, wall thickness, Druckprüfung, Befunde"
+      }
+    },
+    "assistant": {
+      "describe": {
+        "label": "Describe it in the chat",
+        "keywords": "assistant, chat, write, ask, AI, Assistent, beschreiben, fragen"
+      },
+      "sketch": {
+        "label": "Draw a sketch for the assistant",
+        "keywords": "sketch, draw, drawing, picture, Skizze, zeichnen"
+      }
     }
   },
   "reasons": {
@@ -2290,7 +2379,14 @@
     "noProject": "No project is open",
     "noBoldFace": "This font has no bold face",
     "alreadyDefault": "Already the default for new parts",
-    "turnFirst": "Enter an angle first"
+    "turnFirst": "Enter an angle first",
+    "onlyInSketch": "Only while sketching",
+    "onlyOnStartPage": "Only on the start page",
+    "notHere": "Not available here right now",
+    "notNow": "Not possible right now",
+    "noBody": "Create a body first",
+    "twoBodies": "Needs at least two bodies",
+    "noCheck": "No print check yet"
   },
   "menu": {
     "group": {
@@ -2332,5 +2428,69 @@
     "max": "Value must be at most {max}",
     "length": "Enter a length above 0",
     "text": "Enter a text"
+  },
+  "commandSearch": {
+    "title": "Command search",
+    "field": "Search or run a command …",
+    "placeholder": "Search commands, settings, projects or bodies …",
+    "results": "Results",
+    "empty": "Nothing found for “{query}”",
+    "count": "{count, plural, one {# result} other {# results}}",
+    "templateWords": "template, new project, Vorlage, neues Projekt",
+    "helpWords": "verification level, help, meaning, Prüfstufe, Hilfe",
+    "area": {
+      "settings": "Settings",
+      "project": "Project",
+      "template": "Template",
+      "body": "Body",
+      "parameter": "Parameter",
+      "offer": "Next step",
+      "level": "Check level"
+    },
+    "section": {
+      "fits": "Fits the selection",
+      "recent": "Recent",
+      "commands": "Commands",
+      "settings": "Settings",
+      "projects": "Projects",
+      "model": "In the model",
+      "help": "Help"
+    },
+    "hint": {
+      "choose": "choose",
+      "run": "run",
+      "close": "close",
+      "forget": "remove from recent",
+      "commands": "commands only",
+      "model": "in the model",
+      "help": "help"
+    },
+    "help": {
+      "question": "What does {term} mean?",
+      "R": {
+        "name": "Researched",
+        "text": "The statement rests on a named source."
+      },
+      "L": {
+        "name": "Made locally",
+        "text": "File and state exist; nothing is checked yet."
+      },
+      "TG": {
+        "name": "Technically checked",
+        "text": "A check report confirms sizes and design rules."
+      },
+      "SC": {
+        "name": "Run in SolidCraft",
+        "text": "SolidCraft built the part; design, picture and report exist."
+      },
+      "SL": {
+        "name": "Checked in the slicer",
+        "text": "A slice report shows that the part prints."
+      },
+      "PD": {
+        "name": "Confirmed by a print",
+        "text": "A measurement record of a real print confirms it."
+      }
+    }
   }
 }

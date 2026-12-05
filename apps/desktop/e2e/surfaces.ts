@@ -32,6 +32,7 @@ export const SURFACES: Surface[] = [
   { area: 'Quer', name: 'Dialog und AlertDialog (Baustein)', file: 'ui/Dialog.tsx', open: 'K', states: 'Kopf mit X, Fuß, Gefahr rot, Fokus auf Abbrechen', steps: ['project-rename-invalid', 'profile-delete-dialog', 'note-delete-dialog'], gallery: true },
   { area: 'Quer', name: 'Formularfelder (Baustein)', file: 'ui/Field.tsx', open: 'K', states: 'Fehler mit Bereich, gesperrt mit Grund (Tooltip)', steps: ['profile-range'], gallery: true },
   { area: 'Quer', name: 'Hinweis (Toast)', file: 'ui/NoticeCard.tsx', open: 'A', states: 'Erfolg, Fortschritt, Warnung, Fehler mit Details', steps: ['notice-undo', 'notice-progress', 'notice-error', 'notice-toast'], gallery: true },
+  { area: 'Titelleiste', name: 'Befehlssuche', file: 'commands/CommandSearch.tsx', open: 'Strg+K / Strg+Umschalt+P / K Suchfeld', states: 'leer, Treffer, gesperrt mit Grund, Präfix > # ?, kein Treffer', steps: [] },
   { area: 'Titelleiste', name: 'Export-Menü', file: 'shell/DesignActions.tsx', open: 'K', states: 'Formate, Slicer, Teilen', steps: ['export-menu'], inventory: true },
   { area: 'Titelleiste', name: 'Export-Bestätigung', file: 'print/ExportConfirm.tsx', open: 'K Export bei Befunden', states: 'alertdialog', steps: [] },
   { area: 'Titelleiste', name: 'Versionen-Dialog', file: 'shell/VersionsDialog.tsx', open: 'K', states: 'leer, Einträge, Umbenennen, Wiederherstellen', steps: ['versions-empty', 'versions-one', 'versions-restore-confirm'] },

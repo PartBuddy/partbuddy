@@ -20,6 +20,11 @@ export interface SettingEntry {
   keywords?: string;
 }
 
+/** A row of the shortcut overview: a command with keys that no other row stands for (keyless ones live in the command search). */
+function inOverview(entry: Command): boolean {
+  return !entry.overviewAs && entry.keys.length > 0;
+}
+
 export const SETTINGS: readonly SettingEntry[] = [
   { id: 'language', section: 'general', group: 'appearance', label: 'settings.language.title', hint: 'settings.language.hint' },
   { id: 'theme', section: 'general', group: 'appearance', label: 'settings.theme.title', hint: 'settings.theme.hint', keywords: 'settings.keywords.theme' },
@@ -43,7 +48,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: 'log', section: 'about', group: 'help', label: 'settings.about.revealLog', hint: 'settings.about.revealLogHint' },
   { id: 'resetAll', section: 'about', group: 'help', label: 'settings.reset.allTitle', hint: 'settings.reset.allHint' },
   { id: 'licence', section: 'about', group: 'app', label: 'settings.about.licenceTitle', hint: 'settings.about.licence' },
-  ...COMMANDS.filter((entry) => !entry.overviewAs).map(({ id, group, label, keywords }) => ({ id: `key.${id}`, section: 'shortcuts' as const, group: `keys.${group}`, label, keywords })),
+  ...COMMANDS.filter(inOverview).map(({ id, group, label, keywords }) => ({ id: `key.${id}`, section: 'shortcuts' as const, group: `keys.${group}`, label, keywords })),
 ];
 
 export function settingById(id: string): SettingEntry | undefined {
@@ -78,7 +83,7 @@ export function searchSettings(query: string, text: (key: string) => string): Se
  */
 export function filterShortcuts(query: string, text: (key: string, options?: { defaultValue: string }) => string): Command[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
-  const rows: Command[] = COMMANDS.filter((entry) => !entry.overviewAs);
+  const rows: Command[] = COMMANDS.filter(inOverview);
   if (words.length === 0) return rows;
   return rows.filter((entry) => {
     const keys = entry.keys.flat().map((key) => fold(keyLabel(key, text)));

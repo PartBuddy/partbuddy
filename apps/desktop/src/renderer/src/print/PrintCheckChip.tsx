@@ -10,6 +10,7 @@ import { dotTone } from '../ui/Feedback';
 import { checkNow, lateOn, PENDING_SHOWN_MS } from './report';
 import { Button } from '../ui/Button';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
+import { useCommand } from '../commands/useCommand';
 
 const DOT: Record<PrintStatus, string> = { ready: dotTone.success, warn: dotTone.warning, block: dotTone.danger };
 
@@ -214,6 +215,15 @@ export function PrintCheckChip() {
   // Read out are the states it ends in, not "checking" after every step.
   const [said, setSaid] = useState('');
   if (check && !check.measuring && said !== label) setSaid(label);
+  // The command search opens the panel too (A8).
+  const [panelOpen, setPanelOpen] = useState(false);
+  useCommand(
+    'print.check',
+    () => {
+      setPanelOpen(true);
+    },
+    { enabled: !connected ? 'reasons.notConnected' : check ? true : 'reasons.noCheck' },
+  );
   // Without SolidCraft the light would tell of a part it cannot see now (usability U-24).
   if (!check || !connected) return null;
   const dot = open === 'measuring' ? dotTone.neutral : open === 'unmeasured' ? dotTone.warning : DOT[status];
@@ -224,7 +234,9 @@ export function PrintCheckChip() {
         {said}
       </span>
       <DialogTrigger
+        isOpen={panelOpen}
         onOpenChange={(open) => {
+          setPanelOpen(open);
           if (!open) setStepHighlight(null);
         }}
       >

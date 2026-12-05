@@ -1,4 +1,4 @@
-import { IconAlertTriangle, IconCheck, IconLoader2 } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCheck, IconLoader2, IconSearch } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
@@ -14,6 +14,8 @@ import { DesignActions } from './DesignActions';
 import { ProjectMenu } from './ProjectMenu';
 import { SettingsMenu } from './SettingsMenu';
 import { pressable } from '../ui/Button';
+import { fieldBox } from '../ui/Field';
+import { KeyHint } from '../ui/KeyHint';
 
 function connectionTone(status: ConnectionStatus): Tone {
   if (status.state === 'connected') return status.mirror === 'failed' ? 'warning' : status.mirror === 'rebuilding' ? 'info' : 'success';
@@ -124,6 +126,7 @@ export function TitleBar() {
         </nav>
       )}
       {homeOpen ? null : <DesignActions />}
+      <CommandSearchField />
       {/* The bar names SolidCraft's version; the model's revision stays on hover (14 November 2026). */}
       {connection.revision === undefined ? (
         <div className="ml-auto flex items-center gap-2" data-testid="connection-status" data-engine={connection.engine}>
@@ -138,6 +141,31 @@ export function TitleBar() {
       )}
       <SettingsMenu />
     </header>
+  );
+}
+
+/** Looks like a search field and opens the command search (A8), as Ctrl+K does; the focus comes back here. */
+function CommandSearchField() {
+  const { t } = useTranslation();
+  const open = useStudio((s) => s.commandSearch !== null);
+  const setCommandSearch = useStudio((s) => s.setCommandSearch);
+  return (
+    <AriaButton
+      onPress={() => {
+        setCommandSearch('');
+      }}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-keyshortcuts="Control+K"
+      className={`mx-auto flex h-control-sm max-w-search min-w-0 flex-1 items-center gap-2 px-2 text-sm ${fieldBox}`}
+      data-testid="command-search-field"
+    >
+      <IconSearch className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-left text-text-subtle">{t('commandSearch.field')}</span>
+      <span aria-hidden className="shrink-0">
+        <KeyHint command="app.commandSearch" />
+      </span>
+    </AriaButton>
   );
 }
 
