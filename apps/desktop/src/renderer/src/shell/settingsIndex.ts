@@ -35,8 +35,12 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: 'assistant', section: 'assistant', group: 'route', label: 'settings.route.title', hint: 'settings.route.hint' },
   { id: 'research', section: 'assistant', group: 'work', label: 'settings.research.label', hint: 'settings.research.hint', applies: 'nextChat' },
   ...DESIGN_RULES.map((rule) => ({ id: `design.${rule}`, section: 'assistant' as const, group: 'rules', label: `print.design.${rule}.label`, hint: `print.design.${rule}.hint` })),
+  { id: 'printerInUse', section: 'print', group: 'inUse', label: 'print.printerInUse', hint: 'settings.profiles.printerInUse', keywords: 'settings.keywords.printerInUse' },
+  { id: 'defaultMaterial', section: 'print', group: 'inUse', label: 'print.defaultMaterial', hint: 'settings.profiles.defaultMaterial' },
   { id: 'printers', section: 'print', group: 'profiles', label: 'print.printers', hint: 'settings.profiles.printers' },
   { id: 'materials', section: 'print', group: 'profiles', label: 'print.materials', hint: 'settings.profiles.materials' },
+  // The tolerance assistant is no option of its own, but found by its name it opens the materials it starts from (A17 review).
+  { id: 'tolerance', section: 'print', group: 'profiles', label: 'print.tolerance.title', hint: 'settings.profiles.tolerance', keywords: 'settings.keywords.tolerance' },
   ...PRINT_HINTS.map((hint) => ({ id: `hints.${hint}`, section: 'print' as const, group: 'checks', label: `print.hints.${hint}.label`, hint: `print.hints.${hint}.hint` })),
   { id: 'viewportQuality', section: 'viewport', group: 'display', label: 'settings.viewportQuality.title', hint: 'settings.viewportQuality.hint', keywords: 'settings.keywords.viewportQuality' },
   { id: 'projection', section: 'viewport', group: 'display', label: 'settings.projection.title', hint: 'settings.projection.hint', keywords: 'settings.keywords.projection' },

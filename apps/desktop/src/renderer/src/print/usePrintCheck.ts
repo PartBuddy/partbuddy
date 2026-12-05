@@ -22,6 +22,8 @@ export function usePrintCheck(): void {
   const print = useStudio((s) => s.print);
   const printFaces = useStudio((s) => s.printFaces);
   const assembly = useStudio((s) => s.assembly);
+  // "Check again" after a check or a measure that failed (audit DR-062).
+  const runs = useStudio((s) => s.printCheckRuns);
   useEffect(() => {
     if (model.status !== 'ready' || !print) {
       useStudio.getState().setPrintCheck(null);
@@ -152,5 +154,5 @@ export function usePrintCheck(): void {
       stale = true;
       clearTimeout(timer);
     };
-  }, [model, print, printFaces, assembly]);
+  }, [model, print, printFaces, assembly, runs]);
 }

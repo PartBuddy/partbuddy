@@ -1,4 +1,4 @@
-import { IconCheck, IconDownload, IconInfoCircle, IconSearch } from '@tabler/icons-react';
+import { IconDownload, IconInfoCircle, IconSearch } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
@@ -12,12 +12,12 @@ import { platform } from '../platform';
 import { Button, buttonClass, pressable } from '../ui/Button';
 import { AlertDialog, Dialog } from '../ui/Dialog';
 import { Busy, ErrorState, StatusDot, type Tone } from '../ui/Feedback';
+import { StepMark, type StepState } from '../ui/Navigation';
 import { EnginePanel, SOLIDCRAFT_RELEASE } from './EnginePanel';
 import { ProjectsFolderField } from './SettingsDialog';
 
 const STEPS = ['solidcraft', 'assistant', 'print', 'projects'] as const;
 type Step = (typeof STEPS)[number];
-type StepState = 'done' | 'open' | 'skipped';
 
 const stateTone: Record<StepState, Tone> = { done: 'success', open: 'neutral', skipped: 'warning' };
 
@@ -36,22 +36,6 @@ export function engineStateOf(engine: EngineInfo | null): EngineState {
   // An unknown version still runs; only a known old one is refused.
   if (engine.support === 'tooOld') return 'tooOld';
   return engine.restartNeeded ? 'restart' : 'ready';
-}
-
-/** The number of a step in the stepper: a tick when done, filled while current, in the warning tone when skipped. */
-function StepMark({ n, state, current }: { n: number; state: StepState; current: boolean }) {
-  const look = current
-    ? 'border-accent bg-accent text-on-accent'
-    : state === 'done'
-      ? 'border-success-border bg-success-subtle text-success'
-      : state === 'skipped'
-        ? 'border-warning-border bg-warning-subtle text-warning'
-        : 'border-border-strong text-text-muted';
-  return (
-    <span aria-hidden className={`flex size-control-sm shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums ${look}`}>
-      {state === 'done' && !current ? <IconCheck className="size-icon-sm" stroke={2} /> : n}
-    </span>
-  );
 }
 
 /**

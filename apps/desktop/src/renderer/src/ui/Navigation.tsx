@@ -1,3 +1,5 @@
+import { IconCheck } from '@tabler/icons-react';
+
 import { pressable } from './Button';
 
 export type TabOrientation = 'horizontal' | 'vertical';
@@ -23,3 +25,22 @@ export function tabClass(orientation: TabOrientation = 'horizontal', marked = tr
 export const listRowClass =
   'flex min-h-control-sm cursor-default items-center gap-2 rounded-sm px-2 py-1 text-left text-sm text-text outline-none transition-colors ' +
   'hover:bg-surface-hover pressed:bg-surface-pressed selected:bg-surface-selected focus-visible:focus-ring-inset disabled:opacity-disabled';
+
+/** Where a step of a stepper stands. */
+export type StepState = 'done' | 'open' | 'skipped';
+
+/** The number of a step in the stepper: a tick when done, filled while current, in the warning tone when skipped. */
+export function StepMark({ n, state, current }: { n: number; state: StepState; current: boolean }) {
+  const look = current
+    ? 'border-accent bg-accent text-on-accent'
+    : state === 'done'
+      ? 'border-success-border bg-success-subtle text-success'
+      : state === 'skipped'
+        ? 'border-warning-border bg-warning-subtle text-warning'
+        : 'border-border-strong text-text-muted';
+  return (
+    <span aria-hidden className={`flex size-control-sm shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums ${look}`}>
+      {state === 'done' && !current ? <IconCheck className="size-icon-sm" stroke={2} /> : n}
+    </span>
+  );
+}

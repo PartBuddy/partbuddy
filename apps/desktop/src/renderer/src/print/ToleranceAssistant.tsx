@@ -9,7 +9,10 @@ import { applyReadings, FIT_STEPS, HOLE_SIZES, OVERHANG_STEPS, type ToleranceRea
 import { platform } from '../platform';
 import { Button } from '../ui/Button';
 import { Select } from '../ui/Choice';
+import { AlertDialog } from '../ui/Dialog';
+import { badgeClass, Busy } from '../ui/Feedback';
 import { NumberField } from '../ui/Field';
+import { StepMark } from '../ui/Navigation';
 
 const STEPS = ['material', 'pieces', 'results', 'preview'] as const;
 type Step = (typeof STEPS)[number];
@@ -18,12 +21,16 @@ const NONE = 'none';
 /** Stands in for the picture when it could not be made. */
 const PICTURE_FAILED = 'failed';
 
+/** Where an export of the test pieces stands: under way, done (in words) or failed. */
+type ExportState = { state: 'working' } | { state: 'done'; text: string } | { state: 'failed' };
+
 /**
- * »Measure tolerances« (decided 2026-11-08): test pieces from SolidCraft for the printer in use, a
+ * "Measure tolerances" (decided 2026-11-08): test pieces from SolidCraft for the printer in use, a
  * short print guide, the readings and a before/after preview. Applying writes the material into
  * the material like any change. Only the material's design values change, never slicer settings.
  * It takes the place of the profiles in the settings instead of a second dialog above them (audit
- * N-05); Escape and "Back to materials" return there.
+ * N-05); Escape and "Back to the profiles" return there, after asking once when readings would be lost (audit DR-129).
+ * UI 2027, A17: the steps as a stepper like the first start's, the export's progress and failure in their own tones.
  */
 export function ToleranceAssistant({
   materials,
@@ -44,7 +51,14 @@ export function ToleranceAssistant({
   const [readings, setReadings] = useState<ToleranceReadings>({ fits: {}, holes: HOLE_SIZES.map(() => null), overhang: null });
   const [picture, setPicture] = useState<string | null>(null);
   const [slicers, setSlicers] = useState<Slicer[]>([]);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<ExportState | null>(null);
+  // Leaving with readings asks first: they are typed off a caliper and lost with the assistant.
+  const [asking, setAsking] = useState(false);
+  const read = Object.keys(readings.fits).length > 0 || readings.holes.some((hole) => hole !== null) || readings.overhang !== null;
+  const leave = () => {
+    if (read) setAsking(true);
+    else onClose();
+  };
   /** The export that runs: `''` to a file, else the slicer's id; its button spins, the others wait. */
   const [exporting, setExporting] = useState<string | null>(null);
   const number = useMemo(() => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }), [i18n.language]);
@@ -93,16 +107,16 @@ export function ToleranceAssistant({
   const result = applyReadings(material, readings, printer.nozzle);
 
   const exportPieces = (slicer: string | null) => {
-    setStatus(t('print.tolerance.working'));
+    setStatus({ state: 'working' });
     setExporting(slicer ?? '');
     platform()
       .print.exportTestPieces({ nozzle: printer.nozzle, layer: printer.layer, holeShrink: material.holeShrink, slicer })
       .then((done) => {
-        setStatus(done ? (done.slicer ? t('print.tolerance.opened', { name: done.slicer }) : t('print.tolerance.saved', { file: done.file ?? '' })) : null);
+        setStatus(done ? { state: 'done', text: done.slicer ? t('print.tolerance.opened', { name: done.slicer }) : t('print.tolerance.saved', { file: done.file ?? '' }) } : null);
       })
       .catch((reason: unknown) => {
         console.warn('PartBuddy: exporting the test pieces failed', reason);
-        setStatus(t('print.tolerance.exportFailed'));
+        setStatus({ state: 'failed' });
       })
       .finally(() => {
         setExporting(null);
@@ -133,6 +147,7 @@ export function ToleranceAssistant({
           : [t(`print.tolerance.problem.${problem.field}`)],
   );
   const last = index === STEPS.length - 1;
+  const progress = t('print.tolerance.progress', { step: index + 1, count: STEPS.length, name: t(`print.tolerance.step.${step}`) });
 
   return (
           <section
@@ -141,21 +156,40 @@ export function ToleranceAssistant({
             data-testid="tolerance-assistant"
             data-step={step}
             onKeyDown={(event) => {
-              // Escape goes back to the materials, not out of the settings.
-              if (event.key !== 'Escape' || event.defaultPrevented) return;
+              // Escape goes back to the profiles, not out of the settings; the question above it handles its own.
+              if (event.key !== 'Escape' || event.defaultPrevented || asking) return;
               event.stopPropagation();
-              onClose();
+              leave();
             }}
           >
-            <Button onPress={onClose} className="self-start" data-testid="tolerance-cancel">
+            <AlertDialog
+              isOpen={asking}
+              onClose={() => setAsking(false)}
+              title={t('print.tolerance.discardTitle')}
+              body={<p>{t('print.tolerance.discardBody')}</p>}
+              confirmLabel={t('print.tolerance.discard')}
+              onConfirm={onClose}
+              testId="tolerance-discard"
+              confirmTestId="tolerance-discard-confirm"
+            />
+            <Button variant="quiet" onPress={leave} className="-ml-2 self-start" data-testid="tolerance-cancel">
               <IconArrowLeft className="size-icon-sm" aria-hidden />
               {t('print.tolerance.backToMaterials')}
             </Button>
-            <div className="flex flex-col gap-1">
-              <Heading ref={heading} id="tolerance-title" level={3} tabIndex={-1} className="text-lg font-semibold text-text outline-none">
+            <div className="flex flex-col gap-3">
+              <Heading ref={heading} id="tolerance-title" level={3} tabIndex={-1} className="text-xl font-semibold text-text outline-none">
                 {t('print.tolerance.title')}
               </Heading>
-              <p className="text-sm text-text-muted tabular-nums">{t('print.tolerance.progress', { step: index + 1, count: STEPS.length, name: t(`print.tolerance.step.${step}`) })}</p>
+              {/* The steps as the first start shows them (A13): done ones ticked, the current one filled. */}
+              <ol aria-label={progress} className="flex items-center gap-2 rounded-lg bg-surface-sunken p-2" data-testid="tolerance-steps">
+                {STEPS.map((name, n) => (
+                  <li key={name} aria-current={n === index ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
+                    <StepMark n={n + 1} state={n < index ? 'done' : 'open'} current={n === index} />
+                    <span className={`truncate text-sm ${n === index ? 'font-semibold text-text' : 'text-text-muted'}`}>{t(`print.tolerance.step.${name}`)}</span>
+                    {n < STEPS.length - 1 ? <span aria-hidden className="h-hairline min-w-2 flex-1 bg-border-strong" /> : null}
+                  </li>
+                ))}
+              </ol>
             </div>
             {step === 'material' ? (
               <div className="flex flex-col gap-3">
@@ -170,7 +204,7 @@ export function ToleranceAssistant({
                     {t('print.tolerance.pictureFailed')}
                   </p>
                 ) : picture ? (
-                  <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-tile w-full rounded-md border border-border bg-surface object-cover" data-testid="tolerance-picture" />
+                  <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-auto w-full rounded-md border border-border bg-surface" data-testid="tolerance-picture" />
                 ) : layerFits ? (
                   <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="h-tile w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
                 ) : null}
@@ -213,9 +247,17 @@ export function ToleranceAssistant({
                     </Button>
                   ))}
                 </div>
-                {status ? (
+                {status?.state === 'working' ? (
+                  <div data-testid="tolerance-status">
+                    <Busy label={t('print.tolerance.working')} />
+                  </div>
+                ) : status?.state === 'failed' ? (
+                  <p role="alert" className="text-sm text-danger" data-testid="tolerance-status">
+                    {t('print.tolerance.exportFailed')}
+                  </p>
+                ) : status ? (
                   <p role="status" className="text-sm text-text-muted" data-testid="tolerance-status">
-                    {status}
+                    {status.text}
                   </p>
                 ) : null}
               </div>
@@ -291,7 +333,13 @@ export function ToleranceAssistant({
                       <tr key={row.key} className="border-t border-border" data-testid={`tolerance-row-${row.key}`} data-changed={row.before !== row.after}>
                         <td className="py-1 text-text">{row.label}</td>
                         <td className="py-1 text-text-muted">{row.before}</td>
-                        <td className={`py-1 ${row.before === row.after ? 'text-text-muted' : 'font-semibold text-text'}`}>{row.after}</td>
+                        <td className={`py-1 ${row.before === row.after ? 'text-text-muted' : 'font-semibold text-text'}`}>
+                          <span className="inline-flex items-center gap-2">
+                            {row.after}
+                            {/* Changed is said in words, not by the weight alone (audit DR-170). */}
+                            {row.before === row.after ? null : <span className={badgeClass('neutral')}>{t('print.tolerance.changed')}</span>}
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -312,11 +360,12 @@ export function ToleranceAssistant({
                 )}
               </div>
             )}
-            <div className="flex items-center gap-2 border-t border-border pt-3">
+            {/* The step's buttons stay at the foot of the settings while the step scrolls (A17 review). */}
+            <div className="sticky -bottom-5 -mb-5 flex items-center gap-2 border-t border-border bg-surface-raised pt-3 pb-5">
               <span className="flex-1" />
               {index > 0 ? (
                 <Button onPress={() => setIndex(index - 1)} data-testid="tolerance-back">
-                  {t('firstStart.back')}
+                  {t('print.tolerance.back')}
                 </Button>
               ) : null}
               <Button
@@ -332,7 +381,7 @@ export function ToleranceAssistant({
                 }}
                 data-testid="tolerance-next"
               >
-                {last ? t('print.tolerance.apply') : t('firstStart.next')}
+                {last ? t('print.tolerance.apply') : t('print.tolerance.next')}
               </Button>
             </div>
           </section>

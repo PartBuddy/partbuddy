@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconRefresh } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconCircleCheckFilled, IconLoader2, IconRefresh } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ProgressBar } from 'react-aria-components';
@@ -84,6 +84,27 @@ export function ErrorState({ text, detail, onRetry, action, compact = false, tes
         ) : null}
       </div>
       {open && detail ? <p className="max-h-toast-detail select-text overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-surface-sunken px-2 py-1 text-xs text-text-muted">{detail}</p> : null}
+    </div>
+  );
+}
+
+const bannerTone = {
+  success: { box: 'border-success-border bg-success-subtle', icon: <IconCircleCheckFilled className="size-icon shrink-0 text-success" aria-hidden /> },
+  warning: { box: 'border-warning-border bg-warning-subtle', icon: <IconAlertTriangle className="size-icon shrink-0 text-warning" aria-hidden /> },
+  danger: { box: 'border-danger-border bg-danger-subtle', icon: <IconAlertCircle className="size-icon shrink-0 text-danger" aria-hidden /> },
+  neutral: { box: 'border-border bg-surface-sunken', icon: <IconLoader2 className="size-icon shrink-0 animate-spin text-text-muted motion-reduce:animate-none" aria-hidden /> },
+} as const;
+
+/**
+ * A state inside a panel (target picture `toast-status.webp`, banner of variant C): framed and filled in its tone, the
+ * text in the text colour; `neutral` is something still under way. An action on the right, as a quiet button.
+ */
+export function Banner({ tone, children, action, testId }: { tone: keyof typeof bannerTone; children: ReactNode; action?: ReactNode; testId?: string }) {
+  return (
+    <div className={`flex min-h-control-lg items-center gap-2 rounded-md border px-3 py-1 text-sm font-medium text-text ${bannerTone[tone].box}`} data-testid={testId} data-tone={tone}>
+      {bannerTone[tone].icon}
+      <span className="min-w-0 flex-1">{children}</span>
+      {action}
     </div>
   );
 }

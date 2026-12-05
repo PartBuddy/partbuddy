@@ -1,20 +1,24 @@
 import { withinTurn, type PrintFinding, type PrintStatus } from '@partbuddy/geometry';
-import { IconAlertCircle, IconAlertTriangle, IconChevronDown, IconCircleCheckFilled, IconCrosshair, IconLoader2 } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleDashed, IconCircleCheckFilled, IconInfoCircle, IconLoader2, IconRefresh, IconSparkles, IconZoomScan } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Dialog, DialogTrigger, Heading, Popover } from 'react-aria-components';
+import { Button as AriaButton, Dialog, DialogTrigger, Heading, OverlayArrow, Popover } from 'react-aria-components';
 
+import type { MaterialProfile, PrinterProfile } from '../../../shared/contract';
+import { askAssistant } from '../commands/useOffers';
+import { platform } from '../platform';
 import { useStudio, type Unmeasured } from '../state/store';
-import { popoverPanelClass } from '../ui/Overlay';
-import { dotTone, type Tone } from '../ui/Feedback';
+import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
+import { Banner, ErrorState, type Tone } from '../ui/Feedback';
 import { checkNow, lateOn, PENDING_SHOWN_MS } from './report';
-import { Button } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
+import { Select } from '../ui/Choice';
+import { DialogClose } from '../ui/Dialog';
+import { rawMessage } from '../ui/failure';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { useCommand } from '../commands/useCommand';
 
-const DOT: Record<PrintStatus, string> = { ready: dotTone.success, warn: dotTone.warning, block: dotTone.danger };
-
-/** The chip in the title bar (UI 2027, A11): framed and filled in the tone of the light, the text stays in the text colour. */
+/** The chip in the title bar (UI 2027, A11): framed and filled in the tone of the check, the text stays in the text colour. */
 const CHIP: Record<Exclude<Tone, 'accent' | 'info'>, string> = {
   neutral: 'border-border bg-surface text-text-muted',
   success: 'border-success-border bg-success-subtle text-success',
@@ -22,8 +26,6 @@ const CHIP: Record<Exclude<Tone, 'accent' | 'info'>, string> = {
   danger: 'border-danger-border bg-danger-subtle text-danger',
 };
 const TONE: Record<PrintStatus, keyof typeof CHIP> = { ready: 'success', warn: 'warning', block: 'danger' };
-
-const severityDot = (finding: PrintFinding) => DOT[finding.severity];
 
 /** One finding in words, with the numbers that matter. */
 export function useFindingText(): (finding: PrintFinding) => string {
@@ -142,73 +144,198 @@ function useLate(on: boolean): boolean {
   return on && late;
 }
 
-function FindingRow({ finding }: { finding: PrintFinding }) {
+
+/** A finding as its head and the rest: most say what is wrong before a colon and why or what to do after it. */
+function splitFinding(text: string): [string, string | null] {
+  const at = text.indexOf(': ');
+  return at > 0 ? [text.slice(0, at), text.slice(at + 2)] : [text, null];
+}
+
+/**
+ * One finding (target picture `druckpruefung.webp`): its tone's sign, what is wrong in the text tone and the rest quiet
+ * below; "Show on the model" for a finding with a place (pointed at or focused, it lights the faces up), and "Have it
+ * fixed", which only fills the assistant's input (Manuel, 2026-12-04).
+ */
+function FindingRow({ finding, onAsk }: { finding: PrintFinding; onAsk: () => void }) {
   const { t } = useTranslation();
-  const text = useFindingText();
+  const text = useFindingText()(finding);
   const setStepHighlight = useStudio((s) => s.setStepHighlight);
   const requestFocus = useStudio((s) => s.requestFocus);
   const located = 'places' in finding ? finding : null;
   const faces = located ? located.places.reduce((sum, place) => sum + place.faces.length, 0) : 0;
-  const body = (
-    <>
-      <span aria-hidden className={`mt-1 size-dot shrink-0 rounded-full ${severityDot(finding)}`} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0 text-left">
-        <span className="text-sm text-text">{text(finding)}</span>
-        {faces > 0 ? <span className="text-xs text-text-muted">{t('check.faces', { count: faces })}</span> : null}
-      </span>
-    </>
-  );
-  if (!located?.box) {
-    return (
-      <li className="flex items-start gap-2 rounded-sm px-2 py-1" data-testid="check-finding" data-kind={finding.kind} data-severity={finding.severity}>
-        {body}
-      </li>
-    );
-  }
-  const box = located.box;
+  const [head, rest] = splitFinding(text);
   const highlight = () => {
-    setStepHighlight(located.places);
+    if (located) setStepHighlight(located.places);
   };
   const clear = () => {
     setStepHighlight(null);
   };
   return (
-    <li data-testid="check-finding" data-kind={finding.kind} data-severity={finding.severity}>
-      <AriaButton
-        aria-label={`${text(finding)}. ${t('check.show')}`}
-        onHoverStart={highlight}
-        onHoverEnd={clear}
-        onFocus={highlight}
-        onBlur={clear}
-        onPress={() => {
-          setStepHighlight(located.places);
-          requestFocus(box);
-        }}
-        className="group flex w-full items-start gap-2 rounded-sm px-2 py-1 outline-none hover:bg-surface-hover focus-visible:focus-ring pressed:bg-surface-pressed"
-      >
-        {body}
-        <IconCrosshair className="mt-0 size-icon-sm shrink-0 text-text-muted group-hover:text-text" aria-hidden />
-      </AriaButton>
+    <li className="flex gap-3 border-t border-border py-3" data-testid="check-finding" data-kind={finding.kind} data-severity={finding.severity}>
+      {finding.severity === 'block' ? <IconAlertCircle className="mt-hairline size-icon shrink-0 text-danger" aria-hidden /> : <IconAlertTriangle className="mt-hairline size-icon shrink-0 text-warning" aria-hidden />}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-sm text-text">
+          <span className="font-medium">{head}</span>
+          {/* The colon stays in the text that is read out and copied; the rest stands below, in the quiet tone. */}
+          {rest ? (
+            <>
+              <span className="sr-only">: </span>
+              <span className="block text-text-muted">{rest}</span>
+            </>
+          ) : null}
+        </p>
+        {faces > 0 ? <p className="text-xs text-text-muted tabular-nums">{t('check.faces', { count: faces })}</p> : null}
+        <div className="mt-1 flex flex-wrap gap-2">
+          {located?.box ? (
+            <Button
+              size="sm"
+              aria-label={`${t('check.show')}: ${head}`}
+              onHoverStart={highlight}
+              onHoverEnd={clear}
+              onFocus={highlight}
+              onBlur={clear}
+              onPress={() => {
+                setStepHighlight(located.places);
+                if (located.box) requestFocus(located.box);
+              }}
+              data-testid="check-show"
+            >
+              <IconZoomScan className="size-icon-sm" aria-hidden />
+              {t('check.show')}
+            </Button>
+          ) : null}
+          <Button size="sm" aria-label={`${t('check.fix')}: ${head}`} tooltip={t('check.fixHint')} onPress={onAsk} data-testid="check-fix">
+            <IconSparkles className="size-icon-sm" aria-hidden />
+            {t('check.fix')}
+          </Button>
+        </div>
+      </div>
     </li>
   );
 }
 
+/** The printers and materials to choose from, read while the check's popover is open; the part's own until they come. */
+function usePrintChoices(open: boolean) {
+  const print = useStudio((s) => s.print);
+  const [lists, setLists] = useState<{ printers: PrinterProfile[]; materials: MaterialProfile[] } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [loads, setLoads] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void platform()
+      .print.settings()
+      .then((settings) => {
+        if (!live) return;
+        setLists({ printers: settings.printers, materials: settings.materials });
+        setFailed(null);
+      })
+      .catch((error: unknown) => {
+        // The lists are no secret to keep: the choice of the part's own stays, the failure is said with a retry (audit DR-003).
+        console.warn('PartBuddy: reading the printers and materials failed', error);
+        if (live) setFailed(rawMessage(error));
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, print, loads]);
+  return {
+    printers: lists?.printers ?? (print ? [print.printer] : []),
+    materials: lists?.materials ?? (print ? [print.material] : []),
+    failed,
+    retry: () => {
+      setFailed(null);
+      setLoads((count) => count + 1);
+    },
+  };
+}
+
 /**
- * The ready-to-print light in the status bar (M7, ADR 0010): green, yellow or red after every
- * revision, and on a click the findings, each one pointing at its place on the model.
+ * Material and printer of the part, in the check that depends on them (Manuel 2026-12-05: they moved here from the status
+ * bar's material chip). The material is the part's own; the printer is the one in use for every part.
  */
-export function PrintCheckChip() {
+function PrintChoices({ open }: { open: boolean }) {
   const { t } = useTranslation();
-  // A light of another revision or project counts as still measuring (audit X-1).
+  const print = useStudio((s) => s.print);
+  const setNotice = useStudio((s) => s.setNotice);
+  const { printers, materials, failed, retry } = usePrintChoices(open);
+  if (!print) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-3">
+        <Select
+          label={t('print.tab.material')}
+          value={print.material.id}
+          items={materials.map((material) => ({ id: material.id, label: material.name, description: t('print.overhangShort', { degrees: material.overhang }) }))}
+          onChange={(id) => {
+            if (id === print.material.id) return;
+            void platform()
+              .print.setMaterial(id)
+              .catch((error: unknown) => {
+                setNotice({ tone: 'danger', text: t('print.materialFailed'), detail: rawMessage(error) });
+              });
+          }}
+          testId="check-material"
+          itemTestId="check-material-option"
+        />
+        <Select
+          label={t('print.tab.printer')}
+          value={print.printer.id}
+          items={printers.map((printer) => ({ id: printer.id, label: printer.name, description: t('print.printerShort', { nozzle: printer.nozzle, bed: printer.bed.join(' × ') }) }))}
+          onChange={(id) => {
+            if (id === print.printer.id) return;
+            // The printer in use is part of the profiles: written with the rest of them as stored now.
+            void platform()
+              .print.settings()
+              .then((stored) => platform().print.saveSettings({ ...stored, printer: id }))
+              .catch((error: unknown) => {
+                setNotice({ tone: 'danger', text: t('print.printerFailed'), detail: rawMessage(error) });
+              });
+          }}
+          testId="check-printer"
+          itemTestId="check-printer-option"
+        />
+      </div>
+      {failed ? <ErrorState compact text={t('print.materialsFailed')} detail={failed} onRetry={retry} testId="check-choices-failed" /> : null}
+    </div>
+  );
+}
+
+/** What the mesh check passed, so green says what it looked at (target picture: the ticked lines under the findings). */
+function PassedList({ findings, overhang }: { findings: readonly PrintFinding[]; overhang: number }) {
+  const { t } = useTranslation();
+  const has = (...kinds: PrintFinding['kind'][]) => findings.some((finding) => kinds.includes(finding.kind));
+  const passed = [
+    has('size') ? null : t('check.passed.size'),
+    has('thinWall') ? null : t('check.passed.walls'),
+    has('overhang', 'roundBedEdge') ? null : t('check.passed.overhang', { limit: overhang }),
+    has('open', 'noFaces') ? null : t('check.passed.closed'),
+  ].filter((line): line is string => line !== null);
+  if (passed.length === 0) return null;
+  return (
+    <ul className="flex flex-col" data-testid="print-check-passed">
+      {passed.map((line) => (
+        <li key={line} className="flex items-center gap-3 border-t border-border py-2 text-sm text-text">
+          <IconCircleCheck className="size-icon shrink-0 text-success" aria-hidden />
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type Open = 'measuring' | 'unmeasured' | 'failed' | null;
+
+/** What the check says now, for the chip and the head of its popover. */
+function useCheckState() {
+  const { t } = useTranslation();
+  // A check of another revision or project counts as still measuring (audit X-1).
   const check = checkNow(
     useStudio((s) => s.printCheck),
     useStudio((s) => s.model),
     useStudio((s) => s.connection),
   );
-  const setStepHighlight = useStudio((s) => s.setStepHighlight);
   const lacking = useLackingLines()(check?.unmeasured ?? []);
-  const bodyList = useBodyList();
-  const connected = useStudio((s) => s.connection.state === 'connected');
   const structure = useStudio((s) => (s.model.status === 'ready' ? s.model.structure : null));
   // Hidden bodies are left out of check and export (audit D24); a hidden thin wall must not read as a plain green.
   const hidden = structure?.bodies.filter((body) => !body.visible && !structure.standardParts?.includes(body.name)).map((body) => body.name) ?? [];
@@ -218,15 +345,53 @@ export function PrintCheckChip() {
   const checking = useLate(check?.measuring === true || building);
   const status = check?.result.status ?? 'ready';
   const findings = check?.result.findings ?? [];
-  // Green only once all is measured (audit X-1): until then, or when a measure failed, the light says so.
-  const open = status !== 'ready' ? null : checking ? 'measuring' : lacking.length > 0 ? 'unmeasured' : null;
-  // Hints still print: "Ready to print · 2 hints" as in the target picture; a narrow window keeps the first half (A11).
-  const hints = status === 'warn' ? t('check.status.warn', { count: findings.length }) : null;
-  const label = open ? t(`check.status.${open}`) : hints ? `${t('check.status.ready')} · ${hints}` : status === 'ready' && hidden.length > 0 ? t('check.status.readyHidden', { count: hidden.length }) : t(`check.status.${status}`, { count: findings.length });
+  // Green only once all is measured (audit X-1): until then, or when a measure failed, the chip says so.
+  const open: Open = status !== 'ready' ? null : checking ? 'measuring' : check?.unmeasured?.includes('check') ? 'failed' : lacking.length > 0 ? 'unmeasured' : null;
+  const count = findings.length;
+  // One word for what the check reports, "finding" (glossary, A17): on the chip, in the popover, in the offers.
+  const more = status === 'ready' ? null : t('check.status.findings', { count });
+  const main = open ? t(`check.status.${open}`) : status === 'ready' && hidden.length > 0 ? t('check.status.readyHidden', { count: hidden.length }) : t(`check.status.${status === 'block' ? 'block' : 'ready'}`);
+  const tone: keyof typeof CHIP = open === 'measuring' ? 'neutral' : open ? 'warning' : TONE[status];
+  // Findings with a measure missing: the chip says that as well, as it says "checking" (A17 review).
+  const partly = status !== 'ready' && !checking && lacking.length > 0;
+  return { check, lacking, hidden, checking, partly, status, findings, open, main, more, tone, label: [main, more, partly ? t('check.status.partly') : null].filter(Boolean).join(' · ') };
+}
+
+/** The sentence at the head of the popover, in the tone of the chip. */
+function bannerText(t: ReturnType<typeof useTranslation>['t'], state: ReturnType<typeof useCheckState>): string {
+  if (state.open === 'measuring') return t('check.banner.measuring');
+  if (state.open) return t(`check.banner.${state.open}`);
+  if (state.status === 'block') {
+    const blocking = state.findings.filter((finding) => finding.severity === 'block').length;
+    // "2 of 3": the chip counts all findings, the banner those that stop the print (A17 review).
+    return blocking === state.findings.length ? t('check.banner.block', { count: blocking }) : t('check.banner.blockOf', { count: blocking, total: state.findings.length });
+  }
+  if (state.status === 'warn') return t('check.banner.warn', { count: state.findings.length });
+  return state.hidden.length > 0 ? t('check.status.readyHidden', { count: state.hidden.length }) : t('check.banner.ready');
+}
+
+/**
+ * The print check in the title bar (M7, ADR 0010; UI 2027, A17 after the target picture `druckpruefung.webp` and the
+ * click dummy's `CheckChip`): green, yellow or red after every revision, and on a click a popover anchored to it with
+ * the state, the part's material and printer, the findings with their place on the model, what passed, and the export
+ * when it is green.
+ */
+export function PrintCheckChip() {
+  const { t } = useTranslation();
+  const state = useCheckState();
+  const { check, lacking, hidden, checking, partly, status, findings, open } = state;
+  const setStepHighlight = useStudio((s) => s.setStepHighlight);
+  const setSettingsSection = useStudio((s) => s.setSettingsSection);
+  const recheck = useStudio((s) => s.recheckPrint);
+  const overhang = useStudio((s) => s.print?.material.overhang ?? 45);
+  const materialId = useStudio((s) => s.print?.material.id);
+  const bodyList = useBodyList();
+  const findingText = useFindingText();
+  const connected = useStudio((s) => s.connection.state === 'connected');
   // Read out are the states it ends in, not "checking" after every step.
   const [said, setSaid] = useState('');
-  if (check && !check.measuring && said !== label) setSaid(label);
-  // The command search opens the panel too (A8).
+  if (check && !check.measuring && said !== state.label) setSaid(state.label);
+  // The command search opens the popover too (A8).
   const [panelOpen, setPanelOpen] = useState(false);
   useCommand(
     'print.check',
@@ -235,9 +400,20 @@ export function PrintCheckChip() {
     },
     { enabled: !connected ? 'reasons.notConnected' : check ? true : 'reasons.noCheck' },
   );
-  // Without SolidCraft the light would tell of a part it cannot see now (usability U-24).
+  // Without SolidCraft the check would tell of a part it cannot see now (usability U-24).
   if (!check || !connected) return null;
-  const tone = open === 'measuring' ? 'neutral' : open === 'unmeasured' ? 'warning' : TONE[status];
+  const close = () => {
+    setPanelOpen(false);
+    setStepHighlight(null);
+  };
+  // "Have it fixed" only fills the chat's input, with the finding in the words shown here (Manuel, 2026-12-04).
+  const ask = (finding: PrintFinding) => {
+    askAssistant([t('assistant.context.fixFindingsDraft'), `- ${findingText(finding)}`].join('\n'));
+    close();
+  };
+  const retry = check.unmeasured?.some((item) => item !== 'mirror') === true;
+  const exportable = status === 'ready' && open === null;
+  const bannerTone = state.tone === 'neutral' ? 'neutral' : state.tone;
 
   return (
     <>
@@ -246,93 +422,155 @@ export function PrintCheckChip() {
       </span>
       <DialogTrigger
         isOpen={panelOpen}
-        onOpenChange={(open) => {
-          setPanelOpen(open);
-          if (!open) setStepHighlight(null);
+        onOpenChange={(next) => {
+          setPanelOpen(next);
+          if (!next) setStepHighlight(null);
         }}
       >
         <AriaButton
-          className={`inline-flex h-control-md shrink-0 items-center gap-1 rounded-md border px-2 font-medium whitespace-nowrap outline-none transition-colors hover:border-border-hover focus-visible:focus-ring ${CHIP[tone]}`}
+          className={`inline-flex h-control-md shrink-0 items-center gap-1 rounded-md border px-2 font-medium whitespace-nowrap outline-none transition-colors hover:border-border-hover focus-visible:focus-ring ${CHIP[state.tone]}`}
           data-testid="print-check"
           data-status={status}
           data-revision={check.revision}
           data-measuring={check.measuring ? 'true' : undefined}
           data-unmeasured={check.unmeasured?.join(' ')}
+          data-material={materialId}
         >
-          {tone === 'success' ? (
+          {state.tone === 'success' ? (
             <IconCircleCheckFilled className="size-icon shrink-0" aria-hidden />
-          ) : tone === 'danger' ? (
+          ) : state.tone === 'danger' ? (
             <IconAlertCircle className="size-icon shrink-0" aria-hidden />
-          ) : tone === 'warning' ? (
+          ) : state.tone === 'warning' ? (
             <IconAlertTriangle className="size-icon shrink-0" aria-hidden />
           ) : null}
           <span className="inline-flex items-center gap-1 text-text">
-            {hints ? (
+            {/* A narrow bar keeps one half: the count of a print that still prints, "Not ready" of one that does not (A17 review). */}
+            {status === 'warn' && state.more ? (
               <span>
-                {t('check.status.ready')}
-                <span className="@max-4xl:sr-only"> · {hints}</span>
+                <span className="@max-4xl:sr-only">{state.main} · </span>
+                {state.more}
               </span>
             ) : (
-              <span>{label}</span>
+              <span>
+                {state.main}
+                {state.more ? <span className="@max-4xl:sr-only"> · {state.more}</span> : null}
+              </span>
             )}
+            {/* Incomplete as a sign, its word for the screen reader: the long chip squeezed the search (A17 review, round 2). */}
+            {partly ? (
+              <>
+                <IconCircleDashed className="size-icon-sm text-text-muted" aria-hidden data-testid="print-check-partly" />
+                <span className="sr-only">· {t('check.status.partly')}</span>
+              </>
+            ) : null}
             {/* The spinner goes with "checking": beside a finding count it says that the check goes on, in words too. */}
             {checking && open !== 'measuring' ? <span>· {t('check.status.measuring')}</span> : null}
             {checking ? <IconLoader2 className="size-icon-sm animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           </span>
           <IconChevronDown className="size-icon shrink-0 text-text-muted" aria-hidden />
         </AriaButton>
-        <Popover placement="bottom" offset={4} className={`${popoverPanelClass} p-2`}>
-          <Dialog className="flex flex-col gap-2 outline-none" data-testid="print-check-panel">
-            <Heading slot="title" className="px-2 text-sm font-semibold text-text">
-              {t('check.title')}
-            </Heading>
-            {findings.length === 0 ? (
-              <p className="px-2 text-sm text-text-muted">{t(check.measuring || lacking.length > 0 ? 'check.noneSoFar' : 'check.none')}</p>
-            ) : (
-              <ul className="flex max-h-menu-max flex-col gap-0 overflow-auto">
+        <Popover placement="bottom end" offset={POPOVER_OFFSET + 6} className={popoverPanelClass}>
+          {/* Anchored to the chip (target picture review: the popover must hang from it, not read as a side panel). */}
+          <OverlayArrow>
+            <span aria-hidden className="block size-3 translate-y-1/2 rotate-45 border-t border-l border-border bg-surface-raised" />
+          </OverlayArrow>
+          <Dialog aria-labelledby="print-check-title" className="flex max-h-[inherit] flex-col gap-3 overflow-y-auto p-4 outline-none" data-testid="print-check-panel">
+            <div className="flex items-center gap-1">
+              <Heading slot="title" id="print-check-title" className="text-lg font-semibold text-text">
+                {t('check.title')}
+              </Heading>
+              {/* What the check is based on, on demand: the popover keeps to the state and the findings (A17 review). */}
+              <IconButton label={t('check.basisLabel')} tooltip={t('check.basis')} data-testid="print-check-basis">
+                <IconInfoCircle className="size-icon-sm" aria-hidden />
+              </IconButton>
+              <span className="flex-1" />
+              <DialogClose onPress={close} />
+            </div>
+            <Banner
+              tone={bannerTone}
+              testId="print-check-banner"
+              action={
+                retry && !checking ? (
+                  <Button size="sm" variant="quiet" onPress={recheck} data-testid="print-check-retry">
+                    <IconRefresh className="size-icon-sm" aria-hidden />
+                    {t('check.recheck')}
+                  </Button>
+                ) : null
+              }
+            >
+              {bannerText(t, state)}
+            </Banner>
+            <PrintChoices open={panelOpen} />
+            {findings.length > 0 ? (
+              <ul className="flex flex-col" aria-label={t('check.findings')} data-testid="print-check-findings">
                 {findings.map((finding, i) => (
-                  <FindingRow key={`${finding.kind}-${String(i)}`} finding={finding} />
+                  <FindingRow
+                    key={`${finding.kind}-${String(i)}`}
+                    finding={finding}
+                    onAsk={() => {
+                      ask(finding);
+                    }}
+                  />
                 ))}
               </ul>
-            )}
-            {check.measuring ? <p className="px-2 text-sm text-text-muted" data-testid="print-check-measuring">{t('check.measuring')}</p> : null}
+            ) : null}
+            <PassedList findings={findings} overhang={overhang} />
+            {check.measuring && open !== 'measuring' ? (
+              <p role="status" className="flex items-start gap-2 text-sm text-text-muted" data-testid="print-check-measuring">
+                <IconLoader2 className="mt-hairline size-icon-sm shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
+                {t('check.measuring')}
+              </p>
+            ) : null}
             {lacking.length > 0 ? (
-              <div className="flex flex-col gap-2" data-testid="print-check-unmeasured">
+              <div className="flex flex-col gap-1" data-testid="print-check-unmeasured">
                 {lacking.map((line) => (
-                  <p key={line} className="px-2 text-sm text-text-muted">
+                  <p key={line} className="text-sm text-text-muted">
                     {line}
                   </p>
                 ))}
               </div>
             ) : null}
             {check.unchecked && check.unchecked.length > 0 ? (
-              <p className="px-2 text-sm text-text-muted" data-testid="print-check-unchecked">
+              <p className="text-sm text-text-muted" data-testid="print-check-unchecked">
                 {t('check.unchecked', { bodies: bodyList(check.unchecked) })}
               </p>
             ) : null}
             {hidden.length > 0 ? (
-              <p className="px-2 text-sm text-text-muted" data-testid="print-check-hidden">
+              <p className="text-sm text-text-muted" data-testid="print-check-hidden">
                 {t('check.hidden', { bodies: bodyList(hidden) })}
               </p>
             ) : null}
-            <p className="px-2 text-xs text-text-muted">{t('check.basis')}</p>
-            {/* Green: the next step is the slicer (usability U-15); the same export as the menu's and the chat's. */}
-            {status === 'ready' && open === null ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <Button
-                variant="primary"
                 size="sm"
-                className="mx-2 self-start"
+                variant="quiet"
+                className="-ml-2"
                 onPress={() => {
-                  window.dispatchEvent(new CustomEvent<LocalCommand>(LOCAL_COMMAND_EVENT, { detail: { kind: 'export', format: '3mf' } }));
+                  close();
+                  setSettingsSection('print', 'printers');
                 }}
-                data-testid="print-check-export"
+                data-testid="print-profiles-open"
               >
-                {t('check.export')}
+                {t('print.edit')}
               </Button>
-            ) : null}
+              {/* Green: the next step is the slicer (usability U-15); the same export as the menu's and the chat's. */}
+              {exportable ? (
+                <Button
+                  size="sm"
+                  onPress={() => {
+                    close();
+                    window.dispatchEvent(new CustomEvent<LocalCommand>(LOCAL_COMMAND_EVENT, { detail: { kind: 'export', format: '3mf' } }));
+                  }}
+                  data-testid="print-check-export"
+                >
+                  {t('check.export')}
+                </Button>
+              ) : null}
+            </div>
           </Dialog>
         </Popover>
       </DialogTrigger>
     </>
   );
 }
+

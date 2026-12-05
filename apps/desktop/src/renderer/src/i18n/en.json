@@ -188,7 +188,8 @@
     "details": "{triangles} triangles · transferred in {ms, number} ms",
     "unitsTitle": "All sizes in millimetres",
     "offer": "Next step: {action}",
-    "connectionStart": "Start"
+    "connectionStart": "Start",
+    "material": "Material of this part; chosen in the print check"
   },
   "assistant": {
     "title": "Assistant",
@@ -691,17 +692,17 @@
     "export": "Export",
     "format": {
       "3mf": {
-        "name": "3MF",
+        "name": "3MF …",
         "hint": "For Bambu Studio, PrusaSlicer and Orca – recommended. Every part lies the right way on the bed.",
-        "short": "For Bambu, Prusa and Orca – recommended"
+        "short": "For Bambu, Prusa and Orca"
       },
       "stl": {
-        "name": "STL",
+        "name": "STL …",
         "hint": "For any slicer. Several parts come out as designed.",
         "short": "For any slicer"
       },
       "step": {
-        "name": "STEP",
+        "name": "STEP …",
         "hint": "To keep working in another CAD program.",
         "short": "For other CAD programs"
       }
@@ -716,11 +717,14 @@
       "title": "Open in the slicer",
       "open": "Open in {name}",
       "hint": "Printable bodies on their print face; standard parts stay out",
-      "short": "Printable bodies, no standard parts"
+      "short": "Printable bodies, no standard parts",
+      "loading": "Looking for slicers …",
+      "none": "No slicer found",
+      "noneHint": "Bambu Studio, PrusaSlicer or Orca open the 3MF."
     },
     "share": {
-      "name": "Sharing package …",
-      "hint": "3MF (each part on its print face where one is set), STEP, four pictures and a description for Printables or MakerWorld; hidden bodies stay out",
+      "name": "Sharing package",
+      "hint": "3MF, STEP, four pictures and a description in one folder; hidden bodies stay out.",
       "done": "Sharing package saved in exports\\{folder}",
       "short": "For Printables and MakerWorld"
     },
@@ -728,7 +732,9 @@
     "exporting": "Exporting …",
     "exportingAs": "Exporting {format} …",
     "exportFailed": "Export failed.",
-    "sharePackage": "sharing package"
+    "sharePackage": "sharing package",
+    "recommended": "Recommended",
+    "hiddenNote": "{count, plural, one {# hidden body stays} other {# hidden bodies stay}} out"
   },
   "drawingDetail": {
     "coarse": "At this size the details are checked on a raster of {mmPerPx, number} mm: a place of about {gap, number} mm can go unseen.",
@@ -1166,9 +1172,10 @@
         "settings": "Settings",
         "forms": "Forms and docks"
       },
-      "checks": "Print check hints",
+      "checks": "Extra checks",
       "display": "Display",
-      "graphics": "Graphics card"
+      "graphics": "Graphics card",
+      "inUse": "In use"
     },
     "engine": {
       "hint": "PartBuddy finds SolidCraft itself; choose another program here.",
@@ -1180,7 +1187,10 @@
     },
     "profiles": {
       "printers": "Build volume, nozzle and layer height of your printers.",
-      "materials": "Overhang, hole compensation and fit clearances per material."
+      "materials": "Overhang, hole compensation and fit clearances per material.",
+      "printerInUse": "This printer's build volume, nozzle and layer height apply to the check and the design.",
+      "defaultMaterial": "Each part can have a material of its own, chosen in the print check.",
+      "tolerance": "Print test pieces and measure a material's fits, hole allowance and overhang."
     },
     "reset": {
       "section": "Reset section",
@@ -1192,8 +1202,8 @@
         "general": "Language, theme, interface size, start behaviour and the project folder go back to the defaults. Another project folder applies after a restart.",
         "solidcraft": "PartBuddy finds SolidCraft itself again. This applies after a restart.",
         "assistant": "Web research, the design rules and model and effort per assistant go back to the defaults. Sign-ins stay.",
-        "print": "Printers and materials go back to the starting profiles; your own profiles are removed. The print check's hints are all turned on again. The assistant's design rules stay.",
-        "all": "All settings go back to the defaults, the print check's hints too. Printer and material profiles, projects and sign-ins stay.",
+        "print": "Printers and materials go back to the starting profiles; your own profiles are removed. The extra checks are all turned on again. The assistant's design rules stay.",
+        "all": "All settings go back to the defaults, the extra checks too. Printer and material profiles, projects and sign-ins stay.",
         "viewport": "Display quality, projection, display mode, frame rate and the choice of graphics card go back to the defaults. The graphics card applies after a restart."
       }
     },
@@ -1284,7 +1294,9 @@
       "viewportQuality": "automatic quality performance speed resolution anti-aliasing shadow slow profile",
       "layout": "layout panels sidebar width reset standard fold rail",
       "projection": "perspective orthographic ortho parallel projection camera",
-      "displayMode": "display edges shaded x-ray wireframe hidden view"
+      "displayMode": "display edges shaded x-ray wireframe hidden view",
+      "printerInUse": "Bambu, Prusa, build volume, nozzle, Drucker, Düse",
+      "tolerance": "tolerance, fit, clearance, calibrate, test pieces, Toleranz, Passung"
     },
     "loading": "Loading settings …",
     "loadFailed": "The settings could not be read.",
@@ -1292,7 +1304,7 @@
       "title": "Side panels",
       "hint": "Project and assistant back to their standard widths, both open."
     },
-    "checksHint": "Each of these hints only points a place out; none of them blocks anything.",
+    "checksHint": "These checks report places as findings; none of them blocks the export.",
     "projection": {
       "title": "Projection at start",
       "hint": "What the 3D view starts with. The 5 key switches at any time."
@@ -1307,13 +1319,10 @@
     }
   },
   "print": {
-    "nameRequired": "Give it a name.",
+    "nameRequired": "The name is missing.",
     "title": "Printer and material",
-    "edit": "Printer and material …",
-    "chipHint": "Change the material of this part and the printer",
-    "menuLabel": "Material of this part",
-    "partMaterial": "Material of this part",
-    "overhangShort": "up to {degrees}°",
+    "edit": "Edit profiles …",
+    "overhangShort": "Overhang up to {degrees}°",
     "materialFailed": "The material could not be set.",
     "loading": "Loading profiles …",
     "tab": {
@@ -1322,9 +1331,9 @@
     },
     "printers": "Printers",
     "materials": "Materials",
-    "inUse": "in use",
-    "thisPart": "this part",
-    "default": "default",
+    "inUse": "In use",
+    "thisPart": "This part",
+    "default": "Default",
     "copy": "Copy",
     "copySuffix": "(copy)",
     "delete": "Delete",
@@ -1332,9 +1341,9 @@
     "bed": "Build volume",
     "nozzle": "Nozzle",
     "layer": "Layer height",
-    "printerHint": "The highlighted printer is in use. Walls under two line widths print poorly; the assistant is told.",
+    "printerHint": "Walls under two line widths print poorly on this printer; the assistant keeps to that.",
     "overhang": "Overhang without support up to",
-    "holeShrink": "Holes smaller by (Ø)",
+    "holeShrink": "Hole allowance (Ø)",
     "clearance": "Clearance per side",
     "fit": {
       "clamp": "Clamp",
@@ -1342,13 +1351,13 @@
       "slide": "Slide",
       "turn": "Turn"
     },
-    "defaultMaterial": "Default for new parts",
-    "materialHint": "Starting values, not measured on your printer. Measure them with »Measure tolerances …« on three small test pieces; the assistant designs with these clearances.",
+    "defaultMaterial": "Material for new parts",
+    "materialHint": "Starting values, not measured on your printer; the assistant designs with these clearances. Measure them with the tolerance assistant on three small test pieces.",
     "nameMissing": "Every profile needs a name. Until then the last saved profiles stay.",
     "layerOverNozzle": "Thicker than the nozzle: slicers do not print that. Make it at most the nozzle.",
     "layerUnsaved": "The layer height of {name} is thicker than its nozzle. Until it is fixed the last saved profiles stay.",
     "fitOrder": "The clearances have to grow from clamp to turn.",
-    "fitsOlderComb": "These clearances were read off the older fit comb, drilled without the hole allowance: PartBuddy's blocks and mechanisms now add the allowance on top, so they come out too loose. Read the fits again with the tolerance assistant.",
+    "fitsOlderComb": "These clearances come from the older fit comb and now come out too loose. Measure them again.",
     "fitOrderUnsaved": "The clearances of {name} do not grow from clamp to turn. Until they do the last saved profiles stay.",
     "saveFailed": "The profiles could not be saved.",
     "cancel": "Cancel",
@@ -1383,7 +1392,7 @@
     "catalogHint": "Values as stated by the maker. It becomes a profile of your own that you can change freely.",
     "printersFull": "At most {count} printers. Delete one to add another.",
     "materialCatalog": {
-      "add": "Add material",
+      "add": "Material from the list …",
       "catalog": "Material catalog",
       "catalogSearch": "Search material",
       "catalogEmpty": "No material matches. Copy an existing one and enter the values by hand.",
@@ -1437,7 +1446,7 @@
       "value": "Value",
       "before": "Before",
       "after": "New",
-      "applyHint": "Apply writes the values into the material; Save keeps them.",
+      "applyHint": "Apply writes the values into the material and saves them.",
       "apply": "Apply",
       "problem": {
         "fit": "{fit}: not a step of the comb.",
@@ -1446,10 +1455,16 @@
         "order": "The clearances must grow from clamp to turn. Check the steps you picked.",
         "oversize": "The holes came out {by, number} mm larger than drawn on average, so the hole allowance stays 0. Measure them again; if they really are larger, the slicer's hole compensation is likely widening them."
       },
-      "backToMaterials": "Back to materials",
+      "backToMaterials": "Back to the profiles",
       "layerOverNozzle": "The layer height of this printer, {layer} mm, is thicker than its nozzle, {nozzle} mm: slicers do not print that, so there are no test pieces for it. Set the layer height to at most the nozzle in the printer profile first.",
       "pictureFailed": "The picture of the test pieces is missing. Exporting still works.",
-      "pictureLoading": "Making the picture of the test pieces"
+      "pictureLoading": "Making the picture of the test pieces",
+      "back": "Back",
+      "next": "Next",
+      "changed": "changed",
+      "discardTitle": "Discard the readings?",
+      "discardBody": "The readings you entered are lost; the material stays as it was.",
+      "discard": "Discard"
     },
     "hints": {
       "smallHole": {
@@ -1489,17 +1504,24 @@
     "deleteBody": "The profile and its values will be deleted. This cannot be undone.",
     "deleteConfirm": "Delete for good",
     "loadFailed": "The profiles could not be read.",
-    "materialsFailed": "The material list could not be read."
+    "materialsFailed": "The material list could not be read.",
+    "printerShort": "Nozzle {nozzle} mm, {bed} mm",
+    "printerFailed": "The printer could not be changed.",
+    "printerInUse": "Printer",
+    "holeShrinkHint": "PartBuddy makes holes this much larger.",
+    "saved": "Saved"
   },
   "check": {
-    "title": "Ready to print?",
+    "title": "Print check",
     "status": {
       "ready": "Ready to print",
-      "warn": "{count, plural, one {# warning} other {# warnings}}",
       "block": "Not ready to print",
       "measuring": "Checking",
       "unmeasured": "Not fully checked",
-      "readyHidden": "Ready to print, {count} hidden"
+      "readyHidden": "Ready to print, {count, plural, one {# body} other {# bodies}} hidden",
+      "findings": "{count, plural, one {# finding} other {# findings}}",
+      "failed": "Check failed",
+      "partly": "incomplete"
     },
     "none": "No problems found: the part fits the build volume, the walls are thick enough, nothing leans past the overhang angle.",
     "noneSoFar": "No problems found so far.",
@@ -1518,7 +1540,7 @@
     },
     "faces": "{count, plural, one {# face} other {# faces}}",
     "more": "{count} more",
-    "show": "Show the place",
+    "show": "Show on the model",
     "finding": {
       "size": "Too large for the build volume: {body}, {size} mm, the printer takes {bed} mm",
       "sizeLying": "Too large for the build volume: {body}, {size} mm, the printer takes {bed} mm. Laid on another side it would fit.",
@@ -1555,14 +1577,34 @@
     },
     "confirm": {
       "title": "Export anyway?",
-      "body": "The print check is red. As it is, the part will likely not print cleanly:",
+      "body": "The print check reports findings with which the part will likely not print cleanly:",
       "cancel": "Cancel",
       "go": "Export anyway",
       "measuring": "The print check has not finished yet. Findings may still turn up, such as overlaps or a blocked joint.",
-      "unmeasured": "The print check did not run in full. Not measured, or not all of it: {what}.",
-      "done": "The measuring has finished in the meantime."
+      "unmeasured": "Not measured, or not all of it: {what}. Findings there may be missing.",
+      "done": "The check has finished in the meantime; nothing it found stops the print."
     },
-    "export": "Export for the slicer (3MF)"
+    "export": "Export for the slicer (3MF)",
+    "banner": {
+      "ready": "Ready to print – nothing found",
+      "warn": "Ready to print with {count, plural, one {# finding} other {# findings}}",
+      "block": "Not ready to print: {count, plural, one {# finding stops} other {# findings stop}} the print",
+      "measuring": "Still checking – no findings so far",
+      "unmeasured": "Not fully checked – no findings so far",
+      "failed": "The check failed",
+      "blockOf": "Not ready to print: {count} of {total} findings {count, plural, one {stops} other {stop}} the print"
+    },
+    "findings": "Findings",
+    "fix": "Have it fixed",
+    "fixHint": "Puts the finding into the assistant's input as a request.",
+    "recheck": "Check again",
+    "passed": {
+      "size": "Fits the build volume",
+      "walls": "Walls and floors thick enough",
+      "overhang": "No overhang past {limit}°",
+      "closed": "All bodies closed"
+    },
+    "basisLabel": "What the check is based on"
   },
   "engine": {
     "menu": "SolidCraft …",
@@ -1652,7 +1694,7 @@
     "justNow": "just now",
     "check": {
       "ready": "Ready to print",
-      "warn": "Ready to print with notes",
+      "warn": "Ready to print with findings",
       "block": "Not ready to print",
       "none": "Not checked"
     },

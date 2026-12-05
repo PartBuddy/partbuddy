@@ -45,11 +45,10 @@ export const SURFACES: Surface[] = [
   { area: 'Einstellungen', name: 'Auswahllisten (Choice/Select)', file: 'ui/Choice.tsx', open: 'K', states: 'offen', steps: ['home-sort'], gallery: true },
   { area: 'Einstellungen', name: 'SolidCraft-Programm', file: 'shell/EnginePanel.tsx', open: 'A', states: 'gefunden, fehlt, Neustart nötig', steps: ['settings-solidcraft', 'settings-solidcraft-missing'] },
   // Druck
-  { area: 'Druck', name: 'Material-Menü', file: 'print/MaterialMenu.tsx', open: 'K Statusleiste', states: 'offen', steps: ['material-menu'] },
   { area: 'Druck', name: 'Druckprofile (Tabs)', file: 'print/PrintProfilesEditor.tsx', open: 'K Menü', states: 'Drucker, Material, Fehler', steps: ['print-profiles-printer', 'print-profiles-material'] },
   { area: 'Druck', name: 'Katalog-Auswahl', file: 'print/CatalogPicker.tsx', open: 'K', states: 'Liste, Suche', steps: ['print-catalog'] },
   { area: 'Druck', name: 'Toleranz-Assistent', file: 'print/ToleranceAssistant.tsx', open: 'K', states: 'Schritte, Fehler', steps: ['tolerance-assistant'] },
-  { area: 'Druck', name: 'Druckprüfung', file: 'print/PrintCheckChip.tsx', open: 'K Statusleiste', states: 'ok, Befunde', steps: ['print-check'] },
+  { area: 'Druck', name: 'Druckprüfung mit Material und Drucker', file: 'print/PrintCheckChip.tsx', open: 'K Titelleiste', states: 'bereit, Befunde, prüft, unvollständig; Material, Drucker, Ladefehler', steps: ['print-check', 'material-load-failed'] },
   // 3D-Ansicht
   { area: '3D-Ansicht', name: 'Ansicht leer / Arbeitsbereich', file: 'viewer/Viewer.tsx', open: 'A', states: 'leer, Teil', steps: ['work'] },
   { area: '3D-Ansicht', name: 'Darstellungs-Menü', file: 'viewer/ViewTools.tsx', open: 'K', states: 'offen', steps: ['display-menu'] },

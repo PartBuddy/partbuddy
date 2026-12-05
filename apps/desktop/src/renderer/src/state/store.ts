@@ -222,6 +222,9 @@ interface StudioState {
   setPrintCheck: (check: StudioPrintCheck | null) => void;
   /** A newer check is on its way (a revision being read, another printer): the one there counts as still measuring (audit X-1). */
   checkPending: () => void;
+  /** Counts "Check again": the check runs once more on the same revision. */
+  printCheckRuns: number;
+  recheckPrint: () => void;
   /** A place the camera should move to (a finding of the check), with a serial to repeat it. */
   focusRequest: { box: FindingBox; serial: number } | null;
   requestFocus: (box: FindingBox) => void;
@@ -406,6 +409,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   checkPending: () => {
     const check = get().printCheck;
     if (check && !check.measuring) set({ printCheck: { ...check, measuring: true } });
+  },
+  printCheckRuns: 0,
+  recheckPrint: () => {
+    set((state) => ({ printCheckRuns: state.printCheckRuns + 1 }));
   },
   focusRequest: null,
   requestFocus: (box) => {

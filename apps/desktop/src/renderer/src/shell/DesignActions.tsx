@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconExternalLink, IconFileExport, IconCube, IconFile3d, IconHistory, IconStack2, IconPrinter, IconShare } from '@tabler/icons-react';
+import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconExternalLink, IconEyeOff, IconFileExport, IconCube, IconFile3d, IconHistory, IconLoader2, IconStack2, IconPrinter, IconShare } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MenuTrigger } from 'react-aria-components';
@@ -54,7 +54,8 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
   const history = useStudio((s) => s.history);
   const model = useStudio((s) => s.model);
   const [versionsOpen, setVersionsOpen] = useState(false);
-  const [slicers, setSlicers] = useState<Slicer[]>([]);
+  // null while the menu looks for them (audit SH-105).
+  const [slicers, setSlicers] = useState<Slicer[] | null>(null);
   const setNotice = useStudio((s) => s.setNotice);
   const assistantBusy = useAssistant((s) => selectedStatus(s.state).state === 'busy');
   const working = useRef(false);
@@ -183,8 +184,12 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
 
 
   // The slicers SolidCraft finds, read each time the menu opens (one may have been installed since).
+  const [hiddenBodies, setHiddenBodies] = useState<string[]>([]);
   const loadSlicers = (open: boolean) => {
     if (!open || !connected) return;
+    // Hidden bodies stay out of every export: the menu says so before, not only the result after (audit SH-112).
+    const { model: now } = useStudio.getState();
+    setHiddenBodies(now.status === 'ready' ? now.structure.bodies.filter((body) => !body.visible && !now.structure.standardParts?.includes(body.name)).map((body) => body.name) : []);
     void platform()
       .design.slicers()
       .then(setSlicers)
@@ -236,6 +241,7 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
                   icon={FORMAT_ICONS[format]}
                   label={t(`actions.format.${format}.name`)}
                   description={t(`actions.format.${format}.short`)}
+                  detail={format === '3mf' ? t('actions.recommended') : undefined}
                   hint={t(`actions.format.${format}.hint`, { chord: FINE_CHORD * 100 })}
                   onAction={() => {
                     exportAs(format);
@@ -257,9 +263,13 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
                 testId="export-share"
               />
             </MenuSection>
-            {slicers.length > 0 ? (
-              <MenuSection aria-label={t('actions.slicer.title')}>
-                {slicers.map((slicer) => (
+            <MenuSection heading={t('actions.slicer.title')}>
+              {slicers === null ? (
+                <MenuItem key="slicer-loading" id="slicer-loading" icon={<IconLoader2 className="size-icon-sm animate-spin motion-reduce:animate-none" aria-hidden />} label={t('actions.slicer.loading')} isDisabled testId="export-slicer-loading" />
+              ) : slicers.length === 0 ? (
+                <MenuItem key="slicer-none" id="slicer-none" icon={<IconPrinter className="size-icon-sm" aria-hidden />} label={t('actions.slicer.none')} description={t('actions.slicer.noneHint')} isDisabled testId="export-slicer-none" />
+              ) : (
+                slicers.map((slicer) => (
                   <MenuItem
                     key={slicer.id}
                     id={`slicer:${slicer.id}`}
@@ -273,7 +283,19 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
                     testId="export-slicer"
                     data={{ slicer: slicer.id }}
                   />
-                ))}
+                ))
+              )}
+            </MenuSection>
+            {hiddenBodies.length > 0 ? (
+              <MenuSection>
+                <MenuItem
+                  id="hidden"
+                  icon={<IconEyeOff className="size-icon-sm" aria-hidden />}
+                  label={t('actions.hiddenNote', { count: hiddenBodies.length })}
+                  description={hiddenBodies.slice(0, 3).join(', ') + (hiddenBodies.length > 3 ? ' …' : '')}
+                  isDisabled
+                  testId="export-hidden"
+                />
               </MenuSection>
             ) : null}
           </Menu>

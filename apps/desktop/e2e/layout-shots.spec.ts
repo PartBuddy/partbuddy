@@ -1049,3 +1049,355 @@ test('project: structure, timeline, parameters and part details after the target
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+// UI 2027, A17: the print check in all its states with material and printer in its popover, the export menu and its
+// question, the profiles in the settings, the catalog and the tolerance assistant, each at 1440 and 1024 px, light and
+// dark. The states the check does not reach by itself (measuring, a failed measure) come from holding or failing the
+// clearance measure in the main process. Same opt-in as above.
+test('print: the print check, material, profiles, catalog, tolerance assistant and export after the target picture', async () => {
+  test.setTimeout(20 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-print-shots-'));
+  let launched: LaunchedApp | null = null;
+  const fit = async (app: ElectronApplication, page: Page, width: number, height: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, [w = 0, h = 0]) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (!window) return;
+        window.setSize(w, h);
+        const [cw = w, ch = h] = window.getContentSize();
+        window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+        window.setSize(w - (cw - w), h - (ch - h));
+      },
+      [width, height],
+    );
+    await page.waitForTimeout(800);
+  };
+  // Each state at 1440 and at 1024; `open` brings back what a resize closed.
+  const state = async (app: ElectronApplication, page: Page, name: string, open?: () => Promise<void>, close?: () => Promise<void>) => {
+    await open?.();
+    await shot(app, page, `print-${name}-1440x900`);
+    await close?.();
+    await fit(app, page, 1024, 640);
+    await open?.();
+    await shot(app, page, `print-${name}-1024x640`);
+    await close?.();
+    await fit(app, page, 1440, 900);
+  };
+  // Holds or fails one channel of the main process for a while, as the audit does.
+  const tamper = async (app: ElectronApplication, channel: string, ms: number, fail: boolean) => {
+    await app.evaluate(
+      ({ ipcMain }, [name, span, broken]) => {
+        const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers;
+        const original = handlers.get(name);
+        if (!original) return;
+        const until = Date.now() + span;
+        ipcMain.removeHandler(name);
+        ipcMain.handle(name, async (...args: unknown[]) => {
+          if (Date.now() > until) return original(...args);
+          if (broken) throw new Error('the measure ran out of time');
+          await new Promise((resolve) => setTimeout(resolve, until - Date.now()));
+          return original(...args);
+        });
+        setTimeout(() => {
+          ipcMain.removeHandler(name);
+          ipcMain.handle(name, original as Parameters<typeof ipcMain.handle>[1]);
+        }, span + 30_000);
+      },
+      [channel, ms, fail] as const,
+    );
+  };
+  try {
+    launched = await launchApp({
+      isolated: false,
+      work,
+      args: ['--lang=de-DE'],
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7959',
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_START_PAGE: '1',
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+    });
+    const { app, page } = launched;
+    await fit(app, page, 1440, 900);
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    const home = page.getByTestId('home-page');
+    const chip = page.getByTestId('print-check');
+    const panel = page.getByTestId('print-check-panel');
+    const settled = async () => {
+      await expect(chip).not.toHaveAttribute('data-measuring', { timeout: 90_000 });
+      await page.waitForTimeout(2500);
+      await page.mouse.move(700, 450);
+    };
+    const openPanel = async () => {
+      if (!(await panel.isVisible())) await chip.click();
+      await expect(panel).toBeVisible();
+      await page.waitForTimeout(400);
+    };
+    const closePanel = async () => {
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden({ timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+    };
+    const chipAndPanel = async (name: string) => {
+      await region(app, page, '[data-testid="print-check"]', `print-chip-${name}`);
+      await state(app, page, `${name}-popover`, openPanel, closePanel);
+    };
+
+    // A wall holder: one body, as it comes.
+    await home.locator('[data-template="wallHolder"]').click();
+    await expect(home).toHaveCount(0, { timeout: 90_000 });
+    await expect(chip).toBeVisible({ timeout: 90_000 });
+    await settled();
+    await chipAndPanel(`01-${(await chip.getAttribute('data-status')) ?? 'ready'}`);
+    // The material list open in the popover.
+    await state(
+      app,
+      page,
+      '02-material-list',
+      async () => {
+        await openPanel();
+        await panel.getByTestId('check-material').getByRole('button').click();
+        await expect(page.getByTestId('check-material-option').first()).toBeVisible();
+      },
+      async () => {
+        await page.keyboard.press('Escape');
+        await closePanel();
+      },
+    );
+
+    // The housing: several parts, so the gaps are measured.
+    await page.getByTestId('home-button').click();
+    await home.locator('[data-template="housing"]').click();
+    await expect(home).toHaveCount(0, { timeout: 90_000 });
+    await expect(page.getByTestId('structure-body').first()).toBeVisible({ timeout: 60_000 });
+    await settled();
+    await chipAndPanel(`03-${(await chip.getAttribute('data-status')) ?? 'ready'}`);
+
+    // Still measuring: the gaps held back while another material is checked.
+    const material = async (name: RegExp) => {
+      await openPanel();
+      await panel.getByTestId('check-material').getByRole('button').click();
+      await page.getByTestId('check-material-option').filter({ hasText: name }).first().click();
+      await closePanel();
+    };
+    await tamper(app, 'design:clearance', 120_000, false);
+    await material(/^PETG/);
+    await expect(chip).toHaveAttribute('data-measuring', 'true', { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await page.mouse.move(700, 450);
+    await region(app, page, '[data-testid="print-check"]', 'print-chip-04-measuring');
+    await state(app, page, '04-measuring-popover', openPanel, closePanel);
+  } finally {
+    await launched?.close().catch(() => undefined);
+  }
+
+  // A fresh window for the failed measure and the rest: the held measure above stays in the old one.
+  try {
+    launched = await launchApp({
+      isolated: false,
+      work,
+      args: ['--lang=de-DE'],
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7959',
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+    });
+    const { app, page } = launched;
+    await fit(app, page, 1440, 900);
+    const chip = page.getByTestId('print-check');
+    const panel = page.getByTestId('print-check-panel');
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    const home = page.getByTestId('home-page');
+    if (await home.isVisible()) await home.getByTestId('home-tile').first().click();
+    await expect(page.getByTestId('structure-body').first()).toBeVisible({ timeout: 90_000 });
+    const settled = async () => {
+      await expect(chip).not.toHaveAttribute('data-measuring', { timeout: 90_000 });
+      await page.waitForTimeout(2500);
+      await page.mouse.move(700, 450);
+    };
+    await settled();
+    const openPanel = async () => {
+      if (!(await panel.isVisible())) await chip.click();
+      await expect(panel).toBeVisible();
+      await page.waitForTimeout(400);
+    };
+    const closePanel = async () => {
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden({ timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+    };
+    const chipAndPanel = async (name: string) => {
+      await region(app, page, '[data-testid="print-check"]', `print-chip-${name}`);
+      await state(app, page, `${name}-popover`, openPanel, closePanel);
+    };
+    await tamper(app, 'design:clearance', 20_000, true);
+    await openPanel();
+    await panel.getByTestId('check-material').getByRole('button').click();
+    await page.getByTestId('check-material-option').filter({ hasText: /^PLA/ }).first().click();
+    await closePanel();
+    await expect(chip).toHaveAttribute('data-unmeasured', /clearance/, { timeout: 60_000 });
+    await settled();
+    await chipAndPanel('05-measure-failed');
+    // The failing window is over before the next change.
+    await page.waitForTimeout(5000);
+
+    // Not ready: a printer too small for the housing.
+    await page.evaluate(async () => {
+      const print = (globalThis as unknown as { partbuddy: { print: { settings: () => Promise<{ printers: { bed: number[] }[] }>; saveSettings: (settings: unknown) => Promise<unknown> } } }).partbuddy.print;
+      const settings = await print.settings();
+      await print.saveSettings({ ...settings, printers: settings.printers.map((printer) => ({ ...printer, bed: [50, 50, 50] })) });
+    });
+    await expect(chip).toHaveAttribute('data-status', 'block', { timeout: 60_000 });
+    await settled();
+    await chipAndPanel('06-block');
+
+    // The export menu and the question before a red export.
+    const exportMenu = async () => {
+      await page.getByTestId('export').click();
+      await expect(page.getByTestId('export-3mf')).toBeVisible();
+      await page.waitForTimeout(1500);
+    };
+    const escapeMenu = async () => {
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('export-3mf')).toHaveCount(0, { timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+    };
+    await state(app, page, '07-export-menu', exportMenu, escapeMenu);
+    await state(
+      app,
+      page,
+      '08-export-confirm',
+      async () => {
+        await exportMenu();
+        await page.getByTestId('export-3mf').click();
+        await expect(page.getByTestId('export-confirm')).toBeVisible();
+      },
+      () => page.getByTestId('export-confirm-cancel').click(),
+    );
+    await page.evaluate(async () => {
+      const print = (globalThis as unknown as { partbuddy: { print: { settings: () => Promise<{ printers: { bed: number[] }[] }>; saveSettings: (settings: unknown) => Promise<unknown> } } }).partbuddy.print;
+      const settings = await print.settings();
+      await print.saveSettings({ ...settings, printers: settings.printers.map((printer) => ({ ...printer, bed: [256, 256, 256] })) });
+    });
+    await settled();
+    await region(app, page, 'footer', 'print-09-statusbar-1440');
+    await fit(app, page, 1024, 640);
+    await region(app, page, 'footer', 'print-09-statusbar-1024');
+    await fit(app, page, 1440, 900);
+
+    // Settings › Printer and material: printers, materials, the catalog, the extra checks.
+    const dialog = page.getByTestId('print-profiles');
+    const settings = async () => {
+      if (!(await dialog.isVisible())) {
+        await page.getByTestId('settings').click();
+        await page.getByTestId('settings-print').click();
+      }
+      await expect(dialog.getByTestId('printer-in-use')).toBeVisible();
+      await page.mouse.move(700, 20);
+    };
+    const leave = async () => {
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0, { timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+    };
+    await state(app, page, '10-settings-printer', settings, leave);
+    await state(
+      app,
+      page,
+      '11-settings-material',
+      async () => {
+        await settings();
+        await dialog.getByTestId('print-tab-material').click();
+        await dialog.getByTestId('material-fit-turn').scrollIntoViewIfNeeded();
+      },
+      leave,
+    );
+    await state(
+      app,
+      page,
+      '12-settings-checks',
+      async () => {
+        await settings();
+        await dialog.getByTestId('hints-smallHole').scrollIntoViewIfNeeded();
+      },
+      leave,
+    );
+    await state(
+      app,
+      page,
+      '13-catalog',
+      async () => {
+        await settings();
+        await dialog.getByTestId('print-tab-printer').click();
+        await dialog.getByTestId('printers-add').click();
+        await expect(page.getByTestId('printer-catalog')).toBeVisible();
+        await page.keyboard.type('prusa');
+        await page.waitForTimeout(500);
+      },
+      async () => {
+        await page.keyboard.press('Escape');
+        await leave();
+      },
+    );
+
+    // The tolerance assistant, step by step, and the question before readings are lost.
+    const tolerance = (steps: number, fill = false) => async () => {
+      await settings();
+      await dialog.getByTestId('print-tab-material').click();
+      await dialog.getByTestId('tolerance-start').click();
+      const assistant = page.getByTestId('tolerance-assistant');
+      for (let i = 0; i < steps; i += 1) {
+        if (i === 2 && fill) {
+          // German numbers: the window is German.
+          for (const [size, measured] of [['3', '2,75'], ['5', '4,75'], ['8', '7,75'], ['10', '9,75']] as const) {
+            const field = assistant.getByTestId(`tolerance-hole-${size}`).getByRole('textbox');
+            await field.fill(measured);
+            await field.press('Tab');
+          }
+        }
+        await assistant.getByTestId('tolerance-next').click();
+      }
+      // The test pieces' picture is drawn by SolidCraft: wait for it, or for its failure.
+      if (steps === 1) await expect(assistant.getByTestId('tolerance-picture').or(assistant.getByTestId('tolerance-picture-failed'))).toBeVisible({ timeout: 90_000 });
+      await page.waitForTimeout(800);
+      await page.mouse.move(700, 20);
+    };
+    const away = async () => {
+      if ((await page.getByTestId('tolerance-discard').count()) > 0) await page.getByTestId('tolerance-discard-confirm').click();
+      else if ((await page.getByTestId('tolerance-assistant').count()) > 0) {
+        await page.getByTestId('tolerance-cancel').click();
+        if ((await page.getByTestId('tolerance-discard').count()) > 0) await page.getByTestId('tolerance-discard-confirm').click();
+      }
+      await leave();
+    };
+    await state(app, page, '14-tolerance-1-material', tolerance(0), away);
+    await state(app, page, '15-tolerance-2-pieces', tolerance(1), away);
+    await state(app, page, '16-tolerance-3-results', tolerance(2), away);
+    await state(app, page, '17-tolerance-4-preview', tolerance(3, true), away);
+    await state(
+      app,
+      page,
+      '18-tolerance-discard',
+      async () => {
+        await tolerance(3, true)();
+        await page.getByTestId('tolerance-cancel').click();
+        await expect(page.getByTestId('tolerance-discard')).toBeVisible();
+      },
+      away,
+    );
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
