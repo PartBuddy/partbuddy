@@ -136,7 +136,11 @@ function CommandSearchField() {
       data-testid="command-search-field"
     >
       <IconSearch className="size-icon shrink-0 text-text-subtle" aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-left text-text-subtle @max-5xl:sr-only">{t('commandSearch.field')}</span>
+      {/* Whole or not at all: a full bar left "S…". The empty first item makes the words wrap onto a hidden second line. */}
+      <span className="flex h-[1lh] min-w-0 flex-1 flex-wrap overflow-hidden @max-5xl:sr-only">
+        <span aria-hidden className="w-0" />
+        <span className="whitespace-nowrap text-left text-text-subtle">{t('commandSearch.field')}</span>
+      </span>
       <span aria-hidden className="shrink-0">
         <KeyHint command="app.commandSearch" />
       </span>
