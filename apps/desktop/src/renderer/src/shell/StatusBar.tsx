@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { OfferActions } from '../commands/OfferActions';
 import { MaterialMenu } from '../print/MaterialMenu';
 import { PrintCheckChip } from '../print/PrintCheckChip';
 import { useStudio } from '../state/store';
@@ -34,6 +35,7 @@ export function StatusBar() {
           </TextTip>
           <MaterialMenu />
           <PrintCheckChip />
+          <OfferActions place="status" />
         </>
       )}
       {bodies.length > 0 && !homeOpen ? (

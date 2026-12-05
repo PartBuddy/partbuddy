@@ -2,6 +2,7 @@ import { I18nProvider } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
 import { AssistantPanel } from './assistant/AssistantPanel';
+import { CommandSearch } from './commands/CommandSearch';
 import { useCommandKeys } from './commands/useCommand';
 import { HomePage } from './home/HomePage';
 import { useProjectPreview } from './home/useProjectPreview';
@@ -56,6 +57,7 @@ export function App() {
         <SettingsDialog />
         <FileDrop />
         <FirstStart />
+        <CommandSearch />
       </div>
     </I18nProvider>
   );

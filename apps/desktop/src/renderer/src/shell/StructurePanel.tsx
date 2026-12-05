@@ -80,7 +80,7 @@ function ConvertButton({ body }: { body: string }) {
 type Ready = Extract<ModelState, { status: 'ready' }>;
 
 /** Where the camera goes on a double click: the body's or the sketch's box; null when it is not on screen. */
-function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kind: 'sketch'; id: number }): { min: [number, number, number]; max: [number, number, number] } | null {
+export function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kind: 'sketch'; id: number }): { min: [number, number, number]; max: [number, number, number] } | null {
   const box = new Box3();
   if (item.kind === 'body') {
     const geometry = model.bodies.find((body) => body.name === item.name)?.model.geometry;

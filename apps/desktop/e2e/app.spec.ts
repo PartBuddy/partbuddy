@@ -1694,6 +1694,75 @@ test('the settings open with Ctrl+comma, find every option by search and open on
   }
 });
 
+test('the command search finds and runs commands, explains locked ones and opens a setting (UI 2027, A8)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  const search = page.getByTestId('command-search');
+  const input = page.getByTestId('command-search-input');
+  const rows = search.getByTestId('command-search-row');
+
+  // The field in the title bar opens it; Esc closes it and the focus goes back to the field.
+  const field = page.getByTestId('command-search-field');
+  await field.click();
+  await expect(search).toBeVisible();
+  await expect(input).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(field).toBeFocused();
+
+  // Ctrl+K: "schn" finds the section (German search words in the English interface); Enter runs it.
+  await page.keyboard.press('Control+k');
+  await expect(input).toBeFocused();
+  await input.fill('schn');
+  await expect(rows.first()).toContainText('Section view');
+  await expect(rows.first()).toHaveAttribute('data-entry', 'command:view.section');
+  await page.keyboard.press('Enter');
+  await expect(search).toHaveCount(0);
+  await expect(page.getByTestId('section-panel')).toBeVisible();
+
+  // Ctrl+Shift+P too; a command that cannot run now shows why and runs nothing.
+  await page.keyboard.press('Control+Shift+P');
+  await input.fill('undo');
+  const undo = search.locator('[data-entry="command:design.undo"]').first();
+  await expect(undo).toContainText('Nothing to undo');
+  await expect(undo).toHaveAttribute('aria-disabled', 'true');
+  // ">" lists commands only: no settings.
+  await input.fill('>appearance');
+  await expect(search.locator('[data-section="settings"]')).toHaveCount(0);
+  // "?" explains the check levels.
+  await input.fill('?tg');
+  await expect(rows.first()).toContainText('What does TG mean?');
+  // With a section open, ending it fits the moment.
+  await input.fill('');
+  await expect(rows.first()).toHaveAttribute('data-entry', 'command:view.section');
+  await expect(rows.first()).toHaveAttribute('data-section', 'fits');
+
+  // A setting opens at its place in the settings.
+  await input.fill('appearance');
+  const theme = search.locator('[data-entry="setting:theme"]');
+  await expect(theme).toBeVisible();
+  await theme.click();
+  const dialog = page.getByTestId('settings-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('settings-general')).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator('[data-setting="theme"]')).toHaveAttribute('data-highlighted', 'true');
+
+  // What ran is under "Recent", and Delete takes it out again.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+  await page.keyboard.press('Control+k');
+  const recent = search.locator('[data-section="recent"][data-entry="setting:theme"]');
+  await expect(recent).toBeVisible();
+  // Keys only: a pointer resting on another row would move the focus there.
+  await page.mouse.move(0, 0);
+  while ((await recent.getAttribute('data-focused')) !== 'true') await input.press('ArrowDown');
+  await input.press('Delete');
+  await expect(recent).toHaveCount(0);
+});
+
 test('an old profile opens with its settings, and reset puts a section back to the defaults', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-settings-old-'));
   const profile = join(work, 'profile');

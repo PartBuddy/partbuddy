@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { commandFor, type CommandId, type CommandScope } from './registry';
+import { COMMANDS, commandFor, type CommandId, type CommandScope } from './registry';
 
 interface Handler {
   run: () => void;
@@ -27,6 +27,28 @@ export function useCommand(id: CommandId, run: () => void, options: { enabled?: 
       if (handlers.get(id) === latest) handlers.delete(id);
     };
   }, [id]);
+}
+
+/**
+ * Whether a command can run now (UI 2027, A8): `true`, or the translation key of why not. A command whose owner is
+ * not on screen has no handler; the reason then says where it works.
+ */
+export function commandState(id: CommandId): true | string {
+  const handler = handlers.get(id)?.current;
+  if (!handler) {
+    const scope = COMMANDS.find((entry) => entry.id === id)?.scope;
+    return scope === 'sketch' ? 'reasons.onlyInSketch' : scope === 'home' ? 'reasons.onlyOnStartPage' : 'reasons.notHere';
+  }
+  if (handler.enabled === true) return true;
+  return handler.enabled === false ? 'reasons.notNow' : handler.enabled;
+}
+
+/** Runs a command as its key would, if it can run now. */
+export function runCommand(id: CommandId): boolean {
+  const handler = handlers.get(id)?.current;
+  if (!handler || handler.enabled !== true) return false;
+  handler.run();
+  return true;
 }
 
 /** Text the user types into: keys without Ctrl or Alt belong to it. Switches and sliders are inputs too, but not typed in. */

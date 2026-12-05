@@ -61,8 +61,15 @@ export function ProjectMenu({ designName }: { designName: string }) {
     useStudio.getState().setNotice(failureNotice(error, t));
   };
 
-  useCommand('app.newProject', create, { enabled: ready });
-  useCommand('app.openProject', open, { enabled: ready });
+  const notReadyKey = connection.state === 'connected' ? 'reasons.needsHeadless' : 'reasons.notConnected';
+  useCommand('app.newProject', create, { enabled: ready || notReadyKey });
+  useCommand('app.openProject', open, { enabled: ready || notReadyKey });
+  // Without a key: the command search and the empty work area's offers run them (A8, A9).
+  useCommand('project.import', files.asProject, { enabled: ready || notReadyKey });
+  useCommand('project.insert', files.intoDesign, { enabled: connection.state === 'connected' || 'reasons.notConnected' });
+  useCommand('project.fromTemplate', () => {
+    useStudio.getState().setHomeOpen(true);
+  });
 
   return (
     <>

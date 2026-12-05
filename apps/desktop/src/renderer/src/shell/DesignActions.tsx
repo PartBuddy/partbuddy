@@ -93,13 +93,21 @@ export function DesignActions() {
   const canUndo = idle && history.undo > 0;
   const canRedo = idle && history.redo > 0;
   // Why an action waits (UI 2027 principle 3): no SolidCraft, the assistant at work, or nothing to do.
-  const waits = !connected ? t('reasons.notConnected') : assistantBusy ? t('reasons.assistantWorking') : null;
-  const undoReason = waits ?? (history.undo > 0 ? null : t('reasons.nothingToUndo'));
-  const redoReason = waits ?? (history.redo > 0 ? null : t('reasons.nothingToRedo'));
-  const versionsReason = !connected ? t('reasons.notConnected') : connection.engine !== 'headless' ? t('reasons.needsHeadless') : null;
-  const exportReason = waits ?? (hasBodies ? null : t('reasons.noBodies'));
-  useCommand('design.undo', undo, { enabled: canUndo });
-  useCommand('design.redo', redo, { enabled: canRedo });
+  // As translation keys, so the command search shows the same reasons (A8).
+  const waitsKey = !connected ? 'reasons.notConnected' : assistantBusy ? 'reasons.assistantWorking' : null;
+  const undoKey = waitsKey ?? (history.undo > 0 ? null : 'reasons.nothingToUndo');
+  const redoKey = waitsKey ?? (history.redo > 0 ? null : 'reasons.nothingToRedo');
+  const versionsKey = !connected ? 'reasons.notConnected' : connection.engine !== 'headless' ? 'reasons.needsHeadless' : null;
+  const exportKey = waitsKey ?? (hasBodies ? null : 'reasons.noBodies');
+  const shown = (key: string | null) => (key === null ? null : t(key));
+  const waits = shown(waitsKey);
+  const undoReason = shown(undoKey);
+  const redoReason = shown(redoKey);
+  const versionsReason = shown(versionsKey);
+  const exportReason = shown(exportKey);
+  useCommand('design.undo', undo, { enabled: canUndo || (undoKey ?? false) });
+  useCommand('design.redo', redo, { enabled: canRedo || (redoKey ?? false) });
+  useCommand('design.versions', () => setVersionsOpen(true), { enabled: versionsKey ?? true });
 
   // Undo, redo and export typed in the chat run here, as their buttons (issue #446).
   const exportRef = useRef<(target: ExportTarget) => void>(() => undefined);
@@ -159,6 +167,11 @@ export function DesignActions() {
   useEffect(() => {
     exportRef.current = exportAs;
   });
+  const exportEnabled = { enabled: exportKey ?? true };
+  useCommand('export.3mf', () => exportAs('3mf'), exportEnabled);
+  useCommand('export.stl', () => exportAs('stl'), exportEnabled);
+  useCommand('export.step', () => exportAs('step'), exportEnabled);
+  useCommand('export.share', () => exportAs('share'), exportEnabled);
 
 
   // The slicers SolidCraft finds, read each time the menu opens (one may have been installed since).
@@ -178,6 +191,7 @@ export function DesignActions() {
       return t('actions.openedInSolidCraft');
     });
   };
+  useCommand('design.openInSolidCraft', openInSolidCraft, { enabled: connection.engine !== 'headless' ? 'reasons.needsHeadless' : (waitsKey ?? true) });
 
   return (
     <div role="toolbar" aria-label={t('actions.toolbar')} className="flex items-center gap-1" data-testid="design-actions">

@@ -35,6 +35,7 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Zustände: Startseite offen → nur Logo, Status, Zahnrad (`TitleBar.tsx:112-119`); Teil „Kein Teil“ / „Neues Teil“ / Name (`TitleBar.tsx:90-91`); Speicherstand speichert/gespeichert/fehlgeschlagen (`TitleBar.tsx:139-160`); Verbindung sucht, nicht installiert, läuft nicht, startet, verbindet, verbunden, baut neu auf, verloren, nicht erreichbar (`TitleBar.tsx:18-28`, Texte `solidcraft.*`). Fehlt: Aktion am Status bei „nicht installiert“/„nicht erreichbar“, Grund und „Erneut versuchen“ bei „Nicht gespeichert“.
 - Foto: Arbeitsansicht: [hell](fotos/vorher/work-light.webp) · [dunkel](fotos/vorher/work-dark.webp), Speicherstand: [hell](fotos/vorher/save-state-light.webp) · [dunkel](fotos/vorher/save-state-dark.webp), Logo-Hinweis: [hell](fotos/vorher/tooltip-home-button-light.webp) · [dunkel](fotos/vorher/tooltip-home-button-dark.webp)
 - Auffälligkeiten: Speicherstand und Verbindungsstatus tragen ihre Erklärung als natives `title` auf Elementen in der Zugfläche (`styles.css:42-50` nimmt nur `button, a, input, [role=button]` heraus) – Drag-Regionen bekommen keine Maus-Hover, die Tooltips erscheinen dort nicht, per Tastatur nie. „Verbunden“ steht nur als grüner Punkt plus „SolidCraft 0.54.1“ (Zustand nur über Farbe). Begriffe schwanken: `app.design` „Teil“ / „Design“, `app.untitled` „New part“ neben `app.noDesign` „No design“.
+- Umsetzung A8: Feld „Suchen oder Befehl … Strg K“ in der Mitte öffnet die Befehlssuche (`commands/CommandSearch.tsx`), wie Strg+K und Strg+Umschalt+P.
 
 ### Projektmenü (`shell/ProjectMenu.tsx`)
 - Zweck: Neues Projekt, Öffnen, Import, Datei einfügen, Umbenennen, Duplizieren, im Explorer zeigen, als Paket exportieren, in den Papierkorb.
@@ -140,6 +141,7 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Zustände: Startseite (alles aus, `:29-61`), Körper vorhanden (`:36`), Skizzen/Skizze in Bearbeitung (`:45-50`), Fokus/Hover (`:52-55`), sonst Hinweis (`:58-60`). Fehlt: Leer-/Fehlerzustand bei verlorener Verbindung (Zahlen bleiben stehen).
 - Foto: [hell](fotos/vorher/work-light.webp) · [dunkel](fotos/vorher/work-dark.webp)
 - Auffälligkeiten: 11 px Schrift in 24 px Höhe; alle Erklärungen nur als natives `title` (nicht per Tastatur). A-29 offen: „mm“ ohne Funktion, Hinweis schneidet bei 960 px ab. Material-Menü und Druckprüfungs-Chip liegen in `print/` und sind nicht Teil dieser Aufnahme.
+- Umsetzung A9: ein Angebot als Textlink neben der Druckprüfung (`commands/OfferActions.tsx`, Ort `status`, Obergrenze 1).
 
 ### Strukturpaneel (`shell/StructurePanel.tsx`, `shell/Tree.tsx`)
 - Zweck: Baum mit Körpern, Parametern, Notizen, Skizzen; auswählen, rahmen, ein-/ausblenden, umbenennen, reparieren, umwandeln, Druckstatus, Teile-Details; Breite und Abschnittshöhen ziehbar.
@@ -339,6 +341,7 @@ Titelleiste, `shell/TitleBar.tsx:96`, oder Projektmenü). Tiefen auf der Startse
 - Zustände: versteckt während des Laufs (`AssistantPanel.tsx:913`), arbeitet (alle deaktiviert, `:111`). Fehlend: sichtbarer Ladezustand beim Reparieren/Umwandeln, Erfolg/Fehler-Rückmeldung (kommt nur aus `useRepairBody`/`useConvertMesh`), Slicer-Suche fehlgeschlagen (still `null`, `:64`).
 - Foto: Fläche gewählt: [hell](fotos/vorher/face-selected-light.webp) · [dunkel](fotos/vorher/face-selected-dark.webp), Kante gewählt: [hell](fotos/vorher/edge-selected-light.webp) · [dunkel](fotos/vorher/edge-selected-dark.webp)
 - Auffälligkeiten: Ob ein Knopf sofort handelt oder nur das Eingabefeld füllt, zeigt nur die Iconfarbe (`:118`). Abgeschnittener Text ohne Tooltip (`:119`). Gruppe hat nur `aria-label` „Nächste Schritte“, keine sichtbare Überschrift. `disabled:opacity-50` statt Token (`:115`).
+- Umsetzung A9: Regeln jetzt im Zustandsmodell `commands/offers.ts` (`offers(state, ort)`), das auch Befehlssuche, leeren Arbeitsbereich und Statusleiste speist; Verhalten der Chat-Leiste unverändert.
 
 ### Hinweis zur SVG-Zeichnung (`assistant/DrawingDetailNote.tsx:22`)
 - Zweck: Warnt vor zu feinen Stellen für die Düse und bietet die passende Breite an.

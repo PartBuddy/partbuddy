@@ -892,6 +892,19 @@ export function SettingsDialog() {
   useCommand('app.settings', () => {
     if (useStudio.getState().settingsSection === null) setSection('general');
   });
+  // Each section from the command search (A8).
+  useCommand('settings.solidcraft', () => {
+    setSection('solidcraft');
+  });
+  useCommand('settings.assistant', () => {
+    setSection('assistant');
+  });
+  useCommand('settings.print', () => {
+    setSection('print');
+  });
+  useCommand('settings.about', () => {
+    setSection('about');
+  });
 
   useEffect(() => {
     if (option === 'printers') setProfilesTab('printer');

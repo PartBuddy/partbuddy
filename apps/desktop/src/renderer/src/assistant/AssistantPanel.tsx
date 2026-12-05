@@ -41,6 +41,8 @@ import { AgentChip } from './AgentChip';
 import { sendToAssistant } from './send';
 import { LOCAL_COMMAND_EVENT, localCommand, type LocalCommand } from './localCommand';
 import { ContextButtons } from './ContextButtons';
+import { useCommand } from '../commands/useCommand';
+import { ASK_EVENT } from '../commands/useOffers';
 import { nextOf } from './contextRules';
 import { QuestionCard } from './QuestionCard';
 import { Answer } from './Answer';
@@ -613,6 +615,27 @@ export function AssistantPanel() {
     if (focusedFor.current.serial !== request.serial) focusedFor.current = { serial: request.serial, at: now };
     composer.current?.focus();
   }, [request, writable, homeOpen]);
+  // Offers outside the chat (status bar, command search) fill the input as the chat's own buttons do (UI 2027, A9).
+  useEffect(() => {
+    const onAsk = (event: Event) => {
+      setDraft((event as CustomEvent<string>).detail);
+      composer.current?.focus();
+    };
+    window.addEventListener(ASK_EVENT, onAsk);
+    return () => {
+      window.removeEventListener(ASK_EVENT, onAsk);
+    };
+  }, []);
+  useCommand(
+    'assistant.describe',
+    () => {
+      useStudio.getState().requestAssistant('describe');
+    },
+    { enabled: writable || 'reasons.assistantNotReady' },
+  );
+  useCommand('assistant.sketch', () => {
+    setSketching(true);
+  });
   // Photos of a real object for the next message (F6), up to four; a sketch or a drawing goes alone.
   // Each keeps the file's own name and size for its chip, so two pictures can be told apart (audit C-12).
   const [photos, setPhotos] = useState<{ picture: SketchPicture; name: string }[]>([]);

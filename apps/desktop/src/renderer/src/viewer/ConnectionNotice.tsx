@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { OfferActions } from '../commands/OfferActions';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
@@ -110,6 +111,7 @@ export function ConnectionNotice() {
             <EmptyState
               title={t('connection.emptyTitle')}
               body={t(connection.engine === 'headless' ? 'connection.emptyBodyHeadless' : 'connection.emptyBody')}
+              action={<OfferActions place="empty" />}
             />
           </div>
         );

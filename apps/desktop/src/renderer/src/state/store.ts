@@ -202,6 +202,9 @@ interface StudioState {
   /** The start page with the project tiles (B3), over the work area; the logo opens it. */
   homeOpen: boolean;
   setHomeOpen: (open: boolean) => void;
+  /** The command search (A8): null closed, else the text it opens with (`>` for commands only). */
+  commandSearch: string | null;
+  setCommandSearch: (query: string | null) => void;
   /** Counts changes to the project list made outside the start page (an undone move to the bin), so it reads it again. */
   projectsChanged: number;
   noteProjectsChanged: () => void;
@@ -374,6 +377,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   // PartBuddy starts on the start page (B3); tests that start in the work area turn it off.
   homeOpen: true,
+  commandSearch: null,
+  setCommandSearch: (commandSearch) => {
+    set({ commandSearch });
+  },
   setHomeOpen: (homeOpen) => {
     set({ homeOpen });
   },
