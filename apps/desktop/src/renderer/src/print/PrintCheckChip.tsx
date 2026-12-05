@@ -1,18 +1,27 @@
 import { withinTurn, type PrintFinding, type PrintStatus } from '@partbuddy/geometry';
-import { IconCrosshair, IconLoader2 } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconChevronDown, IconCircleCheckFilled, IconCrosshair, IconLoader2 } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, Dialog, DialogTrigger, Heading, Popover } from 'react-aria-components';
 
 import { useStudio, type Unmeasured } from '../state/store';
 import { popoverPanelClass } from '../ui/Overlay';
-import { dotTone } from '../ui/Feedback';
+import { dotTone, type Tone } from '../ui/Feedback';
 import { checkNow, lateOn, PENDING_SHOWN_MS } from './report';
 import { Button } from '../ui/Button';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { useCommand } from '../commands/useCommand';
 
 const DOT: Record<PrintStatus, string> = { ready: dotTone.success, warn: dotTone.warning, block: dotTone.danger };
+
+/** The chip in the title bar (UI 2027, A11): framed and filled in the tone of the light, the text stays in the text colour. */
+const CHIP: Record<Exclude<Tone, 'accent' | 'info'>, string> = {
+  neutral: 'border-border bg-surface text-text-muted',
+  success: 'border-success-border bg-success-subtle text-success',
+  warning: 'border-warning-border bg-warning-subtle text-warning',
+  danger: 'border-danger-border bg-danger-subtle text-danger',
+};
+const TONE: Record<PrintStatus, keyof typeof CHIP> = { ready: 'success', warn: 'warning', block: 'danger' };
 
 const severityDot = (finding: PrintFinding) => DOT[finding.severity];
 
@@ -211,7 +220,9 @@ export function PrintCheckChip() {
   const findings = check?.result.findings ?? [];
   // Green only once all is measured (audit X-1): until then, or when a measure failed, the light says so.
   const open = status !== 'ready' ? null : checking ? 'measuring' : lacking.length > 0 ? 'unmeasured' : null;
-  const label = open ? t(`check.status.${open}`) : status === 'ready' && hidden.length > 0 ? t('check.status.readyHidden', { count: hidden.length }) : t(`check.status.${status}`, { count: findings.length });
+  // Hints still print: "Ready to print · 2 hints" as in the target picture; a narrow window keeps the first half (A11).
+  const hints = status === 'warn' ? t('check.status.warn', { count: findings.length }) : null;
+  const label = open ? t(`check.status.${open}`) : hints ? `${t('check.status.ready')} · ${hints}` : status === 'ready' && hidden.length > 0 ? t('check.status.readyHidden', { count: hidden.length }) : t(`check.status.${status}`, { count: findings.length });
   // Read out are the states it ends in, not "checking" after every step.
   const [said, setSaid] = useState('');
   if (check && !check.measuring && said !== label) setSaid(label);
@@ -226,7 +237,7 @@ export function PrintCheckChip() {
   );
   // Without SolidCraft the light would tell of a part it cannot see now (usability U-24).
   if (!check || !connected) return null;
-  const dot = open === 'measuring' ? dotTone.neutral : open === 'unmeasured' ? dotTone.warning : DOT[status];
+  const tone = open === 'measuring' ? 'neutral' : open === 'unmeasured' ? 'warning' : TONE[status];
 
   return (
     <>
@@ -241,22 +252,36 @@ export function PrintCheckChip() {
         }}
       >
         <AriaButton
-          className="inline-flex h-full items-center gap-1 rounded-sm px-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:focus-ring"
+          className={`inline-flex h-control-md shrink-0 items-center gap-1 rounded-md border px-2 font-medium whitespace-nowrap outline-none transition-colors hover:border-border-hover focus-visible:focus-ring ${CHIP[tone]}`}
           data-testid="print-check"
           data-status={status}
           data-revision={check.revision}
           data-measuring={check.measuring ? 'true' : undefined}
           data-unmeasured={check.unmeasured?.join(' ')}
         >
-          <span aria-hidden className={`size-dot rounded-full ${dot}`} />
-          <span className="inline-flex items-center gap-1">
-            <span>{label}</span>
+          {tone === 'success' ? (
+            <IconCircleCheckFilled className="size-icon shrink-0" aria-hidden />
+          ) : tone === 'danger' ? (
+            <IconAlertCircle className="size-icon shrink-0" aria-hidden />
+          ) : tone === 'warning' ? (
+            <IconAlertTriangle className="size-icon shrink-0" aria-hidden />
+          ) : null}
+          <span className="inline-flex items-center gap-1 text-text">
+            {hints ? (
+              <span>
+                {t('check.status.ready')}
+                <span className="@max-4xl:sr-only"> · {hints}</span>
+              </span>
+            ) : (
+              <span>{label}</span>
+            )}
             {/* The spinner goes with "checking": beside a finding count it says that the check goes on, in words too. */}
             {checking && open !== 'measuring' ? <span>· {t('check.status.measuring')}</span> : null}
             {checking ? <IconLoader2 className="size-icon-sm animate-spin motion-reduce:animate-none" aria-hidden /> : null}
           </span>
+          <IconChevronDown className="size-icon shrink-0 text-text-muted" aria-hidden />
         </AriaButton>
-        <Popover placement="top start" offset={4} className={`${popoverPanelClass} p-2`}>
+        <Popover placement="bottom" offset={4} className={`${popoverPanelClass} p-2`}>
           <Dialog className="flex flex-col gap-2 outline-none" data-testid="print-check-panel">
             <Heading slot="title" className="px-2 text-sm font-semibold text-text">
               {t('check.title')}
