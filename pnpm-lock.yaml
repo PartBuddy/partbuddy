@@ -222,6 +222,9 @@ importers:
       '@react-three/fiber':
         specifier: 9.8.2
         version: 9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@react-three/postprocessing':
+        specifier: 3.2.2
+        version: 3.2.2(@react-three/fiber@9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/three@0.187.0)(postprocessing@6.39.6(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@shikijs/langs':
         specifier: 4.6.0
         version: 4.6.0
@@ -255,9 +258,15 @@ importers:
       jose:
         specifier: 6.2.17
         version: 6.2.17
+      n8ao:
+        specifier: 2.1.0
+        version: 2.1.0(postprocessing@6.39.6(three@0.187.0))(three@0.187.0)
       ollama-ai-provider-v2:
         specifier: 4.1.0
         version: 4.1.0(ai@7.0.181(zod@4.6.7))(zod@4.6.7)
+      postprocessing:
+        specifier: 6.39.6
+        version: 6.39.6(three@0.187.0)
       react:
         specifier: 19.3.1
         version: 19.3.1

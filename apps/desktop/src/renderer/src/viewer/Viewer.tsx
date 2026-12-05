@@ -26,7 +26,7 @@ import { ConnectionNotice } from './ConnectionNotice';
 import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
 import { DimensionArrow, LogoArrows } from './DimensionArrow';
 import { frameDrawn } from './recording';
-import { ContactLight, GroundShadow, requestShadow, SkyLight } from './SceneLook';
+import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLook';
 import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlane } from './section';
 import { LiveBar } from './LiveBar';
@@ -41,6 +41,7 @@ import { ViewTools } from './ViewTools';
 import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
+import { PostEffects } from './PostEffects';
 import { viewStateOf, type CameraView } from './viewState';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -75,9 +76,10 @@ const scene = {
   triadScale: 40,
   // Matte faces and strong model edges (UI upgrade, view look "calm").
   roughness: 0.8,
-  edgeWidth: 1.6,
-  // Silhouettes of curved faces, a little thinner than the model edges (CSS pixels).
-  silhouetteWidth: 1.4,
+  // Feature edges thin and crisp, the outline of curved faces a little stronger (studio look, UI 2027 B5;
+  // CSS pixels, so the same at every pixel ratio).
+  edgeWidth: 1.5,
+  silhouetteWidth: 1.5,
   // How far a changed face moves from the body colour toward the change colour.
   // At full glow; the glow fades out after a change (LiveBar), so no face stays tinted.
   changeTint: 0.35,
@@ -96,6 +98,10 @@ const scene = {
   hoverEdgeWidth: 3,
   selectedEdgeWidth: 3.5,
   selectedFaceOutline: 2.5,
+  // The part of a selection's outline behind the part shows faintly (UI 2027 B5): this far toward the body colour
+  // it is seen through (toward the background it stayed too strong on the light body of the dark theme), this wide.
+  hiddenSelectionFade: 0.55,
+  hiddenSelectionWidth: 1.5,
   vertexPixels: 11,
   // A press that moves less than this is a click, not an orbit.
   clickSlop: 4,
@@ -235,9 +241,6 @@ function Body({
         }}
         geometry={model.geometry}
         userData={{ body: index }}
-        // A cut part would cast the shadow of what is cut away.
-        castShadow={plane === null}
-        receiveShadow
       >
         {/* Wireframe keeps the faces for picking but does not draw them. */}
         <meshStandardMaterial
@@ -371,7 +374,9 @@ function Silhouette({ geometry, color, opacity, scale }: { geometry: BodyModel['
 function FatEdges({ geometry, color, width, opacity }: { geometry: BodyModel['model']['edges']; color: ViewerColors['edge']; width: number; opacity: number }) {
   const points = useMemo(() => Array.from((geometry.getAttribute('position') as BufferAttribute).array as Float32Array), [geometry]);
   if (points.length === 0) return null;
-  return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} raycast={noRaycast} />;
+  // Pulled a little toward the camera: on hole rims and faces seen at a slant the faces beside an edge
+  // otherwise cut into the line and it broke up (UI 2027 B5 review).
+  return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} raycast={noRaycast} />;
 }
 
 /** The world axes through the origin on the ground, X red and Y green, as CAD programs draw them. */
@@ -404,7 +409,7 @@ function edgesAroundFace(model: BodyModel['model'], face: number): number[] {
 }
 
 /** Pre-highlight and selection: a fat line for edges and face outlines, a dot for a vertex. */
-function Highlight({ pick, bodies, color, selected }: { pick: Pick; bodies: BodyModel[]; color: ViewerColors['hover']; selected: boolean }) {
+function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodies: BodyModel[]; color: ViewerColors['hover']; hidden?: Color; selected: boolean }) {
   const model = bodies[pick.body]?.model;
   const points = useMemo(() => {
     if (!model) return [];
@@ -421,6 +426,11 @@ function Highlight({ pick, bodies, color, selected }: { pick: Pick; bodies: Body
   return (
     <group name={selected ? 'selection' : 'hover'}>
       {points.length > 0 ? <Line points={points} segments color={color} lineWidth={width} raycast={noRaycast} /> : null}
+      {/* Only where something lies in front: a selection stays findable when the part turns away from it. Pulled
+          a little toward the camera, so it never fights the visible line drawn on the same edge (that read as dots); transparent, so it is drawn after the bodies whose depth it tests. */}
+      {points.length > 0 && hidden ? (
+        <Line points={points} segments color={hidden} lineWidth={scene.hiddenSelectionWidth} depthFunc={GreaterDepth} depthWrite={false} transparent polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-8} raycast={noRaycast} />
+      ) : null}
       {vertex ? (
         <points raycast={noRaycast} renderOrder={2}>
           <bufferGeometry>
@@ -436,11 +446,12 @@ function Highlight({ pick, bodies, color, selected }: { pick: Pick; bodies: Body
 function Highlights({ bodies, colors }: { bodies: BodyModel[]; colors: ViewerColors }) {
   const hover = useStudio((s) => s.hover);
   const selections = useStudio((s) => s.selections);
+  const hidden = useMemo(() => colors.selection.clone().lerp(colors.body, scene.hiddenSelectionFade), [colors]);
   return (
     <>
       {hover && !selections.some((pick) => samePick(pick, hover)) ? <Highlight pick={hover} bodies={bodies} color={colors.hover} selected={false} /> : null}
       {selections.map((pick) => (
-        <Highlight key={`${pick.kind}:${pick.body}:${pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex}`} pick={pick} bodies={bodies} color={colors.selection} selected />
+        <Highlight key={`${pick.kind}:${pick.body}:${pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex}`} pick={pick} bodies={bodies} color={colors.selection} hidden={hidden} selected />
       ))}
     </>
   );
@@ -1000,18 +1011,6 @@ function ViewReporter() {
   return null;
 }
 
-/** Draws the shadow map again when what throws shadows changes: other bodies, a section, a fade. */
-function ShadowRefresh({ keys }: { keys: unknown[] }) {
-  const gl = useThree((state) => state.gl);
-  const invalidate = useThree((state) => state.invalidate);
-  useEffect(() => {
-    requestShadow(gl);
-    invalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keys are the dependencies
-  }, [gl, invalidate, ...keys]);
-  return null;
-}
-
 function LineScale({ bounds, onChange }: { bounds: Sphere; onChange: (scale: number) => void }) {
   const last = useRef(1);
   useFrame(({ camera, size }) => {
@@ -1087,34 +1086,33 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       dpr={profile.dpr}
       // While the camera moves, a large part may draw at a lower resolution for a moment (AdaptiveDpr).
       performance={{ min: profile.minDpr }}
-      // three 0.187 removed PCFSoftShadowMap (plain `shadows`) and fell back to PCF with a console
-      // warning; ask for PCF itself (audit X-04).
-      shadows={profile.shadowMap > 0 ? 'percentage' : false}
       // The canvas starts with a camera of its own before ours takes over; with the same field of
       // view, a framing done in between keeps fitting.
       camera={{ fov: scene.fieldOfView, near: 0.5, far: 5000, position: lastView.position.toArray() }}
       onCreated={({ gl, get }) => {
         // Sections clip the bodies only, not the grid, the highlights or the pins.
         gl.localClippingEnabled = true;
-        // The shadow map renders only when the part or the light changes (ContactLight, Animator),
-        // not on every frame of an orbit: the light stands still in the world.
-        gl.shadowMap.autoUpdate = false;
-        gl.shadowMap.needsUpdate = true;
         // The picture itself is the image; labels, pins and the HUD are HTML beside the canvas and
         // stay reachable for keyboards and screen readers (a role="img" wrapper would hide them).
         gl.domElement.setAttribute('role', 'img');
         gl.domElement.setAttribute('aria-label', t('viewer.canvasLabel'));
         // Frame and draw-call counters for the viewport measures (e2e/viewport-shots.spec.ts).
         (gl.domElement as HTMLCanvasElement & { __r3f?: unknown }).__r3f = get;
+        // How the edges are smoothed, for the tests: by the context's MSAA, the composer's or not at all.
+        gl.domElement.dataset.smoothing = profile.post ? 'composer-msaa' : profile.antialias ? 'msaa' : 'none';
       }}
     >
       <Cameras />
-      <color attach="background" args={[colors.background]} />
+      {/* With post-processing the composer lays the scene over the gradient (PostEffects). */}
+      {profile.post ? null : <StudioBackground top={colors.backgroundTop} bottom={colors.backgroundBottom} />}
       <StudioLight />
       <SkyLight sky={colors.sky} ground={colors.ground} />
       <directionalLight position={scene.keyLight} intensity={0.85} />
-      <ContactLight bodies={bodies} intensity={0.35} mapSize={profile.shadowMap} />
-      {moved || profile.shadowMap === 0 ? null : <GroundShadow bodies={bodies} color={colors.shadow} opacity={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3 ? 0.35 : 0.12} />}
+      <OverheadLight bodies={bodies} intensity={0.35} />
+      {/* Not under a cut, an X-ray or a wireframe (it would show what is not drawn), nor under parts on the move. */}
+      {moved || plane || profile.shadowMap === 0 || displayMode === 'xray' || displayMode === 'wireframe' ? null : (
+        <SoftShadow bodies={bodies} meshes={meshes} color={colors.shadow} opacity={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3 ? 0.95 : 0.75} size={profile.shadowMap} />
+      )}
       <directionalLight position={scene.fillLight} intensity={0.3} />
       {bodies.map((body, i) => (
         <Body
@@ -1135,7 +1133,6 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <MoveHandle bodies={bodies} />
       <RecordingTap />
       <LineScale bounds={bounds} onChange={setLineScale} />
-      <ShadowRefresh keys={[bodies, plane, displayMode]} />
       {playback ? (
         <>
           <PlaybackClock count={steps.length} />
@@ -1168,8 +1165,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         sectionSize={cell * scene.gridSections}
         cellColor={colors.grid}
         sectionColor={colors.gridSection}
-        cellThickness={0.5}
-        sectionThickness={0.9}
+        cellThickness={0.8}
+        sectionThickness={1.1}
         fadeDistance={fadeDistance}
         fadeStrength={1.5}
         infiniteGrid
@@ -1187,8 +1184,9 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <StepPreviews />
       <ViewCubeSync />
       {viewportStats ? <StatsProbe /> : null}
-      {/* The axis triad's helper draws the scene and the triad. */}
-      <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={1}>
+      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe'} top={colors.backgroundTop} bottom={colors.backgroundBottom} /> : null}
+      {/* Without a composer the axis triad's helper draws the scene and the triad (priority 1); with one the composer draws the scene (1) and the helper only adds the triad (1.5). */}
+      <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={profile.post ? 1.5 : 1}>
         <GizmoViewport
           axisColors={[`#${colors.axisX.getHexString()}`, `#${colors.axisY.getHexString()}`, `#${colors.axisZ.getHexString()}`]}
           labelColor={`#${colors.axisLabel.getHexString()}`} hideNegativeAxes axisHeadScale={0.8} scale={scene.triadScale} disabled />

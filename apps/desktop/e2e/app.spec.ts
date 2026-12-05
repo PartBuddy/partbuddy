@@ -171,13 +171,15 @@ test('the display quality picks a level from the graphics and changes resolution
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   const look = () =>
     page.evaluate(() => {
-      type Gl = { getContextAttributes(): { antialias: boolean } | null; shadowMap: { enabled: boolean } };
-      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { __r3f?: () => { gl: Gl & { getContext(): Gl } } } | null } }).document.querySelector('[data-testid="viewport"] canvas');
-      const gl = canvas?.__r3f?.().gl;
-      return gl ? { antialias: gl.getContext().getContextAttributes()?.antialias ?? null, shadows: gl.shadowMap.enabled } : null;
+      type Gl = { getContextAttributes(): { antialias: boolean } | null };
+      type State = { gl: Gl & { getContext(): Gl }; scene: { getObjectByName(name: string): unknown } };
+      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { dataset: { smoothing?: string }; __r3f?: () => State } | null } }).document.querySelector('[data-testid="viewport"] canvas');
+      const state = canvas?.__r3f?.();
+      // Balanced and quality smooth in the composer (UI 2027 B2): the context itself draws without MSAA. Their soft contact shadow (B3) is a mesh of its own.
+      return state && canvas ? { antialias: state.gl.getContext().getContextAttributes()?.antialias ?? null, smoothing: canvas.dataset.smoothing, shadows: state.scene.getObjectByName('contact shadow') !== undefined } : null;
     });
   // Automatic by default; the tests draw with SwiftShader (launch.ts), so it picks performance and says why.
-  await expect.poll(look).toEqual({ antialias: false, shadows: false });
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'none', shadows: false });
   const dialog = page.getByTestId('settings-dialog');
   const note = dialog.getByTestId('settings-viewport-quality-auto');
   const open = async () => {
@@ -195,11 +197,11 @@ test('the display quality picks a level from the graphics and changes resolution
   await expect(note).toHaveText('Automatic – Performance, CPU (software)');
   await page.keyboard.press('Escape');
   await choose('Balanced');
-  await expect.poll(look).toEqual({ antialias: true, shadows: true });
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'composer-msaa', shadows: true });
   await choose('Automatic');
-  await expect.poll(look).toEqual({ antialias: false, shadows: false });
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'none', shadows: false });
   await choose('Performance');
-  await expect.poll(look).toEqual({ antialias: false, shadows: false });
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'none', shadows: false });
   // The new canvas still shows the part and can be picked.
   const box = await page.getByTestId('viewport').boundingBox();
   if (!box) throw new Error('viewport not visible');
@@ -208,7 +210,7 @@ test('the display quality picks a level from the graphics and changes resolution
     await expect(page.getByTestId('selected-face')).toHaveAttribute('data-name', /^F\d+:/, { timeout: 1000 });
   }).toPass({ timeout: 30_000 });
   await choose('Quality');
-  await expect.poll(look).toEqual({ antialias: true, shadows: true });
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'composer-msaa', shadows: true });
 
   // The projection and display mode the view starts with (A14) show at once in the view.
   await open();
