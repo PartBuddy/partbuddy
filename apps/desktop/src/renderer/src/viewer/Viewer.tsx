@@ -180,11 +180,7 @@ function Body({
     patchFaceTint(shader, uniforms.current);
   }, []);
   useEffect(() => {
-    const tint = createFaceTint(model.table.faces.length, uniforms.current);
-    faceTint.current = tint;
-    return () => {
-      tint.texture.dispose();
-    };
+    faceTint.current = createFaceTint(model.vertexFaces, model.table.faces.length, model.geometry.getAttribute('faceTint') as BufferAttribute, uniforms.current);
   }, [model]);
   useEffect(() => {
     uniforms.current.hoverTint.value.copy(base).lerp(colors.hover, scene.hoverTint);
