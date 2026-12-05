@@ -30,6 +30,7 @@ interface Probe {
   __frames?: number[] | undefined;
   __gpu?: { ms: number[]; programs: number[]; calls: number; triangles: number };
   __restore?: () => void;
+  __work?: { frames: Map<number, number>; restore: () => void };
 }
 type Callback = { current: () => void };
 interface State {
@@ -195,13 +196,51 @@ async function restAndHover(page: Page) {
     wake.push(round((await takeFrameTimes(page, false)).ms[0] ?? 0));
   }
   await takeFrameTimes(page, false);
+  // Main-thread work per frame while hovering: every requestAnimationFrame callback (picking, colour fades, the
+  // render loop with its GPU sync) timed and summed per frame (UI 2027 B4).
+  await page.evaluate(() => {
+    const w = globalThis as unknown as Probe;
+    const frames = new Map<number, number>();
+    const original = w.requestAnimationFrame.bind(w);
+    w.requestAnimationFrame = (callback) =>
+      original((time) => {
+        const started = w.performance.now();
+        try {
+          callback(time);
+        } finally {
+          frames.set(time, (frames.get(time) ?? 0) + w.performance.now() - started);
+        }
+      });
+    w.__work = {
+      frames,
+      restore: () => {
+        w.requestAnimationFrame = original;
+      },
+    };
+  });
   for (let i = 0; i < 24; i += 1) {
     await page.mouse.move(cx + box.width * 0.12 * Math.sin(i / 3), cy + box.height * 0.08 * Math.cos(i / 4));
     await page.waitForTimeout(60);
   }
   await page.waitForTimeout(400);
   const hover = await takeFrameTimes(page, true);
-  return { restMs: median(rest), restSamples: rest.map(round), turns, wake, hoverMs: median(hover.ms), hoverFrames: hover.ms.length };
+  const work = await page.evaluate(() => {
+    const w = globalThis as unknown as Probe;
+    w.__work?.restore();
+    return [...(w.__work?.frames.values() ?? [])];
+  });
+  return {
+    restMs: median(rest),
+    restSamples: rest.map(round),
+    turns,
+    wake,
+    hoverMs: median(hover.ms),
+    hoverFrames: hover.ms.length,
+    // Per mouse move: all main-thread frame work while hovering, divided by the 24 moves; and the median frame.
+    hoverWorkPerMoveMs: round(work.reduce((a, b) => a + b, 0) / 24),
+    hoverWorkMs: median(work),
+    hoverWorkFrames: work.length,
+  };
 }
 
 async function memory(launched: LaunchedApp, page: Page) {

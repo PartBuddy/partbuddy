@@ -35,6 +35,8 @@ export function buildViewerModel(mesh: RenderMesh, table: FaceTable): ViewerMode
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(mesh.positions.length), 3));
+  // Face index per vertex for the shader, which tints hovered and selected faces from a small texture (UI 2027 B4).
+  geometry.setAttribute('faceId', new BufferAttribute(Float32Array.from(mesh.vertexFaces), 1));
   geometry.setIndex(new BufferAttribute(mesh.index, 1));
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();

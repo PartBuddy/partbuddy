@@ -13,7 +13,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackSide, Box3, BufferAttribute, Color, DoubleSide, GreaterDepth, Group, Quaternion, LineSegments, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3 } from 'three';
+import { BackSide, Box3, BufferAttribute, Color, DoubleSide, GreaterDepth, Group, Quaternion, LineSegments, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { acceleratedRaycast } from 'three-mesh-bvh';
 
@@ -31,7 +31,7 @@ import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlane } from './section';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
-import { PICK_PIXELS, segmentCandidates, vertexCandidates, type Project } from './picking';
+import { nearSegments, nearVertices, PICK_PIXELS, pickFrustum, type Project } from './picking';
 import { useTokenColors, type ViewerColors } from './useTokenColors';
 import { StepPreviews } from './StepPreviews';
 import { animateCamera, ViewCube, ViewCubeSync } from './ViewCube';
@@ -43,6 +43,7 @@ import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
 import { PostEffects } from './PostEffects';
+import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -154,8 +155,9 @@ function Body({
   /** Line widths shrink with the part on screen (lineScale), so a small part keeps clean lines. */
   lineScale: number;
 }) {
-  const hover = useStudio((s) => s.hover);
-  const selections = useStudio((s) => s.selections);
+  // Only this body's hovered and selected faces: a hover elsewhere does not touch it.
+  const hovered = useStudio((s) => (s.hover?.kind === 'face' && s.hover.body === index ? s.hover.face : -1));
+  const selectedFaces = useStudio((s) => s.selections.flatMap((pick) => (pick.kind === 'face' && pick.body === index ? [pick.face] : [])).join(','));
   const changes = useStudio((s) => s.changes);
   const stepHighlight = useStudio((s) => s.stepHighlight);
   const glow = useStudio((s) => s.changeGlow);
@@ -169,19 +171,55 @@ function Body({
   const invalidate = useThree((state) => state.invalidate);
   // The geometry whose colours are on screen; a new one is painted at once, not faded in from black.
   const painted = useRef<BodyModel['model'] | null>(null);
+  const base = useMemo(() => (own ? new Color(own) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0), [own, colors, dimmed]);
+
+  // Hover and selection tint the face in the shader (faceTint.ts); the outline drawn around it carries the strong colour.
+  const uniforms = useRef(faceTintUniforms());
+  const faceTint = useRef<FaceTint | null>(null);
+  const patch = useCallback((shader: WebGLProgramParametersWithUniforms) => {
+    patchFaceTint(shader, uniforms.current);
+  }, []);
+  useEffect(() => {
+    const tint = createFaceTint(model.table.faces.length, uniforms.current);
+    faceTint.current = tint;
+    return () => {
+      tint.texture.dispose();
+    };
+  }, [model]);
+  useEffect(() => {
+    uniforms.current.hoverTint.value.copy(base).lerp(colors.hover, scene.hoverTint);
+    uniforms.current.selectedTint.value.copy(base).lerp(colors.selection, scene.selectionTint);
+    invalidate();
+  }, [base, colors, invalidate]);
+  useEffect(() => {
+    const tint = faceTint.current;
+    if (!tint) return;
+    // A new model shows its state at once, as its colours.
+    const fadeMs = tint.started === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : scene.colorFadeMs;
+    setFaceTint(tint, hovered, new Set(selectedFaces ? selectedFaces.split(',').map(Number) : []), performance.now(), fadeMs);
+    invalidate();
+    if (fadeMs === 0) return;
+    let frame = 0;
+    const step = () => {
+      const k = Math.min(1, (performance.now() - tint.started) / fadeMs);
+      tint.uniforms.faceFade.value = k;
+      invalidate();
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [model, hovered, selectedFaces, invalidate]);
 
   useEffect(() => {
     const attribute = model.geometry.getAttribute('color') as BufferAttribute;
-    const base = (own ? new Color(own) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0);
     const changed = new Set(changes?.bodies.find((entry) => entry.body === index)?.faces ?? []);
     // A body that is new as a whole is not tinted: the whole part in the change colour reads as a
     // toy, not as a change. Changed faces of an existing body get a tint of the body colour.
     if (changed.size >= model.table.faces.length) changed.clear();
     const tint = base.clone().lerp(colors.changed, scene.changeTint * glow);
     if (glow === 0 && !stepHighlight) changed.clear();
-    // Hover and selection tint the face; the outline drawn around it carries the strong colour.
-    const hoverTint = base.clone().lerp(colors.hover, scene.hoverTint);
-    const selectedTint = base.clone().lerp(colors.selection, scene.selectionTint);
     // A work-log card under the pointer lights up the faces of its step that still exist.
     const stepFaces = new Set(stepHighlight?.find((entry) => entry.body === body.name)?.faces ?? []);
     if (stepHighlight) {
@@ -189,8 +227,6 @@ function Body({
       for (const face of model.table.faces) if (stepFaces.has(face.name)) changed.add(face.index);
     }
     const target = new Float32Array(attribute.array.length);
-    const hovered = hover?.kind === 'face' && hover.body === index ? hover.face : -1;
-    const selected = new Set(selections.filter((pick) => pick.kind === 'face' && pick.body === index).map((pick) => (pick.kind === 'face' ? pick.face : -1)));
     // A part that does not fit the bed is tinted; a part picked in the tree gets an outline only, and
     // the step that plays stands out by the others stepping back (audit B-22).
     const whole = emphasis === 'misfit' ? base.clone().lerp(colors.misfit, 0.6) : null;
@@ -198,8 +234,6 @@ function Body({
       const face = model.vertexFaces[v] ?? -1;
       let color = whole ?? base;
       if (changed.has(face)) color = stepHighlight ? colors.changed : tint;
-      if (face === hovered) color = hoverTint;
-      if (selected.has(face)) color = selectedTint;
       target.set([color.r, color.g, color.b], v * 3);
     }
     const array = attribute.array as Float32Array;
@@ -225,7 +259,7 @@ function Body({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [model, index, colors, own, hover, selections, changes, stepHighlight, body.name, emphasis, dimmed, glow, invalidate]);
+  }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate]);
   const edge = picked ? colors.selection : colors.edge;
 
   const clipping = useMemo(() => (plane ? [plane] : []), [plane]);
@@ -247,6 +281,7 @@ function Body({
         <meshStandardMaterial
           key={`${mode}-${plane ? 'cut' : 'whole'}-${fade < 1 ? 'fade' : 'solid'}`}
           vertexColors
+          onBeforeCompile={patch}
           roughness={scene.roughness}
           metalness={0}
           polygonOffset
@@ -500,6 +535,8 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
         raycaster.setFromCamera(ndc, camera);
         return raycaster.intersectObjects(list, false).find((hit) => keeps(plane, hit.point)) ?? null;
       };
+      // Only vertices and segments near the pointer are projected (BVH); the same candidates as projecting all of them.
+      const region = pickFrustum(camera, rect.width, rect.height, pointer, Math.max(PICK_PIXELS.vertex, PICK_PIXELS.edge), tolerance);
       const visible = (point: [number, number, number]) => {
         if (!keeps(plane, point)) return false;
         const screen = project(...point);
@@ -512,7 +549,7 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       // Vertices first, then edges: the nearest visible candidate over all bodies wins.
       let best: { pick: Pick; pixels: number } | null = null;
       for (const [index, body] of bodies.entries()) {
-        for (const candidate of vertexCandidates(body.model.vertices, project, pointer, PICK_PIXELS.vertex).slice(0, 4)) {
+        for (const candidate of nearVertices(body.model.vertices, region, project, pointer, PICK_PIXELS.vertex).slice(0, 4)) {
           if (best !== null && best.pixels <= candidate.pixels) break;
           if (visible(candidate.point)) {
             best = { pick: { kind: 'vertex', body: index, vertex: candidate.index, point: candidate.point }, pixels: candidate.pixels };
@@ -522,7 +559,7 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       }
       if (best !== null) return best.pick;
       for (const [index, body] of bodies.entries()) {
-        for (const candidate of segmentCandidates(body.model.edgeSegments, project, pointer, PICK_PIXELS.edge).slice(0, 6)) {
+        for (const candidate of nearSegments(body.model.edgeSegments, region, project, pointer, PICK_PIXELS.edge).slice(0, 6)) {
           if (best !== null && best.pixels <= candidate.pixels) break;
           if (visible(candidate.point)) {
             const edge = body.model.edgeOfSegment[candidate.index] ?? 0;
