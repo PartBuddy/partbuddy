@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launchApp, type LaunchedApp } from './launch';
 
 // Pictures of the 3D view for judging its look (UI 2027 B2/B3/B5, docs/ui-2027/viewport.md): per model light and
-// dark, a selected face, and the same selection seen from behind. Each picture waits until the view stopped
+// dark, the middle of the view hovered, then selected, and the same selection seen from behind. Each picture waits until the view stopped
 // drawing (ambient occlusion summed), so none is taken half way. Same switches as viewport-baseline.spec.ts:
 // PARTBUDDY_E2E_GPU, PARTBUDDY_BASELINE_QUALITY, PARTBUDDY_BASELINE_TEMPLATES, PARTBUDDY_BASELINE_FILES; opt in with
 // PARTBUDDY_VIEWPORT_PHOTOS set to the output folder.
@@ -98,9 +98,12 @@ test('viewport photos', async () => {
       await page.locator('[data-testid="mesh-summary"][data-revision]').waitFor({ timeout: 300_000 });
       await page.waitForTimeout(1500);
       await shoot(page, `${tag}-${model.name}`);
-      // A face in the middle of the view, picked; the pointer leaves the view so nothing is hovered.
       const box = await page.getByTestId('viewport').boundingBox();
       if (!box) throw new Error('viewport not visible');
+      // What lies in the middle of the view, hovered (UI 2027 B4).
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      await shoot(page, `${tag}-${model.name}-hover`);
+      // The same, picked; the pointer leaves the view so nothing is hovered.
       await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
       await page.mouse.move(box.x + box.width * 0.5, box.y - 20);
       await shoot(page, `${tag}-${model.name}-auswahl`);
