@@ -1884,6 +1884,8 @@ test('the chat is as wide as the user drags it, by mouse or keyboard, and stays 
   try {
     launched = await launchApp({ work });
     let { page } = launched;
+    // Wide enough for both panels: below 1280 px one folds to a rail and the chat may not grow past 480 (A10; the CI runner's window is 1024).
+    await windowSize(launched, 1440, 900);
     await showAssistant(page);
     const handle = page.getByRole('separator', { name: 'Chat width' });
     await expect(handle).toHaveAttribute('aria-valuenow', '400');
