@@ -15,7 +15,6 @@ import { jointPoses } from './jointPose';
 import type { NestResult } from './nesting';
 import { platePieces } from './platePieces';
 import type { ViewerColors } from './useTokenColors';
-import { requestShadow } from './SceneLook';
 
 /**
  * How the bodies move between the views of a print of several parts (viewport CAD round,
@@ -237,11 +236,8 @@ export function Animator({ bodies, groups, targets }: { bodies: BodyModel[]; gro
     target.current = targets;
     invalidate();
   }, [targets, invalidate]);
-  const gl = useThree((state) => state.gl);
   useFrame((_, delta) => {
     if (!glide(bodies, groups.current, target.current, delta)) return;
-    // Moving parts throw their shadows anew (the shadow map does not update on its own).
-    requestShadow(gl);
     invalidate();
   });
   return null;
@@ -365,7 +361,7 @@ export function PlateBed({ bed, colors }: { bed: [number, number, number]; color
   const label = 'pointer-events-none whitespace-nowrap rounded-sm bg-surface-raised px-1 text-xs tabular-nums text-text-muted shadow-1';
   return (
     <group name="print bed">
-      <mesh position={[width / 2, depth / 2, -0.06]} raycast={noRaycast} receiveShadow>
+      <mesh position={[width / 2, depth / 2, -0.06]} raycast={noRaycast}>
         <planeGeometry args={[width, depth]} />
         <meshStandardMaterial color={colors.bed} roughness={0.9} metalness={0} />
       </mesh>

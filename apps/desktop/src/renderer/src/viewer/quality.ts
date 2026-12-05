@@ -12,7 +12,7 @@ export interface QualityProfile {
   minDpr: number;
   /** Multisampled edges; a property of the WebGL context, so a change builds the canvas anew. */
   antialias: boolean;
-  /** Side of the contact shadow's map in pixels; 0 draws no shadow. */
+  /** Side of the soft contact shadow's map in texels (SceneLook); 0 draws no shadow. */
   shadowMap: number;
   /** Post-processing (UI 2027 B2); null draws straight to the canvas. */
   post: PostProfile | null;
@@ -26,13 +26,19 @@ export interface QualityProfile {
 export interface PostProfile {
   /** Ambient occlusion at half resolution: integrated graphics. */
   aoHalfRes: boolean;
+  /**
+   * While the camera moves, draw straight to the canvas without the composer (no MSAA, no occlusion):
+   * integrated graphics, where the composer's passes alone missed frames at 60 Hz while turning
+   * (UI 2027 B3 measurement, UHD 770); 8-bit buffers instead of half floats saved nothing there.
+   */
+  directWhileMoving: boolean;
 }
 
 export const QUALITY: Record<QualityLevel, QualityProfile> = {
   performance: { dpr: [1, 1], minDpr: 0.5, antialias: false, shadowMap: 0, post: null },
   // The context draws without MSAA while a composer smooths: its own MSAA would only cost.
-  balanced: { dpr: [1, 2], minDpr: 1, antialias: false, shadowMap: 1024, post: { aoHalfRes: true } },
-  quality: { dpr: [1, 2], minDpr: 1, antialias: false, shadowMap: 2048, post: { aoHalfRes: false } },
+  balanced: { dpr: [1, 2], minDpr: 1, antialias: false, shadowMap: 256, post: { aoHalfRes: true, directWhileMoving: true } },
+  quality: { dpr: [1, 2], minDpr: 1, antialias: false, shadowMap: 512, post: { aoHalfRes: false, directWhileMoving: false } },
 };
 
 /** The level "auto" stands for (UI 2027 B1): software or no WebGL → performance, integrated → balanced, dedicated → quality. */

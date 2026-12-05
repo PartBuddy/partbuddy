@@ -4,6 +4,9 @@ import { Color } from 'three';
 
 const names = {
   background: '--cs-viewer-background',
+  // The studio gradient behind the scene (UI 2027 B3).
+  backgroundTop: '--cs-viewer-background-top',
+  backgroundBottom: '--cs-viewer-background-bottom',
   sky: '--cs-viewer-sky',
   ground: '--cs-viewer-ground',
   shadow: '--cs-viewer-shadow',

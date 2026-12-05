@@ -207,8 +207,11 @@
   --cs-color-border-hover: #bcbbb5;
 
   /* Viewer colours */
-  /* One flat, neutral background (viewport CAD round 2026-11-07: no gradient, no floor shadow). */
-  --cs-viewer-background: #f2f3f5;
+  /* Studio look (UI 2027 B3): a quiet gradient from top to bottom; the plain background is its middle,
+     for what has one colour only (dimmed parts, step pictures). */
+  --cs-viewer-background-top: #f6f6f5;
+  --cs-viewer-background-bottom: #e4e3e0;
+  --cs-viewer-background: #edecea;
   /* Sky light from above and its bounce from below: tops read lighter than undersides. */
   --cs-viewer-sky: #ffffff;
   --cs-viewer-ground: #959aa1;
@@ -217,13 +220,13 @@
   /* Cut faces of a section (drawn flat, so they read as filled). */
   --cs-viewer-section: #e0915f;
   /* The CAD grid on the ground: fine cells and stronger lines every few cells, kept quiet. */
-  --cs-viewer-grid: #e0e3e7;
-  --cs-viewer-grid-section: #c9ced5;
+  --cs-viewer-grid: #d6d5d2;
+  --cs-viewer-grid-section: #c9c8c5;
   /* Neutral cool grey part, set apart from the background; silhouette and feature edges in near black. */
-  --cs-viewer-body: #c3c8cf;
-  --cs-viewer-edge: #1f2328;
+  --cs-viewer-body: #c9ccd1;
+  --cs-viewer-edge: #202124;
   /* Hidden edges in the "hidden edges" display mode, dashed behind the faces. */
-  --cs-viewer-hidden-edge: #7d858f;
+  --cs-viewer-hidden-edge: #8d8d86;
   /* The print bed of the plate view, its outline and a part that does not fit. */
   --cs-viewer-bed: #e6e9ed;
   --cs-viewer-bed-edge: #8a929c;
@@ -296,16 +299,18 @@
     --cs-color-text-disabled: #6f6d66;
     --cs-color-accent-border: #2d5297;
     --cs-color-border-hover: #62605b;
-    --cs-viewer-background: #1e2125;
+    --cs-viewer-background-top: #232321;
+    --cs-viewer-background-bottom: #161615;
+    --cs-viewer-background: #1c1c1b;
     --cs-viewer-sky: #d6dde6;
     --cs-viewer-ground: #202327;
     --cs-viewer-shadow: #000000;
     --cs-viewer-section: #c97a4a;
-    --cs-viewer-grid: #2c3036;
-    --cs-viewer-grid-section: #3d434b;
-    --cs-viewer-body: #8d939b;
-    --cs-viewer-edge: #0c0e10;
-    --cs-viewer-hidden-edge: #6b737d;
+    --cs-viewer-grid: #383835;
+    --cs-viewer-grid-section: #4a4a46;
+    --cs-viewer-body: #9ea3aa;
+    --cs-viewer-edge: #0b0b0c;
+    --cs-viewer-hidden-edge: #6f6d68;
     --cs-viewer-bed: #262a2f;
     --cs-viewer-bed-edge: #6a727c;
     --cs-viewer-misfit: #e05555;
@@ -366,16 +371,18 @@
   --cs-color-text-disabled: #6f6d66;
   --cs-color-accent-border: #2d5297;
   --cs-color-border-hover: #62605b;
-  --cs-viewer-background: #1e2125;
+  --cs-viewer-background-top: #232321;
+  --cs-viewer-background-bottom: #161615;
+  --cs-viewer-background: #1c1c1b;
   --cs-viewer-sky: #d6dde6;
   --cs-viewer-ground: #202327;
   --cs-viewer-shadow: #000000;
   --cs-viewer-section: #c97a4a;
-  --cs-viewer-grid: #2c3036;
-  --cs-viewer-grid-section: #3d434b;
-  --cs-viewer-body: #8d939b;
-  --cs-viewer-edge: #0c0e10;
-  --cs-viewer-hidden-edge: #6b737d;
+  --cs-viewer-grid: #383835;
+  --cs-viewer-grid-section: #4a4a46;
+  --cs-viewer-body: #9ea3aa;
+  --cs-viewer-edge: #0b0b0c;
+  --cs-viewer-hidden-edge: #6f6d68;
   --cs-viewer-bed: #262a2f;
   --cs-viewer-bed-edge: #6a727c;
   --cs-viewer-misfit: #e05555;

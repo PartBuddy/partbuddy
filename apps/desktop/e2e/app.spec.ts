@@ -171,11 +171,12 @@ test('the display quality picks a level from the graphics and changes resolution
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   const look = () =>
     page.evaluate(() => {
-      type Gl = { getContextAttributes(): { antialias: boolean } | null; shadowMap: { enabled: boolean } };
-      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { dataset: { smoothing?: string }; __r3f?: () => { gl: Gl & { getContext(): Gl } } } | null } }).document.querySelector('[data-testid="viewport"] canvas');
-      const gl = canvas?.__r3f?.().gl;
-      // Balanced and quality smooth in the composer (UI 2027 B2): the context itself draws without MSAA.
-      return gl ? { antialias: gl.getContext().getContextAttributes()?.antialias ?? null, smoothing: canvas.dataset.smoothing, shadows: gl.shadowMap.enabled } : null;
+      type Gl = { getContextAttributes(): { antialias: boolean } | null };
+      type State = { gl: Gl & { getContext(): Gl }; scene: { getObjectByName(name: string): unknown } };
+      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { dataset: { smoothing?: string }; __r3f?: () => State } | null } }).document.querySelector('[data-testid="viewport"] canvas');
+      const state = canvas?.__r3f?.();
+      // Balanced and quality smooth in the composer (UI 2027 B2): the context itself draws without MSAA. Their soft contact shadow (B3) is a mesh of its own.
+      return state && canvas ? { antialias: state.gl.getContext().getContextAttributes()?.antialias ?? null, smoothing: canvas.dataset.smoothing, shadows: state.scene.getObjectByName('contact shadow') !== undefined } : null;
     });
   // Automatic by default; the tests draw with SwiftShader (launch.ts), so it picks performance and says why.
   await expect.poll(look).toEqual({ antialias: false, smoothing: 'none', shadows: false });

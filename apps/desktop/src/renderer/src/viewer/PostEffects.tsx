@@ -4,21 +4,24 @@ import { EffectComposer } from '@react-three/postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { Effect } from 'postprocessing';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Color, Uniform, Vector2, type Camera, type Scene } from 'three';
+import { ACESFilmicToneMapping, Color, SRGBColorSpace, Uniform, Vector2, type Camera, type Scene, type Texture, type WebGLRenderer } from 'three';
 
 import { depthKey, same } from './depthKey';
+import { gradientTexture } from './SceneLook';
 
 import type { PostProfile } from './quality';
 
 /**
  * Post-processing of the view (UI 2027 B2): the composer smooths edges (MSAA in its buffer) and adds
  * ambient occlusion (N8AO) at rest. While the camera moves the occlusion is off (motion mode, after
- * xeokit's FastNav) and the resolution stays; at rest a frame that only changes colours (hover, selection) reuses
- * the occlusion of the last frame instead of computing it again.
+ * xeokit's FastNav) and the resolution stays. Once it rests the occlusion sums a few frames in a row
+ * (no grain), then a frame that only changes colours (hover, selection) reuses it instead of computing it again.
  */
 const post = {
-  // The camera counts as resting this long after its last change.
-  restMs: 300,
+  // Without a sleep of the controls (a stray update), the camera counts as resting this long after its last change.
+  restMs: 600,
+  // Frames of occlusion summed at rest (16 samples each): enough to smooth the grain of a single frame.
+  aoFrames: 12,
   // Occlusion radius in model units (mm), from the part's radius; strength after the prototype (prototyp-viewport.md).
   aoRadiusShare: 0.2,
   aoRadiusMin: 2,
@@ -44,32 +47,48 @@ vec3 acesFilmic(vec3 color) {
   const mat3 outputMat = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
   return clamp(outputMat * acesFit(inputMat * (color / 0.6)), 0.0, 1.0);
 }
-uniform vec3 background;
+// The studio gradient (UI 2027 B3): mixed in sRGB like the CSS gradient of the same tokens, then made linear.
+uniform vec3 top;
+uniform vec3 bottom;
+vec3 linear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   float a = inputColor.a;
   vec3 toned = a > 0.0 ? acesFilmic(inputColor.rgb / a) * a : vec3(0.0);
-  outputColor = vec4(toned + background * (1.0 - a), 1.0);
+  outputColor = vec4(toned + linear(mix(bottom, top, uv.y)) * (1.0 - a), 1.0);
 }
 `;
 
 class SceneToneMapping extends Effect {
   constructor() {
-    super('SceneToneMapping', toneFragment, { uniforms: new Map([['background', new Uniform(new Color())]]) });
+    super('SceneToneMapping', toneFragment, {
+      uniforms: new Map([
+        ['top', new Uniform(new Color())],
+        ['bottom', new Uniform(new Color())],
+      ]),
+    });
   }
 
-  /** The background's token colour (linear, as three keeps colours). */
-  setBackground(color: Color): void {
-    (this.uniforms.get('background')?.value as Color).copy(color);
+  /** The gradient's token colours, as sRGB components for the shader. */
+  setBackground(top: Color, bottom: Color): void {
+    for (const [name, color] of [['top', top], ['bottom', bottom]] as const) {
+      const target = this.uniforms.get(name)?.value as Color;
+      color.getRGB(target, SRGBColorSpace);
+    }
   }
 }
 
 /** A frame count past N8AO's accumulation limit (1024 / samples): it composites its stored result without computing. */
 const REUSE = 1e9;
 
-/** Lets N8AO show its stored occlusion or compute it anew; outside the component, whose values the compiler keeps immutable. */
-function occlusionFrame(pass: N8AOPostPass, reuse: boolean): void {
-  if (reuse) pass.frame = REUSE;
-  else pass.needsFrame = true;
+/**
+ * Lets N8AO start a new sum, add a frame to it (its own count goes on) or show the stored sum;
+ * outside the component, whose values the compiler keeps immutable.
+ */
+function occlusionFrame(pass: N8AOPostPass, step: 'anew' | 'add' | 'reuse'): void {
+  if (step === 'reuse') pass.frame = REUSE;
+  else if (step === 'anew') pass.needsFrame = true;
 }
 
 function newAoPass(scene: Scene, camera: Camera): N8AOPostPass {
@@ -92,47 +111,71 @@ function configureAo(pass: N8AOPostPass, enabled: boolean, halfRes: boolean, rad
   if (pass.configuration.aoRadius !== radius) pass.configuration.aoRadius = radius;
 }
 
-/** True while the camera moves and for `restMs` after (at least two frame intervals, for slow frames). */
+/**
+ * True while the camera moves: from its first update until the controls fall asleep (damping done)
+ * with no button held. The occlusion then comes in the very next frame. A pause of a few hundred ms
+ * before it would let the integrated GPU idle, and its first frame after idling took 150–400 ms
+ * (UHD 770, UI 2027 B2/B3 measurement), which made the frame at rest the slowest of all.
+ */
 function useMoving(): boolean {
   const controls = useThree((state) => state.controls) as CameraControls | null;
   const [moving, setMoving] = useState(false);
   useEffect(() => {
     if (!controls) return;
     let timer = 0;
-    let last = 0;
-    let gap = 0;
+    let held = false;
+    let asleep = true;
+    const settle = () => {
+      if (!held && asleep) setMoving(false);
+    };
     const onUpdate = () => {
-      const now = performance.now();
-      if (last > 0) gap = now - last;
-      last = now;
+      asleep = false;
       setMoving(true);
       window.clearTimeout(timer);
-      timer = window.setTimeout(
-        () => {
-          last = 0;
-          setMoving(false);
-        },
-        Math.max(post.restMs, Math.min(2000, gap * 2)),
-      );
+      timer = window.setTimeout(() => {
+        asleep = true;
+        settle();
+      }, post.restMs);
+    };
+    const onSleep = () => {
+      asleep = true;
+      window.clearTimeout(timer);
+      settle();
+    };
+    // A button held still keeps the motion mode: no occlusion flickering in while the user pauses a turn.
+    const onStart = () => {
+      held = true;
+    };
+    const onEnd = () => {
+      held = false;
+      settle();
     };
     controls.addEventListener('update', onUpdate);
+    controls.addEventListener('sleep', onSleep);
+    controls.addEventListener('controlstart', onStart);
+    controls.addEventListener('controlend', onEnd);
     return () => {
       window.clearTimeout(timer);
       controls.removeEventListener('update', onUpdate);
+      controls.removeEventListener('sleep', onSleep);
+      controls.removeEventListener('controlstart', onStart);
+      controls.removeEventListener('controlend', onEnd);
     };
   }, [controls]);
   return moving;
 }
 
 /**
- * Decides before the composer draws (priority 0.5 < its 1) whether N8AO computes the occlusion anew
- * or composites the stored one: anew whenever the depth buffer may have changed.
+ * Decides before the composer draws (priority 0.5 < its 1) whether N8AO computes the occlusion anew,
+ * adds one more frame to its sum (and asks for the next one) or composites the stored sum: anew
+ * whenever the depth buffer may have changed.
  */
 function AoReuse({ pass }: { pass: N8AOPostPass }) {
   const key = useRef<number[]>([]);
   const size = useMemo(() => new Vector2(), []);
   const last = useRef<number[] | null>(null);
-  useFrame(({ scene, camera, gl }) => {
+  const summed = useRef(0);
+  useFrame(({ scene, camera, gl, invalidate }) => {
     if (!pass.enabled) {
       last.current = null;
       return;
@@ -140,18 +183,80 @@ function AoReuse({ pass }: { pass: N8AOPostPass }) {
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
     const next = depthKey(scene, camera, gl.getDrawingBufferSize(size), key.current);
-    const reuse = last.current !== null && same(last.current, next);
-    occlusionFrame(pass, reuse);
-    if (!reuse) last.current = [...next];
+    const unchanged = last.current !== null && same(last.current, next);
+    if (!unchanged) {
+      last.current = [...next];
+      summed.current = 0;
+    }
+    summed.current += 1;
+    occlusionFrame(pass, unchanged ? (summed.current > post.aoFrames ? 'reuse' : 'add') : 'anew');
+    if (summed.current < post.aoFrames) invalidate();
   }, 0.5);
   return null;
 }
 
 /**
- * The composer of the balanced and quality profiles; `radius` sizes the occlusion, `occlusion` false
- * draws none (X-ray, wireframe). It lays the scene over `background`; the scene itself has none.
+ * Draws the frame straight to the canvas while the camera moves (`directWhileMoving`): the scene in
+ * three's own tone mapping over the gradient, as the performance profile draws it. Outside the
+ * component, whose values the compiler keeps immutable.
  */
-export function PostEffects({ profile, radius, occlusion, background }: { profile: PostProfile; radius: number; occlusion: boolean; background: Color }) {
+function drawDirect(gl: WebGLRenderer, scene: Scene, camera: Camera, background: Texture): void {
+  const { autoClear, toneMapping } = gl;
+  const own = scene.background;
+  // The composer keeps the renderer at no tone mapping and no clearing while it is mounted.
+  gl.autoClear = true;
+  gl.toneMapping = ACESFilmicToneMapping;
+  scene.background = background;
+  gl.setRenderTarget(null);
+  gl.render(scene, camera);
+  scene.background = own;
+  gl.toneMapping = toneMapping;
+  gl.autoClear = autoClear;
+}
+
+/**
+ * Builds the shader programs of the direct frame ahead (three keys them by tone mapping and target), in
+ * the browser's parallel compiler: the first turn otherwise waited up to 440 ms for them (UHD 770).
+ */
+function prewarm(gl: WebGLRenderer, scene: Scene, camera: Camera): void {
+  const { toneMapping } = gl;
+  const target = gl.getRenderTarget();
+  gl.setRenderTarget(null);
+  gl.toneMapping = ACESFilmicToneMapping;
+  gl.compileAsync(scene, camera).catch((error: unknown) => {
+    console.warn('PartBuddy: building the motion shaders ahead failed', error);
+  });
+  gl.toneMapping = toneMapping;
+  gl.setRenderTarget(target);
+}
+
+/** Takes over drawing from the disabled composer (priority 1, as the composer's) while `active`. */
+function DirectFrame({ active, top, bottom }: { active: boolean; top: Color; bottom: Color }) {
+  const background = useMemo(() => gradientTexture(top, bottom), [top, bottom]);
+  const get = useThree((state) => state.get);
+  // At rest, so the next turn finds its programs built (new materials come with revisions and display modes).
+  useEffect(() => {
+    if (active) return;
+    const { gl, scene, camera } = get();
+    prewarm(gl, scene, camera);
+  }, [active, get]);
+  useEffect(
+    () => () => {
+      background?.dispose();
+    },
+    [background],
+  );
+  useFrame(({ gl, scene, camera }) => {
+    if (active && background) drawDirect(gl, scene, camera, background);
+  }, 1);
+  return null;
+}
+
+/**
+ * The composer of the balanced and quality profiles; `radius` sizes the occlusion, `occlusion` false
+ * draws none (X-ray, wireframe). It lays the scene over the gradient from `top` to `bottom`; the scene itself has no background.
+ */
+export function PostEffects({ profile, radius, occlusion, top, bottom }: { profile: PostProfile; radius: number; occlusion: boolean; top: Color; bottom: Color }) {
   const moving = useMoving();
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
@@ -167,11 +272,12 @@ export function PostEffects({ profile, radius, occlusion, background }: { profil
   }, [tone]);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
-    tone.setBackground(background);
+    tone.setBackground(top, bottom);
     invalidate();
-  }, [tone, background, invalidate]);
+  }, [tone, top, bottom, invalidate]);
   const aoRadius = Math.min(post.aoRadiusMax, Math.max(post.aoRadiusMin, radius * post.aoRadiusShare));
   const aoOn = occlusion && !moving;
+  const direct = profile.directWhileMoving && moving;
   useEffect(() => {
     configureAo(ao, aoOn, profile.aoHalfRes, aoRadius);
     invalidate();
@@ -179,7 +285,8 @@ export function PostEffects({ profile, radius, occlusion, background }: { profil
   return (
     <>
       <AoReuse pass={ao} />
-      <EffectComposer multisampling={4}>
+      {profile.directWhileMoving ? <DirectFrame active={direct} top={top} bottom={bottom} /> : null}
+      <EffectComposer multisampling={4} enabled={!direct}>
         <primitive object={ao} />
         <primitive object={tone} />
       </EffectComposer>
