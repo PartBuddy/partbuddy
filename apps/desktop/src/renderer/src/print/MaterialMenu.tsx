@@ -49,7 +49,7 @@ export function MaterialMenu() {
       {/* The visible text is the name (WCAG 2.5.3); what the button does is its tooltip. */}
       <TooltipTrigger delay={500} closeDelay={0}>
         <AriaButton
-          className="inline-flex h-full items-center gap-1 rounded-sm px-1 text-xs text-text-muted outline-none hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:focus-ring"
+          className="inline-flex h-full shrink-0 items-center gap-1 rounded-sm px-1 text-text-muted outline-none hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed focus-visible:focus-ring"
           data-testid="material-chip"
           data-material={print.material.id}
         >

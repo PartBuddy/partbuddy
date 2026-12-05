@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconDownload, IconExternalLink, IconCube, IconFile3d, IconHistory, IconStack2, IconPrinter, IconShare } from '@tabler/icons-react';
+import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconExternalLink, IconFileExport, IconCube, IconFile3d, IconHistory, IconStack2, IconPrinter, IconShare } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MenuTrigger } from 'react-aria-components';
@@ -30,17 +30,25 @@ type ToolButtonProps = { label: string; command?: CommandId; reason: string | nu
 
 function ToolButton({ label, command, reason, onPress, children, testId }: ToolButtonProps) {
   return (
-    <IconButton label={label} command={command} tooltipPlacement="bottom" isDisabled={reason !== null} disabledReason={reason ?? undefined} onPress={onPress} data-testid={testId}>
+    <IconButton size="md" label={label} command={command} tooltipPlacement="bottom" isDisabled={reason !== null} disabledReason={reason ?? undefined} onPress={onPress} data-testid={testId}>
       {children}
     </IconButton>
   );
 }
 
+/** The pieces the title bar places apart (UI 2027, A11): versions beside the project, undo and redo, the export at the right. */
+export interface DesignActionParts {
+  versions: ReactNode;
+  history: ReactNode;
+  exporting: ReactNode;
+}
+
 /**
- * The user's own actions on the design (ADR 0016): undo, redo, export and "Open in SolidCraft".
- * They work without the assistant and wait while it changes the design.
+ * The user's own actions on the design (ADR 0016): undo, redo, versions, export and "Open in SolidCraft".
+ * They work without the assistant and wait while it changes the design. Mounted only with a project open; the
+ * title bar lays the pieces out.
  */
-export function DesignActions() {
+export function DesignActions({ children }: { children: (parts: DesignActionParts) => ReactNode }) {
   const { t } = useTranslation();
   const connection = useStudio((s) => s.connection);
   const history = useStudio((s) => s.history);
@@ -193,25 +201,32 @@ export function DesignActions() {
   };
   useCommand('design.openInSolidCraft', openInSolidCraft, { enabled: connection.engine !== 'headless' ? 'reasons.needsHeadless' : (waitsKey ?? true) });
 
-  return (
-    <div role="toolbar" aria-label={t('actions.toolbar')} className="flex items-center gap-1" data-testid="design-actions">
+  const versions = (
+    // The name goes first on a narrow window (before "Saved"); icon, tooltip and accessible name stay.
+    <Button variant="quiet" isDisabled={versionsReason !== null} disabledReason={versionsReason ?? undefined} tooltip={t('versions.title')} tooltipPlacement="bottom" onPress={() => setVersionsOpen(true)} className="@max-4xl:w-control-md @max-4xl:px-0" data-testid="versions-button">
+      <IconHistory className="size-icon shrink-0" aria-hidden />
+      <span className="@max-4xl:sr-only">{t('versions.title')}</span>
+    </Button>
+  );
+  const undoRedo = (
+    <div role="group" aria-label={t('actions.history')} className="flex items-center gap-1" data-testid="design-actions">
       <ToolButton label={t('actions.undo')} command="design.undo" reason={undoReason} onPress={undo} testId="undo">
-        <IconArrowBackUp className="size-icon-sm" aria-hidden />
+        <IconArrowBackUp className="size-icon" aria-hidden />
       </ToolButton>
       <ToolButton label={t('actions.redo')} command="design.redo" reason={redoReason} onPress={redo} testId="redo">
-        <IconArrowForwardUp className="size-icon-sm" aria-hidden />
+        <IconArrowForwardUp className="size-icon" aria-hidden />
       </ToolButton>
-      <ToolButton label={t('versions.title')} reason={versionsReason} onPress={() => setVersionsOpen(true)} testId="versions-button">
-        <IconHistory className="size-icon-sm" aria-hidden />
-      </ToolButton>
-      <span aria-hidden className="mx-1 h-icon w-hairline bg-border" />
+    </div>
+  );
+  const exporting = (
+    <>
       <MenuTrigger onOpenChange={loadSlicers}>
-        <Button variant="quiet" size="sm" isDisabled={exportReason !== null} disabledReason={exportReason ?? undefined} tooltipPlacement="bottom" data-testid="export">
-          <IconDownload className="size-icon-sm" aria-hidden />
-          {t('actions.export')}
-          <IconChevronDown className="size-icon-sm text-text-subtle" aria-hidden />
+        <Button variant="quiet" isDisabled={exportReason !== null} disabledReason={exportReason ?? undefined} tooltip={t('actions.export')} tooltipPlacement="bottom" data-testid="export">
+          <IconFileExport className="size-icon shrink-0" aria-hidden />
+          <span className="@max-3xl:sr-only">{t('actions.export')}</span>
+          <IconChevronDown className="size-icon shrink-0 text-text-subtle" aria-hidden />
         </Button>
-        <MenuPopover placement="bottom start">
+        <MenuPopover placement="bottom end">
           <Menu aria-label={t('actions.export')}>
             <MenuSection>
               {FORMATS.map((format) => (
@@ -266,11 +281,17 @@ export function DesignActions() {
       </MenuTrigger>
       {connection.engine === 'headless' ? (
         <ToolButton label={t('actions.openInSolidCraft')} reason={waits} onPress={openInSolidCraft} testId="open-in-solidcraft">
-          <IconExternalLink className="size-icon-sm" aria-hidden />
+          <IconExternalLink className="size-icon" aria-hidden />
         </ToolButton>
       ) : null}
+    </>
+  );
+
+  return (
+    <>
+      {children({ versions, history: undoRedo, exporting })}
       <ExportConfirm onConfirm={exportNow} />
       <VersionsDialog open={versionsOpen} onClose={() => setVersionsOpen(false)} />
-    </div>
+    </>
   );
 }

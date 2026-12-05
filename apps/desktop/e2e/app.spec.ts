@@ -58,8 +58,9 @@ test('the mirrored model appears and follows design changes', async () => {
   const { page } = app;
   const webGl = await watchWebGl(page);
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '1');
-  // SolidCraft's version where the program tells one (the test's stand-in does not); the model's revision on hover.
-  await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft');
+  // The state in words, not only the dot's colour (UI 2027, A11); SolidCraft's version where the program tells one
+  // (the test's stand-in does not) and the model's revision on hover.
+  await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected');
   await expect(await hoverTip(page, page.getByTestId('connection-status'))).toHaveText('Model revision 1');
   await page.mouse.move(0, 0);
   await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
@@ -401,7 +402,7 @@ test('the view highlights the faces a step changed and can follow them', async (
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   // Triangles and mirror time are details for the curious, in the tooltip of the summary.
-  await expect(await hoverTip(page, page.getByTestId('mesh-summary'))).toHaveText(/triangles · mirrored in [\d,]+ ms$/);
+  await expect(await hoverTip(page, page.getByTestId('mesh-summary'))).toHaveText(/triangles · transferred in [\d,]+ ms$/);
   await page.mouse.move(0, 0);
   await expect(page.getByTestId('live-changes')).toBeHidden();
 
@@ -2083,6 +2084,55 @@ test('a window of 1024 × 640 keeps one panel open and the view at least 480 px 
   await expect(page.getByTestId('panel-assistant')).toBeVisible();
 });
 
+test('title bar and status bar keep the order of the target picture and fit a window of 1024 × 640 (UI 2027, A11)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await windowSize(app, 1440, 900);
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await expect(page.getByTestId('print-check')).toBeVisible({ timeout: 15_000 });
+  const left = async (testId: string) => (await page.getByTestId(testId).boundingBox())?.x ?? Number.NaN;
+  const inOrder = async (ids: string[]) => {
+    const xs = await Promise.all(ids.map(left));
+    expect(xs.every((x, i) => i === 0 || x > (xs[i - 1] ?? Number.POSITIVE_INFINITY)), `${ids.join(' < ')}: ${xs.join(', ')}`).toBe(true);
+  };
+  // Logo | project, versions | undo, redo … print check, export, search, settings.
+  await inOrder(['home-button', 'project-menu', 'versions-button', 'undo', 'redo', 'print-check', 'export', 'command-search-field', 'settings']);
+  // Connection | bodies and faces | how to pick … material | unit.
+  const status = page.locator('footer');
+  await expect(status.getByTestId('connection-status')).toHaveText('SolidCraft connected');
+  await expect(status.getByTestId('view-hint')).toBeVisible();
+  await inOrder(['connection-status', 'mesh-summary', 'view-hint', 'material-chip']);
+  await expect(status).toHaveCSS('font-size', '12px');
+  await page.screenshot({ path: test.info().outputPath('bars-1440.png') });
+
+  const fits = () =>
+    page.evaluate(() => {
+      // Runs in the renderer; typed loosely because this file is compiled for Node.
+      const view = globalThis as unknown as { document: { querySelectorAll(selector: string): ArrayLike<{ scrollWidth: number; clientWidth: number; outerHTML: string }> } };
+      return Array.from(view.document.querySelectorAll('header[data-testid="title-bar"], footer, header[data-testid="title-bar"] > :not(.sr-only), footer > :not(.sr-only)'))
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
+        .map((element) => `${element.outerHTML.slice(0, 120)} (${String(element.scrollWidth)} > ${String(element.clientWidth)})`);
+    });
+  expect(await fits()).toEqual([]);
+  // At the smallest window the hint goes first; nothing is cut or scrolls, the search gives way to its icon and keys.
+  await windowSize(app, 1024, 640);
+  await expect(status.getByTestId('view-hint')).toBeHidden();
+  await expect(page.getByTestId('print-check')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
+  // The versions give their word first; the save state keeps its own (A11 review).
+  expect((await page.getByTestId('versions-button').boundingBox())?.width).toBeLessThanOrEqual(28);
+  // Without its word the button keeps its name as tooltip (A11 review, round 2).
+  await expect(await hoverTip(page, page.getByTestId('versions-button'))).toContainText('Versions');
+  await page.mouse.move(500, 300);
+  // A short project name stays whole.
+  expect(await page.getByTestId('design-name').evaluate((name: { scrollWidth: number; clientWidth: number }) => name.scrollWidth - name.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await fits()).toEqual([]);
+  const titleRight = await page.getByTestId('settings').boundingBox();
+  const overlay = await page.evaluate(() => (globalThis as unknown as { navigator: { windowControlsOverlay?: { getTitlebarAreaRect(): { x: number; width: number } } } }).navigator.windowControlsOverlay?.getTitlebarAreaRect());
+  if (titleRight && overlay && overlay.width > 0) expect(titleRight.x + titleRight.width).toBeLessThanOrEqual(overlay.x + overlay.width);
+  await page.screenshot({ path: test.info().outputPath('bars-1024.png') });
+});
+
 test('the title bar is part of the window, with the system window buttons beside it', async () => {
   launched = await launchApp();
   const { page } = launched;
@@ -2118,7 +2168,11 @@ test('every connection state explains itself', async () => {
   const { page } = launched;
   await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft not running');
   await expect(page.getByText('SolidCraft is not running')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start SolidCraft' })).toBeVisible();
+  await expect(page.getByTestId('viewer').getByRole('button', { name: 'Start SolidCraft' })).toBeVisible();
+  // The status bar names the next step beside the state, and says it to a screen reader (UI 2027, A11).
+  await expect(page.getByTestId('connection-action')).toHaveText('Start');
+  await expect(page.getByTestId('connection-action')).toHaveAccessibleName('Start SolidCraft');
+  await expect(page.locator('footer [role="status"]').first()).toHaveText('SolidCraft not running');
 
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
   await fake.start();
@@ -2127,8 +2181,14 @@ test('every connection state explains itself', async () => {
   // The mesh comes after the revision: stopped before it arrived, there was no model to keep (CI under load, PR #543).
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
 
+  await expect(page.getByTestId('connection-action')).toHaveCount(0);
+
   await fake.stop();
   await expect(page.getByText('The connection to SolidCraft was lost')).toBeVisible();
+  // A lost connection is looked for again after 2 s and then reads "not running": either step names its own next step.
+  await expect
+    .poll(async () => `${await page.getByTestId('connection-status').textContent()}: ${await page.getByTestId('connection-action').textContent()}`)
+    .toMatch(/^(Connection to SolidCraft lost: Look again|SolidCraft not running: Start)$/);
   // The last model stays visible while SolidCraft is away.
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
 });
@@ -2651,7 +2711,8 @@ test('the light says when it still measures or a measure failed, and an export a
   await page.getByTestId('export-3mf').click();
   await expect(confirm).toContainText('The print check has not finished yet.');
   measured();
-  await expect(light).toHaveText('1 warning');
+  // Hints still print: the chip says so first (UI 2027, A11).
+  await expect(light).toHaveText('Ready to print · 1 warning');
   await expect(confirm).toContainText('The measuring has finished in the meantime.');
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);

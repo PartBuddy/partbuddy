@@ -13,6 +13,7 @@
       "saving": "Speichert …",
       "saved": "Gespeichert",
       "failed": "Nicht gespeichert",
+      "failedHint": "Die letzte Änderung ist nicht gesichert. PartBuddy versucht es mit der nächsten Änderung wieder; die Ursache steht in der Logdatei.",
       "hint": "PartBuddy speichert das Teil nach jeder Änderung."
     },
     "crashed": {
@@ -33,8 +34,8 @@
     "notInstalled": "SolidCraft nicht installiert",
     "notRunning": "SolidCraft läuft nicht",
     "starting": "{name} startet",
-    "connecting": "Verbindung zu {name}",
-    "connected": "{name}",
+    "connecting": "Verbinde mit {name} …",
+    "connected": "{name} verbunden",
     "revision": "Modell-Revision {revision}",
     "rebuilding": "{name} · baut neu auf",
     "lost": "Verbindung zu {name} verloren",
@@ -177,17 +178,17 @@
         "failed": "Die Aufnahme ist fehlgeschlagen. Bitte noch einmal aufnehmen."
       }
     },
-    "hintShort": "Klicken wählt · Ziehen dreht · Rechts verschiebt · Rad zoomt"
+    "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Rad zoomt"
   },
   "status": {
     "units": "mm",
     "mesh": "{bodies, plural, one {# Körper} other {# Körper}} · {faces, plural, one {# Fläche} other {# Flächen}}",
-    "noFace": "Nichts ausgewählt",
     "sketches": "{count, plural, one {# Skizze} other {# Skizzen}}",
     "sketchesEditing": "{count, plural, one {# Skizze} other {# Skizzen}} · {name} in Bearbeitung",
-    "details": "{triangles} Dreiecke · gespiegelt in {ms, number} ms",
+    "details": "{triangles} Dreiecke · übertragen in {ms, number} ms",
     "unitsTitle": "Alle Maße in Millimetern",
-    "offer": "Nächster Schritt: {action}"
+    "offer": "Nächster Schritt: {action}",
+    "connectionStart": "Starten"
   },
   "assistant": {
     "title": "Assistent",
@@ -624,7 +625,7 @@
     "progress": "{steps, plural, =0 {Noch keine Änderung} one {# Änderung} other {# Änderungen}} · {calls, plural, one {# Aufruf an SolidCraft} other {# Aufrufe an SolidCraft}}"
   },
   "actions": {
-    "toolbar": "Design-Aktionen",
+    "history": "Rückgängig und Wiederholen",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "export": "Exportieren",

@@ -10,6 +10,7 @@ export function SettingsMenu() {
   const setSection = useStudio((s) => s.setSettingsSection);
   return (
     <IconButton
+      size="md"
       tooltipPlacement="bottom"
       label={t('settings.title')}
       command="app.settings"
@@ -18,7 +19,7 @@ export function SettingsMenu() {
       }}
       data-testid="settings"
     >
-      <IconSettings className="size-icon-sm" aria-hidden />
+      <IconSettings className="size-icon" aria-hidden />
     </IconButton>
   );
 }

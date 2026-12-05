@@ -75,7 +75,7 @@ export function ProjectMenu({ designName }: { designName: string }) {
     <>
       <MenuTrigger>
         <AriaButton
-          className="inline-flex min-w-0 items-center gap-1 rounded-sm px-1 font-medium text-text outline-none hover:bg-surface-hover focus-visible:focus-ring pressed:bg-surface-pressed"
+          className="inline-flex h-control-md min-w-0 items-center gap-1 rounded-md px-2 font-semibold text-text outline-none hover:bg-surface-hover focus-visible:focus-ring pressed:bg-surface-pressed"
           aria-label={t('project.menu', { name: designName })}
           data-testid="project-menu"
         >

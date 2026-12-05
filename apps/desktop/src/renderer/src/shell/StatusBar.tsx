@@ -2,16 +2,23 @@ import { useTranslation } from 'react-i18next';
 
 import { OfferActions } from '../commands/OfferActions';
 import { MaterialMenu } from '../print/MaterialMenu';
-import { PrintCheckChip } from '../print/PrintCheckChip';
 import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionOf } from '../viewer/viewState';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
+import { barGroup } from './barGroup';
+import { ConnectionStatus } from './ConnectionStatus';
 
+const group = `${barGroup} shrink-0 gap-3`;
+
+/**
+ * The status bar after the target picture (UI 2027, A11): connection | bodies and faces | selection or how to pick |
+ * the offer, then material | unit on the right. On a narrow window the hint goes first, then the offer (SH-372).
+ */
 export function StatusBar() {
   const { t, i18n } = useTranslation();
   const model = useStudio((s) => s.model);
   const selection = useStudio((s) => s.selection);
-  // On the start page no part is shown: no counts of bodies and faces, no hints how to pick (polish round 3).
+  // On the start page no part is shown: only the connection (polish round 3, A11).
   const homeOpen = useStudio((s) => s.homeOpen);
   const hover = useStudio((s) => s.hover);
   const latency = useStudio((s) => s.latency);
@@ -25,6 +32,7 @@ export function StatusBar() {
   const focusLabel = focused ? `${selectionLabel(t, focused)} · ${focused.body}` : undefined;
   const faces = bodies.reduce((sum, body) => sum + body.model.table.faces.length, 0);
   const triangles = bodies.reduce((sum, body) => sum + body.model.triangleFaces.length, 0);
+  const shown = bodies.length > 0 || sketches.length > 0;
 
   return (
     // The last F6 region of the work area (UI 2027, A10).
@@ -32,43 +40,57 @@ export function StatusBar() {
       data-region="status"
       tabIndex={-1}
       aria-label={t('layout.status')}
-      className="flex h-statusbar shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-t border-border bg-surface px-3 text-xs text-text-muted outline-none focus-visible:focus-ring-inset"
+      className="@container flex h-statusbar shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap border-t border-border bg-surface px-3 text-sm text-text-muted tabular-nums outline-none focus-visible:focus-ring-inset"
     >
+      <ConnectionStatus />
       {homeOpen ? null : (
         <>
-          <TextTip label={t('status.unitsTitle')}>
-            <span className={tipTextClass}>{t('status.units')}</span>
-          </TextTip>
+          {shown ? (
+            <span className={group}>
+              {bodies.length > 0 ? (
+                <TextTip label={t('status.details', { triangles: number.format(triangles), ms: latency ? latency.mirrorMs + latency.parseMs : 0 })}>
+                  <span className={tipTextClass} data-testid="mesh-summary" data-revision={model.status === 'ready' ? model.revision : undefined}>
+                    {t('status.mesh', { bodies: bodies.length, faces })}
+                  </span>
+                </TextTip>
+              ) : null}
+              {sketches.length > 0 ? (
+                <span data-testid="sketch-summary">
+                  {editing ? t('status.sketchesEditing', { count: sketches.length, name: editing.name }) : t('status.sketches', { count: sketches.length })}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+          {focusName ? (
+            <span className={`${barGroup} gap-3`}>
+              <TextTip label={focusName}>
+                <span className={`min-w-0 truncate ${tipTextClass}`} data-testid="focus-name" data-name={focusName}>
+                  {focusLabel}
+                </span>
+              </TextTip>
+            </span>
+          ) : shown ? (
+            // How to select and move the view, once there is something to pick; the first to go when the window narrows.
+            <span className={`${barGroup} gap-3 @max-5xl:hidden`}>
+              <TextTip label={t('viewer.hint')}>
+                <span className={`min-w-0 truncate ${tipTextClass}`} data-testid="view-hint">
+                  {t('viewer.hintShort')}
+                </span>
+              </TextTip>
+            </span>
+          ) : null}
+          {/* Empty when nothing helps now; the second to go. */}
+          <span className={`${group} empty:hidden @max-4xl:hidden`}>
+            <OfferActions place="status" />
+          </span>
+          <span aria-hidden className="flex-1" />
           <MaterialMenu />
-          <PrintCheckChip />
-          <OfferActions place="status" />
+          <span className={group}>
+            <TextTip label={t('status.unitsTitle')}>
+              <span className={tipTextClass}>{t('status.units')}</span>
+            </TextTip>
+          </span>
         </>
-      )}
-      {bodies.length > 0 && !homeOpen ? (
-        <TextTip label={t('status.details', { triangles: number.format(triangles), ms: latency ? latency.mirrorMs + latency.parseMs : 0 })}>
-          <span className={tipTextClass} data-testid="mesh-summary" data-revision={model.status === 'ready' ? model.revision : undefined}>
-            {t('status.mesh', { bodies: bodies.length, faces })}
-          </span>
-        </TextTip>
-      ) : null}
-      {sketches.length > 0 && !homeOpen ? (
-        <span data-testid="sketch-summary">
-          {editing
-            ? t('status.sketchesEditing', { count: sketches.length, name: editing.name })
-            : t('status.sketches', { count: sketches.length })}
-        </span>
-      ) : null}
-      {homeOpen ? null : focusName ? (
-        <span className="min-w-0 truncate tabular-nums" title={focusName} data-testid="focus-name" data-name={focusName}>
-          {focusLabel}
-        </span>
-      ) : (
-        // The hint how to select and move the view lives here, not on top of the part.
-        <TextTip label={t('viewer.hint')}>
-          <span className={`truncate ${tipTextClass}`} data-testid="view-hint">
-            {t('viewer.hintShort')}
-          </span>
-        </TextTip>
       )}
     </footer>
   );
