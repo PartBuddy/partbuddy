@@ -2185,8 +2185,10 @@ test('every connection state explains itself', async () => {
 
   await fake.stop();
   await expect(page.getByText('The connection to SolidCraft was lost')).toBeVisible();
-  await expect(page.getByTestId('connection-status')).toHaveText('Connection to SolidCraft lost');
-  await expect(page.getByTestId('connection-action')).toHaveText('Look again');
+  // A lost connection is looked for again after 2 s and then reads "not running": either step names its own next step.
+  await expect
+    .poll(async () => `${await page.getByTestId('connection-status').textContent()}: ${await page.getByTestId('connection-action').textContent()}`)
+    .toMatch(/^(Connection to SolidCraft lost: Look again|SolidCraft not running: Start)$/);
   // The last model stays visible while SolidCraft is away.
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
 });
