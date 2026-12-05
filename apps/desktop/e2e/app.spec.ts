@@ -958,6 +958,8 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   const treeMenu = page.getByTestId('tree-menu');
   await expect(treeMenu).toBeVisible();
   await expect(treeMenu.getByText('View', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('tree-tool-rename')).toBeVisible();
+  await expect(page.getByTestId('tree-tool-isolate')).toBeVisible();
   await expect(treeMenu.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute('aria-keyshortcuts', 'F2');
   await expect(treeMenu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('Escape');

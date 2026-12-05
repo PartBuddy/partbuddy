@@ -15,6 +15,7 @@ describe('menus (UI 2027, A4)', () => {
       <Menu aria-label="Projekt">
         <MenuSection heading="Bearbeiten">
           <MenuItem id="rename" label="Umbenennen" command="tree.rename" />
+          <MenuItem id="stl" label="STL" description="Für jeden Slicer" hint="Mehrere Teile kommen so heraus, wie sie konstruiert sind." />
           <MenuItem id="join" label="Mit Nachbar verbinden" reason="Erst zwei Körper wählen" />
         </MenuSection>
         <MenuSection heading="Gefährlich">
@@ -36,5 +37,7 @@ describe('menus (UI 2027, A4)', () => {
     expect(html).not.toMatch(/data-key="join"[^>]*data-disabled/);
     expect(html).toMatch(/text-danger[^"]*"[^>]*>.*In den Papierkorb/);
     expect(html).toContain('>Gefährlich<');
+    // The long explanation is a tooltip, read out with the row, not a third line.
+    expect(html).toContain('sr-only">, Mehrere Teile');
   });
 });

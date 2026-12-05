@@ -194,7 +194,8 @@ export function DesignActions() {
                   id={format}
                   icon={format === 'step' ? <IconFileExport className="size-icon-sm" aria-hidden /> : <IconFile3d className="size-icon-sm" aria-hidden />}
                   label={t(`actions.format.${format}.name`)}
-                  description={t(`actions.format.${format}.hint`, { chord: FINE_CHORD * 100 })}
+                  description={t(`actions.format.${format}.short`)}
+                  hint={t(`actions.format.${format}.hint`, { chord: FINE_CHORD * 100 })}
                   onAction={() => {
                     exportAs(format);
                   }}
@@ -207,7 +208,8 @@ export function DesignActions() {
                 id="share"
                 icon={<IconShare className="size-icon-sm" aria-hidden />}
                 label={t('actions.share.name')}
-                description={t('actions.share.hint')}
+                description={t('actions.share.short')}
+                hint={t('actions.share.hint')}
                 onAction={() => {
                   exportAs('share');
                 }}
@@ -222,7 +224,8 @@ export function DesignActions() {
                     id={`slicer:${slicer.id}`}
                     icon={<IconPrinter className="size-icon-sm" aria-hidden />}
                     label={t('actions.slicer.open', { name: slicer.name })}
-                    description={t('actions.slicer.hint')}
+                    description={t('actions.slicer.short')}
+                    hint={t('actions.slicer.hint')}
                     onAction={() => {
                       exportAs(`slicer:${slicer.id}`);
                     }}

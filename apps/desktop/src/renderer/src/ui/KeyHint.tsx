@@ -28,7 +28,7 @@ export function KeyHint({ command, keys, size = 'sm', className }: KeyHintProps)
   return (
     <kbd className={`inline-flex items-center gap-1 font-sans ${className ?? ''}`}>
       {combo.map((key) => (
-        <kbd key={key} className={`inline-flex items-center justify-center rounded-sm border border-border-strong bg-surface-sunken font-sans text-text tabular-nums ${caps[size]}`}>
+        <kbd key={key} className={`inline-flex items-center justify-center rounded-sm border border-border bg-surface-sunken font-sans text-text tabular-nums ${caps[size]}`}>
           {keyLabel(key, (name, options) => t(name, options))}
         </kbd>
       ))}

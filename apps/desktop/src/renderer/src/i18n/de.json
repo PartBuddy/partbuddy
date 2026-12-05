@@ -626,15 +626,18 @@
     "format": {
       "3mf": {
         "name": "3MF",
-        "hint": "Für Bambu Studio, PrusaSlicer und Orca – empfohlen. Jedes Teil liegt richtig auf dem Druckbett."
+        "hint": "Für Bambu Studio, PrusaSlicer und Orca – empfohlen. Jedes Teil liegt richtig auf dem Druckbett.",
+        "short": "Für Bambu, Prusa und Orca – empfohlen"
       },
       "stl": {
         "name": "STL",
-        "hint": "Für jeden Slicer. Mehrere Teile kommen so heraus, wie sie konstruiert sind."
+        "hint": "Für jeden Slicer. Mehrere Teile kommen so heraus, wie sie konstruiert sind.",
+        "short": "Für jeden Slicer"
       },
       "step": {
         "name": "STEP",
-        "hint": "Zum Weiterbearbeiten in einem anderen CAD-Programm."
+        "hint": "Zum Weiterbearbeiten in einem anderen CAD-Programm.",
+        "short": "Für andere CAD-Programme"
       }
     },
     "exported": "Gespeichert als {file}",
@@ -647,12 +650,14 @@
     "slicer": {
       "title": "Im Slicer öffnen",
       "open": "In {name} öffnen",
-      "hint": "Druckbare Körper auf ihrer Druckfläche; Normteile bleiben draußen"
+      "hint": "Druckbare Körper auf ihrer Druckfläche; Normteile bleiben draußen",
+      "short": "Druckbare Körper, ohne Normteile"
     },
     "share": {
       "name": "Teilen-Paket …",
       "hint": "3MF (jedes Teil auf seiner Druckfläche, wo eine gesetzt ist), STEP, vier Bilder und eine Beschreibung für Printables oder MakerWorld; ausgeblendete Körper bleiben draußen",
-      "done": "Teilen-Paket gespeichert in exports\\{folder}"
+      "done": "Teilen-Paket gespeichert in exports\\{folder}",
+      "short": "Für Printables und MakerWorld"
     },
     "showInFolder": "Im Ordner zeigen"
   },
@@ -847,7 +852,17 @@
     "focus": "Heranzoomen",
     "isolate": "Isolieren",
     "showAll": "Alle Körper zeigen",
-    "resize": "Breite der Struktur"
+    "resize": "Breite der Struktur",
+    "convertShort": "In Flächen umwandeln",
+    "repairShort": "Reparieren",
+    "markPrinted": "Als gedruckt markieren",
+    "markOpen": "Als offen markieren",
+    "reason": {
+      "meshOnly": "Nur bei Netzkörpern",
+      "notOpen": "Nur bei offenen importierten Teilen",
+      "allShown": "Alle Körper sind sichtbar",
+      "standardPart": "Nicht bei Normteilen"
+    }
   },
   "parameters": {
     "changeIn": "{name} in {unit} ändern",

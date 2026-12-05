@@ -67,13 +67,15 @@ export interface MenuItemProps {
   label: string;
   /** A Tabler icon (`size-icon-sm`), shown in front. */
   icon?: ReactNode;
-  /** A line of explanation under the name. */
+  /** A short second line under the name (about 40 characters at most); more goes into `hint`. */
   description?: ReactNode;
+  /** A longer explanation, shown beside the row while it is pointed at or reached with the keys. */
+  hint?: string | undefined;
   /** Quiet text before the keys (a value, a count). */
   detail?: ReactNode;
   /** The command of the register whose keys are shown as caps. */
   command?: CommandId | undefined;
-  /** Keys that are no command of their own (a gesture such as a double click). */
+  /** Keys that are no command of their own; never mouse gestures, which are no keys to press. */
   keys?: readonly string[] | undefined;
   /** Why the row cannot run now. It stays reachable, shows the reason in a tooltip and does nothing. */
   reason?: string | undefined;
@@ -91,7 +93,7 @@ export interface MenuItemProps {
  * One row (target picture `kontextmenue.webp`): icon, name, keys as caps on the right; a check in front when it
  * is the chosen one of a selection; the arrow of a submenu; locked with the reason in a tooltip; red for deleting.
  */
-export function MenuItem({ id, label, icon, description, detail, command, keys, reason, isDisabled, danger, onAction, testId, data }: MenuItemProps) {
+export function MenuItem({ id, label, icon, description, hint, detail, command, keys, reason, isDisabled, danger, onAction, testId, data }: MenuItemProps) {
   const ref = useRef<HTMLDivElement>(null);
   const shownKeys = keys ?? (command ? commandKeys(command) : undefined);
   const locked = reason !== undefined;
@@ -117,7 +119,7 @@ export function MenuItem({ id, label, icon, description, detail, command, keys, 
             <span className="truncate">{label}</span>
             {description ? <span className="text-xs text-text-muted group-aria-disabled:text-text-disabled">{description}</span> : null}
             {/* The reason is part of what assistive technology reads; the tooltip shows it to the eye. */}
-            {locked ? <span className="sr-only">{`, ${reason}`}</span> : null}
+            {locked ? <span className="sr-only">{`, ${reason}`}</span> : hint ? <span className="sr-only">{`, ${hint}`}</span> : null}
           </span>
           {detail ? <span className="shrink-0 text-xs text-text-muted tabular-nums">{detail}</span> : null}
           {/* Assistive technology hears the keys from aria-keyshortcuts; the name stays the name. */}
@@ -127,7 +129,7 @@ export function MenuItem({ id, label, icon, description, detail, command, keys, 
             </span>
           ) : null}
           {hasSubmenu ? <IconChevronRight className="size-icon-sm shrink-0 text-text-subtle" aria-hidden /> : null}
-          {locked && isFocused ? <LockedReason trigger={ref} reason={reason} /> : null}
+          {isFocused && (locked || hint) ? <RowTip trigger={ref} reason={reason} hint={hint} /> : null}
         </>
       )}
     </AriaMenuItem>
@@ -140,12 +142,12 @@ export function MenuItem({ id, label, icon, description, detail, command, keys, 
  */
 const SHOWN: NonNullable<ContextType<typeof TooltipTriggerStateContext>> = { isOpen: true, shouldSkipAnimation: false, open: () => undefined, close: () => undefined };
 
-/** The reason of a locked row beside it, while it is pointed at or reached with the keys. */
-function LockedReason({ trigger, reason }: { trigger: RefObject<HTMLDivElement | null>; reason: string }) {
+/** The reason of a locked row, or a row's longer explanation, beside it while it is pointed at or reached with the keys. */
+function RowTip({ trigger, reason, hint }: { trigger: RefObject<HTMLDivElement | null>; reason: string | undefined; hint: string | undefined }) {
   return (
     <TooltipTriggerStateContext.Provider value={SHOWN}>
       <AriaTooltip triggerRef={trigger} isOpen placement="end" offset={POPOVER_OFFSET} className={tooltipClass}>
-        <TipContent reason={reason} />
+        {reason ? <TipContent reason={reason} /> : <span className="block">{hint}</span>}
       </AriaTooltip>
     </TooltipTriggerStateContext.Provider>
   );

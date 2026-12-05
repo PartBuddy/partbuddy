@@ -300,6 +300,13 @@ export function Timeline() {
                           if (anchor) setValues({ id: feature.id, name: feature.name, anchor });
                         }}
                       />
+                      <MenuItem
+                        id="suppress"
+                        icon={feature.suppressed ? <IconEye className="size-icon-sm" aria-hidden /> : <IconEyeOff className="size-icon-sm" aria-hidden />}
+                        label={feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
+                        reason={busy ? t('reasons.waitForAction') : undefined}
+                        onAction={() => run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed })}
+                      />
                     </MenuSection>
                     <MenuSection>
                       <MenuItem
@@ -315,15 +322,6 @@ export function Timeline() {
                         label={t('timeline.toEnd')}
                         reason={busy ? t('reasons.waitForAction') : marker === null ? t('timeline.atEnd') : undefined}
                         onAction={() => run({ action: 'rollTo', position: 'end' })}
-                      />
-                    </MenuSection>
-                    <MenuSection>
-                      <MenuItem
-                        id="suppress"
-                        icon={feature.suppressed ? <IconEye className="size-icon-sm" aria-hidden /> : <IconEyeOff className="size-icon-sm" aria-hidden />}
-                        label={feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
-                        reason={busy ? t('reasons.waitForAction') : undefined}
-                        onAction={() => run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed })}
                       />
                     </MenuSection>
                   </Menu>

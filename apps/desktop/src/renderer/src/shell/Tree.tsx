@@ -317,8 +317,8 @@ export interface TreeAction {
   group: MenuGroup;
   /** The command of the register whose keys the row shows. */
   command?: CommandId;
-  /** Or keys that are no command of their own (a double click). */
-  keys?: readonly string[];
+  /** Also in the symbol row on top of the menu (UI 2027 concept, section 7). */
+  tool?: boolean;
   /** Why it cannot run now. */
   reason?: string | undefined;
   danger?: boolean;
@@ -421,7 +421,13 @@ export function TreeItem({
         {rename ?? children}
       </div>
       {actions?.length ? (
-        <ContextMenu menu={menu} triggerRef={ref} label={label ?? id} testId="tree-menu">
+        <ContextMenu
+          menu={menu}
+          triggerRef={ref}
+          label={label ?? id}
+          tools={actions.filter((action) => action.tool).map((action) => ({ id: action.id, label: action.label, icon: action.icon, command: action.command, reason: action.reason, onAction: action.onAction, testId: `tree-tool-${action.id}` }))}
+          testId="tree-menu"
+        >
           {MENU_GROUPS.filter((group) => actions.some((action) => action.group === group)).map((group) => (
             <MenuSection key={group} heading={title(group)}>
               {actions
@@ -433,7 +439,6 @@ export function TreeItem({
                     icon={action.icon}
                     label={action.label}
                     command={action.command}
-                    keys={action.keys}
                     reason={action.reason}
                     danger={action.danger ?? group === 'danger'}
                     onAction={action.onAction}
