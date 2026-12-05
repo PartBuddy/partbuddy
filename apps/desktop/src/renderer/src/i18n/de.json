@@ -2263,6 +2263,9 @@
       "view": "Ansicht",
       "structure": "Struktur",
       "danger": "Gefährlich"
+    },
+    "tool": {
+      "trash": "Papierkorb"
     }
   }
 }

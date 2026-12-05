@@ -429,7 +429,7 @@ export function TreeItem({
           testId="tree-menu"
         >
           {MENU_GROUPS.filter((group) => actions.some((action) => action.group === group)).map((group) => (
-            <MenuSection key={group} heading={title(group)}>
+            <MenuSection key={group} heading={group === 'danger' ? undefined : title(group)}>
               {actions
                 .filter((action) => action.group === group)
                 .map((action) => (

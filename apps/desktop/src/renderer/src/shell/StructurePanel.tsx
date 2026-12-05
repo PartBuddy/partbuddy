@@ -1,4 +1,4 @@
-import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeOff, IconFileImport, IconFocusCentered, IconLayersSubtract, IconPencil, IconPencilPlus, IconNut, IconTransform, IconTool } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconFocusCentered, IconPencil, IconPencilPlus, IconNut, IconTransform, IconTool } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
@@ -220,7 +220,7 @@ export function StructurePanel() {
               group: 'view',
               tool: true,
               label: t('structure.isolate'),
-              icon: <IconLayersSubtract className="size-icon-sm" aria-hidden />,
+              icon: <IconFocus2 className="size-icon-sm" aria-hidden />,
               onAction: () => {
                 const others = bodies.filter((other) => other.name !== body.name && other.visible).map((other) => other.name);
                 if (others.length > 0) toggle({ bodies: others, sketches: [], visible: false });
@@ -231,7 +231,7 @@ export function StructurePanel() {
               id: 'showAll',
               group: 'view',
               label: t('structure.showAll'),
-              icon: <IconEye className="size-icon-sm" aria-hidden />,
+              icon: <IconEyeCheck className="size-icon-sm" aria-hidden />,
               reason: hidden.length === 0 ? t('structure.reason.allShown') : undefined,
               onAction: () => toggle({ bodies: hidden, sketches: [], visible: true }),
             },

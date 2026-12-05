@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconAlertTriangle, IconArrowBackUp, IconBox, IconCylinder, IconEye, IconEyeOff, IconPencil, IconPlayerTrackNext, IconPoint } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconBan, IconBox, IconCylinder, IconPlayerTrackNext, IconPlayerTrackPrev, IconPoint, IconRestore, IconVariable } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, Dialog, Header, MenuSection as AriaMenuSection, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
@@ -292,7 +292,7 @@ export function Timeline() {
                     <MenuSection>
                       <MenuItem
                         id="values"
-                        icon={<IconPencil className="size-icon-sm" aria-hidden />}
+                        icon={<IconVariable className="size-icon-sm" aria-hidden />}
                         label={t('timeline.values')}
                         reason={busy ? t('reasons.waitForAction') : undefined}
                         onAction={() => {
@@ -302,7 +302,7 @@ export function Timeline() {
                       />
                       <MenuItem
                         id="suppress"
-                        icon={feature.suppressed ? <IconEye className="size-icon-sm" aria-hidden /> : <IconEyeOff className="size-icon-sm" aria-hidden />}
+                        icon={feature.suppressed ? <IconRestore className="size-icon-sm" aria-hidden /> : <IconBan className="size-icon-sm" aria-hidden />}
                         label={feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
                         reason={busy ? t('reasons.waitForAction') : undefined}
                         onAction={() => run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed })}
@@ -311,7 +311,7 @@ export function Timeline() {
                     <MenuSection>
                       <MenuItem
                         id="roll"
-                        icon={<IconArrowBackUp className="size-icon-sm" aria-hidden />}
+                        icon={<IconPlayerTrackPrev className="size-icon-sm" aria-hidden />}
                         label={t('timeline.rollTo')}
                         reason={busy ? t('reasons.waitForAction') : undefined}
                         onAction={() => run({ action: 'rollTo', position: index + 1 })}

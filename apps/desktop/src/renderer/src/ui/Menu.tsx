@@ -3,6 +3,7 @@ import { useRef, useState, type ContextType, type KeyboardEvent, type MouseEvent
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  Button as AriaButton,
   Header,
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -17,10 +18,10 @@ import {
 } from 'react-aria-components';
 
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
-import { IconButton } from './Button';
+import { lockedProps, pressable } from './Button';
 import { KeyHint } from './KeyHint';
 import { POPOVER_OFFSET } from './Overlay';
-import { TipContent, tooltipClass } from './Tooltip';
+import { Tip, tooltipClass } from './Tooltip';
 
 /**
  * The surface of every menu (UI 2027 concept, sections 7 and 8): 200 to 300 px wide, corners `xl`, the floating
@@ -36,15 +37,18 @@ const listClass = 'max-h-menu-max overflow-auto outline-none';
 
 /**
  * A row: lit when pointed at or reached with the keys (React Aria's `data-focused` follows both). Disabled is the
- * disabled text step; a row locked with a reason keeps its focus, so the reason can show (`aria-disabled`).
+ * disabled text step. A row locked with a reason stays reachable by the keys (`aria-disabled`) but never lights up
+ * like one that runs: only the focus ring shows where the keys are.
  */
 const itemClass =
-  'group flex min-h-row cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-none ' +
-  'focus:bg-surface-hover pressed:bg-surface-pressed disabled:text-text-disabled aria-disabled:cursor-not-allowed aria-disabled:text-text-disabled open:bg-surface-hover';
+  'group flex min-h-row cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm font-menu outline-none ' +
+  'focus:bg-surface-hover pressed:bg-surface-pressed disabled:text-text-disabled open:bg-surface-hover ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:text-text-disabled aria-disabled:focus:bg-transparent aria-disabled:pressed:bg-transparent ' +
+  'aria-disabled:focus-visible:focus-ring-inset';
 
 const iconClass = 'inline-flex size-icon shrink-0 items-center justify-center group-disabled:text-text-disabled group-aria-disabled:text-text-disabled';
 
-export const menuHeadingClass = 'px-2 pt-2 pb-1 text-xs font-semibold text-text-muted';
+export const menuHeadingClass = 'px-2 pt-2 pb-1 text-xs font-menu-heading text-text-muted';
 
 /** The menu popover; `placement` and the rest as React Aria's popover. */
 export function MenuPopover({ className, offset = POPOVER_OFFSET, ...props }: Omit<PopoverProps, 'className'> & { className?: string }) {
@@ -77,7 +81,7 @@ export interface MenuItemProps {
   command?: CommandId | undefined;
   /** Keys that are no command of their own; never mouse gestures, which are no keys to press. */
   keys?: readonly string[] | undefined;
-  /** Why the row cannot run now. It stays reachable, shows the reason in a tooltip and does nothing. */
+  /** Why the row cannot run now. It stays reachable, shows the reason as its second line and does nothing. */
   reason?: string | undefined;
   /** Disabled without a reason (rare: nothing to explain). */
   isDisabled?: boolean;
@@ -91,7 +95,7 @@ export interface MenuItemProps {
 
 /**
  * One row (target picture `kontextmenue.webp`): icon, name, keys as caps on the right; a check in front when it
- * is the chosen one of a selection; the arrow of a submenu; locked with the reason in a tooltip; red for deleting.
+ * is the chosen one of a selection; the arrow of a submenu; locked with the reason as second line; red for deleting.
  */
 export function MenuItem({ id, label, icon, description, hint, detail, command, keys, reason, isDisabled, danger, onAction, testId, data }: MenuItemProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -106,7 +110,7 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
       isDisabled={isDisabled ?? false}
       {...(locked ? { shouldCloseOnSelect: false } : onAction ? { onAction } : {})}
       render={(props) => <div {...(props as object)} {...extra} aria-disabled={locked || undefined} aria-keyshortcuts={shownKeys ? ariaKeys(shownKeys) : undefined} data-testid={testId} />}
-      className={`${itemClass} ${danger ? 'text-danger' : 'text-text'} ${description ? 'items-start' : ''}`}
+      className={`${itemClass} ${danger ? 'text-danger' : 'text-text'} ${description || locked ? 'items-start' : ''}`}
     >
       {({ isSelected, selectionMode, hasSubmenu, isFocused }) => (
         <>
@@ -117,9 +121,15 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
           )}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate">{label}</span>
-            {description ? <span className="text-xs text-text-muted group-aria-disabled:text-text-disabled">{description}</span> : null}
-            {/* The reason is part of what assistive technology reads; the tooltip shows it to the eye. */}
-            {locked ? <span className="sr-only">{`, ${reason}`}</span> : hint ? <span className="sr-only">{`, ${hint}`}</span> : null}
+            {locked ? (
+              <span className="text-xs text-text-subtle" data-testid="menu-reason">
+                {reason}
+              </span>
+            ) : description ? (
+              <span className="text-xs text-text-muted">{description}</span>
+            ) : null}
+            {/* The long explanation is read with the row; the tooltip shows it to the eye. */}
+            {hint && !locked ? <span className="sr-only">{`, ${hint}`}</span> : null}
           </span>
           {detail ? <span className="shrink-0 text-xs text-text-muted tabular-nums">{detail}</span> : null}
           {/* Assistive technology hears the keys from aria-keyshortcuts; the name stays the name. */}
@@ -129,7 +139,7 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
             </span>
           ) : null}
           {hasSubmenu ? <IconChevronRight className="size-icon-sm shrink-0 text-text-subtle" aria-hidden /> : null}
-          {isFocused && (locked || hint) ? <RowTip trigger={ref} reason={reason} hint={hint} /> : null}
+          {isFocused && hint && !locked ? <RowTip trigger={ref} hint={hint} /> : null}
         </>
       )}
     </AriaMenuItem>
@@ -142,12 +152,12 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
  */
 const SHOWN: NonNullable<ContextType<typeof TooltipTriggerStateContext>> = { isOpen: true, shouldSkipAnimation: false, open: () => undefined, close: () => undefined };
 
-/** The reason of a locked row, or a row's longer explanation, beside it while it is pointed at or reached with the keys. */
-function RowTip({ trigger, reason, hint }: { trigger: RefObject<HTMLDivElement | null>; reason: string | undefined; hint: string | undefined }) {
+/** A row's longer explanation beside it, while it is pointed at or reached with the keys. */
+function RowTip({ trigger, hint }: { trigger: RefObject<HTMLDivElement | null>; hint: string }) {
   return (
     <TooltipTriggerStateContext.Provider value={SHOWN}>
       <AriaTooltip triggerRef={trigger} isOpen placement="end" offset={POPOVER_OFFSET} className={tooltipClass}>
-        {reason ? <TipContent reason={reason} /> : <span className="block">{hint}</span>}
+        <span className="block">{hint}</span>
       </AriaTooltip>
     </TooltipTriggerStateContext.Provider>
   );
@@ -234,11 +244,38 @@ export function useContextMenu(triggerRef: RefObject<HTMLElement | null>): Conte
 export interface ContextMenuTool {
   id: string;
   label: string;
+  /** The word under the symbol; the label without its "…" unless given. */
+  caption?: string;
   icon: ReactNode;
   command?: CommandId | undefined;
   reason?: string | undefined;
   onAction: () => void;
   testId?: string;
+}
+
+/** One command of the symbol row: the symbol with a short word under it (target picture), its name and keys as tooltip. */
+function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => void }) {
+  const locked = tool.reason !== undefined;
+  return (
+    <Tip label={tool.label} command={tool.command} reason={tool.reason} placement="top">
+      <AriaButton
+        aria-label={tool.label}
+        {...lockedProps(tool.reason, locked)}
+        {...(locked ? {} : { onPress })}
+        className={`flex min-w-0 flex-1 flex-col items-center gap-hairline rounded-md px-0 py-1 text-xs font-menu ${pressable} ${
+          locked ? 'cursor-not-allowed text-text-disabled' : 'text-text hover:bg-surface-hover pressed:bg-surface-pressed'
+        }`}
+        data-testid={tool.testId}
+      >
+        <span aria-hidden className={`inline-flex ${locked ? '' : 'text-text-muted'}`}>
+          {tool.icon}
+        </span>
+        <span aria-hidden className="max-w-full truncate">
+          {tool.caption ?? tool.label.replace(/\s…$/, '')}
+        </span>
+      </AriaButton>
+    </Tip>
+  );
 }
 
 /**
@@ -277,22 +314,16 @@ export function ContextMenu({
         offset={anchor === 'element' ? POPOVER_OFFSET : 0}
       >
         {tools?.length ? (
-          <div role="toolbar" aria-label={label} className="mb-1 flex items-center gap-1 border-b border-border pb-1" data-testid="context-menu-tools">
+          <div role="toolbar" aria-label={label} className="mb-1 flex min-w-menu-wide items-center gap-1 border-b border-border pb-1" data-testid="context-menu-tools">
             {tools.map((tool) => (
-              <IconButton
+              <ToolButton
                 key={tool.id}
-                label={tool.label}
-                command={tool.command}
-                isDisabled={tool.reason !== undefined}
-                disabledReason={tool.reason}
+                tool={tool}
                 onPress={() => {
                   menu.close();
                   tool.onAction();
                 }}
-                data-testid={tool.testId}
-              >
-                {tool.icon}
-              </IconButton>
+              />
             ))}
           </div>
         ) : null}

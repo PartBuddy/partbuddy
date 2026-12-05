@@ -88,6 +88,9 @@
   --cs-weight-regular: 400;
   --cs-weight-medium: 500;
   --cs-weight-semibold: 600;
+  /* Menu text: light text on a dark surface looks heavier, so the dark themes step it down to read the same. */
+  --cs-weight-menu: 400;
+  --cs-weight-menu-heading: 600;
   --cs-tracking-label: 0.04em;
 
   /* Radii */
@@ -224,6 +227,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
+    --cs-weight-menu: 360;
+    --cs-weight-menu-heading: 560;
     --cs-color-canvas: #111110;
     --cs-color-surface: #191918;
     --cs-color-surface-sunken: #111110;
@@ -291,6 +296,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --cs-weight-menu: 360;
+  --cs-weight-menu-heading: 560;
   --cs-color-canvas: #111110;
   --cs-color-surface: #191918;
   --cs-color-surface-sunken: #111110;

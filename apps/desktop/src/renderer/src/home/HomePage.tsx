@@ -506,7 +506,7 @@ function TileMenuItems({ open, ready, reason, onAction }: Pick<TileProps, 'open'
         {row('tags', <IconTags className="size-icon-sm" aria-hidden />, t('home.tags.edit'))}
         {row('export', <IconFileExport className="size-icon-sm" aria-hidden />, t('project.exportPackage'))}
       </MenuSection>
-      <MenuSection heading={title('danger')}>{row('trash', <IconTrash className="size-icon-sm" aria-hidden />, t('project.trash'), { reason: locked(open), danger: true })}</MenuSection>
+      <MenuSection>{row('trash', <IconTrash className="size-icon-sm" aria-hidden />, t('project.trash'), { reason: locked(open), danger: true })}</MenuSection>
     </>
   );
 }
@@ -567,7 +567,7 @@ function TileItem({ project, open, ready, reason, when, onOpen, onFavorite, onAc
         tools={[
           { id: 'duplicate', label: t('project.duplicate'), icon: <IconCopy className="size-icon-sm" aria-hidden />, onAction: () => onAction('duplicate'), testId: 'home-tool-duplicate' },
           { id: 'rename', label: t('project.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'home.rename', reason: open && !ready ? reason : undefined, onAction: () => onAction('rename'), testId: 'home-tool-rename' },
-          { id: 'trash', label: t('project.trash'), icon: <IconTrash className="size-icon-sm" aria-hidden />, reason: open && !ready ? reason : undefined, onAction: () => onAction('trash'), testId: 'home-tool-trash' },
+          { id: 'trash', label: t('project.trash'), caption: t('menu.tool.trash'), icon: <IconTrash className="size-icon-sm" aria-hidden />, reason: open && !ready ? reason : undefined, onAction: () => onAction('trash'), testId: 'home-tool-trash' },
         ]}
       >
         <TileMenuItems open={open} ready={ready} reason={reason} onAction={onAction} />

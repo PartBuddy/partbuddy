@@ -1,5 +1,5 @@
-import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconDownload, IconExternalLink, IconFile3d, IconFileExport, IconHistory, IconPrinter, IconShare } from '@tabler/icons-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { IconArrowBackUp, IconArrowForwardUp, IconChevronDown, IconDownload, IconExternalLink, IconCube, IconFile3d, IconHistory, IconStack2, IconPrinter, IconShare } from '@tabler/icons-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MenuTrigger } from 'react-aria-components';
 
@@ -18,6 +18,12 @@ import { VersionsDialog } from './VersionsDialog';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 
 const FORMATS: ExportFormat[] = ['3mf', 'stl', 'step'];
+/** One symbol per format, so 3MF and STL tell apart at a glance. */
+const FORMAT_ICONS: Record<ExportFormat, ReactNode> = {
+  '3mf': <IconStack2 className="size-icon-sm" aria-hidden />,
+  stl: <IconFile3d className="size-icon-sm" aria-hidden />,
+  step: <IconCube className="size-icon-sm" aria-hidden />,
+};
 
 type ToolButtonProps = { label: string; command?: CommandId; reason: string | null; onPress: () => void; children: React.ReactNode; testId: string };
 
@@ -192,7 +198,7 @@ export function DesignActions() {
                 <MenuItem
                   key={format}
                   id={format}
-                  icon={format === 'step' ? <IconFileExport className="size-icon-sm" aria-hidden /> : <IconFile3d className="size-icon-sm" aria-hidden />}
+                  icon={FORMAT_ICONS[format]}
                   label={t(`actions.format.${format}.name`)}
                   description={t(`actions.format.${format}.short`)}
                   hint={t(`actions.format.${format}.hint`, { chord: FINE_CHORD * 100 })}

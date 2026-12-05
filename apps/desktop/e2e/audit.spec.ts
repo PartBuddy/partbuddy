@@ -773,7 +773,7 @@ for (const run of RUNS) {
       await step('timeline-menu-locked', async () => {
         await page.getByTestId('timeline-feature').nth(1).click();
         await page.getByRole('menuitem', { name: /Ans Ende|To the end/ }).hover();
-        await expect(page.getByTestId('tooltip-reason')).toBeVisible();
+        await expect(page.getByTestId('menu-reason')).toBeVisible();
       });
       await step('timeline-rolled-back', async () => {
         await page.getByTestId('timeline-feature').nth(1).click();

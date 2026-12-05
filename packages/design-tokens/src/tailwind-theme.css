@@ -127,6 +127,8 @@
   --font-weight-normal: var(--cs-weight-regular);
   --font-weight-medium: var(--cs-weight-medium);
   --font-weight-semibold: var(--cs-weight-semibold);
+  --font-weight-menu: var(--cs-weight-menu);
+  --font-weight-menu-heading: var(--cs-weight-menu-heading);
   --tracking-wide: var(--cs-tracking-label);
   --ease-standard: var(--cs-easing-standard);
   --ease-enter: var(--cs-easing-enter);

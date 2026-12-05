@@ -2263,6 +2263,9 @@
       "view": "View",
       "structure": "Structure",
       "danger": "Danger zone"
+    },
+    "tool": {
+      "trash": "Bin"
     }
   }
 }

@@ -2536,11 +2536,11 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     expect(Math.abs((toolsBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
     expect(Math.abs((toolsBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
     await expect(context.getByRole('menuitem', { name: /^Rename/ })).toHaveAttribute('aria-keyshortcuts', 'F2');
-    // Without SolidCraft, opening is locked: the row stays, says why, and a press does nothing.
+    // Without SolidCraft, opening is locked: the row stays, says why in its second line, and a press does nothing.
     const openRow = context.getByTestId('home-tile-open');
     await expect(openRow).toHaveAttribute('aria-disabled', 'true');
+    await expect(openRow.getByTestId('menu-reason')).toHaveText(/SolidCraft/);
     await openRow.hover();
-    await expect(page.getByTestId('tooltip-reason')).toHaveText(/SolidCraft/);
     await openRow.click({ force: true });
     await expect(context).toBeVisible();
     // Typing a letter jumps to the row; Escape closes and gives the focus back to the tile.

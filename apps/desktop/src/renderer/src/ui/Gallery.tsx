@@ -451,7 +451,7 @@ function Menus() {
             <MenuItem id="export" icon={<IconDownload className="size-icon-sm" aria-hidden />} label="3MF für den Slicer" description="Mit Farben, Material und Platte" onAction={noop} />
             <MenuItem id="locked" icon={<IconEye className="size-icon-sm" aria-hidden />} label="Mit Nachbar verbinden" reason="Erst zwei Körper wählen" />
           </MenuSection>
-          <MenuSection heading="Gefährlich">
+          <MenuSection>
             <MenuItem id="delete" icon={<IconTrash className="size-icon-sm" aria-hidden />} label="In den Papierkorb …" danger onAction={noop} />
           </MenuSection>
         </Menu>

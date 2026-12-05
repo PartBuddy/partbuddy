@@ -33,7 +33,7 @@ describe('menus (UI 2027, A4)', () => {
   it('keeps a locked row focusable with aria-disabled and its reason in the text, and marks deleting red', () => {
     const html = render();
     expect(html).toContain('aria-disabled="true"');
-    expect(html).toContain(', Erst zwei Körper wählen');
+    expect(html).toContain('data-testid="menu-reason">Erst zwei Körper wählen<');
     expect(html).not.toMatch(/data-key="join"[^>]*data-disabled/);
     expect(html).toMatch(/text-danger[^"]*"[^>]*>.*In den Papierkorb/);
     expect(html).toContain('>Gefährlich<');
