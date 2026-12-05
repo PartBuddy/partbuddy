@@ -1,26 +1,34 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { NoticeCard, noticeDuration } from '../ui/NoticeCard';
 
-/** The width of the chat beside the view, so the notice sits at the bottom right of the view, not over the chat. */
-function useChatInset(active: boolean): number {
-  const [inset, setInset] = useState(0);
+/**
+ * How far the 3D view ends from the right and the bottom of the area the notice sits in: the notice stands at the
+ * bottom right of the view, clear of the chat beside it and of the timeline under it (axe target-size).
+ */
+function useViewInset(region: RefObject<HTMLDivElement | null>, active: boolean): { right: number; bottom: number } {
+  const [inset, setInset] = useState({ right: 0, bottom: 0 });
   useEffect(() => {
-    const panel = active ? document.querySelector<HTMLElement>('[data-testid="assistant-panel"]') : null;
-    if (!panel) return;
-    const observer = new ResizeObserver(() => {
-      setInset(panel.getBoundingClientRect().width);
-    });
-    observer.observe(panel);
+    const view = active ? document.querySelector<HTMLElement>('[data-testid="viewer"]') : null;
+    const area = region.current?.parentElement;
+    if (!view || !area) return;
+    const measure = () => {
+      const outer = area.getBoundingClientRect();
+      const inner = view.getBoundingClientRect();
+      setInset({ right: Math.max(0, outer.right - inner.right), bottom: Math.max(0, outer.bottom - inner.bottom) });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(view);
+    observer.observe(area);
     return () => {
       observer.disconnect();
     };
-  }, [active]);
-  // Over the start page there is no chat beside it.
-  return active ? inset : 0;
+  }, [active, region]);
+  // Over the start page there is neither chat nor timeline beside it.
+  return active ? inset : { right: 0, bottom: 0 };
 }
 
 /**
@@ -33,7 +41,8 @@ export function Toast() {
   const notice = useStudio((s) => s.notice);
   const setNotice = useStudio((s) => s.setNotice);
   const homeOpen = useStudio((s) => s.homeOpen);
-  const inset = useChatInset(!homeOpen);
+  const region = useRef<HTMLDivElement>(null);
+  const inset = useViewInset(region, !homeOpen);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   // A new version found by the look after the start stays until it is closed: the user decides in the settings.
@@ -87,8 +96,9 @@ export function Toast() {
     <div
       role={alert ? 'alert' : 'status'}
       data-react-aria-top-layer="true"
-      className="pointer-events-none absolute bottom-7 left-0 z-30 flex justify-end px-3"
-      style={{ right: inset }}
+      ref={region}
+      className="pointer-events-none absolute left-0 z-30 flex justify-end p-3"
+      style={{ right: inset.right, bottom: inset.bottom }}
     >
       {notice ? (
         <div
