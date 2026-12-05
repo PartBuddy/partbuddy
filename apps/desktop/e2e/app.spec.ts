@@ -907,7 +907,7 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   await expect(panel.getByRole('treeitem', { name: 'Monitor (22)' })).toHaveAttribute('aria-expanded', 'true');
   expect(await axeAtRest(page, '[data-testid="parameters-tree"]')).toEqual([]);
 
-  // Real labels: a 20-character label fits beside a value of four digits and a decimal at the standard width (264 px).
+  // Real labels: a 20-character label fits beside a value of four digits and a decimal at the standard width (320 px).
   const user = { source: 'user' as const, error: null, favorite: false, used_by: [], unit: 'mm' };
   solidcraft.parameters = [
     { ...user, name: 'uw_h', expression: '370 mm', value: 370, comment: '[Monitor] Ultrawide-Höhe [300..400]' },
@@ -1952,7 +1952,7 @@ test('the panels fold to rails and back by button and key, are dragged, kept and
     let { page } = launched;
     const project = page.getByTestId('panel-project');
     const chat = page.getByTestId('panel-assistant');
-    await expect(project).toHaveAttribute('data-width', '264');
+    await expect(project).toHaveAttribute('data-width', '320');
     await expect(chat).toHaveAttribute('data-width', '400');
     // Without a part the tabs stay and say why they are empty.
     await expect(project.getByText('No part open yet')).toBeVisible();
@@ -1988,16 +1988,16 @@ test('the panels fold to rails and back by button and key, are dragged, kept and
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 60, box.y + 300, { steps: 6 });
     await page.mouse.up();
-    await expect(project).toHaveAttribute('data-width', '324');
+    await expect(project).toHaveAttribute('data-width', '380');
     // The chat's widest leaves the view 480 px beside the project as wide as it is now.
     const chatHandle = page.getByTestId('chat-resizer');
     await chatHandle.focus();
     await page.keyboard.press('End');
-    await expect(chatHandle).toHaveAttribute('aria-valuenow', String(1280 - 324 - 480));
+    await expect(chatHandle).toHaveAttribute('aria-valuenow', String(1280 - 380 - 480));
     expect(await viewWidth(page)).toBe(480);
     await page.screenshot({ path: test.info().outputPath('layout-widest.png') });
     await handle.dblclick();
-    await expect(project).toHaveAttribute('data-width', '264');
+    await expect(project).toHaveAttribute('data-width', '320');
 
     // Widths and folding are kept for the next start.
     await page.keyboard.press('Control+b');
@@ -2007,13 +2007,13 @@ test('the panels fold to rails and back by button and key, are dragged, kept and
     await windowSize(launched, 1280, 800);
     ({ page } = launched);
     await expect(page.getByTestId('project-rail')).toBeVisible();
-    await expect(page.getByTestId('panel-assistant')).toHaveAttribute('data-width', String(1280 - 324 - 480));
+    await expect(page.getByTestId('panel-assistant')).toHaveAttribute('data-width', String(1280 - 380 - 480));
 
     // Settings › Panels puts the standard layout back.
     await page.keyboard.press('Control+Comma');
     await page.getByTestId('settings-layout-reset').click();
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('panel-project')).toHaveAttribute('data-width', '264');
+    await expect(page.getByTestId('panel-project')).toHaveAttribute('data-width', '320');
     await expect(page.getByTestId('panel-assistant')).toHaveAttribute('data-width', '400');
   } finally {
     await launched?.close();
@@ -2032,9 +2032,11 @@ test('F6 and Shift+F6 go round project, view, assistant and status bar with a vi
       interface Focused {
         getAttribute(name: string): string | null;
       }
-      const view = globalThis as unknown as { document: { activeElement: Focused | null }; getComputedStyle(element: Focused): { outlineStyle: string } };
+      const view = globalThis as unknown as { document: { activeElement: Focused | null }; getComputedStyle(element: Focused, pseudo?: string): { outlineStyle: string } };
       const element = view.document.activeElement;
-      return { region: element?.getAttribute('data-region') ?? null, ring: element ? view.getComputedStyle(element).outlineStyle : 'none' };
+      // The view draws its ring on a layer over the canvas (::after).
+      const ring = element ? [view.getComputedStyle(element).outlineStyle, view.getComputedStyle(element, '::after').outlineStyle].find((style) => style !== 'none') : undefined;
+      return { region: element?.getAttribute('data-region') ?? null, ring: ring ?? 'none' };
     });
   await page.getByTestId('viewer').click({ position: { x: 300, y: 300 } });
   for (const region of ['assistant', 'status', 'project', 'viewport']) {

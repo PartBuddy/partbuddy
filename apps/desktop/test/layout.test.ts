@@ -15,16 +15,16 @@ const view = (shown: ReturnType<typeof resolveLayout>, windowWidth: number) =>
 describe('resolveLayout', () => {
   it('shows both panels at their standard widths from 1280 px', () => {
     const shown = resolveLayout(DEFAULT_LAYOUT, 1440);
-    expect(shown).toEqual({ project: { open: true, width: 264 }, assistant: { open: true, width: 400 } });
+    expect(shown).toEqual({ project: { open: true, width: 320 }, assistant: { open: true, width: 400 } });
   });
 
   it('keeps only the panel used last open below 1280 px', () => {
-    expect(resolveLayout(layout(264, 400, { last: 'assistant' }), 1279)).toMatchObject({ project: { open: false }, assistant: { open: true } });
-    expect(resolveLayout(layout(264, 400, { last: 'project' }), 1024)).toMatchObject({ project: { open: true }, assistant: { open: false } });
+    expect(resolveLayout(layout(320, 400, { last: 'assistant' }), 1279)).toMatchObject({ project: { open: false }, assistant: { open: true } });
+    expect(resolveLayout(layout(320, 400, { last: 'project' }), 1024)).toMatchObject({ project: { open: true }, assistant: { open: false } });
   });
 
   it('opens the other panel when the one used last is folded', () => {
-    const state = layout(264, 400, { last: 'assistant' });
+    const state = layout(320, 400, { last: 'assistant' });
     state.panels.assistant.open = false;
     expect(resolveLayout(state, 1024)).toMatchObject({ project: { open: true }, assistant: { open: false } });
   });
@@ -59,8 +59,8 @@ describe('resolveLayout', () => {
 describe('maxPanelWidth', () => {
   it('leaves the view its 480 px beside the other panel or its rail', () => {
     const shown = resolveLayout(DEFAULT_LAYOUT, 1280);
-    expect(maxPanelWidth('assistant', shown, 1280)).toBe(1280 - 264 - VIEW_MIN);
-    expect(maxPanelWidth('project', resolveLayout(layout(264, 400, { last: 'project' }), 1024), 1024)).toBe(PANEL_WIDTHS.project.max);
+    expect(maxPanelWidth('assistant', shown, 1280)).toBe(1280 - 320 - VIEW_MIN);
+    expect(maxPanelWidth('project', resolveLayout(layout(320, 400, { last: 'project' }), 1024), 1024)).toBe(PANEL_WIDTHS.project.max);
   });
 });
 

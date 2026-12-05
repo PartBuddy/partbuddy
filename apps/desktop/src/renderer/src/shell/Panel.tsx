@@ -10,6 +10,8 @@ export interface RailItem {
   id: string;
   label: string;
   icon: ReactNode;
+  /** The view the panel opens at: marked on the rail. */
+  active?: boolean;
   onPress: () => void;
 }
 
@@ -60,6 +62,8 @@ export function Panel({ id, title, rail, railExtra, children }: { id: PanelId; t
             item.onPress();
             setOpen(id, true, windowWidth);
           }}
+          className={item.active ? 'bg-accent-subtle text-accent-text!' : ''}
+          data-active={item.active === true}
           data-testid={`${id}-rail-${item.id}`}
         >
           {item.icon}
@@ -90,7 +94,7 @@ export function Panel({ id, title, rail, railExtra, children }: { id: PanelId; t
         data-testid={`panel-${id}`}
         data-width={width}
       >
-        <header className="flex h-titlebar shrink-0 items-center gap-1 pr-2 pl-4">
+        <header className="flex h-titlebar shrink-0 items-center gap-1 pr-2 pl-3">
           <h2 id={`${id}-title`} className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-text">
             {title}
           </h2>

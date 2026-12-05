@@ -22,7 +22,7 @@ const TABS: { id: ProjectTab; icon: ReactNode }[] = [
 ];
 
 /** Four short labels side by side in the narrowest panel: no padding of their own (`tabClass` has 12 px), the same states. */
-const tabClass = `-mb-px inline-flex h-control-lg shrink-0 cursor-default items-center border-b-2 border-transparent text-sm whitespace-nowrap text-text-muted hover:border-border-strong hover:text-text pressed:text-text selected:border-accent selected:text-text ${pressable}`;
+const tabClass = `-mb-px inline-flex h-control-lg shrink-0 cursor-default items-center border-b-2 border-transparent text-md whitespace-nowrap text-text-muted hover:border-border-strong hover:text-text pressed:text-text selected:border-accent selected:text-text ${pressable}`;
 
 /** Parameters and notes are one section each, filling their tab; without a part the tab says so. */
 function SectionTab({ id, label, empty, children }: { id: ProjectTab; label: string; empty: string; children: ReactNode }) {
@@ -53,6 +53,7 @@ export function ProjectPanel() {
         id: entry.id,
         label: label(entry.id),
         icon: entry.icon,
+        active: entry.id === tab,
         onPress: () => {
           setTab(entry.id);
         },
@@ -66,7 +67,7 @@ export function ProjectPanel() {
         className="flex min-h-0 flex-1 flex-col"
       >
         {/* Spread like the target picture, never further apart than in a 320 px panel. */}
-        <div className="shrink-0 border-b border-border px-4">
+        <div className="shrink-0 border-b border-border px-3">
           <TabList aria-label={t('layout.projectViews')} className="flex max-w-text-max justify-between gap-1">
             {TABS.map((entry) => (
               <Tab key={entry.id} id={entry.id} className={tabClass} data-testid={`project-tab-${entry.id}`}>

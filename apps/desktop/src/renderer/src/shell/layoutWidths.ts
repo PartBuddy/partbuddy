@@ -8,8 +8,9 @@ export type PanelId = 'project' | 'assistant';
 export type ProjectTab = 'structure' | 'timeline' | 'parameters' | 'notes';
 
 export const PANEL_WIDTHS: Readonly<Record<PanelId, { standard: number; min: number; max: number }>> = {
-  // At its narrowest the four tab names still fit side by side, in German too (concept: 200; A10).
-  project: { standard: 264, min: 256, max: 420 },
+  // At its narrowest the four tab names still stand apart, in German too; the standard is the target picture's
+  // width, so parameter names fit (concept: 200/264; A10 review rounds 1 and 2).
+  project: { standard: 320, min: 280, max: 420 },
   assistant: { standard: 400, min: 320, max: 640 },
 };
 /** A folded panel. */

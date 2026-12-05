@@ -53,7 +53,8 @@ export function ChatResizer({
   const [dragging, setDragging] = useState(false);
 
   return (
-    <TextTip label={hint ?? t('assistant.resizeHint')}>
+    // Beside a panel's divider, where the window has room; above a section's.
+    <TextTip label={hint ?? t('assistant.resizeHint')} placement={vertical ? undefined : edge === 'left' ? 'left' : 'right'}>
       <div
         role="separator"
         aria-orientation={vertical ? 'horizontal' : 'vertical'}

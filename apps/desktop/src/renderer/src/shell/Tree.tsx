@@ -146,7 +146,8 @@ export function TreeSection({
   if (bare) {
     return (
       <div ref={box} role="group" aria-label={label} className="relative min-h-0 flex-1 animate-fade-in overflow-y-auto pb-1" style={{ scrollbarWidth: 'thin' }} data-testid={testId}>
-        <div data-testid={testId ? `${testId}-body` : undefined}>
+        {/* Its rows are indented as under a section head; without one they start where the structure's do. */}
+        <div className="-ml-3" data-testid={testId ? `${testId}-body` : undefined}>
           <Depth.Provider value={1}>{children}</Depth.Provider>
         </div>
       </div>

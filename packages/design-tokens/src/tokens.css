@@ -77,8 +77,8 @@
   /* Work area layout (UI 2027 concept, section 9; the desktop's shell/layout.ts computes with the same values) */
   --cs-layout-min-width: 1024px;
   --cs-layout-min-height: 640px;
-  --cs-layout-navigation-width: 264px;
-  --cs-layout-navigation-min: 256px;
+  --cs-layout-navigation-width: 320px;
+  --cs-layout-navigation-min: 280px;
   --cs-layout-navigation-max: 420px;
   --cs-layout-assistant-width: 400px;
   --cs-layout-assistant-min: 320px;

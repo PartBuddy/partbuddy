@@ -1,4 +1,4 @@
-import { IconLoader2 } from '@tabler/icons-react';
+import { IconLoader2, IconSparkles } from '@tabler/icons-react';
 import { useEffect } from 'react';
 import { I18nProvider } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
@@ -72,7 +72,13 @@ function WorkArea() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Viewer />
       </div>
-      <Panel id="assistant" title={t('assistant.title')} rail={[]} railExtra={<AssistantRailBusy />}>
+      <Panel
+        id="assistant"
+        title={t('assistant.title')}
+        // Its rail names it as the project's names its tabs (A10 review round 2).
+        rail={[{ id: 'chat', label: t('assistant.title'), icon: <IconSparkles className="size-icon" aria-hidden />, active: true, onPress: () => undefined }]}
+        railExtra={<AssistantRailBusy />}
+      >
         <AssistantPanel />
       </Panel>
     </div>
