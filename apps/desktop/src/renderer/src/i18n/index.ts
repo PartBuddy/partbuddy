@@ -2,6 +2,7 @@ import i18next from 'i18next';
 import ICU from 'i18next-icu';
 import { initReactI18next } from 'react-i18next';
 
+import type { GeneralSettingsInfo } from '../../../shared/contract';
 import { stepMessages } from '../../../shared/stepPhrases';
 import de from './de.json';
 import en from './en.json';
@@ -27,4 +28,11 @@ export function initI18n(language: Locale) {
       returnNull: false,
     });
   document.documentElement.lang = language;
+}
+
+/** The language of the window after a change, a reset or a reload. */
+export function applyLanguage(info: Pick<GeneralSettingsInfo, 'language' | 'systemLocale'>) {
+  const locale = localeFrom(info.language === 'system' ? info.systemLocale : info.language);
+  void i18next.changeLanguage(locale);
+  document.documentElement.lang = locale;
 }

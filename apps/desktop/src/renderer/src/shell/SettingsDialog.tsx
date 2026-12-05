@@ -32,7 +32,7 @@ import {
 
 import { DESIGN_RULES, PRINT_HINTS, ZOOM_STEPS, type AppSettings, type AppInfo, type GeneralSettingsInfo, type Language, type PrintSettings, type SettingsReset, type Theme, type UpdateState } from '../../../shared/contract';
 import { AssistantChoice } from '../assistant/AgentChip';
-import { localeFrom } from '../i18n';
+import { applyLanguage } from '../i18n';
 import { withSwitch } from '../print/settingsMerge';
 import { PrintProfilesEditor } from '../print/PrintProfilesEditor';
 import { platform } from '../platform';
@@ -155,13 +155,6 @@ function Group({ id, children }: { id: string; children: ReactNode }) {
       <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">{children}</div>
     </section>
   );
-}
-
-/** The language of the window after a change or a reset. */
-function applyLanguage(info: GeneralSettingsInfo) {
-  const locale = localeFrom(info.language === 'system' ? info.systemLocale : info.language);
-  void i18next.changeLanguage(locale);
-  document.documentElement.lang = locale;
 }
 
 /** Puts a section (or all) back to the defaults after asking once; `done` reloads the shown values. */

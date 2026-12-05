@@ -1573,6 +1573,11 @@ test('the settings switch the language at once and show the project folder and t
     await dialog.getByTestId('settings-language').getByText('Deutsch').click();
     await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
     await expect(page.getByTestId('settings-about')).toHaveText('Über');
+    // A reload (the crash screen's "Reload") keeps the language chosen in this session.
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await page.getByTestId('settings').click();
+    await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
     await page.getByTestId('settings-about').click();
     await expect(dialog.getByTestId('settings-version')).toHaveText(/^Version \d/);
     await expect(dialog.getByTestId('settings-sponsor')).toHaveAttribute('href', 'https://ko-fi.com/partbuddy');
