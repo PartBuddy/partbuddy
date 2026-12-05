@@ -185,6 +185,8 @@ export function AlertDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
+      // Centred, so a question over another dialog leaves that one's head in sight (target picture).
+      centered
       role="alertdialog"
       closeButton={false}
       title={title}

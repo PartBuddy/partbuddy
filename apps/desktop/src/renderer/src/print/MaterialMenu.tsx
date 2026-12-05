@@ -79,7 +79,7 @@ export function MaterialMenu() {
                 });
             }}
           >
-            {(materials ?? []).map((material) => (
+            {(failed ? [] : (materials ?? [])).map((material) => (
               <MenuItem key={material.id} id={material.id} label={material.name} detail={t('print.overhangShort', { degrees: material.overhang })} testId="material-option" />
             ))}
           </MenuSection>
@@ -89,8 +89,8 @@ export function MaterialMenu() {
                 <MenuItem
                   id="retry"
                   icon={<IconAlertCircle className="size-icon-sm text-danger" aria-hidden />}
-                  label={t('errors.retry')}
-                  description={t('print.materialsFailed')}
+                  label={t('print.materialsFailed')}
+                  description={t('errors.retry')}
                   onAction={() => {
                     setFailed(false);
                     setLoads((count) => count + 1);

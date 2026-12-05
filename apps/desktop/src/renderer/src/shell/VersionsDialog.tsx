@@ -316,7 +316,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-text-subtle">{t('versions.hint')}</p>
             {/* A filter over nothing says nothing: it comes with the first version. */}
-            {versions && versions.length > 0 ? (
+            {loadError === null && versions && versions.length > 0 ? (
               <ToggleButton
                 isSelected={milestones}
                 onChange={setMilestones}
