@@ -258,7 +258,9 @@ function Forms() {
       maxValue={120}
       className="w-field-select"
       {...(extra.isDisabled ? locked : {})}
-      field={<NumberField aria-label="Plattenhöhe" defaultValue={extra.value ?? 80} minValue={40} maxValue={120} unit="mm" size="sm" stepper={false} isDisabled={extra.isDisabled ?? false} className="w-field-number" {...(extra.value ? { error: 'Wert muss zwischen 40 mm und 120 mm liegen' } : {})} />}
+      field={<NumberField aria-label="Plattenhöhe" defaultValue={extra.value ?? 80} minValue={40} maxValue={120} unit="mm" size="sm" stepper={false} isDisabled={extra.isDisabled ?? false} className="w-field-number" isInvalid={Boolean(extra.value)} />}
+      hint="Bereich 40–120 mm"
+      {...(extra.value ? { error: 'Wert muss zwischen 40 mm und 120 mm liegen' } : {})}
     />
   );
   const search = (extra: object = {}) => <SearchField aria-label="Suchen" placeholder="Suchen" clearLabel="Leeren" className="w-field-select" {...extra} />;
@@ -315,7 +317,7 @@ function Forms() {
           Selected: supports(),
           Disabled: supports(locked),
           'Read-only': supports({ isIndeterminate: true }),
-          Invalid: supports({ error: 'Ohne Stützen kippt der Überhang' }),
+          Invalid: supports({ defaultSelected: false, error: 'Ohne Stützen kippt der Überhang' }),
         }}
       />
       <Row
@@ -327,14 +329,14 @@ function Forms() {
           Pressed: <Force state="pressed" target="label">{radios({ defaultValue: null })}</Force>,
           Selected: radios(),
           Disabled: radios(locked),
-          Invalid: radios({ error: 'Eine Lage wählen' }),
+          Invalid: radios({ defaultValue: null, error: 'Eine Lage wählen' }),
         }}
       />
       <Row
         name="switch"
         cells={{
           Default: toggle({ defaultSelected: false }),
-          Hover: <Force state="hover" target="label">{toggle()}</Force>,
+          Hover: <Force state="hover" target="label">{toggle({ defaultSelected: false })}</Force>,
           Focus: <Force state="focus" target="label">{toggle()}</Force>,
           Selected: toggle(),
           Disabled: toggle(locked),

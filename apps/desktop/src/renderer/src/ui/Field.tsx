@@ -12,6 +12,7 @@ import {
   Text,
   TextArea as AriaTextArea,
   TextField as AriaTextField,
+  useLocale,
   type NumberFieldProps as AriaNumberFieldProps,
   type SearchFieldProps as AriaSearchFieldProps,
   type TextFieldProps as AriaTextFieldProps,
@@ -37,7 +38,7 @@ const boxSizes: Record<FieldSize, string> = { sm: 'h-control-sm text-sm', md: 'h
  */
 export const fieldBox =
   'rounded-md border border-border-strong bg-surface text-text outline-none transition-colors ' +
-  'hover:border-text-subtle focus:border-focus focus:focus-ring-inset focus-within:border-focus focus-within:focus-ring-inset ' +
+  'hover:border-text-subtle hover:bg-surface-hover focus:border-focus focus:bg-surface focus-within:bg-surface focus:focus-ring-inset focus-within:border-focus focus-within:focus-ring-inset ' +
   'invalid:border-danger invalid:hover:border-danger invalid:focus:outline-danger invalid:focus-within:outline-danger ' +
   '[&[readonly]]:border-border [&[readonly]]:bg-surface-sunken ' +
   'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-sunken disabled:text-text-disabled disabled:placeholder:text-text-disabled';
@@ -221,7 +222,8 @@ const stepClass =
  * `formular.webp`); the last good value stays in force until a valid one is typed.
  */
 export function NumberField({ label, hint, error, disabledReason, size = 'md', inline, className, style, testId, inputTestId, errorTestId, unit, placeholder, stepper = true, value, defaultValue, onChange, minValue, maxValue, step, ...props }: NumberFieldProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { locale } = useLocale();
   const [own, setOwn] = useState(defaultValue ?? Number.NaN);
   const [rejected, setRejected] = useState<number | null>(null);
   // A new value from outside replaces a rejected one (the stored value changed, or the field was reset).
@@ -230,7 +232,8 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
     setSeen(value);
     setRejected(null);
   }
-  const format = (n: number) => `${new Intl.NumberFormat(i18n.language, props.formatOptions).format(n)}${unit ? ` ${unit}` : ''}`;
+  // The field's own locale ("0,4" in German), the unit kept on the number's line.
+  const format = (n: number) => `${new Intl.NumberFormat(locale, props.formatOptions).format(n)}${unit ? `\u00a0${unit}` : ''}`;
   const rangeError =
     rejected === null
       ? null

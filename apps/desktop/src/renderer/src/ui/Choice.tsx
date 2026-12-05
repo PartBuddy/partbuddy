@@ -84,12 +84,12 @@ export function SwitchMark() {
     <span
       aria-hidden
       className={
-        'inline-flex h-icon w-control-md shrink-0 items-center rounded-full border border-border-strong bg-surface p-hairline transition-colors ' +
+        'inline-flex h-thumb w-6 shrink-0 items-center rounded-full border border-border-strong bg-surface p-hairline transition-colors ' +
         'group-hover:border-text-subtle group-selected:border-accent group-selected:bg-accent group-selected:group-hover:bg-accent-hover group-focus-visible:focus-ring ' +
         'group-disabled:border-border group-disabled:bg-surface-sunken group-selected:group-disabled:border-text-disabled group-selected:group-disabled:bg-text-disabled'
       }
     >
-      <span className="size-3 rounded-full bg-text-subtle shadow-1 transition-transform group-selected:translate-x-3 group-selected:bg-on-accent group-disabled:bg-text-disabled group-selected:group-disabled:bg-surface" />
+      <span className="size-icon rounded-full bg-text-subtle shadow-1 transition-transform group-selected:translate-x-3 group-selected:bg-on-accent group-disabled:bg-text-disabled group-selected:group-disabled:bg-surface" />
     </span>
   );
 }
@@ -111,7 +111,7 @@ export function segmentClass(size: FieldSize = 'sm'): string {
     `inline-flex ${size === 'sm' ? 'text-sm' : 'text-md'} min-w-control-sm items-center justify-center gap-1 whitespace-nowrap rounded-sm px-2 text-text-muted ` +
     'hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed ' +
     'selected:bg-accent selected:font-medium selected:text-on-accent selected:hover:bg-accent-hover selected:pressed:bg-accent-pressed ' +
-    'selected:disabled:bg-surface-pressed selected:disabled:text-text-disabled ' +
+    'selected:disabled:bg-text-disabled selected:disabled:text-surface ' +
     'forced-colors:selected:bg-[Highlight] forced-colors:selected:text-[HighlightText] ' +
     pressable
   );
@@ -123,6 +123,8 @@ export interface SegmentOption<T extends string> {
   /** With an icon and `iconOnly`, the label is the tooltip and the accessible name. */
   icon?: Icon;
   iconOnly?: boolean;
+  /** A longer name than the short label ("Cut across X" for "X"): the tooltip and the accessible name. */
+  tooltip?: string;
   testId?: string;
 }
 
@@ -157,15 +159,16 @@ export function SegmentedControl<T extends string>({ value, options, onChange, s
         className={segmentGroupClass(size)}
         data-testid={testId}
       >
-        {options.map(({ id, label, icon: Glyph, iconOnly, testId: optionId }) => {
+        {options.map(({ id, label, icon: Glyph, iconOnly, tooltip, testId: optionId }) => {
+          const name = tooltip ?? (iconOnly ? label : undefined);
           const segment = (
-            <AriaToggleButton key={id} id={id} {...(iconOnly ? { 'aria-label': label } : {})} className={segmentClass(size)} data-testid={optionId}>
+            <AriaToggleButton key={id} id={id} {...(name ? { 'aria-label': name } : {})} className={segmentClass(size)} data-testid={optionId}>
               {Glyph ? <Glyph className="size-icon-sm shrink-0" aria-hidden /> : null}
               {iconOnly ? null : label}
             </AriaToggleButton>
           );
-          return iconOnly ? (
-            <Tip key={id} label={label}>
+          return name ? (
+            <Tip key={id} label={name}>
               {segment}
             </Tip>
           ) : (
@@ -265,7 +268,8 @@ export function selectTriggerClass(size: FieldSize = 'sm'): string {
     `inline-flex ${size === 'sm' ? 'min-h-control-sm text-sm' : 'min-h-control-md text-md'} w-full min-w-0 items-center justify-between gap-1 rounded-md border border-border-strong bg-surface px-2 py-hairline text-left text-text ` +
     'hover:border-text-subtle hover:bg-surface-hover pressed:bg-surface-pressed open:border-focus ' +
     'invalid:border-danger disabled:border-border disabled:bg-surface-sunken ' +
-    pressable
+    // The focus of a field (inset ring on the border), not the offset ring of a button.
+    'outline-none transition-colors focus-visible:border-focus focus-visible:focus-ring-inset disabled:cursor-not-allowed disabled:text-text-disabled'
   );
 }
 
@@ -391,13 +395,15 @@ export interface SliderProps extends Omit<AriaSliderProps<number>, 'className' |
   /** A number field beside the track to type the value exactly (target picture `formular.webp`). */
   field?: ReactNode;
   hint?: ReactNode;
+  /** An error for the whole row (the value typed beside it), below track and field. */
+  error?: ReactNode;
   disabledReason?: string | undefined;
   className?: string;
   testId?: string;
 }
 
 /** A slider with its label, the value or a field beside it to type it exactly, and a hint below. */
-export function Slider({ label, output, ends, field, hint, disabledReason, className = '', testId, ...props }: SliderProps) {
+export function Slider({ label, output, ends, field, hint, error, disabledReason, className = '', testId, ...props }: SliderProps) {
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={className}>
       <AriaSlider {...props} className="flex flex-col gap-hairline" data-testid={testId}>
@@ -421,7 +427,7 @@ export function Slider({ label, output, ends, field, hint, disabledReason, class
           </div>
         ) : null}
       </AriaSlider>
-      <FieldMessage hint={hint} />
+      <FieldMessage error={error} hint={hint} />
     </FieldShell>
   );
 }

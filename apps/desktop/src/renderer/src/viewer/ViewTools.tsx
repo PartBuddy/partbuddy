@@ -1,7 +1,7 @@
 import { IconArrowsExchange, IconArrowsSplit2, IconBox, IconBoxMultiple, IconCube, IconFocusCentered, IconHandMove, IconLayoutGrid, IconMaximize, IconPerspective, IconPlayerPause, IconPlayerPlay, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, MenuTrigger, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Button as AriaButton, MenuTrigger, ToggleButton } from 'react-aria-components';
 
 import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
@@ -84,25 +84,15 @@ function SectionPanel({ section }: { section: Section }) {
     >
       <span className="px-1 text-xs font-semibold text-text-muted">{t('viewer.section.title')}</span>
       <div className="flex items-center gap-2">
-        <ToggleButtonGroup
+        <SegmentedControl
           aria-label={t('viewer.section.axis')}
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={section.face ? [] : [section.axis]}
-          onSelectionChange={(keys) => {
-            const [axis] = [...keys];
-            if (axis === 'x' || axis === 'y' || axis === 'z') setSection({ ...section, axis, face: undefined });
+          size="md"
+          value={section.face ? null : section.axis}
+          options={(['x', 'y', 'z'] as const).map((axis) => ({ id: axis, label: axis.toUpperCase(), tooltip: t('viewer.section.along', { axis: axis.toUpperCase() }) }))}
+          onChange={(axis) => {
+            setSection({ ...section, axis, face: undefined });
           }}
-          className="flex gap-1"
-        >
-          {(['x', 'y', 'z'] as const).map((axis) => (
-            <Tip key={axis} label={t('viewer.section.along', { axis: axis.toUpperCase() })}>
-              <ToggleButton id={axis} aria-label={t('viewer.section.along', { axis: axis.toUpperCase() })} className={tool}>
-                {axis.toUpperCase()}
-              </ToggleButton>
-            </Tip>
-          ))}
-        </ToggleButtonGroup>
+        />
         <Tip label={t('viewer.section.alignFace')}>
           <ToggleButton
             aria-label={t('viewer.section.alignFace')}
