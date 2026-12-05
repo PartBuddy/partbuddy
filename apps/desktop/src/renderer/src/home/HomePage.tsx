@@ -567,7 +567,7 @@ function TileItem({ project, open, ready, reason, when, onOpen, onFavorite, onAc
         tools={[
           { id: 'duplicate', label: t('project.duplicate'), icon: <IconCopy className="size-icon-sm" aria-hidden />, onAction: () => onAction('duplicate'), testId: 'home-tool-duplicate' },
           { id: 'rename', label: t('project.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'home.rename', reason: open && !ready ? reason : undefined, onAction: () => onAction('rename'), testId: 'home-tool-rename' },
-          { id: 'trash', label: t('project.trash'), caption: t('menu.tool.trash'), icon: <IconTrash className="size-icon-sm" aria-hidden />, reason: open && !ready ? reason : undefined, onAction: () => onAction('trash'), testId: 'home-tool-trash' },
+          { id: 'trash', label: t('project.trash'), caption: t('menu.tool.trash'), danger: true, icon: <IconTrash className="size-icon-sm" aria-hidden />, reason: open && !ready ? reason : undefined, onAction: () => onAction('trash'), testId: 'home-tool-trash' },
         ]}
       >
         <TileMenuItems open={open} ready={ready} reason={reason} withTools onAction={onAction} />

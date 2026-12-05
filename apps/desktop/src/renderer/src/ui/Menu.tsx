@@ -36,14 +36,15 @@ export const menuPopoverClass =
 const listClass = 'max-h-menu-max overflow-auto outline-none';
 
 /**
- * A row: lit when pointed at or reached with the keys (React Aria's `data-focused` follows both). Disabled is the
+ * A row: lit when pointed at, and in the accent's selected step when reached with the keys, so the keyboard's place
+ * stands out on the dark surface too (React Aria's `data-focus-visible` marks keyboard focus). Disabled is the
  * disabled text step. A row locked with a reason stays reachable by the keys (`aria-disabled`) but never lights up
  * like one that runs: only the focus ring shows where the keys are.
  */
 const itemClass =
   'group flex min-h-row cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm font-menu outline-none ' +
-  'focus:bg-surface-hover pressed:bg-surface-pressed disabled:text-text-disabled open:bg-surface-hover ' +
-  'aria-disabled:cursor-not-allowed aria-disabled:text-text-disabled aria-disabled:focus:bg-transparent aria-disabled:pressed:bg-transparent ' +
+  'focus:bg-surface-hover focus-visible:bg-surface-selected pressed:bg-surface-pressed disabled:text-text-disabled open:bg-surface-hover ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:text-text-disabled aria-disabled:focus:bg-transparent aria-disabled:focus-visible:bg-transparent aria-disabled:pressed:bg-transparent ' +
   'aria-disabled:focus-visible:focus-ring-inset';
 
 const iconClass = 'inline-flex size-icon shrink-0 items-center justify-center group-disabled:text-text-disabled group-aria-disabled:text-text-disabled';
@@ -246,6 +247,8 @@ export interface ContextMenuTool {
   label: string;
   /** The word under the symbol; the label without its "…" unless given. */
   caption?: string;
+  /** Deletes: red, like the danger rows of the menus. */
+  danger?: boolean;
   icon: ReactNode;
   command?: CommandId | undefined;
   reason?: string | undefined;
@@ -263,11 +266,11 @@ function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => v
         {...lockedProps(tool.reason, locked)}
         {...(locked ? {} : { onPress })}
         className={`flex min-w-0 flex-1 flex-col items-center gap-hairline rounded-md px-0 py-1 text-xs font-menu ${pressable} ${
-          locked ? 'cursor-not-allowed text-text-disabled' : 'text-text hover:bg-surface-hover pressed:bg-surface-pressed'
+          locked ? 'cursor-not-allowed text-text-disabled' : `${tool.danger ? 'text-danger' : 'text-text'} hover:bg-surface-hover pressed:bg-surface-pressed`
         }`}
         data-testid={tool.testId}
       >
-        <span aria-hidden className={`inline-flex ${locked ? '' : 'text-text-muted'}`}>
+        <span aria-hidden className={`inline-flex ${locked ? '' : tool.danger ? 'text-danger' : 'text-text-muted'}`}>
           {tool.icon}
         </span>
         <span aria-hidden className="max-w-full truncate">
