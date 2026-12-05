@@ -194,8 +194,9 @@ function createWindow(): BrowserWindow {
     ...(placement ? { x: placement.x, y: placement.y, skipTaskbar: placement.hidden } : {}),
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
-    minWidth: 960,
-    minHeight: 600,
+    // UI 2027 concept, section 9: below this the view would lose its 480 px beside a panel.
+    minWidth: 1024,
+    minHeight: 640,
     show: false,
     title: 'PartBuddy',
     autoHideMenuBar: true,

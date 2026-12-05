@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
 export const appDir = resolve(__dirname, '..');
 
@@ -112,4 +112,23 @@ export async function launchApp(
  */
 export async function lookAgain(page: Page): Promise<void> {
   await page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { retry(): Promise<unknown> } } }).partbuddy.solidcraft.retry());
+}
+
+/**
+ * Opens a tab of the project panel (UI 2027, A10). A window under 1280 px keeps one panel open, the assistant at
+ * first (a runner's window may be that narrow): the project's rail opens it there.
+ */
+export async function projectTab(page: Page, tab: 'structure' | 'timeline' | 'parameters' | 'notes'): Promise<void> {
+  // Tried again: a window resized right after the start folds the panel a moment later.
+  await expect(async () => {
+    const expand = page.getByTestId('project-expand');
+    if (await expand.isVisible()) await expand.click();
+    await page.getByTestId(`project-tab-${tab}`).click({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+/** The assistant's panel, unfolded when the window kept only the project open. */
+export async function showAssistant(page: Page): Promise<void> {
+  const expand = page.getByTestId('assistant-expand');
+  if (await expand.isVisible()) await expand.click();
 }

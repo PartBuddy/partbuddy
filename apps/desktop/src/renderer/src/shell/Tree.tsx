@@ -55,14 +55,16 @@ export function Tree({ label, first, children, testId }: { label: string; first:
     event.preventDefault();
     to.focus();
   };
-  // The tab stop falls back to the first row when the row that had it is gone.
+  // The tab stop falls back to the first row when the row that had it is gone (a tab's tree may have no `first` row).
   const stop = (tree: HTMLDivElement | null) => {
-    if (tree && !tree.querySelector(`[data-tree-id="${CSS.escape(current)}"]`)) setCurrent(first);
+    if (!tree || tree.querySelector(`[data-tree-id="${CSS.escape(current)}"]`)) return;
+    const fallback = tree.querySelector(`[data-tree-id="${CSS.escape(first)}"]`) ? first : rows(tree)[0]?.dataset.treeId;
+    if (fallback) setCurrent(fallback);
   };
   return (
     <Roving.Provider value={{ current, setCurrent }}>
       {/* Each open section scrolls on its own, heads stay in sight; the tree scrolls only when the window is too low for all of them. */}
-      <div ref={stop} role="tree" aria-label={label} onKeyDown={onKeyDown} className="flex w-full min-w-0 flex-col overflow-y-auto border-r border-border bg-surface py-1" data-testid={testId}>
+      <div ref={stop} role="tree" aria-label={label} onKeyDown={onKeyDown} className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto py-1" data-testid={testId}>
         {children}
       </div>
     </Roving.Provider>
@@ -98,6 +100,7 @@ export function TreeSection({
   count,
   empty = count === 0,
   meta,
+  bare = false,
   children,
   testId,
 }: {
@@ -110,6 +113,8 @@ export function TreeSection({
   /** Nothing to show but its hint (default: a count of 0). */
   empty?: boolean;
   meta?: ReactNode;
+  /** The section is a whole tab of the project panel (UI 2027, A10): no head, always open, as high as the tab. */
+  bare?: boolean;
   children: ReactNode;
   testId?: string;
 }) {
@@ -138,6 +143,16 @@ export function TreeSection({
   const row = useRow(id);
   const room = () => box.current?.parentElement?.clientHeight ?? 2000;
   const shown = Math.min(Math.max(count, 1), 5);
+  if (bare) {
+    return (
+      <div ref={box} role="group" aria-label={label} className="relative min-h-0 flex-1 animate-fade-in overflow-y-auto pb-1" style={{ scrollbarWidth: 'thin' }} data-testid={testId}>
+        {/* Its rows are indented as under a section head; without one they start where the structure's do. */}
+        <div className="-ml-3" data-testid={testId ? `${testId}-body` : undefined}>
+          <Depth.Provider value={1}>{children}</Depth.Provider>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       ref={box}

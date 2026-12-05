@@ -10,7 +10,7 @@ import { FakeSolidCraft } from '../test/fakeSolidCraft';
 import { forceRenderError } from './crash';
 import { countViewportPixels } from './pixels';
 import { cameraOf, cameraSettled, watchWebGl } from './view';
-import { launchApp, lookAgain, type LaunchedApp } from './launch';
+import { launchApp, lookAgain, projectTab, showAssistant, type LaunchedApp } from './launch';
 
 /**
  * What axe finds against WCAG 2.2 AA, in `include` or the whole window. Dialogs, menus and the chat
@@ -260,7 +260,8 @@ test('the user undoes, redoes and exports without the assistant (ADR 0016)', asy
   await expect(undo).toBeDisabled();
   await expect(redo).toBeEnabled();
   // Ctrl+Y redoes, also from the keyboard.
-  await page.getByTestId('viewport').click({ position: { x: 5, y: 5 } });
+  // Clear of the project panel's divider, which reaches 20 px into the view (UI 2027, A10).
+  await page.getByTestId('viewport').click({ position: { x: 40, y: 200 } });
   await page.keyboard.press('Control+y');
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '3', { timeout: 15_000 });
   await expect(undo).toBeEnabled();
@@ -597,6 +598,7 @@ test('deleting a note asks first with the safe choice focused, and discarding a 
     restorable: [{ id: 'note02', text: 'Old hint', target: null }],
     unreadable: 0,
   });
+  await projectTab(page, 'notes');
   await page.getByTestId('note-row').first().click();
   const card = page.getByTestId('note-card');
   await expect(card).toBeVisible();
@@ -743,8 +745,10 @@ test('the parameter panel lists the design parameters and changes a length with 
   ];
   solidcraft.change();
 
+  // The parameters are a tab of the project panel (UI 2027, A10), one list without a head.
+  await projectTab(page, 'parameters');
   const panel = page.getByTestId('parameters');
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (3)' })).toBeVisible();
+  await expect(panel).toHaveAccessibleName('Parameters (3)');
   // Favourites first, one row each (label, value, unit); comment, name, range and formula show on hover.
   const rows = panel.getByTestId('parameter');
   await expect(rows.first()).toHaveAttribute('data-name', 'breite');
@@ -831,22 +835,16 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   // A design from before: no groups, the 59 values in one list, the 29 formulas folded at its end.
   solidcraft.parameters = manyParameters(false);
   solidcraft.change();
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (88)' })).toBeVisible();
+  await projectTab(page, 'parameters');
+  await expect(panel).toHaveAccessibleName('Parameters (88)');
   await expect(panel.getByTestId('parameters-group')).toHaveCount(0);
   await expect(panel.getByTestId('parameter')).toHaveCount(59);
   await expect(panel.getByRole('treeitem', { name: 'Computed (29)' })).toHaveAttribute('aria-expanded', 'false');
   // The label in place of the name, which shows on hover.
   await expect(panel.getByTestId('parameter').first()).toHaveAccessibleName('Monitor-Maß 1 10 mm');
-  // Bodies, parameters, notes, sketches; the empty ones show their head and 0 only.
-  await expect(tree.locator('[role="treeitem"][aria-level="1"]')).toHaveText([/^Bodies/, /^Parameters/, /^Notes/, /^Sketches/]);
-  await expect(tree.getByRole('treeitem', { name: 'Notes (0)' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(tree.getByTestId('structure-empty-sketch')).toHaveCount(0);
-  // The other sections stay in sight beside the list, which scrolls on its own.
-  await expect(tree.getByRole('treeitem', { name: 'Bodies (1)' })).toBeInViewport();
-  await expect(tree.getByRole('treeitem', { name: /^Notes/ })).toBeInViewport();
-  const body = page.getByTestId('parameters-body');
-  expect(await body.evaluate((element: { scrollHeight: number; clientHeight: number; scrollWidth: number; clientWidth: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
+  // Structure, timeline, parameters and notes are the tabs of the project panel; the list scrolls in its tab.
+  await expect(page.getByRole('tablist', { name: 'Project views' }).getByRole('tab')).toHaveText(['Structure', 'Timeline', 'Parameters', 'Notes']);
+  expect(await panel.evaluate((element: { scrollHeight: number; clientHeight: number; scrollWidth: number; clientWidth: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('sidebar-88-ungrouped.png') });
 
   // Grouped by the assistant's comments: one folder each, their formulas folded inside.
@@ -878,32 +876,38 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   await expect(panel.getByTestId('parameter')).toHaveCount(22);
   await page.screenshot({ path: test.info().outputPath('sidebar-groups-folded.png') });
 
-  // An empty section opened by the user shows its hint, a section's divider sets its height, both kept for the next start.
+  // In the structure tab an empty section opened by the user shows its hint, a section's divider sets its height,
+  // both kept for the next start, as the folded parameter groups are.
+  await projectTab(page, 'structure');
+  await expect(tree.locator('[role="treeitem"][aria-level="1"]')).toHaveText([/^Bodies/, /^Sketches/]);
   await tree.getByRole('treeitem', { name: 'Sketches (0)' }).click();
   await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'true');
   await expect(tree.getByTestId('structure-empty-sketch')).toBeVisible();
-  const resizer = page.getByTestId('parameters-resizer');
+  const bodies = page.getByTestId('bodies');
+  const resizer = page.getByTestId('bodies-resizer');
   await resizer.focus();
   await page.keyboard.press('Home');
-  const before = (await panel.boundingBox())?.height ?? 0;
-  await page.keyboard.press('Shift+ArrowUp');
-  await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeLessThan(before - 40);
-  const kept = Math.round((await panel.boundingBox())?.height ?? 0);
+  const before = (await bodies.boundingBox())?.height ?? 0;
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect.poll(async () => (await bodies.boundingBox())?.height ?? 0).toBeGreaterThan(before + 40);
+  const kept = Math.round((await bodies.boundingBox())?.height ?? 0);
   await page.reload();
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', /^\d+$/);
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (88)' })).toBeVisible();
+  await projectTab(page, 'structure');
   await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(tree.getByRole('treeitem', { name: 'Notes (0)' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(panel.getByRole('treeitem', { name: 'Kopf (22)' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(panel.getByRole('treeitem', { name: 'Monitor (22)' })).toHaveAttribute('aria-expanded', 'true');
-  await expect.poll(async () => Math.round((await panel.boundingBox())?.height ?? 0)).toBe(kept);
+  await expect.poll(async () => Math.round((await bodies.boundingBox())?.height ?? 0)).toBe(kept);
   await expect(resizer).toHaveAttribute('aria-valuenow', String(kept));
   // A double click on the divider goes back to as high as its rows.
   await resizer.dblclick();
-  await expect.poll(async () => Math.round((await panel.boundingBox())?.height ?? 0)).not.toBe(kept);
+  await expect.poll(async () => Math.round((await bodies.boundingBox())?.height ?? 0)).not.toBe(kept);
   expect(await axeAtRest(page, '[data-testid="structure"]')).toEqual([]);
+  await projectTab(page, 'parameters');
+  await expect(panel).toHaveAccessibleName('Parameters (88)');
+  await expect(panel.getByRole('treeitem', { name: 'Kopf (22)' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel.getByRole('treeitem', { name: 'Monitor (22)' })).toHaveAttribute('aria-expanded', 'true');
+  expect(await axeAtRest(page, '[data-testid="parameters-tree"]')).toEqual([]);
 
-  // Real labels: a 20-character label fits beside a value of four digits and a decimal at the standard width (240 px).
+  // Real labels: a 20-character label fits beside a value of four digits and a decimal at the standard width (320 px).
   const user = { source: 'user' as const, error: null, favorite: false, used_by: [], unit: 'mm' };
   solidcraft.parameters = [
     { ...user, name: 'uw_h', expression: '370 mm', value: 370, comment: '[Monitor] Ultrawide-Höhe [300..400]' },
@@ -917,7 +921,7 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
     { ...user, name: 'screw', expression: '3.4 mm', value: 3.4, comment: '[M3] Schraubenloch' },
   ];
   solidcraft.change();
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (9)' })).toBeVisible();
+  await expect(panel).toHaveAccessibleName('Parameters (9)');
   // The printer's fitted sizes come last, after those without a group; "[M3]" is a size, not a group.
   const order = ['Monitor', 'Gelenk', 'Basis', 'Other', 'druck'];
   await expect(groups).toHaveCount(order.length);
@@ -942,6 +946,7 @@ test('a body picked in the tree moves and turns by numbers typed', async () => {
   };
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
   await expect(page.getByTestId('move-fields')).toHaveCount(0);
+  await projectTab(page, 'structure');
   await page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').first().click();
   const fields = page.getByTestId('move-fields');
   await expect(fields).toBeVisible();
@@ -978,6 +983,7 @@ test('view keys wait while a dialog is open, and Esc closes a menu before it cle
   await expect(projection).toHaveAttribute('data-selected', 'true');
 
   // A body picked in the tree: the first Esc closes the open menu only, the second clears the selection.
+  await projectTab(page, 'structure');
   await page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').first().click();
   const fields = page.getByTestId('move-fields');
   await expect(fields).toBeVisible();
@@ -996,24 +1002,21 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   const { page } = app;
   solidcraft.sketches = [{ id: 1, name: 'Curves', visible: true }];
   solidcraft.change();
+  await projectTab(page, 'structure');
   const tree = page.getByRole('tree', { name: 'Structure' });
   const body = tree.getByTestId('structure-body');
   const sketch = tree.getByTestId('structure-sketch');
   // The change is mirrored first (exports and all), which takes longer on a busy runner.
   await expect(sketch).toHaveCount(1, { timeout: 15_000 });
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
-  // Empty sections start folded, their head and 0 only; opened, they say so in a line and offer one action.
-  const parameters = tree.getByRole('treeitem', { name: 'Parameters (0)' });
-  await expect(parameters).toHaveAttribute('aria-expanded', 'false');
-  await expect(tree.getByTestId('parameters-ask')).toHaveCount(0);
   await expect(tree.getByRole('treeitem', { name: 'Bodies (1)' })).toHaveAttribute('aria-expanded', 'true');
   // A section that gets its first row opens.
   await expect(tree.getByRole('treeitem', { name: 'Sketches (1)' })).toHaveAttribute('aria-expanded', 'true');
   await page.screenshot({ path: test.info().outputPath('structure-tree.png') });
-  await parameters.click();
-  await expect(tree.getByTestId('parameters-ask')).toBeVisible();
-  await parameters.click();
-  await expect(tree.getByTestId('parameters-ask')).toHaveCount(0);
+  // An empty tab says so in a line and offers one action (UI 2027, A10: the parameters have a tab of their own).
+  await projectTab(page, 'parameters');
+  await expect(page.getByTestId('parameters-ask')).toBeVisible();
+  await projectTab(page, 'structure');
 
   // A click selects the body, a face picked in the view marks its row; a double click frames it.
   const before = await cameraOf(page);
@@ -1022,12 +1025,8 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await body.dblclick();
   await expect.poll(async () => JSON.stringify(await cameraOf(page))).not.toBe(JSON.stringify(before));
 
-  // Arrows move between rows (bodies, parameters, notes, sketches), Left and Right fold a section, Space hides.
+  // Arrows move between rows (bodies, sketches), Left and Right fold a section, Space hides.
   await body.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(parameters).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(tree.getByRole('treeitem', { name: 'Notes (0)' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   const sketches = tree.getByRole('treeitem', { name: 'Sketches (1)' });
   await expect(sketches).toBeFocused();
@@ -1881,12 +1880,15 @@ test('the settings show which SolidCraft runs and its version (R0)', async () =>
 test('the chat is as wide as the user drags it, by mouse or keyboard, and stays so', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-chat-width-'));
   // Rounded: with display scaling the box measures a fraction of a pixel off (580.00006).
-  const width = async (page: LaunchedApp['page']) => Math.round((await page.getByTestId('assistant-panel').boundingBox())?.width ?? 0);
+  const width = async (page: LaunchedApp['page']) => Math.round((await page.getByTestId('panel-assistant').boundingBox())?.width ?? 0);
   try {
     launched = await launchApp({ work });
     let { page } = launched;
+    // Wide enough for both panels: below 1280 px one folds to a rail and the chat may not grow past 480 (A10; the CI runner's window is 1024).
+    await windowSize(launched, 1440, 900);
+    await showAssistant(page);
     const handle = page.getByRole('separator', { name: 'Chat width' });
-    await expect(handle).toHaveAttribute('aria-valuenow', '420');
+    await expect(handle).toHaveAttribute('aria-valuenow', '400');
     const box = await handle.boundingBox();
     if (!box) throw new Error('no handle');
     // Dragging left widens the chat, as far as the window leaves the view its room.
@@ -1896,7 +1898,7 @@ test('the chat is as wide as the user drags it, by mouse or keyboard, and stays 
     await page.mouse.up();
     const max = Number(await handle.getAttribute('aria-valuemax'));
     expect(max).toBeGreaterThan(500);
-    await expect.poll(() => width(page)).toBe(Math.min(580, max));
+    await expect.poll(() => width(page)).toBe(Math.min(560, max));
     await page.screenshot({ path: test.info().outputPath('chat-wide.png') });
     // The keyboard narrows it; it never gets narrower than the minimum.
     await handle.focus();
@@ -1911,14 +1913,167 @@ test('the chat is as wide as the user drags it, by mouse or keyboard, and stays 
     await launched.close();
     launched = await launchApp({ work });
     ({ page } = launched);
+    await showAssistant(page);
     await expect(page.getByRole('separator', { name: 'Chat width' })).toHaveAttribute('aria-valuenow', '336');
     await page.getByRole('separator', { name: 'Chat width' }).dblclick();
-    await expect(page.getByRole('separator', { name: 'Chat width' })).toHaveAttribute('aria-valuenow', '420');
+    await expect(page.getByRole('separator', { name: 'Chat width' })).toHaveAttribute('aria-valuenow', '400');
   } finally {
     await launched?.close();
     launched = null;
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+/**
+ * The window's inner size in CSS px, set and waited for (UI 2027, A10). A test window off screen counts its hidden
+ * frame into the page (8 px each side), so the size is corrected by what the page got, below the minimum if need be.
+ */
+async function windowSize(app: LaunchedApp, width: number, height: number) {
+  await app.app.evaluate(
+    ({ BrowserWindow }, [w = 0, h = 0]) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      if (!window) return;
+      window.setSize(w, h);
+      const [cw = w, ch = h] = window.getContentSize();
+      if (cw === w && ch === h) return;
+      window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+      window.setSize(w - (cw - w), h - (ch - h));
+    },
+    [width, height],
+  );
+  await expect.poll(() => app.page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth)).toBe(width);
+}
+
+const viewWidth = async (page: Page) => Math.round((await page.getByTestId('viewer').boundingBox())?.width ?? 0);
+
+test('the panels fold to rails and back by button and key, are dragged, kept and reset (UI 2027, A10)', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-layout-'));
+  try {
+    launched = await launchApp({ work });
+    await windowSize(launched, 1280, 800);
+    let { page } = launched;
+    const project = page.getByTestId('panel-project');
+    const chat = page.getByTestId('panel-assistant');
+    await expect(project).toHaveAttribute('data-width', '320');
+    await expect(chat).toHaveAttribute('data-width', '400');
+    // Without a part the tabs stay and say why they are empty.
+    await expect(project.getByText('No part open yet')).toBeVisible();
+
+    // Folded, the project is a 48 px rail with its tabs as icons; an icon opens the panel at that tab.
+    await page.getByTestId('project-collapse').click();
+    const rail = page.getByTestId('project-rail');
+    await expect(rail).toBeVisible();
+    expect(Math.round((await rail.boundingBox())?.width ?? 0)).toBe(48);
+    await page.screenshot({ path: test.info().outputPath('layout-project-folded.png') });
+    await rail.getByTestId('project-rail-timeline').click();
+    await expect(project).toBeVisible();
+    await expect(page.getByTestId('project-tab-timeline')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('project-tab-structure').click();
+
+    // The keys of the register fold and open them: Ctrl+B the project, Ctrl+J the assistant.
+    await page.keyboard.press('Control+b');
+    await expect(rail).toBeVisible();
+    await page.keyboard.press('Control+j');
+    await expect(page.getByTestId('assistant-rail')).toBeVisible();
+    expect(await viewWidth(page)).toBe(1280 - 2 * 48);
+    await page.keyboard.press('Control+b');
+    await page.keyboard.press('Control+j');
+    await expect(project).toBeVisible();
+    await expect(chat).toBeVisible();
+
+    // The divider is dragged and goes back to the standard width on a double click; it is 24 px wide to grab.
+    const handle = page.getByTestId('project-resizer');
+    const box = await handle.boundingBox();
+    if (!box) throw new Error('no divider');
+    expect(Math.round(box.width)).toBe(24);
+    await page.mouse.move(box.x + box.width / 2, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 60, box.y + 300, { steps: 6 });
+    await page.mouse.up();
+    await expect(project).toHaveAttribute('data-width', '380');
+    // The chat's widest leaves the view 480 px beside the project as wide as it is now.
+    const chatHandle = page.getByTestId('chat-resizer');
+    await chatHandle.focus();
+    await page.keyboard.press('End');
+    await expect(chatHandle).toHaveAttribute('aria-valuenow', String(1280 - 380 - 480));
+    expect(await viewWidth(page)).toBe(480);
+    await page.screenshot({ path: test.info().outputPath('layout-widest.png') });
+    await handle.dblclick();
+    await expect(project).toHaveAttribute('data-width', '320');
+
+    // Widths and folding are kept for the next start.
+    await page.keyboard.press('Control+b');
+    await expect(rail).toBeVisible();
+    await launched.close();
+    launched = await launchApp({ work });
+    await windowSize(launched, 1280, 800);
+    ({ page } = launched);
+    await expect(page.getByTestId('project-rail')).toBeVisible();
+    await expect(page.getByTestId('panel-assistant')).toHaveAttribute('data-width', String(1280 - 380 - 480));
+
+    // Settings › Panels puts the standard layout back.
+    await page.keyboard.press('Control+Comma');
+    await page.getByTestId('settings-layout-reset').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('panel-project')).toHaveAttribute('data-width', '320');
+    await expect(page.getByTestId('panel-assistant')).toHaveAttribute('data-width', '400');
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('F6 and Shift+F6 go round project, view, assistant and status bar with a visible focus (UI 2027, A10)', async () => {
+  const { app } = await connectedApp();
+  await windowSize(app, 1280, 800);
+  const { page } = app;
+  const focused = () =>
+    page.evaluate(() => {
+      // Runs in the renderer; typed loosely because this file is compiled for Node.
+      interface Focused {
+        getAttribute(name: string): string | null;
+      }
+      const view = globalThis as unknown as { document: { activeElement: Focused | null }; getComputedStyle(element: Focused, pseudo?: string): { outlineStyle: string } };
+      const element = view.document.activeElement;
+      // The view draws its ring on a layer over the canvas (::after).
+      const ring = element ? [view.getComputedStyle(element).outlineStyle, view.getComputedStyle(element, '::after').outlineStyle].find((style) => style !== 'none') : undefined;
+      return { region: element?.getAttribute('data-region') ?? null, ring: ring ?? 'none' };
+    });
+  await page.getByTestId('viewer').click({ position: { x: 300, y: 300 } });
+  for (const region of ['assistant', 'status', 'project', 'viewport']) {
+    await page.keyboard.press('F6');
+    await expect.poll(focused).toEqual({ region, ring: 'solid' });
+  }
+  await page.keyboard.press('Shift+F6');
+  await expect.poll(focused).toEqual({ region: 'project', ring: 'solid' });
+  await page.screenshot({ path: test.info().outputPath('layout-f6-project.png') });
+  // From the message field F6 goes on too: it is no text key.
+  const composer = page.getByRole('textbox', { name: 'Message to the assistant' });
+  await expect(composer).toBeEnabled({ timeout: 15_000 });
+  await composer.focus();
+  await page.keyboard.press('F6');
+  await expect.poll(focused).toEqual({ region: 'status', ring: 'solid' });
+});
+
+test('a window of 1024 × 640 keeps one panel open and the view at least 480 px wide (UI 2027, A10)', async () => {
+  launched = await launchApp();
+  const { app, page } = launched;
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getMinimumSize())).toEqual([1024, 640]);
+  await windowSize(launched, 1024, 640);
+  // The assistant was used last: it stays open, the project is a rail.
+  await expect(page.getByTestId('project-rail')).toBeVisible();
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
+  expect(await viewWidth(page)).toBeGreaterThanOrEqual(480);
+  await page.screenshot({ path: test.info().outputPath('layout-1024.png') });
+  // Opening the project folds the assistant to its rail; wider again, both are open.
+  await page.getByTestId('project-expand').click();
+  await expect(page.getByTestId('assistant-rail')).toBeVisible();
+  await expect(page.getByTestId('panel-project')).toBeVisible();
+  expect(await viewWidth(page)).toBeGreaterThanOrEqual(480);
+  await windowSize(launched, 1280, 800);
+  await expect(page.getByTestId('panel-project')).toBeVisible();
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
 });
 
 test('the title bar is part of the window, with the system window buttons beside it', async () => {

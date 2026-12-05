@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchApp, type LaunchedApp } from './launch';
+import { launchApp, type LaunchedApp, projectTab } from './launch';
 
 // Usability walkthroughs (docs/usability-2026-11.md): tasks 1–7 of a maker without CAD experience, step by step in the
 // real app with a headless SolidCraft and the fake Claude. Per step a picture, the time it took, axe (WCAG 2.2 AA),
@@ -205,6 +205,7 @@ for (const run of RUNS) {
       });
       await step('t2-wall-hook-built', () => turnEnded(page));
       await step('t2-parameters', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').scrollIntoViewIfNeeded();
       });
       await step('t2-parameter-edit', async () => {
@@ -636,6 +637,7 @@ test('walkthrough: crash and Escape rechecks (de-narrow)', async () => {
       await turnEnded(page);
     });
     await step('r8-parameter-after-crash', async () => {
+      await projectTab(page, 'parameters');
       await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
       await page.getByTestId('parameters').getByRole('textbox').first().fill('90');
       await page.keyboard.press('Enter');

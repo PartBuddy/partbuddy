@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchApp, type LaunchedApp } from './launch';
+import { launchApp, type LaunchedApp, projectTab } from './launch';
 
 // Polish round 2 (decided 2026-11-06): pictures of the 3D view and the editing tools, in German,
 // light and dark, at a wide and a narrow window. A template project with two bodies and parameters
@@ -139,12 +139,14 @@ for (const size of WIDTHS) {
       });
       await page.getByTestId('dimensions').click().catch(() => undefined);
       await step('08-parameter-preview', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
         const field = page.getByTestId('parameters').getByRole('textbox').first();
         await field.fill('100');
         await page.waitForTimeout(1500);
       });
       await step('09-timeline', async () => {
+        await projectTab(page, 'timeline');
         await page.getByTestId('timeline').click();
         await page.waitForTimeout(500);
       });
@@ -169,6 +171,7 @@ for (const size of WIDTHS) {
         await page.waitForTimeout(800);
       });
       await step('14-structure', async () => {
+        await projectTab(page, 'structure');
         await page.getByTestId('structure').hover();
       });
     } finally {

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchApp } from './launch';
+import { launchApp, projectTab } from './launch';
 
 // The pictures of the website (partbuddy.github.io), taken from the running app: English UI,
 // 1440 × 900 at device scale 2, light and dark, SolidCraft headless in its own folders, the scripted assistant of
@@ -272,6 +272,7 @@ test('website pictures', async () => {
 
     await step('params', async () => {
       // A favourite opened for editing shows its slider, as the website's picture of the parameters.
+      await projectTab(page, 'parameters');
       await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
       await expect(page.getByTestId('parameters').getByTestId('parameter-slider')).not.toHaveCount(0);
       await shot('params');
@@ -375,6 +376,7 @@ test('website pictures', async () => {
       await note('Make this plate 1 mm thicker.');
       await expect(page.getByTestId('note-pin')).toHaveCount(3, { timeout: 15_000 });
       await page.keyboard.press('Escape');
+      await projectTab(page, 'notes');
       await page.getByTestId('notes').scrollIntoViewIfNeeded();
       await expect(page.getByTestId('note-row')).toHaveCount(3);
       await shot('notes');
@@ -383,6 +385,7 @@ test('website pictures', async () => {
     // The housing around an imported circuit board.
     await step('import', async () => {
       await open('Housing');
+      await projectTab(page, 'structure');
       const bodies = await page.getByTestId('structure-body').count();
       await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.design.insert(path), board);
       await expect(page.getByTestId('structure-body')).toHaveCount(bodies + 1, { timeout: 30_000 });

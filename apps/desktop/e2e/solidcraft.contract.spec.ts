@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSION } from '../src/main/agents/knownCommands';
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
-import { launchApp } from './launch';
+import { launchApp, projectTab } from './launch';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -194,12 +194,13 @@ test('an assistant step changes the headless design, and it is back after a rest
       await expect(second.page.getByTestId('step-card').getByRole('button', { name: 'Go back to this state' })).toHaveCount(0);
       await second.page.screenshot({ path: test.info().outputPath('chat-restored.png') });
       // A reopened design shows the rollback bar right after its last step from the first frame.
+      await projectTab(second.page, 'timeline');
       const handle = second.page.getByTestId('timeline-handle');
       await expect(handle).toBeVisible();
       const last = await second.page.getByTestId('timeline-feature').last().boundingBox();
       const bar = await handle.boundingBox();
-      // Its 24 px target starts where the last step ends (audit AX-02), so its middle is 12 px on.
-      expect(bar && last ? Math.abs(bar.x + bar.width / 2 - (last.x + last.width + 12)) : 99).toBeLessThan(1.5);
+      // Its 24 px target starts where the last step ends (audit AX-02), so its middle is 12 px below (a list since UI 2027, A10).
+      expect(bar && last ? Math.abs(bar.y + bar.height / 2 - (last.y + last.height + 12)) : 99).toBeLessThan(1.5);
     } finally {
       await second.close();
     }
@@ -559,6 +560,7 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     await page.getByRole('button', { name: 'Send' }).click();
     const summary = page.getByTestId('mesh-summary');
     await expect(summary).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveText(['Box1']);
     // The first save names the new part after its project (B2) and mirrors it once more; picks wait for that.
     await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 15_000 });
@@ -593,15 +595,15 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
     await expect(handle).toHaveAttribute('data-position', '2');
 
-    // The rollback bar: dragged left of the fillet it rolls the fillet back; the keyboard brings it to the end again.
+    // The rollback bar: dragged above the fillet it rolls the fillet back; the keyboard brings it to the end again.
     const fillet = await page.getByTestId('timeline-feature').last().boundingBox();
     const bar = await handle.boundingBox();
     if (!fillet || !bar) throw new Error('timeline not visible');
     await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
     await page.mouse.down();
-    await page.mouse.move(fillet.x - 2, bar.y + bar.height / 2, { steps: 6 });
+    await page.mouse.move(bar.x + bar.width / 2, fillet.y - 2, { steps: 6 });
     // While held, the bar follows the pointer and nothing is rolled back yet.
-    await expect.poll(async () => (await handle.boundingBox())?.x ?? 0).toBeLessThan(fillet.x);
+    await expect.poll(async () => (await handle.boundingBox())?.y ?? 0).toBeLessThan(fillet.y);
     await expect(handle).toHaveAttribute('data-position', '1');
     await expect(summary).toContainText('1 body · 7 faces');
     await page.mouse.up();
@@ -623,6 +625,7 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
 
     // Hide the body in the structure tree, then show it again.
+    await projectTab(page, 'structure');
     const body = page.getByTestId('structure-body');
     await expect(body).toHaveAttribute('data-visible', 'true');
     await body.hover();
@@ -954,6 +957,7 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     await page.getByTestId('hud-note').click();
     const pin = page.getByTestId('note-pin');
     await expect(pin).toHaveCount(1, { timeout: 15_000 });
+    await projectTab(page, 'notes');
     const row = page.getByTestId('note-row');
     await expect(row).toContainText('Wall 2 mm here');
     await expect(row.getByTestId('note-status')).toHaveAttribute('data-status', 'attached');
@@ -1488,6 +1492,7 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     expect(existsSync(join(projects, 'Platine', 'Platine.sc'))).toBe(true);
     // The export names the part after the file the user chose, so the import does as well.
+    await projectTab(page, 'structure');
     await expect(bodies).toHaveCount(1);
     await expect(bodies.first()).toContainText('Platine');
     // Converting is for meshes: the imported STEP part offers none.
@@ -1592,6 +1597,7 @@ test('a mesh over the 20 000 triangles PartBuddy converts is reduced first, conv
   };
   const launched = await launchApp({ isolated: false, work, env });
   const { page, app } = launched;
+  await projectTab(page, 'structure');
   const bodies = page.getByTestId('structure-body');
   const notice = page.getByTestId('notice');
   try {
@@ -1639,6 +1645,7 @@ test('Repair closes an imported part with a whole face missing: the hole is patc
   };
   const launched = await launchApp({ isolated: false, work, env });
   const { page, app } = launched;
+  await projectTab(page, 'structure');
   const bodies = page.getByTestId('structure-body');
   const notice = page.getByTestId('notice');
   try {
@@ -1763,6 +1770,7 @@ test('versions are saved by name, before requests and at exports, compared with 
     expect(existsSync(join(work, 'projects', 'Part', 'Part.sc'))).toBe(true);
 
     // The parts list in the structure tree (P6): two copies, one printed, kept in parts.json and counted on the start page.
+    await projectTab(page, 'structure');
     const body = page.getByTestId('structure-body').first();
     await body.getByTestId('part-expand').click();
     const details = page.getByTestId('part-details');
@@ -1891,6 +1899,7 @@ test('a standard screw is seated in a hole as a counterpart that is neither expo
       (globalThis as unknown as Bridge).partbuddy.design.insertPart({ family: 'socket_head_cap_screw', size: 'M3', length: 12, point: [11.7, 10, 5] }),
     );
     expect(inserted.body).toBe('SHCS M3x12');
+    await projectTab(page, 'structure');
     const screw = page.getByTestId('structure-body').filter({ hasText: 'SHCS M3x12' });
     await expect(screw).toContainText('standard part', { timeout: 30_000 });
     // Only the sharpEdge hint of the raw box (#413): the screw itself is not checked.
@@ -1994,6 +2003,7 @@ test('function blocks are previewed and built at a face: tapped hole, screw hole
     // The design changed only through the four blocks, the tapped hole twice (`more`): previews leave nothing
     // behind. All six by name: a count alone passed while the timeline was still one step behind.
     // Blocks from the interface name their features (usability U-22).
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveText(['Box1', 'Tapped hole M4 1', 'Tapped hole M4 2', 'Screw hole M3', 'Heat-set insert M3', 'Boss1'], { timeout: 30_000 });
     expect((await preview({ block: 'boss', body: 'Body1', point: [10, 10, 5], size: 'M3', diameter: 8, height: 5 })).ok).toBe(false);
     await page.screenshot({ path: test.info().outputPath('blocks.png') });
@@ -2037,6 +2047,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     await turnEnded(page);
     // An open case with 3 mm walls: the 20 × 20 × 10 mm box without its top face.
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'shell', body: 'Body1', points: [[10, 10, 10]], size: 3 }));
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(2, { timeout: 30_000 });
     const blocks = [
       // On the back: the front stays free for the text through the form (SolidCraft 0.48 refuses a text over another one's pocket).
@@ -2134,6 +2145,7 @@ test('a snap fit stands out of a face, its catch across the arm, with its strain
     }
     for (const line of ['Snap fit 15 mm', 'Snap fit 14.2 mm']) await expect(page.getByText(line)).toBeVisible({ timeout: 30_000 });
     // The box and each hook with the fillets at its two root edges, one a step (audit MV-10, second review of BC-17).
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(7, { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('blocks-snap-fit.png') });
 
@@ -2231,6 +2243,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     // Through the form: no build before a file is chosen; a page that is no SVG is turned away.
     const box = await page.getByTestId('viewport').boundingBox();
     if (!box) throw new Error('viewport not visible');
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(7, { timeout: 30_000 });
     await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
     await page.waitForTimeout(1000);
@@ -2435,6 +2448,7 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     expect(smaller.bodies.find((entry) => entry.name === 'Body1')?.volume_mm3).toBeCloseTo(4000 - 32 * 0.6, 1);
 
     // Through the form: a free multi-colour SVG (Twemoji fox, CC-BY 4.0) on the box's front face.
+    await projectTab(page, 'timeline');
     await page.getByTestId('timeline-feature').first().waitFor();
     const box = await page.getByTestId('viewport').boundingBox();
     if (!box) throw new Error('viewport not visible');
@@ -2463,6 +2477,7 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.getByTestId('block-apply').click();
     await expect(page.getByTestId('mesh-summary')).not.toContainText('3 bodies', { timeout: 30_000 });
     // Every body but the box has its colour in the tree, also a piece a cut split in two.
+    await projectTab(page, 'structure');
     const count = await page.getByTestId('structure-body').count();
     await expect(page.getByTestId('structure-body-colour')).toHaveCount(count - 1);
     // Only the fox's bodies: the badge from before keeps its own two colours.
@@ -2560,6 +2575,7 @@ test('a template from the start page becomes a project whose sizes are its param
     await expect(page.getByTestId('mesh-summary')).toContainText('6 bodies', { timeout: 30_000 });
     expect(existsSync(join(projects, 'Housing', 'Housing.sc'))).toBe(true);
     // Its sizes are parameters, each with what it means, and the light finds nothing to block.
+    await projectTab(page, 'parameters');
     const parameters = page.getByTestId('parameter');
     await expect(parameters).toHaveCount(10, { timeout: 30_000 });
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
@@ -3732,6 +3748,7 @@ test("a step's values change afterwards from the timeline", async () => {
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
     // The last step's menu opens its values; each is a row that opens its field.
+    await projectTab(page, 'timeline');
     await page.getByTestId('timeline-feature').last().click();
     await page.getByRole('menuitem', { name: 'Change values' }).click();
     const card = page.getByTestId('step-values');

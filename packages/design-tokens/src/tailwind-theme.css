@@ -74,6 +74,8 @@
   --spacing-row: var(--cs-row-height);
   --spacing-titlebar: var(--cs-titlebar-height);
   --spacing-statusbar: var(--cs-statusbar-height);
+  --spacing-rail: var(--cs-layout-rail-width);
+  --spacing-splitter: var(--cs-layout-splitter);
   --spacing-hairline: var(--cs-size-hairline);
   --spacing-dot: var(--cs-size-dot);
   --spacing-icon: var(--cs-size-icon);

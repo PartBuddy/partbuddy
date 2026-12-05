@@ -79,6 +79,12 @@ export const COMMANDS = [
   command('settings.assistant', 'settings', 'global', []),
   command('settings.print', 'settings', 'global', []),
   command('settings.about', 'settings', 'global', []),
+  // Layout (UI 2027, A10): fold the panels, go round the regions, back to the standard layout
+  command('layout.toggleProject', 'app', 'global', [['ctrl', 'b']]),
+  command('layout.toggleAssistant', 'app', 'global', [['ctrl', 'j']]),
+  command('layout.nextRegion', 'app', 'global', [['f6']], { fields: 'always' }),
+  command('layout.previousRegion', 'app', 'global', [['shift', 'f6']], { fields: 'always' }),
+  command('layout.reset', 'app', 'global', []),
   // Design
   command('design.undo', 'design', 'global', [['ctrl', 'z']], { fields: 'never' }),
   command('design.redo', 'design', 'global', [['ctrl', 'y'], ['ctrl', 'shift', 'z']], { fields: 'never' }),
@@ -89,7 +95,7 @@ export const COMMANDS = [
   command('export.step', 'design', 'global', []),
   command('export.share', 'design', 'global', []),
   command('print.check', 'design', 'global', []),
-  command('timeline.step', 'design', 'timeline', [['left'], ['right']], local),
+  command('timeline.step', 'design', 'timeline', [['up'], ['down']], local),
   command('timeline.ends', 'design', 'timeline', [['home'], ['end']], local),
   command('timeline.apply', 'design', 'timeline', [['enter']], local),
   command('timeline.cancel', 'design', 'timeline', [['esc']], local),
@@ -195,6 +201,7 @@ export const NAMED_KEYS: Readonly<Record<string, string>> = {
   end: 'End',
   menu: 'ContextMenu',
   f2: 'F2',
+  f6: 'F6',
   f10: 'F10',
 };
 

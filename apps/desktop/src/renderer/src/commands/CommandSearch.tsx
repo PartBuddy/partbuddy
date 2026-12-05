@@ -361,8 +361,10 @@ function SearchDialog({ text, onText }: { text: string; onText: (text: string | 
       return;
     }
     if (event.key !== 'Delete' || text !== '') return;
+    // The row that shows as focused (`data-focused`). A pointer resting on a row focuses it without moving the input's
+    // aria-activedescendant, which stays on the first row: Delete then hit "Fits the selection" (A10 CI, trace 05.12.2026).
     const active = event.currentTarget.getAttribute('aria-activedescendant');
-    const row = active ? document.getElementById(active) : null;
+    const row = event.currentTarget.closest('[data-testid="command-search"]')?.querySelector('[data-entry][data-focused="true"]') ?? (active ? document.getElementById(active) : null);
     const id = row?.getAttribute('data-entry');
     if (!id || row?.getAttribute('data-section') !== 'recent') return;
     event.preventDefault();

@@ -36,7 +36,6 @@ import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tool
 import { Dialog } from '../ui/Dialog';
 import { NumberField } from '../ui/Field';
 import { Busy } from '../ui/Feedback';
-import { ChatResizer, useChatWidth } from '../shell/ChatResizer';
 import { AgentChip } from './AgentChip';
 import { sendToAssistant } from './send';
 import { LOCAL_COMMAND_EVENT, localCommand, type LocalCommand } from './localCommand';
@@ -567,7 +566,6 @@ export function AssistantPanel() {
   const writable = ready || (busy && connected);
   // Why sketch, photo and send wait (UI 2027 principle 3).
   const waitReason = !connected ? t('reasons.notConnected') : busy ? t('reasons.assistantWorking') : ready ? null : t('reasons.assistantNotReady');
-  const [width, setWidth, maxWidth] = useChatWidth();
   const documentId = useStudio((s) => (s.model.status === 'ready' ? s.model.documentId : null));
   const { list, content, atEnd, toEnd, handlers } = useChatScroll(documentId);
   // An empty chat on a part (a template, an import) shows how to change it, with sizes of its own (usability U-09).
@@ -788,8 +786,8 @@ export function AssistantPanel() {
   return (
     <aside
       aria-labelledby="assistant-title"
-      className="relative flex shrink-0 flex-col border-l border-border bg-surface"
-      style={{ width }}
+      // Its frame, width and title are the layout's panel (shell/Panel.tsx, UI 2027 A10).
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       data-testid="assistant-panel"
       // A picture dropped anywhere on the chat goes with the next message; the window's own drop
       // (FileDrop) sees the handled event and leaves it, other files still import there.
@@ -818,16 +816,11 @@ export function AssistantPanel() {
           </p>
         </div>
       ) : null}
-      <ChatResizer width={width} max={maxWidth} onChange={setWidth} />
       {/* Screen readers hear that an answer is there, once, not every streamed word; the answer
           itself stays the one place its text is (a copy here would read twice). */}
       <p className="sr-only" aria-live="polite" data-testid="chat-announcer">
         {lastAnswer ? <span key={lastAnswer.key}>{t('assistant.announce')}</span> : null}
       </p>
-      {/* The route and its status live in the chip beside the composer; the heading stays for screen readers. */}
-      <h2 id="assistant-title" className="sr-only">
-        {t('assistant.title')}
-      </h2>
       <div className="relative flex min-h-0 flex-1 flex-col">
       {/* Above the list, not in it: a sign-in stays in reach however long the chat (issue #499). */}
       <div className="flex shrink-0 flex-col px-3 pt-3 empty:hidden" data-testid="chat-setup">

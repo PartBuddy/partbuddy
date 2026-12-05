@@ -1,9 +1,12 @@
+import { IconLoader2, IconSparkles } from '@tabler/icons-react';
+import { useEffect } from 'react';
 import { I18nProvider } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
 import { AssistantPanel } from './assistant/AssistantPanel';
 import { CommandSearch } from './commands/CommandSearch';
-import { useCommandKeys } from './commands/useCommand';
+import { useCommand, useCommandKeys } from './commands/useCommand';
+import { selectedStatus, useAssistant } from './assistant/store';
 import { HomePage } from './home/HomePage';
 import { useProjectPreview } from './home/useProjectPreview';
 import { useAssistantBridge, useChatPersistence } from './assistant/useAssistantBridge';
@@ -14,14 +17,73 @@ import { SettingsDialog } from './shell/SettingsDialog';
 import { usePrintBridge } from './print/usePrintBridge';
 import { usePrintCheck } from './print/usePrintCheck';
 import { StatusBar } from './shell/StatusBar';
-import { StructurePanel } from './shell/StructurePanel';
-import { Timeline } from './shell/Timeline';
+import { cycleRegion, resolveLayout, useLayout, useWindowWidth } from './shell/layout';
+import { Panel } from './shell/Panel';
+import { ProjectPanel } from './shell/ProjectPanel';
 import { TitleBar } from './shell/TitleBar';
 import { Toast } from './shell/Toast';
 import { useStartPage } from './home/useStartPage';
 import { useStudio } from './state/store';
 import { useMirror } from './viewer/useMirror';
 import { Viewer } from './viewer/Viewer';
+
+/** While folded, the assistant's rail still shows that it works. */
+function AssistantRailBusy() {
+  const { t } = useTranslation();
+  const busy = selectedStatus(useAssistant((s) => s.state)).state === 'busy';
+  if (!busy) return null;
+  return (
+    <span role="status" className="mt-2 inline-flex size-control-md items-center justify-center text-accent" data-testid="assistant-rail-busy">
+      <IconLoader2 className="size-icon animate-spin motion-reduce:animate-none" aria-hidden />
+      <span className="sr-only">{t('layout.assistantBusy')}</span>
+    </span>
+  );
+}
+
+/**
+ * The work area (UI 2027 concept, sections 3 and 9): project panel, 3D view and assistant side by side, the panels
+ * folding to rails; the layout commands of the register and F6 round the regions.
+ */
+function WorkArea() {
+  const { t } = useTranslation();
+  const windowWidth = useWindowWidth();
+  const homeOpen = useStudio((s) => s.homeOpen);
+  const setOpen = useLayout((s) => s.setOpen);
+  const reset = useLayout((s) => s.reset);
+  // Folds what is open on screen, opens what is a rail (a panel the narrow window folded too).
+  const toggle = (id: 'project' | 'assistant') => {
+    setOpen(id, !resolveLayout(useLayout.getState(), windowWidth)[id].open, windowWidth);
+  };
+  const workArea = !homeOpen;
+  useCommand('layout.toggleProject', () => toggle('project'), { enabled: workArea });
+  useCommand('layout.toggleAssistant', () => toggle('assistant'), { enabled: workArea });
+  useCommand('layout.nextRegion', () => cycleRegion(false), { enabled: workArea });
+  useCommand('layout.previousRegion', () => cycleRegion(true), { enabled: workArea });
+  useCommand('layout.reset', reset);
+  // Something asks the assistant (an empty tab's offer, the tree): its panel opens to show it.
+  const request = useStudio((s) => s.assistantRequest?.serial);
+  useEffect(() => {
+    if (request !== undefined) useLayout.getState().setOpen('assistant', true, window.innerWidth);
+  }, [request]);
+  return (
+    // The work area stays mounted under the start page (B3), so the view and the chat keep their state.
+    <div className="flex min-h-0 min-w-0 flex-1" inert={homeOpen}>
+      <ProjectPanel />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Viewer />
+      </div>
+      <Panel
+        id="assistant"
+        title={t('assistant.title')}
+        // Its rail names it as the project's names its tabs (A10 review round 2).
+        rail={[{ id: 'chat', label: t('assistant.title'), icon: <IconSparkles className="size-icon" aria-hidden />, active: true, onPress: () => undefined }]}
+        railExtra={<AssistantRailBusy />}
+      >
+        <AssistantPanel />
+      </Panel>
+    </div>
+  );
+}
 
 export function App() {
   useCommandKeys();
@@ -41,15 +103,7 @@ export function App() {
       <div className="flex h-full flex-col overflow-clip bg-canvas text-text">
         <TitleBar />
         <div className="relative flex min-h-0 flex-1">
-          {/* The work area stays mounted under the start page (B3), so the view and the chat keep their state. */}
-          <div className="flex min-h-0 min-w-0 flex-1" inert={homeOpen}>
-            <StructurePanel />
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <Viewer />
-              <Timeline />
-            </div>
-            <AssistantPanel />
-          </div>
+          <WorkArea />
           {homeOpen ? <HomePage /> : null}
           <Toast />
         </div>

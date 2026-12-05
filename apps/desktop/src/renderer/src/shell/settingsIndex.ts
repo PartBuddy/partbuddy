@@ -29,6 +29,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: 'language', section: 'general', group: 'appearance', label: 'settings.language.title', hint: 'settings.language.hint' },
   { id: 'theme', section: 'general', group: 'appearance', label: 'settings.theme.title', hint: 'settings.theme.hint', keywords: 'settings.keywords.theme' },
   { id: 'zoom', section: 'general', group: 'appearance', label: 'settings.zoom.title', hint: 'settings.zoom.hint', keywords: 'settings.keywords.zoom' },
+  { id: 'layout', section: 'general', group: 'appearance', label: 'settings.layout.title', hint: 'settings.layout.hint', keywords: 'settings.keywords.layout' },
   { id: 'startPage', section: 'general', group: 'startup', label: 'settings.startPage.title', hint: 'settings.startPage.hint' },
   { id: 'projectsFolder', section: 'general', group: 'files', label: 'settings.projects.title', hint: 'settings.projects.hint', restart: true, keywords: 'settings.keywords.projectsFolder' },
   { id: 'viewportQuality', section: 'general', group: 'viewport', label: 'settings.viewportQuality.title', hint: 'settings.viewportQuality.hint', keywords: 'settings.keywords.viewportQuality' },
