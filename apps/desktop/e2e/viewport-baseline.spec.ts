@@ -30,13 +30,14 @@ interface Probe {
   __frames?: number[] | undefined;
   __gpu?: { ms: number[]; programs: number[]; calls: number; triangles: number };
   __restore?: () => void;
+  __work?: { frames: Map<number, number>; other: number[]; restore: () => void };
 }
 type Callback = { current: () => void };
 interface State {
   get: () => State;
   internal: { subscribe(ref: Callback, priority: number, store: { getState: () => State }): () => void };
   gl: {
-    info: { autoReset: boolean; reset(): void; render: { calls: number; triangles: number }; memory: { geometries: number; textures: number }; programs: unknown[] | null };
+    info: { autoReset: boolean; reset(): void; render: { calls: number; triangles: number; frame: number }; memory: { geometries: number; textures: number }; programs: unknown[] | null };
     setRenderTarget(target: null): void;
     getContext(): { RGBA: number; UNSIGNED_BYTE: number; readPixels(...args: unknown[]): void; getExtension(name: string): unknown; getParameter(p: number): unknown };
   };
@@ -195,13 +196,61 @@ async function restAndHover(page: Page) {
     wake.push(round((await takeFrameTimes(page, false)).ms[0] ?? 0));
   }
   await takeFrameTimes(page, false);
+  // Main-thread work per frame while hovering: every requestAnimationFrame callback (picking, colour fades, the
+  // render loop with its GPU sync) timed and summed per frame; callbacks that draw nothing (picking, colour fades)
+  // also on their own (UI 2027 B4).
+  await page.evaluate(() => {
+    const w = globalThis as unknown as Probe;
+    const info = w.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().gl.info.render;
+    const frames = new Map<number, number>();
+    const other: number[] = [];
+    const original = w.requestAnimationFrame.bind(w);
+    w.requestAnimationFrame = (callback) =>
+      original((time) => {
+        const drawn = info?.frame;
+        const started = w.performance.now();
+        try {
+          callback(time);
+        } finally {
+          const ms = w.performance.now() - started;
+          frames.set(time, (frames.get(time) ?? 0) + ms);
+          if (info?.frame === drawn) other.push(ms);
+        }
+      });
+    w.__work = {
+      frames,
+      other,
+      restore: () => {
+        w.requestAnimationFrame = original;
+      },
+    };
+  });
   for (let i = 0; i < 24; i += 1) {
     await page.mouse.move(cx + box.width * 0.12 * Math.sin(i / 3), cy + box.height * 0.08 * Math.cos(i / 4));
     await page.waitForTimeout(60);
   }
   await page.waitForTimeout(400);
   const hover = await takeFrameTimes(page, true);
-  return { restMs: median(rest), restSamples: rest.map(round), turns, wake, hoverMs: median(hover.ms), hoverFrames: hover.ms.length };
+  const work = await page.evaluate(() => {
+    const w = globalThis as unknown as Probe;
+    w.__work?.restore();
+    return { frames: [...(w.__work?.frames.values() ?? [])], other: w.__work?.other ?? [] };
+  });
+  return {
+    restMs: median(rest),
+    restSamples: rest.map(round),
+    turns,
+    wake,
+    hoverMs: median(hover.ms),
+    hoverFrames: hover.ms.length,
+    // Per mouse move: all main-thread frame work while hovering, divided by the 24 moves; and the median frame.
+    hoverWorkPerMoveMs: round(work.frames.reduce((a, b) => a + b, 0) / 24),
+    hoverWorkMs: median(work.frames),
+    hoverWorkFrames: work.frames.length,
+    // Per mouse move: the work outside drawing (picking, colour fades), with the slowest such callback.
+    hoverPickPerMoveMs: round(work.other.reduce((a, b) => a + b, 0) / 24),
+    hoverPickMaxMs: round(Math.max(0, ...work.other)),
+  };
 }
 
 async function memory(launched: LaunchedApp, page: Page) {
