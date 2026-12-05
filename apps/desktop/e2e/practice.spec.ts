@@ -87,7 +87,7 @@ for (const part of process.env.PARTBUDDY_PRACTICE === '1' ? PARTS.filter((entry)
     const report: Record<string, unknown> = { part: part.id, request: part.request };
     try {
       await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-      await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+      await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
       report.build = await converse(page, part.request, part.answer);
       report.mesh = await page.getByTestId('mesh-summary').textContent();
       await page.screenshot({ path: test.info().outputPath('built.png') });
@@ -173,7 +173,7 @@ async function designInRounds(id: string, port: number, request: string, photo?:
   const report: Record<string, unknown> = { request, rounds };
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-    await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
     if (photo) {
       await page.getByTestId('composer-photo-input').setInputFiles(photo);
       await expect(page.getByTestId('composer-photo')).toBeVisible();

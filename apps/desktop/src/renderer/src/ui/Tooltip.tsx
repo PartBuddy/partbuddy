@@ -14,10 +14,11 @@ export const TOOLTIP_DELAY = 500;
 
 /**
  * The tooltip surface (Linear, Fluent 2): small, raised, framed so it reads on white panels too; it rises out of
- * its trigger; under reduced motion the global rule in styles.css shows it at once.
+ * its trigger; under reduced motion the global rule in styles.css shows it at once. It holds nothing to click and lets
+ * the pointer through, so one over a neighbour never swallows that neighbour's click (CI flake on the start page, A15b).
  */
 export const tooltipClass =
-  'max-w-text-max rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text shadow-2 ' +
+  'pointer-events-none max-w-text-max rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text shadow-2 ' +
   'entering:animate-pop-in exiting:animate-pop-out ' +
   'placement-bottom:[--cs-pop-y:calc(var(--cs-motion-offset)*-1)] ' +
   'placement-top:[--cs-pop-y:var(--cs-motion-offset)] placement-left:[--cs-pop-x:var(--cs-motion-offset)] placement-left:[--cs-pop-y:0] ' +

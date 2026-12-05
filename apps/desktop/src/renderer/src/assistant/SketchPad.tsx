@@ -391,7 +391,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
   const [photoProblem, setPhotoProblem] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   /** A picture pasted or dropped onto the sketch goes under the open sheet (house rule: paste and drop everywhere). */
-  const imageIn = (files: FileList | null | undefined): File | null => [...(files ?? [])].find((file) => file.type === 'image/png' || file.type === 'image/jpeg') ?? null;
+  const imageIn = (files: FileList | null | undefined): File | null => [...(files ?? [])].find((file) => ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) ?? null;
 
   // Sketches kept in the project (F10), read when the menu opens.
   const [kept, setKept] = useState<KeptSketch[] | null>(null);
@@ -786,7 +786,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             <input
               ref={photoInput}
               type="file"
-              accept="image/png,image/jpeg"
+              accept="image/png,image/jpeg,image/webp"
               hidden
               onChange={(event) => {
                 const file = imageIn(event.target.files);
@@ -858,7 +858,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               height={SKETCH_SIZE.height * 2}
               role="img"
               aria-label={t('assistant.sketch.canvas', { count: items.length })}
-              className={`mx-auto block aspect-[640/420] w-full max-w-[calc((100dvh_-_19rem)*640/420)] touch-none rounded-md border border-border-strong ${tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
+              className={`mx-auto block aspect-[640/420] w-full max-w-[calc((100dvh_-_19rem)*640/420)] touch-none rounded-md border border-border-strong outline-none focus-visible:focus-ring ${tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
               data-testid="sketch-canvas"
               data-items={items.length}
               data-selected={selected ?? ''}

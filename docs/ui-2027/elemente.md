@@ -877,9 +877,9 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-084 | Grund: Kontingent mit Uhrzeit | Text | assistant/AssistantPanel.tsx:418 | 0 | bedingt | – | `assistant.failed.reason.limit` „Dein Kontingent bei Claude ist aufgebraucht – um {time} geht es weiter.“ / „Your Claude plan is used up – it continues at {time}.“ | „bei Claude“ auch für ChatGPT | Anbieter als Variable | A15a |
 | AS-085 | Grund: Kontingent später | Text | assistant/AssistantPanel.tsx:418 | 0 | bedingt | – | `assistant.failed.reason.limitLater` „Dein Kontingent bei Claude ist aufgebraucht. Versuch es später erneut.“ / „…“ | wie AS-084 | wie AS-084 | A15a |
 | AS-086 | Grund: sonstiges | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.other` „Der Assistent hat aufgehört, bevor er fertig war.“ / „…“ | – | – | |
-| AS-087 | Grund: OpenCode Kontingent | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.limit` „Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle im Chip …“ / „…“ | „Chip“ ist Entwicklerwort | „unten am Assistenten-Knopf“ | |
+| AS-087 | Grund: OpenCode Kontingent | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.limit` „Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle im Chip …“ / „…“ | „Chip“ ist Entwicklerwort | „unten am Assistenten-Knopf“ | A15b |
 | AS-088 | Grund: OpenCode abgemeldet | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.signedOut` „Der Anbieter dieses Modells verlangt eine Anmeldung …“ / „…“ | – | – | |
-| AS-089 | Grund: OpenCode Modell | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.model` „Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit …“ / „…“ | „im Chip“ wie AS-087 | wie AS-087 | |
+| AS-089 | Grund: OpenCode Modell | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.model` „Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit …“ / „…“ | „im Chip“ wie AS-087 | wie AS-087 | A15b |
 | AS-090 | Rohtext des Programms | Text | assistant/AssistantPanel.tsx:430 | 0 | bedingt | – | (Programmausgabe) | Bei 4 rem abgeschnitten, ohne „mehr“; `max-h-[4rem]` Einzelwert | Aufklappbar | A15a |
 | AS-091 | Anmelden (in der Karte) | Knopf | assistant/AssistantPanel.tsx:436 | 0 | bedingt (`signedOut`) | – | `assistant.signIn` „Mit Claude anmelden“ / `assistant.opencode.connect` „Anbieter verbinden …“ | Bei ChatGPT-Weg steht „Mit Claude anmelden“ | Weg-abhängig | A15a |
 | AS-092 | Mit ChatGPT weitermachen | Knopf | assistant/AssistantPanel.tsx:448 | 0 | bedingt (Kontingent, ChatGPT bereit) | Weg wechseln | `assistant.failed.useChatgpt` „Mit ChatGPT weitermachen“ / „Continue with ChatGPT“ | en gleich wie `chatgpt.continue` | – | A15a |
@@ -977,24 +977,24 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-162 | Offline-Zeile | Fehlerzustand | assistant/AssistantPanel.tsx:896 | 0 | bedingt (offline) | – | `assistant.offline` „Keine Internetverbindung. Der Assistent antwortet erst wieder, wenn du online bist.“ / „…“ | Auch beim lokalen Modell, das kein Internet braucht | Nur bei Cloud-Wegen | |
+| AS-162 | Offline-Zeile | Fehlerzustand | assistant/AssistantPanel.tsx:896 | 0 | bedingt (offline) | – | `assistant.offline` „Keine Internetverbindung. Der Assistent antwortet erst wieder, wenn du online bist.“ / „…“ | Auch beim lokalen Modell, das kein Internet braucht | Nur bei Cloud-Wegen | A15b |
 | AS-163 | SolidCraft fehlt | Text | assistant/AssistantPanel.tsx:902 | 0 | bedingt | – | `assistant.needsSolidCraft` „Verbinde zuerst SolidCraft; der Assistent arbeitet am offenen Teil.“ / „…“ | Kein Knopf | „SolidCraft starten“ daneben | |
-| AS-164 | Kontingent fast voll | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt (≥ 80 %) | – | `assistant.usage.high` „{window}: {used} des Kontingents verbraucht. Ein leichteres Modell fürs Bauen (am Modell-Chip) schont den Rest.“ / „…“ | Zwei Sätze in einer Statuszeile; „Modell-Chip“ heißt sonst Assistent | Erster Satz + Link „Modell wählen“ | |
+| AS-164 | Kontingent fast voll | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt (≥ 80 %) | – | `assistant.usage.high` „{window}: {used} des Kontingents verbraucht. Ein leichteres Modell fürs Bauen (am Modell-Chip) schont den Rest.“ / „…“ | Zwei Sätze in einer Statuszeile; „Modell-Chip“ heißt sonst Assistent | Erster Satz + Link „Modell wählen“ | A15b |
 | AS-165 | Fenstername 5 Std. | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt | – | `assistant.usage.windows.five_hour` „5 Std.“ / „5 hours“ | – | – | |
-| AS-166 | Fenstername Woche | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt | – | `assistant.usage.windows.seven_day` „Woche“ / „week“ | en klein am Satzanfang („week: 85 % …“) | „Week“ | |
-| AS-167 | Fenstername Woche Opus | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt | – | `assistant.usage.windows.seven_day_opus` „Woche Opus“ / „week Opus“ | wie AS-166 | – | |
-| AS-168 | Fenstername Woche Sonnet | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt | – | `assistant.usage.windows.seven_day_sonnet` „Woche Sonnet“ / „week Sonnet“ | wie AS-166 | – | |
-| AS-169 | Eingabekarte | Karte | assistant/AssistantPanel.tsx:921 | 0 | sichtbar | – | – | Fokus nur als Randfarbe, kein Fokusring | `has-[textarea:focus-visible]:focus-ring` | |
+| AS-166 | Fenstername Woche | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt | – | `assistant.usage.windows.seven_day` „Woche“ / „week“ | en klein am Satzanfang („week: 85 % …“) | „Week“ | A15b |
+| AS-167 | Fenstername Woche Opus | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt | – | `assistant.usage.windows.seven_day_opus` „Woche Opus“ / „week Opus“ | wie AS-166 | – | A15b |
+| AS-168 | Fenstername Woche Sonnet | Text | assistant/AssistantPanel.tsx:909 | 0 | bedingt | – | `assistant.usage.windows.seven_day_sonnet` „Woche Sonnet“ / „week Sonnet“ | wie AS-166 | – | A15b |
+| AS-169 | Eingabekarte | Karte | assistant/AssistantPanel.tsx:921 | 0 | sichtbar | – | – | Fokus nur als Randfarbe, kein Fokusring | `has-[textarea:focus-visible]:focus-ring` | A15b |
 | AS-170 | Mehrfachauswahl, Kopf | Text | assistant/AssistantPanel.tsx:928 | 0 | bedingt (> 1) | – | `assistant.selectionsGoWith` „{count} Elemente gehen mit:“ / „{count} elements go with the message:“ | – | – | |
-| AS-171 | Auswahl-Chip | Text | assistant/AssistantPanel.tsx:931 | 0 | bedingt | – | (Name, nativer `title`) | – | – | |
+| AS-171 | Auswahl-Chip | Text | assistant/AssistantPanel.tsx:931 | 0 | bedingt | – | (Name, nativer `title`) | – | – | A15b |
 | AS-172 | Aus Auswahl nehmen | Icon-Knopf | assistant/AssistantPanel.tsx:934 | 0 | bedingt | – | `assistant.removeSelection` „{name} aus der Auswahl nehmen“ / „Remove {name} from the selection“ | – | – | |
-| AS-173 | Einzelauswahl geht mit | Text | assistant/AssistantPanel.tsx:951 | 0 | bedingt (1) | – | `assistant.selectionGoesWith` „Ausgewählte Fläche/Kante/Ecke geht mit: {name}“ / „Selected … goes with the message: {name}“ | Kein Entfernen-Knopf (anders als Mehrfachauswahl) | X wie AS-172 | |
+| AS-173 | Einzelauswahl geht mit | Text | assistant/AssistantPanel.tsx:951 | 0 | bedingt (1) | – | `assistant.selectionGoesWith` „Ausgewählte Fläche/Kante/Ecke geht mit: {name}“ / „Selected … goes with the message: {name}“ | Kein Entfernen-Knopf (anders als Mehrfachauswahl) | X wie AS-172 | A15b |
 | AS-174 | Skizze bearbeiten | Knopf | assistant/AssistantPanel.tsx:959 | 0 | bedingt | – | `assistant.sketch.edit` „Skizze bearbeiten“ / „Edit the sketch“ | Kein Tooltip | `Tip` | A3 |
 | AS-175 | Skizze (Chip) | Text | assistant/AssistantPanel.tsx:969 | 0 | bedingt | – | `assistant.sketch.button` „Skizze“ / „Sketch“ | – | – | |
 | AS-176 | Tooltip Skizze geht mit | Tooltip | assistant/AssistantPanel.tsx:968 | 0 | bei Hover | – | `assistant.sketch.goesWith` „Die Skizze geht mit deiner Nachricht“ / „…“ | Nativer `title` | – | A3 |
 | AS-177 | Skizze entfernen | Icon-Knopf | assistant/AssistantPanel.tsx:971 | 0 | bedingt | – | `assistant.sketch.remove` „Skizze entfernen“ / „Remove the sketch“ | – | – | |
 | AS-178 | Foto groß zeigen (Chip) | Knopf | assistant/AssistantPanel.tsx:984 | 0 | bedingt | – | `assistant.photo.show` „Foto groß zeigen“ / „Show the photo large“ | Kein Tooltip | `Tip` | A3 |
-| AS-179 | Fotoname | Text | assistant/AssistantPanel.tsx:995 | 0 | bedingt | – | Name · MB oder `assistant.photo.pasted` „Eingefügtes Bild“ / „Pasted picture“ | – | – | |
+| AS-179 | Fotoname | Text | assistant/AssistantPanel.tsx:995 | 0 | bedingt | – | Name · MB oder `assistant.photo.pasted` „Eingefügtes Bild“ / „Pasted picture“ | – | – | A15b |
 | AS-180 | Tooltip Foto geht mit | Tooltip | assistant/AssistantPanel.tsx:993 | 0 | bei Hover | – | `assistant.photo.goesWith` „Das Foto geht mit deiner Nachricht“ / „…“ | Nativer `title` | – | A3 |
 | AS-181 | Foto entfernen | Icon-Knopf | assistant/AssistantPanel.tsx:997 | 0 | bedingt | – | `assistant.photo.remove` „Foto entfernen“ / „Remove the photo“ | – | – | |
 | AS-182 | Zeichnung groß zeigen | Knopf | assistant/AssistantPanel.tsx:1011 | 0 | bedingt (SVG) | – | `assistant.drawing.show` „Zeichnung groß zeigen“ / „Show the drawing large“ | Kein Tooltip | `Tip` | A3 |
@@ -1008,52 +1008,52 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-190 | Masken nicht angewandt | Text | assistant/AssistantPanel.tsx:1064 | 0 | bedingt | – | `drawingDetail.otherwise.clips` „… nicht angewandt: Was sie verdecken, wird mitgebaut.“ / „…“ | – | – | |
 | AS-191 | Strichlinien durchgehend | Text | assistant/AssistantPanel.tsx:1064 | 0 | bedingt | – | `drawingDetail.otherwise.dashes` „… durchgehend gebaut.“ / „… built as one line.“ | – | – | |
 | AS-192 | Innere Zeichnungen | Text | assistant/AssistantPanel.tsx:1064 | 0 | bedingt | – | `drawingDetail.otherwise.views` „… ohne eigenen Ausschnitt gebaut.“ / „… without its own view and clipping.“ | en sagt mehr als de | angleichen | |
-| AS-193 | Nachricht | Feld | assistant/AssistantPanel.tsx:1081 | 0 | sichtbar (gesperrt, wenn nicht bereit) | – | `assistant.composer` „Nachricht an den Assistenten“ / „Message to the assistant“ | Gesperrt ohne Begründung am Feld, wenn die Hinweiskarte weit oben steht | – | |
-| AS-194 | Platzhalter | Text | assistant/AssistantPanel.tsx:1085 | 0 | bedingt (leer) | – | `assistant.placeholder` „Zum Beispiel: eine Platte 40 × 20 × 5 mm mit zwei 4-mm-Bohrungen“ / „…“ | Auch beim vorhandenen Teil „neues Teil“-Beispiel | Platzhalter wie Starttitel unterscheiden | |
+| AS-193 | Nachricht | Feld | assistant/AssistantPanel.tsx:1081 | 0 | sichtbar (gesperrt, wenn nicht bereit) | – | `assistant.composer` „Nachricht an den Assistenten“ / „Message to the assistant“ | Gesperrt ohne Begründung am Feld, wenn die Hinweiskarte weit oben steht | – | A15b |
+| AS-194 | Platzhalter | Text | assistant/AssistantPanel.tsx:1085 | 0 | bedingt (leer) | – | `assistant.placeholder` „Zum Beispiel: eine Platte 40 × 20 × 5 mm mit zwei 4-mm-Bohrungen“ / „…“ | Auch beim vorhandenen Teil „neues Teil“-Beispiel | Platzhalter wie Starttitel unterscheiden | A15b |
 | AS-195 | Senden mit Eingabe | Kürzel | assistant/AssistantPanel.tsx:1105 | Kürzel | nur Kürzel | – | – | Umschalt+Eingabe für Zeilenumbruch nirgends genannt | Im Senden-Tooltip nennen | |
 | AS-196 | Stoppen mit Esc | Kürzel | assistant/AssistantPanel.tsx:1108 | Kürzel | nur Kürzel (arbeitet) | – | – | – | – | A2 |
-| AS-197 | Bild/SVG einfügen | Kürzel | assistant/AssistantPanel.tsx:1087 | Kürzel | nur Kürzel (Strg+V) | – | – | Geht auch während des Laufs, obwohl Foto-Knopf gesperrt | Verhalten angleichen | |
+| AS-197 | Bild/SVG einfügen | Kürzel | assistant/AssistantPanel.tsx:1087 | Kürzel | nur Kürzel (Strg+V) | – | – | Geht auch während des Laufs, obwohl Foto-Knopf gesperrt | Verhalten angleichen | A15b |
 | AS-198 | Lokale Befehle | Kürzel | assistant/localCommand.ts:40 | Kürzel | nur Eingabe („rückgängig“, „zeig oben“, „als stl exportieren“) | ohne Modellrunde | – | Läuft still: keine Zeile im Chat, nirgends dokumentiert | Kurze Bestätigungszeile im Chat | |
 | AS-199 | Foto zu viele | Fehlerzustand | assistant/AssistantPanel.tsx:1118 | 0 | bedingt | – | `assistant.photo.tooMany` „Höchstens {count} Fotos je Nachricht; weitere wurden nicht angehängt.“ / „…“ | Bleibt stehen bis zur nächsten Aktion | – | |
 | AS-200 | Foto unlesbar | Fehlerzustand | assistant/AssistantPanel.tsx:1118 | 0 | bedingt | – | `assistant.photo.failed` „Das Bild ließ sich nicht lesen. PNG, JPEG und WebP gehen.“ / „…“ | – | – | |
 | AS-201 | SVG: leer | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.empty` „Die Zeichnung hat weder gefüllte Flächen noch Linien. …“ / „…“ | – | – | |
-| AS-202 | SVG: keine SVG | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.notSvg` „Das ist keine SVG-Zeichnung.“ / „This is no SVG drawing.“ | en unidiomatisch | „This is not an SVG drawing.“ | |
+| AS-202 | SVG: keine SVG | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.notSvg` „Das ist keine SVG-Zeichnung.“ / „This is no SVG drawing.“ | en unidiomatisch | „This is not an SVG drawing.“ | A15b |
 | AS-203 | SVG: zu groß | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.tooBig` „Die Datei ist größer als 512 KB – …“ / „…“ | – | – | |
-| AS-204 | SVG: zu verschachtelt | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.tooComplex` „… zu viele Formen für eine Skizze.“ / „…“ | „Skizze“ meint hier Logo – verwechselbar mit der Handskizze | „… für ein Logo“ | |
+| AS-204 | SVG: zu verschachtelt | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.tooComplex` „… zu viele Formen für eine Skizze.“ / „…“ | „Skizze“ meint hier Logo – verwechselbar mit der Handskizze | „… für ein Logo“ | A15b |
 | AS-205 | SVG: unlesbar | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.unreadable` „Die Datei ließ sich nicht lesen.“ / „The file could not be read.“ | – | – | |
 | AS-206 | SVG: unsicher | Fehlerzustand | assistant/AssistantPanel.tsx:1123 | 0 | bedingt | – | `blocks.logoProblems.unsafe` „Die Datei enthält Skripte, … liest PartBuddy sie nicht.“ / „…“ | – | – | |
-| AS-207 | Skizze öffnen | Icon-Knopf | assistant/AssistantPanel.tsx:1143 | 0 | sichtbar | Skizze zeichnen | `assistant.sketch.open` „Eine grobe Skizze für den Assistenten zeichnen“ / „Draw a rough sketch for the assistant“ | Während des Laufs deaktiviert ohne Grund | Während des Laufs erlauben (Text geht ja auch) | A3 |
+| AS-207 | Skizze öffnen | Icon-Knopf | assistant/AssistantPanel.tsx:1143 | 0 | sichtbar | Skizze zeichnen | `assistant.sketch.open` „Eine grobe Skizze für den Assistenten zeichnen“ / „Draw a rough sketch for the assistant“ | Während des Laufs deaktiviert ohne Grund | Während des Laufs erlauben (Text geht ja auch) | A3, A15b |
 | AS-208 | Tooltip Skizze | Tooltip | assistant/AssistantPanel.tsx:1150 | 0 | bei Hover | – | `assistant.sketch.button` „Skizze“ / „Sketch“ | Tooltip kürzer als der Name – sagt nicht, was passiert | Tooltip = Name | |
-| AS-209 | Foto oder SVG anhängen | Icon-Knopf | assistant/AssistantPanel.tsx:1156 | 0 | sichtbar | – | `assistant.photo.open` „Ein Foto des Gegenstands oder eine SVG-Zeichnung an den Assistenten hängen“ / „…“ | wie AS-207 | wie AS-207 | |
+| AS-209 | Foto oder SVG anhängen | Icon-Knopf | assistant/AssistantPanel.tsx:1156 | 0 | sichtbar | – | `assistant.photo.open` „Ein Foto des Gegenstands oder eine SVG-Zeichnung an den Assistenten hängen“ / „…“ | wie AS-207 | wie AS-207 | A15b |
 | AS-210 | Tooltip Foto | Tooltip | assistant/AssistantPanel.tsx:1163 | 0 | bei Hover | – | `assistant.photo.button` „Foto oder SVG“ / „Photo or SVG“ | – | – | |
-| AS-211 | Senden | Icon-Knopf | assistant/AssistantPanel.tsx:1195 | 0 | sichtbar (nicht arbeitend) | – | `assistant.send` „Senden“ / „Send“ | Deaktiviert bei leerem Feld ohne Hinweis (üblich) | – | |
-| AS-212 | Tooltip Senden | Tooltip | assistant/AssistantPanel.tsx:1206 | 0 | bei Hover | – | `assistant.sendHint` „Senden (Eingabe)“ / „Send (Enter)“ | Kürzel als Fließtext, nicht `Shortcut`; eigener `TooltipTrigger` | `IconButton` mit `shortcut="Enter"` | |
-| AS-213 | Stopp | Icon-Knopf | assistant/AssistantPanel.tsx:1184 | 0 | bedingt (arbeitet, Feld leer) | Antwort abbrechen | `assistant.stop` „Stopp“ / „Stop“ | – | – | |
-| AS-214 | Tooltip Stopp | Tooltip | assistant/AssistantPanel.tsx:1206 | 0 | bei Hover | – | `assistant.stopHint` „Stoppen (Esc)“ / „Stop (Esc)“ | Name „Stopp“ ≠ Tooltip „Stoppen“; Kürzel als Text | `shortcut="Esc"` | |
-| AS-215 | Senden, wenn fertig | Icon-Knopf | assistant/AssistantPanel.tsx:1175 | 0 | bedingt (arbeitet, Feld gefüllt) | Nachricht vormerken | `assistant.queued.send` „Senden, sobald der Assistent fertig ist“ / „Send once the assistant is done“ | Stopp ist dann nicht erreichbar (nur Esc) | Stopp daneben behalten | |
-| AS-216 | Tooltip vormerken | Tooltip | assistant/AssistantPanel.tsx:1206 | 0 | bei Hover | – | `assistant.queued.sendHint` „Geht raus, sobald der Lauf endet“ / „Goes once the run ends“ | „Lauf“ Jargon, Ton bricht | „Wird gesendet, sobald die Antwort fertig ist“ | |
+| AS-211 | Senden | Icon-Knopf | assistant/AssistantPanel.tsx:1195 | 0 | sichtbar (nicht arbeitend) | – | `assistant.send` „Senden“ / „Send“ | Deaktiviert bei leerem Feld ohne Hinweis (üblich) | – | A15b |
+| AS-212 | Tooltip Senden | Tooltip | assistant/AssistantPanel.tsx:1206 | 0 | bei Hover | – | `assistant.sendHint` „Senden (Eingabe)“ / „Send (Enter)“ | Kürzel als Fließtext, nicht `Shortcut`; eigener `TooltipTrigger` | `IconButton` mit `shortcut="Enter"` | A15b |
+| AS-213 | Stopp | Icon-Knopf | assistant/AssistantPanel.tsx:1184 | 0 | bedingt (arbeitet, Feld leer) | Antwort abbrechen | `assistant.stop` „Stopp“ / „Stop“ | – | – | A15b |
+| AS-214 | Tooltip Stopp | Tooltip | assistant/AssistantPanel.tsx:1206 | 0 | bei Hover | – | `assistant.stopHint` „Stoppen (Esc)“ / „Stop (Esc)“ | Name „Stopp“ ≠ Tooltip „Stoppen“; Kürzel als Text | `shortcut="Esc"` | A15b |
+| AS-215 | Senden, wenn fertig | Icon-Knopf | assistant/AssistantPanel.tsx:1175 | 0 | bedingt (arbeitet, Feld gefüllt) | Nachricht vormerken | `assistant.queued.send` „Senden, sobald der Assistent fertig ist“ / „Send once the assistant is done“ | Stopp ist dann nicht erreichbar (nur Esc) | Stopp daneben behalten | A15b |
+| AS-216 | Tooltip vormerken | Tooltip | assistant/AssistantPanel.tsx:1206 | 0 | bei Hover | – | `assistant.queued.sendHint` „Geht raus, sobald der Lauf endet“ / „Goes once the run ends“ | „Lauf“ Jargon, Ton bricht | „Wird gesendet, sobald die Antwort fertig ist“ | A15b |
 
 ## Assistent – Kontextknöpfe
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | AS-217 | Gruppe Nächste Schritte | Text | assistant/ContextButtons.tsx:105 | 0 | nur Screenreader | – | `assistant.context.title` „Nächste Schritte“ / „Next steps“ | Keine sichtbare Überschrift | – | |
-| AS-218 | Reparieren | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (importierter Körper offen) | – | `assistant.context.repair` „{name} reparieren“ / „Repair {name}“ | Handelt sofort; nur Iconfarbe unterscheidet von „Assistent fragen“; kein Ladezustand | Sofort-Aktionen als Knopf, Fragen als Chip mit „→ Eingabe“ | |
-| AS-219 | In Flächen umwandeln | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (geschlossenes Netz) | – | `assistant.context.convert` „{name} in Flächen umwandeln“ / „Convert {name} to faces“ | wie AS-218; langer Körpername abgeschnitten ohne Tooltip | `Tip` mit vollem Text | |
+| AS-218 | Reparieren | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (importierter Körper offen) | – | `assistant.context.repair` „{name} reparieren“ / „Repair {name}“ | Handelt sofort; nur Iconfarbe unterscheidet von „Assistent fragen“; kein Ladezustand | Sofort-Aktionen als Knopf, Fragen als Chip mit „→ Eingabe“ | A15b |
+| AS-219 | In Flächen umwandeln | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (geschlossenes Netz) | – | `assistant.context.convert` „{name} in Flächen umwandeln“ / „Convert {name} to faces“ | wie AS-218; langer Körpername abgeschnitten ohne Tooltip | `Tip` mit vollem Text | A15b |
 | AS-220 | Befunde beheben lassen | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (Warn/Block mit Befunden) | – | `assistant.context.fixFindings` „{count} Befund(e) beheben lassen“ / „Have … fixed“ | – | – | |
 | AS-221 | Entwurf Befunde | Text | assistant/ContextButtons.tsx:87 | 0 | im Eingabefeld | – | `assistant.context.fixFindingsDraft` „Behebe diese Befunde der Druckprüfung:“ / „Fix these findings of the print check:“ | – | – | |
-| AS-222 | Parameter anlegen lassen | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (importiert, 0 Parameter) | – | `assistant.context.parameters` „Maße als Parameter anlegen lassen“ / „Have the sizes made parameters“ | en ungelenk | „Turn sizes into parameters“ | |
+| AS-222 | Parameter anlegen lassen | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (importiert, 0 Parameter) | – | `assistant.context.parameters` „Maße als Parameter anlegen lassen“ / „Have the sizes made parameters“ | en ungelenk | „Turn sizes into parameters“ | A15b |
 | AS-223 | Entwurf Parameter | Text | assistant/ContextButtons.tsx:87 | 0 | im Eingabefeld | – | `parameters.askDraft` „Lege Parameter für die wichtigen Maße dieses Teils an.“ / „…“ | – | – | |
 | AS-224 | An Slicer senden | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (grün, Slicer gefunden) | – | `assistant.context.slicer` „An {name} senden“ / „Send to {name}“ | Slicer-Suche scheitert still | – | |
 | AS-225 | Als 3MF exportieren | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (grün) | – | `assistant.context.export` „Als 3MF exportieren“ / „Export as 3MF“ | – | – | |
-| AS-226 | Vorschlag des Assistenten | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (Antwort endet mit „Next:“) | – | (Modelltext, bis 120 Zeichen) | Abgeschnitten ohne Tooltip; Sprache folgt dem Modell | `Tip` mit vollem Text | |
-| AS-227 | Knöpfe gesperrt | Ladezustand | assistant/ContextButtons.tsx:111 | 0 | bedingt (Reparatur läuft) | – | – | Nur Abblendung (`opacity-50` statt Token), kein Spinner am gedrückten Knopf | `isPending` am gedrückten Knopf | A3 |
+| AS-226 | Vorschlag des Assistenten | Knopf | assistant/ContextButtons.tsx:109 | 0 | bedingt (Antwort endet mit „Next:“) | – | (Modelltext, bis 120 Zeichen) | Abgeschnitten ohne Tooltip; Sprache folgt dem Modell | `Tip` mit vollem Text | A15b |
+| AS-227 | Knöpfe gesperrt | Ladezustand | assistant/ContextButtons.tsx:111 | 0 | bedingt (Reparatur läuft) | – | – | Nur Abblendung (`opacity-50` statt Token), kein Spinner am gedrückten Knopf | `isPending` am gedrückten Knopf | A3, A15b |
 
 ## Assistent – Hinweis zur SVG-Zeichnung
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-228 | Zu fein | Text | assistant/DrawingDetailNote.tsx:52 | 0 | bedingt | – | `drawingDetail.fine` „{places} … zu fein für die Düse ({nozzle} mm), die schmalste {thinnest} mm: … Ab {fineFrom} mm Breite passt alles.“ / „…“ | Ein Satz mit fünf Zahlen in 12 px | Erst Kernaussage, Werte aufklappbar | |
+| AS-228 | Zu fein | Text | assistant/DrawingDetailNote.tsx:52 | 0 | bedingt | – | `drawingDetail.fine` „{places} … zu fein für die Düse ({nozzle} mm), die schmalste {thinnest} mm: … Ab {fineFrom} mm Breite passt alles.“ / „…“ | Ein Satz mit fünf Zahlen in 12 px | Erst Kernaussage, Werte aufklappbar | A15b |
 | AS-229 | Grobes Raster | Text | assistant/DrawingDetailNote.tsx:43 | 0 | bedingt | – | `drawingDetail.coarse` „Bei dieser Größe werden die Details auf einem Raster von {mmPerPx} mm geprüft: …“ / „…“ | – | – | |
 | AS-230 | Vergrößern | Knopf | assistant/DrawingDetailNote.tsx:56 | 0 | bedingt | – | `drawingDetail.widen` „Auf {width} mm vergrößern“ / „Make it {width} mm wide“ | – | – | |
 | AS-231 | Stellen zeigen | Knopf | assistant/DrawingDetailNote.tsx:60 | 0 | bedingt | – | `drawingDetail.show` „Stellen zeigen“ / „Show the places“ | Kein Ladezustand beim Rechnen | – | |
@@ -1062,7 +1062,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-232 | Assistenten-Chip | Knopf | assistant/AgentChip.tsx:364 | 0 | sichtbar | Weg/Modell sehen und wählen | `assistant.chip.label` „Assistent: {status}“ / „Assistant: {status}“ | Unter 1100 px nur Modellname, Weg nur im nativen `title` | – | A3 |
+| AS-232 | Assistenten-Chip | Knopf | assistant/AgentChip.tsx:364 | 0 | sichtbar | Weg/Modell sehen und wählen | `assistant.chip.label` „Assistent: {status}“ / „Assistant: {status}“ | Unter 1100 px nur Modellname, Weg nur im nativen `title` | – | A3, A15b |
 | AS-233 | Chipteil Weg Claude Code | Text | assistant/AgentChip.tsx:376 | 0 | sichtbar (≥ 1100 px) | – | `assistant.routes.claude-code` „Claude Code“ | – | – | |
 | AS-234 | Chipteil Weg ChatGPT | Text | assistant/AgentChip.tsx:376 | 0 | bedingt | – | `assistant.routes.chatgpt` „ChatGPT“ | – | – | |
 | AS-235 | Chipteil Weg lokal | Text | assistant/AgentChip.tsx:376 | 0 | bedingt | – | `assistant.routes.local` „Lokales Modell“ / „Local model“ | – | – | |
@@ -1075,9 +1075,9 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-242 | Chipzustand bereit | Text | assistant/AgentChip.tsx:76 | 0 | bedingt | – | `assistant.chip.state.ready` „bereit“ / „ready“ | – | – | |
 | AS-243 | Chipzustand abgemeldet | Text | assistant/AgentChip.tsx:76 | 0 | bedingt | – | `assistant.chip.state.signedOut` „nicht angemeldet“ / „not signed in“ | – | – | |
 | AS-244 | Chipzustand nicht verfügbar | Text | assistant/AgentChip.tsx:76 | 0 | bedingt | – | `assistant.chip.state.unavailable` „nicht verfügbar“ / „not available“ | – | – | |
-| AS-245 | Statuspunkt im Chip | Icon | assistant/AgentChip.tsx:370 | 0 | sichtbar | – | – | Kontext ≥ 80 % zeigt der Chip nur über die Punktfarbe | – | |
+| AS-245 | Statuspunkt im Chip | Icon | assistant/AgentChip.tsx:370 | 0 | sichtbar | – | – | Kontext ≥ 80 % zeigt der Chip nur über die Punktfarbe | – | A15b |
 | AS-246 | Menüüberschrift | Überschrift | assistant/AgentChip.tsx:397 | 1 | im Menü | – | `assistant.title` „Assistent“ / „Assistant“ | – | – | |
-| AS-247 | Badge Vorschau | Text | assistant/AgentChip.tsx:400 | 1 | im Menü | – | `assistant.preview` „Vorschau“ / „Preview“ | Unklar, was „Vorschau“ heißt | „Beta“ mit Tooltip | |
+| AS-247 | Badge Vorschau | Text | assistant/AgentChip.tsx:400 | 1 | im Menü | – | `assistant.preview` „Vorschau“ / „Preview“ | Unklar, was „Vorschau“ heißt | „Beta“ mit Tooltip | A15b |
 | AS-248 | Weg wählen | Auswahl | assistant/AgentChip.tsx:246 | 1 | im Menü | – | `assistant.route` „Assistenten-Weg“ / „Assistant route“ | Wechsel bricht Antwort ohne Rückfrage ab | Rückfrage nur bei laufender Antwort | |
 | AS-249 | Beschreibung Claude Code | Text | assistant/AgentChip.tsx:260 | 1 | im Menü | – | `assistant.chip.describe.claude-code` „Dein Claude-Abo, über Claude Code“ / „…“ | – | – | |
 | AS-250 | Beschreibung ChatGPT | Text | assistant/AgentChip.tsx:260 | 1 | im Menü | – | `assistant.chip.describe.chatgpt` „Dein ChatGPT-Abo, hier angemeldet“ / „…“ | – | – | |
@@ -1087,7 +1087,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-254 | Phase Fragen und Plan | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.plan` „Fragen und Plan“ / „Questions and plan“ | – | – | A6 |
 | AS-255 | Phase Bauen und Ändern | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.build` „Bauen und Ändern“ / „Building and changes“ | – | – | A6 |
 | AS-256 | Phase Prüfen | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.review` „Prüfen“ / „Review“ | – | – | A6 |
-| AS-257 | Automatisch je Arbeitsschritt | Knopf | assistant/AgentChip.tsx:105 | 1 | bedingt (angeheftet) | Pin lösen | `assistant.phases.automatic` „Automatisch je Arbeitsschritt“ / „Automatic per step“ | Liest sich wie Zustand, nicht wie Aktion; Link 12 px, Ziel < 24 px | „Wieder automatisch je Schritt“ | |
+| AS-257 | Automatisch je Arbeitsschritt | Knopf | assistant/AgentChip.tsx:105 | 1 | bedingt (angeheftet) | Pin lösen | `assistant.phases.automatic` „Automatisch je Arbeitsschritt“ / „Automatic per step“ | Liest sich wie Zustand, nicht wie Aktion; Link 12 px, Ziel < 24 px | „Wieder automatisch je Schritt“ | A15b |
 | AS-258 | Angeheftet | Text | assistant/AgentChip.tsx:104 | 1 | bedingt | – | `assistant.phases.pinned` „Dieser Chat nutzt für jeden Schritt dasselbe Modell.“ / „…“ | – | – | |
 | AS-259 | Phasen-Hinweis | Text | assistant/AgentChip.tsx:139 | 1 | im Menü | – | `assistant.phases.hint` „Gilt auch für neue Chats. Ein starkes Modell plant, …“ / „Kept for new chats. …“ | – | – | |
 | AS-260 | Modell wählen | Auswahl | assistant/AgentChip.tsx:167 | 1 | im Menü (angemeldet) | – | `assistant.model.title` „Modell“ / „Model“ bzw. `assistant.phases.pin` „Ein Modell für diesen Chat“ / „One model for this chat“ | – | – | A6 |
@@ -1105,19 +1105,19 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-272 | Aufwand Maximum | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.max` „Maximum“ / „Max“ | – | – | A6 |
 | AS-273 | Gilt ab nächster Antwort | Text | assistant/AgentChip.tsx:212 | 1 | im Menü | – | `assistant.model.applies` „Gilt ab der nächsten Antwort, auch mitten im Gespräch.“ / „…“ | – | – | |
 | AS-274 | Standard für neue Chats | Text | assistant/AgentChip.tsx:215 | 1 | bedingt | – | `assistant.model.isDefault` „Standard für neue Chats“ / „Default for new chats“ | – | – | |
-| AS-275 | Für neue Chats merken | Knopf | assistant/AgentChip.tsx:218 | 1 | bedingt | – | `assistant.model.keep` „Für neue Chats merken“ / „Keep for new chats“ | Link 12 px, Ziel < 24 px | `min-h-control-sm` | |
+| AS-275 | Für neue Chats merken | Knopf | assistant/AgentChip.tsx:218 | 1 | bedingt | – | `assistant.model.keep` „Für neue Chats merken“ / „Keep for new chats“ | Link 12 px, Ziel < 24 px | `min-h-control-sm` | A15b |
 | AS-276 | Status (Punkt + Text) | Text | assistant/AgentChip.tsx:278 | 1 | im Menü | – | `assistant.signedIn` „Angemeldet · Claude Code {version} · {plan}“ / `assistant.chatgpt.signedIn` / `assistant.opencode.ready` / `assistant.local.ready` / `assistant.state.*` | – | – | |
 | AS-277 | Plan-Name | Text | assistant/AgentChip.tsx:41 | 1 | bedingt | – | `assistant.plan` „Claude-Abo“ / „Claude subscription“; `assistant.apiKey` „API-Key, getrennt abgerechnet“ / „API key, billed separately“ | – | – | |
-| AS-278 | Verbrauch | Text | assistant/AgentChip.tsx:434 | 1 | bedingt (Weg meldet Verbrauch) | – | `assistant.usage.title` „Verbrauch“ / „Plan usage“ + `assistant.usage.window` / `assistant.usage.windowReset` „{window} {used} (bis {reset})“ / „… (resets {reset})“ | – | – | |
+| AS-278 | Verbrauch | Text | assistant/AgentChip.tsx:434 | 1 | bedingt (Weg meldet Verbrauch) | – | `assistant.usage.title` „Verbrauch“ / „Plan usage“ + `assistant.usage.window` / `assistant.usage.windowReset` „{window} {used} (bis {reset})“ / „… (resets {reset})“ | – | – | A15b |
 | AS-279 | Kontextstand | Text | assistant/AgentChip.tsx:283 | 1 | bedingt (Kontext gemeldet, < 80 %) | – | `assistant.context` – **kein String**, der Schlüssel ist ein Objekt (Kontextknöpfe) | i18next-Fehlertext statt Stand | Eigenen Schlüssel `assistant.contextUsed` anlegen | |
 | AS-280 | Kontext fast voll | Text | assistant/AgentChip.tsx:283 | 1 | bedingt (≥ 80 %) | – | `assistant.contextFull` „Gesprächsgedächtnis: {used} belegt · neuer Chat empfohlen“ / „Context: {used} of {size} tokens · start a new chat“ | de/en ungleich (Größe fehlt in de); kein Knopf „Neuer Chat“ | angleichen + Knopf | |
 | AS-281 | Nutzt ChatGPT-Plan | Text | assistant/AgentChip.tsx:289 | 1 | bedingt | – | `assistant.chatgpt.planInUse` „Nutzt deinen ChatGPT-Plan“ / „Using ChatGPT plan“ | – | – | |
-| AS-282 | Verbrauch verwalten | Knopf | assistant/AgentChip.tsx:290 | 1 | bedingt | – | `assistant.chatgpt.manageUsage` „Verbrauch verwalten“ / „Manage usage“ | Externer Link ohne Extern-Icon | Icon | |
+| AS-282 | Verbrauch verwalten | Knopf | assistant/AgentChip.tsx:290 | 1 | bedingt | – | `assistant.chatgpt.manageUsage` „Verbrauch verwalten“ / „Manage usage“ | Externer Link ohne Extern-Icon | Icon | A15b |
 | AS-283 | Grund nicht verfügbar | Text | assistant/AgentChip.tsx:297 | 1 | bedingt | – | (`status.detail`, roh) | – | – | |
-| AS-284 | Erneut prüfen (Menü) | Knopf | assistant/AgentChip.tsx:304 | 1 | im Menü | – | `assistant.refresh` „Erneut prüfen“ / „Check again“ | Link 12 px; kein Ladezustand | – | |
-| AS-285 | Nur Abo verwenden | Knopf | assistant/AgentChip.tsx:314 | 1 | bedingt (API-Key freigegeben) | – | `assistant.subscriptionOnly` „Nur Abo verwenden“ / „Use the subscription only“ | – | – | |
-| AS-286 | Abmelden (ChatGPT) | Knopf | assistant/AgentChip.tsx:324 | 1 | bedingt | – | `assistant.chatgpt.signOut` „Abmelden“ / „Sign out“ | Folgenreich, gleichrangig als Link | – | |
-| AS-287 | Anbieter verbinden | Knopf | assistant/AgentChip.tsx:335 | 1 | bedingt (OpenCode angemeldet) | – | `assistant.opencode.connect` „Anbieter verbinden …“ / „Connect a provider…“ | Auslassungszeichen uneinheitlich (de mit, en ohne Leerzeichen) | „Connect a provider …“ | |
+| AS-284 | Erneut prüfen (Menü) | Knopf | assistant/AgentChip.tsx:304 | 1 | im Menü | – | `assistant.refresh` „Erneut prüfen“ / „Check again“ | Link 12 px; kein Ladezustand | – | A15b |
+| AS-285 | Nur Abo verwenden | Knopf | assistant/AgentChip.tsx:314 | 1 | bedingt (API-Key freigegeben) | – | `assistant.subscriptionOnly` „Nur Abo verwenden“ / „Use the subscription only“ | – | – | A15b |
+| AS-286 | Abmelden (ChatGPT) | Knopf | assistant/AgentChip.tsx:324 | 1 | bedingt | – | `assistant.chatgpt.signOut` „Abmelden“ / „Sign out“ | Folgenreich, gleichrangig als Link | – | A15b |
+| AS-287 | Anbieter verbinden | Knopf | assistant/AgentChip.tsx:335 | 1 | bedingt (OpenCode angemeldet) | – | `assistant.opencode.connect` „Anbieter verbinden …“ / „Connect a provider…“ | Auslassungszeichen uneinheitlich (de mit, en ohne Leerzeichen) | „Connect a provider …“ | A15b |
 | AS-288 | Wechselhinweis | Text | assistant/AgentChip.tsx:403 | 1 | im Menü | – | `assistant.chip.switchNote` „Ein Wechsel bricht eine laufende Antwort ab. Der andere Assistent kennt das bisherige Gespräch nicht.“ / „…“ | – | – | |
 | AS-289 | Weitere Einstellungen | Knopf | assistant/AgentChip.tsx:404 | 1 | im Menü | – | `assistant.chip.moreSettings` „Weitere Einstellungen des Assistenten …“ / „More assistant settings …“ | – | – | |
 | AS-290 | Erststart „Erweitert“ | Knopf | assistant/AgentChip.tsx:269 | Erststart | bedingt (Erststart, angemeldet) | – | `firstStart.models` „Erweitert: Modell je Arbeitsschritt“ / „Advanced: model per step“ | Natives `<details>` | – | |
@@ -1129,7 +1129,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-291 | Dialogtitel | Überschrift | assistant/SketchPad.tsx:646 | 1 | sichtbar | – | `assistant.sketch.title` „Grobe Skizze“ / „Rough sketch“ | Kein Schließen-X (anders als andere Dialoge) | `DialogClose` | |
 | AS-292 | Erklärtext | Text | assistant/SketchPad.tsx:649 | 1 | bedingt (Fensterhöhe > 720 px) | – | `assistant.sketch.body` „Zeichne das Teil mit Formen auf Karopapier. …“ / „…“ | Drei Sätze; bei kleinem Fenster ganz weg | – | |
 | AS-293 | Blätter | Auswahl | assistant/SketchPad.tsx:651 | 1 | sichtbar | – | `assistant.sketch.sheets` „Blätter“ / „Sheets“ | – | – | A6 |
-| AS-294 | Blatt Skizze | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.free` „Skizze“ / „Sketch“ | Gleiches Wort wie Knopf und Dialog | „Frei“ / „Free“ | |
+| AS-294 | Blatt Skizze | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.free` „Skizze“ / „Sketch“ | Gleiches Wort wie Knopf und Dialog | „Frei“ / „Free“ | A15b |
 | AS-295 | Blatt Vorne | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.front` „Vorne“ / „Front“ | „Vorne“ hier, „vorn“ in AS-144 | Eine Form | |
 | AS-296 | Blatt Oben | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.top` „Oben“ / „Top“ | – | – | A6 |
 | AS-297 | Blatt Seite | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.side` „Seite“ / „Side“ | – | – | A6 |
@@ -1154,7 +1154,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-316 | Kürzel T | Kürzel | assistant/SketchPad.tsx:279 | Kürzel | nur Kürzel | – | „T“ | – | – | A2 |
 | AS-317 | Radierer | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.eraser` „Radierer“ / „Eraser“ | – | – | |
 | AS-318 | Kürzel E | Kürzel | assistant/SketchPad.tsx:280 | Kürzel | nur Kürzel | – | „E“ | – | – | A2 |
-| AS-319 | Foto unter das Blatt | Icon-Knopf | assistant/SketchPad.tsx:727 | 1 | bedingt (kein Foto) | – | `assistant.sketch.photo` „Foto unter dieses Blatt“ / „Photo under this sheet“ | Kein Verb | „Foto unterlegen“ / „Put a photo under the sheet“ | |
+| AS-319 | Foto unter das Blatt | Icon-Knopf | assistant/SketchPad.tsx:727 | 1 | bedingt (kein Foto) | – | `assistant.sketch.photo` „Foto unter dieses Blatt“ / „Photo under this sheet“ | Kein Verb | „Foto unterlegen“ / „Put a photo under the sheet“ | A15b |
 | AS-320 | Foto entfernen (Blatt) | Icon-Knopf | assistant/SketchPad.tsx:723 | 1 | bedingt (Foto da) | – | `assistant.sketch.photoRemove` „Foto unter diesem Blatt entfernen“ / „…“ | – | – | |
 | AS-321 | Frühere Skizzen | Icon-Knopf | assistant/SketchPad.tsx:756 | 1 | sichtbar (deaktiviert ohne frühere) | – | `assistant.sketch.kept` „Frühere Skizzen dieses Projekts“ / „Earlier sketches of this project“ | Grund-Tooltip am deaktivierten Knopf erscheint vermutlich nicht | Knopf aktiv lassen, leeres Menü zeigt den Grund | |
 | AS-322 | Tooltip keine früheren | Tooltip | assistant/SketchPad.tsx:756 | 1 | bedingt | – | `assistant.sketch.keptNone` „Aus diesem Projekt wurde noch keine Skizze geschickt.“ / „No sketch sent from this project yet.“ | siehe AS-321 | – | |
@@ -1165,19 +1165,19 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-327 | Wiederholen | Icon-Knopf | assistant/SketchPad.tsx:786 | 1 | sichtbar | – | `assistant.sketch.redo` „Wiederholen“ / „Redo“ | – | – | |
 | AS-328 | Kürzel Strg+Y | Kürzel | assistant/SketchPad.tsx:590 | Kürzel | Tooltip | – | „Strg+Y“ / „Ctrl+Y“ | – | – | A2 |
 | AS-329 | Kürzel Strg+Umschalt+Z | Kürzel | assistant/SketchPad.tsx:590 | Kürzel | nur Kürzel | – | – | Nirgends genannt | Im Tooltip ergänzen | |
-| AS-330 | Leeren | Knopf | assistant/SketchPad.tsx:789 | 1 | sichtbar | – | `assistant.sketch.clear` „Leeren“ / „Clear“ | Leert nur das offene Blatt, Text sagt es nicht | „Blatt leeren“ | |
+| AS-330 | Leeren | Knopf | assistant/SketchPad.tsx:789 | 1 | sichtbar | – | `assistant.sketch.clear` „Leeren“ / „Clear“ | Leert nur das offene Blatt, Text sagt es nicht | „Blatt leeren“ | A15b |
 | AS-331 | Hinweis Auswählen | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.select` „Klick wählt ein Element, Ziehen verschiebt es, Entf löscht es. Doppelklick …“ / „…“ | – | – | |
 | AS-332 | Hinweis Freihand | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.pen` „Frei zeichnen mit Maus oder Stift.“ / „…“ | – | – | |
 | AS-333 | Hinweis Linie | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.line` „Vom Anfang zum Ende ziehen. Umschalt: in 45°-Schritten.“ / „…“ | – | – | |
 | AS-334 | Hinweis Rechteck | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.rect` „Von Ecke zu Ecke ziehen. Umschalt: ein Quadrat.“ / „…“ | – | – | |
 | AS-335 | Hinweis Kreis | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.circle` „Von der Mitte nach außen ziehen.“ / „…“ | – | – | |
 | AS-336 | Hinweis Bogen | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.arc` „Von einem Ende zum anderen ziehen, dann klicken, wohin der Bogen sich wölbt.“ / „…“ | – | – | |
-| AS-337 | Hinweis Bogen wölben | Text | assistant/SketchPad.tsx:802 | 1 | bedingt (Bogen halb) | – | `assistant.sketch.hint.arcBulge` „Klicken, wohin der Bogen sich wölbt. Esc verwirft ihn.“ / „… Escape drops it.“ | „Esc“ / „Escape“ uneinheitlich zu Tooltips („Esc“) | „Esc“ | |
+| AS-337 | Hinweis Bogen wölben | Text | assistant/SketchPad.tsx:802 | 1 | bedingt (Bogen halb) | – | `assistant.sketch.hint.arcBulge` „Klicken, wohin der Bogen sich wölbt. Esc verwirft ihn.“ / „… Escape drops it.“ | „Esc“ / „Escape“ uneinheitlich zu Tooltips („Esc“) | „Esc“ | A15b |
 | AS-338 | Hinweis Maß | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.dimension` „Zwischen zwei Punkten ziehen, dann das Maß eintippen, z. B. 40, Ø 8 oder R 3 (mm).“ / „…“ | – | – | |
 | AS-339 | Hinweis Beschriftung | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.text` „Klicken, wo die Beschriftung hin soll, und eintippen, z. B. M3-Loch.“ / „…“ | – | – | |
 | AS-340 | Hinweis Radierer | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.eraser` „Elemente anklicken oder überstreichen, um sie zu entfernen.“ / „…“ | – | – | |
-| AS-341 | Foto unlesbar (Blatt) | Fehlerzustand | assistant/SketchPad.tsx:806 | 1 | bedingt | – | `assistant.sketch.photoProblem` „Dieses Bild ließ sich nicht lesen. Nimm ein PNG- oder JPEG-Foto.“ / „…“ | Composer nimmt auch WebP, Skizze nicht – uneinheitlich | WebP zulassen | |
-| AS-342 | Zeichenfläche | Feld | assistant/SketchPad.tsx:811 | 1 | sichtbar | – | `assistant.sketch.canvas` „Skizze mit {count} Element(en)“ / „Sketch with … element(s)“ | Fokussierbar ohne Fokusring; ohne Maus nicht bedienbar | Fokusring; Pfeiltasten für Auswahl/Verschieben | |
+| AS-341 | Foto unlesbar (Blatt) | Fehlerzustand | assistant/SketchPad.tsx:806 | 1 | bedingt | – | `assistant.sketch.photoProblem` „Dieses Bild ließ sich nicht lesen. Nimm ein PNG- oder JPEG-Foto.“ / „…“ | Composer nimmt auch WebP, Skizze nicht – uneinheitlich | WebP zulassen | A15b |
+| AS-342 | Zeichenfläche | Feld | assistant/SketchPad.tsx:811 | 1 | sichtbar | – | `assistant.sketch.canvas` „Skizze mit {count} Element(en)“ / „Sketch with … element(s)“ | Fokussierbar ohne Fokusring; ohne Maus nicht bedienbar | Fokusring; Pfeiltasten für Auswahl/Verschieben | A15b |
 | AS-343 | Wert des Maßes | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Maß gezogen) | – | `assistant.sketch.dimensionValue` „Wert des Maßes“ / „Size of the dimension“; Platzhalter `assistant.sketch.dimensionPlaceholder` „z. B. 40 oder Ø 8“ / „e.g. 40 or Ø 8“ | – | – | A6 |
 | AS-344 | Text der Beschriftung | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Beschriftung) | – | `assistant.sketch.labelText` „Text der Beschriftung“ / „Label text“; Platzhalter `assistant.sketch.labelPlaceholder` „z. B. M3-Loch“ / „e.g. M3 hole“ | – | – | A6 |
 | AS-345 | Entf/Rücktaste löscht | Kürzel | assistant/SketchPad.tsx:596 | Kürzel | nur Kürzel | – | – | – | – | A2 |
@@ -1190,7 +1190,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-350 | Bildfenster | Dialog | assistant/AssistantPanel.tsx:1230 | 1 | bedingt | – | Name = `assistant.photo.show` bzw. Prüfansicht | `bg-black/60` ohne Token – Abdunkelung vermutlich wirkungslos; `min-h-[min(60vh,30rem)]` Einzelwert | Token `overlay-strong` | A5 |
+| AS-350 | Bildfenster | Dialog | assistant/AssistantPanel.tsx:1230 | 1 | bedingt | – | Name = `assistant.photo.show` bzw. Prüfansicht | `bg-black/60` ohne Token – Abdunkelung vermutlich wirkungslos; `min-h-[min(60vh,30rem)]` Einzelwert | Token `overlay-strong` | A5, A15b |
 | AS-351 | Schließen | Icon-Knopf | assistant/AssistantPanel.tsx:1246 | 1 | sichtbar | – | `dialog.close` „Schließen“ / „Close“ (Kürzel Esc) | – | – | |
 
 ## Startseite – Kopfzeile

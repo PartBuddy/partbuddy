@@ -679,7 +679,7 @@ test('website pictures', async () => {
       await page.getByTestId('agent-status').click();
       await page.getByTestId('agent-menu').getByText('Local model', { exact: true }).click();
       // The chip cuts its text in a narrow chat; its label holds all of it.
-      await expect(page.getByTestId('agent-status')).toHaveAttribute('aria-label', /Local model · \S+/, { timeout: 30_000 });
+      await expect(page.getByTestId('agent-status')).toHaveAttribute('data-label', /Local model · \S+/, { timeout: 30_000 });
       await shot('local');
       await page.keyboard.press('Escape');
     });

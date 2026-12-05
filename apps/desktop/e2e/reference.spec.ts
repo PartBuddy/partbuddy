@@ -45,7 +45,7 @@ for (const [index, { id, request }] of REQUESTS.entries()) {
     const started = Date.now();
     try {
       await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-      await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+      await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
       // Two runs side by side can meet while Claude Code refreshes its sign-in; that passes within a minute.
       for (let attempt = 0; attempt < 3; attempt += 1) {
         await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(request);

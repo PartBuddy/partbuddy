@@ -105,6 +105,8 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'render
   disabledReason?: string | undefined;
   /** A tooltip shown always, for a button whose words give way to its icon on a narrow bar (title bar, A11). */
   tooltip?: string | undefined;
+  /** The command of the register whose keys the tooltip shows as caps (Stop: Esc). */
+  command?: CommandId | undefined;
   /** Where the reason shows; `bottom` for a button in a horizontal bar, so it covers none of its neighbours. */
   tooltipPlacement?: 'top' | 'bottom' | 'left' | 'right';
   /** Extra layout classes (width, margin); never colours or states. */
@@ -112,11 +114,11 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'render
 }
 
 /** A text button: primary for the one main action of a view, secondary, quiet or danger. */
-export function Button({ variant = 'secondary', size = 'md', className, children, disabledReason, tooltip, tooltipPlacement, isDisabled, onKeyDown, ...props }: ButtonProps) {
+export function Button({ variant = 'secondary', size = 'md', className, children, disabledReason, tooltip, command, tooltipPlacement, isDisabled, onKeyDown, ...props }: ButtonProps) {
   const locked = Boolean(isDisabled && disabledReason);
   // Always inside the tooltip trigger, so the button is not mounted anew (and loses the focus) when it unlocks.
   return (
-    <Tip label={tooltip} reason={locked ? disabledReason : undefined} isDisabled={!locked && !tooltip} placement={tooltipPlacement}>
+    <Tip label={tooltip} command={command} reason={locked ? disabledReason : undefined} isDisabled={!locked && !tooltip && !command} placement={tooltipPlacement}>
       <AriaButton
         {...props}
         {...lockedProps(disabledReason, isDisabled)}

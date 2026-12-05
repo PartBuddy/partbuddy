@@ -397,7 +397,13 @@
         "ready": "bereit",
         "busy": "arbeitet"
       },
-      "moreSettings": "Weitere Einstellungen des Assistenten …"
+      "moreSettings": "Weitere Einstellungen des Assistenten …",
+      "provider": {
+        "claude-code": "Claude",
+        "chatgpt": "ChatGPT",
+        "local": "Lokal",
+        "opencode": "OpenCode"
+      }
     },
     "resize": "Chatbreite",
     "resizeHint": "Ziehen ändert die Breite · Doppelklick stellt die Standardbreite her",
@@ -463,7 +469,7 @@
       "body": "Zeichne das Teil mit Formen auf Karopapier. Punkte rasten an halben Kästchen und an deinen Ecken ein; Alt hält sie frei, Umschalt richtet Linien gerade aus. Maße und Beschriftungen gehen als Zahlen und Text an den Assistenten.",
       "canvas": "Skizze mit {count, plural, one {# Element} other {# Elementen}}",
       "undo": "Rückgängig",
-      "clear": "Leeren",
+      "clear": "Blatt leeren",
       "cancel": "Abbrechen",
       "attach": "An die Nachricht hängen",
       "goesWith": "Die Skizze geht mit deiner Nachricht",
@@ -502,16 +508,16 @@
       "labelPlaceholder": "z. B. M3-Loch",
       "sheets": "Blätter",
       "sheet": {
-        "free": "Skizze",
+        "free": "Frei",
         "front": "Vorne",
         "top": "Oben",
         "side": "Seite"
       },
       "scale": "1 Kästchen =",
       "scaleHint": "Optional: die Länge eines Kästchens in mm. Formen am Raster haben dann Größen; eingetippte Maße haben Vorrang.",
-      "photo": "Foto unter dieses Blatt",
+      "photo": "Foto unterlegen",
       "photoRemove": "Foto unter diesem Blatt entfernen",
-      "photoProblem": "Dieses Bild ließ sich nicht lesen. Nimm ein PNG- oder JPEG-Foto.",
+      "photoProblem": "Dieses Bild ließ sich nicht lesen. Nimm ein PNG-, JPEG- oder WebP-Foto.",
       "kept": "Frühere Skizzen dieses Projekts",
       "keptNone": "Aus diesem Projekt wurde noch keine Skizze geschickt.",
       "keptLoading": "Lese die Skizzen …",
@@ -549,20 +555,24 @@
       "fixFindingsDraft": "Behebe diese Befunde der Druckprüfung:",
       "parameters": "Maße als Parameter anlegen lassen",
       "slicer": "An {name} senden",
-      "export": "Als 3MF exportieren"
+      "export": "Als 3MF exportieren",
+      "fills": "Schreibt die Bitte ins Eingabefeld; abschicken musst du selbst."
     },
     "contextFull": "Gesprächsgedächtnis: {used, number, percent} belegt · neuer Chat empfohlen",
     "usage": {
       "title": "Verbrauch",
-      "high": "{window}: {used, number, percent} des Kontingents verbraucht. Ein leichteres Modell fürs Bauen (am Modell-Chip) schont den Rest.",
-      "window": "{window} {used, number, percent}",
-      "windowReset": "{window} {used, number, percent} (bis {reset})",
       "windows": {
         "five_hour": "5 Std.",
         "seven_day": "Woche",
         "seven_day_opus": "Woche Opus",
         "seven_day_sonnet": "Woche Sonnet"
-      }
+      },
+      "near": "{window}: {used, number, percent} des Kontingents verbraucht",
+      "full": "{window}: Kontingent aufgebraucht, frei ab {time}",
+      "fullLater": "{window}: Kontingent aufgebraucht",
+      "row": "{used, number, percent}",
+      "rowReset": "{used, number, percent} · bis {reset}",
+      "details": "Details"
     },
     "failed": {
       "reason": {
@@ -637,7 +647,7 @@
       "now": "Jetzt senden",
       "drop": "Verwerfen",
       "send": "Senden, sobald der Assistent fertig ist",
-      "sendHint": "Geht raus, sobald der Lauf endet",
+      "sendHint": "Wird gesendet, sobald die Antwort fertig ist",
       "label": "Wartende Nachricht",
       "edit": "Bearbeiten",
       "nowHint": "Stoppt die laufende Antwort und sendet sofort"
@@ -649,13 +659,15 @@
       "unavailableTitle": "OpenCode lässt sich nicht nutzen",
       "notInstalledBody": "Installiere OpenCode 2 von opencode.ai und prüfe dann erneut. Ohne Anmeldung bietet es freie Modelle; GitHub Copilot oder einen eigenen API-Schlüssel verbindest du in OpenCode.",
       "signedOut": "Der Anbieter dieses Modells verlangt eine Anmeldung oder einen gültigen API-Schlüssel. Verbinde ihn in OpenCode und sende die Nachricht dann noch einmal.",
-      "limit": "Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle im Chip ein anderes Modell oder verbinde einen eigenen Anbieter.",
-      "model": "Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit (GitHub Copilot Free etwa stellt OpenCode keines bereit). Wähle im Chip ein anderes Modell.",
+      "limit": "Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle oben beim Assistenten ein anderes Modell oder verbinde einen eigenen Anbieter.",
+      "model": "Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit (GitHub Copilot Free etwa stellt OpenCode keines bereit). Wähle oben beim Assistenten ein anderes Modell.",
       "unavailableBody": "OpenCode ist installiert, startet aber nicht. Prüf erneut; hilft das nicht, steht der Grund in der Logdatei."
     },
     "contextUsed": "Gesprächsgedächtnis: {used, number, percent} belegt",
     "openSettings": "Einstellungen öffnen",
-    "queriesFailedNote": "Fehlgeschlagene Abfragen sieht der Assistent; er hat ohne sie weitergearbeitet."
+    "queriesFailedNote": "Fehlgeschlagene Abfragen sieht der Assistent; er hat ohne sie weitergearbeitet.",
+    "previewHint": "Der Assistent ist neu in PartBuddy und ändert sich noch.",
+    "placeholderShaped": "Beschreib eine Änderung oder frag etwas …"
   },
   "live": {
     "thinking": "Der Assistent plant den nächsten Schritt",
@@ -719,7 +731,6 @@
     "sharePackage": "Teilen-Paket"
   },
   "drawingDetail": {
-    "fine": "{places, plural, one {Eine Stelle ist} other {# Stellen sind}} zu fein für die Düse ({nozzle, number} mm), die schmalste {thinnest, number} mm: Ein Strich unter {stroke, number} mm (zwei Bahnen) druckt nicht fest, ein Spalt unter {gap, number} mm schließt sich. Ab {fineFrom, number} mm Breite passt alles.",
     "coarse": "Bei dieser Größe werden die Details auf einem Raster von {mmPerPx, number} mm geprüft: Eine Stelle um {gap, number} mm kann dabei übersehen werden.",
     "widen": "Auf {width, number} mm vergrößern",
     "show": "Stellen zeigen",
@@ -729,7 +740,9 @@
       "clips": "{count, plural, one {Ein Beschneidungspfad oder eine Maske wird} other {# Beschneidungspfade oder Masken werden}} nicht angewandt: Was sie verdecken, wird mitgebaut.",
       "dashes": "{count, plural, one {Eine gestrichelte Linie wird} other {# gestrichelte Linien werden}} durchgehend gebaut.",
       "views": "{count, plural, one {Eine innere Zeichnung wird} other {# innere Zeichnungen werden}} ohne eigenen Ausschnitt gebaut."
-    }
+    },
+    "fineShort": "{places, plural, one {Eine Stelle ist} other {# Stellen sind}} zu fein für die Düse ({nozzle, number} mm). Ab {fineFrom, number} mm Breite passt alles.",
+    "fineWhy": "Die schmalste ist {thinnest, number} mm breit: Ein Strich unter {stroke, number} mm (zwei Bahnen) druckt nicht fest, ein Spalt unter {gap, number} mm schließt sich."
   },
   "logoMove": {
     "title": "Logo „{name}“",
@@ -1936,7 +1949,7 @@
       "notSvg": "Das ist keine SVG-Zeichnung.",
       "unreadable": "Die Datei ließ sich nicht lesen.",
       "unsafe": "Die Datei enthält Skripte, eingebettete Fremdinhalte oder Verweise auf andere Dateien – aus Sicherheitsgründen liest PartBuddy sie nicht.",
-      "tooComplex": "Die Zeichnung ist zu verschachtelt oder hat zu viele Formen für eine Skizze.",
+      "tooComplex": "Die Zeichnung ist zu verschachtelt oder hat zu viele Formen für ein Logo.",
       "empty": "Die Zeichnung hat weder gefüllte Flächen noch Linien. Text lässt sich nicht bauen – im Zeichenprogramm in Pfade umwandeln."
     },
     "ready": "In der Ansicht gezeigt – Bauen übernimmt es",
@@ -2507,6 +2520,10 @@
       "sketch": {
         "label": "Skizze für den Assistenten zeichnen",
         "keywords": "Skizze, zeichnen, Bild, sketch, draw, drawing"
+      },
+      "menu": {
+        "label": "Assistent, Modell und Verbrauch",
+        "keywords": "Assistent, Modell, Aufwand, Verbrauch, Kontingent, anmelden, Claude, ChatGPT, assistant, model, effort, usage, plan, sign in"
       }
     }
   },

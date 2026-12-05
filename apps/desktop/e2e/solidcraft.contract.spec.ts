@@ -687,7 +687,7 @@ test('a plan waits for Go: PartBuddy refuses building before the answer (M2a)', 
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Plan shown; building waits for the answer.');
     // The plan's limits from the answer show in the assistant menu.
     await page.getByTestId('agent-status').click();
-    await expect(page.getByTestId('agent-usage')).toHaveText(/^Plan usage: 5 hours 23% \(resets .+\) · week 69% \(resets .+\)$/);
+    await expect(page.getByTestId('agent-usage-row')).toHaveText([/^5 hours\s*23% · resets .+$/, /^Week\s*69% · resets .+$/]);
     await expect(page.getByTestId('agent-context')).toHaveText('Context: 22% of 200,000 tokens');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('step-card')).toHaveCount(0);
@@ -844,7 +844,7 @@ test('the user\'s Claude Code builds a part in SolidCraft through the gate proxy
   try {
     const { page } = launched;
     await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected', { timeout: 90_000 });
-    await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
     await page
       .getByRole('textbox', { name: 'Message to the assistant' })
       .fill('Build a 20 x 20 x 10 mm box as a new body (sketch a square on the XY plane, extrude it 10 mm). Then report its volume in mm³.');
@@ -888,7 +888,7 @@ test('ChatGPT builds a part in SolidCraft with the user\'s plan', async () => {
     const { page } = launched;
     await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected', { timeout: 90_000 });
     await page.getByRole('radio', { name: 'ChatGPT' }).or(page.getByRole('button', { name: 'ChatGPT' })).click();
-    await expect(page.getByTestId('agent-status')).toContainText('ChatGPT ·', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-label', /^ChatGPT · /, { timeout: 30_000 });
     await page
       .getByRole('textbox', { name: 'Message to the assistant' })
       .fill('Build a 20 x 20 x 10 mm box as a new body (sketch a square on the XY plane, extrude it 10 mm). Then report its volume in mm³.');
@@ -1286,7 +1286,7 @@ test('a failed turn says why: the plan used up until a time, no connection, or t
     await composer.fill('Hit my limit');
     await composer.press('Enter');
     await expect(card).toHaveAttribute('data-detail', 'limit', { timeout: 30_000 });
-    await expect(card).toContainText(/plan is used up. It continues at \d/);
+    await expect(card).toContainText(/plan is used up. It continues at .*\d/);
     // Sending again before that time fails the same way.
     await expect(card.getByTestId('turn-retry')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('limit.png') });
@@ -3122,7 +3122,10 @@ test('an SVG dropped on the chat goes along exactly: an "O" at 40 mm, 2 mm high,
     // A bar 0.2 mm high at 20 mm wide is under the 0.9 mm of two lines on the 0.4 mm nozzle: shown, marked, and widened on a click.
     await drop('thin-bar.svg', fixture('thin-bar.svg'));
     const detail = page.getByTestId('drawing-detail');
-    await expect(detail).toContainText('One place is too fine for the 0.4 mm nozzle, the narrowest 0.2 mm: a stroke under 0.9 mm (two lines)');
+    // The core first; the narrowest and why under "Details" (A15b).
+    await expect(detail).toContainText('One place is too fine for the 0.4 mm nozzle.');
+    await detail.getByTestId('drawing-detail-details').click();
+    await expect(detail.getByTestId('drawing-detail-why')).toContainText('The narrowest is 0.2 mm wide: a stroke under 0.9 mm (two lines)');
     await page.getByTestId('drawing-detail-show').click();
     await expect(page.getByTestId('photo-large')).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('svg-detail-marked.png') });
@@ -3352,7 +3355,7 @@ test('a local model builds a part in SolidCraft through the policy (F8)', async 
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByTestId('agent-status').click();
     await page.getByTestId('agent-menu').getByText('Local model', { exact: true }).click();
-    await expect(page.getByTestId('agent-status')).toContainText(/Local model · \S+/, { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-label', /Local model · \S+/, { timeout: 30_000 });
     const pick = process.env.PARTBUDDY_E2E_LOCAL_PICK;
     if (pick) {
       await page.getByTestId('agent-menu').getByTestId('model-option').filter({ hasText: pick }).first().click();

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 
 import type { ConnectionStatus } from '../../../shared/contract';
+import { AgentChip } from '../assistant/AgentChip';
 import { PrintCheckChip } from '../print/PrintCheckChip';
 import { platform } from '../platform';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
@@ -50,9 +51,10 @@ function useWindowButtonColors(): void {
 
 /**
  * The title bar after the target picture (UI 2027, A11): logo | project, versions | undo, redo, save state, then on
- * the right the print check, export, the command search and the settings; the system's window buttons beside it.
- * The start page is no project: logo, search and settings only (usability U-11, audit A-14). The connection sits in
- * the status bar.
+ * the right the print check, export, the command search, the assistant (A15b) and the settings; the system's window
+ * buttons beside it. The start page is no project: logo, search and settings only (usability U-11, audit A-14); its
+ * own assistant card says how the assistant stands, as the click dummy's start page has no assistant menu. The
+ * connection sits in the status bar.
  */
 export function TitleBar() {
   useWindowButtonColors();
@@ -94,7 +96,8 @@ export function TitleBar() {
         <DesignActions>
           {({ versions, history, exporting }) => (
             <>
-              <nav aria-label={t('app.design')} className={`${barGroup} gap-1 before:mx-1`}>
+              {/* The project keeps its name up to a width of its own; the search gives way first (A15b: the assistant joined the bar). */}
+              <nav aria-label={t('app.design')} className={`${barGroup} shrink-0 gap-1 before:mx-1`}>
                 <ProjectMenu designName={designName} />
                 {versions}
               </nav>
@@ -106,6 +109,7 @@ export function TitleBar() {
               <PrintCheckChip />
               {exporting}
               <CommandSearchField />
+              <AgentChip />
               <SettingsMenu />
             </>
           )}
