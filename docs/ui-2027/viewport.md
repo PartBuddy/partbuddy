@@ -521,3 +521,89 @@ Gemessen 04./05.12.2026 mit derselben Spec am Zweig `feat/ui-2027-b1-quality` (Q
 - **Öffnen:** enthält den SolidCraft-Import und streut stark (gross500k: 7–50 s). Abwechselnd gemessen (Quadro, nur gross500k) Ausgewogen 35,4 / 24,3 s gegen Automatisch 24,3 / 24,2 s – kein Einfluss von B1.
 
 **Electron bleibt bei 45.3.2.** 45.6.1 (03.12.) sperrt `minimumReleaseAge` (7 Tage) bis 10.12.2026; die neueste zulässige Version 45.5.0 wurde gemessen und verworfen: fluxclick auf der UHD 770 hing beim ersten Drehen in 3 von 6 Läufen 3–4 s (max 3060–4237 ms, fps 30), mit 45.3.2 in 0 von 5 Läufen (max ≤ 173 ms), bei gleicher Stufe. Nach dem 10.12. 45.6.1 mit derselben Probe (`b1-flux`: nur fluxclick, UHD, 3 Läufe) prüfen.
+
+
+## Messung nach B2
+
+Gemessen 05.12.2026 (02:34–06:49) am Zweig `feat/ui-2027-b2-post` mit [viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts), vorher = `main` 4e6dfd58 mit derselben Spec in derselben Nacht. **Die Spec misst seit B2 ganze Bilder:** GPU-ms = vom ersten bis zum letzten Callback der Render-Schleife mit GPU-Synchronisation am Ende (vorher nur der Szenen-Render, Nachbearbeitung wäre nicht mitgezählt worden), neu sind *Ruhebild* (letztes Bild nach fünf kurzen Drehungen, also das erste Bild mit AO) und *Hover* (Bilder beim Überfahren in Ruhe); dazu je Modell ein Foto im dunklen Theme. Die Zahlen sind deshalb nur mit dieser Nacht vergleichbar, nicht mit den Tabellen oben.
+
+**Was je Stufe läuft**
+- **Qualität** (Automatik bei dedizierter GPU): `EffectComposer` (`postprocessing` 6.39.6 / `@react-three/postprocessing` 3.2.2) mit `multisampling: 4`, N8AO 2.1.0 in voller Auflösung (Medium, Radius 0,2 R begrenzt auf 2–30 mm, Stärke 4,5), Kontext ohne MSAA, dpr fest (kein AdaptiveDpr-Absenken).
+- **Ausgewogen** (integrierte GPU): wie Qualität, AO in halber Auflösung. **Abweichung vom Auftrag: MSAA 4× statt SMAA.** SMAA war auf der UHD 770 bei gleicher Auflösung nicht billiger (GPU-ms beim Drehen 15–18 ms wie MSAA) und ließ an den 1-px-Kanten Zahnmuster stehen, die MSAA glättet.
+- **Leistung** (Software): wie bisher, kein Composer; Bilder pixelgleich zu vorher.
+- **Bewegungsmodus:** solange camera-controls `update` meldet und 300 ms danach (mindestens zwei Bildabstände) ist N8AO aus; `frameloop="demand"` bleibt; die Auflösung bleibt (Composer-Stufen `minDpr` 1).
+- **Hover in Ruhe:** N8AO läuft im Akkumulationsmodus; vor jedem Bild vergleicht `depthKey.ts` Kamera, Puffergröße und alle tiefenschreibenden Meshes (Geometrie-Version, Lage, Material, Schnittebenen). Bleibt der Schlüssel gleich (nur Farben, Fat Lines), zeigt N8AO sein gespeichertes Ergebnis ohne neu zu rechnen (Probe: Ruhebild 11 Renders, Hover-Bild 6).
+- **Ton und Hintergrund:** Der Composer zeichnet die Szene über transparentem Grund; ein eigener Effekt wendet three's ACES-Kurve auf Farbe/Deckung an und legt das Ergebnis über die Token-Hintergrundfarbe. So bleiben Körper-, Raster- und Hintergrundfarben wie im direkten Weg (gemessen: Hintergrund und Körper hell/dunkel pixelgleich, AO dunkelt nur ab). N8AO als eigener Pass statt über den Wrapper: der Wrapper hängt eine Vollbild-Kopie an, die auf der Quadro ~2 fps kostete.
+- Silhouette, Kanten, Auswahl unverändert; der Achsenkreuz-Helfer zeichnet mit Composer nur noch das Kreuz (Priorität 1,5).
+
+Spalten: fps/p95 als Spanne über die Läufe (vorher 1–2, nachher 1–2), übrige Werte Mittel bzw. Median. Rohdaten, Fotos und alle Zwischenläufe (SMAA-Fassung, Variante ohne Composer beim Drehen, Variante ohne AO): `docs/ui-2027/.lokal/b2-messung/` (`vorher`, `vorher2`, `final1`, `final2`; Leistung aus `nachher`), Vergleichsfotos (×2-Ausschnitte und Vollbilder je Stufe, hell/dunkel): `docs/ui-2027/.lokal/b2-vergleich/`.
+
+**Quadro RTX 4000, Automatisch = Qualität** (Läufe vorher 2, nachher 2)
+
+| Modell | fps | p95 ms | GPU-ms Drehen | Ruhebild ms (Median) | Ruhebilder > 100 ms | Hover ms |
+|---|---|---|---|---|---|---|
+| wallHolder | 49,5–50,6 → 49,8–53,5 | 21,4–21,4 → 20–21,4 | 4,5 → 5,2 | 4,6 → 17,1 | 0/10 → 0/10 | 7,5 → 6,7 |
+| sign | 53,5–54,2 → 49,9–52,6 | 19,1–20,4 → 19,7–21,4 | 3,5 → 6,8 | 3,5 → 14 | 0/10 → 0/10 | 3,7 → 5,8 |
+| housing | 49,7–52,6 → 49,8–53,1 | 21–21,5 → 19,5–21,4 | 6,9 → 5,6 | 6,2 → 16,1 | 0/10 → 0/10 | 6,5 → 9,8 |
+| hingedBox | 49,4–52,5 → 49,6–53,2 | 21–21,4 → 19,3–21,2 | 5,9 → 5,7 | 5,5 → 16,9 | 0/10 → 0/10 | 6,5 → 8,4 |
+| gross100k | 51,3–52,3 → 50,5–52,9 | 21,1–21,1 → 19,4–21,4 | 4,6 → 6,5 | 4,3 → 15,4 | 0/10 → 0/10 | 6,2 → 11,2 |
+| gross500k | 49,9–51,5 → 48,5 | 21,2–21,5 → 21,7 | 6,9 → 8,5 | 7,4 → 15,4 | 0/10 → 0/5 | 8,1 → 12,3 |
+| fluxclick | 49,7–52,8 → 48,7–53,2 | 20,8–21,5 → 19,4–21,6 | 6,4 → 6,2 | 5,8 → 14 | 0/10 → 0/10 | 6,8 → 5,8 |
+
+**Quadro RTX 4000, Ausgewogen erzwungen** (Läufe vorher 2, nachher 1)
+
+| Modell | fps | p95 ms | GPU-ms Drehen | Ruhebild ms (Median) | Ruhebilder > 100 ms | Hover ms |
+|---|---|---|---|---|---|---|
+| wallHolder | 49,2–51,2 → 50,2 | 21,1–21,6 → 21,2 | 4,5 → 7 | 7 → 11,8 | 0/10 → 0/5 | 7,6 → 10,9 |
+| sign | 48,9–49,7 → 50,1 | 21,7–21,7 → 21,4 | 5,5 → 6,9 | 4,8 → 14,1 | 0/10 → 0/5 | 7,5 → 10,5 |
+| housing | 49,8–50,3 → 48,2 | 21,3–21,6 → 21,6 | 5,2 → 9,1 | 6,6 → 14,6 | 0/10 → 0/5 | 6,8 → 9,6 |
+| hingedBox | 50,3–54 → 48,9 | 19,1–21,4 → 21,6 | 4,8 → 8,9 | 5,9 → 14,1 | 0/10 → 0/5 | 6,3 → 8,7 |
+| gross100k | 50,4–54,1 → 50 | 19,1–21,2 → 21,3 | 3,5 → 7,2 | 5,5 → 13,3 | 0/10 → 0/5 | 6,5 → 11 |
+| gross500k | 53,6–54 → 49,8 | 19,1–19,2 → 21,5 | 4,8 → 9,5 | 6,4 → 13,4 | 0/10 → 0/5 | 8,1 → 8,6 |
+| fluxclick | 48,4–51,3 → 54,1 | 21,5–21,7 → 19,1 | 6,3 → 7,5 | 8,8 → 13 | 0/10 → 0/5 | 6,5 → 10,6 |
+
+**UHD 770, Automatisch = Ausgewogen** (Läufe vorher 2, nachher 2)
+
+| Modell | fps | p95 ms | GPU-ms Drehen | Ruhebild ms (Median) | Ruhebilder > 100 ms | Hover ms |
+|---|---|---|---|---|---|---|
+| wallHolder | 49–49,1 → 49,8–50,5 | 21,5–21,5 → 21,2–21,5 | 5,6 → 13,4 | 11,2 → 23,5 | 0/10 → 1/10 | 9 → 21,4 |
+| sign | 48,6–48,6 → 48,7–49,4 | 21,5–21,6 → 21,5–21,6 | 6 → 14,5 | 11,7 → 22,4 | 0/10 → 0/10 | 10,6 → 19,2 |
+| housing | 51–51,2 → 50,1–50,9 | 21,2–21,5 → 21,2–21,4 | 8,9 → 16,5 | 15,1 → 26,7 | 0/10 → 0/10 | 15,7 → 25,1 |
+| hingedBox | 46,1–47,6 → 49,7–53,3 | 21,3–21,4 → 19,2–21,3 | 7,7 → 15,4 | 14,2 → 25,1 | 0/10 → 2/10 | 11,8 → 18,9 |
+| gross100k | 49,3–53,6 → 49,5–50,6 | 19,1–21,4 → 21,3–21,5 | 6,7 → 14,4 | 13 → 24,5 | 0/10 → 3/10 | 10,8 → 19,1 |
+| gross500k | 48,7–49,9 → 48,7–49,6 | 21,5–21,6 → 21,6–21,6 | 10,3 → 18 | 17,2 → 28,1 | 0/10 → 1/10 | 18 → 23,6 |
+| fluxclick | 50–53,6 → 50,5–53,8 | 19,1–21,5 → 19,1–21,3 | 7,8 → 16 | 14,9 → 25 | 0/10 → 0/10 | 13,2 → 22,2 |
+
+**UHD 770, Qualität erzwungen** (Läufe vorher 1, nachher 2)
+
+| Modell | fps | p95 ms | GPU-ms Drehen | Ruhebild ms (Median) | Ruhebilder > 100 ms | Hover ms |
+|---|---|---|---|---|---|---|
+| wallHolder | 48,9 → 49,2–53,4 | 21,5 → 19,1–21,4 | 8,1 → 13 | 10,7 → 27,1 | 0/5 → 2/10 | 11,5 → 19 |
+| sign | 51,7 → 52,1–53,8 | 21,1 → 19,1–21,1 | 8 → 13,4 | 10,9 → 29,4 | 0/5 → 4/10 | 7,3 → 17,2 |
+| housing | 48,8 → 49,3–53,6 | 21,5 → 19,1–21,6 | 15 → 17,5 | 17,2 → 36,5 | 0/5 → 3/10 | 16,5 → 20,9 |
+| hingedBox | 51,5 → 49,5–53,8 | 21,2 → 19,1–21,5 | 12,3 → 16,5 | 14,2 → 32,1 | 0/5 → 2/10 | 11,8 → 17,5 |
+| gross100k | 48,8 → 51,4–53,1 | 21,5 → 19,2–21,3 | 11,6 → 14,3 | 13 → 28,3 | 0/5 → 4/10 | 11 → 18,5 |
+| gross500k | 48,6 → 53,4 | 21,6 → 19,3 | 17,3 → 14 | 17,3 → 18,9 | 0/5 → 0/5 | 17,8 → 18,9 |
+| fluxclick | 49,2 → 53,5–64,7 | 21,6 → 15,6–19,1 | 13,4 → 13,6 | 11,3 → 29 | 0/5 → 0/10 | 12,7 → 22,8 |
+
+**Software (SwiftShader), Automatisch = Leistung** (Läufe vorher 1, nachher 1)
+
+| Modell | fps | p95 ms | GPU-ms Drehen | Ruhebild ms (Median) | Ruhebilder > 100 ms | Hover ms |
+|---|---|---|---|---|---|---|
+| wallHolder | 46,3 → 45,9 | 33,4 → 33,4 | 30,8 → 30,8 | 45,5 → 40,3 | 0/5 → 0/5 | 36,3 → 33,1 |
+| sign | 31,3 → 33,1 | 50,1 → 49,9 | 36,3 → 35,8 | 49,3 → 50,7 | 0/5 → 0/5 | 40,9 → 53,1 |
+| housing | 8,3 → 8,3 | 166,6 → 166,7 | 123,4 → 124,2 | 161,1 → 159,3 | 5/5 → 5/5 | 163,8 → 143,9 |
+| hingedBox | 9,4 → 9,3 | 149,9 → 133,4 | 110,4 → 109,2 | 134,3 → 134,1 | 5/5 → 5/5 | 127,1 → 114,7 |
+| gross100k | 35,5 → 34,6 | 33,4 → 50 | 32,8 → 32,1 | 49,3 → 47,4 | 0/5 → 0/5 | 43,4 → 44,9 |
+| gross500k | 10,3 → 10,8 | 183,4 → 116,7 | 101,8 → 98,4 | 125,1 → 121 | 5/5 → 5/5 | 134,4 → 121,1 |
+| fluxclick | 6,5 → 6,5 | 166,7 → 166,7 | 159,5 → 158,1 | 184,2 → 179,3 | 5/5 → 5/5 | 174,9 → 186,3 |
+
+**Einordnung**
+- **fps/p95 beim Drehen:** in allen Zeilen im selben Band wie vorher (Bildtakt springt je Lauf zwischen ~19 und ~21,5 ms p95). Außerhalb der Vorher-Spanne liegen Quadro/Qualität sign (53,5–54,2 → 49,9–52,6) und gross500k (ein gültiger Lauf, 48,5), Quadro/Ausgewogen erzwungen gross500k (53,6–54 → 49,8, ein Lauf) und housing (48,2); die UHD-Zeilen (Automatik und Qualität erzwungen) liegen gleich oder besser. Mit je einem bis zwei Läufen ist nicht belegt, ob das Taktlage oder Kosten sind – offener Punkt.
+- **GPU-ms beim Drehen** steigt (UHD Ausgewogen 5,6–10,3 → 13,4–18 ms): vorher senkte AdaptiveDpr beim Drehen auf dpr 0,5, jetzt bleibt die Auflösung (Auftrag: keine Puffer-Neubauten). Headless bei ~20-ms-Takt unsichtbar; an einem 60-Hz-Bildschirm wäre gross500k auf der UHD (18 ms) knapp.
+- **Ruhebild/Hover** steigen gewollt (AO, Composer): Quadro ~5 → 14–17 ms, UHD ~11–17 → 22–28 ms (Ausgewogen) bzw. 27–37 ms (Qualität). Hover rechnet kein AO neu, kostet aber auf der UHD 19–25 ms (Composer, MSAA-Auflösung, AO-Zusammensetzen).
+- **Ausreißer:** einzelne Ruhebilder 300–520 ms nur auf der UHD 770 mit AO (Ausgewogen 0–3 von 10, Qualität 2–4 von 10); in einer eigenen Probe (8 Drehungen, UHD, Qualität) 25–30 ms ohne Ausreißer. Ursache offen (paralleler Electron-Lauf einer anderen Sitzung während der Messung nicht ausgeschlossen).
+
+**Bewertung (unabhängiger Subagent, Runde 1, nur Fotos + Messwerte + Zielbild):** 4 Konsistenz 3 · 6 Dichte und Ruhe 3 · 10 Treue zum Zielbild 3 · 11 Viewport 2. Mängel nach Gewicht: (1) `qualitaet-uhd770-housing-dunkel-nachher.png` zeigt eine senkrechte Naht (links ohne, rechts mit AO) – vermutlich ein während des Ruhebild-Wechsels aufgenommenes Foto, nicht nachgeprüft; (2) GPU-ms beim Drehen etwa verdoppelt; (3) fps-Regel in einzelnen Quadro-Zeilen nicht belegt; (4) Ruhebild-Ausreißer UHD; (5) AO-Körnung in Schlitzen/Fugen bei Qualität (volle Auflösung), einzelne Pixelfehler im fluxclick-Knopf; (6) Achsenlinien in hell blasser, in dunkel kräftiger als vorher (Mischung vor statt nach der Tonkurve); (7) Leistung ohne AO (gewollt) – deutlicher Unterschied zwischen den Stufen; (8) Kanten schwarz und Bodenschatten fehlt (B3/B5). Eine zweite Runde entfiel (Vorgabe: keine weiteren Läufe, also keine neuen Fotos).
+
+**Offen für die nächsten Schritte:** Wiederholungsläufe Quadro für die fps-Zeilen; Ursache der UHD-Ausreißer; AO-Körnung (Denoise-Radius/Samples in Qualität); Achsenlinien-Mischung; Bewegungs-dpr ohne Puffer-Neubau (feste Puffer, kleinerer Viewport) für die UHD; Hover-Kosten auf der UHD (Composer-Pässe zusammenlegen).
