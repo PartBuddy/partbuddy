@@ -1,6 +1,6 @@
 import { Html } from '@react-three/drei';
-import { IconX } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 
@@ -9,9 +9,8 @@ import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
-import { AlertDialog } from '../ui/Dialog';
 import { Tip } from '../ui/Tooltip';
-import { NoteForm, NoteStatus, useNoteCommand } from './NoteParts';
+import { NoteForm, NoteNumber, NoteStatus, useDeleteNote, useNoteCommand, useWhere } from './NoteParts';
 
 /** Pins sit a little in front of the face, so they do not sink into it. */
 const LIFT_MM = 0.4;
@@ -22,33 +21,54 @@ function lifted(note: NoteView): [number, number, number] {
   return [x + nx * LIFT_MM, y + ny * LIFT_MM, z + nz * LIFT_MM];
 }
 
-/** The card at an open pin: the text, where the note stands, and what the user can do with it. */
-function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy: boolean }) {
+/**
+ * The card at an open pin (UI 2027, A18): the note's number and name, edit, delete and close as icons in the head,
+ * where the note stands, its text, and "Accept" for a note from the file. Deleting is undone from the notice.
+ */
+function NoteCard({ note, number, busy, focusOnOpen }: { note: NoteView; number: number; busy: boolean; focusOnOpen: boolean }) {
   const { t } = useTranslation();
   const setOpenNote = useStudio((s) => s.setOpenNote);
   const run = useNoteCommand();
+  const remove = useDeleteNote();
+  const where = useWhere();
   const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  // Opened from its pin, the focus moves into the card (audit NO-002); from the list it stays in the list.
+  useEffect(() => {
+    if (focusOnOpen) card.current?.focus();
+  }, [focusOnOpen]);
   // Escape closes the card also when the focus is still on the pin that opened it, and keeps the selection.
   useCommand(
     'note.close',
     () => {
       setOpenNote(null);
     },
-    { enabled: !editing && !confirming },
+    { enabled: !editing },
   );
+  const wait = t('reasons.assistantWorking');
   return (
     <div
+      ref={card}
+      tabIndex={-1}
       role="dialog"
       aria-label={t('notes.card', { number })}
-      className="pointer-events-auto absolute left-4 top-0 flex w-menu origin-left -translate-y-1/2 animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2 [--cs-pop-x:calc(var(--cs-motion-offset)*-1)] [--cs-pop-y:0]"
+      className="pointer-events-auto absolute left-4 top-0 flex w-menu-wide origin-left -translate-y-1/2 animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-3 pt-2 shadow-2 outline-none [--cs-pop-x:calc(var(--cs-motion-offset)*-1)] [--cs-pop-y:0]"
       data-testid="note-card"
       onPointerDown={(event) => {
         event.stopPropagation();
       }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <NoteStatus note={note} />
+      <div className="-mr-1 flex items-center gap-2">
+        <NoteNumber number={number} own={note.own} />
+        <span className="min-w-0 flex-1 truncate text-md font-semibold text-text">{t('notes.card', { number })}</span>
+        {note.own && !editing ? (
+          <IconButton label={t('notes.edit')} isDisabled={busy} disabledReason={wait} onPress={() => setEditing(true)} data-testid="note-edit-start">
+            <IconPencil className="size-icon-sm" aria-hidden />
+          </IconButton>
+        ) : null}
+        <IconButton label={t('notes.delete')} isDisabled={busy} disabledReason={wait} onPress={() => void remove(note)} data-testid="note-delete">
+          <IconTrash className="size-icon-sm" aria-hidden />
+        </IconButton>
         <IconButton
           label={t('notes.close')}
           command="note.close"
@@ -59,6 +79,7 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
           <IconX className="size-icon-sm" aria-hidden />
         </IconButton>
       </div>
+      <NoteStatus note={note} where={where(note.kind, note.body, note.target)} />
       {editing ? (
         <NoteForm
           initial={note.text}
@@ -67,6 +88,7 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
           testId="note-edit"
           onCancel={() => {
             setEditing(false);
+            card.current?.focus();
           }}
           onSave={async (text) => {
             const ok = await run(() => platform().notes.edit(note.id, text));
@@ -75,42 +97,17 @@ function NoteCard({ note, number, busy }: { note: NoteView; number: number; busy
           }}
         />
       ) : (
-        <p className="whitespace-pre-wrap break-words text-sm text-text" data-testid="note-text">
+        <p className="max-h-textarea-max overflow-y-auto whitespace-pre-wrap break-words text-md text-text" data-testid="note-text">
           {note.text}
         </p>
       )}
-      {editing ? null : (
-        <div className="flex flex-wrap gap-1">
-          {note.own ? (
-            <Button
-              isDisabled={busy}
-              onPress={() => {
-                setEditing(true);
-              }}
-            >
-              {t('notes.edit')}
-            </Button>
-          ) : (
-            <Button variant="primary" isDisabled={busy} onPress={() => void run(() => platform().notes.accept(note.id))} data-testid="note-accept">
-              {t('notes.accept')}
-            </Button>
-          )}
-          <Button variant="quiet" className="text-danger" isDisabled={busy} onPress={() => setConfirming(true)} data-testid="note-delete">
-            {t('notes.delete')}
+      {note.own || editing ? null : (
+        <div className="flex justify-end">
+          <Button size="sm" variant="primary" isDisabled={busy} disabledReason={wait} onPress={() => void run(() => platform().notes.accept(note.id))} data-testid="note-accept">
+            {t('notes.accept')}
           </Button>
         </div>
       )}
-      {/* A deleted note cannot be restored (only undo's removals can): ask first (UI 2027 A5). */}
-      <AlertDialog
-        isOpen={confirming}
-        onClose={() => setConfirming(false)}
-        title={t('notes.deleteTitle')}
-        body={<p>{t('notes.deleteBody', { text: note.text.slice(0, 80) })}</p>}
-        confirmLabel={t('notes.deleteConfirm')}
-        onConfirm={() => void run(() => platform().notes.delete(note.id))}
-        testId="note-delete-dialog"
-        confirmTestId="note-delete-confirm"
-      />
     </div>
   );
 }
@@ -124,6 +121,9 @@ export function NotePins({ bodies, busy }: { bodies: BodyModel[]; busy: boolean 
   const notes = useStudio((s) => s.notes.notes);
   const openNote = useStudio((s) => s.openNote);
   const setOpenNote = useStudio((s) => s.setOpenNote);
+  const pinsShown = useStudio((s) => s.notePins);
+  // The card a pin opened takes the focus; one opened from the list leaves it there.
+  const [fromPin, setFromPin] = useState<string | null>(null);
   const shown = new Set(bodies.map((body) => body.name));
   // drei's Html attaches to the canvas's parent element once, when it mounts; in the scene's very
   // first render the canvas is not in the page yet, so pins join one frame later.
@@ -136,7 +136,7 @@ export function NotePins({ bodies, busy }: { bodies: BodyModel[]; busy: boolean 
       cancelAnimationFrame(frame);
     };
   }, []);
-  if (!attached) return null;
+  if (!attached || !pinsShown) return null;
   return (
     <>
       {notes.map((note, i) => {
@@ -153,10 +153,11 @@ export function NotePins({ bodies, busy }: { bodies: BodyModel[]; busy: boolean 
                   aria-label={t('notes.pin', { number, text: note.text.slice(0, 80) })}
                   aria-expanded={open}
                   onPress={() => {
+                    setFromPin(open ? null : note.id);
                     setOpenNote(open ? null : note.id);
                   }}
                   className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 inline-flex size-control-sm items-center justify-center rounded-full border-2 text-xs font-semibold shadow-2 outline-none focus-visible:focus-ring ${
-                    note.own ? 'border-surface bg-note text-on-accent' : 'border-warning bg-surface-raised text-warning'
+                    note.own ? 'border-surface bg-note text-on-note' : 'border-warning bg-surface-raised text-warning'
                   } ${note.status === 'attached' ? '' : 'ring-2 ring-warning'}`}
                   data-testid="note-pin"
                   data-note={note.id}
@@ -164,7 +165,7 @@ export function NotePins({ bodies, busy }: { bodies: BodyModel[]; busy: boolean 
                   {number}
                 </AriaButton>
               </Tip>
-              {open ? <NoteCard note={note} number={number} busy={busy} /> : null}
+              {open ? <NoteCard note={note} number={number} busy={busy} focusOnOpen={fromPin === note.id} /> : null}
             </div>
           </Html>
         );

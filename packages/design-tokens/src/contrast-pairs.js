@@ -25,6 +25,8 @@ export const contrastPairs = [
   { fg: '--cs-color-text-on-accent', bg: '--cs-color-danger-solid', min: 4.5 },
   { fg: '--cs-color-text-on-accent', bg: '--cs-color-danger-solid-hover', min: 4.5 },
   { fg: '--cs-color-text-on-accent', bg: '--cs-color-danger-solid-pressed', min: 4.5 },
+  // The number on a note's pin and in the notes list (UI 2027, A18).
+  { fg: '--cs-viewer-on-note', bg: '--cs-viewer-note', min: 4.5 },
   { fg: '--cs-color-text', bg: '--cs-color-surface-pressed', min: 4.5 },
   // The focus ring also sits on the sunken and raised surfaces (tab strips, menus).
   { fg: '--cs-color-focus', bg: '--cs-color-surface-sunken', min: 3 },

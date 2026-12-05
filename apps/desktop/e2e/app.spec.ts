@@ -608,59 +608,208 @@ test('a drawn sketch asks before it is discarded, an untouched one closes at onc
   await expect(ask).toHaveCount(0);
 });
 
-test('deleting a note asks first with the safe choice focused, and discarding a removed one too (UI 2027, A5)', async () => {
+/**
+ * Versions need the engine PartBuddy runs without a window (ADR 0016); the test's stand-in is the window. The
+ * window is told it runs headless, with the state it has otherwise.
+ */
+async function asHeadless(app: LaunchedApp): Promise<void> {
+  const status = await app.page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { status: () => Promise<object> } } }).partbuddy.solidcraft.status());
+  await app.app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('solidcraft:status-changed', state), { ...status, engine: 'headless' });
+  await expect(app.page.getByTestId('versions-button')).not.toHaveAttribute('aria-disabled', 'true');
+}
+
+test('notes: the card edits and deletes, the notice undoes it, the list changes a note without a place, pins hide (UI 2027, A18)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
-  // The calls the dialogs lead to, recorded in place of the notes service.
+  // The calls the notes lead to, recorded in place of the notes service.
   await app.app.evaluate(({ ipcMain }) => {
     const calls: string[] = [];
     Object.assign(globalThis, { noteCalls: calls });
-    for (const channel of ['notes:delete', 'notes:dismiss']) {
+    for (const channel of ['notes:delete', 'notes:dismiss', 'notes:restore', 'notes:edit']) {
       ipcMain.removeHandler(channel);
-      ipcMain.handle(channel, (_event, request: { id: string }) => {
-        calls.push(`${channel} ${request.id}`);
+      ipcMain.handle(channel, (_event, request: { id: string; text?: string }) => {
+        calls.push(`${channel} ${request.id}${request.text ? ` ${request.text}` : ''}`);
       });
     }
   });
-  const note = { id: 'note01', text: 'Wall 2 mm here', kind: 'face', body: 'CableClip', target: 'F1', status: 'attached', own: true, world: [0, 0, 0], normal: [0, 0, 1], created: '2026-12-05T10:00:00Z' };
+  const calls = () => app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls);
+  const base = { kind: 'face', body: 'CableClip', target: 'F1', world: [0, 0, 0], normal: [0, 0, 1], created: '2026-12-05T10:00:00Z' };
   await app.app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('notes:changed', state), {
     documentId: null,
-    notes: [note],
+    notes: [
+      { ...base, id: 'note01', text: 'Wall 2 mm here', status: 'attached', own: true },
+      { ...base, id: 'note03', text: 'Hole lost its face', status: 'orphaned', own: true },
+    ],
     restorable: [{ id: 'note02', text: 'Old hint', target: null }],
     unreadable: 0,
   });
   await projectTab(page, 'notes');
-  await page.getByTestId('note-row').first().click();
+  const rows = page.getByTestId('note-row');
+  await expect(rows).toHaveCount(2);
+  // Only the note that needs something has a second line: where it stands.
+  await expect(page.getByTestId('note-status')).toHaveCount(1);
+  await expect(page.getByTestId('note-status')).toHaveText(/Lost its place/);
+
+  // A click opens the card at the pin and marks the row; the focus stays in the list.
+  await rows.first().click();
   const card = page.getByTestId('note-card');
   await expect(card).toBeVisible();
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(rows.first()).toBeFocused();
+  // Deleting asks nothing: the notice offers to undo it.
   await card.getByTestId('note-delete').click();
-  const ask = page.getByTestId('note-delete-dialog');
-  await expect(ask).toBeVisible();
-  await expect(ask).toHaveAttribute('role', 'alertdialog');
-  await expect(ask).toContainText('“Wall 2 mm here” will be deleted. This cannot be undone.');
-  // Enter right after opening must not delete: the focus starts on Cancel.
-  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: test.info().outputPath(`note-delete-dialog-${scheme}.png`) });
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.keyboard.press('Escape');
-  await expect(ask).toBeHidden();
-  await expect(card).toBeVisible();
-  expect(await app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls)).toEqual([]);
-  await card.getByTestId('note-delete').click();
-  await page.getByTestId('note-delete-confirm').click();
-  await expect.poll(() => app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls)).toEqual(['notes:delete note01']);
+  await expect.poll(calls).toEqual(['notes:delete note01']);
+  await expect(page.getByTestId('notice')).toHaveText('“Wall 2 mm here” deleted.');
+  await page.getByTestId('notice-undo').click();
+  await expect.poll(calls).toEqual(['notes:delete note01', 'notes:restore note01']);
 
-  // Discarding a note undo removed takes it out of the restore list for good: asked as well.
+  // A note without a place has no pin, but F2 changes it in the list (audit NO-032); Escape leaves it as it was.
+  await rows.nth(1).focus();
+  await page.keyboard.press('F2');
+  const field = page.getByTestId('note-row-edit-text');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  // The focus is back on the row, so F2 goes on from there.
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press('F2');
+  await field.fill('Hole moved to the lid');
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(calls).toEqual(['notes:delete note01', 'notes:restore note01', 'notes:edit note03 Hole moved to the lid']);
+
+  // The pins go and come back with the toggle; hidden, no card stays open.
+  await rows.first().click();
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId('note-pin')).toHaveCount(1);
+  await page.getByTestId('note-pins-toggle').click();
+  await expect(page.getByTestId('note-pin')).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+  await page.getByTestId('note-pins-toggle').click();
+  await expect(page.getByTestId('note-pin')).toHaveCount(1);
+  // A pin's card takes the focus (audit NO-002).
+  await page.getByTestId('note-pin').click();
+  await expect(card).toBeFocused();
+  expect(await axeAtRest(page, '[data-testid="notes-tree"]')).toEqual([]);
+
+  // Discarding a note undo removed takes it out of the restore list for good: asked first.
   await page.getByTestId('note-dismiss').click();
   const discard = page.getByTestId('note-dismiss-dialog');
   await expect(discard).toContainText('“Old hint” leaves the list to restore.');
+  await expect(discard.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.getByTestId('note-dismiss-confirm').click();
-  await expect.poll(() => app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls)).toEqual(['notes:delete note01', 'notes:dismiss note02']);
+  await expect.poll(calls).toContain('notes:dismiss note02');
+});
+
+test('versions: a list by day beside the chosen one, compare, name in place, restore after a question (UI 2027, A18)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  const now = Date.now();
+  await app.app.evaluate(({ ipcMain }, created) => {
+    const calls: string[] = [];
+    Object.assign(globalThis, { versionCalls: calls });
+    const list = [
+      { id: 'v-lid', created: created - 1000, reason: 'manual', label: 'Before the lid', preview: null },
+      { id: 'v-export', created: created - 2000, reason: 'export', label: '', preview: null },
+      { id: 'v-old', created: created - 2 * 86_400_000, reason: 'assistant', label: '', preview: null },
+    ];
+    // A call without a request (the list) arrives without one.
+    const handle = (channel: string, answer: () => unknown) => {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (_event, request: { id?: string; label?: string } | undefined) => {
+        calls.push(`${channel} ${request?.id ?? ''}${request?.label ? ` ${request.label}` : ''}`.trim());
+        return answer();
+      });
+    };
+    handle('project:versions', () => list);
+    handle('project:compare-version', () => ({
+      bodies: [{ body: 'CableClip', status: 'changed', volumeBefore: 100, volumeAfter: 120, addedMm3: 20, removedMm3: 0, movedMm: 0, regions: [{ side: 'added', volume: 20, center: [0, 0, 0] }] }],
+    }));
+    handle('project:name-version', () => undefined);
+    handle('project:restore-version', () => undefined);
+  }, now);
+  const calls = () => app.app.evaluate(() => (globalThis as unknown as { versionCalls: string[] }).versionCalls);
+  await asHeadless(app);
+  await page.getByTestId('versions-button').click();
+  const dialog = page.getByTestId('versions-dialog');
+  await expect(dialog).toBeVisible();
+  const rows = dialog.getByTestId('version');
+  await expect(rows).toHaveCount(3);
+  // Two days, newest first; the newest is chosen and shown beside the list.
+  await expect(dialog.getByTestId('versions-day')).toHaveCount(2);
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByTestId('version-label')).toHaveText('Before the lid');
+  expect(await axeAtRest(page, '[data-testid="versions-dialog"]')).toEqual([]);
+
+  // The arrow keys choose; the detail follows.
+  await rows.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByTestId('version-label')).toHaveText('At export');
+
+  // Milestones only: the named one; then all again.
+  await dialog.getByTestId('versions-milestones').click();
+  await expect(rows).toHaveCount(1);
+  await dialog.getByTestId('versions-milestones').click();
+  await expect(rows).toHaveCount(3);
+
+  // Compare shows the difference below and hides it again (audit SH-138).
+  await rows.nth(1).click();
+  await dialog.getByTestId('version-compare').click();
+  await expect(dialog.getByTestId('version-change')).toHaveText(/CableClip.*20 mm³ added/);
+  await expect(dialog.getByTestId('version-compare')).toHaveText('Hide comparison');
+  await dialog.getByTestId('version-compare').click();
+  await expect(dialog.getByTestId('version-change')).toHaveCount(0);
+
+  // "More": an automatic version is kept as a milestone; Escape ends the form, not the dialog (audit SH-151).
+  const more = async () => {
+    await dialog.getByTestId('version-more').click();
+    await page.getByTestId('version-rename').click();
+    await expect(dialog.getByTestId('version-rename-input')).toBeFocused();
+  };
+  await more();
+  await page.keyboard.press('Escape');
+  await expect(dialog.getByTestId('version-rename-input')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await more();
+  await dialog.getByTestId('version-rename-input').fill('First print');
+  await page.keyboard.press('Enter');
+  await expect.poll(calls).toContain('project:name-version v-export First print');
+
+  // Restore asks first, the safe choice focused; then the dialog closes with a notice.
+  await dialog.getByTestId('version-restore').click();
+  const ask = page.getByTestId('version-restore-dialog');
+  await expect(ask).toHaveAttribute('role', 'alertdialog');
+  await expect(ask).toContainText('keeps the current state as a version first');
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.getByTestId('version-restore-confirm').click();
+  await expect.poll(calls).toContain('project:restore-version v-export');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('notice')).toContainText('The version is open again');
+});
+
+test('versions: a failed read says so and reads again, an empty list says what to do (UI 2027, A18)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  await app.app.evaluate(({ ipcMain }) => {
+    let tries = 0;
+    ipcMain.removeHandler('project:versions');
+    ipcMain.handle('project:versions', () => {
+      tries += 1;
+      if (tries === 1) throw new Error('EBUSY: resource busy or locked');
+      return [];
+    });
+  });
+  await asHeadless(app);
+  await page.getByTestId('versions-button').click();
+  const dialog = page.getByTestId('versions-dialog');
+  await expect(dialog.getByTestId('versions-load-failed')).toContainText('The versions could not be read.');
+  await dialog.getByTestId('versions-load-failed-retry').click();
+  await expect(dialog.getByTestId('versions-empty')).toContainText('Type a name above');
+  // The save button says why it waits for a name.
+  await expect(dialog.getByTestId('version-save')).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('a failure says what happened and what to do, the raw message only under Details (UI 2027, A5)', async () => {

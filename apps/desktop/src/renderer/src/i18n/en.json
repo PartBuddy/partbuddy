@@ -1023,8 +1023,6 @@
   },
   "notes": {
     "title": "Notes ({count})",
-    "none": "No notes yet. Select a face, edge or corner, write in “What should happen here?” and press “Keep as a note”.",
-    "add": "Note",
     "newLabel": "Note at this place",
     "editLabel": "Change note",
     "save": "Save",
@@ -1036,13 +1034,13 @@
     "close": "Close note",
     "card": "Note {number}",
     "pin": "Note {number}: {text}",
-    "foreign": "foreign",
+    "foreign": "from the file",
     "foreignHint": "This note comes from the file, not from you. The assistant sees it only after you accept it.",
     "status": {
-      "attached": "attached",
-      "moved": "moved",
-      "ambiguous": "unclear where it belongs",
-      "orphaned": "lost its place"
+      "attached": "Attached",
+      "moved": "Moved",
+      "ambiguous": "Unclear where it belongs",
+      "orphaned": "Lost its place"
     },
     "reattach": "Pin to selection",
     "removed": "{count, plural, one {# note} other {# notes}} removed by undo or going back",
@@ -1051,12 +1049,19 @@
     "dismiss": "Discard removed note: {text}",
     "unreadable": "{count, plural, one {# note} other {# notes}} in the file could not be read",
     "titleShort": "Notes",
-    "noneShort": "Select a face, then “Keep as a note”",
-    "deleteTitle": "Delete note?",
-    "deleteBody": "“{text}” will be deleted. This cannot be undone.",
-    "deleteConfirm": "Delete for good",
     "dismissTitle": "Discard removed note?",
-    "dismissBody": "“{text}” leaves the list to restore. This cannot be undone."
+    "dismissBody": "“{text}” leaves the list to restore. This cannot be undone.",
+    "new": "New note",
+    "pinsShow": "Show note pins in the view",
+    "show": "Show in the view",
+    "reason": {
+      "noPlace": "Has no place on the model any more",
+      "acceptFirst": "Accept it first"
+    },
+    "empty": "No notes yet. Select a face, edge or corner to pin one there.",
+    "emptyReady": "No notes yet. Pin one to the selected spot.",
+    "deleted": "“{text}” deleted.",
+    "newAt": "Note on {where}"
   },
   "dimensions": {
     "problems": "Later steps would not follow: {list}",
@@ -1794,17 +1799,15 @@
   },
   "versions": {
     "title": "Versions",
-    "close": "Close versions",
     "name": "Name of the version",
     "namePlaceholder": "For example: before the lid",
     "save": "Save version",
     "hint": "PartBuddy also saves a version at every export and before each request to the assistant when the design changed.",
-    "empty": "Type a name above. PartBuddy also keeps one at every export and before every request to the assistant.",
+    "empty": "Type a name above to keep the current state.",
     "list": "{count, plural, one {# version} other {# versions}}",
     "compare": "Compare with now",
     "comparing": "Comparing …",
     "restore": "Restore",
-    "restoreQuestion": "Keep the current state as a version and open this one?",
     "restored": "The version is open again; the state before is kept as a version.",
     "compareEmpty": "Neither the version nor the design has a body.",
     "compareSame": "Nothing changed since this version.",
@@ -1826,7 +1829,23 @@
     "milestonesOnly": "Milestones only",
     "loading": "Loading versions …",
     "loadFailed": "The versions could not be read.",
-    "emptyTitle": "No version yet"
+    "emptyTitle": "No version yet",
+    "restoreAsk": "Restore …",
+    "restoreTitle": "Restore this version?",
+    "restoreBody": "“{name}” opens. PartBuddy keeps the current state as a version first, so you can always go back.",
+    "compareHide": "Hide comparison",
+    "compareFailed": "The comparison did not work.",
+    "changesTitle": "Difference to now",
+    "more": "More for this version",
+    "renameAsk": "Rename …",
+    "keepAsk": "Keep as milestone …",
+    "keepHint": "A milestone stays. Of the automatic versions PartBuddy keeps only the last 30.",
+    "asProjectHint": "A new project from this version; this project stays as it is.",
+    "opening": "Opening …",
+    "noMilestone": "No milestone yet. Use “More” on a version to make it one.",
+    "showAll": "Show all",
+    "othersSame": "{count, plural, one {# more body unchanged} other {# more bodies unchanged}}",
+    "loadLocked": "Close other programs that have the project open and try again."
   },
   "parts": {
     "progress": "{printed} of {total} printed",
@@ -2614,7 +2633,8 @@
     "twoBodies": "Needs at least two bodies",
     "noCheck": "No print check yet",
     "assistantSetup": "Set up the assistant first",
-    "trashEmpty": "The recycle bin is empty"
+    "trashEmpty": "The recycle bin is empty",
+    "pickPlace": "Select a face, edge or corner first"
   },
   "menu": {
     "group": {

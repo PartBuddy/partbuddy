@@ -289,6 +289,9 @@ interface StudioState {
   /** The note whose card is open at its pin, or null. */
   openNote: string | null;
   setOpenNote: (id: string | null) => void;
+  /** Whether the note pins show in the 3D view (UI 2027, A18); hidden, no card is open. */
+  notePins: boolean;
+  setNotePins: (shown: boolean) => void;
   /** Dimensions in the view (M2b-3): off, those of the selected feature, or all. */
   dimensions: 'off' | 'feature' | 'all';
   setDimensions: (dimensions: 'off' | 'feature' | 'all') => void;
@@ -514,6 +517,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   openNote: null,
   setOpenNote: (openNote) => {
     set({ openNote });
+  },
+  notePins: true,
+  setNotePins: (notePins) => {
+    set(notePins ? { notePins } : { notePins, openNote: null });
   },
   dimensions: 'off',
   setDimensions: (dimensions) => {

@@ -943,6 +943,12 @@ function FocusRequest() {
     if (!controls || !request || request.serial === done.current) return;
     done.current = request.serial;
     const target = new Box3(new Vector3(...request.box.min), new Vector3(...request.box.max));
+    // A point (a note's pin, UI 2027 A18) is framed from where the user looks: a box fit would turn to the nearest axis.
+    if (target.getSize(new Vector3()).lengthSq() === 0) {
+      centrePivot(controls, animateCamera());
+      void controls.fitToSphere(new Sphere(target.getCenter(new Vector3()), 30), animateCamera());
+      return;
+    }
     // A small spot stays in context: frame at least a 30 mm neighbourhood.
     const size = target.getSize(new Vector3());
     target.expandByVector(new Vector3(Math.max(0, 30 - size.x) / 2, Math.max(0, 30 - size.y) / 2, Math.max(0, 30 - size.z) / 2));

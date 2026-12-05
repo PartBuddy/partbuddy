@@ -792,10 +792,11 @@ for (const run of RUNS) {
         await page.getByTestId('note-pin').first().click();
         await expect(page.getByTestId('note-card')).toBeVisible();
       });
-      await step('note-delete-dialog', async () => {
+      // Deleting asks nothing since A18: the notice offers to undo it.
+      await step('note-deleted', async () => {
         if ((await page.getByTestId('note-card').count()) === 0) await page.getByTestId('note-pin').first().click();
         await page.getByTestId('note-delete').click();
-        await expect(page.getByTestId('note-delete-dialog')).toBeVisible();
+        await expect(page.getByTestId('notice-undo')).toBeVisible();
       });
       await step('edge-selected', () => pick(page, 'edge'));
       await step('dimension-preview', async () => {

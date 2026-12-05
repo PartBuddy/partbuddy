@@ -29,13 +29,13 @@ export const SURFACES: Surface[] = [
   { area: 'Titelleiste', name: 'Projektmenü', file: 'shell/ProjectMenu.tsx', open: 'K / Strg+…', states: 'offen, deaktiviert', steps: ['project-menu'] },
   { area: 'Titelleiste', name: 'Umbenennen-Dialog', file: 'shell/ProjectMenu.tsx', open: 'K Menü / F2', states: 'leer, ungültig', steps: ['project-rename-invalid'] },
   { area: 'Titelleiste', name: 'Papierkorb mit Rückgängig (Hinweis)', file: 'shell/Toast.tsx', open: 'K Menü', states: 'Erfolg mit Rückgängig 10 s', steps: ['notice-undo'] },
-  { area: 'Quer', name: 'Dialog und AlertDialog (Baustein)', file: 'ui/Dialog.tsx', open: 'K', states: 'Kopf mit X, Fuß, Gefahr rot, Fokus auf Abbrechen', steps: ['project-rename-invalid', 'profile-delete-dialog', 'note-delete-dialog'], gallery: true },
+  { area: 'Quer', name: 'Dialog und AlertDialog (Baustein)', file: 'ui/Dialog.tsx', open: 'K', states: 'Kopf mit X, Fuß, Gefahr rot, Fokus auf Abbrechen', steps: ['project-rename-invalid', 'profile-delete-dialog', 'versions-restore-confirm'], gallery: true },
   { area: 'Quer', name: 'Formularfelder (Baustein)', file: 'ui/Field.tsx', open: 'K', states: 'Fehler mit Bereich, gesperrt mit Grund (Tooltip)', steps: ['profile-range'], gallery: true },
   { area: 'Quer', name: 'Hinweis (Toast)', file: 'ui/NoticeCard.tsx', open: 'A', states: 'Erfolg, Fortschritt, Warnung, Fehler mit Details', steps: ['notice-undo', 'notice-progress', 'notice-error', 'notice-toast'], gallery: true },
   { area: 'Titelleiste', name: 'Befehlssuche', file: 'commands/CommandSearch.tsx', open: 'Strg+K / Strg+Umschalt+P / K Suchfeld', states: 'leer, Treffer, gesperrt mit Grund, Präfix > # ?, kein Treffer', steps: [] },
   { area: 'Titelleiste', name: 'Export-Menü', file: 'shell/DesignActions.tsx', open: 'K', states: 'Formate, Slicer, Teilen', steps: ['export-menu'], inventory: true },
   { area: 'Titelleiste', name: 'Export-Bestätigung', file: 'print/ExportConfirm.tsx', open: 'K Export bei Befunden', states: 'alertdialog', steps: [] },
-  { area: 'Titelleiste', name: 'Versionen-Dialog', file: 'shell/VersionsDialog.tsx', open: 'K', states: 'leer, Einträge, Umbenennen, Wiederherstellen', steps: ['versions-empty', 'versions-one', 'versions-restore-confirm'] },
+  { area: 'Titelleiste', name: 'Versionen-Dialog', file: 'shell/VersionsDialog.tsx', open: 'K', states: 'leer, Liste mit Auswahl, Vergleich, Umbenennen, Wiederherstellen-Rückfrage, Ladefehler', steps: ['versions-empty', 'versions-one', 'versions-restore-confirm'] },
   { area: 'Titelleiste', name: 'Verbindungsstatus/Speicherstand', file: 'shell/TitleBar.tsx', open: 'A / H', states: 'verbunden, fehlt, getrennt', steps: ['save-state', 'connection-tooltip', 'home-no-solidcraft'] },
   { area: 'Titelleiste', name: 'Tooltips der Titelleiste', file: 'ui/Tooltip.tsx', open: 'H / Fokus', states: 'mit Kürzel', steps: ['tooltip-home-button', 'tooltip-home-new', 'tooltip-redo-locked', 'tooltip-undo-keys', 'tooltip-redo-focus', 'button-pending'], gallery: true },
   // Einstellungen
@@ -73,7 +73,7 @@ export const SURFACES: Surface[] = [
   { area: '3D-Ansicht', name: 'Verbindungshinweis', file: 'viewer/ConnectionNotice.tsx', open: 'A', states: 'fehlt, verloren', steps: ['home-no-solidcraft'], inventory: true },
   // Notizen
   { area: 'Notizen', name: 'Notiz anlegen (HUD)', file: 'viewer/DimensionHud.tsx', open: 'Tippen', states: 'Text', steps: ['note-composer'], inventory: true },
-  { area: 'Notizen', name: 'Notiz-Pin und Karte', file: 'notes/NotePins.tsx', open: 'K Pin', states: 'offen, bearbeiten', steps: ['note-pin', 'note-card'], inventory: true },
+  { area: 'Notizen', name: 'Notiz-Pin und Karte', file: 'notes/NotePins.tsx', open: 'K Pin', states: 'offen, bearbeiten, gelöscht mit Rückgängig', steps: ['note-pin', 'note-card', 'note-deleted'], inventory: true },
   { area: 'Notizen', name: 'Notizen im Baum', file: 'notes/NotesSection.tsx', open: 'K', states: 'leer, Einträge, wiederherstellbar', steps: ['notes-section'] },
   // Struktur, Parameter, Zeitleiste
   { area: 'Struktur', name: 'Baum-Kontextmenü', file: 'shell/Tree.tsx', open: 'R / Shift+F10', states: 'offen, Gruppen Ansicht und Struktur', steps: ['tree-context-menu', 'tree-context-keys'] },

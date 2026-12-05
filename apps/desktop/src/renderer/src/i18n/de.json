@@ -1023,8 +1023,6 @@
   },
   "notes": {
     "title": "Notizen ({count})",
-    "none": "Noch keine Notiz. Wähle eine Fläche, Kante oder Ecke, schreib ins Feld „Was soll hier passieren?“ und tippe auf „Als Notiz merken“.",
-    "add": "Notiz",
     "newLabel": "Notiz an dieser Stelle",
     "editLabel": "Notiz ändern",
     "save": "Speichern",
@@ -1036,12 +1034,12 @@
     "close": "Notiz schließen",
     "card": "Notiz {number}",
     "pin": "Notiz {number}: {text}",
-    "foreign": "fremd",
+    "foreign": "aus der Datei",
     "foreignHint": "Diese Notiz stammt aus der Datei, nicht von dir. Der Assistent sieht sie erst, wenn du sie übernimmst.",
     "status": {
-      "attached": "angeheftet",
-      "moved": "verschoben",
-      "ambiguous": "unklar, wo sie hingehört",
+      "attached": "Angeheftet",
+      "moved": "Verschoben",
+      "ambiguous": "Unklar, wo sie hingehört",
       "orphaned": "Platz verloren"
     },
     "reattach": "An Auswahl anheften",
@@ -1051,12 +1049,19 @@
     "dismiss": "Entfernte Notiz verwerfen: {text}",
     "unreadable": "{count, plural, one {# Notiz} other {# Notizen}} in der Datei nicht lesbar",
     "titleShort": "Notizen",
-    "noneShort": "Fläche wählen, dann „Als Notiz merken“",
-    "deleteTitle": "Notiz löschen?",
-    "deleteBody": "„{text}“ wird gelöscht. Das lässt sich nicht rückgängig machen.",
-    "deleteConfirm": "Endgültig löschen",
     "dismissTitle": "Entfernte Notiz verwerfen?",
-    "dismissBody": "„{text}“ verschwindet aus der Liste zum Wiederherstellen. Das lässt sich nicht rückgängig machen."
+    "dismissBody": "„{text}“ verschwindet aus der Liste zum Wiederherstellen. Das lässt sich nicht rückgängig machen.",
+    "new": "Neue Notiz",
+    "pinsShow": "Notiz-Pins in der Ansicht zeigen",
+    "show": "In der Ansicht zeigen",
+    "reason": {
+      "noPlace": "Hat keinen Platz am Modell mehr",
+      "acceptFirst": "Erst übernehmen"
+    },
+    "empty": "Noch keine Notizen. Wähl eine Fläche, Kante oder Ecke, um dort eine anzuheften.",
+    "emptyReady": "Noch keine Notizen. Heft eine an die gewählte Stelle.",
+    "deleted": "„{text}“ gelöscht.",
+    "newAt": "Notiz an {where}"
   },
   "dimensions": {
     "problems": "Spätere Schritte kämen nicht mit: {list}",
@@ -1794,17 +1799,15 @@
   },
   "versions": {
     "title": "Versionen",
-    "close": "Versionen schließen",
     "name": "Name der Version",
     "namePlaceholder": "Zum Beispiel: vor dem Deckel",
     "save": "Version speichern",
     "hint": "PartBuddy speichert außerdem bei jedem Export und vor jeder Anfrage an den Assistenten eine Version, wenn sich das Teil geändert hat.",
-    "empty": "Gib oben einen Namen ein. Beim Exportieren und vor jeder Anfrage an den Assistenten legt PartBuddy selbst eine an.",
+    "empty": "Gib oben einen Namen ein, um den jetzigen Stand zu sichern.",
     "list": "{count, plural, one {# Version} other {# Versionen}}",
     "compare": "Mit jetzt vergleichen",
     "comparing": "Vergleiche …",
     "restore": "Wiederherstellen",
-    "restoreQuestion": "Aktuellen Stand als Version sichern und diese öffnen?",
     "restored": "Die Version ist wieder offen; der Stand davor ist als Version gesichert.",
     "compareEmpty": "Weder die Version noch das Teil hat einen Körper.",
     "compareSame": "Seit dieser Version hat sich nichts geändert.",
@@ -1826,7 +1829,23 @@
     "milestonesOnly": "Nur Meilensteine",
     "loading": "Versionen werden geladen …",
     "loadFailed": "Die Versionen ließen sich nicht lesen.",
-    "emptyTitle": "Noch keine Version"
+    "emptyTitle": "Noch keine Version",
+    "restoreAsk": "Wiederherstellen …",
+    "restoreTitle": "Version wiederherstellen?",
+    "restoreBody": "„{name}“ wird geöffnet. Den jetzigen Stand sichert PartBuddy vorher als Version, du kannst also jederzeit zurück.",
+    "compareHide": "Vergleich ausblenden",
+    "compareFailed": "Der Vergleich ist nicht gelungen.",
+    "changesTitle": "Unterschied zu jetzt",
+    "more": "Mehr zu dieser Version",
+    "renameAsk": "Umbenennen …",
+    "keepAsk": "Als Meilenstein behalten …",
+    "keepHint": "Ein Meilenstein bleibt. Von den automatischen Versionen behält PartBuddy nur die letzten 30.",
+    "asProjectHint": "Ein neues Projekt aus dieser Version; dieses Projekt bleibt, wie es ist.",
+    "opening": "Wird geöffnet …",
+    "noMilestone": "Noch kein Meilenstein. Über „Mehr“ an einer Version machst du sie zu einem.",
+    "showAll": "Alle zeigen",
+    "othersSame": "{count, plural, one {# weiterer Körper unverändert} other {# weitere Körper unverändert}}",
+    "loadLocked": "Schließ andere Programme, die das Projekt offen haben, und versuch es erneut."
   },
   "parts": {
     "progress": "{printed} von {total} gedruckt",
@@ -2614,7 +2633,8 @@
     "twoBodies": "Braucht mindestens zwei Körper",
     "noCheck": "Noch keine Druckprüfung",
     "assistantSetup": "Erst den Assistenten einrichten",
-    "trashEmpty": "Der Papierkorb ist leer"
+    "trashEmpty": "Der Papierkorb ist leer",
+    "pickPlace": "Erst eine Fläche, Kante oder Ecke wählen"
   },
   "menu": {
     "group": {
