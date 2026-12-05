@@ -894,7 +894,7 @@
     "bodies": "Körper ({count})",
     "sketches": "Skizzen ({count})",
     "noBodies": "Noch kein Körper",
-    "noSketches": "Keine Skizzen",
+    "noSketches": "Noch keine Skizze",
     "editing": "in Bearbeitung",
     "hide": "{name} ausblenden",
     "show": "{name} einblenden",
@@ -927,15 +927,21 @@
     "markPrinted": "Als gedruckt markieren",
     "markOpen": "Als offen markieren",
     "reason": {
-      "meshOnly": "Nur bei Netzkörpern",
       "notOpen": "Nur bei offenen importierten Teilen",
-      "allShown": "Alle Körper sind sichtbar",
-      "standardPart": "Nicht bei Normteilen"
+      "allShown": "Alle Körper sind sichtbar"
+    },
+    "sketchNumber": "Skizze {id}",
+    "emptyBody": "Beschreib dem Assistenten, was du brauchst, oder füg eine Datei ein. Körper und Skizzen stehen dann hier.",
+    "kind": {
+      "model": "Körper",
+      "mesh": "Netzkörper",
+      "imported": "Importierter Körper",
+      "standard": "Normteil",
+      "sketch": "Skizze"
     }
   },
   "parameters": {
     "changeIn": "{name} in {unit} ändern",
-    "valueIn": "Wert ({unit})",
     "formulaName": "In Formeln: {name}",
     "computed": "Berechnet",
     "more": "Weitere",
@@ -943,7 +949,7 @@
     "none": "Noch keine Parameter. Der Assistent benennt hier die wichtigen Werte eines Teils.",
     "favorite": "Favorit",
     "outside": "Außerhalb des vorgesehenen Bereichs {min} bis {max}",
-    "enter": "Vorschau in der Ansicht – Enter ändert, Escape verwirft",
+    "enter": "Vorschau in der Ansicht – Enter ändert, Esc verwirft",
     "formulaHint": "Eine Formel bleibt erhalten; den Assistenten bitten, sie zu ändern",
     "slider": "{name}, Schieberegler",
     "range": "Bereich {min} bis {max} {unit}",
@@ -951,13 +957,13 @@
     "noneShort": "Noch keine Parameter",
     "ask": "Assistent fragen",
     "askDraft": "Lege Parameter für die wichtigen Maße dieses Teils an.",
-    "name": "Name",
     "invalid": "Eine Länge größer als 0 eingeben",
     "discarded": "„{value}“ verworfen, {kept} bleibt",
     "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers",
     "loading": "Parameter werden geladen …",
     "loadFailed": "Die Parameter ließen sich nicht lesen.",
-    "refused": "SolidCraft kann diesen Wert nicht bauen. Versuch einen anderen."
+    "refused": "SolidCraft kann diesen Wert nicht bauen. Versuch einen anderen.",
+    "emptyBody": "Der Assistent legt die wichtigen Maße eines Teils als Parameter an; hier änderst du sie dann direkt."
   },
   "timeline": {
     "values": "Werte ändern …",
@@ -969,7 +975,7 @@
     "handleAfter": "nach {name}",
     "title": "Zeitleiste",
     "step": "{name}, {kind}",
-    "rebuild": "{ms} ms",
+    "rebuild": "Neuaufbau {ms} ms",
     "rollTo": "Bis hierher zurückrollen",
     "suppress": "Unterdrücken",
     "unsuppress": "Wieder aktivieren",
@@ -995,11 +1001,19 @@
       "Thread": "Gewinde",
       "Combine": "Kombinieren",
       "Plane": "Ebene",
-      "PressPull": "Drücken/Ziehen"
+      "PressPull": "Drücken/Ziehen",
+      "ConstructionPlane": "Konstruktionsebene",
+      "Helix": "Helix",
+      "Mesh": "Netz",
+      "Base": "Importierter Körper",
+      "ConvertMesh": "Umgewandeltes Netz",
+      "Emboss": "Prägen",
+      "other": "Schritt"
     },
     "atEnd": "Steht schon am Ende",
     "valuesLoading": "Werte werden geladen …",
-    "valuesFailed": "Die Werte ließen sich nicht lesen."
+    "valuesFailed": "Die Werte ließen sich nicht lesen.",
+    "rollToShort": "Zurückrollen"
   },
   "notes": {
     "title": "Notizen ({count})",

@@ -1,21 +1,23 @@
-import { IconAlertCircle, IconAlertTriangle, IconBan, IconBox, IconCylinder, IconPlayerTrackNext, IconPlayerTrackPrev, IconPoint, IconRestore, IconSparkles, IconVariable } from '@tabler/icons-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { IconAlertCircle, IconAlertTriangle, IconBan, IconBox, IconCylinder, IconPlayerTrackNext, IconPlayerTrackPrev, IconPoint, IconRestore, IconSparkles, IconTimeline, IconVariable } from '@tabler/icons-react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Dialog, Header, MenuSection as AriaMenuSection, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, Dialog, Popover } from 'react-aria-components';
 
 import type { DimensionMark, TimelineCommand, TimelineFeature } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { CadIcon, type CadIconName } from '../ui/CadIcon';
-import { Button, buttonClass, pressable } from '../ui/Button';
-import { TextTip, tooltipClass } from '../ui/Tooltip';
+import { Button } from '../ui/Button';
+import { TextTip, Tip } from '../ui/Tooltip';
 import { POPOVER_OFFSET, popoverClass } from '../ui/Overlay';
-import { Menu, MenuItem, MenuPopover, MenuSection, menuHeadingClass } from '../ui/Menu';
+import { ContextMenu, MenuHead, MenuItem, MenuSection, useContextMenu } from '../ui/Menu';
 import { MarkList } from '../viewer/Dimensions';
 import { failureNotice, rawMessage } from '../ui/failure';
 import { DialogClose } from '../ui/Dialog';
 import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
+import { NoPart } from './NoPart';
+import { rowClass, rowTone } from './Tree';
 
 /** "ExtrudeFeature" → "Extrude": the kind of step, as the timeline names it. */
 export function featureKind(type: string): string {
@@ -42,23 +44,22 @@ const CAD_ICONS: Record<string, CadIconName> = {
   ConstructionPlane: 'plane',
 };
 
+/** The step's kind as its icon; how it stands shows in the row's right column, so the kind stays readable. */
 function iconOf(feature: TimelineFeature): ReactNode {
-  if (feature.error) return <IconAlertCircle className="size-icon-sm text-danger" aria-hidden />;
-  if (feature.warning) return <IconAlertTriangle className="size-icon-sm text-warning" aria-hidden />;
   const kind = featureKind(feature.type);
-  if (kind === 'Box') return <IconBox className="size-icon-sm" aria-hidden />;
-  if (kind === 'Cylinder') return <IconCylinder className="size-icon-sm" aria-hidden />;
+  if (kind === 'Box') return <IconBox className="size-icon" aria-hidden />;
+  if (kind === 'Cylinder') return <IconCylinder className="size-icon" aria-hidden />;
   if (kind.includes('Pattern')) {
-    return <CadIcon name={kind.includes('Circular') ? 'patternCircular' : 'patternLinear'} className="size-icon-sm" />;
+    return <CadIcon name={kind.includes('Circular') ? 'patternCircular' : 'patternLinear'} className="size-icon" />;
   }
   const name = CAD_ICONS[kind];
-  return name ? <CadIcon name={name} className="size-icon-sm" /> : <IconPoint className="size-icon-sm" aria-hidden />;
+  return name ? <CadIcon name={name} className="size-icon" /> : <IconPoint className="size-icon" aria-hidden />;
 }
 
-/** Room between two steps, where the rollback bar sits (CSS px; matches `gap-2`); steps are `control-sm` high. */
-const SLOT_GAP = 8;
-// The gap at the rollback bar is widened to the bar's 24 px target (WCAG 2.5.8, audit AX-02).
-const HANDLE_EXTRA = 16;
+/** The list's own top padding (`pt-1`, CSS px); steps are rows (`--cs-row-height`) without a gap. */
+const LIST_TOP = 4;
+// The slot at the rollback bar is as high as the bar's 24 px target (WCAG 2.5.8, audit AX-02).
+const HANDLE_EXTRA = 24;
 
 /**
  * The rollback bar (UI upgrade step 14): drag it between the steps (a list from top to bottom in the project panel's
@@ -105,10 +106,9 @@ function RollbackBar({
   return (
     <TextTip label={t('timeline.handleHint')} reason={busy ? t('reasons.assistantWorking') : undefined}>
       <span
-        // In the middle of the widened gap after the last active step. Every step is a button of the
-        // same width, so the place follows from the count alone: nothing to measure, right from the
-        // first frame. The list's own padding (`py-1`) is half a gap, which takes the half gap off again.
-        style={{ top: `calc(${String(shown)} * (var(--cs-control-sm) + ${String(SLOT_GAP)}px) + ${String(HANDLE_EXTRA / 2)}px)` }}
+        // In the middle of the slot after the last active step. Every step is a row of the same height, so the
+        // place follows from the count alone: nothing to measure, right from the first frame.
+        style={{ top: `calc(${String(shown)} * var(--cs-row-height) + ${String(LIST_TOP + HANDLE_EXTRA / 2)}px)` }}
         role="slider"
         // Out of the tab order while the assistant works: it would overlap the steps' targets; the reason shows on hover.
         tabIndex={busy ? -1 : 0}
@@ -119,7 +119,7 @@ function RollbackBar({
         aria-orientation="vertical"
         aria-valuetext={shown === count ? t('timeline.handleEnd') : t('timeline.handleAfter', { name: names[shown - 1] ?? '' })}
         aria-disabled={busy}
-        className={`group absolute inset-x-2 flex h-control-sm -translate-y-1/2 cursor-row-resize touch-none items-center justify-center rounded-sm outline-none focus-visible:focus-ring ${busy ? 'opacity-disabled' : ''}`}
+        className={`group absolute inset-x-3 flex h-control-sm -translate-y-1/2 cursor-row-resize touch-none items-center justify-center rounded-sm outline-none focus-visible:focus-ring ${busy ? 'opacity-disabled' : ''}`}
         data-testid="timeline-handle"
         data-position={shown}
         onPointerDown={(event) => {
@@ -204,7 +204,8 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      placement="top start"
+      // Beside the list, so the steps and the tabs stay in sight.
+      placement="end top"
       offset={POPOVER_OFFSET}
       className={`${popoverClass} w-menu p-2`}
     >
@@ -242,11 +243,150 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
   );
 }
 
+/** The kind of a step in words; a kind without its own text is a "step", never the English type name (audit SH-493). */
+function useKindName(): (type: string) => string {
+  const { t } = useTranslation();
+  return (type) => {
+    const kind = featureKind(type);
+    return t(`timeline.kind.${kind}`, { defaultValue: t('timeline.kind.other') });
+  };
+}
+
+/** How a step stands: the one word for data-state, the look of its row and the symbol in its right column. */
+function stateOf(feature: TimelineFeature, faded: boolean): 'error' | 'warning' | 'suppressed' | 'rolledBack' | 'ok' {
+  if (feature.error) return 'error';
+  if (feature.warning) return 'warning';
+  if (feature.suppressed) return 'suppressed';
+  return faded ? 'rolledBack' : 'ok';
+}
+
 /**
- * The timeline under the view (M1c, compact in UI upgrade step 14): every step of the design in
- * order as an icon with its name in a tooltip, errors and warnings marked, suppressed and
- * rolled-back steps faded, and the rollback bar after the last active step. A step's menu rolls
- * the design back to it or suppresses it; "To the end" brings back every step.
+ * One step: a row of the project panel's kind (UI 2027, A16) with its type icon, its name and its state on the right.
+ * A click, a right click, the menu key or Shift+F10 open its menu (audit SH-468: one pattern with the tree).
+ */
+function TimelineStep({
+  feature,
+  index,
+  faded,
+  gap,
+  busy,
+  marker,
+  run,
+  onValues,
+  open,
+  current,
+  onCurrent,
+}: {
+  feature: TimelineFeature;
+  index: number;
+  faded: boolean;
+  /** The widened slot of the rollback bar above it. */
+  gap: boolean;
+  busy: boolean;
+  marker: number | null;
+  run: (command: TimelineCommand) => void;
+  onValues: (anchor: HTMLElement) => void;
+  /** Its values are open: the row stays marked. */
+  open: boolean;
+  /** The list's one tab stop is on this step. */
+  current: boolean;
+  onCurrent: () => void;
+}) {
+  const { t } = useTranslation();
+  const kindName = useKindName();
+  const ref = useRef<HTMLButtonElement>(null);
+  const menu = useContextMenu(ref);
+  const kind = kindName(feature.type);
+  const state = stateOf(feature, faded);
+  const quiet = state === 'suppressed' || state === 'rolledBack';
+  const waiting = busy ? t('reasons.waitForAction') : undefined;
+  const chosen = open || menu.anchor !== null;
+  const values = () => {
+    if (ref.current) onValues(ref.current);
+  };
+  const suppress = () => run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed });
+  const roll = () => run({ action: 'rollTo', position: index + 1 });
+  return (
+    // The item takes the right click: React Aria's button keeps no context menu handler of its own.
+    <li className="flex shrink-0" style={gap ? { marginTop: HANDLE_EXTRA } : undefined} onContextMenu={menu.onContextMenu}>
+      <Tip label={`${feature.name} · ${kind}`} placement="right">
+        <AriaButton
+          ref={ref}
+          onPress={() => {
+            menu.open('element');
+          }}
+          // One tab stop for the list, the arrow keys move in it (as in the structure tree).
+          excludeFromTabOrder={!current}
+          onFocus={onCurrent}
+          onKeyDown={(event) => {
+            if (!menu.onKeyDown(event)) event.continuePropagation();
+          }}
+          aria-haspopup="menu"
+          aria-expanded={menu.anchor !== null}
+          className={`${rowClass} ${rowTone(chosen)} min-w-0 flex-1 pl-2 text-left ${quiet ? 'text-text-subtle' : 'text-text'}`}
+          aria-label={t('timeline.step', { name: feature.name, kind })}
+          data-testid="timeline-feature"
+          data-state={state}
+        >
+          <span className={`inline-flex shrink-0 ${quiet ? 'text-text-subtle' : 'text-text-muted group-aria-expanded/row:text-accent-text'}`}>{iconOf(feature)}</span>
+          <span className={`min-w-0 flex-1 truncate ${state === 'suppressed' ? 'line-through' : ''}`}>{feature.name}</span>
+          {/* The right column says how the step stands; colour is never the only sign (WCAG 1.4.1). */}
+          {state === 'error' ? <IconAlertCircle className="size-icon shrink-0 text-danger" aria-hidden /> : null}
+          {state === 'warning' ? <IconAlertTriangle className="size-icon shrink-0 text-warning" aria-hidden /> : null}
+          {state === 'suppressed' ? <IconBan className="size-icon shrink-0 text-text-subtle" aria-hidden /> : null}
+        </AriaButton>
+      </Tip>
+      <ContextMenu
+        menu={menu}
+        triggerRef={ref}
+        label={feature.name}
+        // The symbol row of every context menu (concept section 7): what a step can do most often.
+        tools={[
+          { id: 'values', label: t('timeline.values'), icon: <IconVariable className="size-icon" aria-hidden />, reason: waiting, onAction: values, testId: 'timeline-tool-values' },
+          { id: 'suppress', label: feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress'), icon: feature.suppressed ? <IconRestore className="size-icon" aria-hidden /> : <IconBan className="size-icon" aria-hidden />, reason: waiting, onAction: suppress, testId: 'timeline-tool-suppress' },
+          { id: 'roll', label: t('timeline.rollToShort'), icon: <IconPlayerTrackPrev className="size-icon" aria-hidden />, reason: waiting, onAction: roll, testId: 'timeline-tool-roll' },
+        ]}
+        head={
+          <MenuHead
+            title={`${feature.name} · ${kind}`}
+            // How long SolidCraft takes to build the step, in words beside it (audit SH-507).
+            note={t('timeline.rebuild', { ms: Math.round(feature.ms) })}
+            problem={feature.error ? { tone: 'danger', text: feature.error } : feature.warning ? { tone: 'warning', text: feature.warning } : null}
+          />
+        }
+        testId="timeline-menu"
+      >
+        <MenuSection heading={t('menu.group.edit')}>
+          <MenuItem id="values" icon={<IconVariable className="size-icon-sm" aria-hidden />} label={t('timeline.values')} reason={waiting} onAction={values} />
+          <MenuItem
+            id="suppress"
+            icon={feature.suppressed ? <IconRestore className="size-icon-sm" aria-hidden /> : <IconBan className="size-icon-sm" aria-hidden />}
+            label={feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
+            reason={waiting}
+            onAction={suppress}
+          />
+        </MenuSection>
+        {/* Where the design stands is the timeline's own group, not "Structure" (grouping, material). */}
+        <MenuSection heading={t('timeline.title')}>
+          <MenuItem id="roll" icon={<IconPlayerTrackPrev className="size-icon-sm" aria-hidden />} label={t('timeline.rollTo')} reason={waiting} onAction={roll} />
+          <MenuItem
+            id="end"
+            icon={<IconPlayerTrackNext className="size-icon-sm" aria-hidden />}
+            label={t('timeline.toEnd')}
+            reason={waiting ?? (marker === null ? t('timeline.atEnd') : undefined)}
+            onAction={() => run({ action: 'rollTo', position: 'end' })}
+          />
+        </MenuSection>
+      </ContextMenu>
+    </li>
+  );
+}
+
+/**
+ * The timeline tab of the project panel (M1c; a list since UI 2027, A10; rows of the panel's kind since A16): every
+ * step of the design in order with its icon and name, errors and warnings marked, suppressed and rolled-back steps
+ * quiet, and the rollback bar after the last active step. A step's menu changes its values, rolls the design back to
+ * it or suppresses it; "To the end" brings back every step.
  */
 export function Timeline() {
   const { t } = useTranslation();
@@ -256,29 +396,56 @@ export function Timeline() {
   const list = useRef<HTMLOListElement>(null);
   // Where the rollback bar is while the user moves it; null when it rests at the design's place.
   const [moving, setMoving] = useState<number | null>(null);
-  // The step whose values are open, and the step buttons the card is placed at.
+  // The step whose values are open, and the step's row the card is placed at.
   const [values, setValues] = useState<{ id: number; name: string; anchor: HTMLElement } | null>(null);
-  const anchors = useRef(new Map<number, HTMLElement>());
+  // The step with the list's one tab stop; the first one until another is focused.
+  const [current, setCurrent] = useState<number | null>(null);
+  const typed = useRef({ text: '', at: 0 });
   const requestAssistant = useStudio((s) => s.requestAssistant);
   // The tab stays and says what comes here (UI 2027 concept, section 3).
-  if (model.status !== 'ready') return <EmptyState title={t('layout.empty.noPart')} body={t('layout.empty.timeline')} />;
+  if (model.status !== 'ready') return <NoPart body={t('layout.empty.timeline')} testId="timeline" />;
   if (model.structure.features.length === 0) {
     return (
       <EmptyState
+        icon={<IconTimeline className="size-control-md" stroke={1.5} aria-hidden />}
         title={t('layout.empty.noSteps')}
         body={t('layout.empty.timeline')}
         action={
-          <Button size="sm" onPress={() => requestAssistant('describe')} data-testid="timeline-empty-describe">
+          <Button size="sm" variant="primary" onPress={() => requestAssistant('describe')} data-testid="timeline-empty-describe">
             <IconSparkles className="size-icon-sm" aria-hidden />
             {t('layout.empty.describe')}
           </Button>
         }
+        testId="timeline-empty"
       />
     );
   }
   const { features, marker } = model.structure;
   const position = marker ?? features.length;
   const shown = moving ?? position;
+
+  const stop = features.some((feature) => feature.id === current) ? current : (features[0]?.id ?? null);
+  // Arrow keys, Home and End move between the steps, letters jump to the next step whose name starts with them.
+  const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
+    const from = (event.target as HTMLElement).closest<HTMLElement>('[data-testid="timeline-feature"]');
+    if (!from || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    const all = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-testid="timeline-feature"]')];
+    const at = all.indexOf(from);
+    let to: HTMLElement | undefined;
+    if (event.key === 'ArrowDown') to = all[at + 1];
+    else if (event.key === 'ArrowUp') to = all[at - 1];
+    else if (event.key === 'Home') to = all[0];
+    else if (event.key === 'End') to = all.at(-1);
+    else if (event.key.length === 1 && event.key !== ' ') {
+      const text = (event.timeStamp - typed.current.at < 600 ? typed.current.text : '') + event.key.toLocaleLowerCase();
+      typed.current = { text, at: event.timeStamp };
+      const skip = text.length === 1 ? 1 : 0;
+      to = [...all.slice(at + skip), ...all.slice(0, at + skip)].find((step) => step.textContent.trim().toLocaleLowerCase().startsWith(text));
+    }
+    if (!to) return;
+    event.preventDefault();
+    to.focus();
+  };
 
   const run = (command: TimelineCommand) => {
     void platform()
@@ -290,105 +457,43 @@ export function Timeline() {
 
   return (
     <section aria-label={t('timeline.title')} className="flex min-h-0 flex-1 flex-col" data-testid="timeline" data-marker={marker ?? 'end'}>
-      <ol ref={list} className="relative flex min-h-0 flex-1 scroll-py-2 flex-col gap-2 overflow-y-auto px-2 py-1" style={{ scrollbarWidth: 'thin' }}>
-        {features.map((feature, index) => {
-          // While the bar moves, the steps it would roll back fade already.
-          const faded = feature.suppressed || (moving === null ? feature.rolledBack : index + 1 > moving);
-          const kind = featureKind(feature.type);
-          return (
-            <li key={feature.id} className="flex shrink-0 items-center gap-1" style={index === shown && index > 0 ? { marginTop: HANDLE_EXTRA } : undefined}>
-              <MenuTrigger>
-                <TooltipTrigger delay={500} closeDelay={0}>
-                <AriaButton
-                  ref={(element) => {
-                    if (element) anchors.current.set(feature.id, element);
-                    else anchors.current.delete(feature.id);
-                  }}
-                  className={`flex h-control-sm min-w-0 flex-1 cursor-default items-center gap-2 rounded-md border px-1 text-left text-sm hover:bg-surface-hover pressed:bg-surface-pressed ${pressable} ${
-                    feature.error ? 'border-danger text-danger' : feature.warning ? 'border-warning text-text' : 'border-transparent text-text'
-                  } ${faded ? 'opacity-40' : ''}`}
-                  aria-label={t('timeline.step', { name: feature.name, kind: t(`timeline.kind.${kind}`, { defaultValue: kind }) })}
-                  data-testid="timeline-feature"
-                  data-state={feature.error ? 'error' : feature.warning ? 'warning' : feature.suppressed ? 'suppressed' : feature.rolledBack ? 'rolledBack' : 'ok'}
-                >
-                  <span className="relative inline-flex shrink-0 items-center justify-center">
-                    {iconOf(feature)}
-                    {feature.suppressed ? <span aria-hidden className="pointer-events-none absolute h-hairline w-4 rotate-45 bg-text-subtle" /> : null}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{feature.name}</span>
-                </AriaButton>
-                <Tooltip placement="right" offset={6} className={tooltipClass}>
-                  {feature.name}
-                  <span className="text-text-subtle"> · {t(`timeline.kind.${kind}`, { defaultValue: kind })}</span>
-                </Tooltip>
-                </TooltipTrigger>
-                <MenuPopover placement="bottom start">
-                  <Menu aria-label={feature.name}>
-                    <AriaMenuSection>
-                      <Header className={`${menuHeadingClass} truncate`} title={t('timeline.rebuild', { ms: Math.round(feature.ms) })}>
-                        {feature.name} · {t(`timeline.kind.${kind}`, { defaultValue: kind })}
-                      </Header>
-                      {feature.error || feature.warning ? (
-                        <Header className={`px-2 pb-1 text-xs ${feature.error ? 'text-danger' : 'text-warning'}`} data-testid="timeline-problem">
-                          {feature.error ?? feature.warning}
-                        </Header>
-                      ) : null}
-                    </AriaMenuSection>
-                    <MenuSection>
-                      <MenuItem
-                        id="values"
-                        icon={<IconVariable className="size-icon-sm" aria-hidden />}
-                        label={t('timeline.values')}
-                        reason={busy ? t('reasons.waitForAction') : undefined}
-                        onAction={() => {
-                          const anchor = anchors.current.get(feature.id);
-                          if (anchor) setValues({ id: feature.id, name: feature.name, anchor });
-                        }}
-                      />
-                      <MenuItem
-                        id="suppress"
-                        icon={feature.suppressed ? <IconRestore className="size-icon-sm" aria-hidden /> : <IconBan className="size-icon-sm" aria-hidden />}
-                        label={feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
-                        reason={busy ? t('reasons.waitForAction') : undefined}
-                        onAction={() => run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed })}
-                      />
-                    </MenuSection>
-                    <MenuSection>
-                      <MenuItem
-                        id="roll"
-                        icon={<IconPlayerTrackPrev className="size-icon-sm" aria-hidden />}
-                        label={t('timeline.rollTo')}
-                        reason={busy ? t('reasons.waitForAction') : undefined}
-                        onAction={() => run({ action: 'rollTo', position: index + 1 })}
-                      />
-                      <MenuItem
-                        id="end"
-                        icon={<IconPlayerTrackNext className="size-icon-sm" aria-hidden />}
-                        label={t('timeline.toEnd')}
-                        reason={busy ? t('reasons.waitForAction') : marker === null ? t('timeline.atEnd') : undefined}
-                        onAction={() => run({ action: 'rollTo', position: 'end' })}
-                      />
-                    </MenuSection>
-                  </Menu>
-                </MenuPopover>
-              </MenuTrigger>
-            </li>
-          );
-        })}
+      {/* Room below the last step for the bar at the end. */}
+      <ol ref={list} onKeyDown={onKeyDown} className="relative flex min-h-0 flex-1 scroll-py-2 flex-col overflow-y-auto pt-1 pb-5" style={{ scrollbarWidth: 'thin' }}>
+        {features.map((feature, index) => (
+          <TimelineStep
+            key={feature.id}
+            feature={feature}
+            index={index}
+            // While the bar moves, the steps it would roll back fade already.
+            faded={moving === null ? feature.rolledBack : index + 1 > moving}
+            gap={index === shown && index > 0}
+            busy={busy}
+            marker={marker}
+            run={run}
+            open={values?.id === feature.id}
+            current={feature.id === stop}
+            onCurrent={() => {
+              setCurrent(feature.id);
+            }}
+            onValues={(anchor) => {
+              setValues({ id: feature.id, name: feature.name, anchor });
+            }}
+          />
+        ))}
         {/* A list holds only items (audit AX-02); `contents` keeps the bar placed against the list. */}
         <li className="contents">
-        <RollbackBar
-          shown={shown}
-          position={position}
-          count={features.length}
-          names={features.map((entry) => entry.name)}
-          busy={busy}
-          list={list}
-          onMove={setMoving}
-          onRoll={(next) => {
-            run({ action: 'rollTo', position: next === features.length ? 'end' : next });
-          }}
-        />
+          <RollbackBar
+            shown={shown}
+            position={position}
+            count={features.length}
+            names={features.map((entry) => entry.name)}
+            busy={busy}
+            list={list}
+            onMove={setMoving}
+            onRoll={(next) => {
+              run({ action: 'rollTo', position: next === features.length ? 'end' : next });
+            }}
+          />
         </li>
       </ol>
       {values ? (
@@ -402,17 +507,20 @@ export function Timeline() {
         />
       ) : null}
       {marker !== null ? (
-        <AriaButton
-          isDisabled={busy}
-          onPress={() => {
-            run({ action: 'rollTo', position: 'end' });
-          }}
-          className={`${buttonClass('quiet', 'sm')} m-2 shrink-0 self-start border border-accent`}
-          data-testid="timeline-end"
-        >
-          <IconPlayerTrackNext className="size-icon-sm" aria-hidden />
-          {t('timeline.toEnd')}
-        </AriaButton>
+        <div className="shrink-0 border-t border-border px-3 py-2">
+          <Button
+            size="sm"
+            isDisabled={busy}
+            disabledReason={busy ? t('reasons.waitForAction') : undefined}
+            onPress={() => {
+              run({ action: 'rollTo', position: 'end' });
+            }}
+            data-testid="timeline-end"
+          >
+            <IconPlayerTrackNext className="size-icon-sm" aria-hidden />
+            {t('timeline.toEnd')}
+          </Button>
+        </div>
       ) : null}
     </section>
   );

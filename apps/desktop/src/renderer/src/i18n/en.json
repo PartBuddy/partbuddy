@@ -894,7 +894,7 @@
     "bodies": "Bodies ({count})",
     "sketches": "Sketches ({count})",
     "noBodies": "No body yet",
-    "noSketches": "No sketches",
+    "noSketches": "No sketch yet",
     "editing": "editing",
     "hide": "Hide {name}",
     "show": "Show {name}",
@@ -927,15 +927,21 @@
     "markPrinted": "Mark as printed",
     "markOpen": "Mark as open",
     "reason": {
-      "meshOnly": "Only for mesh bodies",
       "notOpen": "Only for open imported parts",
-      "allShown": "All bodies are shown",
-      "standardPart": "Not for standard parts"
+      "allShown": "All bodies are shown"
+    },
+    "sketchNumber": "Sketch {id}",
+    "emptyBody": "Describe what you need, or insert a file. Bodies and sketches show up here.",
+    "kind": {
+      "model": "Body",
+      "mesh": "Mesh body",
+      "imported": "Imported body",
+      "standard": "Standard part",
+      "sketch": "Sketch"
     }
   },
   "parameters": {
     "changeIn": "Change {name} in {unit}",
-    "valueIn": "Value ({unit})",
     "formulaName": "In formulas: {name}",
     "computed": "Computed",
     "more": "Other",
@@ -951,13 +957,13 @@
     "noneShort": "No parameters yet",
     "ask": "Ask the assistant",
     "askDraft": "Make parameters for the important sizes of this part.",
-    "name": "Name",
     "invalid": "Type a length greater than 0",
     "discarded": "“{value}” discarded, {kept} stays",
     "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height",
     "loading": "Loading parameters …",
     "loadFailed": "The parameters could not be read.",
-    "refused": "SolidCraft cannot build this value. Try another one."
+    "refused": "SolidCraft cannot build this value. Try another one.",
+    "emptyBody": "The assistant turns a part's key sizes into parameters; change them here."
   },
   "timeline": {
     "values": "Change values …",
@@ -969,10 +975,10 @@
     "handleAfter": "after {name}",
     "title": "Timeline",
     "step": "{name}, {kind}",
-    "rebuild": "{ms} ms",
+    "rebuild": "Rebuild {ms} ms",
     "rollTo": "Roll back to here",
     "suppress": "Suppress",
-    "unsuppress": "Activate again",
+    "unsuppress": "Unsuppress",
     "toEnd": "To the end",
     "marker": "Rolled back to here",
     "kind": {
@@ -995,11 +1001,19 @@
       "Thread": "Thread",
       "Combine": "Combine",
       "Plane": "Plane",
-      "PressPull": "Press/pull"
+      "PressPull": "Press/pull",
+      "ConstructionPlane": "Construction plane",
+      "Helix": "Helix",
+      "Mesh": "Mesh",
+      "Base": "Imported body",
+      "ConvertMesh": "Converted mesh",
+      "Emboss": "Emboss",
+      "other": "Step"
     },
     "atEnd": "Already at the end",
     "valuesLoading": "Loading values …",
-    "valuesFailed": "The values could not be read."
+    "valuesFailed": "The values could not be read.",
+    "rollToShort": "Roll back"
   },
   "notes": {
     "title": "Notes ({count})",

@@ -494,13 +494,13 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-387 | Abschnittskopf Körper | Überschrift | `shell/StructurePanel.tsx:161-174`, `shell/Tree.tsx:148-178` | 0 | sichtbar | – | `structure.bodiesTitle`: „Körper“ / „Bodies“; zugänglich `structure.bodies`: „Körper ({count})“ / „Bodies ({count})“ | – | – | |
 | SH-388 | Auf-/Zuklapp-Pfeil Abschnitt | Icon | `shell/Tree.tsx:168` | 0 | sichtbar | – | – | Drehung ohne Höhenanimation (M-06) | – | |
 | SH-389 | Zähler-Plakette Abschnitt | Text | `shell/Tree.tsx:175-177` | 0 | sichtbar | – | Zahl | – | – | |
-| SH-390 | Druckfortschritt | Text | `shell/StructurePanel.tsx:168-172` | 0 | bedingt (druckbare Körper) | – | `parts.progress`: „{printed} von {total} gedruckt“ / „{printed} of {total} printed“ | Steht auch bei 0 von N (Teileliste ungenutzt) | Erst ab erstem „gedruckt“ zeigen | |
-| SH-391 | Leerzustand Körper | Leerzustand | `shell/StructurePanel.tsx:176-180`, `shell/Tree.tsx:280-297` | 0 | bedingt (kein Körper) | – | `structure.noBodies`: „Noch kein Körper“ / „No body yet“ | Nennt den Assistenten nicht (Hauptweg) | Zweite Aktion „Assistent fragen“ | |
+| SH-390 | Druckfortschritt | Text | `shell/StructurePanel.tsx:168-172` | 0 | bedingt (druckbare Körper) | – | `parts.progress`: „{printed} von {total} gedruckt“ / „{printed} of {total} printed“ | Steht auch bei 0 von N (Teileliste ungenutzt) | Erst ab erstem „gedruckt“ zeigen | A16 |
+| SH-391 | Leerzustand Körper | Leerzustand | `shell/StructurePanel.tsx:176-180`, `shell/Tree.tsx:280-297` | 0 | bedingt (kein Körper) | – | `structure.noBodies`: „Noch kein Körper“ / „No body yet“ | Nennt den Assistenten nicht (Hauptweg) | Zweite Aktion „Assistent fragen“ | A16 |
 | SH-392 | Datei einfügen (Leerzustand) | Knopf | `shell/StructurePanel.tsx:179` | 0 | bedingt | – | `structure.insertFile`: „Datei einfügen“ / „Insert file“ | Öffnet einen Dialog ohne „…“ (Menü hat „…“) | „Datei einfügen …“ | |
 | SH-393 | Körperzeile | Text | `shell/StructurePanel.tsx:224-254`, `shell/Tree.tsx:388-414` | 0 | sichtbar | – | Körpername; zugänglich + `structure.standardPart`/`structure.mesh` | – | – | |
 | SH-394 | Zeile gewählt | Zustand | `shell/Tree.tsx:408-410` | 0 | bedingt | – | – | – | – | |
 | SH-395 | Zeile ausgeblendet (gedimmt) | Zustand | `shell/Tree.tsx:410` | 0 | bedingt | – | – | Nur Textfarbe `text-subtle`; Auge zeigt es zusätzlich | – | |
-| SH-396 | Symbol Körper / Normteil | Icon | `shell/StructurePanel.tsx:242` | 0 | sichtbar | – | – | Netz und importierter Körper nicht unterscheidbar (gleiches Würfel-Symbol) | Eigene Symbole je `bodyKind` | |
+| SH-396 | Symbol Körper / Normteil | Icon | `shell/StructurePanel.tsx:242` | 0 | sichtbar | – | – | Netz und importierter Körper nicht unterscheidbar (gleiches Würfel-Symbol) | Eigene Symbole je `bodyKind` | A16 |
 | SH-397 | Farbpunkt des Körpers | Icon | `shell/StructurePanel.tsx:245` | 0 | bedingt (Körperfarbe) | Mehrfarbdruck | Hex-Wert im nativen `title` | 12 px (`size-3`) Einzelwert; Hex statt Farbname | Token-Größe, Name des Filaments | |
 | SH-398 | Marke Normteil | Text | `shell/StructurePanel.tsx:248` | 0 | bedingt | – | `structure.standardPart`: „Normteil“ / „standard part“ ⚠ | EN klein, an anderer Stelle „Standard part“ (`parts.action`) | „Standard part“ | |
 | SH-399 | Marke Netz | Text | `shell/StructurePanel.tsx:248` | 0 | bedingt (Netzkörper) | – | `structure.mesh`: „Netz“ / „mesh“ ⚠ | EN klein | „Mesh“ | |
@@ -511,13 +511,13 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-404 | Gedruckt-Schalter | Schalter | `shell/PartDetails.tsx:55-73`, `shell/StructurePanel.tsx:251` | 0 | bedingt (kein Normteil) | Teileliste abhaken | zugänglich wie Tooltip | Nicht per Tab erreichbar, kein Kürzel im Baum | Taste (z. B. P) an der Zeile | |
 | SH-405 | Tooltip als gedruckt markieren | Tooltip | `shell/PartDetails.tsx:60` | 0 | bei Hover | – | `parts.markPrinted`: „{name} als gedruckt markieren“ / „Mark {name} as printed“ | – | – | |
 | SH-406 | Tooltip als offen markieren | Tooltip | `shell/PartDetails.tsx:60` | 0 | bei Hover | – | `parts.markOpen`: „{name} als offen markieren“ / „Mark {name} as open“ | „offen“ mehrdeutig (offenes Netz, SH-402) | „als nicht gedruckt markieren“ | |
-| SH-407 | Teile-Details aufklappen | Icon-Knopf | `shell/PartDetails.tsx:75-89`, `shell/StructurePanel.tsx:252` | 0 | sichtbar | – | `parts.details`: „Teileliste für {name}“ / „Parts list for {name}“ | Kein Tooltip (nur `aria-label`); zweiter Pfeil in derselben Zeile neben dem Abschnittspfeil-Muster | `IconButton` mit Tooltip; Pfeil an den Zeilenanfang wie bei Ordnern | A3 |
+| SH-407 | Teile-Details aufklappen | Icon-Knopf | `shell/PartDetails.tsx:75-89`, `shell/StructurePanel.tsx:252` | 0 | sichtbar | – | `parts.details`: „Teileliste für {name}“ / „Parts list for {name}“ | Kein Tooltip (nur `aria-label`); zweiter Pfeil in derselben Zeile neben dem Abschnittspfeil-Muster | `IconButton` mit Tooltip; Pfeil an den Zeilenanfang wie bei Ordnern | A3, A16 |
 | SH-408 | Auge (ein-/ausblenden) | Icon-Knopf | `shell/StructurePanel.tsx:23-37,253` | 0 | bei Hover/Fokus/Auswahl; immer bei ausgeblendet | – | `structure.hide`: „{name} ausblenden“ / „Hide {name}“; `structure.show`: „{name} einblenden“ / „Show {name}“ | Kein Tooltip; bei sichtbaren Körpern unsichtbar bis Hover | `Tip` mit Kürzel „Leertaste“ | A3 |
-| SH-409 | Umbenennen-Feld | Feld | `shell/Tree.tsx:445-476`, `shell/StructurePanel.tsx:236` | 1 | bedingt (F2/Menü) | – | `structure.renameLabel`: „Neuer Name für {name}“ / „New name for {name}“ | Wegklicken verwirft still (`:466-468`), Explorer übernimmt den Namen | Bei `blur` übernehmen, Esc verwirft | |
+| SH-409 | Umbenennen-Feld | Feld | `shell/Tree.tsx:445-476`, `shell/StructurePanel.tsx:236` | 1 | bedingt (F2/Menü) | – | `structure.renameLabel`: „Neuer Name für {name}“ / „New name for {name}“ | Wegklicken verwirft still (`:466-468`), Explorer übernimmt den Namen | Bei `blur` übernehmen, Esc verwirft | A16 |
 | SH-410 | Abschnittskopf Skizzen | Überschrift | `shell/StructurePanel.tsx:266-274` | 0 | sichtbar | – | `structure.sketchesTitle`: „Skizzen“ / „Sketches“; zugänglich `structure.sketches`: „Skizzen ({count})“ / „Sketches ({count})“ | – | – | |
-| SH-411 | Leerzustand Skizzen | Leerzustand | `shell/StructurePanel.tsx:276-280` | 0 | bedingt | – | `structure.noSketches`: „Keine Skizzen“ / „No sketches“ | Ton anders als „Noch kein Körper“ | „Noch keine Skizze“ | |
+| SH-411 | Leerzustand Skizzen | Leerzustand | `shell/StructurePanel.tsx:276-280` | 0 | bedingt | – | `structure.noSketches`: „Keine Skizzen“ / „No sketches“ | Ton anders als „Noch kein Körper“ | „Noch keine Skizze“ | A16 |
 | SH-412 | Skizze zeichnen | Knopf | `shell/StructurePanel.tsx:279` | 0 | bedingt | – | `structure.drawSketch`: „Skizze zeichnen“ / „Draw a sketch“ | Öffnet die Assistenten-Skizze, nicht eine CAD-Skizze – Erwartung unklar | „Skizze für den Assistenten“ | |
-| SH-413 | Skizzenzeile | Text | `shell/StructurePanel.tsx:286-312` | 0 | sichtbar | – | Name oder „#{id}“ | „#12“ als Name ist bedeutungslos | „Skizze 12“ | |
+| SH-413 | Skizzenzeile | Text | `shell/StructurePanel.tsx:286-312` | 0 | sichtbar | – | Name oder „#{id}“ | „#12“ als Name ist bedeutungslos | „Skizze 12“ | A16 |
 | SH-414 | Marke in Bearbeitung | Text | `shell/StructurePanel.tsx:310` | 0 | bedingt | – | `structure.editing`: „in Bearbeitung“ / „editing“ | – | – | |
 | SH-415 | Auge an Skizze | Icon-Knopf | `shell/StructurePanel.tsx:311` | 0 | wie SH-408 | – | wie SH-408 | wie SH-408 | wie SH-408 | |
 | SH-416 | Hinweis umgewandelt | Toast | `shell/bodyFixes.ts:36` | A | bedingt | – | `structure.convertDone`: „{name} hat jetzt bearbeitbare Flächen, auf 0,05 mm genau nach dem Netz; was SolidCraft nicht als eben oder rund erkennt, bleibt facettiert.“ / „…“ | Lang | Kurz „{name} ist jetzt bearbeitbar.“ | |
@@ -535,7 +535,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-424 | Kontextmenü öffnen (Rechtsklick) | Kürzel | `shell/Tree.tsx:402-407` | 1 | nur Kontextmenü | – | – | Nicht entdeckbar; kein „⋯“-Knopf an der Zeile | „⋯“ bei Hover | |
 | SH-425 | Kontextmenü-Taste / Umschalt+F10 | Kürzel | `shell/Tree.tsx:384` | Kürzel | nur Kürzel | – | – | Nicht in der Kürzelübersicht | aufnehmen | A2 |
-| SH-426 | Menüname | Text | `shell/Tree.tsx:418` | 1 | unsichtbar | – | Zeilenname (oder interne ID `body:…`) | Rückfall auf interne ID | – | |
+| SH-426 | Menüname | Text | `shell/Tree.tsx:418` | 1 | unsichtbar | – | Zeilenname (oder interne ID `body:…`) | Rückfall auf interne ID | – | A16 |
 | SH-427 | Umbenennen (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:192` | 1 | nur Kontextmenü | – | `structure.rename`: „Umbenennen“ / „Rename“ | – | – | A4 |
 | SH-428 | Kürzel-Anzeige F2 | Kürzel | `shell/StructurePanel.tsx:192`, `shell/Tree.tsx:434` | 1 | nur Kontextmenü | – | „F2“ | – | – | A2 |
 | SH-429 | Ausblenden / Einblenden (Körper) | Kontextmenüeintrag | `shell/StructurePanel.tsx:193-199` | 1 | nur Kontextmenü | – | `structure.hideShort`: „Ausblenden“ / „Hide“; `structure.showShort`: „Einblenden“ / „Show“ | – | – | A4 |
@@ -554,10 +554,10 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-437 | Details-Gruppe | Layout | `shell/PartDetails.tsx:97` | 1 | bedingt (aufgeklappt) | – | Körpername als Gruppenname | Klappt ohne Höhenanimation auf, schiebt den Baum (M-06) | – | |
 | SH-438 | Anzahl | Feld | `shell/PartDetails.tsx:99-104` | 1 | sichtbar | – | `parts.quantity`: „Anzahl“ / „Copies“ ⚠ | Kein Plus/Minus; DE allgemeiner als EN | „Stückzahl“ | A6 |
 | SH-439 | Gedruckt | Feld | `shell/PartDetails.tsx:106-111` | 1 | bedingt (kein Normteil) | – | `parts.printed`: „Gedruckt“ / „Printed“ | Höchstwert = Anzahl ohne Hinweis | „Gedruckt (von {n})“ | A6 |
-| SH-440 | Filament | Feld | `shell/PartDetails.tsx:115-118` | 1 | bedingt (kein Normteil) | – | `parts.filament`: „Filament“ / „Filament“ | Speichert erst beim Verlassen | Speichern bei Enter und verzögert beim Tippen | |
+| SH-440 | Filament | Feld | `shell/PartDetails.tsx:115-118` | 1 | bedingt (kein Normteil) | – | `parts.filament`: „Filament“ / „Filament“ | Speichert erst beim Verlassen | Speichern bei Enter und verzögert beim Tippen | A16 |
 | SH-441 | Platzhalter Filament | Text | `shell/PartDetails.tsx:117` | 1 | bedingt (leer) | – | `parts.filamentPlaceholder`: „Zum Beispiel: PETG schwarz“ / „For example: black PETG“ | – | – | |
 | SH-442 | Notiz | Feld | `shell/PartDetails.tsx:120-123` | 1 | sichtbar | – | `parts.note`: „Notiz“ / „Note“ | Kein Platzhalter; einzeilig für bis zu 500 Zeichen | `TextArea` mit Platzhalter | A6 |
-| SH-443 | Speicherfehler | Toast | `shell/PartDetails.tsx:46-48` | A | bedingt | – | `project.failed` | Lokaler Wert bleibt nach Fehler stehen | Wert zurücknehmen | |
+| SH-443 | Speicherfehler | Toast | `shell/PartDetails.tsx:46-48` | A | bedingt | – | `project.failed` | Lokaler Wert bleibt nach Fehler stehen | Wert zurücknehmen | A16 |
 
 ## Parameter
 
@@ -566,11 +566,11 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-444 | Abschnittskopf Parameter | Überschrift | `shell/ParametersSection.tsx:274-282` | 0 | sichtbar | – | `parameters.titleShort`: „Parameter“ / „Parameters“; zugänglich `parameters.title`: „Parameter ({count})“ / „Parameters ({count})“ | – | – | |
 | SH-445 | Leerzustand (auch beim Laden) | Leerzustand | `shell/ParametersSection.tsx:243,283-288` | 0 | bedingt | – | `parameters.noneShort`: „Noch keine Parameter“ / „No parameters yet“ | Blitzt bei jedem Öffnen/jeder Revision kurz auf, solange die Liste lädt | Ladezustand getrennt von „leer“ | A5 |
 | SH-446 | Assistent fragen | Knopf | `shell/ParametersSection.tsx:287` | 0 | bedingt (leer) | – | `parameters.ask`: „Assistent fragen“ / „Ask the assistant“ | – | – | |
-| SH-447 | Spaltenkopf Name | Text | `shell/ParametersSection.tsx:291` | 0 | bedingt (Parameter da) | – | `parameters.name`: „Name“ / „Name“ | – | – | |
-| SH-448 | Spaltenkopf Wert | Text | `shell/ParametersSection.tsx:292` | 0 | bedingt | – | `parameters.valueIn`: „Wert ({unit})“ / „Value ({unit})“ | – | – | |
-| SH-449 | Parameterzeile | Text | `shell/ParametersSection.tsx:116-184` | 0 | sichtbar | – | Beschriftung aus Kommentar oder Name; Wert | Nicht erkennbar, dass sie bearbeitbar ist (kein Stift, kein Feldrahmen) | Wert als dezentes Feld darstellen; Einzelklick bearbeitet | |
-| SH-450 | Favoritenstern | Icon | `shell/ParametersSection.tsx:129` | 0 | bedingt (Favorit) | – | `parameters.favorite`: „Favorit“ / „Favourite“ | Absolut über dem Text positioniert (`absolute top-1 left-1`) | – | |
-| SH-451 | Formelzeichen „ƒ“ | Icon | `shell/ParametersSection.tsx:177` | 0 | bedingt (Formel) | – | „ƒ“ (fest, `aria-hidden`) | Bedeutung nur per Hover | Tooltip „Formel – vom Assistenten ändern lassen“ | |
+| SH-447 | Spaltenkopf Name | Text | `shell/ParametersSection.tsx:291` | 0 | bedingt (Parameter da) | – | `parameters.name`: „Name“ / „Name“ | – | – | A16 |
+| SH-448 | Spaltenkopf Wert | Text | `shell/ParametersSection.tsx:292` | 0 | bedingt | – | `parameters.valueIn`: „Wert ({unit})“ / „Value ({unit})“ | – | – | A16 |
+| SH-449 | Parameterzeile | Text | `shell/ParametersSection.tsx:116-184` | 0 | sichtbar | – | Beschriftung aus Kommentar oder Name; Wert | Nicht erkennbar, dass sie bearbeitbar ist (kein Stift, kein Feldrahmen) | Wert als dezentes Feld darstellen; Einzelklick bearbeitet | A16 |
+| SH-450 | Favoritenstern | Icon | `shell/ParametersSection.tsx:129` | 0 | bedingt (Favorit) | – | `parameters.favorite`: „Favorit“ / „Favourite“ | Absolut über dem Text positioniert (`absolute top-1 left-1`) | – | A16 |
+| SH-451 | Formelzeichen „ƒ“ | Icon | `shell/ParametersSection.tsx:177` | 0 | bedingt (Formel) | – | „ƒ“ (fest, `aria-hidden`) | Bedeutung nur per Hover | Tooltip „Formel – vom Assistenten ändern lassen“ | A16 |
 | SH-452 | Wert mit Einheit | Text | `shell/ParametersSection.tsx:176-182` | 0 | sichtbar | – | Zahl, „°“ oder Einheit | – | – | |
 | SH-453 | Fehler der Formel (rot) | Fehlerzustand | `shell/ParametersSection.tsx:176,208-213` | 0 | bedingt | – | `parameter.error` (von SolidCraft, roh) | Text aus SolidCraft, vermutlich englisch | – | |
 | SH-454 | Tooltip der Zeile | Tooltip | `shell/ParametersSection.tsx:111-113,128,176` | 0 | bei Hover (nativ) | – | Kommentar · `parameters.formulaName`: „In Formeln: {name}“ / „In formulas: {name}“ · `parameters.fitted`: „Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers“ / „…“ · `parameters.range`: „Bereich {min} bis {max} {unit}“ / „Range {min} to {max} {unit}“ · „= {Formel}“ · `parameters.formulaHint`: „Eine Formel bleibt erhalten; den Assistenten bitten, sie zu ändern“ / „A formula stays as it is; ask the assistant to change it“ | Wichtigste Infos nur als natives `title`, nicht per Tastatur | `Tip` an der Zeile bei Fokus | |
@@ -580,7 +580,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-458 | Hinweis ungültig | Fehlerzustand | `shell/ParametersSection.tsx:101` | 1 | bedingt | – | `parameters.invalid`: „Eine Länge größer als 0 eingeben“ / „Type a length greater than 0“ | – | – | |
 | SH-459 | Hinweis außerhalb des Bereichs | Fehlerzustand | `shell/ParametersSection.tsx:102` | 1 | bedingt | – | `parameters.outside`: „Außerhalb des vorgesehenen Bereichs {min} bis {max}“ / „Outside the intended range {min} to {max}“ | – | – | |
 | SH-460 | Ablehnung durch SolidCraft | Fehlerzustand | `shell/ParametersSection.tsx:53,102` | 1 | bedingt | – | `trial.error` (roh) | Roher Fehlertext | – | A5 |
-| SH-461 | Hinweis Vorschau/Enter | Text | `shell/ParametersSection.tsx:214-218` | 1 | bedingt (geändert) | – | `parameters.enter`: „Vorschau in der Ansicht – Enter ändert, Escape verwirft“ / „Preview in the view – Enter changes it, Escape cancels“ | DE „Escape“, sonst überall „Esc“ | „Esc“ | |
+| SH-461 | Hinweis Vorschau/Enter | Text | `shell/ParametersSection.tsx:214-218` | 1 | bedingt (geändert) | – | `parameters.enter`: „Vorschau in der Ansicht – Enter ändert, Escape verwirft“ / „Preview in the view – Enter changes it, Escape cancels“ | DE „Escape“, sonst überall „Esc“ | „Esc“ | A16 |
 | SH-462 | Hinweis verworfen | Toast | `shell/ParametersSection.tsx:170` | A | bedingt | – | `parameters.discarded`: „„{value}“ verworfen, {kept} bleibt“ / „“{value}” discarded, {kept} stays“ | – | – | |
 | SH-463 | Ordner Berechnet | Text | `shell/ParametersSection.tsx:309`, `shell/Tree.tsx:216-277` | 0 | bedingt | – | `parameters.computed`: „Berechnet“ / „Computed“ | – | – | |
 | SH-464 | Gruppen-Ordner | Text | `shell/ParametersSection.tsx:320` | 0 | bedingt (Gruppen) | – | Gruppenname oder `parameters.more`: „Weitere“ / „Other“ | – | – | |
@@ -592,13 +592,13 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-466 | Zeitleiste (Rahmen) | Layout | `shell/Timeline.tsx:244` | 0 | bedingt (Schritte vorhanden) | – | `timeline.title`: „Zeitleiste“ / „Timeline“ | Ohne Schritte verschwindet die Leiste, die Ansicht springt in der Höhe | Leere Leiste mit Hinweis | A10 |
 | SH-467 | Beschriftung „ZEITLEISTE“ | Text | `shell/Timeline.tsx:245` | 0 | sichtbar | – | `timeline.title` in Großbuchstaben | Nimmt bei 960 px Platz für Schritte | Symbol statt Text | A10 |
-| SH-468 | Schritt-Knopf | Knopf | `shell/Timeline.tsx:255-271` | 0 | sichtbar | Schritt-Menü | zugänglich `timeline.step`: „{name}, {kind}“ / „{name}, {kind}“ | Nur Linksklick öffnet das Menü, Rechtsklick nichts (Baum: umgekehrt) | Beides zulassen | |
+| SH-468 | Schritt-Knopf | Knopf | `shell/Timeline.tsx:255-271` | 0 | sichtbar | Schritt-Menü | zugänglich `timeline.step`: „{name}, {kind}“ / „{name}, {kind}“ | Nur Linksklick öffnet das Menü, Rechtsklick nichts (Baum: umgekehrt) | Beides zulassen | A16 |
 | SH-469 | Schritt-Symbol je Art | Icon | `shell/Timeline.tsx:41-52` | 0 | sichtbar | – | – | Unbekannte Arten als Punkt | – | |
 | SH-470 | Schritt mit Fehler | Fehlerzustand | `shell/Timeline.tsx:42,261` | 0 | bedingt | – | – (Symbol, roter Rand) | – | – | |
 | SH-471 | Schritt mit Warnung | Fehlerzustand | `shell/Timeline.tsx:43,261` | 0 | bedingt | – | – | – | – | |
-| SH-472 | Schritt unterdrückt (durchgestrichen, blass) | Zustand | `shell/Timeline.tsx:249,262,270` | 0 | bedingt | – | – | `opacity-40` statt Token `opacity-disabled` (0,45) | Token | |
-| SH-473 | Schritt zurückgerollt (blass) | Zustand | `shell/Timeline.tsx:249,262` | 0 | bedingt | – | – | Gleich aussehend wie unterdrückt (bis auf den Strich) | – | |
-| SH-474 | Tooltip Schritt | Tooltip | `shell/Timeline.tsx:272-275` | 0 | bei Hover (500 ms) | – | Name · `timeline.kind.*` (z. B. „Extrusion“ / „Extrude“) | Eigene `TooltipTrigger`-Kopie statt `Tip`; unbekannte Arten englisch (`defaultValue: kind`, `:274`) | `Tip`; Schlüssel für `ConstructionPlane`, `Helix` u. a. | |
+| SH-472 | Schritt unterdrückt (durchgestrichen, blass) | Zustand | `shell/Timeline.tsx:249,262,270` | 0 | bedingt | – | – | `opacity-40` statt Token `opacity-disabled` (0,45) | Token | A16 |
+| SH-473 | Schritt zurückgerollt (blass) | Zustand | `shell/Timeline.tsx:249,262` | 0 | bedingt | – | – | Gleich aussehend wie unterdrückt (bis auf den Strich) | – | A16 |
+| SH-474 | Tooltip Schritt | Tooltip | `shell/Timeline.tsx:272-275` | 0 | bei Hover (500 ms) | – | Name · `timeline.kind.*` (z. B. „Extrusion“ / „Extrude“) | Eigene `TooltipTrigger`-Kopie statt `Tip`; unbekannte Arten englisch (`defaultValue: kind`, `:274`) | `Tip`; Schlüssel für `ConstructionPlane`, `Helix` u. a. | A16 |
 | SH-475 | Art Skizze | Text | i18n | 0 | bei Hover | – | `timeline.kind.Sketch`: „Skizze“ / „Sketch“ | – | – | |
 | SH-476 | Art Extrusion | Text | i18n | 0 | bei Hover | – | `timeline.kind.Extrude`: „Extrusion“ / „Extrude“ | – | – | |
 | SH-477 | Art Rotation | Text | i18n | 0 | bei Hover | – | `timeline.kind.Revolve`: „Rotation“ / „Revolve“ | – | – | |
@@ -615,9 +615,9 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-488 | Art Teilen | Text | i18n | 0 | bei Hover | – | `timeline.kind.Split`: „Teilen“ / „Split“ | Verwechselbar mit „Teilen-Paket“ (Weitergeben) | „Trennen“ | |
 | SH-489 | Art Gewinde | Text | i18n | 0 | bei Hover | – | `timeline.kind.Thread`: „Gewinde“ / „Thread“ | – | – | |
 | SH-490 | Art Kombinieren | Text | i18n | 0 | bei Hover | – | `timeline.kind.Combine`: „Kombinieren“ / „Combine“ | – | – | |
-| SH-491 | Art Ebene | Text | i18n | 0 | bei Hover | – | `timeline.kind.Plane`: „Ebene“ / „Plane“ | `ConstructionPlane` (Symbol vorhanden, `:38`) ohne Text → englisch | Schlüssel ergänzen | |
+| SH-491 | Art Ebene | Text | i18n | 0 | bei Hover | – | `timeline.kind.Plane`: „Ebene“ / „Plane“ | `ConstructionPlane` (Symbol vorhanden, `:38`) ohne Text → englisch | Schlüssel ergänzen | A16 |
 | SH-492 | Art Drücken/Ziehen | Text | i18n | 0 | bei Hover | – | `timeline.kind.PressPull`: „Drücken/Ziehen“ / „Press/pull“ | – | – | |
-| SH-493 | Art ohne Übersetzung (Helix, ConstructionPlane, Mesh, Base …) | Text | `shell/Timeline.tsx:263,274` | 0 | bei Hover | – | roher Typname | DE zeigt englische Wörter (B-03-Rest) | Schlüssel ergänzen, Test „jede bekannte Art hat Text“ | |
+| SH-493 | Art ohne Übersetzung (Helix, ConstructionPlane, Mesh, Base …) | Text | `shell/Timeline.tsx:263,274` | 0 | bei Hover | – | roher Typname | DE zeigt englische Wörter (B-03-Rest) | Schlüssel ergänzen, Test „jede bekannte Art hat Text“ | A16 |
 | SH-494 | Rückroll-Balken | Regler | `shell/Timeline.tsx:65-155` | 0 | sichtbar | Design zurückrollen | `timeline.handle`: „Rückroll-Balken“ / „Rollback bar“ | „Rückroll-Balken“ Fachjargon; Cursor `ew-resize` | „Stand der Zeitleiste“ | |
 | SH-495 | Wertansage Ende | Text | `shell/Timeline.tsx:112` | 0 | unsichtbar (Screenreader) | – | `timeline.handleEnd`: „am Ende, alle Schritte aktiv“ / „at the end, every step active“ | – | – | |
 | SH-496 | Wertansage nach Schritt | Text | `shell/Timeline.tsx:112` | 0 | unsichtbar | – | `timeline.handleAfter`: „nach {name}“ / „after {name}“ | – | – | |
@@ -627,7 +627,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-500 | Kürzel Pos1 / Ende am Balken | Kürzel | `shell/Timeline.tsx:141-142` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
 | SH-501 | Kürzel Enter am Balken | Kürzel | `shell/Timeline.tsx:143` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
 | SH-502 | Kürzel Esc am Balken | Kürzel | `shell/Timeline.tsx:144` | Kürzel | nur Kürzel | – | – | wie SH-499 | – | A2 |
-| SH-503 | Ans Ende (Knopf) | Knopf | `shell/Timeline.tsx:346-358` | 0 | bedingt (zurückgerollt) | – | `timeline.toEnd`: „Ans Ende“ / „To the end“ | Rand-Farbe als Einzelregel (`border border-accent`) | Variante im `Button` | |
+| SH-503 | Ans Ende (Knopf) | Knopf | `shell/Timeline.tsx:346-358` | 0 | bedingt (zurückgerollt) | – | `timeline.toEnd`: „Ans Ende“ / „To the end“ | Rand-Farbe als Einzelregel (`border border-accent`) | Variante im `Button` | A16 |
 | SH-504 | Fehler der Zeitleiste | Toast | `shell/Timeline.tsx:238-240` | A | bedingt | – | `actions.failed` | wie SH-094 | – | A5 |
 | SH-505 | Schlüssel `timeline.marker` | Text | – | – | nie | – | `timeline.marker`: „Zurückgerollt bis hier“ / „Rolled back to here“ | Ungenutzt | entfernen | |
 
@@ -635,15 +635,15 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SH-506 | Menükopf Name · Art | Überschrift | `shell/Timeline.tsx:291-293` | 1 | im Menü | – | Name · `timeline.kind.*` | – | – | |
-| SH-507 | Tooltip Rechenzeit am Kopf | Tooltip | `shell/Timeline.tsx:291` | 1 | bei Hover (nativ) | – | `timeline.rebuild`: „{ms} ms“ / „{ms} ms“ | Ohne Erklärung, wofür | „Neuaufbau {ms} ms“ | |
-| SH-508 | Problemzeile | Fehlerzustand | `shell/Timeline.tsx:294-298` | 1 | bedingt (Fehler/Warnung) | – | Text von SolidCraft (roh) | Kein Weg zur Behebung („Assistent fragen“) | Aktion „Assistent fragen“ | |
+| SH-506 | Menükopf Name · Art | Überschrift | `shell/Timeline.tsx:291-293` | 1 | im Menü | – | Name · `timeline.kind.*` | – | – | A16 |
+| SH-507 | Tooltip Rechenzeit am Kopf | Tooltip | `shell/Timeline.tsx:291` | 1 | bei Hover (nativ) | – | `timeline.rebuild`: „{ms} ms“ / „{ms} ms“ | Ohne Erklärung, wofür | „Neuaufbau {ms} ms“ | A16 |
+| SH-508 | Problemzeile | Fehlerzustand | `shell/Timeline.tsx:294-298` | 1 | bedingt (Fehler/Warnung) | – | Text von SolidCraft (roh) | Kein Weg zur Behebung („Assistent fragen“) | Aktion „Assistent fragen“ | A16 |
 | SH-509 | Werte ändern | Menüeintrag | `shell/Timeline.tsx:301-303` | 1 | im Menü | – | `timeline.values`: „Werte ändern“ / „Change values“ | Öffnet ein Popover, ohne „…“ | „Werte ändern …“ | A4 |
 | SH-510 | Bis hierher zurückrollen | Menüeintrag | `shell/Timeline.tsx:304-306` | 1 | im Menü | – | `timeline.rollTo`: „Bis hierher zurückrollen“ / „Roll back to here“ | – | – | A4 |
 | SH-511 | Ans Ende | Menüeintrag | `shell/Timeline.tsx:307-309` | 1 | im Menü (gesperrt ohne Rückrollung) | – | `timeline.toEnd`: „Ans Ende“ / „To the end“ | Gesperrt ohne Grund | Nur zeigen, wenn zurückgerollt | A4 |
 | SH-512 | Unterdrücken | Menüeintrag | `shell/Timeline.tsx:310-312` | 1 | im Menü | – | `timeline.suppress`: „Unterdrücken“ / „Suppress“ | – | – | A4 |
-| SH-513 | Wieder aktivieren | Menüeintrag | `shell/Timeline.tsx:311` | 1 | bedingt (unterdrückt) | – | `timeline.unsuppress`: „Wieder aktivieren“ / „Activate again“ ⚠ | EN ungebräuchlich | „Unsuppress“ | |
-| SH-514 | Alles gesperrt (Assistent arbeitet) | Zustand | `shell/Timeline.tsx:288` | 1 | bedingt | – | – | Alle vier Einträge grau, kein Grund | Kopfzeile „Wartet auf den Assistenten“ | |
+| SH-513 | Wieder aktivieren | Menüeintrag | `shell/Timeline.tsx:311` | 1 | bedingt (unterdrückt) | – | `timeline.unsuppress`: „Wieder aktivieren“ / „Activate again“ ⚠ | EN ungebräuchlich | „Unsuppress“ | A16 |
+| SH-514 | Alles gesperrt (Assistent arbeitet) | Zustand | `shell/Timeline.tsx:288` | 1 | bedingt | – | – | Alle vier Einträge grau, kein Grund | Kopfzeile „Wartet auf den Assistenten“ | A16 |
 | SH-515 | Fehlende Einträge | Menüeintrag | – | – | – | – | – | Kein Umbenennen, Löschen, Bearbeiten (B-13) | ergänzen, wo SolidCraft es kann | |
 | SH-516 | Werte-Popover (Titel) | Dialog | `shell/Timeline.tsx:187-210` | 2 | bedingt | – | `timeline.valuesOf`: „Werte von {name}“ / „Values of {name}“ | Kein Schließen-Knopf | `DialogClose` | A5 |
 | SH-517 | Werte laden | Ladezustand | `shell/Timeline.tsx:199-200` | 2 | bedingt | – | `hud.probing`: „Wird in SolidCraft geprüft …“ / „Trying it in SolidCraft …“ | Falscher Text: es wird gelesen, nicht geprüft | eigener Schlüssel „Lädt die Werte …“ | A5 |

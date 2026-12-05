@@ -5,9 +5,9 @@ import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 
 import { NotesSection } from '../notes/NotesSection';
 import { useStudio } from '../state/store';
-import { EmptyState } from '../ui/Feedback';
 import { pressable } from '../ui/Button';
 import { useLayout, type ProjectTab } from './layout';
+import { NoPart } from './NoPart';
 import { Panel } from './Panel';
 import { ParametersSection } from './ParametersSection';
 import { StructurePanel } from './StructurePanel';
@@ -26,9 +26,8 @@ const tabClass = `-mb-px inline-flex h-control-lg shrink-0 cursor-default items-
 
 /** Parameters and notes are one section each, filling their tab; without a part the tab says so. */
 function SectionTab({ id, label, empty, children }: { id: ProjectTab; label: string; empty: string; children: ReactNode }) {
-  const { t } = useTranslation();
   const ready = useStudio((s) => s.model.status === 'ready');
-  if (!ready) return <EmptyState title={t('layout.empty.noPart')} body={empty} />;
+  if (!ready) return <NoPart body={empty} testId={id} />;
   return (
     <Tree label={label} first="" testId={`${id}-tree`}>
       {children}
