@@ -5,7 +5,7 @@ import { Button as AriaButton } from 'react-aria-components';
 import type { ConnectionStatus as Connection } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { linkClass } from '../ui/Button';
+import { textActionClass } from '../ui/Button';
 import { dotTone, type Tone } from '../ui/Feedback';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
 
@@ -67,7 +67,7 @@ function ConnectionAction({ state }: { state: Connection['state'] }) {
           : null;
   if (!action) return null;
   return (
-    <AriaButton onPress={action.run} aria-label={action.name ?? action.label} isPending={starting} className={`shrink-0 ${linkClass}`} data-testid="connection-action">
+    <AriaButton onPress={action.run} aria-label={action.name ?? action.label} isPending={starting} className={`shrink-0 ${textActionClass}`} data-testid="connection-action">
       {action.label}
     </AriaButton>
   );

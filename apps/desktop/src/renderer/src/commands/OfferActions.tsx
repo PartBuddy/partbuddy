@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 
-import { Button, linkClass } from '../ui/Button';
+import { Button, textActionClass } from '../ui/Button';
 import { offerKey, offers } from './offers';
 import { commandState } from './useCommand';
 import { useOfferLabel, useOfferState, useRunOffer } from './useOffers';
 
 /**
- * The offers of the empty work area (two buttons, the first primary) and of the status bar (one link), from the
+ * The offers of the empty work area (two buttons, the first primary) and of the status bar (one text action), from the
  * one offer model (UI 2027, A9). Nothing shows when nothing helps now.
  */
 export function OfferActions({ place }: { place: 'empty' | 'status' }) {
@@ -26,7 +26,7 @@ export function OfferActions({ place }: { place: 'empty' | 'status' }) {
           void run(offer);
         }}
         aria-label={t('status.offer', { action: label(offer) })}
-        className={`shrink-0 ${linkClass}`}
+        className={`shrink-0 ${textActionClass}`}
         data-testid="status-offer"
         data-offer={offerKey(offer)}
       >

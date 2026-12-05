@@ -7,13 +7,13 @@ import { Button, IconButton } from './Button';
 
 export type DialogSize = 'sm' | 'lg' | 'xl' | 'settings';
 
-const backdrop = 'fixed inset-0 flex items-start justify-center bg-overlay px-4 pt-dialog-offset entering:animate-fade-in';
+const backdrop = 'fixed inset-0 flex items-start justify-center px-4 pt-dialog-offset entering:animate-fade-in';
 
 /** The dimmed backdrop: fades in, closes at once (like menus, so a click after Esc never meets a closing layer); the dialog sits a little above the middle (macOS, Fluent 2). */
-export const overlayClass = `${backdrop} z-(--cs-z-dialog)`;
+export const overlayClass = `${backdrop} bg-overlay z-(--cs-z-dialog)`;
 
 /** The same backdrop on the raised layer (token `z-dialog-raised`), for a dialog that stays above the others. */
-export const raisedOverlayClass = `${backdrop} z-(--cs-z-dialog-raised)`;
+export const raisedOverlayClass = `${backdrop} bg-overlay z-(--cs-z-dialog-raised)`;
 
 /** Inside a raised dialog every dialog it opens is raised too, so a question never hides beneath it. */
 const RaisedLayer = createContext(false);
@@ -73,6 +73,8 @@ export interface DialogProps {
   closeButton?: boolean | undefined;
   /** Above another dialog (the first start sits over the settings); the dialogs it opens follow. */
   raised?: boolean | undefined;
+  /** On a calm page of its own instead of the dimmed window behind it (the first start: nothing there to see yet, A19a). */
+  page?: boolean | undefined;
   /** Centred in the window and scrolling with it, for a tall editor (the sketch pad, audit N-03). */
   centered?: boolean | undefined;
   /** Clicks on the backdrop close it; off for dialogs that hold unsaved work. */
@@ -105,6 +107,7 @@ export function Dialog({
   role,
   closeButton = true,
   raised = false,
+  page = false,
   centered = false,
   isDismissable = true,
   className = 'max-h-dialog-max',
@@ -137,7 +140,7 @@ export function Dialog({
         if (!next) onClose();
       }}
       isDismissable={isDismissable}
-      className={`${up ? raisedOverlayClass : overlayClass} ${centered ? 'items-center! overflow-y-auto py-4!' : ''}`}
+      className={`${backdrop} ${page ? 'bg-canvas' : 'bg-overlay'} ${up ? 'z-(--cs-z-dialog-raised)' : 'z-(--cs-z-dialog)'} ${centered ? 'items-center! overflow-y-auto py-4!' : ''}`}
     >
       <Modal className={modalClass(size)}>
         <AriaDialog {...(role ? { role } : {})} className={`flex flex-col outline-none ${className}`} data-testid={testId} {...data}>

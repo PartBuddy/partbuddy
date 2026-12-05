@@ -1625,3 +1625,37 @@ test('notes and versions after the target picture', async () => {
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+// UI 2027, A19a: the states the blocks above do not reach: the effort's segments in the chip's menu once a model pins the
+// chat, and the settings in Windows' contrast theme (forced colours). Same opt-in as above.
+test('a19a: the effort choice and the settings in forced colours', async () => {
+  test.setTimeout(5 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-a19a-shots-'));
+  let launched: LaunchedApp | null = null;
+  try {
+    launched = await launchApp({ work, args: ['--lang=de-DE'] });
+    const { app, page } = launched;
+    const menu = page.getByTestId('agent-menu');
+    await page.getByTestId('agent-status').click();
+    await menu.getByTestId('model-option').filter({ hasText: 'Sonnet 9' }).click();
+    await expect(menu.getByTestId('effort-option').first()).toBeVisible();
+    await page.mouse.move(2, 600);
+    await shot(app, page, 'a19a-01-effort');
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await page.getByTestId('settings').click();
+    await expect(page.getByTestId('settings-dialog')).toBeVisible();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.mouse.move(2, 600);
+    await shot(app, page, 'a19a-02-settings-forced');
+    // The assistant's routes: in a contrast theme the radio's dot alone says which one is chosen.
+    await page.getByTestId('settings-assistant').click();
+    await expect(page.getByTestId('settings-assistant')).toHaveAttribute('aria-selected', 'true');
+    await page.mouse.move(2, 600);
+    await shot(app, page, 'a19a-03-settings-assistant-forced');
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

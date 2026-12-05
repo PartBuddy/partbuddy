@@ -143,6 +143,12 @@ export function Button({ variant = 'secondary', size = 'md', className, children
  */
 export const linkClass = `rounded-sm text-accent-text underline underline-offset-2 hover:text-text pressed:text-text ${pressable}`;
 
+/**
+ * An action beside a message ("Undo", "Details" in a notice, the status bar's offer): a text button in the text colour,
+ * underlined, the accent stays for the main action, selection and focus (target picture review `toast-status`).
+ */
+export const textActionClass = `inline-flex min-h-control-sm items-center rounded-sm text-text underline underline-offset-2 hover:decoration-2 pressed:text-text-muted ${pressable}`;
+
 const iconSizes: Record<ButtonSize, string> = { sm: 'size-control-sm', md: 'size-control-md' };
 
 /** Class of an icon-only button (quiet: no frame until hovered). */

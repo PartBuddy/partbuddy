@@ -118,6 +118,7 @@ export function FirstStart() {
       isDismissable={false}
       closeButton={false}
       raised
+      page
       size="lg"
       title={t(`firstStart.title.${step === 'solidcraft' && (engineState === 'ready' || engineState === 'restart') ? 'solidcraftFound' : step}`)}
       headExtra={

@@ -36,7 +36,7 @@ import type { OutgoingDrawingMessage } from '../../../shared/api';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState';
-import { Button, IconButton, linkClass, lockedProps, pressable } from '../ui/Button';
+import { Button, IconButton, lockedProps, pressable, textActionClass } from '../ui/Button';
 import { POPOVER_OFFSET } from '../ui/Overlay';
 import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tooltip';
 import { Dialog } from '../ui/Dialog';
@@ -1158,7 +1158,7 @@ export function AssistantPanel() {
               onPress={() => {
                 window.dispatchEvent(new Event(USAGE_EVENT));
               }}
-              className={`ml-1 ${linkClass}`}
+              className={`ml-1 ${textActionClass}`}
               data-testid="composer-usage-details"
             >
               {t('assistant.usage.details')}

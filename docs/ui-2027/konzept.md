@@ -157,7 +157,8 @@ bleiben; neu sind Skalen und Werte. ESLint verbietet weiter Hex und Arbiträrwer
 - **Bewegung:** 70/120/180/240/320 ms; Feder ohne Überschwingen für Raum (Paneele, Kamera), Kurven für Effekte.
   Jede Bewegung erklärt Herkunft/Ziel (Popover aus dem Auslöser, Toast von unten, Kamera gleitet).
   `prefers-reduced-motion`: nur Überblenden 120 ms, Kamera springt.
-- **Zustände:** hover = Stufe 4, pressed = 5, selected = Akzent 4, Fokus = 2-px-Ring Akzent 9 mit 2 px Abstand,
+- **Zustände:** hover = Stufe 4, pressed = 5, selected ruhig (A19a, wie Klickdummy): Listenzeilen und Navigation
+  Akzent 4, Segment angehoben in Textfarbe, Auswahlkarte nur Marke/Rahmen im Akzent, nie Akzent-Vollfläche; Fokus = 2-px-Ring Akzent 9 mit 2 px Abstand,
   deaktiviert = Textstufe 9 + Grund (keine 45-%-Deckkraft mehr).
 - **Icons:** Tabler Icons (MIT, schon im Projekt) für die UI, Zoo-Design-Studio-Icons (MIT, schon im Projekt) für
   CAD-Operationen; eine Strichstärke (1,5), 16/20 px. Fehlende Icons (ViewCube-Flächen, Griffe, Messsymbole,

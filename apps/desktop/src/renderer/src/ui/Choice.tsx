@@ -36,15 +36,10 @@ import { Tip } from './Tooltip';
 
 /**
  * A row that holds a radio or checkbox mark and its text (Fluent 2 option, Linear menu-like
- * choice): the whole row is the target, at least 24 px high.
+ * choice): the whole row is the target, at least 24 px high. Chosen, it keeps no fill: only its mark says it (the click
+ * dummy, UI 2027 A19a).
  */
 export const choiceRowClass =
-  'group relative flex min-h-control-sm cursor-default items-start gap-2 rounded-md px-2 py-1 text-sm text-text outline-none transition-colors ' +
-  'hover:bg-surface-hover pressed:bg-surface-pressed selected:bg-surface-selected focus-visible:focus-ring ' +
-  'disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-disabled';
-
-/** The same row without a fill once chosen: only its mark says it (the click dummy's menus, UI 2027 A15b). */
-export const choiceRowNeutralClass =
   'group relative flex min-h-control-sm cursor-default items-start gap-2 rounded-md px-2 py-1 text-sm text-text outline-none transition-colors ' +
   'hover:bg-surface-hover pressed:bg-surface-pressed focus-visible:focus-ring ' +
   'disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-disabled';
@@ -63,7 +58,8 @@ const markBase =
 export function RadioMark({ className = '' }: { className?: string }) {
   return (
     <span aria-hidden className={`${markBase} rounded-full group-selected:border-accent group-selected:group-disabled:border-text-disabled ${className}`}>
-      <span className="size-dot scale-0 rounded-full bg-accent transition-transform group-selected:scale-100 group-disabled:bg-text-disabled" />
+      {/* Contrast themes reset fills: the dot takes the text colour there, the only sign of the choice in a row. */}
+      <span className="size-dot scale-0 rounded-full bg-accent transition-transform group-selected:scale-100 group-disabled:bg-text-disabled forced-colors:forced-color-adjust-none forced-colors:bg-[CanvasText]" />
     </span>
   );
 }
@@ -106,19 +102,23 @@ export const chipToggleClass =
   'hover:bg-surface-hover pressed:bg-surface-pressed selected:border-accent selected:bg-accent-subtle selected:text-accent-text disabled:border-border ' +
   pressable;
 
-/** The frame of a segmented control (target picture `formular.webp`): one of a few, side by side, framed like a field and as high. */
+/** The track of a segmented control: one of a few, side by side, sunken and as high as a field (the click dummy's `Segment`). */
 export function segmentGroupClass(size: FieldSize = 'sm'): string {
-  return `inline-flex ${size === 'sm' ? 'h-control-sm' : 'h-control-md'} shrink-0 items-stretch gap-hairline rounded-md border border-border-strong bg-surface p-hairline`;
+  return `inline-flex ${size === 'sm' ? 'h-control-sm' : 'h-control-md'} shrink-0 items-stretch gap-hairline rounded-md border border-border bg-surface-sunken p-hairline`;
 }
 
-/** One segment: quiet until chosen, then filled with the accent like a pressed key. */
+/**
+ * One segment: quiet until chosen, then raised out of the track in the text colour, not the accent (click dummy,
+ * UI 2027 A19a). The strong contour keeps the chosen one apart at 3:1 (target picture review `einstellungen`).
+ */
 export function segmentClass(size: FieldSize = 'sm'): string {
   return (
     `inline-flex ${size === 'sm' ? 'text-sm' : 'text-md'} min-w-control-sm items-center justify-center gap-1 whitespace-nowrap rounded-sm px-2 text-text-muted ` +
     'hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed ' +
-    'selected:bg-accent selected:font-medium selected:text-on-accent selected:hover:bg-accent-hover selected:pressed:bg-accent-pressed ' +
-    'selected:disabled:bg-text-disabled selected:disabled:text-surface ' +
-    'forced-colors:selected:bg-[Highlight] forced-colors:selected:text-[HighlightText] ' +
+    'selected:bg-surface-raised selected:font-medium selected:text-text selected:shadow-1 selected:ring-1 selected:ring-border-strong selected:hover:bg-surface-raised selected:pressed:bg-surface-pressed ' +
+    'selected:disabled:ring-border selected:disabled:shadow-none ' +
+    // Contrast themes: the system's selection colours, without the text backplate that hid the word on Highlight.
+    'forced-colors:selected:forced-color-adjust-none forced-colors:selected:bg-[Highlight] forced-colors:selected:text-[color:HighlightText] ' +
     pressable
   );
 }
@@ -256,14 +256,11 @@ export function RadioGroup({ label, hint, error, disabledReason, className = '',
   );
 }
 
-/**
- * A radio with its text; `row` fills on hover (lists of options), inline otherwise. `neutral`: the chosen row keeps no
- * fill, only its mark says it (the click dummy's menus, UI 2027 A15b).
- */
-export function Radio({ value, children, row = true, neutral = false, isDisabled, testId }: { value: string; children: ReactNode; row?: boolean; neutral?: boolean; isDisabled?: boolean; testId?: string }) {
+/** A radio with its text; `row` fills on hover (lists of options), inline otherwise. */
+export function Radio({ value, children, row = true, isDisabled, testId }: { value: string; children: ReactNode; row?: boolean; isDisabled?: boolean; testId?: string }) {
   return (
     <RadioField value={value} isDisabled={isDisabled ?? false}>
-      <RadioButton className={row ? (neutral ? choiceRowNeutralClass : choiceRowClass) : choiceInlineClass} data-testid={testId}>
+      <RadioButton className={row ? choiceRowClass : choiceInlineClass} data-testid={testId}>
         <RadioMark />
         {children}
       </RadioButton>

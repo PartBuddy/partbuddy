@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 
 import type { Notice } from '../state/store';
-import { IconButton, pressable } from './Button';
+import { IconButton, textActionClass } from './Button';
 
 /** How long a notice stays (UI 2027 concept, section 10): 7 s, with an action such as Undo 10 s. */
 export const NOTICE_MS = 7000;
@@ -32,8 +32,8 @@ const icons: Record<Notice['tone'], ReactNode> = {
   progress: <IconDownload className="mt-px size-icon shrink-0 text-accent-text" aria-hidden />,
 };
 
-/** A text button inside a notice: link look, the full row height as its target. */
-const inlineClass = `inline-flex min-h-control-sm items-center rounded-sm font-medium text-accent-text underline-offset-2 hover:underline ${pressable}`;
+/** A text button inside a notice: in the text colour, the full row height as its target. */
+const inlineClass = `${textActionClass} font-medium`;
 
 /** Under the text, flush with it: an empty slot as wide as the icon, and room for the close button on the right. */
 function Indented({ children }: { children: ReactNode }) {
