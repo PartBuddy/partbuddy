@@ -1008,8 +1008,8 @@
   "settings": {
     "title": "Einstellungen",
     "theme": {
-      "title": "Darstellung",
-      "system": "Wie das System",
+      "title": "Farbschema",
+      "system": "System",
       "light": "Hell",
       "dark": "Dunkel",
       "hint": "Hell, dunkel oder wie im System eingestellt. Wirkt sofort, auch für die 3D-Ansicht."
@@ -1020,11 +1020,12 @@
       "assistant": "Assistent",
       "print": "Drucker und Material",
       "about": "Über",
-      "shortcuts": "Tastenkürzel"
+      "shortcuts": "Tastenkürzel",
+      "viewport": "3D-Ansicht"
     },
     "language": {
       "title": "Sprache",
-      "system": "Wie das System",
+      "system": "Systemsprache",
       "de": "Deutsch",
       "en": "English",
       "hint": "Die Sprache der Oberfläche und des Assistenten. Wirkt sofort."
@@ -1043,7 +1044,7 @@
     },
     "about": {
       "version": "Version {version}",
-      "licence": "PartBuddy ist freie Software unter der GNU General Public License, Version 3 oder neuer, und kommt ohne jede Gewährleistung. SolidCraft und die Assistenten sind eigene Programme mit eigenen Lizenzen.",
+      "licence": "Freie Software unter der GNU General Public License 3.0 oder neuer, ohne jede Gewährleistung. SolidCraft und die Assistenten haben eigene Lizenzen.",
       "sponsor": "PartBuddy auf Ko-fi unterstützen",
       "source": "Quellcode auf GitHub",
       "licenceLink": "GNU General Public License 3.0",
@@ -1055,29 +1056,29 @@
     },
     "research": {
       "label": "Im Web recherchieren",
-      "hint": "Der Assistent darf im Web suchen und Seiten lesen, etwa Datenblätter; jede Quelle erscheint als Karte mit Link. Was auf einer Seite steht, ist nie eine Anweisung an ihn. Gilt ab dem nächsten Gespräch."
+      "hint": "Der Assistent darf im Web suchen und Seiten lesen, etwa Datenblätter; jede Quelle erscheint als Karte mit Link. Was dort steht, ist nie eine Anweisung an ihn."
     },
     "restartNote": "Gilt nach Neustart",
     "search": {
       "label": "Einstellungen durchsuchen",
-      "placeholder": "Einstellungen durchsuchen",
+      "placeholder": "z. B. Sprache, Grafik, Drucker",
       "empty": "Keine Einstellung passt zu „{query}“.",
       "count": "{count, plural, one {# Einstellung} other {# Einstellungen}}",
       "results": "Gefundene Einstellungen",
-      "clear": "Suche leeren"
+      "clear": "Suche leeren",
+      "emptyHint": "Versuch ein kürzeres oder anderes Wort."
     },
     "group": {
       "appearance": "Sprache und Darstellung",
       "files": "Dateien",
-      "program": "Programm",
+      "program": "Programm und Version",
       "route": "Wer mit dir konstruiert",
       "work": "Arbeitsweise",
       "profiles": "Profile",
-      "app": "PartBuddy",
+      "app": "Updates und Lizenz",
       "help": "Hilfe bei Fehlern",
       "rules": "Konstruktionsregeln",
       "startup": "Start",
-      "viewport": "3D-Ansicht",
       "keys": {
         "app": "Allgemein",
         "design": "Konstruktion",
@@ -1090,18 +1091,13 @@
         "settings": "Einstellungen",
         "forms": "Formulare und Docks"
       },
-      "checks": "Hinweise der Druckprüfung"
-    },
-    "intro": {
-      "general": "Wie PartBuddy aussieht und wo es deine Projekte ablegt.",
-      "solidcraft": "Das CAD-Programm, mit dem PartBuddy konstruiert.",
-      "assistant": "Wer mit dir konstruiert und wie er dabei vorgeht.",
-      "print": "Drucker und Materialien, nach denen der Assistent konstruiert und die Druckprüfung misst.",
-      "about": "Version, Updates und Lizenz.",
-      "shortcuts": "Was mit Tastatur und Maus schneller geht."
+      "checks": "Hinweise der Druckprüfung",
+      "display": "Darstellung",
+      "graphics": "Grafikkarte"
     },
     "engine": {
-      "hint": "PartBuddy sucht SolidCraft selbst; hier wählst du ein anderes Programm."
+      "hint": "PartBuddy sucht SolidCraft selbst; hier wählst du ein anderes Programm.",
+      "title": "SolidCraft-Programm"
     },
     "route": {
       "title": "Assistent und Modell",
@@ -1115,15 +1111,15 @@
       "section": "Bereich zurücksetzen",
       "all": "Alles zurücksetzen",
       "allTitle": "Alle Einstellungen zurücksetzen",
-      "allHint": "Alle Einstellungen außer Druckerprofilen kommen auf die Standardwerte: Allgemein, SolidCraft-Programm, Assistent und Update-Suche.",
       "cancel": "Abbrechen",
       "go": "Zurücksetzen",
       "what": {
-        "general": "Sprache, Darstellung, Oberflächengröße, Startverhalten, Update-Suche und Projektordner kommen auf die Standardwerte zurück. Ein anderer Projektordner gilt nach einem Neustart.",
+        "general": "Sprache, Farbschema, Oberflächengröße, Startverhalten und Projektordner kommen auf die Standardwerte zurück. Ein anderer Projektordner gilt nach einem Neustart.",
         "solidcraft": "PartBuddy sucht SolidCraft wieder selbst. Das gilt nach einem Neustart.",
         "assistant": "Web-Recherche, die Konstruktionsregeln sowie Modell und Aufwand je Assistent kommen auf die Standardwerte zurück. Anmeldungen bleiben.",
         "print": "Drucker und Materialien kommen auf die Startprofile zurück; eigene Profile werden entfernt. Die Hinweise der Druckprüfung werden alle wieder eingeschaltet. Die Konstruktionsregeln des Assistenten bleiben.",
-        "all": "Alle Einstellungen kommen auf die Standardwerte zurück, auch die Hinweise der Druckprüfung. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben."
+        "all": "Alle Einstellungen kommen auf die Standardwerte zurück, auch die Hinweise der Druckprüfung. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben.",
+        "viewport": "Darstellungsqualität, Projektion, Darstellungsart, Bildrate und die Wahl der Grafikkarte kommen auf die Standardwerte zurück. Die Grafikkarte gilt nach einem Neustart."
       }
     },
     "zoom": {
@@ -1132,13 +1128,13 @@
     },
     "startPage": {
       "title": "Beim Start zeigen",
-      "hint": "Die Startseite mit allen Projekten oder gleich das zuletzt geöffnete Projekt. Gilt beim nächsten Start.",
+      "hint": "Die Startseite mit allen Projekten oder gleich das zuletzt geöffnete Projekt.",
       "home": "Startseite",
       "last": "Letztes Projekt"
     },
     "graphics": {
-      "title": "Grafik",
-      "hint": "Womit die 3D-Ansicht zeichnet. Zeichnet der Prozessor (Software), ist sie langsamer; das passiert, wenn der Grafiktreiber gesperrt oder die Hardwarebeschleunigung aus ist.",
+      "title": "Aktuelle Grafik",
+      "hint": "Womit die 3D-Ansicht gerade zeichnet. Zeichnet der Prozessor, ist sie deutlich langsamer.",
       "backend": "Schnittstelle",
       "adapter": "Grafikkarte",
       "mode": "Gezeichnet von",
@@ -1149,32 +1145,32 @@
       "restartHint": "Die neuen Grafikeinstellungen gelten nach einem Neustart von PartBuddy."
     },
     "gpuPreference": {
-      "title": "Grafikkarte",
-      "hint": "Auf einem Rechner mit zwei Grafikkarten: Schnell wünscht die eigene Grafikkarte, Sparsam die im Prozessor, die Akku spart. Unter Windows stellt PartBuddy das in den Grafikeinstellungen von Windows für sich ein; Automatisch überlässt die Wahl wieder Windows. Unter Windows lässt sich auch genau eine Karte aus der Liste wählen; zwei baugleiche Karten unterscheidet Windows nicht. „Grafikkarte“ unten zeigt, welche zeichnet.",
+      "title": "Bevorzugte Grafikkarte",
+      "hint": "Für Rechner mit zwei Grafikkarten: Leistungsstark nimmt die eigene Karte, Stromsparend die im Prozessor. Automatisch überlässt die Wahl dem System.",
       "auto": "Automatisch",
-      "high": "Schnell",
-      "low": "Sparsam"
+      "high": "Leistungsstark",
+      "low": "Stromsparend"
     },
     "softwareRendering": {
       "title": "Ohne Grafikkarte zeichnen",
-      "hint": "Der Prozessor zeichnet die 3D-Ansicht statt der Grafikkarte. Deutlich langsamer; für einen Grafiktreiber, mit dem die Ansicht schwarz bleibt, flackert oder abstürzt."
+      "hint": "Der Prozessor zeichnet statt der Grafikkarte, deutlich langsamer. Für Grafiktreiber, mit denen die Ansicht schwarz bleibt, flackert oder abstürzt."
     },
     "viewportQuality": {
       "title": "Darstellungsqualität",
-      "hint": "Automatisch (Standard) wählt nach der Grafik: Leistung, wenn der Prozessor zeichnet, Ausgewogen bei Grafik im Prozessor, Qualität bei einer eigenen Grafikkarte. Leistung zeichnet in der Grundauflösung des Bildschirms, ohne geglättete Kanten und Schatten: für langsame Grafik oder große Teile. Qualität behält beim Drehen die volle Auflösung und zeichnet einen feineren Schatten. Gilt sofort.",
+      "hint": "Automatisch wählt nach der Grafik. Leistung für langsame Grafik oder große Teile, Qualität für schnelle Grafik. Wirkt sofort.",
       "auto": "Automatisch",
-      "chosen": "Automatisch – {level} ({reason})",
+      "chosen": "Automatisch – {level}, {reason}",
       "performance": "Leistung",
       "balanced": "Ausgewogen",
       "quality": "Qualität"
     },
     "viewportStats": {
       "title": "Bildrate in der 3D-Ansicht zeigen",
-      "hint": "Bilder pro Sekunde, Bildzeit, Zeichenaufrufe und Dreiecke in der Ecke der Ansicht. Die Ansicht zeichnet nur, solange sich etwas bewegt; in Ruhe steht dort 0."
+      "hint": "Bilder pro Sekunde, Bildzeit, Zeichenaufrufe und Dreiecke in der Ecke der Ansicht. In Ruhe steht dort 0, weil die Ansicht dann nicht zeichnet."
     },
     "checkUpdates": {
       "title": "Automatisch nach Updates suchen",
-      "hint": "Die installierte App fragt nach dem Start einmal bei GitHub nach einer neuen Version. Sonst fragt sie nur, wenn du „Nach Updates suchen“ wählst. Gilt beim nächsten Start."
+      "hint": "Die installierte App fragt nach dem Start einmal bei GitHub nach einer neuen Version, sonst nur, wenn du „Nach Updates suchen“ wählst."
     },
     "keys": {
       "or": "oder",
@@ -1188,7 +1184,7 @@
         "wheel": "Mausrad",
         "space": "Leertaste",
         "alt": "Alt",
-        "enter": "Eingabe",
+        "enter": "Enter",
         "backspace": "Rücktaste",
         "up": "↑",
         "down": "↓",
@@ -1205,19 +1201,34 @@
       "noMatch": "Kein Kürzel passt"
     },
     "keywords": {
-      "theme": "Farbe Farben Design Theme hell dunkel Modus",
+      "theme": "Farbe Farben Design Theme hell dunkel Modus Darstellung",
       "zoom": "Schrift Schriftgröße Zoom größer kleiner",
       "projectsFolder": "Speicherort Ordner Pfad Dokumente",
       "graphics": "GPU Grafikkarte Grafik WebGL Renderer Software Hardware Beschleunigung Treiber",
       "viewportStats": "FPS Bildrate Bilder Leistung Performance Dreiecke Zeichenaufrufe Anzeige",
       "viewportQuality": "Automatisch Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil",
-      "layout": "layout paneele seitenleiste breite zurücksetzen standard einklappen leiste"
+      "layout": "layout paneele seitenleiste breite zurücksetzen standard einklappen leiste",
+      "projection": "Perspektive perspektivisch orthografisch ortho parallel Projektion Kamera",
+      "displayMode": "Darstellung Kanten schattiert Röntgen Drahtgitter verdeckt Ansicht"
     },
     "loading": "Einstellungen werden geladen …",
     "loadFailed": "Die Einstellungen ließen sich nicht lesen.",
     "layout": {
-      "title": "Paneele",
+      "title": "Seitenleisten",
       "hint": "Projekt und Assistent wieder in Standardbreite, beide ausgeklappt."
+    },
+    "checksHint": "Jeder dieser Hinweise zeigt eine Stelle nur an; keiner sperrt etwas.",
+    "projection": {
+      "title": "Projektion beim Start",
+      "hint": "Womit die 3D-Ansicht beginnt. Die Taste 5 wechselt jederzeit."
+    },
+    "displayMode": {
+      "title": "Darstellungsart beim Start",
+      "hint": "Wie die 3D-Ansicht Körper anfangs zeigt. Umschalt+1 bis Umschalt+5 wechseln jederzeit."
+    },
+    "appliesNote": {
+      "nextStart": "Ab nächstem Start",
+      "nextChat": "Ab nächstem Gespräch"
     }
   },
   "print": {
@@ -1368,35 +1379,35 @@
     "hints": {
       "smallHole": {
         "label": "Bohrungen unter 2 mm",
-        "hint": "Zeigt Bohrungen, die schmaler als 2 mm sind: Sie wachsen zu oder werden deutlich zu klein, also nach dem Druck aufbohren. Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt Bohrungen, die schmaler als 2 mm sind: Sie wachsen zu oder werden deutlich zu klein, also nach dem Druck aufbohren."
       },
       "thinPin": {
         "label": "Zapfen unter 3 mm",
-        "hint": "Zeigt Zapfen und Säulen, die dünner als 3 mm sind: Sie drucken nur als Wandlinien und brechen leicht ab. Wo einer halten muss, ist ein gekaufter Stift im gedruckten Loch besser. Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt Zapfen und Säulen unter 3 mm: Sie drucken nur als Wandlinien und brechen leicht ab. Wo einer halten muss, ist ein gekaufter Stift besser."
       },
       "narrowGap": {
         "label": "Schlitze, die zuwachsen",
-        "hint": "Zeigt, wo zwei Wände eines Teils näher als eine Düsenbreite (mindestens 0,3 mm) beieinander liegen: Eine gravierte Linie, ein Schnitt oder ein Spalt zwischen Buchstaben druckt dort zu. Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt, wo zwei Wände näher als eine Düsenbreite (mindestens 0,3 mm) liegen: Gravuren, Schnitte und Spalte zwischen Buchstaben drucken dort zu."
       },
       "sharpEdge": {
         "label": "Körper ohne jede Rundung",
-        "hint": "Meldet Körper ohne jede Rundung oder Fase. Sichtbare Kanten werden je nach Teilgröße mit 1, 2 oder 3 mm gerundet. Nur ein Hinweis."
+        "hint": "Zeigt Körper ohne jede Rundung oder Fase. Sichtbare Kanten werden je nach Teilgröße mit 1, 2 oder 3 mm gerundet."
       },
       "edgeRadii": {
         "label": "Zu viele Radien",
-        "hint": "Meldet Körper mit mehr als drei verschiedenen Kantenradien; schöner sind zwei bis drei je Teil. Nur ein Hinweis."
+        "hint": "Zeigt Körper mit mehr als drei verschiedenen Kantenradien; schöner sind zwei bis drei je Teil."
       },
       "rootCorner": {
         "label": "Scharfer Fuß an dünnen Armen",
-        "hint": "Meldet schlanke Arme, Haken und Zapfen mit scharfer Innenecke am Fuß: Dort brechen sie zuerst, eine Rundung von halber Dicke hält sie. Nur ein Hinweis."
+        "hint": "Zeigt schlanke Arme, Haken und Zapfen mit scharfer Innenecke am Fuß: Dort brechen sie zuerst, eine Rundung von halber Dicke hält sie."
       },
       "shallowSlope": {
         "label": "Flache Schrägen",
-        "hint": "Zeigt nach oben weisende ebene Flächen, die weniger als 15° gegen die Waagrechte geneigt sind: Auf ihnen zeigen sich die Schichten als breite Stufen (bei 0,2 mm Schicht über 0,75 mm). Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt ebene Flächen nach oben, die flacher als 15° geneigt sind: Auf ihnen zeigen sich die Schichten als breite Stufen."
       },
       "shellCorner": {
         "label": "Ungleiche Schalenecken",
-        "hint": "Meldet Ecken einer Schale, die innen nicht mitgerundet sind und dort zu dünn werden. Nur ein Hinweis."
+        "hint": "Zeigt Ecken einer Schale, die innen nicht mitgerundet sind und dort zu dünn werden."
       }
     },
     "deleteTitle": "„{name}“ löschen?",
@@ -1484,22 +1495,22 @@
     "program": "Programm",
     "none": "Kein SolidCraft gefunden",
     "source": {
-      "automatic": "Automatisch gefunden",
-      "setting": "Von dir gewählt",
-      "override": "Vorgegeben – hier nicht änderbar"
+      "automatic": "Automatisch gefunden.",
+      "setting": "Von dir gewählt.",
+      "override": "Vorgegeben – hier nicht änderbar."
     },
     "version": "Version",
-    "unknownVersion": "unbekannt",
+    "unknownVersion": "Unbekannt",
     "support": {
       "recommended": "Empfohlen",
       "supported": "Unterstützt",
       "tooOld": "Zu alt",
       "unknown": "Unbekannt"
     },
-    "hint": "PartBuddy wird mit SolidCraft {recommended} entwickelt (neuer Kern solidcore). Ab {minimum} läuft es auch, ältere Designs können in 0.40 aber Fasen, Rundungen und Gewinde verlieren. Was 0.40 speichert, öffnet 0.30 nicht mehr.",
+    "hint": "PartBuddy wird mit SolidCraft {recommended} entwickelt und läuft ab {minimum}. Ältere Teile können in neueren Versionen Fasen, Rundungen und Gewinde verlieren, und was eine neuere Version speichert, öffnet eine ältere nicht.",
     "error": {
       "notSolidCraft": "Das ist nicht das SolidCraft-Programm. Wähle solidcraft.exe.",
-      "noCli": "Neben diesem Programm fehlt solidcraft-cli, PartBuddy braucht es für die Arbeit ohne Fenster.",
+      "noCli": "Neben diesem Programm fehlt das Programm solidcraft-cli; PartBuddy braucht es für die Arbeit ohne Fenster.",
       "noVersion": "Dieses SolidCraft nennt keine Version.",
       "tooOld": "Dieses SolidCraft ist zu alt. PartBuddy braucht mindestens {minimum}."
     },
@@ -1510,7 +1521,8 @@
     "reading": "SolidCraft wird geprüft …",
     "works": "Mit dieser Version arbeitet PartBuddy.",
     "detailsTitle": "Mehr zu den SolidCraft-Versionen",
-    "readFailed": "SolidCraft ließ sich nicht prüfen. Versuch es noch einmal oder wähle das Programm selbst."
+    "readFailed": "SolidCraft ließ sich nicht prüfen. Versuch es noch einmal oder wähle das Programm selbst.",
+    "path": "Pfad"
   },
   "project": {
     "title": "Projekt",
@@ -1799,9 +1811,9 @@
       "checking": "Suche nach einer neuen Version …",
       "current": "PartBuddy {version} ist die neueste Version.",
       "available": "Version {version} ist verfügbar.",
-      "downloading": "Lade herunter … {percent} %",
+      "downloading": "Lädt herunter: {percent} %",
       "ready": "Version {version} ist geladen und wird beim Neustart installiert.",
-      "error": "Keine Update-Information lesbar (offline, oder die Releases sind noch nicht öffentlich)."
+      "error": "PartBuddy erreicht GitHub gerade nicht. Versuch es später noch einmal."
     }
   },
   "blocks": {
@@ -2057,6 +2069,14 @@
       "about": {
         "label": "Über PartBuddy",
         "keywords": "Version, Updates, Lizenz, Protokoll, about, licence, log"
+      },
+      "viewport": {
+        "label": "3D-Ansicht einstellen",
+        "keywords": "Grafik, Grafikkarte, Qualität, Projektion, Darstellung, graphics, quality, projection, view"
+      },
+      "find": {
+        "label": "In den Einstellungen suchen",
+        "keywords": "Suche, finden, Strg F, search, find"
       }
     },
     "layout": {

@@ -33,6 +33,9 @@ describe('settings index', () => {
     expect(searchSettings('uber', german).map((entry) => entry.section)).toContain('about');
     expect(searchSettings('ordner projekt', german)[0]?.id).toBe('projectsFolder');
     expect(searchSettings('gibtsnicht', german)).toEqual([]);
+    // The 3D view is a section of its own (A14).
+    expect(searchSettings('projektion start', german)[0]).toMatchObject({ id: 'projection', section: 'viewport' });
+    expect(searchSettings('grafikkarte', german).every((entry) => entry.section === 'viewport')).toBe(true);
   });
 
   it('puts options whose name matches before those that only mention the word', () => {
@@ -59,7 +62,7 @@ describe('shortcut overview', () => {
       return typeof found === 'string' ? found : (options?.defaultValue ?? key);
     };
     const ids = (query: string) => filterShortcuts(query, text).map((entry) => entry.id);
-    expect(ids('F')).toEqual(['view.fit', 'view.selection']);
+    expect(ids('F')).toEqual(['view.fit', 'view.selection', 'settings.find']);
     expect(ids('strg z')).toEqual(['design.undo', 'design.redo', 'sketch.undo', 'sketch.redo']);
     expect(ids('Kreis')).toEqual(['sketch.circle']);
     expect(ids('esc')).toContain('app.closeOverlay');

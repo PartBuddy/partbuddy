@@ -20,7 +20,7 @@ afterEach(() => {
 describe('settings store', () => {
   it('starts with the defaults', () => {
     const store = new SettingsStore(join(folder(), 'settings.json'));
-    expect(store.all()).toEqual({ language: 'system', theme: 'system', projectsFolder: null, zoom: 1, startPage: 'home', checkUpdates: true, viewportStats: false, viewportQuality: 'auto', gpuPreference: 'auto', softwareRendering: false, setupDone: false, webResearch: true, claudeApiBilling: false, models: {}, phaseModels: {} });
+    expect(store.all()).toEqual({ language: 'system', theme: 'system', projectsFolder: null, zoom: 1, startPage: 'home', checkUpdates: true, viewportStats: false, viewportQuality: 'auto', projection: 'perspective', displayMode: 'shadedEdges', gpuPreference: 'auto', softwareRendering: false, setupDone: false, webResearch: true, claudeApiBilling: false, models: {}, phaseModels: {} });
   });
 
   it('takes over the files of earlier versions and leaves them in place', () => {
@@ -39,6 +39,8 @@ describe('settings store', () => {
       checkUpdates: true,
       viewportStats: false,
       viewportQuality: 'auto',
+      projection: 'perspective',
+      displayMode: 'shadedEdges',
       gpuPreference: 'auto',
       softwareRendering: false,
       setupDone: true,
@@ -79,9 +81,16 @@ describe('settings store', () => {
     store.set('language', 'en');
     store.set('setupDone', true);
     store.set('webResearch', false);
+    store.set('projection', 'orthographic');
+    store.set('checkUpdates', false);
     store.reset(RESET_KEYS.general);
     expect(store.get('language')).toBe('system');
     expect(store.get('setupDone')).toBe(true);
     expect(store.get('webResearch')).toBe(false);
+    // The 3D view has a section and a reset of its own (A14); the update check stands under About.
+    expect(store.get('projection')).toBe('orthographic');
+    expect(store.get('checkUpdates')).toBe(false);
+    store.reset(RESET_KEYS.viewport);
+    expect(store.get('projection')).toBe('perspective');
   });
 });

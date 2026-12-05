@@ -15,7 +15,7 @@ import type { FindingBox, PrintCheck, ViewerModel } from '@partbuddy/geometry';
 import { create } from 'zustand';
 
 import type { AssemblyPlan } from '../../../shared/assembly';
-import type { ConnectionStatus, DimensionMark, ExportFormat, MirroredSketch, NotesState, PartPrint, Structure, ViewportQuality } from '../../../shared/contract';
+import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, NotesState, PartPrint, Projection, Structure, ViewportQuality } from '../../../shared/contract';
 
 /**
  * The ready-to-print check of one revision of one design (M7). `measuring`: SolidCraft still measures gaps and the
@@ -30,7 +30,7 @@ export type Unmeasured = 'clearance' | 'joints' | 'mirror' | 'check';
 export type ExportTarget = ExportFormat | `slicer:${string}` | 'share';
 
 /** A section of the settings (B6). */
-export type SettingsSection = 'general' | 'solidcraft' | 'assistant' | 'print' | 'shortcuts' | 'about';
+export type SettingsSection = 'general' | 'assistant' | 'print' | 'viewport' | 'solidcraft' | 'shortcuts' | 'about';
 
 export interface BodyModel {
   name: string;
@@ -113,15 +113,12 @@ export interface Notice {
   sticky?: boolean;
 }
 
-export type Projection = 'perspective' | 'orthographic';
+export type { DisplayMode, Projection };
 /** Fit everything, fit the selection, or look from one of the standard directions (viewer/camera.ts). */
 export type StandardView = 'fit' | 'selection' | 'iso' | 'front' | 'back' | 'right' | 'left' | 'top' | 'bottom';
-/** How bodies are drawn (UI upgrade step 9): faces and edges, faces only, see-through, edges only. */
 /** The tabs of the printer and material dialog (M7). */
 export type ProfilesTab = 'printer' | 'material';
 
-/** Plus "hidden edges": shaded with edges, and the edges behind the faces dashed (viewport CAD round). */
-export type DisplayMode = 'shadedEdges' | 'shaded' | 'hiddenEdges' | 'xray' | 'wireframe';
 /**
  * A section through the design along one axis: `position` from 0 to 1 across the bodies' box,
  * `flip` keeps the other side. Picks never reach the part that is cut away.

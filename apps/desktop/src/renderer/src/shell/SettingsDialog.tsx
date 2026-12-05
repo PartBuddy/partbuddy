@@ -8,64 +8,70 @@ import {
   IconInfoCircle,
   IconKeyboard,
   IconMoon,
+  IconPlug,
   IconPrinter,
   IconRefresh,
   IconRestore,
+  IconSearch,
   IconSettings,
   IconSparkles,
   IconSun,
+  type Icon,
 } from '@tabler/icons-react';
 import i18next from 'i18next';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Dialog as AriaDialog,
-  DialogTrigger,
-  Popover,
-  ListBox,
-  ListBoxItem,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
-} from 'react-aria-components';
+import { Dialog as AriaDialog, DialogTrigger, ListBox, ListBoxItem, Popover, Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 
-import { DESIGN_RULES, PRINT_HINTS, ZOOM_STEPS, type AppSettings, type AppInfo, type GeneralSettingsInfo, type Language, type PrintSettings, type SettingsReset, type Theme, type UpdateState } from '../../../shared/contract';
+import {
+  DESIGN_RULES,
+  displayModeSchema,
+  PRINT_HINTS,
+  ZOOM_STEPS,
+  type AppInfo,
+  type AppSettingRequest,
+  type AppSettings,
+  type EngineInfo,
+  type GeneralSettingsInfo,
+  type Language,
+  type PrintSettings,
+  type SettingsReset,
+  type Theme,
+  type UpdateState,
+} from '../../../shared/contract';
 import { AssistantChoice } from '../assistant/AgentChip';
+import { COMMAND_GROUPS } from '../commands/registry';
+import { useCommand } from '../commands/useCommand';
 import { applyLanguage } from '../i18n';
-import { withSwitch } from '../print/settingsMerge';
 import { PrintProfilesEditor } from '../print/PrintProfilesEditor';
+import { withSwitch } from '../print/settingsMerge';
 import { platform } from '../platform';
 import { useStudio, type SettingsSection } from '../state/store';
 import { Button, linkClass } from '../ui/Button';
-import { KeyHint } from '../ui/KeyHint';
 import { SegmentedControl, Select, Switch } from '../ui/Choice';
 import { Dialog } from '../ui/Dialog';
 import { rawMessage, showFailure } from '../ui/failure';
-import { ErrorState, Skeleton } from '../ui/Feedback';
+import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
 import { SearchField } from '../ui/Field';
+import { KeyHint } from '../ui/KeyHint';
 import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
-import { EnginePanel } from './EnginePanel';
+import { adapterName } from '../viewer/graphicsInfo';
+import { autoQuality } from '../viewer/quality';
+import { readGraphics } from '../viewer/readGraphics';
+import { EnginePanel, SOLIDCRAFT_RELEASE } from './EnginePanel';
 import { useLayout } from './layout';
 import { filterShortcuts, searchSettings, settingById, type SettingEntry } from './settingsIndex';
-import { COMMAND_GROUPS } from '../commands/registry';
-import { useCommand } from '../commands/useCommand';
-import { adapterName } from '../viewer/graphicsInfo';
-import { readGraphics } from '../viewer/readGraphics';
-import { autoQuality } from '../viewer/quality';
 
-const SECTIONS: {
-  id: SettingsSection;
-  icon: typeof IconSettings;
-  testId: string;
-}[] = [
-  { id: 'general', icon: IconSettings, testId: 'settings-general' },
-  { id: 'solidcraft', icon: IconCube, testId: 'settings-solidcraft' },
-  { id: 'assistant', icon: IconSparkles, testId: 'settings-assistant' },
-  { id: 'print', icon: IconPrinter, testId: 'settings-print' },
-  { id: 'shortcuts', icon: IconKeyboard, testId: 'settings-shortcuts' },
-  { id: 'about', icon: IconInfoCircle, testId: 'settings-about' },
+/** The sections as in the approved click dummy (UI 2027, A14), with SolidCraft beside the 3D view. */
+const SECTIONS: { id: SettingsSection; icon: Icon }[] = [
+  { id: 'general', icon: IconSettings },
+  { id: 'assistant', icon: IconSparkles },
+  { id: 'print', icon: IconPrinter },
+  { id: 'viewport', icon: IconCube },
+  { id: 'solidcraft', icon: IconPlug },
+  { id: 'shortcuts', icon: IconKeyboard },
+  { id: 'about', icon: IconInfoCircle },
 ];
 
 const DONATE = 'https://ko-fi.com/partbuddy';
@@ -73,6 +79,55 @@ const SOURCE = 'https://github.com/PartBuddy/partbuddy';
 const LICENCE = 'https://www.gnu.org/licenses/gpl-3.0.html';
 
 const labelId = (id: string) => `setting-${id}-label`;
+
+/**
+ * Reads what a part of the settings shows, once and again after "Try again": the value, or in its place a skeleton
+ * while it loads and the failure with a retry (audit SH-188). `read` is taken from the first render.
+ */
+function useLoaded<T>(read: () => Promise<T>, what: string, rows = 3) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loads, setLoads] = useState(0);
+  const reader = useRef(read);
+  useEffect(() => {
+    let live = true;
+    reader.current().then(
+      (next) => {
+        if (live) setValue(next);
+      },
+      (failure: unknown) => {
+        console.warn(`PartBuddy: reading ${what} failed`, failure);
+        if (live) setError(rawMessage(failure));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [loads, what]);
+  const placeholder =
+    error !== null ? (
+      <ErrorState
+        compact
+        text={t('settings.loadFailed')}
+        detail={error}
+        onRetry={() => {
+          setError(null);
+          setLoads((count) => count + 1);
+        }}
+        testId="settings-load-failed"
+      />
+    ) : (
+      <Skeleton label={t('settings.loading')} rows={rows} testId="settings-loading" />
+    );
+  return { value, setValue, placeholder, failed: error !== null };
+}
+
+/** Where a single switch will stand, while its value loads: the shape of the control, announced as busy. */
+function LoadingControl() {
+  const { t } = useTranslation();
+  return <span role="status" aria-busy="true" aria-label={t('settings.loading')} className="h-control-sm w-control-lg rounded-full bg-border motion-safe:animate-skeleton" />;
+}
 
 /** Scrolls to, focuses and briefly highlights the option the settings were opened at. */
 function useHighlight(ids: readonly string[]) {
@@ -110,8 +165,8 @@ function entryOf(id: string): SettingEntry {
 }
 
 /**
- * One option: its name and help text from the settings index, a note if it needs a restart, and
- * its control beside them (`row`) or below them (`block`).
+ * One row of a card (target picture `einstellungen.webp`): the name and its help text from the settings index, a
+ * note if it needs a restart, and the control right beside them (`row`) or below them (`block`).
  */
 function Setting({ id, layout = 'row', children }: { id: string; layout?: 'row' | 'block'; children: ReactNode }) {
   const { t } = useTranslation();
@@ -125,15 +180,16 @@ function Setting({ id, layout = 'row', children }: { id: string; layout?: 'row' 
       data-highlighted={hit || undefined}
       className={`scroll-m-4 px-4 py-3 transition-shadow data-[highlighted]:ring-2 data-[highlighted]:ring-accent data-[highlighted]:ring-inset ${layout === 'row' ? 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2' : 'flex flex-col gap-3'}`}
     >
-      <div className={`flex min-w-0 flex-col gap-1 ${layout === 'row' ? 'flex-1 basis-text-max' : ''}`}>
+      <div className={`flex min-w-0 flex-col gap-hairline ${layout === 'row' ? 'flex-1 basis-text-max' : ''}`}>
         <span className="flex flex-wrap items-center gap-2">
           <span id={labelId(id)} className="text-md font-medium text-text">
             {t(entry.label)}
           </span>
-          {entry.restart ? (
-            <span className="inline-flex items-center gap-1 rounded-sm bg-surface-sunken px-1 text-xs text-text-muted" data-testid={`setting-${id}-restart`}>
+          {/* When it applies, as a note beside the name rather than a sentence in the help (A14). */}
+          {entry.applies ? (
+            <span className="inline-flex items-center gap-1 rounded-sm bg-surface-sunken px-1 text-xs text-text-muted" data-testid={`setting-${id}-${entry.applies}`}>
               <IconRefresh className="size-icon-sm" aria-hidden />
-              {t('settings.restartNote')}
+              {entry.applies === 'restart' ? t('settings.restartNote') : t(`settings.appliesNote.${entry.applies}`)}
             </span>
           ) : null}
         </span>
@@ -144,34 +200,37 @@ function Setting({ id, layout = 'row', children }: { id: string; layout?: 'row' 
   );
 }
 
-/** A titled group of options inside a section, as one card. */
-function Group({ id, children }: { id: string; children: ReactNode }) {
+/** A titled group of a section as one card of rows; `hint` says once what holds for all of them. */
+function Group({ id, hint, children }: { id: string; hint?: string; children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <section aria-labelledby={`settings-group-${id}`} className="flex flex-col gap-2">
-      <h3 id={`settings-group-${id}`} className="px-1 text-sm font-semibold text-text-muted">
-        {t(`settings.group.${id}`)}
-      </h3>
+      <div className="flex flex-col gap-hairline px-1">
+        <h3 id={`settings-group-${id}`} className="text-md font-semibold text-text">
+          {t(`settings.group.${id}`)}
+        </h3>
+        {hint ? <p className="max-w-chat-max text-sm text-text-muted">{hint}</p> : null}
+      </div>
       <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">{children}</div>
     </section>
   );
 }
 
-/** Puts a section (or all) back to the defaults after asking once; `done` reloads the shown values. */
-function ResetButton({ section, done, label }: { section: SettingsReset; done: () => void; label: string }) {
+/** Puts a section (or all) back to the defaults after asking once; `done` reads the shown values again. */
+function ResetButton({ section, done, label, quiet = false }: { section: SettingsReset; done: () => void; label: string; quiet?: boolean }) {
   const { t } = useTranslation();
   const [resetting, setResetting] = useState(false);
   return (
     <DialogTrigger>
-      <Button variant="quiet" size="sm" data-testid={`settings-reset-${section}`}>
-        <IconRestore className="size-icon" aria-hidden />
+      <Button variant={quiet ? 'quiet' : 'secondary'} className={quiet ? '-ml-2 self-start' : ''} data-testid={`settings-reset-${section}`}>
+        <IconRestore className="size-icon-sm" aria-hidden />
         {label}
       </Button>
-      <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverPanelClass}>
+      <Popover placement={quiet ? 'top start' : 'bottom end'} offset={POPOVER_OFFSET} className={`${popoverPanelClass} max-w-menu-wide`}>
         <AriaDialog aria-label={label} className="flex flex-col gap-3 p-4 outline-none" data-testid="settings-reset-confirm">
           {({ close }) => (
             <>
-              <p className="text-md text-text">{t(`settings.reset.what.${section}`)}</p>
+              <p className="text-sm text-text">{t(`settings.reset.what.${section}`)}</p>
               <div className="flex justify-end gap-2">
                 <Button onPress={close}>{t('settings.reset.cancel')}</Button>
                 <Button
@@ -206,33 +265,20 @@ function ResetButton({ section, done, label }: { section: SettingsReset; done: (
   );
 }
 
-function SectionHead({ id, done }: { id: SettingsSection; done?: () => void }) {
+/** One section: its heading, its groups, and "Reset section" last, where a rare action belongs (audit A-24). */
+function Section({ id, reset, testId, children }: { id: SettingsSection; reset?: (() => void) | undefined; testId: string; children: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-display text-xl font-semibold text-text">{t(`settings.section.${id}`)}</h2>
-        <p className="text-md text-text-muted">{t(`settings.intro.${id}`)}</p>
-      </div>
-      {done && id !== 'about' && id !== 'shortcuts' ? <ResetButton section={id} done={done} label={t('settings.reset.section')} /> : null}
-    </div>
+    <TabPanel id={id} className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 outline-none" data-testid={testId}>
+      <h2 className="text-xl font-semibold text-text">{t(`settings.section.${id}`)}</h2>
+      {children}
+      {reset && id !== 'shortcuts' && id !== 'about' ? <ResetButton section={id} done={reset} label={t('settings.reset.section')} quiet /> : null}
+    </TabPanel>
   );
 }
 
-/** A choice of two to four values as a segmented control (radio buttons). */
-function Segmented<T extends string>({
-  id,
-  value,
-  options,
-  onChange,
-  testId,
-}: {
-  id: string;
-  value: T;
-  options: { id: T; label: string; icon?: typeof IconSun }[];
-  onChange: (value: T) => void;
-  testId: string;
-}) {
+/** A choice of two to four values as a segmented control, named by its row. */
+function Segmented<T extends string>({ id, value, options, onChange, testId }: { id: string; value: T; options: { id: T; label: string; icon?: Icon }[]; onChange: (value: T) => void; testId: string }) {
   return <SegmentedControl aria-labelledby={labelId(id)} value={value} options={options} onChange={onChange} testId={testId} />;
 }
 
@@ -241,14 +287,37 @@ function Toggle({ id, isSelected, onChange, testId }: { id: string; isSelected: 
   return <Switch aria-labelledby={labelId(id)} isSelected={isSelected} onChange={onChange} testId={testId} />;
 }
 
+/** Saves one app setting and shows what the main process stored; a failed save leaves the old value and says why (audit SH-189). */
+function useSaveApp(apply: (stored: AppSettings) => void) {
+  const { t } = useTranslation();
+  return (request: AppSettingRequest, then?: (stored: AppSettings) => void) => {
+    void platform()
+      .settings.setApp(request)
+      .then(
+        (stored) => {
+          apply(stored);
+          then?.(stored);
+        },
+        (error: unknown) => {
+          showFailure(error, t);
+        },
+      );
+  };
+}
+
 /** The project folder with "choose another" and "back to Documents" (B6); also in the first-start setup (B9). */
 export function ProjectsFolderField({ info, onChange, titled = true }: { info: GeneralSettingsInfo; onChange: (info: GeneralSettingsInfo) => void; titled?: boolean }) {
   const { t } = useTranslation();
+  const change = (request: Promise<GeneralSettingsInfo>) => {
+    void request.then(onChange, (error: unknown) => {
+      showFailure(error, t);
+    });
+  };
   return (
     <div className="flex flex-col gap-2">
       {titled ? <h3 className="text-sm font-semibold text-text">{t('settings.projects.title')}</h3> : null}
       <div className="flex items-start gap-2 text-sm text-text">
-        <IconFolder className="mt-1 size-icon-sm shrink-0 text-text-muted" aria-hidden />
+        <IconFolder className="mt-px size-icon-sm shrink-0 text-text-muted" aria-hidden />
         <span className="break-all" data-testid="settings-projects-folder">
           {info.projectsFolder}
         </span>
@@ -259,11 +328,23 @@ export function ProjectsFolderField({ info, onChange, titled = true }: { info: G
         {info.projectsSource === 'override' ? <span className="ml-1">(PARTBUDDY_PROJECTS_DIR)</span> : null}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button isDisabled={info.projectsSource === 'override'} disabledReason={t('settings.projects.source.override')} onPress={() => void platform().settings.chooseProjectsFolder().then(onChange)} data-testid="settings-projects-choose">
+        <Button
+          isDisabled={info.projectsSource === 'override'}
+          disabledReason={t('settings.projects.source.override')}
+          onPress={() => {
+            change(platform().settings.chooseProjectsFolder());
+          }}
+          data-testid="settings-projects-choose"
+        >
           {t('settings.projects.choose')}
         </Button>
         {info.projectsSource === 'setting' ? (
-          <Button onPress={() => void platform().settings.resetProjectsFolder().then(onChange)} data-testid="settings-projects-reset">
+          <Button
+            onPress={() => {
+              change(platform().settings.resetProjectsFolder());
+            }}
+            data-testid="settings-projects-reset"
+          >
             {t('settings.projects.reset')}
           </Button>
         ) : null}
@@ -280,65 +361,43 @@ export function ProjectsFolderField({ info, onChange, titled = true }: { info: G
   );
 }
 
-/** Language, colour theme and project folder (B6). */
+const readGeneral = () => Promise.all([platform().settings.general(), platform().window.theme(), platform().settings.app()]);
+
+/** Language, theme, interface size, panels, start and project folder. */
 function GeneralSection() {
   const { t } = useTranslation();
-  const [info, setInfo] = useState<GeneralSettingsInfo | null>(null);
-  const [theme, setTheme] = useState<Theme | null>(null);
-  const [app, setApp] = useState<AppSettings | null>(null);
-  // Why the settings could not be read (raw, for "Details"); "Try again" reads them once more (audit SH-188).
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loads, setLoads] = useState(0);
-  useEffect(() => {
-    let live = true;
-    void Promise.all([platform().settings.general(), platform().window.theme(), platform().settings.app()])
-      .then(([general, stored, appSettings]) => {
-        if (!live) return;
-        setInfo(general);
-        setTheme(stored);
-        setApp(appSettings);
-      })
-      .catch((error: unknown) => {
-        console.warn('PartBuddy: reading the general settings failed', error);
-        if (live) setLoadError(rawMessage(error));
-      });
-    return () => {
-      live = false;
-    };
-  }, [loads]);
-  if (loadError !== null)
-    return (
-      <ErrorState
-        text={t('settings.loadFailed')}
-        detail={loadError}
-        onRetry={() => {
-          setLoadError(null);
-          setLoads((count) => count + 1);
-        }}
-        testId="settings-load-failed"
-      />
-    );
-  if (!info || !theme || !app) return <Skeleton label={t('settings.loading')} rows={5} testId="settings-loading" />;
-  const setLanguage = (language: Language) => {
-    void platform()
-      .settings.setLanguage(language)
-      .then((next) => {
-        setInfo(next);
-        applyLanguage(next);
-      });
+  const { value, setValue, placeholder } = useLoaded(readGeneral, 'the general settings', 6);
+  const saveApp = useSaveApp((app) => {
+    setValue((current) => (current ? [current[0], current[1], app] : current));
+  });
+  if (!value) return placeholder;
+  const [info, theme, app] = value;
+  const setInfo = (next: GeneralSettingsInfo) => {
+    setValue((current) => (current ? [next, current[1], current[2]] : current));
   };
+  const percent = new Intl.NumberFormat(i18next.language, { style: 'percent' });
   return (
     <>
       <Group id="appearance">
         <Setting id="language">
-          <Segmented
-            id="language"
+          <Select
+            aria-label={t('settings.language.title')}
             value={info.language}
-            options={(['system', 'de', 'en'] as const).map((id) => ({
-              id,
-              label: t(`settings.language.${id}`),
-            }))}
-            onChange={setLanguage}
+            items={(['system', 'de', 'en'] as const).map((id) => ({ id, label: t(`settings.language.${id}`) }))}
+            onChange={(language: Language) => {
+              void platform()
+                .settings.setLanguage(language)
+                .then(
+                  (next) => {
+                    setInfo(next);
+                    applyLanguage(next);
+                  },
+                  (error: unknown) => {
+                    showFailure(error, t);
+                  },
+                );
+            }}
+            className="w-field-select"
             testId="settings-language"
           />
         </Setting>
@@ -347,21 +406,16 @@ function GeneralSection() {
             id="theme"
             value={theme}
             options={[
-              {
-                id: 'system',
-                label: t('settings.theme.system'),
-                icon: IconDeviceDesktop,
-              },
               { id: 'light', label: t('settings.theme.light'), icon: IconSun },
               { id: 'dark', label: t('settings.theme.dark'), icon: IconMoon },
+              { id: 'system', label: t('settings.theme.system'), icon: IconDeviceDesktop },
             ]}
             onChange={(next: Theme) => {
-              const before = theme;
-              setTheme(next);
+              setValue((current) => (current ? [current[0], next, current[2]] : current));
               void platform()
                 .window.setTheme(next)
                 .catch((error: unknown) => {
-                  setTheme(before);
+                  setValue((current) => (current ? [current[0], theme, current[2]] : current));
                   showFailure(error, t);
                 });
             }}
@@ -369,15 +423,14 @@ function GeneralSection() {
           />
         </Setting>
         <Setting id="zoom">
-          <Segmented
-            id="zoom"
+          <Select
+            aria-label={t('settings.zoom.title')}
             value={String(app.zoom)}
-            options={ZOOM_STEPS.map((step) => ({ id: String(step), label: new Intl.NumberFormat(i18next.language, { style: 'percent' }).format(step) }))}
+            items={ZOOM_STEPS.map((step) => ({ id: String(step), label: percent.format(step) }))}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'zoom', value: Number(next) }).then(setApp, (error: unknown) => {
-                showFailure(error, t);
-              });
+              saveApp({ key: 'zoom', value: Number(next) });
             }}
+            className="w-field-dock"
             testId="settings-zoom"
           />
         </Setting>
@@ -399,9 +452,7 @@ function GeneralSection() {
             value={app.startPage}
             options={(['home', 'last'] as const).map((id) => ({ id, label: t(`settings.startPage.${id}`) }))}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'startPage', value: next }).then(setApp, (error: unknown) => {
-                showFailure(error, t);
-              });
+              saveApp({ key: 'startPage', value: next });
             }}
             testId="settings-start-page"
           />
@@ -412,7 +463,28 @@ function GeneralSection() {
           <ProjectsFolderField info={info} onChange={setInfo} titled={false} />
         </Setting>
       </Group>
-      <Group id="viewport">
+    </>
+  );
+}
+
+const readApp = () => platform().settings.app();
+
+/**
+ * The 3D view (UI 2027, A14): quality, the projection and display mode it starts with, the frame counters, and the
+ * graphics card. Mouse navigation like other CAD programs is not offered: the view does not know it yet (plan B6).
+ */
+function ViewportSection() {
+  const { t } = useTranslation();
+  const { value: app, setValue: setApp, placeholder } = useLoaded(readApp, 'the view settings', 6);
+  const saveApp = useSaveApp(setApp);
+  // The view mirrors quality and frame counters, also after a reset of this section.
+  useEffect(() => {
+    if (app) useStudio.setState({ viewportQuality: app.viewportQuality, viewportStats: app.viewportStats });
+  }, [app]);
+  if (!app) return placeholder;
+  return (
+    <>
+      <Group id="display">
         <Setting id="viewportQuality">
           <div className="flex flex-col items-end gap-1">
             <Segmented
@@ -420,30 +492,63 @@ function GeneralSection() {
               value={app.viewportQuality}
               options={(['auto', 'performance', 'balanced', 'quality'] as const).map((id) => ({ id, label: t(`settings.viewportQuality.${id}`) }))}
               onChange={(next) => {
-                void platform()
-                  .settings.setApp({ key: 'viewportQuality', value: next })
-                  .then((stored) => {
-                    setApp(stored);
-                    useStudio.setState({ viewportQuality: stored.viewportQuality });
-                  });
+                saveApp({ key: 'viewportQuality', value: next });
               }}
               testId="settings-viewport-quality"
             />
             {app.viewportQuality === 'auto' ? <AutoQualityNote /> : null}
           </div>
         </Setting>
+        <Setting id="projection">
+          <Segmented
+            id="projection"
+            value={app.projection}
+            options={[
+              { id: 'perspective', label: t('viewer.views.perspective') },
+              { id: 'orthographic', label: t('viewer.views.ortho') },
+            ]}
+            onChange={(next) => {
+              // Shown at once as well, so the choice is seen to work.
+              saveApp({ key: 'projection', value: next }, (stored) => {
+                useStudio.getState().setProjection(stored.projection);
+              });
+            }}
+            testId="settings-projection"
+          />
+        </Setting>
+        <Setting id="displayMode">
+          <Select
+            aria-label={t('settings.displayMode.title')}
+            value={app.displayMode}
+            items={displayModeSchema.options.map((id) => ({ id, label: t(`viewer.display.${id}`) }))}
+            onChange={(next) => {
+              saveApp({ key: 'displayMode', value: next }, (stored) => {
+                useStudio.getState().setDisplayMode(stored.displayMode);
+              });
+            }}
+            className="w-field-select"
+            testId="settings-display-mode"
+          />
+        </Setting>
+        <Setting id="viewportStats">
+          <Toggle
+            id="viewportStats"
+            isSelected={app.viewportStats}
+            onChange={(next) => {
+              saveApp({ key: 'viewportStats', value: next });
+            }}
+            testId="settings-viewport-stats"
+          />
+        </Setting>
+      </Group>
+      <Group id="graphics">
         <Setting id="gpuPreference">
           <Select
             aria-label={t('settings.gpuPreference.title')}
             value={app.gpuPreference}
-            items={[
-              ...(['auto', 'high', 'low'] as const).map((id) => ({ id, label: t(`settings.gpuPreference.${id}`) })),
-              ...app.gpuAdapters.map(({ id, name }) => ({ id, label: name })),
-            ]}
+            items={[...(['auto', 'high', 'low'] as const).map((id) => ({ id, label: t(`settings.gpuPreference.${id}`) })), ...app.gpuAdapters.map(({ id, name }) => ({ id, label: name }))]}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'gpuPreference', value: next }).then(setApp, (error: unknown) => {
-                showFailure(error, t);
-              });
+              saveApp({ key: 'gpuPreference', value: next });
             }}
             className="w-field-select"
             testId="settings-gpu-preference"
@@ -454,39 +559,23 @@ function GeneralSection() {
             id="softwareRendering"
             isSelected={app.softwareRendering}
             onChange={(next) => {
-              void platform().settings.setApp({ key: 'softwareRendering', value: next }).then(setApp, (error: unknown) => {
-                showFailure(error, t);
-              });
+              saveApp({ key: 'softwareRendering', value: next });
             }}
             testId="settings-software-rendering"
           />
         </Setting>
         <Setting id="graphics" layout="block">
           <GraphicsBlock />
-          {app.graphicsRestart ? (
-            <div role="status" className="flex flex-wrap items-center gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-text" data-testid="settings-graphics-restart">
-              <span className="flex-1">{t('settings.graphics.restartHint')}</span>
-              <Button variant="primary" onPress={() => void platform().relaunch()} data-testid="settings-graphics-restart-button">
-                {t('engine.restart')}
-              </Button>
-            </div>
-          ) : null}
         </Setting>
-        <Setting id="viewportStats">
-          <Toggle
-            id="viewportStats"
-            isSelected={app.viewportStats}
-            onChange={(next) => {
-              void platform()
-                .settings.setApp({ key: 'viewportStats', value: next })
-                .then((stored) => {
-                  setApp(stored);
-                  useStudio.setState({ viewportStats: stored.viewportStats });
-                });
-            }}
-            testId="settings-viewport-stats"
-          />
-        </Setting>
+        {/* Under the options it concerns, in the same card (audit SH-247). */}
+        {app.graphicsRestart ? (
+          <div role="status" className="flex flex-wrap items-center gap-2 bg-warning-subtle px-4 py-3 text-sm text-text" data-testid="settings-graphics-restart">
+            <span className="flex-1">{t('settings.graphics.restartHint')}</span>
+            <Button variant="primary" onPress={() => void platform().relaunch()} data-testid="settings-graphics-restart-button">
+              {t('engine.restart')}
+            </Button>
+          </div>
+        ) : null}
       </Group>
     </>
   );
@@ -504,7 +593,7 @@ function AutoQualityNote() {
   );
 }
 
-/** What the 3D view draws with (issue #484). */
+/** What the 3D view draws with (issue #484); the adapter's raw name is written out, not hidden in a title. */
 function GraphicsBlock() {
   const { t } = useTranslation();
   const [info] = useState(readGraphics);
@@ -518,31 +607,20 @@ function GraphicsBlock() {
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-text-muted">{label}</dt>
-          <dd className="text-text" title={label === t('settings.graphics.adapter') ? (info.adapter ?? undefined) : undefined}>
-            {value}
-          </dd>
+          <dd className="break-words text-text">{value}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
+const readResearch = () => platform().agent.research();
+
 /** Research on the web (B7): Claude Code's WebSearch and WebFetch, ChatGPT's web search. */
 function ResearchToggle() {
   const { t } = useTranslation();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void platform()
-      .agent.research()
-      .then((value) => {
-        if (live) setAllowed(value);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (allowed === null) return null;
+  const { value: allowed, setValue: setAllowed, placeholder, failed } = useLoaded(readResearch, 'the research switch');
+  if (allowed === null) return failed ? placeholder : <LoadingControl />;
   return (
     <Toggle
       id="research"
@@ -562,25 +640,17 @@ function ResearchToggle() {
   );
 }
 
+const readPrint = () => platform().print.settings();
+
 /**
  * The design rule groups (2026-11-07), or the print check's hints (BC-24): kept with the print settings,
  * which the assistant reads. One copy for all rows, so no switch saves over another with a stale one.
  */
 function PrintRuleSettings({ group }: { group: 'design' | 'hints' }) {
   const { t } = useTranslation();
-  const [settings, setSettings] = useState<PrintSettings | null>(null);
-  useEffect(() => {
-    let live = true;
-    void platform()
-      .print.settings()
-      .then((loaded) => {
-        if (live) setSettings(loaded);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (!settings) return null;
+  const rules = group === 'design' ? DESIGN_RULES : PRINT_HINTS;
+  const { value: settings, setValue: setSettings, placeholder } = useLoaded<PrintSettings>(readPrint, `the ${group} switches`, rules.length);
+  if (!settings) return <div className="px-4 py-3">{placeholder}</div>;
   // On the profiles as saved now: the profile editor beside the hints saves printers and materials of its own (BC-24).
   const save = (rule: string, on: boolean) => {
     const before = settings;
@@ -595,7 +665,7 @@ function PrintRuleSettings({ group }: { group: 'design' | 'hints' }) {
   };
   return (
     <>
-      {(group === 'design' ? DESIGN_RULES : PRINT_HINTS).map((rule) => (
+      {rules.map((rule) => (
         <Setting key={rule} id={`${group}.${rule}`}>
           <Toggle
             id={`${group}.${rule}`}
@@ -614,36 +684,20 @@ function PrintRuleSettings({ group }: { group: 'design' | 'hints' }) {
 /** Whether the installed app looks for a new version after the start; applies at the next start. */
 function CheckUpdatesToggle() {
   const { t } = useTranslation();
-  const [on, setOn] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void platform()
-      .settings.app()
-      .then((app) => {
-        if (live) setOn(app.checkUpdates);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (on === null) return null;
+  const { value: app, setValue: setApp, placeholder, failed } = useLoaded(readApp, 'the update switch');
+  if (!app) return failed ? placeholder : <LoadingControl />;
   return (
     <Toggle
       id="checkUpdates"
-      isSelected={on}
+      isSelected={app.checkUpdates}
       onChange={(next) => {
-        setOn(next);
+        setApp({ ...app, checkUpdates: next });
         void platform()
           .settings.setApp({ key: 'checkUpdates', value: next })
-          .then(
-            (app) => {
-              setOn(app.checkUpdates);
-            },
-            (error: unknown) => {
-              setOn(!next);
-              showFailure(error, t);
-            },
-          );
+          .then(setApp, (error: unknown) => {
+            setApp(app);
+            showFailure(error, t);
+          });
       }}
       testId="settings-check-updates"
     />
@@ -676,18 +730,20 @@ function ShortcutsSection() {
       ) : null}
       {COMMAND_GROUPS.filter((group) => rows.some((row) => row.group === group)).map((group) => (
         <Group key={group} id={`keys.${group}`}>
-          {rows.filter((shortcut) => shortcut.group === group).map((shortcut) => (
-            <Setting key={shortcut.id} id={`key.${shortcut.id}`}>
-              <span className="flex items-center gap-2 text-sm text-text-muted" data-testid={`shortcut-${shortcut.id}`}>
-                {shortcut.keys.map((combo, index) => (
-                  <span key={combo.join('+')} className="inline-flex items-center gap-2">
-                    {index > 0 ? t('settings.keys.or') : null}
-                    <KeyHint keys={combo} size="md" />
-                  </span>
-                ))}
-              </span>
-            </Setting>
-          ))}
+          {rows
+            .filter((shortcut) => shortcut.group === group)
+            .map((shortcut) => (
+              <Setting key={shortcut.id} id={`key.${shortcut.id}`}>
+                <span className="flex items-center gap-2 text-sm text-text-muted" data-testid={`shortcut-${shortcut.id}`}>
+                  {shortcut.keys.map((combo, index) => (
+                    <span key={combo.join('+')} className="inline-flex items-center gap-2">
+                      {index > 0 ? t('settings.keys.or') : null}
+                      <KeyHint keys={combo} size="md" />
+                    </span>
+                  ))}
+                </span>
+              </Setting>
+            ))}
         </Group>
       ))}
     </>
@@ -701,17 +757,28 @@ function UpdatesBlock() {
   useEffect(() => {
     let live = true;
     const api = platform().updates;
-    void api.state().then((current) => {
-      if (live) setState(current);
-    });
+    api.state().then(
+      (current) => {
+        if (live) setState(current);
+      },
+      (error: unknown) => {
+        console.warn('PartBuddy: reading the update state failed', error);
+        if (live) setState({ state: 'error' });
+      },
+    );
     const off = api.onState(setState);
     return () => {
       live = false;
       off();
     };
   }, []);
-  if (!state) return null;
+  if (!state) return <LoadingControl />;
   const api = platform().updates;
+  const run = (action: Promise<unknown>) => {
+    action.catch((error: unknown) => {
+      showFailure(error, t);
+    });
+  };
   return (
     <div className="flex flex-wrap items-center gap-3" data-testid="updates" data-state={state.state}>
       <p className="flex-1 text-sm text-text tabular-nums" role="status">
@@ -722,15 +789,15 @@ function UpdatesBlock() {
             : t(`updates.state.${state.state}`)}
       </p>
       {state.state === 'available' ? (
-        <Button variant="primary" onPress={() => void api.download()} data-testid="updates-download">
+        <Button variant="primary" onPress={() => run(api.download())} data-testid="updates-download">
           {t('updates.download')}
         </Button>
       ) : state.state === 'ready' ? (
-        <Button variant="primary" onPress={() => void api.install()} data-testid="updates-install">
+        <Button variant="primary" onPress={() => run(api.install())} data-testid="updates-install">
           {t('updates.install')}
         </Button>
       ) : state.state !== 'unavailable' ? (
-        <Button isPending={state.state === 'checking' || state.state === 'downloading'} onPress={() => void api.check().then(setState)} data-testid="updates-check">
+        <Button isPending={state.state === 'checking' || state.state === 'downloading'} onPress={() => run(api.check().then(setState))} data-testid="updates-check">
           {t('updates.check')}
         </Button>
       ) : null}
@@ -738,29 +805,17 @@ function UpdatesBlock() {
   );
 }
 
+const readAppInfo = () => platform().appInfo();
+
 function AboutSection({ done }: { done: () => void }) {
   const { t } = useTranslation();
-  const [app, setApp] = useState<AppInfo | null>(null);
-  useEffect(() => {
-    let live = true;
-    void platform()
-      .appInfo()
-      .then((info) => {
-        if (live) setApp(info);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  const link = `inline-flex items-center gap-2 text-sm ${linkClass}`;
+  const { value: app } = useLoaded<AppInfo>(readAppInfo, 'the app version');
+  const link = `inline-flex min-h-control-sm items-center gap-2 text-sm ${linkClass}`;
   return (
-    <div className="flex flex-col gap-5" data-testid="settings-about-panel">
-      <div className="flex flex-col gap-1 text-text">
-        <span className="font-display text-xl font-semibold">{app?.name ?? 'PartBuddy'}</span>
-        <span className="text-md text-text-muted tabular-nums" data-testid="settings-version">
-          {t('settings.about.version', { version: app?.version ?? '…' })}
-        </span>
-      </div>
+    <>
+      <p className="-mt-4 text-md text-text-muted tabular-nums" data-testid="settings-version">
+        {t('settings.about.version', { version: app?.version ?? '…' })}
+      </p>
       <Group id="app">
         <Setting id="updates" layout="block">
           <UpdatesBlock />
@@ -769,7 +824,7 @@ function AboutSection({ done }: { done: () => void }) {
           <CheckUpdatesToggle />
         </Setting>
         <Setting id="licence" layout="block">
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
             <a href={DONATE} target="_blank" rel="noreferrer" className={link} data-testid="settings-sponsor">
               <IconHeart className="size-icon-sm" aria-hidden />
               {t('settings.about.sponsor')}
@@ -779,6 +834,7 @@ function AboutSection({ done }: { done: () => void }) {
               {t('settings.about.source')}
             </a>
             <a href={LICENCE} target="_blank" rel="noreferrer" className={link}>
+              <IconFileText className="size-icon-sm" aria-hidden />
               {t('settings.about.licenceLink')}
             </a>
           </div>
@@ -788,11 +844,15 @@ function AboutSection({ done }: { done: () => void }) {
         <Setting id="log">
           <Button
             onPress={() => {
-              void platform().settings.revealLog();
+              void platform()
+                .settings.revealLog()
+                .catch((error: unknown) => {
+                  showFailure(error, t);
+                });
             }}
             data-testid="settings-reveal-log"
           >
-            <IconFileText className="size-icon" aria-hidden />
+            <IconFileText className="size-icon-sm" aria-hidden />
             {t('settings.about.revealLogButton')}
           </Button>
         </Setting>
@@ -800,38 +860,68 @@ function AboutSection({ done }: { done: () => void }) {
           <ResetButton section="all" done={done} label={t('settings.reset.all')} />
         </Setting>
       </Group>
-    </div>
+    </>
   );
 }
 
 /** The print profiles keep their own tabs; a link to printers or materials opens the right one. */
 function PrintSection() {
+  const { t } = useTranslation();
   const { ref, hit } = useHighlight(['printers', 'materials']);
   return (
-    <div ref={ref} data-highlighted={hit || undefined} className="flex flex-col gap-4 rounded-lg data-[highlighted]:outline-2 data-[highlighted]:outline-offset-8 data-[highlighted]:outline-accent">
-      <PrintProfilesEditor />
-      <Group id="checks">
+    <>
+      <div ref={ref} data-highlighted={hit || undefined} className="rounded-lg data-[highlighted]:outline-2 data-[highlighted]:outline-offset-8 data-[highlighted]:outline-accent">
+        <PrintProfilesEditor />
+      </div>
+      <Group id="checks" hint={t('settings.checksHint')}>
         <PrintRuleSettings group="hints" />
       </Group>
-    </div>
+    </>
   );
 }
 
-/** Search results across every section; choosing one opens its section at the option. */
-function SearchResults({ results, query, open, listRef }: { results: SettingEntry[]; query: string; open: (entry: SettingEntry) => void; listRef: RefObject<HTMLDivElement | null> }) {
+/** SolidCraft: which program runs and its version; when none is found, where to get it (audit SH-257). */
+function SolidCraftSection() {
+  const { t } = useTranslation();
+  const [info, setInfo] = useState<EngineInfo | null>(null);
+  return (
+    <Group id="program">
+      <Setting id="engine" layout="block">
+        <EnginePanel onInfo={setInfo} />
+        {info && !info.path ? (
+          <a href={`${SOLIDCRAFT_RELEASE}${info.recommended}`} target="_blank" rel="noreferrer" className={`inline-flex min-h-control-sm items-center self-start text-sm ${linkClass}`} data-testid="settings-solidcraft-download">
+            {t('firstStart.download', { version: info.recommended })}
+          </a>
+        ) : null}
+      </Setting>
+    </Group>
+  );
+}
+
+/** Search results across every section; choosing one opens its section at the option, Enter the first (marked). */
+function SearchResults({ results, query, open, clear, listRef }: { results: SettingEntry[]; query: string; open: (entry: SettingEntry) => void; clear: () => void; listRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
   if (results.length === 0) {
     return (
-      <p className="p-6 text-md text-text-muted" role="status" data-testid="settings-search-empty">
-        {t('settings.search.empty', { query })}
-      </p>
+      <div className="flex min-w-0 flex-1" role="status">
+        <EmptyState
+          icon={<IconSearch className="size-control-md" stroke={1.5} aria-hidden />}
+          title={t('settings.search.empty', { query })}
+          body={t('settings.search.emptyHint')}
+          action={<Button onPress={clear}>{t('settings.search.clear')}</Button>}
+          testId="settings-search-empty"
+        />
+      </div>
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-6 py-5">
-      <p className="text-sm text-text-muted" role="status">
-        {t('settings.search.count', { count: results.length })}
-      </p>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
+      <div className="flex flex-col gap-hairline">
+        <h2 className="text-xl font-semibold text-text">{t('settings.search.results')}</h2>
+        <p className="text-sm text-text-muted" role="status">
+          {t('settings.search.count', { count: results.length })}
+        </p>
+      </div>
       <ListBox
         ref={listRef}
         aria-label={t('settings.search.results')}
@@ -847,14 +937,18 @@ function SearchResults({ results, query, open, listRef }: { results: SettingEntr
           <ListBoxItem
             id={entry.id}
             textValue={t(entry.label)}
-            className="flex cursor-default flex-col gap-1 px-4 py-3 outline-none transition-colors hover:bg-surface-hover pressed:bg-surface-pressed focused:bg-surface-hover focus-visible:focus-ring-inset"
+            className="flex cursor-default items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-surface-hover pressed:bg-surface-pressed focused:bg-surface-hover focus-visible:focus-ring-inset"
             data-setting={entry.id}
           >
-            <span className="text-md font-medium text-text">{t(entry.label)}</span>
-            <span className="text-xs text-text-subtle">
-              {t(`settings.section.${entry.section}`)} › {t(`settings.group.${entry.group}`)}
+            <span className="flex min-w-0 flex-1 flex-col gap-hairline">
+              <span className="text-md font-medium text-text">{t(entry.label)}</span>
+              <span className="text-xs text-text-subtle">
+                {t(`settings.section.${entry.section}`)} › {t(`settings.group.${entry.group}`)}
+              </span>
+              {entry.hint ? <span className="line-clamp-2 text-sm text-text-muted">{t(entry.hint)}</span> : null}
             </span>
-            {entry.hint ? <span className="line-clamp-2 text-sm text-text-muted">{t(entry.hint)}</span> : null}
+            {/* Enter in the field opens this one (audit SH-163). */}
+            {entry.id === results[0]?.id ? <KeyHint keys={['enter']} className="mt-hairline text-text-muted" /> : null}
           </ListBoxItem>
         )}
       </ListBox>
@@ -862,11 +956,9 @@ function SearchResults({ results, query, open, listRef }: { results: SettingEntr
   );
 }
 
-const panelClass = 'flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 outline-none';
-
 /**
- * The settings (plan step B6; reworked 2026-11-07): a search over every option, sections on the
- * left with grouped options, each with a help text. Ctrl+, opens them, Esc closes them, the arrow
+ * The settings after the target picture (UI 2027, A14): a search over every option in the head, sections on the
+ * left, each with its options as rows in cards and its reset last. Ctrl+, opens them, Esc closes them, the arrow
  * keys move through the sections. Any place of the app opens an option directly with
  * `setSettingsSection(section, optionId)`.
  */
@@ -883,6 +975,7 @@ export function SettingsDialog() {
     setRevision((value) => value + 1);
   };
   const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const results = useMemo(() => searchSettings(query, (key) => t(key)), [query, t]);
   const close = () => {
     setQuery('');
@@ -906,6 +999,9 @@ export function SettingsDialog() {
   useCommand('settings.print', () => {
     setSection('print');
   });
+  useCommand('settings.viewport', () => {
+    setSection('viewport');
+  });
   useCommand('settings.about', () => {
     setSection('about');
   });
@@ -927,7 +1023,7 @@ export function SettingsDialog() {
       onClose={close}
       size="settings"
       title={t('settings.title')}
-      className="h-[min(54rem,calc(100dvh_-_7rem))]"
+      className="h-dialog-settings-height max-h-dialog-max"
       bodyClassName="flex p-0"
       testId="settings-dialog"
       headExtra={
@@ -947,83 +1043,93 @@ export function SettingsDialog() {
           placeholder={t('settings.search.placeholder')}
           clearLabel={t('settings.search.clear')}
           clearCommand="settings.searchClear"
-          className="w-search"
+          inputRef={searchRef}
+          className="mr-2 w-search"
           inputTestId="settings-search"
         />
       }
     >
-          <div className="flex min-h-0 flex-1">
-            <Tabs
-              orientation="vertical"
-              selectedKey={section ?? 'general'}
-              onSelectionChange={(key) => {
-                // The profiles open at the printer, as from the material menu.
-                if (key === 'print') setProfilesTab('printer');
-                setQuery('');
-                setSection(key as SettingsSection);
-              }}
-              // The results sit beside the tabs: React Aria renders the children of Tabs once more to collect the tabs.
-              className={searching ? 'flex min-h-0 shrink-0' : 'flex min-h-0 flex-1'}
-            >
-              <TabList aria-label={t('settings.title')} className={`w-settings-nav shrink-0 border-r border-border bg-surface-sunken p-2 ${tabListClass('vertical')}`}>
-                {SECTIONS.map(({ id, icon: Icon, testId }) => (
-                  <Tab
-                    key={id}
-                    id={id}
-                    className={tabClass('vertical')}
-                    data-testid={testId}
-                  >
-                    <Icon className="size-icon shrink-0" aria-hidden />
-                    {t(`settings.section.${id}`)}
-                  </Tab>
-                ))}
-              </TabList>
-              <div key={revision} className={searching ? 'hidden' : 'flex min-w-0 flex-1'}>
-                <TabPanel id="general" className={panelClass} data-testid="settings-general-panel">
-                  <SectionHead id="general" done={reload} />
-                  <GeneralSection />
-                </TabPanel>
-                <TabPanel id="solidcraft" className={panelClass} data-testid="solidcraft-engine">
-                  <SectionHead id="solidcraft" done={reload} />
-                  <Group id="program">
-                    <Setting id="engine" layout="block">
-                      <EnginePanel />
-                    </Setting>
-                  </Group>
-                </TabPanel>
-                <TabPanel id="assistant" className={panelClass} data-testid="settings-assistant-panel">
-                  <SectionHead id="assistant" done={reload} />
-                  <Group id="route">
-                    <Setting id="assistant" layout="block">
-                      <div className="flex flex-col gap-3">
-                        <AssistantChoice />
-                      </div>
-                    </Setting>
-                  </Group>
-                  <Group id="work">
-                    <Setting id="research">
-                      <ResearchToggle />
-                    </Setting>
-                  </Group>
-                  <Group id="rules">
-                    <PrintRuleSettings group="design" />
-                  </Group>
-                </TabPanel>
-                <TabPanel id="print" className={panelClass} data-testid="print-profiles">
-                  <SectionHead id="print" done={reload} />
-                  <PrintSection />
-                </TabPanel>
-                <TabPanel id="shortcuts" className={panelClass} data-testid="settings-shortcuts-panel">
-                  <SectionHead id="shortcuts" />
-                  <ShortcutsSection />
-                </TabPanel>
-                <TabPanel id="about" className={panelClass}>
-                  <AboutSection done={reload} />
-                </TabPanel>
-              </div>
-            </Tabs>
-            {searching ? <SearchResults results={results} query={query.trim()} open={open} listRef={listRef} /> : null}
+      <div
+        className="flex min-h-0 flex-1"
+        onKeyDown={(event) => {
+          // Ctrl+F anywhere in the settings goes to their search (audit SH-159); the command search keeps Ctrl+K.
+          if (event.key.toLowerCase() === 'f' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+            event.preventDefault();
+            searchRef.current?.focus();
+            searchRef.current?.select();
+          }
+        }}
+      >
+        <Tabs
+          orientation="vertical"
+          selectedKey={section ?? 'general'}
+          onSelectionChange={(key) => {
+            // The profiles open at the printer, as from the material menu.
+            if (key === 'print') setProfilesTab('printer');
+            setQuery('');
+            setSection(key as SettingsSection);
+          }}
+          // The results sit beside the tabs: React Aria renders the children of Tabs once more to collect the tabs.
+          className={searching ? 'flex min-h-0 shrink-0' : 'flex min-h-0 flex-1'}
+        >
+          <TabList aria-label={t('settings.title')} className={`w-settings-nav shrink-0 border-r border-border bg-surface-sunken p-2 ${tabListClass('vertical')}`}>
+            {SECTIONS.map(({ id, icon: Glyph }) => (
+              // While searching no section is marked: the results come from all of them (audit N-04).
+              <Tab key={id} id={id} className={tabClass('vertical', !searching)} data-testid={`settings-${id}`}>
+                <Glyph className="size-icon shrink-0" aria-hidden />
+                {t(`settings.section.${id}`)}
+              </Tab>
+            ))}
+          </TabList>
+          <div key={revision} className={searching ? 'hidden' : 'flex min-w-0 flex-1'}>
+            <Section id="general" reset={reload} testId="settings-general-panel">
+              <GeneralSection />
+            </Section>
+            <Section id="assistant" reset={reload} testId="settings-assistant-panel">
+              <Group id="route">
+                <Setting id="assistant" layout="block">
+                  <AssistantChoice />
+                </Setting>
+              </Group>
+              <Group id="work">
+                <Setting id="research">
+                  <ResearchToggle />
+                </Setting>
+              </Group>
+              {/* The rules' own explanation (chat wishes go first, named sizes are exact) heads the group (audit SH-285). */}
+              <Group id="rules" hint={t('print.design.hint')}>
+                <PrintRuleSettings group="design" />
+              </Group>
+            </Section>
+            <Section id="print" reset={reload} testId="print-profiles">
+              <PrintSection />
+            </Section>
+            <Section id="viewport" reset={reload} testId="settings-viewport-panel">
+              <ViewportSection />
+            </Section>
+            <Section id="solidcraft" reset={reload} testId="solidcraft-engine">
+              <SolidCraftSection />
+            </Section>
+            <Section id="shortcuts" testId="settings-shortcuts-panel">
+              <ShortcutsSection />
+            </Section>
+            <Section id="about" testId="settings-about-panel">
+              <AboutSection done={reload} />
+            </Section>
           </div>
+        </Tabs>
+        {searching ? (
+          <SearchResults
+            results={results}
+            query={query.trim()}
+            open={open}
+            clear={() => {
+              setQuery('');
+            }}
+            listRef={listRef}
+          />
+        ) : null}
+      </div>
     </Dialog>
   );
 }

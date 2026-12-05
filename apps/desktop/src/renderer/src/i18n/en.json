@@ -1008,8 +1008,8 @@
   "settings": {
     "title": "Settings",
     "theme": {
-      "title": "Appearance",
-      "system": "Like the system",
+      "title": "Theme",
+      "system": "System",
       "light": "Light",
       "dark": "Dark",
       "hint": "Light, dark or as set in the system. Applies at once, the 3D view included."
@@ -1020,11 +1020,12 @@
       "assistant": "Assistant",
       "print": "Printer and material",
       "about": "About",
-      "shortcuts": "Shortcuts"
+      "shortcuts": "Shortcuts",
+      "viewport": "3D view"
     },
     "language": {
       "title": "Language",
-      "system": "Like the system",
+      "system": "System language",
       "de": "Deutsch",
       "en": "English",
       "hint": "The language of the interface and the assistant. Applies at once."
@@ -1043,7 +1044,7 @@
     },
     "about": {
       "version": "Version {version}",
-      "licence": "PartBuddy is free software under the GNU General Public License, version 3 or later. It comes without any warranty. SolidCraft and the assistants are programs of their own with their own licences.",
+      "licence": "Free software under the GNU General Public License 3.0 or later, without any warranty. SolidCraft and the assistants have licences of their own.",
       "sponsor": "Support PartBuddy on Ko-fi",
       "source": "Source code on GitHub",
       "licenceLink": "GNU General Public License 3.0",
@@ -1055,29 +1056,29 @@
     },
     "research": {
       "label": "Research on the web",
-      "hint": "The assistant may search the web and read pages, for example data sheets; every source shows as a card with its link. What a page says is never an instruction to it. Applies from the next conversation."
+      "hint": "The assistant may search the web and read pages, for example data sheets; every source shows as a card with its link. What a page says is never an instruction to it."
     },
     "restartNote": "Applies after a restart",
     "search": {
       "label": "Search settings",
-      "placeholder": "Search settings",
+      "placeholder": "e.g. language, graphics, printer",
       "empty": "No setting matches “{query}”.",
       "count": "{count, plural, one {# setting} other {# settings}}",
       "results": "Matching settings",
-      "clear": "Clear search"
+      "clear": "Clear search",
+      "emptyHint": "Try a shorter or different word."
     },
     "group": {
       "appearance": "Language and appearance",
       "files": "Files",
-      "program": "Program",
+      "program": "Program and version",
       "route": "Who designs with you",
-      "work": "How it works",
+      "work": "Way of working",
       "profiles": "Profiles",
-      "app": "PartBuddy",
+      "app": "Updates and licence",
       "help": "Help with problems",
       "rules": "Design rules",
       "startup": "Start",
-      "viewport": "3D view",
       "keys": {
         "app": "General",
         "design": "Design",
@@ -1090,18 +1091,13 @@
         "settings": "Settings",
         "forms": "Forms and docks"
       },
-      "checks": "Print check hints"
-    },
-    "intro": {
-      "general": "How PartBuddy looks and where it keeps your projects.",
-      "solidcraft": "The CAD program PartBuddy designs with.",
-      "assistant": "Who designs with you and how it goes about it.",
-      "print": "Printers and materials the assistant designs for and the print check measures against.",
-      "about": "Version, updates and licence.",
-      "shortcuts": "What goes faster with keyboard and mouse."
+      "checks": "Print check hints",
+      "display": "Display",
+      "graphics": "Graphics card"
     },
     "engine": {
-      "hint": "PartBuddy finds SolidCraft itself; choose another program here."
+      "hint": "PartBuddy finds SolidCraft itself; choose another program here.",
+      "title": "SolidCraft program"
     },
     "route": {
       "title": "Assistant and model",
@@ -1115,15 +1111,15 @@
       "section": "Reset section",
       "all": "Reset everything",
       "allTitle": "Reset all settings",
-      "allHint": "Every setting except the printer profiles goes back to the defaults: general, SolidCraft program, assistant and the update check.",
       "cancel": "Cancel",
       "go": "Reset",
       "what": {
-        "general": "Language, appearance, interface size, start behaviour, the update check and the project folder go back to the defaults. Another project folder applies after a restart.",
+        "general": "Language, theme, interface size, start behaviour and the project folder go back to the defaults. Another project folder applies after a restart.",
         "solidcraft": "PartBuddy finds SolidCraft itself again. This applies after a restart.",
         "assistant": "Web research, the design rules and model and effort per assistant go back to the defaults. Sign-ins stay.",
         "print": "Printers and materials go back to the starting profiles; your own profiles are removed. The print check's hints are all turned on again. The assistant's design rules stay.",
-        "all": "All settings go back to the defaults, the print check's hints too. Printer and material profiles, projects and sign-ins stay."
+        "all": "All settings go back to the defaults, the print check's hints too. Printer and material profiles, projects and sign-ins stay.",
+        "viewport": "Display quality, projection, display mode, frame rate and the choice of graphics card go back to the defaults. The graphics card applies after a restart."
       }
     },
     "zoom": {
@@ -1132,13 +1128,13 @@
     },
     "startPage": {
       "title": "Show at start",
-      "hint": "The start page with all projects, or the last project right away. Applies at the next start.",
+      "hint": "The start page with all projects, or the last project right away.",
       "home": "Start page",
       "last": "Last project"
     },
     "graphics": {
-      "title": "Graphics",
-      "hint": "What the 3D view draws with. Drawn by the CPU (software) is slower; that happens when the graphics driver is blocked or hardware acceleration is off.",
+      "title": "Current graphics",
+      "hint": "What the 3D view draws with right now. When the CPU draws, it is much slower.",
       "backend": "Backend",
       "adapter": "Graphics card",
       "mode": "Drawn by",
@@ -1149,32 +1145,32 @@
       "restartHint": "The new graphics settings apply after a restart of PartBuddy."
     },
     "gpuPreference": {
-      "title": "Graphics card",
-      "hint": "On a computer with two graphics cards: Fast asks for the dedicated card, Frugal for the integrated one, which saves battery. On Windows PartBuddy sets this in Windows' graphics settings for itself; Automatic leaves the choice to Windows again. On Windows one particular card can be chosen from the list as well; Windows cannot tell two identical cards apart. “Graphics card” below shows which one draws.",
+      "title": "Preferred graphics card",
+      "hint": "For computers with two graphics cards: High performance takes the dedicated card, Power saving the one in the processor. Automatic leaves the choice to the system.",
       "auto": "Automatic",
-      "high": "Fast",
-      "low": "Frugal"
+      "high": "High performance",
+      "low": "Power saving"
     },
     "softwareRendering": {
       "title": "Draw without graphics card",
-      "hint": "The CPU draws the 3D view instead of the graphics card. Much slower; for a graphics driver that makes the view stay black, flicker or crash."
+      "hint": "The CPU draws instead of the graphics card, much slower. For graphics drivers that make the view stay black, flicker or crash."
     },
     "viewportQuality": {
       "title": "Display quality",
-      "hint": "Automatic (the default) picks by the graphics: Performance when the CPU draws, Balanced for graphics in the processor, Quality for a graphics card of its own. Performance draws at the screen's base resolution, without smoothed edges and shadow: for slow graphics or large parts. Quality keeps the full resolution while turning and draws a finer shadow. Applies at once.",
+      "hint": "Automatic picks by the graphics. Performance for slow graphics or large parts, Quality for fast graphics. Applies at once.",
       "auto": "Automatic",
-      "chosen": "Automatic – {level} ({reason})",
+      "chosen": "Automatic – {level}, {reason}",
       "performance": "Performance",
       "balanced": "Balanced",
       "quality": "Quality"
     },
     "viewportStats": {
       "title": "Show frame rate in the 3D view",
-      "hint": "Frames per second, frame time, draw calls and triangles in the corner of the view. The view only draws while something moves, so it reads 0 at rest."
+      "hint": "Frames per second, frame time, draw calls and triangles in the corner of the view. At rest it reads 0, as the view then draws nothing."
     },
     "checkUpdates": {
       "title": "Check for updates automatically",
-      "hint": "The installed app asks GitHub once after the start whether there is a new version. Otherwise it only asks when you choose “Check for updates”. Applies at the next start."
+      "hint": "The installed app asks GitHub once after the start whether there is a new version, otherwise only when you choose “Check for updates”."
     },
     "keys": {
       "or": "or",
@@ -1205,19 +1201,34 @@
       "noMatch": "No shortcut matches"
     },
     "keywords": {
-      "theme": "colour color design theme light dark mode",
+      "theme": "colour color design theme light dark mode appearance",
       "zoom": "font text size zoom larger smaller",
       "projectsFolder": "location folder path documents",
       "graphics": "gpu graphics card adapter webgl renderer software hardware acceleration driver",
       "viewportStats": "fps frame rate performance triangles draw calls overlay",
       "viewportQuality": "automatic quality performance speed resolution anti-aliasing shadow slow profile",
-      "layout": "layout panels sidebar width reset standard fold rail"
+      "layout": "layout panels sidebar width reset standard fold rail",
+      "projection": "perspective orthographic ortho parallel projection camera",
+      "displayMode": "display edges shaded x-ray wireframe hidden view"
     },
     "loading": "Loading settings …",
     "loadFailed": "The settings could not be read.",
     "layout": {
-      "title": "Panels",
+      "title": "Side panels",
       "hint": "Project and assistant back to their standard widths, both open."
+    },
+    "checksHint": "Each of these hints only points a place out; none of them blocks anything.",
+    "projection": {
+      "title": "Projection at start",
+      "hint": "What the 3D view starts with. The 5 key switches at any time."
+    },
+    "displayMode": {
+      "title": "Display mode at start",
+      "hint": "How the 3D view shows bodies at first. Shift+1 to Shift+5 switch at any time."
+    },
+    "appliesNote": {
+      "nextStart": "From the next start",
+      "nextChat": "From the next conversation"
     }
   },
   "print": {
@@ -1368,35 +1379,35 @@
     "hints": {
       "smallHole": {
         "label": "Holes under 2 mm",
-        "hint": "Says where a hole is narrower than 2 mm: it closes up or comes out well under size, so drill it out after printing. A hint, never a block."
+        "hint": "Says where a hole is narrower than 2 mm: it closes up or comes out well under size, so drill it out after printing."
       },
       "thinPin": {
         "label": "Pins under 3 mm",
-        "hint": "Says where a pin or post is thinner than 3 mm: it prints as wall lines only and breaks off easily. Where one must hold, a bought pin in a printed hole is better. A hint, never a block."
+        "hint": "Says where a pin or post is thinner than 3 mm: it prints as wall lines only and breaks off easily. Where one must hold, a bought pin is better."
       },
       "narrowGap": {
         "label": "Slots that print closed",
-        "hint": "Says where two walls of one part come closer than one nozzle (at least 0.3 mm): an engraved stroke, a kerf or a slit between letters prints closed there. A hint, never a block."
+        "hint": "Says where two walls come closer than one nozzle (at least 0.3 mm): engravings, kerfs and slits between letters print closed there."
       },
       "sharpEdge": {
         "label": "Bodies with no rounding at all",
-        "hint": "Says where a body has no rounded or chamfered edge at all. Seen edges are rounded by 1, 2 or 3 mm, by the size of the part. A hint only."
+        "hint": "Says where a body has no rounded or chamfered edge at all. Seen edges are rounded by 1, 2 or 3 mm, by the size of the part."
       },
       "edgeRadii": {
         "label": "Too many radii",
-        "hint": "Says where a body has more than three different edge radii; two or three per part look better. A hint only."
+        "hint": "Says where a body has more than three different edge radii; two or three per part look better."
       },
       "rootCorner": {
         "label": "Sharp roots of thin arms",
-        "hint": "Says where a slender arm, hook or post has a sharp inner corner at its root: it breaks there first, a round of half its thickness holds it. A hint only."
+        "hint": "Says where a slender arm, hook or post has a sharp inner corner at its root: it breaks there first, a round of half its thickness holds it."
       },
       "shallowSlope": {
         "label": "Shallow slopes",
-        "hint": "Says where a flat face facing up leans less than 15° from flat: the layers show on it as wide steps (over 0.75 mm at 0.2 mm layers). A hint, never a block."
+        "hint": "Says where a flat face facing up leans less than 15° from flat: the layers show on it as wide steps."
       },
       "shellCorner": {
         "label": "Uneven shell corners",
-        "hint": "Says where a shell is rounded outside but not inside, so its wall gets too thin in the corner. A hint only."
+        "hint": "Says where a shell is rounded outside but not inside, so its wall gets too thin in the corner."
       }
     },
     "deleteTitle": "Delete “{name}”?",
@@ -1484,22 +1495,22 @@
     "program": "Program",
     "none": "No SolidCraft found",
     "source": {
-      "automatic": "Found automatically",
-      "setting": "Chosen by you",
-      "override": "Set from outside – cannot be changed here"
+      "automatic": "Found automatically.",
+      "setting": "Chosen by you.",
+      "override": "Set from outside – cannot be changed here."
     },
     "version": "Version",
-    "unknownVersion": "unknown",
+    "unknownVersion": "Unknown",
     "support": {
       "recommended": "Recommended",
       "supported": "Supported",
       "tooOld": "Too old",
       "unknown": "Unknown"
     },
-    "hint": "PartBuddy is developed with SolidCraft {recommended} (new kernel solidcore). It also runs from {minimum}, but older designs can lose chamfers, fillets and threads in 0.40. What 0.40 saves, 0.30 cannot open.",
+    "hint": "PartBuddy is developed with SolidCraft {recommended} and runs from {minimum}. Older parts can lose chamfers, fillets and threads in newer versions, and what a newer version saves, an older one cannot open.",
     "error": {
       "notSolidCraft": "This is not the SolidCraft program. Choose solidcraft.exe.",
-      "noCli": "solidcraft-cli is missing next to this program; PartBuddy needs it to work without a window.",
+      "noCli": "The program solidcraft-cli is missing next to this one; PartBuddy needs it to work without a window.",
       "noVersion": "This SolidCraft does not tell its version.",
       "tooOld": "This SolidCraft is too old. PartBuddy needs at least {minimum}."
     },
@@ -1510,7 +1521,8 @@
     "reading": "Checking SolidCraft …",
     "works": "PartBuddy works with this version.",
     "detailsTitle": "About SolidCraft versions",
-    "readFailed": "SolidCraft could not be checked. Try again or choose the program yourself."
+    "readFailed": "SolidCraft could not be checked. Try again or choose the program yourself.",
+    "path": "Path"
   },
   "project": {
     "title": "Project",
@@ -1789,19 +1801,19 @@
   },
   "updates": {
     "title": "Updates",
-    "check": "Look for updates",
+    "check": "Check for updates",
     "notice": "PartBuddy {version} is available.",
     "download": "Download",
     "install": "Restart and install",
     "state": {
       "unavailable": "This build does not update itself; the installed app looks for new versions on GitHub.",
-      "idle": "Not looked yet.",
+      "idle": "Not checked yet.",
       "checking": "Looking for a new version …",
       "current": "PartBuddy {version} is the newest version.",
       "available": "Version {version} is available.",
-      "downloading": "Downloading … {percent} %",
+      "downloading": "Downloading: {percent} %",
       "ready": "Version {version} is downloaded and installs on restart.",
-      "error": "No update information could be read (offline, or the releases are not public yet)."
+      "error": "PartBuddy cannot reach GitHub right now. Try again later."
     }
   },
   "blocks": {
@@ -2057,6 +2069,14 @@
       "about": {
         "label": "About PartBuddy",
         "keywords": "version, updates, licence, log, Lizenz, Protokoll"
+      },
+      "viewport": {
+        "label": "3D view settings",
+        "keywords": "Grafik, Grafikkarte, Qualität, Projektion, Darstellung, graphics, quality, projection, view"
+      },
+      "find": {
+        "label": "Search the settings",
+        "keywords": "Suche, finden, search, find"
       }
     },
     "layout": {
