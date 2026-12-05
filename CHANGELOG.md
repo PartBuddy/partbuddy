@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.3.18](https://github.com/PartBuddy/partbuddy/compare/v0.3.17...v0.3.18) (2026-12-05)
+
+
+### Features
+
+* **actions:** add a box, cylinder, sphere or cone ([#626](https://github.com/PartBuddy/partbuddy/issues/626)) ([ff0eeca](https://github.com/PartBuddy/partbuddy/commit/ff0eecabcbdf07bda87cfbf699a9e664846eb877))
+* **actions:** combine two bodies and lay a body on the bed ([#627](https://github.com/PartBuddy/partbuddy/issues/627)) ([1ccc574](https://github.com/PartBuddy/partbuddy/commit/1ccc5740a07b282cfbd143e2f88d79545925b1ff))
+* **actions:** copy a body in a row or round a hub ([#625](https://github.com/PartBuddy/partbuddy/issues/625)) ([c27c2b0](https://github.com/PartBuddy/partbuddy/commit/c27c2b0abfd62845f028b6853f6b31fb0419ded5))
+* **actions:** mirror a body about a picked flat face ([#623](https://github.com/PartBuddy/partbuddy/issues/623)) ([b37a3b4](https://github.com/PartBuddy/partbuddy/commit/b37a3b45f344f539d13331b3dbef91257abe2f89))
+* **actions:** pull a face by moving it before extruding it ([#633](https://github.com/PartBuddy/partbuddy/issues/633)) ([4ef883c](https://github.com/PartBuddy/partbuddy/commit/4ef883cfdd7635511b3831609b17d252ac9bc616))
+* **actions:** put a body's face against another body's face ([#632](https://github.com/PartBuddy/partbuddy/issues/632)) ([9f44157](https://github.com/PartBuddy/partbuddy/commit/9f441577feba8a60974107d114a16c0cbc96ba3e))
+* **assistant:** offer the next useful step above the chat's input ([#639](https://github.com/PartBuddy/partbuddy/issues/639)) ([fa8ff81](https://github.com/PartBuddy/partbuddy/commit/fa8ff811f6881901713063e9229fbf6e798b32c6))
+* **assistant:** show the assistant's next step as a button above the input ([#640](https://github.com/PartBuddy/partbuddy/issues/640)) ([a6ac38d](https://github.com/PartBuddy/partbuddy/commit/a6ac38df9639f5b3af62650b8f8bf29e5ea360e8))
+* **timeline:** change a step's values afterwards ([#634](https://github.com/PartBuddy/partbuddy/issues/634)) ([d2a9da7](https://github.com/PartBuddy/partbuddy/commit/d2a9da7c1987a753e0c3f945879dd835f78c46cc))
+* **ui:** 2027 tokens - sand neutral, brand accent scale, Inter, radii, motion ([#645](https://github.com/PartBuddy/partbuddy/issues/645)) ([662ae06](https://github.com/PartBuddy/partbuddy/commit/662ae06a5e410c5dba2173221456a0a4c61da183))
+* **ui:** assistant panel and history after the target picture (A15a) ([#662](https://github.com/PartBuddy/partbuddy/issues/662)) ([3df1402](https://github.com/PartBuddy/partbuddy/commit/3df1402a03e97efe0a85535f31d63f5709be1ce7))
+* **ui:** command register, one key handler, complete shortcut overview ([#648](https://github.com/PartBuddy/partbuddy/issues/648)) ([7e1b295](https://github.com/PartBuddy/partbuddy/commit/7e1b2954b38a6fa952dba8a62f52ab3580f7d26d))
+* **ui:** command search Ctrl+K and one offer model ([#654](https://github.com/PartBuddy/partbuddy/issues/654)) ([6265c98](https://github.com/PartBuddy/partbuddy/commit/6265c989e1a24a02191991defd0596946a9e94c5))
+* **ui:** composer, assistant chip in the title bar and sketch pad (A15b) ([#663](https://github.com/PartBuddy/partbuddy/issues/663)) ([15ef78c](https://github.com/PartBuddy/partbuddy/commit/15ef78cb4c3263fd8561be494315ce18863b9261))
+* **ui:** dialogs, toasts with undo, error texts and states ([#652](https://github.com/PartBuddy/partbuddy/issues/652)) ([c21e4bf](https://github.com/PartBuddy/partbuddy/commit/c21e4bf23187a194ae0381b2e83deb9005736ce3))
+* **ui:** first start after the target picture (A13) ([#660](https://github.com/PartBuddy/partbuddy/issues/660)) ([7e78762](https://github.com/PartBuddy/partbuddy/commit/7e7876258a0fdec5109534423838e9d932abc660))
+* **ui:** form fields with label, hint, error and reason ([#653](https://github.com/PartBuddy/partbuddy/issues/653)) ([a6af02f](https://github.com/PartBuddy/partbuddy/commit/a6af02f448871c41d9482905004fc43890d6f98a))
+* **ui:** notes and versions after the target picture (A18) ([#667](https://github.com/PartBuddy/partbuddy/issues/667)) ([97e3cb4](https://github.com/PartBuddy/partbuddy/commit/97e3cb41f055583b0d926d3ef08baa4d40b4719d))
+* **ui:** one menu component, context menus for tiles and the tree ([#651](https://github.com/PartBuddy/partbuddy/issues/651)) ([4e6dfd5](https://github.com/PartBuddy/partbuddy/commit/4e6dfd5808f16a921aa7e8007c30ba543f3d486f))
+* **ui:** print check, material, profiles, catalog, tolerance and export after the target picture (A17) ([#665](https://github.com/PartBuddy/partbuddy/issues/665)) ([1cf9e2b](https://github.com/PartBuddy/partbuddy/commit/1cf9e2b39d6e867c19fc5a3384764457c7ba26d5))
+* **ui:** quiet selection, text-coloured notice actions and a calmer backdrop (A19a) ([#669](https://github.com/PartBuddy/partbuddy/issues/669)) ([9aab7c9](https://github.com/PartBuddy/partbuddy/commit/9aab7c931d964c475300e18b8f7ee092a4d87a7c))
+* **ui:** settings after the target picture (A14) ([#661](https://github.com/PartBuddy/partbuddy/issues/661)) ([a04ca11](https://github.com/PartBuddy/partbuddy/commit/a04ca11f79dfa9e5a64ea4552ca5f10db8829ddc))
+* **ui:** start page after the target picture (A12) ([#658](https://github.com/PartBuddy/partbuddy/issues/658)) ([90c638c](https://github.com/PartBuddy/partbuddy/commit/90c638c1c4f4edc434bb2c385b8689949aa3cdc8))
+* **ui:** structure tree, timeline, parameters and part details after the target picture (A16) ([#664](https://github.com/PartBuddy/partbuddy/issues/664)) ([dd68d21](https://github.com/PartBuddy/partbuddy/commit/dd68d2146bcf2b74bf1236dc8e06d12f45e5f55f))
+* **ui:** texts after the glossary, de/en in step, one way to write keys (A19b) ([#668](https://github.com/PartBuddy/partbuddy/issues/668)) ([1990127](https://github.com/PartBuddy/partbuddy/commit/1990127ac80128c1793476c763e85e4acf8684e1))
+* **ui:** title bar and status bar after the target picture (A11) ([#657](https://github.com/PartBuddy/partbuddy/issues/657)) ([41dc068](https://github.com/PartBuddy/partbuddy/commit/41dc068ca4e3d1a4d316b8e8af797c63e033b0e8))
+* **ui:** tooltips with key caps and reasons, button states ([#649](https://github.com/PartBuddy/partbuddy/issues/649)) ([193814c](https://github.com/PartBuddy/partbuddy/commit/193814ccb938fd30c0afe50c2a636289078cda16))
+* **ui:** work area layout with tabbed project panel and rails ([#655](https://github.com/PartBuddy/partbuddy/issues/655)) ([dbf83e3](https://github.com/PartBuddy/partbuddy/commit/dbf83e32fcc81e4c971e83d5791b7db8bf2c22fe))
+* **viewer:** move and turn a body with a handle ([#628](https://github.com/PartBuddy/partbuddy/issues/628)) ([3f7e4df](https://github.com/PartBuddy/partbuddy/commit/3f7e4dfb4ec2f8a1f110ad82ba346dab64defec2))
+* **viewer:** move and turn a picked body by numbers typed ([#631](https://github.com/PartBuddy/partbuddy/issues/631)) ([0c2816c](https://github.com/PartBuddy/partbuddy/commit/0c2816c609baa5274931a3a8131103231ab6b991))
+* **viewer:** pick the display quality from the graphics adapter ([#650](https://github.com/PartBuddy/partbuddy/issues/650)) ([ef3e168](https://github.com/PartBuddy/partbuddy/commit/ef3e1680ef8af3faaa8761fc1ffc57d1d6a8994d))
+* **viewer:** studio look with post-processing, soft shadows and crisp edges (B2, B3, B5) ([#671](https://github.com/PartBuddy/partbuddy/issues/671)) ([ae974c9](https://github.com/PartBuddy/partbuddy/commit/ae974c98f8615c886eb99ec44d80b6aef70ac319))
+* **viewer:** toolbar, context menu, selection bar and view cube after the target picture (B6) ([#674](https://github.com/PartBuddy/partbuddy/issues/674)) ([439eb12](https://github.com/PartBuddy/partbuddy/commit/439eb1208a1cadef45cb6a8efcebdeb18133bd95))
+
+
+### Bug Fixes
+
+* **assistant:** name the findings the button has fixed ([#642](https://github.com/PartBuddy/partbuddy/issues/642)) ([1cdd26f](https://github.com/PartBuddy/partbuddy/commit/1cdd26f6917a363456fc3aa27b32b99cfcef3fe4))
+* **desktop:** keep a test window beside all displays at any size ([#670](https://github.com/PartBuddy/partbuddy/issues/670)) ([e5afc19](https://github.com/PartBuddy/partbuddy/commit/e5afc19b8f2ac199ea2a926942f653cd4c53c0b3))
+* **i18n:** keep the language chosen in the session after a reload ([#659](https://github.com/PartBuddy/partbuddy/issues/659)) ([41876f6](https://github.com/PartBuddy/partbuddy/commit/41876f647e43dd74916e2ece0d3349ee91f2b283))
+* **mechanism:** find the skin a hinge's rooms leave beside the way to the wall ([#622](https://github.com/PartBuddy/partbuddy/issues/622)) ([8e083f1](https://github.com/PartBuddy/partbuddy/commit/8e083f15773ff808ce5dc6d76a35e2953b1aea4a))
+* **site:** build the website's cable clip without a warning ([#617](https://github.com/PartBuddy/partbuddy/issues/617)) ([0dfe980](https://github.com/PartBuddy/partbuddy/commit/0dfe980e14dfffd3bffc13644948382b8b65b2ac))
+* **site:** engrave the demo clip's size legibly and wait for every tile's light ([#619](https://github.com/PartBuddy/partbuddy/issues/619)) ([9abc497](https://github.com/PartBuddy/partbuddy/commit/9abc49700ecf4f4f28bff56a640771dd78c6c534))
+* **site:** let the assistant finish the cable clip before the shots go on ([#621](https://github.com/PartBuddy/partbuddy/issues/621)) ([316d162](https://github.com/PartBuddy/partbuddy/commit/316d162e77c8c78f41adad37e1c2fa45de0bee69))
+* **site:** wait for each template's light before leaving it ([#620](https://github.com/PartBuddy/partbuddy/issues/620)) ([ba0daf2](https://github.com/PartBuddy/partbuddy/commit/ba0daf2464ffac5177f73eb28275a27c4098bb90))
+* **timeline:** name a step's values without the step in its card ([#635](https://github.com/PartBuddy/partbuddy/issues/635)) ([9a1bea4](https://github.com/PartBuddy/partbuddy/commit/9a1bea4f7da9ea52571edcca082999fc3879fbba))
+* **tools:** deliver test versions with the server's own key for the gaming PC ([#641](https://github.com/PartBuddy/partbuddy/issues/641)) ([c501859](https://github.com/PartBuddy/partbuddy/commit/c5018590ab370b7c33a5ad29355205391445dbf6))
+* **ui:** context share, OpenCode text, start page load error, sketch discard ask ([#644](https://github.com/PartBuddy/partbuddy/issues/644)) ([ad5af7f](https://github.com/PartBuddy/partbuddy/commit/ad5af7f1b637ef0ad254adcd087d919b489fa7c3))
+* **ui:** crash screen stays visible, standard part offered in holes ([#647](https://github.com/PartBuddy/partbuddy/issues/647)) ([ab7a945](https://github.com/PartBuddy/partbuddy/commit/ab7a9450c89139e2968f05efe294dc8fea041a3b))
+* **ui:** show the title bar search's words whole or not at all ([#666](https://github.com/PartBuddy/partbuddy/issues/666)) ([33f26b4](https://github.com/PartBuddy/partbuddy/commit/33f26b487052c5a600b01096245388f3a9fe2df6))
+* **viewer:** hold the move handle back until a pull on it works ([#629](https://github.com/PartBuddy/partbuddy/issues/629)) ([31ba5e5](https://github.com/PartBuddy/partbuddy/commit/31ba5e557654fe222a5da3ec849c932f5fd67c40))
+* **viewer:** make a pull on the move handle move the body ([#630](https://github.com/PartBuddy/partbuddy/issues/630)) ([76b621c](https://github.com/PartBuddy/partbuddy/commit/76b621cd965f74933d13a95d3d98169afa6c7e98))
+
 ## [0.3.17](https://github.com/PartBuddy/partbuddy/compare/v0.3.16...v0.3.17) (2026-12-04)
 
 
