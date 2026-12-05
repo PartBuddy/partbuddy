@@ -2,7 +2,7 @@ import { IconChevronDown, IconCopy, IconFileExport, IconFileImport, IconFilePlus
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Input, Label, MenuTrigger, TextField } from 'react-aria-components';
+import { Button as AriaButton, MenuTrigger } from 'react-aria-components';
 
 import type { ProjectInfo } from '../../../shared/contract';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
@@ -12,7 +12,7 @@ import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
 import { useFileImport } from './fileImport';
 import { useProjectSwitch } from './projectSwitch';
-import { FieldMessage, fieldLabelClass, inputClass } from '../ui/Field';
+import { TextField } from '../ui/Field';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 import { Dialog } from '../ui/Dialog';
 import { failureNotice, failureText } from '../ui/failure';
@@ -168,19 +168,18 @@ export function RenameDialog({ open, name, folder, onClose, onDone }: { open: bo
       }
     >
       <TextField
+        label={t('project.name')}
         value={value}
         onChange={(next) => {
           setValue(next);
           setError(null);
         }}
         autoFocus
-        isInvalid={shown !== null}
-        className="flex flex-col gap-1"
-      >
-        <Label className={fieldLabelClass}>{t('project.name')}</Label>
-        <Input className={inputClass('md')} data-testid="project-name-input" />
-        <FieldMessage error={shown} hint={t('project.renameHint')} testId="project-rename-error" />
-      </TextField>
+        error={shown}
+        hint={t('project.renameHint')}
+        inputTestId="project-name-input"
+        errorTestId="project-rename-error"
+      />
     </Dialog>
   );
 }

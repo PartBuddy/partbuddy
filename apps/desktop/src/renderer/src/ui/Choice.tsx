@@ -1,57 +1,79 @@
-import { IconCheck, IconChevronDown, IconMinus } from '@tabler/icons-react';
+import { IconCheck, IconChevronDown, IconMinus, type Icon } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 import {
   Button as AriaButton,
+  CheckboxButton,
+  CheckboxField,
   Label,
   ListBox,
   ListBoxItem,
   Popover,
-  Select,
+  RadioButton,
+  RadioField,
+  RadioGroup as AriaRadioGroup,
+  Select as AriaSelect,
   SelectValue,
+  Slider as AriaSlider,
+  SliderOutput,
   SliderThumb,
   SliderTrack,
+  SwitchButton,
+  SwitchField,
+  ToggleButton as AriaToggleButton,
+  ToggleButtonGroup,
+  type CheckboxFieldProps,
   type Key,
+  type ListBoxItemProps,
+  type RadioGroupProps as AriaRadioGroupProps,
+  type SliderProps as AriaSliderProps,
+  type SwitchFieldProps,
 } from 'react-aria-components';
 
 import { pressable } from './Button';
-import type { FieldSize } from './Field';
-import { fieldLabelClass } from './Field';
-import { popoverClass } from './Overlay';
+import { FieldMessage, FieldShell, fieldLabelClass, type FieldChromeProps, type FieldSize } from './Field';
+import { popoverClass, POPOVER_OFFSET } from './Overlay';
+import { Tip } from './Tooltip';
 
 /**
  * A row that holds a radio or checkbox mark and its text (Fluent 2 option, Linear menu-like
  * choice): the whole row is the target, at least 24 px high.
  */
 export const choiceRowClass =
-  'group relative flex min-h-control-sm cursor-default items-start gap-2 rounded-md px-2 py-1 outline-none transition-colors ' +
+  'group relative flex min-h-control-sm cursor-default items-start gap-2 rounded-md px-2 py-1 text-sm text-text outline-none transition-colors ' +
   'hover:bg-surface-hover pressed:bg-surface-pressed selected:bg-surface-selected focus-visible:focus-ring ' +
-  'disabled:cursor-not-allowed disabled:opacity-disabled';
+  'disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-disabled';
 
 /** A mark and its label without a row fill (settings, profile options); the mark carries the focus ring. */
 export const choiceInlineClass =
-  'group relative inline-flex min-h-control-sm cursor-default items-center gap-2 text-sm text-text outline-none disabled:cursor-not-allowed disabled:opacity-disabled';
+  'group relative inline-flex min-h-control-sm cursor-default items-center gap-2 text-sm text-text outline-none disabled:cursor-not-allowed disabled:text-text-disabled';
 
+/** Disabled marks keep their shape on a sunken fill, a chosen one turns the disabled text step (concept section 8: no fading). */
 const markBase =
   'inline-flex size-icon shrink-0 items-center justify-center border border-border-strong bg-surface transition-colors ' +
-  'group-hover:border-text-subtle group-pressed:bg-surface-pressed group-focus-visible:focus-ring group-invalid:border-danger';
+  'group-hover:border-text-subtle group-pressed:bg-surface-pressed group-focus-visible:focus-ring group-invalid:border-danger ' +
+  'group-disabled:border-border group-disabled:bg-surface-sunken';
 
 /** The radio's circle; the dot grows in when it is chosen. */
 export function RadioMark({ className = '' }: { className?: string }) {
   return (
-    <span aria-hidden className={`${markBase} rounded-full group-selected:border-accent ${className}`}>
-      <span className="size-dot scale-0 rounded-full bg-accent transition-transform group-selected:scale-100" />
+    <span aria-hidden className={`${markBase} rounded-full group-selected:border-accent group-selected:group-disabled:border-text-disabled ${className}`}>
+      <span className="size-dot scale-0 rounded-full bg-accent transition-transform group-selected:scale-100 group-disabled:bg-text-disabled" />
     </span>
   );
 }
 
-/** The checkbox's box with a check, or a dash when only some are chosen. */
+/** The checkbox's box with a check (Tabler, not a filled square), or a dash when only some are chosen. */
 export function CheckMark({ className = '' }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={`${markBase} rounded-sm text-on-accent group-selected:border-accent group-selected:bg-accent group-indeterminate:border-accent group-indeterminate:bg-accent ${className}`}
+      className={
+        `${markBase} rounded-sm text-on-accent group-selected:border-accent group-selected:bg-accent group-indeterminate:border-accent group-indeterminate:bg-accent ` +
+        `group-selected:group-disabled:border-text-disabled group-selected:group-disabled:bg-text-disabled group-selected:group-invalid:border-danger group-selected:group-invalid:bg-danger-solid ${className}`
+      }
     >
-      <IconCheck className="hidden size-icon-sm group-selected:block group-indeterminate:hidden" stroke={3} />
-      <IconMinus className="hidden size-icon-sm group-indeterminate:block" stroke={3} />
+      <IconCheck className="hidden size-3 group-selected:block group-indeterminate:hidden" stroke={3} />
+      <IconMinus className="hidden size-3 group-indeterminate:block" stroke={3} />
     </span>
   );
 }
@@ -61,9 +83,13 @@ export function SwitchMark() {
   return (
     <span
       aria-hidden
-      className="inline-flex h-icon w-control-md shrink-0 items-center rounded-full border border-border-strong bg-surface p-hairline transition-colors group-hover:border-text-subtle group-selected:border-accent group-selected:bg-accent group-focus-visible:focus-ring"
+      className={
+        'inline-flex h-icon w-control-md shrink-0 items-center rounded-full border border-border-strong bg-surface p-hairline transition-colors ' +
+        'group-hover:border-text-subtle group-selected:border-accent group-selected:bg-accent group-selected:group-hover:bg-accent-hover group-focus-visible:focus-ring ' +
+        'group-disabled:border-border group-disabled:bg-surface-sunken group-selected:group-disabled:border-text-disabled group-selected:group-disabled:bg-text-disabled'
+      }
     >
-      <span className="size-3 rounded-full bg-text-subtle transition-transform group-selected:translate-x-3 group-selected:bg-on-accent" />
+      <span className="size-3 rounded-full bg-text-subtle shadow-1 transition-transform group-selected:translate-x-3 group-selected:bg-on-accent group-disabled:bg-text-disabled group-selected:group-disabled:bg-surface" />
     </span>
   );
 }
@@ -71,87 +97,265 @@ export function SwitchMark() {
 /** A choice as a small framed chip that stays on (filters, part kinds). */
 export const chipToggleClass =
   'inline-flex h-control-sm shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-2 text-xs text-text ' +
-  'hover:bg-surface-hover pressed:bg-surface-pressed selected:border-accent selected:bg-accent-subtle selected:text-accent-text ' +
+  'hover:bg-surface-hover pressed:bg-surface-pressed selected:border-accent selected:bg-accent-subtle selected:text-accent-text disabled:border-border ' +
   pressable;
 
-/** The well of a segmented control (Apple HIG, Linear): one of a few, side by side. */
-export const segmentGroupClass = 'inline-flex shrink-0 items-center gap-hairline rounded-md border border-border bg-surface-sunken p-hairline';
+/** The frame of a segmented control (target picture `formular.webp`): one of a few, side by side, framed like a field and as high. */
+export function segmentGroupClass(size: FieldSize = 'sm'): string {
+  return `inline-flex ${size === 'sm' ? 'h-control-sm' : 'h-control-md'} shrink-0 items-stretch gap-hairline rounded-md border border-border-strong bg-surface p-hairline`;
+}
 
-/** One segment: quiet until chosen, then raised like a key that is down. */
+/** One segment: quiet until chosen, then filled with the accent like a pressed key. */
 export function segmentClass(size: FieldSize = 'sm'): string {
   return (
-    `inline-flex ${size === 'sm' ? 'h-control-sm text-sm' : 'h-control-md text-md'} items-center justify-center gap-1 whitespace-nowrap rounded-sm px-2 text-text-muted ` +
-    'hover:text-text pressed:bg-surface-pressed selected:bg-surface-raised selected:font-semibold selected:text-text selected:shadow-1 selected:ring-1 selected:ring-border-strong ' +
+    `inline-flex ${size === 'sm' ? 'text-sm' : 'text-md'} min-w-control-sm items-center justify-center gap-1 whitespace-nowrap rounded-sm px-2 text-text-muted ` +
+    'hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed ' +
+    'selected:bg-accent selected:font-medium selected:text-on-accent selected:hover:bg-accent-hover selected:pressed:bg-accent-pressed ' +
+    'selected:disabled:bg-surface-pressed selected:disabled:text-text-disabled ' +
     'forced-colors:selected:bg-[Highlight] forced-colors:selected:text-[HighlightText] ' +
     pressable
   );
 }
 
-/** The trigger of a select, framed like a field. */
+export interface SegmentOption<T extends string> {
+  id: T;
+  label: string;
+  /** With an icon and `iconOnly`, the label is the tooltip and the accessible name. */
+  icon?: Icon;
+  iconOnly?: boolean;
+  testId?: string;
+}
+
+export interface SegmentedControlProps<T extends string> {
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
+  /** The chosen segment; `null` when none applies (the section follows a face instead of an axis). */
+  value: T | null;
+  options: readonly SegmentOption<T>[];
+  onChange: (id: T) => void;
+  size?: FieldSize;
+  isDisabled?: boolean;
+  disabledReason?: string | undefined;
+  className?: string;
+  testId?: string;
+}
+
+/** One of two to five choices side by side (Apple HIG, Linear); arrows move between them, each a radio for screen readers. */
+export function SegmentedControl<T extends string>({ value, options, onChange, size = 'sm', isDisabled, disabledReason, className = '', testId, ...props }: SegmentedControlProps<T>) {
+  return (
+    <FieldShell disabledReason={disabledReason} isDisabled={isDisabled} className={`items-start ${className}`}>
+      <ToggleButtonGroup
+        {...props}
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={value === null ? [] : [value]}
+        onSelectionChange={(keys) => {
+          const next = options.find((option) => keys.has(option.id));
+          if (next) onChange(next.id);
+        }}
+        isDisabled={isDisabled ?? false}
+        className={segmentGroupClass(size)}
+        data-testid={testId}
+      >
+        {options.map(({ id, label, icon: Glyph, iconOnly, testId: optionId }) => {
+          const segment = (
+            <AriaToggleButton key={id} id={id} {...(iconOnly ? { 'aria-label': label } : {})} className={segmentClass(size)} data-testid={optionId}>
+              {Glyph ? <Glyph className="size-icon-sm shrink-0" aria-hidden /> : null}
+              {iconOnly ? null : label}
+            </AriaToggleButton>
+          );
+          return iconOnly ? (
+            <Tip key={id} label={label}>
+              {segment}
+            </Tip>
+          ) : (
+            segment
+          );
+        })}
+      </ToggleButtonGroup>
+    </FieldShell>
+  );
+}
+
+export interface CheckboxProps extends Omit<CheckboxFieldProps, 'className' | 'children' | 'style'> {
+  /** The label beside the box. */
+  children?: ReactNode;
+  hint?: ReactNode;
+  error?: ReactNode;
+  disabledReason?: string | undefined;
+  /** A row with a fill on hover (lists of options), instead of the box and its text alone. */
+  row?: boolean;
+  className?: string;
+  testId?: string;
+}
+
+/** A checkbox with its label, a hint or error below the text, tied to it. */
+export function Checkbox({ children, hint, error, disabledReason, row, className = '', testId, ...props }: CheckboxProps) {
+  return (
+    <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={`gap-hairline ${className}`} testId={testId}>
+      <CheckboxField {...props} isInvalid={Boolean(error) || props.isInvalid === true} className="contents">
+        <CheckboxButton className={row ? choiceRowClass : choiceInlineClass}>
+          <CheckMark />
+          {children}
+        </CheckboxButton>
+        <FieldMessage error={error} hint={hint} className={row ? 'pl-6' : 'pl-5'} />
+      </CheckboxField>
+    </FieldShell>
+  );
+}
+
+export interface SwitchProps extends Omit<SwitchFieldProps, 'className' | 'children' | 'style'> {
+  /** The label beside the switch; without it name the switch with `aria-label` or `aria-labelledby`. */
+  children?: ReactNode;
+  hint?: ReactNode;
+  disabledReason?: string | undefined;
+  className?: string;
+  testId?: string;
+}
+
+/** An on/off option that acts at once (settings, follow the camera). */
+export function Switch({ children, hint, disabledReason, className = '', testId, ...props }: SwitchProps) {
+  return (
+    <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={`gap-hairline ${className}`} testId={testId}>
+      <SwitchField {...props} className="contents">
+        <SwitchButton className={choiceInlineClass}>
+          <SwitchMark />
+          {children}
+        </SwitchButton>
+        <FieldMessage hint={hint} className="pl-6" />
+      </SwitchField>
+    </FieldShell>
+  );
+}
+
+export interface RadioGroupProps extends Omit<AriaRadioGroupProps, 'className' | 'children' | 'style'>, Omit<FieldChromeProps, 'size' | 'style'> {
+  children: ReactNode;
+  /** Classes of the box that holds the radios (a row, a scrolling list). */
+  listClassName?: string;
+}
+
+/** One of several, each with a circle; label above, hint or error below, tied to the group. */
+export function RadioGroup({ label, hint, error, disabledReason, className = '', testId, children, listClassName = 'flex flex-col gap-hairline', ...props }: RadioGroupProps) {
+  return (
+    <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={className}>
+      <AriaRadioGroup {...props} isInvalid={Boolean(error) || props.isInvalid === true} className="flex flex-col gap-1" data-testid={testId}>
+        {label ? <Label className={fieldLabelClass}>{label}</Label> : null}
+        <div className={listClassName}>{children}</div>
+        <FieldMessage error={error} hint={hint} />
+      </AriaRadioGroup>
+    </FieldShell>
+  );
+}
+
+/** A radio with its text; `row` fills on hover (lists of options), inline otherwise. */
+export function Radio({ value, children, row = true, isDisabled, testId }: { value: string; children: ReactNode; row?: boolean; isDisabled?: boolean; testId?: string }) {
+  return (
+    <RadioField value={value} isDisabled={isDisabled ?? false}>
+      <RadioButton className={row ? choiceRowClass : choiceInlineClass} data-testid={testId}>
+        <RadioMark />
+        {children}
+      </RadioButton>
+    </RadioField>
+  );
+}
+
+/** The trigger of a select, framed like a field; a long name wraps instead of being cut (audit: DE names in the dock). */
 export function selectTriggerClass(size: FieldSize = 'sm'): string {
   return (
-    `inline-flex ${size === 'sm' ? 'h-control-sm text-sm' : 'h-control-md text-md'} min-w-0 items-center justify-between gap-1 rounded-md border border-border-strong bg-surface px-2 text-text ` +
+    `inline-flex ${size === 'sm' ? 'min-h-control-sm text-sm' : 'min-h-control-md text-md'} w-full min-w-0 items-center justify-between gap-1 rounded-md border border-border-strong bg-surface px-2 py-hairline text-left text-text ` +
     'hover:border-text-subtle hover:bg-surface-hover pressed:bg-surface-pressed open:border-focus ' +
+    'invalid:border-danger disabled:border-border disabled:bg-surface-sunken ' +
     pressable
   );
 }
 
-/** An option in a list: the check marks the chosen one, not the weight alone. */
+/** An option in a list: the check marks the chosen one, not the weight alone; long names wrap. */
 export const listItemClass =
   'group flex min-h-control-sm cursor-default items-center gap-2 rounded-sm px-2 py-1 text-sm text-text outline-none ' +
-  'focus:bg-surface-hover pressed:bg-surface-pressed disabled:opacity-disabled';
+  'focus:bg-surface-hover pressed:bg-surface-pressed disabled:cursor-not-allowed disabled:text-text-disabled';
 
 export function ListCheck() {
   return <IconCheck aria-hidden className="size-icon-sm shrink-0 text-accent-text opacity-0 group-selected:opacity-100" />;
 }
 
-export interface SelectFieldProps<T extends string> {
-  label?: string;
-  'aria-label'?: string;
-  value: T;
-  items: readonly { id: T; label: string; font?: string }[];
-  onChange: (id: T) => void;
-  size?: FieldSize;
-  className?: string;
-  testId?: string;
+/** An option of a list or select: the check in front, the name and an optional second line. */
+export function ListOption({ children, description, className = '', ...props }: Omit<ListBoxItemProps, 'children' | 'className'> & { children: ReactNode; description?: ReactNode; className?: string }) {
+  return (
+    <ListBoxItem {...props} className={`${listItemClass} ${className}`}>
+      <ListCheck />
+      <span className="flex min-w-0 flex-col">
+        <span className="break-words">{children}</span>
+        {description ? <span className="text-xs text-text-muted">{description}</span> : null}
+      </span>
+    </ListBoxItem>
+  );
 }
 
-/** A select with its label, a framed trigger and a list with a check at the chosen entry. */
-export function SelectField<T extends string>({ label, value, items, onChange, size = 'sm', className, testId, ...props }: SelectFieldProps<T>) {
+export interface SelectItem<T extends string> {
+  id: T;
+  label: string;
+  /** Shows the name in its own font (the font list). */
+  font?: string;
+  description?: string;
+  isDisabled?: boolean;
+}
+
+export interface SelectProps<T extends string> extends Omit<FieldChromeProps, 'style'> {
+  'aria-label'?: string;
+  value: T;
+  items: readonly SelectItem<T>[];
+  onChange: (id: T) => void;
+  isDisabled?: boolean;
+  /** An icon in front of the value (the sort order on the start page). */
+  icon?: Icon;
+  /** A tooltip on the trigger, where the select has no visible label. */
+  tooltip?: string;
+  /** Test id of each option; the option's id is in `data-id`. */
+  itemTestId?: string;
+}
+
+/** A select with its label, a framed trigger and a list with a check at the chosen entry; the list is as wide as its longest name. */
+export function Select<T extends string>({ label, hint, error, disabledReason, value, items, onChange, size = 'sm', className, testId, isDisabled, icon: Glyph, tooltip, itemTestId, ...props }: SelectProps<T>) {
+  const trigger = (
+    <AriaButton className={selectTriggerClass(size)}>
+      {Glyph ? <Glyph className="size-icon-sm shrink-0 text-text-subtle" aria-hidden /> : null}
+      <SelectValue className="min-w-0 flex-1 break-words">{({ selectedText }) => selectedText}</SelectValue>
+      <IconChevronDown className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
+    </AriaButton>
+  );
   return (
-    <Select
-      {...(props['aria-label'] ? { 'aria-label': props['aria-label'] } : {})}
-      value={value}
-      onChange={(key: Key | null) => {
-        const next = items.find((item) => item.id === key);
-        if (next) onChange(next.id);
-      }}
-      className={`flex min-w-0 flex-col gap-1 ${className ?? ''}`}
-      data-testid={testId}
-    >
-      {label ? <Label className={fieldLabelClass}>{label}</Label> : null}
-      <AriaButton className={selectTriggerClass(size)}>
-        <SelectValue className="truncate">{({ selectedText }) => selectedText}</SelectValue>
-        <IconChevronDown className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
-      </AriaButton>
-      <Popover offset={4} className={popoverClass}>
-        <ListBox className="max-h-menu-max overflow-auto outline-none">
-          {items.map((item) => (
-            <ListBoxItem key={item.id} id={item.id} textValue={item.label} className={listItemClass}>
-              <ListCheck />
-              <span className="truncate" style={item.font ? { fontFamily: `"${item.font}"` } : undefined}>
-                {item.label}
-              </span>
-            </ListBoxItem>
-          ))}
-        </ListBox>
-      </Popover>
-    </Select>
+    <FieldShell disabledReason={disabledReason} isDisabled={isDisabled} className={className}>
+      <AriaSelect
+        {...(props['aria-label'] ? { 'aria-label': props['aria-label'] } : {})}
+        value={value}
+        onChange={(key: Key | null) => {
+          const next = items.find((item) => item.id === key);
+          if (next) onChange(next.id);
+        }}
+        isDisabled={isDisabled ?? false}
+        isInvalid={Boolean(error)}
+        className="flex min-w-0 flex-col gap-1"
+        data-testid={testId}
+      >
+        {label ? <Label className={fieldLabelClass}>{label}</Label> : null}
+        {tooltip ? <Tip label={tooltip}>{trigger}</Tip> : trigger}
+        <Popover offset={POPOVER_OFFSET} className={`${popoverClass} w-max max-w-menu-wide min-w-(--trigger-width)`}>
+          <ListBox className="max-h-menu-max overflow-auto outline-none">
+            {items.map((item) => (
+              <ListOption key={item.id} id={item.id} textValue={item.label} description={item.description} isDisabled={item.isDisabled ?? false} data-testid={itemTestId} data-id={item.id}>
+                <span style={item.font ? { fontFamily: `"${item.font}"` } : undefined}>{item.label}</span>
+              </ListOption>
+            ))}
+          </ListBox>
+        </Popover>
+        <FieldMessage error={error} hint={hint} />
+      </AriaSelect>
+    </FieldShell>
   );
 }
 
 /**
- * Track, fill and thumb of a slider. The thumb is 16 px with a 24 px grip around it (WCAG 2.5.8).
+ * Track, fill and thumb of a slider. The thumb is 20 px (was 12) on a 24 px track that takes a click anywhere.
  */
 export function SliderBar() {
   return (
@@ -166,13 +370,58 @@ export function SliderBar() {
           />
           <SliderThumb
             className={
-              'top-1/2 size-icon rounded-full border-2 border-accent bg-surface shadow-1 outline-none transition-colors ' +
-              "before:absolute before:-inset-1 before:rounded-full before:content-[''] hover:bg-accent-subtle dragging:bg-accent-subtle " +
-              'focus-visible:focus-ring disabled:border-border-strong disabled:shadow-none'
+              'top-1/2 size-thumb rounded-full border-2 border-accent bg-surface shadow-1 outline-none transition-colors ' +
+              'hover:bg-accent-subtle dragging:bg-accent-subtle ' +
+              'focus-visible:focus-ring disabled:border-border-strong disabled:bg-surface-sunken disabled:shadow-none'
             }
           />
         </>
       )}
     </SliderTrack>
+  );
+}
+
+export interface SliderProps extends Omit<AriaSliderProps<number>, 'className' | 'children' | 'style'> {
+  /** The visible label above the track; without it pass `aria-label`. */
+  label?: ReactNode;
+  /** Show the value at the right of the label row (when no field stands beside the track). */
+  output?: boolean;
+  /** Words under both ends of the track ("assembled", "apart"). */
+  ends?: readonly [ReactNode, ReactNode];
+  /** A number field beside the track to type the value exactly (target picture `formular.webp`). */
+  field?: ReactNode;
+  hint?: ReactNode;
+  disabledReason?: string | undefined;
+  className?: string;
+  testId?: string;
+}
+
+/** A slider with its label, the value or a field beside it to type it exactly, and a hint below. */
+export function Slider({ label, output, ends, field, hint, disabledReason, className = '', testId, ...props }: SliderProps) {
+  return (
+    <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={className}>
+      <AriaSlider {...props} className="flex flex-col gap-hairline" data-testid={testId}>
+        {label || output ? (
+          <div className="flex justify-between gap-2 text-xs text-text-muted">
+            {label ? <Label className={fieldLabelClass}>{label}</Label> : <span />}
+            {output ? <SliderOutput className="tabular-nums" /> : null}
+          </div>
+        ) : null}
+        {/* Top-aligned: an error under the field must not move the track. */}
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <SliderBar />
+          </div>
+          {field}
+        </div>
+        {ends ? (
+          <div className="flex justify-between gap-2 text-xs text-text-muted" aria-hidden>
+            <span>{ends[0]}</span>
+            <span>{ends[1]}</span>
+          </div>
+        ) : null}
+      </AriaSlider>
+      <FieldMessage hint={hint} />
+    </FieldShell>
   );
 }

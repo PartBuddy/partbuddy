@@ -78,6 +78,7 @@
   --spacing-dot: var(--cs-size-dot);
   --spacing-icon: var(--cs-size-icon);
   --spacing-icon-sm: var(--cs-size-icon-sm);
+  --spacing-thumb: var(--cs-size-thumb);
   --spacing-pin: var(--cs-size-pin);
   --spacing-progress: var(--cs-size-progress);
   --spacing-field-number: var(--cs-size-field-number);
@@ -93,6 +94,8 @@
   --spacing-step-preview: var(--cs-size-step-preview);
   --spacing-dock: var(--cs-size-dock);
   --spacing-field-dock: var(--cs-size-field-dock);
+  --spacing-field-select: var(--cs-size-field-select);
+  --spacing-textarea-max: var(--cs-size-textarea-max);
   --spacing-dialog-lg: var(--cs-size-dialog-lg);
   --spacing-dialog-xl: var(--cs-size-dialog-xl);
   --spacing-settings-nav: var(--cs-size-settings-nav);

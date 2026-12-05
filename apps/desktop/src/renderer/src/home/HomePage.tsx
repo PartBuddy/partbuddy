@@ -1,7 +1,7 @@
-import { IconAlertTriangle, IconArrowsDownUp, IconArrowsSort, IconChevronDown, IconCopy, IconCube, IconDots, IconFileExport, IconFileImport, IconFilePlus, IconFolderOpen, IconFolderSearch, IconPencil, IconSearch, IconStar, IconStarFilled, IconTags, IconTrash, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowsDownUp, IconArrowsSort, IconCopy, IconCube, IconDots, IconFileExport, IconFileImport, IconFilePlus, IconFolderOpen, IconFolderSearch, IconPencil, IconStar, IconStarFilled, IconTags, IconTrash } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Heading, Input, ListBox, ListBoxItem, MenuTrigger, Popover, SearchField, Select, SelectValue, ToggleButton } from 'react-aria-components';
+import { Button as AriaButton, Heading, MenuTrigger, ToggleButton } from 'react-aria-components';
 
 import type { ProjectCheck, ProjectEntry, ProjectInfo, TrashEntry } from '../../../shared/contract';
 import { TEMPLATE_IDS, type TemplateId } from '../../../shared/templates';
@@ -11,7 +11,7 @@ import { useFileImport } from '../shell/fileImport';
 import { exportProject, RenameDialog, trashProject } from '../shell/ProjectMenu';
 import { useProjectSwitch } from '../shell/projectSwitch';
 import { useStudio } from '../state/store';
-import { Button, IconButton } from '../ui/Button';
+import { Button, IconToggle } from '../ui/Button';
 import { Busy, Skeleton, StatusDot, type Tone } from '../ui/Feedback';
 import { Tip } from '../ui/Tooltip';
 import { TagsDialog } from './TagsDialog';
@@ -22,10 +22,9 @@ import housing from './templates/housing.png';
 import sign from './templates/sign.png';
 import slideStop from './templates/slideStop.png';
 import wallHolder from './templates/wallHolder.png';
-import { iconButtonClass, pressable } from '../ui/Button';
-import { inputClass } from '../ui/Field';
-import { chipToggleClass, ListCheck, listItemClass, selectTriggerClass } from '../ui/Choice';
-import { popoverClass } from '../ui/Overlay';
+import { pressable } from '../ui/Button';
+import { SearchField } from '../ui/Field';
+import { chipToggleClass, Select } from '../ui/Choice';
 import { ContextMenu, Menu, MenuItem, MenuPopover, MenuSection, useContextMenu, type ContextMenuHandle } from '../ui/Menu';
 import { failureNotice } from '../ui/failure';
 
@@ -191,59 +190,33 @@ export function HomePage() {
           <Heading id="home-title" level={1} className="mr-auto font-display text-xl font-semibold text-text">
             {t('home.title')}
           </Heading>
-          <SearchField aria-label={t('home.search')} value={query} onChange={setQuery} className="group relative flex w-search items-center">
-            <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle" aria-hidden />
-            <Input
-              placeholder={t('home.search')}
-              className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
-              data-testid="home-search"
-            />
-            <IconButton label={t('home.searchClear')} className="absolute right-1 group-empty:hidden">
-              <IconX className="size-icon-sm" aria-hidden />
-            </IconButton>
-          </SearchField>
+          <SearchField aria-label={t('home.search')} value={query} onChange={setQuery} placeholder={t('home.search')} clearLabel={t('home.searchClear')} className="w-search" inputTestId="home-search" />
           <Select
             aria-label={t('home.sort')}
+            tooltip={t('home.sort')}
+            icon={IconArrowsSort}
+            size="md"
             value={sort}
-            onChange={(key) => {
-              const next = PROJECT_SORTS.find((item) => item === key) ?? 'modified';
+            items={PROJECT_SORTS.map((item) => ({ id: item, label: t(`home.${item}`) }))}
+            onChange={(next) => {
               setSort(next);
               keepSort(next);
             }}
-            data-testid="home-sort"
+            testId="home-sort"
+            itemTestId="home-sort-option"
+          />
+          <IconToggle
+            size="md"
+            label={t('home.reverse')}
+            isSelected={reversed}
+            onChange={(next) => {
+              setReversed(next);
+              keepReversed(next);
+            }}
+            data-testid="home-sort-reverse"
           >
-            <Tip label={t('home.sort')}>
-              <AriaButton className={selectTriggerClass('md')}>
-                <IconArrowsSort className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
-                <SelectValue className="truncate">{({ selectedText }) => selectedText}</SelectValue>
-                <IconChevronDown className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
-              </AriaButton>
-            </Tip>
-            <Popover offset={4} className={popoverClass}>
-              <ListBox className="max-h-menu-max overflow-auto outline-none">
-                {PROJECT_SORTS.map((item) => (
-                  <ListBoxItem key={item} id={item} textValue={t(`home.${item}`)} className={listItemClass} data-testid="home-sort-option" data-sort={item}>
-                    <ListCheck />
-                    {t(`home.${item}`)}
-                  </ListBoxItem>
-                ))}
-              </ListBox>
-            </Popover>
-          </Select>
-          <Tip label={t('home.reverse')}>
-            <ToggleButton
-              aria-label={t('home.reverse')}
-              isSelected={reversed}
-              onChange={(next) => {
-                setReversed(next);
-                keepReversed(next);
-              }}
-              className={`${iconButtonClass('md')} selected:bg-surface-selected selected:text-accent-text`}
-              data-testid="home-sort-reverse"
-            >
-              <IconArrowsDownUp className="size-icon-sm" aria-hidden />
-            </ToggleButton>
-          </Tip>
+            <IconArrowsDownUp className="size-icon-sm" aria-hidden />
+          </IconToggle>
           <Button variant="primary" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.create())} data-testid="home-new">
             <IconFilePlus className="size-icon" aria-hidden />
             {t('project.new')}

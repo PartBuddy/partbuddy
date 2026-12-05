@@ -10,7 +10,7 @@ import { MAX_NOTE_TEXT, useNoteCommand } from '../notes/NoteParts';
 import { sendToAssistant } from '../assistant/send';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Label, RadioButton, RadioField, RadioGroup, TextField, TextArea } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import { BufferAttribute, BufferGeometry, type Color } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -25,9 +25,9 @@ import { selectionName, selectionOf, selectionsOf } from './viewState';
 import { dimensionFor, handleOf } from './dimensionOf';
 import { Button, IconButton, iconButtonClass } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
-import { fieldLabelClass, textAreaClass, UnitInput } from '../ui/Field';
+import { passKey, TextArea, TextField } from '../ui/Field';
 import { badgeClass } from '../ui/Feedback';
-import { RadioMark, choiceRowClass } from '../ui/Choice';
+import { Radio, RadioGroup } from '../ui/Choice';
 import { failureNotice } from '../ui/failure';
 
 /** Quiet time after typing before PartBuddy tries the value in SolidCraft. */
@@ -382,13 +382,20 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       {picks.length === 2 ? <MeasureLine bodies={bodies} picks={picks} /> : null}
       <div className="flex flex-wrap items-start gap-3">
         {dimension && !logo ? (
-          <TextField value={text} onChange={setText} inputMode="decimal" isDisabled={busy} className="flex w-field-dock flex-col gap-1" data-testid="dimension-field">
-            <Label className={fieldLabelClass}>{t(`hud.field.${dimension.shown}`)}</Label>
-            <UnitInput
-              ref={field}
-              unit={t('units.mmShort')}
-              aria-keyshortcuts="ArrowUp ArrowDown"
-              onKeyDown={(event) => {
+          <TextField
+            label={t(`hud.field.${dimension.shown}`)}
+            value={text}
+            onChange={setText}
+            inputMode="decimal"
+            isDisabled={busy}
+            disabledReason={t('reasons.assistantWorking')}
+            unit={t('units.mmShort')}
+            size="sm"
+            inputRef={field}
+            aria-keyshortcuts="ArrowUp ArrowDown"
+            className="w-field-dock"
+            testId="dimension-field"
+            onKeyDown={(event) => {
                 const stepped = stepLength(text, event.key, event, decimal);
                 if (stepped !== null) {
                   event.preventDefault();
@@ -400,10 +407,9 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
                   event.preventDefault();
                   event.stopPropagation();
                   setText(show(dimension.value));
-                }
+                } else passKey(event);
               }}
-            />
-          </TextField>
+          />
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           {/* What the pick allows, in three groups (decided 2026-11-09): change it, add to it, print on it. */}
@@ -446,39 +452,38 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
             field.current?.focus();
           }}
           isDisabled={busy}
-          className="flex flex-col gap-hairline"
-          data-testid="dimension-choice"
+          testId="dimension-choice"
         >
           {result.options.map((entry) => (
-            <RadioField key={entry.parameter} value={entry.parameter}>
-              <RadioButton className={choiceRowClass}>
-                <RadioMark />
-                <span className="text-sm text-text">{entry.label}</span>
-              </RadioButton>
-            </RadioField>
+            <Radio key={entry.parameter} value={entry.parameter}>
+              {entry.label}
+            </Radio>
           ))}
         </RadioGroup>
       ) : null}
       {/* One field for what should happen here: done now by the assistant, or kept as a note on the spot. */}
       <div className="flex flex-col gap-1" data-testid="hud-wish">
-        <TextField value={wish} onChange={setWish} maxLength={MAX_NOTE_TEXT} isDisabled={busy} className="flex flex-col gap-1">
-          <Label className={fieldLabelClass}>{t('hud.wish')}</Label>
-          <TextArea
-            rows={1}
-            placeholder={t('hud.wishExample')}
-            className={`${textAreaClass} max-h-[6rem] min-h-control-sm resize-none [field-sizing:content]`}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                event.preventDefault();
-                if (picks.length === 1) void keep();
-              } else if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                ask();
-              }
-            }}
-            data-testid="hud-ask"
-          />
-        </TextField>
+        <TextArea
+          label={t('hud.wish')}
+          value={wish}
+          onChange={setWish}
+          maxLength={MAX_NOTE_TEXT}
+          isDisabled={busy}
+          disabledReason={t('reasons.assistantWorking')}
+          rows={1}
+          autoGrow
+          placeholder={t('hud.wishExample')}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              if (picks.length === 1) void keep();
+            } else if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault();
+              ask();
+            } else passKey(event);
+          }}
+          inputTestId="hud-ask"
+        />
         <div className="flex flex-wrap gap-1">
           <Button
             variant="primary"

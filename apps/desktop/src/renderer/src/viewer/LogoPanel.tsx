@@ -1,7 +1,7 @@
 import { IconCheck, IconFocusCentered, IconLayoutAlignCenter, IconLayoutAlignMiddle, IconRotate, IconRotateClockwise } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, CheckboxButton, CheckboxField, Input, Label, NumberField, TextField } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 
 import type { LogoMoveRequest, LogoSpot } from '../../../shared/contract';
 import { BOLD_FONT } from '../../../shared/blocks';
@@ -10,8 +10,8 @@ import { platform } from '../platform';
 import { useStudio, type DraggedDimension, type Pick } from '../state/store';
 import { buttonClass } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
-import { CheckMark, choiceInlineClass } from '../ui/Choice';
-import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
+import { Checkbox } from '../ui/Choice';
+import { NumberField, TextField } from '../ui/Field';
 import { boldable as canBold, FontChoice, setFont as fontFor, useFontFaces } from './FontChoice';
 import { useLivePreview } from './livePreview';
 import { failureNotice } from '../ui/failure';
@@ -192,6 +192,9 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
 
   const field = (axis: 0 | 1) => (
     <NumberField
+      label={t(axis === 0 ? 'logoMove.across' : 'logoMove.up')}
+      unit={t('units.mmShort')}
+      size="sm"
       value={value[axis]}
       step={1}
       isDisabled={busy}
@@ -199,12 +202,9 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
       onChange={(next) => {
         if (Number.isFinite(next)) setValue(axis === 0 ? [next, value[1]] : [value[0], next]);
       }}
-      className="flex w-field-dock flex-col gap-1"
-      data-testid={axis === 0 ? 'logo-x' : 'logo-y'}
-    >
-      <Label className={fieldLabelClass}>{t(axis === 0 ? 'logoMove.across' : 'logoMove.up')}</Label>
-      <UnitInput unit={t('units.mmShort')} />
-    </NumberField>
+      className="w-field-dock"
+      testId={axis === 0 ? 'logo-x' : 'logo-y'}
+    />
   );
   const centre = (axis: 'x' | 'y' | 'both', Icon: typeof IconFocusCentered, label: string, testId: string) => (
     <AriaButton isDisabled={busy} onPress={() => move({ by: null, centre: axis })} className={buttonClass('secondary', 'sm')} data-testid={testId}>
@@ -217,10 +217,7 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
       <p className="text-xs text-text-muted">{spot.offset ? t(spot.text ? 'logoMove.hintText' : 'logoMove.hint') : t('logoMove.hintNoFace')}</p>
       {spot.text ? (
         <div className="grid grid-cols-2 gap-2" data-testid="logo-text">
-          <TextField value={words} onChange={setWords} maxLength={80} isDisabled={busy} className="col-span-2 flex min-w-0 flex-col gap-1" data-testid="logo-words">
-            <Label className={fieldLabelClass}>{t('logoMove.words')}</Label>
-            <Input className={inputClass('sm')} />
-          </TextField>
+          <TextField label={t('logoMove.words')} value={words} onChange={setWords} maxLength={80} isDisabled={busy} size="sm" className="col-span-2" testId="logo-words" />
           <FontChoice
             value={font}
             onChange={(next, canBold) => {
@@ -229,6 +226,9 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
             }}
           />
           <NumberField
+            label={t('logoMove.textHeight')}
+            unit={t('units.mmShort')}
+            size="sm"
             value={tall}
             minValue={0.5}
             maxValue={500}
@@ -238,18 +238,11 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
             onChange={(next) => {
               if (Number.isFinite(next) && next > 0) setTall(next);
             }}
-            className="flex min-w-0 flex-col gap-1"
-            data-testid="logo-text-height"
-          >
-            <Label className={fieldLabelClass}>{t('logoMove.textHeight')}</Label>
-            <UnitInput unit={t('units.mmShort')} />
-          </NumberField>
-          <CheckboxField isSelected={bold} onChange={setBold} isDisabled={busy || !boldable} className="flex items-end pb-1" data-testid="logo-bold">
-            <CheckboxButton className={choiceInlineClass}>
-              <CheckMark />
-              {t('logoMove.bold')}
-            </CheckboxButton>
-          </CheckboxField>
+            testId="logo-text-height"
+          />
+          <Checkbox isSelected={bold} onChange={setBold} isDisabled={busy || !boldable} disabledReason={boldable ? undefined : t('reasons.noBoldFace')} className="justify-end pb-1" testId="logo-bold">
+            {t('logoMove.bold')}
+          </Checkbox>
         </div>
       ) : null}
       <div className="flex flex-wrap items-end gap-2">
@@ -257,6 +250,9 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
         {field(1)}
         {spot.depth && depth !== null ? (
           <NumberField
+            label={t(spot.depth.raised ? 'logoMove.height' : 'logoMove.depth')}
+            unit={t('units.mmShort')}
+            size="sm"
             value={depth}
             minValue={0.1}
             maxValue={LOGO_DEPTH_MAX}
@@ -266,16 +262,17 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
             onChange={(next) => {
               if (Number.isFinite(next) && next > 0) setDepth(next);
             }}
-            className="flex w-field-dock flex-col gap-1"
-            data-testid="logo-depth"
-          >
-            <Label className={fieldLabelClass}>{t(spot.depth.raised ? 'logoMove.height' : 'logoMove.depth')}</Label>
-            <UnitInput unit={t('units.mmShort')} />
-          </NumberField>
+            className="w-field-dock"
+            testId="logo-depth"
+          />
         ) : null}
         {spot.text ? null : (
         <NumberField
+          label={t('logoMove.width')}
+          unit={t('units.mmShort')}
+          size="sm"
           value={wide}
+          minValue={0.5}
           maxValue={LOGO_WIDTH_MAX}
           step={0.1}
           isDisabled={busy}
@@ -283,14 +280,14 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
           onChange={(next) => {
             if (Number.isFinite(next) && next > 0) setWide(next);
           }}
-          className="flex w-field-dock flex-col gap-1"
-          data-testid="logo-width"
-        >
-          <Label className={fieldLabelClass}>{t('logoMove.width')}</Label>
-          <UnitInput unit={t('units.mmShort')} />
-        </NumberField>
+          className="w-field-dock"
+          testId="logo-width"
+        />
         )}
         <NumberField
+          label={t('logoMove.angle')}
+          unit="°"
+          size="sm"
           value={angle}
           minValue={-360}
           maxValue={360}
@@ -300,12 +297,9 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
           onChange={(next) => {
             if (Number.isFinite(next)) setAngle(next);
           }}
-          className="flex w-field-dock flex-col gap-1"
-          data-testid="logo-angle"
-        >
-          <Label className={fieldLabelClass}>{t('logoMove.angle')}</Label>
-          <UnitInput unit="°" />
-        </NumberField>
+          className="w-field-dock"
+          testId="logo-angle"
+        />
         <AriaButton isDisabled={busy || !changed} onPress={() => move(request())} className={buttonClass('primary', 'sm')} data-testid="logo-move-apply">
           <IconCheck className="size-icon-sm" aria-hidden />
           {t('logoMove.apply')}

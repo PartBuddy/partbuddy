@@ -1,15 +1,15 @@
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Heading, Label, NumberField } from 'react-aria-components';
+import { Heading } from 'react-aria-components';
 
 import { FIT_KINDS, layerFitsNozzle, type FitKind, type MaterialProfile, type PrinterProfile, type Slicer } from '../../../shared/contract';
 import { testPieceSizes } from '../../../shared/testPieces';
 import { applyReadings, FIT_STEPS, HOLE_SIZES, OVERHANG_STEPS, type ToleranceReadings } from '../../../shared/tolerances';
 import { platform } from '../platform';
 import { Button } from '../ui/Button';
-import { SelectField } from '../ui/Choice';
-import { fieldLabelClass, UnitInput } from '../ui/Field';
+import { Select } from '../ui/Choice';
+import { NumberField } from '../ui/Field';
 
 const STEPS = ['material', 'pieces', 'results', 'preview'] as const;
 type Step = (typeof STEPS)[number];
@@ -160,7 +160,7 @@ export function ToleranceAssistant({
             {step === 'material' ? (
               <div className="flex flex-col gap-3">
                 <p className="text-sm text-text">{t('print.tolerance.intro')}</p>
-                <SelectField label={t('print.tolerance.material')} value={material.id} items={materials.map((item) => ({ id: item.id, label: item.name }))} onChange={setMaterialId} testId="tolerance-material" />
+                <Select label={t('print.tolerance.material')} value={material.id} items={materials.map((item) => ({ id: item.id, label: item.name }))} onChange={setMaterialId} testId="tolerance-material" />
                 <p className="text-xs text-text-subtle">{t('print.tolerance.printer', { name: printer.name, nozzle: number.format(printer.nozzle), layer: number.format(printer.layer) })}</p>
               </div>
             ) : step === 'pieces' ? (
@@ -226,7 +226,7 @@ export function ToleranceAssistant({
                   <p className="text-xs text-text-subtle">{t('print.tolerance.comb')}</p>
                   <div className="grid grid-cols-2 gap-2">
                     {FIT_KINDS.map((fit) => (
-                      <SelectField
+                      <Select
                         key={fit}
                         label={t(`print.tolerance.fitRule.${fit}`)}
                         value={readings.fits[fit] === undefined ? NONE : String(readings.fits[fit])}
@@ -245,6 +245,9 @@ export function ToleranceAssistant({
                     {HOLE_SIZES.map((size, i) => (
                       <NumberField
                         key={size}
+                        label={t('print.tolerance.hole', { size })}
+                        unit="mm"
+                        size="sm"
                         value={readings.holes[i] ?? Number.NaN}
                         minValue={0}
                         maxValue={20}
@@ -253,12 +256,8 @@ export function ToleranceAssistant({
                         onChange={(value) => {
                           setReadings({ ...readings, holes: readings.holes.map((old, j) => (j === i ? (Number.isFinite(value) ? value : null) : old)) });
                         }}
-                        className="flex flex-col gap-1"
-                        data-testid={`tolerance-hole-${String(size)}`}
-                      >
-                        <Label className={fieldLabelClass}>{t('print.tolerance.hole', { size })}</Label>
-                        <UnitInput unit="mm" />
-                      </NumberField>
+                        testId={`tolerance-hole-${String(size)}`}
+                      />
                     ))}
                   </div>
                 </fieldset>
@@ -266,7 +265,7 @@ export function ToleranceAssistant({
                   <legend className="text-sm font-medium text-text">{t('print.tolerance.overhangTitle')}</legend>
                   {/* Audit T57: the staircase leans one way; a fan on one side prints the other way worse. */}
                   <p className="text-xs text-text-subtle">{t('print.tolerance.overhangHint')}</p>
-                  <SelectField
+                  <Select
                     label={t('print.tolerance.overhang')}
                     value={readings.overhang === null ? NONE : String(readings.overhang)}
                     items={overhangItems}

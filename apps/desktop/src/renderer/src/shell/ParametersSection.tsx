@@ -1,8 +1,7 @@
 import { IconAlertCircle, IconSparkles, IconStarFilled, IconVariable } from '@tabler/icons-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Input, Slider, TextField } from 'react-aria-components';
 
 import type { DesignParameter } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -13,8 +12,8 @@ import { LooseDimensions } from '../viewer/Dimensions';
 import { fitMarkOf } from '../../../shared/designFit';
 import { commentText, groupParameters, labelOf, rangeOf } from './parameterRange';
 import { TreeEmpty, TreeExtra, TreeFolder, TreeItem, TreeSection } from './Tree';
-import { fieldBox } from '../ui/Field';
-import { SliderBar } from '../ui/Choice';
+import { TextField } from '../ui/Field';
+import { Slider } from '../ui/Choice';
 import { failureNotice, rawMessage } from '../ui/failure';
 import { ErrorState, Skeleton } from '../ui/Feedback';
 
@@ -105,6 +104,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
   // SolidCraft's refusal is English and technical: the row says what it means, the console keeps the text (audit SH-460).
   const hint = (problem === null ? null : t('parameters.refused')) ?? invalid ?? (outside ? t('parameters.outside', { min: format(outside.min), max: format(outside.max) }) : null);
   const box = useRef<HTMLDivElement>(null);
+  const hintId = useId();
   const start = () => {
     if (parameter.editable && !busy && !editing) setDraft(format(parameter.value));
   };
@@ -141,18 +141,19 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
             inputMode="decimal"
             isDisabled={busy}
             isInvalid={!valid || problem !== null}
+            {...(parameter.error || hint ? { 'aria-describedby': hintId } : {})}
+            size="sm"
+            numeric
+            inputClassName="px-px!"
             className="shrink-0"
             style={{ width }}
-            data-testid="parameter-field"
-          >
-            <Input
-              // a double click or F2 opens the value to type into, as in a CAD parameter table
-              autoFocus
-              onFocus={(event) => {
-                event.currentTarget.select();
-              }}
-              className={`h-control-sm w-full min-w-0 px-px text-right text-sm tabular-nums ${fieldBox}`}
-              onKeyDown={(event) => {
+            testId="parameter-field"
+            // a double click or F2 opens the value to type into, as in a CAD parameter table
+            autoFocus
+            onFocus={(event) => {
+              event.target.select();
+            }}
+            onKeyDown={(event) => {
                 event.stopPropagation();
                 if (event.key === 'Enter') {
                   event.preventDefault();
@@ -174,8 +175,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
                 if (!valid || problem !== null) setNotice({ tone: 'danger', text: t('parameters.discarded', { value: text, kept: format(parameter.value) }) });
                 reset();
               }}
-            />
-          </TextField>
+          />
         ) : (
           <span className={`shrink-0 truncate text-right ${parameter.error ? 'text-danger' : ''}`} style={{ width }} title={title || undefined}>
             {parameter.editable ? null : <span className="mr-px text-xs text-text-subtle" aria-hidden>ƒ</span>}
@@ -202,17 +202,17 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
             if (Math.abs(next - parameter.value) > 1e-9) applyValue(next);
             else reset();
           }}
-          className="mr-2 ml-5 w-auto"
-          data-testid="parameter-slider"
-        >
-          <SliderBar />
-        </Slider>
+          className="mr-2 ml-5"
+          testId="parameter-slider"
+        />
         </TreeExtra>
       ) : null}
       {parameter.error || hint ? (
         <TreeExtra level={level + 1} className={`mr-1 flex items-start gap-1 px-1 py-hairline pl-5 text-xs ${parameter.error || problem || invalid ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning'}`}>
           <IconAlertCircle className="mt-hairline size-icon-sm shrink-0" aria-hidden />
-          <span role="status">{hint ?? parameter.error}</span>
+          <span id={hintId} role="status">
+            {hint ?? parameter.error}
+          </span>
         </TreeExtra>
       ) : null}
       {changed && !hint ? (

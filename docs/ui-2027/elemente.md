@@ -98,7 +98,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-062 | Dialog „Projekt umbenennen“ | Dialog | `shell/ProjectMenu.tsx:214-258` | 2 | bedingt | Umbenennen | – | Kein Schließen-X (Versionen und Einstellungen haben eines) | `DialogClose` im Kopf | A5 |
 | SH-063 | Überschrift | Überschrift | `shell/ProjectMenu.tsx:224-226` | 2 | sichtbar | – | `project.renameTitle`: „Projekt umbenennen“ / „Rename project“ | Klassenkette von Hand statt `dialogTitleClass` | `dialogTitleClass` | |
-| SH-064 | Feld „Name“ | Feld | `shell/ProjectMenu.tsx:234-245` | 2 | sichtbar | – | `project.name`: „Name“ / „Name“ | – | – | |
+| SH-064 | Feld „Name“ | Feld | `shell/ProjectMenu.tsx:234-245` | 2 | sichtbar | – | `project.name`: „Name“ / „Name“ | – | – | A6 |
 | SH-065 | Hilfetext unter dem Feld | Text | `shell/ProjectMenu.tsx:246` | 2 | sichtbar | – | `project.renameHint`: „Ordner und Dateien im Projektordner bekommen diesen Namen.“ / „The folder and files in the project folder get this name.“ | – | – | |
 | SH-066 | Fehler: verbotene Zeichen | Fehlerzustand | `shell/ProjectMenu.tsx:191-192` | 2 | bedingt (beim Tippen) | `\ / : * ? " < > \|` getippt | `project.renameError.chars`: „Ein Name darf keines dieser Zeichen enthalten: \\ / : * ? \" \| und keine spitzen Klammern.“ / „A name cannot contain any of these characters: \\ / : * ? \" \| nor angle brackets.“ | – | – | |
 | SH-067 | Fehler: kein gültiger Name | Fehlerzustand | `shell/ProjectMenu.tsx:204` | 2 | bedingt | – | `project.renameError.empty`: „Von diesem Namen bleibt kein gültiger Dateiname übrig.“ / „Nothing of this name is left for a valid file name.“ | Unklar, was zu tun ist | „Bitte Buchstaben oder Ziffern verwenden.“ | |
@@ -172,7 +172,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-115 | Überschrift mit Symbol | Überschrift | `shell/VersionsDialog.tsx:273-276` | 1 | sichtbar | – | `versions.title`: „Versionen“ / „Versions“ | – | – | |
 | SH-116 | Schließen-X | Icon-Knopf | `shell/VersionsDialog.tsx:277-279` | 1 | sichtbar | – | `versions.close`: „Versionen schließen“ / „Close versions“ | Eigenes `IconButton` statt `DialogClose` (dort Esc-Sonderbehandlung U-03) | `DialogClose` verwenden | |
 | SH-117 | Tooltip Schließen mit Esc | Tooltip | `shell/VersionsDialog.tsx:277` | 1 | bei Hover/Fokus | – | „Versionen schließen  Esc“ / „Close versions  Esc“ | – | – | |
-| SH-118 | Feld „Name der Version“ | Feld | `shell/VersionsDialog.tsx:288-296` | 1 | sichtbar | Version sichern | `versions.name`: „Name der Version“ / „Name of the version“ | – | – | |
+| SH-118 | Feld „Name der Version“ | Feld | `shell/VersionsDialog.tsx:288-296` | 1 | sichtbar | Version sichern | `versions.name`: „Name der Version“ / „Name of the version“ | – | – | A6 |
 | SH-119 | Platzhalter Name | Text | `shell/VersionsDialog.tsx:292` | 1 | bedingt (Feld leer) | – | `versions.namePlaceholder`: „Zum Beispiel: vor dem Deckel“ / „For example: before the lid“ | – | – | |
 | SH-120 | Version speichern | Knopf | `shell/VersionsDialog.tsx:297-299` | 1 | sichtbar | – | `versions.save`: „Version speichern“ / „Save version“ | Gesperrt bei leerem Namen ohne Hinweis; keine Lade-Anzeige | `isPending`; Name optional mit Standard „Version {Zeit}“ | A3 |
 | SH-121 | Fehlermeldung | Fehlerzustand | `shell/VersionsDialog.tsx:301-305` | 1 | bedingt | – | `project.failed` | Gilt für Speichern, Wiederherstellen und „Als Projekt“, steht aber oben am Speichern-Feld | Fehler an der auslösenden Zeile zeigen | |
@@ -204,7 +204,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-147 | Vergleich: entfernt | Text | `shell/VersionsDialog.tsx:35` | 2 | bedingt | – | `versions.removed`: „seit dieser Version entfernt“ / „removed since this version“ | – | – | |
 | SH-148 | Als Meilenstein behalten … | Knopf | `shell/VersionsDialog.tsx:142-144` | 1 | bedingt (automatische Version) | – | `versions.keep` + „ …“: „Als Meilenstein behalten …“ / „Keep as milestone …“ | „Meilenstein“ nirgends erklärt (wird nicht automatisch gelöscht?); Ellipse im Code | Tooltip „Wird nie automatisch entfernt“; Ellipse in den Text | |
 | SH-149 | Umbenennen … (Version) | Knopf | `shell/VersionsDialog.tsx:142-144` | 1 | bedingt (eigene Version) | – | `versions.rename` + „ …“: „Umbenennen …“ / „Rename …“ | Ellipse im Code | – | |
-| SH-150 | Feld Name (Meilenstein) | Feld | `shell/VersionsDialog.tsx:62-65` | 2 | bedingt | – | `versions.name`: „Name der Version“ / „Name of the version“ | – | – | |
+| SH-150 | Feld Name (Meilenstein) | Feld | `shell/VersionsDialog.tsx:62-65` | 2 | bedingt | – | `versions.name`: „Name der Version“ / „Name of the version“ | – | – | A6 |
 | SH-151 | Abbrechen (Name) | Knopf | `shell/VersionsDialog.tsx:66` | 2 | bedingt | – | `project.cancel` | Esc im Feld schließt den ganzen Dialog statt nur das Formular | Esc im Formular abfangen | |
 | SH-152 | Behalten / Umbenennen (bestätigen) | Knopf | `shell/VersionsDialog.tsx:67-69` | 2 | bedingt | – | `versions.keep` / `versions.rename` | – | – | |
 | SH-153 | Fehler beim Benennen | Fehlerzustand | `shell/VersionsDialog.tsx:70-74` | 2 | bedingt | – | `project.failed` | – | – | A5 |
@@ -271,21 +271,21 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-199 | Sprache | Text | `shell/SettingsDialog.tsx:341` | 1 | sichtbar | – | `settings.language.title`: „Sprache“ / „Language“ | – | – | |
 | SH-200 | Hilfe Sprache | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.language.hint`: „Die Sprache der Oberfläche und des Assistenten. Wirkt sofort.“ / „The language of the interface and the assistant. Applies at once.“ | – | – | |
 | SH-201 | Sprache: Wie das System | Auswahl | `shell/SettingsDialog.tsx:342-351` | 1 | sichtbar | – | `settings.language.system`: „Wie das System“ / „Like the system“ | EN ungewöhnlich | „System default“ / „Use system setting“ | |
-| SH-202 | Sprache: Deutsch | Auswahl | `shell/SettingsDialog.tsx:345` | 1 | sichtbar | – | `settings.language.de`: „Deutsch“ / „Deutsch“ | – (Eigenname bewusst) | – | |
-| SH-203 | Sprache: English | Auswahl | `shell/SettingsDialog.tsx:345` | 1 | sichtbar | – | `settings.language.en`: „English“ / „English“ | – | – | |
+| SH-202 | Sprache: Deutsch | Auswahl | `shell/SettingsDialog.tsx:345` | 1 | sichtbar | – | `settings.language.de`: „Deutsch“ / „Deutsch“ | – (Eigenname bewusst) | – | A6 |
+| SH-203 | Sprache: English | Auswahl | `shell/SettingsDialog.tsx:345` | 1 | sichtbar | – | `settings.language.en`: „English“ / „English“ | – | – | A6 |
 | SH-204 | Darstellung (Farbschema) | Text | `shell/SettingsDialog.tsx:353` | 1 | sichtbar | – | `settings.theme.title`: „Darstellung“ / „Appearance“ | Name meint das Farbschema, Gruppe heißt ebenfalls „…Darstellung“ | „Farbschema“ / „Theme“ | |
 | SH-205 | Hilfe Darstellung | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.theme.hint`: „Hell, dunkel oder wie im System eingestellt. Wirkt sofort, auch für die 3D-Ansicht.“ / „Light, dark or as set in the system. Applies at once, the 3D view included.“ | – | – | |
 | SH-206 | Darstellung: Wie das System | Auswahl | `shell/SettingsDialog.tsx:358-362` | 1 | sichtbar | – | `settings.theme.system`: „Wie das System“ / „Like the system“ | wie SH-201 | – | |
-| SH-207 | Darstellung: Hell | Auswahl | `shell/SettingsDialog.tsx:363` | 1 | sichtbar | – | `settings.theme.light`: „Hell“ / „Light“ | – | – | |
-| SH-208 | Darstellung: Dunkel | Auswahl | `shell/SettingsDialog.tsx:364` | 1 | sichtbar | – | `settings.theme.dark`: „Dunkel“ / „Dark“ | – | – | |
+| SH-207 | Darstellung: Hell | Auswahl | `shell/SettingsDialog.tsx:363` | 1 | sichtbar | – | `settings.theme.light`: „Hell“ / „Light“ | – | – | A6 |
+| SH-208 | Darstellung: Dunkel | Auswahl | `shell/SettingsDialog.tsx:364` | 1 | sichtbar | – | `settings.theme.dark`: „Dunkel“ / „Dark“ | – | – | A6 |
 | SH-209 | Oberflächengröße | Text | `shell/SettingsDialog.tsx:373` | 1 | sichtbar | – | `settings.zoom.title`: „Oberflächengröße“ / „Interface size“ | Kein Kürzel (Strg+Plus/Minus/0 üblich) | Kürzel ergänzen | |
 | SH-210 | Hilfe Oberflächengröße | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.zoom.hint`: „Macht Schrift und Bedienelemente größer oder kleiner. Wirkt sofort.“ / „Makes text and controls larger or smaller. Applies at once.“ | – | – | |
-| SH-211 | Oberflächengröße 90 / 100 / 110 / 125 / 150 % | Auswahl | `shell/SettingsDialog.tsx:374-382` | 1 | sichtbar | – | im Code `` `${Math.round(step*100)} %` `` | Prozent im Code gebaut: EN „90 %“ statt „90%“ | `Intl.NumberFormat(lang, {style:'percent'})` | |
+| SH-211 | Oberflächengröße 90 / 100 / 110 / 125 / 150 % | Auswahl | `shell/SettingsDialog.tsx:374-382` | 1 | sichtbar | – | im Code `` `${Math.round(step*100)} %` `` | Prozent im Code gebaut: EN „90 %“ statt „90%“ | `Intl.NumberFormat(lang, {style:'percent'})` | A6 |
 | SH-212 | Gruppe Start | Überschrift | `shell/SettingsDialog.tsx:385` | 1 | sichtbar | – | `settings.group.startup`: „Start“ / „Start“ | – | – | |
 | SH-213 | Beim Start zeigen | Text | `shell/SettingsDialog.tsx:386` | 1 | sichtbar | – | `settings.startPage.title`: „Beim Start zeigen“ / „Show at start“ | – | – | |
 | SH-214 | Hilfe Beim Start zeigen | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.startPage.hint`: „Die Startseite mit allen Projekten oder gleich das zuletzt geöffnete Projekt. Gilt beim nächsten Start.“ / „The start page with all projects, or the last project right away. Applies at the next start.“ | – | – | |
-| SH-215 | Startseite | Auswahl | `shell/SettingsDialog.tsx:390` | 1 | sichtbar | – | `settings.startPage.home`: „Startseite“ / „Start page“ | – | – | |
-| SH-216 | Letztes Projekt | Auswahl | `shell/SettingsDialog.tsx:390` | 1 | sichtbar | – | `settings.startPage.last`: „Letztes Projekt“ / „Last project“ | – | – | |
+| SH-215 | Startseite | Auswahl | `shell/SettingsDialog.tsx:390` | 1 | sichtbar | – | `settings.startPage.home`: „Startseite“ / „Start page“ | – | – | A6 |
+| SH-216 | Letztes Projekt | Auswahl | `shell/SettingsDialog.tsx:390` | 1 | sichtbar | – | `settings.startPage.last`: „Letztes Projekt“ / „Last project“ | – | – | A6 |
 | SH-217 | Gruppe Dateien | Überschrift | `shell/SettingsDialog.tsx:398` | 1 | sichtbar | – | `settings.group.files`: „Dateien“ / „Files“ | – | – | |
 | SH-218 | Projektordner | Text | `shell/SettingsDialog.tsx:399` | 1 | sichtbar | – | `settings.projects.title`: „Projektordner“ / „Project folder“ | – | – | |
 | SH-219 | Hilfe Projektordner | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.projects.hint`: „Hier legt PartBuddy jedes Projekt als eigenen Ordner ab.“ / „PartBuddy keeps every project in a folder of its own here.“ | – | – | |
@@ -300,16 +300,16 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-228 | Gruppe 3D-Ansicht | Überschrift | `shell/SettingsDialog.tsx:403` | 1 | sichtbar | – | `settings.group.viewport`: „3D-Ansicht“ / „3D view“ | – | – | |
 | SH-229 | Darstellungsqualität | Text | `shell/SettingsDialog.tsx:404` | 1 | sichtbar | – | `settings.viewportQuality.title`: „Darstellungsqualität“ / „Display quality“ | – | – | |
 | SH-230 | Hilfe Darstellungsqualität | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.viewportQuality.hint`: „Leistung zeichnet in der Grundauflösung des Bildschirms, ohne geglättete Kanten und Schatten: für langsame Grafik oder große Teile. Ausgewogen ist der Standard. Qualität behält beim Drehen die volle Auflösung und zeichnet einen feineren Schatten. Gilt sofort.“ / „Performance draws at the screen's base resolution, without smoothed edges and shadow: for slow graphics or large parts. Balanced is the default. Quality keeps the full resolution while turning and draws a finer shadow. Applies at once.“ | 43 Wörter | Kurz „Leistung für langsame Grafik, Qualität für schnelle. Wirkt sofort.“; Details je Option als Tooltip | |
-| SH-231 | Leistung | Auswahl | `shell/SettingsDialog.tsx:408` | 1 | sichtbar | – | `settings.viewportQuality.performance`: „Leistung“ / „Performance“ | – | – | |
-| SH-232 | Ausgewogen | Auswahl | `shell/SettingsDialog.tsx:408` | 1 | sichtbar | – | `settings.viewportQuality.balanced`: „Ausgewogen“ / „Balanced“ | – | – | |
-| SH-233 | Qualität | Auswahl | `shell/SettingsDialog.tsx:408` | 1 | sichtbar | – | `settings.viewportQuality.quality`: „Qualität“ / „Quality“ | – | – | |
+| SH-231 | Leistung | Auswahl | `shell/SettingsDialog.tsx:408` | 1 | sichtbar | – | `settings.viewportQuality.performance`: „Leistung“ / „Performance“ | – | – | A6 |
+| SH-232 | Ausgewogen | Auswahl | `shell/SettingsDialog.tsx:408` | 1 | sichtbar | – | `settings.viewportQuality.balanced`: „Ausgewogen“ / „Balanced“ | – | – | A6 |
+| SH-233 | Qualität | Auswahl | `shell/SettingsDialog.tsx:408` | 1 | sichtbar | – | `settings.viewportQuality.quality`: „Qualität“ / „Quality“ | – | – | A6 |
 | SH-234 | Grafikkarte (Auswahl) | Auswahl | `shell/SettingsDialog.tsx:420-433` | 1 | sichtbar | Zwei-GPU-Rechner | `settings.gpuPreference.title`: „Grafikkarte“ / „Graphics card“ | Gleicher Name wie die Infozeile SH-242; Breite als Einzelwert `w-[16rem]` (`:431`) | „Bevorzugte Grafikkarte“; Token-Breite | |
 | SH-235 | Hilfe Grafikkarte | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.gpuPreference.hint`: „Auf einem Rechner mit zwei Grafikkarten: Schnell wünscht die eigene Grafikkarte, Sparsam die im Prozessor, die Akku spart. Unter Windows stellt PartBuddy das in den Grafikeinstellungen von Windows für sich ein; Automatisch überlässt die Wahl wieder Windows. Unter Windows lässt sich auch genau eine Karte aus der Liste wählen; zwei baugleiche Karten unterscheidet Windows nicht. „Grafikkarte“ unten zeigt, welche zeichnet.“ / „On a computer with two graphics cards: …“ | 70 Wörter, Verweis auf gleichnamige Zeile | Auf zwei Sätze kürzen, Windows-Details hinter „Mehr“ | |
-| SH-236 | Grafikkarte: Automatisch | Auswahl | `shell/SettingsDialog.tsx:425` | 2 | im Menü | – | `settings.gpuPreference.auto`: „Automatisch“ / „Automatic“ | – | – | |
+| SH-236 | Grafikkarte: Automatisch | Auswahl | `shell/SettingsDialog.tsx:425` | 2 | im Menü | – | `settings.gpuPreference.auto`: „Automatisch“ / „Automatic“ | – | – | A6 |
 | SH-237 | Grafikkarte: Schnell | Auswahl | `shell/SettingsDialog.tsx:425` | 2 | im Menü | – | `settings.gpuPreference.high`: „Schnell“ / „Fast“ | Sagt nicht, dass die eigene Grafikkarte gemeint ist | „Leistungsstark (eigene Karte)“ | |
 | SH-238 | Grafikkarte: Sparsam | Auswahl | `shell/SettingsDialog.tsx:425` | 2 | im Menü | – | `settings.gpuPreference.low`: „Sparsam“ / „Frugal“ | EN „Frugal“ ungebräuchlich | „Stromsparend (im Prozessor)“ / „Power saving“ | |
-| SH-239 | Grafikkarte: einzelne Karten | Auswahl | `shell/SettingsDialog.tsx:426` | 2 | bedingt (Windows, Liste) | – | Adaptername | – | – | |
-| SH-240 | Ohne Grafikkarte zeichnen | Schalter | `shell/SettingsDialog.tsx:435-444` | 1 | sichtbar | Treiberprobleme | `settings.softwareRendering.title`: „Ohne Grafikkarte zeichnen“ / „Draw without graphics card“ | – | – | |
+| SH-239 | Grafikkarte: einzelne Karten | Auswahl | `shell/SettingsDialog.tsx:426` | 2 | bedingt (Windows, Liste) | – | Adaptername | – | – | A6 |
+| SH-240 | Ohne Grafikkarte zeichnen | Schalter | `shell/SettingsDialog.tsx:435-444` | 1 | sichtbar | Treiberprobleme | `settings.softwareRendering.title`: „Ohne Grafikkarte zeichnen“ / „Draw without graphics card“ | – | – | A6 |
 | SH-241 | Hilfe Ohne Grafikkarte | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.softwareRendering.hint`: „Der Prozessor zeichnet die 3D-Ansicht statt der Grafikkarte. Deutlich langsamer; für einen Grafiktreiber, mit dem die Ansicht schwarz bleibt, flackert oder abstürzt.“ / „The CPU draws the 3D view instead of the graphics card. Much slower; for a graphics driver that makes the view stay black, flicker or crash.“ | – | – | |
 | SH-242 | Grafik (Info-Block) | Text | `shell/SettingsDialog.tsx:445-455` | 1 | sichtbar | – | `settings.graphics.title`: „Grafik“ / „Graphics“ | – | – | |
 | SH-243 | Hilfe Grafik | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.graphics.hint`: „Womit die 3D-Ansicht zeichnet. Zeichnet der Prozessor (Software), ist sie langsamer; das passiert, wenn der Grafiktreiber gesperrt oder die Hardwarebeschleunigung aus ist.“ / „What the 3D view draws with. …“ | – | – | |
@@ -318,7 +318,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-246 | Zeile Gezeichnet von | Text | `shell/SettingsDialog.tsx:495` | 1 | sichtbar | – | `settings.graphics.mode`: „Gezeichnet von“ / „Drawn by“; `settings.graphics.hardware`: „Grafikkarte (Hardware)“ / „Graphics card (hardware)“, `settings.graphics.software`: „Prozessor (Software)“ / „CPU (software)“ | – | – | |
 | SH-247 | Neustart-Hinweis Grafik | Text | `shell/SettingsDialog.tsx:447-449` | 1 | bedingt | – | `settings.graphics.restartHint`: „Die neuen Grafikeinstellungen gelten nach einem Neustart von PartBuddy.“ / „The new graphics settings apply after a restart of PartBuddy.“ | Steht unter der Info, nicht bei den geänderten Optionen | Unter die Gruppe/neben die Optionen | |
 | SH-248 | PartBuddy neu starten (Grafik) | Knopf | `shell/SettingsDialog.tsx:450-452` | 1 | bedingt | – | `engine.restart`: „PartBuddy neu starten“ / „Restart PartBuddy“ | – | – | |
-| SH-249 | Bildrate in der 3D-Ansicht zeigen | Schalter | `shell/SettingsDialog.tsx:456-470` | 1 | sichtbar | Leistung messen | `settings.viewportStats.title`: „Bildrate in der 3D-Ansicht zeigen“ / „Show frame rate in the 3D view“ | – | – | |
+| SH-249 | Bildrate in der 3D-Ansicht zeigen | Schalter | `shell/SettingsDialog.tsx:456-470` | 1 | sichtbar | Leistung messen | `settings.viewportStats.title`: „Bildrate in der 3D-Ansicht zeigen“ / „Show frame rate in the 3D view“ | – | – | A6 |
 | SH-250 | Hilfe Bildrate | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.viewportStats.hint`: „Bilder pro Sekunde, Bildzeit, Zeichenaufrufe und Dreiecke in der Ecke der Ansicht. Die Ansicht zeichnet nur, solange sich etwas bewegt; in Ruhe steht dort 0.“ / „Frames per second, frame time, draw calls and triangles in the corner of the view. The view only draws while something moves, so it reads 0 at rest.“ | – | – | |
 
 ## Einstellungen › SolidCraft
@@ -365,15 +365,15 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-283 | Im Web recherchieren | Schalter | `shell/SettingsDialog.tsx:971-973,512-537` | 2 | bedingt (nach Laden) | – | `settings.research.label`: „Im Web recherchieren“ / „Research on the web“ | Schalter fehlt bis geladen (Zeile ohne Bedienelement) | Platzhalter-Schalter gesperrt | |
 | SH-284 | Hilfe Web-Recherche | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `settings.research.hint`: „Der Assistent darf im Web suchen und Seiten lesen, etwa Datenblätter; jede Quelle erscheint als Karte mit Link. Was auf einer Seite steht, ist nie eine Anweisung an ihn. Gilt ab dem nächsten Gespräch.“ / „…“ | „Gilt ab dem nächsten Gespräch“ nur im Fließtext | Marke wie „Gilt nach Neustart“ | |
 | SH-285 | Gruppe Konstruktionsregeln | Überschrift | `shell/SettingsDialog.tsx:975` | 2 | sichtbar | – | `settings.group.rules`: „Konstruktionsregeln“ / „Design rules“ | Erklärung `print.design.hint` (Chat geht vor, Maße exakt) wird nirgends gezeigt | Als Einleitung der Gruppe zeigen | |
-| SH-286 | Rundungen und Fasen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt (nach Laden) | – | `print.design.rounding.label`: „Rundungen und Fasen“ / „Fillets and chamfers“ | – | – | |
+| SH-286 | Rundungen und Fasen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt (nach Laden) | – | `print.design.rounding.label`: „Rundungen und Fasen“ / „Fillets and chamfers“ | – | – | A6 |
 | SH-287 | Hilfe Rundungen und Fasen | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.design.rounding.hint`: „Sichtbare Außenkanten 1–3 mm gerundet, Kanten zum Bett gefast, belastete Innenecken ausgerundet.“ / „Visible outer edges rounded 1–3 mm, edges on the bed chamfered, inner corners under load rounded.“ | – | – | |
-| SH-288 | Print-in-Place | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.design.printInPlace.label`: „Print-in-Place“ / „Print-in-place“ | – | – | |
+| SH-288 | Print-in-Place | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.design.printInPlace.label`: „Print-in-Place“ / „Print-in-place“ | – | – | A6 |
 | SH-289 | Hilfe Print-in-Place | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.design.printInPlace.hint`: „Scharniere, Gelenke und Clips zuerst als druckfertige Einheit ohne Montage und ohne Stützen.“ / „Hinges, joints and clips first as one piece that prints ready to use, without assembly or support.“ | – | – | |
 | SH-290 | Details | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.design.details.label`: „Details“ / „Details“ | Name zu allgemein | „Saubere Details“ | |
 | SH-291 | Hilfe Details | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.design.details.hint`: „Gleichmäßige Wände, Fasen an Bohrungen und Fügekanten, versenkte Schraubenköpfe, weiche Übergänge.“ / „Even walls, chamfered holes and mating edges, sunk screw heads, smooth transitions.“ | – | – | |
-| SH-292 | Maße einrasten | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.design.snap.label`: „Maße einrasten“ / „Snap sizes“ | – | – | |
+| SH-292 | Maße einrasten | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.design.snap.label`: „Maße einrasten“ / „Snap sizes“ | – | – | A6 |
 | SH-293 | Hilfe Maße einrasten | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.design.snap.hint`: „Selbst gewählte Wände auf ganze Linienbreiten, Böden und Höhen auf ganze Schichten. Bei einem Druckerwechsel passt PartBuddy nur diese Maße an.“ / „Walls it chooses become whole line widths, floors and heights whole layers. When you change printer, PartBuddy adjusts only these sizes.“ | – | – | |
-| SH-294 | Sparsam konstruieren | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.design.economy.label`: „Sparsam konstruieren“ / „Design lean“ | – | – | |
+| SH-294 | Sparsam konstruieren | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.design.economy.label`: „Sparsam konstruieren“ / „Design lean“ | – | – | A6 |
 | SH-295 | Hilfe Sparsam konstruieren | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.design.economy.hint`: „Spart Material und Druckzeit: lässt weg, was nichts trägt (offener Boden, Rahmen statt Platte), und baut niedrig. Funktion und Festigkeit gehen vor.“ / „Saves material and print time: …“ | – | – | |
 
 ## Einstellungen › Drucker und Material
@@ -382,21 +382,21 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-296 | Druckerprofile und Materialien (Editor) | Auswahl | `shell/SettingsDialog.tsx:770` (Inhalt `print/PrintProfilesEditor.tsx`) | 2 | sichtbar | – | `print.printers`: „Drucker“ / „Printers“, `print.materials`: „Materialien“ / „Materials“ (Suchindex) | (in `print/`, nicht aufgenommen) | – | |
 | SH-297 | Gruppe Hinweise der Druckprüfung | Überschrift | `shell/SettingsDialog.tsx:771` | 2 | sichtbar | – | `settings.group.checks`: „Hinweise der Druckprüfung“ / „Print check hints“ | – | – | |
-| SH-298 | Bohrungen unter 2 mm | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt (nach Laden) | – | `print.hints.smallHole.label`: „Bohrungen unter 2 mm“ / „Holes under 2 mm“ | – | – | |
+| SH-298 | Bohrungen unter 2 mm | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt (nach Laden) | – | `print.hints.smallHole.label`: „Bohrungen unter 2 mm“ / „Holes under 2 mm“ | – | – | A6 |
 | SH-299 | Hilfe Bohrungen | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.smallHole.hint`: „Zeigt Bohrungen, die schmaler als 2 mm sind: Sie wachsen zu oder werden deutlich zu klein, also nach dem Druck aufbohren. Nur ein Hinweis, nie eine Sperre.“ / „…“ | Schlusssatz in jeder Zeile wiederholt | Einmal in der Gruppeneinleitung | |
-| SH-300 | Zapfen unter 3 mm | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.thinPin.label`: „Zapfen unter 3 mm“ / „Pins under 3 mm“ | – | – | |
+| SH-300 | Zapfen unter 3 mm | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.thinPin.label`: „Zapfen unter 3 mm“ / „Pins under 3 mm“ | – | – | A6 |
 | SH-301 | Hilfe Zapfen | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.thinPin.hint`: „Zeigt Zapfen und Säulen, die dünner als 3 mm sind: Sie drucken nur als Wandlinien und brechen leicht ab. Wo einer halten muss, ist ein gekaufter Stift im gedruckten Loch besser. Nur ein Hinweis, nie eine Sperre.“ / „…“ | wie SH-299 | – | |
-| SH-302 | Schlitze, die zuwachsen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.narrowGap.label`: „Schlitze, die zuwachsen“ / „Slots that print closed“ | – | – | |
+| SH-302 | Schlitze, die zuwachsen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.narrowGap.label`: „Schlitze, die zuwachsen“ / „Slots that print closed“ | – | – | A6 |
 | SH-303 | Hilfe Schlitze | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.narrowGap.hint`: „Zeigt, wo zwei Wände eines Teils näher als eine Düsenbreite (mindestens 0,3 mm) beieinander liegen: Eine gravierte Linie, ein Schnitt oder ein Spalt zwischen Buchstaben druckt dort zu. Nur ein Hinweis, nie eine Sperre.“ / „…“ | wie SH-299 | – | |
-| SH-304 | Körper ohne jede Rundung | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.sharpEdge.label`: „Körper ohne jede Rundung“ / „Bodies with no rounding at all“ | – | – | |
+| SH-304 | Körper ohne jede Rundung | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.sharpEdge.label`: „Körper ohne jede Rundung“ / „Bodies with no rounding at all“ | – | – | A6 |
 | SH-305 | Hilfe Rundung | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.sharpEdge.hint`: „Meldet Körper ohne jede Rundung oder Fase. Sichtbare Kanten werden je nach Teilgröße mit 1, 2 oder 3 mm gerundet. Nur ein Hinweis.“ / „…“ | „Meldet“ statt „Zeigt“, Schluss ohne „nie eine Sperre“ – uneinheitlich | Einheitliches Muster „Zeigt …“ | |
-| SH-306 | Zu viele Radien | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.edgeRadii.label`: „Zu viele Radien“ / „Too many radii“ | – | – | |
+| SH-306 | Zu viele Radien | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.edgeRadii.label`: „Zu viele Radien“ / „Too many radii“ | – | – | A6 |
 | SH-307 | Hilfe Radien | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.edgeRadii.hint`: „Meldet Körper mit mehr als drei verschiedenen Kantenradien; schöner sind zwei bis drei je Teil. Nur ein Hinweis.“ / „…“ | wie SH-305 | – | |
-| SH-308 | Scharfer Fuß an dünnen Armen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.rootCorner.label`: „Scharfer Fuß an dünnen Armen“ / „Sharp roots of thin arms“ | – | – | |
+| SH-308 | Scharfer Fuß an dünnen Armen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.rootCorner.label`: „Scharfer Fuß an dünnen Armen“ / „Sharp roots of thin arms“ | – | – | A6 |
 | SH-309 | Hilfe Fuß | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.rootCorner.hint`: „Meldet schlanke Arme, Haken und Zapfen mit scharfer Innenecke am Fuß: Dort brechen sie zuerst, eine Rundung von halber Dicke hält sie. Nur ein Hinweis.“ / „…“ | wie SH-305 | – | |
-| SH-310 | Flache Schrägen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.shallowSlope.label`: „Flache Schrägen“ / „Shallow slopes“ | – | – | |
+| SH-310 | Flache Schrägen | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.shallowSlope.label`: „Flache Schrägen“ / „Shallow slopes“ | – | – | A6 |
 | SH-311 | Hilfe Schrägen | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.shallowSlope.hint`: „Zeigt nach oben weisende ebene Flächen, die weniger als 15° gegen die Waagrechte geneigt sind: Auf ihnen zeigen sich die Schichten als breite Stufen (bei 0,2 mm Schicht über 0,75 mm). Nur ein Hinweis, nie eine Sperre.“ / „…“ | wie SH-299 | – | |
-| SH-312 | Ungleiche Schalenecken | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.shellCorner.label`: „Ungleiche Schalenecken“ / „Uneven shell corners“ | – | – | |
+| SH-312 | Ungleiche Schalenecken | Schalter | `shell/SettingsDialog.tsx:567-577` | 2 | bedingt | – | `print.hints.shellCorner.label`: „Ungleiche Schalenecken“ / „Uneven shell corners“ | – | – | A6 |
 | SH-313 | Hilfe Schalenecken | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `print.hints.shellCorner.hint`: „Meldet Ecken einer Schale, die innen nicht mitgerundet sind und dort zu dünn werden. Nur ein Hinweis.“ / „…“ | wie SH-305 | – | |
 
 ## Einstellungen › Tastenkürzel
@@ -552,11 +552,11 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SH-437 | Details-Gruppe | Layout | `shell/PartDetails.tsx:97` | 1 | bedingt (aufgeklappt) | – | Körpername als Gruppenname | Klappt ohne Höhenanimation auf, schiebt den Baum (M-06) | – | |
-| SH-438 | Anzahl | Feld | `shell/PartDetails.tsx:99-104` | 1 | sichtbar | – | `parts.quantity`: „Anzahl“ / „Copies“ ⚠ | Kein Plus/Minus; DE allgemeiner als EN | „Stückzahl“ | |
-| SH-439 | Gedruckt | Feld | `shell/PartDetails.tsx:106-111` | 1 | bedingt (kein Normteil) | – | `parts.printed`: „Gedruckt“ / „Printed“ | Höchstwert = Anzahl ohne Hinweis | „Gedruckt (von {n})“ | |
+| SH-438 | Anzahl | Feld | `shell/PartDetails.tsx:99-104` | 1 | sichtbar | – | `parts.quantity`: „Anzahl“ / „Copies“ ⚠ | Kein Plus/Minus; DE allgemeiner als EN | „Stückzahl“ | A6 |
+| SH-439 | Gedruckt | Feld | `shell/PartDetails.tsx:106-111` | 1 | bedingt (kein Normteil) | – | `parts.printed`: „Gedruckt“ / „Printed“ | Höchstwert = Anzahl ohne Hinweis | „Gedruckt (von {n})“ | A6 |
 | SH-440 | Filament | Feld | `shell/PartDetails.tsx:115-118` | 1 | bedingt (kein Normteil) | – | `parts.filament`: „Filament“ / „Filament“ | Speichert erst beim Verlassen | Speichern bei Enter und verzögert beim Tippen | |
 | SH-441 | Platzhalter Filament | Text | `shell/PartDetails.tsx:117` | 1 | bedingt (leer) | – | `parts.filamentPlaceholder`: „Zum Beispiel: PETG schwarz“ / „For example: black PETG“ | – | – | |
-| SH-442 | Notiz | Feld | `shell/PartDetails.tsx:120-123` | 1 | sichtbar | – | `parts.note`: „Notiz“ / „Note“ | Kein Platzhalter; einzeilig für bis zu 500 Zeichen | `TextArea` mit Platzhalter | |
+| SH-442 | Notiz | Feld | `shell/PartDetails.tsx:120-123` | 1 | sichtbar | – | `parts.note`: „Notiz“ / „Note“ | Kein Platzhalter; einzeilig für bis zu 500 Zeichen | `TextArea` mit Platzhalter | A6 |
 | SH-443 | Speicherfehler | Toast | `shell/PartDetails.tsx:46-48` | A | bedingt | – | `project.failed` | Lokaler Wert bleibt nach Fehler stehen | Wert zurücknehmen | |
 
 ## Parameter
@@ -575,8 +575,8 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-453 | Fehler der Formel (rot) | Fehlerzustand | `shell/ParametersSection.tsx:176,208-213` | 0 | bedingt | – | `parameter.error` (von SolidCraft, roh) | Text aus SolidCraft, vermutlich englisch | – | |
 | SH-454 | Tooltip der Zeile | Tooltip | `shell/ParametersSection.tsx:111-113,128,176` | 0 | bei Hover (nativ) | – | Kommentar · `parameters.formulaName`: „In Formeln: {name}“ / „In formulas: {name}“ · `parameters.fitted`: „Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers“ / „…“ · `parameters.range`: „Bereich {min} bis {max} {unit}“ / „Range {min} to {max} {unit}“ · „= {Formel}“ · `parameters.formulaHint`: „Eine Formel bleibt erhalten; den Assistenten bitten, sie zu ändern“ / „A formula stays as it is; ask the assistant to change it“ | Wichtigste Infos nur als natives `title`, nicht per Tastatur | `Tip` an der Zeile bei Fokus | |
 | SH-455 | Wert bearbeiten (Doppelklick/Enter/F2) | Kürzel | `shell/ParametersSection.tsx:120-122` | 1 | nur Kürzel/Doppelklick | – | – | Nirgends angezeigt; bei laufendem Assistenten/ohne Verbindung tut es still nichts (`:105`) | Hinweis im Tooltip; gesperrten Zustand zeigen | |
-| SH-456 | Eingabefeld Wert | Feld | `shell/ParametersSection.tsx:133-174` | 1 | bedingt (Bearbeitung) | – | `parameters.changeIn`: „{name} in {unit} ändern“ / „Change {name} in {unit}“ | – | – | |
-| SH-457 | Schieberegler (Favorit mit Bereich) | Regler | `shell/ParametersSection.tsx:185-206` | 1 | bedingt | – | `parameters.slider`: „{name}, Schieberegler“ / „{name}, slider“ | – | – | |
+| SH-456 | Eingabefeld Wert | Feld | `shell/ParametersSection.tsx:133-174` | 1 | bedingt (Bearbeitung) | – | `parameters.changeIn`: „{name} in {unit} ändern“ / „Change {name} in {unit}“ | – | – | A6 |
+| SH-457 | Schieberegler (Favorit mit Bereich) | Regler | `shell/ParametersSection.tsx:185-206` | 1 | bedingt | – | `parameters.slider`: „{name}, Schieberegler“ / „{name}, slider“ | – | – | A6 |
 | SH-458 | Hinweis ungültig | Fehlerzustand | `shell/ParametersSection.tsx:101` | 1 | bedingt | – | `parameters.invalid`: „Eine Länge größer als 0 eingeben“ / „Type a length greater than 0“ | – | – | |
 | SH-459 | Hinweis außerhalb des Bereichs | Fehlerzustand | `shell/ParametersSection.tsx:102` | 1 | bedingt | – | `parameters.outside`: „Außerhalb des vorgesehenen Bereichs {min} bis {max}“ / „Outside the intended range {min} to {max}“ | – | – | |
 | SH-460 | Ablehnung durch SolidCraft | Fehlerzustand | `shell/ParametersSection.tsx:53,102` | 1 | bedingt | – | `trial.error` (roh) | Roher Fehlertext | – | A5 |
@@ -935,9 +935,9 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-132 | Ergebnis Änderung | Text | assistant/QuestionCard.tsx:91 | 0 | bedingt | – | `assistant.planCard.outcome.change` „Änderung gewünscht“ / „Change requested“ | – | – | |
 | AS-133 | Kopf Rückfrage | Überschrift | assistant/QuestionCard.tsx:139 | 0 | bedingt | – | `assistant.question.title` „Rückfrage(n) des Assistenten“ / „Question(s) from the assistant“ | – | – | |
 | AS-134 | Hinweis Mehrfachwahl | Text | assistant/QuestionCard.tsx:151 | 0 | bedingt | – | `assistant.question.several` „eine oder mehrere wählen“ / „pick one or more“ | – | – | |
-| AS-135 | Option (Radio/Checkbox) | Auswahl | assistant/QuestionCard.tsx:162, :188 | 0 | bedingt | – | (Text vom Modell) | – | – | |
+| AS-135 | Option (Radio/Checkbox) | Auswahl | assistant/QuestionCard.tsx:162, :188 | 0 | bedingt | – | (Text vom Modell) | – | – | A6 |
 | AS-136 | Badge Empfehlung | Text | assistant/QuestionCard.tsx:107 | 0 | bedingt | – | `assistant.question.recommended` „Empfehlung“ / „Recommended“ | – | – | |
-| AS-137 | Andere Antwort | Feld | assistant/QuestionCard.tsx:198 | 0 | bedingt (offen) | – | `assistant.question.other` „Andere Antwort auf {question}“ / „Other answer to {question}“ | – | – | |
+| AS-137 | Andere Antwort | Feld | assistant/QuestionCard.tsx:198 | 0 | bedingt (offen) | – | `assistant.question.other` „Andere Antwort auf {question}“ / „Other answer to {question}“ | – | – | A6 |
 | AS-138 | Platzhalter andere Antwort | Text | assistant/QuestionCard.tsx:207 | 0 | bedingt | – | `assistant.question.otherPlaceholder` „Andere Antwort …“ / „Other answer …“ | – | – | |
 | AS-139 | Antworten | Knopf | assistant/QuestionCard.tsx:217 | 0 | bedingt (offen) | Antworten senden | `assistant.question.send` „Antworten“ / „Answer“ | Deaktiviert bei „nicht bereit“ ohne Grund; kein Fehler, wenn Senden scheitert | Grund + Fehlerzustand | A3 |
 | AS-140 | Unvollständig | Text | assistant/QuestionCard.tsx:227 | 0 | bedingt | – | `assistant.question.incomplete` „Jede Frage braucht eine Antwort.“ / „Every question needs an answer.“ | – | – | |
@@ -1084,25 +1084,25 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-251 | Beschreibung lokal | Text | assistant/AgentChip.tsx:260 | 1 | im Menü | – | `assistant.chip.describe.local` „Ein Modell auf diesem Rechner (Ollama, LM Studio, llama.cpp, vLLM, Strata); nichts verlässt ihn“ / „…“ | Lang | – | |
 | AS-252 | Beschreibung OpenCode | Text | assistant/AgentChip.tsx:260 | 1 | im Menü | – | `assistant.chip.describe.opencode` „Dein OpenCode: GitHub Copilot, eigener API-Schlüssel oder freie Modelle“ / „…“ | „API-Schlüssel“ hier, sonst „API-Key“ | Ein Begriff | |
 | AS-253 | Phasen: Überschrift | Überschrift | assistant/AgentChip.tsx:125 | 1 | im Menü (Modell je Schritt) | – | `assistant.phases.title` „Automatisch je Arbeitsschritt“ / „Automatic per step“ | Gleicher Text wie der Aktionslink AS-257 | Überschrift „Modell je Arbeitsschritt“ | |
-| AS-254 | Phase Fragen und Plan | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.plan` „Fragen und Plan“ / „Questions and plan“ | – | – | |
-| AS-255 | Phase Bauen und Ändern | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.build` „Bauen und Ändern“ / „Building and changes“ | – | – | |
-| AS-256 | Phase Prüfen | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.review` „Prüfen“ / „Review“ | – | – | |
+| AS-254 | Phase Fragen und Plan | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.plan` „Fragen und Plan“ / „Questions and plan“ | – | – | A6 |
+| AS-255 | Phase Bauen und Ändern | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.build` „Bauen und Ändern“ / „Building and changes“ | – | – | A6 |
+| AS-256 | Phase Prüfen | Auswahl | assistant/AgentChip.tsx:127 | 1 | im Menü | – | `assistant.phases.review` „Prüfen“ / „Review“ | – | – | A6 |
 | AS-257 | Automatisch je Arbeitsschritt | Knopf | assistant/AgentChip.tsx:105 | 1 | bedingt (angeheftet) | Pin lösen | `assistant.phases.automatic` „Automatisch je Arbeitsschritt“ / „Automatic per step“ | Liest sich wie Zustand, nicht wie Aktion; Link 12 px, Ziel < 24 px | „Wieder automatisch je Schritt“ | |
 | AS-258 | Angeheftet | Text | assistant/AgentChip.tsx:104 | 1 | bedingt | – | `assistant.phases.pinned` „Dieser Chat nutzt für jeden Schritt dasselbe Modell.“ / „…“ | – | – | |
 | AS-259 | Phasen-Hinweis | Text | assistant/AgentChip.tsx:139 | 1 | im Menü | – | `assistant.phases.hint` „Gilt auch für neue Chats. Ein starkes Modell plant, …“ / „Kept for new chats. …“ | – | – | |
-| AS-260 | Modell wählen | Auswahl | assistant/AgentChip.tsx:167 | 1 | im Menü (angemeldet) | – | `assistant.model.title` „Modell“ / „Model“ bzw. `assistant.phases.pin` „Ein Modell für diesen Chat“ / „One model for this chat“ | – | – | |
-| AS-261 | Modell Standard | Auswahl | assistant/AgentChip.tsx:52 | 1 | im Menü | – | `assistant.model.defaultName` „Standard (empfohlen)“ / „Default (recommended)“ | – | – | |
+| AS-260 | Modell wählen | Auswahl | assistant/AgentChip.tsx:167 | 1 | im Menü (angemeldet) | – | `assistant.model.title` „Modell“ / „Model“ bzw. `assistant.phases.pin` „Ein Modell für diesen Chat“ / „One model for this chat“ | – | – | A6 |
+| AS-261 | Modell Standard | Auswahl | assistant/AgentChip.tsx:52 | 1 | im Menü | – | `assistant.model.defaultName` „Standard (empfohlen)“ / „Default (recommended)“ | – | – | A6 |
 | AS-262 | Beschreibung Opus | Text | assistant/AgentChip.tsx:183 | 1 | im Menü | – | `assistant.model.describe.opus` „Für anspruchsvolle Aufgaben“ / „For demanding tasks“ | – | – | |
 | AS-263 | Beschreibung Sonnet | Text | assistant/AgentChip.tsx:183 | 1 | im Menü | – | `assistant.model.describe.sonnet` „Für den Alltag, schnell und gründlich“ / „…“ | – | – | |
 | AS-264 | Beschreibung Haiku | Text | assistant/AgentChip.tsx:183 | 1 | im Menü | – | `assistant.model.describe.haiku` „Am schnellsten, für einfache Schritte“ / „…“ | Andere Modelle zeigen Anbietertext (oft englisch) | – | |
-| AS-265 | Aufwand | Auswahl | assistant/AgentChip.tsx:190 | 1 | bedingt (Modell kennt Stufen) | – | `assistant.effort.title` „Aufwand“ / „Effort“ | – | – | |
-| AS-266 | Aufwand Aus | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.none` „Aus“ / „Off“ | – | – | |
-| AS-267 | Aufwand Minimal | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.minimal` „Minimal“ | – | – | |
-| AS-268 | Aufwand Niedrig | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.low` „Niedrig“ / „Low“ | – | – | |
-| AS-269 | Aufwand Mittel | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.medium` „Mittel“ / „Medium“ | – | – | |
-| AS-270 | Aufwand Hoch | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.high` „Hoch“ / „High“ | – | – | |
-| AS-271 | Aufwand Sehr hoch | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.xhigh` „Sehr hoch“ / „Extra high“ | – | – | |
-| AS-272 | Aufwand Maximum | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.max` „Maximum“ / „Max“ | – | – | |
+| AS-265 | Aufwand | Auswahl | assistant/AgentChip.tsx:190 | 1 | bedingt (Modell kennt Stufen) | – | `assistant.effort.title` „Aufwand“ / „Effort“ | – | – | A6 |
+| AS-266 | Aufwand Aus | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.none` „Aus“ / „Off“ | – | – | A6 |
+| AS-267 | Aufwand Minimal | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.minimal` „Minimal“ | – | – | A6 |
+| AS-268 | Aufwand Niedrig | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.low` „Niedrig“ / „Low“ | – | – | A6 |
+| AS-269 | Aufwand Mittel | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.medium` „Mittel“ / „Medium“ | – | – | A6 |
+| AS-270 | Aufwand Hoch | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.high` „Hoch“ / „High“ | – | – | A6 |
+| AS-271 | Aufwand Sehr hoch | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.xhigh` „Sehr hoch“ / „Extra high“ | – | – | A6 |
+| AS-272 | Aufwand Maximum | Auswahl | assistant/AgentChip.tsx:204 | 1 | bedingt | – | `assistant.effort.level.max` „Maximum“ / „Max“ | – | – | A6 |
 | AS-273 | Gilt ab nächster Antwort | Text | assistant/AgentChip.tsx:212 | 1 | im Menü | – | `assistant.model.applies` „Gilt ab der nächsten Antwort, auch mitten im Gespräch.“ / „…“ | – | – | |
 | AS-274 | Standard für neue Chats | Text | assistant/AgentChip.tsx:215 | 1 | bedingt | – | `assistant.model.isDefault` „Standard für neue Chats“ / „Default for new chats“ | – | – | |
 | AS-275 | Für neue Chats merken | Knopf | assistant/AgentChip.tsx:218 | 1 | bedingt | – | `assistant.model.keep` „Für neue Chats merken“ / „Keep for new chats“ | Link 12 px, Ziel < 24 px | `min-h-control-sm` | |
@@ -1128,12 +1128,12 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 |---|---|---|---|---|---|---|---|---|---|---|
 | AS-291 | Dialogtitel | Überschrift | assistant/SketchPad.tsx:646 | 1 | sichtbar | – | `assistant.sketch.title` „Grobe Skizze“ / „Rough sketch“ | Kein Schließen-X (anders als andere Dialoge) | `DialogClose` | |
 | AS-292 | Erklärtext | Text | assistant/SketchPad.tsx:649 | 1 | bedingt (Fensterhöhe > 720 px) | – | `assistant.sketch.body` „Zeichne das Teil mit Formen auf Karopapier. …“ / „…“ | Drei Sätze; bei kleinem Fenster ganz weg | – | |
-| AS-293 | Blätter | Auswahl | assistant/SketchPad.tsx:651 | 1 | sichtbar | – | `assistant.sketch.sheets` „Blätter“ / „Sheets“ | – | – | |
+| AS-293 | Blätter | Auswahl | assistant/SketchPad.tsx:651 | 1 | sichtbar | – | `assistant.sketch.sheets` „Blätter“ / „Sheets“ | – | – | A6 |
 | AS-294 | Blatt Skizze | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.free` „Skizze“ / „Sketch“ | Gleiches Wort wie Knopf und Dialog | „Frei“ / „Free“ | |
 | AS-295 | Blatt Vorne | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.front` „Vorne“ / „Front“ | „Vorne“ hier, „vorn“ in AS-144 | Eine Form | |
-| AS-296 | Blatt Oben | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.top` „Oben“ / „Top“ | – | – | |
-| AS-297 | Blatt Seite | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.side` „Seite“ / „Side“ | – | – | |
-| AS-298 | Maßstab | Feld | assistant/SketchPad.tsx:677 | 1 | sichtbar | – | `assistant.sketch.scale` „1 Kästchen =“ / „1 square =“ + „mm“, Platzhalter „–“ | Ungültig nur roter Rand, Fehlertext nur Screenreader | `FieldMessage` sichtbar | |
+| AS-296 | Blatt Oben | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.top` „Oben“ / „Top“ | – | – | A6 |
+| AS-297 | Blatt Seite | Auswahl | assistant/SketchPad.tsx:663 | 1 | sichtbar | – | `assistant.sketch.sheet.side` „Seite“ / „Side“ | – | – | A6 |
+| AS-298 | Maßstab | Feld | assistant/SketchPad.tsx:677 | 1 | sichtbar | – | `assistant.sketch.scale` „1 Kästchen =“ / „1 square =“ + „mm“, Platzhalter „–“ | Ungültig nur roter Rand, Fehlertext nur Screenreader | `FieldMessage` sichtbar | A6 |
 | AS-299 | Maßstab-Hinweis | Text | assistant/SketchPad.tsx:692 | 1 | nur Screenreader | – | `assistant.sketch.scaleHint` „Optional: die Länge eines Kästchens in mm. …“ / „…“ | Sehende erfahren „optional“ nicht | Als Tooltip/Hinweis zeigen | |
 | AS-300 | Werkzeuge | Auswahl | assistant/SketchPad.tsx:696 | 1 | sichtbar | – | `assistant.sketch.tools` „Zeichenwerkzeuge“ / „Drawing tools“ | – | – | |
 | AS-301 | Auswählen | Icon-Knopf | assistant/SketchPad.tsx:708 | 1 | sichtbar | – | `assistant.sketch.tool.select` „Auswählen und verschieben“ / „Pick and move“ | – | – | |
@@ -1178,8 +1178,8 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-340 | Hinweis Radierer | Text | assistant/SketchPad.tsx:802 | 1 | bedingt | – | `assistant.sketch.hint.eraser` „Elemente anklicken oder überstreichen, um sie zu entfernen.“ / „…“ | – | – | |
 | AS-341 | Foto unlesbar (Blatt) | Fehlerzustand | assistant/SketchPad.tsx:806 | 1 | bedingt | – | `assistant.sketch.photoProblem` „Dieses Bild ließ sich nicht lesen. Nimm ein PNG- oder JPEG-Foto.“ / „…“ | Composer nimmt auch WebP, Skizze nicht – uneinheitlich | WebP zulassen | |
 | AS-342 | Zeichenfläche | Feld | assistant/SketchPad.tsx:811 | 1 | sichtbar | – | `assistant.sketch.canvas` „Skizze mit {count} Element(en)“ / „Sketch with … element(s)“ | Fokussierbar ohne Fokusring; ohne Maus nicht bedienbar | Fokusring; Pfeiltasten für Auswahl/Verschieben | |
-| AS-343 | Wert des Maßes | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Maß gezogen) | – | `assistant.sketch.dimensionValue` „Wert des Maßes“ / „Size of the dimension“; Platzhalter `assistant.sketch.dimensionPlaceholder` „z. B. 40 oder Ø 8“ / „e.g. 40 or Ø 8“ | – | – | |
-| AS-344 | Text der Beschriftung | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Beschriftung) | – | `assistant.sketch.labelText` „Text der Beschriftung“ / „Label text“; Platzhalter `assistant.sketch.labelPlaceholder` „z. B. M3-Loch“ / „e.g. M3 hole“ | – | – | |
+| AS-343 | Wert des Maßes | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Maß gezogen) | – | `assistant.sketch.dimensionValue` „Wert des Maßes“ / „Size of the dimension“; Platzhalter `assistant.sketch.dimensionPlaceholder` „z. B. 40 oder Ø 8“ / „e.g. 40 or Ø 8“ | – | – | A6 |
+| AS-344 | Text der Beschriftung | Feld | assistant/SketchPad.tsx:841 | 1 | bedingt (Beschriftung) | – | `assistant.sketch.labelText` „Text der Beschriftung“ / „Label text“; Platzhalter `assistant.sketch.labelPlaceholder` „z. B. M3-Loch“ / „e.g. M3 hole“ | – | – | A6 |
 | AS-345 | Entf/Rücktaste löscht | Kürzel | assistant/SketchPad.tsx:596 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | AS-346 | Esc stufenweise | Kürzel | assistant/SketchPad.tsx:599 | Kürzel | nur Kürzel | – | – | Zweites Esc schließt und verwirft die Zeichnung ohne Rückfrage | Rückfrage bei ungesendeter Zeichnung | |
 | AS-347 | Doppelklick ändert Maß/Text | Kürzel | assistant/SketchPad.tsx:832 | Kürzel | nur Maus | – | – | Nur im Hinweis „Auswählen“ genannt | – | A2 |
@@ -1202,7 +1202,7 @@ Tiefe ab Startseite.
 | HO-001 | Titel | Überschrift | home/HomePage.tsx:173 | 0 | sichtbar | – | `home.title` „Projekte“ / „Projects“ | – | – | |
 | HO-002 | Projekte suchen | Feld | home/HomePage.tsx:176 | 0 | sichtbar | – | `home.search` „Projekte suchen“ / „Search projects“ (auch Platzhalter) | Sucht auch Vorlagen, Name sagt nur Projekte; kein Kürzel (Strg+F) | „Projekte und Vorlagen suchen“ | |
 | HO-003 | Suche leeren (X) | Icon-Knopf | home/HomePage.tsx:183 | 0 | bedingt (Text eingegeben) | – | `home.searchClear` „Suche leeren“ / „Clear search“ | Kein Tooltip | `IconButton` | A3 |
-| HO-004 | Sortieren | Auswahl | home/HomePage.tsx:187 | 0 | sichtbar | – | `home.sort` „Sortieren“ / „Sort“ | – | – | |
+| HO-004 | Sortieren | Auswahl | home/HomePage.tsx:187 | 0 | sichtbar | – | `home.sort` „Sortieren“ / „Sort“ | – | – | A6 |
 | HO-005 | Tooltip Sortieren | Tooltip | home/HomePage.tsx:197 | 0 | bei Hover | – | `home.sort` | – | – | |
 | HO-006 | Zuletzt geändert | Menüeintrag | home/HomePage.tsx:207 | 1 | im Menü | – | `home.modified` „Zuletzt geändert“ / „Last changed“ | – | – | |
 | HO-007 | Name | Menüeintrag | home/HomePage.tsx:207 | 1 | im Menü | – | `home.name` „Name“ / „Name“ | – | – | |
@@ -1302,7 +1302,7 @@ Tiefe ab Startseite.
 |---|---|---|---|---|---|---|---|---|---|---|
 | HO-072 | Titel | Überschrift | home/TagsDialog.tsx:30 | 2 | sichtbar | – | `home.tags.title` „Tags für „{name}““ / „Tags for “{name}”“ | – | – | |
 | HO-073 | Schließen | Icon-Knopf | home/TagsDialog.tsx:32 | 2 | sichtbar | – | `dialog.close` „Schließen“ / „Close“ | – | – | |
-| HO-074 | Tags | Feld | home/TagsDialog.tsx:49 | 2 | sichtbar | – | `home.tags.label` „Tags“ / „Tags“; Platzhalter `home.tags.placeholder` „Zum Beispiel: Garage, Drucker“ / „For example: garage, printer“ | – | – | |
+| HO-074 | Tags | Feld | home/TagsDialog.tsx:49 | 2 | sichtbar | – | `home.tags.label` „Tags“ / „Tags“; Platzhalter `home.tags.placeholder` „Zum Beispiel: Garage, Drucker“ / „For example: garage, printer“ | – | – | A6 |
 | HO-075 | Hinweis | Text | home/TagsDialog.tsx:52 | 2 | sichtbar | – | `home.tags.hint` „Mehrere Tags mit Komma trennen. Die Startseite filtert danach.“ / „…“ | – | – | |
 | HO-076 | Fehler | Fehlerzustand | home/TagsDialog.tsx:45 | 2 | bedingt | – | `project.failed` „Das ging nicht: {detail}“ | – | – | |
 | HO-077 | Abbrechen | Knopf | home/TagsDialog.tsx:55 | 2 | sichtbar | – | `project.cancel` „Abbrechen“ / „Cancel“ | – | – | |
@@ -1329,17 +1329,17 @@ Tiefe „–“: Baustein, nicht selbst eine Fläche.
 | UI-013 | IconToggle | Schalter | ui/Button.tsx:140 | – | – | – | – | Umgangen: Startseite „Umkehren“, Stern (RAC `ToggleButton` direkt) | `IconToggle` nutzen | |
 | UI-014 | ToggleButton (Text) | Schalter | ui/Button.tsx:121 | – | – | – | – | Außerhalb der Galerie ungenutzt; 10 Dateien nehmen RAC `ToggleButton` direkt | Entweder nutzen oder entfernen | |
 | UI-015 | `toggleSelected` | Schalter | ui/Button.tsx:112 | – | – | – | – | – | – | |
-| UI-016 | Choice-Zeile (`choiceRowClass`) | Auswahl | ui/Choice.tsx:24 | – | – | Radio/Checkbox mit Text | – | – | – | |
-| UI-017 | `choiceInlineClass` | Auswahl | ui/Choice.tsx:30 | – | – | – | – | – | – | |
+| UI-016 | Choice-Zeile (`choiceRowClass`) | Auswahl | ui/Choice.tsx:24 | – | – | Radio/Checkbox mit Text | – | – | – | A6 |
+| UI-017 | `choiceInlineClass` | Auswahl | ui/Choice.tsx:30 | – | – | – | – | – | – | A6 |
 | UI-018 | RadioMark | Icon | ui/Choice.tsx:38 | – | – | – | – | – | – | |
 | UI-019 | CheckMark (mit unbestimmt) | Icon | ui/Choice.tsx:47 | – | – | – | – | – | – | |
-| UI-020 | SwitchMark | Schalter | ui/Choice.tsx:60 | – | – | – | – | – | – | |
+| UI-020 | SwitchMark | Schalter | ui/Choice.tsx:60 | – | – | – | – | – | – | A6 |
 | UI-021 | Chip-Toggle | Schalter | ui/Choice.tsx:72 | – | – | Filter | – | Kontextknöpfe und Composer-Chips sehen ähnlich aus, sind aber Eigenbauten (`ContextButtons.tsx:115`, `AssistantPanel.tsx:496`) | Chip-Varianten (Aktion, Anhang) hier aufnehmen | |
-| UI-022 | Segmente | Auswahl | ui/Choice.tsx:78, :81 | – | – | – | – | – | – | |
-| UI-023 | Select-Trigger | Auswahl | ui/Choice.tsx:91 | – | – | – | – | Startseite baut Select mit Icon selbst nach (`home/HomePage.tsx:187`) | `SelectField` um `icon` erweitern | |
+| UI-022 | Segmente | Auswahl | ui/Choice.tsx:78, :81 | – | – | – | – | – | – | A6 |
+| UI-023 | Select-Trigger | Auswahl | ui/Choice.tsx:91 | – | – | – | – | Startseite baut Select mit Icon selbst nach (`home/HomePage.tsx:187`) | `SelectField` um `icon` erweitern | A6 |
 | UI-024 | Listeneintrag + Häkchen | Menüeintrag | ui/Choice.tsx:100, :104 | – | – | – | – | Tastaturfokus nur als Fläche | – | |
-| UI-025 | SelectField | Auswahl | ui/Choice.tsx:120 | – | – | – | – | `offset={4}` statt `POPOVER_OFFSET` (`:137`) | Konstante | |
-| UI-026 | SliderBar | Regler | ui/Choice.tsx:156 | – | – | – | – | – | – | |
+| UI-025 | SelectField | Auswahl | ui/Choice.tsx:120 | – | – | – | – | `offset={4}` statt `POPOVER_OFFSET` (`:137`) | Konstante | A6 |
+| UI-026 | SliderBar | Regler | ui/Choice.tsx:156 | – | – | – | – | – | – | A6 |
 | UI-027 | Overlay (Hintergrund) | Dialog | ui/Dialog.tsx:11 | – | – | – | – | Umgangen: Foto-Lightbox (`bg-black/60`), SketchPad überschreibt mit `!` | Variante „zentriert“ und „stark abgedunkelt“ | A5 |
 | UI-028 | Dialogfläche sm/lg/xl/settings | Dialog | ui/Dialog.tsx:17 | – | – | – | – | – | – | A5 |
 | UI-029 | Dialogtitel | Überschrift | ui/Dialog.tsx:21 | – | – | – | – | – | – | |
@@ -1351,11 +1351,11 @@ Tiefe „–“: Baustein, nicht selbst eine Fläche.
 | UI-035 | Badge | Text | ui/Feedback.tsx:49 | – | – | – | – | – | – | |
 | UI-036 | StatusDot | Text | ui/Feedback.tsx:55 | – | – | – | – | Feste `text-sm`, passt nicht in 12-px-Zeilen (Kachel) | Größe übergeben | |
 | UI-037 | Feldlabel | Text | ui/Field.tsx:8 | – | – | – | – | – | – | |
-| UI-038 | Feldrahmen `fieldBox` | Feld | ui/Field.tsx:18 | – | – | – | – | Composer-Textfeld nutzt ihn nicht (eigener Kartenrand) | – | |
-| UI-039 | inputClass sm/md | Feld | ui/Field.tsx:25 | – | – | – | – | Rohe `<input>` im Skizzenblock (`SketchPad.tsx:677`, `:841`) | `Input` von RAC | |
-| UI-040 | textAreaClass | Feld | ui/Field.tsx:30 | – | – | – | – | – | – | |
+| UI-038 | Feldrahmen `fieldBox` | Feld | ui/Field.tsx:18 | – | – | – | – | Composer-Textfeld nutzt ihn nicht (eigener Kartenrand) | – | A6 |
+| UI-039 | inputClass sm/md | Feld | ui/Field.tsx:25 | – | – | – | – | Rohe `<input>` im Skizzenblock (`SketchPad.tsx:677`, `:841`) | `Input` von RAC | A6 |
+| UI-040 | textAreaClass | Feld | ui/Field.tsx:30 | – | – | – | – | – | – | A6 |
 | UI-041 | FieldMessage | Fehlerzustand | ui/Field.tsx:33 | – | – | – | – | Skizzen-Maßstab und Composer-Fehler nutzen es nicht | – | |
-| UI-042 | UnitInput | Feld | ui/Field.tsx:53 | – | – | – | `units.mmShort` „mm“ | – | – | |
+| UI-042 | UnitInput | Feld | ui/Field.tsx:53 | – | – | – | `units.mmShort` „mm“ | – | – | A6 |
 | UI-043 | Tabs | Auswahl | ui/Navigation.tsx:6, :15 | – | – | – | – | – | – | |
 | UI-044 | Listenzeile | Auswahl | ui/Navigation.tsx:22 | – | – | – | – | – | – | |
 | UI-045 | Popover | Karte | ui/Overlay.tsx:6 | – | – | – | – | – | – | |
@@ -1475,7 +1475,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-068 | Tooltip Ausrichten | Tooltip | viewer/ViewTools.tsx:149 | 1 | bei Hover (nur aktiv) | – | „An der gewählten Fläche ausrichten“ / “Align to the selected face” (`viewer.section.alignFace`) | – | – | |
 | VW-069 | Andere Seite zeigen | Icon-Knopf | viewer/ViewTools.tsx:165 | 1 | bedingt | Schnittseite wechseln | „Andere Seite zeigen“ / “Show the other side” (`viewer.section.flip`) | Wirkt als Umschalter, zeigt aber keinen gedrückten Zustand | `ToggleButton` mit `isSelected={flip}` | |
 | VW-070 | Tooltip Andere Seite | Tooltip | viewer/ViewTools.tsx:164 | 1 | bei Hover | – | „Andere Seite zeigen“ / “Show the other side” (`viewer.section.flip`) | – | – | |
-| VW-071 | Regler Schnittlage | Regler | viewer/ViewTools.tsx:177 | 1 | bedingt | Schnitt verschieben | „Wo der Schnitt liegt“ / “Where the section cuts” (`viewer.section.position`) (nur ARIA) | Keine sichtbare Beschriftung | – | |
+| VW-071 | Regler Schnittlage | Regler | viewer/ViewTools.tsx:177 | 1 | bedingt | Schnitt verschieben | „Wo der Schnitt liegt“ / “Where the section cuts” (`viewer.section.position`) (nur ARIA) | Keine sichtbare Beschriftung | – | A6 |
 | VW-072 | Feld Lage „X =“ | Feld | viewer/ViewTools.tsx:196 | 1 | bedingt: Achsenschnitt | genaue Lage tippen | sichtbar „{Achse} =“ (fest im Code) + „mm“ / “mm” (`units.mmShort`) | Beschriftung „X =“ nicht übersetzbar; Schritt 0,5 mm | – | |
 | VW-073 | Abstand von der Fläche | Text | viewer/ViewTools.tsx:191 | 1 | bedingt: an Fläche ausgerichtet | – | „{value, number, ::.# unit/millimeter} von der Fläche“ / “{value, number, ::.# unit/millimeter} from the face” (`viewer.section.fromFace`) | Nur Anzeige: bei Flächenausrichtung lässt sich der Abstand nicht eintippen | Ebenfalls als Zahlenfeld | |
 | VW-074 | Hinweis Fläche wählen | Text | viewer/ViewTools.tsx:212 | 1 | bedingt: keine ebene Fläche gewählt | – | „Wähle eine ebene Fläche, um an ihr entlang zu schneiden.“ / “Select a flat face to cut along it.” (`viewer.section.faceHint`) | – | – | |
@@ -1485,7 +1485,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | VW-075 | Explosions-Panel | Gruppe | viewer/ViewTools.tsx:222 | 1 | bedingt: Explosion an, > 1 Körper | – | „Explosionsansicht“ / “Exploded view” (`viewer.explode.title`) (nur ARIA) | Keine sichtbare Überschrift, kein Schließen | wie Schnitt-Panel | |
-| VW-076 | Regler Abstand der Teile | Regler | viewer/ViewTools.tsx:229 | 1 | bedingt | – | „Wie weit die Teile auseinander stehen“ / “How far the parts are apart” (`viewer.explode.amount`) (nur ARIA) | – | – | |
+| VW-076 | Regler Abstand der Teile | Regler | viewer/ViewTools.tsx:229 | 1 | bedingt | – | „Wie weit die Teile auseinander stehen“ / “How far the parts are apart” (`viewer.explode.amount`) (nur ARIA) | – | – | A6 |
 | VW-077 | Reglerende links | Text | viewer/ViewTools.tsx:241 | 1 | bedingt | – | „Zusammengebaut“ / “Assembled” (`viewer.explode.assembled`) | – | – | |
 | VW-078 | Reglerende rechts | Text | viewer/ViewTools.tsx:242 | 1 | bedingt | – | „Auseinander“ / “Apart” (`viewer.explode.apart`) | – | – | |
 | VW-079 | Hinweis nur zum Ansehen | Text | viewer/ViewTools.tsx:246 | 1 | bedingt | – | „Nur zum Ansehen: Auswählen, Notizen und Maße sind wieder da, sobald die Ansicht zu ist.“ / “For looking only: selecting, notes and dimensions come back when the view is closed.” (`viewer.explode.hint`) | – | – | |
@@ -1569,7 +1569,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-141 | Gruppe Ändern | Überschrift | viewer/DimensionHud.tsx:410 | 1 | bedingt | – | „Ändern“ / “Change” (`hud.group.change`) | – | – | |
 | VW-142 | Gruppe Hinzufügen | Überschrift | viewer/DimensionHud.tsx:416 | 1 | bedingt: Fläche | – | „Hinzufügen“ / “Add” (`hud.group.add`) | – | – | |
 | VW-143 | Gruppe Drucken | Überschrift | viewer/DimensionHud.tsx:422 | 1 | bedingt: ebene Fläche | – | „Drucken“ / “Print” (`hud.group.print`) | – | – | |
-| VW-144 | Wunschfeld | Feld | viewer/DimensionHud.tsx:463 | 1 | sichtbar im Dock | Assistent an der Stelle fragen / Notiz | „Was soll hier passieren?“ / “What should happen here?” (`hud.wish`) | Bei laufendem Assistenten deaktiviert ohne Grund | – | |
+| VW-144 | Wunschfeld | Feld | viewer/DimensionHud.tsx:463 | 1 | sichtbar im Dock | Assistent an der Stelle fragen / Notiz | „Was soll hier passieren?“ / “What should happen here?” (`hud.wish`) | Bei laufendem Assistenten deaktiviert ohne Grund | – | A6 |
 | VW-145 | Platzhalter Wunschfeld | Text | viewer/DimensionHud.tsx:467 | 1 | bei leerem Feld | – | „z. B. hier 3 mm Wand lassen“ / “e.g. keep 3 mm of wall here” (`hud.wishExample`) | – | – | |
 | VW-146 | Enter sendet an den Assistenten | Kürzel | viewer/DimensionHud.tsx:473 | Kürzel | nur Kürzel | – | – | Ohne bereiten Assistenten passiert bei Enter still nichts | Statuszeile „Assistent nicht bereit“ | |
 | VW-147 | Strg+Enter merkt als Notiz | Kürzel | viewer/DimensionHud.tsx:470 | Kürzel | nur Kürzel | – | – | Nirgends angezeigt | Kürzel im Tooltip von „Als Notiz merken“ | |
@@ -1632,15 +1632,15 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-194 | Anlegen | Knopf (Chip) | viewer/SelectionActions.tsx:209 | 1 | bedingt | – | „Anlegen“ / “Put against” (`hud.action.alignFace`) | en “Put against” holprig | en “Align to face” | |
 | VW-195 | Tooltip Anlegen | Tooltip | viewer/SelectionActions.tsx:208 | 1 | bei Hover | – | „Dreht und schiebt {tool}, bis die gewählte Fläche an {body} anliegt – genau dort, wo du geklickt hast“ / “Turns and moves {tool} until the picked face lies against {body}, right where you clicked” (`hud.actionHint.alignFace`) | – | – | |
 | VW-196 | Anzahl | Feld | viewer/SelectionActions.tsx:218 | 2 | bedingt: Reihe/Rund | – | „Anzahl, der Körper mitgezählt“ / “Copies, the body counted” (`hud.count`) | Formulierung holprig in beiden Sprachen | „Anzahl (mit Original)“ / “Count (incl. original)” | |
-| VW-197 | Größenfeld Radius | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt: Verrundung | – | „Radius“ / “Radius” (`hud.size.fillet`) | – | – | |
+| VW-197 | Größenfeld Radius | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt: Verrundung | – | „Radius“ / “Radius” (`hud.size.fillet`) | – | – | A6 |
 | VW-198 | Größenfeld Fase | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Fase“ / “Chamfer” (`hud.size.chamfer`) | Label „Fase“ = Aktionsname, Größe unklar | „Fasenbreite“ | |
-| VW-199 | Größenfeld Extrusion | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Abstand (− schneidet)“ / “Distance (− cuts)” (`hud.size.extrude`) | – | – | |
-| VW-200 | Größenfeld Bohrung | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Durchmesser“ / “Diameter” (`hud.size.hole`) | – | – | |
-| VW-201 | Größenfeld Schale | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Wandstärke“ / “Wall thickness” (`hud.size.shell`) | – | – | |
+| VW-199 | Größenfeld Extrusion | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Abstand (− schneidet)“ / “Distance (− cuts)” (`hud.size.extrude`) | – | – | A6 |
+| VW-200 | Größenfeld Bohrung | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Durchmesser“ / “Diameter” (`hud.size.hole`) | – | – | A6 |
+| VW-201 | Größenfeld Schale | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Wandstärke“ / “Wall thickness” (`hud.size.shell`) | – | – | A6 |
 | VW-202 | Größenfeld Reihe | Feld | viewer/SelectionActions.tsx:246 | 2 | bedingt | – | „Abstand“ / “Spacing” (`hud.size.patternLinear`) | de „Abstand“ = auch `hud.spacing`, en “Spacing” vs `hud.spacing` “Distance” | – | |
 | VW-203 | Enter / Esc im Größenfeld | Kürzel | viewer/SelectionActions.tsx:251 | Kürzel | Knöpfe daneben | – | – | – | – | A2 |
 | VW-204 | Beschreibung ohne Größe | Text | viewer/SelectionActions.tsx:225 | 2 | bedingt: größenlose Aktion | – | Tooltip-Text `hud.actionHint.*` erneut | Wiederholt den Tooltip | – | |
-| VW-205 | Werkzeugkörper behalten | Schalter (Checkbox) | viewer/SelectionActions.tsx:227 | 2 | bedingt: Vereinen/Abziehen/Schnittmenge | – | „{tool} behalten“ / “Keep {tool}” (`hud.keepTool`) | – | – | |
+| VW-205 | Werkzeugkörper behalten | Schalter (Checkbox) | viewer/SelectionActions.tsx:227 | 2 | bedingt: Vereinen/Abziehen/Schnittmenge | – | „{tool} behalten“ / “Keep {tool}” (`hud.keepTool`) | – | – | A6 |
 | VW-206 | Regel nicht baubar | Fehlerzustand | viewer/SelectionActions.tsx:262 | 2 | bedingt | – | Text aus `hud.rule.*` mit Ablehnung | – | – | |
 | VW-207 | Regel: Verrundung nach unten | Text | viewer/SelectionActions.tsx:304 | 2 | bedingt | – | „{count, plural, one {Die Kante zeigt} other {# der Kanten zeigen}} nach unten: Eine Verrundung beginnt dort flach und braucht deshalb Stützen.“ / “{count, plural, one {The edge faces} other {# of the edges face}} down: a fillet there starts flat, so it needs support.” (`hud.rule.downFillet`) | – | – | |
 | VW-208 | Regel: am Bett | Text | viewer/SelectionActions.tsx:305 | 2 | bedingt | – | „Am Bett biegt sie sich zudem hoch.“ / “On the bed it also curls up.” (`hud.rule.downFilletBed`) | – | – | |
@@ -1689,44 +1689,44 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-240 | Mehr … | Knopf (Chip) | viewer/BlockPanel.tsx:320 | 1 | bedingt: ebene Fläche | weitere Bausteine | „Mehr …“ / “More …” (`blocks.more`) | Sechs Bausteine erst nach Öffnen und Auswahl in einer Liste: Klicktiefe 3 | – | |
 | VW-241 | Tooltip Mehr | Tooltip | viewer/BlockPanel.tsx:319 | 1 | bei Hover | – | „Weitere Bausteine: Gewindebohrung, Mutternfalle, Schraubdom, Langloch, Lippe oder Nut für Deckel, Schnapphaken“ / “More blocks: tapped hole, nut trap, screw boss, slot, lip or groove for a lid, snap fit” (`blocks.moreHint`) | – | – | |
 | VW-242 | Esc schließt das Formular | Kürzel | viewer/BlockPanel.tsx:342 | Kürzel | nur Kürzel | – | – | – | – | A2 |
-| VW-243 | Baustein | Auswahl | viewer/BlockPanel.tsx:354 | 2 | bedingt: „Mehr …“ | – | „Baustein“ / “Block” (`blocks.kind`) | – | – | |
+| VW-243 | Baustein | Auswahl | viewer/BlockPanel.tsx:354 | 2 | bedingt: „Mehr …“ | – | „Baustein“ / “Block” (`blocks.kind`) | – | – | A6 |
 | VW-244 | Option Gewindebohrung | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Gewindebohrung“ / “Tapped hole” (`blocks.kinds.tappedHole`) | – | – | |
 | VW-245 | Option Schraubdom | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Schraubdom“ / “Screw boss” (`blocks.kinds.boss`) | – | – | |
 | VW-246 | Option Mutternfalle | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Mutternfalle“ / “Nut trap” (`blocks.kinds.nutTrap`) | – | – | |
 | VW-247 | Option Langloch | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Langloch“ / “Slot” (`blocks.kinds.slot`) | – | – | |
 | VW-248 | Option Lippe/Nut | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Lippe oder Nut für Deckel“ / “Lip or groove for a lid” (`blocks.kinds.lip`) | – | – | |
 | VW-249 | Option Schnapphaken | Menüeintrag | viewer/BlockPanel.tsx:354 | 3 | im Menü | – | „Schnapphaken“ / “Snap fit” (`blocks.kinds.snapFit`) | – | – | |
-| VW-250 | Größe | Auswahl | viewer/BlockPanel.tsx:355 | 2 | bedingt: Baustein mit Größe | – | „Größe“ / “Size” (`blocks.size`) (Optionen „M3“ usw.) | – | – | |
+| VW-250 | Größe | Auswahl | viewer/BlockPanel.tsx:355 | 2 | bedingt: Baustein mit Größe | – | „Größe“ / “Size” (`blocks.size`) (Optionen „M3“ usw.) | – | – | A6 |
 | VW-251 | Reihe | Überschrift | viewer/BlockPanel.tsx:361 | 2 | bedingt: Loch-Bausteine | – | „Reihe“ / “Row” (`blocks.row`) | – | – | |
-| VW-252 | Anzahl quer | Feld | viewer/BlockPanel.tsx:379 | 2 | bedingt | – | „Anzahl quer“ / “Count across” (`blocks.countAcross`) (Einheit „×“) | – | – | |
-| VW-253 | Anzahl hoch | Feld | viewer/BlockPanel.tsx:379 | 2 | bedingt | – | „Anzahl hoch“ / “Count up” (`blocks.countUp`) | – | – | |
+| VW-252 | Anzahl quer | Feld | viewer/BlockPanel.tsx:379 | 2 | bedingt | – | „Anzahl quer“ / “Count across” (`blocks.countAcross`) (Einheit „×“) | – | – | A6 |
+| VW-253 | Anzahl hoch | Feld | viewer/BlockPanel.tsx:379 | 2 | bedingt | – | „Anzahl hoch“ / “Count up” (`blocks.countUp`) | – | – | A6 |
 | VW-254 | Abstand quer | Feld | viewer/BlockPanel.tsx:402 | 2 | bedingt: Anzahl > 1 | – | „Abstand quer“ / “Spacing across” (`blocks.pitchAcross`) | Erscheint erst nach Anzahl > 1, Layout springt | – | |
 | VW-255 | Abstand hoch | Feld | viewer/BlockPanel.tsx:402 | 2 | bedingt | – | „Abstand hoch“ / “Spacing up” (`blocks.pitchUp`) | wie oben | – | |
-| VW-256 | Durchgehend | Schalter (Checkbox) | viewer/BlockPanel.tsx:411 | 2 | bedingt: Gewindebohrung, Langloch | – | „Durchgehend“ / “Through” (`blocks.through`) | – | – | |
-| VW-257 | Tiefe | Feld | viewer/BlockPanel.tsx:412 | 2 | bedingt | – | „Tiefe“ / “Depth” (`blocks.depth`) | Bausteinfelder (`Length`) zeigen keinen Fehler bei ≤ 0 oder Unsinn, sie ignorieren die Eingabe still (BlockPanel.tsx:36) | `isInvalid` + Meldung | |
-| VW-258 | Gewinde modellieren | Schalter (Checkbox) | viewer/BlockPanel.tsx:413 | 2 | bedingt | – | „Gewinde modellieren (druckbar etwa ab M5; kleinere besser nachschneiden)“ / “Modelled thread (print it from about M5; smaller ones are better tapped)” (`blocks.modeled`) | Hilfetext in Klammern im Label, zu lang für eine Checkbox | Hilfe als Beschreibung darunter | |
-| VW-259 | Schraubenkopf | Auswahl | viewer/BlockPanel.tsx:418 | 2 | bedingt: Schraubenloch | – | „Schraubenkopf“ / “Screw head” (`blocks.head`) | – | – | |
+| VW-256 | Durchgehend | Schalter (Checkbox) | viewer/BlockPanel.tsx:411 | 2 | bedingt: Gewindebohrung, Langloch | – | „Durchgehend“ / “Through” (`blocks.through`) | – | – | A6 |
+| VW-257 | Tiefe | Feld | viewer/BlockPanel.tsx:412 | 2 | bedingt | – | „Tiefe“ / “Depth” (`blocks.depth`) | Bausteinfelder (`Length`) zeigen keinen Fehler bei ≤ 0 oder Unsinn, sie ignorieren die Eingabe still (BlockPanel.tsx:36) | `isInvalid` + Meldung | A6 |
+| VW-258 | Gewinde modellieren | Schalter (Checkbox) | viewer/BlockPanel.tsx:413 | 2 | bedingt | – | „Gewinde modellieren (druckbar etwa ab M5; kleinere besser nachschneiden)“ / “Modelled thread (print it from about M5; smaller ones are better tapped)” (`blocks.modeled`) | Hilfetext in Klammern im Label, zu lang für eine Checkbox | Hilfe als Beschreibung darunter | A6 |
+| VW-259 | Schraubenkopf | Auswahl | viewer/BlockPanel.tsx:418 | 2 | bedingt: Schraubenloch | – | „Schraubenkopf“ / “Screw head” (`blocks.head`) | – | – | A6 |
 | VW-260 | Option Zylinderkopf | Menüeintrag | viewer/BlockPanel.tsx:420 | 3 | im Menü | – | „Zylinderkopf (Senkung)“ / “Cap screw (counterbore)” (`blocks.heads.cap`) | – | – | |
 | VW-261 | Option Senkkopf | Menüeintrag | viewer/BlockPanel.tsx:420 | 3 | im Menü | – | „Senkkopf (90°)“ / “Countersunk (90°)” (`blocks.heads.countersunk`) | – | – | |
 | VW-262 | Option ohne Kopf | Menüeintrag | viewer/BlockPanel.tsx:420 | 3 | im Menü | – | „Ohne Platz für den Kopf“ / “No room for the head” (`blocks.heads.none`) | – | – | |
-| VW-263 | Spiel | Auswahl | viewer/BlockPanel.tsx:428 | 2 | bedingt | – | „Spiel“ / “Clearance” (`blocks.fit`) | – | – | |
+| VW-263 | Spiel | Auswahl | viewer/BlockPanel.tsx:428 | 2 | bedingt | – | „Spiel“ / “Clearance” (`blocks.fit`) | – | – | A6 |
 | VW-264 | Option Eng | Menüeintrag | viewer/BlockPanel.tsx:428 | 3 | im Menü | – | „Eng“ / “Close” (`blocks.fits.close`) | – | – | |
 | VW-265 | Option Mittel | Menüeintrag | viewer/BlockPanel.tsx:428 | 3 | im Menü | – | „Mittel“ / “Normal” (`blocks.fits.normal`) | – | – | |
 | VW-266 | Option Grob | Menüeintrag | viewer/BlockPanel.tsx:428 | 3 | im Menü | – | „Grob“ / “Loose” (`blocks.fits.loose`) | de „Grob“ wertend, en “Loose” | „Weit“ | |
-| VW-267 | Durchmesser | Feld | viewer/BlockPanel.tsx:432 | 2 | bedingt: Einschmelzmutter, Dom | – | „Durchmesser“ / “Diameter” (`blocks.diameter`) | – | – | |
-| VW-268 | Höhe | Feld | viewer/BlockPanel.tsx:438 | 2 | bedingt: Dom, Lippe | – | „Höhe“ / “Height” (`blocks.height`) | – | – | |
-| VW-269 | Schlüsselweite | Feld | viewer/BlockPanel.tsx:442 | 2 | bedingt: Mutternfalle | – | „Schlüsselweite“ / “Across flats” (`blocks.flats`) | – | – | |
-| VW-270 | Länge | Feld | viewer/BlockPanel.tsx:447 | 2 | bedingt: Langloch, Schnapphaken | – | „Länge“ / “Length” (`blocks.length`) | – | – | |
-| VW-271 | Breite | Feld | viewer/BlockPanel.tsx:448 | 2 | bedingt | – | „Breite“ / “Width” (`blocks.width`) | – | – | |
-| VW-272 | Richtung | Auswahl | viewer/BlockPanel.tsx:449 | 2 | bedingt: Langloch | – | „Richtung“ / “Direction” (`blocks.along`) | – | – | |
+| VW-267 | Durchmesser | Feld | viewer/BlockPanel.tsx:432 | 2 | bedingt: Einschmelzmutter, Dom | – | „Durchmesser“ / “Diameter” (`blocks.diameter`) | – | – | A6 |
+| VW-268 | Höhe | Feld | viewer/BlockPanel.tsx:438 | 2 | bedingt: Dom, Lippe | – | „Höhe“ / “Height” (`blocks.height`) | – | – | A6 |
+| VW-269 | Schlüsselweite | Feld | viewer/BlockPanel.tsx:442 | 2 | bedingt: Mutternfalle | – | „Schlüsselweite“ / “Across flats” (`blocks.flats`) | – | – | A6 |
+| VW-270 | Länge | Feld | viewer/BlockPanel.tsx:447 | 2 | bedingt: Langloch, Schnapphaken | – | „Länge“ / “Length” (`blocks.length`) | – | – | A6 |
+| VW-271 | Breite | Feld | viewer/BlockPanel.tsx:448 | 2 | bedingt | – | „Breite“ / “Width” (`blocks.width`) | – | – | A6 |
+| VW-272 | Richtung | Auswahl | viewer/BlockPanel.tsx:449 | 2 | bedingt: Langloch | – | „Richtung“ / “Direction” (`blocks.along`) | – | – | A6 |
 | VW-273 | Option Waagrecht | Menüeintrag | viewer/BlockPanel.tsx:449 | 3 | im Menü | – | „Waagrecht“ / “Level” (`blocks.alongs.x`) | en “Level” missverständlich | en “Horizontal” | |
 | VW-274 | Option Senkrecht | Menüeintrag | viewer/BlockPanel.tsx:449 | 3 | im Menü | – | „Senkrecht“ / “Upright” (`blocks.alongs.y`) | en “Upright” | en “Vertical” | |
-| VW-275 | Text | Feld | viewer/BlockPanel.tsx:457 | 2 | bedingt: Text | – | „Text“ / “Text” (`blocks.text`) | Leeres Feld wird still ignoriert (BlockPanel.tsx:55), Vorschau zeigt alten Text | Leerzustand melden | |
+| VW-275 | Text | Feld | viewer/BlockPanel.tsx:457 | 2 | bedingt: Text | – | „Text“ / “Text” (`blocks.text`) | Leeres Feld wird still ignoriert (BlockPanel.tsx:55), Vorschau zeigt alten Text | Leerzustand melden | A6 |
 | VW-276 | Art (vertieft/erhaben) | Auswahl | viewer/BlockPanel.tsx:458 | 2 | bedingt: Text, Logo | – | „Art“ / “Kind” (`blocks.textMode`) | „Art“ nichtssagend (auch für Lippe/Nut) | „Prägung“ | |
 | VW-277 | Option Vertieft | Menüeintrag | viewer/BlockPanel.tsx:458 | 3 | im Menü | – | „Vertieft“ / “Engraved” (`blocks.textModes.deboss`) | – | – | |
 | VW-278 | Option Erhaben | Menüeintrag | viewer/BlockPanel.tsx:458 | 3 | im Menü | – | „Erhaben“ / “Embossed” (`blocks.textModes.emboss`) | – | – | |
-| VW-279 | Schrifthöhe | Feld | viewer/BlockPanel.tsx:460 | 2 | bedingt | – | „Schrifthöhe“ / “Letter height” (`blocks.textHeight`) | – | – | |
-| VW-280 | Fett | Schalter (Checkbox) | viewer/BlockPanel.tsx:462 | 2 | bedingt; deaktiviert ohne Fettschnitt | – | „Fett“ / “Bold” (`blocks.bold`) | Deaktiviert ohne Begründung | Hinweis „Diese Schrift hat keinen Fettschnitt“ | |
+| VW-279 | Schrifthöhe | Feld | viewer/BlockPanel.tsx:460 | 2 | bedingt | – | „Schrifthöhe“ / “Letter height” (`blocks.textHeight`) | – | – | A6 |
+| VW-280 | Fett | Schalter (Checkbox) | viewer/BlockPanel.tsx:462 | 2 | bedingt; deaktiviert ohne Fettschnitt | – | „Fett“ / “Bold” (`blocks.bold`) | Deaktiviert ohne Begründung | Hinweis „Diese Schrift hat keinen Fettschnitt“ | A6 |
 | VW-281 | Logo-Datei wählen | Knopf | viewer/BlockPanel.tsx:473 | 2 | bedingt: Logo | – | „SVG-Datei wählen …“ / “Choose SVG file …” (`blocks.logoChoose`) · „Andere Datei …“ / “Other file …” (`blocks.logoOther`) | Kein Drag & Drop einer SVG auf das Formular | Datei-Ablage zulassen | |
 | VW-282 | Dateiname | Text | viewer/BlockPanel.tsx:476 | 2 | bedingt | – | Dateiname | – | – | |
 | VW-283 | Hintergrund weggelassen | Text | viewer/BlockPanel.tsx:482 | 2 | bedingt | – | „Hintergrund bzw. Rahmen um die Zeichnung weggelassen – er gehört nicht zum Logo.“ / “Background or frame around the drawing left out – it is not part of the logo.” (`drawingDetail.backdrop`) | – | – | |
@@ -1738,26 +1738,26 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-289 | Dateiproblem: leer | Fehlerzustand | viewer/BlockPanel.tsx:487 | 2 | bedingt | – | „Die Zeichnung hat weder gefüllte Flächen noch Linien. Text lässt sich nicht bauen – im Zeichenprogramm in Pfade umwandeln.“ / “The drawing has neither filled areas nor lines. Text cannot be built – convert it to paths in the drawing program.” (`blocks.logoProblems.empty`) | – | – | |
 | VW-290 | Detailprüfung der Zeichnung | Text | viewer/BlockPanel.tsx:495 | 2 | bedingt | – | Texte `drawingDetail.*` (Komponente in assistant/) | Nicht hier inventarisiert (assistant/) | – | |
 | VW-291 | Auf die Flächenmitte | Schalter (Checkbox) | viewer/BlockPanel.tsx:505 | 2 | bedingt: Logo | – | „Auf die Flächenmitte“ / “On the middle of the face” (`blocks.logoCentre`) | Doppelt zu „Mittig“-Knopf der Positionssteuerung | Einen Weg wählen | |
-| VW-292 | Je Farbe ein Körper | Schalter (Checkbox) | viewer/BlockPanel.tsx:510 | 2 | bedingt: Logo mit ≥ 2 Farben | – | „Je Farbe ein Körper ({count} Farben, Mehrfarbdruck)“ / “A body per colour ({count} colours, multi-colour print)” (`blocks.logoColours`) | – | – | |
+| VW-292 | Je Farbe ein Körper | Schalter (Checkbox) | viewer/BlockPanel.tsx:510 | 2 | bedingt: Logo mit ≥ 2 Farben | – | „Je Farbe ein Körper ({count} Farben, Mehrfarbdruck)“ / “A body per colour ({count} colours, multi-colour print)” (`blocks.logoColours`) | – | – | A6 |
 | VW-293 | Farbmuster | Icon | viewer/BlockPanel.tsx:511 | 2 | bedingt | – | – (aria-hidden) | Farben nur visuell | – | |
-| VW-294 | Anzahl Farben | Auswahl | viewer/BlockPanel.tsx:518 | 2 | bedingt: > 2 Farben | – | „Anzahl Farben (Filamente)“ / “Number of colours (filaments)” (`blocks.logoMost`) | – | – | |
+| VW-294 | Anzahl Farben | Auswahl | viewer/BlockPanel.tsx:518 | 2 | bedingt: > 2 Farben | – | „Anzahl Farben (Filamente)“ / “Number of colours (filaments)” (`blocks.logoMost`) | – | – | A6 |
 | VW-295 | Hinweis Farben vertieft | Text | viewer/BlockPanel.tsx:531 | 2 | bedingt | – | „Die Farben liegen bündig in einer Tasche ihrer Form; jede Farbe ist ein eigener Körper für ihr Filament.“ / “The colours lie flush in a pocket of their shape; each colour is its own body for its filament.” (`blocks.logoColoursHint.deboss`) | – | – | |
 | VW-296 | Hinweis Farben erhaben | Text | viewer/BlockPanel.tsx:531 | 2 | bedingt | – | „Die Farben stehen auf der Fläche; jede Farbe ist ein eigener Körper für ihr Filament.“ / “The colours stand on the face; each colour is its own body for its filament.” (`blocks.logoColoursHint.emboss`) | – | – | |
-| VW-297 | Dicke | Feld | viewer/BlockPanel.tsx:538 | 2 | bedingt: Schnapphaken | – | „Dicke“ / “Thickness” (`blocks.thickness`) | – | – | |
-| VW-298 | Nase zeigt | Auswahl | viewer/BlockPanel.tsx:541 | 2 | bedingt | – | „Nase zeigt“ / “Catch points” (`blocks.hook`) | – | – | |
+| VW-297 | Dicke | Feld | viewer/BlockPanel.tsx:538 | 2 | bedingt: Schnapphaken | – | „Dicke“ / “Thickness” (`blocks.thickness`) | – | – | A6 |
+| VW-298 | Nase zeigt | Auswahl | viewer/BlockPanel.tsx:541 | 2 | bedingt | – | „Nase zeigt“ / “Catch points” (`blocks.hook`) | – | – | A6 |
 | VW-299 | Option Richtung ±X/±Y | Menüeintrag | viewer/BlockPanel.tsx:543 | 3 | im Menü | – | „Richtung {axis}“ / “Towards {axis}” (`blocks.hooks.axis`) | – | – | |
 | VW-300 | Option Nach oben | Menüeintrag | viewer/BlockPanel.tsx:543 | 3 | im Menü | – | „Nach oben (+Z)“ / “Up (+Z)” (`blocks.hooks.up`) | – | – | |
 | VW-301 | Option Nach unten | Menüeintrag | viewer/BlockPanel.tsx:543 | 3 | im Menü | – | „Nach unten (−Z)“ / “Down (−Z)” (`blocks.hooks.down`) | – | – | |
 | VW-302 | Option Richtung n | Menüeintrag | viewer/BlockPanel.tsx:543 | 3 | im Menü | – | „Richtung {n}“ / “Direction {n}” (`blocks.hooks.other`) | „Richtung 3“ sagt nichts | Winkel nennen | |
-| VW-303 | Nasentiefe | Feld | viewer/BlockPanel.tsx:547 | 2 | bedingt | – | „Nasentiefe“ / “Catch depth” (`blocks.catchDepth`) | – | – | |
-| VW-304 | Nasenlänge | Feld | viewer/BlockPanel.tsx:548 | 2 | bedingt | – | „Nasenlänge“ / “Catch length” (`blocks.catchLength`) | – | – | |
+| VW-303 | Nasentiefe | Feld | viewer/BlockPanel.tsx:547 | 2 | bedingt | – | „Nasentiefe“ / “Catch depth” (`blocks.catchDepth`) | – | – | A6 |
+| VW-304 | Nasenlänge | Feld | viewer/BlockPanel.tsx:548 | 2 | bedingt | – | „Nasenlänge“ / “Catch length” (`blocks.catchLength`) | – | – | A6 |
 | VW-305 | Dehnung | Text | viewer/BlockPanel.tsx:551 | 2 | bedingt | – | „Etwa {strain} % Dehnung beim Einrasten; PartBuddy lässt {most, number} % zu, damit der Arm auch stehend gedruckt hält (gedrucktes {material} verträgt liegend {lying, number} %), bei häufigem Einrasten etwa {often, number} %“ / “About {strain} % strain when it snaps in; PartBuddy allows {most, number} % so the arm holds printed standing too (printed {material} takes {lying, number} % lying), about {often, number} % when it snaps often” (`blocks.strain`) | Sehr lang (> 200 Zeichen) | Erste Hälfte zeigen, Rest hinter „Mehr“ | |
 | VW-306 | Dehnung Faser | Text | viewer/BlockPanel.tsx:551 | 2 | bedingt | – | „Etwa {strain} % Dehnung beim Einrasten; {material} ist faserverstärkt, und Fasern senken, was ein Kunststoff verträgt: ohne Wert dafür lässt PartBuddy {most, number} % zu ({share, number} % des PLA-Werts, eigene Wahl), bei häufigem Einrasten etwa {often, number} %“ / “About {strain} % strain when it snaps in; {material} is fibre-filled, and fibres lower what a plastic takes: with no value for it PartBuddy allows {most, number} % ({share, number} % of PLA's, its own choice), about {often, number} % when it snaps often” (`blocks.strainFibre`) | Sehr lang | wie oben | |
 | VW-307 | Dehnung unbekannt | Text | viewer/BlockPanel.tsx:551 | 2 | bedingt | – | „Etwa {strain} % Dehnung beim Einrasten; für {material} ist kein Wert bekannt, deshalb gilt der von {fallback}, und PartBuddy lässt {most, number} % zu, damit der Arm auch stehend gedruckt hält (bei häufigem Einrasten etwa {often, number} %)“ / “About {strain} % strain when it snaps in; no value is known for {material}, so {fallback}'s applies, and PartBuddy allows {most, number} % so the arm holds printed standing too (about {often, number} % when it snaps often)” (`blocks.strainUnknown`) | Sehr lang | wie oben | |
 | VW-308 | Art Lippe/Nut | Auswahl | viewer/BlockPanel.tsx:556 | 2 | bedingt | – | „Art“ / “Kind” (`blocks.lipType`) | „Art“ | „Teil des Gehäuses“ | |
 | VW-309 | Option Lippe | Menüeintrag | viewer/BlockPanel.tsx:556 | 3 | im Menü | – | „Lippe (Unterteil)“ / “Lip (base)” (`blocks.lipTypes.lip`) | – | – | |
 | VW-310 | Option Nut | Menüeintrag | viewer/BlockPanel.tsx:556 | 3 | im Menü | – | „Nut (Deckel)“ / “Groove (lid)” (`blocks.lipTypes.groove`) | – | – | |
-| VW-311 | Spalt | Feld | viewer/BlockPanel.tsx:559 | 2 | bedingt: Nut | – | „Spalt“ / “Gap” (`blocks.gap`) | – | – | |
+| VW-311 | Spalt | Feld | viewer/BlockPanel.tsx:559 | 2 | bedingt: Nut | – | „Spalt“ / “Gap” (`blocks.gap`) | – | – | A6 |
 | VW-312 | Hinweis Gewindebohrung | Text | viewer/BlockPanel.tsx:562 | 2 | bedingt | – | „Ein modelliertes Gewinde dieser Größe, im Durchmesser {thread, number} mm größer für den Druck, mit angefaster Mündung; nicht modelliert wird mit dem Kernlochdurchmesser gebohrt, um nach dem Druck nachzuschneiden.“ / “A modelled thread of this size with {thread, number} mm more on its diameter for printing, its mouth chamfered; not modelled, it is drilled with the tap drill to be tapped after printing.” (`blocks.hint.tappedHole`) | – | – | |
 | VW-313 | Hinweis Schraubenloch | Text | viewer/BlockPanel.tsx:562 | 2 | bedingt | – | „Durchgangsloch nach ISO 273, um {shrink, number} mm größer gezeichnet, damit es nach dem Druck passt, mit Platz für den Kopf (+{head, number} mm). Eine Flachsenkung druckt dank zweier Brückenschichten ({layer, number} mm) auch zum Bett hin.“ / “Clearance hole after ISO 273, drawn {shrink, number} mm wider so it fits after printing, with room for the head (+{head, number} mm). A counterbore prints facing the bed too, thanks to two bridge layers ({layer, number} mm).” (`blocks.hint.screwHole`) | Normen-Jargon | – | |
 | VW-314 | Hinweis Einschmelzmutter | Text | viewer/BlockPanel.tsx:562 | 2 | bedingt | – | „Typische Werte für ruthex-Einsätze, einen Millimeter tiefer als der Einsatz. Prüf das Datenblatt deines Einsatzes. In dieser Größe gezeichnet, ohne Lochaufmaß des Materials: der Einsatz schmilzt sich hinein.“ / “Typical values for ruthex inserts, one millimetre deeper than the insert. Check your insert's data sheet. Drawn at that size, without the material's hole allowance: the insert melts into it.” (`blocks.hint.insertSeat`) | Markenname „ruthex“ im Text | – | |
@@ -1823,15 +1823,15 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-359 | Hinweis Logo | Text | viewer/LogoPanel.tsx:215 | 1 | bedingt | – | „Abstand der Logomitte zur Flächenmitte, Breite, Drehung und Tiefe. Ändern zeigt eine Vorschau, die Pfeile am Teil ändern direkt.“ / “Distance of the logo's middle from the face's middle, its width, turn and depth. A change shows a preview; the arrows on the part change it directly.” (`logoMove.hint`) | Lang | – | |
 | VW-360 | Hinweis Text | Text | viewer/LogoPanel.tsx:215 | 1 | bedingt | – | „Wortlaut, Schrift, Größe, Lage und Tiefe des Textes. Ändern zeigt eine Vorschau, die Pfeile am Teil ändern direkt.“ / “Words, font, size, place and depth of the text. A change shows a preview; the arrows on the part change it directly.” (`logoMove.hintText`) | – | – | |
 | VW-361 | Hinweis ohne Fläche | Text | viewer/LogoPanel.tsx:215 | 1 | bedingt | – | „Verschiebt das Logo um die angegebenen Millimeter. Die Pfeile am Teil ändern direkt.“ / “Moves the logo by the given millimetres. The arrows on the part change it directly.” (`logoMove.hintNoFace`) | – | – | |
-| VW-362 | Text (Wortlaut) | Feld | viewer/LogoPanel.tsx:218 | 1 | bedingt: Text | – | „Text“ / “Text” (`logoMove.words`) | – | – | |
+| VW-362 | Text (Wortlaut) | Feld | viewer/LogoPanel.tsx:218 | 1 | bedingt: Text | – | „Text“ / “Text” (`logoMove.words`) | – | – | A6 |
 | VW-363 | Schrift | Feld (ComboBox) | viewer/LogoPanel.tsx:222 | 1 | bedingt: Text | – | „Schrift“ / “Font” (`blocks.font`) | siehe Schriftauswahl | – | |
-| VW-364 | Schrifthöhe | Feld | viewer/LogoPanel.tsx:229 | 1 | bedingt: Text | – | „Schrifthöhe“ / “Letter height” (`logoMove.textHeight`) | – | – | |
-| VW-365 | Fett | Schalter (Checkbox) | viewer/LogoPanel.tsx:245 | 1 | bedingt: Text | – | „Fett“ / “Bold” (`logoMove.bold`) | Deaktiviert ohne Grund (kein Fettschnitt) | – | |
-| VW-366 | Quer | Feld | viewer/LogoPanel.tsx:203 | 1 | bedingt | – | „Quer“ / “Across” (`logoMove.across`) | – | – | |
-| VW-367 | Hoch | Feld | viewer/LogoPanel.tsx:203 | 1 | bedingt | – | „Hoch“ / “Up” (`logoMove.up`) | – | – | |
-| VW-368 | Tiefe / Höhe | Feld | viewer/LogoPanel.tsx:270 | 1 | bedingt | – | „Tiefe“ / “Depth” (`logoMove.depth`) · „Höhe“ / “Height” (`logoMove.height`) | – | – | |
-| VW-369 | Breite | Feld | viewer/LogoPanel.tsx:287 | 1 | bedingt: Logo | – | „Breite“ / “Width” (`logoMove.width`) | Keine Untergrenze (`minValue` fehlt, LogoPanel.tsx:275) | `minValue` | |
-| VW-370 | Drehung | Feld | viewer/LogoPanel.tsx:304 | 1 | bedingt | – | „Drehung“ / “Turn” (`logoMove.angle`) (Einheit „°“) | de „Drehung“, en “Turn” statt “Rotation” | en “Rotation” | |
+| VW-364 | Schrifthöhe | Feld | viewer/LogoPanel.tsx:229 | 1 | bedingt: Text | – | „Schrifthöhe“ / “Letter height” (`logoMove.textHeight`) | – | – | A6 |
+| VW-365 | Fett | Schalter (Checkbox) | viewer/LogoPanel.tsx:245 | 1 | bedingt: Text | – | „Fett“ / “Bold” (`logoMove.bold`) | Deaktiviert ohne Grund (kein Fettschnitt) | – | A6 |
+| VW-366 | Quer | Feld | viewer/LogoPanel.tsx:203 | 1 | bedingt | – | „Quer“ / “Across” (`logoMove.across`) | – | – | A6 |
+| VW-367 | Hoch | Feld | viewer/LogoPanel.tsx:203 | 1 | bedingt | – | „Hoch“ / “Up” (`logoMove.up`) | – | – | A6 |
+| VW-368 | Tiefe / Höhe | Feld | viewer/LogoPanel.tsx:270 | 1 | bedingt | – | „Tiefe“ / “Depth” (`logoMove.depth`) · „Höhe“ / “Height” (`logoMove.height`) | – | – | A6 |
+| VW-369 | Breite | Feld | viewer/LogoPanel.tsx:287 | 1 | bedingt: Logo | – | „Breite“ / “Width” (`logoMove.width`) | Keine Untergrenze (`minValue` fehlt, LogoPanel.tsx:275) | `minValue` | A6 |
+| VW-370 | Drehung | Feld | viewer/LogoPanel.tsx:304 | 1 | bedingt | – | „Drehung“ / “Turn” (`logoMove.angle`) (Einheit „°“) | de „Drehung“, en “Turn” statt “Rotation” | en “Rotation” | A6 |
 | VW-371 | Übernehmen | Knopf | viewer/LogoPanel.tsx:307 | 1 | bedingt | – | „Übernehmen“ / “Apply” (`logoMove.apply`) | Kein Abbrechen/Zurücksetzen der getippten Werte | „Zurücksetzen“-Knopf | |
 | VW-372 | Mittig quer | Knopf | viewer/LogoPanel.tsx:315 | 1 | bedingt: Logo auf ebener Fläche | – | „Mittig quer“ / “Centre across” (`logoMove.centreAcross`) | Wirkt sofort (baut), anders als die Felder (Vorschau + Übernehmen) | Gleiches Verhalten | |
 | VW-373 | Mittig hoch | Knopf | viewer/LogoPanel.tsx:316 | 1 | bedingt | – | „Mittig hoch“ / “Centre up” (`logoMove.centreUp`) | wie oben | – | |
@@ -1850,7 +1850,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 |---|---|---|---|---|---|---|---|---|---|---|
 | VW-382 | Normteil | Knopf (Chip) | viewer/PartPanel.tsx:86 | 1 | bedingt: Zylinderfläche (Bohrung) gewählt | Schraube/Mutter einsetzen | „Normteil“ / “Standard part” (`parts.action`) | Kein Tooltip (anders als die Bausteinkacheln daneben); Bibliothek lädt ohne Anzeige, Fehler wird verschluckt (PartPanel.tsx:51): nach Klick passiert sichtbar nichts | Tooltip `parts.hint`; Lade- und Fehlerzustand | A3, A5 |
 | VW-383 | Bohrungsangabe | Text | viewer/PartPanel.tsx:98 | 2 | bedingt | – | „Bohrung ⌀ {diameter} mm“ / “Hole ⌀ {diameter} mm” (`parts.hole`) | Zahlformat mit Systemsprache statt UI-Sprache (`Intl.NumberFormat(undefined)`) | `i18n.language` | |
-| VW-384 | Art | Auswahl | viewer/PartPanel.tsx:100 | 2 | bedingt | – | „Art“ / “Kind” (`parts.family`) | – | – | |
+| VW-384 | Art | Auswahl | viewer/PartPanel.tsx:100 | 2 | bedingt | – | „Art“ / “Kind” (`parts.family`) | – | – | A6 |
 | VW-385 | Option Zylinderschraube | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Zylinderschraube“ / “Socket head cap screw” (`parts.families.socket_head_cap_screw`) | – | – | |
 | VW-386 | Option Linsenkopfschraube | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Linsenkopfschraube“ / “Button head screw” (`parts.families.button_head_cap_screw`) | – | – | |
 | VW-387 | Option Senkschraube | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Senkschraube“ / “Countersunk screw” (`parts.families.countersunk_socket_screw`) | – | – | |
@@ -1860,8 +1860,8 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-391 | Option Unterlegscheibe | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Unterlegscheibe“ / “Washer” (`parts.families.washer`) | – | – | |
 | VW-392 | Option Zylinderstift | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Zylinderstift“ / “Dowel pin” (`parts.families.dowel_pin`) | – | – | |
 | VW-393 | Option Kugellager | Menüeintrag | viewer/PartPanel.tsx:103 | 3 | im Menü | – | „Kugellager“ / “Ball bearing” (`parts.families.bearing`) | – | – | |
-| VW-394 | Größe | Auswahl | viewer/PartPanel.tsx:107 | 2 | bedingt | – | „Größe“ / “Size” (`parts.size`) | – | – | |
-| VW-395 | Länge | Auswahl | viewer/PartPanel.tsx:118 | 2 | bedingt: Art mit Längen | – | „Länge“ / “Length” (`parts.length`) (Optionen „… mm“ fest im Code) | – | – | |
+| VW-394 | Größe | Auswahl | viewer/PartPanel.tsx:107 | 2 | bedingt | – | „Größe“ / “Size” (`parts.size`) | – | – | A6 |
+| VW-395 | Länge | Auswahl | viewer/PartPanel.tsx:118 | 2 | bedingt: Art mit Längen | – | „Länge“ / “Length” (`parts.length`) (Optionen „… mm“ fest im Code) | – | – | A6 |
 | VW-396 | Hinweis Gegenstück | Text | viewer/PartPanel.tsx:127 | 2 | bedingt | – | „Ein Gegenstück aus der SolidCraft-Bibliothek: Es erscheint in der Ansicht, wird aber weder exportiert noch gedruckt.“ / “A counterpart from SolidCraft's library: it shows in the view, but is neither exported nor printed.” (`parts.hint`) | – | – | |
 | VW-397 | In die Bohrung setzen | Knopf | viewer/PartPanel.tsx:128 | 2 | bedingt | – | „In die Bohrung setzen“ / “Seat in the hole” (`parts.insert`) | Kein Abbrechen-Knopf (anders als Bausteine/Aktionen) | „Abbrechen“ ergänzen | |
 | VW-398 | Eingesetzt | Toast | viewer/PartPanel.tsx:77 | 2 | bedingt | – | „{name} als Gegenstück eingesetzt.“ / “{name} seated as a counterpart.” (`parts.inserted`) | – | – | |
@@ -1885,8 +1885,8 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-406 | Bewegen-Karte | Gruppe (Region) | viewer/MoveHandle.tsx:180 | 1 | bedingt | – | „{name} bewegen“ / “Move {name}” (`hud.move.title`) | Kein Abbrechen/Schließen, Esc wirkt nicht | „Schließen“ | |
 | VW-407 | Titel | Überschrift | viewer/MoveHandle.tsx:182 | 1 | bedingt | – | „{name} bewegen“ / “Move {name}” (`hud.move.title`) | – | – | |
 | VW-408 | Hinweis | Text | viewer/MoveHandle.tsx:183 | 1 | bedingt | – | „Am Griff ziehen oder eintippen, wie weit, und um die Mitte drehen.“ / “Pull the handle, or type how far and turn about the middle.” (`hud.move.hint`) | – | – | |
-| VW-409 | X / Y / Z (mm) | Feld | viewer/MoveHandle.tsx:188 | 1 | bedingt | – | „{axis} (mm)“ / “{axis} (mm)” (`hud.move.axis`) | Einheit im Label statt `UnitInput` wie überall sonst | `UnitInput` | |
-| VW-410 | Drehen (°) | Feld | viewer/MoveHandle.tsx:198 | 1 | bedingt | – | „Drehen (°)“ / “Turn (°)” (`hud.move.turn`) | – | – | |
+| VW-409 | X / Y / Z (mm) | Feld | viewer/MoveHandle.tsx:188 | 1 | bedingt | – | „{axis} (mm)“ / “{axis} (mm)” (`hud.move.axis`) | Einheit im Label statt `UnitInput` wie überall sonst | `UnitInput` | A6 |
+| VW-410 | Drehen (°) | Feld | viewer/MoveHandle.tsx:198 | 1 | bedingt | – | „Drehen (°)“ / “Turn (°)” (`hud.move.turn`) | – | – | A6 |
 | VW-411 | Drehen um | Auswahl (Segment) | viewer/MoveHandle.tsx:199 | 1 | bedingt; deaktiviert bis Winkel ≠ 0 | – | „Drehen um“ / “Turn about” (`hud.move.turnAxis`) (nur ARIA); Chips „X“/„Y“/„Z“ | Keine sichtbare Beschriftung; deaktiviert ohne Grund | Label sichtbar; immer wählbar | |
 | VW-412 | Enter im Feld | Kürzel | viewer/MoveHandle.tsx:174 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | VW-413 | Bewegen | Knopf | viewer/MoveHandle.tsx:218 | 1 | bedingt | – | „Bewegen“ / “Move” (`hud.move.apply`) | Während des Bauens nur deaktiviert, kein `isPending` | `isPending` | A3 |
@@ -1934,7 +1934,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | VW-445 | Schritt zurück | Icon-Knopf | viewer/AssemblyPlayer.tsx:42 | 1 | bedingt | – | „Schritt zurück“ / “Step back” (`assembly.previous`) | Keine Tastenkürzel (←/→/Leertaste) | Kürzel | |
 | VW-446 | Abspielen / Pause | Icon-Knopf | viewer/AssemblyPlayer.tsx:45 | 1 | bedingt | – | „Zusammenbau abspielen“ / “Play the assembly” (`assembly.play`) · „Pause“ / “Pause” (`assembly.pause`) | de „Pause“ (Substantiv) neben „Zusammenbau abspielen“: ungleichwertig | „Anhalten“ | |
 | VW-447 | Schritt vor | Icon-Knopf | viewer/AssemblyPlayer.tsx:57 | 1 | bedingt | – | „Schritt vor“ / “Step forward” (`assembly.next`) | – | – | |
-| VW-448 | Zeitleiste | Regler | viewer/AssemblyPlayer.tsx:60 | 1 | bedingt | – | „Zeitleiste des Zusammenbaus“ / “Assembly timeline” (`assembly.timeline`) (nur ARIA) | – | – | |
+| VW-448 | Zeitleiste | Regler | viewer/AssemblyPlayer.tsx:60 | 1 | bedingt | – | „Zeitleiste des Zusammenbaus“ / “Assembly timeline” (`assembly.timeline`) (nur ARIA) | – | – | A6 |
 | VW-449 | Schrittzähler | Text | viewer/AssemblyPlayer.tsx:73 | 1 | bedingt | – | „Schritt {step} von {steps}“ / “Step {step} of {steps}” (`assembly.stepOf`) | – | – | |
 | VW-450 | Schrittliste | Gruppe (Liste) | viewer/AssemblyPlayer.tsx:77 | 1 | bedingt | – | „Montageschritte“ / “Assembly steps” (`assembly.steps`) (nur ARIA) | – | – | |
 | VW-451 | Schritt (Zeile) | Knopf | viewer/AssemblyPlayer.tsx:80 | 1 | bedingt | – | Schrittname aus „{part} an {target}“ / “{part} onto {target}” (`assembly.join`) bzw. „{part} als Basis“ / “{part} as the base” (`assembly.base`) | – | – | |
@@ -2118,8 +2118,8 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-077 | Drucker aus der Liste … | Knopf | print/CatalogPicker.tsx:76 | 2 | Druckprofile, Reiter Drucker | – | „Drucker aus der Liste …“ / “Printer from the list …” (`print.add`) | Deaktiviert bei voller Liste, Grund steht darunter (ok) | – | |
 | DR-078 | Material hinzufügen | Knopf | print/CatalogPicker.tsx:76 | 3 | Reiter Material | – | „Material hinzufügen“ / “Add material” (`print.materialCatalog.add`) | Uneinheitlich zu „Drucker aus der Liste …“ (Ellipse, Wortlaut) | „Material aus der Liste …“ | |
 | DR-079 | Katalog (Popover) | Dialog | print/CatalogPicker.tsx:82 | 3 | im Popover | – | „Druckerkatalog“ / “Printer catalog” (`print.catalog`) · „Materialkatalog“ / “Material catalog” (`print.materialCatalog.catalog`) | – | – | |
-| DR-080 | Suche Drucker | Feld | print/CatalogPicker.tsx:86 | 3 | im Popover | – | „Marke oder Modell suchen“ / “Search brand or model” (`print.catalogSearch`) | – | – | |
-| DR-081 | Suche Material | Feld | print/CatalogPicker.tsx:86 | 3 | im Popover | – | „Material suchen“ / “Search material” (`print.materialCatalog.catalogSearch`) | – | – | |
+| DR-080 | Suche Drucker | Feld | print/CatalogPicker.tsx:86 | 3 | im Popover | – | „Marke oder Modell suchen“ / “Search brand or model” (`print.catalogSearch`) | – | – | A6 |
+| DR-081 | Suche Material | Feld | print/CatalogPicker.tsx:86 | 3 | im Popover | – | „Material suchen“ / “Search material” (`print.materialCatalog.catalogSearch`) | – | – | A6 |
 | DR-082 | Suche leeren | Icon-Knopf | print/CatalogPicker.tsx:92 | 3 | bedingt: Text im Feld | – | „Suche leeren“ / “Clear search” (`settings.search.clear`) | Kein Tooltip | – | A3 |
 | DR-083 | Herstellerüberschrift | Überschrift | print/CatalogPicker.tsx:109 | 3 | im Popover | – | Markenname | – | – | |
 | DR-084 | Katalogeintrag | Menüeintrag | print/CatalogPicker.tsx:111 | 3 | im Popover | – | Modell + „X × Y × Z mm“ bzw. „45°“ | „45°“ ohne Bezug | „Überhang 45°“ | |
@@ -2142,19 +2142,19 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-096 | Namenszusatz Kopie | Text | print/PrintProfilesEditor.tsx:428 | 2 | bedingt | – | „(Kopie)“ / “(copy)” (`print.copySuffix`) | – | – | |
 | DR-097 | Löschen | Knopf | print/PrintProfilesEditor.tsx:169 | 2 | sichtbar; deaktiviert bei nur einem Profil | – | „Löschen“ / “Delete” (`print.delete`) | Löscht ohne Rückfrage und ohne Rückgängig, gespeichert nach 400 ms; deaktiviert ohne Grund | Rückgängig-Toast oder Bestätigung; Grund am deaktivierten Knopf | A3, A5 |
 | DR-098 | Liste voll Drucker | Text | print/PrintProfilesEditor.tsx:175 | 2 | bedingt | – | „Mehr als {count} Drucker gehen nicht. Lösche einen, um einen neuen anzulegen.“ / “At most {count} printers. Delete one to add another.” (`print.printersFull`) | – | – | |
-| DR-099 | Name | Feld | print/PrintProfilesEditor.tsx:98 | 2 | sichtbar | – | „Name“ / “Name” (`print.name`) | – | – | |
+| DR-099 | Name | Feld | print/PrintProfilesEditor.tsx:98 | 2 | sichtbar | – | „Name“ / “Name” (`print.name`) | – | – | A6 |
 | DR-100 | Name fehlt | Fehlerzustand | print/PrintProfilesEditor.tsx:101 | 2 | bedingt | – | „Bitte einen Namen eingeben.“ / “Give it a name.” (`print.nameRequired`) | de höflich-formell („Bitte … eingeben“), en knapp – Ton ungleich | – | |
 | DR-101 | Bauraum | Überschrift | print/PrintProfilesEditor.tsx:192 | 2 | sichtbar | – | „Bauraum“ / “Build volume” (`print.bed`) | – | – | |
-| DR-102 | Bauraum X / Y / Z | Feld | print/PrintProfilesEditor.tsx:195 | 2 | sichtbar | – | „X“, „Y“, „Z“ + „mm“ (fest im Code) | – | – | |
-| DR-103 | Düse | Feld | print/PrintProfilesEditor.tsx:214 | 2 | sichtbar | – | „Düse“ / “Nozzle” (`print.nozzle`) | – | – | |
-| DR-104 | Schichthöhe | Feld | print/PrintProfilesEditor.tsx:215 | 2 | sichtbar | – | „Schichthöhe“ / “Layer height” (`print.layer`) | – | – | |
+| DR-102 | Bauraum X / Y / Z | Feld | print/PrintProfilesEditor.tsx:195 | 2 | sichtbar | – | „X“, „Y“, „Z“ + „mm“ (fest im Code) | – | – | A6 |
+| DR-103 | Düse | Feld | print/PrintProfilesEditor.tsx:214 | 2 | sichtbar | – | „Düse“ / “Nozzle” (`print.nozzle`) | – | – | A6 |
+| DR-104 | Schichthöhe | Feld | print/PrintProfilesEditor.tsx:215 | 2 | sichtbar | – | „Schichthöhe“ / “Layer height” (`print.layer`) | – | – | A6 |
 | DR-105 | Schicht dicker als Düse | Fehlerzustand | print/PrintProfilesEditor.tsx:223 | 2 | bedingt | – | „Dicker als die Düse: das drucken Slicer nicht. Höchstens die Düse angeben.“ / “Thicker than the nozzle: slicers do not print that. Make it at most the nozzle.” (`print.layerOverNozzle`) | – | – | |
 | DR-106 | Hinweis Drucker | Text | print/PrintProfilesEditor.tsx:227 | 2 | sichtbar | – | „Der markierte Drucker ist in Gebrauch. Wände unter zwei Linienbreiten druckt er schlecht; das bekommt der Assistent mit.“ / “The highlighted printer is in use. Walls under two line widths print poorly; the assistant is told.” (`print.printerHint`) | Zwei unverbundene Aussagen in einem Text | Aufteilen | |
 | DR-107 | Materialliste | Auswahl (Liste) | print/PrintProfilesEditor.tsx:138 | 3 | Reiter Material | – | „Materialien“ / “Materials” (`print.materials`) | – | – | |
 | DR-108 | Badge dieses Teil | Text (Badge) | print/PrintProfilesEditor.tsx:462 | 3 | bedingt | – | „dieses Teil“ / “this part” (`print.thisPart`) | Kleinschreibung als Badge | – | |
 | DR-109 | Badge Standard | Text (Badge) | print/PrintProfilesEditor.tsx:462 | 3 | bedingt | – | „Standard“ / “default” (`print.default`) | en kleingeschrieben “default” | – | |
 | DR-110 | Liste voll Material | Text | print/PrintProfilesEditor.tsx:175 | 3 | bedingt | – | „Mehr als {count} Materialien gehen nicht. Lösche eines, um ein neues anzulegen.“ / “At most {count} materials. Delete one to add another.” (`print.materialsFull`) | – | – | |
-| DR-111 | Überhang ohne Stütze bis | Feld | print/PrintProfilesEditor.tsx:248 | 3 | sichtbar | – | „Überhang ohne Stütze bis“ / “Overhang without support up to” (`print.overhang`) | – | – | |
+| DR-111 | Überhang ohne Stütze bis | Feld | print/PrintProfilesEditor.tsx:248 | 3 | sichtbar | – | „Überhang ohne Stütze bis“ / “Overhang without support up to” (`print.overhang`) | – | – | A6 |
 | DR-112 | Löcher kleiner um (Ø) | Feld | print/PrintProfilesEditor.tsx:249 | 3 | sichtbar | – | „Löcher kleiner um (Ø)“ / “Holes smaller by (Ø)” (`print.holeShrink`) | Schwer verständlich | „Lochzugabe (Ø)“ wie im Toleranz-Assistenten | |
 | DR-113 | Spiel je Seite | Überschrift | print/PrintProfilesEditor.tsx:252 | 3 | sichtbar | – | „Spiel je Seite“ / “Clearance per side” (`print.clearance`) | – | – | |
 | DR-114 | Klemmen | Feld | print/PrintProfilesEditor.tsx:257 | 3 | sichtbar | – | „Klemmen“ / “Clamp” (`print.fit.clamp`) | Vier Felder ohne Erklärung, was die Passungen bedeuten (steht nur im Toleranz-Assistenten) | Tooltip aus `print.tolerance.fitRule.*` | |
@@ -2163,7 +2163,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-117 | Drehen | Feld | print/PrintProfilesEditor.tsx:257 | 3 | sichtbar | – | „Drehen“ / “Turn” (`print.fit.turn`) | wie oben | wie oben | |
 | DR-118 | Alter Passungskamm | Text | print/PrintProfilesEditor.tsx:270 | 3 | bedingt | – | „Diese Spiele wurden am älteren Passungskamm abgelesen, der ohne Lochaufmaß gebohrt war: PartBuddys Bausteine und Mechaniken geben das Aufmaß jetzt dazu, sie fallen so zu locker aus. Lies die Passungen mit dem Toleranz-Assistenten neu ab.“ / “These clearances were read off the older fit comb, drilled without the hole allowance: PartBuddy's blocks and mechanisms now add the allowance on top, so they come out too loose. Read the fits again with the tolerance assistant.” (`print.fitsOlderComb`) | Sehr lang; keine Aktion | Knopf „Toleranzen neu einmessen“ | |
 | DR-119 | Spiele nicht aufsteigend | Fehlerzustand | print/PrintProfilesEditor.tsx:275 | 3 | bedingt | – | „Die Spiele müssen von Klemmen bis Drehen wachsen.“ / “The clearances have to grow from clamp to turn.” (`print.fitOrder`) | – | – | |
-| DR-120 | Standard für neue Teile | Schalter (Checkbox) | print/PrintProfilesEditor.tsx:279 | 3 | sichtbar | – | „Standard für neue Teile“ / “Default for new parts” (`print.defaultMaterial`) | Gesetzt = deaktiviert, nicht abwählbar (gewollt), aber ohne Erklärung | – | |
+| DR-120 | Standard für neue Teile | Schalter (Checkbox) | print/PrintProfilesEditor.tsx:279 | 3 | sichtbar | – | „Standard für neue Teile“ / “Default for new parts” (`print.defaultMaterial`) | Gesetzt = deaktiviert, nicht abwählbar (gewollt), aber ohne Erklärung | – | A6 |
 | DR-121 | Hinweis Material | Text | print/PrintProfilesEditor.tsx:285 | 3 | sichtbar | – | „Startwerte, nicht für deinen Drucker gemessen. Miss sie mit „Toleranzen einmessen …“ an drei kleinen Prüfkörpern nach; der Assistent baut mit diesen Spielen.“ / “Starting values, not measured on your printer. Measure them with »Measure tolerances …« on three small test pieces; the assistant designs with these clearances.” (`print.materialHint`) | en zitiert mit »…« (deutsche Guillemets), de mit „…“ | en “Measure tolerances …” in englischen Anführungszeichen | |
 | DR-122 | Toleranzen einmessen … | Knopf | print/PrintProfilesEditor.tsx:502 | 3 | Reiter Material | – | „Toleranzen einmessen …“ / “Measure tolerances …” (`print.tolerance.start`) | – | – | |
 | DR-123 | Nicht gespeichert: Fehler | Fehlerzustand | print/PrintProfilesEditor.tsx:514 | 2 | bedingt | – | „Die Profile konnten nicht gespeichert werden.“ / “The profiles could not be saved.” (`print.saveFailed`) | Kein „Erneut“ | – | |
@@ -2185,7 +2185,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-134 | Schrittname Ergebnisse | Text | print/ToleranceAssistant.tsx:146 | 6 | bedingt | – | „Ergebnisse“ / “Results” (`print.tolerance.step.results`) | – | – | |
 | DR-135 | Schrittname Vorschau | Text | print/ToleranceAssistant.tsx:146 | 7 | bedingt | – | „Vorschau“ / “Preview” (`print.tolerance.step.preview`) | – | – | |
 | DR-136 | Einleitung | Text | print/ToleranceAssistant.tsx:150 | 4 | Schritt 1 | – | „Drei kleine Prüfkörper zeigen, welche Spiele, welche Lochzugabe und welchen Überhang dein Drucker mit diesem Material schafft. Gemessen werden nur diese Konstruktionswerte; Temperatur, Fluss und Ähnliches bleiben Sache des Slicers.“ / “Three small test pieces show which clearances, hole allowance and overhang your printer manages with this material. Only these design values are measured; temperature, flow and the like stay with the slicer.” (`print.tolerance.intro`) | – | – | |
-| DR-137 | Material | Auswahl | print/ToleranceAssistant.tsx:151 | 4 | Schritt 1 | – | „Material“ / “Material” (`print.tolerance.material`) | – | – | |
+| DR-137 | Material | Auswahl | print/ToleranceAssistant.tsx:151 | 4 | Schritt 1 | – | „Material“ / “Material” (`print.tolerance.material`) | – | – | A6 |
 | DR-138 | Passend zu Drucker | Text | print/ToleranceAssistant.tsx:152 | 4 | Schritt 1 | – | „Passend zu {name}: Düse {nozzle} mm, Schicht {layer} mm.“ / “Made for {name}: nozzle {nozzle} mm, layer {layer} mm.” (`print.tolerance.printer`) | – | – | |
 | DR-139 | Bild der Prüfkörper | Icon (Bild) | print/ToleranceAssistant.tsx:156 | 5 | bedingt: Bild geladen | – | „Die Prüfkörper: Passungskamm mit Stift, Lochplatte und Überhang-Treppe“ / “The test pieces: fit comb with pin, hole plate and overhang staircase” (`print.tolerance.pictureAlt`) | Kein Platzhalter beim Laden, Fehler nur in der Konsole (ToleranceAssistant.tsx:70) | Platzhalter fester Höhe | A5 |
 | DR-140 | Beschreibung Prüfkörper | Text | print/ToleranceAssistant.tsx:157 | 5 | Schritt 2 | – | „Passungskamm mit Stift, Lochplatte mit 3, 5, 8 und 10 mm und Überhang-Treppe von 20° bis 70°; jede Stufe trägt ihren Wert.“ / “A fit comb with a pin, a hole plate with 3, 5, 8 and 10 mm and an overhang staircase from 20° to 70°; every step carries its value.” (`print.tolerance.pieces`) | – | – | |
@@ -2202,19 +2202,19 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-151 | Export fehlgeschlagen | Fehlerzustand | print/ToleranceAssistant.tsx:96 | 5 | bedingt | – | „Die Prüfkörper konnten nicht erzeugt werden. Läuft SolidCraft?“ / “The test pieces could not be made. Is SolidCraft running?” (`print.tolerance.exportFailed`) | Fehlerton im Muted-Stil (`text-text-muted`, ToleranceAssistant.tsx:184) | `text-danger`, `role="alert"` | |
 | DR-152 | Passungskamm | Überschrift | print/ToleranceAssistant.tsx:192 | 6 | Schritt 3 | – | „Passungskamm“ / “Fit comb” (`print.tolerance.combTitle`) | – | – | |
 | DR-153 | Anleitung Kamm | Text | print/ToleranceAssistant.tsx:193 | 6 | Schritt 3 | – | „Steck den Stift in die Löcher und wähle je Passung die kleinste Stufe, die passt. Der Stift ist 6 mm dick: Deutlich größere Bohrungen brauchen oft etwas mehr Spiel.“ / “Put the pin into the holes and pick for each fit the smallest step that fits. The pin is 6 mm thick: much larger holes often need a little more room.” (`print.tolerance.comb`) | – | – | |
-| DR-154 | Klemmt fest | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Klemmt fest (nur mit Druck)“ / “Clamps tight (only with force)” (`print.tolerance.fitRule.clamp`) | – | – | |
-| DR-155 | Von Hand stecken | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Lässt sich von Hand stecken“ / “Pushes in by hand” (`print.tolerance.fitRule.push`) | – | – | |
-| DR-156 | Gleitet | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Gleitet ohne Kraft“ / “Slides without force” (`print.tolerance.fitRule.slide`) | – | – | |
-| DR-157 | Dreht frei | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Dreht frei“ / “Turns freely” (`print.tolerance.fitRule.turn`) | – | – | |
+| DR-154 | Klemmt fest | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Klemmt fest (nur mit Druck)“ / “Clamps tight (only with force)” (`print.tolerance.fitRule.clamp`) | – | – | A6 |
+| DR-155 | Von Hand stecken | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Lässt sich von Hand stecken“ / “Pushes in by hand” (`print.tolerance.fitRule.push`) | – | – | A6 |
+| DR-156 | Gleitet | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Gleitet ohne Kraft“ / “Slides without force” (`print.tolerance.fitRule.slide`) | – | – | A6 |
+| DR-157 | Dreht frei | Auswahl | print/ToleranceAssistant.tsx:196 | 6 | Schritt 3 | – | „Dreht frei“ / “Turns freely” (`print.tolerance.fitRule.turn`) | – | – | A6 |
 | DR-158 | Option nicht ermittelt | Menüeintrag | print/ToleranceAssistant.tsx:100 | 7 | im Menü | – | „nicht ermittelt“ / “not read” (`print.tolerance.notRead`) | – | – | |
 | DR-159 | Option Stufe „x mm“ | Menüeintrag | print/ToleranceAssistant.tsx:100 | 7 | im Menü | – | „0,1 mm“ usw. | – | – | |
 | DR-160 | Lochplatte | Überschrift | print/ToleranceAssistant.tsx:208 | 6 | Schritt 3 | – | „Lochplatte“ / “Hole plate” (`print.tolerance.holesTitle`) | – | – | |
 | DR-161 | Anleitung Löcher | Text | print/ToleranceAssistant.tsx:209 | 6 | Schritt 3 | – | „Miss jede Bohrung mit dem Messschieber. Leer lassen, was du nicht misst.“ / “Measure each hole with a caliper. Leave empty what you do not measure.” (`print.tolerance.holes`) | – | – | |
 | DR-162 | Anleitung kleine Löcher | Text | print/ToleranceAssistant.tsx:210 | 6 | Schritt 3 | – | „Passt der Messschieber nicht hinein (etwa bei {size} mm), den dicksten Bohrer suchen, dessen Schaft hineingeht, und den Schaft messen. Immer oberhalb der Fase am unteren Rand messen.“ / “Where the caliper does not fit in (such as at {size} mm), find the thickest drill bit whose shank goes in and measure the shank. Always measure above the chamfer at the bottom edge.” (`print.tolerance.holesSmall`) | – | – | |
-| DR-163 | Loch Ø 3/5/8/10 | Feld | print/ToleranceAssistant.tsx:213 | 6 | Schritt 3 | – | „Ø {size} mm“ / “Ø {size} mm” (`print.tolerance.hole`) | – | – | |
+| DR-163 | Loch Ø 3/5/8/10 | Feld | print/ToleranceAssistant.tsx:213 | 6 | Schritt 3 | – | „Ø {size} mm“ / “Ø {size} mm” (`print.tolerance.hole`) | – | – | A6 |
 | DR-164 | Überhang-Treppe | Überschrift | print/ToleranceAssistant.tsx:233 | 6 | Schritt 3 | – | „Überhang-Treppe“ / “Overhang staircase” (`print.tolerance.overhangTitle`) | – | – | |
 | DR-165 | Hinweis Treppe | Text | print/ToleranceAssistant.tsx:235 | 6 | Schritt 3 | – | „Die Treppe zeigt in eine Richtung. Kühlt dein Drucker nur von einer Seite, druck sie ein zweites Mal um 90° gedreht und nimm die schlechtere Stufe.“ / “The staircase faces one way. If your printer cools from one side only, print it a second time turned by 90° and take the worse step.” (`print.tolerance.overhangHint`) | – | – | |
-| DR-166 | Steilste Stufe | Auswahl | print/ToleranceAssistant.tsx:236 | 6 | Schritt 3 | – | „Steilste Stufe mit sauberer Unterseite“ / “Steepest step with a clean underside” (`print.tolerance.overhang`) | – | – | |
+| DR-166 | Steilste Stufe | Auswahl | print/ToleranceAssistant.tsx:236 | 6 | Schritt 3 | – | „Steilste Stufe mit sauberer Unterseite“ / “Steepest step with a clean underside” (`print.tolerance.overhang`) | – | – | A6 |
 | DR-167 | Vorschau-Einleitung | Text | print/ToleranceAssistant.tsx:248 | 7 | Schritt 4 | – | „So ändert sich {material}:“ / “This is how {material} changes:” (`print.tolerance.preview`) | – | – | |
 | DR-168 | Spalte Wert | Überschrift | print/ToleranceAssistant.tsx:252 | 7 | Schritt 4 | – | „Wert“ / “Value” (`print.tolerance.value`) | – | – | |
 | DR-169 | Spalte Bisher | Überschrift | print/ToleranceAssistant.tsx:253 | 7 | Schritt 4 | – | „Bisher“ / “Before” (`print.tolerance.before`) | – | – | |
@@ -2250,7 +2250,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | NO-012 | Ändern | Knopf | notes/NotePins.tsx:90 | 1 | bedingt: eigene Notiz | – | „Ändern“ / “Change” (`notes.edit`) | – | – | |
 | NO-013 | Übernehmen (fremde Notiz) | Knopf | notes/NotePins.tsx:99 | 1 | bedingt: fremde Notiz | – | „Übernehmen“ / “Accept” (`notes.accept`) | – | – | |
 | NO-014 | Löschen | Knopf | notes/NotePins.tsx:103 | 1 | bedingt | – | „Löschen“ / “Delete” (`notes.delete`) | Löscht sofort ohne Rückfrage und ohne Rückgängig; `quiet` + rote Schrift statt Variante `danger` | Rückgängig-Toast; `danger`-Variante | A5 |
-| NO-015 | Notiz ändern (Feld) | Feld | notes/NoteParts.tsx:59 | 2 | bedingt: Ändern | – | „Notiz ändern“ / “Change note” (`notes.editLabel`) | – | – | |
+| NO-015 | Notiz ändern (Feld) | Feld | notes/NoteParts.tsx:59 | 2 | bedingt: Ändern | – | „Notiz ändern“ / “Change note” (`notes.editLabel`) | – | – | A6 |
 | NO-016 | Strg+Enter speichert | Kürzel | notes/NoteParts.tsx:66 | Kürzel | angezeigt | – | „Strg+Enter speichert“ / “Ctrl+Enter saves” (`notes.saveHint`) | – | – | A2 |
 | NO-017 | Esc bricht ab | Kürzel | notes/NoteParts.tsx:69 | Kürzel | nur Kürzel | – | – | – | – | A2 |
 | NO-018 | Abbrechen | Knopf | notes/NoteParts.tsx:81 | 2 | bedingt | – | „Abbrechen“ / “Cancel” (`notes.cancel`) | – | – | |

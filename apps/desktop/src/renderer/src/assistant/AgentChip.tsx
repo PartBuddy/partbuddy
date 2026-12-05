@@ -1,6 +1,7 @@
 import { IconChevronDown } from '@tabler/icons-react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Dialog, DialogTrigger, Heading, Popover, RadioButton, RadioField, RadioGroup } from 'react-aria-components';
+import { Button as AriaButton, Dialog, DialogTrigger, Heading, Popover } from 'react-aria-components';
 
 import type { AgentKind, AgentStatus, ModelChoice } from '../../../shared/contract';
 import { platform } from '../platform';
@@ -9,7 +10,7 @@ import { StatusDot, badgeClass, dotTone } from '../ui/Feedback';
 import { selectedStatus, useAssistant } from './store';
 import { linkClass, pressable } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
-import { choiceRowClass, RadioMark, segmentClass, segmentGroupClass, SelectField } from '../ui/Choice';
+import { Radio, RadioGroup, SegmentedControl, Select } from '../ui/Choice';
 import { popoverPanelClass } from '../ui/Overlay';
 
 type T = ReturnType<typeof useTranslation>['t'];
@@ -125,7 +126,7 @@ function PhaseSection({ status }: { status: AgentStatus }) {
     <div className="flex flex-col gap-2 px-2" data-testid="agent-phases">
       <span className="text-xs font-semibold text-text-muted">{t('assistant.phases.title')}</span>
       {PHASES.map((phase) => (
-        <SelectField
+        <Select
           key={phase}
           label={t(`assistant.phases.${phase}`)}
           value={stepId(steps[phase])}
@@ -148,6 +149,7 @@ function PhaseSection({ status }: { status: AgentStatus }) {
  */
 function ModelChoiceSection({ status }: { status: AgentStatus }) {
   const { t } = useTranslation();
+  const effortId = useId();
   const api = platform().agent;
   const models = status.models ?? [];
   if (!signedIn(status) || models.length === 0) return null;
@@ -166,48 +168,38 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
     <div className="flex flex-col gap-2 border-t border-border pt-2" data-testid="agent-model">
       <PhaseSection status={status} />
       <RadioGroup
-        aria-label={t(stepped ? 'assistant.phases.pin' : 'assistant.model.title')}
         value={pinned ? current.id : null}
         onChange={(id) => {
           const next = models.find((model) => model.id === id);
           if (next) choose({ model: next.id, effort: effort !== null && next.efforts.includes(effort) ? effort : null });
         }}
-        className="flex max-h-menu-max flex-col gap-1 overflow-auto"
+        label={t(stepped ? 'assistant.phases.pin' : 'assistant.model.title')}
+        className="px-2"
+        listClassName="-mx-2 flex max-h-menu-max flex-col gap-hairline overflow-auto"
       >
-        <span className="px-2 text-xs font-semibold text-text-muted">{t(stepped ? 'assistant.phases.pin' : 'assistant.model.title')}</span>
         {models.map((model) => (
-          <RadioField key={model.id} value={model.id}>
-            <RadioButton className={choiceRowClass} data-testid="model-option">
-              <RadioMark />
-              <span className="flex flex-col">
-                <span className="text-sm text-text">{modelName(t, model)}</span>
-                {model.description ? <span className="text-xs text-text-muted">{modelDescription(t, model.id, model.description)}</span> : null}
-              </span>
-            </RadioButton>
-          </RadioField>
+          <Radio key={model.id} value={model.id} testId="model-option">
+            <span className="flex flex-col">
+              <span className="text-sm text-text">{modelName(t, model)}</span>
+              {model.description ? <span className="text-xs text-text-muted">{modelDescription(t, model.id, model.description)}</span> : null}
+            </span>
+          </Radio>
         ))}
       </RadioGroup>
       {pinned && current.efforts.length > 0 ? (
-        <RadioGroup
-          aria-label={t('assistant.effort.title')}
-          value={effort}
-          onChange={(value) => {
-            choose({ model: current.id, effort: value });
-          }}
-          orientation="horizontal"
-          className="flex flex-col gap-1"
-        >
-          <span className="px-2 text-xs font-semibold text-text-muted">{t('assistant.effort.title')}</span>
-          <div className={`mx-2 self-start ${segmentGroupClass}`}>
-            {current.efforts.map((value) => (
-              <RadioField key={value} value={value}>
-                <RadioButton className={segmentClass('sm')} data-testid="effort-option">
-                  {effortLabel(t, value)}
-                </RadioButton>
-              </RadioField>
-            ))}
-          </div>
-        </RadioGroup>
+        <div className="flex flex-col gap-1 px-2">
+          <span id={effortId} className="text-xs font-medium text-text-muted">
+            {t('assistant.effort.title')}
+          </span>
+          <SegmentedControl
+            aria-labelledby={effortId}
+            value={effort}
+            options={current.efforts.map((value) => ({ id: value, label: effortLabel(t, value), testId: 'effort-option' }))}
+            onChange={(value) => {
+              choose({ model: current.id, effort: value });
+            }}
+          />
+        </div>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2 px-2">
         <span className="text-xs text-text-subtle">{t('assistant.model.applies')}</span>
@@ -250,18 +242,14 @@ export function AssistantChoice({ setup = false }: { setup?: boolean }) {
         onChange={(key) => {
           if (ROUTES.includes(key as AgentKind)) void api.select(key as AgentKind);
         }}
-        className="flex flex-col gap-1"
       >
         {ROUTES.map((kind) => (
-          <RadioField key={kind} value={kind}>
-            <RadioButton className={choiceRowClass}>
-              <RadioMark />
-              <span className="flex flex-col">
-                <span className="text-sm font-medium text-text">{t(`assistant.routes.${kind}`)}</span>
-                <span className="text-xs text-text-muted">{t(`assistant.chip.describe.${kind}`)}</span>
-              </span>
-            </RadioButton>
-          </RadioField>
+          <Radio key={kind} value={kind}>
+            <span className="flex flex-col">
+              <span className="text-sm font-medium text-text">{t(`assistant.routes.${kind}`)}</span>
+              <span className="text-xs text-text-muted">{t(`assistant.chip.describe.${kind}`)}</span>
+            </span>
+          </Radio>
         ))}
       </RadioGroup>
       {setup ? (

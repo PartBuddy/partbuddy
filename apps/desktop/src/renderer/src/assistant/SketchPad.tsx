@@ -17,14 +17,14 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MenuTrigger, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Input, MenuTrigger, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { KeptSketch } from '../../../shared/sketch';
 import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { Button, IconButton, IconToggle } from '../ui/Button';
 import { parseLength } from '../viewer/lengthInput';
-import { fieldBox } from '../ui/Field';
+import { fieldBox, TextField } from '../ui/Field';
 import { segmentClass, segmentGroupClass } from '../ui/Choice';
 import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
 import { AlertDialog, Dialog } from '../ui/Dialog';
@@ -706,7 +706,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 const next = [...keys][0] as SheetView | undefined;
                 if (next) showSheet(next);
               }}
-              className={segmentGroupClass}
+              className={segmentGroupClass('md')}
             >
               {SHEET_VIEWS.map((sheet) => (
                 <ToggleButton
@@ -721,22 +721,20 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               ))}
             </ToggleButtonGroup>
             <span className="mr-auto" />
-            <label className="flex items-center gap-1 text-sm text-text-muted">
-              {t('assistant.sketch.scale')}
-              <input
-                value={scaleText}
-                onChange={(event) => {
-                  setScaleText(event.target.value);
-                }}
-                inputMode="decimal"
-                placeholder="–"
-                aria-invalid={scaleInvalid}
-                aria-describedby="sketch-scale-hint"
-                className={`h-control-sm w-field-value px-1 text-sm tabular-nums aria-invalid:border-danger ${fieldBox}`}
-                data-testid="sketch-scale"
-              />
-              {t('units.mmShort')}
-            </label>
+            <TextField
+              label={t('assistant.sketch.scale')}
+              aria-describedby="sketch-scale-hint"
+              value={scaleText}
+              onChange={setScaleText}
+              inputMode="decimal"
+              placeholder="–"
+              unit={t('units.mmShort')}
+              error={scaleInvalid ? t('reasons.scaleInvalid') : null}
+              size="sm"
+              inline
+              className="w-menu-min"
+              inputTestId="sketch-scale"
+            />
             <span id="sketch-scale-hint" className="sr-only">
               {t('assistant.sketch.scaleHint')}
             </span>
@@ -884,7 +882,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               tabIndex={0}
             />
             {editor ? (
-              <input
+              <Input
                 autoFocus
                 aria-label={t(editor.item.kind === 'text' ? 'assistant.sketch.labelText' : 'assistant.sketch.dimensionValue')}
                 placeholder={t(editor.item.kind === 'text' ? 'assistant.sketch.labelPlaceholder' : 'assistant.sketch.dimensionPlaceholder')}

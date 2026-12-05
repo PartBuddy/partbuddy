@@ -2,14 +2,13 @@ import { IconArrowsLeftRight, IconArrowsRight, IconListNumbers, IconPlayerPause,
 import type { PrintFinding } from '@partbuddy/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Label, Slider, SliderOutput, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Label, Slider, SliderOutput } from 'react-aria-components';
 
 import type { Joint } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
-import { segmentClass, segmentGroupClass, SliderBar } from '../ui/Choice';
-import { Tip } from '../ui/Tooltip';
+import { SegmentedControl, SliderBar } from '../ui/Choice';
 import { canRecord, recordView, type Recording, type RecordingFault } from './recording';
 import { playRange, playStep, TRAVEL_SECONDS, withFollowers, type JointPreview } from './jointPose';
 
@@ -22,7 +21,6 @@ const SPEEDS = [0.5, 1, 2];
 /** A recording never runs longer than this (seconds): many joints one after the other at half speed would. */
 const MAX_RECORDING = 30;
 const FAULTS: RecordingFault[] = ['unsupported', 'empty', 'failed'];
-const segment = segmentClass('sm');
 const keyOf = (joint: number, index: number) => `${String(joint)}-${String(index)}`;
 const stepOf = (value: JointValue) => (value.unit === 'deg' ? 1 : 0.5);
 const formatOf = (unit: JointValue['unit']): Intl.NumberFormatOptions =>
@@ -344,69 +342,40 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
             {allPlaying ? <IconPlayerPause className="size-icon-sm shrink-0" aria-hidden /> : <IconPlayerPlay className="size-icon-sm shrink-0" aria-hidden />}
             <span className="truncate">{t(allPlaying ? 'viewer.joints.pauseAll' : 'viewer.joints.playAll')}</span>
           </Button>
-          <ToggleButtonGroup
+          <SegmentedControl
             aria-label={t('viewer.joints.order')}
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[order]}
-            onSelectionChange={(keys) => {
+            value={order}
+            options={[
+              { id: 'inTurn', label: t('viewer.joints.inTurn'), icon: IconListNumbers, iconOnly: true, testId: 'joint-order-in-turn' },
+              { id: 'together', label: t('viewer.joints.together'), icon: IconArrowsRight, iconOnly: true, testId: 'joint-order-together' },
+            ]}
+            onChange={(next) => {
               turn.current = { at: 0, ends: 0 };
-              setOrder([...keys][0] === 'together' ? 'together' : 'inTurn');
+              setOrder(next);
             }}
-            className={segmentGroupClass}
-          >
-            <Tip label={t('viewer.joints.inTurn')}>
-              <ToggleButton id="inTurn" aria-label={t('viewer.joints.inTurn')} className={segment} data-testid="joint-order-in-turn">
-                <IconListNumbers className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-            <Tip label={t('viewer.joints.together')}>
-              <ToggleButton id="together" aria-label={t('viewer.joints.together')} className={segment} data-testid="joint-order-together">
-                <IconArrowsRight className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-          </ToggleButtonGroup>
+          />
         </div>
       ) : null}
       {all.length > 0 ? (
         <div className="flex items-center justify-between gap-2">
-          <ToggleButtonGroup
+          <SegmentedControl
             aria-label={t('viewer.joints.speed')}
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[String(speed)]}
-            onSelectionChange={(keys) => {
-              setSpeed(Number([...keys][0] ?? 1));
+            value={String(speed)}
+            options={SPEEDS.map((factor) => ({ id: String(factor), label: `${number.format(factor)}×`, testId: 'joint-speed' }))}
+            onChange={(next) => {
+              setSpeed(Number(next));
             }}
-            className={segmentGroupClass}
-          >
-            {SPEEDS.map((factor) => (
-              <ToggleButton key={factor} id={String(factor)} className={`${segment} tabular-nums`} data-testid="joint-speed">
-                {`${number.format(factor)}×`}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-          <ToggleButtonGroup
+            className="tabular-nums"
+          />
+          <SegmentedControl
             aria-label={t('viewer.joints.mode')}
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[mode]}
-            onSelectionChange={(keys) => {
-              setMode([...keys][0] === 'loop' ? 'loop' : 'bounce');
-            }}
-            className={segmentGroupClass}
-          >
-            <Tip label={t('viewer.joints.bounce')}>
-              <ToggleButton id="bounce" aria-label={t('viewer.joints.bounce')} className={segment} data-testid="joint-mode-bounce">
-                <IconArrowsLeftRight className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-            <Tip label={t('viewer.joints.loop')}>
-              <ToggleButton id="loop" aria-label={t('viewer.joints.loop')} className={segment} data-testid="joint-mode-loop">
-                <IconRepeat className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-          </ToggleButtonGroup>
+            value={mode}
+            options={[
+              { id: 'bounce', label: t('viewer.joints.bounce'), icon: IconArrowsLeftRight, iconOnly: true, testId: 'joint-mode-bounce' },
+              { id: 'loop', label: t('viewer.joints.loop'), icon: IconRepeat, iconOnly: true, testId: 'joint-mode-loop' },
+            ]}
+            onChange={setMode}
+          />
           <IconButton
             label={t('viewer.joints.record')}
             isDisabled={busy || recordingNow}

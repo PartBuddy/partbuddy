@@ -1,4 +1,4 @@
-import { IconPlus, IconSearch, IconX } from '@tabler/icons-react';
+import { IconPlus } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -6,18 +6,16 @@ import {
   Dialog,
   DialogTrigger,
   Header,
-  Input,
   ListBox,
   ListBoxItem,
   ListBoxSection,
   Popover,
-  SearchField,
   useFilter,
 } from 'react-aria-components';
 
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { listItemClass } from '../ui/Choice';
-import { inputClass } from '../ui/Field';
+import { SearchField } from '../ui/Field';
 import { popoverPanelClass } from '../ui/Overlay';
 
 /** One entry of a catalog: its id, the line shown and an optional value on the right. */
@@ -80,18 +78,13 @@ export function CatalogPicker({
         {({ isEntering }) => (
         <Dialog aria-label={t(`${texts}.catalog`)} className="flex flex-col gap-2 p-2 outline-none" data-testid={testId}>
           <Autocomplete filter={contains}>
-            <SearchField aria-label={t(`${texts}.catalogSearch`)} className="group relative flex items-center">
-              <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle" aria-hidden />
-              <Input
-                ref={search}
-                placeholder={t(`${texts}.catalogSearch`)}
-                className={`${inputClass('md')} w-full pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
-                data-testid={`${testId}-search`}
-              />
-              <IconButton label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
-                <IconX className="size-icon-sm" aria-hidden />
-              </IconButton>
-            </SearchField>
+            <SearchField
+              aria-label={t(`${texts}.catalogSearch`)}
+              inputRef={search}
+              placeholder={t(`${texts}.catalogSearch`)}
+              clearLabel={t('settings.search.clear')}
+              inputTestId={`${testId}-search`}
+            />
             <ListBox
               aria-label={t(`${texts}.catalog`)}
               items={sections}
