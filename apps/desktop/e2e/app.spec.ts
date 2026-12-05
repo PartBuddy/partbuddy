@@ -2294,6 +2294,11 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   };
   // Logo | project, versions | undo, redo … print check, export, search, the assistant (A15b), settings.
   await inOrder(['home-button', 'project-menu', 'versions-button', 'undo', 'redo', 'print-check', 'export', 'command-search-field', 'agent-status', 'settings']);
+  // The search's words show whole inside the field or not at all, never cut to "S…".
+  const field = await page.getByTestId('command-search-field').boundingBox();
+  const words = await page.getByTestId('command-search-field').locator('span.whitespace-nowrap').boundingBox();
+  if (!field || !words) throw new Error('search field not measured');
+  expect(words.y >= field.y + field.height || words.x + words.width <= field.x + field.width).toBe(true);
   // Connection | bodies and faces | how to pick … unit; material and printer moved into the print check (A17).
   const status = page.locator('footer');
   await expect(status.getByTestId('connection-status')).toHaveText('SolidCraft connected');
