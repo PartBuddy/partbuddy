@@ -16,7 +16,8 @@ import { launchApp, type LaunchedApp } from './launch';
 const folder = process.env.PARTBUDDY_VIEWPORT_BASELINE;
 test.skip(!folder, 'needs SolidCraft; set PARTBUDDY_VIEWPORT_BASELINE to a folder');
 
-const TEMPLATES = ['wallHolder', 'sign', 'housing', 'hingedBox'];
+// PARTBUDDY_BASELINE_TEMPLATES ("wallHolder,housing", or empty for none) narrows the templates for a quick probe.
+const TEMPLATES = process.env.PARTBUDDY_BASELINE_TEMPLATES === undefined ? ['wallHolder', 'sign', 'housing', 'hingedBox'] : process.env.PARTBUDDY_BASELINE_TEMPLATES.split(',').filter(Boolean);
 const FILES = (process.env.PARTBUDDY_BASELINE_FILES ?? '')
   .split(';')
   .filter(Boolean)
@@ -27,7 +28,7 @@ interface Probe {
   performance: { now(): number; memory?: { usedJSHeapSize: number } };
   requestAnimationFrame(callback: (time: number) => void): number;
   __frames?: number[] | undefined;
-  __gpu?: { ms: number[]; calls: number; triangles: number };
+  __gpu?: { ms: number[]; programs: number[]; calls: number; triangles: number };
   __restore?: () => void;
 }
 type Callback = { current: () => void };
@@ -35,11 +36,12 @@ interface State {
   get: () => State;
   internal: { subscribe(ref: Callback, priority: number, store: { getState: () => State }): () => void };
   gl: {
-    info: { autoReset: boolean; reset(): void; render: { calls: number; triangles: number }; memory: { geometries: number; textures: number } };
+    info: { autoReset: boolean; reset(): void; render: { calls: number; triangles: number }; memory: { geometries: number; textures: number }; programs: unknown[] | null };
     setRenderTarget(target: null): void;
     getContext(): { RGBA: number; UNSIGNED_BYTE: number; readPixels(...args: unknown[]): void; getExtension(name: string): unknown; getParameter(p: number): unknown };
   };
   scene: unknown;
+  invalidate(): void;
 }
 
 async function orbit(page: Page, steps: number): Promise<void> {
@@ -90,7 +92,8 @@ async function startFrameTimes(page: Page): Promise<void> {
     const state = w.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.();
     if (!state) return;
     const { gl, internal } = state;
-    const tally = { ms: [] as number[], calls: 0, triangles: 0 };
+    // Programs compiled so far after each frame: a rise marks a frame that waited for a shader compile.
+    const tally = { ms: [] as number[], programs: [] as number[], calls: 0, triangles: 0 };
     let started = 0;
     gl.info.autoReset = false;
     const store = { getState: state.get };
@@ -106,6 +109,7 @@ async function startFrameTimes(page: Page): Promise<void> {
         const context = gl.getContext();
         context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4));
         tally.ms.push(w.performance.now() - started);
+        tally.programs.push(gl.info.programs?.length ?? 0);
         tally.calls += gl.info.render.calls;
         tally.triangles += gl.info.render.triangles;
       },
@@ -123,8 +127,8 @@ async function startFrameTimes(page: Page): Promise<void> {
 async function takeFrameTimes(page: Page, stop: boolean) {
   return page.evaluate((stopping) => {
     const w = globalThis as unknown as Probe;
-    const tally = w.__gpu ?? { ms: [], calls: 0, triangles: 0 };
-    const taken = { ms: tally.ms.splice(0), calls: tally.calls, triangles: tally.triangles };
+    const tally = w.__gpu ?? { ms: [], programs: [], calls: 0, triangles: 0 };
+    const taken = { ms: tally.ms.splice(0), programs: tally.programs.splice(0), calls: tally.calls, triangles: tally.triangles };
     tally.calls = 0;
     tally.triangles = 0;
     if (stopping) w.__restore?.();
@@ -160,6 +164,8 @@ async function restAndHover(page: Page) {
   const cy = box.y + box.height * 0.5;
   await startFrameTimes(page);
   const rest: number[] = [];
+  // Per turn: frames drawn until rest, and programs compiled during them.
+  const turns: { frames: number; compiled: number; slowest: number; slowAt: number }[] = [];
   for (let i = 0; i < 5; i += 1) {
     await takeFrameTimes(page, false);
     await page.mouse.move(cx, cy);
@@ -170,8 +176,23 @@ async function restAndHover(page: Page) {
     }
     await page.mouse.up();
     await page.waitForTimeout(1500);
-    const { ms } = await takeFrameTimes(page, false);
+    const { ms, programs } = await takeFrameTimes(page, false);
     if (ms.length > 0) rest.push(ms.at(-1) ?? 0);
+    turns.push({ frames: ms.length, compiled: (programs.at(-1) ?? 0) - (programs[0] ?? 0), slowest: round(Math.max(0, ...ms)), slowAt: ms.indexOf(Math.max(...ms)) });
+  }
+  // A frame that changes nothing, once after the view idled 1.5 s and once right after: tells the cost of waking an idle GPU from the cost of the picture.
+  const wake: number[] = [];
+  for (let i = 0; i < 2; i += 1) {
+    await takeFrameTimes(page, false);
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const w = globalThis as unknown as Probe;
+          w.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().invalidate();
+          w.requestAnimationFrame(() => w.requestAnimationFrame(done));
+        }),
+    );
+    wake.push(round((await takeFrameTimes(page, false)).ms[0] ?? 0));
   }
   await takeFrameTimes(page, false);
   for (let i = 0; i < 24; i += 1) {
@@ -180,7 +201,7 @@ async function restAndHover(page: Page) {
   }
   await page.waitForTimeout(400);
   const hover = await takeFrameTimes(page, true);
-  return { restMs: median(rest), restSamples: rest.map(round), hoverMs: median(hover.ms), hoverFrames: hover.ms.length };
+  return { restMs: median(rest), restSamples: rest.map(round), turns, wake, hoverMs: median(hover.ms), hoverFrames: hover.ms.length };
 }
 
 async function memory(launched: LaunchedApp, page: Page) {
@@ -240,7 +261,8 @@ test('viewport baseline', async () => {
         },
       });
       const { app, page } = launched;
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1920, 1032));
+      // Resized left of every screen, so the test window never shows.
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setBounds({ x: -(1920 + 400), y: 0, width: 1920, height: 1032 }));
       await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
       const started = Date.now();
       await model.open(page, launched);
