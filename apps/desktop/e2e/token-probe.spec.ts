@@ -110,7 +110,7 @@ test('token probe: a real Claude Code build and change', async () => {
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
     if (chatgpt) await pickChatGpt(page);
-    await expect(page.getByTestId('agent-status')).toContainText(chatgpt ? 'ChatGPT' : 'Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', chatgpt ? 'chatgpt' : 'claude-code', { timeout: 30_000 });
     await expect(page.getByTestId('agent-status')).not.toContainText('not signed in');
     // PROBE_PIN=<model name>: one model for every step, as the comparison with the models per step (issue #446).
     if (process.env.PROBE_PIN) {

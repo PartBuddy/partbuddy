@@ -68,14 +68,13 @@ for (const size of WIDTHS) {
       await shot('01-empty');
       // The keyboard goes from the text to the composer's tools in reading order (chat polish).
       await composer.focus();
-      for (const id of ['composer-sketch-open', 'composer-photo-open', 'agent-status']) {
+      for (const id of ['composer-sketch-open', 'composer-photo-open']) {
         await page.keyboard.press('Tab');
         await expect(page.getByTestId(id)).toBeFocused();
       }
-      // With text, Send is the next stop after the route chip.
+      // With text, Send is the next stop after the tools; the assistant itself sits in the title bar (A15b).
       await composer.fill('Hallo');
       await page.keyboard.press('Tab', { delay: 20 });
-      await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
       await expect(page.getByTestId('composer-send')).toBeFocused();

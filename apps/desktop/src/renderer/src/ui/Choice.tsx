@@ -43,6 +43,12 @@ export const choiceRowClass =
   'hover:bg-surface-hover pressed:bg-surface-pressed selected:bg-surface-selected focus-visible:focus-ring ' +
   'disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-disabled';
 
+/** The same row without a fill once chosen: only its mark says it (the click dummy's menus, UI 2027 A15b). */
+export const choiceRowNeutralClass =
+  'group relative flex min-h-control-sm cursor-default items-start gap-2 rounded-md px-2 py-1 text-sm text-text outline-none transition-colors ' +
+  'hover:bg-surface-hover pressed:bg-surface-pressed focus-visible:focus-ring ' +
+  'disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-disabled';
+
 /** A mark and its label without a row fill (settings, profile options); the mark carries the focus ring. */
 export const choiceInlineClass =
   'group relative inline-flex min-h-control-sm cursor-default items-center gap-2 text-sm text-text outline-none disabled:cursor-not-allowed disabled:text-text-disabled';
@@ -250,11 +256,14 @@ export function RadioGroup({ label, hint, error, disabledReason, className = '',
   );
 }
 
-/** A radio with its text; `row` fills on hover (lists of options), inline otherwise. */
-export function Radio({ value, children, row = true, isDisabled, testId }: { value: string; children: ReactNode; row?: boolean; isDisabled?: boolean; testId?: string }) {
+/**
+ * A radio with its text; `row` fills on hover (lists of options), inline otherwise. `neutral`: the chosen row keeps no
+ * fill, only its mark says it (the click dummy's menus, UI 2027 A15b).
+ */
+export function Radio({ value, children, row = true, neutral = false, isDisabled, testId }: { value: string; children: ReactNode; row?: boolean; neutral?: boolean; isDisabled?: boolean; testId?: string }) {
   return (
     <RadioField value={value} isDisabled={isDisabled ?? false}>
-      <RadioButton className={row ? choiceRowClass : choiceInlineClass} data-testid={testId}>
+      <RadioButton className={row ? (neutral ? choiceRowNeutralClass : choiceRowClass) : choiceInlineClass} data-testid={testId}>
         <RadioMark />
         {children}
       </RadioButton>

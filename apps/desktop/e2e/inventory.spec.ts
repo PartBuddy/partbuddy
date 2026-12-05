@@ -87,7 +87,7 @@ test('inventory: real part, every state, light and dark', async () => {
   const report: Record<string, string> = {};
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-    await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
     await step(report, '01-start', () => shot(page, '01-start'));
 
     await step(report, '02-working', async () => {

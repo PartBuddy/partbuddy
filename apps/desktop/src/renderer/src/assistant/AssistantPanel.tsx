@@ -36,17 +36,18 @@ import type { OutgoingDrawingMessage } from '../../../shared/api';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState';
-import { Button, IconButton, lockedProps, pressable } from '../ui/Button';
+import { Button, IconButton, linkClass, lockedProps, pressable } from '../ui/Button';
+import { POPOVER_OFFSET } from '../ui/Overlay';
 import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tooltip';
 import { Dialog } from '../ui/Dialog';
 import { NumberField } from '../ui/Field';
 import { Busy, ErrorState } from '../ui/Feedback';
 import { failureKind, failureText, showFailure } from '../ui/failure';
-import { AgentChip } from './AgentChip';
 import { sendToAssistant } from './send';
 import { LOCAL_COMMAND_EVENT, localCommand, type LocalCommand } from './localCommand';
 import { ContextButtons } from './ContextButtons';
 import { useCommand } from '../commands/useCommand';
+import { resetTime, USAGE_EVENT } from './AgentChip';
 import { ASK_EVENT } from '../commands/useOffers';
 import { nextOf } from './contextRules';
 import { QuestionCard } from './QuestionCard';
@@ -567,7 +568,8 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
   const waiting = !free;
   const chatgpt = state.agents.find((agent) => agent.agent === 'chatgpt');
   const otherRoute = detail === 'limit' && state.selected !== 'chatgpt' && (chatgpt?.state === 'ready' || chatgpt?.state === 'busy');
-  const time = resetsAt === null ? null : new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(new Date(resetsAt));
+  // The same form as the composer and the menu: the time today, the weekday later.
+  const time = resetsAt === null ? null : resetTime(resetsAt, i18n.language);
   const opencode = state.selected === 'opencode' && ['limit', 'signedOut', 'model'].includes(detail);
   const provider = providerOf(state.selected);
   const reasonText =
@@ -637,6 +639,17 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
             {t('assistant.failed.chooseRoute')}
           </Button>
         ) : null}
+        {/* How much is used and when it is free again: the assistant's menu in the title bar (target picture). */}
+        {detail === 'limit' && latest ? (
+          <Button
+            onPress={() => {
+              window.dispatchEvent(new Event(USAGE_EVENT));
+            }}
+            data-testid="turn-usage"
+          >
+            {t('assistant.usage.details')}
+          </Button>
+        ) : null}
         {unknown ? <LogButton testId="turn-log" /> : null}
       </div>
       {raw ? <RawDetails text={raw} testId="turn-reason" /> : null}
@@ -644,8 +657,8 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
   );
 }
 
-/** What goes along with the next message, as chips in the composer. */
-const chip = 'inline-flex max-w-full min-w-0 items-center gap-2 rounded-md border border-border bg-surface text-xs text-text tabular-nums';
+/** What goes along with the next message, as chips above the text: a quiet contour, 12 px words (UI 2027 A15b). */
+const chip = 'inline-flex max-w-full min-w-0 items-center gap-2 rounded-md border border-border bg-surface-sunken text-sm text-text tabular-nums';
 /** Tooltip of an attached picture: what pressing it does, then that it goes along with the message. */
 function Attached({ action, goes }: { action: string; goes: string }) {
   return (
@@ -656,9 +669,9 @@ function Attached({ action, goes }: { action: string; goes: string }) {
   );
 }
 
-const chipPicture = `shrink-0 overflow-hidden rounded-sm border border-border hover:border-border-strong pressed:border-accent ${pressable}`;
-/** Send and Stop: a round button at the composer's end. */
-const round = `inline-flex size-control-md shrink-0 items-center justify-center rounded-full ${pressable}`;
+const chipPicture = `shrink-0 overflow-hidden rounded-sm border border-border hover:border-border-strong ${pressable}`;
+/** Send: the accent square at the composer's end (click dummy `Composer`). */
+const sendSquare = `inline-flex size-control-md shrink-0 items-center justify-center rounded-md ${pressable}`;
 
 /** The first picture among pasted or dropped files; other files are left to the window's import. */
 /** A message as it goes to the assistant, kept while it waits for a run to end. */
@@ -686,8 +699,9 @@ function dragsPicture(data: DataTransfer | null): boolean {
   return [...(data?.items ?? [])].some((item) => item.kind === 'file' && item.type.startsWith('image/'));
 }
 
-/** From this share of a plan window on, the composer warns (as the chip's menu colours it). */
+/** From this share of a plan window on, the composer warns (as the assistant's menu colours it); from the next, it is used up. */
 const USAGE_HIGH = 0.8;
+const USAGE_FULL = 0.99;
 
 export function AssistantPanel() {
   const { t, i18n } = useTranslation();
@@ -709,6 +723,8 @@ export function AssistantPanel() {
   const writable = ready || (busy && connected);
   // Why sketch, photo and send wait (UI 2027 principle 3).
   const waitReason = !connected ? t('reasons.notConnected') : busy ? t('reasons.assistantWorking') : ready ? null : t('reasons.assistantNotReady');
+  // Sketch, photo and drawing go with a message that waits as well, as a pasted picture always did (AS-197, AS-207).
+  const attachReason = writable ? null : waitReason;
   const documentId = useStudio((s) => (s.model.status === 'ready' ? s.model.documentId : null));
   const { list, content, atEnd, toEnd, handlers } = useChatScroll(documentId);
   // An empty chat on a part (a template, an import) shows how to change it, with sizes of its own (usability U-09).
@@ -815,10 +831,11 @@ export function AssistantPanel() {
       return;
     }
     const size = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+    const bytes = (n: number) => (n < 1024 * 1024 ? `${size.format(Math.max(1, Math.round(n / 1024)))} KB` : `${size.format(n / 1024 / 1024)} MB`);
     // All read before any is added, so they keep the order the user chose them in.
     void Promise.allSettled(files.map((file) => photoPicture(file))).then((results) => {
       const added = results.flatMap((result, i) =>
-        result.status === 'fulfilled' ? [{ picture: result.value, name: `${files[i]?.name || t('assistant.photo.pasted')} · ${size.format((files[i]?.size ?? 0) / 1024 / 1024)} MB` }] : [],
+        result.status === 'fulfilled' ? [{ picture: result.value, name: `${files[i]?.name || t('assistant.photo.pasted')} · ${bytes(files[i]?.size ?? 0)}` }] : [],
       );
       if (added.length < results.length) {
         console.warn('PartBuddy: a picture could not be read', results.filter((result) => result.status === 'rejected'));
@@ -914,6 +931,14 @@ export function AssistantPanel() {
   const sessionStart = items.findLastIndex((item) => item.kind === 'session');
   const lastAnswer = items.findLast((item, i) => i > sessionStart && item.kind === 'assistant' && !item.open);
   const online = useOnline();
+  const usageWindow = fullest ? t(`assistant.usage.windows.${fullest.window}`, { defaultValue: fullest.window }) : '';
+  const usageLine = !fullest
+    ? ''
+    : fullest.used < USAGE_FULL
+      ? t('assistant.usage.near', { window: usageWindow, used: fullest.used })
+      : fullest.resetsAt === null
+        ? t('assistant.usage.fullLater', { window: usageWindow })
+        : t('assistant.usage.full', { window: usageWindow, time: resetTime(fullest.resetsAt * 1000, i18n.language) });
   const newest = items.at(-1);
   const streamingNow = newest?.kind === 'assistant' && newest.open;
   const rows = rowsOf(items, busy);
@@ -947,7 +972,7 @@ export function AssistantPanel() {
       // A picture dropped anywhere on the chat goes with the next message; the window's own drop
       // (FileDrop) sees the handled event and leaves it, other files still import there.
       onDragOver={(event) => {
-        if (!ready || !dragsPicture(event.dataTransfer)) return;
+        if (!writable || !dragsPicture(event.dataTransfer)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = 'copy';
         setDropping(true);
@@ -957,7 +982,7 @@ export function AssistantPanel() {
       }}
       onDrop={(event) => {
         setDropping(false);
-        const files = ready ? picturesIn(event.dataTransfer) : [];
+        const files = writable ? picturesIn(event.dataTransfer) : [];
         if (files.length === 0) return;
         event.preventDefault();
         attachPhotos(files);
@@ -1104,29 +1129,40 @@ export function AssistantPanel() {
       ) : null}
       </div>
       <Form
-        className="flex flex-col gap-1 px-3 pt-1 pb-3"
+        className="flex flex-col gap-2 px-3 pt-2 pb-3"
         onSubmit={(event) => {
           event.preventDefault();
           send();
         }}
       >
-        {!online ? (
-          <p className="flex items-center gap-1 px-1 text-xs text-warning" role="status" data-testid="composer-offline">
+        {/* A local model needs no internet (AS-162). */}
+        {!online && status.agent !== 'local' ? (
+          <p className="flex items-center gap-1 text-sm text-warning" role="status" data-testid="composer-offline">
             <IconWifiOff className="size-icon-sm shrink-0" aria-hidden />
             {t('assistant.offline')}
           </p>
         ) : null}
         {!connected && (status.state === 'ready' || busy) ? (
-          <p className="flex items-center gap-1 px-1 text-xs text-text-muted" data-testid="composer-locked">
+          <p className="flex items-center gap-1 text-sm text-text-muted" data-testid="composer-locked">
             <IconPlugConnectedX className="size-icon-sm shrink-0" aria-hidden />
             {t('assistant.needsSolidCraft')}
           </p>
         ) : null}
         {fullest && fullest.used >= USAGE_HIGH ? (
-          // The plan's limit is near (issue #446): say so where the next message is written, not only in the chip's menu.
-          <p className="flex items-center gap-1 px-1 text-xs text-warning" role="status" data-testid="composer-usage">
+          // The plan's limit is near or reached (issue #446): said where the next message is written, in the failure
+          // card's words; the overview and the model are in the assistant's menu.
+          <p className="flex flex-wrap items-center gap-1 text-sm text-warning" role="status" data-testid="composer-usage">
             <IconAlertTriangle className="size-icon-sm shrink-0" aria-hidden />
-            {t('assistant.usage.high', { window: t(`assistant.usage.windows.${fullest.window}`, { defaultValue: fullest.window }), used: fullest.used })}
+            <span className="tabular-nums">{usageLine}</span>
+            <AriaButton
+              onPress={() => {
+                window.dispatchEvent(new Event(USAGE_EVENT));
+              }}
+              className={`ml-1 ${linkClass}`}
+              data-testid="composer-usage-details"
+            >
+              {t('assistant.usage.details')}
+            </AriaButton>
           </p>
         ) : null}
         <ContextButtons
@@ -1137,20 +1173,21 @@ export function AssistantPanel() {
             composer.current?.focus();
           }}
         />
-        {/* One floating card (chat polish): what goes along, the text, then tools, route and Send. */}
+        {/*
+          The composer after the target picture and the click dummy (UI 2027 A15b): one field-like frame with what goes
+          along, the text, and a row of tools with Send at its end; the focus ring of the fields, not an accent border.
+        */}
         <div
-          className={`flex min-w-0 flex-col gap-1 rounded-lg border bg-surface-raised p-2 shadow-2 transition-colors has-[textarea:focus-visible]:border-accent ${writable ? 'border-border-strong' : 'border-border'}`}
+          className={`flex min-w-0 flex-col gap-2 rounded-md border p-2 transition-colors has-[textarea:focus-visible]:border-focus has-[textarea:focus-visible]:focus-ring-inset ${writable ? 'border-border-strong bg-surface hover:border-border-hover' : 'border-border bg-surface-sunken'}`}
           data-testid="composer"
           data-state={busy ? 'working' : ready ? 'ready' : 'locked'}
         >
           {selections.length > 1 ? (
             <div className="flex flex-wrap items-center gap-1" data-testid="composer-selections" aria-label={t('assistant.selectionsGoWith', { count: selections.length })}>
-              <span className="text-xs text-text-muted">{t('assistant.selectionsGoWith', { count: selections.length })}</span>
+              <span className="text-sm text-text-muted">{t('assistant.selectionsGoWith', { count: selections.length })}</span>
               {selections.map((entry, i) => (
-                <span key={`${entry.kind}-${i}`} className={`${chip} pr-1 pl-2`}>
-                  <span className="truncate" title={selectionName(entry)}>
-                    {selectionLabel(t, entry)}
-                  </span>
+                <span key={`${entry.kind}-${i}`} className={`${chip} pr-hairline pl-2`}>
+                  <span className="truncate">{selectionLabel(t, entry)}</span>
                   <IconButton
                     label={t('assistant.removeSelection', { name: selectionLabel(t, entry) })}
                     onPress={() => {
@@ -1165,17 +1202,29 @@ export function AssistantPanel() {
             </div>
           ) : null}
           {selection && selections.length === 1 ? (
-            <span className={`${chip} self-start px-2`} data-testid="composer-selection">
+            <span className={`${chip} self-start pr-hairline pl-2`} data-testid="composer-selection">
               <IconPointer className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
-              <span className="truncate" title={`${selectionName(selection)} · ${selection.body}`}>
-                {t('assistant.selectionGoesWith', { kind: selection.kind, name: `${selectionLabel(t, selection)} · ${selection.body}` })}
-              </span>
+              {/* The whole name on hover and focus, no native title (AS-171). */}
+              <TextTip label={`${selectionName(selection)} · ${selection.body}`}>
+                <span className={`truncate ${tipTextClass}`}>{t('assistant.selectionGoesWith', { kind: selection.kind, name: `${selectionLabel(t, selection)} · ${selection.body}` })}</span>
+              </TextTip>
+              {/* One pick can be taken back too, as each of several can (AS-173). */}
+              <IconButton
+                label={t('assistant.removeSelection', { name: selectionLabel(t, selection) })}
+                onPress={() => {
+                  const pick = picks[0];
+                  if (pick) deselect(pick);
+                }}
+                data-testid="composer-selection-remove"
+              >
+                <IconX className="size-icon-sm" aria-hidden />
+              </IconButton>
             </span>
           ) : null}
           {sketch || photos.length > 0 || drawing ? (
             <div className="flex flex-wrap gap-1">
               {sketch ? (
-                <span className={`${chip} p-1 pr-1`} data-testid="composer-sketch">
+                <span className={`${chip} p-1 pr-hairline`} data-testid="composer-sketch">
                   <Tip label={<Attached action={t('assistant.sketch.edit')} goes={t('assistant.sketch.goesWith')} />}>
                     <AriaButton
                       aria-label={t('assistant.sketch.edit')}
@@ -1200,7 +1249,7 @@ export function AssistantPanel() {
                 </span>
               ) : null}
               {photos.map(({ picture, name }, index) => (
-                <span key={picture.thumbnail} className={`${chip} p-1 pr-1`} data-testid="composer-photo">
+                <span key={picture.thumbnail} className={`${chip} p-1 pr-hairline`} data-testid="composer-photo">
                   <Tip label={<Attached action={t('assistant.photo.show')} goes={t('assistant.photo.goesWith')} />}>
                     <AriaButton
                       aria-label={t('assistant.photo.show')}
@@ -1212,10 +1261,10 @@ export function AssistantPanel() {
                       <img src={picture.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
                     </AriaButton>
                   </Tip>
-                  {/* A long file name is cut; the whole of it on hover. */}
-                  <span className="truncate" title={name}>
-                    {name}
-                  </span>
+                  {/* A long file name is cut; the whole of it on hover and focus. */}
+                  <TextTip label={name}>
+                    <span className={`truncate ${tipTextClass}`}>{name}</span>
+                  </TextTip>
                   <IconButton
                     label={t('assistant.photo.remove')}
                     onPress={() => {
@@ -1229,7 +1278,7 @@ export function AssistantPanel() {
                 </span>
               ))}
               {drawing ? (
-                <span className={`${chip} p-1 pr-1`} data-testid="composer-drawing">
+                <span className={`${chip} p-1 pr-hairline`} data-testid="composer-drawing">
                   <Tip label={<Attached action={t('assistant.drawing.show')} goes={t('assistant.drawing.goesWith')} />}>
                     <AriaButton
                       aria-label={t('assistant.drawing.show')}
@@ -1241,9 +1290,11 @@ export function AssistantPanel() {
                       <img src={drawing.thumbnail} alt="" className="block h-control-lg w-auto" draggable={false} />
                     </AriaButton>
                   </Tip>
-                  <span className="min-w-0 truncate" title={drawing.name} data-testid="composer-drawing-name">
-                    {drawing.name}
-                  </span>
+                  <TextTip label={drawing.name}>
+                    <span className={`min-w-0 truncate ${tipTextClass}`} data-testid="composer-drawing-name">
+                      {drawing.name}
+                    </span>
+                  </TextTip>
                   {/* The size it is built at; the height follows, aspect kept. */}
                   <NumberField
                     value={drawing.width}
@@ -1277,12 +1328,12 @@ export function AssistantPanel() {
             </div>
           ) : null}
           {drawing && drawing.drawing.skipped.backgrounds > 0 ? (
-            <p className="px-1 text-xs text-text-muted" data-testid="composer-drawing-backdrop">
+            <p className="text-sm text-text-muted" data-testid="composer-drawing-backdrop">
               {t('drawingDetail.backdrop')}
             </p>
           ) : null}
           {drawing && (['colours', 'clips', 'dashes', 'views'] as const).some((kind) => drawing.drawing.skipped[kind] > 0) ? (
-            <p className="px-1 text-xs text-warning" data-testid="composer-drawing-otherwise">
+            <p className="text-sm text-warning" data-testid="composer-drawing-otherwise">
               {/* Built, but not as drawn (audit T51): said before it goes along. */}
               {(['colours', 'clips', 'dashes', 'views'] as const)
                 .filter((kind) => drawing.drawing.skipped[kind] > 0)
@@ -1307,8 +1358,9 @@ export function AssistantPanel() {
             <TextArea
               ref={composer}
               rows={2}
-              placeholder={t('assistant.placeholder')}
-              className="max-h-[40vh] w-full resize-none bg-transparent px-1 py-1 text-md text-text outline-none [field-sizing:content] placeholder:text-text-subtle disabled:cursor-not-allowed disabled:opacity-disabled"
+              // Locked, the field says why (AS-193); on a part it asks for a change, as in the target picture (AS-194).
+              placeholder={!writable && waitReason ? waitReason : t(shaped ? 'assistant.placeholderShaped' : 'assistant.placeholder')}
+              className="max-h-[40vh] w-full resize-none bg-transparent px-1 text-md text-text outline-none [field-sizing:content] placeholder:text-text-subtle disabled:cursor-not-allowed disabled:placeholder:text-text-muted"
               onPaste={(event) => {
                 // A picture from the clipboard (a screenshot, a copied photo, an SVG file) goes along; text pastes as usual.
                 const files = picturesIn(event.clipboardData);
@@ -1331,7 +1383,7 @@ export function AssistantPanel() {
                   event.preventDefault();
                   send();
                 } else if (event.key === 'Escape' && busy) {
-                  // Like Send's place: Esc stops the assistant while it works.
+                  // As the Stop button: Esc stops the assistant while it works.
                   event.preventDefault();
                   void platform().agent.stop();
                 }
@@ -1339,12 +1391,12 @@ export function AssistantPanel() {
             />
           </TextField>
           {photoFailed ? (
-            <p role="alert" className="px-1 text-xs text-danger" data-testid="composer-photo-problem">
+            <p role="alert" className="px-1 text-sm text-danger" data-testid="composer-photo-problem">
               {photoFailed === 'tooMany' ? t('assistant.photo.tooMany', { count: MAX_PHOTOS }) : t('assistant.photo.failed')}
             </p>
           ) : null}
           {drawingProblem ? (
-            <p role="alert" className="px-1 text-xs text-danger" data-testid="composer-drawing-problem">
+            <p role="alert" className="px-1 text-sm text-danger" data-testid="composer-drawing-problem">
               {t(`blocks.logoProblems.${drawingProblem}`)}
             </p>
           ) : null}
@@ -1364,81 +1416,76 @@ export function AssistantPanel() {
             }}
           />
           <div className="flex min-w-0 items-center gap-1">
-            {/* Icons only, so the route chip keeps its room; the name comes as a tooltip. */}
             <IconButton
               size="md"
               onPress={() => {
                 setSketching(true);
               }}
-              isDisabled={waitReason !== null}
-              disabledReason={waitReason ?? undefined}
+              isDisabled={attachReason !== null}
+              disabledReason={attachReason ?? undefined}
               label={t('assistant.sketch.open')}
-              tooltip={t('assistant.sketch.button')}
               tooltipPlacement="top"
               data-testid="composer-sketch-open"
             >
-              <IconPencil className="size-icon-sm" aria-hidden />
+              <IconPencil className="size-icon" aria-hidden />
             </IconButton>
             <IconButton
               size="md"
               onPress={() => {
                 photoInput.current?.click();
               }}
-              isDisabled={waitReason !== null}
-              disabledReason={waitReason ?? undefined}
+              isDisabled={attachReason !== null}
+              disabledReason={attachReason ?? undefined}
               label={t('assistant.photo.open')}
-              tooltip={t('assistant.photo.button')}
               tooltipPlacement="top"
               data-testid="composer-photo-open"
             >
-              <IconPhoto className="size-icon-sm" aria-hidden />
+              <IconPhoto className="size-icon" aria-hidden />
             </IconButton>
-            <span className="flex min-w-0 flex-1">
-              <AgentChip />
-            </span>
-            {/* Stop takes Send's place while the assistant works, so the chip keeps its room (Manuel, 2026-11-06). */}
-            <TooltipTrigger delay={500} closeDelay={0}>
-              {busy && (draft.trim() !== '' || sketch || photos.length > 0 || drawing) ? (
-                <AriaButton
-                  type="submit"
-                  aria-label={t('assistant.queued.send')}
-                  className={`${round} bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed`}
-                  data-testid="composer-queue"
-                >
-                  <IconArrowUp className="size-icon-sm" aria-hidden />
-                </AriaButton>
-              ) : busy ? (
-                <AriaButton
-                  onPress={() => {
-                    void platform().agent.stop();
-                  }}
-                  aria-label={t('assistant.stop')}
-                  className={`${round} border border-border-strong bg-surface text-text hover:bg-surface-hover pressed:bg-surface-pressed`}
-                  data-testid="composer-stop"
-                >
-                  <IconPlayerStopFilled className="size-icon-sm" aria-hidden />
-                </AriaButton>
-              ) : (
-                <AriaButton
-                  type="submit"
-                  {...lockedProps(sendReason ?? undefined, sendReason !== null)}
-                  aria-label={t('assistant.send')}
-                  className={`${round} ${sendReason === null ? 'bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed' : 'cursor-not-allowed bg-surface-sunken text-text-disabled'}`}
-                  data-testid="composer-send"
-                >
-                  <IconArrowUp className="size-icon-sm" aria-hidden />
-                </AriaButton>
-              )}
-              <Tooltip placement="top" offset={6} className={tooltipClass}>
-                {busy && !empty ? (
-                  <TipContent label={t('assistant.queued.sendHint')} />
-                ) : busy ? (
-                  <TipContent label={t('assistant.stopHint')} command="composer.stop" />
+            <span className="flex-1" />
+            {/* While it works, Stop stays in reach beside a message that waits (AS-215); Esc does the same. */}
+            {busy ? (
+              <Button
+                size="sm"
+                onPress={() => {
+                  void platform().agent.stop();
+                }}
+                command="composer.stop"
+                tooltip={t('assistant.stopHint')}
+                tooltipPlacement="top"
+                data-testid="composer-stop"
+              >
+                <IconPlayerStopFilled className="size-icon-sm" aria-hidden />
+                {t('assistant.stop')}
+              </Button>
+            ) : null}
+            {busy && empty ? null : (
+              <TooltipTrigger delay={500} closeDelay={0}>
+                {busy ? (
+                  <AriaButton
+                    type="submit"
+                    aria-label={t('assistant.queued.send')}
+                    className={`${sendSquare} bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed`}
+                    data-testid="composer-queue"
+                  >
+                    <IconArrowUp className="size-icon" aria-hidden />
+                  </AriaButton>
                 ) : (
-                  <TipContent label={t('assistant.sendHint')} command="composer.send" reason={sendReason ?? undefined} />
+                  <AriaButton
+                    type="submit"
+                    {...lockedProps(sendReason ?? undefined, sendReason !== null)}
+                    aria-label={t('assistant.send')}
+                    className={`${sendSquare} ${sendReason === null ? 'bg-accent text-on-accent hover:bg-accent-hover pressed:bg-accent-pressed' : 'cursor-not-allowed bg-surface-hover text-text-disabled'}`}
+                    data-testid="composer-send"
+                  >
+                    <IconArrowUp className="size-icon" aria-hidden />
+                  </AriaButton>
                 )}
-              </Tooltip>
-            </TooltipTrigger>
+                <Tooltip placement="top" offset={POPOVER_OFFSET} className={tooltipClass}>
+                  {busy ? <TipContent label={t('assistant.queued.sendHint')} /> : <TipContent label={t('assistant.sendHint')} command="composer.send" reason={sendReason ?? undefined} />}
+                </Tooltip>
+              </TooltipTrigger>
+            )}
           </div>
         </div>
       </Form>
@@ -1473,7 +1520,7 @@ export function AssistantPanel() {
           testId="photo-large"
           bodyClassName="flex justify-center bg-surface-sunken"
         >
-          <img src={shownPhoto.src} alt="" className="block max-h-[80vh] min-h-[min(60vh,30rem)] max-w-full object-contain" />
+          <img src={shownPhoto.src} alt="" className="block max-h-dialog-max max-w-full object-contain" />
         </Dialog>
       ) : null}
     </aside>

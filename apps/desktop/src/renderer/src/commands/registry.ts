@@ -141,6 +141,7 @@ export const COMMANDS = [
   // Chat
   command('assistant.describe', 'chat', 'global', []),
   command('assistant.sketch', 'chat', 'global', []),
+  command('assistant.menu', 'chat', 'global', []),
   command('composer.send', 'chat', 'composer', [['enter']], local),
   command('composer.newline', 'chat', 'composer', [['shift', 'enter']], local),
   command('composer.stop', 'chat', 'composer', [['esc']], local),

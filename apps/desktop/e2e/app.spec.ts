@@ -2210,8 +2210,8 @@ test('title bar and status bar keep the order of the target picture and fit a wi
     const xs = await Promise.all(ids.map(left));
     expect(xs.every((x, i) => i === 0 || x > (xs[i - 1] ?? Number.POSITIVE_INFINITY)), `${ids.join(' < ')}: ${xs.join(', ')}`).toBe(true);
   };
-  // Logo | project, versions | undo, redo … print check, export, search, settings.
-  await inOrder(['home-button', 'project-menu', 'versions-button', 'undo', 'redo', 'print-check', 'export', 'command-search-field', 'settings']);
+  // Logo | project, versions | undo, redo … print check, export, search, the assistant (A15b), settings.
+  await inOrder(['home-button', 'project-menu', 'versions-button', 'undo', 'redo', 'print-check', 'export', 'command-search-field', 'agent-status', 'settings']);
   // Connection | bodies and faces | how to pick … material | unit.
   const status = page.locator('footer');
   await expect(status.getByTestId('connection-status')).toHaveText('SolidCraft connected');
@@ -2239,6 +2239,9 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   // Without its word the button keeps its name as tooltip (A11 review, round 2).
   await expect(await hoverTip(page, page.getByTestId('versions-button'))).toContainText('Versions');
   await page.mouse.move(500, 300);
+  // The assistant keeps its dot and its model whole; the provider gives way (A15b).
+  await expect(page.getByTestId('agent-status')).toBeVisible();
+  expect(await page.getByTestId('agent-status').locator('.truncate').evaluate((model: { scrollWidth: number; clientWidth: number }) => model.scrollWidth - model.clientWidth)).toBeLessThanOrEqual(0);
   // A short project name stays whole.
   expect(await page.getByTestId('design-name').evaluate((name: { scrollWidth: number; clientWidth: number }) => name.scrollWidth - name.clientWidth)).toBeLessThanOrEqual(0);
   expect(await fits()).toEqual([]);
@@ -2347,10 +2350,11 @@ test('OpenCode is a route of its own, with its models and the way to connect a p
 test('the assistant shows the signed-in plan and needs SolidCraft', async () => {
   launched = await launchApp();
   const { page } = launched;
-  // The route sits as a small chip beside the composer; its menu holds the full status.
+  // The assistant sits in the title bar (A15b): provider and model; the effort in its tooltip, the plan in its menu.
   const chip = page.getByTestId('agent-status');
-  // The plan's default model with a named effort; the plan itself is in the menu.
-  await expect(chip).toHaveText('Claude Code · Opus 9 · Medium');
+  await expect(chip).toHaveText('Claude · Opus 9');
+  await expect(chip).toHaveAttribute('data-label', 'Claude Code · Opus 9 · Medium');
+  await expect(page.getByTestId('title-bar').getByTestId('agent-status')).toBeVisible();
   await chip.click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Signed in · Claude Code 9.9.9 · Claude subscription');
   await expect(page.getByRole('radio', { name: /^Claude Code/ })).toBeChecked();
@@ -2380,7 +2384,8 @@ test('model and effort are chosen at the chip and kept for new chats (B1)', asyn
     await expect(menu.getByTestId('agent-pinned')).toBeVisible();
     await menu.getByTestId('effort-option').filter({ hasText: /^Low$/ }).click();
     await expect(menu.getByRole('radio', { name: 'Low' })).toBeChecked();
-    await expect(chip).toHaveText('Claude Code · Sonnet 9 · Low');
+    await expect(chip).toHaveText('Claude · Sonnet 9');
+    await expect(chip).toHaveAttribute('data-label', 'Claude Code · Sonnet 9 · Low');
     // The chip stays on one line.
     expect((await chip.boundingBox())?.height ?? 99).toBeLessThan(40);
     await menu.getByTestId('model-keep').click();
@@ -2396,14 +2401,14 @@ test('model and effort are chosen at the chip and kept for new chats (B1)', asyn
     await menu.getByTestId('agent-automatic').click();
     await expect(menu.getByTestId('agent-phases')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(chip).toHaveText('Claude Code · Haiku 9 · Low');
+    await expect(chip).toHaveAttribute('data-label', 'Claude Code · Haiku 9 · Low');
 
     // A new start begins with the choice kept for new chats.
     await launched.close();
     launched = await launchApp({ work });
     ({ page } = launched);
     chip = page.getByTestId('agent-status');
-    await expect(chip).toHaveText('Claude Code · Sonnet 9 · Low', { timeout: 15_000 });
+    await expect(chip).toHaveAttribute('data-label', 'Claude Code · Sonnet 9 · Low', { timeout: 15_000 });
   } finally {
     await launched?.close();
     launched = null;
@@ -2415,18 +2420,18 @@ test('Claude Code with an API key runs only when the user allows it', async () =
   launched = await launchApp({ env: { FAKE_CLAUDE_API_KEY: '1' } });
   const { page } = launched;
   const chip = page.getByTestId('agent-status');
-  await expect(chip).toHaveText('Claude Code · no subscription');
+  await expect(chip).toHaveText('Claude · no subscription');
   await expect(page.getByText('Sign in to Claude Code with your Claude subscription')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled();
 
   // Allowed on purpose, the API key is used and clearly labelled; it can be taken back in the menu.
   await page.getByRole('button', { name: 'Use the API key anyway (billed separately)' }).click();
-  await expect(chip).toHaveText('Claude Code · API key · Opus 9 · Medium');
+  await expect(chip).toHaveText('Claude · API key · Opus 9');
   await chip.click();
   await expect(page.getByTestId('agent-detail')).toContainText('API key, billed separately');
   await page.getByRole('button', { name: 'Use the subscription only' }).click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Claude Code is not using a Claude subscription');
-  await expect(chip).toHaveText('Claude Code · no subscription');
+  await expect(chip).toHaveText('Claude · no subscription');
 });
 
 test('the ChatGPT route offers the sign-in when no account is stored', async () => {

@@ -1,17 +1,19 @@
-import { IconChevronDown } from '@tabler/icons-react';
-import { useId } from 'react';
+import { IconChevronDown, IconExternalLink } from '@tabler/icons-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, Dialog, DialogTrigger, Heading, Popover } from 'react-aria-components';
 
 import type { AgentKind, AgentStatus, ModelChoice } from '../../../shared/contract';
+import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { StatusDot, badgeClass, dotTone } from '../ui/Feedback';
 import { selectedStatus, useAssistant } from './store';
-import { linkClass, pressable } from '../ui/Button';
-import { Tip } from '../ui/Tooltip';
+import { AssistantSetup } from './AssistantPanel';
+import { Button, linkClass, pressable } from '../ui/Button';
+import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
 import { Radio, RadioGroup, SegmentedControl, Select } from '../ui/Choice';
-import { popoverPanelClass } from '../ui/Overlay';
+import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 
 type T = ReturnType<typeof useTranslation>['t'];
 type Tone = 'success' | 'neutral' | 'warning';
@@ -24,12 +26,24 @@ export function signedIn(status: AgentStatus): boolean {
 }
 
 
+/** "Details" of the plan's limit: opens the assistant's menu on its usage. */
+export const USAGE_EVENT = 'partbuddy:assistant-usage';
+
+/** When a plan window is free again: the time today, the weekday and time later (one form in the menu and the composer). */
+export function resetTime(at: number, language: string): string {
+  const today = new Date(at).toDateString() === new Date().toDateString();
+  return new Date(at).toLocaleString(language, today ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
 /** From this share of the context window on, a new chat is recommended. */
 const CONTEXT_FULL = 0.8;
 const contextShare = (status: AgentStatus) => (status.context ? Math.min(1, status.context.used / status.context.size) : 0);
 
+/** From this share of a plan window on, the dot and the menu warn, as the composer does. */
+const USAGE_HIGH = 0.8;
+
 function toneOf(status: AgentStatus): Tone {
-  if (signedIn(status)) return contextShare(status) >= CONTEXT_FULL ? 'warning' : 'success';
+  if (signedIn(status)) return contextShare(status) >= CONTEXT_FULL || (status.usage ?? []).some((entry) => entry.used >= USAGE_HIGH) ? 'warning' : 'success';
   return status.state === 'checking' ? 'neutral' : 'warning';
 }
 
@@ -72,6 +86,15 @@ function modelDescription(t: T, id: string, original: string): string {
   return family ? t(`assistant.model.describe.${family}`) : original;
 }
 
+/** The chip's own words after the provider: the model (or what is missing), the API key beside it; no effort. */
+function chipDetail(t: T, status: AgentStatus): string {
+  if (!signedIn(status)) return t(`assistant.chip.state.${status.state}`);
+  const found = status.models?.find((model) => model.id === status.model);
+  const model = (found ? modelName(t, found) : (status.model ?? '')).replace(/\s*\([^)]*\)/g, '');
+  const apiKey = status.agent === 'claude-code' && status.method !== 'claude.ai' ? t('assistant.chip.apiKey') : null;
+  return [apiKey, model].filter(Boolean).join(' · ') || t('assistant.chip.state.ready');
+}
+
 function chipLabel(t: T, status: AgentStatus): string {
   const route = t(`assistant.routes.${status.agent}`);
   let detail: string;
@@ -104,15 +127,16 @@ function PhaseSection({ status }: { status: AgentStatus }) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 px-2" data-testid="agent-pinned">
         <span className="text-xs text-text-muted">{t('assistant.phases.pinned')}</span>
-        <AriaButton
-          className={`text-xs ${linkClass}`}
+        <Button
+          size="sm"
+          variant="quiet"
           onPress={() => {
             void api.automatic();
           }}
           data-testid="agent-automatic"
         >
           {t('assistant.phases.automatic')}
-        </AriaButton>
+        </Button>
       </div>
     );
   }
@@ -178,7 +202,7 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
         listClassName="-mx-2 flex max-h-menu-max flex-col gap-hairline overflow-auto"
       >
         {models.map((model) => (
-          <Radio key={model.id} value={model.id} testId="model-option">
+          <Radio key={model.id} value={model.id} neutral testId="model-option">
             <span className="flex flex-col">
               <span className="text-sm text-text">{modelName(t, model)}</span>
               {model.description ? <span className="text-xs text-text-muted">{modelDescription(t, model.id, model.description)}</span> : null}
@@ -208,15 +232,16 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
             {t('assistant.model.isDefault')}
           </span>
         ) : (
-          <AriaButton
-            className={`text-xs ${linkClass}`}
+          <Button
+            size="sm"
+            variant="quiet"
             onPress={() => {
               choose({ model: current.id, effort }, true);
             }}
             data-testid="model-keep"
           >
             {t('assistant.model.keep')}
-          </AriaButton>
+          </Button>
         )}
       </div>
     </div>
@@ -224,16 +249,17 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
 }
 
 /**
- * The assistant's route, model and effort, and its sign-in state (B1); in the chip's menu and in the
- * settings (B6).
+ * The assistant's route, model and effort, its state, usage and account actions (B1); in the chip's menu, in the
+ * settings (B6) and on the first start. `setup`: the first start, where the model choice waits folded under
+ * "Advanced" (usability U-01) and the sign-in card below has its own "Check again" (U-28). `menu`: the chip's menu,
+ * where the sign-in card of a route that is not ready shows under the choice.
  */
-/** `setup`: the first start, where the model choice waits folded under "Advanced" (usability U-01). */
-export function AssistantChoice({ setup = false }: { setup?: boolean }) {
+export function AssistantChoice({ setup = false, menu = false, focusUsage = false }: { setup?: boolean; menu?: boolean; focusUsage?: boolean }) {
   const { t } = useTranslation();
   const state = useAssistant((s) => s.state);
   const status = selectedStatus(state);
   const api = platform().agent;
-  const linkButton = `text-xs ${linkClass}`;
+  const ready = signedIn(status);
   return (
     <>
       <RadioGroup
@@ -244,7 +270,7 @@ export function AssistantChoice({ setup = false }: { setup?: boolean }) {
         }}
       >
         {ROUTES.map((kind) => (
-          <Radio key={kind} value={kind}>
+          <Radio key={kind} value={kind} neutral>
             <span className="flex flex-col">
               <span className="text-sm font-medium text-text">{t(`assistant.routes.${kind}`)}</span>
               <span className="text-xs text-text-muted">{t(`assistant.chip.describe.${kind}`)}</span>
@@ -252,8 +278,10 @@ export function AssistantChoice({ setup = false }: { setup?: boolean }) {
           </Radio>
         ))}
       </RadioGroup>
+      {/* Sign-in or setup right under the choice: the chat's card, here too when the panel is folded. */}
+      {menu && !ready ? <AssistantSetup /> : null}
       {setup ? (
-        signedIn(status) && (status.models ?? []).length > 0 ? (
+        ready && (status.models ?? []).length > 0 ? (
           <details className="text-text-muted" data-testid="first-start-models">
             <summary className="cursor-pointer text-xs outline-none focus-visible:focus-ring">{t('firstStart.models')}</summary>
             <ModelChoiceSection status={status} />
@@ -262,146 +290,193 @@ export function AssistantChoice({ setup = false }: { setup?: boolean }) {
       ) : (
         <ModelChoiceSection status={status} />
       )}
-      <div className="flex flex-col gap-1 border-t border-border pt-2">
+      <div className="flex flex-col gap-2 border-t border-border pt-2">
         <span data-testid="agent-detail">
           <StatusDot tone={toneOf(status)} label={statusLabel(t, status)} />
         </span>
-        {status.usage && status.usage.length > 0 ? <UsageLine usage={status.usage} /> : null}
-        {status.context ? (
-          <span className={`text-xs tabular-nums ${contextShare(status) >= CONTEXT_FULL ? 'text-warning' : 'text-text-muted'}`} data-testid="agent-context">
-            {t(contextShare(status) >= CONTEXT_FULL ? 'assistant.contextFull' : 'assistant.contextUsed', { used: contextShare(status), size: status.context.size })}
-          </span>
-        ) : null}
-        {status.agent === 'chatgpt' && signedIn(status) ? (
-          // Sign in with ChatGPT reports no usage numbers; OpenAI's UI guidelines ask for this line and link instead.
-          <span className="text-xs text-text-muted" data-testid="chatgpt-usage">
-            {t('assistant.chatgpt.planInUse')} ·{' '}
-            <a href={CHATGPT_USAGE} target="_blank" rel="noreferrer" className={linkClass}>
-              {t('assistant.chatgpt.manageUsage')}
-            </a>
-          </span>
-        ) : null}
         {status.state === 'unavailable' && status.detail ? (
           // The reason shows here at once; the log file (Settings › About) has the history.
           <span className="break-words text-xs text-text-muted" data-testid="agent-reason">
             {status.detail}
           </span>
         ) : null}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* On the first start the sign-in card below has its own "Check again" (usability U-28). */}
-          {setup ? null : (
-            <AriaButton
-              className={linkButton}
-              onPress={() => {
-                void api.refresh();
-              }}
-            >
-              {t('assistant.refresh')}
-            </AriaButton>
-          )}
-          {status.agent === 'claude-code' && status.apiBillingAllowed ? (
-            <AriaButton
-              className={linkButton}
-              onPress={() => {
-                void api.allowApiBilling(false);
-              }}
-            >
-              {t('assistant.subscriptionOnly')}
-            </AriaButton>
-          ) : null}
-          {status.agent === 'chatgpt' && signedIn(status) ? (
-            <AriaButton
-              className={linkButton}
-              onPress={() => {
-                void api.signOut();
-              }}
-            >
-              {t('assistant.chatgpt.signOut')}
-            </AriaButton>
-          ) : null}
-          {status.agent === 'opencode' && signedIn(status) ? (
-            // OpenCode's own sign-in in a window of its own: GitHub Copilot, an API key or OpenCode Zen (issue #489).
-            <AriaButton
-              className={linkButton}
-              onPress={() => {
-                void api.signIn();
-              }}
-              data-testid="opencode-connect"
-            >
-              {t('assistant.opencode.connect')}
-            </AriaButton>
-          ) : null}
-        </div>
+        {status.usage && status.usage.length > 0 ? <UsageList usage={status.usage} focus={focusUsage} /> : null}
+        {status.context ? (
+          <span className={`text-xs tabular-nums ${contextShare(status) >= CONTEXT_FULL ? 'text-warning' : 'text-text-muted'}`} data-testid="agent-context">
+            {t(contextShare(status) >= CONTEXT_FULL ? 'assistant.contextFull' : 'assistant.contextUsed', { used: contextShare(status), size: status.context.size })}
+          </span>
+        ) : null}
+        {status.agent === 'chatgpt' && ready ? (
+          // Sign in with ChatGPT reports no usage numbers; OpenAI's UI guidelines ask for this line and link instead.
+          <span className="text-xs text-text-muted" data-testid="chatgpt-usage">
+            {t('assistant.chatgpt.planInUse')} ·{' '}
+            <a href={CHATGPT_USAGE} target="_blank" rel="noreferrer" className={linkClass}>
+              {t('assistant.chatgpt.manageUsage')}
+              <IconExternalLink className="ml-hairline inline size-icon-sm align-text-bottom" aria-hidden />
+            </a>
+          </span>
+        ) : null}
+        <AccountActions setup={setup || (menu && !ready)} status={status} />
       </div>
     </>
   );
 }
 
 /**
- * The assistant route as a small chip beside the composer (UI upgrade, 2026-11-04): the route is
- * chosen once, so it takes no room above the conversation. The menu holds the choice, the full
- * status and the account actions; what needs doing shows as a notice in the conversation.
+ * Check again, the subscription only, sign out, connect a provider: buttons of 24 px, not links of 12 (AS-284). Without
+ * `Check again` where a sign-in card beside it has its own.
+ */
+function AccountActions({ setup, status }: { setup: boolean; status: AgentStatus }) {
+  const { t } = useTranslation();
+  const api = platform().agent;
+  const [checking, setChecking] = useState(false);
+  const actions = [
+    setup ? null : (
+      <Button
+        key="refresh"
+        size="sm"
+        variant="quiet"
+        isPending={checking}
+        onPress={() => {
+          setChecking(true);
+          void api.refresh().finally(() => {
+            setChecking(false);
+          });
+        }}
+        data-testid="agent-refresh"
+      >
+        {t('assistant.refresh')}
+      </Button>
+    ),
+    status.agent === 'claude-code' && status.apiBillingAllowed ? (
+      <Button
+        key="subscription"
+        size="sm"
+        variant="quiet"
+        onPress={() => {
+          void api.allowApiBilling(false);
+        }}
+      >
+        {t('assistant.subscriptionOnly')}
+      </Button>
+    ) : null,
+    status.agent === 'opencode' && signedIn(status) ? (
+      // OpenCode's own sign-in in a window of its own: GitHub Copilot, an API key or OpenCode Zen (issue #489).
+      <Button
+        key="connect"
+        size="sm"
+        variant="quiet"
+        onPress={() => {
+          void api.signIn();
+        }}
+        data-testid="opencode-connect"
+      >
+        {t('assistant.opencode.connect')}
+      </Button>
+    ) : null,
+    status.agent === 'chatgpt' && signedIn(status) ? (
+      <Button
+        key="sign-out"
+        size="sm"
+        variant="quiet"
+        onPress={() => {
+          void api.signOut();
+        }}
+      >
+        {t('assistant.chatgpt.signOut')}
+      </Button>
+    ) : null,
+  ].filter(Boolean);
+  if (actions.length === 0) return null;
+  return <div className="-mx-2 flex flex-wrap items-center gap-1">{actions}</div>;
+}
+
+/**
+ * The assistant in the title bar (UI 2027 A15b, target picture `arbeitsbereich`, click dummy `ProviderMenu`): its
+ * state as a dot, provider and model, the menu below with the route, model and effort, state and usage, sign-in
+ * and account. A narrow bar keeps the dot and the model. The failure card's and the composer's "Details" and the
+ * command search open the same menu (command `assistant.menu`).
  */
 export function AgentChip() {
   const { t } = useTranslation();
   const state = useAssistant((s) => s.state);
   const status = selectedStatus(state);
-  const label = chipLabel(t, status);
+  const [open, setOpen] = useState(false);
+  // "Details" at the plan's limit opens the menu on the usage, which sits below the choice (review A15b, round 1).
+  const [toUsage, setToUsage] = useState(false);
+  useCommand('assistant.menu', () => {
+    setOpen(true);
+  });
+  useEffect(() => {
+    const onUsage = () => {
+      setToUsage(true);
+      setOpen(true);
+    };
+    window.addEventListener(USAGE_EVENT, onUsage);
+    return () => {
+      window.removeEventListener(USAGE_EVENT, onUsage);
+    };
+  }, []);
+  const full = chipLabel(t, status);
+  const provider = t(`assistant.chip.provider.${status.agent}`);
+  const detail = chipDetail(t, status);
 
   return (
-    <DialogTrigger>
-      <Tip label={label} placement="top">
+    <DialogTrigger
+      isOpen={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setToUsage(false);
+      }}
+    >
+      <Tip label={full} placement="bottom">
         <AriaButton
-          aria-label={t('assistant.chip.label', { status: label })}
-          className={`inline-flex h-control-md min-w-0 max-w-full items-center gap-2 rounded-full border border-border bg-surface-sunken pl-3 pr-2 text-sm text-text-muted hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed ${pressable}`}
+          // The visible words start the name (WCAG 2.5.3); the tooltip adds the route in full and the effort.
+          aria-label={t('assistant.chip.label', { status: `${provider} · ${detail}` })}
+          className={`inline-flex h-control-md max-w-menu shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-2 whitespace-nowrap text-text hover:border-border-hover hover:bg-surface-hover pressed:bg-surface-pressed ${pressable}`}
           data-testid="agent-status"
+          data-route={status.agent}
+          data-label={full}
         >
-          {/* One line, cut with an ellipsis when the chat is narrow; the full text is the tooltip and the label. */}
           <span aria-hidden className={`size-dot shrink-0 rounded-full ${dotTone[toneOf(status)]}`} />
-          {/* When the chat is narrow the route gives way first, the model last (audit C-07). */}
-          <span className="flex min-w-0 whitespace-nowrap">
-            {label.includes(' · ') ? (
-              // Below 1100 px only the model shows; route and effort stay in the tooltip (usability U-17).
-              <>
-                <span className="min-w-6 shrink-[8] truncate max-[1100px]:hidden">{label.slice(0, label.indexOf(' · '))}</span>
-                <span className="shrink-0 max-[1100px]:hidden">{' · '}</span>
-                <span className="min-w-0 truncate">
-                  {label.slice(label.indexOf(' · ') + 3).split(' · ')[0]}
-                  {label.slice(label.indexOf(' · ') + 3).includes(' · ') ? (
-                    <span className="max-[1100px]:hidden">{' · ' + label.slice(label.indexOf(' · ') + 3).split(' · ').slice(1).join(' · ')}</span>
-                  ) : null}
-                </span>
-              </>
-            ) : (
-              <span className="min-w-0 truncate">{label}</span>
-            )}
+          <span className="flex min-w-0">
+            {/* A narrow bar keeps the model; the provider gives way first (A15b, 1024 × 640). */}
+            <span className="shrink-0 whitespace-pre @max-5xl:hidden">{`${provider} · `}</span>
+            <span className="max-w-menu-min min-w-0 truncate">{detail}</span>
           </span>
-          <IconChevronDown className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
+          <IconChevronDown className="size-icon shrink-0 text-text-muted" aria-hidden />
         </AriaButton>
       </Tip>
-      <Popover placement="top start" offset={6} className={popoverPanelClass}>
+      <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverPanelClass}>
         {/* The popover gets the room the window has; the menu scrolls inside it instead of running out (audit C-08). */}
         <Dialog aria-label={t('assistant.title')} className="flex max-h-[inherit] flex-col gap-3 overflow-y-auto p-3 outline-none" data-testid="agent-menu">
           {({ close }) => (
             <>
               <div className="flex items-center justify-between gap-2">
-                <Heading slot="title" className="text-sm font-semibold text-text">
+                <Heading slot="title" className="text-md font-semibold text-text">
                   {t('assistant.title')}
                 </Heading>
-                <span className={badgeClass()}>{t('assistant.preview')}</span>
+                {/* What "Preview" means, on hover and focus (AS-247). */}
+                <TextTip label={t('assistant.previewHint')} placement="bottom">
+                  <span className={`${badgeClass()} ${tipTextClass}`}>{t('assistant.preview')}</span>
+                </TextTip>
               </div>
-              <AssistantChoice />
-              <p className="text-xs text-text-subtle">{t('assistant.chip.switchNote')}</p>
-              <AriaButton
-                className={`self-start text-xs ${linkClass}`}
-                onPress={() => {
-                  close();
-                  useStudio.getState().setSettingsSection('assistant', 'research');
-                }}
-                data-testid="agent-settings"
-              >
-                {t('assistant.chip.moreSettings')}
-              </AriaButton>
+              <AssistantChoice menu focusUsage={toUsage} />
+              <div className="flex flex-col items-start gap-1 border-t border-border pt-2">
+                <p className="text-xs text-text-subtle">{t('assistant.chip.switchNote')}</p>
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  className="-mx-2"
+                  onPress={() => {
+                    close();
+                    useStudio.getState().setSettingsSection('assistant', 'research');
+                  }}
+                  data-testid="agent-settings"
+                >
+                  {t('assistant.chip.moreSettings')}
+                </Button>
+              </div>
             </>
           )}
         </Dialog>
@@ -410,19 +485,38 @@ export function AgentChip() {
   );
 }
 
-/** The plan's limits as the assistant last reported them (Manuel, 2026-11-06): five hours and week, when it says so. */
-function UsageLine({ usage }: { usage: NonNullable<AgentStatus['usage']> }) {
+/**
+ * The plan's limits as the assistant last reported them (Manuel, 2026-11-06), one row a window: its name, how much is
+ * used and when it is free again; from 80 % in the warning tone. The overview the failure card's "Details" opens.
+ */
+function UsageList({ usage, focus }: { usage: NonNullable<AgentStatus['usage']>; focus: boolean }) {
   const { t, i18n } = useTranslation();
-  const windows = usage.map((entry) => {
-    const window = t(`assistant.usage.windows.${entry.window}`, { defaultValue: entry.window });
-    if (entry.resetsAt === null) return t('assistant.usage.window', { window, used: entry.used });
-    const reset = new Date(entry.resetsAt * 1000).toLocaleString(i18n.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-    return t('assistant.usage.windowReset', { window, used: entry.used, reset });
-  });
-  const high = usage.some((entry) => entry.used >= 0.8);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    // After the popover has placed itself and moved the focus into the dialog.
+    const frame = requestAnimationFrame(() => {
+      list.current?.scrollIntoView({ block: 'center' });
+      list.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [focus]);
   return (
-    <span className={`text-xs tabular-nums ${high ? 'text-warning' : 'text-text-muted'}`} data-testid="agent-usage">
-      {t('assistant.usage.title')}: {windows.join(' · ')}
-    </span>
+    <div ref={list} tabIndex={-1} className={`-mx-1 flex flex-col rounded-md px-1 ${tipTextClass}`} data-testid="agent-usage">
+      <span className="text-xs font-medium text-text-muted">{t('assistant.usage.title')}</span>
+      <ul className="flex flex-col">
+        {usage.map((entry) => {
+          const reset = entry.resetsAt === null ? null : resetTime(entry.resetsAt * 1000, i18n.language);
+          return (
+            <li key={entry.window} className="flex min-h-control-sm items-center justify-between gap-3 text-sm tabular-nums" data-testid="agent-usage-row">
+              <span className="text-text">{t(`assistant.usage.windows.${entry.window}`, { defaultValue: entry.window })}</span>
+              <span className={entry.used >= 0.8 ? 'text-warning' : 'text-text-muted'}>{reset ? t('assistant.usage.rowReset', { used: entry.used, reset }) : t('assistant.usage.row', { used: entry.used })}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

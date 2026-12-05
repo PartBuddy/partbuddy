@@ -689,3 +689,170 @@ test('assistant: the panel and its history after the target picture', async () =
     await broken?.close();
   }
 });
+
+// UI 2027, A15b: the assistant in the title bar, its menu with the usage, the composer empty, focused and with what goes
+// along, the offers above it, the sketch pad, a photo large, the SVG hint and the plan's limit, light and dark at 1440
+// and 1024 px. The fake Claude plays the assistant. Same opt-in as above.
+test('composer: the assistant in the title bar, the composer and its tools after the target picture', async () => {
+  test.setTimeout(15 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-composer-shots-'));
+  let launched: LaunchedApp | null = null;
+  const fit = async (app: ElectronApplication, page: Page, width: number, height: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, [w = 0, h = 0]) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (!window) return;
+        window.setSize(w, h);
+        const [cw = w, ch = h] = window.getContentSize();
+        window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+        window.setSize(w - (cw - w), h - (ch - h));
+      },
+      [width, height],
+    );
+    await page.waitForTimeout(800);
+  };
+  // Each state at 1440 and at 1024; `keep` leaves the mouse where it is (a tooltip, a hover).
+  const both = async (app: ElectronApplication, page: Page, name: string, before?: () => Promise<void>) => {
+    await shot(app, page, `a15b-${name}-1440x900`);
+    await fit(app, page, 1024, 640);
+    await before?.();
+    await shot(app, page, `a15b-${name}-1024x640`);
+    await fit(app, page, 1440, 900);
+  };
+  try {
+    launched = await launchApp({
+      isolated: false,
+      work,
+      args: ['--lang=de-DE'],
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7957',
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+    });
+    const { app, page } = launched;
+    await fit(app, page, 1440, 900);
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    const composer = page.getByRole('textbox', { name: 'Nachricht an den Assistenten' });
+    const ready = () => expect(page.getByTestId('composer')).toHaveAttribute('data-state', 'ready', { timeout: 60_000 });
+    const send = async (text: string) => {
+      await composer.fill(text);
+      await composer.press('Enter');
+    };
+    const chip = page.getByTestId('agent-status');
+    const rest = () => page.mouse.move(700, 450);
+    await ready();
+    await rest();
+    await both(app, page, '01-workspace-empty');
+    await region(app, page, '[data-testid="title-bar"]', 'a15b-01-titlebar-1440');
+
+    // A plan, built: the plan's usage arrives with the answer, the green part brings its offers.
+    await send('Make a plan first');
+    await expect(page.getByTestId('question-card').last()).toHaveAttribute('data-kind', 'plan', { timeout: 30_000 });
+    await ready();
+    await page.getByTestId('question-card').last().getByRole('button', { name: 'Bauen', exact: true }).click();
+    await ready();
+    await expect(page.getByTestId('context-buttons')).toBeVisible({ timeout: 60_000 });
+    await rest();
+    await both(app, page, '02-offers');
+    await region(app, page, '[data-testid="context-buttons"]', 'a15b-02-offers-region');
+
+    // The menu below the chip, with route, model, state and usage.
+    await chip.click();
+    await expect(page.getByTestId('agent-usage')).toBeVisible();
+    await shot(app, page, 'a15b-03-menu-1440x900');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('agent-menu')).toHaveCount(0);
+    await fit(app, page, 1024, 640);
+    await chip.click();
+    await expect(page.getByTestId('agent-usage')).toBeVisible();
+    await shot(app, page, 'a15b-03-menu-1024x640');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('agent-menu')).toHaveCount(0);
+    await region(app, page, '[data-testid="title-bar"]', 'a15b-03-titlebar-1024');
+    await fit(app, page, 1440, 900);
+
+    // Focused with words.
+    await composer.fill('Mach die Wand 3 mm dick');
+    await composer.focus();
+    await rest();
+    await both(app, page, '04-focused', async () => {
+      await composer.focus();
+    });
+    await composer.fill('');
+
+    // A photo goes along; then large.
+    await page.getByTestId('composer-photo-input').setInputFiles(join(__dirname, '..', 'src', 'renderer', 'src', 'home', 'templates', 'housing.png'));
+    await expect(page.getByTestId('composer-photo')).toBeVisible();
+    await rest();
+    await both(app, page, '05-photo');
+    await page.getByTestId('composer-photo').getByRole('button', { name: 'Foto groß zeigen' }).click();
+    await expect(page.getByTestId('photo-large')).toBeVisible();
+    await both(app, page, '06-photo-large');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('photo-large')).toHaveCount(0);
+    await page.getByTestId('composer-photo-remove').click();
+
+    // An SVG drawing too fine for the nozzle: the core, then the details.
+    await page.getByTestId('composer-photo-input').setInputFiles(join(__dirname, '..', 'test', 'fixtures', 'svg', 'thin-bar.svg'));
+    await expect(page.getByTestId('drawing-detail')).toBeVisible({ timeout: 10_000 });
+    await rest();
+    await both(app, page, '07-svg-hint');
+    await page.getByTestId('drawing-detail-details').click();
+    await expect(page.getByTestId('drawing-detail-why')).toBeVisible();
+    await region(app, page, '[data-testid="composer"]', 'a15b-07-svg-hint-details');
+    await page.getByTestId('composer-drawing-remove').click();
+
+    // The sketch pad with a rectangle.
+    await page.getByTestId('composer-sketch-open').click();
+    const pad = page.getByTestId('sketch-pad');
+    await expect(pad).toBeVisible();
+    await pad.getByTestId('sketch-tool-rect').click();
+    const canvas = await pad.getByTestId('sketch-canvas').boundingBox();
+    if (canvas) {
+      await page.mouse.move(canvas.x + canvas.width * 0.3, canvas.y + canvas.height * 0.3);
+      await page.mouse.down();
+      await page.mouse.move(canvas.x + canvas.width * 0.65, canvas.y + canvas.height * 0.7, { steps: 8 });
+      await page.mouse.up();
+    }
+    await rest();
+    await both(app, page, '08-sketch-pad');
+    await pad.getByTestId('sketch-attach').click();
+    await expect(page.getByTestId('composer-sketch')).toBeVisible();
+    await rest();
+    await both(app, page, '09-sketch-attached');
+    await page.getByTestId('composer-sketch-remove').click();
+
+    // While it works: Stop, and a message that waits beside it.
+    await send('Take your time');
+    await expect(page.getByTestId('composer')).toHaveAttribute('data-state', 'working');
+    await composer.fill('Und die Bohrungen?');
+    await rest();
+    await shot(app, page, 'a15b-10-working-1440x900');
+    await composer.fill('');
+    await ready();
+
+    // The plan's limit: the card and the composer say the same; "Details" opens the usage in the menu.
+    await send('Hit my limit');
+    await expect(page.getByTestId('turn-failed').last()).toHaveAttribute('data-detail', 'limit', { timeout: 30_000 });
+    await rest();
+    await both(app, page, '11-limit');
+    await page.getByTestId('turn-usage').click();
+    // The menu opens on its usage, focused.
+    await expect(page.getByTestId('agent-usage')).toBeFocused();
+    await shot(app, page, 'a15b-12-limit-details-1440x900');
+    await page.keyboard.press('Escape');
+    await fit(app, page, 1024, 640);
+    await page.getByTestId('composer-usage-details').click();
+    await expect(page.getByTestId('agent-usage')).toBeFocused();
+    await shot(app, page, 'a15b-12-limit-details-1024x640');
+    await page.keyboard.press('Escape');
+    await fit(app, page, 1440, 900);
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

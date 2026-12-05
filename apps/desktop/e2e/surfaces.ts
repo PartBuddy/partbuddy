@@ -85,7 +85,8 @@ export const SURFACES: Surface[] = [
   { area: 'Zeitleiste', name: 'Schritt-Tooltip', file: 'shell/Timeline.tsx', open: 'H', states: 'ok, Warnung, Fehler', steps: ['timeline-tooltip'] },
   { area: 'Zeitleiste', name: 'Schritt-Menü', file: 'shell/Timeline.tsx', open: 'K', states: 'offen', steps: ['timeline-menu', 'timeline-rolled-back'], inventory: true },
   // Assistent
-  { area: 'Assistent', name: 'Modell-Chip (Popover)', file: 'assistant/AgentChip.tsx', open: 'K', states: 'Claude, ChatGPT, lokal, abgemeldet', steps: ['agent-menu', 'agent-menu-chatgpt'], inventory: true },
+  { area: 'Assistent', name: 'Assistent in der Titelleiste (Popover)', file: 'assistant/AgentChip.tsx', open: 'K', states: 'Claude, ChatGPT, lokal, abgemeldet, Verbrauch', steps: ['agent-menu', 'agent-menu-chatgpt'], inventory: true },
+  { area: 'Assistent', name: 'Kontextknöpfe (Tooltip)', file: 'assistant/ContextButtons.tsx', open: 'H', states: 'Sofort-Aktion, füllt die Eingabe', steps: [] },
   { area: 'Assistent', name: 'Chat leer, Beispiele', file: 'assistant/AssistantPanel.tsx', open: 'A', states: 'leer', steps: ['chat-empty'] },
   { area: 'Assistent', name: 'Antwort streamt / arbeitet', file: 'assistant/AssistantPanel.tsx', open: 'A', states: 'streamt, fertig, lang', steps: ['chat-streaming', 'chat-answer', 'chat-long-answer'], inventory: true },
   { area: 'Assistent', name: 'Rückfragen-Karte', file: 'assistant/QuestionCard.tsx', open: 'A', states: 'offen, beantwortet', steps: ['question-card', 'question-answered'], inventory: true },
