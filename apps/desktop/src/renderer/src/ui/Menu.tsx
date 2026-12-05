@@ -1,4 +1,4 @@
-import { IconCheck, IconChevronRight } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconCheck, IconChevronRight } from '@tabler/icons-react';
 import { useRef, useState, type ContextType, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -174,6 +174,28 @@ export function MenuSection<T extends object>({ heading, children, ...props }: O
   );
 }
 
+/**
+ * The head of a context menu (UI 2027, A16): what it belongs to and its kind in the text tone, a quiet note on the
+ * right (a step's rebuild time), a problem below in its tone; above the symbol row, so it reads as no group title.
+ * The tree's and the timeline's menus start alike. Pass it as `ContextMenu`'s `head`.
+ */
+export function MenuHead({ title, note, problem }: { title: string; note?: string | undefined; problem?: { tone: 'danger' | 'warning'; text: string } | null }) {
+  return (
+    <div className="mb-1 flex flex-col gap-hairline border-b border-border px-2 pt-1 pb-2" data-testid="menu-head">
+      <p className="flex items-baseline gap-2 text-sm font-medium text-text">
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {note ? <span className="shrink-0 text-xs font-normal text-text-subtle tabular-nums">{note}</span> : null}
+      </p>
+      {problem ? (
+        <p className={`flex items-start gap-1 text-sm ${problem.tone === 'danger' ? 'text-danger' : 'text-warning'}`} data-testid="menu-problem">
+          {problem.tone === 'danger' ? <IconAlertCircle className="mt-hairline size-icon-sm shrink-0" aria-hidden /> : <IconAlertTriangle className="mt-hairline size-icon-sm shrink-0" aria-hidden />}
+          <span className="min-w-0">{problem.text}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function MenuSeparator() {
   return <Separator className="mx-1 my-1 border-t border-border" />;
 }
@@ -292,6 +314,7 @@ export function ContextMenu({
   triggerRef,
   label,
   tools,
+  head,
   children,
   testId,
 }: {
@@ -299,6 +322,8 @@ export function ContextMenu({
   triggerRef: RefObject<HTMLElement | null>;
   label: string;
   tools?: ContextMenuTool[];
+  /** Above everything: what the menu belongs to (`MenuHead`). */
+  head?: ReactNode;
   children: ReactNode;
   testId?: string;
 }) {
@@ -320,6 +345,7 @@ export function ContextMenu({
         // A symbol row with words under the symbols needs the full width; its divider stays inside the frame.
         {...(tools?.length ? { className: 'w-menu-wide' } : {})}
       >
+        {head}
         {tools?.length ? (
           <div role="toolbar" aria-label={label} className="mb-1 flex items-center gap-1 border-b border-border pb-1" data-testid="context-menu-tools">
             {tools.map((tool) => (

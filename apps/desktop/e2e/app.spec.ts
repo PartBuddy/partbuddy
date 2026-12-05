@@ -958,8 +958,8 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   const order = ['Monitor', 'Gelenk', 'Basis', 'Other', 'druck'];
   await expect(groups).toHaveCount(order.length);
   for (const [i, name] of order.entries()) await expect(groups.nth(i)).toHaveAttribute('data-group', name);
-  // The head names the length unit once; an angle keeps its own.
-  await expect(panel.getByText('Value (mm)')).toBeVisible();
+  // Each value shows its unit, as in the target picture ("80 mm"); an angle its °.
+  await expect(panel.locator('[data-testid="parameter"][data-name="uw_h"]')).toContainText('370 mm');
   await expect(panel.locator('[data-testid="parameter"][data-name="tilt"]')).toHaveAccessibleName('Neigung 12°');
   await expect(panel.locator('[data-testid="parameter"][data-name="uw_w"]')).toHaveAccessibleName('Ultrawide-Breite 1229.5 mm');
   const label = panel.locator('[data-testid="parameter"][data-name="pin_gap"] span').first();
@@ -1097,6 +1097,86 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(treeMenu).toHaveCount(0);
   await expect(body).toBeFocused();
   await expect(page.getByTestId('mesh-summary')).toBeHidden();
+
+  // UI 2027, A16: a letter jumps to the next row whose name starts with it; leaving the name field keeps the name,
+  // as in the explorer; the chevron at the start of a body opens its parts details.
+  await page.keyboard.press('c');
+  await expect(sketch).toBeFocused();
+  await body.focus();
+  await page.keyboard.press('F2');
+  await tree.getByTestId('tree-rename').fill('Clamp');
+  await page.locator('footer').click({ position: { x: 2, y: 2 } });
+  await expect(body).toHaveAttribute('aria-label', 'Clamp', { timeout: 15_000 });
+  await body.getByTestId('part-expand').click();
+  await expect(page.getByTestId('part-details')).toBeVisible();
+  expect(await axeAtRest(page, '[data-testid="structure"]')).toEqual([]);
+});
+
+test('the timeline lists the steps as rows, opens a step\'s menu by click, right click and keys, and rolls back (UI 2027, A16)', async () => {
+  const { app, fake: solidcraft } = await connectedApp();
+  const { page } = app;
+  solidcraft.timeline = [
+    { id: 1, name: 'Sketch1', type: 'Sketch', ms: 3 },
+    { id: 2, name: 'Plate', type: 'ExtrudeFeature', ms: 12 },
+    { id: 3, name: 'Edges', type: 'FilletFeature', warning: 'Radius larger than the edge allows', ms: 40 },
+    { id: 4, name: 'Plane1', type: 'ConstructionPlane', ms: 1 },
+  ];
+  solidcraft.change();
+  await projectTab(page, 'timeline');
+  const steps = page.getByTestId('timeline-feature');
+  await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges', 'Plane1'], { timeout: 15_000 });
+  await expect(steps.nth(2)).toHaveAttribute('data-state', 'warning');
+  // A kind without its own text is a step, never the English type name (audit SH-493).
+  await expect(steps.nth(3)).toHaveAccessibleName('Plane1, Construction plane');
+
+  // A click opens the step's menu with its kind, the rebuild time and the problem; Esc closes it.
+  await steps.nth(2).click();
+  const menu = page.getByTestId('timeline-menu');
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('menu-problem')).toHaveText('Radius larger than the edge allows');
+  await expect(page.getByText('Rebuild 40 ms')).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(steps.nth(2)).toBeFocused();
+  // One tab stop: the arrow keys move between the steps, a letter jumps to the next step starting with it.
+  await page.keyboard.press('ArrowDown');
+  await expect(steps.nth(3)).toBeFocused();
+  await page.keyboard.press('s');
+  await expect(steps.nth(0)).toBeFocused();
+  await expect(steps.nth(1)).toHaveAttribute('tabindex', '-1');
+
+  // Shift+F10 opens it from the keyboard; its values say there are none to change here.
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await menu.getByRole('menuitem', { name: /^Change values/ }).click();
+  await expect(page.getByTestId('step-values-none')).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: test.info().outputPath('timeline-values.png') });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('step-values')).toHaveCount(0);
+
+  // A right click opens the same menu: rolling back to a step quiets the steps after it and offers "To the end".
+  await steps.nth(1).click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Roll back to here' }).click();
+  await expect(steps.nth(2)).toHaveAttribute('data-state', 'warning', { timeout: 15_000 });
+  await expect(steps.nth(3)).toHaveAttribute('data-state', 'rolledBack');
+  await expect(page.getByTestId('timeline')).toHaveAttribute('data-marker', '2');
+  await page.screenshot({ path: test.info().outputPath('timeline-rolled-back.png') });
+  await page.getByTestId('timeline-end').click();
+  await expect(page.getByTestId('timeline')).toHaveAttribute('data-marker', 'end', { timeout: 15_000 });
+  await expect(page.getByTestId('timeline-end')).toHaveCount(0);
+
+  // Suppressing marks the step in its right column and strikes its name.
+  await steps.nth(1).click();
+  await menu.getByRole('menuitem', { name: 'Suppress' }).click();
+  await expect(steps.nth(1)).toHaveAttribute('data-state', 'suppressed', { timeout: 15_000 });
+  await steps.nth(1).click();
+  await expect(menu.getByRole('menuitem', { name: 'Unsuppress' })).toBeVisible();
+  // Esc once the focus is in the menu, so it closes the menu and nothing else.
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  expect(await axeAtRest(page, '[data-testid="timeline"]')).toEqual([]);
 });
 
 test('the view switches display modes and opens a section with its own controls', async () => {
@@ -2440,9 +2520,13 @@ test('the ChatGPT route offers the sign-in when no account is stored', async () 
   await page.getByTestId('agent-status').click();
   await page.getByTestId('agent-menu').getByText('ChatGPT', { exact: true }).click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Not signed in to ChatGPT');
-  await page.keyboard.press('Escape');
+  // The menu shows the sign-in too (A15b); Esc can come before the focus is inside it, so it is pressed until it closed.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('agent-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await expect(page.getByTestId('agent-status')).toHaveText('ChatGPT · not signed in');
-  await expect(page.getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
+  await expect(page.getByTestId('chat-setup').getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
 });
 
 test('the main view has no WCAG 2.2 AA violations that axe can detect', async () => {

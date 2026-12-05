@@ -856,3 +856,196 @@ test('composer: the assistant in the title bar, the composer and its tools after
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+// UI 2027, A16: the project panel's structure, timeline, parameters and part details after the target picture, at 1440
+// and 1024 px: empty first (a new part), then the housing template with a body picked, one hidden and one printed, the
+// tree's context menu, the part details, a parameter typed and refused, a step's menu, its values and a rollback. Same
+// opt-in as above.
+test('project: structure, timeline, parameters and part details after the target picture', async () => {
+  test.setTimeout(15 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-project-shots-'));
+  let launched: LaunchedApp | null = null;
+  const fit = async (app: ElectronApplication, page: Page, width: number, height: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, [w = 0, h = 0]) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (!window) return;
+        window.setSize(w, h);
+        const [cw = w, ch = h] = window.getContentSize();
+        window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+        window.setSize(w - (cw - w), h - (ch - h));
+      },
+      [width, height],
+    );
+    await page.waitForTimeout(800);
+    // At 1024 one panel is open: the project's.
+    const expand = page.getByTestId('project-expand');
+    if (await expand.isVisible()) await expand.click();
+  };
+  // Each state: the window at 1440, the panel alone, the window at 1024; `open` brings back a menu a resize closed.
+  const state = async (app: ElectronApplication, page: Page, name: string, open?: () => Promise<void>, close?: () => Promise<void>) => {
+    await open?.();
+    await shot(app, page, `project-${name}-1440x900`);
+    await region(app, page, '[data-testid="panel-project"]', `project-${name}-panel`);
+    await close?.();
+    await fit(app, page, 1024, 640);
+    await open?.();
+    await shot(app, page, `project-${name}-1024x640`);
+    await close?.();
+    await fit(app, page, 1440, 900);
+  };
+  const escape = async (page: Page, menu: string) => {
+    await expect(page.getByTestId(menu).getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId(menu)).toHaveCount(0);
+  };
+  try {
+    launched = await launchApp({
+      isolated: false,
+      work,
+      args: ['--lang=de-DE'],
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7957',
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_START_PAGE: '1',
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+    });
+    const { app, page } = launched;
+    await fit(app, page, 1440, 900);
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    const home = page.getByTestId('home-page');
+    const tab = async (id: 'structure' | 'timeline' | 'parameters') => {
+      await page.getByTestId(`project-tab-${id}`).click();
+      await page.mouse.move(700, 450);
+    };
+
+    // A new part: every tab says what comes there and offers the next step.
+    await home.getByTestId('home-new').click();
+    await expect(home).toHaveCount(0, { timeout: 90_000 });
+    await expect(page.getByTestId('structure-empty-insert')).toBeVisible({ timeout: 60_000 });
+    await page.mouse.move(700, 450);
+    await state(app, page, '01-structure-empty');
+    await tab('timeline');
+    await state(app, page, '02-timeline-empty');
+    await tab('parameters');
+    await expect(page.getByTestId('parameters-ask')).toBeVisible({ timeout: 30_000 });
+    await state(app, page, '03-parameters-empty');
+
+    // The housing: four standard parts, a body picked, one hidden, one printed, the sketches open.
+    await tab('structure');
+    await page.getByTestId('home-button').click();
+    await home.locator('[data-template="housing"]').click();
+    const loading = page.getByTestId('structure-part-loading');
+    if (await loading.waitFor({ timeout: 20_000 }).then(() => true, () => false)) {
+      await shot(app, page, 'project-04-structure-loading-1440x900');
+    }
+    await expect(home).toHaveCount(0, { timeout: 90_000 });
+    const bodies = page.getByTestId('structure-body');
+    await expect(bodies.first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', { timeout: 60_000 });
+    await page.waitForTimeout(3000);
+    const row = (name: string) => bodies.filter({ hasText: name }).first();
+    await row('Gehäuse').getByTestId('part-printed').click();
+    await row('M3-Schraube 4').focus();
+    await page.keyboard.press(' ');
+    await expect(row('M3-Schraube 4')).toHaveAttribute('data-visible', 'false', { timeout: 30_000 });
+    await page.getByRole('treeitem', { name: /^Skizzen/ }).click();
+    await row('Deckel').click();
+    await page.mouse.move(700, 450);
+    await state(app, page, '05-structure');
+
+    // The tree's context menu at the picked body.
+    const menu = async () => {
+      await row('Deckel').click({ button: 'right' });
+      await expect(page.getByTestId('tree-menu')).toBeVisible();
+    };
+    await state(app, page, '06-tree-menu', menu, () => escape(page, 'tree-menu').catch(() => page.keyboard.press('Escape')));
+
+    // The part details under the housing.
+    await row('Gehäuse').getByTestId('part-expand').click();
+    await expect(page.getByTestId('part-details')).toBeVisible();
+    await page.mouse.move(700, 450);
+    await state(app, page, '07-part-details');
+    await row('Gehäuse').getByTestId('part-expand').click();
+
+    // Parameters: the list, a value typed with its preview, one refused.
+    await tab('parameters');
+    const parameter = page.getByTestId('parameters').getByTestId('parameter').first();
+    await expect(parameter).toBeVisible({ timeout: 30_000 });
+    await state(app, page, '08-parameters');
+    const field = page.getByTestId('parameter-field').getByRole('textbox');
+    const edit = async (value: string) => {
+      if ((await field.count()) === 0) await parameter.dblclick();
+      await field.fill(value);
+      await page.waitForTimeout(1500);
+    };
+    await state(app, page, '09-parameter-preview', () => edit('85'));
+    await state(app, page, '10-parameter-invalid', () => edit('0'));
+    await field.press('Escape');
+
+    // Timeline: the steps, a step's menu, its values, and the design rolled back.
+    await tab('timeline');
+    const steps = page.getByTestId('timeline-feature');
+    await expect(steps.first()).toBeVisible();
+    await state(app, page, '11-timeline');
+    const stepMenu = async () => {
+      await steps.nth(2).click();
+      await expect(page.getByTestId('timeline-menu')).toBeVisible();
+    };
+    await state(app, page, '12-timeline-menu', stepMenu, () => escape(page, 'timeline-menu').catch(() => page.keyboard.press('Escape')));
+    const values = async () => {
+      await stepMenu();
+      await page.getByTestId('timeline-menu').getByRole('menuitem').first().click();
+      await expect(page.getByTestId('step-values')).toBeVisible();
+      await page.waitForTimeout(1500);
+    };
+    await state(app, page, '13-step-values', values, () => page.keyboard.press('Escape'));
+    await stepMenu();
+    await page.getByTestId('timeline-menu').getByRole('menuitem', { name: 'Bis hierher zurückrollen' }).click();
+    await expect(page.getByTestId('timeline-end')).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(2000);
+    await page.mouse.move(700, 450);
+    await state(app, page, '14-timeline-rolled-back');
+    await page.getByTestId('timeline-end').click();
+    await expect(page.getByTestId('timeline-end')).toHaveCount(0, { timeout: 60_000 });
+
+    // A step suppressed: struck through, marked on the right; steps that need it may fail or warn.
+    await stepMenu();
+    await page.getByTestId('timeline-menu').getByRole('menuitem', { name: 'Unterdrücken' }).click();
+    await expect(steps.nth(2)).toHaveAttribute('data-state', 'suppressed', { timeout: 60_000 });
+    await page.waitForTimeout(2000);
+    await page.mouse.move(700, 450);
+    await state(app, page, '15-timeline-suppressed');
+    await stepMenu();
+    await page.getByTestId('timeline-menu').getByRole('menuitem', { name: 'Wieder aktivieren' }).click();
+    await expect(steps.nth(2)).not.toHaveAttribute('data-state', 'suppressed', { timeout: 60_000 });
+
+    // The tree from the keyboard: the focus ring on a row, renaming in place; a row under the pointer.
+    await tab('structure');
+    const focusRow = async () => {
+      await row('Gehäuse').click();
+      await page.keyboard.press('ArrowDown');
+      await expect(row('Deckel')).toBeFocused();
+    };
+    await state(app, page, '16-structure-focus', focusRow);
+    await state(
+      app,
+      page,
+      '17-structure-rename',
+      async () => {
+        await focusRow();
+        await page.keyboard.press('F2');
+        await expect(page.getByTestId('tree-rename')).toBeFocused();
+      },
+      () => page.keyboard.press('Escape'),
+    );
+    await state(app, page, '18-structure-hover', () => row('M3-Schraube 2').hover());
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

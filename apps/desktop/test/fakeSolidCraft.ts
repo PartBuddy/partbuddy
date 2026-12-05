@@ -93,6 +93,10 @@ export class FakeSolidCraft {
   sweepStops = new Map<number, { stopped_at: number; stopped_by: { a: string; b: string; at: [number, number, number] } }>();
   /** User parameters as `parameters.list` reports them; `parameters.change` sets plain values. */
   parameters: FakeParameter[] = [];
+  /** The design's steps as `document.inspect` lists them; none unless a test sets them. */
+  timeline: { id: number; name: string; type: string; error?: string; warning?: string; suppressed?: boolean; ms?: number }[] = [];
+  /** How many steps are active after `timeline.roll_to`; null at the end. */
+  marker: number | null = null;
   /** Steps `edit.undo` and `edit.redo` can take, as `document.inspect` reports them. */
   undoDepth = 0;
   redoDepth = 0;
@@ -202,7 +206,7 @@ export class FakeSolidCraft {
             return { completed: index, results, failed: { index, command: step.command, error: (error as Error).message } };
           }
         }
-        if (commands.some((step) => ['parameters.change', 'body.rename', 'browser.visibility', 'joint.drive'].includes(step.command))) {
+        if (commands.some((step) => ['parameters.change', 'body.rename', 'browser.visibility', 'joint.drive', 'timeline.roll_to', 'timeline.suppress'].includes(step.command))) {
           setTimeout(() => {
             this.change();
           }, 0);
@@ -226,6 +230,8 @@ export class FakeSolidCraft {
       undo: this.undoDepth,
       redo: this.redoDepth,
       revision: 99,
+      timeline: this.timeline.map((step, i) => ({ ...step, rolled_back: this.marker !== null && i >= this.marker })),
+      marker: this.marker,
     };
   }
 
@@ -310,6 +316,20 @@ export class FakeSolidCraft {
         this.bodies[at] = String(params.name);
         return { name: params.name };
       }
+      case 'timeline.roll_to': {
+        const position = params.position === 'end' ? this.timeline.length : Number(params.position);
+        this.marker = position >= this.timeline.length ? null : position;
+        return { position: this.marker ?? 'end' };
+      }
+      case 'timeline.suppress': {
+        const step = this.timeline.find((entry) => entry.id === params.feature);
+        if (!step) throw new Error(`no step ${String(params.feature)}`);
+        step.suppressed = params.suppressed === true;
+        return { suppressed: step.suppressed };
+      }
+      case 'timeline.inspect':
+        // No inputs: the step has no values to change here.
+        return { inputs: [], definition: {} };
       case 'browser.visibility':
         for (const item of params.items as (string | number)[]) {
           if (params.visible === true) this.hidden.delete(item);
