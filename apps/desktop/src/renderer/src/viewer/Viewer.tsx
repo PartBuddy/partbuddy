@@ -38,6 +38,7 @@ import { animateCamera, ViewCube, ViewCubeSync } from './ViewCube';
 import { gridStep, lineScaleFor, needsReframe } from './framing';
 import { pickBox, selectionBox, VIEW_DIRECTIONS, type PickArrays } from './camera';
 import { ViewTools } from './ViewTools';
+import { pickerLink, SelectionBarSync, ViewportControls } from './ViewportMenu';
 import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
@@ -576,12 +577,15 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       if ((event.ctrlKey || event.shiftKey || event.metaKey) && pick) toggle(pick);
       else select(pick);
     };
+    // The 3D view's menu picks what a right click hits (ViewportMenu).
+    pickerLink.pickAt = pickAt;
     dom.addEventListener('pointermove', onMove);
     dom.addEventListener('pointerleave', onLeave);
     dom.addEventListener('pointerdown', onDown);
     dom.addEventListener('pointerup', onUp);
     return () => {
       cancelAnimationFrame(frame);
+      if (pickerLink.pickAt === pickAt) pickerLink.pickAt = null;
       dom.removeEventListener('pointermove', onMove);
       dom.removeEventListener('pointerleave', onLeave);
       dom.removeEventListener('pointerdown', onDown);
@@ -1154,6 +1158,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} plane={plane} />
           <ParameterGhost color={colors.selection} />
           <Picker bodies={bodies} meshes={meshes} />
+          <SelectionBarSync bodies={bodies} />
         </>
       )}
       {sketches.map((sketch) => (
@@ -1254,6 +1259,7 @@ export function Viewer() {
             <Scene documentId={model.documentId} bodies={model.bodies} sketches={model.sketches} steps={steps} layout={layout} />
           </div>
           <ViewCube />
+          <ViewportControls bodies={model.bodies} />
           {viewportStats ? <StatsOverlay /> : null}
           {plateOpen ? <PlateBar layout={layout} bed={bed} /> : playback ? <AssemblyPlayer steps={steps} source={source} /> : (
             <>
@@ -1264,8 +1270,8 @@ export function Viewer() {
         </>
       ) : null}
       {/* One column at the top left: view tools first, then what the view reports; nothing overlaps at any width. */}
-      {/* Room on the right for the view cube (120 px), so the tools never run under it. */}
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-start gap-2 p-3" style={{ paddingRight: 120 }}>
+      {/* Room on the right for the view cube (120 px and its margin), so the tools never run under it. */}
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-start gap-2 p-3" style={{ paddingRight: 140 }}>
         {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0) ? <ViewTools /> : null}
         {connection.state === 'connected' && connection.mirror === 'rebuilding' ? (
           <div className="rounded-md bg-surface-raised px-2 py-1 shadow-2">

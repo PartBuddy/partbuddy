@@ -397,14 +397,14 @@ test('edges and vertices can be picked, and the view switches projection and sta
   await page.waitForTimeout(800);
   expect(await countViewportPixels(page, '--cs-viewer-edge')).toBeGreaterThan(200);
   await page.screenshot({ path: test.info().outputPath('ortho-front.png') });
-  await page.getByRole('button', { name: 'Isometric' }).click();
+  await page.getByTestId('view-home').click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: test.info().outputPath('ortho-iso.png') });
   // The view cube: a click on its front face turns the camera to look from -Y, straight on.
   const cube = await page.locator('#view-cube').boundingBox();
   expect(cube).not.toBeNull();
   if (cube) {
-    await page.getByRole('button', { name: 'Isometric' }).click();
+    await page.getByTestId('view-home').click();
     await page.waitForTimeout(1200);
     await page.locator('#view-cube [data-face="front"] button').nth(4).click();
     await page.waitForTimeout(1500);
@@ -1393,6 +1393,219 @@ test('the view switches display modes and opens a section with its own controls'
   await expect(panel).toHaveCount(0);
 });
 
+/** Clicks spots on the part until a flat face is picked (CableClip: its large faces), for the flows below. */
+async function pickFlatFace(page: Page): Promise<{ x: number; y: number }> {
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  const found: { at?: { x: number; y: number } } = {};
+  await expect(async () => {
+    for (const [x, y] of [[0.5, 0.6], [0.45, 0.65], [0.6, 0.6], [0.55, 0.7], [0.4, 0.6], [0.5, 0.5]] as const) {
+      const at = { x: view.x + view.width * x, y: view.y + view.height * y };
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(200);
+      if ((await page.getByTestId('selected-face').count()) > 0 && /^(Plane|Flat face)/.test((await page.getByTestId('selected-face').textContent()) ?? '')) {
+        found.at = at;
+        return;
+      }
+    }
+    throw new Error('no flat face hit yet');
+  }).toPass({ timeout: 45_000 });
+  if (!found.at) throw new Error('no flat face');
+  return found.at;
+}
+
+test('a right click opens the menu of what it hits, a right drag still pans, the keys open it too (UI 2027, B6)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  const menu = page.getByTestId('view-menu');
+  const at = await pickFlatFace(page);
+  await page.keyboard.press('Escape');
+
+  // A right click on a face picks it and opens its menu: the head names it, the symbol row and the groups follow.
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('selected-face')).toBeVisible();
+  await expect(page.getByTestId('menu-head')).toContainText('1 face');
+  await expect(page.getByTestId('context-menu-tools')).toBeVisible();
+  // The symbol row leads with the dock's first changes; the list below does not repeat them.
+  await expect(page.getByTestId('view-tool-action.extrude')).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /^Extrude/ })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: /^Shell/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /^Fit the selection/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('menu-face.png') });
+  // "Section here" cuts at the face: the section panel opens, aligned to it.
+  await page.getByTestId('view-tool-view.sectionHere').click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByTestId('section-face')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('section').click();
+  await expect(page.getByTestId('section-panel')).toHaveCount(0);
+
+  // A change from the menu opens in the dock. (Esc first: the dock of the pick may lie over the spot.)
+  await page.keyboard.press('Escape');
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await page.getByTestId('view-tool-action.extrude').click();
+  await expect(page.getByTestId('action-extrude')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('action-cancel').click();
+  await page.keyboard.press('Escape');
+
+  // A right drag pans the view and opens nothing.
+  const before = await cameraOf(page);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(at.x + 60, at.y + 20, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(400);
+  await expect(menu).toHaveCount(0);
+  const after = await cameraOf(page);
+  expect(before && after && Math.hypot(...after.target.map((v, i) => v - (before.target[i] ?? 0)))).toBeGreaterThan(0.1);
+
+  // In the empty view: the view's own rows, a locked one with its reason; Esc closes the menu, not the selection.
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId('selection-bar-actions')).toBeVisible();
+  // Top left under the tools: in a narrow view the dock lies along the bottom.
+  await page.mouse.click(view.x + 24, view.y + 120, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /^Fit all/ })).toBeVisible();
+  await expect(menu.getByRole('menuitemcheckbox', { name: /^Exploded view/ })).toHaveAttribute('aria-disabled', 'true');
+  await expect(menu.getByRole('menuitemcheckbox', { name: /^Exploded view/ })).toContainText('Needs at least two bodies');
+  await page.screenshot({ path: test.info().outputPath('menu-empty.png') });
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await expect(page.getByTestId('selection-bar-actions')).toBeVisible();
+
+  // Shift+F10 on the focused view opens the menu with its first row reached; the section switch runs from it.
+  await page.getByTestId('viewer').focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});
+
+test('the bar at the selection floats beside the pick with what can run, and "More" opens the menu (UI 2027, B6)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  const at = await pickFlatFace(page);
+  const bar = page.getByTestId('selection-bar-actions');
+  await expect(bar).toBeVisible();
+  await expect(page.getByTestId('selection-bar-title')).toHaveText('1 face');
+  // Not over the pick, inside the view.
+  const box = await bar.boundingBox();
+  const view = await page.getByTestId('viewport').boundingBox();
+  expect(box && view).toBeTruthy();
+  if (box && view) {
+    expect(at.x >= box.x && at.x <= box.x + box.width && at.y >= box.y && at.y <= box.y + box.height).toBe(false);
+    expect(box.x).toBeGreaterThanOrEqual(view.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(view.y + view.height);
+  }
+  // Its offers run as everywhere: the first change opens in the dock.
+  await bar.getByTestId('bar-action.extrude').click();
+  await expect(page.getByTestId('action-extrude')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('action-cancel').click();
+  // "Section here" from the bar, then off.
+  await bar.getByTestId('bar-view.sectionHere').click();
+  await expect(page.getByTestId('section-face')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('section').click();
+  await page.getByTestId('selection-bar-more').click();
+  await expect(page.getByTestId('view-menu')).toBeVisible();
+  await expect(page.getByTestId('view-menu').getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('view-menu')).toHaveCount(0);
+  // Esc clears the selection and the bar goes.
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+});
+
+test('the view cube has 24 px zones, a home view and the projection beside it (UI 2027, B6)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  // Every zone at least 24 px (WCAG 2.5.8) before it is turned.
+  const sizes = await page.locator('#view-cube [data-face="top"] button').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const box = cell as unknown as { offsetWidth: number; offsetHeight: number };
+      return [box.offsetWidth, box.offsetHeight];
+    }),
+  );
+  expect(sizes).toHaveLength(9);
+  expect(Math.min(...sizes.flat())).toBeGreaterThanOrEqual(24);
+  // A face names itself and its key.
+  await expect(await hoverTip(page, page.locator('#view-cube [data-face="front"] button').nth(4))).toContainText('Front');
+  // The front face, then home: back to the start view.
+  const start = await cameraOf(page);
+  await page.locator('#view-cube [data-face="front"] button').nth(4).click();
+  await page.waitForTimeout(1200);
+  await page.getByTestId('view-home').click();
+  await page.waitForTimeout(1200);
+  const home = await cameraOf(page);
+  expect(start && home).toBeTruthy();
+  if (start && home) {
+    const dir = (c: { position: number[]; target: number[] }) => {
+      const d = c.position.map((v, i) => v - (c.target[i] ?? 0));
+      const n = Math.hypot(...d);
+      return d.map((v) => v / n);
+    };
+    const [a, b] = [dir(start), dir(home)];
+    expect(a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0)).toBeGreaterThan(0.99);
+  }
+  await expect(await hoverTip(page, page.getByTestId('view-home'))).toContainText('Home view');
+  // The projection is a choice of two beside it.
+  await page.getByTestId('projection').click();
+  await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('projection-perspective').click();
+  await expect(page.getByTestId('projection')).not.toHaveAttribute('data-selected', 'true');
+});
+
+test('the view tools keep one row at 1024 px and put what does not fit under "More" (UI 2027, B6)', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  fake.bodies = ['CableClip', 'Second clip'];
+  fake.joints = [{ id: 9, name: 'Hinge', type: 'revolute', values: [{ name: 'angle', unit: 'deg', value: 0, limits: [-180, 0] }] }];
+  await fake.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+  await windowSize(launched, 1024, 640);
+  // The chat as wide as it gets: the view at its narrowest.
+  await showAssistant(page);
+  await page.getByRole('separator', { name: 'Chat width' }).focus();
+  await page.keyboard.press('End');
+  const tools = page.getByTestId('view-tools');
+  await expect(page.getByTestId('view-tools-more')).toBeVisible();
+  // One row, clear of the view cube.
+  const bar = await tools.boundingBox();
+  const cube = await page.locator('#view-cube').boundingBox();
+  expect(bar && cube).toBeTruthy();
+  if (bar && cube) {
+    expect(bar.height).toBeLessThan(44);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(cube.x);
+  }
+  await page.getByTestId('view-tools-more').click();
+  const more = page.getByTestId('view-tools-more-menu');
+  await expect(more).toBeVisible();
+  await expect(more.getByTestId('more-plate')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('tools-more-1024.png') });
+  // A switch from "More" works as in the bar.
+  await more.getByTestId('more-plate').click();
+  await expect(page.getByTestId('plate-bar')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('view-tools-more').click();
+  await expect(page.getByTestId('view-tools-more-menu').getByTestId('more-plate')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('view-tools-more-menu').getByTestId('more-plate').click();
+  await expect(page.getByTestId('plate-bar')).toHaveCount(0);
+  // Wider again, everything is back in the bar.
+  await windowSize(launched, 1440, 900);
+  await expect(page.getByTestId('view-tools-more')).toHaveCount(0);
+  await expect(page.getByTestId('view-plate')).toBeVisible();
+});
+
 test('a joint moves with its slider and goes back to as designed (ADR 0027)', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
@@ -1758,7 +1971,7 @@ test('a print of two parts switches to the plate, explodes along its assembly an
   await page.waitForTimeout(800);
   await shot('plate');
   // Back to assembled: the bar goes, the selection works again.
-  await page.getByTestId('view-assembled').click();
+  await page.getByTestId('view-plate').click();
   await expect(page.getByTestId('plate-bar')).toHaveCount(0);
 
   // Exploded along the joining directions; closing it glides the parts back.

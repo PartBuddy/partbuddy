@@ -696,7 +696,7 @@ for (const run of RUNS) {
         await page.getByTestId('projection').click();
         await page.waitForTimeout(800);
       });
-      await page.getByTestId('projection').click().catch(() => undefined);
+      await page.getByTestId('projection-perspective').click().catch(() => undefined);
       await step('section-panel', async () => {
         await page.getByTestId('section').click();
         await expect(page.getByTestId('section-panel')).toBeVisible();
@@ -718,7 +718,7 @@ for (const run of RUNS) {
         await page.getByTestId('view-plate').click();
         await expect(page.getByTestId('plate-bar')).toBeVisible();
       });
-      await page.getByTestId('view-assembled').click().catch(() => undefined);
+      await page.getByTestId('view-plate').click().catch(() => undefined);
       await step('dimensions', async () => {
         await page.getByTestId('dimensions').click();
         await page.waitForTimeout(1200);

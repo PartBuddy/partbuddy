@@ -8,6 +8,7 @@ import { bodyKindOf } from './bodyKinds';
 import { useConvertMesh, useRepairBody } from './bodyFixes';
 import { useFileImport } from './fileImport';
 import { ExpandToggle, NEW_PART, PartDetails, PrintedToggle, useParts } from './PartDetails';
+import { useBodyVisibility } from './visibility';
 import { NoChevron, RenameField, Tree, TreeEmpty, TreeExtra, TreeItem, TreeSection, rowIcon, rowTool, type TreeAction } from './Tree';
 import { NoPart } from './NoPart';
 import { platform } from '../platform';
@@ -120,6 +121,7 @@ export function StructurePanel() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const findings = useStudio((s) => s.printCheck?.result.findings);
+  const { set: toggle, isolate } = useBodyVisibility();
   // The panel stays and says why it is empty (UI 2027 concept, section 3).
   if (model.status !== 'ready') return <NoPart body={t('layout.empty.structure')} testId="structure" />;
   const { bodies, sketches } = model.structure;
@@ -154,9 +156,6 @@ export function StructurePanel() {
 
   const fail = (error: unknown) => {
     setNotice(failureNotice(error, t));
-  };
-  const toggle = (command: { bodies: string[]; sketches: number[]; visible: boolean }) => {
-    void platform().design.visibility(command).catch(fail);
   };
   const focus = (item: { kind: 'body'; name: string } | { kind: 'sketch'; id: number }) => {
     selectInTree(item);
@@ -253,9 +252,7 @@ export function StructurePanel() {
               label: t('structure.isolate'),
               icon: <IconFocus2 className="size-icon-sm" aria-hidden />,
               onAction: () => {
-                const others = bodies.filter((other) => other.name !== body.name && other.visible).map((other) => other.name);
-                if (others.length > 0) toggle({ bodies: others, sketches: [], visible: false });
-                if (!body.visible) toggle({ bodies: [body.name], sketches: [], visible: true });
+                isolate(bodies, body.name);
               },
             },
             {

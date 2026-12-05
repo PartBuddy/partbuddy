@@ -68,7 +68,9 @@ export const SURFACES: Surface[] = [
   { area: '3D-Ansicht', name: 'Logo/Text-Panel', file: 'viewer/LogoPanel.tsx', open: 'K Logo', states: 'Formular', steps: [] },
   { area: '3D-Ansicht', name: 'Normteil-Panel', file: 'viewer/PartPanel.tsx', open: 'K Aktion', states: 'Formular', steps: ['part-panel'] },
   { area: '3D-Ansicht', name: 'Druckfläche-Knopf', file: 'viewer/PrintFaceButton.tsx', open: 'K Fläche', states: 'Tooltip', steps: [] },
-  { area: '3D-Ansicht', name: 'ViewCube', file: 'viewer/ViewCube.tsx', open: 'H / K', states: 'Hover, Fokus', steps: ['viewcube-hover'] },
+  { area: '3D-Ansicht', name: 'ViewCube', file: 'viewer/ViewCube.tsx', open: 'H / K', states: 'Hover, Fokus, Startansicht, Projektion', steps: ['viewcube-hover'] },
+  // No picture in audit.spec.ts yet: the flows in app.spec.ts and the B6 block of layout-shots.spec.ts take them.
+  { area: '3D-Ansicht', name: 'Kontextmenü und Auswahl-Leiste', file: 'viewer/ViewportMenu.tsx', open: 'R / T Umschalt+F10 / K Mehr', states: 'Fläche, Kante, leer, Auswahl-Leiste', steps: [] },
   { area: '3D-Ansicht', name: 'Bau-Status / Live-Leiste', file: 'viewer/BuildStatus.tsx', open: 'A', states: 'arbeitet, Schritt', steps: ['chat-streaming'] },
   { area: '3D-Ansicht', name: 'Verbindungshinweis', file: 'viewer/ConnectionNotice.tsx', open: 'A', states: 'fehlt, verloren', steps: ['home-no-solidcraft'], inventory: true },
   // Notizen

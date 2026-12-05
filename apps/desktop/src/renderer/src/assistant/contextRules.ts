@@ -1,14 +1,14 @@
 import { offers, type Offer, type OfferState } from '../commands/offers';
 
 /** A next step offered above the chat's input; the rules live in the one offer model (UI 2027, A9). */
-export type ContextButton = Exclude<Offer, { kind: 'command' }>;
+export type ContextButton = Exclude<Offer, { kind: 'command' } | { kind: 'action' }>;
 
 export type ContextState = OfferState;
 
 /** At most three, the most pressing first; none that would not help now. The assistant's suggestion keeps the last place. */
 export function contextButtons(state: ContextState): ContextButton[] {
   // The chat's rules give no commands; the filter only tells the types so.
-  return offers(state, 'chat').filter((offer): offer is ContextButton => offer.kind !== 'command');
+  return offers(state, 'chat').filter((offer): offer is ContextButton => offer.kind !== 'command' && offer.kind !== 'action');
 }
 
 // The assistant's last line "Next: …" (ANSWER_GUIDANCE), bold or not; longer ones are not a button's words.

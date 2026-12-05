@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchApp, type LaunchedApp } from './launch';
+import { FakeSolidCraft } from '../test/fakeSolidCraft';
+import { launchApp, lookAgain, showAssistant, type LaunchedApp } from './launch';
 
 // UI 2027, A10: the work area's layout pictured at four window sizes, light and dark, panels open and folded, with a
 // headless SolidCraft and the housing template. Opt in with PARTBUDDY_LAYOUT_SHOTS set to the folder the pictures go
@@ -1657,5 +1658,112 @@ test('a19a: the effort choice and the settings in forced colours', async () => {
   } finally {
     await launched?.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('b6: tools, "More", the 3D view menu, the bar at the selection and the view cube after the target pictures', async () => {
+  test.setTimeout(10 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  // The test's stand-in with two parts and a joint: every tool shows, and at 1024 px some go under "More".
+  const launched = await launchApp();
+  const fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  fake.bodies = ['CableClip', 'Second clip'];
+  fake.joints = [{ id: 9, name: 'Scharnier', type: 'revolute', values: [{ name: 'angle', unit: 'deg', value: 0, limits: [-180, 0] }] }];
+  try {
+    await fake.start();
+    const { app, page } = launched;
+    await lookAgain(page);
+    await page.getByTestId('settings').click();
+    await page.getByTestId('settings-dialog').getByTestId('settings-language').getByRole('button').click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
+    await expect(page.getByTestId('settings-dialog').getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 Körper');
+    const take = (name: string) => shot(app, page, `b6-${name}`);
+    const size = async (width: number, height: number) => {
+      await app.evaluate(
+        ({ BrowserWindow }, [w = 0, h = 0]) => {
+          const window = BrowserWindow.getAllWindows()[0];
+          if (!window) return;
+          window.setSize(w, h);
+          const [cw = w, ch = h] = window.getContentSize();
+          window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+          window.setSize(w - (cw - w), h - (ch - h));
+        },
+        [width, height],
+      );
+      await page.waitForTimeout(1200);
+    };
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 640],
+    ] as const) {
+      await size(width, height);
+      await page.mouse.move(0, 0);
+      await take(`${String(width)}-tools`);
+      if (width === 1024) {
+        // The chat as wide as it gets: the view at its narrowest, "More" takes what does not fit.
+        await showAssistant(page);
+        await page.getByRole('separator', { name: /Chat/ }).focus();
+        await page.keyboard.press('End');
+        await page.waitForTimeout(600);
+        await page.getByTestId('view-tools-more').click();
+        await expect(page.getByTestId('view-tools-more-menu')).toBeVisible();
+        await take('1024-more');
+        await page.keyboard.press('Escape');
+        await page.getByRole('separator', { name: /Chat/ }).dblclick();
+      }
+      // A flat face: its bar, then its menu.
+      const view = await page.getByTestId('viewport').boundingBox();
+      if (!view) throw new Error('viewport not visible');
+      let at = { x: 0, y: 0 };
+      await expect(async () => {
+        for (const [x, y] of [[0.5, 0.6], [0.45, 0.65], [0.6, 0.6], [0.55, 0.7], [0.4, 0.6], [0.5, 0.5]] as const) {
+          at = { x: view.x + view.width * x, y: view.y + view.height * y };
+          await page.mouse.click(at.x, at.y);
+          await page.waitForTimeout(200);
+          if (/^Ebene/.test((await page.getByTestId('selected-face').textContent().catch(() => '')) ?? '')) return;
+        }
+        throw new Error('no flat face hit yet');
+      }).toPass({ timeout: 45_000 });
+      // The dock folded, so the bar and the part are what the picture shows.
+      if ((await page.getByTestId('hud-fold').getAttribute('aria-expanded')) === 'true') await page.getByTestId('hud-fold').click();
+      await page.mouse.move(view.x + 30, view.y + 170);
+      await take(`${String(width)}-bar`);
+      // Esc first: the dock of the pick may lie over the spot; the right click picks it again.
+      await page.keyboard.press('Escape');
+      await page.mouse.click(at.x, at.y, { button: 'right' });
+      await expect(page.getByTestId('view-menu')).toBeVisible();
+      await page.getByTestId('view-menu').getByRole('menuitem').first().hover();
+      await take(`${String(width)}-menu-face`);
+      await page.keyboard.press('Escape');
+      await page.mouse.click(view.x + 40, view.y + 140, { button: 'right' });
+      await expect(page.getByTestId('view-menu')).toBeVisible();
+      await page.getByTestId('view-menu-display').hover();
+      await page.waitForTimeout(600);
+      await take(`${String(width)}-menu-empty`);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      // The view cube: an edge zone under the pointer, then the home view's tooltip (a press on the status bar first: no
+      // focus ring left on the view from the keys).
+      await page.locator('footer').click({ position: { x: 2, y: 2 } });
+      await page.locator('#view-cube [data-face="top"] button').nth(7).hover();
+      await take(`${String(width)}-cube-hover`);
+      await page.getByTestId('view-home').hover();
+      await expect(page.getByRole('tooltip')).toBeVisible();
+      await take(`${String(width)}-cube-home`);
+      await page.getByTestId('projection').hover();
+      await expect(page.getByRole('tooltip')).toBeVisible();
+      await take(`${String(width)}-cube-projection`);
+    }
+    // A wide view: the tools say their names beside the symbols.
+    await page.keyboard.press('Escape');
+    await size(1920, 1080);
+    await page.mouse.move(0, 0);
+    await take('1920-tools');
+  } finally {
+    await launched.close();
+    await fake.stop();
   }
 });

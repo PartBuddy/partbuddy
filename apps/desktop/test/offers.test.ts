@@ -23,8 +23,14 @@ describe('offers (UI 2027, A9)', () => {
 
   it('offers by selection only at the selection, the context menu and the search', () => {
     const face = { ...base, selection: 'face' as const };
-    expect(keys(face, 'palette')).toEqual(['view.section', 'view.selection']);
-    expect(keys(face, 'selection')).toEqual(['view.section', 'view.selection']);
+    expect(keys(face, 'palette')).toEqual(['view.sectionHere', 'selection.moveBody', 'view.selection']);
+    expect(keys(face, 'selection')).toEqual(['view.sectionHere', 'selection.moveBody', 'view.selection']);
+    // The dock's first two changes lead at the selection and in the menu's symbol row, not in the search (UI 2027, B6).
+    const flat = { ...face, actions: ['extrude', 'hole', 'shell'] as const };
+    expect(keys(flat, 'selection')).toEqual(['action.extrude', 'action.hole', 'view.sectionHere', 'selection.moveBody']);
+    expect(keys(flat, 'context')).toEqual(['action.extrude', 'action.hole', 'view.sectionHere', 'selection.moveBody']);
+    expect(keys(flat, 'palette')).toEqual(['view.sectionHere', 'selection.moveBody', 'view.selection']);
+    expect(keys({ ...base, selection: 'edge', actions: ['fillet', 'chamfer'] }, 'selection')).toEqual(['action.fillet', 'action.chamfer', 'selection.moveBody', 'view.selection']);
     expect(keys(face, 'chat')).toEqual([]);
     expect(keys(face, 'status')).toEqual([]);
     expect(keys({ ...base, selection: 'bodies', bodyCount: 3 }, 'palette')).toEqual(['view.selection', 'view.explode', 'selection.clear']);
@@ -34,7 +40,7 @@ describe('offers (UI 2027, A9)', () => {
   it('offers ending an open section, and the assembly views for several bodies with nothing selected', () => {
     expect(keys({ ...base, section: true }, 'palette')).toEqual(['view.section']);
     expect(keys({ ...base, bodyCount: 2 }, 'palette')).toEqual(['view.explode', 'view.plate']);
-    expect(keys({ ...base, bodyCount: 2, selection: 'face' }, 'palette')).toEqual(['view.section', 'view.selection']);
+    expect(keys({ ...base, bodyCount: 2, selection: 'face' }, 'palette')).toEqual(['view.sectionHere', 'selection.moveBody', 'view.selection']);
   });
 
   it('puts what the print check found first, a green part to the slicer, and one in the status bar', () => {
@@ -66,6 +72,6 @@ describe('offers (UI 2027, A9)', () => {
     for (const place of Object.keys(OFFER_LIMITS) as OfferPlace[]) expect(offers(busy, place).length).toBeLessThanOrEqual(OFFER_LIMITS[place]);
     expect(keys(busy, 'chat')).toEqual(['repair', 'convert', 'suggest']);
     expect(keys(busy, 'palette')).toHaveLength(6);
-    expect(keys(busy, 'selection')).toEqual(['repair', 'convert', 'view.section', 'view.selection']);
+    expect(keys(busy, 'selection')).toEqual(['repair', 'convert', 'view.sectionHere', 'selection.moveBody']);
   });
 });

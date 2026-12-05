@@ -29,6 +29,7 @@ import {
   type SwitchFieldProps,
 } from 'react-aria-components';
 
+import type { CommandId } from '../commands/registry';
 import { pressable } from './Button';
 import { FieldMessage, FieldShell, fieldLabelClass, type FieldChromeProps, type FieldSize } from './Field';
 import { popoverClass, POPOVER_OFFSET } from './Overlay';
@@ -131,6 +132,8 @@ export interface SegmentOption<T extends string> {
   iconOnly?: boolean;
   /** A longer name than the short label ("Cut across X" for "X"): the tooltip and the accessible name. */
   tooltip?: string;
+  /** The command of the register whose keys the tooltip shows. */
+  command?: CommandId | undefined;
   testId?: string;
 }
 
@@ -165,7 +168,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, s
         className={segmentGroupClass(size)}
         data-testid={testId}
       >
-        {options.map(({ id, label, icon: Glyph, iconOnly, tooltip, testId: optionId }) => {
+        {options.map(({ id, label, icon: Glyph, iconOnly, tooltip, command, testId: optionId }) => {
           const name = tooltip ?? (iconOnly ? label : undefined);
           const segment = (
             <AriaToggleButton key={id} id={id} {...(name ? { 'aria-label': name } : {})} className={segmentClass(size)} data-testid={optionId}>
@@ -174,7 +177,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, s
             </AriaToggleButton>
           );
           return name ? (
-            <Tip key={id} label={name}>
+            <Tip key={id} label={name} command={command}>
               {segment}
             </Tip>
           ) : (

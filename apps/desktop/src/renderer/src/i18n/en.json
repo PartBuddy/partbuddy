@@ -91,7 +91,8 @@
       "front": "Front",
       "top": "Top",
       "bottom": "Bottom",
-      "title": "View cube"
+      "title": "View cube",
+      "projection": "Projection"
     },
     "kind": {
       "face": "Face",
@@ -101,17 +102,10 @@
     "length": "Length",
     "views": {
       "toolbar": "View",
-      "fit": "Fit",
-      "iso": "Isometric",
-      "front": "Front",
-      "right": "Right",
-      "top": "Top",
+      "fit": "Fit all",
       "ortho": "Orthographic",
       "perspective": "Perspective",
-      "selection": "Fit selection",
-      "back": "Back",
-      "left": "Left",
-      "bottom": "Bottom"
+      "selection": "Fit selection"
     },
     "display": {
       "title": "Display",
@@ -173,7 +167,31 @@
         "failed": "The recording failed. Please record again."
       }
     },
-    "hintShort": "Click selects · drag orbits · right-drag pans · scroll zooms"
+    "hintShort": "Click selects · drag orbits · right-drag pans · scroll zooms",
+    "tools": {
+      "more": "More",
+      "group": {
+        "view": "View",
+        "analysis": "Analysis",
+        "assembly": "Assembly"
+      }
+    },
+    "bar": {
+      "label": "Actions at the selection",
+      "title": "{kind, select, face {{count, plural, one {# face} other {# faces}}} edge {{count, plural, one {# edge} other {# edges}}} vertex {{count, plural, one {# vertex} other {# vertices}}} other {{count, plural, other {# selected}}}}",
+      "more": "More …"
+    },
+    "menu": {
+      "label": "3D view menu",
+      "selection": "Selection",
+      "hide": "Hide the body",
+      "isolate": "Isolate the body",
+      "short": {
+        "moveBody": "Move",
+        "selection": "Fit",
+        "clear": "Clear"
+      }
+    }
   },
   "status": {
     "units": "mm",
@@ -2127,9 +2145,6 @@
   },
   "plate": {
     "title": "Print plate",
-    "switch": "Show assembled or on the print plate",
-    "assembled": "Assembled",
-    "plate": "Print plate",
     "of": "Plate {plate} of {plates}",
     "previous": "Previous plate",
     "next": "Next plate",
@@ -2349,8 +2364,8 @@
         "keywords": "plan, from above, camera, Draufsicht"
       },
       "iso": {
-        "label": "Isometric",
-        "keywords": "iso, default view, isometrisch"
+        "label": "Home view",
+        "keywords": "iso, isometric, default view, home, isometrisch, Startansicht"
       },
       "back": {
         "label": "Back",
@@ -2417,6 +2432,14 @@
       "plate": {
         "label": "Print plate on/off",
         "keywords": "plate, print bed, layout, arrange, Druckplatte, Druckbett"
+      },
+      "sectionHere": {
+        "label": "Section here",
+        "keywords": "section, cut at the face, cross section, Schnitt hier"
+      },
+      "menu": {
+        "label": "3D view menu",
+        "keywords": "context menu, right click, menu key, Kontextmenü"
       }
     },
     "note": {
@@ -2437,6 +2460,10 @@
       "exact": {
         "label": "Single face or edge",
         "keywords": "face, edge, logo, exact, Fläche"
+      },
+      "moveBody": {
+        "label": "Move the body",
+        "keywords": "move, handle, drag, Körper verschieben"
       }
     },
     "move": {
@@ -2644,7 +2671,10 @@
     "noCheck": "No print check yet",
     "assistantSetup": "Set up the assistant first",
     "trashEmpty": "The recycle bin is empty",
-    "pickPlace": "Select a face, edge or vertex first"
+    "pickPlace": "Select a face, edge or vertex first",
+    "flatFace": "Only on a flat face",
+    "oneBody": "For one body only",
+    "jointMoves": "Its joint moves this body"
   },
   "menu": {
     "group": {
