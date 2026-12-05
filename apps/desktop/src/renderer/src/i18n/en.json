@@ -1741,24 +1741,51 @@
     "done": "{name} lies on this face when printed."
   },
   "firstStart": {
-    "title": "Welcome to PartBuddy",
-    "progress": "Step {step} of {count}: {name}",
+    "title": {
+      "solidcraft": "Find SolidCraft",
+      "solidcraftFound": "SolidCraft found",
+      "assistant": "Choose the assistant",
+      "print": "Printer and material",
+      "projects": "Where should your projects go?"
+    },
+    "progress": "Setup, step {step} of {count}: {name}",
     "step": {
       "solidcraft": "SolidCraft",
       "assistant": "Assistant",
-      "print": "Printer and material",
+      "print": "Printer",
       "projects": "Project folder"
     },
-    "solidcraft": "PartBuddy shows and changes your parts through SolidCraft, a free CAD program that runs in the background. PartBuddy looks for it on its own; if it is not installed, download it and look again.",
-    "download": "Download SolidCraft (GitHub)",
+    "state": {
+      "done": "Done",
+      "open": "Open",
+      "skipped": "Skipped"
+    },
+    "solidcraft": "PartBuddy shows and changes your parts through SolidCraft, a free CAD program that runs in the background. PartBuddy looks for it on its own.",
+    "solidcraftMissing": "SolidCraft is not on this computer. Download and install it, then look again.",
+    "solidcraftTooOld": "This SolidCraft is too old. Download and install version {recommended}, then look again.",
+    "download": "Download SolidCraft {version}",
+    "search": "Look again",
     "models": "Advanced: model per step",
-    "assistant": "Choose the assistant you already pay for: Claude through your Claude Code, or ChatGPT with your plan. You can sign in later as well.",
+    "assistant": "Choose the assistant you design with: Claude Code or ChatGPT with your plan, a local model without a plan, or OpenCode. You can sign in later as well.",
     "print": "Pick your printer from the list – PartBuddy fills in build volume, nozzle and layer height. The assistant designs for it.",
-    "projects": "Every project gets a folder of its own here, with the design, the conversation, versions and exports.",
+    "projects": "Every project gets a folder of its own here, with the part, the chat, versions and exports.",
+    "loading": "Loading the settings …",
+    "later": "You can change all of this later in the settings.",
+    "firstStep": "This is the first step.",
     "skip": "Skip setup",
+    "skipQuestion": "Skip the setup?",
+    "skipBody": "PartBuddy will not ask again on the next start. You can set everything up later in the settings.",
+    "skipConfirm": "Skip",
+    "skipCancel": "Continue setup",
     "back": "Back",
     "next": "Next",
-    "done": "Done"
+    "done": "Done",
+    "engine": {
+      "searching": "Looking …",
+      "missing": "Missing",
+      "tooOld": "Too old",
+      "restart": "Restart needed"
+    }
   },
   "updates": {
     "title": "Updates",

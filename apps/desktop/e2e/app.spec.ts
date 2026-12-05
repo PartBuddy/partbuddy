@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
+import { RECOMMENDED_VERSION } from '../src/main/solidcraft/engineVersion';
 import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
 import { forceRenderError } from './crash';
@@ -1603,7 +1604,9 @@ test('the first start walks through SolidCraft, assistant, printer and project f
     let { page } = launched;
     const setup = page.getByTestId('first-start');
     await expect(setup).toHaveAttribute('data-step', 'solidcraft');
-    await expect(setup.getByTestId('first-start-download')).toHaveAttribute('href', 'https://github.com/tangency-labs/solidcraft/releases/tag/v0.54.1');
+    // SolidCraft found: the step says done, no download offered (A13).
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'done');
+    await expect(setup.getByTestId('first-start-download')).toHaveCount(0);
     expect(await axeAtRest(page, '[data-testid="first-start"]')).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('first-start.png') });
     await setup.getByTestId('first-start-next').click();
@@ -1612,11 +1615,24 @@ test('the first start walks through SolidCraft, assistant, printer and project f
     // Signed in, the step says so; the model per step waits folded under "Advanced" (usability U-01).
     await expect(setup.getByTestId('agent-detail')).toContainText('Signed in');
     await expect(setup.getByTestId('first-start-models')).not.toHaveAttribute('open');
-    await setup.getByTestId('first-start-next').click();
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'done');
+    // Every step opens from the stepper; one jumped over says it was skipped (A13).
+    await setup.getByTestId('first-start-step-projects').click();
+    await expect(setup).toHaveAttribute('data-step', 'projects');
+    await expect(setup.getByTestId('first-start-step-print')).toHaveAttribute('data-state', 'skipped');
+    await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'done');
+    await setup.getByTestId('first-start-step-print').click();
     await expect(setup).toHaveAttribute('data-step', 'print');
+    // A question asked inside the first start sits above it, not hidden beneath (the click checks what is on top).
+    await setup.getByTestId('printers-copy').click();
+    await expect(setup.getByTestId('printers-list').getByRole('option')).toHaveCount(2);
+    await setup.getByTestId('printers-delete').click();
+    await page.getByTestId('printers-delete-confirm').click();
+    await expect(setup.getByTestId('printers-list').getByRole('option')).toHaveCount(1);
     await setup.getByTestId('printer-name').getByRole('textbox').fill('Werkstatt');
     await setup.getByTestId('first-start-next').click();
     await expect(setup).toHaveAttribute('data-step', 'projects');
+    await expect(setup.getByTestId('first-start-step-print')).toHaveAttribute('data-state', 'done');
     await expect(setup.getByTestId('settings-projects-folder')).toHaveText(join(work, 'projects'));
     await setup.getByTestId('first-start-back').click();
     await expect(setup).toHaveAttribute('data-step', 'print');
@@ -1628,6 +1644,57 @@ test('the first start walks through SolidCraft, assistant, printer and project f
     // Once done, it does not come back.
     await launched.close();
     launched = await launchApp({ work, env: { PARTBUDDY_FIRST_START: '1' } });
+    ({ page } = launched);
+    await expect(page.getByTestId('connection-status')).toBeVisible();
+    await expect(page.getByTestId('first-start')).toHaveCount(0);
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('the first start without SolidCraft offers the download, and Escape asks before it skips the setup (A13)', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-first-esc-'));
+  // A program that is not there: the search finds no SolidCraft.
+  const env = { PARTBUDDY_FIRST_START: '1', PARTBUDDY_SOLIDCRAFT_EXE: join(work, 'missing', 'solidcraft.exe') };
+  try {
+    launched = await launchApp({ work, env });
+    let { page } = launched;
+    await windowSize(launched, 1024, 640);
+    const setup = page.getByTestId('first-start');
+    await expect(setup).toHaveAttribute('data-step', 'solidcraft');
+    await expect(setup.getByTestId('first-start-engine-missing')).toBeVisible();
+    await expect(setup.getByTestId('first-start-download')).toHaveAttribute('href', `https://github.com/tangency-labs/solidcraft/releases/tag/v${RECOMMENDED_VERSION}`);
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'open');
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-engine', 'missing');
+    // The buttons stay in sight in the smallest window; the body scrolls.
+    await expect(setup.getByTestId('first-start-next')).toBeInViewport();
+    expect(await axeAtRest(page, '[data-testid="first-start"]')).toEqual([]);
+
+    // Escape asks; Escape again (or "Continue setup") keeps the setup where it was.
+    await setup.getByTestId('first-start-next').focus();
+    await page.keyboard.press('Escape');
+    const question = page.getByTestId('first-start-skip-question');
+    await expect(question).toBeVisible();
+    await expect(question.getByTestId('first-start-skip-cancel')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(setup).toHaveAttribute('data-step', 'solidcraft');
+
+    // Left without SolidCraft, its step counts as skipped.
+    await setup.getByTestId('first-start-next').click();
+    await expect(setup).toHaveAttribute('data-step', 'assistant');
+    await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'skipped');
+
+    await setup.getByTestId('first-start-next').focus();
+    await page.keyboard.press('Escape');
+    await question.getByTestId('first-start-skip-confirm').click();
+    await expect(setup).toHaveCount(0);
+
+    // Skipped is skipped for good.
+    await launched.close();
+    launched = await launchApp({ work, env });
     ({ page } = launched);
     await expect(page.getByTestId('connection-status')).toBeVisible();
     await expect(page.getByTestId('first-start')).toHaveCount(0);

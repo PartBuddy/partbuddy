@@ -19,7 +19,7 @@ type Tone = 'success' | 'neutral' | 'warning';
 const ROUTES: AgentKind[] = ['claude-code', 'chatgpt', 'local', 'opencode'];
 const CHATGPT_USAGE = 'https://chatgpt.com/settings/usage';
 
-function signedIn(status: AgentStatus): boolean {
+export function signedIn(status: AgentStatus): boolean {
   return status.state === 'ready' || status.state === 'busy';
 }
 

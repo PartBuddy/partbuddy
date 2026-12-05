@@ -1,5 +1,5 @@
 import { IconAlertTriangle, IconX } from '@tabler/icons-react';
-import { useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay, OverlayTriggerStateContext } from 'react-aria-components';
 
@@ -7,9 +7,16 @@ import { Button, IconButton } from './Button';
 
 export type DialogSize = 'sm' | 'lg' | 'xl' | 'settings';
 
+const backdrop = 'fixed inset-0 flex items-start justify-center bg-overlay px-4 pt-dialog-offset entering:animate-fade-in';
+
 /** The dimmed backdrop: fades in, closes at once (like menus, so a click after Esc never meets a closing layer); the dialog sits a little above the middle (macOS, Fluent 2). */
-export const overlayClass =
-  'fixed inset-0 z-10 flex items-start justify-center bg-overlay px-4 pt-dialog-offset entering:animate-fade-in';
+export const overlayClass = `${backdrop} z-(--cs-z-dialog)`;
+
+/** The same backdrop on the raised layer (token `z-dialog-raised`), for a dialog that stays above the others. */
+export const raisedOverlayClass = `${backdrop} z-(--cs-z-dialog-raised)`;
+
+/** Inside a raised dialog every dialog it opens is raised too, so a question never hides beneath it. */
+const RaisedLayer = createContext(false);
 
 const widths: Record<DialogSize, string> = { sm: 'w-dialog-sm', lg: 'w-dialog-lg', xl: 'w-dialog-xl', settings: 'w-dialog-settings' };
 
@@ -52,8 +59,10 @@ export interface DialogProps {
   title: ReactNode;
   /** Before the title, e.g. the warning sign of an alert. */
   icon?: ReactNode | undefined;
-  /** In the head between the title and the close button (a search field). */
+  /** In the head between the title and the close button (a search field, a state). */
   headExtra?: ReactNode | undefined;
+  /** Above the title, e.g. the steps of the first start; the head then has no line below it. */
+  lead?: ReactNode | undefined;
   size?: DialogSize | undefined;
   /** The buttons, secondary first, primary last (right); a danger button in red. */
   footer?: ReactNode | undefined;
@@ -62,7 +71,7 @@ export interface DialogProps {
   role?: 'dialog' | 'alertdialog' | undefined;
   /** No close button in the head (alerts: Cancel and Escape close). */
   closeButton?: boolean | undefined;
-  /** Above another dialog (the first start sits over the settings). */
+  /** Above another dialog (the first start sits over the settings); the dialogs it opens follow. */
   raised?: boolean | undefined;
   /** Centred in the window and scrolling with it, for a tall editor (the sketch pad, audit N-03). */
   centered?: boolean | undefined;
@@ -89,6 +98,7 @@ export function Dialog({
   title,
   icon,
   headExtra,
+  lead,
   size = 'sm',
   footer,
   onSubmit,
@@ -103,11 +113,14 @@ export function Dialog({
   data,
   children,
 }: DialogProps) {
+  const up = useContext(RaisedLayer) || raised;
   const parts = (
     <>
-      <div className="flex shrink-0 items-center gap-2 border-b border-border py-2 pr-2 pl-5">
+      {lead ? <div className="shrink-0 px-5 pt-4">{lead}</div> : null}
+      <div className={`flex shrink-0 items-center gap-2 pl-5 ${lead ? 'pt-4 pr-5 pb-2' : 'border-b border-border py-2 pr-2'}`}>
         {icon}
-        <Heading slot="title" className={`mr-auto min-w-0 py-1 ${dialogTitleClass}`}>
+        {/* Under steps the title is the page's heading, a step larger than a dialog's. */}
+        <Heading slot="title" className={`mr-auto min-w-0 py-1 ${lead ? 'text-xl font-semibold text-text' : dialogTitleClass}`}>
           {title}
         </Heading>
         {headExtra}
@@ -124,23 +137,25 @@ export function Dialog({
         if (!next) onClose();
       }}
       isDismissable={isDismissable}
-      className={`${raised ? overlayClass.replace('z-10', 'z-20') : overlayClass} ${centered ? 'items-center! overflow-y-auto py-4!' : ''}`}
+      className={`${up ? raisedOverlayClass : overlayClass} ${centered ? 'items-center! overflow-y-auto py-4!' : ''}`}
     >
       <Modal className={modalClass(size)}>
         <AriaDialog {...(role ? { role } : {})} className={`flex flex-col outline-none ${className}`} data-testid={testId} {...data}>
-          {onSubmit ? (
-            <form
-              className="flex min-h-0 flex-1 flex-col"
-              onSubmit={(event) => {
-                event.preventDefault();
-                onSubmit();
-              }}
-            >
-              {parts}
-            </form>
-          ) : (
-            parts
-          )}
+          <RaisedLayer.Provider value={up}>
+            {onSubmit ? (
+              <form
+                className="flex min-h-0 flex-1 flex-col"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  onSubmit();
+                }}
+              >
+                {parts}
+              </form>
+            ) : (
+              parts
+            )}
+          </RaisedLayer.Provider>
         </AriaDialog>
       </Modal>
     </ModalOverlay>
