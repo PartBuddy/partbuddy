@@ -259,14 +259,16 @@ export interface ContextMenuTool {
 /** One command of the symbol row: the symbol with a short word under it (target picture), its name and keys as tooltip. */
 function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => void }) {
   const locked = tool.reason !== undefined;
+  // Word and tooltip say the same; the symbol starts the action, the dialog's "…" belongs to the menu row.
+  const caption = tool.caption ?? tool.label.replace(/\s…$/, '');
   return (
-    <Tip label={tool.label} command={tool.command} reason={tool.reason} placement="top">
+    <Tip label={caption} command={tool.command} reason={tool.reason} placement="top">
       <AriaButton
-        aria-label={tool.label}
+        aria-label={caption}
         {...lockedProps(tool.reason, locked)}
         {...(locked ? {} : { onPress })}
         className={`flex min-w-0 flex-1 flex-col items-center gap-hairline rounded-md px-0 py-1 text-xs font-menu ${pressable} ${
-          locked ? 'cursor-not-allowed text-text-disabled' : `${tool.danger ? 'text-danger' : 'text-text'} hover:bg-surface-hover pressed:bg-surface-pressed`
+          locked ? 'cursor-not-allowed text-text-disabled' : `${tool.danger ? 'text-danger' : 'text-text'} hover:bg-surface-pressed focus-visible:bg-surface-selected pressed:bg-surface-pressed`
         }`}
         data-testid={tool.testId}
       >
@@ -274,7 +276,7 @@ function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => v
           {tool.icon}
         </span>
         <span aria-hidden className="max-w-full truncate">
-          {tool.caption ?? tool.label.replace(/\s…$/, '')}
+          {caption}
         </span>
       </AriaButton>
     </Tip>
