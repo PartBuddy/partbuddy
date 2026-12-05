@@ -10,9 +10,10 @@ import { linkClass } from '../ui/Button';
 const QUIET_HEIGHT = '6.5rem';
 
 /**
- * An answer of the assistant (UI upgrade, chat). The newest shows in full; an earlier one is
- * quiet: cut to a few lines with "Show more" when it is longer, so the chat stays readable. It
- * takes the chat's full width (no bubble), so tables and code blocks fit or scroll on their own.
+ * An answer of the assistant (UI 2027 A15). The newest shows in full; an earlier one is quiet: cut to a few lines with
+ * "Show more" when it is longer, in full colour (AS-066). It takes the chat's full width (no bubble), so tables and code
+ * blocks fit or scroll on their own. Copy sits under the answer, never over its first line (AS-073): always for the
+ * newest, on hover or focus for the others.
  */
 export function Answer({ text, streaming, quiet }: { text: string; streaming: boolean; quiet: boolean }) {
   const { t } = useTranslation();
@@ -27,31 +28,30 @@ export function Answer({ text, streaming, quiet }: { text: string; streaming: bo
   }, [text, shortened]);
 
   return (
-    <div className="group/message relative flex min-w-0 flex-col gap-1">
+    <div className="group/message flex min-w-0 flex-col gap-1">
       <div
         ref={box}
         data-testid="assistant-text"
         data-quiet={shortened}
-        className={shortened ? 'relative min-w-0 overflow-hidden text-text-muted' : 'min-w-0'}
+        className={shortened ? 'relative min-w-0 overflow-hidden' : 'min-w-0'}
         style={shortened ? { maxHeight: QUIET_HEIGHT, maskImage: overflows ? 'linear-gradient(to bottom, black 60%, transparent)' : undefined } : undefined}
       >
         <Markdown text={text} streaming={streaming} />
       </div>
-      {quiet && (overflows || expanded) ? (
-        <AriaButton
-          onPress={() => {
-            setExpanded(!expanded);
-          }}
-          className={`self-start text-xs ${linkClass}`}
-          data-testid="answer-more"
-        >
-          {expanded ? t('assistant.showLess') : t('assistant.showMore')}
-        </AriaButton>
-      ) : null}
-      {/* Over the answer's top corner, inside its box: no row kept free under every answer (audit C-17). */}
       {streaming ? null : (
-        <div className="absolute top-0 right-0 rounded-md focus-within:bg-surface group-hover/message:bg-surface">
-          <MessageActions text={text} />
+        <div className="flex min-h-control-sm items-center gap-2">
+          {quiet && (overflows || expanded) ? (
+            <AriaButton
+              onPress={() => {
+                setExpanded(!expanded);
+              }}
+              className={`inline-flex min-h-control-sm items-center text-sm ${linkClass}`}
+              data-testid="answer-more"
+            >
+              {expanded ? t('assistant.showLess') : t('assistant.showMore')}
+            </AriaButton>
+          ) : null}
+          <MessageActions text={text} shown={!quiet} />
         </div>
       )}
     </div>

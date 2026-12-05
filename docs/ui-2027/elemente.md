@@ -778,42 +778,42 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-010 | „Arbeitet“-Zeile (OpenCode) | Ladezustand | assistant/AssistantPanel.tsx:866 | 0 | bedingt (Weg OpenCode) | Warten | `assistant.working.opencode` **fehlt in de und en** | Zeigt den Schlüssel „assistant.working.opencode“ | Schlüssel anlegen: „OpenCode arbeitet“ / „OpenCode is working“ | |
 | AS-011 | Sitzungstrenner | Text | assistant/AssistantPanel.tsx:344 | 0 | bedingt (wiederhergestellter Chat) | frühere Sitzung erkennen | `assistant.earlierSession` „Frühere Sitzung, bis {date, date, short} {date, time, short}“ / „Earlier session, until …“ | – | – | |
 | AS-012 | Abbruchzeile | Text | assistant/AssistantPanel.tsx:335 | 0 | bedingt (vom Nutzer gestoppt) | – | `assistant.stopped` „Abgebrochen, bevor die Antwort fertig war.“ / „Stopped before the answer was complete.“ | – | – | |
-| AS-013 | Fehlerzeile des Hauptprozesses | Fehlerzustand | assistant/AssistantPanel.tsx:350 | 0 | bedingt (`kind: 'error'`) | Fehler ohne Rundenende | (Text aus dem Hauptprozess, ungefiltert) | Nicht übersetzt; keine Aktion (Kopieren, Log, erneut) anders als die Fehlerkarte | In `FailureCard` überführen oder Kopieren/Log ergänzen | |
+| AS-013 | Fehlerzeile des Hauptprozesses | Fehlerzustand | assistant/AssistantPanel.tsx:350 | 0 | bedingt (`kind: 'error'`) | Fehler ohne Rundenende | (Text aus dem Hauptprozess, ungefiltert) | Nicht übersetzt; keine Aktion (Kopieren, Log, erneut) anders als die Fehlerkarte | In `FailureCard` überführen oder Kopieren/Log ergänzen | A15a |
 | AS-014 | Ablagezone | Leerzustand | assistant/AssistantPanel.tsx:772 | 0 | bedingt (Bild wird gezogen, bereit) | Bild anhängen | `assistant.photo.drop` „Bild loslassen: es geht mit deiner Nachricht“ / „Drop the picture: it goes with your message“ | Bei „nicht bereit“ keine Zone, Bild geht still an den Fenster-Import | Zone mit Sperrgrund zeigen | |
 
 ## Assistent – Einrichtungs- und Anmeldehinweise
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-015 | Hinweiskarte (Rahmen) | Karte | assistant/AssistantPanel.tsx:71 | 0 | bedingt | Weg nicht bereit | – | Langer Detailtext auf 4 Zeilen gekappt, Rest nur im nativen `title` (`:78`) | Aufklappbar „Details“ wie bei ToolCall | |
+| AS-015 | Hinweiskarte (Rahmen) | Karte | assistant/AssistantPanel.tsx:71 | 0 | bedingt | Weg nicht bereit | – | Langer Detailtext auf 4 Zeilen gekappt, Rest nur im nativen `title` (`:78`) | Aufklappbar „Details“ wie bei ToolCall | A15a |
 | AS-016 | Erneut prüfen (Karte) | Knopf | assistant/AssistantPanel.tsx:102 | 0 | bedingt | nach Installation/Anmeldung | `assistant.refresh` „Erneut prüfen“ / „Check again“ | Kein Ladezustand während der Prüfung (`isPending` ungenutzt) | `isPending` setzen | A3 |
 | AS-017 | OpenCode wird gesucht | Ladezustand | assistant/AssistantPanel.tsx:111 | 0 | bedingt | – | `assistant.state.opencode.checking` „Suche OpenCode“ / „Looking for OpenCode“ | – | – | |
 | AS-018 | OpenCode nicht installiert, Titel | Überschrift | assistant/AssistantPanel.tsx:114 | 0 | bedingt | – | `assistant.opencode.notInstalledTitle` „OpenCode ist nicht installiert“ / „OpenCode is not installed“ | – | – | |
 | AS-019 | OpenCode nicht installiert, Text | Text | assistant/AssistantPanel.tsx:114 | 0 | bedingt | – | `assistant.opencode.notInstalledBody` „Installiere OpenCode 2 von opencode.ai und prüfe dann erneut. …“ / „Install OpenCode 2 from opencode.ai, then check again. …“ | Kein Link/Knopf zum Download | Knopf „opencode.ai öffnen“ | |
 | AS-020 | OpenCode nicht nutzbar, Titel | Überschrift | assistant/AssistantPanel.tsx:114 | 0 | bedingt | – | `assistant.opencode.unavailableTitle` „OpenCode lässt sich nicht nutzen“ / „OpenCode cannot be used“ | Ohne `detail` folgt der Installationstext (`notInstalledBody`) | Eigenen Text für `unavailable` | |
-| AS-021 | OpenCode abgemeldet | Fehlerzustand | assistant/AssistantPanel.tsx:119 | 0 | – | Anbieter abgemeldet | (`assistant.state.opencode.signedOut` „Bei OpenCode nicht angemeldet“ existiert, wird hier nicht gezeigt) | Zustand fehlt: Karte gibt `null` | Karte mit „Anbieter verbinden …“ | |
+| AS-021 | OpenCode abgemeldet | Fehlerzustand | assistant/AssistantPanel.tsx:119 | 0 | – | Anbieter abgemeldet | (`assistant.state.opencode.signedOut` „Bei OpenCode nicht angemeldet“ existiert, wird hier nicht gezeigt) | Zustand fehlt: Karte gibt `null` | Karte mit „Anbieter verbinden …“ | A15a |
 | AS-022 | Lokales Modell wird gesucht | Ladezustand | assistant/AssistantPanel.tsx:122 | 0 | bedingt | – | `assistant.state.local.checking` „Suche Ollama“ / „Looking for Ollama“ | Veraltet: es werden auch LM Studio, llama.cpp, vLLM, Strata gesucht | „Suche lokales Modell“ / „Looking for a local model“ | |
 | AS-023 | Kein lokales Modell, Titel | Überschrift | assistant/AssistantPanel.tsx:125 | 0 | bedingt | – | `assistant.local.unavailableTitle` „Kein lokales Modell bereit“ / „No local model ready“ | – | – | |
-| AS-024 | Kein lokales Modell, Text | Text | assistant/AssistantPanel.tsx:125 | 0 | bedingt | – | `assistant.state.local.unavailable` „Kein nutzbares lokales Modell“ / „No usable local model“ (oder `detail`) | Wiederholt nur den Titel; kein Weg in Einstellungen › Assistent | Knopf „Einstellungen öffnen“ + was zu tun ist | |
+| AS-024 | Kein lokales Modell, Text | Text | assistant/AssistantPanel.tsx:125 | 0 | bedingt | – | `assistant.state.local.unavailable` „Kein nutzbares lokales Modell“ / „No usable local model“ (oder `detail`) | Wiederholt nur den Titel; kein Weg in Einstellungen › Assistent | Knopf „Einstellungen öffnen“ + was zu tun ist | A15a |
 | AS-025 | ChatGPT wartet, Titel | Überschrift | assistant/AssistantPanel.tsx:136 | 0 | bedingt (`checking`) | Anmeldung im Browser | `assistant.chatgpt.waiting` „Warte auf die Anmeldung in deinem Browser“ / „Waiting for the sign-in in your browser“ | Gilt für jeden `checking`-Zustand, auch beim reinen Prüfen ohne offenes Browserfenster (prüfen) | `checking` und „wartet auf Browser“ trennen | |
 | AS-026 | ChatGPT wartet, Text | Text | assistant/AssistantPanel.tsx:136 | 0 | bedingt | – | `assistant.chatgpt.waitingBody` „Schließe die Anmeldung im geöffneten Browserfenster ab. …“ / „Finish the sign-in in the browser window that opened. …“ | – | – | |
 | AS-027 | Anmeldung neu starten | Knopf | assistant/AssistantPanel.tsx:137 | 0 | bedingt | Anmeldung hängt | `assistant.chatgpt.restart` „Anmeldung neu starten“ / „Start sign-in again“ | – | – | |
 | AS-028 | ChatGPT abgemeldet, Titel | Überschrift | assistant/AssistantPanel.tsx:151 | 0 | bedingt | – | `assistant.chatgpt.signedOutTitle` „Deinen ChatGPT-Plan nutzen“ / „Use your ChatGPT plan“ | – | – | |
 | AS-029 | ChatGPT abgemeldet, Text | Text | assistant/AssistantPanel.tsx:152 | 0 | bedingt | – | `assistant.chatgpt.signedOutBody` „Melde dich mit deinem ChatGPT-Konto an. …“ / „Sign in with your ChatGPT account. …“ | – | – | |
-| AS-030 | ChatGPT-Plan nicht freigegeben, Titel | Überschrift | assistant/AssistantPanel.tsx:151 | 0 | bedingt | – | `assistant.chatgpt.planDisabledTitle` „ChatGPT-Plan ist nicht freigegeben“ / „ChatGPT plan usage is not allowed“ | Ohne `detail` folgt der Anmeldetext, der das Problem nicht erklärt | Eigenen Text: wo der Plan freigegeben wird | |
-| AS-031 | Weiter mit ChatGPT | Knopf | assistant/AssistantPanel.tsx:154 | 0 | bedingt | anmelden | `assistant.chatgpt.continue` „Weiter mit ChatGPT“ / „Continue with ChatGPT“ | Auch bei „Plan nicht freigegeben“ angeboten, wo erneutes Anmelden nicht hilft; gleicher Text wie `assistant.failed.useChatgpt` (andere Wirkung) | Bei `unavailable` „Erneut prüfen“ statt Anmelden | |
+| AS-030 | ChatGPT-Plan nicht freigegeben, Titel | Überschrift | assistant/AssistantPanel.tsx:151 | 0 | bedingt | – | `assistant.chatgpt.planDisabledTitle` „ChatGPT-Plan ist nicht freigegeben“ / „ChatGPT plan usage is not allowed“ | Ohne `detail` folgt der Anmeldetext, der das Problem nicht erklärt | Eigenen Text: wo der Plan freigegeben wird | A15a |
+| AS-031 | Weiter mit ChatGPT | Knopf | assistant/AssistantPanel.tsx:154 | 0 | bedingt | anmelden | `assistant.chatgpt.continue` „Weiter mit ChatGPT“ / „Continue with ChatGPT“ | Auch bei „Plan nicht freigegeben“ angeboten, wo erneutes Anmelden nicht hilft; gleicher Text wie `assistant.failed.useChatgpt` (andere Wirkung) | Bei `unavailable` „Erneut prüfen“ statt Anmelden | A15a |
 | AS-032 | Claude Code wird gesucht | Ladezustand | assistant/AssistantPanel.tsx:167 | 0 | bedingt | – | `assistant.state.claude-code.checking` „Claude Code wird gesucht“ / „Looking for Claude Code“ | – | – | |
 | AS-033 | Claude Code fehlt, Titel | Überschrift | assistant/AssistantPanel.tsx:170 | 0 | bedingt | – | `assistant.notInstalledTitle` „Claude Code ist nicht installiert“ / „Claude Code is not installed“ | – | – | |
-| AS-034 | Claude Code fehlt, Text | Text | assistant/AssistantPanel.tsx:170 | 0 | bedingt | – | `assistant.notInstalledBody` „PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere Claude Code von Anthropic und suche dann erneut.“ / „… then look again.“ | Kein Download-Link; „suche erneut“ ≠ Knopf „Erneut prüfen“ | Knopf „Anleitung öffnen“; Text „prüfe dann erneut“ | |
+| AS-034 | Claude Code fehlt, Text | Text | assistant/AssistantPanel.tsx:170 | 0 | bedingt | – | `assistant.notInstalledBody` „PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere Claude Code von Anthropic und suche dann erneut.“ / „… then look again.“ | Kein Download-Link; „suche erneut“ ≠ Knopf „Erneut prüfen“ | Knopf „Anleitung öffnen“; Text „prüfe dann erneut“ | A15a |
 | AS-035 | Bei Claude Code anmelden, Titel | Überschrift | assistant/AssistantPanel.tsx:177 | 0 | bedingt | – | `assistant.signedOutTitle` „Bei Claude Code anmelden“ / „Sign in to Claude Code“ | – | – | |
 | AS-036 | Anmelden, Text | Text | assistant/AssistantPanel.tsx:177 | 0 | bedingt | – | `assistant.signedOutBody` „Claude Code öffnet Anthropics Anmeldeseite in deinem Browser. PartBuddy sieht deine Kontodaten nie.“ / „…“ | – | – | |
 | AS-037 | Mit Claude anmelden | Knopf | assistant/AssistantPanel.tsx:178 | 0 | bedingt | – | `assistant.signIn` „Mit Claude anmelden“ / „Sign in with Claude“ | Kein Wartezustand nach Klick | `isPending` bis Rückmeldung | |
 | AS-038 | Kein Abo, Titel | Überschrift | assistant/AssistantPanel.tsx:192 | 0 | bedingt (API-Key statt Abo) | – | `assistant.needsSubscriptionTitle` „Claude Code mit deinem Claude-Abo anmelden“ / „Sign in to Claude Code with your Claude subscription“ | – | – | |
 | AS-039 | Kein Abo, Text | Text | assistant/AssistantPanel.tsx:192 | 0 | bedingt | – | `assistant.needsSubscriptionBody` „Claude Code ist mit einem API-Key angemeldet, … Du kannst den API-Key auch bewusst freigeben.“ / „…“ | Drei Sätze, wird auf 4 Zeilen gekappt | Kürzen auf zwei Sätze | |
 | AS-040 | Mit Claude anmelden (kein Abo) | Knopf | assistant/AssistantPanel.tsx:193 | 0 | bedingt | – | `assistant.signIn` (wie AS-037) | – | – | |
-| AS-041 | API-Key freigeben | Knopf | assistant/AssistantPanel.tsx:202 | 0 | bedingt | Kosten bewusst annehmen | `assistant.allowApiBilling` „Trotzdem mit API-Key nutzen (getrennt abgerechnet)“ / „Use the API key anyway (billed separately)“ | Kostenwirksam ohne Bestätigung; gleichrangig neben „Erneut prüfen“ | Als quiet-Knopf am Ende mit Rückfrage | |
+| AS-041 | API-Key freigeben | Knopf | assistant/AssistantPanel.tsx:202 | 0 | bedingt | Kosten bewusst annehmen | `assistant.allowApiBilling` „Trotzdem mit API-Key nutzen (getrennt abgerechnet)“ / „Use the API key anyway (billed separately)“ | Kostenwirksam ohne Bestätigung; gleichrangig neben „Erneut prüfen“ | Als quiet-Knopf am Ende mit Rückfrage | A15a |
 | AS-042 | Claude Code startet nicht, Titel | Überschrift | assistant/AssistantPanel.tsx:214 | 0 | bedingt | – | `assistant.unavailableTitle` „Claude Code ließ sich nicht starten“ / „Claude Code could not be started“ | – | – | |
-| AS-043 | Claude Code startet nicht, Text | Text | assistant/AssistantPanel.tsx:214 | 0 | bedingt | – | `assistant.unavailableBody` „Details: {detail}“ / „Details: {detail}“ | Nur Rohtext, keine Erklärung, kein Log-Knopf | Satz + „Logdatei zeigen“ wie Fehlerkarte | |
+| AS-043 | Claude Code startet nicht, Text | Text | assistant/AssistantPanel.tsx:214 | 0 | bedingt | – | `assistant.unavailableBody` „Details: {detail}“ / „Details: {detail}“ | Nur Rohtext, keine Erklärung, kein Log-Knopf | Satz + „Logdatei zeigen“ wie Fehlerkarte | A15a |
 
 ## Assistent – Leerer Chat
 
@@ -826,7 +826,7 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-048 | Beispiel Wandhalter | Knopf | assistant/AssistantPanel.tsx:802 | 0 | bedingt (neues Teil) | Einstieg | `assistant.examples.holder` „Ein Wandhalter für einen Akkuschrauber: …“ / „A wall holder for a cordless drill: …“ | – | – | |
 | AS-049 | Beispiel Gehäuse | Knopf | assistant/AssistantPanel.tsx:802 | 0 | bedingt | – | `assistant.examples.housing` „Ein Gehäuse 80 × 50 × 30 mm für eine Platine, …“ / „A housing 80 × 50 × 30 mm …“ | – | – | |
 | AS-050 | Beispiel Foto | Knopf | assistant/AssistantPanel.tsx:802 | 0 | bedingt | – | `assistant.examples.photo` „Ein Ersatz-Drehknopf, der auf die Achse auf meinem Foto passt“ / „A replacement knob that fits the shaft on my photo“ | Füllt nur Text, öffnet nicht den Foto-Dialog | Beim Einfügen gleich Foto-Auswahl anbieten | |
-| AS-051 | Beispiel Maß ändern | Knopf | assistant/AssistantPanel.tsx:802 | 0 | bedingt (Teil mit Parametern) | – | `assistant.examples.size` „Setze {name} auf {value} mm“ / „Set {name} to {value} mm“ | Wert = 1,2 × gerundet, wirkt beliebig; erscheint verzögert (kein Ladezustand) | Runder Zielwert; Platz reservieren | |
+| AS-051 | Beispiel Maß ändern | Knopf | assistant/AssistantPanel.tsx:802 | 0 | bedingt (Teil mit Parametern) | – | `assistant.examples.size` „Setze {name} auf {value} mm“ / „Set {name} to {value} mm“ | Wert = 1,2 × gerundet, wirkt beliebig; erscheint verzögert (kein Ladezustand) | Runder Zielwert; Platz reservieren | A15a |
 | AS-052 | Beispiel Kanten runden | Knopf | assistant/AssistantPanel.tsx:802 | 0 | bedingt (Teil hat Körper) | – | `assistant.examples.round` „Runde die Außenkanten mit 2 mm ab“ / „Round the outer edges by 2 mm“ | – | – | |
 | AS-053 | Hinweis unter Beispielen | Text | assistant/AssistantPanel.tsx:815 | 0 | bedingt | – | `assistant.examples.hint` „Ein Beispiel landet im Eingabefeld, damit du es vorher anpassen kannst. Eine Skizze oder ein Foto kann mitgehen.“ / „…“ | – | – | |
 
@@ -851,42 +851,42 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-066 | Antworttext | Text | assistant/Answer.tsx:31 | 0 | sichtbar | – | (Modelltext) | Ältere Antworten in `text-muted` und gekappt – Inhalt wirkt deaktiviert | Volle Farbe, nur kappen | |
-| AS-067 | Mehr anzeigen | Knopf | assistant/Answer.tsx:41 | 0 | bedingt (ältere, lange Antwort) | ganze Antwort lesen | `assistant.showMore` „Mehr anzeigen“ / „Show more“ | Link-Text 12 px, Zielhöhe unter 24 px | `min-h-control-sm` | |
-| AS-068 | Weniger anzeigen | Knopf | assistant/Answer.tsx:48 | 1 | bedingt (aufgeklappt) | – | `assistant.showLess` „Weniger anzeigen“ / „Show less“ | wie AS-067 | wie AS-067 | |
+| AS-066 | Antworttext | Text | assistant/Answer.tsx:31 | 0 | sichtbar | – | (Modelltext) | Ältere Antworten in `text-muted` und gekappt – Inhalt wirkt deaktiviert | Volle Farbe, nur kappen | A15a |
+| AS-067 | Mehr anzeigen | Knopf | assistant/Answer.tsx:41 | 0 | bedingt (ältere, lange Antwort) | ganze Antwort lesen | `assistant.showMore` „Mehr anzeigen“ / „Show more“ | Link-Text 12 px, Zielhöhe unter 24 px | `min-h-control-sm` | A15a |
+| AS-068 | Weniger anzeigen | Knopf | assistant/Answer.tsx:48 | 1 | bedingt (aufgeklappt) | – | `assistant.showLess` „Weniger anzeigen“ / „Show less“ | wie AS-067 | wie AS-067 | A15a |
 | AS-069 | Code kopieren | Icon-Knopf | assistant/Markdown.tsx:68 | 0 | bedingt (Codeblock) | – | `assistant.message.copyCode` „Code kopieren“ / „Copy code“ | Streamdown-Knopf, Fokus/Tooltip nicht im Haus-Stil (prüfen) | Im Foto prüfen | |
 | AS-070 | Code kopiert | Text | assistant/Markdown.tsx:68 | 0 | bedingt | – | `assistant.message.copied` „Kopiert“ / „Copied“ | – | – | |
 | AS-071 | Tabellenregion | Fokus | assistant/Markdown.tsx:51 | 0 | bedingt (Tabelle) | breite Tabelle scrollen | `assistant.message.table` „Tabelle“ / „Table“ | Fokusring der Region nicht im Haus-Stil (prüfen) | – | |
-| AS-072 | Links in Antworten | Text | assistant/Markdown.tsx:70 | 0 | bedingt | Quelle öffnen | – | Kein Extern-Symbol, obwohl im Browser geöffnet | Extern-Icon wie SourceCard | |
-| AS-073 | Aktionsleiste | Karte | assistant/MessageActions.tsx:42 | 0 | bei Hover / Fokus | – | `assistant.message.actions` „Aktionen zur Nachricht“ / „Message actions“ | Über Antworten absolut oben rechts, deckt die erste Zeile (`Answer.tsx:53`) | Leiste rechts außerhalb des Textflusses oder unter der Antwort | |
-| AS-074 | Kopieren | Icon-Knopf | assistant/MessageActions.tsx:48 | 0 | bei Hover / Fokus | Text übernehmen | `assistant.message.copy` „Kopieren“ / „Copy“ | Kopierfehler nur in der Konsole | Toast bei Fehler | |
+| AS-072 | Links in Antworten | Text | assistant/Markdown.tsx:70 | 0 | bedingt | Quelle öffnen | – | Kein Extern-Symbol, obwohl im Browser geöffnet | Extern-Icon wie SourceCard | A15a |
+| AS-073 | Aktionsleiste | Karte | assistant/MessageActions.tsx:42 | 0 | bei Hover / Fokus | – | `assistant.message.actions` „Aktionen zur Nachricht“ / „Message actions“ | Über Antworten absolut oben rechts, deckt die erste Zeile (`Answer.tsx:53`) | Leiste rechts außerhalb des Textflusses oder unter der Antwort | A15a |
+| AS-074 | Kopieren | Icon-Knopf | assistant/MessageActions.tsx:48 | 0 | bei Hover / Fokus | Text übernehmen | `assistant.message.copy` „Kopieren“ / „Copy“ | Kopierfehler nur in der Konsole | Toast bei Fehler | A15a |
 | AS-075 | Kopiert | Tooltip | assistant/MessageActions.tsx:48 | 0 | bedingt (1,5 s) | – | `assistant.message.copied` „Kopiert“ / „Copied“ | – | – | |
-| AS-076 | Erneut senden | Icon-Knopf | assistant/MessageActions.tsx:52 | 0 | bei Hover / Fokus (nur eigene) | gleiche Frage nochmal | `assistant.message.resend` „Erneut senden“ / „Ask again“ | de/en ungleich; gleicher Text wie `failed.retry`; deaktiviert ohne Grund; Anhänge gehen nicht mit | „Nochmal fragen“ / „Ask again“; Hinweis „nur Text“ | A3 |
+| AS-076 | Erneut senden | Icon-Knopf | assistant/MessageActions.tsx:52 | 0 | bei Hover / Fokus (nur eigene) | gleiche Frage nochmal | `assistant.message.resend` „Erneut senden“ / „Ask again“ | de/en ungleich; gleicher Text wie `failed.retry`; deaktiviert ohne Grund; Anhänge gehen nicht mit | „Nochmal fragen“ / „Ask again“; Hinweis „nur Text“ | A3, A15a |
 
 ## Assistent – Fehlerkarte
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-077 | Titel | Überschrift | assistant/AssistantPanel.tsx:426 | 0 | bedingt (Runde gescheitert) | – | `assistant.failed.title` „Die Antwort ist gescheitert.“ / „The answer failed.“ | Hart im Ton | „Die Antwort kam nicht zustande.“ | |
+| AS-077 | Titel | Überschrift | assistant/AssistantPanel.tsx:426 | 0 | bedingt (Runde gescheitert) | – | `assistant.failed.title` „Die Antwort ist gescheitert.“ / „The answer failed.“ | Hart im Ton | „Die Antwort kam nicht zustande.“ | A15a |
 | AS-078 | Grund: Fehler | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.failed` „Der Assistent hat mit einem Fehler aufgehört.“ / „The assistant stopped with an error.“ | – | – | |
 | AS-079 | Grund: Fehler während Arbeit | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.error_during_execution` „Ein Fehler hat den Assistenten mitten in der Arbeit gestoppt.“ / „…“ | – | – | |
-| AS-080 | Grund: zu viele Schritte | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.error_max_turns` „Der Assistent hat zu viele Schritte gebraucht und aufgehört.“ / „…“ | Kein „Weiter“ wie bei `rounds` | „Weiter“ auch hier anbieten | |
-| AS-081 | Grund: Werkzeugrunden | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.rounds` „Der Assistent hat alle Werkzeugrunden dieser Antwort verbraucht …“ / „…“ | „Werkzeugrunden“ Fachjargon, zwei Sätze | „Der Assistent hat sein Schrittlimit erreicht; das Teil ist vielleicht unfertig.“ | |
-| AS-082 | Grund: abgemeldet | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.signedOut` „Die Anmeldung bei Claude Code ist abgelaufen. …“ / „…“ | Sagt „Claude Code“ auch auf dem ChatGPT-Weg | Weg-abhängig formulieren | |
+| AS-080 | Grund: zu viele Schritte | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.error_max_turns` „Der Assistent hat zu viele Schritte gebraucht und aufgehört.“ / „…“ | Kein „Weiter“ wie bei `rounds` | „Weiter“ auch hier anbieten | A15a |
+| AS-081 | Grund: Werkzeugrunden | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.rounds` „Der Assistent hat alle Werkzeugrunden dieser Antwort verbraucht …“ / „…“ | „Werkzeugrunden“ Fachjargon, zwei Sätze | „Der Assistent hat sein Schrittlimit erreicht; das Teil ist vielleicht unfertig.“ | A15a |
+| AS-082 | Grund: abgemeldet | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.signedOut` „Die Anmeldung bei Claude Code ist abgelaufen. …“ / „…“ | Sagt „Claude Code“ auch auf dem ChatGPT-Weg | Weg-abhängig formulieren | A15a |
 | AS-083 | Grund: offline | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.offline` „Keine Verbindung zum Assistenten – prüfe die Internetverbindung, dann sende erneut.“ / „…“ | – | – | |
-| AS-084 | Grund: Kontingent mit Uhrzeit | Text | assistant/AssistantPanel.tsx:418 | 0 | bedingt | – | `assistant.failed.reason.limit` „Dein Kontingent bei Claude ist aufgebraucht – um {time} geht es weiter.“ / „Your Claude plan is used up – it continues at {time}.“ | „bei Claude“ auch für ChatGPT | Anbieter als Variable | |
-| AS-085 | Grund: Kontingent später | Text | assistant/AssistantPanel.tsx:418 | 0 | bedingt | – | `assistant.failed.reason.limitLater` „Dein Kontingent bei Claude ist aufgebraucht. Versuch es später erneut.“ / „…“ | wie AS-084 | wie AS-084 | |
+| AS-084 | Grund: Kontingent mit Uhrzeit | Text | assistant/AssistantPanel.tsx:418 | 0 | bedingt | – | `assistant.failed.reason.limit` „Dein Kontingent bei Claude ist aufgebraucht – um {time} geht es weiter.“ / „Your Claude plan is used up – it continues at {time}.“ | „bei Claude“ auch für ChatGPT | Anbieter als Variable | A15a |
+| AS-085 | Grund: Kontingent später | Text | assistant/AssistantPanel.tsx:418 | 0 | bedingt | – | `assistant.failed.reason.limitLater` „Dein Kontingent bei Claude ist aufgebraucht. Versuch es später erneut.“ / „…“ | wie AS-084 | wie AS-084 | A15a |
 | AS-086 | Grund: sonstiges | Text | assistant/AssistantPanel.tsx:428 | 0 | bedingt | – | `assistant.failed.reason.other` „Der Assistent hat aufgehört, bevor er fertig war.“ / „…“ | – | – | |
 | AS-087 | Grund: OpenCode Kontingent | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.limit` „Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle im Chip …“ / „…“ | „Chip“ ist Entwicklerwort | „unten am Assistenten-Knopf“ | |
 | AS-088 | Grund: OpenCode abgemeldet | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.signedOut` „Der Anbieter dieses Modells verlangt eine Anmeldung …“ / „…“ | – | – | |
 | AS-089 | Grund: OpenCode Modell | Text | assistant/AssistantPanel.tsx:416 | 0 | bedingt | – | `assistant.opencode.model` „Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit …“ / „…“ | „im Chip“ wie AS-087 | wie AS-087 | |
-| AS-090 | Rohtext des Programms | Text | assistant/AssistantPanel.tsx:430 | 0 | bedingt | – | (Programmausgabe) | Bei 4 rem abgeschnitten, ohne „mehr“; `max-h-[4rem]` Einzelwert | Aufklappbar | |
-| AS-091 | Anmelden (in der Karte) | Knopf | assistant/AssistantPanel.tsx:436 | 0 | bedingt (`signedOut`) | – | `assistant.signIn` „Mit Claude anmelden“ / `assistant.opencode.connect` „Anbieter verbinden …“ | Bei ChatGPT-Weg steht „Mit Claude anmelden“ | Weg-abhängig | |
-| AS-092 | Mit ChatGPT weitermachen | Knopf | assistant/AssistantPanel.tsx:448 | 0 | bedingt (Kontingent, ChatGPT bereit) | Weg wechseln | `assistant.failed.useChatgpt` „Mit ChatGPT weitermachen“ / „Continue with ChatGPT“ | en gleich wie `chatgpt.continue` | – | |
+| AS-090 | Rohtext des Programms | Text | assistant/AssistantPanel.tsx:430 | 0 | bedingt | – | (Programmausgabe) | Bei 4 rem abgeschnitten, ohne „mehr“; `max-h-[4rem]` Einzelwert | Aufklappbar | A15a |
+| AS-091 | Anmelden (in der Karte) | Knopf | assistant/AssistantPanel.tsx:436 | 0 | bedingt (`signedOut`) | – | `assistant.signIn` „Mit Claude anmelden“ / `assistant.opencode.connect` „Anbieter verbinden …“ | Bei ChatGPT-Weg steht „Mit Claude anmelden“ | Weg-abhängig | A15a |
+| AS-092 | Mit ChatGPT weitermachen | Knopf | assistant/AssistantPanel.tsx:448 | 0 | bedingt (Kontingent, ChatGPT bereit) | Weg wechseln | `assistant.failed.useChatgpt` „Mit ChatGPT weitermachen“ / „Continue with ChatGPT“ | en gleich wie `chatgpt.continue` | – | A15a |
 | AS-093 | Erneut senden | Knopf | assistant/AssistantPanel.tsx:460 | 0 | bedingt (letzte Runde, bereit, Kontingent frei) | – | `assistant.failed.retry` „Erneut senden“ / „Send again“ | Skizze/Foto gehen nicht mit (`:721`) – nicht gesagt | Hinweis „nur Text“ | |
 | AS-094 | Weiter (nach Runden) | Knopf | assistant/AssistantPanel.tsx:462 | 0 | bedingt (`rounds`) | – | `assistant.failed.continue` „Weiter“ / „Continue“ | – | – | |
-| AS-095 | Details kopieren | Knopf | assistant/AssistantPanel.tsx:466 | 0 | bedingt (Rohtext) | – | `assistant.failed.copy` „Details kopieren“ / „Copy details“ | „Kopiert“ bleibt für immer stehen | 1,5 s wie MessageActions | |
-| AS-096 | Logdatei zeigen | Knopf | assistant/AssistantPanel.tsx:480 | 0 | bedingt (jede Fehlerkarte) | – | `assistant.failed.openLog` „Logdatei zeigen“ / „Show log file“ | Auch bei offline/Anmeldung/Kontingent – Lärm | Nur bei unbekannten Gründen | |
+| AS-095 | Details kopieren | Knopf | assistant/AssistantPanel.tsx:466 | 0 | bedingt (Rohtext) | – | `assistant.failed.copy` „Details kopieren“ / „Copy details“ | „Kopiert“ bleibt für immer stehen | 1,5 s wie MessageActions | A15a |
+| AS-096 | Logdatei zeigen | Knopf | assistant/AssistantPanel.tsx:480 | 0 | bedingt (jede Fehlerkarte) | – | `assistant.failed.openLog` „Logdatei zeigen“ / „Show log file“ | Auch bei offline/Anmeldung/Kontingent – Lärm | Nur bei unbekannten Gründen | A15a |
 
 ## Assistent – Arbeitsprotokoll
 
@@ -899,33 +899,33 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-101 | Abfragen aufklappen | Knopf | assistant/WorkGroup.tsx:17 | 0–1 | bedingt | – | `assistant.queries` „{count} Abfrage(n) an SolidCraft“ / „query/queries to SolidCraft“ | – | – | |
 | AS-102 | Abfragen laufen | Ladezustand | assistant/WorkGroup.tsx:22 | 0 | bedingt | – | `assistant.queriesRunning` „… · läuft“ / „… · running“ | – | – | |
 | AS-103 | Badge fehlgeschlagen | Text | assistant/WorkGroup.tsx:25 | 0 | bedingt | – | `assistant.queriesFailed` „{count} fehlgeschlagen“ / „{count} failed“ | – | – | |
-| AS-104 | Schritt aufklappen | Knopf | assistant/StepCard.tsx:71 | 1 | bedingt | Details | `assistant.step.label` „Schritt: {text}“ / „Step: {text}“ (Name der Karte) | Klappt ohne Animation, anders als Fold | `Fold` nutzen | |
+| AS-104 | Schritt aufklappen | Knopf | assistant/StepCard.tsx:71 | 1 | bedingt | Details | `assistant.step.label` „Schritt: {text}“ / „Step: {text}“ (Name der Karte) | Klappt ohne Animation, anders als Fold | `Fold` nutzen | A15a |
 | AS-105 | Icon „von dir“ | Icon | assistant/StepCard.tsx:81 | 1 | bedingt | – | `assistant.step.byYou` „Von dir“ / „By you“ | – | – | |
-| AS-106 | Icon „Assistent“ | Icon | assistant/StepCard.tsx:83 | 1 | bedingt | – | `assistant.step.byAssistant` „Assistent“ / „Assistant“ | Funkel-Icon = auch Chat-Start/Kontextknopf „fragen“ – mehrdeutig | – | |
+| AS-106 | Icon „Assistent“ | Icon | assistant/StepCard.tsx:83 | 1 | bedingt | – | `assistant.step.byAssistant` „Assistent“ / „Assistant“ | Funkel-Icon = auch Chat-Start/Kontextknopf „fragen“ – mehrdeutig | – | A15a |
 | AS-107 | Schritttext | Text | assistant/StepCard.tsx:85 | 1 | sichtbar | – | (`steps.*`) + `assistant.step.more` „und # weitere“ / „and # more“ | Vollständiger Text nur im nativen `title` | – | |
 | AS-108 | Badge aktueller Stand (Schritt) | Text | assistant/StepCard.tsx:89 | 1 | bedingt | – | `assistant.step.current` (wie AS-100) | – | – | |
 | AS-109 | Zustand rückgängig | Text | assistant/StepCard.tsx:95 | 1 | bedingt | – | `assistant.step.state.undone` „rückgängig gemacht“ / „undone“ | – | – | |
-| AS-110 | Zustand ersetzt | Text | assistant/StepCard.tsx:95 | 1 | bedingt | – | `assistant.step.state.discarded` „durch spätere Änderungen ersetzt“ / „replaced by later changes“ | Zusätzlich durchgestrichen – doppelt | – | |
+| AS-110 | Zustand ersetzt | Text | assistant/StepCard.tsx:95 | 1 | bedingt | – | `assistant.step.state.discarded` „durch spätere Änderungen ersetzt“ / „replaced by later changes“ | Zusätzlich durchgestrichen – doppelt | – | A15a |
 | AS-111 | Zurück zu diesem Stand | Icon-Knopf | assistant/StepCard.tsx:102 | 1 | bei Hover / Fokus | Stand wiederherstellen | `assistant.step.goTo` „Zurück zu diesem Stand“ / „Go back to this state“ | Deaktiviert (arbeitet/ohne SolidCraft) ohne Grund; kein Spinner beim Gehen | Sperrgrund + `isPending` | A3 |
 | AS-112 | Diesen Stand wiederherstellen | Icon-Knopf | assistant/StepCard.tsx:103 | 1 | bei Hover / Fokus (Schritt rückgängig) | – | `assistant.step.restore` „Diesen Stand wiederherstellen“ / „Bring back this state“ | Gleiches Icon wie AS-111 bei anderer Bedeutung | Icon „Wiederherstellen“ | |
-| AS-113 | Zurückgehen gescheitert | Toast | assistant/StepCard.tsx:50 | 1 | bedingt | – | `assistant.step.goToFailed` „PartBuddy konnte nicht zu diesem Stand zurück.“ / „…“ | Kein Grund, kein Weg weiter | Grund anhängen | |
+| AS-113 | Zurückgehen gescheitert | Toast | assistant/StepCard.tsx:50 | 1 | bedingt | – | `assistant.step.goToFailed` „PartBuddy konnte nicht zu diesem Stand zurück.“ / „…“ | Kein Grund, kein Weg weiter | Grund anhängen | A15a |
 | AS-114 | Vorschau nach dem Schritt | Text | assistant/StepCard.tsx:114 | 2 | bedingt | – | (Bild, `alt=""`) | – | – | |
 | AS-115 | Werkzeugdetails | Knopf | assistant/StepCard.tsx:129 | 2 | bedingt | – | `assistant.step.details` „Werkzeugdetails / Werkzeugdetails (#)“ / „Tool details …“ | – | – | |
-| AS-116 | Werkzeugname | Text | assistant/ToolCall.tsx:37 | 2 | sichtbar | – | (roh, z. B. „execute“) | Englischer interner Name | Lesbaren Namen je Werkzeug | |
+| AS-116 | Werkzeugname | Text | assistant/ToolCall.tsx:37 | 2 | sichtbar | – | (roh, z. B. „execute“) | Englischer interner Name | Lesbaren Namen je Werkzeug | A15a |
 | AS-117 | Werkzeug läuft | Ladezustand | assistant/ToolCall.tsx:29 | 2 | bedingt | – | `assistant.tool.running` „läuft“ / „running“ | – | – | |
 | AS-118 | Werkzeug fertig | Text | assistant/ToolCall.tsx:31 | 2 | bedingt | – | `assistant.tool.done` „fertig“ / „done“ | – | – | |
 | AS-119 | Werkzeug fehlgeschlagen | Fehlerzustand | assistant/ToolCall.tsx:32 | 2 | bedingt | – | `assistant.tool.failed` „fehlgeschlagen“ / „failed“ | – | – | |
 | AS-120 | Werkzeug abgelehnt | Text | assistant/ToolCall.tsx:27 | 0 | bedingt (steht allein im Chat) | – | `assistant.tool.denied` „von PartBuddy abgelehnt“ / „refused by PartBuddy“ | – | – | |
-| AS-121 | Rohdaten aufklappen | Knopf | assistant/ToolCall.tsx:44 | 3 | bedingt (JSON) | Fehlersuche | `assistant.tool.details` „Details“ / „Details“ | Natives `<summary>` ohne Hausfokusring, `cursor-default` | `Fold` oder `focus-visible:focus-ring` | |
+| AS-121 | Rohdaten aufklappen | Knopf | assistant/ToolCall.tsx:44 | 3 | bedingt (JSON) | Fehlersuche | `assistant.tool.details` „Details“ / „Details“ | Natives `<summary>` ohne Hausfokusring, `cursor-default` | `Fold` oder `focus-visible:focus-ring` | A15a |
 
 ## Assistent – Rückfrage- und Plankarte
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | AS-122 | Kopf Plan | Überschrift | assistant/QuestionCard.tsx:54 | 0 | bedingt | – | `assistant.planCard.title` „Plan“ / „Plan“ | – | – | |
-| AS-123 | Bauen | Knopf | assistant/QuestionCard.tsx:64 | 0 | bedingt (offen) | Plan freigeben | `assistant.planCard.go` „Bauen“ / „Build“ | Deaktiviert ohne Grund (arbeitet / SolidCraft fehlt) | Grund unter den Knöpfen | A3 |
-| AS-124 | Ändern | Knopf | assistant/QuestionCard.tsx:74 | 0 | bedingt | Plan anpassen | `assistant.planCard.change` „Ändern“ / „Change“ | wie AS-123 | – | |
-| AS-125 | Abbrechen (Plan) | Knopf | assistant/QuestionCard.tsx:79 | 0 | bedingt | nicht bauen | `assistant.planCard.cancel` „Abbrechen“ / „Cancel“ | Klingt nach „Karte schließen“, sendet aber eine Nachricht | „Nicht bauen“ / „Don’t build“ | |
+| AS-123 | Bauen | Knopf | assistant/QuestionCard.tsx:64 | 0 | bedingt (offen) | Plan freigeben | `assistant.planCard.go` „Bauen“ / „Build“ | Deaktiviert ohne Grund (arbeitet / SolidCraft fehlt) | Grund unter den Knöpfen | A3, A15a |
+| AS-124 | Ändern | Knopf | assistant/QuestionCard.tsx:74 | 0 | bedingt | Plan anpassen | `assistant.planCard.change` „Ändern“ / „Change“ | wie AS-123 | – | A15a |
+| AS-125 | Abbrechen (Plan) | Knopf | assistant/QuestionCard.tsx:79 | 0 | bedingt | nicht bauen | `assistant.planCard.cancel` „Abbrechen“ / „Cancel“ | Klingt nach „Karte schließen“, sendet aber eine Nachricht | „Nicht bauen“ / „Don’t build“ | A15a |
 | AS-126 | Gesendeter Text „Bauen“ | Text | assistant/QuestionCard.tsx:68 | 0 | als Nutzernachricht | – | `assistant.planCard.goMessage` „Los, bau es so.“ / „Go ahead, build it like this.“ | – | – | |
 | AS-127 | Gesendeter Text „Abbrechen“ | Text | assistant/QuestionCard.tsx:83 | 0 | als Nutzernachricht | – | `assistant.planCard.cancelMessage` „Abbrechen, bitte nicht bauen.“ / „Cancel, please do not build it.“ | – | – | |
 | AS-128 | Entwurf „Ändern“ | Text | assistant/AssistantPanel.tsx:739 | 0 | im Eingabefeld | – | `assistant.planCard.changeDraft` „Ändere den Plan: “ / „Change the plan: “ | – | – | |
@@ -936,13 +936,13 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-133 | Kopf Rückfrage | Überschrift | assistant/QuestionCard.tsx:139 | 0 | bedingt | – | `assistant.question.title` „Rückfrage(n) des Assistenten“ / „Question(s) from the assistant“ | – | – | |
 | AS-134 | Hinweis Mehrfachwahl | Text | assistant/QuestionCard.tsx:151 | 0 | bedingt | – | `assistant.question.several` „eine oder mehrere wählen“ / „pick one or more“ | – | – | |
 | AS-135 | Option (Radio/Checkbox) | Auswahl | assistant/QuestionCard.tsx:162, :188 | 0 | bedingt | – | (Text vom Modell) | – | – | A6 |
-| AS-136 | Badge Empfehlung | Text | assistant/QuestionCard.tsx:107 | 0 | bedingt | – | `assistant.question.recommended` „Empfehlung“ / „Recommended“ | – | – | |
+| AS-136 | Badge Empfehlung | Text | assistant/QuestionCard.tsx:107 | 0 | bedingt | – | `assistant.question.recommended` „Empfehlung“ / „Recommended“ | – | – | A15a |
 | AS-137 | Andere Antwort | Feld | assistant/QuestionCard.tsx:198 | 0 | bedingt (offen) | – | `assistant.question.other` „Andere Antwort auf {question}“ / „Other answer to {question}“ | – | – | A6 |
 | AS-138 | Platzhalter andere Antwort | Text | assistant/QuestionCard.tsx:207 | 0 | bedingt | – | `assistant.question.otherPlaceholder` „Andere Antwort …“ / „Other answer …“ | – | – | |
-| AS-139 | Antworten | Knopf | assistant/QuestionCard.tsx:217 | 0 | bedingt (offen) | Antworten senden | `assistant.question.send` „Antworten“ / „Answer“ | Deaktiviert bei „nicht bereit“ ohne Grund; kein Fehler, wenn Senden scheitert | Grund + Fehlerzustand | A3 |
+| AS-139 | Antworten | Knopf | assistant/QuestionCard.tsx:217 | 0 | bedingt (offen) | Antworten senden | `assistant.question.send` „Antworten“ / „Answer“ | Deaktiviert bei „nicht bereit“ ohne Grund; kein Fehler, wenn Senden scheitert | Grund + Fehlerzustand | A3, A15a |
 | AS-140 | Unvollständig | Text | assistant/QuestionCard.tsx:227 | 0 | bedingt | – | `assistant.question.incomplete` „Jede Frage braucht eine Antwort.“ / „Every question needs an answer.“ | – | – | |
 | AS-141 | Gewählte Antwort | Text | assistant/QuestionCard.tsx:156 | 0 | bedingt (beantwortet) | – | „→ …“ | – | – | |
-| AS-142 | Beantwortet | Text | assistant/QuestionCard.tsx:230 | 0 | bedingt | – | `assistant.question.answered` „Im Chat beantwortet“ / „Answered in the chat“ | Irreführend bei Antwort über die Karte | „Beantwortet“ / „Answered“ | |
+| AS-142 | Beantwortet | Text | assistant/QuestionCard.tsx:230 | 0 | bedingt | – | `assistant.question.answered` „Im Chat beantwortet“ / „Answered in the chat“ | Irreführend bei Antwort über die Karte | „Beantwortet“ / „Answered“ | A15a |
 
 ## Assistent – Abschlussprüfung und Quellen
 
@@ -956,22 +956,22 @@ Bereichsbeschreibungen: `bereiche-assistent-start.md`.
 | AS-148 | Prüfbild oben | Knopf | assistant/ReviewLine.tsx:50 | 1 | bedingt | – | `assistant.review.picture.top` „Ansicht von oben“ / „View from above“ | wie AS-147 | – | |
 | AS-149 | Prüfbild schräg | Knopf | assistant/ReviewLine.tsx:50 | 1 | bedingt | – | `assistant.review.picture.iso` „Schräge Ansicht“ / „View at an angle“ | wie AS-147 | – | |
 | AS-150 | Geprüft ohne Bilder | Text | assistant/ReviewLine.tsx:33 | 0 | bedingt | – | `assistant.review.text` „Geprüft: Ansicht, Druckprüfung und Checkliste“ / „…“ | – | – | |
-| AS-151 | Bilder fehlgeschlagen | Text | assistant/ReviewLine.tsx:33 | 0 | bedingt | – | `assistant.review.noPictures` „Geprüft ohne Bilder (Ansichten nicht gerendert)“ / „…“ | „gerendert“ Fachwort | „Ansichten ließen sich nicht erzeugen“ | |
+| AS-151 | Bilder fehlgeschlagen | Text | assistant/ReviewLine.tsx:33 | 0 | bedingt | – | `assistant.review.noPictures` „Geprüft ohne Bilder (Ansichten nicht gerendert)“ / „…“ | „gerendert“ Fachwort | „Ansichten ließen sich nicht erzeugen“ | A15a |
 | AS-152 | Zurückgeschickt | Text | assistant/ReviewLine.tsx:23 | 0 | bedingt | – | `assistant.review.sentBack` „Einmal zur Abschlussprüfung zurückgeschickt“ / „…“ | – | – | |
 | AS-153 | Ohne Prüfung beendet | Text | assistant/ReviewLine.tsx:23 | 0 | bedingt | – | `assistant.review.skipped` „Ohne Abschlussprüfung beendet“ / „Ended without the final review“ | – | – | |
 | AS-154 | Gesucht | Text | assistant/SourceCard.tsx:29 | 0 | bedingt (Recherche) | – | `assistant.source.search` „Gesucht: {query}“ / „Searched: {query}“ | – | – | |
-| AS-155 | Suchtreffer-Link | Knopf | assistant/SourceCard.tsx:35 | 0 | bedingt | Quelle öffnen | (Seitentitel) | Kein Extern-Icon (Seitenlink hat eins); URL nur im nativen `title` | Icon angleichen | A3 |
-| AS-156 | Gelesen | Text | assistant/SourceCard.tsx:50 | 0 | bedingt | – | `assistant.source.page` „Gelesen“ / „Read“ | en mehrdeutig (Imperativ) | „Read page“ | |
+| AS-155 | Suchtreffer-Link | Knopf | assistant/SourceCard.tsx:35 | 0 | bedingt | Quelle öffnen | (Seitentitel) | Kein Extern-Icon (Seitenlink hat eins); URL nur im nativen `title` | Icon angleichen | A3, A15a |
+| AS-156 | Gelesen | Text | assistant/SourceCard.tsx:50 | 0 | bedingt | – | `assistant.source.page` „Gelesen“ / „Read“ | en mehrdeutig (Imperativ) | „Read page“ | A15a |
 | AS-157 | Seitenlink | Knopf | assistant/SourceCard.tsx:51 | 0 | bedingt | – | (Titel oder Host) | – | – | |
 
 ## Assistent – Wartende Nachricht
 
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AS-158 | Wartet | Text | assistant/AssistantPanel.tsx:835 | 0 | bedingt | – | `assistant.queued.title` „Wartet, bis der Assistent fertig ist“ / „Waits until the assistant is done“ | Anhänge der wartenden Nachricht unsichtbar | Vorschaubilder zeigen | |
-| AS-159 | Wird gestoppt | Text | assistant/AssistantPanel.tsx:835 | 0 | bedingt | – | `assistant.queued.stopping` „Lauf wird gestoppt, dann geht sie raus …“ / „Stopping the run, then it goes …“ | „Lauf“, „geht raus“ umgangssprachlich/Jargon | „Antwort wird gestoppt, dann wird gesendet …“ | |
-| AS-160 | Verwerfen | Knopf | assistant/AssistantPanel.tsx:839 | 0 | bedingt | – | `assistant.queued.drop` „Verwerfen“ / „Discard“ | Kein Rückgängig | Text zurück ins Eingabefeld statt löschen | |
-| AS-161 | Jetzt senden | Knopf | assistant/AssistantPanel.tsx:849 | 0 | bedingt | – | `assistant.queued.now` „Jetzt senden“ / „Send now“ | Stoppt die laufende Antwort, ohne das zu sagen | Tooltip „Stoppt die laufende Antwort“ | |
+| AS-158 | Wartet | Text | assistant/AssistantPanel.tsx:835 | 0 | bedingt | – | `assistant.queued.title` „Wartet, bis der Assistent fertig ist“ / „Waits until the assistant is done“ | Anhänge der wartenden Nachricht unsichtbar | Vorschaubilder zeigen | A15a |
+| AS-159 | Wird gestoppt | Text | assistant/AssistantPanel.tsx:835 | 0 | bedingt | – | `assistant.queued.stopping` „Lauf wird gestoppt, dann geht sie raus …“ / „Stopping the run, then it goes …“ | „Lauf“, „geht raus“ umgangssprachlich/Jargon | „Antwort wird gestoppt, dann wird gesendet …“ | A15a |
+| AS-160 | Verwerfen | Knopf | assistant/AssistantPanel.tsx:839 | 0 | bedingt | – | `assistant.queued.drop` „Verwerfen“ / „Discard“ | Kein Rückgängig | Text zurück ins Eingabefeld statt löschen | A15a |
+| AS-161 | Jetzt senden | Knopf | assistant/AssistantPanel.tsx:849 | 0 | bedingt | – | `assistant.queued.now` „Jetzt senden“ / „Send now“ | Stoppt die laufende Antwort, ohne das zu sagen | Tooltip „Stoppt die laufende Antwort“ | A15a |
 
 ## Assistent – Eingabe (Composer)
 

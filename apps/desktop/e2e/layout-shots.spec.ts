@@ -548,3 +548,144 @@ test('settings: the settings after the target picture', async () => {
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+// UI 2027, A15a: the assistant panel's history at 1440 (window and panel alone) and 1024 px, light and dark: the empty
+// chat, a question round, a plan, the work log closed, open and while it works, an answer, sources, the review, a waiting
+// message, failures and a Claude that does not start. The fake Claude plays the assistant. Same opt-in as above.
+test('assistant: the panel and its history after the target picture', async () => {
+  test.setTimeout(15 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-assistant-shots-'));
+  let launched: LaunchedApp | null = null;
+  const fit = async (app: ElectronApplication, page: Page, width: number, height: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, [w = 0, h = 0]) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (!window) return;
+        window.setSize(w, h);
+        const [cw = w, ch = h] = window.getContentSize();
+        window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+        window.setSize(w - (cw - w), h - (ch - h));
+      },
+      [width, height],
+    );
+    await page.waitForTimeout(800);
+  };
+  // Each state: the window at 1440, the panel alone, the window at 1024.
+  const state = async (app: ElectronApplication, page: Page, name: string) => {
+    await page.mouse.move(700, 450);
+    await shot(app, page, `assistant-${name}-1440x900`);
+    await region(app, page, '[data-testid="panel-assistant"]', `assistant-${name}-panel`);
+    await fit(app, page, 1024, 640);
+    await shot(app, page, `assistant-${name}-1024x640`);
+    await fit(app, page, 1440, 900);
+  };
+  try {
+    // German from the start (the last --lang counts), as Manuel uses it.
+    launched = await launchApp({
+      isolated: false,
+      work,
+      args: ['--lang=de-DE'],
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7956',
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+        // The review before "done" with its three pictures.
+        PARTBUDDY_FINAL_REVIEW: '1',
+      },
+    });
+    const { app, page } = launched;
+    await fit(app, page, 1440, 900);
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    const composer = page.getByRole('textbox', { name: 'Nachricht an den Assistenten' });
+    const ready = () => expect(page.getByTestId('composer')).toHaveAttribute('data-state', 'ready', { timeout: 60_000 });
+    const send = async (text: string) => {
+      await composer.fill(text);
+      await composer.press('Enter');
+    };
+    await ready();
+    await state(app, page, '01-empty');
+
+    await send('I need a phone holder for this part');
+    await expect(page.getByTestId('question-card')).toHaveAttribute('data-kind', 'ask', { timeout: 30_000 });
+    await ready();
+    await state(app, page, '02-question');
+
+    await send('Make a plan first');
+    await expect(page.getByTestId('question-card').last()).toHaveAttribute('data-kind', 'plan', { timeout: 30_000 });
+    await ready();
+    await state(app, page, '03-plan');
+    await page.getByTestId('question-card').last().getByRole('button', { name: 'Bauen', exact: true }).click();
+    await ready();
+
+    // While it builds, the log says "Working" over its lines; caught if the build takes long enough.
+    await send('Build the wall holder');
+    const live = page.locator('[data-testid="work-group"][data-live="true"]');
+    if (await live.waitFor({ timeout: 20_000 }).then(() => true, () => false)) {
+      await page.mouse.move(700, 450);
+      await shot(app, page, 'assistant-04-working-1440x900');
+    }
+    await ready();
+    await expect(page.getByTestId('review-line').last()).toBeVisible({ timeout: 60_000 });
+    await state(app, page, '05-history');
+    await page.getByTestId('work-summary').last().click();
+    await page.getByTestId('work-group').last().getByTestId('step-card').last().getByRole('button').first().click();
+    await page.getByTestId('work-group').last().scrollIntoViewIfNeeded();
+    await state(app, page, '06-history-open');
+    await page.getByTestId('review-line').last().getByRole('button').first().click();
+    await page.getByTestId('review-line').last().scrollIntoViewIfNeeded();
+    await state(app, page, '07-review-open');
+
+    await send('Long answer please');
+    await ready();
+    await state(app, page, '08-answer');
+
+    await send('Research a 608 bearing');
+    await expect(page.getByTestId('source-card')).toHaveCount(2, { timeout: 30_000 });
+    await ready();
+    await state(app, page, '09-sources');
+
+    await send('Take your time');
+    await expect(page.getByTestId('composer')).toHaveAttribute('data-state', 'working');
+    await composer.fill('What about the holes?');
+    await composer.press('Enter');
+    await expect(page.getByTestId('chat-queued')).toBeVisible();
+    await page.mouse.move(700, 450);
+    await shot(app, page, 'assistant-10-queued-1440x900');
+    await region(app, page, '[data-testid="panel-assistant"]', 'assistant-10-queued-panel');
+    await expect(page.getByTestId('chat-queued')).toHaveCount(0, { timeout: 30_000 });
+    await ready();
+
+    await send('Make it fail');
+    await expect(page.getByTestId('turn-failed').last()).toHaveAttribute('data-detail', 'error_during_execution', { timeout: 30_000 });
+    await ready();
+    await state(app, page, '11-failed');
+
+    await send('Hit my limit');
+    await expect(page.getByTestId('turn-failed').last()).toHaveAttribute('data-detail', 'limit', { timeout: 30_000 });
+    await state(app, page, '12-limit');
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+
+  // Claude Code that does not start: what to do in words, the program's message under "Details".
+  let broken: LaunchedApp | null = null;
+  try {
+    broken = await launchApp({ args: ['--lang=de-DE'], env: { PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, 'no-such-claude.mjs')]) } });
+    const { app, page } = broken;
+    await fit(app, page, 1440, 900);
+    const notice = page.getByTestId('assistant-notice');
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await state(app, page, '13-start-failed');
+    const details = notice.getByTestId('setup-detail-details');
+    if ((await details.count()) > 0) {
+      await details.click();
+      await state(app, page, '14-start-failed-details');
+    }
+  } finally {
+    await broken?.close();
+  }
+});

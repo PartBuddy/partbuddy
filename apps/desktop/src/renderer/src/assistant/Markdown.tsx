@@ -1,4 +1,4 @@
-import { IconCheck, IconCopy } from '@tabler/icons-react';
+import { IconCheck, IconCopy, IconExternalLink } from '@tabler/icons-react';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { harden } from 'rehype-harden';
@@ -53,6 +53,14 @@ export const Markdown = memo(function Markdown({ text, streaming }: { text: stri
             {children}
           </table>
         </div>
+      ),
+      // A link opens in the browser: marked like the sources' links (AS-072).
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      a: ({ node, children, ...props }) => (
+        <a {...props} target="_blank" rel="noreferrer">
+          {children}
+          {props.href ? <IconExternalLink className="ml-hairline inline size-icon-sm align-text-bottom" aria-hidden /> : null}
+        </a>
       ),
     }),
     [t],

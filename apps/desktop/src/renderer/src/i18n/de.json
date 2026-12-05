@@ -235,13 +235,13 @@
       }
     },
     "notInstalledTitle": "Claude Code ist nicht installiert",
-    "notInstalledBody": "PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere Claude Code von Anthropic und suche dann erneut.",
+    "notInstalledBody": "PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere Claude Code von Anthropic und prüfe dann erneut.",
     "signedOutTitle": "Bei Claude Code anmelden",
     "signedOutBody": "Claude Code öffnet Anthropics Anmeldeseite in deinem Browser. PartBuddy sieht deine Kontodaten nie.",
     "signIn": "Mit Claude anmelden",
     "refresh": "Erneut prüfen",
     "unavailableTitle": "Claude Code ließ sich nicht starten",
-    "unavailableBody": "Details: {detail}",
+    "unavailableBody": "PartBuddy konnte Claude Code nicht starten. Prüf erneut; hilft das nicht, steht der Grund in der Logdatei.",
     "empty": "Beschreibe, was entstehen soll – der Assistent baut es Schritt für Schritt in der 3D-Ansicht.",
     "emptyShaped": "Ändere links einen Wert oder sag hier, was anders sein soll. Jeder Schritt erscheint in der 3D-Ansicht.",
     "working": {
@@ -261,7 +261,32 @@
       "done": "fertig",
       "failed": "fehlgeschlagen",
       "denied": "von PartBuddy abgelehnt",
-      "details": "Details"
+      "details": "Details",
+      "name": {
+        "inspect_design": "Teil ansehen",
+        "measure": "Messen",
+        "batch": "Mehrere Befehle",
+        "list_commands": "Befehle nachschlagen",
+        "describe_command": "Befehl nachschlagen",
+        "body_topology": "Körper untersuchen",
+        "check_parameters": "Parameter prüfen",
+        "set_parameter": "Parameter setzen",
+        "new_design": "Neues Teil anlegen",
+        "compare_picture": "Mit dem Bild vergleichen",
+        "skill_reference": "Anleitung lesen",
+        "crash_reports": "Absturzberichte lesen",
+        "partbuddy_view": "Ansicht ansehen",
+        "partbuddy_design_rules": "Konstruktionsregeln lesen",
+        "partbuddy_ask": "Rückfrage stellen",
+        "partbuddy_plan": "Plan vorlegen",
+        "partbuddy_review": "Abschlussprüfung",
+        "partbuddy_ping": "Verbindung prüfen",
+        "partbuddy_assembly": "Baugruppe ordnen",
+        "partbuddy_standard": "Normteil einsetzen",
+        "WebSearch": "Im Web suchen",
+        "WebFetch": "Seite lesen"
+      },
+      "partly": "teilweise fehlgeschlagen"
     },
     "route": "Assistenten-Weg",
     "routes": {
@@ -281,7 +306,8 @@
       "signedOutTitle": "Deinen ChatGPT-Plan nutzen",
       "signedOutBody": "Melde dich mit deinem ChatGPT-Konto an. Anfragen zählen auf deinen Plus- oder Pro-Plan; PartBuddy hält die Anmeldung nur im Windows-Anmeldeinformationsspeicher.",
       "planDisabledTitle": "ChatGPT-Plan ist nicht freigegeben",
-      "continue": "Weiter mit ChatGPT"
+      "continue": "Weiter mit ChatGPT",
+      "planDisabledBody": "Dein ChatGPT-Konto erlaubt die Nutzung des Plans in anderen Apps nicht. Gib sie in deinem Konto frei und prüfe dann erneut."
     },
     "needsSubscriptionTitle": "Claude Code mit deinem Claude-Abo anmelden",
     "needsSubscriptionBody": "Claude Code ist mit einem API-Key angemeldet, den Anthropic getrennt von deinem Abo abrechnet. Standardmäßig verwendet PartBuddy nur dein Claude-Abo: Melde dich mit deinem Claude-Konto an und prüfe erneut. Du kannst den API-Key auch bewusst freigeben.",
@@ -297,7 +323,7 @@
       "skipped": "Ohne Abschlussprüfung beendet",
       "views": "Geprüft: {views}",
       "text": "Geprüft: Ansicht, Druckprüfung und Checkliste",
-      "noPictures": "Geprüft ohne Bilder (Ansichten nicht gerendert)",
+      "noPictures": "Geprüft ohne Bilder (die Ansichten ließen sich nicht erzeugen)",
       "view": {
         "front": "vorn",
         "top": "oben",
@@ -327,20 +353,21 @@
       }
     },
     "question": {
-      "title": "{count, plural, one {Rückfrage des Assistenten} other {Rückfragen des Assistenten}}",
-      "recommended": "Empfehlung",
+      "title": "{count, plural, one {Rückfrage} other {# Rückfragen}}",
+      "recommended": "(empfohlen)",
       "several": "eine oder mehrere wählen",
       "other": "Andere Antwort auf {question}",
-      "otherPlaceholder": "Andere Antwort …",
+      "otherPlaceholder": "Eigene Antwort …",
       "send": "Antworten",
       "incomplete": "Jede Frage braucht eine Antwort.",
-      "answered": "Im Chat beantwortet"
+      "answered": "Beantwortet",
+      "own": "Eigener Wert"
     },
     "planCard": {
       "title": "Plan",
       "go": "Bauen",
       "change": "Ändern",
-      "cancel": "Abbrechen",
+      "cancel": "Plan verwerfen",
       "goMessage": "Los, bau es so.",
       "cancelMessage": "Abbrechen, bitte nicht bauen.",
       "changeDraft": "Ändere den Plan: ",
@@ -378,7 +405,11 @@
     "showLess": "Weniger anzeigen",
     "work": {
       "steps": "{count, plural, one {# Schritt} other {# Schritte}}",
-      "queries": "{count, plural, one {# Abfrage} other {# Abfragen}}"
+      "queries": "{count, plural, one {# Abfrage} other {# Abfragen}}",
+      "working": "In Arbeit",
+      "underSecond": "< 1 s",
+      "seconds": "{seconds} s",
+      "minutes": "{minutes} min {seconds} s"
     },
     "selected": {
       "faces": "{count, plural, one {# Fläche} other {# Flächen}}",
@@ -423,7 +454,7 @@
     },
     "source": {
       "search": "Gesucht: {query}",
-      "page": "Gelesen"
+      "page": "Seite gelesen"
     },
     "sketch": {
       "button": "Skizze",
@@ -507,7 +538,8 @@
     },
     "local": {
       "ready": "{server} · {model}",
-      "unavailableTitle": "Kein lokales Modell bereit"
+      "unavailableTitle": "Kein lokales Modell bereit",
+      "unavailableBody": "Starte Ollama, LM Studio oder einen anderen lokalen Server mit einem Modell, oder wähle in den Einstellungen einen anderen Assistenten."
     },
     "context": {
       "title": "Nächste Schritte",
@@ -533,23 +565,32 @@
       }
     },
     "failed": {
-      "title": "Die Antwort ist gescheitert.",
       "reason": {
-        "failed": "Der Assistent hat mit einem Fehler aufgehört.",
-        "error_during_execution": "Ein Fehler hat den Assistenten mitten in der Arbeit gestoppt.",
-        "error_max_turns": "Der Assistent hat zu viele Schritte gebraucht und aufgehört.",
-        "rounds": "Der Assistent hat alle Werkzeugrunden dieser Antwort verbraucht und aufgehört; das Teil ist vielleicht unfertig. „Weiter“ macht dort weiter, wo er aufgehört hat.",
-        "signedOut": "Die Anmeldung bei Claude Code ist abgelaufen. Melde dich neu an, dann sende die Nachricht erneut.",
-        "other": "Der Assistent hat aufgehört, bevor er fertig war.",
-        "limit": "Dein Kontingent bei Claude ist aufgebraucht – um {time} geht es weiter.",
-        "limitLater": "Dein Kontingent bei Claude ist aufgebraucht. Versuch es später erneut.",
+        "failed": "Der Assistent hat mit einem Fehler aufgehört. Sende die Nachricht erneut; bleibt es so, hilft die Logdatei weiter.",
+        "error_during_execution": "Ein Fehler hat den Assistenten mitten in der Arbeit gestoppt. Sende die Nachricht erneut; bleibt es so, hilft die Logdatei weiter.",
+        "error_max_turns": "Der Assistent hat zu viele Schritte gebraucht und aufgehört. „Weiter“ macht dort weiter, wo er aufgehört hat.",
+        "rounds": "Der Assistent hat sein Schrittlimit erreicht; das Teil ist vielleicht unfertig. „Weiter“ macht dort weiter, wo er aufgehört hat.",
+        "signedOut": "Die Anmeldung bei {provider} ist abgelaufen. Melde dich neu an, dann sende die Nachricht erneut.",
+        "other": "Der Assistent hat aufgehört, bevor er fertig war. Sende die Nachricht erneut.",
+        "limit": "Dein Kontingent bei {provider} ist aufgebraucht. Ab {time} geht es weiter.",
+        "limitLater": "Dein Kontingent bei {provider} ist aufgebraucht. Versuch es später erneut oder wähle einen anderen Assistenten.",
         "offline": "Keine Verbindung zum Assistenten – prüfe die Internetverbindung, dann sende erneut."
       },
       "retry": "Erneut senden",
       "continue": "Weiter",
       "openLog": "Logdatei zeigen",
-      "useChatgpt": "Mit ChatGPT weitermachen",
-      "copy": "Details kopieren"
+      "useChatgpt": "Zu ChatGPT wechseln",
+      "copy": "Details kopieren",
+      "titles": {
+        "limit": "Kontingent erreicht",
+        "signedOut": "Anmeldung abgelaufen",
+        "offline": "Keine Verbindung",
+        "rounds": "Schrittlimit erreicht",
+        "model": "Modell nicht verfügbar",
+        "other": "Die Antwort kam nicht zustande"
+      },
+      "signInAgain": "Neu anmelden",
+      "chooseRoute": "Anderen Assistenten wählen"
     },
     "examples": {
       "holder": "Ein Wandhalter für einen Akkuschrauber: eine Platte mit zwei Senkkopfschrauben und ein Haken für einen 35 mm breiten Griff",
@@ -563,9 +604,10 @@
       "copy": "Kopieren",
       "copied": "Kopiert",
       "copyCode": "Code kopieren",
-      "resend": "Erneut senden",
+      "resend": "Nochmal fragen",
       "actions": "Aktionen zur Nachricht",
-      "table": "Tabelle"
+      "table": "Tabelle",
+      "copyFailed": "Kopieren hat nicht geklappt. Versuch es noch einmal."
     },
     "scroll": {
       "toLatest": "Zur neuesten Nachricht"
@@ -591,11 +633,14 @@
     "queriesFailed": "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}",
     "queued": {
       "title": "Wartet, bis der Assistent fertig ist",
-      "stopping": "Lauf wird gestoppt, dann geht sie raus …",
+      "stopping": "Antwort wird gestoppt, dann wird gesendet …",
       "now": "Jetzt senden",
       "drop": "Verwerfen",
       "send": "Senden, sobald der Assistent fertig ist",
-      "sendHint": "Geht raus, sobald der Lauf endet"
+      "sendHint": "Geht raus, sobald der Lauf endet",
+      "label": "Wartende Nachricht",
+      "edit": "Bearbeiten",
+      "nowHint": "Stoppt die laufende Antwort und sendet sofort"
     },
     "opencode": {
       "ready": "OpenCode {version}",
@@ -605,9 +650,12 @@
       "notInstalledBody": "Installiere OpenCode 2 von opencode.ai und prüfe dann erneut. Ohne Anmeldung bietet es freie Modelle; GitHub Copilot oder einen eigenen API-Schlüssel verbindest du in OpenCode.",
       "signedOut": "Der Anbieter dieses Modells verlangt eine Anmeldung oder einen gültigen API-Schlüssel. Verbinde ihn in OpenCode und sende die Nachricht dann noch einmal.",
       "limit": "Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle im Chip ein anderes Modell oder verbinde einen eigenen Anbieter.",
-      "model": "Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit (GitHub Copilot Free etwa stellt OpenCode keines bereit). Wähle im Chip ein anderes Modell."
+      "model": "Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit (GitHub Copilot Free etwa stellt OpenCode keines bereit). Wähle im Chip ein anderes Modell.",
+      "unavailableBody": "OpenCode ist installiert, startet aber nicht. Prüf erneut; hilft das nicht, steht der Grund in der Logdatei."
     },
-    "contextUsed": "Gesprächsgedächtnis: {used, number, percent} belegt"
+    "contextUsed": "Gesprächsgedächtnis: {used, number, percent} belegt",
+    "openSettings": "Einstellungen öffnen",
+    "queriesFailedNote": "Fehlgeschlagene Abfragen sieht der Assistent; er hat ohne sie weitergearbeitet."
   },
   "live": {
     "thinking": "Der Assistent plant den nächsten Schritt",
