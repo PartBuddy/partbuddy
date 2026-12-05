@@ -1302,7 +1302,7 @@ test('a failed turn says why: the plan used up until a time, no connection, or t
   }
 });
 
-test('on an empty start page "Describe a part" opens a new project with the chat ready to type (usability U-06, U-11)', async () => {
+test('on an empty start page "Describe a part" leads to the question, which starts a new project with it as the first message (usability U-06, U-11, UI 2027 A12)', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -1328,9 +1328,15 @@ test('on an empty start page "Describe a part" opens a new project with the chat
     await expect(page.getByTestId('material-chip')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('home-empty.png') });
     await home.getByTestId('home-describe').click();
+    await expect(home.getByTestId('home-ask')).toBeFocused();
+    await page.keyboard.type('Build a box');
+    await page.keyboard.press('Enter');
     await expect(home).toHaveCount(0);
     await expect(page.getByTestId('design-name')).toHaveText('New part', { timeout: 30_000 });
-    await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeFocused();
+    // The question went to the assistant in the new project, and it built from it.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 60_000 });
+    await turnEnded(page);
+    await expect(page.getByTestId('assistant-panel').getByText('Build a box', { exact: true })).toBeVisible();
     await expect(page.getByTestId('material-chip')).toBeVisible();
   } finally {
     await launched.close();

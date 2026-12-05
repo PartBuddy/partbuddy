@@ -1561,15 +1561,16 @@
     "emptyBody": "Describe what you need – the assistant builds it step by step. Or start from a template below.",
     "describe": "Describe a part",
     "noMatch": "No project matches “{query}”.",
-    "openNow": "Open now",
+    "openNow": "Open",
     "justNow": "just now",
     "check": {
       "ready": "Ready to print",
-      "warn": "Hints",
-      "block": "Not ready to print"
+      "warn": "Ready to print with notes",
+      "block": "Not ready to print",
+      "none": "Not checked"
     },
     "templates": {
-      "title": "Start from a template",
+      "title": "Templates",
       "items": {
         "hingedBox": {
           "name": "Hinged box",
@@ -1610,8 +1611,7 @@
       "emptyQuestion": "Hand {count, plural, one {the project} other {all # projects}} to the Windows recycle bin?",
       "emptyConfirm": "Empty"
     },
-    "favorite": "Pin “{name}”",
-    "unfavorite": "Unpin “{name}”",
+    "favorite": "Favourite: {name}",
     "tags": {
       "title": "Tags for “{name}”",
       "label": "Tags",
@@ -1619,24 +1619,49 @@
       "hint": "Separate several tags with commas. The start page filters by them.",
       "save": "Save",
       "edit": "Tags …",
-      "filter": "Filter by tag"
+      "filter": "Filter by tag",
+      "all": "All tags"
     },
-    "mine": "My projects",
     "found": "{count, plural, one {# match} other {# matches}}",
     "offline": {
       "starting": "SolidCraft is starting – projects open in a moment.",
       "title": "SolidCraft is not running",
-      "body": "Projects open, start and import once SolidCraft runs.",
-      "settings": "Set up SolidCraft …"
+      "body": "You can open, create and import projects once SolidCraft is running.",
+      "settings": "Set up SolidCraft …",
+      "missingTitle": "SolidCraft is not installed"
     },
     "reverse": "Reverse the order",
     "loading": "Loading projects …",
-    "loadFailedTitle": "Projects could not be loaded",
-    "loadFailedBody": "The projects folder cannot be read right now. Check that the drive is reachable and try again.",
-    "loadFailedRetry": "Try again",
     "loadFailedFolder": "Change folder …",
     "duplicated": "Copy of “{name}” created",
-    "tileMenu": "Context menu of {name}"
+    "tileMenu": "Context menu of {name}",
+    "heading": "Start page",
+    "bar": "Project actions",
+    "ask": {
+      "label": "What do you want to build?",
+      "send": "Start assistant",
+      "setup": "Set up the assistant …",
+      "state": {
+        "notInstalled": "The assistant is not set up yet.",
+        "signedOut": "The assistant is signed out.",
+        "needsSubscription": "The assistant needs a matching subscription.",
+        "unavailable": "The assistant cannot be reached right now."
+      }
+    },
+    "filter": {
+      "label": "Filter projects",
+      "all": "All",
+      "favorites": "Favourites"
+    },
+    "layout": {
+      "label": "Project layout",
+      "grid": "As grid",
+      "list": "As list"
+    },
+    "trashButton": "Recycle bin ({count, number})",
+    "noFavorites": "No favourites yet. The star on a tile brings a project here.",
+    "loadFailed": "The projects could not be loaded: the project folder cannot be read right now. Is the drive reachable?",
+    "loadFailedIn": "The projects could not be loaded: the project folder {folder} cannot be read right now. Is the drive reachable?"
   },
   "versions": {
     "title": "Versions",
@@ -1967,6 +1992,14 @@
       "menu": {
         "label": "Context menu of the tile",
         "keywords": "tile, menu, right click, start page, Kontextmenü"
+      },
+      "duplicate": {
+        "label": "Duplicate project",
+        "keywords": "tile, copy, start page, Kopie"
+      },
+      "trash": {
+        "label": "Move project to the recycle bin",
+        "keywords": "tile, delete, remove, start page, löschen"
       }
     },
     "settings": {
@@ -2411,7 +2444,9 @@
     "notNow": "Not possible right now",
     "noBody": "Create a body first",
     "twoBodies": "Needs at least two bodies",
-    "noCheck": "No print check yet"
+    "noCheck": "No print check yet",
+    "assistantSetup": "Set up the assistant first",
+    "trashEmpty": "The recycle bin is empty"
   },
   "menu": {
     "group": {

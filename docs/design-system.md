@@ -59,7 +59,7 @@ forced two fixes during Phase 1: white text on the dark accent (4.0:1) and contr
 | Group | Tokens |
 | --- | --- |
 | Space (4 px grid; layout steps in 8 px) | `space-1` 4 · `space-2` 8 · `space-3` 12 · `space-4` 16 · `space-5` 24 · `space-6` 32 · `space-7` 48 |
-| Controls | `control-sm` 24 · `control-md` 28 · `control-lg` 32 · `row-height` 28 · `titlebar` 40 · `statusbar` 24 |
+| Controls | `control-sm` 24 · `control-md` 28 · `control-lg` 32 · `control-xl` 40 (start page question) · `row-height` 28 · `titlebar` 40 · `statusbar` 24 |
 | Type | Inter 4 (variable, SIL OFL 1.1, bundled through `@fontsource-variable/inter` 5.3.0, the family of the wordmark) everywhere, also for names, numbers and code blocks: no monospace in the app (`--cs-font-mono` resolves to the UI face); sizes 11 / 12 / 13 / 15 / 18 px; weights 400 / 500 / 600; numbers use tabular figures |
 | Radii | `sm` 2 (chips, inline code) · `md` 4 (controls) · `lg` 8 (cards, panels) · `xl` 12 (popovers, menus, dialogs) · `full` |
 | Elevation | `shadow-1` (tooltips, raised controls), `shadow-2` (popovers, overlays in the view), `shadow-3` (dialogs); in dark a 1 px `border` outline carries the layer instead of a shadow |

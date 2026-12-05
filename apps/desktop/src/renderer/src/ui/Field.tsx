@@ -306,7 +306,7 @@ export function SearchField({ hint, disabledReason, size = 'md', className, styl
       <AriaSearchField {...props} className="group contents">
         <div className="relative flex items-center">
           <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle group-disabled:text-text-disabled" aria-hidden />
-          <Input ref={inputRef} placeholder={placeholder ?? ''} className={`${inputClass(size)} pr-7 pl-7 [&::-webkit-search-cancel-button]:hidden`} data-testid={inputTestId} />
+          <Input ref={inputRef} placeholder={placeholder ?? ''} className={`${inputClass(size)} pr-control-md pl-control-md [&::-webkit-search-cancel-button]:hidden`} data-testid={inputTestId} />
           <IconButton command={clearCommand} label={clearLabel} className="absolute right-hairline group-empty:hidden">
             <IconX className="size-icon-sm" aria-hidden />
           </IconButton>

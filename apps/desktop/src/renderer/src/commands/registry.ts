@@ -166,6 +166,8 @@ export const COMMANDS = [
   // Start page
   command('home.close', 'home', 'home', [['esc']], { fields: 'always', ...closes }),
   command('home.rename', 'home', 'home', [['f2']], local),
+  command('home.duplicate', 'home', 'home', [['ctrl', 'd']], local),
+  command('home.trash', 'home', 'home', [['del']], local),
   command('home.menu', 'home', 'home', [['menu'], ['shift', 'f10']], local),
   // Settings
   command('settings.searchResults', 'settings', 'search', [['down']], local),
