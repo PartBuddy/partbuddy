@@ -312,9 +312,11 @@ export function ContextMenu({
         }}
         placement="bottom start"
         offset={anchor === 'element' ? POPOVER_OFFSET : 0}
+        // A symbol row with words under the symbols needs the full width; its divider stays inside the frame.
+        {...(tools?.length ? { className: 'w-menu-wide' } : {})}
       >
         {tools?.length ? (
-          <div role="toolbar" aria-label={label} className="mb-1 flex min-w-menu-wide items-center gap-1 border-b border-border pb-1" data-testid="context-menu-tools">
+          <div role="toolbar" aria-label={label} className="mb-1 flex items-center gap-1 border-b border-border pb-1" data-testid="context-menu-tools">
             {tools.map((tool) => (
               <ToolButton
                 key={tool.id}
@@ -327,7 +329,8 @@ export function ContextMenu({
             ))}
           </div>
         ) : null}
-        <Menu aria-label={label} autoFocus="first" onClose={menu.close} data-testid={testId}>
+        {/* From the keys the first row has the focus; after a click nothing is lit until the pointer or a key moves. */}
+        <Menu aria-label={label} autoFocus={anchor === 'element' ? 'first' : true} onClose={menu.close} data-testid={testId}>
           {children}
         </Menu>
       </MenuPopover>

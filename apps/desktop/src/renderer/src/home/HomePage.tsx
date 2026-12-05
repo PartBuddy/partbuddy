@@ -26,7 +26,7 @@ import { iconButtonClass, pressable } from '../ui/Button';
 import { inputClass } from '../ui/Field';
 import { chipToggleClass, ListCheck, listItemClass, selectTriggerClass } from '../ui/Choice';
 import { popoverClass } from '../ui/Overlay';
-import { ContextMenu, Menu, MenuItem, MenuPopover, MenuSection, useContextMenu, useMenuGroupTitle, type ContextMenuHandle } from '../ui/Menu';
+import { ContextMenu, Menu, MenuItem, MenuPopover, MenuSection, useContextMenu, type ContextMenuHandle } from '../ui/Menu';
 
 /** Pictures of the templates, rendered by SolidCraft (tools/templates/render-previews.mjs). */
 const TEMPLATE_PICTURES: Record<TemplateId, string> = { hingedBox, slideStop, housing, sign, wallHolder };
@@ -483,13 +483,13 @@ interface TileProps {
 }
 
 /**
- * The rows of a tile's menus, the "…" button's and the context menu's alike (UI 2027 concept, section 7): open and
- * show first, then edit, the recycle bin last and red. Only opening and the open project's rename and delete
- * switch the design and wait for SolidCraft.
+ * The rows of a tile's menus (UI 2027 concept, section 7): open and show first, then edit, the recycle bin last and
+ * red, groups by dividers only. The context menu has duplicate, rename and the bin in its symbol row (`withTools`),
+ * so its list leaves them out. Only opening and the open project's rename and delete switch the design and wait for
+ * SolidCraft.
  */
-function TileMenuItems({ open, ready, reason, onAction }: Pick<TileProps, 'open' | 'ready' | 'reason' | 'onAction'>) {
+function TileMenuItems({ open, ready, reason, withTools, onAction }: Pick<TileProps, 'open' | 'ready' | 'reason' | 'onAction'> & { withTools?: boolean }) {
   const { t } = useTranslation();
-  const title = useMenuGroupTitle();
   const locked = (needs: boolean) => (needs && !ready ? reason : undefined);
   const row = (id: string, icon: ReactNode, label: string, extra: { command?: 'home.rename'; reason?: string | undefined; danger?: boolean } = {}) => (
     <MenuItem id={id} icon={icon} label={label} {...extra} onAction={() => onAction(id)} testId={`home-tile-${id}`} />
@@ -500,13 +500,13 @@ function TileMenuItems({ open, ready, reason, onAction }: Pick<TileProps, 'open'
         {row('open', <IconFolderOpen className="size-icon-sm" aria-hidden />, t('home.openProject'), { reason: locked(!open) })}
         {row('reveal', <IconFolderSearch className="size-icon-sm" aria-hidden />, t('project.reveal'))}
       </MenuSection>
-      <MenuSection heading={title('edit')}>
-        {row('rename', <IconPencil className="size-icon-sm" aria-hidden />, t('project.rename'), { command: 'home.rename', reason: locked(open) })}
-        {row('duplicate', <IconCopy className="size-icon-sm" aria-hidden />, t('project.duplicate'))}
+      <MenuSection>
+        {withTools ? null : row('rename', <IconPencil className="size-icon-sm" aria-hidden />, t('project.rename'), { command: 'home.rename', reason: locked(open) })}
+        {withTools ? null : row('duplicate', <IconCopy className="size-icon-sm" aria-hidden />, t('project.duplicate'))}
         {row('tags', <IconTags className="size-icon-sm" aria-hidden />, t('home.tags.edit'))}
         {row('export', <IconFileExport className="size-icon-sm" aria-hidden />, t('project.exportPackage'))}
       </MenuSection>
-      <MenuSection>{row('trash', <IconTrash className="size-icon-sm" aria-hidden />, t('project.trash'), { reason: locked(open), danger: true })}</MenuSection>
+      {withTools ? null : <MenuSection>{row('trash', <IconTrash className="size-icon-sm" aria-hidden />, t('project.trash'), { reason: locked(open), danger: true })}</MenuSection>}
     </>
   );
 }
@@ -570,7 +570,7 @@ function TileItem({ project, open, ready, reason, when, onOpen, onFavorite, onAc
           { id: 'trash', label: t('project.trash'), caption: t('menu.tool.trash'), icon: <IconTrash className="size-icon-sm" aria-hidden />, reason: open && !ready ? reason : undefined, onAction: () => onAction('trash'), testId: 'home-tool-trash' },
         ]}
       >
-        <TileMenuItems open={open} ready={ready} reason={reason} onAction={onAction} />
+        <TileMenuItems open={open} ready={ready} reason={reason} withTools onAction={onAction} />
       </ContextMenu>
     </li>
   );

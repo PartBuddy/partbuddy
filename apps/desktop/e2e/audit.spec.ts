@@ -351,6 +351,8 @@ for (const run of RUNS) {
       await step('export-menu', async () => {
         await page.getByTestId('export').click();
         await expect(page.getByTestId('export-share')).toBeVisible();
+        // The slicers are read when the menu opens: both pictures show them once they are there.
+        await page.getByTestId('export-slicer').first().waitFor({ timeout: 5000 }).catch(() => undefined);
       });
       await step('save-state', () => hover(page.getByTestId('save-state')));
       await step('connection-tooltip', () => hover(page.getByTestId('connection-status')));

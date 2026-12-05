@@ -223,7 +223,7 @@ export function DesignActions() {
               />
             </MenuSection>
             {slicers.length > 0 ? (
-              <MenuSection heading={t('actions.slicer.title')}>
+              <MenuSection aria-label={t('actions.slicer.title')}>
                 {slicers.map((slicer) => (
                   <MenuItem
                     key={slicer.id}

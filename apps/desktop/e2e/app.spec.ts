@@ -2535,7 +2535,9 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     const toolsBox = await page.getByTestId('context-menu-tools').boundingBox();
     expect(Math.abs((toolsBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
     expect(Math.abs((toolsBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
-    await expect(context.getByRole('menuitem', { name: /^Rename/ })).toHaveAttribute('aria-keyshortcuts', 'F2');
+    // The symbol row's commands are not repeated in the list.
+    await expect(page.getByTestId('home-tool-rename')).toBeVisible();
+    await expect(context.getByTestId('home-tile-rename')).toHaveCount(0);
     // Without SolidCraft, opening is locked: the row stays, says why in its second line, and a press does nothing.
     const openRow = context.getByTestId('home-tile-open');
     await expect(openRow).toHaveAttribute('aria-disabled', 'true');
