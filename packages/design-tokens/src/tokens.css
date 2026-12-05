@@ -67,6 +67,8 @@
   --cs-size-dialog-offset: 12vh;
   /* The tallest a dialog grows before its body scrolls. */
   --cs-size-dialog-max-height: 76vh;
+  /* A dialog in steps (first start) keeps one height, so its buttons stay put from step to step. */
+  --cs-size-dialog-steps: 544px;
   /* Start page (B3): the narrowest project tile, the page's width and the search field. */
   --cs-size-tile: 220px;
   --cs-size-page-max: 1200px;
@@ -122,6 +124,10 @@
   /* Floating layers: popovers, menus, dialogs. */
   --cs-radius-xl: 12px;
   --cs-radius-full: 999px;
+
+  /* Layers (z): a dialog, and one that stays above the others (the first start over the settings and their dialogs). */
+  --cs-z-dialog: 10;
+  --cs-z-dialog-raised: 20;
 
   /* Borders and focus */
   --cs-border-width: 1px;

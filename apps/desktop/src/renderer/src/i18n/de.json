@@ -1741,24 +1741,51 @@
     "done": "{name} liegt beim Drucken auf dieser Fläche."
   },
   "firstStart": {
-    "title": "Willkommen bei PartBuddy",
-    "progress": "Schritt {step} von {count}: {name}",
+    "title": {
+      "solidcraft": "SolidCraft finden",
+      "solidcraftFound": "SolidCraft gefunden",
+      "assistant": "Assistent wählen",
+      "print": "Drucker und Material",
+      "projects": "Wo sollen deine Projekte liegen?"
+    },
+    "progress": "Einrichtung, Schritt {step} von {count}: {name}",
     "step": {
       "solidcraft": "SolidCraft",
       "assistant": "Assistent",
-      "print": "Drucker und Material",
+      "print": "Drucker",
       "projects": "Projektordner"
     },
-    "solidcraft": "PartBuddy zeigt und ändert deine Teile über SolidCraft, ein freies CAD-Programm, das im Hintergrund läuft. PartBuddy sucht es selbst; ist es nicht installiert, lade es herunter und such erneut.",
-    "download": "SolidCraft herunterladen (GitHub)",
+    "state": {
+      "done": "Erledigt",
+      "open": "Offen",
+      "skipped": "Übersprungen"
+    },
+    "solidcraft": "PartBuddy zeigt und ändert deine Teile über SolidCraft, ein freies CAD-Programm, das im Hintergrund läuft. PartBuddy sucht es selbst.",
+    "solidcraftMissing": "SolidCraft ist auf diesem Rechner nicht zu finden. Lade es herunter, installiere es und such dann erneut.",
+    "solidcraftTooOld": "Dieses SolidCraft ist zu alt. Lade Version {recommended} herunter, installiere sie und such dann erneut.",
+    "download": "SolidCraft {version} herunterladen",
+    "search": "Erneut suchen",
     "models": "Erweitert: Modell je Arbeitsschritt",
-    "assistant": "Wähle den Assistenten, den du schon bezahlst: Claude über dein Claude Code oder ChatGPT mit deinem Abo. Anmelden geht auch später.",
-    "print": "Wähl deinen Drucker aus der Liste – Bauraum, Düse und Schichthöhe trägt PartBuddy dann selbst ein. Der Assistent konstruiert passend dazu.",
-    "projects": "Jedes Projekt bekommt hier einen eigenen Ordner mit dem Teil, Gespräch, Versionen und Exporten.",
+    "assistant": "Wähle den Assistenten, mit dem du konstruierst: Claude Code oder ChatGPT mit deinem Abo, ein lokales Modell ohne Abo oder OpenCode. Anmelden geht auch später.",
+    "print": "Wähle deinen Drucker aus der Liste – Bauraum, Düse und Schichthöhe trägt PartBuddy dann selbst ein. Der Assistent konstruiert passend dazu.",
+    "projects": "Jedes Projekt bekommt hier einen eigenen Ordner mit dem Teil, dem Chat, Versionen und Exporten.",
+    "loading": "Lädt die Einstellungen …",
+    "later": "Du kannst das alles später in den Einstellungen ändern.",
+    "firstStep": "Das ist der erste Schritt.",
     "skip": "Einrichtung überspringen",
+    "skipQuestion": "Einrichtung überspringen?",
+    "skipBody": "PartBuddy fragt beim nächsten Start nicht mehr danach. Alles lässt sich später in den Einstellungen einrichten.",
+    "skipConfirm": "Überspringen",
+    "skipCancel": "Weiter einrichten",
     "back": "Zurück",
     "next": "Weiter",
-    "done": "Fertig"
+    "done": "Fertig",
+    "engine": {
+      "searching": "Wird gesucht …",
+      "missing": "Fehlt",
+      "tooOld": "Zu alt",
+      "restart": "Neustart nötig"
+    }
   },
   "updates": {
     "title": "Updates",

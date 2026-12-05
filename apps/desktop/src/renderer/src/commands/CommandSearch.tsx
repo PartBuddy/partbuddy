@@ -55,7 +55,7 @@ import { SETTINGS } from '../shell/settingsIndex';
 import { boxOf } from '../shell/StructurePanel';
 import { labelOf } from '../shell/parameterRange';
 import { useStudio } from '../state/store';
-import { overlayClass, modalClass } from '../ui/Dialog';
+import { raisedOverlayClass, modalClass } from '../ui/Dialog';
 import { KeyHint } from '../ui/KeyHint';
 import { MenuItem, MenuSection } from '../ui/Menu';
 import { offerKey, offers, type Offer } from './offers';
@@ -380,7 +380,8 @@ function SearchDialog({ text, onText }: { text: string; onText: (text: string | 
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      className={overlayClass}
+      // Above every dialog, the first start included: Ctrl+K works over them and must not open beneath.
+      className={raisedOverlayClass}
     >
       <Modal className={modalClass('lg')}>
         <Dialog aria-label={t('commandSearch.title')} className="flex max-h-dialog-max flex-col outline-none" data-testid="command-search">

@@ -369,3 +369,93 @@ test('home: the start page after the target picture', async () => {
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+// UI 2027, A13: the first start's four steps at 1440 and 1024 px, SolidCraft missing, and the question Escape asks.
+// Same opt-in as above.
+test('first: the first start after the target picture', async () => {
+  test.setTimeout(10 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const sizes = [
+    [1440, 900],
+    [1024, 640],
+  ] as const;
+  const open = async (work: string, env: Record<string, string>, isolated: boolean) => {
+    // German: the first start covers the settings button, so the window starts in German (the last --lang counts).
+    const launched = await launchApp({ isolated, work, args: ['--lang=de-DE'], env: { PARTBUDDY_FIRST_START: '1', PARTBUDDY_PROJECTS_DIR: join(work, 'projects'), ...env } });
+    const { app, page } = launched;
+    const size = async (width: number, height: number) => {
+      await app.evaluate(
+        ({ BrowserWindow }, [w = 0, h = 0]) => {
+          const window = BrowserWindow.getAllWindows()[0];
+          if (!window) return;
+          window.setSize(w, h);
+          const [cw = w, ch = h] = window.getContentSize();
+          window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+          window.setSize(w - (cw - w), h - (ch - h));
+        },
+        [width, height],
+      );
+      await page.waitForTimeout(800);
+    };
+    return { launched, app, page, size, setup: page.getByTestId('first-start') };
+  };
+
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-first-shots-'));
+  let launched: LaunchedApp | null = null;
+  try {
+    const run = await open(
+      work,
+      {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7952',
+        PARTBUDDY_START_PAGE: '1',
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+      false,
+    );
+    launched = run.launched;
+    const { app, page, size, setup } = run;
+    await expect(setup).toHaveAttribute('data-step', 'solidcraft', { timeout: 60_000 });
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'done', { timeout: 90_000 });
+    for (const [width, height] of sizes) {
+      await size(width, height);
+      for (const [n, step] of (['solidcraft', 'assistant', 'print', 'projects'] as const).entries()) {
+        await setup.getByTestId(`first-start-step-${step}`).click();
+        await expect(setup).toHaveAttribute('data-step', step);
+        if (step === 'assistant') await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'done', { timeout: 30_000 });
+        await page.mouse.move(2, height - 40);
+        await shot(app, page, `first-${String(n + 1)}-${step}-${String(width)}x${String(height)}`);
+      }
+      // Escape asks before it skips.
+      await setup.getByTestId('first-start-next').focus();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('first-start-skip-question')).toBeVisible();
+      await page.mouse.move(2, height - 40);
+      await shot(app, page, `first-escape-${String(width)}x${String(height)}`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('first-start-skip-question')).toHaveCount(0);
+    }
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+
+  // No SolidCraft on the computer: what happened, the download and "Look again".
+  const missing = mkdtempSync(join(tmpdir(), 'partbuddy-first-missing-'));
+  let offline: LaunchedApp | null = null;
+  try {
+    const run = await open(missing, { PARTBUDDY_SOLIDCRAFT_EXE: join(missing, 'none', 'solidcraft.exe'), PARTBUDDY_START_PAGE: '1' }, true);
+    offline = run.launched;
+    const { app, page, size, setup } = run;
+    await expect(setup.getByTestId('first-start-engine-missing')).toBeVisible({ timeout: 30_000 });
+    for (const [width, height] of sizes) {
+      await size(width, height);
+      await page.mouse.move(2, height - 40);
+      await shot(app, page, `first-missing-${String(width)}x${String(height)}`);
+    }
+  } finally {
+    await offline?.close();
+    rmSync(missing, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

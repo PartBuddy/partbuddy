@@ -20,8 +20,9 @@ const supportTone: Record<EngineInfo['support'], Tone> = {
  * supports it, with a way to choose another program (such as a portable copy beside an installed
  * one). A new choice takes effect after a restart, so the open design never changes kernel. In
  * the first start and in the settings (B6); no Close of its own, the settings close as a whole (audit A-23).
+ * `onInfo` hears every state it reads or chooses (the first start shows its step state from it).
  */
-export function EnginePanel() {
+export function EnginePanel({ onInfo }: { onInfo?: (info: EngineInfo) => void } = {}) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<EngineInfo | null>(null);
   const [error, setError] = useState<EngineChoiceError | null>(null);
@@ -31,6 +32,10 @@ export function EnginePanel() {
   // Why the check failed (raw, for "Details"): without it "Checking …" stood for ever (audit SH-274).
   const [readError, setReadError] = useState<string | null>(null);
   const [reads, setReads] = useState(0);
+
+  useEffect(() => {
+    if (info) onInfo?.(info);
+  }, [info, onInfo]);
 
   useEffect(() => {
     let current = true;
