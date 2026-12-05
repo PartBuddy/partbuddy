@@ -328,12 +328,12 @@ test('website pictures', async () => {
       await expect(lengthRow).toContainText('80', { timeout: 30_000 });
       await page.waitForTimeout(1500);
       await page.getByTestId('versions-button').click();
-      const first = dialog.getByTestId('version').filter({ hasText: 'First print' });
-      await first.getByTestId('version-compare').click();
-      await expect(first.getByTestId('version-change')).not.toHaveCount(0, { timeout: 60_000 });
+      await dialog.getByTestId('version').filter({ hasText: 'First print' }).click();
+      await dialog.getByTestId('version-compare').click();
+      await expect(dialog.getByTestId('version-change')).not.toHaveCount(0, { timeout: 60_000 });
       await shot('versions');
       // Escape alone left the dialog open once; its close button always shuts it.
-      await dialog.getByRole('button', { name: 'Close versions' }).click();
+      await dialog.getByTestId('dialog-close').click();
       await expect(dialog).toHaveCount(0);
     });
     await step('model', async () => {

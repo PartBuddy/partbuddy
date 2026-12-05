@@ -68,6 +68,8 @@ export class NotesService {
   private unreadable = 0;
   /** Notes the user deleted: their removal is not offered for restoring. */
   private readonly deleted = new Set<string>();
+  /** Notes the user deleted in this session, for the notice's undo (UI 2027, A18); never offered in the list. */
+  private readonly trash = new Map<string, { design: string; note: StoredNote }>();
   private restore: RestoreEntry[];
   private queue: Promise<unknown> = Promise.resolve();
   private shown = '';
@@ -142,6 +144,7 @@ export class NotesService {
     return this.serial(async () => {
       const note = this.find(id);
       this.deleted.add(id);
+      this.trash.set(id, { design: this.options.design.designName(), note: note.stored });
       await this.options.design.write({ [noteKey(id)]: null });
       if (note.own) this.options.mention(`deleted note ${id}`);
       await this.read();
@@ -171,12 +174,15 @@ export class NotesService {
     });
   }
 
-  /** Puts a note from the restore list back into the design, as it was. */
+  /** Puts a note from the restore list, or one the user just deleted (its undo), back into the design, as it was. */
   restoreNote(id: string): Promise<void> {
     return this.serial(async () => {
-      const entry = this.restore.find((candidate) => candidate.note.id === id && candidate.design === this.options.design.designName());
+      const design = this.options.design.designName();
+      const deleted = this.trash.get(id);
+      const entry = this.restore.find((candidate) => candidate.note.id === id && candidate.design === design) ?? (deleted?.design === design ? deleted : undefined);
       if (!entry) throw new Error('this note is no longer in the restore list');
       await this.options.design.write({ [noteKey(id)]: entry.note });
+      this.trash.delete(id);
       this.drop(id);
       await this.read();
     });

@@ -252,6 +252,18 @@ describe('notes service', () => {
     expect(notes.state().restorable).toEqual([]);
   });
 
+  it('puts a note the user deleted back for the notice\'s undo, without listing it for restoring (A18)', async () => {
+    const fake = fakeDesign();
+    const { notes } = service(fake);
+    const id = await notes.add(top, 'Wall 2 mm');
+    await notes.remove(id);
+    expect(notes.state()).toMatchObject({ notes: [], restorable: [] });
+    await notes.restoreNote(id);
+    expect(notes.state().notes).toMatchObject([{ id, text: 'Wall 2 mm', own: true, status: 'attached' }]);
+    // Once back, it is no longer waiting to be restored.
+    await expect(notes.restoreNote(id)).rejects.toThrow(/restore list/);
+  });
+
   it('starts fresh, without restore entries, when another design opens', async () => {
     const fake = fakeDesign();
     const { notes } = service(fake);

@@ -78,8 +78,9 @@ const LEAST_SECTION = 56;
 
 const rows = (tree: Element) => [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]:not([data-extra])')];
 
-/** What a row is called for typeahead: its name, or the text it shows. */
-const nameOf = (row: HTMLElement) => (row.getAttribute('aria-label') ?? row.textContent).trim().toLocaleLowerCase();
+/** What a row is called for typeahead: its name, or the text it shows without what is hidden from it (a note's number). */
+const nameOf = (row: HTMLElement) =>
+  (row.getAttribute('aria-label') ?? [...row.childNodes].map((node) => (node instanceof HTMLElement && node.ariaHidden === 'true' ? '' : node.textContent)).join('')).trim().toLocaleLowerCase();
 
 /** How long typed letters add up to one search (as in the explorer and in React Aria's own lists). */
 const TYPEAHEAD_MS = 600;

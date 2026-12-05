@@ -1401,3 +1401,227 @@ test('print: the print check, material, profiles, catalog, tolerance assistant a
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+// UI 2027, A18: notes (tab, new, card, change, deleted with undo) and versions (empty, list, compare, restore
+// question, a failed read) at 1440 and 1024 px, light and dark. Same opt-in as above.
+test('notes and versions after the target picture', async () => {
+  test.setTimeout(15 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-notes-shots-'));
+  let launched: LaunchedApp | null = null;
+  const fit = async (app: ElectronApplication, page: Page, width: number, height: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, [w = 0, h = 0]) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        if (!window) return;
+        window.setSize(w, h);
+        const [cw = w, ch = h] = window.getContentSize();
+        window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+        window.setSize(w - (cw - w), h - (ch - h));
+      },
+      [width, height],
+    );
+    await page.waitForTimeout(800);
+    // The project panel opens at 1024, unless a dialog covers it (a click there would close the dialog).
+    const expand = page.getByTestId('project-expand');
+    const covered = (await page.locator('[role="dialog"]:not([data-testid="note-card"]), [role="alertdialog"]').count()) > 0;
+    if (!covered && (await expand.isVisible())) await expand.click();
+  };
+  // Each state at 1440 (with the panel alone for the notes) and at 1024; `open` brings back what a resize closed.
+  const state = async (app: ElectronApplication, page: Page, name: string, open?: () => Promise<void>, panel = false) => {
+    await open?.();
+    await shot(app, page, `${name}-1440x900`);
+    if (panel) await region(app, page, '[data-testid="panel-project"]', `${name}-panel`);
+    await fit(app, page, 1024, 640);
+    await open?.();
+    await shot(app, page, `${name}-1024x640`);
+    await fit(app, page, 1440, 900);
+  };
+  try {
+    launched = await launchApp({
+      isolated: false,
+      work,
+      args: ['--lang=de-DE'],
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: '7958',
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_START_PAGE: '1',
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+    });
+    const { app, page } = launched;
+    await fit(app, page, 1440, 900);
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    const home = page.getByTestId('home-page');
+    await home.locator('[data-template="housing"]').click();
+    await expect(home).toHaveCount(0, { timeout: 90_000 });
+    await expect(page.getByTestId('structure-body').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', { timeout: 60_000 });
+    await page.waitForTimeout(3000);
+    const viewport = await page.getByTestId('viewport').boundingBox();
+    if (!viewport) throw new Error('viewport not visible');
+    const pickFace = async (from: number) => {
+      const bar = page.getByTestId('selection-bar');
+      for (let y = 0.35; y <= 0.65; y += 0.05) {
+        for (let x = from; x <= 0.75; x += 0.05) {
+          await page.keyboard.press('Escape');
+          await page.mouse.click(viewport.x + viewport.width * x, viewport.y + viewport.height * y);
+          await page.waitForTimeout(250);
+          if ((await bar.count()) > 0 && (await bar.getAttribute('data-kind')) === 'face') return;
+        }
+      }
+      throw new Error('no face found');
+    };
+
+    // Notes: none yet, then a new one on a picked face.
+    await page.getByTestId('project-tab-notes').click();
+    await page.mouse.move(700, 450);
+    await state(app, page, 'notes-01-empty', undefined, true);
+    await pickFace(0.3);
+    await page.getByTestId('note-empty-new').click();
+    const text = page.getByTestId('note-new-text');
+    await text.fill('Hier 3 mm Wand lassen – der Schraubenkopf sitzt darauf.');
+    await state(app, page, 'notes-02-new', undefined, true);
+    await page.keyboard.press('Control+Enter');
+    await expect(page.getByTestId('note-row')).toHaveCount(1, { timeout: 30_000 });
+    await pickFace(0.55);
+    await page.getByTestId('note-new-start').click();
+    await page.getByTestId('note-new-text').fill('Deckel klemmt, 0,2 mm Luft geben');
+    await page.keyboard.press('Control+Enter');
+    await expect(page.getByTestId('note-row')).toHaveCount(2, { timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await page.mouse.move(700, 450);
+    await state(app, page, 'notes-03-list', undefined, true);
+
+    // The card at the pin, opened from the list; then changing a note in the list.
+    const card = async () => {
+      await page.getByTestId('note-row').first().click();
+      await expect(page.getByTestId('note-card')).toBeVisible();
+      await page.waitForTimeout(1200);
+    };
+    await state(app, page, 'notes-04-card', card);
+    const edit = async () => {
+      const field = page.getByTestId('note-row-edit-text');
+      if ((await field.count()) === 0) {
+        await page.getByTestId('note-row').nth(1).focus();
+        await page.keyboard.press('F2');
+      } else await field.focus();
+      await expect(field).toBeFocused();
+    };
+    await state(app, page, 'notes-05-edit', edit, true);
+    await page.keyboard.press('Escape');
+
+    // Deleted from the card: the notice offers to undo it.
+    await card();
+    await page.getByTestId('note-card').getByTestId('note-delete').click();
+    await expect(page.getByTestId('notice-undo')).toBeVisible();
+    await page.mouse.move(700, 450);
+    await shot(app, page, 'notes-06-deleted-1440x900');
+    await fit(app, page, 1024, 640);
+    await shot(app, page, 'notes-06-deleted-1024x640');
+    await fit(app, page, 1440, 900);
+    await page.getByTestId('notice-undo').click();
+    await expect(page.getByTestId('note-row')).toHaveCount(2, { timeout: 30_000 });
+
+    // The states a real design brings now and then: from the file, lost its place, unclear, removed by undo, unreadable.
+    const real = await page.evaluate(() => (globalThis as unknown as { partbuddy: { notes: { current: () => Promise<{ notes: { world: number[]; body: string }[] }> } } }).partbuddy.notes.current());
+    const anchor = real.notes[0];
+    if (!anchor) throw new Error('no note');
+    const base = { kind: 'face', body: anchor.body, target: null, world: anchor.world, created: '2026-12-05T10:00:00Z' };
+    await app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('notes:changed', state), {
+      documentId: null,
+      notes: [
+        { ...base, id: 'shot01', text: 'Hier 3 mm Wand lassen – der Schraubenkopf sitzt darauf.', status: 'attached', own: true },
+        { ...base, id: 'shot02', text: 'Kante für den Druck anfasen', status: 'attached', own: false },
+        { ...base, id: 'shot03', text: 'Bohrung war hier, vor dem Umbau', status: 'orphaned', own: true },
+        { ...base, id: 'shot04', text: 'Rippe innen verstärken', status: 'ambiguous', own: true },
+      ],
+      restorable: [{ id: 'shot05', text: 'Deckel klemmt, 0,2 mm Luft geben', target: null }],
+      unreadable: 1,
+    });
+    await expect(page.getByTestId('note-row')).toHaveCount(4);
+    await page.mouse.move(700, 450);
+    await state(app, page, 'notes-07-states', undefined, true);
+
+    // Versions: none yet, two saved, the older compared with now, the question before restoring.
+    const dialog = page.getByTestId('versions-dialog');
+    const versions = async () => {
+      if ((await dialog.count()) === 0) await page.getByTestId('versions-button').click();
+      await expect(dialog).toBeVisible();
+      await page.waitForTimeout(600);
+    };
+    await state(app, page, 'versions-01-empty', versions);
+    await versions();
+    await dialog.getByTestId('version-name').fill('Vor dem Deckel');
+    await dialog.getByTestId('version-save').click();
+    await expect(dialog.getByTestId('version')).toHaveCount(1, { timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await page.getByTestId('project-tab-parameters').click();
+    const parameter = page.getByTestId('parameters').getByTestId('parameter').first();
+    await parameter.dblclick();
+    const field = page.getByTestId('parameter-field').getByRole('textbox');
+    await field.fill('85');
+    await field.press('Enter');
+    await page.waitForTimeout(4000);
+    await versions();
+    await dialog.getByTestId('version-name').fill('Länger, mit Senkbohrungen');
+    await dialog.getByTestId('version-save').click();
+    await expect(dialog.getByTestId('version')).toHaveCount(2, { timeout: 30_000 });
+    await state(app, page, 'versions-02-list', versions);
+    const compare = async () => {
+      await versions();
+      await dialog.getByTestId('version').nth(1).click();
+      if ((await dialog.getByTestId('version-changes').count()) === 0) await dialog.getByTestId('version-compare').click();
+      await expect(dialog.getByTestId('version-change').first()).toBeVisible({ timeout: 60_000 });
+    };
+    await state(app, page, 'versions-03-compare', compare);
+    const restore = async () => {
+      await versions();
+      if ((await page.getByTestId('version-restore-dialog').count()) === 0) await dialog.getByTestId('version-restore').click();
+      await expect(page.getByTestId('version-restore-dialog')).toBeVisible();
+      await page.waitForTimeout(400);
+    };
+    await state(app, page, 'versions-04-restore', restore);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('version-restore-dialog')).toHaveCount(0);
+    // "More" at a version, and naming it in place.
+    const more = async () => {
+      await versions();
+      if ((await page.getByTestId('version-rename').count()) === 0) await dialog.getByTestId('version-more').click();
+      await expect(page.getByTestId('version-rename')).toBeVisible();
+      await page.waitForTimeout(400);
+    };
+    await state(app, page, 'versions-06-more', more);
+    await page.keyboard.press('Escape');
+    const rename = async () => {
+      await versions();
+      if ((await dialog.getByTestId('version-rename-input').count()) === 0) {
+        await dialog.getByTestId('version-more').click();
+        await page.getByTestId('version-rename').click();
+      }
+      await expect(dialog.getByTestId('version-rename-input')).toBeVisible();
+    };
+    await state(app, page, 'versions-07-rename', rename);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // A read that fails says so, with "Erneut versuchen" (the list's handler replaced for the picture).
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('project:versions');
+      ipcMain.handle('project:versions', () => {
+        throw new Error('EBUSY: resource busy or locked');
+      });
+    });
+    const failed = async () => {
+      await versions();
+      await expect(dialog.getByTestId('versions-load-failed')).toBeVisible();
+    };
+    await state(app, page, 'versions-05-failed', failed);
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
