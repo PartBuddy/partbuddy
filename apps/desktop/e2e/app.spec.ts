@@ -2487,6 +2487,20 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   await page.screenshot({ path: test.info().outputPath('bars-1024.png') });
 });
 
+test('a test window made wider than the screen stays beside all displays', async () => {
+  launched = await launchApp();
+  // A photo spec set 1920 px with the window's left edge still at −1848: it reached 88 px into the screen (2026-12-05).
+  const outside = () =>
+    launched?.app.evaluate(({ BrowserWindow, screen }) => {
+      const bounds = BrowserWindow.getAllWindows()[0]?.getBounds();
+      const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x));
+      return bounds ? bounds.x + bounds.width <= left : false;
+    });
+  await expect.poll(outside).toBe(true);
+  await launched.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(2600, 1100));
+  await expect.poll(outside).toBe(true);
+});
+
 test('the title bar is part of the window, with the system window buttons beside it', async () => {
   launched = await launchApp();
   const { page } = launched;
