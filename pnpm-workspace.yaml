@@ -31,8 +31,12 @@ overrides:
 # tar is only a build tool here (electron-builder and node-gyp unpack Electron and the Node headers from
 # their official downloads); the app does not ship it. These advisories are fixed only in tar 8, a new
 # API that electron-builder cannot use yet. Delete this list once electron-builder depends on tar 8.
+# GHSA-9239-v992-p74f (tar, fixed in 8.0.0) is one more of them. GHSA-c6wh-w8c3-cv3g (glob <= 14.0.5) reaches
+# only electron-builder's asar and squirrel tools, which ask for glob 7 to 10; no shipped package has glob or tar.
 auditConfig:
   ignoreGhsas:
+    - GHSA-9239-v992-p74f
+    - GHSA-c6wh-w8c3-cv3g
     - GHSA-25mm-r35j-6hgm
     - GHSA-3wwj-8j6r-q339
     - GHSA-4pf9-5fpx-xmr6
