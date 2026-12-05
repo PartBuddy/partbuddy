@@ -1,38 +1,16 @@
 import { IconAlertTriangle, IconArrowBackUp, IconDownload, IconEye, IconPencil, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import {
-  CheckboxButton,
-  CheckboxField,
-  Input,
-  Label,
-  ListBox,
-  ListBoxItem,
-  NumberField,
-  RadioButton,
-  RadioField,
-  RadioGroup,
-  Slider,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
-  SwitchButton,
-  SwitchField,
-  TextArea,
-  TextField,
-  ToggleButton as AriaToggleButton,
-  ToggleButtonGroup,
-} from 'react-aria-components';
+import { ListBox, ListBoxItem, Tab, TabList, TabPanel, Tabs, ToggleButton as AriaToggleButton } from 'react-aria-components';
 
 import { Button, IconButton, IconToggle, ToggleButton, linkClass, type ButtonVariant } from './Button';
 import { TipContent, tooltipClass } from './Tooltip';
-import { CheckMark, chipToggleClass, choiceInlineClass, choiceRowClass, RadioMark, segmentClass, segmentGroupClass, SelectField, SliderBar, SwitchMark } from './Choice';
+import { Checkbox, chipToggleClass, Radio, RadioGroup, SegmentedControl, Select, Slider, Switch } from './Choice';
 import { Menu, MenuItem, MenuSection, menuPopoverClass } from './Menu';
 import { dialogTitleClass, modalClass } from './Dialog';
 import { badgeClass, Busy, EmptyState, ErrorState, Skeleton, StatusDot, type Tone } from './Feedback';
 import { NoticeCard } from './NoticeCard';
 import { listRowClass, tabClass, tabListClass } from './Navigation';
-import { FieldMessage, fieldLabelClass, inputClass, textAreaClass, UnitInput } from './Field';
+import { NumberField, SearchField, TextArea, TextField } from './Field';
 
 /**
  * Every control in every state, for the UI upgrade's screenshots (`?gallery`, e2e/ui-gallery.spec.ts).
@@ -242,199 +220,175 @@ function Actions() {
   );
 }
 
-function Inputs() {
-  const text = (extra: object = {}, error?: string) => (
-    <TextField defaultValue="Wandhalter" className="flex w-field-dock flex-col gap-1" {...extra}>
-      <Label className={fieldLabelClass}>Projektname</Label>
-      <Input className={inputClass('md')} />
-      <FieldMessage error={error} hint="Name des Projektordners" />
-    </TextField>
+/**
+ * The form controls of A6 in the states of the target picture `formular.webp`: every field with its label, the
+ * stepper, the error tied to the field and the reason of a locked one.
+ */
+function Forms() {
+  const locked = { isDisabled: true, disabledReason: 'Profil ist schreibgeschützt' };
+  const name = (extra: object = {}, error?: string) => <TextField label="Name" defaultValue={error ? '' : 'Gehäuse'} error={error} size="md" className="w-field-select" {...extra} />;
+  const nozzle = (extra: object = {}) => <NumberField label="Düsendurchmesser" defaultValue={0.4} minValue={0.1} maxValue={2} step={0.05} unit="mm" formatOptions={{ maximumFractionDigits: 2 }} className="w-field-select" {...extra} />;
+  const material = (extra: object = {}) => (
+    <Select label="Material" value="matt" items={[{ id: 'matt', label: 'PLA Matt' }, { id: 'petg', label: 'PETG transparent, hochtemperaturbeständig' }]} onChange={noop} size="md" className="w-field-select" {...extra} />
   );
-  const unit = (extra: object = {}) => (
-    <NumberField defaultValue={0.2} step={0.05} formatOptions={{ maximumFractionDigits: 2 }} className="flex w-field-number flex-col gap-1" {...extra}>
-      <Label className={fieldLabelClass}>Schichthöhe</Label>
-      <UnitInput unit="mm" />
-    </NumberField>
+  const orientation = (extra: object = {}) => (
+    <SegmentedControl aria-label="Ausrichtung" value="auto" options={[{ id: 'auto', label: 'Automatisch' }, { id: 'lying', label: 'Liegend' }, { id: 'standing', label: 'Stehend' }]} onChange={noop} size="md" {...extra} />
   );
+  const supports = (extra: object = {}) => (
+    <Checkbox defaultSelected {...extra}>
+      Stützen erlauben
+    </Checkbox>
+  );
+  const radios = (extra: object = {}) => (
+    <RadioGroup aria-label="Ausrichtung" defaultValue="lying" orientation="horizontal" listClassName="flex gap-3" {...extra}>
+      <Radio value="lying" row={false}>
+        Liegend
+      </Radio>
+      <Radio value="standing" row={false}>
+        Stehend
+      </Radio>
+    </RadioGroup>
+  );
+  const toggle = (extra: object = {}) => <Switch aria-label="Stützen erlauben" defaultSelected {...extra} />;
+  const plate = (extra: { value?: number; isDisabled?: boolean; disabledReason?: string } = {}) => (
+    <Slider
+      label="Plattenhöhe"
+      defaultValue={Math.min(120, extra.value ?? 80)}
+      minValue={40}
+      maxValue={120}
+      className="w-field-select"
+      {...(extra.isDisabled ? locked : {})}
+      field={<NumberField aria-label="Plattenhöhe" defaultValue={extra.value ?? 80} minValue={40} maxValue={120} unit="mm" size="sm" stepper={false} isDisabled={extra.isDisabled ?? false} className="w-field-number" isInvalid={Boolean(extra.value)} />}
+      hint="Bereich 40–120 mm"
+      {...(extra.value ? { error: 'Wert muss zwischen 40 mm und 120 mm liegen' } : {})}
+    />
+  );
+  const search = (extra: object = {}) => <SearchField aria-label="Suchen" placeholder="Suchen" clearLabel="Leeren" className="w-field-select" {...extra} />;
   return (
-    <Section title="Inputs">
+    <Section title="Forms">
       <Row
         name="text field"
         cells={{
-          Default: text(),
-          Hover: <Force state="hover" target="input">{text()}</Force>,
-          Focus: <Force state="focused" target="input">{text()}</Force>,
-          Disabled: text({ isDisabled: true }),
-          'Read-only': text({ isReadOnly: true }),
-          Invalid: text({ isInvalid: true }, 'Ein Projekt dieses Namens gibt es schon.'),
+          Default: name(),
+          Hover: <Force state="hover" target="input">{name()}</Force>,
+          Focus: <Force state="focused" target="input">{name()}</Force>,
+          Disabled: name(locked),
+          'Read-only': name({ isReadOnly: true }),
+          Invalid: name({}, 'Name fehlt'),
         }}
       />
       <Row
         name="number with unit"
         cells={{
-          Default: unit(),
-          Hover: <Force state="hover" target="[role=group]">{unit()}</Force>,
-          Focus: <Force state="focus-within" target="[role=group]">{unit()}</Force>,
-          Disabled: unit({ isDisabled: true }),
-          Invalid: unit({ isInvalid: true }),
-        }}
-      />
-      <Row
-        name="text area"
-        cells={{
-          Default: (
-            <TextField defaultValue="Nur die Bohrung prüfen" className="flex w-field-dock flex-col gap-1">
-              <Label className={fieldLabelClass}>Notiz</Label>
-              <TextArea rows={2} className={textAreaClass} />
-            </TextField>
-          ),
-          Focus: (
-            <Force state="focused" target="textarea">
-              <TextField aria-label="Notiz" className="flex w-field-dock flex-col">
-                <TextArea rows={2} placeholder="Was ist hier zu beachten?" className={textAreaClass} />
-              </TextField>
-            </Force>
-          ),
-        }}
-      />
-    </Section>
-  );
-}
-
-function Selection() {
-  const check = (extra: object = {}) => (
-    <CheckboxField {...extra}>
-      <CheckboxButton className={choiceInlineClass}>
-        <CheckMark />
-        Websuche erlauben
-      </CheckboxButton>
-    </CheckboxField>
-  );
-  const radio = (extra: object = {}) => (
-    <RadioGroup aria-label="Design" defaultValue="system" className="w-field-dock" {...extra}>
-      <RadioField value="system">
-        <RadioButton className={choiceRowClass}>
-          <RadioMark />
-          <span className="text-sm text-text">Wie das System</span>
-        </RadioButton>
-      </RadioField>
-    </RadioGroup>
-  );
-  const sw = (extra: object = {}) => (
-    <SwitchField {...extra}>
-      <SwitchButton className={choiceInlineClass}>
-        <SwitchMark />
-        Mitführen
-      </SwitchButton>
-    </SwitchField>
-  );
-  const chip = (extra: object = {}) => (
-    <AriaToggleButton className={chipToggleClass} {...extra}>
-      Gewinde
-    </AriaToggleButton>
-  );
-  const force = (state: 'hover' | 'pressed' | 'focus', node: ReactNode, target = '[data-rac] [data-rac], [data-rac]') => (
-    <Force state={state} target={target}>
-      {node}
-    </Force>
-  );
-  return (
-    <Section title="Selection">
-      <Row
-        name="checkbox"
-        cells={{
-          Default: check(),
-          Hover: force('hover', check(), 'label'),
-          Focus: force('focus', check(), 'label'),
-          Pressed: force('pressed', check(), 'label'),
-          Selected: check({ defaultSelected: true }),
-          Disabled: check({ isDisabled: true, defaultSelected: true }),
-          'Read-only': check({ isIndeterminate: true }),
-          Invalid: check({ isInvalid: true }),
-        }}
-      />
-      <Row
-        name="radio"
-        cells={{
-          Default: radio({ defaultValue: null }),
-          Hover: force('hover', radio({ defaultValue: null }), 'label'),
-          Focus: force('focus', radio(), 'label'),
-          Pressed: force('pressed', radio({ defaultValue: null }), 'label'),
-          Selected: radio(),
-          Disabled: radio({ isDisabled: true }),
-        }}
-      />
-      <Row
-        name="switch"
-        cells={{
-          Default: sw(),
-          Hover: force('hover', sw(), 'label'),
-          Focus: force('focus', sw({ defaultSelected: true }), 'label'),
-          Selected: sw({ defaultSelected: true }),
-          Disabled: sw({ isDisabled: true }),
-        }}
-      />
-      <Row
-        name="chip toggle"
-        cells={{
-          Default: chip(),
-          Hover: force('hover', chip(), 'button'),
-          Focus: force('focus', chip(), 'button'),
-          Pressed: force('pressed', chip(), 'button'),
-          Selected: chip({ defaultSelected: true }),
-          Disabled: chip({ isDisabled: true }),
-        }}
-      />
-      <Row
-        name="segmented"
-        cells={{
-          Default: (
-            <ToggleButtonGroup aria-label="Ansicht" selectionMode="single" disallowEmptySelection defaultSelectedKeys={['assembled']} className={segmentGroupClass}>
-              <AriaToggleButton id="assembled" className={segmentClass()}>
-                Zusammengebaut
-              </AriaToggleButton>
-              <AriaToggleButton id="plate" className={segmentClass()}>
-                Druckplatte
-              </AriaToggleButton>
-            </ToggleButtonGroup>
-          ),
+          Default: nozzle(),
+          Hover: <Force state="hover" target="[role=group]">{nozzle()}</Force>,
+          Focus: <Force state="focus-within" target="[role=group]">{nozzle()}</Force>,
+          Disabled: nozzle(locked),
+          Invalid: nozzle({ error: 'Wert muss zwischen 0,1 mm und 2 mm liegen' }),
         }}
       />
       <Row
         name="select"
         cells={{
-          Default: <SelectField label="Kopf" value="countersunk" items={[{ id: 'countersunk', label: 'Senkkopf' }, { id: 'cap', label: 'Zylinderkopf' }]} onChange={noop} />,
-          Hover: (
-            <Force state="hover" target="button">
-              <SelectField label="Passung" value="normal" items={[{ id: 'normal', label: 'Normal' }]} onChange={noop} />
-            </Force>
-          ),
-          Focus: (
-            <Force state="focus" target="button">
-              <SelectField label="Passung" value="normal" items={[{ id: 'normal', label: 'Normal' }]} onChange={noop} />
-            </Force>
-          ),
+          Default: material(),
+          Hover: <Force state="hover" target="button">{material()}</Force>,
+          Focus: <Force state="focus" target="button">{material()}</Force>,
+          Disabled: material(locked),
+          Invalid: material({ error: 'Material fehlt im Drucker' }),
+        }}
+      />
+      <Row
+        name="segmented"
+        cells={{
+          Default: orientation(),
+          Hover: <Force state="hover" target="[role=radio]:nth-child(2)">{orientation()}</Force>,
+          Focus: <Force state="focus" target="[role=radio]">{orientation()}</Force>,
+          Pressed: <Force state="pressed" target="[role=radio]:nth-child(3)">{orientation()}</Force>,
+          Disabled: orientation(locked),
+        }}
+      />
+      <Row
+        name="checkbox"
+        cells={{
+          Default: supports({ defaultSelected: false }),
+          Hover: <Force state="hover" target="label">{supports({ defaultSelected: false })}</Force>,
+          Focus: <Force state="focus" target="label">{supports()}</Force>,
+          Pressed: <Force state="pressed" target="label">{supports({ defaultSelected: false })}</Force>,
+          Selected: supports(),
+          Disabled: supports(locked),
+          'Read-only': supports({ isIndeterminate: true }),
+          Invalid: supports({ defaultSelected: false, error: 'Ohne Stützen kippt der Überhang' }),
+        }}
+      />
+      <Row
+        name="radio"
+        cells={{
+          Default: radios({ defaultValue: null }),
+          Hover: <Force state="hover" target="label">{radios({ defaultValue: null })}</Force>,
+          Focus: <Force state="focus" target="label">{radios()}</Force>,
+          Pressed: <Force state="pressed" target="label">{radios({ defaultValue: null })}</Force>,
+          Selected: radios(),
+          Disabled: radios(locked),
+          Invalid: radios({ defaultValue: null, error: 'Eine Lage wählen' }),
+        }}
+      />
+      <Row
+        name="switch"
+        cells={{
+          Default: toggle({ defaultSelected: false }),
+          Hover: <Force state="hover" target="label">{toggle({ defaultSelected: false })}</Force>,
+          Focus: <Force state="focus" target="label">{toggle()}</Force>,
+          Selected: toggle(),
+          Disabled: toggle(locked),
         }}
       />
       <Row
         name="slider"
         cells={{
-          Default: (
-            <Slider aria-label="Explosion" defaultValue={40} className="w-field-dock">
-              <SliderBar />
-            </Slider>
-          ),
+          Default: plate(),
+          Focus: <Force state="focus" target=".react-aria-SliderThumb, [role=slider]">{plate()}</Force>,
+          Disabled: plate({ isDisabled: true }),
+          Invalid: plate({ value: 140 }),
+        }}
+      />
+      <Row
+        name="search"
+        cells={{
+          Default: search(),
+          Hover: <Force state="hover" target="input">{search()}</Force>,
+          Focus: <Force state="focused" target="input">{search()}</Force>,
+          Disabled: search(locked),
+        }}
+      />
+      <Row
+        name="text area"
+        cells={{
+          Default: <TextArea label="Notiz" defaultValue="Nur die Bohrung prüfen" rows={2} className="w-field-select" />,
           Focus: (
-            <Force state="focus" target="[role=slider], .react-aria-SliderThumb, [data-rac] [data-rac] [data-rac]">
-              <Slider aria-label="Explosion" defaultValue={60} className="w-field-dock">
-                <SliderBar />
-              </Slider>
+            <Force state="focused" target="textarea">
+              <TextArea aria-label="Notiz" rows={2} placeholder="Was ist hier zu beachten?" className="w-field-select" />
             </Force>
           ),
+        }}
+      />
+      <Row
+        name="chip toggle"
+        cells={{
+          Default: <AriaToggleButton className={chipToggleClass}>Gewinde</AriaToggleButton>,
+          Hover: (
+            <Force state="hover" target="button">
+              <AriaToggleButton className={chipToggleClass}>Gewinde</AriaToggleButton>
+            </Force>
+          ),
+          Selected: (
+            <AriaToggleButton className={chipToggleClass} defaultSelected>
+              Gewinde
+            </AriaToggleButton>
+          ),
           Disabled: (
-            <Slider aria-label="Explosion" defaultValue={40} isDisabled className="w-field-dock">
-              <SliderBar />
-            </Slider>
+            <AriaToggleButton className={chipToggleClass} isDisabled>
+              Gewinde
+            </AriaToggleButton>
           ),
         }}
       />
@@ -612,10 +566,9 @@ function Navigation() {
 export function Gallery() {
   return (
     <main className="flex min-h-full flex-col gap-6 bg-canvas p-6" data-testid="ui-gallery">
-      <div className="flex flex-col gap-6 rounded-lg border border-border bg-surface p-5">
+      <div className="flex w-max min-w-full flex-col gap-6 rounded-lg border border-border bg-surface p-5">
         <Actions />
-        <Inputs />
-        <Selection />
+        <Forms />
         <Menus />
         <DialogsAndFeedback />
         <Navigation />

@@ -133,7 +133,8 @@
       "flip": "Show the other side",
       "alignFace": "Align to the selected face",
       "fromFace": "{value, number, ::.# unit/millimeter} from the face",
-      "faceHint": "Select a flat face to cut along it."
+      "faceHint": "Select a flat face to cut along it.",
+      "at": "Position on {axis}"
     },
     "explode": {
       "title": "Exploded view",
@@ -689,7 +690,7 @@
     "apply": "Apply",
     "depth": "Depth",
     "height": "Height",
-    "angle": "Turn",
+    "angle": "Rotation",
     "exactHint": "Alt+click picks a single face or edge in it.",
     "width": "Width",
     "turnLeft": "Turn 90° to the left",
@@ -714,8 +715,8 @@
     "move": {
       "title": "Move {name}",
       "hint": "Pull the handle, or type how far and turn about the middle.",
-      "axis": "{axis} (mm)",
-      "turn": "Turn (°)",
+      "axis": "{axis}",
+      "turn": "Turn",
       "turnAxis": "Turn about",
       "apply": "Move"
     },
@@ -1699,7 +1700,9 @@
     },
     "fits": "fits Ø {diameter} mm",
     "loading": "Loading standard parts …",
-    "loadFailed": "The standard part library could not be read."
+    "loadFailed": "The standard part library could not be read.",
+    "printedOf": "Printed (of {count})",
+    "notePlaceholder": "Anything to note about this part?"
   },
   "printFace": {
     "action": "Print on this face",
@@ -1765,7 +1768,7 @@
     "depth": "Depth",
     "diameter": "Diameter",
     "height": "Height",
-    "modeled": "Modelled thread (print it from about M5; smaller ones are better tapped)",
+    "modeled": "Modelled thread",
     "head": "Screw head",
     "fit": "Clearance",
     "apply": "Apply",
@@ -1887,7 +1890,8 @@
     },
     "strokeUnchecked": "The strokes of this font were not checked: PartBuddy knows them for Arial and its built-in font alone.",
     "fontsLoading": "Loading fonts …",
-    "fontNone": "No font matches."
+    "fontNone": "No font matches.",
+    "modeledHint": "Prints from about M5; smaller ones are better tapped."
   },
   "assembly": {
     "title": "Assembly",
@@ -2283,7 +2287,10 @@
     "sketchEmpty": "Nothing drawn yet",
     "waitForAction": "Working …",
     "writeFirst": "Write something first",
-    "noProject": "No project is open"
+    "noProject": "No project is open",
+    "noBoldFace": "This font has no bold face",
+    "alreadyDefault": "Already the default for new parts",
+    "turnFirst": "Enter an angle first"
   },
   "menu": {
     "group": {
@@ -2318,5 +2325,12 @@
       "refused": "SolidCraft refused the step. Try another value or ask the assistant.",
       "unknown": "Try again. If it keeps failing, the log file helps."
     }
+  },
+  "field": {
+    "range": "Value must be between {min} and {max}",
+    "min": "Value must be at least {min}",
+    "max": "Value must be at most {max}",
+    "length": "Enter a length above 0",
+    "text": "Enter a text"
   }
 }

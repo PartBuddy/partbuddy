@@ -24,7 +24,7 @@ import {
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button as AriaButton, Form, NumberField, ProgressBar, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, Form, ProgressBar, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
 
 import { MAX_PHOTOS, type MessageAnswer, type Selection } from '../../../shared/contract';
 import type { OutgoingDrawingMessage } from '../../../shared/api';
@@ -34,7 +34,7 @@ import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState
 import { Button, IconButton, lockedProps, pressable } from '../ui/Button';
 import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tooltip';
 import { Dialog } from '../ui/Dialog';
-import { UnitInput } from '../ui/Field';
+import { NumberField } from '../ui/Field';
 import { Busy } from '../ui/Feedback';
 import { ChatResizer, useChatWidth } from '../shell/ChatResizer';
 import { AgentChip } from './AgentChip';
@@ -1056,11 +1056,12 @@ export function AssistantPanel() {
                     onChange={(width) => {
                       if (Number.isFinite(width) && width > 0) setDrawing({ ...drawing, width });
                     }}
-                    className="w-[5.5rem] shrink-0"
-                    data-testid="composer-drawing-width"
-                  >
-                    <UnitInput unit={t('units.mmShort')} />
-                  </NumberField>
+                    unit={t('units.mmShort')}
+                    size="sm"
+                    stepper={false}
+                    className="w-field-number shrink-0"
+                    testId="composer-drawing-width"
+                  />
                   <span className="shrink-0 text-text-muted" data-testid="composer-drawing-height">
                     × {t('assistant.drawing.height', { height: drawingFacts(drawing.drawing, drawing.width).height })}
                   </span>

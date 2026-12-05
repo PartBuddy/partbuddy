@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconAlertCircle, IconArrowBarToDown, IconLayersLinked } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { CheckboxButton, CheckboxField, Input, Label, NumberField, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { DesignAction, MeasureItem, MeasureResult } from '../../../shared/contract';
 import { platform } from '../platform';
@@ -15,8 +15,8 @@ import { parseLength } from './lengthInput';
 import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './measure';
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
-import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
-import { CheckMark, choiceInlineClass, chipToggleClass } from '../ui/Choice';
+import { passKey, NumberField, TextField } from '../ui/Field';
+import { Checkbox, chipToggleClass } from '../ui/Choice';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
 import { failureNotice } from '../ui/failure';
 
@@ -217,21 +217,15 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
       {busy ? <p className="text-xs text-text-muted" data-testid="hud-actions-wait">{t('reasons.assistantWorking')}</p> : null}
       {open === 'hole' ? position : null}
       {open && COUNTED.includes(open) ? (
-        <NumberField value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} className="flex flex-col gap-1" data-testid="action-count">
-          <Label className={fieldLabelClass}>{t('hud.count')}</Label>
-          <Input className={`${inputClass('md')} text-right tabular-nums`} />
-        </NumberField>
+        <NumberField label={t('hud.count')} value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} disabledReason={t('reasons.assistantWorking')} testId="action-count" />
       ) : null}
       {open && sizeless ? (
         <div className="flex flex-col gap-1" data-testid="action-field">
           <p className="text-xs text-text-muted">{t(`hud.actionHint.${open}`, { tool, body })}</p>
           {TOOLED.includes(open) ? (
-            <CheckboxField isSelected={keep} onChange={setKeep} isDisabled={busy} data-testid="action-keep">
-              <CheckboxButton className={choiceInlineClass}>
-                <CheckMark />
-                {t('hud.keepTool', { tool })}
-              </CheckboxButton>
-            </CheckboxField>
+            <Checkbox isSelected={keep} onChange={setKeep} isDisabled={busy} disabledReason={t('reasons.assistantWorking')} className="self-start" testId="action-keep">
+              {t('hud.keepTool', { tool })}
+            </Checkbox>
           ) : null}
           <ProbeStatus state={!current ? 'probing' : current.ok ? 'ready' : 'refused'} error={current?.error} testId="action-status" />
           <div className="flex gap-2">
@@ -244,11 +238,15 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
           </div>
         </div>
       ) : open ? (
-        <TextField value={text} onChange={setText} inputMode="decimal" isDisabled={busy} className="flex flex-col gap-1" data-testid="action-field">
-          <Label className={fieldLabelClass}>{t(`hud.size.${open}`)}</Label>
-          <UnitInput
+        <div className="flex flex-col gap-1" data-testid="action-field">
+          <TextField
+            label={t(`hud.size.${open}`)}
+            value={text}
+            onChange={setText}
+            inputMode="decimal"
+            isDisabled={busy}
+            disabledReason={t('reasons.assistantWorking')}
             unit={t('units.mmShort')}
-            size="md"
             autoFocus
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
@@ -258,7 +256,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
                 event.preventDefault();
                 event.stopPropagation();
                 choose(null);
-              }
+              } else passKey(event);
             }}
           />
           {refused ? (
@@ -298,7 +296,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
               {t('hud.cancel')}
             </Button>
           </div>
-        </TextField>
+        </div>
       ) : null}
     </div>
   );

@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input, Label, TextField } from 'react-aria-components';
 
 import type { ProjectEntry } from '../../../shared/contract';
 import { platform } from '../platform';
 import { Button } from '../ui/Button';
 import { parseTags } from './projectTiles';
-import { FieldMessage, fieldLabelClass, inputClass } from '../ui/Field';
+import { TextField } from '../ui/Field';
 import { Dialog } from '../ui/Dialog';
 import { failureText } from '../ui/failure';
 
@@ -47,11 +46,16 @@ export function TagsDialog({ project, onClose, onDone }: { project: ProjectEntry
         </>
       }
     >
-      <TextField value={value} onChange={setValue} autoFocus isInvalid={error !== null} className="flex flex-col gap-1">
-        <Label className={fieldLabelClass}>{t('home.tags.label')}</Label>
-        <Input placeholder={t('home.tags.placeholder')} className={inputClass('md')} data-testid="project-tags-input" />
-        <FieldMessage error={error} hint={t('home.tags.hint')} />
-      </TextField>
+      <TextField
+        label={t('home.tags.label')}
+        value={value}
+        onChange={setValue}
+        autoFocus
+        placeholder={t('home.tags.placeholder')}
+        error={error}
+        hint={t('home.tags.hint')}
+        inputTestId="project-tags-input"
+      />
     </Dialog>
   );
 }

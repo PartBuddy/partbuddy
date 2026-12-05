@@ -1754,7 +1754,7 @@ test('interface size, start behaviour and update check are kept, and the shortcu
     await expect(page.getByTestId('settings')).toBeVisible();
     await page.keyboard.press('Control+Comma');
     let dialog = page.getByTestId('settings-dialog');
-    await dialog.getByTestId('settings-zoom').getByText('125 %').click();
+    await dialog.getByTestId('settings-zoom').getByText(/^125\s?%$/).click();
     await expect.poll(() => zoom(app)).toBe(1.25);
     await dialog.getByTestId('settings-start-page').getByText('Last project').click();
     await page.getByTestId('settings-about').click();
@@ -2144,6 +2144,13 @@ test('a printer from the catalog becomes an ordinary profile that can be changed
   await expect(dialog.getByTestId('print-unsaved')).toHaveCount(0);
   await layer.fill('0.2');
   await layer.press('Tab');
+  // A nozzle outside its range stays in the field, red, with the range below it, and is not taken (UI 2027, A6).
+  await nozzle.fill('5');
+  await nozzle.press('Tab');
+  await expect(dialog.getByTestId('printer-nozzle-error')).toHaveText('Value must be between 0.1 mm and 2 mm');
+  await expect(nozzle).toHaveValue('5');
+  await expect(nozzle).toHaveAttribute('aria-invalid', 'true');
+  await expect(nozzle).toHaveAttribute('aria-describedby', /\S/);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 
@@ -2568,7 +2575,7 @@ test('PartBuddy starts on the start page with the projects, which searches and c
 
     // Sorting by name (P1), and a tile renamed and duplicated without opening it.
     await page.getByTestId('home-sort').getByRole('button').click();
-    await page.locator('[data-testid="home-sort-option"][data-sort="name"]').click();
+    await page.locator('[data-testid="home-sort-option"][data-id="name"]').click();
     await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Cable clip');
     await expect(tiles.nth(2)).toHaveAttribute('data-name', 'Wall holder');
     const menuOf = async (name: string) => {

@@ -1,12 +1,11 @@
 import { IconPlayerPause, IconPlayerPlay, IconPlayerTrackNext, IconPlayerTrackPrev } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { Slider } from 'react-aria-components';
 
 import type { PlayStep } from '../../../shared/assembly';
 import { useStudio } from '../state/store';
 import { activeStep } from './explode';
 import { IconButton } from '../ui/Button';
-import { SliderBar } from '../ui/Choice';
+import { Slider } from '../ui/Choice';
 import { badgeClass } from '../ui/Feedback';
 
 
@@ -66,10 +65,8 @@ export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: '
             go(value / 100);
           }}
           className="mx-2 flex-1"
-          data-testid="assembly-timeline"
-        >
-          <SliderBar />
-        </Slider>
+          testId="assembly-timeline"
+        />
         <span className="shrink-0 text-xs tabular-nums text-text-muted" data-testid="assembly-count">
           {t('assembly.stepOf', { step: Math.max(1, current + 1), steps: count })}
         </span>

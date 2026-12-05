@@ -2,7 +2,7 @@ import { Html } from '@react-three/drei';
 import { IconBolt, IconSparkles, IconVariable } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Input, Label, TextField } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import { Raycaster, Vector2, Vector3, type Color, type Group, type Mesh, type Plane } from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 
@@ -19,7 +19,7 @@ import { keeps } from './section';
 import { refusalText } from './refusal';
 import { edgeLabel } from './viewState';
 import { TreeExtra } from '../shell/Tree';
-import { inputClass, fieldLabelClass } from '../ui/Field';
+import { passKey, TextField } from '../ui/Field';
 import { failureNotice } from '../ui/failure';
 
 type MeshList = RefObject<(Mesh | null)[]>;
@@ -167,15 +167,18 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
         event.stopPropagation();
       }}
     >
-      <TextField value={draft} onChange={setDraft} inputMode="decimal" isDisabled={busy} className="flex flex-col gap-1">
-        <Label className={fieldLabelClass}>
-          {bare ? text.label : text.name} · {mark.unit === 'deg' ? '°' : t('units.mmShort')}
-        </Label>
-        <Input
-          autoFocus
-          className={`${inputClass('md')} tabular-nums`}
-          aria-keyshortcuts="ArrowUp ArrowDown"
-          onKeyDown={(event) => {
+      <TextField
+        label={bare ? text.label : text.name}
+        value={draft}
+        onChange={setDraft}
+        inputMode="decimal"
+        isDisabled={busy}
+        disabledReason={t('reasons.assistantWorking')}
+        unit={mark.unit === 'deg' ? '°' : t('units.mmShort')}
+        autoFocus
+        aria-keyshortcuts="ArrowUp ArrowDown"
+        inputTestId="mark-input"
+        onKeyDown={(event) => {
             const stepped = stepLength(draft, event.key, event, decimal);
             if (stepped !== null) {
               event.preventDefault();
@@ -187,11 +190,9 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
               event.preventDefault();
               event.stopPropagation();
               onClose();
-            }
+            } else passKey(event);
           }}
-          data-testid="mark-input"
-        />
-      </TextField>
+      />
       <p className="flex items-center gap-1 text-xs text-text-muted" role="status" data-testid="mark-status" data-ok={current ? String(current.ok) : undefined}>
         {direct && mark.edit.mode === 'direct' ? <IconBolt className="size-icon-sm shrink-0 text-accent" aria-hidden /> : null}
         {mark.edit.mode === 'parameter' ? <IconVariable className="size-icon-sm shrink-0 text-accent" aria-hidden /> : null}

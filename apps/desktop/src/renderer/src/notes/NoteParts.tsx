@@ -1,12 +1,11 @@
 import { IconAlertTriangle, IconArrowsMove, IconLink, IconLinkOff, IconUserQuestion } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Label, TextArea, TextField } from 'react-aria-components';
 
 import type { NoteView } from '../../../shared/contract';
 import { Button } from '../ui/Button';
 import { useStudio } from '../state/store';
-import { textAreaClass, fieldLabelClass } from '../ui/Field';
+import { passKey, TextArea } from '../ui/Field';
 import { badgeClass } from '../ui/Feedback';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
 import { failureNotice } from '../ui/failure';
@@ -58,25 +57,26 @@ export function NoteForm({
   };
   return (
     <div className="flex flex-col gap-1" data-testid={testId}>
-      <TextField value={text} onChange={setText} maxLength={MAX_NOTE_TEXT} isDisabled={disabled || saving} className="flex flex-col gap-1">
-        <Label className={fieldLabelClass}>{label}</Label>
-        <TextArea
-          autoFocus
-          rows={3}
-          className={textAreaClass}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault();
-              void save();
-            } else if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              onCancel();
-            }
-          }}
-          data-testid={`${testId}-text`}
-        />
-      </TextField>
+      <TextArea
+        label={label}
+        value={text}
+        onChange={setText}
+        maxLength={MAX_NOTE_TEXT}
+        isDisabled={disabled || saving}
+        autoFocus
+        rows={3}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void save();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onCancel();
+          } else passKey(event);
+        }}
+        inputTestId={`${testId}-text`}
+      />
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-text-subtle">{t('notes.saveHint')}</span>
         <div className="flex gap-1">

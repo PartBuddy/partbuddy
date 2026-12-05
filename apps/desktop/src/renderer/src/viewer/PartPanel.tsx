@@ -11,7 +11,7 @@ import { Button } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
 import { hasLength, suggestLength, suggestSize } from './partChoice';
 import { useOneEditor } from './dockEditor';
-import { chipToggleClass, SelectField as Choice } from '../ui/Choice';
+import { chipToggleClass, Select as Choice } from '../ui/Choice';
 import { failureNotice, rawMessage } from '../ui/failure';
 import { ErrorState, Skeleton } from '../ui/Feedback';
 

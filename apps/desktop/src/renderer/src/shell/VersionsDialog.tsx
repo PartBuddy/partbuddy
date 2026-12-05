@@ -1,7 +1,7 @@
 import { IconCheck, IconCube, IconHistory } from '@tabler/icons-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input, Label, TextField, ToggleButton } from 'react-aria-components';
+import { ToggleButton } from 'react-aria-components';
 
 import type { VersionComparison, VersionEntry } from '../../../shared/contract';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
@@ -9,7 +9,7 @@ import { relativeTime } from '../home/projectTiles';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
-import { inputClass, fieldLabelClass } from '../ui/Field';
+import { TextField } from '../ui/Field';
 import { chipToggleClass } from '../ui/Choice';
 import { Dialog } from '../ui/Dialog';
 import { failureText, rawMessage } from '../ui/failure';
@@ -61,16 +61,13 @@ function NameForm({ version, onDone, onCancel }: { version: VersionEntry; onDone
           });
       }}
     >
-      <TextField value={value} onChange={setValue} autoFocus className="flex min-w-0 flex-1 flex-col gap-1">
-        <Label className={fieldLabelClass}>{t('versions.name')}</Label>
-        <Input className={inputClass('md')} data-testid="version-rename-input" />
-      </TextField>
+      <TextField label={t('versions.name')} value={value} onChange={setValue} autoFocus {...(error ? { 'aria-describedby': 'version-rename-error' } : {})} className="flex-1" inputTestId="version-rename-input" />
       <Button onPress={onCancel}>{t('project.cancel')}</Button>
       <Button type="submit" variant="primary" isDisabled={value.trim() === ''} data-testid="version-rename-save">
         {version.reason === 'manual' ? t('versions.rename') : t('versions.keep')}
       </Button>
       {error ? (
-        <p role="alert" className="w-full text-sm text-danger">
+        <p id="version-rename-error" role="alert" className="w-full text-sm text-danger">
           {error}
         </p>
       ) : null}
@@ -288,15 +285,16 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
               if (label.trim() && busy === null) save();
             }}
           >
-            <TextField value={label} onChange={setLabel} className="flex flex-1 flex-col gap-1">
-              <Label className={fieldLabelClass}>{t('versions.name')}</Label>
-              <Input
-                ref={nameField}
-                placeholder={t('versions.namePlaceholder')}
-                className={inputClass('md')}
-                data-testid="version-name"
-              />
-            </TextField>
+            <TextField
+              label={t('versions.name')}
+              value={label}
+              onChange={setLabel}
+              inputRef={nameField}
+              placeholder={t('versions.namePlaceholder')}
+              {...(error ? { 'aria-describedby': 'versions-error' } : {})}
+              className="flex-1"
+              inputTestId="version-name"
+            />
             <Button
               type="submit"
               variant="primary"
@@ -309,7 +307,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
             </Button>
           </form>
           {error ? (
-            <p role="alert" className="text-sm text-danger">
+            <p id="versions-error" role="alert" className="text-sm text-danger">
               {error}
             </p>
           ) : null}

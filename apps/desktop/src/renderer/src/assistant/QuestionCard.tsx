@@ -1,15 +1,14 @@
 import { IconCheck, IconHelpCircle, IconListCheck, IconPencil, IconPlayerPlay, IconX } from '@tabler/icons-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckboxButton, CheckboxField, Input, RadioButton, RadioField, RadioGroup, TextField } from 'react-aria-components';
 
 import type { MessageAnswer } from '../../../shared/contract';
 import { Button } from '../ui/Button';
 import { card } from './Fold';
 import { roundAnswers, roundMessage, type Round } from './round';
 import { selectedStatus, useAssistant, type ConversationItem } from './store';
-import { inputClass } from '../ui/Field';
-import { CheckMark, RadioMark, choiceRowClass } from '../ui/Choice';
+import { TextField } from '../ui/Field';
+import { Checkbox, Radio, RadioGroup } from '../ui/Choice';
 import { badgeClass } from '../ui/Feedback';
 
 export type QuestionItem = Extract<ConversationItem, { kind: 'question' }>;
@@ -163,18 +162,16 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
             ) : entry.multiSelect ? (
               <div role="group" aria-labelledby={labelId} className="flex flex-col gap-hairline">
                 {entry.options.map((option, n) => (
-                  <CheckboxField
+                  <Checkbox
                     key={n}
+                    row
                     isSelected={picked.includes(n)}
                     onChange={(selected) => {
                       setPicks(setAt(picks, i, selected ? [...picked, n].sort() : picked.filter((x) => x !== n)));
                     }}
                   >
-                    <CheckboxButton className={choiceRowClass}>
-                      <CheckMark />
-                      <OptionText option={option} />
-                    </CheckboxButton>
-                  </CheckboxField>
+                    <OptionText option={option} />
+                  </Checkbox>
                 ))}
               </div>
             ) : (
@@ -186,15 +183,11 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
                   // One answer only: a pick replaces a typed one.
                   setOther(setAt(other, i, ''));
                 }}
-                className="flex flex-col gap-hairline"
               >
                 {entry.options.map((option, n) => (
-                  <RadioField key={n} value={String(n)}>
-                    <RadioButton className={choiceRowClass}>
-                      <RadioMark />
-                      <OptionText option={option} />
-                    </RadioButton>
-                  </RadioField>
+                  <Radio key={n} value={String(n)}>
+                    <OptionText option={option} />
+                  </Radio>
                 ))}
               </RadioGroup>
             )}
@@ -206,12 +199,9 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
                   setOther(setAt(other, i, text));
                   if (!entry.multiSelect && text.trim()) setPicks(setAt(picks, i, []));
                 }}
-              >
-                <Input
-                  placeholder={t('assistant.question.otherPlaceholder')}
-                  className={inputClass('sm')}
-                />
-              </TextField>
+                placeholder={t('assistant.question.otherPlaceholder')}
+                size="sm"
+              />
             ) : null}
           </div>
         );

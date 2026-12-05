@@ -1,20 +1,7 @@
 import { IconCopy, IconRuler2, IconTrash } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  CheckboxButton,
-  CheckboxField,
-  Input,
-  Label,
-  ListBox,
-  ListBoxItem,
-  NumberField,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
-  TextField,
-} from 'react-aria-components';
+import { ListBox, ListBoxItem, Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 
 import { FIT_KINDS, fitsInOrder, layerFitsNozzle, MAX_MATERIALS, MAX_PRINTERS, printSettingsProblem, type MaterialProfile, type PrinterProfile, type PrintSettings } from '../../../shared/contract';
 import { platform } from '../platform';
@@ -23,8 +10,8 @@ import { Button } from '../ui/Button';
 import { AlertDialog } from '../ui/Dialog';
 import { ErrorState, Skeleton } from '../ui/Feedback';
 import { rawMessage } from '../ui/failure';
-import { FieldMessage, fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
-import { CheckMark, choiceInlineClass } from '../ui/Choice';
+import { fieldLabelClass, NumberField, TextField } from '../ui/Field';
+import { Checkbox } from '../ui/Choice';
 import { MATERIAL_CATALOG } from '../../../shared/materialCatalog';
 import { PRINTER_CATALOG } from '../../../shared/printerCatalog';
 import { fitsSource } from '../../../shared/toolFit';
@@ -76,33 +63,27 @@ function Measure({
 }) {
   return (
     <NumberField
+      label={label}
       value={value}
       minValue={min}
       maxValue={max}
       step={step}
+      unit={unit}
+      size="sm"
       formatOptions={{ maximumFractionDigits: 2 }}
       onChange={(next) => {
         if (Number.isFinite(next)) onChange(next);
       }}
-      isInvalid={error !== null}
-      className="flex flex-col gap-1"
-      data-testid={testId}
-    >
-      <Label className={fieldLabelClass}>{label}</Label>
-      <UnitInput unit={unit} />
-      <FieldMessage error={error} />
-    </NumberField>
+      error={error}
+      testId={testId}
+    />
   );
 }
 
 function Name({ value, onChange, label, testId }: { value: string; onChange: (value: string) => void; label: string; testId: string }) {
   const { t } = useTranslation();
   return (
-    <TextField value={value} onChange={onChange} maxLength={60} isRequired isInvalid={value.trim() === ''} className="flex flex-col gap-1" data-testid={testId}>
-      <Label className={fieldLabelClass}>{label}</Label>
-      <Input className={inputClass('sm')} />
-      <FieldMessage error={value.trim() === '' ? t('print.nameRequired') : null} />
-    </TextField>
+    <TextField label={label} value={value} onChange={onChange} maxLength={60} isRequired size="sm" error={value.trim() === '' ? t('print.nameRequired') : null} testId={testId} />
   );
 }
 
@@ -292,12 +273,9 @@ function MaterialForm({
           </p>
         )}
       </fieldset>
-      <CheckboxField isSelected={isDefault} isDisabled={isDefault} onChange={onDefault} data-testid="material-default">
-        <CheckboxButton className={`${choiceInlineClass} disabled:opacity-100`}>
-          <CheckMark />
-          {t('print.defaultMaterial')}
-        </CheckboxButton>
-      </CheckboxField>
+      <Checkbox isSelected={isDefault} isDisabled={isDefault} disabledReason={t('reasons.alreadyDefault')} onChange={onDefault} className="self-start" testId="material-default">
+        {t('print.defaultMaterial')}
+      </Checkbox>
       <p className="text-xs text-text-subtle">{t('print.materialHint')}</p>
     </>
   );

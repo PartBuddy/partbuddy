@@ -11,11 +11,9 @@ import {
   IconPrinter,
   IconRefresh,
   IconRestore,
-  IconSearch,
   IconSettings,
   IconSparkles,
   IconSun,
-  IconX,
 } from '@tabler/icons-react';
 import i18next from 'i18next';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -24,15 +22,8 @@ import {
   Dialog as AriaDialog,
   DialogTrigger,
   Popover,
-  Input,
   ListBox,
   ListBoxItem,
-  RadioButton,
-  RadioField,
-  RadioGroup,
-  SearchField,
-  SwitchButton,
-  SwitchField,
   Tab,
   TabList,
   TabPanel,
@@ -46,13 +37,13 @@ import { withSwitch } from '../print/settingsMerge';
 import { PrintProfilesEditor } from '../print/PrintProfilesEditor';
 import { platform } from '../platform';
 import { useStudio, type SettingsSection } from '../state/store';
-import { Button, IconButton, linkClass } from '../ui/Button';
+import { Button, linkClass } from '../ui/Button';
 import { KeyHint } from '../ui/KeyHint';
-import { SelectField, SwitchMark, segmentClass, segmentGroupClass } from '../ui/Choice';
+import { SegmentedControl, Select, Switch } from '../ui/Choice';
 import { Dialog } from '../ui/Dialog';
 import { rawMessage, showFailure } from '../ui/failure';
 import { ErrorState, Skeleton } from '../ui/Feedback';
-import { inputClass } from '../ui/Field';
+import { SearchField } from '../ui/Field';
 import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { EnginePanel } from './EnginePanel';
@@ -248,38 +239,12 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
   testId: string;
 }) {
-  return (
-    <RadioGroup
-      aria-labelledby={labelId(id)}
-      orientation="horizontal"
-      value={value}
-      onChange={(next) => {
-        onChange(next as T);
-      }}
-      className={segmentGroupClass}
-      data-testid={testId}
-    >
-      {options.map(({ id: option, label, icon: Icon }) => (
-        <RadioField key={option} value={option}>
-          <RadioButton className={`${segmentClass('sm')} px-3`}>
-            {Icon ? <Icon className="size-icon-sm" aria-hidden /> : null}
-            {label}
-          </RadioButton>
-        </RadioField>
-      ))}
-    </RadioGroup>
-  );
+  return <SegmentedControl aria-labelledby={labelId(id)} value={value} options={options} onChange={onChange} testId={testId} />;
 }
 
 /** An on/off option as a switch, named by its row. */
 function Toggle({ id, isSelected, onChange, testId }: { id: string; isSelected: boolean; onChange: (on: boolean) => void; testId: string }) {
-  return (
-    <SwitchField aria-labelledby={labelId(id)} isSelected={isSelected} onChange={onChange} data-testid={testId}>
-      <SwitchButton className="group inline-flex min-h-control-sm cursor-default items-center outline-none">
-        <SwitchMark />
-      </SwitchButton>
-    </SwitchField>
-  );
+  return <Switch aria-labelledby={labelId(id)} isSelected={isSelected} onChange={onChange} testId={testId} />;
 }
 
 /** The project folder with "choose another" and "back to Documents" (B6); also in the first-start setup (B9). */
@@ -413,7 +378,7 @@ function GeneralSection() {
           <Segmented
             id="zoom"
             value={String(app.zoom)}
-            options={ZOOM_STEPS.map((step) => ({ id: String(step), label: `${Math.round(step * 100)} %` }))}
+            options={ZOOM_STEPS.map((step) => ({ id: String(step), label: new Intl.NumberFormat(i18next.language, { style: 'percent' }).format(step) }))}
             onChange={(next) => {
               void platform().settings.setApp({ key: 'zoom', value: Number(next) }).then(setApp, (error: unknown) => {
                 showFailure(error, t);
@@ -464,7 +429,7 @@ function GeneralSection() {
           </div>
         </Setting>
         <Setting id="gpuPreference">
-          <SelectField
+          <Select
             aria-label={t('settings.gpuPreference.title')}
             value={app.gpuPreference}
             items={[
@@ -476,7 +441,7 @@ function GeneralSection() {
                 showFailure(error, t);
               });
             }}
-            className="w-[16rem]"
+            className="w-field-select"
             testId="settings-gpu-preference"
           />
         </Setting>
@@ -691,17 +656,15 @@ function ShortcutsSection() {
   const rows = useMemo(() => filterShortcuts(filter, (name, options) => (options ? t(name, options) : t(name))), [filter, t]);
   return (
     <>
-      <SearchField aria-label={t('settings.keys.filter')} value={filter} onChange={setFilter} className="group relative flex w-search items-center">
-        <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle" aria-hidden />
-        <Input
-          placeholder={t('settings.keys.filterPlaceholder')}
-          className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
-          data-testid="shortcuts-filter"
-        />
-        <IconButton label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
-          <IconX className="size-icon-sm" aria-hidden />
-        </IconButton>
-      </SearchField>
+      <SearchField
+        aria-label={t('settings.keys.filter')}
+        value={filter}
+        onChange={setFilter}
+        placeholder={t('settings.keys.filterPlaceholder')}
+        clearLabel={t('settings.search.clear')}
+        className="w-search"
+        inputTestId="shortcuts-filter"
+      />
       {rows.length === 0 ? (
         <p className="px-1 text-md text-text-muted" role="status" data-testid="shortcuts-empty">
           {t('settings.keys.noMatch')}
@@ -964,18 +927,12 @@ export function SettingsDialog() {
             if (event.key === 'ArrowDown' && searching) listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
             else if (event.key !== 'Escape' || query === '') event.continuePropagation();
           }}
-          className="group relative flex w-search items-center"
-        >
-          <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle" aria-hidden />
-          <Input
-            placeholder={t('settings.search.placeholder')}
-            className={`${inputClass('md')} pr-6 pl-6 [&::-webkit-search-cancel-button]:hidden`}
-            data-testid="settings-search"
-          />
-          <IconButton command="settings.searchClear" label={t('settings.search.clear')} className="absolute right-1 group-empty:hidden">
-            <IconX className="size-icon-sm" aria-hidden />
-          </IconButton>
-        </SearchField>
+          placeholder={t('settings.search.placeholder')}
+          clearLabel={t('settings.search.clear')}
+          clearCommand="settings.searchClear"
+          className="w-search"
+          inputTestId="settings-search"
+        />
       }
     >
           <div className="flex min-h-0 flex-1">

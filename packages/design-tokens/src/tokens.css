@@ -31,6 +31,8 @@
   --cs-size-dot: 8px;
   --cs-size-icon: 16px;
   --cs-size-icon-sm: 14px;
+  /* The thumb of a slider (A6: was 12 px, hard to grab). */
+  --cs-size-thumb: 20px;
   --cs-size-pin: 24px;
   --cs-size-progress: 64px;
   --cs-size-field-number: 96px;
@@ -50,6 +52,10 @@
   /* The selection dock at the bottom of the 3D view and its dimension field (UI upgrade step 11). */
   --cs-size-dock: 640px;
   --cs-size-field-dock: 136px;
+  /* A select whose entries are long names (graphics adapters). */
+  --cs-size-field-select: 256px;
+  /* A text area that grows with its text stops here and scrolls (about five lines). */
+  --cs-size-textarea-max: 96px;
   --cs-size-dialog-lg: 640px;
   /* Settings (B6): sections on the left, the chosen one beside them. */
   --cs-size-dialog-xl: 880px;

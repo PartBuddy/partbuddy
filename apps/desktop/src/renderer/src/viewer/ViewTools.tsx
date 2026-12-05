@@ -1,15 +1,7 @@
 import { IconArrowsExchange, IconArrowsSplit2, IconBox, IconBoxMultiple, IconCube, IconFocusCentered, IconHandMove, IconLayoutGrid, IconMaximize, IconPerspective, IconPlayerPause, IconPlayerPlay, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button as AriaButton,
-  Label,
-  MenuTrigger,
-  NumberField,
-  Slider,
-  ToggleButton,
-  ToggleButtonGroup,
-} from 'react-aria-components';
+import { Button as AriaButton, MenuTrigger, ToggleButton } from 'react-aria-components';
 
 import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
@@ -20,15 +12,12 @@ import { bodiesBox, faceSection, sectionSpan } from './section';
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
 import { Tip as UiTip, type TipProps } from '../ui/Tooltip';
-import { UnitInput } from '../ui/Field';
-import { segmentClass, segmentGroupClass, SliderBar } from '../ui/Choice';
+import { NumberField } from '../ui/Field';
+import { SegmentedControl, Slider } from '../ui/Choice';
 import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
 
 /** View tools: the shared icon button look; a tool that stays on shows the accent's quiet fill. */
 const tool = `${iconButtonClass('md')} text-xs font-semibold ${toggleSelected}`;
-
-/** The assembled/plate switch: a segmented control. */
-const segment = segmentClass('md');
 
 /** The tools' tooltips open below them, away from the model. */
 function Tip(props: Omit<TipProps, 'placement'>) {
@@ -95,25 +84,15 @@ function SectionPanel({ section }: { section: Section }) {
     >
       <span className="px-1 text-xs font-semibold text-text-muted">{t('viewer.section.title')}</span>
       <div className="flex items-center gap-2">
-        <ToggleButtonGroup
+        <SegmentedControl
           aria-label={t('viewer.section.axis')}
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={section.face ? [] : [section.axis]}
-          onSelectionChange={(keys) => {
-            const [axis] = [...keys];
-            if (axis === 'x' || axis === 'y' || axis === 'z') setSection({ ...section, axis, face: undefined });
+          size="md"
+          value={section.face ? null : section.axis}
+          options={(['x', 'y', 'z'] as const).map((axis) => ({ id: axis, label: axis.toUpperCase(), tooltip: t('viewer.section.along', { axis: axis.toUpperCase() }) }))}
+          onChange={(axis) => {
+            setSection({ ...section, axis, face: undefined });
           }}
-          className="flex gap-1"
-        >
-          {(['x', 'y', 'z'] as const).map((axis) => (
-            <Tip key={axis} label={t('viewer.section.along', { axis: axis.toUpperCase() })}>
-              <ToggleButton id={axis} aria-label={t('viewer.section.along', { axis: axis.toUpperCase() })} className={tool}>
-                {axis.toUpperCase()}
-              </ToggleButton>
-            </Tip>
-          ))}
-        </ToggleButtonGroup>
+        />
         <Tip label={t('viewer.section.alignFace')}>
           <ToggleButton
             aria-label={t('viewer.section.alignFace')}
@@ -143,39 +122,40 @@ function SectionPanel({ section }: { section: Section }) {
         </Tip>
       </div>
       <Slider
-        aria-label={t('viewer.section.position')}
+        label={t('viewer.section.position')}
         value={Math.round(section.position * 100)}
         minValue={0}
         maxValue={100}
         onChange={(value) => {
           setSection({ ...section, position: value / 100 });
         }}
-        className="w-full"
-        data-testid="section-position"
-      >
-        <SliderBar />
-      </Slider>
+        className="px-1"
+        testId="section-position"
+        field={
+          fromFace === null && at !== null && span ? (
+            // Where it cuts, to type exactly (audit B-20); the slider moves the same value.
+            <NumberField
+              aria-label={t('viewer.section.at', { axis: section.axis.toUpperCase() })}
+              value={Math.round(at * 10) / 10}
+              minValue={Math.round(span.min * 10) / 10}
+              maxValue={Math.round(span.max * 10) / 10}
+              step={0.5}
+              formatOptions={{ maximumFractionDigits: 1 }}
+              unit={t('units.mmShort')}
+              size="sm"
+              onChange={(next) => {
+                if (Number.isFinite(next) && span.max > span.min) setSection({ ...section, position: (next - span.min) / (span.max - span.min) });
+              }}
+              className="w-field-number"
+              testId="section-at"
+            />
+          ) : null
+        }
+      />
       {fromFace !== null ? (
         <span className="px-1 text-xs tabular-nums text-text-muted" data-testid="section-at">
           {t('viewer.section.fromFace', { value: Math.round(fromFace * 10) / 10 })}
         </span>
-      ) : at !== null && span ? (
-        // Where it cuts, to type exactly (audit B-20); the slider moves the same value.
-        <NumberField
-          value={Math.round(at * 10) / 10}
-          minValue={Math.round(span.min * 10) / 10}
-          maxValue={Math.round(span.max * 10) / 10}
-          step={0.5}
-          formatOptions={{ maximumFractionDigits: 1 }}
-          onChange={(next) => {
-            if (Number.isFinite(next) && span.max > span.min) setSection({ ...section, position: (next - span.min) / (span.max - span.min) });
-          }}
-          className="flex items-center gap-2 px-1"
-          data-testid="section-at"
-        >
-          <Label className="text-xs text-text-muted">{section.axis.toUpperCase()} =</Label>
-          <UnitInput unit={t('units.mmShort')} />
-        </NumberField>
       ) : null}
       {!section.face && !pickedNormal ? <span className="px-1 text-xs text-text-subtle">{t('viewer.section.faceHint')}</span> : null}
     </div>
@@ -202,15 +182,9 @@ function ExplodePanel({ amount }: { amount: number }) {
         onChange={(value) => {
           setExplode(value / 100);
         }}
-        className="w-full"
-        data-testid="explode-amount"
-      >
-        <div className="flex justify-between text-xs text-text-muted">
-          <span>{t('viewer.explode.assembled')}</span>
-          <span>{t('viewer.explode.apart')}</span>
-        </div>
-        <SliderBar />
-      </Slider>
+        ends={[t('viewer.explode.assembled'), t('viewer.explode.apart')]}
+        testId="explode-amount"
+      />
       <p className="text-xs text-text-muted">{t('viewer.explode.hint')}</p>
     </div>
   );
@@ -456,26 +430,16 @@ export function ViewTools() {
       {parts > 1 ? (
         <>
           <span aria-hidden className="my-1 w-hairline self-stretch bg-border" />
-          <ToggleButtonGroup
+          <SegmentedControl
             aria-label={t('plate.switch')}
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[viewMode]}
-            onSelectionChange={(keys) => {
-              const [key] = [...keys];
-              if (key === 'assembled' || key === 'plate') setViewMode(key);
-            }}
-            className={segmentGroupClass}
-          >
-            <ToggleButton id="assembled" className={segment} data-testid="view-assembled">
-              <IconBox className="size-icon-sm" aria-hidden />
-              {t('plate.assembled')}
-            </ToggleButton>
-            <ToggleButton id="plate" className={segment} data-testid="view-plate">
-              <IconLayoutGrid className="size-icon-sm" aria-hidden />
-              {t('plate.plate')}
-            </ToggleButton>
-          </ToggleButtonGroup>
+            size="md"
+            value={viewMode}
+            options={[
+              { id: 'assembled', label: t('plate.assembled'), icon: IconBox, testId: 'view-assembled' },
+              { id: 'plate', label: t('plate.plate'), icon: IconLayoutGrid, testId: 'view-plate' },
+            ]}
+            onChange={setViewMode}
+          />
         </>
       ) : null}
     </div>

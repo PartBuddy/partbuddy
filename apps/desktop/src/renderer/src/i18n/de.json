@@ -133,7 +133,8 @@
       "flip": "Andere Seite zeigen",
       "alignFace": "An der gewählten Fläche ausrichten",
       "fromFace": "{value, number, ::.# unit/millimeter} von der Fläche",
-      "faceHint": "Wähle eine ebene Fläche, um an ihr entlang zu schneiden."
+      "faceHint": "Wähle eine ebene Fläche, um an ihr entlang zu schneiden.",
+      "at": "Lage auf {axis}"
     },
     "explode": {
       "title": "Explosionsansicht",
@@ -714,8 +715,8 @@
     "move": {
       "title": "{name} bewegen",
       "hint": "Am Griff ziehen oder eintippen, wie weit, und um die Mitte drehen.",
-      "axis": "{axis} (mm)",
-      "turn": "Drehen (°)",
+      "axis": "{axis}",
+      "turn": "Drehen",
       "turnAxis": "Drehen um",
       "apply": "Bewegen"
     },
@@ -1672,7 +1673,7 @@
     "markPrinted": "{name} als gedruckt markieren",
     "markOpen": "{name} als offen markieren",
     "details": "Teileliste für {name}",
-    "quantity": "Anzahl",
+    "quantity": "Stückzahl",
     "printed": "Gedruckt",
     "filament": "Filament",
     "filamentPlaceholder": "Zum Beispiel: PETG schwarz",
@@ -1699,7 +1700,9 @@
     },
     "fits": "passt in Ø {diameter} mm",
     "loading": "Normteile werden geladen …",
-    "loadFailed": "Die Normteil-Bibliothek ließ sich nicht lesen."
+    "loadFailed": "Die Normteil-Bibliothek ließ sich nicht lesen.",
+    "printedOf": "Gedruckt (von {count})",
+    "notePlaceholder": "Was ist an diesem Teil zu beachten?"
   },
   "printFace": {
     "action": "Auf dieser Fläche drucken",
@@ -1765,7 +1768,7 @@
     "depth": "Tiefe",
     "diameter": "Durchmesser",
     "height": "Höhe",
-    "modeled": "Gewinde modellieren (druckbar etwa ab M5; kleinere besser nachschneiden)",
+    "modeled": "Gewinde modellieren",
     "head": "Schraubenkopf",
     "fit": "Spiel",
     "apply": "Übernehmen",
@@ -1887,7 +1890,8 @@
     },
     "strokeUnchecked": "Die Striche dieser Schrift sind nicht geprüft: PartBuddy kennt sie nur für Arial und die eingebaute Schrift.",
     "fontsLoading": "Schriften werden geladen …",
-    "fontNone": "Keine Schrift passt."
+    "fontNone": "Keine Schrift passt.",
+    "modeledHint": "Druckbar etwa ab M5; kleinere besser nachschneiden."
   },
   "assembly": {
     "title": "Zusammenbau",
@@ -2283,7 +2287,10 @@
     "sketchEmpty": "Noch nichts gezeichnet",
     "waitForAction": "Läuft gerade …",
     "writeFirst": "Erst etwas schreiben",
-    "noProject": "Kein Projekt offen"
+    "noProject": "Kein Projekt offen",
+    "noBoldFace": "Diese Schrift hat keinen Fettschnitt",
+    "alreadyDefault": "Ist schon der Standard für neue Teile",
+    "turnFirst": "Erst einen Winkel eingeben"
   },
   "menu": {
     "group": {
@@ -2318,5 +2325,12 @@
       "refused": "SolidCraft hat den Schritt abgelehnt. Versuch einen anderen Wert oder frag den Assistenten.",
       "unknown": "Versuch es noch einmal. Bleibt der Fehler, hilft die Logdatei weiter."
     }
+  },
+  "field": {
+    "range": "Wert muss zwischen {min} und {max} liegen",
+    "min": "Wert muss mindestens {min} sein",
+    "max": "Wert darf höchstens {max} sein",
+    "length": "Eine Länge über 0 eingeben",
+    "text": "Text eingeben"
   }
 }

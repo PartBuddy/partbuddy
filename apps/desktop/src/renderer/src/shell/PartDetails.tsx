@@ -1,7 +1,7 @@
 import { IconChevronRight, IconCircleCheckFilled, IconCircleDashed } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Group, Input, Label, NumberField, TextField, ToggleButton } from 'react-aria-components';
+import { Button as AriaButton, ToggleButton } from 'react-aria-components';
 
 import { iconButtonClass, pressable } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
@@ -9,7 +9,7 @@ import { Tip } from '../ui/Tooltip';
 import type { PartNote, PartsState } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { fieldLabelClass, inputClass } from '../ui/Field';
+import { NumberField, TextArea, TextField } from '../ui/Field';
 import { failureNotice } from '../ui/failure';
 
 /** A body without an entry: one copy, none printed. */
@@ -99,31 +99,15 @@ export function PartDetails({ body, note, standard, onChange }: { body: string; 
   return (
     <div role="group" aria-label={body} className="flex flex-col gap-2 rounded-md bg-surface-sunken px-2 py-2" data-testid="part-details" data-body={body}>
       <div className="grid grid-cols-2 gap-2">
-        <NumberField value={note.quantity} minValue={1} maxValue={999} onChange={(value) => Number.isFinite(value) && onChange({ ...note, quantity: value, printed: Math.min(note.printed, value) })} className="flex flex-col gap-1" data-testid="part-quantity">
-          <Label className={fieldLabelClass}>{t('parts.quantity')}</Label>
-          <Group>
-            <Input className={`${inputClass('sm')} tabular-nums`} />
-          </Group>
-        </NumberField>
+        <NumberField label={t('parts.quantity')} size="sm" value={note.quantity} minValue={1} maxValue={999} step={1} onChange={(value) => Number.isFinite(value) && onChange({ ...note, quantity: value, printed: Math.min(note.printed, value) })} testId="part-quantity" />
         {standard ? null : (
-          <NumberField value={note.printed} minValue={0} maxValue={note.quantity} onChange={(value) => Number.isFinite(value) && onChange({ ...note, printed: value })} className="flex flex-col gap-1" data-testid="part-printed-count">
-            <Label className={fieldLabelClass}>{t('parts.printed')}</Label>
-            <Group>
-              <Input className={`${inputClass('sm')} tabular-nums`} />
-            </Group>
-          </NumberField>
+          <NumberField label={t('parts.printedOf', { count: note.quantity })} size="sm" value={note.printed} minValue={0} maxValue={note.quantity} step={1} onChange={(value) => Number.isFinite(value) && onChange({ ...note, printed: value })} testId="part-printed-count" />
         )}
       </div>
       {standard ? null : (
-        <TextField value={filament} onChange={setFilament} onBlur={() => filament !== note.filament && onChange({ ...note, filament })} maxLength={80} className="flex flex-col gap-1">
-          <Label className={fieldLabelClass}>{t('parts.filament')}</Label>
-          <Input placeholder={t('parts.filamentPlaceholder')} className={inputClass('sm')} data-testid="part-filament" />
-        </TextField>
+        <TextField label={t('parts.filament')} size="sm" value={filament} onChange={setFilament} onBlur={() => filament !== note.filament && onChange({ ...note, filament })} maxLength={80} placeholder={t('parts.filamentPlaceholder')} inputTestId="part-filament" />
       )}
-      <TextField value={text} onChange={setText} onBlur={() => text !== note.note && onChange({ ...note, note: text })} maxLength={500} className="flex flex-col gap-1">
-        <Label className={fieldLabelClass}>{t('parts.note')}</Label>
-        <Input className={inputClass('sm')} data-testid="part-note" />
-      </TextField>
+      <TextArea label={t('parts.note')} placeholder={t('parts.notePlaceholder')} rows={1} autoGrow value={text} onChange={setText} onBlur={() => text !== note.note && onChange({ ...note, note: text })} maxLength={500} inputTestId="part-note" />
     </div>
   );
 }

@@ -1,13 +1,12 @@
 import { IconFocus2, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SwitchButton, SwitchField } from 'react-aria-components';
 
 import { useStudio } from '../state/store';
 import { BuildLine } from './BuildStatus';
 import { IconButton } from '../ui/Button';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
-import { choiceInlineClass, SwitchMark } from '../ui/Choice';
+import { Switch } from '../ui/Choice';
 
 /** How many faces and sketch curves the latest step changed, with the camera follow switch. */
 /** Glow after a change: held, then faded out in small steps (none under reduced motion). */
@@ -91,13 +90,10 @@ function Changes() {
           </IconButton>
         </span>
       ) : null}
-      <SwitchField isSelected={follow} onChange={setFollow}>
-        <SwitchButton className={choiceInlineClass}>
-        <SwitchMark />
+      <Switch isSelected={follow} onChange={setFollow}>
         <IconFocus2 className="size-icon-sm text-text-subtle" aria-hidden />
         {t('live.follow')}
-        </SwitchButton>
-      </SwitchField>
+      </Switch>
     </div>
   );
 }

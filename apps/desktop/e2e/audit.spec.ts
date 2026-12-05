@@ -62,7 +62,8 @@ async function clippedTexts(page: Page): Promise<string[]> {
     for (const element of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
       if (element.children.length > 0 || !element.textContent.trim()) continue;
       const style = getComputedStyle(element);
-      if (style.visibility === 'hidden' || style.display === 'none' || element.closest('[aria-hidden="true"]')) continue;
+      // Text for screen readers only (`sr-only`) is clipped on purpose.
+      if (style.visibility === 'hidden' || style.display === 'none' || element.closest('[aria-hidden="true"], .sr-only')) continue;
       const wide = element.scrollWidth > element.clientWidth + 1 && style.overflowX !== 'visible';
       const tall = element.scrollHeight > element.clientHeight + 1 && style.overflowY !== 'visible' && style.overflowY !== 'auto' && style.overflowY !== 'scroll';
       if (wide || tall) found.push(element.textContent.trim().slice(0, 80));
@@ -514,6 +515,16 @@ for (const run of RUNS) {
         await page.getByTestId('print-tab-printer').click();
         await page.getByTestId('printers-add').click();
         await page.waitForTimeout(400);
+      });
+      // A value outside the range stays in the field with the range below it and is not taken (UI 2027, A6).
+      await step('profile-range', async () => {
+        await page.getByTestId('material-chip').click();
+        await page.getByTestId('print-profiles-open').click();
+        await page.getByTestId('print-tab-printer').click();
+        const nozzle = page.getByTestId('printer-nozzle').getByRole('textbox');
+        await nozzle.fill('5');
+        await nozzle.press('Tab');
+        await expect(page.getByTestId('printer-nozzle-error')).toBeVisible();
       });
       await step('tolerance-assistant', async () => {
         await page.getByTestId('material-chip').click();

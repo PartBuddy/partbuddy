@@ -51,6 +51,16 @@ test('control gallery and screens, light and dark', async () => {
     await page.goto(`${base}?gallery`);
     if (await page.getByTestId('ui-gallery').waitFor({ timeout: 5000 }).then(() => true, () => false)) {
       await shoot(page, 'gallery', true);
+      // The form controls on their own (UI 2027, A6): the section is wider than the window, so the window grows.
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(2400, 1400);
+      });
+      const forms = page.locator('section', { has: page.getByRole('heading', { name: 'Forms' }) });
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await page.waitForTimeout(400);
+        await forms.screenshot({ path: join(folder ?? '', `gallery-forms-${colorScheme}.png`) });
+      }
     }
   } finally {
     await launched.close();
