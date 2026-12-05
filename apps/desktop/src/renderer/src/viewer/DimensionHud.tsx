@@ -16,6 +16,7 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 
 import type { DimensionProbeResult } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
+import { commandKeysText } from '../commands/registry';
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { parseLength, stepLength } from './lengthInput';
@@ -343,7 +344,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
         {logo ? (
           <div className="flex min-w-0 flex-col" data-testid="logo-picked">
             <span className="truncate text-sm font-medium text-text">{t(logo.text ? 'logoMove.titleText' : 'logoMove.title', { name: logoTitleOf(logo) })}</span>
-            <span className="text-xs text-text-subtle">{t('logoMove.exactHint')}</span>
+            <span className="text-xs text-text-subtle">{t('logoMove.exactHint', { keys: commandKeysText('selection.exact', (key, options) => t(key, options)) })}</span>
           </div>
         ) : (
           <SelectionInfo bodies={bodies} selection={selection} />

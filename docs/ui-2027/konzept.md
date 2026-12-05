@@ -35,7 +35,7 @@ harter Schatten, Schnitt ohne Kappe, keine Navigations-Voreinstellungen, kein Bi
 ### Hauptansichten
 | Ansicht | Inhalt | Einstieg |
 |---|---|---|
-| **Start** | Eingabe „Was willst du bauen?“ (startet den Assistenten), Zuletzt geöffnet (Raster/Liste), Vorlagen, Suche, Papierkorb | App-Start, Logo, Strg+Umschalt+H |
+| **Start** | Eingabe „Was willst du bauen?“ (startet den Assistenten), Alle (Raster/Liste), Vorlagen, Suche, Papierkorb | App-Start, Logo, Strg+Umschalt+H |
 | **Arbeitsbereich** | links Projekt (Struktur, Zeitleiste, Parameter, Notizen), Mitte Viewport, rechts Assistent, unten Statusleiste | Projekt öffnen |
 | **Einstellungen** | Dialog mit Suche; jede Einstellung auch über Strg+K | Strg+, |
 
@@ -194,9 +194,11 @@ Checkbox, Radio, Switch, Slider – mit Fehler und Hilfe verbunden), `EmptyState
 - Ein Glossar (Teil, Körper, Projekt, Version, Druckprüfung …) in `docs/glossar.md` wird verbindlich; „Design“
   und „Teil“ für dasselbe entfallen. Muster: Lineares Muster/Kreismuster statt „Reihe/Rund“.
 - Fehlertexte: was ist passiert · was tun · Knopf dafür. Rohtexte aus Hauptprozess/SolidCraft nur unter „Details“.
-- Kürzel einheitlich: „Strg+Umschalt+F“ (de), „Ctrl+Shift+F“ (en); Tasten als `KeyHint`.
+- Kürzel einheitlich: „Strg+Umschalt+F“ (de), „Ctrl+Shift+F“ (en); Tasten als `KeyHint`, im Satz aus dem Register
+  (`commandKeysText`). Tastennamen je Sprache stehen im Glossar (A19b).
 - Auslassungspunkte nur, wenn ein weiterer Schritt (Dialog) folgt.
-- de/en gleichwertig; englische Texte ohne deutsche Anführungszeichen.
+- de/en gleichwertig; englische Texte ohne deutsche Anführungszeichen. `test/i18nKeys.test.ts` prüft gleiche Schlüssel,
+  gleiche ICU-Argumente und dass kein Text ungenutzt ist (A19b).
 
 ## 12. Barrierefreiheit
 

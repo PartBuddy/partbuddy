@@ -975,7 +975,7 @@ if (!app.requestSingleInstanceLock()) {
       const project = supervisor.projectFile();
       const folder = project ? join(dirname(project), 'exports') : projects;
       mkdirSync(folder, { recursive: true });
-      const options = { title: 'Export', defaultPath: join(folder, `${name}.${format}`), filters: [EXPORT_FILTERS[format]] };
+      const options = { title: german ? 'Exportieren' : 'Export', defaultPath: join(folder, `${name}.${format}`), filters: [EXPORT_FILTERS[format]] };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
       // Saved first when the design moved since its last save, so the faces read are the design's as it is now.

@@ -82,7 +82,8 @@ export function useMarkText(): (mark: DimensionMark) => { value: string; formula
     const shown = mark.value;
     const prefix = mark.kind === 'diameter' ? 'Ø' : mark.kind === 'radius' ? 'R' : '';
     const value = `${prefix}${number.format(shown)}${mark.unit === 'deg' ? '°' : ''}`;
-    const key = `dimensions.label.${mark.label.toLowerCase()}`;
+    // SolidCraft names its inputs in fixed English ("Wall thickness"); unknown ones stay as SolidCraft wrote them (A19b).
+    const key = `dimensions.label.${mark.label.toLowerCase().replace(/\s+/g, '_')}`;
     const label = i18n.exists(key) ? t(key) : mark.label;
     return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${mark.feature.name} · ${label}`, label };
   };

@@ -6,7 +6,7 @@
   },
   "app": {
     "name": "PartBuddy",
-    "design": "Teil",
+    "design": "Projekt",
     "noDesign": "Kein Teil",
     "untitled": "Neues Teil",
     "save": {
@@ -36,49 +36,47 @@
     "starting": "{name} startet",
     "connecting": "Verbinde mit {name} …",
     "connected": "{name} verbunden",
-    "revision": "Modell-Revision {revision}",
+    "revision": "Revision {revision}",
     "rebuilding": "{name} · baut neu auf",
     "lost": "Verbindung zu {name} verloren",
     "failed": "{name} nicht erreichbar"
   },
   "connection": {
     "notInstalledTitle": "SolidCraft ist nicht installiert",
-    "notInstalledBody": "PartBuddy zeigt und ändert Designs über SolidCraft, ein freies CAD-Programm. Installiere SolidCraft und suche dann erneut.",
+    "notInstalledBody": "PartBuddy zeigt und ändert Teile über SolidCraft, ein freies CAD-Programm. Installiere SolidCraft und such dann erneut.",
     "notRunningTitle": "SolidCraft läuft nicht",
     "notRunningBody": "Starte SolidCraft hier oder öffne es selbst; PartBuddy findet es von allein.",
     "startingTitle": "SolidCraft startet",
-    "startingBody": "SolidCraft wird gestartet, ohne eigenes Fenster: PartBuddy zeigt das Modell selbst. Das dauert meist nur einen Moment.",
-    "connectingTitle": "Verbindung zu SolidCraft wird aufgebaut",
+    "startingBody": "SolidCraft startet ohne eigenes Fenster: PartBuddy zeigt das Teil selbst. Das dauert meist nur einen Moment.",
     "lostTitle": "Die Verbindung zu SolidCraft ist verloren",
-    "lostBody": "PartBuddy behält das letzte Modell und verbindet sich neu, sobald SolidCraft antwortet.",
+    "lostBody": "PartBuddy zeigt weiter den letzten Stand und verbindet sich neu, sobald SolidCraft antwortet.",
     "failedTitle": "SolidCraft ist nicht erreichbar",
     "failedBody": "Details: {detail}",
     "start": "SolidCraft starten",
     "retry": "Erneut suchen",
-    "emptyTitle": "Kein Körper im Design",
+    "emptyTitle": "Kein Körper im Teil",
     "emptyBody": "Lege in SolidCraft einen Körper an oder lass den Assistenten einen konstruieren. Er erscheint hier nach jedem Schritt.",
-    "mirrorFailedTitle": "Das Modell konnte nicht gespiegelt werden",
+    "mirrorFailedTitle": "Die Ansicht konnte das Teil nicht laden",
     "mirrorFailedBody": "PartBuddy zeigt den letzten guten Stand. Details: {detail}",
-    "emptyBodyHeadless": "Beschreibe dem Assistenten, was du brauchst. Jeder Schritt erscheint hier, Skizzen schon vor dem Körper.",
+    "emptyBodyHeadless": "Beschreib dem Assistenten, was du brauchst. Jeder Schritt erscheint hier, Skizzen schon vor dem Körper.",
     "startingProgress": "Einen Moment …",
     "restarted": "SolidCraft hatte sich beendet und läuft wieder. Dein Teil ist wie zuletzt gespeichert."
   },
   "viewer": {
     "canvasLabel": "3D-Ansicht des Teils",
-    "selection": "Auswahl",
-    "flatFace": "Flache Fläche {across, number} × {up, number} mm",
+    "flatFace": "Ebene Fläche {across, number} × {up, number} mm",
     "surface": {
       "plane": "Ebene",
       "cylinder": "Zylinder",
-      "other": "Fläche"
+      "other": "Freiformfläche"
     },
     "body": "Körper",
     "radius": "Radius",
-    "area": "Fläche",
-    "loading": "Modell wird geladen",
+    "area": "Flächeninhalt",
+    "loading": "Teil wird geladen",
     "rebuilding": "SolidCraft baut neu auf",
-    "errorTitle": "Das Modell konnte nicht gelesen werden",
-    "errorBody": "Die gespiegelte Datei ist beschädigt oder hat ein unbekanntes Format ({message}).",
+    "errorTitle": "Das Teil konnte nicht geladen werden",
+    "errorBody": "Die Datei für die Ansicht ist beschädigt oder hat ein unbekanntes Format ({message}).",
     "hint": "Klicke auf eine Fläche, Kante oder Ecke, um sie auszuwählen. Ziehen dreht, Rechtsziehen verschiebt, Mausrad zoomt.",
     "stats": {
       "fps": "Bilder/s",
@@ -101,9 +99,6 @@
       "vertex": "Ecke"
     },
     "length": "Länge",
-    "position": "Position",
-    "from": "Von",
-    "to": "Bis",
     "views": {
       "toolbar": "Ansicht",
       "fit": "Einpassen",
@@ -146,14 +141,14 @@
     },
     "joints": {
       "title": "Bewegliche Teile",
-      "reset": "Wie konstruiert",
-      "hint": "Abspielen bewegt die Teile nur in der Ansicht. Einen Regler loslassen stellt das Teil um; so wird es exportiert und geprüft.",
+      "reset": "Zur konstruierten Stellung",
+      "hint": "Abspielen bewegt nur die Ansicht. Regler loslassen stellt das Teil um – so wird es geprüft und exportiert.",
       "failed": "SolidCraft hat das Gelenk nicht bewegt: {reason}",
       "play": "{name} abspielen",
       "follows": "{name} (folgt {driver}, nur in der Ansicht gekoppelt)",
       "pause": "{name} anhalten",
       "speed": "Tempo",
-      "mode": "Ablauf",
+      "mode": "Wiederholung",
       "bounce": "Hin und her",
       "loop": "Immer von vorn",
       "playAll": "Alle abspielen",
@@ -167,7 +162,7 @@
       "record": "Video aufnehmen",
       "pauseTool": "Bewegung anhalten",
       "keep": "Stellung übernehmen",
-      "viewOnly": "Nur in der Ansicht bewegt, das Modell steht wie zuvor. Auswählen und Maße ruhen so lange.",
+      "viewOnly": "Nur in der Ansicht bewegt, das Teil bleibt, wie es war. Solange gehen Auswählen und Messen nicht.",
       "unchecked": "Zusammen bewegt ist nicht geprüft, ob Teile aneinanderstoßen.",
       "video": {
         "recording": "Aufnahme läuft …",
@@ -178,7 +173,7 @@
         "failed": "Die Aufnahme ist fehlgeschlagen. Bitte noch einmal aufnehmen."
       }
     },
-    "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Rad zoomt"
+    "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Mausrad zoomt"
   },
   "status": {
     "units": "mm",
@@ -195,7 +190,7 @@
     "title": "Assistent",
     "preview": "Vorschau",
     "plan": "Claude-Abo",
-    "apiKey": "API-Key, getrennt abgerechnet",
+    "apiKey": "API-Schlüssel, getrennt abgerechnet",
     "signedIn": "Angemeldet · Claude Code {version} · {plan}",
     "state": {
       "claude-code": {
@@ -217,7 +212,7 @@
         "needsSubscription": "Nicht verfügbar"
       },
       "local": {
-        "checking": "Suche Ollama",
+        "checking": "Suche lokales Modell",
         "signedOut": "Nicht verfügbar",
         "unavailable": "Kein nutzbares lokales Modell",
         "ready": "Bereit",
@@ -243,7 +238,7 @@
     "refresh": "Erneut prüfen",
     "unavailableTitle": "Claude Code ließ sich nicht starten",
     "unavailableBody": "PartBuddy konnte Claude Code nicht starten. Prüf erneut; hilft das nicht, steht der Grund in der Logdatei.",
-    "empty": "Beschreibe, was entstehen soll – der Assistent baut es Schritt für Schritt in der 3D-Ansicht.",
+    "empty": "Beschreib, was entstehen soll – der Assistent baut es Schritt für Schritt in der 3D-Ansicht.",
     "emptyShaped": "Ändere links einen Wert oder sag hier, was anders sein soll. Jeder Schritt erscheint in der 3D-Ansicht.",
     "working": {
       "claude-code": "Claude arbeitet",
@@ -311,12 +306,12 @@
       "planDisabledBody": "Dein ChatGPT-Konto erlaubt die Nutzung des Plans in anderen Apps nicht. Gib sie in deinem Konto frei und prüfe dann erneut."
     },
     "needsSubscriptionTitle": "Claude Code mit deinem Claude-Abo anmelden",
-    "needsSubscriptionBody": "Claude Code ist mit einem API-Key angemeldet, den Anthropic getrennt von deinem Abo abrechnet. Standardmäßig verwendet PartBuddy nur dein Claude-Abo: Melde dich mit deinem Claude-Konto an und prüfe erneut. Du kannst den API-Key auch bewusst freigeben.",
-    "allowApiBilling": "Trotzdem mit API-Key nutzen (getrennt abgerechnet)",
+    "needsSubscriptionBody": "Claude Code ist mit einem API-Schlüssel angemeldet, den Anthropic getrennt von deinem Abo abrechnet. PartBuddy nutzt standardmäßig nur dein Claude-Abo: Melde dich mit deinem Claude-Konto an und prüf erneut.",
+    "allowApiBilling": "Trotzdem mit API-Schlüssel nutzen (getrennt abgerechnet)",
     "subscriptionOnly": "Nur Abo verwenden",
     "withSelection": "Mit Auswahl {face}",
     "selectionGoesWith": "{kind, select, face {Ausgewählte Fläche} edge {Ausgewählte Kante} other {Ausgewählte Ecke}} geht mit: {name}",
-    "selectionsGoWith": "{count} Elemente gehen mit:",
+    "selectionsGoWith": "{count, plural, one {# Element geht} other {# Elemente gehen}} mit:",
     "removeSelection": "{name} aus der Auswahl nehmen",
     "queries": "{count, plural, one {# Abfrage an SolidCraft} other {# Abfragen an SolidCraft}}",
     "review": {
@@ -326,21 +321,19 @@
       "text": "Geprüft: Ansicht, Druckprüfung und Checkliste",
       "noPictures": "Geprüft ohne Bilder (die Ansichten ließen sich nicht erzeugen)",
       "view": {
-        "front": "vorn",
+        "front": "vorne",
         "top": "oben",
         "iso": "schräg"
       },
       "picture": {
-        "front": "Ansicht von vorn",
+        "front": "Ansicht von vorne",
         "top": "Ansicht von oben",
         "iso": "Schräge Ansicht"
       }
     },
-    "queriesRunning": "{count, plural, one {# Abfrage an SolidCraft} other {# Abfragen an SolidCraft}} · läuft",
     "step": {
       "label": "Schritt: {text}",
       "byYou": "Von dir",
-      "byAssistant": "Assistent",
       "current": "aktueller Stand",
       "more": "{count, plural, one {und # weitere} other {und # weitere}}",
       "details": "{count, plural, one {Werkzeugdetails} other {Werkzeugdetails (#)}}",
@@ -381,7 +374,7 @@
     },
     "chip": {
       "label": "Assistent: {status}",
-      "apiKey": "API-Key",
+      "apiKey": "API-Schlüssel",
       "switchNote": "Ein Wechsel bricht eine laufende Antwort ab. Der andere Assistent kennt das bisherige Gespräch nicht.",
       "describe": {
         "claude-code": "Dein Claude-Abo, über Claude Code",
@@ -467,7 +460,7 @@
       "button": "Skizze",
       "open": "Eine grobe Skizze für den Assistenten zeichnen",
       "title": "Grobe Skizze",
-      "body": "Zeichne das Teil mit Formen auf Karopapier. Punkte rasten an halben Kästchen und an deinen Ecken ein; Alt hält sie frei, Umschalt richtet Linien gerade aus. Maße und Beschriftungen gehen als Zahlen und Text an den Assistenten.",
+      "body": "Zeichne das Teil auf Karopapier. Punkte rasten ein; Alt hält sie frei, Umschalt richtet Linien gerade. Maße und Beschriftungen gehen als Zahlen an den Assistenten.",
       "canvas": "Skizze mit {count, plural, one {# Element} other {# Elementen}}",
       "undo": "Rückgängig",
       "clear": "Blatt leeren",
@@ -492,13 +485,13 @@
         "eraser": "Radierer"
       },
       "hint": {
-        "select": "Klick wählt ein Element, Ziehen verschiebt es, Entf löscht es. Doppelklick auf ein Maß oder eine Beschriftung ändert sie.",
+        "select": "Klick wählt ein Element, Ziehen verschiebt es, {del} löscht es. Doppelklick auf ein Maß oder eine Beschriftung ändert sie.",
         "pen": "Frei zeichnen mit Maus oder Stift.",
         "line": "Vom Anfang zum Ende ziehen. Umschalt: in 45°-Schritten.",
         "rect": "Von Ecke zu Ecke ziehen. Umschalt: ein Quadrat.",
         "circle": "Von der Mitte nach außen ziehen.",
         "arc": "Von einem Ende zum anderen ziehen, dann klicken, wohin der Bogen sich wölbt.",
-        "arcBulge": "Klicken, wohin der Bogen sich wölbt. Esc verwirft ihn.",
+        "arcBulge": "Klicken, wohin der Bogen sich wölbt. {esc} verwirft ihn.",
         "dimension": "Zwischen zwei Punkten ziehen, dann das Maß eintippen, z. B. 40, Ø 8 oder R 3 (mm).",
         "text": "Klicken, wo die Beschriftung hin soll, und eintippen, z. B. M3-Loch.",
         "eraser": "Elemente anklicken oder überstreichen, um sie zu entfernen."
@@ -530,7 +523,6 @@
       "discard": "Verwerfen"
     },
     "photo": {
-      "button": "Foto oder SVG",
       "open": "Ein Foto des Gegenstands oder eine SVG-Zeichnung an den Assistenten hängen",
       "goesWith": "Das Foto geht mit deiner Nachricht",
       "remove": "Foto entfernen",
@@ -710,9 +702,9 @@
     "exported": "Gespeichert als {file}",
     "hiddenLeftOut": "Ausgeblendet und deshalb nicht dabei: {bodies}.",
     "openInSolidCraft": "In SolidCraft öffnen",
-    "openedInSolidCraft": "Das Design liegt in Dokumente\\PartBuddy und öffnet sich in SolidCraft. PartBuddy zeigt deine Änderungen dort live.",
+    "openedInSolidCraft": "Das Teil liegt im Projektordner und öffnet sich in SolidCraft. Änderungen dort erscheinen hier sofort.",
     "sentToSlicer": "In {name} geöffnet.",
-    "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy hier nicht prüfen konnte, ob es gekaufte Normteile sind (das Kommandozeilenprogramm von SolidCraft fehlt): {bodies}.",
+    "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy ohne solidcraft-cli keine Normteile erkennt: {bodies}.",
     "slicer": {
       "title": "Im Slicer öffnen",
       "open": "In {name} öffnen",
@@ -760,7 +752,7 @@
     "depth": "Tiefe",
     "height": "Höhe",
     "angle": "Drehung",
-    "exactHint": "Alt+Klick wählt eine einzelne Fläche oder Kante darin.",
+    "exactHint": "{keys} wählt eine einzelne Fläche oder Kante darin.",
     "width": "Breite",
     "turnLeft": "Um 90° nach links drehen",
     "turnRight": "Um 90° nach rechts drehen",
@@ -804,7 +796,7 @@
     "choose": "Mehrere Maße treiben das – eines wählen, dann Enter",
     "dragArrow": "Ziehen ändert das Maß (Alt: Zehntel), Loslassen übernimmt",
     "assistant": {
-      "noDriver": "Kein Parameter steuert das allein – Enter fragt die KI"
+      "noDriver": "Kein Parameter steuert das allein – Enter fragt den Assistenten"
     },
     "noAssistant": "Kein Parameter steuert das allein; der Assistent ist nicht bereit",
     "wish": "Was soll hier passieren?",
@@ -812,7 +804,7 @@
     "doNow": "Jetzt machen",
     "keepNote": "Als Notiz merken",
     "assistantRequest": "Ändere {what} von {name} von {from} mm auf {to} mm. Behalte den Rest des Teils bei.",
-    "selected": "{count} Elemente ausgewählt",
+    "selected": "{count, plural, one {# Element} other {# Elemente}} ausgewählt",
     "actions": "Aktionen",
     "action": {
       "fillet": "Verrundung",
@@ -821,8 +813,8 @@
       "hole": "Bohrung",
       "shell": "Schale",
       "mirror": "Spiegeln",
-      "patternLinear": "Reihe",
-      "patternCircular": "Rund",
+      "patternLinear": "Lineares Muster",
+      "patternCircular": "Kreismuster",
       "layFlat": "Aufs Bett legen",
       "combineJoin": "Vereinen",
       "combineCut": "Abziehen",
@@ -831,13 +823,13 @@
     },
     "size": {
       "fillet": "Radius",
-      "chamfer": "Fase",
+      "chamfer": "Fasenbreite",
       "extrude": "Abstand (− schneidet)",
       "hole": "Durchmesser",
       "shell": "Wandstärke",
       "patternLinear": "Abstand"
     },
-    "count": "Anzahl, der Körper mitgezählt",
+    "count": "Anzahl (mit Original)",
     "invalid": "Gib eine Zahl ein",
     "actionReady": "Vorschau in der Ansicht – Enter übernimmt, Esc bricht ab",
     "distance": "Abstand {value} mm",
@@ -861,7 +853,7 @@
       "alignFace": "Dreht und schiebt {tool}, bis die gewählte Fläche an {body} anliegt – genau dort, wo du geklickt hast"
     },
     "fold": "Einklappen: nur die Auswahl zeigen",
-    "unfold": "Ausklappen",
+    "unfold": "Ausklappen: Aktionen zeigen",
     "refused": {
       "check": "Die entstehende Form besteht SolidCrafts Geometrieprüfung nicht (etwa eine zu scharf geknickte Kurve) – eine etwas andere Größe hilft oft.",
       "shell": "Die Wandstärke passt nicht zu dieser Form – probier einen kleineren Wert.",
@@ -885,7 +877,7 @@
       "chamferSteep": "Eine 45°-Fase von {chamfer} mm neigt sich weiter als die {overhang}°, die {material} ohne Stützen druckt, hängt aber weniger durch als die Verrundung.",
       "toChamfer": "Stattdessen Fase",
       "holeAllowance": "Gebohrt mit {drilled} mm: Löcher in {material} drucken etwa {allowance} mm kleiner.",
-      "lyingHole": "Das Loch liegt quer zu den Schichten: Breiter als {most} mm braucht seine Decke Stützen. Bitte den Assistenten um eine Tropfenform oder leg das Teil so, dass das Loch senkrecht steht.",
+      "lyingHole": "Ein liegendes Loch über {most} mm Durchmesser braucht an der Decke Stützen. Besser: den Assistenten um eine Tropfenform bitten oder das Teil so legen, dass das Loch senkrecht steht.",
       "wallNoPrint": "Zu dünn zum Drucken: Die schmalste Linie, die ein Slicer mit dieser Düse legt, ist {least} mm. {better} mm druckt.",
       "wallThin": "Unter zwei Linien ({least} mm) druckt die Wand schlecht; {better} mm druckt massiv.",
       "wallLines": "Keine ganze Zahl an Linien von {line} mm; {better} mm druckt sauberer.",
@@ -906,32 +898,32 @@
     "show": "{name} einblenden",
     "mesh": "Netz",
     "convert": "{name} in Flächen umwandeln",
-    "convertHint": "Baut das Netz auf 0,05 mm genau als bearbeitbare Flächen nach: ebene und runde Flächen, die SolidCraft erkennt, als echte Flächen, alles andere als Facetten. Geht bei geschlossenen Netzen.",
-    "convertDone": "{name} hat jetzt bearbeitbare Flächen, auf 0,05 mm genau nach dem Netz; was SolidCraft nicht als eben oder rund erkennt, bleibt facettiert.",
+    "convertHint": "Baut das Netz auf 0,05 mm genau als bearbeitbare Flächen nach. Geht bei geschlossenen Netzen.",
+    "convertDone": "{name} ist jetzt bearbeitbar.",
     "repair": "{name} reparieren",
     "repairHint": "Schließt Lücken bis 0,2 mm und flickt offene Stellen. Rückgängig wie jeder Schritt.",
     "repairDone": "{name} ist repariert und geschlossen.",
     "repairOpen": "{name} wurde repariert, ist aber noch offen. Die Druckprüfung zeigt, wo.",
     "repairRefused": "{name} ließ sich nicht reparieren. Frag den Assistenten, ob er die Lücken anders schließen kann.",
     "convertChange": "Volumen: {change} %.",
-    "convertReduced": "Das Netz hatte {from} Dreiecke; PartBuddy wandelt höchstens {to} um, damit das Teil noch angezeigt und geprüft werden kann. Eine auf {to} ausgedünnte Kopie wurde als {name} umgewandelt und das ursprüngliche Netz entfernt.",
+    "convertReduced": "Das Netz hatte {from} Dreiecke, mehr als PartBuddy umwandelt ({to}). Umgewandelt wurde eine auf {to} ausgedünnte Kopie als {name}; das ursprüngliche Netz ist entfernt.",
     "openMesh": "{name} ist nicht geschlossen, deshalb kann SolidCraft es nicht in Flächen umwandeln. Exportieren geht trotzdem; kleine Löcher repariert der Slicer selbst.",
     "standardPart": "Normteil",
     "bodiesTitle": "Körper",
     "sketchesTitle": "Skizzen",
     "insertFile": "Datei einfügen …",
-    "drawSketch": "Skizze zeichnen",
+    "drawSketch": "Skizze für den Assistenten",
     "rename": "Umbenennen",
     "renameLabel": "Neuer Name für {name}",
     "hideShort": "Ausblenden",
     "showShort": "Einblenden",
-    "focus": "Heranzoomen",
+    "focus": "In Ansicht einpassen",
     "isolate": "Isolieren",
-    "showAll": "Alle Körper zeigen",
+    "showAll": "Alle Körper einblenden",
     "convertShort": "In Flächen umwandeln",
     "repairShort": "Reparieren",
     "markPrinted": "Als gedruckt markieren",
-    "markOpen": "Als offen markieren",
+    "markOpen": "Als nicht gedruckt markieren",
     "reason": {
       "notOpen": "Nur bei offenen importierten Teilen",
       "allShown": "Alle Körper sind sichtbar"
@@ -952,7 +944,6 @@
     "computed": "Berechnet",
     "more": "Weitere",
     "title": "Parameter ({count})",
-    "none": "Noch keine Parameter. Der Assistent benennt hier die wichtigen Werte eines Teils.",
     "favorite": "Favorit",
     "outside": "Außerhalb des vorgesehenen Bereichs {min} bis {max}",
     "enter": "Vorschau in der Ansicht – Enter ändert, Esc verwirft",
@@ -975,8 +966,8 @@
     "values": "Werte ändern …",
     "valuesOf": "Werte von {name}",
     "noValues": "Dieser Schritt hat keine Werte, die sich hier ändern lassen.",
-    "handle": "Rückroll-Balken",
-    "handleHint": "Ziehen, oder Pfeiltasten und Enter, um das Teil zurückzurollen",
+    "handle": "Stand der Zeitleiste",
+    "handleHint": "Ziehen, oder Pfeiltasten und {keys}, um das Teil zurückzurollen",
     "handleEnd": "am Ende, alle Schritte aktiv",
     "handleAfter": "nach {name}",
     "title": "Zeitleiste",
@@ -986,7 +977,6 @@
     "suppress": "Unterdrücken",
     "unsuppress": "Wieder aktivieren",
     "toEnd": "Ans Ende",
-    "marker": "Zurückgerollt bis hier",
     "kind": {
       "Sketch": "Skizze",
       "Extrude": "Extrusion",
@@ -1003,7 +993,7 @@
       "Pattern": "Muster",
       "LinearPattern": "Lineares Muster",
       "CircularPattern": "Kreismuster",
-      "Split": "Teilen",
+      "Split": "Trennen",
       "Thread": "Gewinde",
       "Combine": "Kombinieren",
       "Plane": "Ebene",
@@ -1027,7 +1017,7 @@
     "editLabel": "Notiz ändern",
     "save": "Speichern",
     "cancel": "Abbrechen",
-    "saveHint": "Strg+Enter speichert",
+    "saveHint": "{keys} speichert",
     "edit": "Ändern",
     "delete": "Löschen",
     "accept": "Übernehmen",
@@ -1055,7 +1045,7 @@
     "pinsShow": "Notiz-Pins in der Ansicht zeigen",
     "show": "In der Ansicht zeigen",
     "reason": {
-      "noPlace": "Hat keinen Platz am Modell mehr",
+      "noPlace": "Hat keinen Platz am Teil mehr",
       "acceptFirst": "Erst übernehmen"
     },
     "empty": "Noch keine Notizen. Wähl eine Fläche, Kante oder Ecke, um dort eine anzuheften.",
@@ -1088,7 +1078,35 @@
       "distance_x": "Abstand X",
       "distance_y": "Abstand Y",
       "horizontal": "Horizontal",
-      "vertical": "Vertikal"
+      "vertical": "Vertikal",
+      "thickness": "Dicke",
+      "wall_thickness": "Wandstärke",
+      "wall": "Wand",
+      "count": "Anzahl",
+      "quantity": "Stückzahl",
+      "spacing": "Abstand",
+      "offset": "Versatz",
+      "clearance": "Spiel",
+      "rotation": "Drehung",
+      "pitch": "Steigung",
+      "twist": "Verdrehung",
+      "revolutions": "Umdrehungen",
+      "scale_factor": "Maßstab",
+      "chamfer_angle": "Fasenwinkel",
+      "chamfer_depth": "Fasentiefe",
+      "thread_depth": "Gewindetiefe",
+      "hole_diameter": "Lochdurchmesser",
+      "hole_depth": "Lochtiefe",
+      "countersink_diameter": "Senkungsdurchmesser",
+      "countersink_angle": "Senkwinkel",
+      "counterbore_diameter": "Durchmesser der Flachsenkung",
+      "counterbore_depth": "Tiefe der Flachsenkung",
+      "draft_angle": "Formschräge",
+      "taper_angle": "Kegelwinkel",
+      "start_angle": "Startwinkel",
+      "total_angle": "Gesamtwinkel",
+      "corner_radius": "Eckenradius",
+      "bend_radius": "Biegeradius"
     }
   },
   "settings": {
@@ -1368,7 +1386,7 @@
     "cancel": "Abbrechen",
     "design": {
       "title": "Von sich aus gut konstruieren",
-      "hint": "Was der Assistent ungefragt einbaut. Er nennt es nach jedem Schritt in einer Zeile; im Chat kannst du es für ein Projekt abwählen („keine Rundungen“), das geht diesen Schaltern vor. Maße, die du nennst, setzt er immer exakt um.",
+      "hint": "Was der Assistent ungefragt einbaut und nach jedem Schritt nennt. Abwählen kannst du es im Chat je Projekt („keine Rundungen“). Deine Maße gelten immer exakt.",
       "rounding": {
         "label": "Rundungen und Fasen",
         "hint": "Sichtbare Außenkanten 1–3 mm gerundet, Kanten zum Bett gefast, belastete Innenecken ausgerundet."
@@ -1378,7 +1396,7 @@
         "hint": "Scharniere, Gelenke und Clips zuerst als druckfertige Einheit ohne Montage und ohne Stützen."
       },
       "details": {
-        "label": "Details",
+        "label": "Saubere Details",
         "hint": "Gleichmäßige Wände, Fasen an Bohrungen und Fügekanten, versenkte Schraubenköpfe, weiche Übergänge."
       },
       "snap": {
@@ -1414,7 +1432,7 @@
         "results": "Ergebnisse",
         "preview": "Vorschau"
       },
-      "intro": "Drei kleine Prüfkörper zeigen, welche Spiele, welche Lochzugabe und welchen Überhang dein Drucker mit diesem Material schafft. Gemessen werden nur diese Konstruktionswerte; Temperatur, Fluss und Ähnliches bleiben Sache des Slicers.",
+      "intro": "Drei kleine Prüfkörper zeigen, welche Spiele, welche Lochzugabe und welchen Überhang dein Drucker mit diesem Material schafft. Temperatur, Fluss und Ähnliches bleiben Sache des Slicers.",
       "material": "Material",
       "printer": "Passend zu {name}: Düse {nozzle} mm, Schicht {layer} mm.",
       "pictureAlt": "Die Prüfkörper: Passungskamm mit Stift, Lochplatte und Überhang-Treppe",
@@ -1431,7 +1449,7 @@
       "opened": "In {name} geöffnet.",
       "exportFailed": "Die Prüfkörper konnten nicht erzeugt werden. Läuft SolidCraft?",
       "combTitle": "Passungskamm",
-      "comb": "Steck den Stift in die Löcher und wähle je Passung die kleinste Stufe, die passt. Der Stift ist 6 mm dick: Deutlich größere Bohrungen brauchen oft etwas mehr Spiel.",
+      "comb": "Steck den Stift in die Löcher und wähle je Passung die kleinste Stufe, die passt. Bohrungen deutlich über 6 mm brauchen oft etwas mehr Spiel.",
       "fitRule": {
         "clamp": "Klemmt fest (nur mit Druck)",
         "push": "Lässt sich von Hand stecken",
@@ -1441,11 +1459,11 @@
       "notRead": "nicht ermittelt",
       "holesTitle": "Lochplatte",
       "holes": "Miss jede Bohrung mit dem Messschieber. Leer lassen, was du nicht misst.",
-      "piecesTooLarge": "Ein Prüfkörper ist {length} × {width} mm groß und passt auch gedreht nicht auf das Druckbett dieses Druckers ({x} × {y} mm). Druck es auf einem größeren Drucker mit derselben Düse, oder prüf das Druckbett im Druckerprofil.",
-      "holesSmall": "Passt der Messschieber nicht hinein (etwa bei {size} mm), den dicksten Bohrer suchen, dessen Schaft hineingeht, und den Schaft messen. Immer oberhalb der Fase am unteren Rand messen.",
+      "piecesTooLarge": "Ein Prüfkörper ({length} × {width} mm) passt auch gedreht nicht auf das Druckbett ({x} × {y} mm). Druck ihn auf einem größeren Drucker mit derselben Düse oder prüf das Druckerprofil.",
+      "holesSmall": "Passt der Messschieber nicht hinein (etwa bei {size} mm), miss den Schaft des dicksten Bohrers, der hineingeht. Immer oberhalb der unteren Fase messen.",
       "hole": "Ø {size} mm",
       "overhangTitle": "Überhang-Treppe",
-      "overhangHint": "Die Treppe zeigt in eine Richtung. Kühlt dein Drucker nur von einer Seite, druck sie ein zweites Mal um 90° gedreht und nimm die schlechtere Stufe.",
+      "overhangHint": "Die Treppe zeigt in eine Richtung. Kühlt dein Drucker nur von einer Seite, druck sie zusätzlich um 90° gedreht und nimm die schlechtere Stufe.",
       "overhang": "Steilste Stufe mit sauberer Unterseite",
       "preview": "So ändert sich {material}:",
       "value": "Wert",
@@ -1458,10 +1476,10 @@
         "hole": "Ø {size} mm: der Messwert liegt mehr als 1 mm daneben.",
         "overhang": "Überhang: keine Stufe der Treppe.",
         "order": "Die Spiele müssen von Klemmen bis Drehen wachsen. Prüfe die gewählten Stufen.",
-        "oversize": "Die Löcher sind im Mittel {by, number} mm größer als gezeichnet; die Lochzugabe bleibt deshalb 0. Miss sie noch einmal nach; sind sie wirklich größer, weitet sie wahrscheinlich der Lochausgleich des Slicers."
+        "oversize": "Die Löcher sind im Mittel {by, number} mm größer als gezeichnet, die Lochzugabe bleibt 0. Miss nach; stimmt es, schalte den Lochausgleich im Slicer aus."
       },
       "backToMaterials": "Zurück zu den Profilen",
-      "layerOverNozzle": "Die Schichthöhe dieses Druckers, {layer} mm, ist dicker als seine Düse, {nozzle} mm: das drucken Slicer nicht, deshalb gibt es dafür keine Prüfkörper. Zuerst im Druckerprofil die Schichthöhe auf höchstens die Düse setzen.",
+      "layerOverNozzle": "Die Schichthöhe ({layer} mm) ist dicker als die Düse ({nozzle} mm); das druckt kein Slicer. Setz sie im Druckerprofil auf höchstens die Düse.",
       "pictureFailed": "Das Bild der Prüfkörper fehlt. Exportieren geht trotzdem.",
       "pictureLoading": "Bild der Prüfkörper wird erstellt",
       "back": "Zurück",
@@ -1528,9 +1546,7 @@
       "failed": "Prüfung fehlgeschlagen",
       "partly": "unvollständig"
     },
-    "none": "Keine Probleme gefunden: Das Teil passt in den Bauraum, die Wände sind dick genug, nichts neigt sich über den Überhangwinkel.",
-    "noneSoFar": "Bisher keine Probleme gefunden.",
-    "basis": "Geprüft nach jeder Änderung, mit Drucker und Material dieses Teils, jeder Körper so, wie er auf dem Bett liegt. Ausgeblendete Körper zählen nicht; Stützen plant der Slicer.",
+    "basis": "Nach jeder Änderung geprüft, mit Drucker und Material dieses Teils, jeder Körper so, wie er auf dem Bett liegt. Ausgeblendete zählen nicht; Stützen plant der Slicer.",
     "measuring": "Die Prüfung läuft noch. Überschneidungen, zu enge Spalte oder ein blockiertes Gelenk können noch dazukommen.",
     "unmeasured": "Nicht oder nicht vollständig gemessen: {what}. Befunde dazu können fehlen.",
     "unchecked": "Nicht auf Abstände geprüft (Netzkörper): {bodies}",
@@ -1545,7 +1561,7 @@
     },
     "faces": "{count, plural, one {# Fläche} other {# Flächen}}",
     "more": "{count, plural, one {# weiterer} other {# weitere}}",
-    "show": "Am Modell zeigen",
+    "show": "Am Teil zeigen",
     "finding": {
       "size": "Zu groß für den Bauraum: {body}, {size} mm, Platz ist {bed} mm",
       "sizeLying": "Zu groß für den Bauraum: {body}, {size} mm, Platz ist {bed} mm. Auf eine andere Seite gelegt würde es passen.",
@@ -1557,7 +1573,7 @@
       "roundBedEdge": "{area} mm² gerundete Bettkanten neigen sich über {limit}°: Der Fuß der Kanten wölbt sich auf – eine Fase mit höchstens {chamfer}° druckt sauber",
       "contact": "{count, plural, one {Nur {area} mm² von {bodies} liegen auf dem Druckbett, zu wenig für die Höhe: kann sich lösen oder kippen – ein Brim hält es} other {# Körper liegen für ihre Höhe kaum auf dem Druckbett ({bodies}), am wenigsten {area} mm²: können sich lösen oder kippen – ein Brim hält sie}}",
       "suppressed": "{count, plural, one {{features} ist unterdrückt} other {{features}{more, plural, =0 {} one { und eins mehr} other { und # weitere}} sind unterdrückt}}: nicht im geprüften und exportierten Teil",
-      "rolledBack": "Der Verlauf ist zurückgesetzt: {features}{more, plural, =0 {} one { und eins mehr} other { und # weitere}} {count, plural, one {fehlt} other {fehlen}} im geprüften und exportierten Teil",
+      "rolledBack": "Die Zeitleiste ist zurückgerollt: {features}{more, plural, =0 {} one { und eins mehr} other { und # weitere}} {count, plural, one {fehlt} other {fehlen}} im geprüften und exportierten Teil",
       "open": "{count, plural, one {{bodies} ist kein geschlossener Körper} other {{bodies} sind keine geschlossenen Körper}}: eine offene Fläche ohne Volumen wird nicht gedruckt",
       "noFaces": "{count, plural, one {{bodies} hat} other {{bodies} haben}} in der Ansicht keine Flächen: Größe, Wände, Überhänge und Auflage sind nicht geprüft",
       "faceLost": "{count, plural, one {Die Druckfläche von {bodies} ist keine ebene Fläche des Körpers mehr} other {Die Druckflächen von {bodies} sind keine ebenen Flächen der Körper mehr}} (umbenannt oder geändert): ohne sie geprüft. Leg sie dort neu fest, wo das Teil liegen soll.",
@@ -1574,8 +1590,8 @@
       "smallHole": "{count, plural, one {Eine Bohrung unter {minimum} mm ({diameter} mm)} other {# Bohrungen unter {minimum} mm, die kleinste {diameter} mm}}: So kleine Bohrungen wachsen zu oder werden zu klein – nach dem Druck aufbohren",
       "thinPin": "{count, plural, one {Ein Zapfen oder Steg unter {minimum} mm ({diameter} mm)} other {# Zapfen oder Stege unter {minimum} mm, der dünnste {diameter} mm}}: So dünne, frei stehende Teile brechen leicht ab – dicker machen, anbinden oder einen Stift einsetzen",
       "narrowGap": "Schlitze bis {gap} mm, unter den {minimum} mm, die mit dieser Düse offen bleiben: Die Wände daneben drücken sich zusammen und schließen sie",
-      "sharpEdge": "{count, plural, one {Eine scharfe Kante} other {# scharfe Kanten}} ({length} mm) an Körpern ganz ohne gerundete oder gefaste Außenkante: Die Gestaltungsregeln runden sichtbare Außenkanten nach Teilgröße, an Platten höchstens bis zur halben Dicke – hier {radii}",
-      "edgeRadii": "Außenkanten mit {count} verschiedenen Radien ({radii} mm): Die Gestaltungsregeln nehmen höchstens {most} Radien je Teil, damit die Rundungen zusammenpassen",
+      "sharpEdge": "{count, plural, one {Eine scharfe Kante} other {# scharfe Kanten}} ({length} mm) an Körpern ganz ohne gerundete oder gefaste Außenkante: Die Konstruktionsregeln runden sichtbare Außenkanten nach Teilgröße, an Platten höchstens bis zur halben Dicke – hier {radii}",
+      "edgeRadii": "Außenkanten mit {count} verschiedenen Radien ({radii} mm): Die Konstruktionsregeln nehmen höchstens {most} Radien je Teil, damit die Rundungen zusammenpassen",
       "rootCorner": "{count, plural, one {Ein schlanker Arm steht} other {# Seiten schlanker Arme stehen}} mit scharfer Innenecke auf, der dünnste {thickness} mm dick und {length} mm lang: Dort bricht er unter Last zuerst – den Fuß mit mindestens {radius} mm runden",
       "shallowSlope": "{count, plural, one {Eine nach oben weisende Fläche ist} other {# nach oben weisende Flächen sind}} weniger als {limit}° geneigt, die flachste {angle}°: Die Schichten zeigen sich dort als etwa {step} mm breite Stufen",
       "shellCorner": "{count, plural, one {An einer gerundeten Außenkante} other {An # gerundeten Außenkanten}} wird die Schale in der Ecke {thickness} mm dünn, unter der halben Wand von {wall} mm: außen {radius} mm gerundet, innen nicht passend – innen {inner} mm runden"
@@ -1612,9 +1628,6 @@
     "basisLabel": "Worauf die Prüfung beruht"
   },
   "engine": {
-    "menu": "SolidCraft …",
-    "title": "SolidCraft",
-    "program": "Programm",
     "none": "Kein SolidCraft gefunden",
     "source": {
       "automatic": "Automatisch gefunden.",
@@ -1633,7 +1646,7 @@
     "error": {
       "notSolidCraft": "Das ist nicht das SolidCraft-Programm. Wähle solidcraft.exe.",
       "noCli": "Neben diesem Programm fehlt das Programm solidcraft-cli; PartBuddy braucht es für die Arbeit ohne Fenster.",
-      "noVersion": "Dieses SolidCraft nennt keine Version.",
+      "noVersion": "SolidCraft meldet keine Versionsnummer. Installiere SolidCraft von der offiziellen Downloadseite.",
       "tooOld": "Dieses SolidCraft ist zu alt. PartBuddy braucht mindestens {minimum}."
     },
     "restartHint": "Das gewählte SolidCraft gilt nach einem Neustart von PartBuddy. Dein Teil wird vorher gesichert.",
@@ -1662,10 +1675,10 @@
     "renameSave": "Umbenennen",
     "cancel": "Abbrechen",
     "renameError": {
-      "empty": "Von diesem Namen bleibt kein gültiger Dateiname übrig.",
+      "empty": "Dieser Name ergibt keinen gültigen Dateinamen. Nimm Buchstaben oder Ziffern.",
       "exists": "Es gibt schon ein Projekt mit diesem Namen.",
-      "noProject": "Das Design hat noch kein Projekt; es bekommt eines, sobald es Inhalt hat.",
-      "busy": "Gerade nicht möglich.",
+      "noProject": "Erst etwas konstruieren, dann umbenennen.",
+      "busy": "Gerade nicht möglich – versuch es gleich noch einmal.",
       "chars": "Ein Name darf keines dieser Zeichen enthalten: \\ / : * ? \" | und keine spitzen Klammern."
     },
     "import": "Als neues Projekt importieren …",
@@ -1676,10 +1689,10 @@
     "dropKinds": "STEP, IGES, STL, 3MF, OBJ, ein SolidCraft-Design oder ein PartBuddy-Projekt",
     "dropUnknown": "PartBuddy importiert STEP, IGES, STL, 3MF, OBJ, SolidCraft-Designs und PartBuddy-Projekte (.partbuddy).",
     "dropNoPath": "Diese Datei liegt noch nicht auf dem Datenträger. Erst speichern, dann aus dem Explorer ziehen.",
-    "exportPackage": "Als Datei exportieren …",
+    "exportPackage": "Als Projektdatei (.partbuddy) speichern …",
     "exportedPackage": "Das Projekt ist als .partbuddy-Datei gespeichert, mit Chat, Versionen und Skizzen.",
     "trashed": "„{name}“ liegt im Papierkorb.",
-    "importedMesh": "Die Datei ist jetzt ein neues Projekt (das Original bleibt unverändert). Ein Netz aus STL, 3MF oder OBJ hat keine Maße zum Ändern: Sag dem Assistenten, was anders sein soll, oder wandle es in der Struktur mit „In Flächen umwandeln“ um.",
+    "importedMesh": "Neues Projekt aus der Datei, das Original bleibt. Ein Netz hat keine änderbaren Maße: Beschreib dem Assistenten die Änderung oder wandle es in der Struktur in Flächen um.",
     "importedSize": "Größe: {size} mm.",
     "untrashed": "„{name}“ ist wieder da."
   },
@@ -1687,9 +1700,9 @@
     "title": "Projekte",
     "open": "Startseite mit den Projekten",
     "close": "Zurück zum Projekt",
-    "search": "Projekte suchen",
+    "search": "Projekte und Vorlagen suchen",
     "searchClear": "Suche leeren",
-    "import": "Importieren …",
+    "import": "Als neues Projekt importieren …",
     "list": "{count, plural, one {# Projekt} other {# Projekte}}",
     "emptyTitle": "Dein erstes Teil",
     "emptyBody": "Beschreib, was du brauchst – der Assistent baut es Schritt für Schritt. Oder fang unten mit einer Vorlage an.",
@@ -1720,7 +1733,7 @@
         },
         "housing": {
           "name": "Gehäuse",
-          "body": "Für Elektronik: Dome für M3-Einschmelzmuttern, Deckel mit vier M3-Schrauben, Lüftungsschlitze. „Montage“ und „Druckplatte“ zeigen Zusammenbau und Druck."
+          "body": "Für Elektronik: Dome für M3-Einschmelzmuttern, Deckel mit vier M3-Schrauben, Lüftungsschlitze. „Zusammenbau“ und „Druckplatte“ zeigen Montage und Druck."
         },
         "wallHolder": {
           "name": "Wandhalter",
@@ -1850,10 +1863,9 @@
   "parts": {
     "progress": "{printed} von {total} gedruckt",
     "markPrinted": "{name} als gedruckt markieren",
-    "markOpen": "{name} als offen markieren",
+    "markOpen": "{name} als nicht gedruckt markieren",
     "details": "Teileliste für {name}",
     "quantity": "Stückzahl",
-    "printed": "Gedruckt",
     "filament": "Filament",
     "filamentPlaceholder": "Zum Beispiel: PETG schwarz",
     "note": "Notiz",
@@ -1980,7 +1992,7 @@
     "apply": "Übernehmen",
     "text": "Text",
     "textHeight": "Schrifthöhe",
-    "textMode": "Art",
+    "textMode": "Prägung",
     "textModes": {
       "deboss": "Vertieft",
       "emboss": "Erhaben"
@@ -1994,7 +2006,7 @@
       "x": "Waagrecht",
       "y": "Senkrecht"
     },
-    "lipType": "Art",
+    "lipType": "Gehäusehälfte",
     "lipTypes": {
       "lip": "Lippe (Unterteil)",
       "groove": "Nut (Deckel)"
@@ -2027,7 +2039,7 @@
       "tooComplex": "Die Zeichnung ist zu verschachtelt oder hat zu viele Formen für ein Logo.",
       "empty": "Die Zeichnung hat weder gefüllte Flächen noch Linien. Text lässt sich nicht bauen – im Zeichenprogramm in Pfade umwandeln."
     },
-    "ready": "In der Ansicht gezeigt – Bauen übernimmt es",
+    "ready": "In der Ansicht gezeigt – Übernehmen baut es",
     "unmeasured": "In der Ansicht gezeigt – die Wand hier ließ sich nicht messen, darum geht der Schnitt durch das ganze Teil, auch durch gegenüberliegende Wände",
     "kinds": {
       "tappedHole": "Gewindebohrung",
@@ -2049,19 +2061,19 @@
     "fits": {
       "close": "Eng",
       "normal": "Mittel",
-      "loose": "Grob"
+      "loose": "Weit"
     },
     "hint": {
-      "tappedHole": "Ein modelliertes Gewinde dieser Größe, im Durchmesser {thread, number} mm größer für den Druck, mit angefaster Mündung; nicht modelliert wird mit dem Kernlochdurchmesser gebohrt, um nach dem Druck nachzuschneiden.",
-      "screwHole": "Durchgangsloch nach ISO 273, um {shrink, number} mm größer gezeichnet, damit es nach dem Druck passt, mit Platz für den Kopf (+{head, number} mm). Eine Flachsenkung druckt dank zweier Brückenschichten ({layer, number} mm) auch zum Bett hin.",
-      "insertSeat": "Typische Werte für ruthex-Einsätze, einen Millimeter tiefer als der Einsatz. Prüf das Datenblatt deines Einsatzes. In dieser Größe gezeichnet, ohne Lochaufmaß des Materials: der Einsatz schmilzt sich hinein.",
+      "tappedHole": "Mit Gewinde: {thread, number} mm weiter für den Druck, mit Fase. Ohne: nur ein Kernloch, in das du nach dem Druck das Gewinde schneidest.",
+      "screwHole": "Durchgangsloch nach ISO 273, {shrink, number} mm größer gezeichnet, damit es nach dem Druck passt, mit Platz für den Kopf (+{head, number} mm). Eine Senkung druckt auch zum Bett hin.",
+      "insertSeat": "Typische Werte für ruthex-Einsätze, 1 mm tiefer als der Einsatz, ohne Lochzugabe: Der Einsatz schmilzt sich hinein. Prüf das Datenblatt deines Einsatzes.",
       "boss": "Ein Dom mit Sitz für eine Einschmelzmutter dieser Größe und mindestens 2 mm Wand.",
-      "nutTrap": "Sechskanttasche nach ISO 4032 mit {room, number} mm Luft (die Steckpassung des Materials) und 0,4 mm Tiefenzugabe, darunter ein Durchgangsloch nach ISO 273. Ältere DIN-Muttern sind bei M10 breiter (17 mm): dafür {din, number} als Schlüsselweite angeben.",
+      "nutTrap": "Sechskanttasche nach ISO 4032 mit {room, number} mm Luft, darunter ein Durchgangsloch nach ISO 273. Für ältere DIN-Muttern M10 (17 mm) {din, number} als Schlüsselweite angeben.",
       "slot": "Ein Langloch mit der Breite des mittleren Durchgangslochs, mittig am Punkt, zum Verstellen der Schraube.",
-      "text": "Text mittig am Punkt, waagrecht lesbar. Vertieft oder erhaben {depth, number} mm tief ist auf diesem Drucker gut lesbar, ebenso Striche ab {stroke, number} mm Breite; unter zwei Düsenbreiten druckt ein Strich nicht. Vertieft lassen 7 mm hohe Großbuchstaben (die Vorgabe) genug Kunststoff zwischen den Buchstaben.",
+      "text": "Text mittig am Punkt, waagrecht lesbar. Gut lesbar auf diesem Drucker: {depth, number} mm tief, Striche ab {stroke, number} mm breit.",
       "lip": "Für ein ausgehöhltes Gehäuse: Fläche am Rand wählen. Die Lippe kommt aufs Unterteil, die Nut mit Spalt in den Deckel.",
-      "snapFit": "Ein federnder Arm mit Rastnase, der aus der Fläche ragt. PartBuddy legt ihn so aus, dass er auch stehend gedruckt hält, wo er quer zu den Schichten biegt. Das Gegenstück braucht eine Öffnung so tief wie die Nase.",
-      "logo": "Eine SVG-Datei mittig am Punkt, so breit wie angegeben. Gebaut werden gefüllte Flächen und Linien in ihrer Strichstärke; Text vorher in Pfade umwandeln (in Inkscape: Pfad › Objekt in Pfad)."
+      "snapFit": "Ein federnder Arm mit Rastnase, der auch stehend gedruckt hält. Das Gegenstück braucht eine Öffnung so tief wie die Nase.",
+      "logo": "Eine SVG-Datei mittig am Punkt, so breit wie angegeben. Gebaut werden Flächen und Linien; Text vorher in Pfade umwandeln (Inkscape: Pfad › Objekt in Pfad)."
     },
     "logoCentre": "Auf die Flächenmitte",
     "logoColours": "Je Farbe ein Körper ({count} Farben, Mehrfarbdruck)",
@@ -2102,7 +2114,7 @@
   "assembly": {
     "title": "Zusammenbau",
     "play": "Zusammenbau abspielen",
-    "pause": "Pause",
+    "pause": "Anhalten",
     "previous": "Schritt zurück",
     "next": "Schritt vor",
     "timeline": "Zeitleiste des Zusammenbaus",
@@ -2117,7 +2129,7 @@
     "title": "Druckplatte",
     "switch": "Zusammengebaut oder auf der Druckplatte zeigen",
     "assembled": "Zusammengebaut",
-    "plate": "Platte",
+    "plate": "Druckplatte",
     "of": "Platte {plate} von {plates}",
     "previous": "Vorige Platte",
     "next": "Nächste Platte",
@@ -2273,19 +2285,19 @@
     },
     "timeline": {
       "step": {
-        "label": "Verlauf: ein Schritt",
+        "label": "Zeitleiste: ein Schritt",
         "keywords": "Verlauf, Zeitleiste, zurückrollen, history, timeline, rollback, hoch, runter"
       },
       "ends": {
-        "label": "Verlauf: Anfang oder Ende",
+        "label": "Zeitleiste: Anfang oder Ende",
         "keywords": "Verlauf, Zeitleiste, history, timeline"
       },
       "apply": {
-        "label": "Verlauf hierhin zurückrollen",
+        "label": "Zeitleiste hierhin zurückrollen",
         "keywords": "Verlauf, zurückrollen, history, roll back"
       },
       "cancel": {
-        "label": "Verlauf: Vorschau abbrechen",
+        "label": "Zeitleiste: Vorschau abbrechen",
         "keywords": "Verlauf, abbrechen, history, cancel"
       }
     },
@@ -2555,7 +2567,7 @@
         "keywords": "importieren, öffnen, STEP, STL, 3MF, Datei, import, file, open"
       },
       "insert": {
-        "label": "Datei ins Design einfügen",
+        "label": "Datei ins Teil einfügen",
         "keywords": "einfügen, hinzufügen, importieren, Teil, insert, add, import, part"
       },
       "fromTemplate": {
@@ -2617,13 +2629,11 @@
     "nothingToUndo": "Nichts zum Rückgängigmachen",
     "otherPlaying": "Ein anderes Gelenk spielt gerade",
     "scaleInvalid": "Maßstab zwischen 0 und 1000 mm angeben",
-    "selectFirst": "Erst eine Fläche wählen",
     "sketchEmpty": "Noch nichts gezeichnet",
     "waitForAction": "Läuft gerade …",
     "writeFirst": "Erst etwas schreiben",
     "noProject": "Kein Projekt offen",
     "noBoldFace": "Diese Schrift hat keinen Fettschnitt",
-    "alreadyDefault": "Ist schon der Standard für neue Teile",
     "turnFirst": "Erst einen Winkel eingeben",
     "onlyInSketch": "Nur beim Skizzieren",
     "onlyOnStartPage": "Nur auf der Startseite",
@@ -2664,7 +2674,7 @@
       "diskFull": "Auf dem Laufwerk ist kein Platz mehr. Mach Platz frei und versuch es noch einmal.",
       "notFound": "Die Datei oder der Ordner ist nicht mehr da. Prüf, ob sie verschoben oder gelöscht wurde.",
       "tooLarge": "Die Datei ist größer als 512 MB. Wähle eine kleinere.",
-      "unknownFile": "Diese Datei kann PartBuddy nicht lesen. STEP, STL, 3MF, OBJ und PartBuddy-Pakete gehen.",
+      "unknownFile": "Diese Datei kann PartBuddy nicht lesen. STEP, IGES, STL, 3MF, OBJ und PartBuddy-Projekte gehen.",
       "network": "Keine Verbindung zum Internet. Prüf die Verbindung und versuch es noch einmal.",
       "refused": "SolidCraft hat den Schritt abgelehnt. Versuch einen anderen Wert oder frag den Assistenten.",
       "unknown": "Versuch es noch einmal. Bleibt der Fehler, hilft die Logdatei weiter."
@@ -2701,7 +2711,7 @@
       "commands": "Befehle",
       "settings": "Einstellungen",
       "projects": "Projekte",
-      "model": "Im Modell",
+      "model": "Im Teil",
       "help": "Hilfe"
     },
     "hint": {
@@ -2710,7 +2720,7 @@
       "close": "schließen",
       "forget": "aus Zuletzt entfernen",
       "commands": "nur Befehle",
-      "model": "im Modell",
+      "model": "im Teil",
       "help": "Hilfe"
     },
     "help": {
@@ -2729,7 +2739,7 @@
       },
       "SC": {
         "name": "Mit SolidCraft ausgeführt",
-        "text": "SolidCraft hat das Teil gebaut; Design, Bild und Bericht liegen vor."
+        "text": "SolidCraft hat das Teil gebaut; Datei, Bild und Bericht liegen vor."
       },
       "SL": {
         "name": "Im Slicer geprüft",

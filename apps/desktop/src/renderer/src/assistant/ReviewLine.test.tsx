@@ -16,9 +16,9 @@ describe('the review in the chat', () => {
 
   it('names the three views behind a fold that mounts no picture while closed', () => {
     const html = render({ outcome: 'reviewed', pictures: [{ view: 'front', src }, { view: 'top', src }, { view: 'iso', src }] });
-    expect(html).toContain('Geprüft: vorn, oben, schräg');
+    expect(html).toContain('Geprüft: vorne, oben, schräg');
     expect(html).toContain('aria-expanded="false"');
-    // The pictures and their labels ("Ansicht von vorn" …) come with the open fold (E2E review test).
+    // The pictures and their labels ("Ansicht von vorne" …) come with the open fold (E2E review test).
     expect(html).not.toContain('<img');
   });
 
