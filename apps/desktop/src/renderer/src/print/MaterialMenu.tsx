@@ -1,4 +1,4 @@
-import { IconAdjustmentsHorizontal, IconLoader2, IconPrinter, IconRefresh } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconAlertCircle, IconLoader2, IconPrinter } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, MenuTrigger, Tooltip, TooltipTrigger } from 'react-aria-components';
@@ -88,7 +88,7 @@ export function MaterialMenu() {
               {failed ? (
                 <MenuItem
                   id="retry"
-                  icon={<IconRefresh className="size-icon-sm" aria-hidden />}
+                  icon={<IconAlertCircle className="size-icon-sm text-danger" aria-hidden />}
                   label={t('errors.retry')}
                   description={t('print.materialsFailed')}
                   onAction={() => {

@@ -1503,7 +1503,7 @@
     "reading": "SolidCraft wird geprüft …",
     "works": "Mit dieser Version arbeitet PartBuddy.",
     "detailsTitle": "Mehr zu den SolidCraft-Versionen",
-    "readFailed": "SolidCraft ließ sich nicht prüfen."
+    "readFailed": "SolidCraft ließ sich nicht prüfen. Versuch es noch einmal oder wähle das Programm selbst."
   },
   "project": {
     "title": "Projekt",
@@ -1638,7 +1638,7 @@
     "namePlaceholder": "Zum Beispiel: vor dem Deckel",
     "save": "Version speichern",
     "hint": "PartBuddy speichert außerdem bei jedem Export und vor jeder Anfrage an den Assistenten eine Version, wenn sich das Teil geändert hat.",
-    "empty": "Noch keine Version gespeichert. Gib oben einen Namen ein; beim Exportieren und vor jeder Anfrage an den Assistenten legt PartBuddy selbst eine an.",
+    "empty": "Gib oben einen Namen ein. Beim Exportieren und vor jeder Anfrage an den Assistenten legt PartBuddy selbst eine an.",
     "list": "{count, plural, one {# Version} other {# Versionen}}",
     "compare": "Mit jetzt vergleichen",
     "comparing": "Vergleiche …",

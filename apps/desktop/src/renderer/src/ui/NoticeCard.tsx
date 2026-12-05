@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconAlertTriangle, IconCircleCheck, IconInfoCircle, IconLoader2, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleX, IconDownload, IconInfoCircle, IconX } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
@@ -28,12 +28,22 @@ const icons: Record<Notice['tone'], ReactNode> = {
   success: <IconCircleCheck className="mt-px size-icon shrink-0 text-success" aria-hidden />,
   info: <IconInfoCircle className="mt-px size-icon shrink-0 text-accent-text" aria-hidden />,
   warning: <IconAlertTriangle className="mt-px size-icon shrink-0 text-warning" aria-hidden />,
-  danger: <IconAlertCircle className="mt-px size-icon shrink-0 text-danger" aria-hidden />,
-  progress: <IconLoader2 className="mt-px size-icon shrink-0 animate-spin text-accent-text" aria-hidden />,
+  danger: <IconCircleX className="mt-px size-icon shrink-0 text-danger" aria-hidden />,
+  progress: <IconDownload className="mt-px size-icon shrink-0 text-accent-text" aria-hidden />,
 };
 
 /** A text button inside a notice: link look, the full row height as its target. */
 const inlineClass = `inline-flex min-h-control-sm items-center rounded-sm font-medium text-accent-text underline-offset-2 hover:underline ${pressable}`;
+
+/** Under the text, flush with it: an empty slot as wide as the icon, and room for the close button on the right. */
+function Indented({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex gap-2 pr-control-sm">
+      <span aria-hidden className="w-icon shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
 
 /** One notice: icon, text, its next step and "Details", the close button (Sonner, Fluent 2 toast). */
 export function NoticeCard({ notice, onClose }: { notice: Notice; onClose: () => void }) {
@@ -64,8 +74,9 @@ export function NoticeCard({ notice, onClose }: { notice: Notice; onClose: () =>
             </AriaButton>
           ) : null}
           {notice.detail ? (
-            <AriaButton className={inlineClass} aria-expanded={open} onPress={() => setOpen(!open)} data-testid="notice-details">
+            <AriaButton className={`${inlineClass} gap-hairline`} aria-expanded={open} onPress={() => setOpen(!open)} data-testid="notice-details">
               {t('errors.details')}
+              <IconChevronDown className={`size-icon-sm transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
             </AriaButton>
           ) : null}
         </div>
@@ -75,14 +86,18 @@ export function NoticeCard({ notice, onClose }: { notice: Notice; onClose: () =>
       </div>
       {notice.tone === 'progress' ? (
         // Indeterminate: the main process reports no share of the work (shortcut: a percentage needs progress events from the export).
-        <span aria-hidden className="mb-2 mr-2 ml-7 h-1 overflow-hidden rounded-full bg-surface-sunken">
-          <span className="block h-full w-1/3 animate-progress rounded-full bg-accent" />
-        </span>
+        <Indented>
+          <span aria-hidden className="mb-2 block h-1 overflow-hidden rounded-full bg-surface-sunken">
+            <span className="block h-full w-1/3 animate-progress rounded-full bg-accent" />
+          </span>
+        </Indented>
       ) : null}
       {open && notice.detail ? (
-        <p className="mb-2 mr-2 ml-7 max-h-toast-detail select-text overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-surface px-2 py-1 text-xs text-text" data-testid="notice-detail">
-          {notice.detail}
-        </p>
+        <Indented>
+          <p className="mb-2 max-h-toast-detail select-text overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border bg-surface px-2 py-1 text-xs text-text" data-testid="notice-detail">
+            {notice.detail}
+          </p>
+        </Indented>
       ) : null}
     </div>
   );

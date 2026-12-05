@@ -361,13 +361,15 @@ for (const run of RUNS) {
       // A failure says what happened and what to do; the raw message waits under "Details" (UI 2027, A5).
       await step('notice-error', async () => {
         await app.evaluate(({ ipcMain }) => {
-          ipcMain.removeHandler('project:reveal');
-          ipcMain.handle('project:reveal', () => {
-            throw new Error("EBUSY: resource busy or locked, open 'Gehäuse.sc'");
+          ipcMain.removeHandler('design:export');
+          ipcMain.handle('design:export', () => {
+            throw new Error("EBUSY: resource busy or locked, open 'Gehäuse.3mf'");
           });
         });
-        await page.getByTestId('project-menu').click();
-        await page.getByTestId('project-reveal').click();
+        await page.getByTestId('export').click();
+        await page.getByTestId('export-3mf').click();
+        const go = page.getByTestId('export-confirm-go');
+        if (await go.isVisible({ timeout: 1500 }).catch(() => false)) await go.click();
         await page.getByTestId('notice-details').click();
         await expect(page.getByTestId('notice-detail')).toBeVisible();
       });

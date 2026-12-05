@@ -120,8 +120,9 @@ function VersionRow({ version, now, busy, onRestore, onAsProject, onChanged }: {
             }}
           />
         ) : confirming ? (
-          <div className="flex flex-wrap items-center justify-end gap-2" role="group" aria-label={t('versions.restoreQuestion')}>
-            <span className="mr-auto text-sm text-text">{t('versions.restoreQuestion')}</span>
+          <div className="flex flex-col gap-2" role="group" aria-label={t('versions.restoreQuestion')}>
+            <span className="text-sm text-text">{t('versions.restoreQuestion')}</span>
+            <div className="flex justify-end gap-2">
             <Button size="sm" onPress={() => setConfirming(false)}>{t('project.cancel')}</Button>
             <Button
               size="sm"
@@ -136,6 +137,7 @@ function VersionRow({ version, now, busy, onRestore, onAsProject, onChanged }: {
             >
               {t('versions.restore')}
             </Button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap gap-1">
@@ -313,15 +315,18 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-text-subtle">{t('versions.hint')}</p>
-            <ToggleButton
-              isSelected={milestones}
-              onChange={setMilestones}
-              className={chipToggleClass}
-              data-testid="versions-milestones"
-            >
-              {milestones ? <IconCheck className="size-icon-sm" aria-hidden /> : null}
-              {t('versions.milestonesOnly')}
-            </ToggleButton>
+            {/* A filter over nothing says nothing: it comes with the first version. */}
+            {versions && versions.length > 0 ? (
+              <ToggleButton
+                isSelected={milestones}
+                onChange={setMilestones}
+                className={chipToggleClass}
+                data-testid="versions-milestones"
+              >
+                {milestones ? <IconCheck className="size-icon-sm" aria-hidden /> : null}
+                {t('versions.milestonesOnly')}
+              </ToggleButton>
+            ) : null}
           </div>
           <div className="min-h-0 overflow-y-auto">
             {loadError !== null ? (

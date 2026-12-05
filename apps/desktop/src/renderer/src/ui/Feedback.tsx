@@ -24,13 +24,15 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
  */
 export function Skeleton({ label, rows = 3, testId }: { label: string; rows?: number; testId?: string }) {
   return (
-    <div role="status" aria-busy="true" aria-label={label} className="flex flex-col gap-3 py-1" data-testid={testId}>
+    <div role="status" aria-busy="true" className="flex flex-col gap-3 py-1" data-testid={testId}>
+      <p className="text-xs text-text-muted">{label}</p>
       {Array.from({ length: rows }, (_, i) => (
+        // Placeholders in the border colour: visible on every surface, light and dark (3:1 is for controls, not these).
         <div key={i} aria-hidden className="flex items-center gap-3 motion-safe:animate-skeleton">
-          <span className="h-control-sm w-control-sm shrink-0 rounded-md bg-surface-sunken" />
+          <span className="h-control-sm w-control-sm shrink-0 rounded-md bg-border" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className={`h-2 rounded-full bg-surface-sunken ${i % 2 === 0 ? 'w-2/3' : 'w-1/2'}`} />
-            <span className="h-2 w-1/3 rounded-full bg-surface-sunken" />
+            <span className={`h-2 rounded-full bg-border ${i % 2 === 0 ? 'w-2/3' : 'w-1/2'}`} />
+            <span className="h-2 w-1/3 rounded-full bg-border" />
           </span>
         </div>
       ))}

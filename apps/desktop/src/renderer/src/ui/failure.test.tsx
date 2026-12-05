@@ -62,7 +62,7 @@ describe('failures, notices and states (UI 2027, A5/A7)', () => {
   it('shows loading as placeholder lines and a failure with "Erneut versuchen"', () => {
     const loading = renderToStaticMarkup(<Skeleton label="Versionen werden geladen …" rows={2} />);
     expect(loading).toContain('aria-busy="true"');
-    expect(loading).toContain('aria-label="Versionen werden geladen …"');
+    expect(loading).toContain('Versionen werden geladen …');
     const failed = renderToStaticMarkup(<ErrorState text="Die Versionen ließen sich nicht lesen." detail="ENOENT" onRetry={() => undefined} />);
     expect(failed).toContain('role="alert"');
     expect(failed).toContain('Erneut versuchen');

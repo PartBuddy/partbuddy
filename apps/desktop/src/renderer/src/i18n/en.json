@@ -1503,7 +1503,7 @@
     "reading": "Checking SolidCraft …",
     "works": "PartBuddy works with this version.",
     "detailsTitle": "About SolidCraft versions",
-    "readFailed": "SolidCraft could not be checked."
+    "readFailed": "SolidCraft could not be checked. Try again or choose the program yourself."
   },
   "project": {
     "title": "Project",
@@ -1638,7 +1638,7 @@
     "namePlaceholder": "For example: before the lid",
     "save": "Save version",
     "hint": "PartBuddy also saves a version at every export and before each request to the assistant when the design changed.",
-    "empty": "No version saved yet. Type a name above; PartBuddy also keeps one at every export and before every request to the assistant.",
+    "empty": "Type a name above. PartBuddy also keeps one at every export and before every request to the assistant.",
     "list": "{count, plural, one {# version} other {# versions}}",
     "compare": "Compare with now",
     "comparing": "Comparing …",
