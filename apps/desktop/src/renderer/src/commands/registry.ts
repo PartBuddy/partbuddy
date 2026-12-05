@@ -275,6 +275,11 @@ export function commandKeys(id: CommandId): readonly string[] | undefined {
   return entry && entry.via !== 'mouse' ? entry.keys[0] : undefined;
 }
 
+/** A command's first combination as running text ("Strg+Enter"), for hints that name the key in a sentence (UI 2027, section 11). */
+export function commandKeysText(id: CommandId, t: (key: string, options: { defaultValue: string }) => string): string {
+  return (commandKeys(id) ?? []).map((key) => keyLabel(key, t)).join('+');
+}
+
 const ARIA_MODIFIERS: Readonly<Record<string, string>> = { ctrl: 'Control', shift: 'Shift', alt: 'Alt' };
 
 /** A combination as `aria-keyshortcuts` spells it ("Control+Shift+Z", "Escape"). */

@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { Input, MenuTrigger, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { KeptSketch } from '../../../shared/sketch';
+import { commandKeysText } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { Button, IconButton, IconToggle } from '../ui/Button';
@@ -843,7 +844,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             </Button>
           </div>
           <p className="text-xs text-text-muted" data-testid="sketch-hint">
-            {t(arcEnds ? 'assistant.sketch.hint.arcBulge' : `assistant.sketch.hint.${tool}`)}
+            {t(arcEnds ? 'assistant.sketch.hint.arcBulge' : `assistant.sketch.hint.${tool}`, { del: commandKeysText('sketch.delete', (key, options) => t(key, options)), esc: commandKeysText('sketch.cancel', (key, options) => t(key, options)) })}
           </p>
           {photoProblem ? (
             <p role="alert" className="text-xs text-danger" data-testid="sketch-photo-problem">

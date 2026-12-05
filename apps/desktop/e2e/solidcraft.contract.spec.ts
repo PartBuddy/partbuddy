@@ -1620,7 +1620,7 @@ test('a mesh over the 20 000 triangles PartBuddy converts is reduced first, conv
     await bodies.first().getByTestId('structure-convert').click();
     // Over 20 000 triangles PartBuddy reduces a copy first (the faces of more do not come through the mirror) and removes the original.
     await expect(notice).toContainText('now has faces', { timeout: 180_000 });
-    await expect(notice).toContainText(/had 79,600 triangles; PartBuddy converts at most 20,000/);
+    await expect(notice).toContainText(/had 79,600 triangles, more than PartBuddy converts \(20,000\)/);
     await expect(notice).toContainText(/Volume: [-+−]?0(\.\d+)? %\./);
     await expect(bodies).toHaveCount(1, { timeout: 30_000 });
     await expect(bodies.first()).not.toContainText('mesh', { timeout: 30_000 });
@@ -2627,7 +2627,7 @@ test('a template from the start page becomes a project whose sizes are its param
         await page.screenshot({ path: test.info().outputPath('template-slideStop-check.png') });
         await page.keyboard.press('Escape');
         // On the plate the stop lies on its top, as its print face says: taller than wide it would stand otherwise.
-        await page.getByRole('radio', { name: 'Plate' }).click();
+        await page.getByRole('radio', { name: 'Print plate' }).click();
         await page.waitForTimeout(1500);
         await page.screenshot({ path: test.info().outputPath('template-slideStop-plate.png') });
         await page.getByRole('radio', { name: 'Assembled' }).click();
@@ -4612,7 +4612,7 @@ test('the assistant makes a screw lid for a jar with one call: the threads mesh 
       await expect(findings).toBeHidden({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
     // On the plate the lid lies on its top, the jar stands: two parts side by side.
-    await page.getByRole('radio', { name: 'Plate' }).click();
+    await page.getByRole('radio', { name: 'Print plate' }).click();
     await page.waitForTimeout(1500);
     await page.screenshot({ path: test.info().outputPath('screw-lid-plate.png') });
   } finally {

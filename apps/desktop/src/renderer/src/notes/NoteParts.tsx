@@ -6,6 +6,7 @@ import type { NoteView } from '../../../shared/contract';
 import { Button } from '../ui/Button';
 import { surfaceKind } from '@partbuddy/geometry';
 
+import { commandKeysText } from '../commands/registry';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { passKey, TextArea } from '../ui/Field';
@@ -124,7 +125,7 @@ export function NoteForm({
             onCancel();
           } else passKey(event);
         }}
-        hint={t('notes.saveHint')}
+        hint={t('notes.saveHint', { keys: commandKeysText('field.keepNote', (key, options) => t(key, options)) })}
         inputTestId={`${testId}-text`}
       />
       <div className="flex items-center justify-end gap-2">

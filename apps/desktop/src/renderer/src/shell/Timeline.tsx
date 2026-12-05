@@ -5,6 +5,7 @@ import { Button as AriaButton, Dialog, Popover } from 'react-aria-components';
 
 import type { DimensionMark, TimelineCommand, TimelineFeature } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
+import { commandKeysText } from '../commands/registry';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { CadIcon, type CadIconName } from '../ui/CadIcon';
@@ -104,7 +105,7 @@ function RollbackBar({
       }).length,
     );
   return (
-    <TextTip label={t('timeline.handleHint')} reason={busy ? t('reasons.assistantWorking') : undefined}>
+    <TextTip label={t('timeline.handleHint', { keys: commandKeysText('timeline.apply', (key, options) => t(key, options)) })} reason={busy ? t('reasons.assistantWorking') : undefined}>
       <span
         // In the middle of the slot after the last active step. Every step is a row of the same height, so the
         // place follows from the count alone: nothing to measure, right from the first frame.

@@ -62,7 +62,7 @@ test('the mirrored model appears and follows design changes', async () => {
   // The state in words, not only the dot's colour (UI 2027, A11); SolidCraft's version where the program tells one
   // (the test's stand-in does not) and the model's revision on hover.
   await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected');
-  await expect(await hoverTip(page, page.getByTestId('connection-status'))).toHaveText('Model revision 1');
+  await expect(await hoverTip(page, page.getByTestId('connection-status'))).toHaveText('Revision 1');
   await page.mouse.move(0, 0);
   await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
   await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 41 faces');
@@ -465,7 +465,7 @@ test('a sketch without a body is drawn in the view (#21)', async () => {
   await expect(page.getByTestId('viewer')).toHaveAttribute('data-sketches', '1');
   await expect(page.getByTestId('viewport')).toBeVisible();
   await expect(page.getByTestId('mesh-summary')).toBeHidden();
-  await expect(page.getByText('No body in the design')).toBeHidden();
+  await expect(page.getByText('No body in the part')).toBeHidden();
   // The sketch is drawn: the canvas shows sketch-coloured pixels (software WebGL, so wait for frames).
   await expect(async () => {
     expect(await countViewportPixels(page, '--cs-viewer-sketch')).toBeGreaterThan(200);
@@ -959,7 +959,7 @@ test('the parameter panel lists the design parameters and changes a length with 
   // Typing tries the value in SolidCraft for the ghost; the design stays as it is.
   const ghosts = solidcraft.exports.length;
   await field.fill('50');
-  await expect(panel.getByText('Preview in the view – Enter changes it, Escape cancels')).toBeVisible();
+  await expect(panel.getByText('Preview in the view – Enter changes it, Esc cancels')).toBeVisible();
   await expect.poll(() => solidcraft.exports.length).toBeGreaterThan(ghosts);
   await page.screenshot({ path: test.info().outputPath('parameters-preview.png') });
   expect(solidcraft.parameters.find((entry) => entry.name === 'breite')?.value).toBe(40);
@@ -981,7 +981,7 @@ test('the parameter panel lists the design parameters and changes a length with 
   await floorRow.dblclick();
   const floor = panel.getByRole('textbox', { name: 'Change Floor in mm' });
   await floor.fill('2');
-  await expect(panel.getByText('Preview in the view – Enter changes it, Escape cancels')).toBeVisible();
+  await expect(panel.getByText('Preview in the view – Enter changes it, Esc cancels')).toBeVisible();
   await floor.press('Enter');
   await expect.poll(() => solidcraft.parameters.find((entry) => entry.name === 'boden')?.comment).toBe('Floor');
   await expect(floorRow.locator('[title]').first()).toHaveAttribute('title', 'Floor\nIn formulas: boden');
@@ -2597,7 +2597,7 @@ test('the assistant shows the signed-in plan and needs SolidCraft', async () => 
   await page.screenshot({ path: test.info().outputPath('agent-menu.png') });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('agent-menu')).toBeHidden();
-  await expect(page.getByText('Connect SolidCraft first; the assistant works on the open design.')).toBeVisible();
+  await expect(page.getByText('Connect SolidCraft first; the assistant works on the open part.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled();
 });
 
@@ -2938,7 +2938,7 @@ test('a printer saved before with a layer over its nozzle gets no test pieces an
   const assistant = page.getByTestId('tolerance-assistant');
   await assistant.getByTestId('tolerance-next').click();
   await expect(assistant).toHaveAttribute('data-step', 'pieces');
-  await expect(assistant.getByTestId('tolerance-layer')).toContainText('0.8 mm, is thicker than its nozzle, 0.4 mm');
+  await expect(assistant.getByTestId('tolerance-layer')).toContainText('(0.8 mm) is thicker than the nozzle (0.4 mm)');
   await expect(assistant.getByTestId('tolerance-save')).toBeDisabled();
   await expect(assistant.getByTestId('tolerance-picture')).toHaveCount(0);
   await expect(assistant.getByTestId('tolerance-status')).toHaveCount(0);
