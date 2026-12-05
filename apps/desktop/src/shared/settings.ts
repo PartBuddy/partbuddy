@@ -21,7 +21,7 @@ export const settingsSchema = z.object({
   /** Frame rate, frame time, triangles and draw calls over the 3D view (issue #484). */
   viewportStats: z.boolean().catch(false),
   /** Resolution, anti-aliasing and shadows of the 3D view (issue #484). */
-  viewportQuality: viewportQualitySchema.catch('balanced'),
+  viewportQuality: viewportQualitySchema.catch('auto'),
   /** The graphics card PartBuddy asks for; applies at the next start (issue #484). */
   gpuPreference: gpuPreferenceSchema.catch('auto'),
   /** Draws with the CPU instead of the graphics card, for drivers that fail; applies at the next start. */

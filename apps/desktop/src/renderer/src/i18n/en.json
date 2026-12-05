@@ -1128,7 +1128,9 @@
     },
     "viewportQuality": {
       "title": "Display quality",
-      "hint": "Performance draws at the screen's base resolution, without smoothed edges and shadow: for slow graphics or large parts. Balanced is the default. Quality keeps the full resolution while turning and draws a finer shadow. Applies at once.",
+      "hint": "Automatic (the default) picks by the graphics: Performance when the CPU draws, Balanced for graphics in the processor, Quality for a graphics card of its own. Performance draws at the screen's base resolution, without smoothed edges and shadow: for slow graphics or large parts. Quality keeps the full resolution while turning and draws a finer shadow. Applies at once.",
+      "auto": "Automatic",
+      "chosen": "Automatic – {level} ({reason})",
       "performance": "Performance",
       "balanced": "Balanced",
       "quality": "Quality"
@@ -1175,7 +1177,7 @@
       "projectsFolder": "location folder path documents",
       "graphics": "gpu graphics card adapter webgl renderer software hardware acceleration driver",
       "viewportStats": "fps frame rate performance triangles draw calls overlay",
-      "viewportQuality": "quality performance speed resolution anti-aliasing shadow slow profile"
+      "viewportQuality": "automatic quality performance speed resolution anti-aliasing shadow slow profile"
     }
   },
   "print": {

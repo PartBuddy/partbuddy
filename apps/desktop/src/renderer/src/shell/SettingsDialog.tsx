@@ -60,7 +60,9 @@ import { EnginePanel } from './EnginePanel';
 import { filterShortcuts, searchSettings, settingById, type SettingEntry } from './settingsIndex';
 import { COMMAND_GROUPS } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
-import { adapterName, isSoftware, type GraphicsInfo } from '../viewer/graphicsInfo';
+import { adapterName } from '../viewer/graphicsInfo';
+import { readGraphics } from '../viewer/readGraphics';
+import { autoQuality } from '../viewer/quality';
 
 const SECTIONS: {
   id: SettingsSection;
@@ -411,20 +413,23 @@ function GeneralSection() {
       </Group>
       <Group id="viewport">
         <Setting id="viewportQuality">
-          <Segmented
-            id="viewportQuality"
-            value={app.viewportQuality}
-            options={(['performance', 'balanced', 'quality'] as const).map((id) => ({ id, label: t(`settings.viewportQuality.${id}`) }))}
-            onChange={(next) => {
-              void platform()
-                .settings.setApp({ key: 'viewportQuality', value: next })
-                .then((stored) => {
-                  setApp(stored);
-                  useStudio.setState({ viewportQuality: stored.viewportQuality });
-                });
-            }}
-            testId="settings-viewport-quality"
-          />
+          <div className="flex flex-col items-end gap-1">
+            <Segmented
+              id="viewportQuality"
+              value={app.viewportQuality}
+              options={(['auto', 'performance', 'balanced', 'quality'] as const).map((id) => ({ id, label: t(`settings.viewportQuality.${id}`) }))}
+              onChange={(next) => {
+                void platform()
+                  .settings.setApp({ key: 'viewportQuality', value: next })
+                  .then((stored) => {
+                    setApp(stored);
+                    useStudio.setState({ viewportQuality: stored.viewportQuality });
+                  });
+              }}
+              testId="settings-viewport-quality"
+            />
+            {app.viewportQuality === 'auto' ? <AutoQualityNote /> : null}
+          </div>
         </Setting>
         <Setting id="gpuPreference">
           <SelectField
@@ -482,19 +487,19 @@ function GeneralSection() {
   );
 }
 
-/**
- * What the 3D view draws with (issue #484), read from a context of its own: the GPU process has one
- * adapter for every context, so this also works on the start page. The context is given back at once.
- */
-function readGraphics(): GraphicsInfo {
-  const gl = document.createElement('canvas').getContext('webgl2');
-  if (!gl) return { backend: 'none', adapter: null, software: false };
-  const debug = gl.getExtension('WEBGL_debug_renderer_info');
-  const adapter = debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : null;
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return { backend: 'webgl2', adapter, software: isSoftware(adapter) };
+/** Which level "auto" chose and why: "Automatic – Balanced (Intel(R) UHD Graphics 770)" (UI 2027 B1). */
+function AutoQualityNote() {
+  const { t } = useTranslation();
+  const info = readGraphics();
+  const reason = info.backend === 'none' ? t('settings.graphics.none') : info.software ? t('settings.graphics.software') : info.adapter ? adapterName(info.adapter) : t('settings.graphics.unknown');
+  return (
+    <p className="text-sm text-text-muted" data-testid="settings-viewport-quality-auto">
+      {t('settings.viewportQuality.chosen', { level: t(`settings.viewportQuality.${autoQuality(info)}`), reason })}
+    </p>
+  );
 }
 
+/** What the 3D view draws with (issue #484). */
 function GraphicsBlock() {
   const { t } = useTranslation();
   const [info] = useState(readGraphics);

@@ -382,9 +382,11 @@ export const ZOOM_STEPS = [0.9, 1, 1.1, 1.25, 1.5] as const;
 export const zoomSchema = z.number().min(Math.min(...ZOOM_STEPS)).max(Math.max(...ZOOM_STEPS));
 /** What PartBuddy shows when it starts: the start page or the last project. */
 export const startPageSchema = z.enum(['home', 'last']);
-/** How the 3D view trades picture for speed (issue #484); balanced is how it drew before. */
-export const viewportQualitySchema = z.enum(['performance', 'balanced', 'quality']);
+/** How the 3D view trades picture for speed (issue #484); auto picks a level from the graphics adapter (UI 2027 B1). */
+export const viewportQualitySchema = z.enum(['auto', 'performance', 'balanced', 'quality']);
 export type ViewportQuality = z.infer<typeof viewportQualitySchema>;
+/** A level the view draws with: the choice once "auto" is resolved. */
+export type QualityLevel = Exclude<ViewportQuality, 'auto'>;
 /** One graphics card as Windows' graphics settings name it: vendor, device and subsystem in hex. */
 export const gpuAdapterIdSchema = z.string().regex(/^[0-9A-F]{4}&[0-9A-F]{4}&[0-9A-F]{8}$/);
 /**
