@@ -100,14 +100,18 @@ Farben: Token hell / dunkel aus `packages/design-tokens/src/tokens.css:166-201, 
   werden per Strahl verworfen, bei Schnitt die weggeschnittene Seite. `V/Viewer.tsx:453-582`, `V/picking.ts`.
 - **Finden:** Hover beim Überfahren, Klick wählt, `Ctrl/Shift/Cmd`+Klick ergänzt/entfernt, `Alt`+Klick wählt genau
   die Fläche/Kante (auch auf Logos), `Esc` oder Klick ins Leere leert. Ziehen > 4 px ist Drehen, kein Klick.
-- **Güte:** Hover läuft je Animationsframe und projiziert dabei **alle** B-rep-Ecken und **alle** Kantensegmente
-  aller Körper in JS (`vertexCandidates`/`segmentCandidates`) – bei feinen Gewinden/Rändeln teuer. Jede
-  Hover-Änderung baut in **jedem** Körper den ganzen Farbpuffer neu und blendet 120 ms über (Effekt hängt an
-  `hover`/`selections`, `V/Viewer.tsx:164-219`) → Puffer-Upload aller Körper je Frame der Überblendung. Unit-Tests
-  `T/picking.test.ts`, `T/camera.test.ts`.
+- **Güte:** Hover läuft je Animationsframe. *Bis B4* projizierte er **alle** B-rep-Ecken und **alle** Kantensegmente
+  aller Körper in JS, und jede Hover-Änderung baute in **jedem** Körper den ganzen Farbpuffer neu (Puffer-Upload aller
+  Körper je Frame der 120-ms-Überblendung). *Seit B4:* Ecken/Kanten kommen aus einem BVH je Körper
+  (`PointsBVH`/`LineSegmentsBVH` aus three-mesh-bvh, lazy beim ersten Hover), abgefragt mit einem kleinen Frustum um den
+  Zeiger (`pickFrustum`, `nearVertices`/`nearSegments`); der Test je Ecke/Segment ist derselbe wie beim Vollscan.
+  Hover/Auswahl-Tönung im Vertex-Shader (`V/faceTint.ts`): Byte-Attribut `faceTint` (4 Byte je Ecke: Hover/Auswahl
+  zu Beginn und am Ende der Überblendung) und ein Überblend-Uniform; eine Änderung schreibt nur die Ecken der
+  betroffenen Flächen und lädt diesen Bereich hoch, nur in den Körpern, deren gehoverte/gewählte Flächen sich ändern. Unit-Tests `T/picking.test.ts` (Vergleich Vollscan ↔ BVH an 1200
+  Zufallspositionen auf Gewinde + Rändel), `T/faceTint.test.ts`, `T/camera.test.ts`.
 - **Aussehen:** Hover: Fläche 35 % zu `--cs-viewer-hover` (#6f9ce8) getönt, Kante 3 px; Auswahl: Fläche 25 % zu
   `--cs-viewer-selection` (#1f5fd1 / #4d86ec) plus 2,5-px-Umriss aus den Randkanten, Kante 3,5 px, Ecke 11-px-Punkt
-  ohne Tiefentest. Überblendung 120 ms über Vertex-Farben (Audit M-12 erledigt).
+  ohne Tiefentest. Überblendung 120 ms im Shader (Audit M-12 erledigt), unter `prefers-reduced-motion` sofort.
 
 ### 10. Messen
 - **Was:** Eine Kreiskante zeigt Radius/Ø (`circleOf`, `V/measure.ts:41-61`, genutzt `V/SelectionInfo.tsx:53`); zwei
@@ -381,7 +385,7 @@ für Hover. Für viele Körper/Kanten taugt nur der STEP-Import oder ein Skript-
 | Anmerkungen im Raum | teilweise | Notiz-Pins mit Text (`R/notes/NotePins.tsx`), Maß-Labels; keine Hinweislinien, kein 3D-Text, keine Verdeckungsprüfung der Pins |
 | Überhänge/dünne Wände am Modell | teilweise | nur Hover/Klick auf einen Befund färbt Flächen (`R/print/PrintCheckChip.tsx:158-176`); kein Überhang-Shading nach Winkel, keine Wandstärken-Karte |
 | Darstellungsarten | vorhanden | schattiert, mit Kanten, verdeckte Kanten, Röntgen, Draht (`V/ViewTools.tsx:56`) |
-| Hover-/Auswahl-Hervorhebung | vorhanden | Tönung + Umriss + 120-ms-Überblendung (`V/Viewer.tsx:164-219, 405-445`); Kosten siehe Funktion 9 |
+| Hover-/Auswahl-Hervorhebung | vorhanden | Tönung (Shader, `V/faceTint.ts`) + Umriss + 120-ms-Überblendung; Kosten siehe Funktion 9 und „Messung nach B4“ |
 | Weiche Kontaktschatten | teilweise | Overhead-PCF auf `ShadowMaterial`-Ebene (`V/SceneLook.tsx:58-115`); hart-ish (PCF), bei „Leistung“ aus |
 | Umgebungsverdeckung (AO) | fehlt | keine Nachbearbeitung |
 | Bildbasierte Beleuchtung | teilweise | `RoomEnvironment` 64 px, fest (`V/Viewer.tsx:589-615`); keine HDRI, keine Wahl |
@@ -659,3 +663,48 @@ Spalten wie „Messung nach B2“; *Aufwachbild* = Median des ersten Bilds ohne 
 **Bewertung (unabhängiger Subagent, Fotos vorher/nachher + ×2-Ausschnitte gegen Prototyp, Zielbilder und Profi-Niveau; Kriterium: Note Runde 1 → Runde 2 → Nachprüfung):** Kantenqualität 3 → 3 → 4 · Tiefenwirkung 4 → 4 → 4 · Ruhe 3,5 → 4 → 4 · Lesbarkeit der Form 4 → 4 → 4 · Auswahl-Erkennbarkeit 2,5 → 4 → 4 · Hell/Dunkel 3 → 4 → 4. Nach Runde 1: Raster dunkel heller und kräftiger, Kontaktschatten stärker und breiter, verdeckter Auswahl-Umriss zur Körperfarbe gemischt (dunkel war er satt blau); nach Runde 2: Kanten 1,5 px und zur Kamera versetzt (Bohrungsränder brachen auf). Ein Befund aus Runde 1 (Auswahl schlägt durch die Wand) war laut Gutachter selbst unbelegt, die Doppellinien an den Scharnierrollen sind Geometrie (vorher genauso).
 
 **Offen:** Kontaktschatten im dunklen Thema kaum sichtbar; die Kante zwischen fast gleich ausgerichteten Flächen am Wandhalter bleibt dünn; kleine Lücke an einem Bohrungsrand, leichte Körnung der Verdeckung im Bohrungsinneren (Quadro); Auswahl-Umriss wirkt eher 1 als 2 px, Füllung blasser als im Zielbild (Füllstärke kommt aus A19a, hier nicht geändert); Unterseite in der Ansicht von unten flach; UHD-Zeilen housing/gross500k mit mehr Läufen nachmessen; Software-Stufe nicht neu gemessen; das Aufwachbild nach Leerlauf auf der UHD 770 (vorher wie nachher) – nicht in der Hand der App.
+
+## Messung nach B4
+
+Gemessen 05.12.2026 (21:12–23:49) am Zweig `feat/ui-2027-b4-hover-picking` mit [viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts), vorher = `main` ae974c98 (Studio-Look) mit derselben Spec, abwechselnd vorher/nachher je Karte, Stufe „Automatisch“. Endstand = 2 Läufe je Zustand und Karte (`endstand/`), dazu 3 Läufe UHD 770 nur Dateimodelle mit der Zwischenstufe „Textur“ (`uhd-gross/`) und 2 Läufe mit der Textur-Stufe (`final/`). Der Bildtakt sprang an diesem Abend zwischen ~66 und ~50 Hz (rAF 15,1 bzw. 20 ms), auch innerhalb einer Runde; Spannen mit 48–52 fps sind solche Läufe, in beiden Zuständen gleich häufig. Rohdaten: `docs/ui-2027/.lokal/b4-messung/`, Fotos: `docs/ui-2027/.lokal/b4-fotos/`.
+
+**Neu in der Spec:** Beim Überfahren (24 Mausbewegungen) wird jeder `requestAnimationFrame`-Rückruf gestoppt: *Pick ms/Bew.* = Summe der Rückrufe, die nichts zeichnen (Picking, Farb-Überblendung), geteilt durch 24; *Pick max* = der langsamste davon; *Arbeit ms/Bew.* = alle Rückrufe samt Zeichnen und GPU-Sync, geteilt durch 24. Nicht erfasst: React-Arbeit außerhalb von rAF (vorher der erste Farbpuffer-Neubau je Hover-Wechsel im Effekt). Die Foto-Spec hat ein Hover-Foto (Mitte der Ansicht überfahren).
+
+**Was sich geändert hat**
+- **Picking:** Ecken/Kanten kommen aus einem BVH je Körper (`PointsBVH`/`LineSegmentsBVH`, beim ersten Hover gebaut), abgefragt mit einem Frustum um den Zeiger (Pick-Radius + 1 px, Ebenen um die Verdeckungs-Toleranz geweitet). Der Test je Kandidat ist der alte; Vergleichstest an 1200 Zufallspositionen in 6 Ansichten auf Gewinde (1920 Segmente) + Rändel (2400 Segmente): identische Kandidatenlisten (Index, Abstand, Punkt), >150 Positionen mit Treffern.
+- **Tönung:** Hover/Auswahl nicht mehr im Farbpuffer, sondern im Vertex-Shader aus einem Byte-Attribut je Ecke (Zustand zu Beginn/Ende der Überblendung) und einem Überblend-Uniform; ein Hover-Wechsel schreibt nur die Ecken der beiden betroffenen Flächen und lädt diesen Bereich einmal hoch (vorher: Farbpuffer aller Körper neu, je Bild der 120-ms-Überblendung hochgeladen). Nur Körper mit geänderter Hover-/Auswahlfläche rendern neu in React. Zwischenstufe mit Float-Textur je Fläche (`texelFetch` im Vertex-Shader) verworfen: auf der UHD 770 beim Drehen der Knoten GPU-ms tendenziell +1 ms (gross500k 8,5–9,8 → 9,9–11,2, Attribut 9,6–10,6; 3 Läufe bei 50 Hz) und in einem Lauf bei 66 Hz 60 statt 66 fps; mit dem Attribut fps/p95 im Band (Endstand-Tabelle).
+
+**Quadro RTX 4000, Automatisch = Qualität** (Endstand, je 2 Läufe)
+
+| Modell | fps | p95 ms | GPU-ms Drehen | Hover ms | Pick ms/Bew. | Pick max ms | Arbeit ms/Bew. |
+|---|---|---|---|---|---|---|---|
+| wallHolder | 51,7–65,8 → 49,3–65,8 | 15,6–21,1 → 15,5–21,3 | 5,5–6,4 → 5,6–5,9 | 4,3–9,3 → 1,7–9,1 | 0,5–0,7 → 0,1–0,2 | 0,9–1,2 → 0,3–0,8 | 6,2–18,9 → 3,2–9,1 |
+| sign | 51,4–65,8 → 49,2–65,6 | 15,6–21,1 → 15,6–21,2 | 6–6,2 → 6–6,7 | 2,9–5,9 → 5–5,9 | 1,1–1,5 → 0,5–0,6 | 3–4,1 → 2,9–3,8 | 17,4–25,4 → 23,7–24,9 |
+| housing | 49,9–66 → 51–66 | 15,6–21,4 → 15,6–21,3 | 4,8–9,5 → 4,9–8,3 | 6,2–8,7 → 3,3–3,8 | 4,2–5 → 0,4–0,7 | 5,1–9,8 → 1,6–2,3 | 16–18,5 → 7,5 |
+| hingedBox | 50,6–66 → 50,6–65,8 | 15,5–21,2 → 15,6–21,3 | 5,5–9,5 → 4,6–9,5 | 5,7–6,2 → 5,7–8,4 | 4,5–4,6 → 0,5–0,6 | 7,7–8,3 → 1,1–1,3 | 24–34,8 → 27,3–30,3 |
+| fluxclick | 48,8–65,8 → 49,8–66 | 15,5–21,5 → 15,6–21,4 | 4,2–9 → 6,6–9,1 | 5,4–9,9 → 5,6–6,9 | 4,8–6,5 → 0,5–0,6 | 7–7,7 → 1,3–2 | 28–32,1 → 15,9–17,7 |
+| gross100k | 49,4–66 → 48,9–66 | 15,6–21,4 → 15,6–21,5 | 4–6,4 → 6,4–7,2 | 10,4–10,9 → 5,6–9,8 | 0,4–0,5 → 0,1–0,2 | 0,5–0,7 → 0,3–0,6 | 15,7–19,5 → 12,5–15,8 |
+| gross500k | 49,9–66 → 50,8–66 | 15,6–21,3 → 15,6–21,2 | 5,4–8,4 → 5,1–7,5 | 7,2–7,5 → 0–5,8 | 1,9–2,4 → 0,1–0,2 | 1,5–2,6 → 0,2–0,5 | 21–22 → 0,1–10,6 |
+
+**UHD 770, Automatisch = Ausgewogen** (Endstand, je 2 Läufe, beide bei ~66 Hz)
+
+| Modell | fps | p95 ms | GPU-ms Drehen | Hover ms | Pick ms/Bew. | Pick max ms | Arbeit ms/Bew. |
+|---|---|---|---|---|---|---|---|
+| wallHolder | 62,6–64,7 → 64,9–65,4 | 15,6–15,7 → 15,6 | 7,3–11,6 → 7,2–7,3 | 11,6–33,9 → 13,2–21,1 | 0,9–1 → 0,2–0,3 | 1,6–2 → 0,5–0,8 | 40,6–61,4 → 40,3–42,3 |
+| sign | 63,1–65,3 → 64,7–65,6 | 15,6 → 15,6 | 7,2–11,2 → 7 | 12,2–37,5 → 12,3–15,9 | 0,5–1,7 → 0,6–0,7 | 1–2,6 → 2,9–4,1 | 52,7–69,7 → 44,2–59,3 |
+| housing | 60,8–64,7 → 62,2–62,9 | 15,6–30 → 15,8–30 | 7,7–7,8 → 8–10,2 | 19,6–23,6 → 21,6–22,8 | 4,4–5,2 → 0,4–0,5 | 9,8–10,6 → 1,1–1,7 | 30,8–34,2 → 27,5–34,4 |
+| hingedBox | 61,3–65,4 → 62,9–65,6 | 15,6 → 15,6 | 8,3–8,8 → 8,3–8,7 | 12–24,6 → 12,5–24,5 | 3–5,8 → 0,4–0,7 | 4,5–12,8 → 0,8–1,4 | 59–63 → 56,6–64,4 |
+| fluxclick | 65,3–65,6 → 65,6 | 15,5 → 15,5–15,6 | 7,8–8,4 → 8–8,3 | 22,4–22,6 → 11,7–22,2 | 3,2–6,8 → 0,5–0,6 | 2,7–10,9 → 1,3–1,5 | 66,2–81,2 → 41,8–46,6 |
+| gross100k | 66 → 63,1–65,4 | 15,6 → 15,6 | 7,8–8,1 → 7,2–8 | 10,9–11,8 → 10,6–15,4 | 0,5–1 → 0,2 | 0,5–0,8 → 0,4–0,5 | 40,6–44 → 37,2–41,2 |
+| gross500k | 60,5–63,7 → 61,2–65,6 | 15,6–30,2 → 15,6–30,2 | 8,4–10,3 → 9,6–10,7 | 13,9–14 → 13,5–21,4 | 2,6–4 → 0,3 | 3,2–3,3 → 0,6–0,7 | 50,3–56,6 → 46,3–46,6 |
+
+Spalten fps, p95, GPU-ms wie „Messung nach B2“ (Drehen); *Hover ms* = Median der GPU-synchronisierten Bilder beim Überfahren. gross500k nachher Hover 0 / Arbeit 0,1: in einem Lauf blieb der Zeiger auf der einen Fläche des Knotens, es wurde nichts gezeichnet (richtig so; vorher wurde trotzdem gezeichnet).
+
+**Einordnung**
+- **Picking je Mausbewegung** (das Ziel von B4): 4–7 ms → 0,4–0,7 ms bei den Modellen mit vielen Kanten (housing, hingedBox, fluxclick), auf beiden Karten; der langsamste Rückruf 5–13 ms → 1–2,3 ms. Bei sign bleibt *Pick max* ~3–4 ms: das ist der einmalige BVH-Aufbau beim ersten Hover (sign hat wenige, aber lange Schrift-Kanten), danach 0,5–0,7 ms.
+- **Arbeit je Mausbewegung** (Picking + Zeichnen): Quadro fluxclick 28–32 → 16–18 ms, housing 16–18,5 → 7,5 ms; auf der UHD 770 bestimmt das Zeichnen (Composer, ~12–22 ms je Bild) die Summe, dort fluxclick 66–81 → 42–47 ms, sonst im Band.
+- **Drehen:** fps und p95 in allen Zeilen im Band von vorher (Quadro: beide Zustände mit Läufen bei 50 und 66 Hz; UHD: gross500k 60,5–63,7 → 61,2–65,6, gross100k 66 → 63,1–65,4 bei gleichem p95 15,6). GPU-ms Drehen im Rauschen (±1–3 ms je Lauf vorher wie nachher). Kein Rückschritt erkennbar.
+- **Aussehen pixelgleich:** [viewport-photos.spec.ts](../../apps/desktop/e2e/viewport-photos.spec.ts) vorher/nachher (Quadro; wallHolder, sign, housing, hingedBox, fluxclick; hell und dunkel; Ruhe, Hover, Auswahl, Auswahl von hinten): 40 Fotopaare, in allen Hover-/Auswahl-Fotos höchstens 1 von 255 Unterschied je Kanal. Einzige Abweichung: im fluxclick-Ruhefoto ein Tooltip der Werkzeugleiste (Zeigerposition), nicht die Ansicht. Daher kein Gutachter.
+- **Funktion:** E2E `app.spec.ts` mit `-g` (Ansicht zeichnet nur bei Änderung, Ecken/Kanten + Strg-Klick, geänderte Flächen hervorheben, Bohrungswand, Notizen, Verschieben, Esc/Menü, Strukturbaum-Auswahl, Darstellungsarten + Schnitt): 9/9 grün. Alt-Klick auf Logos und Messen laufen nur in den Vertragstests (vor Release).
+
+**Offen:** BVH-Aufbau beim ersten Hover einmalig bis ~4 ms (sign) – bei Bedarf beim Laden im Leerlauf bauen; React-Arbeit außerhalb von rAF misst die Spec nicht; UHD-Zeilen mit nur 2 Läufen, Bildtakt-Sprünge 50/66 Hz machen fps-Vergleiche über Runden hinweg unsicher.
