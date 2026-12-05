@@ -12,6 +12,8 @@ const WIDTH = 1024;
 export interface FaceTintUniforms {
   faceState: { value: DataTexture | null };
   faceFade: { value: number };
+  /** 0 while no face of the body is or was tinted: the shader then skips the texture. */
+  faceTintOn: { value: number };
   hoverTint: { value: Color };
   selectedTint: { value: Color };
 }
@@ -21,9 +23,11 @@ export interface FaceTint {
   uniforms: FaceTintUniforms;
   /** When the running fade started (performance.now); 0 before the first state. */
   started: number;
+  /** The fade ends with no face tinted. */
+  ending: boolean;
 }
 
-export const faceTintUniforms = (): FaceTintUniforms => ({ faceState: { value: null }, faceFade: { value: 1 }, hoverTint: { value: new Color() }, selectedTint: { value: new Color() } });
+export const faceTintUniforms = (): FaceTintUniforms => ({ faceState: { value: null }, faceFade: { value: 1 }, faceTintOn: { value: 0 }, hoverTint: { value: new Color() }, selectedTint: { value: new Color() } });
 
 /** The state texture for a model with this many faces, bound to the uniforms. */
 export function createFaceTint(faces: number, uniforms: FaceTintUniforms): FaceTint {
@@ -34,7 +38,8 @@ export function createFaceTint(faces: number, uniforms: FaceTintUniforms): FaceT
   texture.magFilter = NearestFilter;
   texture.needsUpdate = true;
   uniforms.faceState.value = texture;
-  return { texture, uniforms, started: 0 };
+  uniforms.faceTintOn.value = 0;
+  return { texture, uniforms, started: 0, ending: true };
 }
 
 /**
@@ -44,6 +49,7 @@ export function createFaceTint(faces: number, uniforms: FaceTintUniforms): FaceT
 export function setFaceTint(tint: FaceTint, hovered: number, selected: ReadonlySet<number>, now: number, fadeMs: number): void {
   const data = tint.texture.image.data as Float32Array;
   const k = fadeMs > 0 ? Math.min(1, (now - tint.started) / fadeMs) : 1;
+  let on = false;
   for (let i = 0; i < data.length; i += 4) {
     const face = i / 4;
     const hover = face === hovered ? 1 : 0;
@@ -54,10 +60,21 @@ export function setFaceTint(tint: FaceTint, hovered: number, selected: ReadonlyS
     data[i + 1] = fadeMs > 0 ? fromPick + ((data[i + 3] ?? 0) - fromPick) * k : pick;
     data[i + 2] = hover;
     data[i + 3] = pick;
+    on ||= (data[i] ?? 0) + (data[i + 1] ?? 0) + hover + pick > 0;
   }
   tint.texture.needsUpdate = true;
   tint.started = now;
   tint.uniforms.faceFade.value = fadeMs > 0 ? 0 : 1;
+  tint.uniforms.faceTintOn.value = on ? 1 : 0;
+  tint.ending = hovered < 0 && selected.size === 0;
+}
+
+/** Moves the fade on; at its end a body left without tint stops reading the texture. */
+export function stepFaceTint(tint: FaceTint, now: number, fadeMs: number): number {
+  const k = Math.min(1, (now - tint.started) / fadeMs);
+  tint.uniforms.faceFade.value = k;
+  if (k >= 1 && tint.ending) tint.uniforms.faceTintOn.value = 0;
+  return k;
 }
 
 /** Hooks the tint into a MeshStandardMaterial (onBeforeCompile); the program is shared by every body. */
@@ -66,12 +83,13 @@ export function patchFaceTint(shader: WebGLProgramParametersWithUniforms, unifor
   shader.vertexShader = `attribute float faceId;
 uniform sampler2D faceState;
 uniform float faceFade;
+uniform float faceTintOn;
 uniform vec3 hoverTint;
 uniform vec3 selectedTint;
 ${shader.vertexShader.replace(
   '#include <color_vertex>',
   `#include <color_vertex>
-  {
+  if (faceTintOn > 0.5) {
     int face = int(faceId + 0.5);
     int width = textureSize(faceState, 0).x;
     vec4 state = texelFetch(faceState, ivec2(face % width, face / width), 0);

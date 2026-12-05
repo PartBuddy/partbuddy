@@ -43,7 +43,7 @@ import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
 import { PostEffects } from './PostEffects';
-import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, type FaceTint } from './faceTint';
+import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -201,8 +201,7 @@ function Body({
     if (fadeMs === 0) return;
     let frame = 0;
     const step = () => {
-      const k = Math.min(1, (performance.now() - tint.started) / fadeMs);
-      tint.uniforms.faceFade.value = k;
+      const k = stepFaceTint(tint, performance.now(), fadeMs);
       invalidate();
       if (k < 1) frame = requestAnimationFrame(step);
     };
