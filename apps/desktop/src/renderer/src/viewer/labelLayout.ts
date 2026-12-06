@@ -13,6 +13,8 @@ export interface LabelBox {
   y: number;
   width: number;
   height: number;
+  /** Where its leader starts (`stackLabels`): the leader runs from here to the nearest point of the label. */
+  anchor?: { x: number; y: number };
 }
 
 export interface Placement {
@@ -79,28 +81,62 @@ export function layoutLabels(labels: readonly LabelBox[], view: { width: number;
 /** Room between stacked measure labels, so two read as two (review W5). */
 const STACK_GAP = 6;
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Whether the segment from p to q runs through the inside of r (Liang–Barsky); touching its edge does not count. */
+export function crosses(p: Point, q: Point, r: Rect): boolean {
+  let enter = 0;
+  let leave = 1;
+  for (const [from, delta, low, high] of [
+    [p.x, q.x - p.x, r.left, r.right],
+    [p.y, q.y - p.y, r.top, r.bottom],
+  ] as const) {
+    if (delta === 0) {
+      if (from <= low || from >= high) return false;
+      continue;
+    }
+    const a = (low - from) / delta;
+    const b = (high - from) / delta;
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+    if (enter >= leave) return false;
+  }
+  return true;
+}
+
 /**
  * Measure labels (W5): each wants its centre at (x, y); one that would cover a label placed before moves the shortest
  * way that clears all of them: beside one, above one, or both (no physics, none is hidden: each carries its ×).
- * Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
+ * A place where its leader would run under another label, or it would cover another's leader, is passed over (B11)
+ * while a place without either exists. Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
  */
 // shortcut: a label may leave the view at its edge; keep it inside if crowds of measures at the border show up.
 export function stackLabels(labels: readonly LabelBox[]): Map<string, Placement> {
-  const placed: Rect[] = [];
+  const placed: { rect: Rect; leader: readonly [Point, Point] | null }[] = [];
   const result = new Map<string, Placement>();
   const clear = (a: Rect, b: Rect) => a.right + STACK_GAP <= b.left || b.right + STACK_GAP <= a.left || a.bottom + STACK_GAP <= b.top || b.bottom + STACK_GAP <= a.top;
+  const shortest = (shifts: Placement[]) => shifts.reduce<Placement | null>((a, b) => (a && Math.hypot(a.dx, a.dy) <= Math.hypot(b.dx, b.dy) ? a : b), null);
   for (const label of labels) {
     const w = label.width / 2;
     const h = label.height / 2;
     const at = ({ dx, dy }: Placement): Rect => ({ left: label.x + dx - w, right: label.x + dx + w, top: label.y + dy - h, bottom: label.y + dy + h });
+    const { anchor } = label;
+    // The leader ends at the label's nearest point to its anchor.
+    const leaderOf = (rect: Rect) => (anchor ? ([anchor, { x: Math.min(Math.max(anchor.x, rect.left), rect.right), y: Math.min(Math.max(anchor.y, rect.top), rect.bottom) }] as const) : null);
     // Shifts that put the label right beside or above a placed one; above the highest is always free.
-    const xs = [0, ...placed.flatMap((r) => [r.left - STACK_GAP - w - label.x, r.right + STACK_GAP + w - label.x])];
-    const ys = [0, ...placed.map((r) => r.top - STACK_GAP - h - label.y)];
-    const best = xs
-      .flatMap((dx) => ys.map((dy) => ({ dx, dy })))
-      .filter((shift) => placed.every((other) => clear(at(shift), other)))
-      .reduce<Placement | null>((a, b) => (a && Math.hypot(a.dx, a.dy) <= Math.hypot(b.dx, b.dy) ? a : b), null) ?? { dx: 0, dy: 0 };
-    placed.push(at(best));
+    const xs = [0, ...placed.flatMap(({ rect: r }) => [r.left - STACK_GAP - w - label.x, r.right + STACK_GAP + w - label.x])];
+    const ys = [0, ...placed.map(({ rect: r }) => r.top - STACK_GAP - h - label.y)];
+    const free = xs.flatMap((dx) => ys.map((dy) => ({ dx, dy }))).filter((shift) => placed.every((other) => clear(at(shift), other.rect)));
+    const unhidden = free.filter((shift) => {
+      const rect = at(shift);
+      const leader = leaderOf(rect);
+      return placed.every((other) => !(leader && crosses(leader[0], leader[1], other.rect)) && !(other.leader && crosses(other.leader[0], other.leader[1], rect)));
+    });
+    const best = shortest(unhidden) ?? shortest(free) ?? { dx: 0, dy: 0 };
+    placed.push({ rect: at(best), leader: leaderOf(at(best)) });
     result.set(label.id, best);
   }
   return result;

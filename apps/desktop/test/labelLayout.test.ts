@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { layoutLabels, stackLabels } from '../src/renderer/src/viewer/labelLayout';
+import { crosses, layoutLabels, stackLabels } from '../src/renderer/src/viewer/labelLayout';
 
 const view = { width: 800, height: 600 };
 const label = (id: string, x: number, y: number, width = 30, height = 16) => ({ id, x, y, width, height });
@@ -75,5 +75,40 @@ describe('measure label stack (UI 2027 W5)', () => {
     expect(placed.get('a')).toEqual({ dx: 0, dy: 0 });
     const boxes = crowd.map((one) => box(one, placed.get(one.id)));
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(apart(a, b)).toBe(true);
+  });
+  it('passes over a place where its leader would run under another label (B11)', () => {
+    // Both measures end at (200, 220); straight up, b's leader would cross a. Aside, it reaches b without.
+    const a = { ...label('a', 200, 200), anchor: { x: 200, y: 220 } };
+    const b = { ...label('b', 200, 200), anchor: { x: 200, y: 220 } };
+    const placed = stackLabels([a, b]);
+    expect(placed.get('b')?.dy).toBe(0);
+    expect(Math.abs(placed.get('b')?.dx ?? 0)).toBe(36);
+  });
+
+  it('passes over a place that would cover an earlier label\'s leader (B11)', () => {
+    // a stands far above its anchor; b where it wants to be would sit on a's leader.
+    const a = { ...label('a', 200, 150), anchor: { x: 200, y: 250 } };
+    const b = { ...label('b', 200, 200), anchor: { x: 200, y: 215 } };
+    const placed = stackLabels([a, b]);
+    const rect = box(b, placed.get('b'));
+    expect(crosses(a.anchor, { x: 200, y: 158 }, rect)).toBe(false);
+    expect(placed.get('b')?.dy).toBe(0);
+  });
+
+  it('keeps the shortest free place when every place hides a leader', () => {
+    // b's measure ends under a: no place has a clear line, so it stacks as without leaders, covering no label.
+    const placed = stackLabels([label('a', 200, 200), { ...label('b', 202, 200), anchor: { x: 200, y: 200 } }]);
+    expect(placed.get('b')).toEqual({ dx: 0, dy: -22 });
+  });
+});
+
+describe('leader against a label', () => {
+  const r = { left: 10, top: 10, right: 20, bottom: 20 };
+  it('crosses through the inside, not along or up to an edge', () => {
+    expect(crosses({ x: 0, y: 15 }, { x: 30, y: 15 }, r)).toBe(true);
+    expect(crosses({ x: 15, y: 0 }, { x: 15, y: 12 }, r)).toBe(true);
+    expect(crosses({ x: 0, y: 10 }, { x: 30, y: 10 }, r)).toBe(false);
+    expect(crosses({ x: 15, y: 0 }, { x: 15, y: 10 }, r)).toBe(false);
+    expect(crosses({ x: 0, y: 0 }, { x: 9, y: 30 }, r)).toBe(false);
   });
 });

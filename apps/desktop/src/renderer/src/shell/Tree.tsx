@@ -500,6 +500,8 @@ export function TreeItem({
     };
     if (event.key === 'Enter') handled(onEnter ?? onSelect);
     else if (event.key === 'F2') handled(onRename);
+    // Delete runs the row's own delete (W4), as its menu row would; not while that says why it cannot.
+    else if (event.key === 'Delete' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) handled(actions?.find((action) => action.command === 'tree.delete' && action.reason === undefined)?.onAction);
     else if (event.key === ' ') handled(onSpace);
     else if (event.key === 'ArrowRight' && expanded === false) handled(() => onExpand?.(true));
     else if (event.key === 'ArrowLeft' && expanded === true) handled(() => onExpand?.(false));

@@ -129,6 +129,7 @@ const api: PartBuddyApi = {
     repairBody: (body) => invoke(invokeChannels.designRepairBody, { body }),
     goToStep: (step) => invoke(invokeChannels.designGoToStep, { step }),
     dimensions: (features) => invoke(invokeChannels.designDimensions, { features }),
+    dependents: (feature) => invoke(invokeChannels.designDependents, { feature }),
     probeParameter: (parameter, value, body) => invoke(invokeChannels.designProbeParameter, { parameter, value, body }),
     parameters: () => invoke(invokeChannels.designParameters),
   },

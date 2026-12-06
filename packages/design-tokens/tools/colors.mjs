@@ -57,7 +57,8 @@ function block(mode) {
     'surface-sunken': dark ? n[0] : n[2],
     'surface-raised': dark ? n[2] : '#ffffff',
     'surface-hover': n[3],
-    'surface-selected': a[3],
+    // Dark: step 4 with 60 % of its colour and a touch darker, so a chosen row reads calm, not like a button (A19a).
+    'surface-selected': dark ? fromOklch([toOklch(a[3])[0] - 0.01, toOklch(a[3])[1] * 0.6, toOklch(a[3])[2]]) : a[3],
     'surface-pressed': n[4],
     border: n[5],
     'border-hover': n[7],

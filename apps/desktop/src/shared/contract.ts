@@ -1135,6 +1135,9 @@ export const timelineCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete'), feature: z.number().int().nonnegative() }).strict(),
   z.object({ action: z.literal('removeBody'), body: bodyName }).strict(),
 ]);
+/** What deleting a feature or sketch takes along (SolidCraft's `timeline.dependents`, W4): names of later steps. */
+export const dependentsRequestSchema = z.object({ feature: z.number().int().nonnegative() }).strict();
+export const dependentsSchema = z.object({ deletedWithIt: z.array(z.string().max(200)).max(5000), wouldFail: z.array(z.string().max(200)).max(5000) }).strict();
 /** Shows or hides bodies (by name) and sketches (by id). */
 export const visibilityCommandSchema = z
   .object({ bodies: z.array(bodyName).max(500), sketches: z.array(z.number().int().nonnegative()).max(2000), visible: z.boolean() })
@@ -1571,6 +1574,7 @@ export const invokeContract = {
   [invokeChannels.designTimeline]: { request: timelineCommandSchema, response: none },
   [invokeChannels.designGoToStep]: { request: goToStepSchema, response: none },
   [invokeChannels.designDimensions]: { request: dimensionMarksRequestSchema, response: dimensionMarksSchema },
+  [invokeChannels.designDependents]: { request: dependentsRequestSchema, response: dependentsSchema },
   [invokeChannels.designProbeParameter]: { request: parameterProbeSchema, response: actionPreviewSchema },
   [invokeChannels.designParameters]: { request: none, response: designParametersSchema },
   [invokeChannels.chatLoad]: { request: none, response: storedChatSchema.nullable() },
@@ -1703,6 +1707,7 @@ export type JointDrive = z.infer<typeof jointDriveSchema>;
 export type JointSweep = z.infer<typeof jointSweepRequestSchema>['sweeps'][number];
 export type JointSweepResult = z.infer<typeof jointSweepResultSchema>;
 export type TimelineCommand = z.infer<typeof timelineCommandSchema>;
+export type Dependents = z.infer<typeof dependentsSchema>;
 export type VisibilityCommand = z.infer<typeof visibilityCommandSchema>;
 export type NoteView = z.infer<typeof noteViewSchema>;
 export type DimensionMark = z.infer<typeof dimensionMarkSchema>;

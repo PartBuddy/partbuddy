@@ -839,11 +839,11 @@
     "radius": "Radius",
     "spacing": "Distance",
     "probing": "Trying it in SolidCraft …",
-    "direct": "Enter changes it directly: {label}",
-    "choose": "Several dimensions drive this – pick one, then Enter",
+    "direct": "{enter} changes it directly: {label}",
+    "choose": "Several dimensions drive this – pick one, then {enter}",
     "dragArrow": "Drag to change the dimension (Alt: tenths); let go to apply",
     "assistant": {
-      "noDriver": "No single parameter drives this – Enter asks the assistant"
+      "noDriver": "No single parameter drives this – {enter} asks the assistant"
     },
     "noAssistant": "No single parameter drives this, and the assistant is not ready",
     "wish": "What should happen here?",
@@ -878,7 +878,7 @@
     },
     "count": "Count (incl. original)",
     "invalid": "Type a number",
-    "actionReady": "Preview in the view – Enter builds it, Esc cancels",
+    "actionReady": "Preview in the view – {enter} builds it, {esc} cancels",
     "distance": "Distance {value} mm",
     "angle": "Angle {value}°",
     "approximate": "Read from the view; SolidCraft's exact measure follows",
@@ -998,7 +998,7 @@
     "title": "Parameters ({count})",
     "favorite": "Favourite",
     "outside": "Outside the intended range {min} to {max}",
-    "enter": "Preview in the view – Enter changes it, Esc cancels",
+    "enter": "Preview in the view – {enter} changes it, {esc} cancels",
     "formulaHint": "A formula stays as it is; ask the assistant to change it",
     "slider": "{name}, slider",
     "range": "Range {min} to {max} {unit}",
@@ -1060,7 +1060,12 @@
     },
     "atEnd": "Already at the end",
     "valuesLoading": "Loading values …",
-    "valuesFailed": "The values could not be read."
+    "valuesFailed": "The values could not be read.",
+    "deleteTitle": "Delete {name}?",
+    "deleteAlong": "{count, plural, one {Also deletes # step built on it.} other {Also deletes # steps built on it.}}",
+    "deleteFailing": "{count, plural, one {# more step fails afterwards.} other {# more steps fail afterwards.}}",
+    "deleteUnknown": "Whether steps are built on it could not be checked. They would be deleted along with it.",
+    "deleteUndo": "{keys} undoes the deletion."
   },
   "notes": {
     "title": "Notes ({count})",
@@ -1111,11 +1116,11 @@
     "loose": "More dimensions",
     "edit": "Change {name}: {value}",
     "typeNew": "Type a new value or use ↑ ↓ ({large} 10, {fine} 0.1) – the preview shows the result",
-    "direct": "Preview in the view – Enter changes it directly",
+    "direct": "Preview in the view – {enter} changes it directly",
     "followsParameter": "Follows the parameter {name}{count, plural, =0 {} one { (used by # more dimension)} other { (used by # more dimensions)}}",
-    "changesParameter": "Enter changes {name}{count, plural, =0 {} one { – # more dimension follows} other { – # more dimensions follow}}",
+    "changesParameter": "{enter} changes {name}{count, plural, =0 {} one { – # more dimension follows} other { – # more dimensions follow}}",
     "formula": "Follows the formula {expression}, which stays",
-    "toAssistant": "A formula is never overwritten – Enter asks the assistant",
+    "toAssistant": "A formula is never overwritten – {enter} asks the assistant",
     "assistantRequest": "Change {name} (now {expression} = {from}) to {to}{unit}. Keep the intent of the formula and the rest of the part.",
     "label": {
       "distance": "Distance",
@@ -2687,6 +2692,10 @@
         "label": "Rename or edit the value",
         "keywords": "rename, edit, parameter, umbenennen"
       },
+      "delete": {
+        "label": "Delete",
+        "keywords": "remove, sketch, step, timeline, löschen"
+      },
       "menu": {
         "label": "Context menu",
         "keywords": "right click, actions, Kontextmenü"
@@ -3009,7 +3018,7 @@
   },
   "measure": {
     "title": "Measure",
-    "hint": "A click sets points: corner, circle centre, edge middle, face. Esc cancels.",
+    "hint": "A click sets points: corner, circle centre, edge middle, face. {esc} cancels.",
     "hintAngle": "Three clicks: point, vertex, point.",
     "mode": "What to measure",
     "modeDistance": "Distance",

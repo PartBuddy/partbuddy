@@ -1,6 +1,7 @@
 import { IconAlertCircle, IconLoader2 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+import { fieldKeysText } from '../commands/registry';
 import { refusalKind, refusalText } from './refusal';
 
 /**
@@ -15,7 +16,7 @@ export function ProbeStatus({ state, error, ready, testId }: { state: 'invalid' 
       <p className={`flex items-start gap-1 ${state === 'refused' || state === 'invalid' ? 'text-danger' : 'text-text-muted'}`}>
         {state === 'probing' ? <IconLoader2 className="mt-px size-icon-sm shrink-0 animate-spin text-accent motion-reduce:animate-none" aria-hidden /> : null}
         {state === 'refused' ? <IconAlertCircle className="mt-px size-icon-sm shrink-0" aria-hidden /> : null}
-        <span>{state === 'invalid' ? t('hud.invalid') : state === 'probing' ? t('hud.probing') : state === 'ready' ? (ready ?? t('hud.actionReady')) : refusalText(t, raw)}</span>
+        <span>{state === 'invalid' ? t('hud.invalid') : state === 'probing' ? t('hud.probing') : state === 'ready' ? (ready ?? t('hud.actionReady', fieldKeysText((key, options) => t(key, options)))) : refusalText(t, raw)}</span>
       </p>
       {state === 'refused' && raw && refusalKind(raw) !== 'limit' ? (
         <details className="text-text-subtle">

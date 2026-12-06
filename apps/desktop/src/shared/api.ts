@@ -33,6 +33,7 @@ import type {
   ConnectionStatus,
   DesignAction,
   DimensionApply,
+  Dependents,
   DimensionMark,
   DimensionProbe,
   DimensionProbeResult,
@@ -274,6 +275,8 @@ export interface PartBuddyApi {
     goToStep(step: string): Promise<void>;
     /** The dimensions of these features, or of all, placed in the view (M2b-3). */
     dimensions(features: number[] | 'all'): Promise<DimensionMark[]>;
+    /** The later steps deleting this feature or sketch would take along or break (W4); nothing is changed. */
+    dependents(feature: number): Promise<Dependents>;
     /** Tries a value of a parameter for the ghost preview, without changing the design. */
     probeParameter(parameter: string, value: number, body: string | null): Promise<ActionPreviewResult>;
     /** The user parameters of the design (parameter panel); favourites first. */

@@ -1434,10 +1434,17 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(remove).toBeVisible();
   await remove.click();
   await expect(sketch).toHaveCount(0, { timeout: 15_000 });
-  // A body goes as a Remove step; the work log can bring it back.
+  // A body goes as a Remove step; the work log can bring it back. Delete on its row does what the menu row does (W4).
   await body.click({ button: 'right' });
   await expect(remove).toBeVisible();
-  await remove.click();
+  await expect(remove).toHaveAttribute('aria-keyshortcuts', 'Delete');
+  // Esc again until the menu has the focus and closes (CI flake, #655).
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('tree-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await body.focus();
+  await page.keyboard.press('Delete');
   await expect(body).toHaveCount(0, { timeout: 15_000 });
   expect(solidcraft.bodies).toEqual([]);
 });
@@ -1519,6 +1526,27 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Delete' }).click();
   await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges'], { timeout: 15_000 });
+
+  // W4: Delete on a step that later steps build on asks first, with their number and the Undo keys; Cancel keeps all.
+  solidcraft.dependents = { 1: { deleted_with_it: ['Plate'], would_fail: ['Edges'] } };
+  await steps.nth(0).focus();
+  await page.keyboard.press('Delete');
+  const ask = page.getByTestId('delete-step-dialog');
+  await expect(ask).toBeVisible();
+  await expect(ask).toContainText('Delete Sketch1?');
+  await expect(ask).toContainText('Also deletes 1 step built on it.');
+  await expect(ask).toContainText('1 more step fails afterwards.');
+  await expect(ask).toContainText('Ctrl+Z undoes the deletion.');
+  await expect(page.getByTestId('delete-step-cancel')).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath('timeline-delete-ask.png') });
+  await page.getByTestId('delete-step-cancel').click();
+  await expect(ask).toHaveCount(0);
+  await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges']);
+  await expect(steps.nth(0)).toBeFocused();
+  // Confirming deletes it.
+  await page.keyboard.press('Delete');
+  await page.getByTestId('delete-step-confirm').click();
+  await expect(steps).toHaveText(['Plate', 'Edges'], { timeout: 15_000 });
 });
 
 test('a named view asks for its name, keeps camera, display mode and a picture, is checked while on screen, Alt+1 brings it back, the dialog renames it (UI 2027, B9)', async () => {
@@ -1621,6 +1649,8 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
       return Promise.resolve();
     };
   });
+  // Copy and remove only take clicks while the label is hovered or focused (they stay clear of the view otherwise).
+  await label.hover();
   await label.getByTestId('measure-copy').click();
   await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toBe(await label.innerText());
   // An angle (W5): three points, the angle at the middle one, with its arc and label.
@@ -1662,6 +1692,7 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   await expect(page.getByTestId('measure-label')).toHaveCount(2);
   await expect.poll(apart).toBe(true);
   // A click picks again; each measure has its own ×, and a later Esc with nothing picked removes the rest.
+  await page.getByTestId('measure-label').first().hover();
   await page.getByTestId('measure-label').first().getByTestId('measure-remove').click();
   await expect(page.getByTestId('measure-label')).toHaveCount(1);
   await page.getByTestId('viewport').hover();

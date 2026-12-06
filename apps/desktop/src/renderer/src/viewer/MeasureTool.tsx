@@ -122,7 +122,9 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
       const from = screen(anchor);
       const home = at ? screen(at) : { x: from.x, y: from.y - LIFT - label.offsetHeight / 2 };
       anchors.set(id, from);
-      boxes.push({ id, ...home, width: label.offsetWidth, height: label.offsetHeight });
+      // Copy and × show beside the value on hover: their room stays free, so they never cover a neighbour (B11).
+      const tools = label.lastElementChild instanceof HTMLElement ? label.lastElementChild.offsetWidth : 0;
+      boxes.push({ id, x: home.x + tools / 2, y: home.y, width: label.offsetWidth + tools, height: label.offsetHeight, anchor: from });
     }
     const placed = stackLabels(boxes);
     for (const box of boxes) {
@@ -134,7 +136,7 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
       const left = box.x + shift.dx - from.x - box.width / 2;
       const top = box.y + shift.dy - from.y - box.height / 2;
       slot.label.style.transform = `translate(${String(left)}px, ${String(top)}px)`;
-      const x = Math.min(Math.max(0, left), left + box.width);
+      const x = Math.min(Math.max(0, left), left + slot.label.offsetWidth);
       const y = Math.min(Math.max(0, top), top + box.height);
       const length = Math.hypot(x, y);
       slot.leader.style.width = `${String(length)}px`;
@@ -205,7 +207,7 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
               <div className="relative">
                 <span
                   style={{ visibility: 'hidden' }}
-                  className="pointer-events-auto absolute left-0 top-0 flex w-max items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface-raised py-hairline pl-2 pr-hairline text-sm tabular-nums text-text shadow-1"
+                  className="group pointer-events-auto absolute left-0 top-0 flex w-max items-center whitespace-nowrap rounded-md border border-border bg-surface-raised px-2 py-hairline text-sm tabular-nums text-text shadow-1"
                   data-testid="measure-label"
                   data-kind={measurement.kind}
                   ref={(label) => {
@@ -214,24 +216,32 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
                 >
                   {/* The value in the accent's text colour, as the target picture has it (review W5). */}
                   <span className="text-accent-text">{text(measurement)}</span>
-                  <IconButton
-                    label={t('measure.copy')}
-                    onPress={() => {
-                      void navigator.clipboard.writeText(text(measurement)).catch(() => undefined);
-                    }}
-                    data-testid="measure-copy"
-                  >
-                    <IconCopy className="size-icon-sm" aria-hidden />
-                  </IconButton>
-                  <IconButton
-                    label={t('measure.remove')}
-                    onPress={() => {
-                      drop(i);
-                    }}
-                    data-testid="measure-remove"
-                  >
-                    <IconX className="size-icon-sm" aria-hidden />
-                  </IconButton>
+                  {/*
+                    Copy and × only on hover or focus (B11: the target picture shows the value alone), beside the label so
+                    it keeps its size and place; still in the tab order, the focus shows them.
+                  */}
+                  <span className="pointer-events-none absolute left-full top-1/2 flex -translate-y-1/2 pl-1 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                    <span className="flex items-center rounded-md border border-border bg-surface-raised p-hairline shadow-1">
+                      <IconButton
+                        label={t('measure.copy')}
+                        onPress={() => {
+                          void navigator.clipboard.writeText(text(measurement)).catch(() => undefined);
+                        }}
+                        data-testid="measure-copy"
+                      >
+                        <IconCopy className="size-icon-sm" aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label={t('measure.remove')}
+                        onPress={() => {
+                          drop(i);
+                        }}
+                        data-testid="measure-remove"
+                      >
+                        <IconX className="size-icon-sm" aria-hidden />
+                      </IconButton>
+                    </span>
+                  </span>
                 </span>
               </div>
             </Html>

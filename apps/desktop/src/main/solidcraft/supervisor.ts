@@ -18,7 +18,7 @@ import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, Measu
 import { ActionService, type ActionPreview } from './actions';
 import { DimensionService, type DimensionTarget, type ProbeResult } from './dimensions';
 import { featureMarks, pointExpressions, resolvePoints, sketchMarks, type RawFeature, type RawParameter, type RawSketch } from './dimensionMarks';
-import type { DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
+import type { Dependents, DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
 import { logoAt, planLogoMove } from './logoMove';
 import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
 import type { ToolPrinter } from '../../shared/toolFit';
@@ -1398,6 +1398,15 @@ export class SolidCraftSupervisor {
       case 'removeBody':
         return this.run({ command: 'solid.remove', params: { bodies: [command.body] } });
     }
+  }
+
+  /** What deleting a feature or sketch would take along or break (`timeline.dependents`, W4); read only. */
+  async dependents(feature: number): Promise<Dependents> {
+    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'timeline.dependents', params: { feature } }], rollback: false }, 30_000);
+    if (reply.failed) throw new Error(reply.failed.error);
+    const result = (reply.results[0] ?? {}) as { deleted_with_it?: unknown; would_fail?: unknown };
+    const names = (value: unknown) => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string').map((name) => name.slice(0, 200)).slice(0, 5000) : []);
+    return { deletedWithIt: names(result.deleted_with_it), wouldFail: names(result.would_fail) };
   }
 
   /** Renames a body (the user's structure tree). */

@@ -124,6 +124,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.designRepairBody]: { command: 'body.repair' },
   [invokeChannels.designGoToStep]: { reason: 'the work log is PartBuddy’s own history; the assistant steps back with undo' },
   [invokeChannels.designDimensions]: { reason: READ },
+  [invokeChannels.designDependents]: { reason: READ },
   [invokeChannels.designProbeParameter]: { reason: PREVIEW },
   [invokeChannels.designParameters]: { tool: 'check_parameters' },
   [invokeChannels.chatLoad]: { reason: ASSISTANT },
