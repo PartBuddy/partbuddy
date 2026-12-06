@@ -170,6 +170,8 @@ const titleBarHeight = (zoom: number) => Math.round(TITLE_BAR_HEIGHT * zoom);
 
 const WINDOW_WIDTH = 1440;
 const WINDOW_HEIGHT = 900;
+/** How far left of all displays a test window opens: wider than any size a spec gives it (2600 px) plus a margin. */
+const OFFSCREEN_ROOM = 4000;
 
 /**
  * Test runs must not disturb the developer (rule of 2026-11-04): PARTBUDDY_WINDOW_DISPLAY=offscreen
@@ -185,7 +187,9 @@ function testPlacement(): TestPlacement | null {
   if (!leftmost) return null;
   if (mode === 'offscreen') {
     const top = Math.min(...displays.map((display) => display.bounds.y));
-    return { x: leftmost.bounds.x - WINDOW_WIDTH - 400, y: top, hidden: true };
+    // Room for the widest photo size (setSize grows to the right before the resize handler below can move it back:
+    // 2400 px from 1840 px left of the display reached 560 px into it, window guard 2026-12-06).
+    return { x: leftmost.bounds.x - OFFSCREEN_ROOM, y: top, hidden: true };
   }
   if (mode === 'leftmost') return { x: leftmost.workArea.x + 24, y: leftmost.workArea.y + 24, hidden: false };
   return null;
@@ -231,7 +235,8 @@ function createWindow(): BrowserWindow {
     window.on('resize', () => {
       const { x, y, width } = window.getBounds();
       const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x));
-      if (x + width > left - 400) window.setPosition(left - width - 400, y);
+      // Back with the full room, so the next growth cannot reach a display either.
+      if (x + width > left - 400) window.setPosition(left - width - OFFSCREEN_ROOM, y);
     });
   }
   // No remote content and no new windows in the privileged window (architecture: security).

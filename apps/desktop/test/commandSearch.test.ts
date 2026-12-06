@@ -79,10 +79,16 @@ describe('command search ranking (UI 2027, A8)', () => {
     expect(bold('Schnittansicht', 'schn')).toEqual(['Schn']);
     expect(bold('Zoom auf Auswahl', 'ausw')).toEqual(['Ausw']);
     expect(bold('Über PartBuddy', 'uber')).toEqual(['Über']);
+    // Upper case and umlauts in the query fold like the name; the name keeps its own letters.
+    expect(bold('Zoom auf Auswahl', 'AUSW')).toEqual(['Ausw']);
+    expect(bold('Löschen', 'LÖSCH')).toEqual(['Lösch']);
+    expect(bold('Über PartBuddy', 'über p')).toEqual(['Über P']);
     // Fuzzy from a word start: the letters, adjacent ones together.
     expect(bold('Schnittansicht', 'schnt')).toEqual(['Schn', 't']);
     // Found by a synonym or not at all: nothing bold.
     expect(bold('Als STL exportieren', 'drucken')).toEqual([]);
+    // Found by its name in the other language: nothing of the shown one is bold.
+    expect(bold('Schnittansicht', 'section')).toEqual([]);
     expect(bold('Löschen', 'schn')).toEqual([]);
     expect(matchRanges('Löschen', '')).toEqual([]);
   });

@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { initI18n } from '../i18n';
-import { Checkbox, Select, Slider } from './Choice';
-import { NumberField, outsideRange, snapToStep, TextField } from './Field';
+import { Checkbox, SegmentedControl, Select, Slider, Switch } from './Choice';
+import { NumberField, outsideRange, SearchField, snapToStep, TextField } from './Field';
 
 /** The ids an element names in an attribute (aria-describedby, aria-labelledby). */
 function idsOf(html: string, tag: string, attribute: string): string[] {
@@ -44,6 +44,29 @@ describe('form fields (UI 2027, A6)', () => {
     expect(html).toMatch(/<span aria-hidden="true"[^>]*>mm<\/span>/);
     expect(html).toContain('<span class="sr-only"> (mm)</span>');
     expect(html.match(/slot="(increment|decrement)"|aria-label="(Erhöhen|Verringern|Increase|Decrease)[^"]*"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  });
+
+  it('drops the tabular figures while a value is negative, so the minus sits on the number', () => {
+    const input = (html: string) => /<input[^>]*>/.exec(html)?.[0] ?? '';
+    expect(input(renderToStaticMarkup(<NumberField label="Versatz" value={-12.5} unit="mm" onChange={() => undefined} />))).not.toContain('tabular-nums');
+    expect(input(renderToStaticMarkup(<NumberField label="Versatz" value={12.5} unit="mm" onChange={() => undefined} />))).toContain('tabular-nums');
+    expect(input(renderToStaticMarkup(<TextField label="Versatz" value=" -3" numeric onChange={() => undefined} />))).not.toContain('tabular-nums');
+  });
+
+  it('marks segment, switch and search invalid like a field, the error tied to them', () => {
+    const segment = renderToStaticMarkup(<SegmentedControl aria-label="Lage" value="a" options={[{ id: 'a', label: 'Liegend' }, { id: 'b', label: 'Stehend' }]} onChange={() => undefined} error="Stehend kippt" />);
+    expect(segment).toMatch(/<div[^>]*role="radiogroup"[^>]*aria-invalid="true"|<div[^>]*aria-invalid="true"[^>]*role="radiogroup"/);
+    expect(segment).toContain('data-invalid:border-danger');
+    expect(idsOf(segment, 'div(?=[^>]*role="radiogroup")', 'aria-describedby')).toContain(idOfText(segment, 'Stehend kippt'));
+    expect(renderToStaticMarkup(<SegmentedControl aria-label="Lage" value="a" options={[{ id: 'a', label: 'Liegend' }]} onChange={() => undefined} />)).not.toContain('aria-invalid');
+
+    const toggle = renderToStaticMarkup(<Switch isSelected onChange={() => undefined} error="Ohne Stützen kippt der Überhang">Stützen</Switch>);
+    expect(toggle).toContain('data-invalid="true"');
+    expect(idsOf(toggle, 'input', 'aria-describedby')).toContain(idOfText(toggle, 'Ohne Stützen kippt der Überhang'));
+
+    const search = renderToStaticMarkup(<SearchField aria-label="Suchen" clearLabel="Leeren" defaultValue="x" error="Mindestens 2 Zeichen" />);
+    expect(search).toMatch(/<input[^>]*aria-invalid="true"/);
+    expect(idsOf(search, 'input', 'aria-describedby')).toContain(idOfText(search, 'Mindestens 2 Zeichen'));
   });
 
   it('takes no value outside the range and snaps to the step', () => {

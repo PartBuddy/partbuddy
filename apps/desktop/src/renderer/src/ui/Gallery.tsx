@@ -288,6 +288,14 @@ function Forms() {
         }}
       />
       <Row
+        name="number below zero"
+        cells={{
+          Default: <NumberField label="Versatz" defaultValue={-12.5} minValue={-100} maxValue={100} step={0.5} unit="mm" formatOptions={{ maximumFractionDigits: 1 }} className="w-field-select" />,
+          Disabled: <NumberField label="Winkel" defaultValue={-45} minValue={-360} maxValue={360} unit="°" className="w-field-select" {...locked} />,
+          Invalid: <NumberField label="Versatz" defaultValue={-12.5} unit="mm" className="w-field-select" error="Wert muss zwischen 0 mm und 100 mm liegen" />,
+        }}
+      />
+      <Row
         name="select"
         cells={{
           Default: material(),
@@ -305,6 +313,7 @@ function Forms() {
           Focus: <Force state="focus" target="[role=radio]">{orientation()}</Force>,
           Pressed: <Force state="pressed" target="[role=radio]:nth-child(3)">{orientation()}</Force>,
           Disabled: orientation(locked),
+          Invalid: orientation({ error: 'Stehend kippt bei dieser Höhe' }),
         }}
       />
       <Row
@@ -340,6 +349,7 @@ function Forms() {
           Focus: <Force state="focus" target="label">{toggle()}</Force>,
           Selected: toggle(),
           Disabled: toggle(locked),
+          Invalid: toggle({ error: 'Ohne Stützen kippt der Überhang' }),
         }}
       />
       <Row
@@ -358,6 +368,7 @@ function Forms() {
           Hover: <Force state="hover" target="input">{search()}</Force>,
           Focus: <Force state="focused" target="input">{search()}</Force>,
           Disabled: search(locked),
+          Invalid: search({ defaultValue: 'x', error: 'Mindestens 2 Zeichen' }),
         }}
       />
       <Row
