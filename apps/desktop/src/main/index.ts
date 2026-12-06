@@ -55,6 +55,7 @@ import { AssistantSettings } from './agents/assistantSettings';
 import { asksForUnit, checkImportFile, insertIsLast, IMPORT_EXTENSIONS, importName, MESH_UNITS, type ImportKind, type MeshUnit } from './projects/importFile';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
+import { readViews, writeViews } from './projects/views';
 import { writeMeta } from './projects/projectMeta';
 import { exportPackage, importPackage, PACKAGE_EXTENSION } from './projects/projectPackage';
 import { ProjectTrash } from './projects/trash';
@@ -1278,6 +1279,15 @@ if (!app.requestSingleInstanceLock()) {
       const file = openProject();
       if (!file) throw new Error('the design has no project yet');
       return writePart(dirname(file), body, note, bodies);
+    });
+    bridge.handle(invokeChannels.projectViews, () => {
+      const file = openProject();
+      return file ? readViews(dirname(file)) : [];
+    });
+    bridge.handle(invokeChannels.projectSetViews, (views) => {
+      const file = openProject();
+      // A design outside a project keeps its views while it is open: there is no folder to write them to.
+      return file ? writeViews(dirname(file), views) : views;
     });
     bridge.handle(invokeChannels.projectTrashList, () => projectTrash.list());
     bridge.handle(invokeChannels.projectTrashRestore, async ({ id }) => {

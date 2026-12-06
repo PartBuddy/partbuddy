@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { isInside, safeDesignFileName } from '../solidcraft/headless';
 import { PARTS_FILE, partsProgress } from './parts';
+import { VIEWS_FILE } from './views';
 import { readMeta } from './projectMeta';
 
 /** Body names SolidCraft gives on its own; they say nothing about the part. */
@@ -227,6 +228,8 @@ export class ProjectStore {
     if (existsSync(print) && statSync(print).isFile()) copyFileSync(print, companionOf(target, '.print.json'));
     const parts = join(dirname(design), PARTS_FILE);
     if (existsSync(parts) && statSync(parts).isFile()) copyFileSync(parts, join(dirname(target), PARTS_FILE));
+    const views = join(dirname(design), VIEWS_FILE);
+    if (existsSync(views) && statSync(views).isFile()) copyFileSync(views, join(dirname(target), VIEWS_FILE));
     return target;
   }
 

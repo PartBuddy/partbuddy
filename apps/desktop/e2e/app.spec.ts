@@ -1355,6 +1355,54 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   expect(await axeAtRest(page, '[data-testid="timeline"]')).toEqual([]);
 });
 
+test('a named view keeps camera, display mode and hidden bodies, Alt+1 brings it back, the dialog renames it (UI 2027, B9)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page);
+  const before = await cameraOf(page);
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view-edit')).toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId('saved-view-save').click();
+  // Reopened only once it closed: a click during its closing loses the focus to the page.
+  await expect(page.getByTestId('saved-views-menu')).toHaveCount(0);
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view')).toHaveText(/View 1/);
+  await expect(page.getByTestId('saved-view')).toHaveAttribute('aria-keyshortcuts', 'Alt+1');
+  // Esc only once the focus is in the menu (CI flake, #655).
+  await expect(page.getByTestId('saved-view')).toBeFocused();
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('saved-views-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
+  // Another look: X-ray, from the top.
+  await page.keyboard.press('Shift+4');
+  await page.keyboard.press('7');
+  await expect.poll(async () => JSON.stringify(await cameraOf(page))).not.toBe(JSON.stringify(before));
+  await page.keyboard.press('Alt+1');
+  await expect.poll(async () => {
+    const now = await cameraOf(page);
+    return now && before ? Math.hypot(...now.position.map((v, i) => v - (before.position[i] ?? 0))) : 999;
+  }).toBeLessThan(0.5);
+  await page.getByTestId('display-mode').click();
+  await expect(page.getByRole('menuitemradio', { name: 'Shaded with edges' })).toHaveAttribute('aria-checked', 'true');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
+  // The dialog renames it; the menu shows the new name.
+  await page.getByTestId('saved-views').click();
+  await page.getByTestId('saved-view-edit').click();
+  const dialog = page.getByTestId('saved-views-dialog');
+  await dialog.getByTestId('saved-view-name').fill('Front');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view')).toHaveText(/Front/);
+  await page.screenshot({ path: test.info().outputPath('saved-views.png') });
+});
+
 test('the view switches display modes and opens a section with its own controls', async () => {
   const { app } = await connectedApp();
   const { page } = app;
@@ -1364,6 +1412,8 @@ test('the view switches display modes and opens a section with its own controls'
   await page.getByTestId('display-mode').click();
   await expect(page.getByRole('menuitemradio', { name: 'Shaded with edges' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('menuitemradio', { name: 'X-ray' }).click();
+  // Reopened only once it closed: a click during its closing loses the focus to the page.
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await page.getByTestId('display-mode').click();
   await expect(page.getByRole('menuitemradio', { name: 'X-ray' })).toHaveAttribute('aria-checked', 'true');
   // Esc right after the menu opened can come before React Aria moved the focus into it and then closes nothing;

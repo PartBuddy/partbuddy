@@ -52,6 +52,7 @@ export const SURFACES: Surface[] = [
   // 3D-Ansicht
   { area: '3D-Ansicht', name: 'Ansicht leer / Arbeitsbereich', file: 'viewer/Viewer.tsx', open: 'A', states: 'leer, Teil', steps: ['work'] },
   { area: '3D-Ansicht', name: 'Darstellungs-Menü', file: 'viewer/ViewTools.tsx', open: 'K', states: 'offen', steps: ['display-menu'] },
+  { area: '3D-Ansicht', name: 'Gespeicherte Ansichten (Menü, Bearbeiten-Dialog)', file: 'viewer/SavedViewsMenu.tsx', open: 'K / T Alt+1…9', states: 'leer, Liste, voll (9), Dialog', steps: [] },
   { area: '3D-Ansicht', name: 'Werkzeug-Tooltips', file: 'viewer/ViewTools.tsx', open: 'H / Fokus', states: 'mit Kürzel', steps: ['view-tools-tooltip'] },
   { area: '3D-Ansicht', name: 'Ortho/Perspektive', file: 'viewer/ViewTools.tsx', open: 'K / T 5', states: 'an/aus', steps: ['view-ortho'], inventory: true },
   { area: '3D-Ansicht', name: 'Schnitt-Panel', file: 'viewer/ViewTools.tsx', open: 'K', states: 'offen', steps: ['section-panel'] },

@@ -49,6 +49,8 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.projectTrashList]: { reason: PROJECT },
   [invokeChannels.projectParts]: { reason: PROJECT },
   [invokeChannels.projectSetPart]: { reason: 'the parts list is the user’s own record of what was printed; the assistant designs, it does not print' },
+  [invokeChannels.projectViews]: { reason: 'named views are how the user looks at the part; the assistant sees the view it asks for (partbuddy_view)' },
+  [invokeChannels.projectSetViews]: { reason: 'named views are how the user looks at the part; the assistant sees the view it asks for (partbuddy_view)' },
   [invokeChannels.projectSetMeta]: { reason: PROJECT },
   [invokeChannels.projectExportPackage]: { reason: FILES },
   [invokeChannels.projectTrashRestore]: { reason: PROJECT },

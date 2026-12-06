@@ -20,6 +20,7 @@ import type {
   Language,
   PartNote,
   PartsState,
+  SavedView,
   TrashEntry,
   VersionComparison,
   VersionEntry,
@@ -167,6 +168,10 @@ export interface PartBuddyApi {
     parts(): Promise<PartsState>;
     /** Keeps one body's note in the open project's parts list, with the printed bodies of now. */
     setPart(body: string, note: PartNote, bodies: string[]): Promise<PartsState>;
+    /** The open project's named views (UI 2027 B9); none without a project. */
+    views(): Promise<SavedView[]>;
+    /** Replaces the open project's named views. */
+    setViews(views: SavedView[]): Promise<SavedView[]>;
     /** The deleted projects in PartBuddy's recycle bin, newest first (P2). */
     trashList(): Promise<TrashEntry[]>;
     /** Puts a deleted project back into the project folder, under the next free name if needed. */

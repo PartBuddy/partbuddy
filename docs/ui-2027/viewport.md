@@ -760,3 +760,15 @@ Die bisherige SolidCraft-Sichtbarkeit (`design.visibility`: nicht gespiegelt, ge
 
 **Offen:** keine Ansicht ausgeblendeter Körper als Geist; H/I im fokussierten Baum gehen an die Tippsuche; nicht je
 Projekt gespeichert (kommt mit B9 „Ansichten merken“).
+
+## Nach B9 (Ansichten merken)
+
+Benannte Ansichten je Projekt in `views.json` neben der Konstruktion (wie die Teileliste; „Version als Projekt“
+nimmt sie mit): Kamera (Standort, Ziel), Projektion, Darstellungsart, Schnitt und die in der Ansicht ausgeblendeten
+Körper, höchstens 9. Menü „Ansichten“ (Lesezeichen) in der Werkzeugleiste: die Ansichten mit **Alt+1…9** (Strg+1/3/7
+sind die Gegenansichten), „Aktuelle Ansicht speichern“ (als „Ansicht N“), „Gespeicherte Ansichten bearbeiten …“
+(Dialog: umbenennen, löschen). Ist die Leiste zu schmal, wandert das Menü als „Aktuelle Ansicht speichern“ unter
+„Mehr“; Tasten und Befehlssuche bleiben. Eine Konstruktion ohne Projekt behält ihre Ansichten, solange sie offen ist.
+
+**Offen:** keine automatische Markierung, wenn die Kamera einer gespeicherten Ansicht entspricht (Onshape tut das);
+kein Vorschaubild je Ansicht; Speichern fragt nicht nach dem Namen (Umbenennen im Dialog).

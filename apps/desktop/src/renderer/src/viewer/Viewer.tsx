@@ -45,6 +45,7 @@ import { QUALITY, qualityLevel } from './quality';
 import { PostEffects } from './PostEffects';
 import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
+import { lastView } from './lastView';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { NotePins } from '../notes/NotePins';
@@ -917,8 +918,28 @@ function CursorNavigation({ meshes }: { meshes: MeshList }) {
   return null;
 }
 
-/** The camera the user last looked through, kept when switching between projections. */
-const lastView = { position: new Vector3(78, -96, 70), target: new Vector3(0, 0, 0), height: 1 };
+/** Moves the camera where a saved view had it; an orthographic camera gets the zoom of that distance. */
+function CameraRequest() {
+  const controls = useThree((state) => state.controls) as CameraControls | null;
+  const height = useThree((state) => state.size.height);
+  const request = useStudio((s) => s.cameraRequest);
+  const done = useRef(0);
+  useEffect(() => {
+    if (!controls || !request || request.serial === done.current) return;
+    done.current = request.serial;
+    const [px, py, pz] = request.position;
+    const [tx, ty, tz] = request.target;
+    // A new projection builds new controls at lastView: they start there.
+    lastView.position.set(px, py, pz);
+    lastView.target.set(tx, ty, tz);
+    void controls.setLookAt(px, py, pz, tx, ty, tz, animateCamera());
+    if (controls.camera instanceof ThreeOrthographicCamera) {
+      const distance = Math.hypot(px - tx, py - ty, pz - tz);
+      void controls.zoomTo(height / (2 * distance * Math.tan((scene.fieldOfView * Math.PI) / 360)), animateCamera());
+    }
+  }, [controls, request, height]);
+  return null;
+}
 
 /**
  * Perspective or orthographic camera with the same view: switching keeps where the camera looks
@@ -1222,6 +1243,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <CursorNavigation meshes={meshes} />
       <FollowChanges />
       <FocusRequest />
+      <CameraRequest />
       <ViewReporter />
       <StepPreviews />
       <ViewCubeSync />

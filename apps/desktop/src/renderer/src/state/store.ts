@@ -15,7 +15,7 @@ import type { FindingBox, PrintCheck, ViewerModel } from '@partbuddy/geometry';
 import { create } from 'zustand';
 
 import type { AssemblyPlan } from '../../../shared/assembly';
-import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, NotesState, PartPrint, Projection, Structure, ViewportQuality } from '../../../shared/contract';
+import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, NotesState, PartPrint, Projection, SavedView, Structure, ViewportQuality } from '../../../shared/contract';
 
 /**
  * The ready-to-print check of one revision of one design (M7). `measuring`: SolidCraft still measures gaps and the
@@ -236,6 +236,12 @@ interface StudioState {
   /** A place the camera should move to (a finding of the check), with a serial to repeat it. */
   focusRequest: { box: FindingBox; serial: number } | null;
   requestFocus: (box: FindingBox) => void;
+  /** Where a saved view puts the camera (UI 2027 B9), with a serial to repeat it. */
+  cameraRequest: { position: Vec3; target: Vec3; serial: number } | null;
+  requestCamera: (position: Vec3, target: Vec3) => void;
+  /** The open project's named views (UI 2027 B9), as `views.json` has them. */
+  savedViews: SavedView[];
+  setSavedViews: (views: SavedView[]) => void;
   /**
    * An empty state of the structure tree asks the chat for something: a draft about parameters, or the sketch pad;
    * with `text`, a message that goes to the assistant as soon as it can take one (the start page's question, A12).
@@ -438,6 +444,15 @@ export const useStudio = create<StudioState>()((set, get) => ({
   focusRequest: null,
   requestFocus: (box) => {
     set((state) => ({ focusRequest: { box, serial: (state.focusRequest?.serial ?? 0) + 1 } }));
+  },
+  cameraRequest: null,
+  requestCamera: (position, target) => {
+    set((state) => ({ cameraRequest: { position, target, serial: (state.cameraRequest?.serial ?? 0) + 1 } }));
+  },
+  savedViews: [],
+  setSavedViews: (savedViews) => {
+    // The same list read again (another mount of the bar) draws nothing.
+    if (JSON.stringify(savedViews) !== JSON.stringify(useStudio.getState().savedViews)) set({ savedViews });
   },
   assistantRequest: null,
   requestAssistant: (what, text) => {
