@@ -28,7 +28,8 @@ test('control gallery and screens, light and dark', async () => {
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.setSize(1440, 900);
     });
-    await expect(page.getByTestId('home-search')).toBeVisible({ timeout: 30_000 });
+    // The search shows only beside projects, and this run starts with none.
+    await expect(page.getByTestId('home-page')).toBeVisible({ timeout: 30_000 });
     await shoot(page, 'home');
     await page.getByTestId('home-button').click();
     await expect(page.getByTestId('composer')).toBeVisible();

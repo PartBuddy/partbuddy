@@ -48,7 +48,7 @@ import { useCommand } from '../commands/useCommand';
 import { applyLanguage } from '../i18n';
 import { PrintProfilesEditor } from '../print/PrintProfilesEditor';
 import { withSwitch } from '../print/settingsMerge';
-import { platform } from '../platform';
+import { platform, revealKey } from '../platform';
 import { useStudio, type SettingsSection } from '../state/store';
 import { Button, IconButton, linkClass } from '../ui/Button';
 import { SegmentedControl, Select, Switch } from '../ui/Choice';
@@ -287,7 +287,7 @@ export function ProjectsFolderField({ info, onChange, titled = true, inDialog = 
           data-testid="settings-projects-reveal"
         >
           <IconFolderSearch className="size-icon-sm" aria-hidden />
-          {t('project.reveal')}
+          {t(revealKey)}
         </Button>
       </div>
       {info.restartNeeded ? (
@@ -831,8 +831,9 @@ function UpdatesBlock({ state, setState }: { state: UpdateState | null; setState
     });
   };
   return (
-    <div className="flex flex-wrap items-center gap-3" data-testid="updates" data-state={state.state}>
-      <p className="flex-1 text-sm text-text tabular-nums" role="status">
+    // Without updates the sentence is the row's only help: muted and close under the name like the other help texts.
+    <div className={`flex flex-wrap items-center gap-3 ${state.state === 'unavailable' ? '-mt-2' : ''}`} data-testid="updates" data-state={state.state}>
+      <p className={`flex-1 text-sm tabular-nums ${state.state === 'unavailable' ? 'text-text-muted' : 'text-text'}`} role="status">
         {state.state === 'available' || state.state === 'ready' || state.state === 'current'
           ? t(`updates.state.${state.state}`, { version: state.version })
           : state.state === 'downloading'
@@ -946,8 +947,8 @@ function AboutSection({ done, updates, setUpdates }: { done: () => void; updates
             }}
             data-testid="settings-reveal-log"
           >
-            <IconFileText className="size-icon-sm" aria-hidden />
-            {t('settings.about.revealLogButton')}
+            <IconFolderSearch className="size-icon-sm" aria-hidden />
+            {t(revealKey)}
           </Button>
         </Setting>
         <Setting id="resetAll">

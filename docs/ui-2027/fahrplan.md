@@ -58,6 +58,10 @@ Nachgezogen (A11/A19b-Reste): Zugang heißt für Claude und ChatGPT „Abo“/�
 „usage limit“ statt „plan“ (wie „Kontingent“; „Plan“ bleibt dem Plan des Assistenten); Kürzel im Namen gespeicherter
 Ansichten aus dem Register; `i18nKeys.test.ts` hält jeden Befund (`check.finding.*`) bei höchstens 25 Wörtern;
 negative Gelenkwerte mit echtem Minus.
+Nachgezogen (A12/A14-Reste): „Im Finder zeigen“ auf dem Mac (`revealKey`; auch die Logdatei, eigener Text entfällt,
+Ordner-Lupe als Symbol); die Kachel bleibt bei offenem Menü blau umrandet; ohne Selbst-Update steht der Updates-Satz
+gedämpft unter dem Namen wie ein Hilfetext. Pfeiltasten, Kürzel im Kachelmenü, Version kopieren, Projektordner zeigen
+und SH-347 waren schon mit W2 da; HO-060 bleibt offen.
 
 Nachträge W3 (Restpunkte aus A15a/A15b): Panelkopf mit „Neuer Chat“ (Befehl `assistant.newChat`, legt das Gespräch
 in `chats/` des Projekts ab, Hinweis mit Rückgängig; Claude-Code-Sitzung endet, bleibt aber mit dem abgelegten Chat

@@ -16,3 +16,6 @@ export function platform(): PartBuddyApi {
   if (!api) throw new Error('PartBuddy bridge is missing; the renderer runs outside the app');
   return api;
 }
+
+/** "Show in Finder" on a Mac, "Show in Explorer" elsewhere: the file manager by its own name (A14). */
+export const revealKey = navigator.userAgent.includes('Macintosh') ? 'project.revealFinder' : 'project.reveal';

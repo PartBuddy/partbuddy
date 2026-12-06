@@ -7,7 +7,7 @@ import { Button as AriaButton, MenuTrigger } from 'react-aria-components';
 import type { ProjectInfo } from '../../../shared/contract';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
 import { useCommand } from '../commands/useCommand';
-import { platform } from '../platform';
+import { platform, revealKey } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
 import { useFileImport } from './fileImport';
@@ -95,7 +95,7 @@ export function ProjectMenu({ designName }: { designName: string }) {
             <MenuSection>
               <MenuItem id="rename" icon={<IconPencil className="size-icon-sm" aria-hidden />} label={t('project.rename')} reason={noProject ?? notReady} onAction={() => setDialog('rename')} testId="project-rename" />
               <MenuItem id="duplicate" icon={<IconCopy className="size-icon-sm" aria-hidden />} label={t('project.duplicate')} reason={noProject ?? notReady} onAction={() => run(() => api.duplicate())} testId="project-duplicate" />
-              <MenuItem id="reveal" icon={<IconFolderSearch className="size-icon-sm" aria-hidden />} label={t('project.reveal')} reason={noProject} onAction={() => void api.reveal().catch(failed)} testId="project-reveal" />
+              <MenuItem id="reveal" icon={<IconFolderSearch className="size-icon-sm" aria-hidden />} label={t(revealKey)} reason={noProject} onAction={() => void api.reveal().catch(failed)} testId="project-reveal" />
               <MenuItem id="export" icon={<IconFileExport className="size-icon-sm" aria-hidden />} label={t('project.exportPackage')} reason={noProject} onAction={() => exportProject(api.exportPackage(), t)} testId="project-export-package" />
             </MenuSection>
             <MenuSection>
