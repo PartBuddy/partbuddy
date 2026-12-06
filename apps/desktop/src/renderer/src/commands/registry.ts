@@ -133,6 +133,8 @@ export const COMMANDS = [
   command('view.recall7', 'view', 'viewport', [['alt', '7']]),
   command('view.recall8', 'view', 'viewport', [['alt', '8']]),
   command('view.recall9', 'view', 'viewport', [['alt', '9']]),
+  // The measure tool (UI 2027 B11): D for distance.
+  command('view.measure', 'view', 'viewport', [['d']]),
   command('view.section', 'view', 'viewport', []),
   command('view.explode', 'view', 'viewport', []),
   command('view.plate', 'view', 'viewport', []),

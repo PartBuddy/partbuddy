@@ -814,3 +814,17 @@ Spalt ungeprüft; Tangentialkanten an Rundungen hart (nicht B10).
 
 **Offen:** Ebenenmarken mehrerer Ebenen überdecken sich groß; Griffe zweier Ebenen am selben Punkt liegen
 übereinander; kein Kürzel für „Ebene hinzufügen“.
+
+## Nach B11 (Messen)
+
+- **Werkzeug „Messen“** (Werkzeugleiste, Gruppe Analyse, Taste **D**): Klicks setzen Messpunkte statt auszuwählen,
+  jeder zweite schließt eine Messung. Esc verwirft erst den angefangenen Punkt, dann das Werkzeug samt Messungen.
+- **Fang** aus dem vorhandenen Hover-Picking (`snapOf`, `V/measure.ts`): Ecke wie sie ist, Kreiskante → Mittelpunkt,
+  gerade Kante → Mitte (innerhalb 15 % der Länge um sie), sonst Punkt auf Kante/Fläche. Marke am Zeiger und an den
+  Enden mit Tabler-Symbolen je Fangart.
+- **Messlinie im Raum** (Fat Line, über dem Teil gezeichnet) mit Beschriftung über der Mitte: „33,3 mm · ΔX 30,4 ·
+  ΔY 13,6“ (Achsenanteile unter 0,05 mm entfallen), Kopieren und Entfernen; mehrere Messungen bleiben stehen.
+- Werte aus dem Spiegel (Tessellierung): Ecken und Kantenmitten exakt, Kreismitten aus der Kreisanpassung.
+
+**Offen:** kein Winkelwerkzeug im Messmodus (Winkel weiter über zwei gewählte Flächen/Kanten im Auswahl-Dock); kein
+Fang auf Kanten-Endpunkte ohne B-rep-Ecke; Messungen gehen beim Beenden verloren (nicht in benannten Ansichten).

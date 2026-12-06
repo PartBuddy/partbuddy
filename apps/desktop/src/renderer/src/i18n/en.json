@@ -2512,6 +2512,10 @@
       "recall9": {
         "label": "Saved view 9",
         "keywords": "saved view, named view, bookmark"
+      },
+      "measure": {
+        "label": "Measure",
+        "keywords": "measure, distance, ruler, gauge"
       }
     },
     "note": {
@@ -2880,6 +2884,22 @@
       "noSteps": "No steps yet",
       "timeline": "Every change to the part becomes a step here, to roll back or change later.",
       "describe": "Describe a part"
+    }
+  },
+  "measure": {
+    "title": "Measure",
+    "hint": "A click sets points: corner, circle centre, edge middle, face. Esc cancels.",
+    "clear": "Clear all",
+    "done": "Done",
+    "distance": "{value} mm",
+    "copy": "Copy the measurement",
+    "remove": "Remove the measurement",
+    "snap": {
+      "vertex": "Corner",
+      "center": "Circle centre",
+      "middle": "Middle of the edge",
+      "edge": "On the edge",
+      "face": "On the face"
     }
   }
 }

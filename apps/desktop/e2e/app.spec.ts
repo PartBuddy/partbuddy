@@ -1403,6 +1403,51 @@ test('a named view keeps camera, display mode and hidden bodies, Alt+1 brings it
   await page.screenshot({ path: test.info().outputPath('saved-views.png') });
 });
 
+test('the measure tool snaps, draws a line with distance and axis parts, copies it and ends with Esc (UI 2027, B11)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page);
+  await page.keyboard.press('d');
+  await expect(page.getByTestId('measure-panel')).toBeVisible();
+  await expect(page.getByTestId('measure')).toHaveAttribute('aria-pressed', 'true');
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  // Two points on the part: every click on it sets one, the second closes a measurement with its label.
+  const at = async (x: number, y: number) => {
+    await page.mouse.move(view.x + view.width * x, view.y + view.height * y);
+    await expect(page.getByTestId('measure-snap')).toBeVisible();
+    await page.mouse.click(view.x + view.width * x, view.y + view.height * y);
+  };
+  await at(0.3, 0.55);
+  await expect(page.getByTestId('measure-start')).toBeVisible();
+  await at(0.72, 0.6);
+  const label = page.getByTestId('measure-label');
+  await expect(label).toHaveText(/\d+[.,]\d mm/);
+  await expect(page.getByTestId('measure-end')).toHaveCount(2);
+  // A click while measuring picks nothing.
+  await expect(page.getByTestId('selection-bar')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('measure.png') });
+  // Copied as it reads; caught in the page, so the test never touches the clipboard of the machine it runs on.
+  await page.evaluate(() => {
+    const w = globalThis as unknown as { copied?: string; navigator: { clipboard: { writeText: (text: string) => Promise<void> } } };
+    w.navigator.clipboard.writeText = (text: string) => {
+      w.copied = text;
+      return Promise.resolve();
+    };
+  });
+  await label.getByTestId('measure-copy').click();
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toBe(await label.innerText());
+  // Esc drops a started point first, then ends the tool and its measurements.
+  await at(0.5, 0.6);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-start')).toHaveCount(0);
+  await expect(label).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-panel')).toHaveCount(0);
+  await expect(label).toHaveCount(0);
+});
+
 test('the view switches display modes and opens a section with its own controls', async () => {
   const { app } = await connectedApp();
   const { page } = app;
