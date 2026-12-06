@@ -1212,7 +1212,6 @@
       "revealLogHint": "For a problem report: PartBuddy notes what it does there, without your messages or sign-ins.",
       "updatesHint": "New versions come from GitHub. PartBuddy looks after the start and downloads only when you say so.",
       "licenceTitle": "Licence and source code",
-      "revealLogButton": "Show in Explorer",
       "copyVersion": "Copy version"
     },
     "research": {
@@ -1766,6 +1765,7 @@
     "rename": "Rename …",
     "duplicate": "Duplicate",
     "reveal": "Show in Explorer",
+    "revealFinder": "Show in Finder",
     "trash": "Move to recycle bin",
     "imported": "The file became a new project; the original stays unchanged.",
     "renameTitle": "Rename project",

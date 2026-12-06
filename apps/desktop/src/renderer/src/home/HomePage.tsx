@@ -37,7 +37,7 @@ import { selectedStatus, useAssistant } from '../assistant/store';
 import { askOnNextDesign } from '../assistant/useAssistantBridge';
 import type { CommandId } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
-import { platform } from '../platform';
+import { platform, revealKey } from '../platform';
 import { useFileImport } from '../shell/fileImport';
 import { exportProject, RenameDialog, trashProject } from '../shell/ProjectMenu';
 import { useProjectSwitch } from '../shell/projectSwitch';
@@ -646,7 +646,7 @@ function TileMenu({ menu, trigger, label, testId, open, ready, reason, onAction 
     >
       <MenuSection>
         {row('open', <IconFolderOpen className="size-icon-sm" aria-hidden />, t('home.openProject'), locked(!open))}
-        {row('reveal', <IconFolderSearch className="size-icon-sm" aria-hidden />, t('project.reveal'))}
+        {row('reveal', <IconFolderSearch className="size-icon-sm" aria-hidden />, t(revealKey))}
       </MenuSection>
       <MenuSection>
         {row('rename', <IconPencil className="size-icon-sm" aria-hidden />, t('project.rename'), locked(open), 'home.rename')}
@@ -685,9 +685,12 @@ function TileItem({ project, list, open, ready, reason, when, onOpen, onFavorite
     return true;
   };
   const shared = { open, ready, reason, onAction };
+  // While its menu is open the tile stays marked, so the menu shows whose it is (start.webp).
+  const menuOpen = menu.anchor !== null || dotsMenu.anchor !== null;
   return (
     <li
-      className={`group/tile relative rounded-lg border bg-surface transition-colors hover:border-border-strong ${open ? 'border-border-strong' : 'border-border'} ${list ? 'flex items-center gap-2 pr-2' : ''}`}
+      className={`group/tile relative rounded-lg border bg-surface transition-colors ${menuOpen ? 'border-accent' : `hover:border-border-strong ${open ? 'border-border-strong' : 'border-border'}`} ${list ? 'flex items-center gap-2 pr-2' : ''}`}
+      data-menu-open={menuOpen || undefined}
       onContextMenu={menu.onContextMenu}
     >
       <ProjectTile project={project} list={list} open={open} disabled={!ready} reason={reason} when={when} menu={menu} tileRef={tile} onKeys={keys} onOpen={onOpen} />
