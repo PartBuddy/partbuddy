@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { markNumbers } from '../src/renderer/src/print/findingPlaces';
 import type { BodyModel } from '../src/renderer/src/state/store';
-import { markPoint } from '../src/renderer/src/viewer/markPoint';
+import { clearShift, markPoint } from '../src/renderer/src/viewer/markPoint';
 
 /** A body with two faces: F1 three corners on z = 0 facing down, F2 one corner high up. */
 function body(): Pick<BodyModel, 'name' | 'model'> {
@@ -30,5 +30,29 @@ describe('finding marks on the model (W6)', () => {
   it('numbers only the findings with a place', () => {
     const size: PrintFinding = { kind: 'size', severity: 'block', body: 'Hook', size: [1, 1, 1], bed: [1, 1, 1], lying: false };
     expect(markNumbers([overhang(['F1']), size, overhang([]), overhang(['F2'])])).toEqual([1, null, null, 2]);
+  });
+});
+
+describe('marks clear of the print check popover (W6b)', () => {
+  const view = { left: 0, top: 0, right: 900, bottom: 900 };
+  const cover = { left: 100, top: 0, right: 500, bottom: 440 };
+
+  it('leaves marks beside the popover alone', () => {
+    expect(clearShift([{ x: 700, y: 200 }], view, cover)).toBeNull();
+  });
+
+  it('slides a covered mark the shortest way into the free part', () => {
+    // Below needs 40 + 20 px, to the right 100 + 20 px.
+    expect(clearShift([{ x: 400, y: 400 }], view, cover)).toEqual({ x: 0, y: 60 });
+  });
+
+  it('reads the rectangles of the page (DOMRect keeps its sides as getters)', () => {
+    const rect = (r: { left: number; top: number; right: number; bottom: number }) => Object.create({ get left() { return r.left; }, get top() { return r.top; }, get right() { return r.right; }, get bottom() { return r.bottom; } }) as typeof r;
+    expect(clearShift([{ x: 400, y: 400 }], rect(view), rect(cover))).toEqual({ x: 0, y: 60 });
+  });
+
+  it('keeps several marks together in the strip that holds them all', () => {
+    // 600 px wide: only the strip below holds them, and only so far it can.
+    expect(clearShift([{ x: 120, y: 300 }, { x: 720, y: 300 }], view, cover)).toEqual({ x: 0, y: 160 });
   });
 });

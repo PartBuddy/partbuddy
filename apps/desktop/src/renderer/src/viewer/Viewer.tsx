@@ -271,10 +271,17 @@ function Body({
     const tint = base.clone().lerp(colors.changed, scene.changeTint * glow);
     if (glow === 0 && !stepHighlight) changed.clear();
     // A work-log card under the pointer lights up the faces of its step that still exist.
-    const stepFaces = new Set(stepHighlight?.find((entry) => entry.body === body.name)?.faces ?? []);
+    const lit = stepHighlight?.filter((entry) => entry.body === body.name) ?? [];
+    const stepFaces = new Set(lit.flatMap((entry) => entry.faces));
+    // Material taken away since a version, in its own colour (W6b).
+    const takenFaces = new Set(lit.flatMap((entry) => (entry.tone === 'removed' ? entry.faces : [])));
+    const taken = new Set<number>();
     if (stepHighlight) {
       changed.clear();
-      for (const face of model.table.faces) if (stepFaces.has(face.name)) changed.add(face.index);
+      for (const face of model.table.faces) {
+        if (stepFaces.has(face.name)) changed.add(face.index);
+        if (takenFaces.has(face.name)) taken.add(face.index);
+      }
     }
     const target = new Float32Array(attribute.array.length);
     // A part that does not fit the bed is tinted; a part picked in the tree gets an outline only, and
@@ -289,7 +296,7 @@ function Body({
       else if (printClass === Printability.Support) color = colors.overhangSupport;
       else if (printClass === Printability.Borderline) color = colors.overhangBorderline;
       else if (printClass === Printability.Bed) color = colors.bedContact;
-      if (changed.has(face)) color = stepHighlight ? colors.changed : tint;
+      if (changed.has(face)) color = !stepHighlight ? tint : taken.has(face) ? colors.removed : colors.changed;
       target.set([color.r, color.g, color.b], v * 3);
     }
     const array = attribute.array as Float32Array;
@@ -406,7 +413,7 @@ function Body({
  * The section plane itself, faint and outlined, so the user sees where it cuts and how it lies
  * when it follows a slanted face (viewport CAD round). Never picked.
  */
-export function SectionPlaneMark({ plane, others, bodies, color, dark }: { plane: Plane; others: Plane[]; bodies: BodyModel[]; color: ViewerColors['section']; dark: boolean }) {
+export function SectionPlaneMark({ plane, others, bodies, color, dark }: { plane: Plane; others: Plane[]; bodies: BodyModel[]; color: ViewerColors['sectionPlane']; dark: boolean }) {
   const shot = useShotScale();
   const { position, quaternion, w, h } = useMemo(() => {
     const box = bodiesBox(bodies);
@@ -425,9 +432,10 @@ export function SectionPlaneMark({ plane, others, bodies, color, dark }: { plane
         <planeGeometry args={[w * 2, h * 2]} />
         {/* Fainter on a dark background, where the same fill competed with the cap (B10 review). */}
         {/* With several planes only the part over the corner they cut away, as the caps (W6: they overlapped whole). */}
+        {/* Blue as the target picture (W6b): orange like the cap, its rim in front of the part read as one of the part's edges. */}
         <meshBasicMaterial color={color} transparent opacity={dark ? 0.05 : 0.1} side={DoubleSide} depthWrite={false} clippingPlanes={others} />
       </mesh>
-      <Line points={[[-w, -h, 0], [w, -h, 0], [w, h, 0], [-w, h, 0], [-w, -h, 0]]} color={color} lineWidth={shot} transparent opacity={0.6} clippingPlanes={others} raycast={noRaycast} />
+      <Line points={[[-w, -h, 0], [w, -h, 0], [w, h, 0], [-w, h, 0], [-w, -h, 0]]} color={color} lineWidth={shot} transparent opacity={dark ? 0.55 : 0.6} clippingPlanes={others} raycast={noRaycast} />
     </group>
   );
 }
@@ -1439,9 +1447,9 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       ) : null}
       {plateOpen && bed ? <PlateBed bed={bed} colors={colors} /> : null}
       {planes.map((plane, i) => (
-        <SectionPlaneMark key={String(i)} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.section} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
+        <SectionPlaneMark key={String(i)} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.sectionPlane} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
       ))}
-      {bare ? null : <SectionHandle bodies={bodies} color={colors.section} />}
+      {bare ? null : <SectionHandle bodies={bodies} color={colors.sectionPlane} />}
       {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {bare ? null : (

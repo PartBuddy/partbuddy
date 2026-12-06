@@ -1,4 +1,4 @@
-import { PivotControls } from '@react-three/drei';
+import { Html, PivotControls } from '@react-three/drei';
 import { useMemo, useRef, useState } from 'react';
 import { Quaternion, Vector3, type Box3, type Color } from 'three';
 
@@ -11,9 +11,10 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 /**
  * One plane's handle (UI 2027 B10b): drei's PivotControls with its arrow along the plane's normal only, at `point` on
  * the plane; pulling it moves the cut there at once. While pulled the handle stays where the pull began (it carries its
- * own offset), and starts afresh when let go.
+ * own offset), and starts afresh when let go. With several planes `label` stands at its foot: the number of its row in
+ * the section panel, so the handles tell apart (W6b).
  */
-function PlaneHandle({ section, box, point, color, onMove }: { section: Section; box: Box3; point: Vector3; color: string; onMove: (position: number) => void }) {
+function PlaneHandle({ section, box, point, color, label, onMove }: { section: Section; box: Box3; point: Vector3; color: string; label: number | null; onMove: (position: number) => void }) {
   const { axis, min, max } = sectionSpan(section, box);
   const at = min + clamp01(section.position) * (max - min);
   const start = useRef<{ at: number } | null>(null);
@@ -51,7 +52,30 @@ function PlaneHandle({ section, box, point, color, onMove }: { section: Section;
           setSerial((n) => n + 1);
         }}
       />
+      {label !== null ? (
+        <Html zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+          <span aria-hidden className="absolute -translate-x-full -translate-y-full pr-2 pb-2" data-testid="section-handle-label">
+            <PlaneNumber n={label} pin />
+          </span>
+        </Html>
+      ) : null}
     </group>
+  );
+}
+
+/**
+ * The number of a section plane (W6b): at its handle in the view (`pin`, larger and set off the part like a finding's
+ * mark) and before its row in the section panel, filled in the plane's blue, so handle and row are found together.
+ */
+export function PlaneNumber({ n, pin = false }: { n: number; pin?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`inline-flex shrink-0 items-center justify-center rounded-full text-xs font-semibold text-on-accent tabular-nums ${pin ? 'size-control-sm border-2 border-surface shadow-2' : 'size-icon'}`}
+      style={{ background: 'var(--cs-viewer-section-plane)' }}
+    >
+      {n}
+    </span>
   );
 }
 
@@ -73,6 +97,7 @@ export function SectionHandle({ bodies, color }: { bodies: BodyModel[]; color: C
         box={box}
         point={points[0] ?? box.getCenter(new Vector3())}
         color={hex}
+        label={extra.length > 0 ? 1 : null}
         onMove={(position) => {
           const current = useStudio.getState().section;
           if (current) useStudio.getState().setSection({ ...current, position });
@@ -85,6 +110,7 @@ export function SectionHandle({ bodies, color }: { bodies: BodyModel[]; color: C
           box={box}
           point={points[i + 1] ?? box.getCenter(new Vector3())}
           color={hex}
+          label={i + 2}
           onMove={(position) => {
             const list = useStudio.getState().extraSections;
             useStudio.getState().setExtraSections(list.map((other, j) => (j === i ? { ...other, position } : other)));

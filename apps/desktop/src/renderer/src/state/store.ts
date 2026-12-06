@@ -28,6 +28,12 @@ import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, Mirror
 export type StudioPrintCheck = { documentId: string; revision: number; result: PrintCheck; measuring?: boolean; unmeasured?: Unmeasured[]; unchecked?: string[] };
 export type Unmeasured = 'clearance' | 'joints' | 'mirror' | 'check';
 
+/**
+ * Faces lit on one body; `tone` and `since` only for a change since a version (W6b): material added (or a new body) or
+ * taken away, and the version's name for the note in the view.
+ */
+export type StepHighlight = { body: string; faces: string[]; tone?: 'added' | 'removed'; since?: string };
+
 /** What goes out: a file format, or a slicer by its id (B8). */
 export type ExportTarget = ExportFormat | `slicer:${string}` | 'share';
 
@@ -339,9 +345,12 @@ interface StudioState {
    */
   changeGlow: number;
   setChangeGlow: (glow: number) => void;
-  /** Faces of the work-log step under the pointer (M2a), by body and face name. */
-  stepHighlight: { body: string; faces: string[] }[] | null;
-  setStepHighlight: (highlight: { body: string; faces: string[] }[] | null) => void;
+  /**
+   * Faces of the work-log step under the pointer (M2a), by body and face name. A change since a version carries the
+   * side of its material (W6b): taken away lights in its own colour, and the view names both.
+   */
+  stepHighlight: StepHighlight[] | null;
+  setStepHighlight: (highlight: StepHighlight[] | null) => void;
   followChanges: boolean;
   latency: MirrorLatency | null;
   setConnection: (status: ConnectionStatus) => void;

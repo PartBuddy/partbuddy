@@ -890,6 +890,9 @@ test('versions: a list by day beside the chosen one, compare, name in place, res
   await dialog.getByTestId('version-change-show').click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => countViewportPixels(page, '--cs-viewer-changed', 30)).toBeGreaterThan(100);
+  // The view says what the colour means, here only material added (W6b).
+  await expect(page.getByTestId('version-shown-legend')).toContainText('added or changed');
+  await expect(page.getByTestId('version-shown-removed')).toHaveCount(0);
 });
 
 test('versions: a failed read says so and reads again, an empty list says what to do (UI 2027, A18)', async () => {

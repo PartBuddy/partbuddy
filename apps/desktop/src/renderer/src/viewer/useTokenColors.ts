@@ -11,6 +11,7 @@ const names = {
   ground: '--cs-viewer-ground',
   shadow: '--cs-viewer-shadow',
   section: '--cs-viewer-section',
+  sectionPlane: '--cs-viewer-section-plane',
   grid: '--cs-viewer-grid',
   gridSection: '--cs-viewer-grid-section',
   body: '--cs-viewer-body',
@@ -31,6 +32,7 @@ const names = {
   note: '--cs-viewer-note',
   // Faces the latest step added or changed (#14).
   changed: '--cs-viewer-changed',
+  removed: '--cs-viewer-removed',
   // Sketch curves (#21): free, fully constrained and construction geometry.
   sketch: '--cs-viewer-sketch',
   dimension: '--cs-viewer-dimension',
