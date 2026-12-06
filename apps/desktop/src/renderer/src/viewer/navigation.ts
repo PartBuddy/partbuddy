@@ -1,4 +1,4 @@
-import { ZOOM_STEPS, type Navigation } from '../../../shared/contract';
+import type { Navigation } from '../../../shared/contract';
 
 /**
  * Mouse navigation like other programs (UI 2027, B14). Each preset says per button and modifier what a drag does;
@@ -45,19 +45,21 @@ export function navigationKeys(navigation: Navigation, action: DragAction): stri
   return keys;
 }
 
-/** A third of a wheel notch in Chromium on Windows: 3 lines of 33⅓ px make the 100 px of one notch. */
-const LINE_PX = 100 / 3;
+/** How long a touchpad gesture lasts past its last step (ms): its later steps without a sideways part still pan. */
+export const GESTURE_MS = 300;
 
 /**
- * Where a wheel event comes from, by heuristic: Chromium reports a touchpad pinch as a wheel with Ctrl, and a mouse
- * wheel as whole lines (per notch, divided by the page zoom) without a sideways part. A touchpad's two-finger swipe
- * sends small, uneven steps and mostly some sideways part. A free-spinning or tilting wheel can read as a touchpad;
- * the setting "Touchpad gestures" turns this off.
+ * Where a wheel event comes from: Chromium reports a touchpad pinch as a wheel with Ctrl. A two-finger swipe almost
+ * always has some sideways part; once one is seen, the gesture stays a touchpad's until it pauses for `GESTURE_MS`
+ * (`touchpadUntil`, the time the last touchpad step allows). Everything else is a mouse: uneven steps alone are not
+ * enough, high-resolution and free-spinning wheels send them too, and the wheel must zoom (shortcut: a purely
+ * vertical swipe zooms as before; a step size heuristic would need real touchpads to tune).
  */
-export function wheelSource(event: { deltaMode: number; deltaX: number; deltaY: number; ctrlKey: boolean }): 'pinch' | 'touchpad' | 'mouse' {
+export function wheelSource(
+  event: { deltaMode: number; deltaX: number; ctrlKey: boolean; timeStamp: number },
+  touchpadUntil: number,
+): 'pinch' | 'touchpad' | 'mouse' {
   if (event.ctrlKey) return 'pinch';
   if (event.deltaMode !== 0) return 'mouse';
-  if (event.deltaX !== 0) return 'touchpad';
-  const lines = ZOOM_STEPS.map((zoom) => (Math.abs(event.deltaY) * zoom) / LINE_PX);
-  return lines.some((count) => count >= 0.99 && Math.abs(count - Math.round(count)) < 0.01) ? 'mouse' : 'touchpad';
+  return event.deltaX !== 0 || event.timeStamp < touchpadUntil ? 'touchpad' : 'mouse';
 }

@@ -40,16 +40,18 @@ describe('navigation presets (B14)', () => {
 });
 
 describe('wheel source', () => {
-  const wheel = (deltaY: number, extra: Partial<{ deltaMode: number; deltaX: number; ctrlKey: boolean }> = {}) => wheelSource({ deltaMode: 0, deltaX: 0, deltaY, ctrlKey: false, ...extra });
+  const wheel = (extra: Partial<{ deltaMode: number; deltaX: number; ctrlKey: boolean }> = {}, until = 0) =>
+    wheelSource({ deltaMode: 0, deltaX: 0, ctrlKey: false, timeStamp: 1000, ...extra }, until);
 
-  it('reads a wheel notch at every interface zoom as a mouse', () => {
-    for (const deltaY of [100, -100, 200, 100 / 1.1, 80, 100 / 1.5, -100 / 0.9, 100 / 3]) expect(wheel(deltaY), String(deltaY)).toBe('mouse');
-    expect(wheel(3, { deltaMode: 1 })).toBe('mouse');
+  it('reads a wheel without a sideways part as a mouse, whatever its step size', () => {
+    expect(wheel()).toBe('mouse');
+    expect(wheel({ deltaMode: 1, deltaX: 2 })).toBe('mouse');
   });
 
-  it('reads small, uneven or sideways steps as a touchpad and Ctrl as a pinch', () => {
-    for (const deltaY of [1, -4, 12.5, 47, 7.25]) expect(wheel(deltaY), String(deltaY)).toBe('touchpad');
-    expect(wheel(100, { deltaX: 3 })).toBe('touchpad');
-    expect(wheel(-2.5, { ctrlKey: true })).toBe('pinch');
+  it('reads a sideways part as a touchpad, keeps the gesture until it pauses, and Ctrl as a pinch', () => {
+    expect(wheel({ deltaX: 3 })).toBe('touchpad');
+    expect(wheel({}, 1100)).toBe('touchpad');
+    expect(wheel({}, 999)).toBe('mouse');
+    expect(wheel({ ctrlKey: true })).toBe('pinch');
   });
 });

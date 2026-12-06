@@ -890,8 +890,10 @@ Bildschirmfoto während der Präsentation (S ist dann gesperrt).
   der Statusleiste nennt bei einer fremden Voreinstellung deren Tasten (`viewer.hintNavigation`), bei PartBuddy den
   bisherigen Satz.
 - **Touchpad-Heuristik** (`wheelSource`, Unit-Test `test/navigation.test.ts`): Strg = Pinch (Chromium); `deltaMode` ≠ 0
-  = Maus; `deltaX` ≠ 0 = Touchpad; sonst Maus, wenn `|deltaY|` bei einer der Oberflächengrößen 90–150 % ein ganzes
-  Vielfaches von 33⅓ px ist (Chromium/Windows: 3 Zeilen = 100 px je Raste), sonst Touchpad.
+  = Maus; `deltaX` ≠ 0 = Touchpad, und die Geste bleibt Touchpad bis 300 ms Pause; sonst Maus. Bewusst keine
+  Schrittgrößen-Regel: hochauflösende Räder (Smooth Scrolling) liefern auch krumme Schritte und würden sonst schieben
+  statt zoomen; ein rein senkrechtes Wischen zoomt dafür wie vorher. Umschalt+Mausrad kommt in Chromium als `deltaX`
+  und dreht damit.
 
 | Voreinstellung | Drehen | Schieben | Zoomen (Ziehen) | Rad nach vorn | Quelle |
 |---|---|---|---|---|---|
@@ -904,8 +906,8 @@ Bildschirmfoto während der Präsentation (S ist dann gesperrt).
 
 **Offen:** Touchpad-Wischen, Pinch und Umschalt+Wischen nicht auf echter Hardware geprüft (der Server hat kein
 Touchpad; die Richtung des Schiebens kommt von camera-controls' `TRUCK` am Rad); ob Chromium unter Windows bei
-Umschalt die Achsen eines Touchpad-Wischens tauscht, nicht geprüft; Freilauf-/hochauflösende Mausräder können als
-Touchpad gelten (dann Schalter aus). Zoomrichtung beim Ziehen (SOLIDWORKS Umschalt+Mitte, Blender Strg+Mitte) folgt
+Umschalt die Achsen eines Touchpad-Wischens tauscht, nicht geprüft; Kipp-Räder (seitlich) gelten als Touchpad; rein senkrechtes Wischen zoomt
+statt zu schieben. Zoomrichtung beim Ziehen (SOLIDWORKS Umschalt+Mitte, Blender Strg+Mitte) folgt
 camera-controls, nicht gegen die Programme geprüft. Pinch zoomt wie bisher über `ACTION.ZOOM` der Controls (bei
 perspektivischer Kamera Brennweiten-Zoom, nicht Dolly). Fusion-Zoom per Strg+Umschalt+Mitte nicht belegt und
 weggelassen; keine Rahmenauswahl per Links-Ziehen; keine Tasten-Navigation je Programm (nur Blender-Ziffern wie vorher).

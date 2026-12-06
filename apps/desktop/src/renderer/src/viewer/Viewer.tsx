@@ -53,7 +53,7 @@ import { PostEffects } from './PostEffects';
 import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
 import { lastView } from './lastView';
-import { dragAction, NAVIGATION, wheelSource, type Button } from './navigation';
+import { dragAction, GESTURE_MS, NAVIGATION, wheelSource, type Button } from './navigation';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { NotePins } from '../notes/NotePins';
@@ -960,8 +960,10 @@ function CursorNavigation({ meshes }: { meshes: MeshList }) {
       const hit = raycaster.intersectObjects(meshes.current.filter((mesh): mesh is Mesh => mesh !== null), false)[0];
       if (hit) controls.setOrbitPoint(hit.point.x, hit.point.y, hit.point.z);
     };
+    let touchpadUntil = 0;
     const onWheel = (event: WheelEvent) => {
-      const source = touchpad ? wheelSource(event) : 'mouse';
+      const source = touchpad ? wheelSource(event, touchpadUntil) : 'mouse';
+      if (source === 'touchpad') touchpadUntil = event.timeStamp + GESTURE_MS;
       // A pinch (Ctrl) zooms in the controls themselves.
       controls.mouseButtons.wheel = source === 'touchpad' ? (event.shiftKey ? ACTION.ROTATE : ACTION.TRUCK) : zoom;
       // The controls zoom in on a wheel turned away; Fusion and SOLIDWORKS zoom out. The event's delta is read-only.
