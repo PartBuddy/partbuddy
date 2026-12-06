@@ -132,4 +132,21 @@ describe('translations', () => {
     });
     expect(unused).toEqual([]);
   });
+
+  // UI 2027, A19b (glossary): a finding of the print check says its point in at most 25 words, in its longest plural or
+  // select case; a placeholder counts as one word.
+  it('keeps every print check finding at 25 words or fewer', () => {
+    const words = (nodes: IcuNode[]): number =>
+      nodes.reduce((sum, node) => {
+        if (node.type === 0) return sum + (node.value ?? '').split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+        if (node.options) return sum + Math.max(...Object.values(node.options).map((option) => words(option.value)));
+        return sum + 1;
+      }, 0);
+    const long = (['de', 'en'] as const).flatMap((name) =>
+      Object.entries(flat({ de: de0, en: en0 }[name].check.finding))
+        .map(([key, text]) => [`${name} check.finding.${key}`, words(new IntlMessageFormat(text, name).getAst() as IcuNode[])] as const)
+        .filter(([, count]) => count > 25),
+    );
+    expect(long).toEqual([]);
+  });
 });

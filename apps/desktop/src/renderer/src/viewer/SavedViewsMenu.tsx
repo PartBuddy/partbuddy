@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, MenuTrigger } from 'react-aria-components';
 
 import { runCommand, useCommand } from '../commands/useCommand';
-import type { CommandId } from '../commands/registry';
+import { commandKeysText, type CommandId } from '../commands/registry';
 import type { SavedView } from '../../../shared/contract';
 import { useStudio } from '../state/store';
 import { Button, IconButton, iconButtonClass } from '../ui/Button';
@@ -223,7 +223,7 @@ function EditViews({ onClose }: { onClose: () => void }) {
           <li key={`${view.name}-${String(i)}`} className="flex items-end gap-2">
             {view.thumbnail ? <img src={view.thumbnail} alt="" className="h-control-xl w-auto shrink-0 rounded-sm border border-border" /> : null}
             <TextField
-              label={t('viewer.saved.nameOf', { n: i + 1 })}
+              label={t('viewer.saved.nameOf', { n: i + 1, keys: RECALL[i] ? commandKeysText(RECALL[i], t) : '' })}
               value={names[i] ?? view.name}
               maxLength={80}
               onChange={(value) => {

@@ -1259,7 +1259,7 @@ test('a part becomes a project folder that is renamed, duplicated, opened, start
   }
 });
 
-test('a failed turn says why: the plan used up until a time, no connection, or the words to copy (usability U-04, U-05, U-13)', async () => {
+test('a failed turn says why: the usage limit reached until a time, no connection, or the words to copy (usability U-04, U-05, U-13)', async () => {
   test.setTimeout(180_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -1287,7 +1287,7 @@ test('a failed turn says why: the plan used up until a time, no connection, or t
     await composer.fill('Hit my limit');
     await composer.press('Enter');
     await expect(card).toHaveAttribute('data-detail', 'limit', { timeout: 30_000 });
-    await expect(card).toContainText(/plan is used up. It continues at .*\d/);
+    await expect(card).toContainText(/usage limit is reached. It continues at .*\d/);
     // Sending again before that time fails the same way.
     await expect(card.getByTestId('turn-retry')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('limit.png') });

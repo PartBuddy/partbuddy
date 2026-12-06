@@ -20,6 +20,8 @@ Platzhalter, kein ungenutzter Text.
 | **Skizze** (sketch) | Eine Skizze im Teil (Struktur, Zeitleiste) – oder die Zeichnung an den Assistenten, dann immer „Skizze für den Assistenten“, wo beides verwechselbar ist | – |
 | **Assistent** (assistant) | Claude, ChatGPT oder das lokale Modell, mit dem man konstruiert | KI, SolidCraft |
 | **Modell** (model) | Nur das Sprachmodell hinter dem Assistenten (Claude Opus, lokales Modell) | – |
+| **Abo** (subscription) | Claude- oder ChatGPT-Zugang, mit dem der Assistent arbeitet | Plan, Tarif |
+| **Kontingent** (usage limit) | Was das Abo je Zeitfenster hergibt; „Plan“ ist dem Plan des Assistenten vorbehalten | plan |
 | **API-Schlüssel** (API key) | Der getrennt abgerechnete Zugang statt des Abos | API-Key |
 | **Konstruktionsregeln** (design rules) | Was der Assistent von sich aus beachtet und die Druckprüfung misst | Gestaltungsregeln |
 | **3D-Ansicht** (3D view) | Der Bereich, der das Teil räumlich zeigt | Viewport, Viewer |

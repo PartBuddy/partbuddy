@@ -54,6 +54,10 @@ noch in den Einstellungen, Neustart-Zustand mit einem Hauptknopf und E2E. Leiste
 Schon vorher erledigt: Begriffe der Druckprüfung (A17/A19b), „My printer“ (A17), ruhige Fläche hinter dem Erststart und
 ungefüllte Assistentenzeile (A19a). Offen: HO-060 (Fortschritt/Abbrechen beim Vorlagenbau braucht den Hauptprozess),
 Vorlagen bei 1440×900 mit zwei Kachelreihen unter dem Falz (Entscheidung).
+Nachgezogen (A11/A19b-Reste): Zugang heißt für Claude und ChatGPT „Abo“/„subscription“, das Verbrauchte im Englischen
+„usage limit“ statt „plan“ (wie „Kontingent“; „Plan“ bleibt dem Plan des Assistenten); Kürzel im Namen gespeicherter
+Ansichten aus dem Register; `i18nKeys.test.ts` hält jeden Befund (`check.finding.*`) bei höchstens 25 Wörtern;
+negative Gelenkwerte mit echtem Minus.
 
 Nachträge W3 (Restpunkte aus A15a/A15b): Panelkopf mit „Neuer Chat“ (Befehl `assistant.newChat`, legt das Gespräch
 in `chats/` des Projekts ab, Hinweis mit Rückgängig; Claude-Code-Sitzung endet, bleibt aber mit dem abgelegten Chat
