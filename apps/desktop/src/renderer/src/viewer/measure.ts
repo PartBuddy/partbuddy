@@ -128,3 +128,33 @@ export function spanOf(a: Vec3, b: Vec3): { distance: number; dx: number; dy: nu
   const d = sub(b, a);
   return { distance: length(d), dx: d[0], dy: d[1], dz: d[2] };
 }
+
+/** The angle at `vertex` between the legs to `a` and to `b` (0 to 180°); 0 when a leg has no length. */
+export function angleOf(a: Vec3, vertex: Vec3, b: Vec3): number {
+  const u = sub(a, vertex);
+  const v = sub(b, vertex);
+  const lengths = length(u) * length(v);
+  return lengths < 1e-12 ? 0 : degrees(dot(u, v) / lengths);
+}
+
+/**
+ * The arc that marks an angle (B11 follow-up): `steps` + 1 points at `radius` around `vertex`, from the leg towards
+ * `a` to the leg towards `b`, turning in their plane. Empty when a leg has no length or the legs are parallel.
+ */
+export function angleArc(a: Vec3, vertex: Vec3, b: Vec3, radius: number, steps = 24): Vec3[] {
+  const u = sub(a, vertex);
+  const lu = length(u);
+  const lv = length(sub(b, vertex));
+  if (lu < 1e-9 || lv < 1e-9) return [];
+  const x = scale(u, 1 / lu);
+  // The second axis in the legs' plane, square to the first.
+  const w = sub(scale(sub(b, vertex), 1 / lv), scale(x, dot(scale(sub(b, vertex), 1 / lv), x)));
+  const lw = length(w);
+  if (lw < 1e-9) return [];
+  const y = scale(w, 1 / lw);
+  const angle = (angleOf(a, vertex, b) * Math.PI) / 180;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = (angle * i) / steps;
+    return add(vertex, add(scale(x, radius * Math.cos(t)), scale(y, radius * Math.sin(t))));
+  });
+}

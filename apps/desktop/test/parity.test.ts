@@ -74,6 +74,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.windowTitleBar]: { reason: APP },
   [invokeChannels.windowTheme]: { reason: APP },
   [invokeChannels.windowSetTheme]: { reason: APP },
+  [invokeChannels.windowFullScreen]: { reason: APP },
   [invokeChannels.settingsGeneral]: { reason: APP },
   [invokeChannels.settingsRevealLog]: { reason: APP },
   [invokeChannels.settingsRevealProjects]: { reason: APP },

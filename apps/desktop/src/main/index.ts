@@ -531,6 +531,18 @@ if (!app.requestSingleInstanceLock()) {
       if (process.platform !== 'darwin') mainWindow?.setTitleBarOverlay({ ...colors, height: titleBarHeight(settingsStore.get('zoom')) });
       return undefined;
     });
+    // The presentation fills the screen and gives back the window as it was (W5). A test window beside all displays
+    // stays there: full screen would move it onto one (rule of 2026-11-04); it only answers as if.
+    let fullBefore = false;
+    bridge.handle(invokeChannels.windowFullScreen, ({ on }) => {
+      if (!mainWindow) return false;
+      if (process.env.PARTBUDDY_WINDOW_DISPLAY === 'offscreen') return on;
+      if (on) {
+        fullBefore = mainWindow.isFullScreen();
+        mainWindow.setFullScreen(true);
+      } else if (!fullBefore) mainWindow.setFullScreen(false);
+      return mainWindow.isFullScreen();
+    });
     // The chosen theme drives Chromium's colour scheme, so the tokens and the window buttons follow.
     bridge.handle(invokeChannels.windowTheme, () => appearance.theme());
     bridge.handle(invokeChannels.windowSetTheme, ({ theme }) => {

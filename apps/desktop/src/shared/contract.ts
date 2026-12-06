@@ -360,6 +360,7 @@ export const trashIdSchema = z.object({ id: z.string().regex(/^t-[a-z0-9]{1,20}$
 /** The colour theme: follow the system (Windows), or always light or dark. */
 export const themeSchema = z.enum(['system', 'light', 'dark']);
 export const themeRequestSchema = z.object({ theme: themeSchema }).strict();
+export const fullScreenRequestSchema = z.object({ on: z.boolean() }).strict();
 /**
  * The update state of the installed app (B10): not available in a development build, checking,
  * up to date, a newer version available, downloading, ready to install, or the check failed.
@@ -419,6 +420,12 @@ export const savedViewSchema = z
     /** The second and third plane of the section (B10b); views saved before have none. */
     extraSections: z.array(viewSectionSchema).max(2).optional(),
     hidden: z.array(z.string().max(200)).max(500),
+    /** A small picture of the view (W5), a WebP or PNG data URL; views saved before have none. */
+    thumbnail: z
+      .string()
+      .max(60_000)
+      .regex(/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/)
+      .optional(),
   })
   .strict();
 export const savedViewsSchema = z.array(savedViewSchema).max(9);
@@ -1505,6 +1512,7 @@ export const invokeContract = {
   [invokeChannels.windowTitleBar]: { request: titleBarColorsSchema, response: none },
   [invokeChannels.windowTheme]: { request: none, response: themeSchema },
   [invokeChannels.windowSetTheme]: { request: themeRequestSchema, response: themeSchema },
+  [invokeChannels.windowFullScreen]: { request: fullScreenRequestSchema, response: z.boolean() },
   [invokeChannels.settingsGeneral]: { request: none, response: generalSettingsSchema },
   [invokeChannels.settingsRevealLog]: { request: none, response: none },
   [invokeChannels.settingsRevealProjects]: { request: none, response: none },

@@ -1510,7 +1510,7 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges'], { timeout: 15_000 });
 });
 
-test('a named view keeps camera, display mode and hidden bodies, Alt+1 brings it back, the dialog renames it (UI 2027, B9)', async () => {
+test('a named view asks for its name, keeps camera, display mode and a picture, is checked while on screen, Alt+1 brings it back, the dialog renames it (UI 2027, B9)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
@@ -1519,13 +1519,22 @@ test('a named view keeps camera, display mode and hidden bodies, Alt+1 brings it
   await page.getByTestId('saved-views').click();
   await expect(page.getByTestId('saved-view-edit')).toHaveAttribute('aria-disabled', 'true');
   await page.getByTestId('saved-view-save').click();
-  // Reopened only once it closed: a click during its closing loses the focus to the page.
-  await expect(page.getByTestId('saved-views-menu')).toHaveCount(0);
+  // Saving asks for the name, "View 1" to type over (W5).
+  const name = page.getByTestId('saved-view-new-name');
+  await expect(name).toHaveValue('View 1');
+  await expect(name).toBeFocused();
+  await name.fill('Corner');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('saved-view-name-dialog')).toHaveCount(0);
   await page.getByTestId('saved-views').click();
-  await expect(page.getByTestId('saved-view')).toHaveText(/View 1/);
+  await expect(page.getByTestId('saved-view')).toHaveText(/Corner/);
   await expect(page.getByTestId('saved-view')).toHaveAttribute('aria-keyshortcuts', 'Alt+1');
+  // With its picture, and checked: the camera still stands there.
+  await expect(page.getByTestId('saved-view').getByTestId('menu-preview')).toBeVisible();
+  await expect(page.getByTestId('saved-view')).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: test.info().outputPath('saved-views-current.png') });
   // Esc only once the focus is in the menu (CI flake, #655).
-  await expect(page.getByTestId('saved-view')).toBeFocused();
+  await expect(page.getByTestId('saved-views-menu').locator(':focus')).toHaveCount(1);
   await expect(async () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('saved-views-menu')).toHaveCount(0, { timeout: 1000 });
@@ -1535,6 +1544,14 @@ test('a named view keeps camera, display mode and hidden bodies, Alt+1 brings it
   await page.keyboard.press('Shift+4');
   await page.keyboard.press('7');
   await expect.poll(async () => JSON.stringify(await cameraOf(page))).not.toBe(JSON.stringify(before));
+  await cameraSettled(page);
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('saved-views-menu').locator(':focus')).toHaveCount(1);
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('saved-views-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press('Alt+1');
   await expect.poll(async () => {
     const now = await cameraOf(page);
@@ -1558,7 +1575,7 @@ test('a named view keeps camera, display mode and hidden bodies, Alt+1 brings it
   await page.screenshot({ path: test.info().outputPath('saved-views.png') });
 });
 
-test('the measure tool snaps, draws a line with distance and axis parts, copies it and ends with Esc (UI 2027, B11)', async () => {
+test('the measure tool snaps, draws a line with distance and axis parts, copies it, measures an angle, and its measures stay after Esc until removed (UI 2027, B11)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
@@ -1593,14 +1610,29 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   });
   await label.getByTestId('measure-copy').click();
   await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toBe(await label.innerText());
-  // Esc drops a started point first, then ends the tool and its measurements.
+  // An angle (W5): three points, the angle at the middle one, with its arc and label.
+  await page.getByTestId('measure-mode-angle').click();
+  await at(0.3, 0.55);
+  await at(0.5, 0.6);
+  await expect(page.getByTestId('measure-start')).toHaveCount(2);
+  await at(0.72, 0.6);
+  const angle = page.locator('[data-testid="measure-label"][data-kind="angle"]');
+  await expect(angle).toHaveText(/^\d+[.,]\d°/);
+  await page.screenshot({ path: test.info().outputPath('measure-angle.png') });
+  // Esc drops a started point first, then ends the tool: the measures stay in the view.
   await at(0.5, 0.6);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('measure-start')).toHaveCount(0);
-  await expect(label).toHaveCount(1);
+  await expect(page.getByTestId('measure-label')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('measure-panel')).toHaveCount(0);
-  await expect(label).toHaveCount(0);
+  await expect(page.getByTestId('measure-label')).toHaveCount(2);
+  // A click picks again; each measure has its own ×, and a later Esc with nothing picked removes the rest.
+  await page.getByTestId('measure-label').first().getByTestId('measure-remove').click();
+  await expect(page.getByTestId('measure-label')).toHaveCount(1);
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-label')).toHaveCount(0);
 });
 
 test('the printability colours show overhang by angle and thin walls with a legend, O turns them on and off (UI 2027, B12)', async () => {
@@ -1711,6 +1743,8 @@ test('the presentation hides panels and tools, turns the model until Space or a 
   await expect(page.getByTestId('panel-project')).toBeHidden();
   await expect(page.getByTestId('mesh-summary')).toHaveCount(0);
   await expect(page.getByTestId('present-hint')).toHaveText('Esc ends · Space pauses');
+  // Full screen (W5): the title bar steps aside. The test window beside the displays only answers as if, so it stays unseen.
+  await expect(page.getByTestId('title-bar')).toBeHidden();
   const width = await page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth);
   await expect.poll(async () => (await page.getByTestId('viewport').boundingBox())?.width).toBe(width);
   // The turntable turns around the upright axis: the camera moves, its height stays.
@@ -1725,9 +1759,10 @@ test('the presentation hides panels and tools, turns the model until Space or a 
   const paused = await cameraOf(page);
   await page.waitForTimeout(500);
   expect(await cameraOf(page)).toEqual(paused);
-  // Esc ends it: tools, cube and status bar are back.
+  // Esc ends it: tools, cube, title bar and status bar are back.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('view-tools')).toBeVisible();
+  await expect(page.getByTestId('title-bar')).toBeVisible();
   await expect(page.locator('#view-cube')).toBeVisible();
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   await expect(page.getByTestId('present-hint')).toHaveCount(0);
@@ -2103,6 +2138,29 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
     expect(a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0)).toBeGreaterThan(0.99);
   }
   await expect(await hoverTip(page, page.getByTestId('view-home'))).toContainText('Home view');
+  // The arrow keys reach a face's edges and corners (W5); Enter turns the view there.
+  const front = page.locator('#view-cube [data-face="front"] button').nth(4);
+  await front.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#view-cube [data-face="front"] [data-cell="-1,0"]')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const corner = page.locator('#view-cube [data-face="front"] [data-cell="-1,1"]');
+  await expect(corner).toBeFocused();
+  await expect(corner).toHaveAccessibleName(/^Corner /);
+  const beforeCorner = await cameraOf(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(beforeCorner?.position));
+  await page.waitForTimeout(1200);
+  // Dragging the cube turns the view.
+  const dragFrom = await cameraOf(page);
+  const cubeBox = await page.locator('#view-cube [data-face="front"]').boundingBox();
+  if (cubeBox) {
+    await page.mouse.move(cubeBox.x + cubeBox.width / 2, cubeBox.y + cubeBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(cubeBox.x + cubeBox.width / 2 + 30, cubeBox.y + cubeBox.height / 2, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(dragFrom?.position));
   // The projection is a choice of two beside it.
   await page.getByTestId('projection').click();
   await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');

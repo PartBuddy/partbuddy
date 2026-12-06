@@ -6,6 +6,7 @@ import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import { currentCamera } from './lastView';
+import { takeShot } from './screenshot';
 
 /** At most nine named views: Alt+1…9 recall them. */
 export const MAX_SAVED_VIEWS = 9;
@@ -47,18 +48,48 @@ function keep(views: SavedView[], t: TFunction): void {
 }
 
 /** The view on screen now under `name`. */
-function captureView(name: string): SavedView {
+export function captureView(name: string): SavedView {
   const { projection, displayMode, section, extraSections, viewHidden } = useStudio.getState();
   return { name, ...currentCamera(), projection, displayMode, section: section ?? null, extraSections: section ? [...extraSections] : [], hidden: [...viewHidden] };
 }
 
-/** Saves the view on screen as "View N" (renamed in the views dialog); a tenth replaces nothing and is refused. */
-export function saveCurrentView(t: TFunction): void {
+/** "View N" with the first N no saved view has. */
+export function nextViewName(t: TFunction): string {
   const views = useStudio.getState().savedViews;
-  if (views.length >= MAX_SAVED_VIEWS) return;
   let n = views.length + 1;
   while (views.some((view) => view.name === t('viewer.saved.defaultName', { n }))) n += 1;
-  keep([...views, captureView(t('viewer.saved.defaultName', { n }))], t);
+  return t('viewer.saved.defaultName', { n });
+}
+
+/** Adds a view captured before (named in the save dialog, W5); a tenth replaces nothing and is refused. */
+export function saveView(view: SavedView, t: TFunction): void {
+  const views = useStudio.getState().savedViews;
+  const name = view.name.trim().slice(0, 80);
+  if (views.length >= MAX_SAVED_VIEWS || !name) return;
+  keep([...views, { ...view, name }], t);
+}
+
+/** A saved view's picture: the view as a screenshot takes it, shrunk to 112 × 72 px from its middle (W5). */
+const THUMBNAIL = { width: 112, height: 72 };
+export async function viewThumbnail(): Promise<string | undefined> {
+  try {
+    const png = await takeShot({ factor: 1, transparent: false });
+    const bitmap = await createImageBitmap(new Blob([png.slice().buffer], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = THUMBNAIL.width;
+    canvas.height = THUMBNAIL.height;
+    const context = canvas.getContext('2d');
+    if (!context) return undefined;
+    context.imageSmoothingQuality = 'high';
+    const s = Math.max(THUMBNAIL.width / bitmap.width, THUMBNAIL.height / bitmap.height);
+    context.drawImage(bitmap, (THUMBNAIL.width - bitmap.width * s) / 2, (THUMBNAIL.height - bitmap.height * s) / 2, bitmap.width * s, bitmap.height * s);
+    bitmap.close();
+    return canvas.toDataURL('image/webp', 0.8);
+  } catch (error) {
+    // The view is saved without one; the menu shows its symbol instead.
+    console.warn('PartBuddy: the saved view gets no picture', error);
+    return undefined;
+  }
 }
 
 export function renameView(index: number, name: string, t: TFunction): void {

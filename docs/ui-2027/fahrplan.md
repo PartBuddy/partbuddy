@@ -75,6 +75,14 @@ Hausbausteine (A3/A4), „Steht schon am Ende“ als zweite Menüzeile ist A4 �
 zum Löschen (Zielbild `kontextmenue.webp` zeigt sie) und kein Kopf „Gefährlich“, keine Warnung, wie viele Schritte das
 Löschen einer Skizze mitnimmt (das Protokoll sagt „Feature gelöscht“).
 
+Nachträge W5 (Restpunkte aus B6, B9, B11, B13; viewport.md „Nachtrag W5“): Winkel im Messmodus (drei Punkte) und
+Messungen, die nach dem Werkzeug stehen bleiben, bis × / „Messungen entfernen“ / eine weitere Esc-Stufe sie löscht;
+benannte Ansichten fragen den Namen, haben ein Vorschaubild und sind abgehakt, wenn die Kamera dort steht; Präsentation
+im Fenster-Vollbild; Raster-, Skizzen- und Schnittrahmenlinien wachsen im 2×/4×-Bild mit; Würfel-Kanten/Ecken per
+Pfeiltasten, Ziehen am Würfel; Wörter in der Leiste, sobald sie ganz passen; Auswahl-Leiste bei bildfüllender Auswahl
+am unteren Rand; keine toten Dock-Änderungen auf einem Logo. Schon erledigt in B6: Gruppenüberschriften unter „Mehr“.
+Bewusst offen: 90°-Pfeile am Würfel, Gruppenüberschriften in der Leiste selbst (zweite Zeile, Entscheidung).
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

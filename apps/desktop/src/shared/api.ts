@@ -345,6 +345,8 @@ export interface PartBuddyApi {
     theme(): Promise<Theme>;
     /** Sets and keeps the colour theme; the whole window, its buttons included, follows. */
     setTheme(theme: Theme): Promise<Theme>;
+    /** The presentation (B13, W5) fills the screen: true on, false back to the window as it was. Says whether it is full. */
+    setFullScreen(on: boolean): Promise<boolean>;
   };
   /** The assistant: the user's Claude Code or ChatGPT plan usage (ADR 0015). */
   agent: {

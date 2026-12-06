@@ -22,6 +22,7 @@ import { cycleRegion, resolveLayout, useLayout, useWindowWidth } from './shell/l
 import { Panel } from './shell/Panel';
 import { ProjectPanel } from './shell/ProjectPanel';
 import { TitleBar } from './shell/TitleBar';
+import { usePresentationFullScreen } from './viewer/Presentation';
 import { Toast } from './shell/Toast';
 import { useStartPage } from './home/useStartPage';
 import { useStudio } from './state/store';
@@ -106,13 +107,17 @@ export function App() {
   useSpaceMouse();
   const homeOpen = useStudio((s) => s.homeOpen);
   const presenting = useStudio((s) => s.presenting !== null);
+  const fullScreen = usePresentationFullScreen();
   // React Aria's number fields follow the interface language, not Windows' (audit B-09).
   const { i18n } = useTranslation();
   useStartPage();
   return (
     <I18nProvider locale={i18n.language}>
       <div className="flex h-full flex-col overflow-clip bg-canvas text-text">
-        <TitleBar />
+        {/* Out of the way while the presentation fills the screen (W5), mounted as the panels are. */}
+        <div className={fullScreen ? 'hidden' : 'contents'}>
+          <TitleBar />
+        </div>
         <div className="relative flex min-h-0 flex-1">
           <WorkArea />
           {homeOpen ? <HomePage /> : null}

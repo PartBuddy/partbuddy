@@ -391,7 +391,7 @@ für Hover. Für viele Körper/Kanten taugt nur der STEP-Import oder ein Skript-
 | Bildbasierte Beleuchtung | teilweise | `RoomEnvironment` 64 px, fest (`V/Viewer.tsx:589-615`); keine HDRI, keine Wahl |
 | Kantenglättung | teilweise | nur MSAA über den Kontext, bei „Leistung“ keine (`V/quality.ts`); kein SMAA/FXAA/TAA |
 | Raster mit Horizont-Ausblendung | vorhanden | drei `Grid` infinite mit Fade (`V/Viewer.tsx:1160-1172`); nicht auf der Druckplatte, kein Raster-Fang |
-| Bildschirmfoto/Präsentation | vorhanden (B13) | PNG der Ansicht 1×/2×/4× gekachelt, transparent wählbar, Zwischenablage oder Datei (`V/screenshot.ts`); Präsentation mit Drehteller (`V/Presentation.tsx`); Linien von Raster und Skizzen bei 2×/4× dünner |
+| Bildschirmfoto/Präsentation | vorhanden (B13) | PNG der Ansicht 1×/2×/4× gekachelt, transparent wählbar, Zwischenablage oder Datei (`V/screenshot.ts`); Präsentation mit Drehteller und Vollbild (`V/Presentation.tsx`); Linien von Raster, Skizzen und Schnittrahmen wachsen mit dem Faktor (W5) |
 | Navigationsvoreinstellungen | vorhanden (B14) | Einstellung „Maus wie in“: PartBuddy, Fusion, SOLIDWORKS, Onshape, Blender, Slicer (`V/navigation.ts`); Belegung je Druck samt Umschalt/Strg, Raddrehung für Fusion/SOLIDWORKS umgekehrt; Kürzelübersicht zeigt die gewählte |
 | 3D-Maus | vorhanden (B15) | SpaceMouse über eine eigene WebHID-Anbindung (kein 3Dconnexion-SDK): drehen um den Drehpunkt, schieben, zoomen, zwei Tasten; Einstellung mit Verbinden, Tempo, Umkehren; nicht an einem Gerät geprüft |
 | Touchpad-Gesten | vorhanden (B14) | Zwei-Finger-Wischen schiebt, Umschalt+Wischen dreht, Pinch zoomt; Maus/Touchpad per Heuristik (`wheelSource`), Schalter „Touchpad-Gesten“; nicht auf echter Hardware geprüft |
@@ -1055,3 +1055,41 @@ nicht mehr an den Dreiecken. Ursache des einen langen Bildes zu Beginn des Drehe
 **Offen:** Optik der gröberen Kleinteile nur an Dreieckszahlen beurteilt (Manuel am PC); feine Verrundungen
 (r ≈ 0,2 mm) bekommen bei 0,01 mm nur wenige Segmente; Vorschauen beim Ziehen exportieren weiter fein; das lange Bild
 bei ~600 Draw Calls auf der UHD.
+
+## Nachtrag W5 (Viewport-Bedienung)
+
+- **B11 Messen:** Umschalter „Abstand | Winkel“ im Messpanel. Winkel = drei Klicks (Punkt, Scheitel, Punkt), Wert am
+  Scheitel (0–180°, `angleOf`), Schenkel und Bogen (`angleArc`, 0,4 × kürzerer Schenkel) als **eine** Fat Line mit
+  `segments` (ein Draw Call je Winkel), Beschriftung mit Kopieren/× zwischen den Schenkeln. Messungen bleiben nach
+  dem Werkzeug stehen; weg mit dem × je Messung, „Alle löschen“ im Panel, Befehl `view.measureClear` („Messungen
+  entfernen“, Befehlssuche und Kontextmenü der leeren Ansicht, Gruppe Analyse) und Esc-Stufe: Esc verwirft erst den
+  letzten gesetzten Punkt, dann das Werkzeug, dann – nichts gewählt – die Messungen. Ein anderes Design leert sie.
+  Präsentation, Bildschirmfoto und bewegte Teile zeigen sie nicht (wie bisher).
+- **B9 Ansichten:** Speichern fragt den Namen („Ansicht N“ markiert vorbelegt, Enter speichert). Jede Ansicht bekommt
+  ein Vorschaubild (112 × 72 WebP als Data-URL in `views.json`, Feld `thumbnail`, max. 60 kB, aus `takeShot` 1×
+  verkleinert, erst nach dem Namen aufgenommen); Menü und Bearbeiten-Dialog zeigen es. Die Ansicht, an der die Kamera
+  steht (Projektion und Darstellungsart gleich, Standort/Ziel innerhalb 1/1000 des Abstands, `sameView`), ist im Menü
+  abgehakt. Ältere App-Versionen lesen eine Ansicht mit Bild nicht (Schema `strict`).
+- **B13:** Präsentation schaltet das Fenster in Vollbild (`window:full-screen`) und beim Beenden zurück, egal wie sie
+  endet; ein schon vorher volles Fenster bleibt voll. Die Titelleiste ist dann ausgeblendet (gemountet). Das
+  E2E-Fenster neben den Bildschirmen wechselt nicht wirklich (es würde auf einen Bildschirm springen), es antwortet nur
+  so. Raster, Ursprungsachsen, Skizzen, Schnittrahmen und Explosionslinien werden im Bildschirmfoto mit dem Faktor
+  breiter (`useShotScale`).
+- **B6:** Pfeiltasten führen auf einer Würfelfläche von der Mitte zu Kanten und Ecken (benannt „Ecke Oben, Vorne,
+  Rechts“), Enter dreht dorthin, der Fokus leuchtet die Kante/Ecke auf allen Flächen; Ziehen am Würfel dreht die Ansicht.
+  Wörter in der Werkzeugleiste, sobald die ganze Leiste damit passt (statt fest ab 64 rem); sie weichen vor dem ersten
+  Werkzeug, das unter „Mehr“ wandert. Die Auswahl-Leiste geht bei einer bildfüllenden Auswahl an den unteren Rand statt
+  über Leiste/Würfel. Auf einem gewählten Logo bietet das Kontextmenü keine Änderungen des Docks mehr an (das Dock zeigt
+  dort die Logo-Steuerung). Gruppenüberschriften stehen schon in „Mehr“ (B6).
+- **Messung** (06.12.2026, Quadro, `viewport-baseline.spec.ts`, je ein Lauf, vorher = `main` ee7c3482): fps 66/66,
+  p95 15,5–15,6 ms, Draw Calls 15→14–15, 28,7→28,7, 17→17, GPU-ms 4,7–6,1 beidseitig – ohne Messungen kein neuer
+  Dauer-Draw-Call (die Messebene rendert nichts). Rohdaten `.lokal/w5-messung/`.
+- **Bewertung** (unabhängiger Subagent, Fotos `.lokal/w5-fotos/`, Runde 1 → 2): Messwerkzeug 3 → 3, Messungen
+  stehen 3 → 3, Name-Dialog 4, Ansichten-Menü 4, Würfel-Ecke 3 → 3, Präsentation 4, Werkzeugleiste 4 → 2 → nach
+  Fix (Wörter kamen nach Verkleinern nicht zurück) nicht nachbewertet.
+
+**Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
+gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
+ohne Zeiger zur Linie und mit dauernd sichtbaren Knöpfen, Labels mehrerer Messungen können sich überdecken; Messungen
+nicht in benannten Ansichten; kein Fang auf Kanten-Endpunkte; echtes Vollbild (Fensterknöpfe weg?) nicht im E2E geprüft, nur
+mit Ersatzantwort – am PC von Hand prüfen; Präsentationshinweis klein.

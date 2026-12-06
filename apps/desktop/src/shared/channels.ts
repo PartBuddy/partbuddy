@@ -55,6 +55,7 @@ export const invokeChannels = {
   windowTitleBar: 'window:title-bar',
   windowTheme: 'window:theme',
   windowSetTheme: 'window:set-theme',
+  windowFullScreen: 'window:full-screen',
   settingsGeneral: 'settings:general',
   settingsRevealLog: 'settings:reveal-log',
   settingsRevealProjects: 'settings:reveal-projects',
