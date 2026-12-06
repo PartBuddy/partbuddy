@@ -1021,3 +1021,29 @@ Rohdaten und Fotos: `docs/ui-2027/.lokal/b16-messung/` (`serie/`, `quader/`, `mo
 fluxclick 3 fps). Feinheit der Vernetzung kleiner Körper und Normteile (Sehne absolut statt relativ, oder gröber für
 Normteile) wäre der größere Hebel für schwache Grafik – eigener Punkt, nicht B16. Öffnen wächst mit der Körperzahl
 (sep200 29 s Quadro, 38 s UHD; SolidCraft-Import und Spiegel), nicht untersucht.
+
+## Vernetzung kleiner Körper (nach B16)
+
+Der Spiegel exportierte jeden Körper mit `quality: 'standard'`, einer Sehne von 2·10⁻⁴ **der Größe des Körpers**
+(`solidcraft-cli commands --id file.export`): eine M3-Schraube (~13 mm) bekam 2,6 µm und 15 844 Dreiecke. Jetzt
+liest `mirrorActiveDesign` vorher die Bounding-Boxen (`inspect.measure`, 200 Körper ~100 ms) und gibt je Körper
+`chord` = 2·10⁻⁴ der Diagonale, **nie unter 0,01 mm** (`viewChords` in `main/solidcraft/mirror.ts`). Körper ab ~50 mm
+bleiben wie vorher; die Schraube hat 4 378 Dreiecke (rund 30 Segmente am Umfang). Liefert die Messung nichts, bleibt
+`quality: 'standard'`. Exporte zum Drucken (`EXPORT_QUALITY`) und Vorschauen (`actions.ts`, `dimensions.ts`) unverändert.
+
+Gemessen 06.12.2026 15:30–15:47, gleicher Tag wie B16 (vorher = Serie B16), je 2 Läufe, sep200 4 Läufe:
+
+| Modell | Dreiecke vorher → nachher | Quadro Öffnen s | UHD fps / p95 ms | UHD GPU-ms Drehen | UHD Öffnen s |
+|---|---|---|---|---|---|
+| screws25 | 841k → 249k | 9,9 → 8,1 | 61–63 / 30 → 65,6 / 15,6 | 10,7 → 8,1 | 15,4 → 6,8 |
+| sep200 | 2,43 M → 570k | 28,5 → 11,5–18,5 | 62–65 / 15,6–30 → 59–60 / 15,5 | 15,7 → 10,5 | 38,4 → 13,3–14,5 |
+| sep20 | 222k → 54k | 5,5 → 4,0 | 64–66 / 15,6 → 63–65 / 15,6 | 8,1 → 7,4 | 5,7 → 4,4 |
+
+Quadro dreht in allen Zeilen weiter am Bildtakt (66 fps, p95 15,5 ms). **Auf der UHD hat sep200 jetzt je Lauf ein
+einzelnes Bild von 440–515 ms (4 von 4) und 59–60 fps:** dieselbe Signatur hatte vor der Änderung schon box200 (611
+Draw Calls, 118k Dreiecke: 424–454 ms, 60 fps) – sep200 ist nun ebenso leicht und damit wie box200 an den Draw Calls,
+nicht mehr an den Dreiecken. Ursache des einen langen Bildes zu Beginn des Drehens bei ~600 Calls offen.
+
+**Offen:** Optik der gröberen Kleinteile nur an Dreieckszahlen beurteilt (Manuel am PC); feine Verrundungen
+(r ≈ 0,2 mm) bekommen bei 0,01 mm nur wenige Segmente; Vorschauen beim Ziehen exportieren weiter fein; das lange Bild
+bei ~600 Draw Calls auf der UHD.

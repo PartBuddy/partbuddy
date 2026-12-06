@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { boughtParts, mirrorActiveDesign, MirrorScheduler, printGroupsOf, type ControlRequester, type PartChecks } from '../src/main/solidcraft/mirror';
+import { boughtParts, mirrorActiveDesign, MirrorScheduler, printGroupsOf, viewChords, type ControlRequester, type PartChecks } from '../src/main/solidcraft/mirror';
 import type { PartReference } from '../src/main/solidcraft/partReference';
 
 describe('mirroring while the design changes', () => {
@@ -27,6 +27,22 @@ describe('mirroring while the design changes', () => {
     } finally {
       rmSync(cache, { recursive: true, force: true });
     }
+  });
+});
+
+describe('chords of the view meshes', () => {
+  const box = (name: string, max: number[]) => ({ name, bbox: { min: [0, 0, 0], max } });
+
+  it('keeps 2e-4 of a large body and never goes under 0.01 mm for a small one', () => {
+    const chords = viewChords({ bodies: [box('Plate', [300, 400, 0]), box('Screw', [5.5, 5.5, 11]), box('Huge', [1e8, 0, 0])] });
+    expect(chords.get('Plate')).toBeCloseTo(0.1);
+    expect(chords.get('Screw')).toBe(0.01);
+    expect(chords.get('Huge')).toBe(1000);
+  });
+
+  it('leaves out a body without a box and reads nothing from a failed answer', () => {
+    expect(viewChords({ bodies: [{ name: 'Open' }, box('Bad', [1, 2])] }).size).toBe(0);
+    expect(viewChords(undefined).size).toBe(0);
   });
 });
 
