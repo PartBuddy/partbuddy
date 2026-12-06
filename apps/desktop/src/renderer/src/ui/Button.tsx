@@ -66,9 +66,9 @@ export const buttonVariants: Record<ButtonVariant, string> = {
   secondary: 'border border-border-strong bg-surface text-text hover:bg-surface-hover pressed:bg-surface-pressed disabled:border-border',
   quiet: 'text-text hover:bg-surface-hover pressed:bg-surface-pressed',
   danger: 'bg-danger-solid text-on-accent hover:bg-danger-solid-hover pressed:bg-danger-solid-pressed disabled:bg-surface-sunken',
-  // A text action beside a note (the chip menu's "Check again"): underlined like `textActionClass`, in the body weight, so it
-  // does not read as a heading.
-  text: 'text-text underline underline-offset-2 hover:decoration-2 pressed:text-text-muted',
+  // A text action beside a note (the chip menu's "Check again"): in accent like `textActionClass` (Manuel 06.12.2026, target
+  // picture toast-status), underlined on hover, in the body weight so it does not read as a heading.
+  text: 'text-accent-text underline-offset-2 hover:underline pressed:underline pressed:decoration-2',
 };
 
 /** The same variants locked: no hover or pressed look (a locked button still reports hover for its tooltip). */
@@ -148,10 +148,10 @@ export function Button({ variant = 'secondary', size = 'md', className, children
 export const linkClass = `rounded-sm text-accent-text underline underline-offset-2 hover:text-text pressed:text-text ${pressable}`;
 
 /**
- * An action beside a message ("Undo", "Details" in a notice, the status bar's offer): a text button in the text colour,
- * underlined, the accent stays for the main action, selection and focus (target picture review `toast-status`).
+ * An action beside a message ("Undo", "Details" in a notice, the status bar's offer): a text button in the accent,
+ * underlined on hover, as the target picture `toast-status` shows it (Manuel 06.12.2026).
  */
-export const textActionClass = `inline-flex min-h-control-sm items-center rounded-sm text-text underline underline-offset-2 hover:decoration-2 pressed:text-text-muted ${pressable}`;
+export const textActionClass = `inline-flex min-h-control-sm items-center rounded-sm text-accent-text underline-offset-2 hover:underline pressed:underline pressed:decoration-2 ${pressable}`;
 
 const iconSizes: Record<ButtonSize, string> = { sm: 'size-control-sm', md: 'size-control-md' };
 

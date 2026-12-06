@@ -198,7 +198,8 @@ Bei der Umsetzung zu korrigieren:
 Bei der Umsetzung zu korrigieren:
 - Inline-Banner stehen als eigener Block „Status“ oben im Fenster statt in einem Panel; Banner aus C (im Druckprüfungs-Panel) übernehmen.
 - Banner wiederholen nur die Toasts – inline braucht eigene, panelbezogene Inhalte.
-- Aktionen als akzentblaue Links – Akzent ist für Primäraktion/Auswahl/Fokus reserviert; als Text-Knöpfe in Textfarbe gestalten.
+- ~~Aktionen als akzentblaue Links – als Text-Knöpfe in Textfarbe gestalten.~~ Überholt (Manuel 06.12.2026): Textaktionen
+  akzentblau wie im Zielbild, Unterstrich erst beim Hovern (`textActionClass`, `Button variant="text"`).
 - Fortschritts-Toast ohne „Abbrechen“.
 
 ## zustaende
