@@ -174,6 +174,7 @@ export const COMMANDS = [
   command('tree.select', 'structure', 'tree', [['enter']], local),
   command('tree.toggle', 'structure', 'tree', [['space']], local),
   command('tree.rename', 'structure', 'tree', [['f2']], local),
+  command('tree.delete', 'structure', 'tree', [['del']], local),
   command('tree.menu', 'structure', 'tree', [['menu'], ['shift', 'f10']], local),
   command('tree.frame', 'structure', 'tree', [['doubleClick']], mouse),
   // Chat
@@ -327,6 +328,11 @@ export function commandKeys(id: CommandId): readonly string[] | undefined {
 /** A command's first combination as running text ("Strg+Enter"), for hints that name the key in a sentence (UI 2027, section 11). */
 export function commandKeysText(id: CommandId, t: (key: string, options: { defaultValue: string }) => string): string {
   return (commandKeys(id) ?? []).map((key) => keyLabel(key, t)).join('+');
+}
+
+/** A field's Enter and Esc as running text, for hints that name them ("Enter übernimmt, Esc bricht ab", A19b). */
+export function fieldKeysText(t: (key: string, options: { defaultValue: string }) => string): { enter: string; esc: string } {
+  return { enter: commandKeysText('field.commit', t), esc: commandKeysText('field.revert', t) };
 }
 
 const ARIA_MODIFIERS: Readonly<Record<string, string>> = { ctrl: 'Control', shift: 'Shift', alt: 'Alt' };

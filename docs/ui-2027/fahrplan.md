@@ -105,6 +105,18 @@ B10); Auflagefläche in den Druckbarkeitsfarben (B12); Befund-Nummern in Prüfun
 Modell zeigen“ im Versionsvergleich (A18). Offen: Prüf-Popover über den Marken, Färbung ganzer Flächen beim Zeigen,
 Farbe der Ebenenmarke.
 
+Nachträge W7b (W4-, B11-, A19-Reste): Löschen einer Skizze oder eines Schritts fragt vorher, wenn SolidCraft
+(`timeline.dependents`, neuer Lesekanal `design:dependents`) Schritte nennt, die mitgehen oder danach fehlschlagen –
+mit Anzahl, rotem „Löschen“ und dem Rückgängig-Kürzel; ohne solche Schritte löscht es sofort, ist die Abfrage
+gescheitert, fragt es ohne Anzahl. Entf (`tree.delete`, im Menü sichtbar) löscht in Zeitleiste und Strukturbaum wie die
+Menüzeile (Skizze, Körper, Notiz). Messlabels meiden Lagen, in denen ein Zeiger unter einem anderen Label läuft;
+Kopieren/× erscheinen erst bei Hover oder Fokus neben dem Wert. Enter/Esc in Feldhinweisen kommen aus dem Register
+(`fieldKeysText`). Gewählte Zeile im Dunkelmodus ruhiger (`surface-selected` #20304d, aus `colors.mjs`).
+Bewertung (Subagent, Fotos `.lokal/w7b-fotos/`, Runde 1 → 2): Rückfrage 4/4/4/4 (dunkel Lesbarkeit 3), gewählte
+Zeile 4/4/4/4, Messlabels Klarheit 2 → 3, mit Hover 2 → 4 (Kopieren/× deckten das Nachbarlabel; ihr Platz wird jetzt beim
+Ausweichen freigehalten). Offen: langer Zeiger des Winkel-Labels, wenn es dem Abstands-Label ausweicht (Lage aus W5),
+schwache Symbole von Kopieren/× im Dunkelmodus, Titel der Rückfrage kleiner als im Zielbild (Baustein `AlertDialog`).
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

@@ -16,7 +16,7 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 
 import type { DimensionProbeResult } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
-import { commandKeysText } from '../commands/registry';
+import { commandKeysText, fieldKeysText } from '../commands/registry';
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { parseLength, stepLength } from './lengthInput';
@@ -329,12 +329,14 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
     if (await runNote(() => platform().notes.add(current, text))) setWish('');
   };
 
+  // Enter and Esc as the register names them, platform and language alike (A19b).
+  const keys = fieldKeysText((key, options) => t(key, options));
   let status: string | null = null;
   if (changed) {
     if (!result) status = t('hud.probing');
-    else if (result.mode === 'direct') status = t('hud.direct', { label: result.label });
-    else if (result.mode === 'choice') status = option ? t('hud.direct', { label: option.label }) : t('hud.choose');
-    else status = assistantReady ? t(`hud.assistant.${result.reason}`) : t('hud.noAssistant');
+    else if (result.mode === 'direct') status = t('hud.direct', { label: result.label, ...keys });
+    else if (result.mode === 'choice') status = option ? t('hud.direct', { label: option.label, ...keys }) : t('hud.choose', keys);
+    else status = assistantReady ? t(`hud.assistant.${result.reason}`, keys) : t('hud.noAssistant');
   }
   return (
     <div
@@ -455,7 +457,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       ) : null}
       {result?.mode === 'choice' && !logo ? (
         <RadioGroup
-          aria-label={t('hud.choose')}
+          aria-label={t('hud.choose', keys)}
           value={option?.parameter ?? null}
           onChange={(parameter) => {
             setChosen({ value, parameter });

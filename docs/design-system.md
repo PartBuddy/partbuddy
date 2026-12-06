@@ -40,9 +40,9 @@ it passes. Text only uses steps 11 and 12.
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
 | `canvas` / `surface` / `surface-sunken` / `surface-raised` | `#f9f9f8` / `#ffffff` / `#f1f0ef` / `#ffffff` | `#111110` / `#191918` / `#111110` / `#222221` | App background, panels, wells, floating layers |
-| `surface-hover` / `surface-pressed` / `surface-selected` | `#e9e8e6` / `#e2e1de` / `#deeaff` | `#2a2a28` / `#31312e` / `#153062` | Rows and controls |
+| `surface-hover` / `surface-pressed` / `surface-selected` | `#e9e8e6` / `#e2e1de` / `#deeaff` | `#2a2a28` / `#31312e` / `#20304d` | Rows and controls |
 | `border` / `border-hover` / `border-strong` | `#dad9d6` / `#bcbbb5` / `#898883` | `#3b3a37` / `#62605b` / `#6f6d67` | Dividers / hovered outlines / control outlines (3:1) |
-| `text` / `text-muted` / `text-subtle` / `text-disabled` | `#21201c` / `#63635e` / `#64645e` / `#8d8d86` | `#eeeeec` / `#b5b3ad` / `#9b9a93` / `#6f6d66` | Text hierarchy (all but disabled ≥ 4.5:1 on every surface and row) |
+| `text` / `text-muted` / `text-subtle` / `text-disabled` | `#21201c` / `#63635e` / `#64645e` / `#8d8d86` | `#eeeeec` / `#b5b3ad` / `#9a9992` / `#6f6d66` | Text hierarchy (all but disabled ≥ 4.5:1 on every surface and row) |
 | `accent` / `accent-hover` / `accent-pressed` | `#1f5fd1` / `#1152c3` / `#0146b6` | `#2f6ad6` / `#3670dd` / `#2661cc` | Primary action, selection, focus |
 | `accent-text` / `accent-subtle` / `accent-border` | `#255fc6` / `#ecf2fe` / `#a0c1f9` | `#8db6ff` / `#122549` / `#2d5297` | Accent text, selected backgrounds |
 | `focus` | `#1f5fd1` | `#2f6ad6` | Focus ring (2 px with 2 px gap, ≥ 3:1) |

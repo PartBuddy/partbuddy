@@ -95,6 +95,8 @@ export class FakeSolidCraft {
   parameters: FakeParameter[] = [];
   /** The design's steps as `document.inspect` lists them; none unless a test sets them. */
   timeline: { id: number; name: string; type: string; error?: string; warning?: string; suppressed?: boolean; ms?: number }[] = [];
+  /** What `timeline.dependents` answers per feature id (W4); none by default. */
+  dependents: Record<number, { deleted_with_it: string[]; would_fail: string[] }> = {};
   /** How many steps are active after `timeline.roll_to`; null at the end. */
   marker: number | null = null;
   /** Steps `edit.undo` and `edit.redo` can take, as `document.inspect` reports them. */
@@ -336,6 +338,8 @@ export class FakeSolidCraft {
         if (sketch) sketch.name = String(params.name);
         return { feature: params.feature, name: params.name };
       }
+      case 'timeline.dependents':
+        return this.dependents[Number(params.feature)] ?? { deleted_with_it: [], would_fail: [] };
       case 'timeline.delete': {
         const known = this.timeline.some((entry) => entry.id === params.feature) || this.sketches.some((entry) => entry.id === params.feature);
         if (!known) throw new Error(`no feature ${String(params.feature)}`);

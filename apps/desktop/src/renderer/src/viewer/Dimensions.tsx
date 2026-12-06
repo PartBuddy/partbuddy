@@ -8,7 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 
 import type { DimensionMark } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
-import { commandKeys, keyLabel, type CommandId } from '../commands/registry';
+import { commandKeys, fieldKeysText, keyLabel, type CommandId } from '../commands/registry';
 import { sendToAssistant } from '../assistant/send';
 import { platform } from '../platform';
 import { useStudio, type ModelState, type Pick } from '../state/store';
@@ -159,10 +159,10 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
   const modifier = (id: CommandId) => keyLabel(commandKeys(id)?.[0] ?? '', (key, options) => t(key, options));
   let status: string;
   if (!changed) status = mark.edit.mode === 'parameter' ? t('dimensions.followsParameter', { name: mark.edit.name, count: mark.edit.others }) : direct ? t('dimensions.typeNew', { large: modifier('field.stepLarge'), fine: modifier('field.stepFine') }) : t('dimensions.formula', { expression: mark.expression });
-  else if (!direct) status = assistant.state === 'ready' ? t('dimensions.toAssistant') : t('hud.noAssistant');
+  else if (!direct) status = assistant.state === 'ready' ? t('dimensions.toAssistant', fieldKeysText((key, options) => t(key, options))) : t('hud.noAssistant');
   else if (!current) status = t('hud.probing');
   else if (!current.ok) status = refusalText(t, current.error ?? '');
-  else status = mark.edit.mode === 'parameter' ? t('dimensions.changesParameter', { name: mark.edit.name, count: mark.edit.others }) : t('dimensions.direct');
+  else status = mark.edit.mode === 'parameter' ? t('dimensions.changesParameter', { name: mark.edit.name, count: mark.edit.others, ...fieldKeysText((key, options) => t(key, options)) }) : t('dimensions.direct', fieldKeysText((key, options) => t(key, options)));
 
   return (
     <div

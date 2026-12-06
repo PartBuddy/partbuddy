@@ -839,11 +839,11 @@
     "radius": "Radius",
     "spacing": "Abstand",
     "probing": "Wird in SolidCraft geprüft …",
-    "direct": "Enter ändert direkt: {label}",
-    "choose": "Mehrere Maße treiben das – eines wählen, dann Enter",
+    "direct": "{enter} ändert direkt: {label}",
+    "choose": "Mehrere Maße treiben das – eines wählen, dann {enter}",
     "dragArrow": "Ziehen ändert das Maß (Alt: Zehntel), Loslassen übernimmt",
     "assistant": {
-      "noDriver": "Kein Parameter steuert das allein – Enter fragt den Assistenten"
+      "noDriver": "Kein Parameter steuert das allein – {enter} fragt den Assistenten"
     },
     "noAssistant": "Kein Parameter steuert das allein; der Assistent ist nicht bereit",
     "wish": "Was soll hier passieren?",
@@ -878,7 +878,7 @@
     },
     "count": "Anzahl (mit Original)",
     "invalid": "Gib eine Zahl ein",
-    "actionReady": "Vorschau in der Ansicht – Enter übernimmt, Esc bricht ab",
+    "actionReady": "Vorschau in der Ansicht – {enter} übernimmt, {esc} bricht ab",
     "distance": "Abstand {value} mm",
     "angle": "Winkel {value}°",
     "approximate": "Aus der Ansicht gelesen; das genaue Maß von SolidCraft folgt",
@@ -998,7 +998,7 @@
     "title": "Parameter ({count})",
     "favorite": "Favorit",
     "outside": "Außerhalb des vorgesehenen Bereichs {min} bis {max}",
-    "enter": "Vorschau in der Ansicht – Enter ändert, Esc verwirft",
+    "enter": "Vorschau in der Ansicht – {enter} ändert, {esc} verwirft",
     "formulaHint": "Eine Formel bleibt erhalten; den Assistenten bitten, sie zu ändern",
     "slider": "{name}, Schieberegler",
     "range": "Bereich {min} bis {max} {unit}",
@@ -1060,7 +1060,12 @@
     },
     "atEnd": "Steht schon am Ende",
     "valuesLoading": "Werte werden geladen …",
-    "valuesFailed": "Die Werte ließen sich nicht lesen."
+    "valuesFailed": "Die Werte ließen sich nicht lesen.",
+    "deleteTitle": "{name} löschen?",
+    "deleteAlong": "{count, plural, one {Löscht auch # Schritt, der darauf aufbaut.} other {Löscht auch # Schritte, die darauf aufbauen.}}",
+    "deleteFailing": "{count, plural, one {# weiterer Schritt schlägt danach fehl.} other {# weitere Schritte schlagen danach fehl.}}",
+    "deleteUnknown": "Ob Schritte darauf aufbauen, ließ sich nicht prüfen. Sie würden mitgelöscht.",
+    "deleteUndo": "{keys} macht das Löschen rückgängig."
   },
   "notes": {
     "title": "Notizen ({count})",
@@ -1111,11 +1116,11 @@
     "loose": "Weitere Maße",
     "edit": "{name}: {value} ändern",
     "typeNew": "Neuen Wert eingeben oder mit ↑ ↓ ändern ({large} 10, {fine} 0,1) – die Vorschau zeigt das Ergebnis",
-    "direct": "Vorschau in der Ansicht – Enter ändert direkt",
+    "direct": "Vorschau in der Ansicht – {enter} ändert direkt",
     "followsParameter": "Folgt dem Parameter {name}{count, plural, =0 {} one { (auch in # weiteren Maß)} other { (auch in # weiteren Maßen)}}",
-    "changesParameter": "Enter ändert {name}{count, plural, =0 {} one { – # weiteres Maß ändert sich mit} other { – # weitere Maße ändern sich mit}}",
+    "changesParameter": "{enter} ändert {name}{count, plural, =0 {} one { – # weiteres Maß ändert sich mit} other { – # weitere Maße ändern sich mit}}",
     "formula": "Folgt der Formel {expression}; die bleibt erhalten",
-    "toAssistant": "Eine Formel wird nie überschrieben – Enter fragt den Assistenten",
+    "toAssistant": "Eine Formel wird nie überschrieben – {enter} fragt den Assistenten",
     "assistantRequest": "Ändere {name} (jetzt {expression} = {from}) auf {to}{unit}. Behalte die Absicht der Formel bei und den Rest des Teils.",
     "label": {
       "distance": "Abstand",
@@ -2687,6 +2692,10 @@
         "label": "Umbenennen oder Wert ändern",
         "keywords": "Name, Parameter, ändern, rename, edit"
       },
+      "delete": {
+        "label": "Löschen",
+        "keywords": "entfernen, Skizze, Schritt, Zeitleiste, delete, remove"
+      },
       "menu": {
         "label": "Kontextmenü",
         "keywords": "Rechtsklick, Menü, Aktionen, context menu, right click"
@@ -3009,7 +3018,7 @@
   },
   "measure": {
     "title": "Messen",
-    "hint": "Klick setzt Punkte: Ecke, Kreismitte, Kantenmitte, Fläche. Esc bricht ab.",
+    "hint": "Klick setzt Punkte: Ecke, Kreismitte, Kantenmitte, Fläche. {esc} bricht ab.",
     "hintAngle": "Drei Klicks: Punkt, Scheitel, Punkt.",
     "mode": "Was messen",
     "modeDistance": "Abstand",

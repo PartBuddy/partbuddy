@@ -1220,6 +1220,7 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     bridge.handle(invokeChannels.designDimensions, ({ features }) => supervisor.dimensionMarks(features));
+    bridge.handle(invokeChannels.designDependents, ({ feature }) => supervisor.dependents(feature));
     bridge.handle(invokeChannels.designParameters, () => supervisor.parameters());
     const chatArchive = new ChatArchive({ designFile: () => supervisor.designPath(), conversationId: () => agent.keptConversation(), log });
     chats = chatArchive;

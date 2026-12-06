@@ -18,7 +18,7 @@ import { platform } from '../platform';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { bodiesBox, faceSection, sectionSpan } from './section';
 import { PlaneNumber } from './SectionHandle';
-import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
+import { ariaKeys, commandKeys, keyLabel, type CommandId } from '../commands/registry';
 import { Button, iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
 import { Tip as UiTip, type TipProps } from '../ui/Tooltip';
 import { NumberField } from '../ui/Field';
@@ -432,7 +432,7 @@ function MeasurePanel() {
         ]}
         onChange={setMode}
       />
-      <p className="px-1 text-xs text-text-muted">{t(mode === 'angle' ? 'measure.hintAngle' : 'measure.hint')}</p>
+      <p className="px-1 text-xs text-text-muted">{t(mode === 'angle' ? 'measure.hintAngle' : 'measure.hint', { esc: keyLabel('esc', (key, options) => t(key, options)) })}</p>
       <div className="flex items-center justify-end gap-2">
         <AriaButton
           className={`${iconButtonClass('sm')} w-auto px-2 text-sm`}

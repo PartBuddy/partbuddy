@@ -105,6 +105,7 @@ export const invokeChannels = {
   designRepairBody: 'design:repair-body',
   designGoToStep: 'design:go-to-step',
   designDimensions: 'design:dimensions',
+  designDependents: 'design:dependents',
   designProbeParameter: 'design:probe-parameter',
   designParameters: 'design:parameters',
   chatLoad: 'chat:load',

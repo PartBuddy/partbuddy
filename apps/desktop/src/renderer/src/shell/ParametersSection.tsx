@@ -4,6 +4,7 @@ import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import type { DesignParameter } from '../../../shared/contract';
+import { fieldKeysText } from '../commands/registry';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
@@ -226,7 +227,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
       ) : null}
       {changed && !hint ? (
         <TreeExtra level={level + 1} indent="text" className="mr-2 mb-1 text-sm text-text-muted">
-          {t('parameters.enter')}
+          {t('parameters.enter', fieldKeysText((key, options) => t(key, options)))}
         </TreeExtra>
       ) : null}
     </div>

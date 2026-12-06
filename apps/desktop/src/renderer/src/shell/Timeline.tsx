@@ -15,7 +15,7 @@ import { POPOVER_OFFSET, popoverClass } from '../ui/Overlay';
 import { ContextMenu, MenuHead, MenuItem, MenuSection, useContextMenu } from '../ui/Menu';
 import { MarkList } from '../viewer/Dimensions';
 import { failureNotice, rawMessage } from '../ui/failure';
-import { DialogClose } from '../ui/Dialog';
+import { AlertDialog, DialogClose } from '../ui/Dialog';
 import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
 import { NoPart } from './NoPart';
 import { labelOf } from './parameterRange';
@@ -248,6 +248,53 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
   );
 }
 
+/**
+ * Deleting a step or a sketch (W4): SolidCraft says first which later steps would go along or fail
+ * (`timeline.dependents`); only then the question comes, with their number and the Undo keys. Without them it deletes
+ * at once, as before. The timeline and the structure tree share it, the menu row and Delete alike.
+ */
+export function useDeleteStep(run: (command: TimelineCommand) => void): { remove: (feature: { id: number; name: string }) => void; dialog: ReactNode } {
+  const { t } = useTranslation();
+  // null counts: SolidCraft could not say; the question then comes anyway, deleting is no step to guess at.
+  const [asking, setAsking] = useState<{ id: number; name: string; deleted: number | null; failing: number } | null>(null);
+  const remove = (feature: { id: number; name: string }) => {
+    platform()
+      .design.dependents(feature.id)
+      .then(({ deletedWithIt, wouldFail }) => {
+        if (deletedWithIt.length + wouldFail.length === 0) run({ action: 'delete', feature: feature.id });
+        else setAsking({ ...feature, deleted: deletedWithIt.length, failing: wouldFail.length });
+      })
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading what a deletion takes along failed', error);
+        setAsking({ ...feature, deleted: null, failing: 0 });
+      });
+  };
+  const translate = (key: string, options: { defaultValue: string }) => t(key, options);
+  const dialog = asking ? (
+    <AlertDialog
+      onClose={() => {
+        setAsking(null);
+      }}
+      title={t('timeline.deleteTitle', { name: asking.name })}
+      body={
+        <>
+          {asking.deleted === null ? <p>{t('timeline.deleteUnknown')}</p> : asking.deleted > 0 ? <p>{t('timeline.deleteAlong', { count: asking.deleted })}</p> : null}
+          {asking.failing > 0 ? <p>{t('timeline.deleteFailing', { count: asking.failing })}</p> : null}
+          <p className="text-text-muted">{t('timeline.deleteUndo', { keys: commandKeysText('design.undo', translate) })}</p>
+        </>
+      }
+      confirmLabel={t('structure.delete')}
+      onConfirm={() => {
+        run({ action: 'delete', feature: asking.id });
+      }}
+      testId="delete-step-dialog"
+      confirmTestId="delete-step-confirm"
+      cancelTestId="delete-step-cancel"
+    />
+  ) : null;
+  return { remove, dialog };
+}
+
 /** The kind of a step in words; a kind without its own text is a "step", never the English type name (audit SH-493). */
 function useKindName(): (type: string) => string {
   const { t } = useTranslation();
@@ -277,6 +324,7 @@ function TimelineStep({
   busy,
   marker,
   run,
+  onDelete,
   onValues,
   open,
   current,
@@ -290,6 +338,8 @@ function TimelineStep({
   busy: boolean;
   marker: number | null;
   run: (command: TimelineCommand) => void;
+  /** Deletes it, asking first when later steps go along (W4). */
+  onDelete: () => void;
   onValues: (anchor: HTMLElement) => void;
   /** Its values are open: the row stays marked. */
   open: boolean;
@@ -316,7 +366,9 @@ function TimelineStep({
   const rename = () => {
     if (!busy) setRenaming(true);
   };
-  const remove = () => run({ action: 'delete', feature: feature.id });
+  const remove = () => {
+    if (!busy) onDelete();
+  };
   if (renaming) {
     return (
       <li className="flex shrink-0" style={gap ? { marginTop: HANDLE_EXTRA } : undefined}>
@@ -349,6 +401,7 @@ function TimelineStep({
           onFocus={onCurrent}
           onKeyDown={(event) => {
             if (event.key === 'F2') rename();
+            else if (event.key === 'Delete' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) remove();
             else if (!menu.onKeyDown(event)) event.continuePropagation();
           }}
           aria-haspopup="menu"
@@ -409,9 +462,9 @@ function TimelineStep({
             onAction={() => run({ action: 'rollTo', position: 'end' })}
           />
         </MenuSection>
-        {/* Dangerous last (concept section 7); what is built on it goes along, Undo brings it back. */}
+        {/* Dangerous last (concept section 7); what is built on it goes along after a question, Undo brings it back. */}
         <MenuSection>
-          <MenuItem id="delete" icon={<IconTrash className="size-icon-sm" aria-hidden />} label={t('structure.delete')} reason={waiting} danger onAction={remove} />
+          <MenuItem id="delete" icon={<IconTrash className="size-icon-sm" aria-hidden />} label={t('structure.delete')} command="tree.delete" reason={waiting} danger onAction={remove} />
         </MenuSection>
       </ContextMenu>
     </li>
@@ -438,6 +491,14 @@ export function Timeline() {
   const [current, setCurrent] = useState<number | null>(null);
   const typed = useRef({ text: '', at: 0 });
   const requestAssistant = useStudio((s) => s.requestAssistant);
+  const run = (command: TimelineCommand) => {
+    void platform()
+      .design.timeline(command)
+      .catch((error: unknown) => {
+        setNotice(failureNotice(error, t));
+      });
+  };
+  const deleting = useDeleteStep(run);
   // The tab stays and says what comes here (UI 2027 concept, section 3).
   if (model.status !== 'ready') return <NoPart body={t('layout.empty.timeline')} testId="timeline" />;
   if (model.structure.features.length === 0) {
@@ -483,14 +544,6 @@ export function Timeline() {
     to.focus();
   };
 
-  const run = (command: TimelineCommand) => {
-    void platform()
-      .design.timeline(command)
-      .catch((error: unknown) => {
-        setNotice(failureNotice(error, t));
-      });
-  };
-
   return (
     <section aria-label={t('timeline.title')} className="flex min-h-0 flex-1 flex-col" data-testid="timeline" data-marker={marker ?? 'end'}>
       {/* Room below the last step for the bar at the end. */}
@@ -506,6 +559,9 @@ export function Timeline() {
             busy={busy}
             marker={marker}
             run={run}
+            onDelete={() => {
+              deleting.remove(feature);
+            }}
             open={values?.id === feature.id}
             current={feature.id === stop}
             onCurrent={() => {
@@ -542,6 +598,7 @@ export function Timeline() {
           }}
         />
       ) : null}
+      {deleting.dialog}
       {marker !== null ? (
         <div className="shrink-0 border-t border-border px-3 py-2">
           <Button
