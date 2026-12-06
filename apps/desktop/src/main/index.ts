@@ -608,6 +608,8 @@ if (!app.requestSingleInstanceLock()) {
       viewportQuality: settingsStore.get('viewportQuality'),
       projection: settingsStore.get('projection'),
       displayMode: settingsStore.get('displayMode'),
+      navigation: settingsStore.get('navigation'),
+      touchpadGestures: settingsStore.get('touchpadGestures'),
       gpuPreference: settingsStore.get('gpuPreference'),
       softwareRendering: settingsStore.get('softwareRendering'),
       gpuAdapters: await gpuCards,

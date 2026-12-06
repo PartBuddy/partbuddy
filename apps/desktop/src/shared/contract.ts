@@ -392,6 +392,9 @@ export const projectionSchema = z.enum(['perspective', 'orthographic']);
 export type Projection = z.infer<typeof projectionSchema>;
 /** How bodies are drawn (keys Shift+1 to Shift+5); the settings choose the one the 3D view starts with (A14). */
 export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe']);
+/** Mouse navigation in the 3D view like another program (UI 2027, B14); `partbuddy` is the one before. */
+export const navigationSchema = z.enum(['partbuddy', 'fusion', 'solidworks', 'onshape', 'blender', 'slicer']);
+export type Navigation = z.infer<typeof navigationSchema>;
 const viewPointSchema = z.tuple([z.number(), z.number(), z.number()]);
 const viewSectionSchema = z
   .object({
@@ -435,6 +438,9 @@ export const appSettingsSchema = z
     viewportQuality: viewportQualitySchema,
     projection: projectionSchema,
     displayMode: displayModeSchema,
+    navigation: navigationSchema,
+    /** A touchpad's swipe pans and its pinch zooms; off, every wheel event zooms (B14). */
+    touchpadGestures: z.boolean(),
     gpuPreference: gpuPreferenceSchema,
     softwareRendering: z.boolean(),
     /** The graphics cards of this computer to choose one by one (Windows, empty elsewhere). */
@@ -451,6 +457,8 @@ export const appSettingRequestSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('viewportQuality'), value: viewportQualitySchema }).strict(),
   z.object({ key: z.literal('projection'), value: projectionSchema }).strict(),
   z.object({ key: z.literal('displayMode'), value: displayModeSchema }).strict(),
+  z.object({ key: z.literal('navigation'), value: navigationSchema }).strict(),
+  z.object({ key: z.literal('touchpadGestures'), value: z.boolean() }).strict(),
   z.object({ key: z.literal('gpuPreference'), value: gpuPreferenceSchema }).strict(),
   z.object({ key: z.literal('softwareRendering'), value: z.boolean() }).strict(),
 ]);

@@ -392,9 +392,9 @@ für Hover. Für viele Körper/Kanten taugt nur der STEP-Import oder ein Skript-
 | Kantenglättung | teilweise | nur MSAA über den Kontext, bei „Leistung“ keine (`V/quality.ts`); kein SMAA/FXAA/TAA |
 | Raster mit Horizont-Ausblendung | vorhanden | drei `Grid` infinite mit Fade (`V/Viewer.tsx:1160-1172`); nicht auf der Druckplatte, kein Raster-Fang |
 | Bildschirmfoto/Präsentation | vorhanden (B13) | PNG der Ansicht 1×/2×/4× gekachelt, transparent wählbar, Zwischenablage oder Datei (`V/screenshot.ts`); Präsentation mit Drehteller (`V/Presentation.tsx`); Linien von Raster und Skizzen bei 2×/4× dünner |
-| Navigationsvoreinstellungen | fehlt | Maus fest auf camera-controls-Standard (kein `mouseButtons` im Code); nur Blender-Zifferntasten (`V/ViewTools.tsx:36-39`) |
+| Navigationsvoreinstellungen | vorhanden (B14) | Einstellung „Maus wie in“: PartBuddy, Fusion, SOLIDWORKS, Onshape, Blender, Slicer (`V/navigation.ts`); Belegung je Druck samt Umschalt/Strg, Raddrehung für Fusion/SOLIDWORKS umgekehrt; Kürzelübersicht zeigt die gewählte |
 | 3D-Maus | fehlt | kein WebHID/3Dconnexion im Code |
-| Touchpad-Gesten | teilweise | kein eigener Zweig: Zwei-Finger-Wischen und Pinch kommen als `wheel` und zoomen beide; Schieben nur per Rechts-Ziehen |
+| Touchpad-Gesten | vorhanden (B14) | Zwei-Finger-Wischen schiebt, Umschalt+Wischen dreht, Pinch zoomt; Maus/Touchpad per Heuristik (`wheelSource`), Schalter „Touchpad-Gesten“; nicht auf echter Hardware geprüft |
 
 ---
 
@@ -871,3 +871,42 @@ Rechenzeit großer Modelle (gross500k) nicht gemessen; dunkel nicht fotografiert
 E2E-Fenster sichtbar machen); AO an Kachelrändern nicht gezielt auf Nähte geprüft (4×-Probe ohne sichtbare Naht);
 Raster- und Skizzenlinien bei 2×/4× nicht mitskaliert; Profil „Leistung“ und dunkles Thema nicht fotografiert; kein
 Bildschirmfoto während der Präsentation (S ist dann gesperrt).
+
+## Nach B14 (Navigationsvoreinstellungen und Touchpad)
+
+- **Einstellung** Einstellungen › 3D-Ansicht › Navigation: „Maus wie in“ (Auswahl, Standard PartBuddy) und
+  „Touchpad-Gesten“ (Schalter, Standard an); beide in `settingsSchema`/`appSettings`, Zurücksetzen der Ansicht nimmt
+  sie mit. Wirkt sofort (Store `navigation`, `touchpadGestures`).
+- **Umsetzung** in `CursorNavigation` (`V/Viewer.tsx`): camera-controls kennt keine Modifikatoren, deshalb setzt ein
+  Capture-`pointerdown` vor den Controls `mouseButtons.left/middle/right` nach Taste und gehaltenem Umschalt/Strg
+  (`dragAction`, eine Taste ohne Eintrag für den Modifikator wirkt wie ohne). Der Drehpunkt unter dem Cursor gilt für
+  die Taste, die gerade dreht (vorher fest links). Rad: Capture-`wheel` setzt `mouseButtons.wheel` (Touchpad-Wischen
+  `TRUCK`, mit Umschalt `ROTATE`, sonst Dolly bzw. Zoom der Kamera) und kehrt für Fusion/SOLIDWORKS `deltaY` um.
+- **Kontextmenü:** öffnet weiter beim Loslassen der rechten Taste ohne Bewegung (B6, `V/ViewportMenu.tsx`); bei Onshape
+  (rechts dreht) also nur nach Klick, ein Rechts-Ziehen dreht. Linksklick (Auswahl, Messen) bleibt in allen
+  Voreinstellungen; wo links nicht dreht, tut ein Links-Ziehen nichts (keine Rahmenauswahl).
+- **Kürzelübersicht:** `shownKeys` (`R/commands/registry.ts`) ersetzt die Zeilen `view.rotate/pan/zoom` durch die
+  Belegung der gewählten Voreinstellung (`navigationKeys`), auch im Filter; neues Zeichen `middleDrag`. Der Hinweis in
+  der Statusleiste nennt bei einer fremden Voreinstellung deren Tasten (`viewer.hintNavigation`), bei PartBuddy den
+  bisherigen Satz.
+- **Touchpad-Heuristik** (`wheelSource`, Unit-Test `test/navigation.test.ts`): Strg = Pinch (Chromium); `deltaMode` ≠ 0
+  = Maus; `deltaX` ≠ 0 = Touchpad; sonst Maus, wenn `|deltaY|` bei einer der Oberflächengrößen 90–150 % ein ganzes
+  Vielfaches von 33⅓ px ist (Chromium/Windows: 3 Zeilen = 100 px je Raste), sonst Touchpad.
+
+| Voreinstellung | Drehen | Schieben | Zoomen (Ziehen) | Rad nach vorn | Quelle |
+|---|---|---|---|---|---|
+| PartBuddy | links | rechts | Mitte | hinein | camera-controls 3.1.2, Standard-`mouseButtons` (`dist/camera-controls.module.js`) |
+| Fusion | Umschalt+Mitte | Mitte | – | heraus | [Autodesk Help: Pan, zoom, orbit](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-878489CD-3A23-4303-8450-C2F4F8E410B1.htm); Rad: [Autodesk-Forum, Antwort einer Autodesk-Mitarbeiterin](https://forums.autodesk.com/t5/fusion-electronics-forum/mouse-scroll-direction-reversed/m-p/13254439) (keine offizielle Hilfeseite gefunden), Umkehr-Option: [Fusion-Blog](https://www.autodesk.com/products/fusion-360/blog/quick-tip-pan-zoom-orbit-preferences/) |
+| SOLIDWORKS | Mitte | Strg+Mitte | Umschalt+Mitte | heraus | [SOLIDWORKS-Blog](https://blogs.solidworks.com/products/solidworks/how-do-i-manipulate-my-model-view-let-me-count-the-ways/) („By default, scrolling the wheel forward … zooms out“; help.solidworks.com lädt per JS und kam leer) |
+| Onshape | rechts | Strg+rechts, Mitte | – | hinein | [Onshape Help: View navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm), [Preferences](https://cad.onshape.com/help/Content/Plans/my_account_preferences.htm) |
+| Blender | Mitte | Umschalt+Mitte | Strg+Mitte | hinein | [Blender Manual: Navigation](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/navigation.html); Rad: `blender_default.py` (`WHEELINMOUSE` → `view3d.zoom` +1) |
+| Slicer | links | rechts, Mitte | – | hinein | [Bambu Wiki: 3D scene operations](https://wiki.bambulab.com/en/software/bambu-studio/3d-scene-operations), [OrcaSlicer Wiki](https://github.com/SoftFever/OrcaSlicer/wiki/keyboard_shortcuts), [Prusa Help](https://help.prusa3d.com/article/view_1761); Rad: OrcaSlicer `GLCanvas3D::on_mouse_wheel` (Raddrehung nach vorn → `_update_camera_zoom(+)`, wie `ZoomIn`), Umkehr-Option Standard aus |
+
+**Offen:** Touchpad-Wischen, Pinch und Umschalt+Wischen nicht auf echter Hardware geprüft (der Server hat kein
+Touchpad; die Richtung des Schiebens kommt von camera-controls' `TRUCK` am Rad); ob Chromium unter Windows bei
+Umschalt die Achsen eines Touchpad-Wischens tauscht, nicht geprüft; Freilauf-/hochauflösende Mausräder können als
+Touchpad gelten (dann Schalter aus). Zoomrichtung beim Ziehen (SOLIDWORKS Umschalt+Mitte, Blender Strg+Mitte) folgt
+camera-controls, nicht gegen die Programme geprüft. Pinch zoomt wie bisher über `ACTION.ZOOM` der Controls (bei
+perspektivischer Kamera Brennweiten-Zoom, nicht Dolly). Fusion-Zoom per Strg+Umschalt+Mitte nicht belegt und
+weggelassen; keine Rahmenauswahl per Links-Ziehen; keine Tasten-Navigation je Programm (nur Blender-Ziffern wie vorher).
+Rechtsklick-Menüs und Links-Ziehen ins Leere der Vorbilder nicht recherchiert.

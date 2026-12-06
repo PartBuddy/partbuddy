@@ -1775,6 +1775,57 @@ test('a right click opens the menu of what it hits, a right drag still pans, the
   await expect(menu).toHaveCount(0);
 });
 
+test('the navigation of another program moves the view with its buttons, and the shortcuts show them (UI 2027, B14)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page, 15_000);
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+
+  // Blender in the settings: the shortcut overview names its buttons at once.
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
+  await dialog.getByTestId('settings-navigation').getByRole('button').click();
+  await page.getByRole('option', { name: 'Blender' }).click();
+  await expect(dialog.getByTestId('settings-navigation')).toContainText('Blender');
+  await dialog.getByTestId('settings-touchpad-gestures').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('settings-navigation.png') });
+  await page.getByTestId('settings-shortcuts').click();
+  await expect(dialog.getByTestId('shortcut-view.rotate')).toHaveText('Middle-drag');
+  await expect(dialog.getByTestId('shortcut-view.pan')).toContainText('Shift');
+  await expect(dialog.getByTestId('shortcut-view.pan')).toContainText('Middle-drag');
+  await expect(dialog.getByTestId('shortcut-view.zoom')).toContainText('Ctrl');
+  await page.screenshot({ path: test.info().outputPath('shortcuts-blender.png') });
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  // The status bar's hint names the buttons too (it may be hidden in a narrow window; its text is there).
+  await expect(page.getByTestId('view-hint')).toHaveText('Click selects · Middle-drag: orbit · Shift+Middle-drag: pan · Mouse wheel: zoom');
+
+  const centre = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+  const drag = async (button: 'left' | 'middle', shift = false) => {
+    const before = await cameraOf(page);
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(centre.x, centre.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(centre.x + 80, centre.y + 30, { steps: 8 });
+    await page.mouse.up({ button });
+    if (shift) await page.keyboard.up('Shift');
+    await cameraSettled(page);
+    const after = await cameraOf(page);
+    if (!before || !after) throw new Error('no camera');
+    const apart = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - (b[i] ?? 0)));
+    return { position: apart(after.position, before.position), target: apart(after.target, before.target) };
+  };
+  // The left button only picks in Blender; the middle one turns, with Shift it pans.
+  expect((await drag('left')).position).toBeLessThan(0.01);
+  expect((await drag('middle')).position).toBeGreaterThan(1);
+  expect((await drag('middle', true)).target).toBeGreaterThan(0.1);
+});
+
 test('the bar at the selection floats beside the pick with what can run, and "More" opens the menu (UI 2027, B6)', async () => {
   const { app } = await connectedApp();
   const { page } = app;

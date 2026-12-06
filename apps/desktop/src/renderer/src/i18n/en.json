@@ -171,6 +171,7 @@
       }
     },
     "hintShort": "Click selects · drag orbits · right-drag pans · scroll zooms",
+    "hintNavigation": "Click selects · {rotate}: orbit · {pan}: pan · {zoom}: zoom",
     "tools": {
       "more": "More",
       "group": {
@@ -1233,7 +1234,8 @@
       "checks": "Extra checks",
       "display": "Display",
       "graphics": "Graphics card",
-      "inUse": "In use"
+      "inUse": "In use",
+      "navigation": "Navigation"
     },
     "engine": {
       "hint": "PartBuddy finds SolidCraft itself; choose another program here.",
@@ -1262,7 +1264,7 @@
         "assistant": "Web research, the design rules and model and effort per assistant go back to the defaults. Sign-ins stay.",
         "print": "Printers and materials go back to the starting profiles; your own profiles are removed. The extra checks are all turned on again. The assistant's design rules stay.",
         "all": "All settings go back to the defaults, the extra checks too. Printer and material profiles, projects and sign-ins stay.",
-        "viewport": "Display quality, projection, display mode, frame rate and the choice of graphics card go back to the defaults. The graphics card applies after a restart."
+        "viewport": "Display quality, projection, display mode, mouse, touchpad gestures, frame rate and the choice of graphics card go back to the defaults. The graphics card applies after a restart."
       }
     },
     "zoom": {
@@ -1323,6 +1325,7 @@
         "esc": "Esc",
         "del": "Del",
         "drag": "Left-drag",
+        "middleDrag": "Middle-drag",
         "rightDrag": "Right-drag",
         "wheel": "Mouse wheel",
         "space": "Space",
@@ -1354,7 +1357,9 @@
       "projection": "perspective orthographic ortho parallel projection camera",
       "displayMode": "display edges shaded x-ray wireframe hidden view",
       "printerInUse": "Bambu, Prusa, build volume, nozzle, Drucker, Düse",
-      "tolerance": "tolerance, fit, clearance, calibrate, test pieces, Toleranz, Passung"
+      "tolerance": "tolerance, fit, clearance, calibrate, test pieces, Toleranz, Passung",
+      "navigation": "mouse button navigation rotate orbit pan zoom wheel Fusion SolidWorks Onshape Blender slicer Bambu Orca Prusa",
+      "touchpadGestures": "touchpad trackpad gestures swipe pinch laptop two fingers"
     },
     "loading": "Loading settings …",
     "loadFailed": "The settings could not be read.",
@@ -1374,6 +1379,20 @@
     "appliesNote": {
       "nextStart": "From the next start",
       "nextChat": "From the next conversation"
+    },
+    "navigation": {
+      "title": "Mouse like in",
+      "hint": "Which button rotates, pans and zooms, as in the program you know. The shortcut overview shows the buttons. Applies at once.",
+      "partbuddy": "PartBuddy",
+      "fusion": "Fusion",
+      "solidworks": "SOLIDWORKS",
+      "onshape": "Onshape",
+      "blender": "Blender",
+      "slicer": "Slicer (Bambu, Orca, Prusa)"
+    },
+    "touchpadGestures": {
+      "title": "Touchpad gestures",
+      "hint": "A two-finger swipe pans, Shift+swipe rotates, a pinch zooms. If a mouse wheel pans instead of zooming, turn this off."
     }
   },
   "print": {

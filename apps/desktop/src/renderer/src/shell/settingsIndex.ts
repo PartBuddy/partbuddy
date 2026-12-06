@@ -1,6 +1,6 @@
-import { DESIGN_RULES, PRINT_HINTS } from '../../../shared/contract';
+import { DESIGN_RULES, PRINT_HINTS, type Navigation } from '../../../shared/contract';
 import type { SettingsSection } from '../state/store';
-import { COMMANDS, keyLabel, type Command } from '../commands/registry';
+import { COMMANDS, keyLabel, shownKeys, type Command } from '../commands/registry';
 
 /**
  * Every option of the settings with its section, group and the translation keys of its name and
@@ -45,6 +45,8 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: 'viewportQuality', section: 'viewport', group: 'display', label: 'settings.viewportQuality.title', hint: 'settings.viewportQuality.hint', keywords: 'settings.keywords.viewportQuality' },
   { id: 'projection', section: 'viewport', group: 'display', label: 'settings.projection.title', hint: 'settings.projection.hint', keywords: 'settings.keywords.projection' },
   { id: 'displayMode', section: 'viewport', group: 'display', label: 'settings.displayMode.title', hint: 'settings.displayMode.hint', keywords: 'settings.keywords.displayMode' },
+  { id: 'navigation', section: 'viewport', group: 'navigation', label: 'settings.navigation.title', hint: 'settings.navigation.hint', keywords: 'settings.keywords.navigation' },
+  { id: 'touchpadGestures', section: 'viewport', group: 'navigation', label: 'settings.touchpadGestures.title', hint: 'settings.touchpadGestures.hint', keywords: 'settings.keywords.touchpadGestures' },
   { id: 'viewportStats', section: 'viewport', group: 'display', label: 'settings.viewportStats.title', hint: 'settings.viewportStats.hint', keywords: 'settings.keywords.viewportStats' },
   { id: 'gpuPreference', section: 'viewport', group: 'graphics', label: 'settings.gpuPreference.title', hint: 'settings.gpuPreference.hint', applies: 'restart', keywords: 'settings.keywords.graphics' },
   { id: 'softwareRendering', section: 'viewport', group: 'graphics', label: 'settings.softwareRendering.title', hint: 'settings.softwareRendering.hint', applies: 'restart', keywords: 'settings.keywords.graphics' },
@@ -88,12 +90,14 @@ export function searchSettings(query: string, text: (key: string) => string): Se
  * The rows of the shortcut overview a filter keeps (UI 2027, A2): a single character finds the keys with it ("F" finds F
  * and Shift+F, not every name with an f), longer words find by name, search words and key names ("strg z").
  */
-export function filterShortcuts(query: string, text: (key: string, options?: { defaultValue: string }) => string): Command[] {
+export function filterShortcuts(query: string, text: (key: string, options?: { defaultValue: string }) => string, navigation: Navigation = 'partbuddy'): Command[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   const rows: Command[] = COMMANDS.filter(inOverview);
   if (words.length === 0) return rows;
   return rows.filter((entry) => {
-    const keys = entry.keys.flat().map((key) => fold(keyLabel(key, text)));
+    const keys = shownKeys(entry, navigation)
+      .flat()
+      .map((key) => fold(keyLabel(key, text)));
     const all = `${fold(text(entry.label))} ${fold(text(entry.keywords))} ${keys.join(' ')}`;
     return words.every((word) => (word.length === 1 ? keys.includes(word) : all.includes(word)));
   });

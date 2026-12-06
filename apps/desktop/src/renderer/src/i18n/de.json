@@ -171,6 +171,7 @@
       }
     },
     "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Mausrad zoomt",
+    "hintNavigation": "Klicken wählt · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
     "tools": {
       "more": "Mehr",
       "group": {
@@ -1233,7 +1234,8 @@
       "checks": "Zusätzliche Prüfungen",
       "display": "Darstellung",
       "graphics": "Grafikkarte",
-      "inUse": "Im Einsatz"
+      "inUse": "Im Einsatz",
+      "navigation": "Navigation"
     },
     "engine": {
       "hint": "PartBuddy sucht SolidCraft selbst; hier wählst du ein anderes Programm.",
@@ -1262,7 +1264,7 @@
         "assistant": "Web-Recherche, die Konstruktionsregeln sowie Modell und Aufwand je Assistent kommen auf die Standardwerte zurück. Anmeldungen bleiben.",
         "print": "Drucker und Materialien kommen auf die Startprofile zurück; eigene Profile werden entfernt. Die zusätzlichen Prüfungen werden alle wieder eingeschaltet. Die Konstruktionsregeln des Assistenten bleiben.",
         "all": "Alle Einstellungen kommen auf die Standardwerte zurück, auch die zusätzlichen Prüfungen. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben.",
-        "viewport": "Darstellungsqualität, Projektion, Darstellungsart, Bildrate und die Wahl der Grafikkarte kommen auf die Standardwerte zurück. Die Grafikkarte gilt nach einem Neustart."
+        "viewport": "Darstellungsqualität, Projektion, Darstellungsart, Maus, Touchpad-Gesten, Bildrate und die Wahl der Grafikkarte kommen auf die Standardwerte zurück. Die Grafikkarte gilt nach einem Neustart."
       }
     },
     "zoom": {
@@ -1323,6 +1325,7 @@
         "esc": "Esc",
         "del": "Entf",
         "drag": "Linke Maustaste ziehen",
+        "middleDrag": "Mittlere Maustaste ziehen",
         "rightDrag": "Rechte Maustaste ziehen",
         "wheel": "Mausrad",
         "space": "Leertaste",
@@ -1354,7 +1357,9 @@
       "projection": "Perspektive perspektivisch orthografisch ortho parallel Projektion Kamera",
       "displayMode": "Darstellung Kanten schattiert Röntgen Drahtgitter verdeckt Ansicht",
       "printerInUse": "Bambu, Prusa, Bauraum, Düse, printer, nozzle",
-      "tolerance": "Toleranz, Passung, Spiel, kalibrieren, Prüfkörper, tolerance, fit, calibrate"
+      "tolerance": "Toleranz, Passung, Spiel, kalibrieren, Prüfkörper, tolerance, fit, calibrate",
+      "navigation": "Maus Maustaste Navigation drehen schieben zoomen Mausrad Fusion SolidWorks Onshape Blender Slicer Bambu Orca Prusa",
+      "touchpadGestures": "Touchpad Trackpad Gesten wischen Pinch Laptop zwei Finger"
     },
     "loading": "Einstellungen werden geladen …",
     "loadFailed": "Die Einstellungen ließen sich nicht lesen.",
@@ -1374,6 +1379,20 @@
     "appliesNote": {
       "nextStart": "Ab nächstem Start",
       "nextChat": "Ab nächstem Gespräch"
+    },
+    "navigation": {
+      "title": "Maus wie in",
+      "hint": "Welche Maustaste dreht, schiebt und zoomt, wie im gewohnten Programm. Die Kürzelübersicht zeigt die Belegung. Wirkt sofort.",
+      "partbuddy": "PartBuddy",
+      "fusion": "Fusion",
+      "solidworks": "SOLIDWORKS",
+      "onshape": "Onshape",
+      "blender": "Blender",
+      "slicer": "Slicer (Bambu, Orca, Prusa)"
+    },
+    "touchpadGestures": {
+      "title": "Touchpad-Gesten",
+      "hint": "Wischen mit zwei Fingern schiebt, Umschalt+Wischen dreht, Auf- und Zuziehen zoomt. Schiebt ein Mausrad statt zu zoomen, hier ausschalten."
     }
   },
   "print": {
