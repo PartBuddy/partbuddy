@@ -4,10 +4,11 @@ import { EffectComposer } from '@react-three/postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { Effect } from 'postprocessing';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ACESFilmicToneMapping, Color, SRGBColorSpace, Uniform, Vector2, type Camera, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Color, SRGBColorSpace, Uniform, Vector2, type Camera, type OrthographicCamera, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from 'three';
 
-import { depthKey, same } from './depthKey';
+import { AO_FRAMES, depthKey, same } from './depthKey';
 import { gradientTexture } from './SceneLook';
+import { viewBand } from './shotTiles';
 
 import type { PostProfile } from './quality';
 
@@ -20,8 +21,6 @@ import type { PostProfile } from './quality';
 const post = {
   // Without a sleep of the controls (a stray update), the camera counts as resting this long after its last change.
   restMs: 600,
-  // Frames of occlusion summed at rest (16 samples each): enough to smooth the grain of a single frame.
-  aoFrames: 12,
   // Occlusion radius in model units (mm), from the part's radius; strength after the prototype (prototyp-viewport.md).
   aoRadiusShare: 0.2,
   aoRadiusMin: 2,
@@ -34,7 +33,8 @@ const post = {
  * curve the renderer applies when it draws straight to the canvas. Inside a composer the renderer
  * tones nothing, so this effect does it at the end. The scene is drawn over a transparent clear, so
  * the buffer holds colour times coverage: toning the colour alone and laying it over the untoned
- * background gives what the renderer draws, also for the grid's fade and smoothed edges.
+ * background gives what the renderer draws, also for the grid's fade and smoothed edges. A transparent picture of the view
+ * (B13) keeps the coverage as alpha instead (the canvas is premultiplied, as the buffer is).
  */
 const toneFragment = /* glsl */ `
 vec3 acesFit(vec3 v) {
@@ -50,22 +50,27 @@ vec3 acesFilmic(vec3 color) {
 // The studio gradient (UI 2027 B3): mixed in sRGB like the CSS gradient of the same tokens, then made linear.
 uniform vec3 top;
 uniform vec3 bottom;
+uniform bool transparent;
+// The tile of a larger picture (B13) this frame draws: where its height lies in the whole picture's, for the gradient.
+uniform vec2 band;
 vec3 linear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   float a = inputColor.a;
   vec3 toned = a > 0.0 ? acesFilmic(inputColor.rgb / a) * a : vec3(0.0);
-  outputColor = vec4(toned + linear(mix(bottom, top, uv.y)) * (1.0 - a), 1.0);
+  outputColor = transparent ? vec4(toned, a) : vec4(toned + linear(mix(bottom, top, band.x + uv.y * band.y)) * (1.0 - a), 1.0);
 }
 `;
 
 class SceneToneMapping extends Effect {
   constructor() {
     super('SceneToneMapping', toneFragment, {
-      uniforms: new Map([
+      uniforms: new Map<string, Uniform>([
         ['top', new Uniform(new Color())],
         ['bottom', new Uniform(new Color())],
+        ['transparent', new Uniform(false)],
+        ['band', new Uniform(new Vector2(0, 1))],
       ]),
     });
   }
@@ -76,6 +81,17 @@ class SceneToneMapping extends Effect {
       const target = this.uniforms.get(name)?.value as Color;
       color.getRGB(target, SRGBColorSpace);
     }
+  }
+
+  /** The gradient follows the whole picture when the camera draws a tile of it (B13). */
+  setBand(camera: Camera): void {
+    const [offset, scale] = viewBand((camera as Partial<PerspectiveCamera | OrthographicCamera>).view);
+    (this.uniforms.get('band')?.value as Vector2 | undefined)?.set(offset, scale);
+  }
+
+  setTransparent(on: boolean): void {
+    const uniform = this.uniforms.get('transparent');
+    if (uniform) uniform.value = on;
   }
 }
 
@@ -189,8 +205,8 @@ function AoReuse({ pass }: { pass: N8AOPostPass }) {
       summed.current = 0;
     }
     summed.current += 1;
-    occlusionFrame(pass, unchanged ? (summed.current > post.aoFrames ? 'reuse' : 'add') : 'anew');
-    if (summed.current < post.aoFrames) invalidate();
+    occlusionFrame(pass, unchanged ? (summed.current > AO_FRAMES ? 'reuse' : 'add') : 'anew');
+    if (summed.current < AO_FRAMES) invalidate();
   }, 0.5);
   return null;
 }
@@ -254,9 +270,24 @@ function DirectFrame({ active, top, bottom }: { active: boolean; top: Color; bot
 
 /**
  * The composer of the balanced and quality profiles; `radius` sizes the occlusion, `occlusion` false
- * draws none (X-ray, wireframe). It lays the scene over the gradient from `top` to `bottom`; the scene itself has no background.
+ * draws none (X-ray, wireframe). It lays the scene over the gradient from `top` to `bottom`, or over nothing for a transparent picture
+ * (B13); the scene itself has no background.
  */
-export function PostEffects({ profile, radius, occlusion, top, bottom }: { profile: PostProfile; radius: number; occlusion: boolean; top: Color; bottom: Color }) {
+export function PostEffects({
+  profile,
+  radius,
+  occlusion,
+  top,
+  bottom,
+  capture,
+}: {
+  profile: PostProfile;
+  radius: number;
+  occlusion: boolean;
+  top: Color;
+  bottom: Color;
+  capture: { transparent: boolean } | null;
+}) {
   const moving = useMoving();
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
@@ -271,13 +302,23 @@ export function PostEffects({ profile, radius, occlusion, top, bottom }: { profi
     tone.dispose();
   }, [tone]);
   const invalidate = useThree((state) => state.invalidate);
+  const transparent = capture?.transparent ?? false;
   useEffect(() => {
     tone.setBackground(top, bottom);
     invalidate();
   }, [tone, top, bottom, invalidate]);
+  useEffect(() => {
+    tone.setTransparent(transparent);
+    invalidate();
+  }, [tone, transparent, invalidate]);
+  useFrame(({ camera: drawn }) => {
+    tone.setBand(drawn);
+  }, 0.5);
   const aoRadius = Math.min(post.aoRadiusMax, Math.max(post.aoRadiusMin, radius * post.aoRadiusShare));
-  const aoOn = occlusion && !moving;
-  const direct = profile.directWhileMoving && moving;
+  // A picture (B13) is drawn at rest, through the composer with occlusion, also right after a turn.
+  const still = !moving || capture !== null;
+  const aoOn = occlusion && still;
+  const direct = profile.directWhileMoving && !still;
   useEffect(() => {
     configureAo(ao, aoOn, profile.aoHalfRes, aoRadius);
     invalidate();

@@ -73,6 +73,8 @@ export const invokeChannels = {
   designExport: 'design:export',
   designRevealExport: 'design:reveal-export',
   designSaveVideo: 'design:save-video',
+  designSaveImage: 'design:save-image',
+  designCopyImage: 'design:copy-image',
   designShare: 'design:share',
   designOpenInSolidCraft: 'design:open-in-solidcraft',
   designProbeDimension: 'design:probe-dimension',

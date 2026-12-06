@@ -31,7 +31,8 @@ export type CommandScope =
   | 'search'
   | 'timeline'
   | 'resizer'
-  | 'panel';
+  | 'panel'
+  | 'present';
 
 export type CommandGroup = 'app' | 'design' | 'view' | 'selection' | 'structure' | 'chat' | 'sketch' | 'home' | 'settings' | 'forms';
 
@@ -137,6 +138,13 @@ export const COMMANDS = [
   command('view.measure', 'view', 'viewport', [['d']]),
   // Printability colours on the model (B12): O for overhang.
   command('view.printability', 'view', 'viewport', [['o']]),
+  // Output (B13): S copies a picture of the view with the size and background chosen last; P presents the model.
+  command('view.screenshot', 'view', 'viewport', [['s']]),
+  command('view.screenshotSave', 'view', 'viewport', []),
+  command('view.present', 'view', 'viewport', [['p']]),
+  // While presenting, the presentation itself takes Esc and Space before the view's keys.
+  command('view.presentEnd', 'view', 'present', [['esc']], { ...local, ...closes }),
+  command('view.presentPause', 'view', 'present', [['space']], local),
   command('view.section', 'view', 'viewport', []),
   command('view.explode', 'view', 'viewport', []),
   command('view.plate', 'view', 'viewport', []),

@@ -176,7 +176,8 @@
       "group": {
         "view": "Ansicht",
         "analysis": "Analyse",
-        "assembly": "Baugruppe"
+        "assembly": "Baugruppe",
+        "output": "Ausgabe"
       }
     },
     "bar": {
@@ -2520,6 +2521,26 @@
       "printability": {
         "label": "Druckbarkeit am Modell",
         "keywords": "Überhang, Stützen, Wandstärke, dünne Wand, Druckbarkeit, Einfärbung, overhang, support, wall thickness, printability"
+      },
+      "screenshot": {
+        "label": "Bildschirmfoto kopieren",
+        "keywords": "Bildschirmfoto, Screenshot, Bild, Foto, PNG, Zwischenablage, kopieren, picture, copy"
+      },
+      "screenshotSave": {
+        "label": "Bildschirmfoto speichern …",
+        "keywords": "Bildschirmfoto, Screenshot, Bild, Foto, PNG, Datei, speichern, exportieren, picture, save"
+      },
+      "present": {
+        "label": "Präsentation",
+        "keywords": "Präsentation, vorführen, Drehteller, drehen, Vollbild, zeigen, presentation, turntable"
+      },
+      "presentEnd": {
+        "label": "Präsentation beenden",
+        "keywords": "Präsentation beenden, verlassen, zurück, end presentation"
+      },
+      "presentPause": {
+        "label": "Drehteller anhalten oder weiterdrehen",
+        "keywords": "Drehteller, anhalten, Pause, weiter, turntable, pause"
       }
     },
     "note": {
@@ -2913,5 +2934,19 @@
     "borderline": "{from}–{to}° Grenze",
     "support": "über {angle}° Stütze",
     "thin": "Wand unter {value} mm"
+  },
+  "screenshot": {
+    "title": "Bildschirmfoto",
+    "size": "Größe",
+    "transparent": "Transparenter Hintergrund",
+    "copy": "In Zwischenablage kopieren",
+    "save": "Als PNG speichern …",
+    "taking": "Bildschirmfoto wird erstellt …",
+    "copied": "Bildschirmfoto in die Zwischenablage kopiert.",
+    "failed": "Das Bildschirmfoto hat nicht geklappt. Bitte noch einmal versuchen."
+  },
+  "present": {
+    "title": "Präsentation",
+    "hint": "{end} beendet · {pause} hält an"
   }
 }

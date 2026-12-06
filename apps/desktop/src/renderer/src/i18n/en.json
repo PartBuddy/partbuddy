@@ -176,7 +176,8 @@
       "group": {
         "view": "View",
         "analysis": "Analysis",
-        "assembly": "Assembly"
+        "assembly": "Assembly",
+        "output": "Output"
       }
     },
     "bar": {
@@ -2520,6 +2521,26 @@
       "printability": {
         "label": "Printability on the model",
         "keywords": "overhang, support, wall thickness, thin wall, printability, colours"
+      },
+      "screenshot": {
+        "label": "Copy screenshot",
+        "keywords": "screenshot, picture, image, photo, png, clipboard, copy"
+      },
+      "screenshotSave": {
+        "label": "Save screenshot …",
+        "keywords": "screenshot, picture, image, photo, png, file, save, export"
+      },
+      "present": {
+        "label": "Present",
+        "keywords": "presentation, present, show, turntable, spin, full view"
+      },
+      "presentEnd": {
+        "label": "End the presentation",
+        "keywords": "end presentation, leave, back"
+      },
+      "presentPause": {
+        "label": "Pause or resume the turntable",
+        "keywords": "turntable, pause, resume, spin"
       }
     },
     "note": {
@@ -2913,5 +2934,19 @@
     "borderline": "{from}–{to}° borderline",
     "support": "over {angle}° support",
     "thin": "Wall under {value} mm"
+  },
+  "screenshot": {
+    "title": "Screenshot",
+    "size": "Size",
+    "transparent": "Transparent background",
+    "copy": "Copy to clipboard",
+    "save": "Save as PNG …",
+    "taking": "Taking the screenshot …",
+    "copied": "Screenshot copied to the clipboard.",
+    "failed": "The screenshot did not work. Please try again."
+  },
+  "present": {
+    "title": "Present",
+    "hint": "{end} ends · {pause} pauses"
   }
 }

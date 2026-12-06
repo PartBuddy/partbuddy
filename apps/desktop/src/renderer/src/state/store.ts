@@ -183,6 +183,15 @@ interface StudioState {
   /** Printability colours on the model (UI 2027 B12): overhang by angle as printed, thin walls. */
   printability: boolean;
   setPrintability: (on: boolean) => void;
+  /**
+   * A picture of the view is being taken (UI 2027 B13): its tiles are drawn without highlights and the axis triad, lines
+   * as wide as on screen; transparent also without the grid and the background.
+   */
+  capture: { factor: number; transparent: boolean } | null;
+  setCapture: (capture: { factor: number; transparent: boolean } | null) => void;
+  /** The presentation view (B13): panels and tools away, the camera turns around the model until paused. */
+  presenting: { paused: boolean } | null;
+  setPresenting: (presenting: { paused: boolean } | null) => void;
   measureStart: MeasureEnd | null;
   measurements: { a: MeasureEnd; b: MeasureEnd }[];
   measureAt: (end: MeasureEnd) => void;
@@ -380,6 +389,14 @@ export const useStudio = create<StudioState>()((set, get) => ({
   printability: false,
   setPrintability: (printability) => {
     set({ printability });
+  },
+  capture: null,
+  setCapture: (capture) => {
+    set({ capture });
+  },
+  presenting: null,
+  setPresenting: (presenting) => {
+    set({ presenting });
   },
   measuring: false,
   setMeasuring: (measuring) => {

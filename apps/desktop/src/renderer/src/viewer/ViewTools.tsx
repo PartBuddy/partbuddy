@@ -1,7 +1,8 @@
-import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconPlus, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, MenuTrigger, Separator, ToggleButton, Toolbar } from 'react-aria-components';
+import { Button as AriaButton, Dialog, DialogTrigger, MenuTrigger, Popover, Separator, ToggleButton, Toolbar } from 'react-aria-components';
 
 import { MAX_EXTRA_SECTIONS, useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
@@ -11,12 +12,16 @@ import { JointPanel, playableValues } from './JointPanel';
 import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
 import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
 import { usePrintabilityLimits } from './printability';
+import { startPresenting } from './Presentation';
+import { keepShotChoice, readShotChoice, SHOT_FACTORS, takeShot, type ShotChoice } from './screenshot';
+import { platform } from '../platform';
+import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { bodiesBox, faceSection, sectionSpan } from './section';
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
-import { iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
+import { Button, iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
 import { Tip as UiTip, type TipProps } from '../ui/Tooltip';
 import { NumberField } from '../ui/Field';
-import { SegmentedControl, Slider } from '../ui/Choice';
+import { SegmentedControl, Slider, Switch } from '../ui/Choice';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 
 /** View tools: the shared icon button look; a tool that stays on shows the accent's quiet fill. */
@@ -274,6 +279,95 @@ function PrintabilityLegend() {
   );
 }
 
+let shooting = false;
+
+/**
+ * Takes a picture of the view with the size and background chosen last (B13) and copies it or asks where to save it;
+ * the notice says how it went.
+ */
+async function shoot(action: 'copy' | 'save', t: TFunction): Promise<void> {
+  if (shooting) return;
+  shooting = true;
+  const { setNotice } = useStudio.getState();
+  setNotice({ tone: 'progress', text: t('screenshot.taking') });
+  try {
+    const png = await takeShot(readShotChoice());
+    if (action === 'copy') {
+      await platform().design.copyImage(png);
+      setNotice({ tone: 'success', text: t('screenshot.copied') });
+    } else {
+      const saved = await platform().design.saveImage(png);
+      setNotice(saved ? { tone: 'success', text: t('actions.exported', { file: saved.file }) } : null);
+    }
+  } catch (error) {
+    console.warn('PartBuddy: the screenshot failed', error);
+    setNotice({ tone: 'danger', text: t('screenshot.failed'), detail: error instanceof Error ? error.message : String(error) });
+  } finally {
+    shooting = false;
+  }
+}
+
+/**
+ * The screenshot tool (B13): one click opens the size (the view's pixels, twice or four times), the transparent
+ * background and the two ways out, clipboard or file. The choice is kept for the next picture and for the S key.
+ */
+function ScreenshotMenu() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState(readShotChoice);
+  const choose = (next: ShotChoice) => {
+    setChoice(next);
+    keepShotChoice(next);
+  };
+  const run = (action: 'copy' | 'save') => () => {
+    setOpen(false);
+    void shoot(action, t);
+  };
+  return (
+    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+      <Tip label={t('screenshot.title')} command="view.screenshot">
+        <AriaButton aria-label={t('screenshot.title')} className={barTool} data-testid="screenshot" data-slot="screenshot">
+          <IconCamera className="size-icon-sm" aria-hidden />
+          <ToolWord>{t('screenshot.title')}</ToolWord>
+        </AriaButton>
+      </Tip>
+      <Popover placement="bottom" offset={POPOVER_OFFSET} className={popoverPanelClass}>
+        <Dialog aria-label={t('screenshot.title')} className="flex flex-col gap-3 p-3 outline-none" data-testid="screenshot-panel">
+          <span className="text-xs font-semibold text-text-muted">{t('screenshot.title')}</span>
+          <SegmentedControl
+            aria-label={t('screenshot.size')}
+            value={String(choice.factor)}
+            options={SHOT_FACTORS.map((factor) => ({ id: String(factor), label: `${String(factor)}×`, testId: `screenshot-size-${String(factor)}` }))}
+            onChange={(next) => {
+              choose({ ...choice, factor: SHOT_FACTORS.find((factor) => String(factor) === next) ?? 1 });
+            }}
+            className="tabular-nums"
+          />
+          <Switch
+            isSelected={choice.transparent}
+            onChange={(transparent) => {
+              choose({ ...choice, transparent });
+            }}
+            testId="screenshot-transparent"
+          >
+            {t('screenshot.transparent')}
+          </Switch>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onPress={run('copy')} data-testid="screenshot-copy">
+              <IconCopy className="size-icon-sm" aria-hidden />
+              {t('screenshot.copy')}
+            </Button>
+            <Button size="sm" onPress={run('save')} data-testid="screenshot-save">
+              <IconPhotoDown className="size-icon-sm" aria-hidden />
+              {t('screenshot.save')}
+            </Button>
+          </div>
+        </Dialog>
+      </Popover>
+    </DialogTrigger>
+  );
+}
+
 /** While measuring (B11): what a click does, how many measurements there are, clear them, done. */
 function MeasurePanel() {
   const { t } = useTranslation();
@@ -439,6 +533,28 @@ export function ViewTools() {
   useCommand('view.measure', () => {
     setMeasuring(!useStudio.getState().measuring);
   });
+  // Output (B13): S copies a picture with the last choice, P presents; no picture while the turntable turns.
+  const presenting = useStudio((s) => s.presenting !== null);
+  const setPresenting = useStudio((s) => s.setPresenting);
+  const present = () => {
+    if (useStudio.getState().presenting) setPresenting(null);
+    else startPresenting();
+  };
+  useCommand('view.present', present);
+  useCommand(
+    'view.screenshot',
+    () => {
+      void shoot('copy', t);
+    },
+    { enabled: !presenting || 'reasons.notNow' },
+  );
+  useCommand(
+    'view.screenshotSave',
+    () => {
+      void shoot('save', t);
+    },
+    { enabled: !presenting || 'reasons.notNow' },
+  );
   // Hide and isolate what is picked, in the view only (B8).
   const pickedBody = useStudio((s) => s.selections.length > 0 || s.treeSelection?.kind === 'body');
   const anyHidden = useStudio((s) => s.viewHidden.length > 0);
@@ -839,6 +955,33 @@ export function ViewTools() {
           } satisfies Slot,
         ]
       : []),
+    // B13: a picture of the view; under "More" it copies one with the size and background chosen last.
+    {
+      id: 'screenshot',
+      group: 'output',
+      control: <ScreenshotMenu />,
+      row: {
+        label: t('commands.view.screenshot.label'),
+        icon: <IconCamera className="size-icon-sm" aria-hidden />,
+        command: 'view.screenshot',
+        run: () => {
+          void shoot('copy', t);
+        },
+      },
+    },
+    {
+      id: 'present',
+      group: 'output',
+      control: (
+        <Tip label={t('present.title')} command="view.present">
+          <ToggleButton aria-label={t('present.title')} isSelected={presenting} onChange={present} className={barTool} data-testid="present" data-slot="present">
+            <IconPresentation className="size-icon-sm" aria-hidden />
+            <ToolWord>{t('present.title')}</ToolWord>
+          </ToggleButton>
+        </Tip>
+      ),
+      row: { label: t('present.title'), icon: <IconPresentation className="size-icon-sm" aria-hidden />, command: 'view.present', selected: presenting, run: present },
+    },
   ];
   const { room, bar, hidden } = useOverflow();
   // Most kept first: the bar gives up the end of this list (YIELD_FIRST last), so the common tools stay in reach.
@@ -879,13 +1022,13 @@ export function ViewTools() {
   );
 }
 
-type ToolGroup = 'view' | 'analysis' | 'assembly';
+type ToolGroup = 'view' | 'analysis' | 'assembly' | 'output';
 
 /**
  * The tools that go under "More" first when the bar is too narrow, rarest first (UI 2027 B11: with the measure tool the
  * motion's play button went there and was out of reach). Tools not named here go last, from the end of the bar.
  */
-const YIELD_FIRST = ['dimensions-all', 'selection', 'views', 'plate', 'printability', 'measure', 'dimensions'];
+const YIELD_FIRST = ['dimensions-all', 'present', 'selection', 'views', 'plate', 'printability', 'measure', 'dimensions'];
 
 /** One tool of the bar and its row in "More". */
 interface Slot {
@@ -995,7 +1138,7 @@ function useOverflow() {
   return { room, bar, hidden };
 }
 
-const GROUP_ORDER: readonly ToolGroup[] = ['view', 'analysis', 'assembly'];
+const GROUP_ORDER: readonly ToolGroup[] = ['view', 'analysis', 'assembly', 'output'];
 
 /** The tools that did not fit, in their groups; a switch shows a check while it is on. */
 function MoreMenu({ slots }: { slots: Slot[] }) {

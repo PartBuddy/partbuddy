@@ -778,6 +778,11 @@ export const exportRequestSchema = z.object({ format: exportFormatSchema }).stri
 export const videoSaveSchema = z
   .object({ bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 0 && bytes.length <= 64 * 1024 * 1024, 'no video, or one over 64 MB'), format: z.enum(['mp4', 'webm']) })
   .strict();
+/**
+ * A picture of the view (UI 2027 B13), a PNG the renderer drew: the signature, and at most 256 MB (four times a 4K view,
+ * 15360 × 8640, packs to well under that).
+ */
+export const viewImageSchema = z.object({ png: z.instanceof(Uint8Array).refine((bytes) => isPng(bytes, 256 * 1024 * 1024), 'not a PNG picture, or one over 256 MB') }).strict();
 /** Bodies described as standard parts that went along as printed ones because none could be checked (`solidcraft-cli` is missing): the user is told. */
 const unverifiedPartsSchema = z.array(z.string().max(200)).max(500).optional();
 export const exportResultSchema = z.object({ file: z.string().min(1).max(260), unverified: unverifiedPartsSchema }).strict().nullable();
@@ -1097,9 +1102,11 @@ export const visibilityCommandSchema = z
 export const MAX_PHOTOS = 4;
 /** The PNG signature, and at most 4 MB: the sketch pad writes about 50 KB, a photo scaled to 1568 px about 3 MB. */
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-export const sketchPngSchema = z
-  .instanceof(Uint8Array)
-  .refine((bytes) => bytes.length > PNG_SIGNATURE.length && bytes.length <= 4 * 1024 * 1024 && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte), 'not a PNG picture');
+/** Starts with the PNG signature and holds more than it, at most `max` bytes. */
+function isPng(bytes: Uint8Array, max: number): boolean {
+  return bytes.length > PNG_SIGNATURE.length && bytes.length <= max && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte);
+}
+export const sketchPngSchema = z.instanceof(Uint8Array).refine((bytes) => isPng(bytes, 4 * 1024 * 1024), 'not a PNG picture');
 export const agentMessageSchema = z
   .object({
     text: z.string().min(1).max(20_000),
@@ -1484,6 +1491,8 @@ export const invokeContract = {
   [invokeChannels.designExport]: { request: exportRequestSchema, response: exportResultSchema },
   [invokeChannels.designRevealExport]: { request: none, response: none },
   [invokeChannels.designSaveVideo]: { request: videoSaveSchema, response: exportResultSchema },
+  [invokeChannels.designSaveImage]: { request: viewImageSchema, response: exportResultSchema },
+  [invokeChannels.designCopyImage]: { request: viewImageSchema, response: none },
   [invokeChannels.designShare]: { request: none, response: shareResultSchema },
   [invokeChannels.designOpenInSolidCraft]: { request: none, response: none },
   [invokeChannels.designProbeDimension]: { request: dimensionProbeSchema, response: dimensionProbeResultSchema },
