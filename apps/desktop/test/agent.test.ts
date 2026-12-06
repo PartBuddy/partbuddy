@@ -549,6 +549,30 @@ describe('agent service with a fake Claude Code', { timeout: 20_000 }, () => {
     expect(service.status().pinned).toBeUndefined();
   });
 
+  it('stops a turn but keeps the conversation for the next message (Manuel, 2026-12-06)', async () => {
+    const traceDir = mkdtempSync(join(tmpdir(), 'partbuddy-claude-trace-'));
+    cleanups.push(() => {
+      rmSync(traceDir, { recursive: true, force: true });
+    });
+    const { service, events } = setup({ FAKE_CLAUDE_TRACE_DIR: traceDir });
+    await service.refresh();
+    await service.send('A box with a lid, plan it first.');
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toHaveLength(1), { timeout: 15_000 });
+    await service.send('Take your time');
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'textDelta')).toBe(true), { timeout: 15_000 });
+    await service.stop();
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toHaveLength(2), { timeout: 15_000 });
+    // Stopped, not failed, and no second "stopped" from a process that left.
+    expect(events.filter((e) => e.type === 'done').at(-1)).toEqual({ type: 'done', ok: false, durationMs: 12, detail: 'stopped' });
+    expect(service.freshConversation()).toBe(false);
+    await service.send('What did I say?');
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toHaveLength(3), { timeout: 15_000 });
+    const answer = events.filter((e) => e.type === 'text').at(-1) as { text: string };
+    expect(answer.text).toContain('A box with a lid, plan it first.');
+    // One start for the models, one for the conversation: Stop started none.
+    expect(readFileSync(join(traceDir, 'starts'), 'utf8')).toBe('start\nstart\n');
+  });
+
   it('asks the user to sign in when Claude Code is signed out', async () => {
     const { service } = setup({ FAKE_CLAUDE_SIGNED_OUT: '1' });
     expect((await service.refresh()).state).toBe('signedOut');
