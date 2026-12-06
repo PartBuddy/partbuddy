@@ -1177,7 +1177,15 @@ export const storedChatItemSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('source'), source: researchSourceSchema }).strict(),
 ]);
 export const storedChatSchema = z
-  .object({ version: z.literal(1), savedAt: z.string().max(40), items: z.array(storedChatItemSchema).max(400) })
+  .object({
+    version: z.literal(1),
+    savedAt: z.string().max(40),
+    items: z.array(storedChatItemSchema).max(400),
+    /** The Claude Code conversation of this chat, which goes on after a restart (2026-12-06). */
+    claude: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).optional(),
+    /** The key facts the assistant kept with `partbuddy_facts` (2026-12-06). */
+    facts: z.array(z.string().max(200)).max(20).optional(),
+  })
   .strict();
 export const chatSaveSchema = z.object({ items: z.array(storedChatItemSchema).max(400) }).strict();
 

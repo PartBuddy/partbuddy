@@ -573,6 +573,35 @@ describe('agent service with a fake Claude Code', { timeout: 20_000 }, () => {
     expect(readFileSync(join(traceDir, 'starts'), 'utf8')).toBe('start\nstart\n');
   });
 
+  it('goes on with the kept conversation after a switch of projects or a restart (Manuel, 2026-12-06)', async () => {
+    const config = mkdtempSync(join(tmpdir(), 'partbuddy-claude-config-'));
+    cleanups.push(() => {
+      rmSync(config, { recursive: true, force: true });
+    });
+    const { service, events } = setup({ CLAUDE_CONFIG_DIR: config });
+    await service.refresh();
+    expect(service.conversationId()).toBeNull();
+    await service.send('A holder for a 40 mm tube, plan it first.');
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toHaveLength(1), { timeout: 15_000 });
+    const id = service.conversationId();
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+
+    // Another project and back (or a restart): the chat's kept id goes on, not a fresh conversation.
+    await service.newConversation();
+    expect(service.conversationId()).toBeNull();
+    expect(service.resumeConversation(id)).toBe(true);
+    expect(service.freshConversation()).toBe(false);
+    await service.send('What did I say?');
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toHaveLength(2), { timeout: 15_000 });
+    expect((events.filter((e) => e.type === 'text').at(-1) as { text: string }).text).toContain('A holder for a 40 mm tube, plan it first.');
+    expect(service.conversationId()).toBe(id);
+
+    // A conversation Claude Code no longer keeps starts fresh, with the summary.
+    await service.newConversation();
+    expect(service.resumeConversation('00000000-0000-4000-8000-000000000000')).toBe(false);
+    expect(service.freshConversation()).toBe(true);
+  });
+
   it('asks the user to sign in when Claude Code is signed out', async () => {
     const { service } = setup({ FAKE_CLAUDE_SIGNED_OUT: '1' });
     expect((await service.refresh()).state).toBe('signedOut');

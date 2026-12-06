@@ -67,6 +67,7 @@ import { readVersion } from './solidcraft/engineVersion';
 import { safeDesignFileName } from './solidcraft/headless';
 import { longPath, SolidCraftSupervisor } from './solidcraft/supervisor';
 import { ChatArchive } from './chat/chatArchive';
+import { withFactsTool } from './agents/factsTool';
 import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templatePrintFaces, templateSteps } from '../shared/templates';
 import { testPieceSteps } from '../shared/testPieces';
@@ -720,12 +721,17 @@ if (!app.requestSingleInstanceLock()) {
     // SVG drawings sent along; the model names them and PartBuddy puts the exact contours in (drawingTool.ts).
     const drawings = new Drawings();
     // The model reads notes only through PartBuddy; results lose the note data, undo may not take a note (ADR 0020).
+    // The key facts the assistant keeps go with the project's chat and along to every fresh conversation.
+    const keepFacts = (facts: string[]) => {
+      chats?.keepFacts(facts);
+      log(`key facts kept: ${String(facts.length)}`);
+    };
     const track = (upstream: UpstreamTools) =>
       review.tools(questions.tools(
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(upstream, log), drawings, () => printProfiles.part().printer, log), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log), keepMechanismFace, log, toolPrinter), keepMechanismFace)), (trial) => supervisor.trialSteps(trial)), () => viewState, () => notesService.forView(), checkForView),
+              withViewTool(guardNotes(withStandardTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(upstream, keepFacts), log), drawings, () => printProfiles.part().printer, log), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log), keepMechanismFace, log, toolPrinter), keepMechanismFace)), (trial) => supervisor.trialSteps(trial)), () => viewState, () => notesService.forView(), checkForView),
               () => viewState?.bodies.map((body) => body.name) ?? [],
               saveAssembly,
             ),
@@ -1139,9 +1145,14 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.designDimensions, ({ features }) => supervisor.dimensionMarks(features));
     bridge.handle(invokeChannels.designParameters, () => supervisor.parameters());
-    const chatArchive = new ChatArchive({ designFile: () => supervisor.designPath(), log });
+    const chatArchive = new ChatArchive({ designFile: () => supervisor.designPath(), conversationId: () => agent.keptConversation(), log });
     chats = chatArchive;
-    bridge.handle(invokeChannels.chatLoad, () => chatArchive.load());
+    bridge.handle(invokeChannels.chatLoad, () => {
+      const chat = chatArchive.load();
+      // Claude Code goes on with the chat's own conversation: the summary for a fresh one is not needed then.
+      if (agent.resumeKept(chat?.claude ?? null)) chatArchive.takeDigest();
+      return chat;
+    });
 
     // Projects (B2): switching saves the design, the conversation and the print settings first;
     // the next project starts a new conversation with the assistant.

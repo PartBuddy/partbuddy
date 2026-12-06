@@ -1,8 +1,8 @@
 // Test double for the Claude Code program (ADR 0015). It answers `--version` and
 // `auth status --json` like Claude Code 2.1, and in `-p` stream-json mode it connects to the MCP
 // server named in --mcp-config, calls one SolidCraft tool per message and streams an answer.
-import { appendFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -89,8 +89,12 @@ if (args[0] === '--version') {
   lines.on('line', (line) => {
     if (line.includes('"interrupt"')) interrupted = true;
   });
-  // What the user said so far in this session, so a test can tell a kept conversation from a fresh one.
-  const said = [];
+  // What the user said so far in this session, so a test can tell a kept conversation from a fresh one. As Claude Code,
+  // a session started with --session-id is kept under the config folder, and --resume reads it back.
+  const id = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : args.includes('--session-id') ? args[args.indexOf('--session-id') + 1] : null;
+  const transcript = id && process.env.CLAUDE_CONFIG_DIR ? join(process.env.CLAUDE_CONFIG_DIR, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`) : null;
+  const said = transcript && args.includes('--resume') && existsSync(transcript) ? readFileSync(transcript, 'utf8').split('\n').filter(Boolean) : [];
+  if (transcript) mkdirSync(dirname(transcript), { recursive: true });
   for await (const line of lines) {
     const message = JSON.parse(line);
     if (message.type === 'control_request') {
@@ -126,7 +130,8 @@ if (args[0] === '--version') {
     const raw = message.message.content;
     const content = typeof raw === 'string' ? raw : raw.map((block) => (block.type === 'text' ? block.text : `[${block.type}]`)).join('\n');
     // "Take your time": a slow turn, so a test sees the composer while the assistant works.
-    said.push(content);
+    said.push(content.replace(/\s+/g, ' '));
+    if (transcript) appendFileSync(transcript, `${content.replace(/\s+/g, ' ')}\n`);
     // "What did I say": every message of this session, oldest first.
     if (content.includes('What did I say')) {
       out({ type: 'assistant', message: { content: [{ type: 'text', text: said.join(' | ') }] } });

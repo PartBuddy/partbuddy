@@ -1,9 +1,9 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { AgentEvent, AgentStatus, ModelChoice, ModelOption, Phase, Selection } from '../../shared/contract';
-import { ClaudeSession, findClaudeCode, listModels, readAuth, readVersion, startSignIn, type ClaudeAuth, type ClaudeCommand } from './claudeCode';
+import { ClaudeSession, findClaudeCode, keepsConversation, listModels, readAuth, readVersion, startSignIn, type ClaudeAuth, type ClaudeCommand } from './claudeCode';
 import { userEvent, type AgentBackend, type PictureKind } from './assistant';
 import { GateProxy, type UpstreamTools } from './gateProxy';
 import { allowedChoice, choiceStatus, CLAUDE_PHASES, CLAUDE_STANDARD, phaseChoices, phaseStatus, withoutChoice, type ChoiceStore, type PhaseStore } from './modelChoice';
@@ -81,6 +81,10 @@ export class AgentService implements AgentBackend {
   private stopping = false;
   /** How long the turn took before it was sent back for the review. */
   private reviewMs = 0;
+  /** The id of the running or last conversation, kept with the chat (Manuel, 2026-12-06). */
+  private sessionId: string | null = null;
+  /** A kept conversation the next message goes on with instead of starting a new one. */
+  private resumeId: string | null = null;
 
   constructor(
     private readonly options: AgentServiceOptions,
@@ -233,11 +237,13 @@ export class AgentService implements AgentBackend {
     await Promise.resolve();
   }
 
-  /** Ends the session; Claude Code keeps nothing of it (`--no-session-persistence`). */
+  /** Ends the session; Claude Code keeps it, so `resumeConversation` can take it up again. */
   async newConversation(): Promise<void> {
     this.stopping = true;
     await this.session?.stop();
     this.session = null;
+    this.sessionId = null;
+    this.resumeId = null;
     this.pinned = null;
     this.phase = 'plan';
     this.context = { used: 0, size: 0 };
@@ -249,7 +255,19 @@ export class AgentService implements AgentBackend {
    * summary of earlier messages, so the notes they carried (print profile, check) go again with the next one.
    */
   freshConversation(): boolean {
-    return !this.session?.running || this.compacted;
+    return (!this.session?.running && this.resumeId === null) || this.compacted;
+  }
+
+  conversationId(): string | null {
+    return this.sessionId ?? this.resumeId;
+  }
+
+  /** Goes on with the kept conversation `id` at the next message, if Claude Code still has it; false otherwise. */
+  resumeConversation(id: string | null): boolean {
+    if (this.session?.running) return id !== null && id === this.sessionId;
+    this.resumeId = id !== null && keepsConversation(this.options.env, this.options.workDir, id) ? id : null;
+    if (id && !this.resumeId) this.options.log('the kept Claude Code conversation is gone; the next message starts a new one with a summary');
+    return this.resumeId !== null;
   }
 
   async dispose(): Promise<void> {
@@ -295,7 +313,11 @@ export class AgentService implements AgentBackend {
     this.compacted = false;
     // The session starts with the model of the step at hand; `use` switches it for later steps.
     this.sessionChoice = this.steps()?.[this.phase] ?? this.choice;
-    const session = new ClaudeSession({ claude: this.claude, env: this.options.env, cwd: this.options.workDir, mcpConfigPath: configPath, choice: this.sessionChoice, research: this.options.research?.() ?? false, instructions: withToolNotes(tools.instructions()) });
+    const resume = this.resumeId !== null;
+    this.sessionId = this.resumeId ?? randomUUID();
+    this.resumeId = null;
+    if (resume) this.options.log('Claude Code goes on with the kept conversation');
+    const session = new ClaudeSession({ claude: this.claude, env: this.options.env, cwd: this.options.workDir, mcpConfigPath: configPath, choice: this.sessionChoice, research: this.options.research?.() ?? false, instructions: withToolNotes(tools.instructions()), sessionId: this.sessionId, resume });
     session.onEvent((event) => {
       switch (event.type) {
         case 'textDelta':
@@ -341,6 +363,8 @@ export class AgentService implements AgentBackend {
             this.setStatus({ ...this.current, state: 'ready' });
           }
           this.options.log(`Claude Code session ended (${event.code ?? 'killed'})`);
+          // A session that left on its own (a crash, an expired sign-in) goes on at the next message.
+          if (this.session === session && this.sessionId) this.resumeConversation(this.sessionId);
           break;
         case 'usage':
           this.usage = event.windows;
@@ -360,6 +384,8 @@ export class AgentService implements AgentBackend {
           // with 2.1.302: same session id, earlier messages remembered), so only the first counts.
           if (!announced) this.options.log(`Claude Code session started (${event.model ?? 'default model'})`);
           announced = true;
+          // The id Claude Code itself names is the one it keeps the conversation under.
+          if (event.sessionId && this.session === session) this.sessionId = event.sessionId;
           break;
       }
     });

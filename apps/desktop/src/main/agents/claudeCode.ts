@@ -1,5 +1,6 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -184,7 +185,7 @@ export function listModels(claude: ClaudeCommand, env: NodeJS.ProcessEnv, cwd: s
 }
 
 export type ClaudeEvent =
-  | { type: 'started'; model: string | null }
+  | { type: 'started'; model: string | null; sessionId?: string }
   | { type: 'textDelta'; text: string }
   | { type: 'source'; source: ResearchSource }
   | { type: 'text'; text: string }
@@ -205,7 +206,8 @@ export function parseStreamLine(line: string): ClaudeEvent[] {
   }
   switch (message.type) {
     case 'system': {
-      if (message.subtype === 'init') return [{ type: 'started', model: typeof message.model === 'string' ? message.model : null }];
+      if (message.subtype === 'init')
+        return [{ type: 'started', model: typeof message.model === 'string' ? message.model : null, ...(typeof message.session_id === 'string' ? { sessionId: message.session_id } : {}) }];
       // After compacting, Claude Code reports {"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":…}}
       // (named in the 2.1.x binary, not seen in a real run here; audit H-11).
       if (message.subtype !== 'compact_boundary') return [];
@@ -343,6 +345,20 @@ export interface SessionOptions {
   research?: boolean;
   /** SolidCraft's instructions with PartBuddy's notes and the signatures, for the system prompt (gateProxy.ts `SERVER_POINTER`). */
   instructions?: string;
+  /** The conversation's id (a UUID): a new one is started under it, or with `resume` the kept one goes on. */
+  sessionId?: string;
+  resume?: boolean;
+}
+
+/**
+ * Whether Claude Code still keeps the conversation `id` started in `cwd`: it writes each to
+ * `<config>/projects/<cwd with every other character than a letter or digit as ->/<id>.jsonl` (2.1.299)
+ * and clears old ones after a while (`cleanupPeriodDays`, 30 by default).
+ */
+export function keepsConversation(env: NodeJS.ProcessEnv, cwd: string, id: string): boolean {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
+  const config = env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
+  return existsSync(join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`));
 }
 
 /**
@@ -389,7 +405,8 @@ export class ClaudeSession {
       '--mcp-config', mcpConfigPath,
       '--allowedTools', ['mcp__partbuddy', ...(research ? CLAUDE_RESEARCH_TOOLS : []), ...search].join(','),
       '--setting-sources', '',
-      '--no-session-persistence',
+      // Kept, so the conversation goes on after a restart or a switch of projects (Manuel, 2026-12-06).
+      ...(this.options.sessionId ? [this.options.resume ? '--resume' : '--session-id', this.options.sessionId] : ['--no-session-persistence']),
       '--system-prompt-file', promptPath,
       ...choiceArgs(this.options.choice ?? null),
     ];
