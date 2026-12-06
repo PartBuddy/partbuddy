@@ -100,6 +100,7 @@ export const SURFACES: Surface[] = [
   { area: 'Assistent', name: 'Zum Ende springen', file: 'assistant/AssistantPanel.tsx', open: 'A Scrollen', states: 'sichtbar', steps: ['chat-scrolled-up'] },
   { area: 'Assistent', name: 'Skizze (Modal)', file: 'assistant/SketchPad.tsx', open: 'K', states: 'leer, gezeichnet, Bemaßung, Foto', steps: ['sketch-pad', 'sketch-drawn', 'sketch-photo'] },
   { area: 'Assistent', name: 'Skizzen-Ablage-Menü', file: 'assistant/SketchPad.tsx', open: 'K', states: 'offen', steps: ['sketch-kept-menu'] },
+  { area: 'Assistent', name: 'Neuer Chat und frühere Chats (Panelkopf, Menü)', file: 'assistant/ChatActions.tsx', open: 'K', states: 'leer, Einträge; Hinweis mit Rückgängig', steps: [] },
   { area: 'Assistent', name: 'Foto anhängen / groß', file: 'assistant/AssistantPanel.tsx', open: 'K', states: 'Vorschau, groß', steps: ['composer-photo', 'photo-large'] },
   { area: 'Assistent', name: 'SVG-Zeichnung im Composer', file: 'assistant/AssistantPanel.tsx', open: 'Ablegen', states: 'Maße, Fehler', steps: [] },
   { area: 'Assistent', name: 'Composer-Tooltips', file: 'assistant/AssistantPanel.tsx', open: 'H', states: '', steps: ['tooltip-composer-sketch'] },

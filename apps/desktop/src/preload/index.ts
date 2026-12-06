@@ -164,6 +164,9 @@ const api: PartBuddyApi = {
   chat: {
     load: () => invoke(invokeChannels.chatLoad),
     save: (items) => invoke(invokeChannels.chatSave, { items }),
+    startNew: () => invoke(invokeChannels.chatNew),
+    earlier: () => invoke(invokeChannels.chatEarlier),
+    reopen: (id) => invoke(invokeChannels.chatReopen, { id }),
   },
   assembly: {
     get: () => invoke(invokeChannels.assemblyGet),

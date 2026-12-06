@@ -1202,16 +1202,32 @@ if (!app.requestSingleInstanceLock()) {
       if (agent.resumeKept(chat?.claude ?? null)) chatArchive.takeDigest();
       return chat;
     });
-
-    // Projects (B2): switching saves the design, the conversation and the print settings first;
-    // the next project starts a new conversation with the assistant.
-    const switchProject = async (prepare: (current: string | null) => Promise<string | null>) => {
+    // "New conversation" and the history (A15a): the Claude Code conversation ends (it is kept with the chat put away),
+    // the notes go again with the next message.
+    const endConversation = async () => {
       chatArchive.flush();
-      printProfiles.flush();
       await agent.newConversation();
       questions.clear();
       profileNote.forget();
       checkNote.forget();
+    };
+    bridge.handle(invokeChannels.chatNew, async () => {
+      await endConversation();
+      return chatArchive.startNew();
+    });
+    bridge.handle(invokeChannels.chatEarlier, () => chatArchive.earlier());
+    bridge.handle(invokeChannels.chatReopen, async ({ id }) => {
+      await endConversation();
+      const chat = chatArchive.reopen(id);
+      if (agent.resumeKept(chat?.claude ?? null)) chatArchive.takeDigest();
+      return chat;
+    });
+
+    // Projects (B2): switching saves the design, the conversation and the print settings first;
+    // the next project starts a new conversation with the assistant.
+    const switchProject = async (prepare: (current: string | null) => Promise<string | null>) => {
+      printProfiles.flush();
+      await endConversation();
       await supervisor.switchProject(prepare);
     };
     const openProject = () => {

@@ -60,6 +60,8 @@ const FONT_SIZE = 14;
  * Ink on paper (brand tokens) for the picture the assistant reads. On the screen the sheet follows the theme, so a dark
  * window gets dark paper that does not glare (usability U-25, audit C-19).
  */
+const ARROWS: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
 function sketchColors(screen = false): { paper: string; grid: string; ink: string; selected: string; font: string } {
   const style = getComputedStyle(document.documentElement);
   const token = (name: string) => style.getPropertyValue(name).trim();
@@ -728,10 +730,9 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               value={scaleText}
               onChange={setScaleText}
               inputMode="decimal"
-              placeholder="–"
               unit={t('units.mmShort')}
               error={scaleInvalid ? t('reasons.scaleInvalid') : null}
-              size="sm"
+              size="md"
               inline
               className="w-menu-min"
               inputTestId="sketch-scale"
@@ -879,6 +880,18 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 const box = event.currentTarget.getBoundingClientRect();
                 const hit = pick(items, [((event.clientX - box.left) / box.width) * SKETCH_SIZE.width, ((event.clientY - box.top) / box.height) * SKETCH_SIZE.height]);
                 if (hit !== null) edit(hit);
+              }}
+              // Without a mouse (AS-342): the arrows pick the last element, then move the picked one like a drag (Alt: finely).
+              onKeyDown={(event) => {
+                const arrow = ARROWS[event.key];
+                if (!arrow || tool !== 'select' || items.length === 0) return;
+                event.preventDefault();
+                if (selected === null) {
+                  setSelected(items.length - 1);
+                  return;
+                }
+                const step = event.altKey ? 1 : GRID / 2;
+                commit(items.map((item, index) => (index === selected ? moved(item, arrow[0] * step, arrow[1] * step) : item)));
               }}
               tabIndex={0}
             />

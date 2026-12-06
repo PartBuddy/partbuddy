@@ -122,6 +122,7 @@ test('token probe: a real Claude Code build and change', async () => {
     // PROBE_BUILD=<entry>: the model of the build step, as its list names it ("Opus 5.5 · Low").
     if (process.env.PROBE_BUILD) {
       await page.getByTestId('agent-status').click();
+      await page.getByTestId('agent-phases-toggle').click();
       await page.getByTestId('phase-build').getByRole('button').click();
       await page.getByRole('option', { name: process.env.PROBE_BUILD, exact: true }).click();
       await expect(page.getByTestId('phase-build')).toContainText(process.env.PROBE_BUILD);

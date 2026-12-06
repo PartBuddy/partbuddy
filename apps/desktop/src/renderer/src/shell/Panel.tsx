@@ -20,7 +20,7 @@ export interface RailItem {
  * a divider on its inner edge to drag (double-click: standard width). Folded, it is a 48 px rail with the unfold
  * button and its views as icons, each of which unfolds it there; the content stays mounted, hidden. Both are F6 regions.
  */
-export function Panel({ id, title, rail, railExtra, children }: { id: PanelId; title: string; rail: RailItem[]; railExtra?: ReactNode; children: ReactNode }) {
+export function Panel({ id, title, rail, railExtra, actions, children }: { id: PanelId; title: string; rail: RailItem[]; railExtra?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
   const { shown, windowWidth } = useShownLayout();
   const setOpen = useLayout((s) => s.setOpen);
@@ -98,6 +98,9 @@ export function Panel({ id, title, rail, railExtra, children }: { id: PanelId; t
           <h2 id={`${id}-title`} className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-text">
             {title}
           </h2>
+          {actions}
+          {/* Its own actions apart from folding the panel (W3 review). */}
+          {actions ? <span aria-hidden className="mx-1 h-4 w-hairline bg-border" /> : null}
           <IconButton
             command={command}
             label={t(`layout.${id}Collapse`)}
