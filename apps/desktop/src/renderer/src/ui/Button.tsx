@@ -12,7 +12,7 @@ import {
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { Tip } from './Tooltip';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'text';
 export type ButtonSize = 'sm' | 'md';
 
 /**
@@ -66,6 +66,9 @@ export const buttonVariants: Record<ButtonVariant, string> = {
   secondary: 'border border-border-strong bg-surface text-text hover:bg-surface-hover pressed:bg-surface-pressed disabled:border-border',
   quiet: 'text-text hover:bg-surface-hover pressed:bg-surface-pressed',
   danger: 'bg-danger-solid text-on-accent hover:bg-danger-solid-hover pressed:bg-danger-solid-pressed disabled:bg-surface-sunken',
+  // A text action beside a note (the chip menu's "Check again"): underlined like `textActionClass`, in the body weight, so it
+  // does not read as a heading.
+  text: 'text-text underline underline-offset-2 hover:decoration-2 pressed:text-text-muted',
 };
 
 /** The same variants locked: no hover or pressed look (a locked button still reports hover for its tooltip). */
@@ -74,11 +77,12 @@ const lockedVariants: Record<ButtonVariant, string> = {
   secondary: 'cursor-not-allowed border border-border bg-surface text-text-disabled',
   quiet: 'cursor-not-allowed text-text-disabled',
   danger: 'cursor-not-allowed bg-surface-sunken text-text-disabled',
+  text: 'cursor-not-allowed text-text-disabled',
 };
 
 /** Class of a text button, for the few places that style a React Aria trigger themselves. */
 export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', locked = false): string {
-  return `relative inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md font-medium ${sizes[size]} ${pressable} ${locked ? lockedVariants[variant] : buttonVariants[variant]}`;
+  return `relative inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md ${variant === 'text' ? '' : 'font-medium'} ${sizes[size]} ${pressable} ${locked ? lockedVariants[variant] : buttonVariants[variant]}`;
 }
 
 /** Spinner of a busy button: the label stays (and keeps the width), the spinner covers it. */
@@ -212,12 +216,12 @@ export interface ToggleButtonProps extends Omit<AriaToggleButtonProps, 'classNam
   className?: string;
 }
 
-/** A text button that stays pressed (on/off), framed like a secondary button. */
+/** A text button that stays pressed (on/off), framed like a secondary button; on, it stays pressed in with an accent contour, without the light-blue fill (A19a). */
 export function ToggleButton({ size = 'md', className, ...props }: ToggleButtonProps) {
   return (
     <AriaToggleButton
       {...props}
-      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-border-strong bg-surface font-medium text-text hover:bg-surface-hover pressed:bg-surface-pressed selected:border-accent ${sizes[size]} ${pressable} ${toggleSelected} ${className ?? ''}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-border-strong bg-surface font-medium text-text hover:bg-surface-hover pressed:bg-surface-pressed selected:border-accent selected:bg-surface-pressed ${sizes[size]} ${pressable} ${className ?? ''}`}
     />
   );
 }

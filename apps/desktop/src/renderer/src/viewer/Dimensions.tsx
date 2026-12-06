@@ -8,6 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 
 import type { DimensionMark } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
+import { commandKeys, keyLabel, type CommandId } from '../commands/registry';
 import { sendToAssistant } from '../assistant/send';
 import { platform } from '../platform';
 import { useStudio, type ModelState, type Pick } from '../state/store';
@@ -152,8 +153,10 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
     );
   };
 
+  // The modifier of a step command (Shift for 10), from the register, so the text follows its keys (A19b).
+  const modifier = (id: CommandId) => keyLabel(commandKeys(id)?.[0] ?? '', (key, options) => t(key, options));
   let status: string;
-  if (!changed) status = mark.edit.mode === 'parameter' ? t('dimensions.followsParameter', { name: mark.edit.name, count: mark.edit.others }) : direct ? t('dimensions.typeNew') : t('dimensions.formula', { expression: mark.expression });
+  if (!changed) status = mark.edit.mode === 'parameter' ? t('dimensions.followsParameter', { name: mark.edit.name, count: mark.edit.others }) : direct ? t('dimensions.typeNew', { large: modifier('field.stepLarge'), fine: modifier('field.stepFine') }) : t('dimensions.formula', { expression: mark.expression });
   else if (!direct) status = assistant.state === 'ready' ? t('dimensions.toAssistant') : t('hud.noAssistant');
   else if (!current) status = t('hud.probing');
   else if (!current.ok) status = refusalText(t, current.error ?? '');

@@ -1439,7 +1439,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!existsSync(design)) {
         // The pieces of earlier steps for this printer go: they are not shown again.
         for (const old of existsSync(folder) ? readdirSync(folder) : []) {
-          if (old.startsWith(name) && /^(-[0-9a-f]{12})?\.(sc|png)$/.test(old.slice(name.length)) && !old.startsWith(`${name}-${made}.`)) rmSync(join(folder, old), { force: true });
+          if (old.startsWith(name) && /^(-[0-9a-f]{12})?(-clear)?\.(sc|png)$/.test(old.slice(name.length)) && !old.startsWith(`${name}-${made}.`) && !old.startsWith(`${name}-${made}-`)) rmSync(join(folder, old), { force: true });
         }
         await supervisor.designFromSteps(steps, design);
       }
@@ -1448,8 +1448,10 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.printTestPiecesPicture, async (printer) => {
       try {
         const design = await testPiecesDesign(printer);
-        const picture = design.replace(/\.sc$/, '.png');
-        if (!existsSync(picture)) await supervisor.snapshot(design, 'iso', picture);
+        // Without a background, so the pieces stand on the dialog's surface in the dark theme too (A17); a new name, so a
+        // picture cached with SolidCraft's light background is not shown again.
+        const picture = design.replace(/\.sc$/, '-clear.png');
+        if (!existsSync(picture)) await supervisor.snapshot(design, 'iso', picture, true);
         return { picture: `data:image/png;base64,${readFileSync(picture).toString('base64')}` };
       } catch (error) {
         log(`no picture of the test pieces: ${(error as Error).message}`);

@@ -33,6 +33,13 @@ E2E-Flows, Fotos hell/dunkel, Bewertung durch einen unabhängigen Subagenten (Ra
 | A18 | Notizen und Versionen | NO, SH | A5, A6 |
 | A19 | Texte: Glossar verbindlich, de/en-Abgleich aller Schlüssel, Kürzelschreibweise | alle Texte | – |
 
+Nachträge W1 (Restpunkte aus A6, A8, A17–A19): Zahlenfeld mit einem Auf/Ab-Zeichen über zwei Hälften wie im Zielbild;
+Befehlssuche mit fetten Treffern, gesperrte Menüzeilen lesbarer; Text-Umschalter und Chips ohne hellblaue Fläche,
+Textaktionen im Chip-Menü unterstrichen (`Button variant="text"`); Tastennamen in Hilfetexten aus dem Register
+(Darstellungsart, Projektion, Maß-Hinweis); ChatGPT „Abo“/„subscription“ wie Claude; Befunde höchstens 25 Wörter;
+Prüfkörperbild ohne Hintergrund. Bewusst offen: Minus-Lücke in Eingabefeldern (Inters Tabellenziffern-Bindestrich,
+React Arias Parser liest nur „-“), Ungültig-Look für Segment/Schalter/Suche (kein Aufrufer kann sie ungültig machen).
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

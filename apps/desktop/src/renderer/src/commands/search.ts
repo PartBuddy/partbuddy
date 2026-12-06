@@ -67,6 +67,53 @@ export function score(entry: SearchEntry, query: string, recent: readonly string
   return tier === 0 ? 0 : tier + bonus;
 }
 
+/**
+ * Where the query stands in the shown name, as [start, end) ranges to set in bold (Raycast, VS Code): the query
+ * whole at the start of the name or of a word, else its letters from the word start `score` matched them at. None
+ * when the entry was found by a synonym or by its name in the other language.
+ */
+export function matchRanges(name: string, query: string): [number, number][] {
+  const q = fold(query);
+  if (!q) return [];
+  // The folded name letter by letter, each with the place of its letter in the name ("Über" folds to "uber").
+  let folded = '';
+  const at: number[] = [];
+  for (let i = 0; i < name.length; ) {
+    const letter = String.fromCodePoint(name.codePointAt(i) ?? 0);
+    const small = letter.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+    folded += small;
+    for (let k = 0; k < small.length; k++) at.push(i);
+    i += letter.length;
+  }
+  const end = (index: number) => {
+    const start = at[index] ?? 0;
+    return start + String.fromCodePoint(name.codePointAt(start) ?? 0).length;
+  };
+  const starts = wordStarts(folded);
+  const whole = starts.find((start) => folded.startsWith(q, start));
+  if (whole !== undefined) return [[at[whole] ?? 0, end(whole + q.length - 1)]];
+  if (q.length < 2) return [];
+  let best: number[] = [];
+  let bestScore = 0;
+  for (const start of starts.filter((index) => folded[index] === q[0])) {
+    const score = fuzzy(folded.slice(start), q);
+    if (score <= bestScore) continue;
+    bestScore = score;
+    best = [];
+    let from = start - 1;
+    for (const letter of q) best.push((from = folded.indexOf(letter, from + 1)));
+  }
+  if (bestScore < 0.75) return [];
+  // Adjacent letters make one range.
+  const ranges: [number, number][] = [];
+  for (const index of best) {
+    const last = ranges.at(-1);
+    if (last && last[1] === (at[index] ?? 0)) last[1] = end(index);
+    else ranges.push([at[index] ?? 0, end(index)]);
+  }
+  return ranges;
+}
+
 /** The entries that match, best first; equal ones keep their order. */
 export function rank<E extends SearchEntry>(entries: readonly E[], query: string, recent: readonly string[] = []): E[] {
   return entries

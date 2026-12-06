@@ -237,7 +237,7 @@
       "chatgpt": {
         "checking": "Waiting for the ChatGPT sign-in",
         "signedOut": "Not signed in to ChatGPT",
-        "unavailable": "ChatGPT plan usage not allowed",
+        "unavailable": "ChatGPT subscription not allowed",
         "ready": "Ready",
         "busy": "Working",
         "notInstalled": "Not available",
@@ -326,16 +326,16 @@
     "chatgpt": {
       "signedIn": "ChatGPT · {account} · {model}",
       "signOut": "Sign out",
-      "planInUse": "Using ChatGPT plan",
+      "planInUse": "Using your ChatGPT subscription",
       "manageUsage": "Manage usage",
       "waiting": "Waiting for the sign-in in your browser",
       "waitingBody": "Finish the sign-in in the browser window that opened. If it does not come back to PartBuddy, start the sign-in again.",
       "restart": "Start sign-in again",
-      "signedOutTitle": "Use your ChatGPT plan",
-      "signedOutBody": "Sign in with your ChatGPT account. Requests count towards your ChatGPT Plus or Pro plan; PartBuddy keeps the sign-in only in the Windows credential store.",
-      "planDisabledTitle": "ChatGPT plan usage is not allowed",
+      "signedOutTitle": "Use your ChatGPT subscription",
+      "signedOutBody": "Sign in with your ChatGPT account. Requests count towards your ChatGPT Plus or Pro subscription; PartBuddy keeps the sign-in only in the Windows credential store.",
+      "planDisabledTitle": "ChatGPT subscription is not allowed",
       "continue": "Continue with ChatGPT",
-      "planDisabledBody": "Your ChatGPT account does not allow its plan in other apps. Allow it in your account, then check again."
+      "planDisabledBody": "Your ChatGPT account does not allow its subscription in other apps. Allow it in your account, then check again."
     },
     "needsSubscriptionTitle": "Sign in to Claude Code with your Claude subscription",
     "needsSubscriptionBody": "Claude Code is signed in with an API key, which Anthropic bills separately from your subscription. By default PartBuddy uses only your Claude subscription: sign in with your Claude account and check again.",
@@ -410,7 +410,7 @@
       "switchNote": "Switching stops a running answer. The other assistant does not know the conversation so far.",
       "describe": {
         "claude-code": "Your Claude subscription, through Claude Code",
-        "chatgpt": "Your ChatGPT plan, signed in here",
+        "chatgpt": "Your ChatGPT subscription, signed in here",
         "local": "A model on this computer (Ollama, LM Studio, llama.cpp, vLLM, Strata); nothing leaves it",
         "opencode": "Your OpenCode: GitHub Copilot, your own API key or free models"
       },
@@ -455,7 +455,7 @@
       "plan": "Questions and plan",
       "build": "Building and changing",
       "review": "Review",
-      "hint": "Kept for new chats. A strong model plans, a lighter one builds, the smallest reviews: that saves your plan's usage.",
+      "hint": "Kept for new chats. A strong model plans, a lighter one builds, the smallest reviews: that saves your subscription's usage.",
       "pin": "One model for this chat",
       "pinned": "This chat uses one model for every step.",
       "automatic": "Automatic per step"
@@ -1095,7 +1095,7 @@
     "all": "All dimensions",
     "loose": "More dimensions",
     "edit": "Change {name}: {value}",
-    "typeNew": "Type a new value or use ↑ ↓ (Shift 10, Alt 0.1) – the preview shows the result",
+    "typeNew": "Type a new value or use ↑ ↓ ({large} 10, {fine} 0.1) – the preview shows the result",
     "direct": "Preview in the view – Enter changes it directly",
     "followsParameter": "Follows the parameter {name}{count, plural, =0 {} one { (used by # more dimension)} other { (used by # more dimensions)}}",
     "changesParameter": "Enter changes {name}{count, plural, =0 {} one { – # more dimension follows} other { – # more dimensions follow}}",
@@ -1371,11 +1371,11 @@
     "checksHint": "These checks report places as findings; none of them blocks the export.",
     "projection": {
       "title": "Projection at start",
-      "hint": "What the 3D view starts with. The 5 key switches at any time."
+      "hint": "What the 3D view starts with. The {keys} key switches at any time."
     },
     "displayMode": {
       "title": "Display mode at start",
-      "hint": "How the 3D view shows bodies at first. Shift+1 to Shift+5 switch at any time."
+      "hint": "How the 3D view shows bodies at first. {first} to {last} switch at any time."
     },
     "appliesNote": {
       "nextStart": "From the next start",
@@ -1648,30 +1648,30 @@
       "floorThin": "Floors or lids only {thickness} mm, at least {minimum} mm{layers, select, none {} other { ({layers} layers)}}",
       "overhang": "{area} mm² lean beyond {limit}°: they need support",
       "roundBedEdge": "{area} mm² of rounded bed edges lean beyond {limit}°: their foot curls up – a chamfer of at most {chamfer}° prints clean",
-      "contact": "{count, plural, one {Only {area} mm² of {bodies} lie on the bed for its height: it may come loose or tip over – a brim holds it} other {# bodies have little on the bed for their height ({bodies}), the least {area} mm²: they may come loose or tip over – a brim holds them}}",
+      "contact": "{count, plural, one {Only {area} mm² of {bodies} lie on the bed for its height: it may come loose or tip over – a brim holds it} other {# bodies have little on the bed for their height ({bodies}), the least {area} mm²: they may lift or tip over – a brim holds them}}",
       "suppressed": "{count, plural, one {{features} is suppressed} other {{features}{more, plural, =0 {} one { and one more} other { and # more}} are suppressed}}: not in the part as checked and exported",
       "rolledBack": "The timeline is rolled back: {features}{more, plural, =0 {} one { and one more} other { and # more}} {count, plural, one {is} other {are}} not in the part as checked and exported",
       "open": "{count, plural, one {{bodies} is not a closed body} other {{bodies} are not closed bodies}}: an open surface without volume does not print",
       "noFaces": "{count, plural, one {{bodies} has} other {{bodies} have}} no faces in the view: size, walls, overhangs and bed contact are not checked",
-      "faceLost": "{count, plural, one {The print face of {bodies} is no flat face of it any more} other {The print faces of {bodies} are no flat faces of them any more}} (renamed or changed): {count, plural, one {checked without it. Set it again} other {checked without them. Set them again}} where the part should lie.",
+      "faceLost": "{count, plural, one {The print face of {bodies} is no flat face of it any more} other {The print faces of {bodies} are no flat faces of them any more}} (renamed or changed): {count, plural, one {checked without it. Set it again.} other {checked without them. Set them again.}}",
       "separate": "{bodies} touch but are separate bodies: the slicer lays each on the bed by itself. Combine them if they are one part.",
       "fused": "{bodies} print as one piece and touch: they fuse there, and the mechanism between them does not move. Leave a gap there.",
       "feature": "{feature}: {message}",
       "overlap": "{a} and {b} overlap by {volume} mm³ – as separate parts they do not go together; combine them if they are one part",
       "tight": "{a} and {b} come within {gap} mm without touching – under the push fit of {minimum} mm per side, they only go together with force",
-      "tightInPlace": "{a} and {b} print as one piece and move against each other, but come within {gap} mm – under the print-in-place gap of {minimum} mm they fuse there in the print",
+      "tightInPlace": "{a} and {b} print as one piece and move, but come within {gap} mm – under the print-in-place gap of {minimum} mm they fuse",
       "holesOffset": "The {diameter} mm holes in {a} and {b} are {offset} mm off one line – a screw through both does not pass",
       "blocked": "{joint}: {a} and {b} touch at {at} – the joint does not reach its limit of {limit}",
       "blockedFree": "{joint}: {a} and {b} touch at {at} – the joint has no limit that way and stops there",
       "posed": "{joint} stands at {value}, not as designed – the part is exported and checked the way it stands",
       "smallHole": "{count, plural, one {A hole under {minimum} mm across ({diameter} mm)} other {# holes under {minimum} mm across, the smallest {diameter} mm}}: holes that small close up or come out under size – drill them out after printing",
-      "thinPin": "{count, plural, one {A pin or post under {minimum} mm across ({diameter} mm)} other {# pins or posts under {minimum} mm across, the thinnest {diameter} mm}}: free-standing parts that thin break off easily – make them thicker, tie them in or use a bought pin",
+      "thinPin": "{count, plural, one {A pin or post under {minimum} mm ({diameter} mm)} other {# pins or posts under {minimum} mm, the thinnest {diameter} mm}}: parts this thin break off – thicken them, tie them in or use bought pins",
       "narrowGap": "Slots down to {gap} mm, under the {minimum} mm that stay open with this nozzle: the walls beside them squeeze together and close them",
-      "sharpEdge": "{count, plural, one {A sharp edge} other {# sharp edges}} ({length} mm) on bodies with no rounded or chamfered outer edge at all: the design rules round seen outer edges by the size of the part, on a plate at most half its thickness – here {radii}",
+      "sharpEdge": "{count, plural, one {A sharp edge} other {# sharp edges}} ({length} mm) on bodies without rounded or chamfered edges: round edges by part size, plates at most half their thickness – here {radii}",
       "edgeRadii": "Outer edges rounded with {count} different radii ({radii} mm): the design rules use at most {most} per part, so the rounds match",
-      "rootCorner": "{count, plural, one {A slender arm stands} other {# sides of slender arms stand}} on a sharp inner corner, the thinnest {thickness} mm thick and {length} mm long: it breaks there first under load – round the root at least {radius} mm",
+      "rootCorner": "{count, plural, one {A slender arm has} other {# sides of slender arms have}} a sharp root corner, the thinnest {thickness} by {length} mm: it breaks first – round it at least {radius} mm",
       "shallowSlope": "{count, plural, one {A face facing up leans} other {# faces facing up lean}} less than {limit}° from flat, the shallowest {angle}°: the layers show there as steps about {step} mm wide",
-      "shellCorner": "{count, plural, one {At a rounded outer edge} other {At # rounded outer edges}} the shell thins to {thickness} mm in the corner, under half its {wall} mm wall: rounded {radius} mm outside, not inside to match – round the inside {inner} mm"
+      "shellCorner": "{count, plural, one {A rounded edge thins} other {# rounded edges thin}} the shell to {thickness} mm, under half the {wall} mm wall: rounded {radius} mm outside only – round the inside {inner} mm"
     },
     "confirm": {
       "title": "Export anyway?",
@@ -2003,7 +2003,7 @@
     "download": "Download SolidCraft {version}",
     "search": "Look again",
     "models": "Advanced: model per step",
-    "assistant": "Choose the assistant you design with: Claude Code or ChatGPT with your plan, a local model without a plan, or OpenCode. You can sign in later as well.",
+    "assistant": "Choose the assistant you design with: Claude Code or ChatGPT with your subscription, a local model without one, or OpenCode. You can sign in later as well.",
     "print": "Pick your printer from the list – PartBuddy fills in build volume, nozzle and layer height. The assistant designs for it.",
     "projects": "Every project gets a folder of its own here, with the part, the chat, versions and exports.",
     "loading": "Loading the settings …",

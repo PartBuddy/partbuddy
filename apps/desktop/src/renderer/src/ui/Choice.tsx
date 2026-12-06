@@ -97,10 +97,13 @@ export function SwitchMark() {
   );
 }
 
-/** A choice as a small framed chip that stays on (filters, part kinds). */
+/**
+ * A choice as a small framed chip that stays on (filters, part kinds): chosen, it stays pressed in with an accent
+ * contour, its word in the text colour; no light-blue fill (quiet selection, A19a; concept section 8).
+ */
 export const chipToggleClass =
   'inline-flex h-control-sm shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface px-2 text-xs text-text ' +
-  'hover:bg-surface-hover pressed:bg-surface-pressed selected:border-accent selected:bg-accent-subtle selected:text-accent-text disabled:border-border ' +
+  'hover:bg-surface-hover pressed:bg-surface-pressed selected:border-accent selected:bg-surface-pressed selected:font-medium disabled:border-border ' +
   pressable;
 
 /** The track of a segmented control: one of a few, side by side, sunken and as high as a field (the click dummy's `Segment`). */

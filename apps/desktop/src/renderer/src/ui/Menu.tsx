@@ -41,12 +41,13 @@ const listClass = 'max-h-menu-max min-h-0 overflow-auto outline-none [scrollbar-
  * A row: lit when pointed at, and in the accent's selected step when reached with the keys, so the keyboard's place
  * stands out on the dark surface too (React Aria's `data-focus-visible` marks keyboard focus). Disabled is the
  * disabled text step. A row locked with a reason stays reachable by the keys (`aria-disabled`) but never lights up
- * like one that runs: only the focus ring shows where the keys are.
+ * like one that runs: only the focus ring shows where the keys are. Its name stays readable in the muted step, its icon
+ * dims (the disabled step was too pale on white for a row the search finds on purpose, A8 review).
  */
 const itemClass =
   'group flex min-h-row cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm font-menu outline-none ' +
   'focus:bg-surface-hover focus-visible:bg-surface-selected pressed:bg-surface-pressed disabled:text-text-disabled open:bg-surface-hover ' +
-  'aria-disabled:cursor-not-allowed aria-disabled:text-text-disabled aria-disabled:focus:bg-transparent aria-disabled:focus-visible:bg-transparent aria-disabled:pressed:bg-transparent ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:focus:bg-transparent aria-disabled:focus-visible:bg-transparent aria-disabled:pressed:bg-transparent ' +
   'aria-disabled:focus-visible:focus-ring-inset';
 
 const iconClass = 'inline-flex size-icon shrink-0 items-center justify-center group-disabled:text-text-disabled group-aria-disabled:text-text-disabled';
@@ -72,6 +73,8 @@ export interface MenuItemProps {
   id: string;
   /** The name; also what typeahead matches. */
   label: string;
+  /** Parts of the name in bold, as [start, end) ranges: where a search query matched it (`matchRanges`). */
+  marks?: readonly (readonly [number, number])[] | undefined;
   /** A Tabler icon (`size-icon-sm`), shown in front. */
   icon?: ReactNode;
   /** A short second line under the name (about 40 characters at most); more goes into `hint`. */
@@ -100,7 +103,7 @@ export interface MenuItemProps {
  * One row (target picture `kontextmenue.webp`): icon, name, keys as caps on the right; a check in front when it
  * is the chosen one of a selection; the arrow of a submenu; locked with the reason as second line; red for deleting.
  */
-export function MenuItem({ id, label, icon, description, hint, detail, command, keys, reason, isDisabled, danger, onAction, testId, data }: MenuItemProps) {
+export function MenuItem({ id, label, marks, icon, description, hint, detail, command, keys, reason, isDisabled, danger, onAction, testId, data }: MenuItemProps) {
   const ref = useRef<HTMLDivElement>(null);
   const shownKeys = keys ?? (command ? commandKeys(command) : undefined);
   const locked = reason !== undefined;
@@ -123,7 +126,7 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
             <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
           )}
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate">{label}</span>
+            <span className="truncate">{marks?.length ? <Marked text={label} marks={marks} /> : label}</span>
             {locked ? (
               <span className="text-xs text-text-subtle" data-testid="menu-reason">
                 {reason}
@@ -149,6 +152,18 @@ export function MenuItem({ id, label, icon, description, hint, detail, command, 
       )}
     </AriaMenuItem>
   );
+}
+
+/** A name with the matched parts in bold. */
+function Marked({ text, marks }: { text: string; marks: readonly (readonly [number, number])[] }) {
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (const [start, end] of marks) {
+    parts.push(text.slice(from, start), <b key={start} className="font-semibold">{text.slice(start, end)}</b>);
+    from = end;
+  }
+  parts.push(text.slice(from));
+  return <>{parts}</>;
 }
 
 /**

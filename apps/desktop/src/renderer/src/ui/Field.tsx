@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconChevronDown, IconChevronUp, IconSearch, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconSearch, IconSelector, IconX } from '@tabler/icons-react';
 import { useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -213,8 +213,7 @@ export interface NumberFieldProps extends Omit<AriaNumberFieldProps, 'className'
   stepper?: boolean;
 }
 
-const stepClass =
-  'flex min-h-0 flex-1 items-center justify-center text-text-subtle outline-none transition-colors hover:bg-surface-hover hover:text-text pressed:bg-surface-pressed disabled:text-text-disabled';
+const stepClass = 'min-h-0 flex-1 outline-none transition-colors hover:bg-surface-hover pressed:bg-surface-pressed';
 
 /**
  * A number with its unit inside the frame (Onshape, Fusion: "12 mm"), a stepper and its range. A value outside the
@@ -267,19 +266,17 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
         className="contents"
       >
         <FieldLabel label={label} unit={unit} />
-        <Group className={`flex shrink-0 items-center overflow-hidden ${inline ? 'min-w-0 flex-1' : ''} ${boxSizes[size]} ${fieldBox}`}>
+        <Group className={`group/number flex shrink-0 items-center overflow-hidden ${inline ? 'min-w-0 flex-1' : ''} ${boxSizes[size]} ${fieldBox}`}>
           <Input placeholder={placeholder ?? ''} className="h-full w-full min-w-0 bg-transparent pl-2 text-right tabular-nums outline-none placeholder:text-text-subtle" data-testid={inputTestId} />
           <span aria-hidden className={`shrink-0 text-xs text-text-subtle ${unit ? 'pl-1' : ''} ${stepper ? 'pr-1' : 'pr-2'}`}>
             {unit}
           </span>
           {stepper ? (
-            <span className="flex h-full w-5 shrink-0 flex-col">
-              <AriaButton slot="increment" className={stepClass}>
-                <IconChevronUp className="size-3" aria-hidden />
-              </AriaButton>
-              <AriaButton slot="decrement" className={stepClass}>
-                <IconChevronDown className="size-3" aria-hidden />
-              </AriaButton>
+            // One up-down mark over two halves, as in the target picture: two 12 px chevrons did not fit a 24 px field (A6 review).
+            <span className="relative flex h-full w-5 shrink-0 flex-col">
+              <AriaButton slot="increment" className={stepClass} />
+              <AriaButton slot="decrement" className={stepClass} />
+              <IconSelector className="pointer-events-none absolute inset-0 m-auto size-5 text-text-subtle group-disabled/number:text-text-disabled" aria-hidden />
             </span>
           ) : null}
         </Group>

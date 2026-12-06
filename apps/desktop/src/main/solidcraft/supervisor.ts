@@ -407,11 +407,20 @@ export class SolidCraftSupervisor {
 
   /**
    * A picture of a saved design from one of SolidCraft's views (F5), rendered by `solidcraft-cli
-   * snapshot` without a window, so the open design and the user's screen stay as they are.
+   * snapshot` without a window, so the open design and the user's screen stay as they are. `transparent` leaves
+   * SolidCraft's light background out, for a picture laid on the app's surface in either theme.
    */
-  async snapshot(design: string, view: 'iso' | 'front' | 'top' | 'right', target: string): Promise<void> {
+  async snapshot(design: string, view: 'iso' | 'front' | 'top' | 'right', target: string, transparent = false): Promise<void> {
     await mkdir(dirname(target), { recursive: true });
-    await this.runCli(this.cli(), ['snapshot', '--in', design, '--out', target, '--view', view, '--width', '1600', '--height', '1200', '--no-grid', '--no-axes']);
+    const args = ['snapshot', '--in', design, '--out', target, '--view', view, '--width', '1600', '--height', '1200', '--no-grid', '--no-axes'];
+    try {
+      await this.runCli(this.cli(), transparent ? [...args, '--transparent'] : args);
+    } catch (error) {
+      if (!transparent) throw error;
+      // `--transparent` came with SolidCraft 0.48; an older one draws its own background instead.
+      this.options.log(`no transparent picture (${(error as Error).message}), drawn with SolidCraft's background`);
+      await this.runCli(this.cli(), args);
+    }
     if (!existsSync(target)) throw new Error('SolidCraft wrote no picture');
   }
 
