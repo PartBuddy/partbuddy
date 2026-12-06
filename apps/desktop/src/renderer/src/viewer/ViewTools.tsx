@@ -17,6 +17,7 @@ import { keepShotChoice, readShotChoice, SHOT_FACTORS, takeShot, type ShotChoice
 import { platform } from '../platform';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { bodiesBox, faceSection, sectionSpan } from './section';
+import { PlaneNumber } from './SectionHandle';
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { Button, iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
 import { Tip as UiTip, type TipProps } from '../ui/Tooltip';
@@ -160,7 +161,12 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
   const pickedNormal = pick ? bodies[pick.body]?.model.table.faces[pick.face]?.planeNormal : undefined;
   return (
     <div role="group" aria-label={t('viewer.section.plane', { n: index + 1 })} className={`flex flex-col gap-2 ${index > 0 ? 'border-t border-border pt-2' : ''}`} data-testid={id('section-row')}>
-      {count > 1 ? <span className="px-1 text-xs text-text-muted">{t('viewer.section.plane', { n: index + 1 })}</span> : null}
+      {count > 1 ? (
+        <span className="flex items-center gap-2 px-1 text-xs text-text-muted">
+          <PlaneNumber n={index + 1} />
+          {t('viewer.section.plane', { n: index + 1 })}
+        </span>
+      ) : null}
       <div className="flex items-center gap-2">
         <SegmentedControl
           aria-label={t('viewer.section.axis')}
@@ -277,6 +283,36 @@ function PrintabilityLegend() {
         ))}
       </ul>
       <p className="px-1 text-xs text-text-muted">{t('printability.asPrinted')}</p>
+    </div>
+  );
+}
+
+/**
+ * What a change since a version lights up on the model (W6b): shown while its faces are lit, with one row per side
+ * present, so the colours need no guessing (W6 review: the shown change carried no word in the view).
+ */
+function ChangeLegend({ tones, since }: { tones: ('added' | 'removed')[]; since: string }) {
+  const { t } = useTranslation();
+  const rows = [
+    { tone: 'added', swatch: 'var(--cs-viewer-changed)', text: t('versions.shownAdded') },
+    { tone: 'removed', swatch: 'var(--cs-viewer-removed)', text: t('versions.shownRemoved') },
+  ].filter((row) => tones.includes(row.tone as 'added' | 'removed'));
+  return (
+    <div
+      role="status"
+      className="pointer-events-auto flex w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
+      data-view-overlay
+      data-testid="version-shown-legend"
+    >
+      <span className="px-1 text-xs font-semibold text-text-muted">{t('versions.shownTitle', { name: since })}</span>
+      <ul className="flex flex-col gap-1 px-1">
+        {rows.map((row) => (
+          <li key={row.tone} className="flex items-center gap-2 text-sm text-text" data-testid={`version-shown-${row.tone}`}>
+            <span aria-hidden className="size-icon-sm shrink-0 rounded-sm border border-border" style={{ background: row.swatch }} />
+            {row.text}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -539,6 +575,9 @@ export function ViewTools() {
   const measuring = useStudio((s) => s.measuring);
   const setMeasuring = useStudio((s) => s.setMeasuring);
   const printability = useStudio((s) => s.printability);
+  // The sides of a change since a version being shown (W6b), joined so the selector stays a string.
+  const shownTones = useStudio((s) => [...new Set(s.stepHighlight?.flatMap((entry) => entry.tone ?? []))].sort().join(','));
+  const shownSince = useStudio((s) => s.stepHighlight?.find((entry) => entry.since !== undefined)?.since ?? '');
   const setPrintability = useStudio((s) => s.setPrintability);
   useCommand('view.printability', () => {
     setPrintability(!useStudio.getState().printability);
@@ -1036,6 +1075,7 @@ export function ViewTools() {
       </div>
       <SavedViews />
       {printability ? <PrintabilityLegend /> : null}
+      {shownTones ? <ChangeLegend tones={shownTones.split(',') as ('added' | 'removed')[]} since={shownSince} /> : null}
       {measuring ? <MeasurePanel /> : null}
       {section ? <SectionPanel section={section} /> : null}
       {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}

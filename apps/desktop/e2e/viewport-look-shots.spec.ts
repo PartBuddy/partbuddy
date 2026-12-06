@@ -141,37 +141,59 @@ test('W6 look: hidden edges, wireframe, cuts, printability, finding marks, versi
     await shoot(app, page, `${tag}-druckbarkeit`);
     await page.keyboard.press('o');
     await page.getByTestId('print-check').click();
-    await expect(page.getByTestId('print-check-panel')).toBeVisible();
+    const panel = page.getByTestId('print-check-panel');
+    await expect(panel).toBeVisible();
+    // Every mark it names stands clear of the popover (W6b: the view slides them out from under it).
+    await expect(page.getByTestId('finding-mark').first()).toBeAttached();
+    await expect
+      .poll(async () => {
+        const cover = await panel.boundingBox();
+        const marks = await page.getByTestId('finding-mark').evaluateAll((all) => all.map((mark) => { const r = (mark as unknown as { getBoundingClientRect(): { x: number; y: number; width: number; height: number } }).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+        return cover ? marks.filter((m) => m.x > cover.x && m.x < cover.x + cover.width && m.y > cover.y && m.y < cover.y + cover.height).length : -1;
+      })
+      .toBe(0);
     await shoot(app, page, `${tag}-pruefung-marken`, true);
     await page.keyboard.press('Escape');
 
-    // A change since a version, shown on the model: the list and the comparison from the main process, the place at the
-    // top of the first body, where the view sees it.
+    // A change since a version, shown on the model: the list and the comparison from the main process, material added at
+    // the back of the hook and taken away at the top of the first body, where the view sees both.
     interface Found {
       userData: { body?: number };
       parent: { name: string } | null;
       geometry?: { attributes: { position: { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number } } };
     }
-    const [body, corner] = await page.evaluate(() => {
-      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { __r3f?: () => { scene: { traverse(visit: (object: Found) => void): void } } } | null } }).document.querySelector('[data-testid="viewport"] canvas');
+    // Turned a little, so the plate's front and the hook are both in sight.
+    await orbit(page);
+    const [body, corners] = await page.evaluate(() => {
+      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { __r3f?: () => { scene: { traverse(visit: (object: Found) => void): void }; camera: { position: { x: number; y: number; z: number } } } } | null } }).document.querySelector('[data-testid="viewport"] canvas');
       let mesh: Found | null = null;
-      canvas?.__r3f?.().scene.traverse((object) => {
+      const state = canvas?.__r3f?.();
+      state?.scene.traverse((object) => {
         if (object.userData.body === 0 && object.geometry) mesh = object;
       });
       const found = mesh as Found | null;
       const position = found?.geometry?.attributes.position;
-      let top = 0;
-      for (let i = 0; position && i < position.count; i += 1) if (position.getZ(i) > position.getZ(top)) top = i;
-      return [found?.parent?.name ?? '', position ? [position.getX(top), position.getY(top), position.getZ(top)] : [0, 0, 0]] as const;
+      const at = (i: number): [number, number, number] => (position ? [position.getX(i), position.getY(i), position.getZ(i)] : [0, 0, 0]);
+      const eye = state?.camera.position ?? { x: 0, y: 0, z: 0 };
+      const far = (i: number) => Math.hypot(at(i)[0] - eye.x, at(i)[1] - eye.y, at(i)[2] - eye.z);
+      // Of the corners within 1 mm of the top (along Z) or of the hook's back (along Y), the one nearest the camera.
+      const nearest = (axis: 1 | 2) => {
+        let most = -Infinity;
+        for (let i = 0; position && i < position.count; i += 1) most = Math.max(most, at(i)[axis]);
+        let best = 0;
+        for (let i = 0; position && i < position.count; i += 1) if (at(i)[axis] > most - 1 && (at(best)[axis] <= most - 1 || far(i) < far(best))) best = i;
+        return at(best);
+      };
+      return [found?.parent?.name ?? '', [nearest(1), nearest(2)]] as const;
     });
     await app.evaluate(
-      ({ ipcMain }, [name, center]) => {
+      ({ ipcMain }, [name, [hook, top]]) => {
         ipcMain.removeHandler('project:versions');
         ipcMain.handle('project:versions', () => [{ id: 'v1', created: Date.now() - 60_000, reason: 'manual', label: 'Before the hook', preview: null }]);
         ipcMain.removeHandler('project:compare-version');
-        ipcMain.handle('project:compare-version', () => ({ bodies: [{ body: name, status: 'changed', volumeBefore: 100, volumeAfter: 130, addedMm3: 30, removedMm3: 0, movedMm: 0, regions: [{ side: 'added', volume: 30, center }] }] }));
+        ipcMain.handle('project:compare-version', () => ({ bodies: [{ body: name, status: 'changed', volumeBefore: 100, volumeAfter: 120, addedMm3: 30, removedMm3: 10, movedMm: 0, regions: [{ side: 'added', volume: 30, center: hook }, { side: 'removed', volume: 10, center: top }] }] }));
       },
-      [body, corner] as const,
+      [body, corners] as const,
     );
     const dialog = page.getByTestId('versions-dialog');
     const compared = async () => {
@@ -189,6 +211,9 @@ test('W6 look: hidden edges, wireframe, cuts, printability, finding marks, versi
       await expect(dialog).toBeHidden();
       await page.waitForTimeout(1200);
       if (scheme === SCHEMES[0]) await expect.poll(() => countViewportPixels(page, '--cs-viewer-changed', 30)).toBeGreaterThan(100);
+      if (scheme === SCHEMES[0]) await expect.poll(() => countViewportPixels(page, '--cs-viewer-removed', 30)).toBeGreaterThan(2000);
+      // Both sides named in the view (W6b).
+      await expect(page.getByTestId('version-shown-legend')).toContainText('Since “Before the hook”');
       await shoot(app, page, `${tag}-version-gezeigt`, false, [scheme]);
     }
   });

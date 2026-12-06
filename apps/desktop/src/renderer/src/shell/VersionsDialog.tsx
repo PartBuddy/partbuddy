@@ -30,7 +30,7 @@ const SHOWN_MS = 6000;
  * One line per body: what changed since the version. A changed, new or moved body has "Show on the model" (W6,
  * SH-143): the dialog closes, the camera frames the places and their faces light up as a step's changes do.
  */
-function ChangeList({ comparison, onShown }: { comparison: VersionComparison; onShown: () => void }) {
+function ChangeList({ comparison, since, onShown }: { comparison: VersionComparison; since: string; onShown: () => void }) {
   const { t, i18n } = useTranslation();
   const bodies = useStudio((s) => (s.model.status === 'ready' ? s.model.bodies : null));
   const setStepHighlight = useStudio((s) => s.setStepHighlight);
@@ -39,7 +39,7 @@ function ChangeList({ comparison, onShown }: { comparison: VersionComparison; on
     const body = bodies?.find((entry) => entry.name === change.body);
     const place = body ? changedPlaces(change, body) : null;
     if (!place) return;
-    const highlight = [{ body: change.body, faces: place.faces }];
+    const highlight = (['added', 'removed'] as const).flatMap((tone) => (place[tone].length > 0 ? [{ body: change.body, faces: place[tone], tone, since }] : []));
     setStepHighlight(highlight);
     requestFocus(place.box, true);
     onShown();
@@ -262,7 +262,7 @@ function VersionDetail({
           ) : 'error' in comparison ? (
             <ErrorState compact text={failureText(new Error(comparison.error), t, t('versions.compareFailed'))} detail={comparison.error} onRetry={compare} testId="version-compare-failed" />
           ) : (
-            <ChangeList comparison={comparison} onShown={onClose} />
+            <ChangeList comparison={comparison} since={name} onShown={onClose} />
           )}
         </section>
       )}

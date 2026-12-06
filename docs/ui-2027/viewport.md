@@ -1123,7 +1123,32 @@ mit Ersatzantwort – am PC von Hand prüfen; Präsentationshinweis klein.
   Version gezeigt 2/2/3/3 → 3/2/3/3. Widerspruch: Runde 1 wollte die Marke nicht über der Legende, Runde 2 vermisst sie
   unter dem Prüf-Popover – dort lag sie schon in Runde 1 verdeckt (Lage des Popovers, vor W6).
 
-**Offen:** Prüf-Popover verdeckt die Marken, die es nennt (Popover rechts andocken oder Kamera versetzen); „Am Modell
-zeigen“ färbt ganze Flächen (Hausverhalten der Schritt-Hervorhebung), ohne Hinweis im Bild und ohne getrennte Farben
-für hinzugefügt/entfernt; Ebenenmarke orange wie die Kappe (Zielbild blau), dunkel noch kräftig, ihre Kontur vor dem
-Körper liest sich wie eine Kante; Griffe mehrerer Ebenen gleich gefärbt; Teil nicht in Drucklage gezeigt (B12).
+**Offen:** ~~Prüf-Popover verdeckt die Marken, die es nennt~~ (W6b); „Am Modell zeigen“ färbt ganze Flächen
+(Hausverhalten der Schritt-Hervorhebung), ~~ohne Hinweis im Bild und ohne getrennte Farben für hinzugefügt/entfernt~~
+(W6b); ~~Ebenenmarke orange wie die Kappe, dunkel noch kräftig, ihre Kontur vor dem Körper liest sich wie eine Kante;
+Griffe mehrerer Ebenen gleich gefärbt~~ (W6b); Teil nicht in Drucklage gezeigt (B12).
+
+**Nachtrag W6b** (Reste von W6):
+
+- **Marken frei vom Prüf-Popover** (`FindingMarks`, `clearShift` in `V/markPoint.ts`): das Popover hängt weiter am Chip
+  (Vorgabe A17). Liegt eine genannte Marke darunter, verschiebt die Ansicht beim Öffnen und nach jedem Kamerahalt
+  (`sleep`, etwa nach „Am Modell zeigen“) nur seitlich, ohne Drehen und Zoomen: die Marken gehen auf dem kürzesten Weg
+  in den freien Streifen links, rechts, unter oder über dem Popover (mindestens 120 px breit, 36 px Abstand). Ein
+  Zurückschieben beim Schließen gibt es nicht, wie bei „Am Modell zeigen“.
+- **Ebenenmarke blau** (`--cs-viewer-section-plane` = `--cs-color-accent`, wie das Zielbild): Fläche, Rand und Griff;
+  der Rand dunkel 0,55 statt 0,6 deckend. Mit mehreren Ebenen trägt jeder Griff seine Nummer als gefüllte Marke
+  (`PlaneNumber`), dieselbe steht vor „Ebene n“ im Schnitt-Panel.
+- **Version am Modell:** `changedPlaces` teilt die Flächen nach der nächsten Stelle in dazu und weg (eine Fläche an
+  beiden zählt als dazu); weggenommenes Material leuchtet in `--cs-viewer-removed` (= `--cs-viewer-misfit`). Oben links
+  steht dazu eine Legende „Seit „Name““ mit den vorhandenen Seiten, solange die Flächen leuchten.
+- **Bewertung** (unabhängiger Subagent, Fotos `.lokal/w6b-fotos/`, Runde 1 → 2, Treue/Klarheit/Dichte/Lesbarkeit):
+  Prüfung 3/3/3/4 → 3/3/4/4, Schnitt eine Ebene 4/4/4/4 (dunkel Lesbarkeit 3) → 4/4/4/3 hell, 4/4/4/4 dunkel, zwei
+  Ebenen 4/3/4/4 (dunkel 3) → 4/4/4/4, zwei Ebenen gedreht/verdeckte Kanten 4/3/3/3 (dunkel 2) → 4/3/3/4, Version
+  3/3/3/4 → 3/3/3/3 hell, 3/3/3/4 dunkel. Nach Runde 2 Text „weggenommen“ zu „an diesen Flächen weggenommen“ geändert
+  (nicht nachbewertet). Bewusst nicht übernommen: hellere Ebenenfüllung (0,15 färbte die Kappe rosa), eigene
+  Vergleichsfarben wie Grün/Magenta (keine Fremdfarben; Rot = misfit), Teil in den freien Bereich einpassen/zoomen.
+
+**Offen (W6b):** Mit offenem Popover kann das Teil rechts angeschnitten sein (nur verschoben, nicht eingepasst); die
+Nummer am Griff kann gedreht nahe am anderen Griff stehen und geht in verdeckten Kanten etwas unter; die Rahmung beim
+Zeigen einer Version folgt den Stellen, nicht den ganzen eingefärbten Flächen; Rot für „weg“ teilt die Farbe mit
+„Stütze nötig“ der Druckbarkeit.

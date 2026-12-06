@@ -36,3 +36,48 @@ export function markPoint(finding: PrintFinding, bodies: readonly Pick<BodyModel
   const near = corners.reduce((best, corner) => (corner.at.distanceToSquared(middle) < best.at.distanceToSquared(middle) ? corner : best));
   return near.at.addScaledVector(near.normal, LIFT_MM).toArray();
 }
+
+/** The narrowest free strip a mark is slid into (CSS px, inside the margins). */
+const MIN_STRIP_PX = 120;
+
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * How far (CSS pixels, right and down) the view slides so the marks at `points` stand clear of `cover` inside `view`
+ * (W6b: the check's popover hid the marks it names), or null when none lies under it. The marks go into the free strip
+ * left, right, below or above the cover (at least MIN_STRIP_PX wide) that needs the shortest slide; when no strip holds
+ * them all, the largest.
+ * `margin` keeps a mark's disc off the cover and the view's edge.
+ */
+export function clearShift(points: readonly { x: number; y: number }[], view: ScreenRect, cover: ScreenRect, margin = 20): { x: number; y: number } | null {
+  if (!points.some((p) => p.x > cover.left - margin && p.x < cover.right + margin && p.y > cover.top - margin && p.y < cover.bottom + margin)) return null;
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const box = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  // Named fields, not a spread: a DOMRect keeps them as getters on its prototype.
+  const { left, top, right, bottom } = view;
+  const strips = [
+    { left, top, bottom, right: cover.left },
+    { top, right, bottom, left: cover.right },
+    { left, right, bottom, top: cover.bottom },
+    { left, top, right, bottom: cover.top },
+  ]
+    .map((s) => ({ left: s.left + margin, right: s.right - margin, top: s.top + margin, bottom: s.bottom - margin }))
+    // A sliver beside the popover would show the mark but hide the part around it.
+    .filter((s) => s.right - s.left >= MIN_STRIP_PX && s.bottom - s.top >= MIN_STRIP_PX);
+  // Along one axis: into [from, to] by the shortest way, or centred when the marks reach wider.
+  const along = (lo: number, hi: number, from: number, to: number) => (hi - lo > to - from ? (from + to - lo - hi) / 2 : lo < from ? from - lo : hi > to ? to - hi : 0);
+  const moves = strips.map((s) => ({
+    x: along(box.left, box.right, s.left, s.right),
+    y: along(box.top, box.bottom, s.top, s.bottom),
+    fits: box.right - box.left <= s.right - s.left && box.bottom - box.top <= s.bottom - s.top,
+    area: (s.right - s.left) * (s.bottom - s.top),
+  }));
+  const best = moves.filter((m) => m.fits).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0] ?? moves.sort((a, b) => b.area - a.area)[0];
+  return best ? { x: best.x, y: best.y } : null;
+}
