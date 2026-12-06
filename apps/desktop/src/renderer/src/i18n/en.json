@@ -205,7 +205,7 @@
       "editTitle": "Saved views",
       "done": "Done",
       "none": "No view saved yet.",
-      "nameOf": "View {n} (Alt+{n})",
+      "nameOf": "View {n} ({keys})",
       "delete": "Delete {name}",
       "saveTitle": "Save view",
       "name": "Name",
@@ -591,16 +591,16 @@
     },
     "contextFull": "Conversation memory: {used, number, percent} used · a new chat is recommended",
     "usage": {
-      "title": "Plan usage",
+      "title": "Usage",
       "windows": {
         "five_hour": "5 hours",
         "seven_day": "Week",
         "seven_day_opus": "Week Opus",
         "seven_day_sonnet": "Week Sonnet"
       },
-      "near": "{window}: {used, number, percent} of the plan used",
-      "full": "{window}: plan used up, free again at {time}",
-      "fullLater": "{window}: plan used up",
+      "near": "{window}: {used, number, percent} of the usage limit used",
+      "full": "{window}: usage limit reached, free again at {time}",
+      "fullLater": "{window}: usage limit reached",
       "row": "{used, number, percent}",
       "rowReset": "{used, number, percent} · resets {reset}",
       "details": "Details"
@@ -613,8 +613,8 @@
         "rounds": "The assistant reached its step limit; the part may be unfinished. “Continue” picks up where it stopped.",
         "signedOut": "Your {provider} sign-in has expired. Sign in again, then send the message again.",
         "other": "The assistant stopped before it finished. Send the message again.",
-        "limit": "Your {provider} plan is used up. It continues at {time}.",
-        "limitLater": "Your {provider} plan is used up. Try again later or pick another assistant.",
+        "limit": "Your {provider} usage limit is reached. It continues at {time}.",
+        "limitLater": "Your {provider} usage limit is reached. Try again later or pick another assistant.",
         "offline": "No connection to the assistant – check the internet connection, then send again."
       },
       "retry": "Send again",
@@ -623,7 +623,7 @@
       "useChatgpt": "Switch to ChatGPT",
       "copy": "Copy details",
       "titles": {
-        "limit": "Plan limit reached",
+        "limit": "Usage limit reached",
         "signedOut": "Sign-in expired",
         "offline": "No connection",
         "rounds": "Step limit reached",
@@ -1645,7 +1645,7 @@
       "failed": "Check failed",
       "partly": "incomplete"
     },
-    "basis": "Checked after every change with this part's printer and material, each body as it lies on the bed. Hidden bodies do not count; the slicer plans supports.",
+    "basis": "Checked after each change with this part's printer and material, each body lying on the bed. Hidden ones do not count; the slicer plans supports.",
     "measuring": "The check is still running. Overlaps, gaps that are too tight or a blocked joint may still turn up.",
     "unmeasured": "Not measured, or not all of it: {what}. Findings there may be missing.",
     "unchecked": "Not checked for gaps (mesh bodies): {bodies}",

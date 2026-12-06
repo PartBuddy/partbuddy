@@ -205,7 +205,7 @@
       "editTitle": "Gespeicherte Ansichten",
       "done": "Fertig",
       "none": "Noch keine Ansicht gespeichert.",
-      "nameOf": "Ansicht {n} (Alt+{n})",
+      "nameOf": "Ansicht {n} ({keys})",
       "delete": "{name} löschen",
       "saveTitle": "Ansicht speichern",
       "name": "Name",
@@ -1645,7 +1645,7 @@
       "failed": "Prüfung fehlgeschlagen",
       "partly": "unvollständig"
     },
-    "basis": "Nach jeder Änderung geprüft, mit Drucker und Material dieses Teils, jeder Körper so, wie er auf dem Bett liegt. Ausgeblendete zählen nicht; Stützen plant der Slicer.",
+    "basis": "Nach jeder Änderung geprüft, mit Drucker und Material des Teils, jeder Körper, wie er auf dem Bett liegt. Ausgeblendete zählen nicht; Stützen plant der Slicer.",
     "measuring": "Die Prüfung läuft noch. Überschneidungen, zu enge Spalte oder ein blockiertes Gelenk können noch dazukommen.",
     "unmeasured": "Nicht oder nicht vollständig gemessen: {what}. Befunde dazu können fehlen.",
     "unchecked": "Nicht auf Abstände geprüft (Netzkörper): {bodies}",

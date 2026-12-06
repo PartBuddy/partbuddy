@@ -1579,6 +1579,8 @@ test('a named view asks for its name, keeps camera, display mode and a picture, 
   await page.getByTestId('saved-views').click();
   await page.getByTestId('saved-view-edit').click();
   const dialog = page.getByTestId('saved-views-dialog');
+  // The field names its key from the register, not a key written into the text (A19b).
+  await expect(dialog.getByTestId('saved-view-name')).toHaveAccessibleName('View 1 (Alt+1)');
   await dialog.getByTestId('saved-view-name').fill('Front');
   await dialog.getByRole('button', { name: 'Done' }).click();
   await page.getByTestId('saved-views').click();
@@ -2327,11 +2329,12 @@ test('a joint plays in the view only, keeps its position when asked and stays as
   await page.getByTestId('viewer').screenshot({ path: test.info().outputPath('joint-paused.png') });
   // Keeping the position drives SolidCraft to what the panel reads (a tenth of a degree), and the light says it is not as designed.
   // What the panel reads is its own rounding of the value: `data-shown` has two decimals of it, and a value ending in 5 there rounds either way.
-  const reads = Number.parseFloat((await panel.getByTestId('joint-value').locator('output').textContent()) ?? '');
+  // The panel writes a true minus (U+2212).
+  const reads = Number.parseFloat((await panel.getByTestId('joint-value').locator('output').textContent())?.replace('−', '-') ?? '');
   expect(Math.abs(reads - paused)).toBeLessThanOrEqual(0.06);
   await panel.getByTestId('joint-keep').click();
   await expect.poll(() => fake?.joints[0]?.values[0]?.value).toBe(reads);
-  await expect(panel.getByTestId('joint-value').locator('output')).toHaveText(`${String(reads)}°`);
+  await expect(panel.getByTestId('joint-value').locator('output')).toHaveText(`${String(reads).replace('-', '−')}°`);
   await expect(panel.getByTestId('joint-keep')).toHaveCount(0);
   await expect(panel.getByTestId('joint-view-only')).toHaveCount(0);
   await page.getByTestId('print-check').click();
@@ -2391,7 +2394,7 @@ test('the playback stops where the check found parts in the joint\'s way, and go
   const shown = async () => Number(await panel.getByTestId('joint-value').getAttribute('data-shown'));
   // It stops at the touch by itself, says which parts meet, and drives nothing. A runner that draws a few frames a second takes its time to get there.
   const stopped = panel.getByTestId('joint-stopped');
-  await expect(stopped).toHaveText('Second clip and CableClip touch here: at -28.1°. Playing goes back from there.', { timeout: 30_000 });
+  await expect(stopped).toHaveText('Second clip and CableClip touch here: at −28.1°. Playing goes back from there.', { timeout: 30_000 });
   await expect(play).toHaveAttribute('data-playing', 'false');
   await expect(page.getByTestId('joints-play')).toHaveAttribute('data-playing', 'false');
   expect(await shown()).toBeCloseTo(-28.1);

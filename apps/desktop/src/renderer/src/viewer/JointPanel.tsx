@@ -25,6 +25,8 @@ const keyOf = (joint: number, index: number) => `${String(joint)}-${String(index
 const stepOf = (value: JointValue) => (value.unit === 'deg' ? 1 : 0.5);
 const formatOf = (unit: JointValue['unit']): Intl.NumberFormatOptions =>
   unit === 'deg' ? { style: 'unit', unit: 'degree', unitDisplay: 'narrow', maximumFractionDigits: 1 } : { style: 'unit', unit: 'millimeter', maximumFractionDigits: 1 };
+/** A shown value with a true minus (U+2212): Intl writes a hyphen, which tabular figures set apart from the number. */
+const withMinus = (text: string) => text.replace('-', '\u2212');
 
 /** The slider's ends: the joint's limits, and where a side has none a half turn or 100 mm, widened to hold the value. */
 export function jointRange(value: JointValue): [number, number] {
@@ -301,7 +303,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
               <div className="flex justify-between gap-2 text-xs text-text-muted">
                 <Label className="truncate">{name}</Label>
                 {/* Standing still in the view it reads to a tenth, as the touch is named; running, in the slider's steps. */}
-                <SliderOutput className="tabular-nums">{({ state }) => (plays ? state.getThumbValueLabel(0) : new Intl.NumberFormat(i18n.language, formatOf(value.unit)).format(Math.round(shown * 10) / 10))}</SliderOutput>
+                <SliderOutput className="tabular-nums">{({ state }) => withMinus(plays ? state.getThumbValueLabel(0) : new Intl.NumberFormat(i18n.language, formatOf(value.unit)).format(Math.round(shown * 10) / 10))}</SliderOutput>
               </div>
               <div className="flex items-center gap-1">
                 {/* Without an axis from the mirror nothing would move in the view: no playback then. */}
@@ -420,7 +422,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
       <div role="status" className="flex flex-col items-start gap-1 text-xs text-text-muted empty:hidden" data-testid="joint-status">
         {stopped ? (
           <p className="text-warning" data-testid="joint-stopped">
-            {t('viewer.joints.stopped', { a: stopped.bodies[0], b: stopped.bodies[1], at: new Intl.NumberFormat(i18n.language, formatOf(stopped.unit)).format(stopped.at) })}
+            {t('viewer.joints.stopped', { a: stopped.bodies[0], b: stopped.bodies[1], at: withMinus(new Intl.NumberFormat(i18n.language, formatOf(stopped.unit)).format(stopped.at)) })}
           </p>
         ) : null}
         {stopped?.box ? (
