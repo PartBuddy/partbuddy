@@ -14,6 +14,7 @@ import { launchApp, type LaunchedApp } from './launch';
 // "name=path;name=path"). Opt in with PARTBUDDY_VIEWPORT_BASELINE set to the output folder. The display quality is
 // the default (auto) unless PARTBUDDY_BASELINE_QUALITY names a level, e.g. balanced to compare like with like.
 // PARTBUDDY_BASELINE_DISPLAY names a display mode (e.g. xray) to measure instead of shaded with edges.
+// PARTBUDDY_BASELINE_SECTION=1 measures with the section open (across Z through the middle, UI 2027 B10).
 const folder = process.env.PARTBUDDY_VIEWPORT_BASELINE;
 test.skip(!folder, 'needs SolidCraft; set PARTBUDDY_VIEWPORT_BASELINE to a folder');
 
@@ -275,7 +276,7 @@ test('viewport baseline', async () => {
   test.setTimeout(1_800_000);
   mkdirSync(folder ?? '', { recursive: true });
   const gpu = process.env.PARTBUDDY_E2E_GPU ?? 'software';
-  const tag = [gpu, process.env.PARTBUDDY_BASELINE_QUALITY, process.env.PARTBUDDY_BASELINE_DISPLAY].filter(Boolean).join('-');
+  const tag = [gpu, process.env.PARTBUDDY_BASELINE_QUALITY, process.env.PARTBUDDY_BASELINE_DISPLAY, process.env.PARTBUDDY_BASELINE_SECTION ? 'section' : ''].filter(Boolean).join('-');
   const results: Record<string, unknown> = {};
   const models: { name: string; open: (page: Page, launched: LaunchedApp) => Promise<void> }[] = [
     ...TEMPLATES.map((id) => ({ name: id, open: (page: Page) => page.getByTestId('home-page').locator(`[data-template="${id}"]`).click() })),
@@ -324,6 +325,7 @@ test('viewport baseline', async () => {
       });
       const openMs = Date.now() - started;
       const summary = await page.getByTestId('mesh-summary').innerText();
+      if (process.env.PARTBUDDY_BASELINE_SECTION) await page.getByTestId('section').click();
       await page.waitForTimeout(2000);
       await page.getByTestId('viewer').screenshot({ path: join(folder ?? '', `${tag}-${model.name}.png`) });
       await page.emulateMedia({ colorScheme: 'dark' });

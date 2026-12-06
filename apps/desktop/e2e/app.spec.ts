@@ -1655,14 +1655,14 @@ test('the view tools keep one row at 1024 px and put what does not fit under "Mo
   await page.keyboard.press('End');
   const tools = page.getByTestId('view-tools');
   await expect(page.getByTestId('view-tools-more')).toBeVisible();
-  // One row, clear of the view cube.
-  const bar = await tools.boundingBox();
+  // One row, clear of the view cube: the bar gives up one tool per frame until it fits (B9 added one), so wait for it.
   const cube = await page.locator('#view-cube').boundingBox();
-  expect(bar && cube).toBeTruthy();
-  if (bar && cube) {
-    expect(bar.height).toBeLessThan(44);
-    expect(bar.x + bar.width).toBeLessThanOrEqual(cube.x);
-  }
+  expect(cube).toBeTruthy();
+  await expect.poll(async () => {
+    const bar = await tools.boundingBox();
+    return bar && cube ? bar.x + bar.width - cube.x : 999;
+  }).toBeLessThanOrEqual(0);
+  expect((await tools.boundingBox())?.height).toBeLessThan(44);
   await page.getByTestId('view-tools-more').click();
   const more = page.getByTestId('view-tools-more-menu');
   await expect(more).toBeVisible();
