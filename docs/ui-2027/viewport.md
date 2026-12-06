@@ -664,6 +664,41 @@ Spalten wie „Messung nach B2“; *Aufwachbild* = Median des ersten Bilds ohne 
 
 **Offen:** Kontaktschatten im dunklen Thema kaum sichtbar; die Kante zwischen fast gleich ausgerichteten Flächen am Wandhalter bleibt dünn; kleine Lücke an einem Bohrungsrand, leichte Körnung der Verdeckung im Bohrungsinneren (Quadro); Auswahl-Umriss wirkt eher 1 als 2 px, Füllung blasser als im Zielbild (Füllstärke kommt aus A19a, hier nicht geändert); Unterseite in der Ansicht von unten flach; UHD-Zeilen housing/gross500k mit mehr Läufen nachmessen; Software-Stufe nicht neu gemessen; das Aufwachbild nach Leerlauf auf der UHD 770 (vorher wie nachher) – nicht in der Hand der App.
 
+## Nachtrag Studio-Look (Nachmessung)
+
+Gemessen 06.12.2026 (21:49–22:20), UHD 770 (`PARTBUDDY_E2E_GPU=low`), Stufe „Automatisch“ (= Ausgewogen), housing und gross500k (`knot-500k.stl`), mit [viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts). Einen Schalter, der nur den Studio-Look abschaltet, gibt es nicht; *alt* ist deshalb `9755be19` (= `ae974c98^`, vor dem Studio-Look) mit derselben Spec, *neu* `main` e34b7369 – der Vergleich enthält also auch B4–B8 und W4–W6. Abwechselnd alt/neu, zwei Reihen à 3 Runden (alt 6 Läufe, neu 3 vor und 3 nach der Korrektur unten), dazu ein Lauf Stufe „Leistung“. Bildtakt den ganzen Abend ~66 Hz (rAF-Median 15,1 ms in allen Läufen). Rohdaten: `docs/ui-2027/.lokal/studio-nach/messung/`.
+
+**Neu in der Spec:** `pacing` meldet die Stelle der längsten Lücke (`slowAt`) und wie viele Shader-Programme die Drehung gebaut hat (`compiled`). Das Fenster wird nur noch vergrößert (`setSize`), nicht mehr verschoben; die App hält ein Testfenster selbst neben allen Bildschirmen (gilt auch für [viewport-photos.spec.ts](../../apps/desktop/e2e/viewport-photos.spec.ts)).
+
+**Befund und Korrektur:** Neu hatte in jedem Lauf genau eine Lücke von 76–91 ms im 3./4. Bild der ersten Drehung, dazu 1–2 neu gebaute Programme (Körpermaterial mit Flächentönung und Fat-Line-Material). Ursache: Ausgewogen zeichnet beim Drehen direkt auf die Leinwand; die Programme dafür baute `compileAsync` nur, wenn der Bewegungszustand wechselte – zum ersten Mal beim Einhängen der Ansicht, als das Modell noch nicht geladen war. Jetzt prüft [PostEffects.tsx](../../apps/desktop/src/renderer/src/viewer/PostEffects.tsx) in Ruhe nach jedem Composer-Bild, ob neue Programme entstanden sind (Modell, Revision, Darstellungsart), und baut dann deren Gegenstück für den direkten Weg vor. Danach `compiled` 0 und keine Lücke über 33 ms in 6 von 6 Zeilen.
+
+| Modell | Zustand | fps | p95 ms | längste Lücke ms | GPU-ms Drehen | Ruhebild ms | Hover ms | Aufwachbild ms |
+|---|---|---|---|---|---|---|---|---|
+| housing | alt (6) | 63,5–66 | 15,5–15,6 | 15,6–182 | 6,4–8,8 | 11,4–14,9 | 11,7–16,1 | 202–235 |
+| housing | neu vor Korrektur (3) | 64,9–65,1 | 15,5–15,6 | 76 | 9,1–9,4 | 23–23,7 | 12,5–23 | 21–509 |
+| housing | neu (3) | 65,6–65,8 | 15,5–15,6 | 30–31 | 7,6–9,2 | 18–26,3 | 13–21,2 | 20–509 |
+| housing | Leistung (1) | 66 | 15,5 | 15,7 | 4,1 | 9,9 | 8,7 | 200 |
+| gross500k | alt (6) | 65,8–66 | 15,5–15,6 | 15,7–31 | 8,1–10,5 | 10,3–12,4 | 10,2–18,2 | 46–220 |
+| gross500k | neu vor Korrektur (3) | 64,7–65,6 | 15,5–15,6 | 31–91 | 9,9–10,5 | 20,3–24,4 | 12,1–14,4 | 479–528 |
+| gross500k | neu (3) | 65,6–65,8 | 15,6 | 30–30,3 | 7,7–10,4 | 17,5–22,4 | 14–20,9 | 495–497 |
+| gross500k | Leistung (1) | 66 | 15,6 | 15,8 | 4,9 | 10 | 10,8 | 185 |
+
+**Einordnung**
+- **Drehen:** Mit der Korrektur liegen fps und p95 im Band von alt; die 0,2–1 fps der B3-Messung waren die eine Kompilier-Lücke je Sitzung, kein Dauerkosten-Effekt. GPU-ms beim Drehen im Rauschen (alt 6,4–10,5, neu 7,6–10,4). Alt hat vereinzelt ebenfalls eine lange Lücke zu Beginn der ersten Drehung (housing 137/182 ms in 2 von 6 Läufen, ohne neue Programme: Aufwachbild).
+- **Ruhebild** ~2× alt (Verdeckung über 12 Bilder, wie in B3 gewollt), **Hover** gleich bis +5 ms.
+- **Aufwachbild** (erstes Bild nach 1,5 s Leerlauf) neu meist ~500 ms statt ~200 ms, auch das erste Bild einer Drehung nach Leerlauf (`turns`, Bild 0: neu 410–510, alt 180–240 ms). Vermutlich der Composer mit MSAA-Puffern auf der aus dem Leerlauf geweckten GPU (nicht weiter untersucht); im rAF-Takt beim Drehen nicht sichtbar. Offen, keine kleinste Änderung dafür.
+- **Leistung** (erstmals neu gemessen): das günstigste Profil, GPU-ms beim Drehen 4–5 ms, Ruhebild ~10 ms, fps am Bildtakt.
+
+**Optik** (Quadro, [viewport-photos.spec.ts](../../apps/desktop/e2e/viewport-photos.spec.ts), Fotos `docs/ui-2027/.lokal/studio-nach/fotos-*`):
+- **Auswahl-Umriss:** Die Ursache für „wirkt 1 px“ war die schwarze Körperkante (zur Kamera versetzt, −1/−2), die die Mitte des 2,5-px-Umrisses überdeckte – im 3×-Ausschnitt ein blau-schwarzer Strichsaum. Der Umriss ist jetzt selbst versetzt (−2/−4) und durchgehend blau. Ein stärkerer Versatz (−2/−16, verdeckter Umriss −2/−24) brachte in Runde 2 nichts und im dunklen Thema wieder Strichel, daher verworfen.
+- **Füllung:** `selectionTint` 0,25 → 0,4 (Token-Farbe, nur Mischanteil): hell klarer blau, Schattierung bleibt lesbar.
+- **Kontaktschatten dunkel:** nicht geändert. Er ist schon Schwarz mit Deckkraft 0,95 auf `--cs-viewer-background-bottom` #161615; dunkler geht nicht, sichtbarer nur mit hellerem Boden (Token-Änderung). Das Zielbild `arbeitsbereich-dunkel.webp` zeigt ebenfalls keinen Bodenschatten.
+- **Bohrungsrand:** Die Lücke an der zur Kamera abgewandten Seite des Bohrungsrands (wallHolder) ist noch da; **dünne Kante am Wandhalter** ist die normale 1,5-px-Kante zwischen zwei fast gleich geneigten Flächen, keine Lücke. Beides nicht geändert.
+
+**Bewertung** (unabhängiger Subagent, Fotos vorher/nachher gegen Zielbilder; Treue/Klarheit/Dichte/Lesbarkeit, vorher → nachher): Auswahl hell 2/2/4/2 → 3/3/4/3, Auswahl dunkel 2/2/4/2 → 3/3/4/3, Auswahl von hinten 2/2/3/2 → 2/2/3/2, Kontaktschatten dunkel 1/2/4/2 (unverändert), Kanten/Bohrungsränder 2/3/2/3 (unverändert). Ziel 4 nicht erreicht; Runde 2 (stärkerer Versatz) ohne Gewinn, zurückgenommen.
+
+**Offen:** Umriss an konkaven Kanten (Fläche stößt an Nachbarwand, z. B. hingedBox unter den Scharnierrollen) weiter gestrichelt – dort verdeckt die Nachbarwand die halbe Linienbreite, ein Versatz löst das nicht (bräuchte einen Bildraum-Umriss); Umriss im dunklen Thema kontrastarm zur hellblauen Füllung; verdeckter Umriss blass; Kanten schwarz und dicht statt fein grau wie im Zielbild; Aufwachbild ~500 ms auf der UHD 770; Kontaktschatten dunkel (Token-Frage); `viewport-look-shots.spec.ts` (W6) scheitert auch auf unverändertem `main` an „Marken frei vom Prüf-Popover“ (Zeile 154).
+
 ## Messung nach B4
 
 Gemessen 05.12.2026 (21:12–23:49) am Zweig `feat/ui-2027-b4-hover-picking` mit [viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts), vorher = `main` ae974c98 (Studio-Look) mit derselben Spec, abwechselnd vorher/nachher je Karte, Stufe „Automatisch“. Endstand = 2 Läufe je Zustand und Karte (`endstand/`), dazu 3 Läufe UHD 770 nur Dateimodelle mit der Zwischenstufe „Textur“ (`uhd-gross/`) und 2 Läufe mit der Textur-Stufe (`final/`). Der Bildtakt sprang an diesem Abend zwischen ~66 und ~50 Hz (rAF 15,1 bzw. 20 ms), auch innerhalb einer Runde; Spannen mit 48–52 fps sind solche Läufe, in beiden Zuständen gleich häufig. Rohdaten: `docs/ui-2027/.lokal/b4-messung/`, Fotos: `docs/ui-2027/.lokal/b4-fotos/`.

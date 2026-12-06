@@ -91,8 +91,8 @@ test('viewport photos', async () => {
         },
       });
       const { app, page } = launched;
-      // Resized left of every screen, so the test window never shows.
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setBounds({ x: -(1920 + 400), y: 0, width: 1920, height: 1032 }));
+      // Only the size: the app keeps a test window beside all displays when it grows (main/index.ts).
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1920, 1032));
       await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
       await model.open(page, launched);
       await page.locator('[data-testid="mesh-summary"][data-revision]').waitFor({ timeout: 300_000 });

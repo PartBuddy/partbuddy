@@ -61,6 +61,8 @@ async function orbit(page: Page, steps: number): Promise<void> {
 
 /** Frame intervals from requestAnimationFrame while orbiting: what the user feels. */
 async function pacing(page: Page) {
+  const programs = () => page.evaluate(() => (globalThis as unknown as Probe).document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().gl.info.programs?.length ?? 0);
+  const before = await programs();
   await page.evaluate(() => {
     const w = globalThis as unknown as Probe;
     const frames: number[] = [];
@@ -78,10 +80,14 @@ async function pacing(page: Page) {
     w.__frames = undefined;
     return frames;
   });
-  const gaps = times.slice(1).map((t, i) => t - (times[i] ?? t)).sort((a, b) => a - b);
+  const order = times.slice(1).map((t, i) => t - (times[i] ?? t));
+  const gaps = [...order].sort((a, b) => a - b);
   const pick = (q: number) => Math.round((gaps[Math.min(gaps.length - 1, Math.floor(q * gaps.length))] ?? 0) * 10) / 10;
   const span = (times.at(-1) ?? 0) - (times[0] ?? 0);
-  return { fps: span ? Math.round(((times.length - 1) / span) * 10000) / 10 : 0, p50Ms: pick(0.5), p95Ms: pick(0.95), maxMs: pick(1), over33Ms: gaps.filter((g) => g > 33.4).length };
+  // Where the slowest gap lies (frame index) and how many shader programs the turn compiled: a compile shows as one long gap.
+  const slowAt = order.indexOf(Math.max(...order));
+  const compiled = (await programs()) - before;
+  return { fps: span ? Math.round(((times.length - 1) / span) * 10000) / 10 : 0, p50Ms: pick(0.5), p95Ms: pick(0.95), maxMs: pick(1), over33Ms: gaps.filter((g) => g > 33.4).length, slowAt, compiled };
 }
 
 /**
@@ -312,8 +318,8 @@ test('viewport baseline', async () => {
         },
       });
       const { app, page } = launched;
-      // Resized left of every screen, so the test window never shows.
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setBounds({ x: -(1920 + 400), y: 0, width: 1920, height: 1032 }));
+      // Only the size: the app keeps a test window beside all displays when it grows (main/index.ts).
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1920, 1032));
       await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
       const started = Date.now();
       await model.open(page, launched);

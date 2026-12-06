@@ -249,13 +249,14 @@ function prewarm(gl: WebGLRenderer, scene: Scene, camera: Camera): void {
 /** Takes over drawing from the disabled composer (priority 1, as the composer's) while `active`. */
 function DirectFrame({ active, top, bottom }: { active: boolean; top: Color; bottom: Color }) {
   const background = useMemo(() => gradientTexture(top, bottom), [top, bottom]);
-  const get = useThree((state) => state.get);
-  // At rest, so the next turn finds its programs built (new materials come with revisions and display modes).
-  useEffect(() => {
-    if (active) return;
-    const { gl, scene, camera } = get();
+  // At rest, after the composer drew (priority 2): whenever it built new programs (a model, revision or display mode),
+  // build their direct twins too. Built only once at mount, the first turn after loading waited 60–90 ms (UHD 770).
+  const known = useRef(-1);
+  useFrame(({ gl, scene, camera }) => {
+    if (active || (gl.info.programs?.length ?? 0) === known.current) return;
     prewarm(gl, scene, camera);
-  }, [active, get]);
+    known.current = gl.info.programs?.length ?? 0;
+  }, 2);
   useEffect(
     () => () => {
       background?.dispose();

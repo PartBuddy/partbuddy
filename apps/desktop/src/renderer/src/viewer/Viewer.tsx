@@ -99,8 +99,8 @@ const scene = {
   // At full glow; the glow fades out after a change (LiveBar), so no face stays tinted.
   changeTint: 0.35,
   hoverTint: 0.35,
-  // A light tint, so the shading stays readable; the outline carries the selection (audit B-22).
-  selectionTint: 0.25,
+  // A tint that keeps the shading readable (audit B-22); the outline carries the selection. 0.25 read greyish beside the target picture (B3).
+  selectionTint: 0.4,
   // Parts outside the assembly step that plays move this far toward the background (audit B-22).
   dimmedTint: 0.6,
   // Hover and selection fade in and out over this long, at once under reduced motion (audit M-12).
@@ -586,7 +586,8 @@ function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodi
   const width = pick.kind === 'face' ? scene.selectedFaceOutline : selected ? scene.selectedEdgeWidth : scene.hoverEdgeWidth;
   return (
     <group name={selected ? 'selection' : 'hover'}>
-      {points.length > 0 ? <Line points={points} segments color={color} lineWidth={width} raycast={noRaycast} /> : null}
+      {/* Pulled toward the camera past the body's edge lines (−1/−2), which otherwise covered its middle: 2.5 px read as 1. */}
+      {points.length > 0 ? <Line points={points} segments color={color} lineWidth={width} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} raycast={noRaycast} /> : null}
       {/* Only where something lies in front: a selection stays findable when the part turns away from it. Pulled
           a little toward the camera, so it never fights the visible line drawn on the same edge (that read as dots); transparent, so it is drawn after the bodies whose depth it tests. */}
       {points.length > 0 && hidden ? (
