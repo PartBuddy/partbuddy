@@ -75,3 +75,33 @@ export function layoutLabels(labels: readonly LabelBox[], view: { width: number;
   }
   return result;
 }
+
+/** Room between stacked measure labels, so two read as two (review W5). */
+const STACK_GAP = 6;
+
+/**
+ * Measure labels (W5): each wants its centre at (x, y); one that would cover a label placed before moves the shortest
+ * way that clears all of them: beside one, above one, or both (no physics, none is hidden: each carries its ×).
+ * Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
+ */
+// shortcut: a label may leave the view at its edge; keep it inside if crowds of measures at the border show up.
+export function stackLabels(labels: readonly LabelBox[]): Map<string, Placement> {
+  const placed: Rect[] = [];
+  const result = new Map<string, Placement>();
+  const clear = (a: Rect, b: Rect) => a.right + STACK_GAP <= b.left || b.right + STACK_GAP <= a.left || a.bottom + STACK_GAP <= b.top || b.bottom + STACK_GAP <= a.top;
+  for (const label of labels) {
+    const w = label.width / 2;
+    const h = label.height / 2;
+    const at = ({ dx, dy }: Placement): Rect => ({ left: label.x + dx - w, right: label.x + dx + w, top: label.y + dy - h, bottom: label.y + dy + h });
+    // Shifts that put the label right beside or above a placed one; above the highest is always free.
+    const xs = [0, ...placed.flatMap((r) => [r.left - STACK_GAP - w - label.x, r.right + STACK_GAP + w - label.x])];
+    const ys = [0, ...placed.map((r) => r.top - STACK_GAP - h - label.y)];
+    const best = xs
+      .flatMap((dx) => ys.map((dy) => ({ dx, dy })))
+      .filter((shift) => placed.every((other) => clear(at(shift), other)))
+      .reduce<Placement | null>((a, b) => (a && Math.hypot(a.dx, a.dy) <= Math.hypot(b.dx, b.dy) ? a : b), null) ?? { dx: 0, dy: 0 };
+    placed.push(at(best));
+    result.set(label.id, best);
+  }
+  return result;
+}

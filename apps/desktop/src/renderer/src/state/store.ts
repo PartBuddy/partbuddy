@@ -214,6 +214,8 @@ interface StudioState {
   /** Drops the last started point, or a measurement by its index. */
   dropMeasure: (index?: number) => void;
   clearMeasurements: () => void;
+  /** The measures of a named view (W5), in place of those on screen. */
+  setMeasurements: (measurements: Measurement[]) => void;
   /** Exploded view (F7): 0 assembled to 1 fully apart, null while closed; it and a section exclude each other. */
   explode: number | null;
   setExplode: (explode: number | null) => void;
@@ -451,6 +453,9 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   clearMeasurements: () => {
     set({ measurePoints: [], measurements: [] });
+  },
+  setMeasurements: (measurements) => {
+    set({ measurePoints: [], measurements });
   },
   extraSections: [],
   setExtraSections: (extraSections) => {

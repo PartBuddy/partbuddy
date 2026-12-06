@@ -66,3 +66,26 @@ describe('saved views with a picture, marked when on screen (UI 2027 W5)', () =>
     expect(sameView(saved, { ...now, displayMode: 'shaded' })).toBe(false);
   });
 });
+
+describe('saved views keep their measures (UI 2027 W5)', () => {
+  const measured: SavedView = {
+    ...view('Measured'),
+    measurements: [
+      { kind: 'distance', points: [{ point: [0, 0, 0], kind: 'vertex' }, { point: [40, 0, 12.8], kind: 'center' }] },
+      { kind: 'angle', points: [{ point: [1, 0, 0], kind: 'edge' }, { point: [0, 0, 0], kind: 'vertex' }, { point: [0, 1, 0], kind: 'face' }] },
+    ],
+  };
+
+  it('keeps distances and angles, and still reads a view saved before without any', () => {
+    const dir = folder();
+    expect(writeViews(dir, [measured, view('Old')])).toEqual([measured, view('Old')]);
+    expect(readViews(dir)[1]).not.toHaveProperty('measurements');
+  });
+
+  it('leaves a view with a broken measure out', () => {
+    const dir = folder();
+    const broken = { ...view('Broken'), measurements: [{ kind: 'distance', points: [{ point: [0, 0, 0], kind: 'vertex' }] }] };
+    writeFileSync(join(dir, 'views.json'), JSON.stringify({ schema: 1, views: [broken, measured] }));
+    expect(readViews(dir)).toEqual([measured]);
+  });
+});

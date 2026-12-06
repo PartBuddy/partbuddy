@@ -1588,7 +1588,7 @@ test('a named view asks for its name, keeps camera, display mode and a picture, 
   await page.screenshot({ path: test.info().outputPath('saved-views.png') });
 });
 
-test('the measure tool snaps, draws a line with distance and axis parts, copies it, measures an angle, and its measures stay after Esc until removed (UI 2027, B11)', async () => {
+test('the measure tool snaps, draws a line with distance and axis parts, copies it, measures an angle, its labels stack with leaders, a named view keeps them, and they stay after Esc until removed (UI 2027, B11)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
@@ -1640,6 +1640,27 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('measure-panel')).toHaveCount(0);
   await expect(page.getByTestId('measure-label')).toHaveCount(2);
+  // W5: the two labels stand apart (stacked), the distance's with a leader down to its line.
+  const apart = async () => {
+    const labels = page.getByTestId('measure-label');
+    const [a, b] = await Promise.all([labels.nth(0).boundingBox(), labels.nth(1).boundingBox()]);
+    return a && b ? a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y : false;
+  };
+  await expect.poll(apart).toBe(true);
+  await expect(page.getByTestId('measure-leader').first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('measure-stacked.png') });
+  // A named view keeps the measures standing in it (B9, W5): gone from the view, Alt+1 brings them back.
+  await page.getByTestId('saved-views').click();
+  await page.getByTestId('saved-view-save').click();
+  await expect(page.getByTestId('saved-view-new-name')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('saved-view-name-dialog')).toHaveCount(0);
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-label')).toHaveCount(0);
+  await page.keyboard.press('Alt+1');
+  await expect(page.getByTestId('measure-label')).toHaveCount(2);
+  await expect.poll(apart).toBe(true);
   // A click picks again; each measure has its own ×, and a later Esc with nothing picked removes the rest.
   await page.getByTestId('measure-label').first().getByTestId('measure-remove').click();
   await expect(page.getByTestId('measure-label')).toHaveCount(1);

@@ -1123,10 +1123,21 @@ bei ~600 Draw Calls auf der UHD.
   stehen 3 → 3, Name-Dialog 4, Ansichten-Menü 4, Würfel-Ecke 3 → 3, Präsentation 4, Werkzeugleiste 4 → 2 → nach
   Fix (Wörter kamen nach Verkleinern nicht zurück) nicht nachbewertet.
 
+- **Reste W5** (06.12.2026): Messlabels stehen 12 px über der Linienmitte (Winkel: jenseits des Bogens) mit einem
+  1,5-px-Zeiger in Messfarbe zur Linie bzw. Bogenmitte; Zeiger liegen unter allen Labels (eigene `Html`-Ebene). Labels,
+  die sich überdecken würden, weichen im Bildraum den kürzesten Weg aus, seitlich oder nach oben, 6 px Abstand
+  (`stackLabels`, ältere behalten ihren Platz, keines wird versteckt); Werte in `accent-text` wie im Zielbild. Benannte
+  Ansichten merken sich die stehenden Messungen (`measurements`, optional) und setzen sie beim Aufruf; eine Ansicht von
+  vorher ohne das Feld lässt die Messungen auf dem Bildschirm stehen. Die Markierung der Ansicht, an der die Kamera
+  steht, gab es schon (`sameView`, oben). Bewertung (Subagent, `.lokal/w5rest-fotos/`): Messungen hell/dunkel Treue
+  3 → 4, Klarheit 2 → 3, Dichte 3 → 4, Lesbarkeit 4 → 4; Ansichten-Menü Treue 3, Klarheit 4, Dichte 4, Lesbarkeit 5
+  (Haken hinter dem Namen und gefüllte Tasten im Dunkeln sind der Menübaustein A3/A4, nicht geändert).
+
 **Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
-ohne Zeiger zur Linie und mit dauernd sichtbaren Knöpfen, Labels mehrerer Messungen können sich überdecken; Messungen
-nicht in benannten Ansichten; kein Fang auf Kanten-Endpunkte; echtes Vollbild (Fensterknöpfe weg?) nicht im E2E geprüft, nur
+mit dauernd sichtbaren Knöpfen; ein nach oben ausgewichenes Label führt seinen Zeiger unter dem darunter durch (dort
+zwei fast parallele Striche; Abhilfe: Lagen verwerfen, deren Zeiger unter einem Label läge); kein Fang auf
+Kanten-Endpunkte; echtes Vollbild (Fensterknöpfe weg?) nicht im E2E geprüft, nur
 mit Ersatzantwort – am PC von Hand prüfen; Präsentationshinweis klein.
 
 ## Nachtrag W6 (Viewport-Optik)
