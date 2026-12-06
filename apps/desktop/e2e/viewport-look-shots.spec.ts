@@ -1,0 +1,211 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+
+import { launchApp, type LaunchedApp } from './launch';
+import { countViewportPixels } from './pixels';
+
+// Pictures of the view's look for judging W6 (docs/ui-2027/viewport.md, "Nachtrag W6"): hidden edges and wireframe,
+// cuts with one and two planes seen from two sides, the printability colours with the bed and the finding marks, the
+// print check's popover with its numbers, and a change since a version shown on the model; light and dark. Real
+// headless SolidCraft; PARTBUDDY_E2E_GPU picks the adapter. Opt in with PARTBUDDY_LOOK_SHOTS_W6 set to the folder.
+const folder = process.env.PARTBUDDY_LOOK_SHOTS_W6;
+test.skip(!folder, 'needs SolidCraft; set PARTBUDDY_LOOK_SHOTS_W6 to a folder');
+
+interface Probe {
+  document: { querySelector(selector: string): { __r3f?: () => { gl: { info: { render: { frame: number } } } } } | null };
+}
+
+/** Waits until the view drew no frame for `quietMs` (at most 15 s), as viewport-photos.spec.ts. */
+async function settled(page: Page, quietMs = 700): Promise<void> {
+  const frame = () => page.evaluate(() => (globalThis as unknown as Probe).document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().gl.info.render.frame ?? -1);
+  const until = Date.now() + 15_000;
+  let last = await frame();
+  let since = Date.now();
+  while (Date.now() < until) {
+    await page.waitForTimeout(100);
+    const now = await frame();
+    if (now !== last) {
+      last = now;
+      since = Date.now();
+    } else if (Date.now() - since >= quietMs) return;
+  }
+}
+
+/** Rests the pointer in the view's bottom right corner: on no face (no hover tint) and on no splitter (no tooltip). */
+async function rest(page: Page): Promise<void> {
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  await page.mouse.move(box.x + box.width - 12, box.y + box.height - 12);
+  // No focus ring around the view from the keys pressed before.
+  await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
+}
+
+const SCHEMES = [['light', 'hell'], ['dark', 'dunkel']] as const;
+
+/** The view alone, or the whole window (`window`) for a popover, light and dark (or the `schemes` given). */
+async function shoot(app: ElectronApplication, page: Page, name: string, window = false, schemes: readonly (typeof SCHEMES)[number][] = SCHEMES): Promise<void> {
+  await rest(page);
+  for (const [scheme, suffix] of schemes) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.waitForTimeout(300);
+    await settled(page);
+    const path = join(folder ?? '', `${name}-${suffix}.png`);
+    if (window) {
+      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]?.webContents.capturePage())?.toPNG().toString('base64') ?? '');
+      writeFileSync(path, Buffer.from(png, 'base64'));
+    } else await page.getByTestId('viewer').screenshot({ path });
+  }
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+}
+
+async function open(template: string, port: string, run: (launched: LaunchedApp) => Promise<void>): Promise<void> {
+  // The long path: SolidCraft refuses short (8.3) names such as ADMINI~1 in TEMP.
+  const work = realpathSync.native(mkdtempSync(join(tmpdir(), 'partbuddy-look-')));
+  let launched: LaunchedApp | null = null;
+  try {
+    launched = await launchApp({
+      isolated: false,
+      work,
+      env: {
+        SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+        PARTBUDDY_SOLIDCRAFT_PORT: port,
+        PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+        PARTBUDDY_START_PAGE: '1',
+        PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+        PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      },
+    });
+    const { app, page } = launched;
+    // Only the size: the main process keeps a test window beside all displays.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1600, 1000));
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await page.getByTestId('home-page').locator(`[data-template="${template}"]`).click();
+    await page.locator('[data-testid="mesh-summary"][data-revision]').waitFor({ timeout: 300_000 });
+    await page.waitForTimeout(1500);
+    await run(launched);
+  } finally {
+    await launched?.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+}
+
+/** Turns the view a little with a left drag in its middle. */
+async function orbit(page: Page): Promise<void> {
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.75);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5 + 140, box.y + box.height * 0.75 - 40, { steps: 12 });
+  await page.mouse.up();
+  await rest(page);
+  // Frame the part again from the new side.
+  await page.keyboard.press('f');
+}
+
+test('W6 look: hidden edges, wireframe, cuts, printability, finding marks, versions', async () => {
+  test.setTimeout(30 * 60_000);
+  mkdirSync(folder ?? '', { recursive: true });
+  const tag = process.env.PARTBUDDY_E2E_GPU ?? 'software';
+
+  await open('wallHolder', '7974', async ({ app, page }) => {
+    const view = page.getByTestId('viewport');
+    await view.hover();
+    await page.keyboard.press('Shift+3');
+    await shoot(app, page, `${tag}-verdeckte-kanten`);
+    await page.keyboard.press('Shift+5');
+    await shoot(app, page, `${tag}-draht`);
+    await page.keyboard.press('Shift+1');
+    // The holder prints clean: a stricter material (25° overhang) and a wide nozzle give the check findings to mark.
+    await page.getByTestId('settings').click();
+    await page.getByTestId('settings-print').click();
+    const profiles = page.getByTestId('print-profiles');
+    for (const [tab, field, value] of [
+      [null, 'printer-nozzle', '1'],
+      ['print-tab-material', 'material-overhang', '25'],
+    ] as const) {
+      if (tab) await profiles.getByTestId(tab).click();
+      const input = profiles.getByTestId(field).getByRole('textbox');
+      await input.fill(value);
+      await input.press('Tab');
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'ready', { timeout: 120_000 });
+    await view.hover();
+    await page.keyboard.press('o');
+    await expect(page.getByTestId('printability-legend')).toBeVisible();
+    // Turned toward the side it is printed on, so the bed and the marked corner are in sight.
+    await orbit(page);
+    await shoot(app, page, `${tag}-druckbarkeit`);
+    await page.keyboard.press('o');
+    await page.getByTestId('print-check').click();
+    await expect(page.getByTestId('print-check-panel')).toBeVisible();
+    await shoot(app, page, `${tag}-pruefung-marken`, true);
+    await page.keyboard.press('Escape');
+
+    // A change since a version, shown on the model: the list and the comparison from the main process, the place at the
+    // top of the first body, where the view sees it.
+    interface Found {
+      userData: { body?: number };
+      parent: { name: string } | null;
+      geometry?: { attributes: { position: { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number } } };
+    }
+    const [body, corner] = await page.evaluate(() => {
+      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { __r3f?: () => { scene: { traverse(visit: (object: Found) => void): void } } } | null } }).document.querySelector('[data-testid="viewport"] canvas');
+      let mesh: Found | null = null;
+      canvas?.__r3f?.().scene.traverse((object) => {
+        if (object.userData.body === 0 && object.geometry) mesh = object;
+      });
+      const found = mesh as Found | null;
+      const position = found?.geometry?.attributes.position;
+      let top = 0;
+      for (let i = 0; position && i < position.count; i += 1) if (position.getZ(i) > position.getZ(top)) top = i;
+      return [found?.parent?.name ?? '', position ? [position.getX(top), position.getY(top), position.getZ(top)] : [0, 0, 0]] as const;
+    });
+    await app.evaluate(
+      ({ ipcMain }, [name, center]) => {
+        ipcMain.removeHandler('project:versions');
+        ipcMain.handle('project:versions', () => [{ id: 'v1', created: Date.now() - 60_000, reason: 'manual', label: 'Before the hook', preview: null }]);
+        ipcMain.removeHandler('project:compare-version');
+        ipcMain.handle('project:compare-version', () => ({ bodies: [{ body: name, status: 'changed', volumeBefore: 100, volumeAfter: 130, addedMm3: 30, removedMm3: 0, movedMm: 0, regions: [{ side: 'added', volume: 30, center }] }] }));
+      },
+      [body, corner] as const,
+    );
+    const dialog = page.getByTestId('versions-dialog');
+    const compared = async () => {
+      await page.keyboard.press('Control+h');
+      await expect(dialog).toBeVisible();
+      if (!(await dialog.getByTestId('version-change-show').isVisible())) await dialog.getByTestId('version-compare').click();
+      await expect(dialog.getByTestId('version-change-show')).toBeVisible();
+    };
+    await compared();
+    await shoot(app, page, `${tag}-version-zeigen-knopf`, true);
+    // The light goes out after a few seconds: shown afresh for each scheme.
+    for (const scheme of SCHEMES) {
+      if (scheme !== SCHEMES[0]) await compared();
+      await dialog.getByTestId('version-change-show').click();
+      await expect(dialog).toBeHidden();
+      await page.waitForTimeout(1200);
+      if (scheme === SCHEMES[0]) await expect.poll(() => countViewportPixels(page, '--cs-viewer-changed', 30)).toBeGreaterThan(100);
+      await shoot(app, page, `${tag}-version-gezeigt`, false, [scheme]);
+    }
+  });
+
+  await open('hingedBox', '7975', async ({ app, page }) => {
+    await page.getByTestId('section').click();
+    await expect(page.getByTestId('section-panel')).toBeVisible();
+    await page.getByTestId('viewport').hover();
+    await shoot(app, page, `${tag}-schnitt-1`);
+    await orbit(page);
+    await shoot(app, page, `${tag}-schnitt-1-gedreht`);
+    await page.getByTestId('section-add').click();
+    await page.getByTestId('viewport').hover();
+    await shoot(app, page, `${tag}-schnitt-2`);
+    await orbit(page);
+    await shoot(app, page, `${tag}-schnitt-2-gedreht`);
+    await page.keyboard.press('Shift+3');
+    await shoot(app, page, `${tag}-schnitt-2-verdeckte-kanten`);
+  });
+});

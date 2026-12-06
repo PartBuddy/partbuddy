@@ -83,6 +83,12 @@ Pfeiltasten, Ziehen am Würfel; Wörter in der Leiste, sobald sie ganz passen; A
 am unteren Rand; keine toten Dock-Änderungen auf einem Logo. Schon erledigt in B6: Gruppenüberschriften unter „Mehr“.
 Bewusst offen: 90°-Pfeile am Würfel, Gruppenüberschriften in der Leiste selbst (zweite Zeile, Entscheidung).
 
+Nachträge W6 (Viewport-Optik, viewport.md „Nachtrag W6“): verdeckte Kanten als Linienzeichnung mit Strichen in Pixeln,
+Drahtmodell mit Tiefenstaffelung, Schraffur in der Schnittebene, Ebenenmarken und Griffe mehrerer Ebenen getrennt (B7,
+B10); Auflagefläche in den Druckbarkeitsfarben (B12); Befund-Nummern in Prüfung und am Modell (A17); Strg+H und „Am
+Modell zeigen“ im Versionsvergleich (A18). Offen: Prüf-Popover über den Marken, Färbung ganzer Flächen beim Zeigen,
+Farbe der Ebenenmarke.
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

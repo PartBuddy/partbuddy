@@ -17,6 +17,8 @@ import { DialogClose } from '../ui/Dialog';
 import { rawMessage } from '../ui/failure';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { useCommand } from '../commands/useCommand';
+import { FindingNumber } from './FindingNumber';
+import { markNumbers } from './findingPlaces';
 
 /** The chip in the title bar (UI 2027, A11): framed and filled in the tone of the check, the text stays in the text colour. */
 const CHIP: Record<Exclude<Tone, 'accent' | 'info'>, string> = {
@@ -156,7 +158,7 @@ function splitFinding(text: string): [string, string | null] {
  * below; "Show on the model" for a finding with a place (pointed at or focused, it lights the faces up), and "Have it
  * fixed", which only fills the assistant's input (Manuel, 2026-12-04).
  */
-function FindingRow({ finding, onAsk }: { finding: PrintFinding; onAsk: () => void }) {
+function FindingRow({ finding, mark, onAsk }: { finding: PrintFinding; mark: number | null; onAsk: () => void }) {
   const { t } = useTranslation();
   const text = useFindingText()(finding);
   const setStepHighlight = useStudio((s) => s.setStepHighlight);
@@ -172,7 +174,16 @@ function FindingRow({ finding, onAsk }: { finding: PrintFinding; onAsk: () => vo
   };
   return (
     <li className="flex gap-3 border-t border-border py-3" data-testid="check-finding" data-kind={finding.kind} data-severity={finding.severity}>
-      {finding.severity === 'block' ? <IconAlertCircle className="mt-hairline size-icon shrink-0 text-danger" aria-hidden /> : <IconAlertTriangle className="mt-hairline size-icon shrink-0 text-warning" aria-hidden />}
+      {/* A finding with a place carries the number of its mark on the model instead of the sign (W6). */}
+      {mark !== null ? (
+        <span className="mt-hairline inline-flex" data-testid="check-finding-number">
+          <FindingNumber number={mark} severity={finding.severity} />
+        </span>
+      ) : finding.severity === 'block' ? (
+        <IconAlertCircle className="mt-hairline size-icon shrink-0 text-danger" aria-hidden />
+      ) : (
+        <IconAlertTriangle className="mt-hairline size-icon shrink-0 text-warning" aria-hidden />
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-sm text-text">
           <span className="font-medium">{head}</span>
@@ -400,8 +411,21 @@ export function PrintCheckChip() {
     },
     { enabled: !connected ? 'reasons.notConnected' : check ? true : 'reasons.noCheck' },
   );
+  // While the popover is open the findings with a place stand as numbered marks on the model (W6).
+  const setCheckOpen = useStudio((s) => s.setCheckOpen);
+  const marking = panelOpen && check !== null && connected;
+  useEffect(() => {
+    setCheckOpen(marking);
+  }, [marking, setCheckOpen]);
+  useEffect(
+    () => () => {
+      setCheckOpen(false);
+    },
+    [setCheckOpen],
+  );
   // Without SolidCraft the check would tell of a part it cannot see now (usability U-24).
   if (!check || !connected) return null;
+  const marks = markNumbers(findings);
   const close = () => {
     setPanelOpen(false);
     setStepHighlight(null);
@@ -507,6 +531,7 @@ export function PrintCheckChip() {
                   <FindingRow
                     key={`${finding.kind}-${String(i)}`}
                     finding={finding}
+                    mark={marks[i] ?? null}
                     onAsk={() => {
                       ask(finding);
                     }}

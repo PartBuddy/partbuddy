@@ -59,6 +59,8 @@ import { dragAction, GESTURE_MS, NAVIGATION, wheelSource, type Button } from './
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { NotePins } from '../notes/NotePins';
+import { FindingMarks } from './FindingMarks';
+import { useDepthCue, useScreenDashes } from './lineLook';
 import { DimensionMarks, useDimensionMarks } from './Dimensions';
 import { activeStep, type Vec3 as ExplodeVec } from './explode';
 import { Animator, ExplodeCamera, PlateBed, PlaybackCamera, PlaybackClock, usePlateLayout, usePlaySteps, useProjectViewData, useTargetPoses, type PlateLayout, type Pose } from './motion';
@@ -126,6 +128,12 @@ const scene = {
   dashPerDiagonal: 1 / 80,
   dashMin: 0.4,
   dashMax: 8,
+  // Hatch lines of a cut in the plane (W6), as far apart as this share of the part's radius: about 7 px when fitted.
+  hatchPerRadius: 1 / 35,
+  // Hidden edges dashed in CSS pixels (W6), and how far the wireframe's farthest lines move toward the background.
+  hiddenDashPixels: 6,
+  hiddenGapPixels: 4,
+  wireDepthCue: 0.6,
 };
 
 const noRaycast = () => null;
@@ -179,6 +187,7 @@ function Body({
   dimmed,
   lineScale,
   printClasses,
+  hatch,
 }: {
   index: number;
   body: BodyModel;
@@ -197,6 +206,8 @@ function Body({
   lineScale: number;
   /** The printability class per vertex while those colours are on (B12), else null. */
   printClasses: Uint8Array | null;
+  /** How far apart the hatch lines of a cut lie (mm), the same for every body. */
+  hatch: number;
 }) {
   // Only this body's hovered and selected faces: a hover elsewhere does not touch it. None in a picture or a presentation (B13).
   const hovered = useStudio((s) => (!plainView(s) && s.hover?.kind === 'face' && s.hover.body === index ? s.hover.face : -1));
@@ -214,7 +225,8 @@ function Body({
   const invalidate = useThree((state) => state.invalidate);
   // The geometry whose colours are on screen; a new one is painted at once, not faded in from black.
   const painted = useRef<BodyModel['model'] | null>(null);
-  const base = useMemo(() => (own ? new Color(own) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0), [own, colors, dimmed]);
+  const paper = mode === 'hiddenEdges';
+  const base = useMemo(() => (paper ? colors.paper.clone() : own ? new Color(own) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0), [paper, own, colors, dimmed]);
 
   // Hover and selection tint the face in the shader (faceTint.ts); the outline drawn around it carries the strong colour.
   const uniforms = useRef(faceTintUniforms());
@@ -276,6 +288,7 @@ function Body({
       if (printClass === Printability.ThinWall) color = colors.thinWall;
       else if (printClass === Printability.Support) color = colors.overhangSupport;
       else if (printClass === Printability.Borderline) color = colors.overhangBorderline;
+      else if (printClass === Printability.Bed) color = colors.bedContact;
       if (changed.has(face)) color = stepHighlight ? colors.changed : tint;
       target.set([color.r, color.g, color.b], v * 3);
     }
@@ -321,7 +334,23 @@ function Body({
         geometry={model.geometry}
         userData={{ body: index }}
       >
-        {/* Wireframe keeps the faces for picking but does not draw them. */}
+        {/* Wireframe keeps the faces for picking but does not draw them. Hidden edges draw a line drawing on flat
+            paper, unlit (W6, target picture `darstellungsarten.webp`; shaded, it read as "shaded with edges"). */}
+        {mode === 'hiddenEdges' ? (
+          <meshBasicMaterial
+            key={`${mode}-${String(planes.length)}-${fade < 1 ? 'fade' : 'solid'}`}
+            vertexColors
+            onBeforeCompile={patch}
+            polygonOffset
+            polygonOffsetFactor={1}
+            polygonOffsetUnits={1}
+            transparent={fade < 1}
+            opacity={fade}
+            depthWrite={fade > 0.5}
+            clippingPlanes={clipping}
+            clipIntersection
+          />
+        ) : (
         <meshStandardMaterial
           key={`${mode}-${String(planes.length)}-${fade < 1 ? 'fade' : 'solid'}`}
           vertexColors
@@ -342,6 +371,7 @@ function Body({
           // Several planes take away only the corner on the cut side of all of them (B10b).
           clipIntersection
         />
+        )}
       </mesh>
       {/* The cut (B10): a hatched cap where the body is closed, its outline always; X-ray and wireframe show the outline only. */}
       {fade > 0
@@ -356,12 +386,18 @@ function Body({
               colors={colors}
               filled={mode === 'shadedEdges' || mode === 'shaded' || mode === 'hiddenEdges'}
               width={scene.edgeWidth * lineScale}
+              spacing={hatch}
             />
           ))
         : null}
       {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : lineScale} /> : null}
       {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
-      {mode === 'shaded' || fade === 0 ? null : <FatEdges geometry={model.edges} color={edge} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />}
+      {mode === 'shaded' || fade === 0 ? null : mode === 'wireframe' ? (
+        <WireEdges geometry={model.edges} color={picked ? colors.selection : colors.wire} background={colors.background} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />
+      ) : (
+        <FatEdges geometry={model.edges} color={edge} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />
+      )}
+      {printClasses && fade > 0 ? <BedOutline model={model} classes={printClasses} color={colors.bedContact} width={scene.selectedEdgeWidth * lineScale} clipping={clipping} /> : null}
     </group>
   );
 }
@@ -370,23 +406,28 @@ function Body({
  * The section plane itself, faint and outlined, so the user sees where it cuts and how it lies
  * when it follows a slanted face (viewport CAD round). Never picked.
  */
-export function SectionPlaneMark({ plane, bodies, color, dark }: { plane: Plane; bodies: BodyModel[]; color: ViewerColors['section']; dark: boolean }) {
+export function SectionPlaneMark({ plane, others, bodies, color, dark }: { plane: Plane; others: Plane[]; bodies: BodyModel[]; color: ViewerColors['section']; dark: boolean }) {
   const shot = useShotScale();
-  const { position, quaternion, size } = useMemo(() => {
+  const { position, quaternion, w, h } = useMemo(() => {
     const box = bodiesBox(bodies);
-    const centre = box.getCenter(new Vector3());
-    const size = box.getSize(new Vector3()).length() * 0.75;
-    return { position: plane.projectPoint(centre, new Vector3()), quaternion: new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), plane.normal), size };
+    const centre = plane.projectPoint(box.getCenter(new Vector3()), new Vector3());
+    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), plane.normal);
+    // As far as the bodies reach in the plane, with a margin (W6 review: a square of the diagonal stood far over a flat part).
+    const back = turn.clone().invert();
+    const reach = new Box3();
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) reach.expandByPoint(new Vector3(x, y, z).sub(centre).applyQuaternion(back));
+    const margin = box.getSize(new Vector3()).length() * 0.06;
+    return { position: centre, quaternion: turn, w: Math.max(Math.abs(reach.min.x), Math.abs(reach.max.x)) + margin, h: Math.max(Math.abs(reach.min.y), Math.abs(reach.max.y)) + margin };
   }, [plane, bodies]);
-  const h = size / 2;
   return (
     <group position={position} quaternion={quaternion} name="section plane">
       <mesh raycast={noRaycast} renderOrder={3}>
-        <planeGeometry args={[size, size]} />
+        <planeGeometry args={[w * 2, h * 2]} />
         {/* Fainter on a dark background, where the same fill competed with the cap (B10 review). */}
-        <meshBasicMaterial color={color} transparent opacity={dark ? 0.05 : 0.1} side={DoubleSide} depthWrite={false} />
+        {/* With several planes only the part over the corner they cut away, as the caps (W6: they overlapped whole). */}
+        <meshBasicMaterial color={color} transparent opacity={dark ? 0.05 : 0.1} side={DoubleSide} depthWrite={false} clippingPlanes={others} />
       </mesh>
-      <Line points={[[-h, -h, 0], [h, -h, 0], [h, h, 0], [-h, h, 0], [-h, -h, 0]]} color={color} lineWidth={shot} transparent opacity={0.6} raycast={noRaycast} />
+      <Line points={[[-w, -h, 0], [w, -h, 0], [w, h, 0], [-w, h, 0], [-w, -h, 0]]} color={color} lineWidth={shot} transparent opacity={0.6} clippingPlanes={others} raycast={noRaycast} />
     </group>
   );
 }
@@ -419,16 +460,13 @@ function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targe
  */
 function HiddenEdges({ geometry, color, plane, width }: { geometry: BodyModel['model']['edges']; color: ViewerColors['edge']; plane: Plane[]; width: number }) {
   const points = useMemo(() => Array.from((geometry.getAttribute('position') as BufferAttribute).array as Float32Array), [geometry]);
-  const diagonal = useMemo(() => {
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
-    return geometry.boundingBox?.getSize(new Vector3()).length() ?? 100;
-  }, [geometry]);
+  // Dashes in CSS pixels, the same at any zoom (W6).
+  const line = useScreenDashes(geometry, scene.fieldOfView);
   if (points.length === 0) return null;
-  const dash = Math.min(scene.dashMax, Math.max(scene.dashMin, diagonal * scene.dashPerDiagonal));
   // Fat dashed lines like the visible edges (UI 2027 B7; the 1-px WebGL lines were barely there), a little thinner.
   // Pulled toward the camera past the visible edges, so an edge on the surface never passes the "behind" test
   // and the visible edges do not break into grey dashes (B7 review).
-  return <Line points={points} segments dashed dashSize={dash} gapSize={dash * 0.7} color={color} lineWidth={width * 0.8} depthFunc={GreaterDepth} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-6} transparent opacity={0.7} clippingPlanes={plane} clipIntersection renderOrder={1} raycast={noRaycast} />;
+  return <Line ref={line} points={points} segments dashed dashSize={scene.hiddenDashPixels} gapSize={scene.hiddenGapPixels} color={color} lineWidth={width * 0.8} depthFunc={GreaterDepth} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-6} transparent opacity={0.7} clippingPlanes={plane} clipIntersection renderOrder={1} raycast={noRaycast} />;
 }
 
 /** The outline of curved faces where they turn away (see silhouette.ts); one draw call per body. */
@@ -465,6 +503,32 @@ function FatEdges({ geometry, color, width, opacity, clipping }: { geometry: Bod
   // Pulled a little toward the camera: on hole rims and faces seen at a slant the faces beside an edge
   // otherwise cut into the line and it broke up (UI 2027 B5 review).
   return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} clippingPlanes={clipping} clipIntersection raycast={noRaycast} />;
+}
+
+/**
+ * The rim of the faces a body stands on as printed (B12, W6): the face itself mostly looks away from the camera, so its
+ * edges carry the mark, as the target picture `druckbarkeit-overlay.webp` draws the contact line.
+ */
+function BedOutline({ model, classes, color, width, clipping }: { model: BodyModel['model']; classes: Uint8Array; color: Color; width: number; clipping: Plane[] }) {
+  const points = useMemo(() => {
+    const bed = new Set<number>();
+    classes.forEach((value, v) => {
+      if (value === Printability.Bed) bed.add(model.vertexFaces[v] ?? -1);
+    });
+    const edges: number[] = [];
+    for (let e = 0; e < model.edgeLengths.length; e += 1) if (bed.has(model.edgeFaces[e * 2] ?? -1) || bed.has(model.edgeFaces[e * 2 + 1] ?? -1)) edges.push(e);
+    return edgePoints(model, edges);
+  }, [model, classes]);
+  if (points.length === 0) return null;
+  return <Line points={points} segments color={color} lineWidth={width} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} clippingPlanes={clipping} clipIntersection raycast={noRaycast} />;
+}
+
+/** The wireframe's edges: as the fat edges, the far ones toward the background, so the depth reads (W6). */
+function WireEdges({ geometry, color, background, width, opacity, clipping }: { geometry: BodyModel['model']['edges']; color: ViewerColors['edge']; background: Color; width: number; opacity: number; clipping: Plane[] }) {
+  const points = useMemo(() => Array.from((geometry.getAttribute('position') as BufferAttribute).array as Float32Array), [geometry]);
+  const cue = useDepthCue(geometry, background, scene.wireDepthCue);
+  if (points.length === 0) return null;
+  return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} clippingPlanes={clipping} clipIntersection raycast={noRaycast} {...cue} />;
 }
 
 /** The world axes through the origin on the ground, X red and Y green, as CAD programs draw them. */
@@ -1166,7 +1230,9 @@ function FocusRequest() {
     const size = target.getSize(new Vector3());
     target.expandByVector(new Vector3(Math.max(0, 30 - size.x) / 2, Math.max(0, 30 - size.y) / 2, Math.max(0, 30 - size.z) / 2));
     centrePivot(controls, animateCamera());
-    void controls.fitToBox(target, animateCamera(), { paddingTop: 12, paddingBottom: 12, paddingLeft: 12, paddingRight: 12 });
+    // A change since a version is framed from where the user looks (W6 review: turned to the front, it was out of sight).
+    if (request.keepView) void controls.fitToSphere(target.getBoundingSphere(new Sphere()), animateCamera());
+    else void controls.fitToBox(target, animateCamera(), { paddingTop: 12, paddingBottom: 12, paddingLeft: 12, paddingRight: 12 });
   }, [controls, request]);
   return null;
 }
@@ -1353,6 +1419,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           planes={planes}
           emphasis={active.includes(body.name) ? 'active' : misfits.includes(body.name) ? 'misfit' : null}
           printClasses={printClasses[i] ?? null}
+          hatch={radius * scene.hatchPerRadius}
           dimmed={active.length > 0 && !active.includes(body.name)}
           // A picture larger than the view keeps the lines as wide as on screen (B13).
           lineScale={lineScale * (capture?.factor ?? 1)}
@@ -1372,7 +1439,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       ) : null}
       {plateOpen && bed ? <PlateBed bed={bed} colors={colors} /> : null}
       {planes.map((plane, i) => (
-        <SectionPlaneMark key={String(i)} plane={plane} bodies={bodies} color={colors.section} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
+        <SectionPlaneMark key={String(i)} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.section} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
       ))}
       {bare ? null : <SectionHandle bodies={bodies} color={colors.section} />}
       {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}
@@ -1386,6 +1453,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <LogoArrows />
           <LogoOutline color={colors.selection} />
           <ScenePins bodies={bodies} />
+          <FindingMarks bodies={shown} />
           <MeasureLayer bodies={bodies} color={colors.selection} />
           <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
           <ParameterGhost color={colors.selection} />
@@ -1425,7 +1493,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <StepPreviews />
       <ViewCubeSync />
       {viewportStats ? <StatsProbe /> : null}
-      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe'} top={colors.backgroundTop} bottom={colors.backgroundBottom} capture={capture} /> : null}
+      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe' && displayMode !== 'hiddenEdges'} top={colors.backgroundTop} bottom={colors.backgroundBottom} capture={capture} /> : null}
       {/* Without a composer the axis triad's helper draws the scene and the triad (priority 1); with one the composer draws the scene (1) and the helper only adds the triad (1.5). */}
       <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={profile.post ? 1.5 : 1}>
         <GizmoViewport

@@ -882,6 +882,14 @@ test('versions: a list by day beside the chosen one, compare, name in place, res
   await expect.poll(calls).toContain('project:restore-version v-export');
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('notice')).toContainText('The version is open again');
+
+  // Ctrl+H opens the versions; "Show on the model" closes them and lights up the changed faces (W6, SH-143).
+  await page.keyboard.press('Control+h');
+  await expect(dialog).toBeVisible();
+  await dialog.getByTestId('version-compare').click();
+  await dialog.getByTestId('version-change-show').click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => countViewportPixels(page, '--cs-viewer-changed', 30)).toBeGreaterThan(100);
 });
 
 test('versions: a failed read says so and reads again, an empty list says what to do (UI 2027, A18)', async () => {
@@ -1646,6 +1654,8 @@ test('the printability colours show overhang by angle and thin walls with a lege
   await expect(page.getByTestId('printability')).toHaveAttribute('aria-pressed', 'true');
   await expect(legend.getByTestId('printability-support')).toHaveText(/over \d+° support/);
   await expect(legend.getByTestId('printability-thin')).toHaveText(/Wall under [\d.]+ mm/);
+  // What it stands on is marked too (W6).
+  await expect(legend.getByTestId('printability-bed')).toHaveText('Lies on the bed');
   await page.getByTestId('viewport').screenshot({ path: test.info().outputPath('printability.png') });
   // The clip's jaws hang over: they show in the support and borderline colours.
   expect(await countViewportPixels(page, ['--cs-viewer-overhang-support', '--cs-viewer-overhang-borderline'], 30)).toBeGreaterThan(100);

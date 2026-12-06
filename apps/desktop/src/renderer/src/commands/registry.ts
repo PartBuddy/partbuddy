@@ -93,7 +93,7 @@ export const COMMANDS = [
   // Design
   command('design.undo', 'design', 'global', [['ctrl', 'z']], { fields: 'never' }),
   command('design.redo', 'design', 'global', [['ctrl', 'y'], ['ctrl', 'shift', 'z']], { fields: 'never' }),
-  command('design.versions', 'design', 'global', []),
+  command('design.versions', 'design', 'global', [['ctrl', 'h']]),
   command('design.openInSolidCraft', 'design', 'global', []),
   command('export.3mf', 'design', 'global', []),
   command('export.stl', 'design', 'global', []),

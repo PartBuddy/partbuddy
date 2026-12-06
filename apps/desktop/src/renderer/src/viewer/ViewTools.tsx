@@ -257,6 +257,7 @@ function PrintabilityLegend() {
     { id: 'borderline', swatch: 'var(--cs-viewer-overhang-borderline)', text: t('printability.borderline', { from: borderline, to: support }) },
     { id: 'support', swatch: 'var(--cs-viewer-overhang-support)', text: t('printability.support', { angle: support }) },
     { id: 'thin', swatch: 'var(--cs-viewer-thin-wall)', text: t('printability.thin', { value: number.format(wall) }) },
+    { id: 'bed', swatch: 'var(--cs-viewer-bed-contact)', text: t('printability.bed') },
   ];
   return (
     <div

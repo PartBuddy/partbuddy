@@ -69,3 +69,37 @@ describe('section aligned to a face (viewport CAD round)', () => {
     expect(keeps(planes, [60, 20, 5])).toBe(true);
   });
 });
+
+describe('hatch and handles of a cut (W6)', () => {
+  it('lays the hatch in the plane, seen at 45° and 135° from the start view', async () => {
+    const { hatchDirection } = await import('../src/renderer/src/viewer/section');
+    const { VIEW_DIRECTIONS } = await import('../src/renderer/src/viewer/camera');
+    const view = new Vector3(...VIEW_DIRECTIONS.iso).normalize();
+    const right = new Vector3(0, 0, 1).cross(view).normalize();
+    const up = view.clone().cross(right);
+    for (const normal of [new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, -1, 0), new Vector3(1, 0, 1).normalize()]) {
+      const slopes = [false, true].map((turned) => {
+        const along = hatchDirection(normal, turned);
+        expect(along.dot(normal)).toBeCloseTo(0);
+        return along.dot(up) / along.dot(right);
+      });
+      expect(slopes[0]).toBeCloseTo(1);
+      expect(slopes[1]).toBeCloseTo(-1);
+    }
+  });
+
+  it('stands the handle of each plane in the corner the other planes cut away', async () => {
+    const { handlePoint } = await import('../src/renderer/src/viewer/section');
+    const z = sectionPlane({ axis: 'z', position: 0.5, flip: false }, box);
+    const x = sectionPlane({ axis: 'x', position: 0.5, flip: false }, box);
+    if (!z || !x) throw new Error('no planes');
+    expect(handlePoint(z, [], box).toArray()).toEqual([50, 20, 10]);
+    const onZ = handlePoint(z, [x], box);
+    const onX = handlePoint(x, [z], box);
+    expect(z.distanceToPoint(onZ)).toBeCloseTo(0);
+    expect(x.distanceToPoint(onX)).toBeCloseTo(0);
+    // Halfway between the other plane and the box's edge on its cut side.
+    expect(onZ.x).toBeCloseTo(75);
+    expect(onX.z).toBeCloseTo(15);
+  });
+});

@@ -1093,3 +1093,37 @@ gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zwei
 ohne Zeiger zur Linie und mit dauernd sichtbaren Knöpfen, Labels mehrerer Messungen können sich überdecken; Messungen
 nicht in benannten Ansichten; kein Fang auf Kanten-Endpunkte; echtes Vollbild (Fensterknöpfe weg?) nicht im E2E geprüft, nur
 mit Ersatzantwort – am PC von Hand prüfen; Präsentationshinweis klein.
+
+## Nachtrag W6 (Viewport-Optik)
+
+- **B7 Darstellungsarten** (`V/lineLook.ts`): „Verdeckte Kanten“ ist eine Linienzeichnung auf ungeschatteten, fast
+  weißen Flächen (`--cs-viewer-paper`, ohne Umgebungsverdeckung); Striche der verdeckten Kanten in CSS-Pixeln
+  (6/4 px, `dashScale` folgt dem Zoom). Drahtmodell mit Tiefenstaffelung (hintere Linien bis 60 % zum Hintergrund)
+  und eigener Linienfarbe `--cs-viewer-wire` (dunkel waren die Kantenfarbe-Linien auf dem Hintergrund unsichtbar).
+- **B10 Schnitt:** Schraffur in der Ebene statt auf dem Bildschirm (schwimmt beim Drehen nicht mehr), Abstand
+  Radius/35, so gerichtet, dass die Startansicht 45° bzw. 135° sieht; zu dichte Linien gehen in ihren Mittelton über.
+  Ebenenmarken nur über der weggeschnittenen Ecke und auf die Ausdehnung der Körper in der Ebene begrenzt; die Griffe
+  mehrerer Ebenen stehen je in der weggeschnittenen Ecke (`handlePoint`).
+- **B12:** Auflageflächen in Drucklage grün (`--cs-viewer-bed-contact`, Legende „Liegt auf dem Druckbett“), ihr Rand als
+  Linie, weil die Fläche meist von der Kamera wegschaut.
+- **A17 Nummern:** Befunde mit Ort tragen in der Druckprüfung eine Nummer statt des Warnzeichens; dieselbe Nummer steht
+  als Marke am Modell, solange das Popover offen oder die Druckbarkeit an ist (`markPoint`: Ecke der Befundflächen
+  nächst ihrer Mitte). Marken liegen unter den Panels der Ansicht.
+- **A18 Versionen:** Strg+H öffnet die Versionen; im Vergleich hat ein geänderter, neuer oder verschobener Körper „Am
+  Modell zeigen“ (wie in der Druckprüfung): der Dialog schließt, die Kamera rahmt die Stelle aus der jetzigen
+  Blickrichtung, die Flächen um die Stelle leuchten 6 s wie die eines Arbeitsschritts (`versionPlaces.ts`).
+- **Messung** (06.12.2026, `viewport-baseline.spec.ts`, Ausgewogen, je ein Lauf, alt = `main` 81424bf1 direkt vor neu,
+  Modelle wallHolder, hingedBox, fluxclick, knot-100k/-500k): fps 63–66 und p95 15,5–15,6 ms in allen Arten auf
+  Quadro und UHD 770 beidseitig, Draw Calls gleich. GPU-ms beim Drehen: verdeckte Kanten 10–50 % weniger (keine
+  Umgebungsverdeckung mehr), Drahtmodell Quadro +0,3–0,5 ms (Tiefenstaffelung), UHD ±0,6 ms, Schnitt und
+  „Schattiert mit Kanten“ im Rauschen. Rohdaten `.lokal/w6-messung/`.
+- **Bewertung** (unabhängiger Subagent, Fotos `.lokal/w6-fotos/`, Runde 1 → 2, Treue/Klarheit/Dichte/Lesbarkeit):
+  verdeckte Kanten 4/4/4/4 → 4/4/4/4, Draht 3/2/4/1 → 4/4/4/4, Schnitt eine Ebene 4/3/4/4 → 3/4/4/4, zwei Ebenen
+  3/3/3/4 → 3/3/3/3, Druckbarkeit 2/2/4/3 → 4/4/4/4, Prüfung 3/4/4/4 → 3/2/3/4, Versionen-Knopf 3/3/4/3 → 4/4/3/4,
+  Version gezeigt 2/2/3/3 → 3/2/3/3. Widerspruch: Runde 1 wollte die Marke nicht über der Legende, Runde 2 vermisst sie
+  unter dem Prüf-Popover – dort lag sie schon in Runde 1 verdeckt (Lage des Popovers, vor W6).
+
+**Offen:** Prüf-Popover verdeckt die Marken, die es nennt (Popover rechts andocken oder Kamera versetzen); „Am Modell
+zeigen“ färbt ganze Flächen (Hausverhalten der Schritt-Hervorhebung), ohne Hinweis im Bild und ohne getrennte Farben
+für hinzugefügt/entfernt; Ebenenmarke orange wie die Kappe (Zielbild blau), dunkel noch kräftig, ihre Kontur vor dem
+Körper liest sich wie eine Kante; Griffe mehrerer Ebenen gleich gefärbt; Teil nicht in Drucklage gezeigt (B12).

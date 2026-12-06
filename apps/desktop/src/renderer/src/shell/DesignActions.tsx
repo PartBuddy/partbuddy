@@ -208,7 +208,7 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
 
   const versions = (
     // The name goes first on a narrow window (before "Saved"); icon, tooltip and accessible name stay.
-    <Button variant="quiet" isDisabled={versionsReason !== null} disabledReason={versionsReason ?? undefined} tooltip={t('versions.title')} tooltipPlacement="bottom" onPress={() => setVersionsOpen(true)} className="@max-4xl:w-control-md @max-4xl:px-0" data-testid="versions-button">
+    <Button variant="quiet" isDisabled={versionsReason !== null} disabledReason={versionsReason ?? undefined} tooltip={t('versions.title')} command="design.versions" tooltipPlacement="bottom" onPress={() => setVersionsOpen(true)} className="@max-4xl:w-control-md @max-4xl:px-0" data-testid="versions-button">
       <IconHistory className="size-icon shrink-0" aria-hidden />
       <span className="@max-4xl:sr-only">{t('versions.title')}</span>
     </Button>
