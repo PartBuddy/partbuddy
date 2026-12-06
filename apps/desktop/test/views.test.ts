@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SavedView } from '../src/shared/contract';
 import { MAX_VIEWS, readViews, writeViews } from '../src/main/projects/views';
+import { sameView } from '../src/renderer/src/viewer/lastView';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -44,5 +45,24 @@ describe('named views (UI 2027 B9)', () => {
   it('keeps at most nine', () => {
     const dir = folder();
     expect(writeViews(dir, Array.from({ length: 12 }, (_, i) => view(`V${String(i)}`)))).toHaveLength(MAX_VIEWS);
+  });
+});
+
+describe('saved views with a picture, marked when on screen (UI 2027 W5)', () => {
+  it('keeps a small picture and refuses anything but an image data URL', () => {
+    const dir = folder();
+    const pictured = { ...view('Front'), thumbnail: 'data:image/webp;base64,UklGRh4AAABXRUJQ' };
+    expect(writeViews(dir, [pictured])).toEqual([pictured]);
+    writeFileSync(join(dir, 'views.json'), JSON.stringify({ schema: 1, views: [{ ...view('Bad'), thumbnail: 'https://example.com/a.png' }] }));
+    expect(readViews(dir)).toEqual([]);
+  });
+
+  it('knows the view on screen within a thousandth of the distance, with the same projection and display mode', () => {
+    const saved = view('Front');
+    const now = { position: [10, -20, 30.02], target: [0, 0, 5], projection: 'orthographic', displayMode: 'xray' };
+    expect(sameView(saved, now)).toBe(true);
+    expect(sameView(saved, { ...now, position: [10, -20, 31] })).toBe(false);
+    expect(sameView(saved, { ...now, projection: 'perspective' })).toBe(false);
+    expect(sameView(saved, { ...now, displayMode: 'shaded' })).toBe(false);
   });
 });

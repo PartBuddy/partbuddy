@@ -46,7 +46,8 @@ const overlaps = (a: Rect, b: Rect) => a.left < b.left + b.width && b.left < a.l
 /**
  * Where the bar at the selection goes (target picture arbeitsbereich-hell): centred above what is picked, so it never
  * covers it; below when there is no room above or the tools, the cube or a panel (`avoid`) are in the way; always inside
- * the view. When both are taken it keeps above, as far down as it must.
+ * the view. When the pick fills the view it goes to the view's bottom, over the pick but clear of tools and cube (W5);
+ * when that is taken too it keeps above, as far down as it must.
  */
 export function placeBar(
   box: { minX: number; maxX: number; minY: number; maxY: number },
@@ -60,5 +61,7 @@ export function placeBar(
   const free = (top: number) => top >= BAR_EDGE && top + bar.height <= view.height - BAR_EDGE && !avoid.some((rect) => overlaps({ left, top, width: bar.width, height: bar.height }, rect));
   if (free(above)) return { left, top: above };
   if (free(below)) return { left, top: below };
+  const bottom = view.height - bar.height - BAR_EDGE;
+  if (free(bottom)) return { left, top: bottom };
   return { left, top: above >= BAR_TOP ? above : below + bar.height <= view.height - BAR_EDGE ? below : Math.min(Math.max(BAR_TOP, above), view.height - bar.height - BAR_EDGE) };
 }

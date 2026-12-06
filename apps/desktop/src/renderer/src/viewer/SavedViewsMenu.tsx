@@ -5,13 +5,15 @@ import { Button as AriaButton, MenuTrigger } from 'react-aria-components';
 
 import { runCommand, useCommand } from '../commands/useCommand';
 import type { CommandId } from '../commands/registry';
+import type { SavedView } from '../../../shared/contract';
 import { useStudio } from '../state/store';
 import { Button, IconButton, iconButtonClass } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/Field';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 import { Tip } from '../ui/Tooltip';
-import { applyView, deleteView, MAX_SAVED_VIEWS, renameView, saveCurrentView, useSavedViewsLoader } from './savedViews';
+import { currentCamera, sameView } from './lastView';
+import { applyView, captureView, deleteView, MAX_SAVED_VIEWS, nextViewName, renameView, saveView, useSavedViewsLoader, viewThumbnail } from './savedViews';
 
 const RECALL = ['view.recall1', 'view.recall2', 'view.recall3', 'view.recall4', 'view.recall5', 'view.recall6', 'view.recall7', 'view.recall8', 'view.recall9'] as const satisfies readonly CommandId[];
 
@@ -31,6 +33,9 @@ export function SavedViews() {
   const views = useStudio((s) => s.savedViews);
   const ready = useStudio((s) => s.model.status === 'ready');
   const [editing, setEditing] = useState(false);
+  // Saving asks for the name (W5): the view is taken when the command runs, its picture once the name is given (the
+  // dialog keeps the camera where it is, and a picture taken meanwhile held up its first frame).
+  const [naming, setNaming] = useState<SavedView | null>(null);
   const has = (index: number) => views.length > index || 'reasons.noSavedView';
   useCommand('view.recall1', recall(0), { enabled: has(0) });
   useCommand('view.recall2', recall(1), { enabled: has(1) });
@@ -45,7 +50,7 @@ export function SavedViews() {
   useCommand(
     'view.saveView',
     () => {
-      saveCurrentView(t);
+      setNaming(captureView(nextViewName(t)));
     },
     { enabled: !ready ? 'reasons.noProject' : full ? 'reasons.viewsFull' : true },
   );
@@ -56,7 +61,60 @@ export function SavedViews() {
     },
     { enabled: views.length > 0 || 'reasons.noSavedView' },
   );
+  if (naming) {
+    return (
+      <NameView
+        name={naming.name}
+        onSave={(name) => {
+          setNaming(null);
+          void viewThumbnail().then((thumbnail) => {
+            saveView({ ...naming, name, ...(thumbnail ? { thumbnail } : {}) }, t);
+          });
+        }}
+        onClose={() => {
+          setNaming(null);
+        }}
+      />
+    );
+  }
   return editing ? <EditViews onClose={() => setEditing(false)} /> : null;
+}
+
+/** Asks for the new view's name, "View N" chosen to type over; Enter saves. */
+function NameView({ name, onSave, onClose }: { name: string; onSave: (name: string) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(name);
+  const save = () => {
+    if (value.trim()) onSave(value);
+  };
+  return (
+    <Dialog
+      title={t('viewer.saved.saveTitle')}
+      onClose={onClose}
+      onSubmit={save}
+      testId="saved-view-name-dialog"
+      footer={
+        <>
+          <Button onPress={onClose}>{t('viewer.saved.cancel')}</Button>
+          <Button variant="primary" type="submit" isDisabled={!value.trim()} data-testid="saved-view-name-save">
+            {t('viewer.saved.save')}
+          </Button>
+        </>
+      }
+    >
+      <TextField
+        label={t('viewer.saved.name')}
+        value={value}
+        maxLength={80}
+        autoFocus
+        onFocus={(event) => {
+          event.target.select();
+        }}
+        onChange={setValue}
+        inputTestId="saved-view-new-name"
+      />
+    </Dialog>
+  );
 }
 
 /** The bar's menu: the saved views with their keys, then save and edit. */
@@ -65,8 +123,14 @@ export function SavedViewsMenu() {
   const views = useStudio((s) => s.savedViews);
   const ready = useStudio((s) => s.model.status === 'ready');
   const full = views.length >= MAX_SAVED_VIEWS;
+  // Read when the menu opens: the saved view the camera stands at now is checked (W5, as Onshape marks it).
+  const [open, setOpen] = useState(false);
+  const projection = useStudio((s) => s.projection);
+  const displayMode = useStudio((s) => s.displayMode);
+  const now = open ? { ...currentCamera(), projection, displayMode } : null;
+  const current = now ? views.findIndex((view) => sameView(view, now)) : -1;
   return (
-      <MenuTrigger>
+      <MenuTrigger isOpen={open} onOpenChange={setOpen}>
         <Tip label={t('viewer.saved.title')} placement="bottom">
           <AriaButton aria-label={t('viewer.saved.title')} className={`${iconButtonClass('md')} w-auto gap-hairline px-1`} data-testid="saved-views" data-slot="views">
             <IconBookmark className="size-icon-sm" aria-hidden />
@@ -76,13 +140,14 @@ export function SavedViewsMenu() {
         <MenuPopover placement="bottom">
           <Menu aria-label={t('viewer.saved.title')} autoFocus="first" data-testid="saved-views-menu">
             {views.length > 0 ? (
-              <MenuSection heading={t('viewer.saved.title')}>
+              <MenuSection heading={t('viewer.saved.title')} selectionMode="single" selectedKeys={current >= 0 ? [`view-${String(current)}`] : []}>
                 {views.map((view, i) => (
                   <MenuItem
                     key={`${view.name}-${String(i)}`}
                     id={`view-${String(i)}`}
                     label={view.name}
                     icon={<IconBookmark className="size-icon-sm" aria-hidden />}
+                    preview={view.thumbnail}
                     command={RECALL[i]}
                     onAction={() => {
                       applyView(view);
@@ -156,6 +221,7 @@ function EditViews({ onClose }: { onClose: () => void }) {
       <ul className="flex flex-col gap-2">
         {views.map((view, i) => (
           <li key={`${view.name}-${String(i)}`} className="flex items-end gap-2">
+            {view.thumbnail ? <img src={view.thumbnail} alt="" className="h-control-xl w-auto shrink-0 rounded-sm border border-border" /> : null}
             <TextField
               label={t('viewer.saved.nameOf', { n: i + 1 })}
               value={names[i] ?? view.name}

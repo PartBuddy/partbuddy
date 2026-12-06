@@ -131,6 +131,9 @@ const scene = {
 const noRaycast = () => null;
 
 /** A picture of the view is taken or the model presented (B13): without hover, selection and the view's tools. */
+/** A picture larger than the view widens lines drawn in screen pixels by its factor, so they keep their weight (W5). */
+const useShotScale = () => useStudio((s) => s.capture?.factor ?? 1);
+
 const plainView = (s: { capture: unknown; presenting: unknown }) => s.capture !== null || s.presenting !== null;
 
 /** The body meshes, for picking; filled by each body, indexed like the bodies. */
@@ -368,6 +371,7 @@ function Body({
  * when it follows a slanted face (viewport CAD round). Never picked.
  */
 export function SectionPlaneMark({ plane, bodies, color, dark }: { plane: Plane; bodies: BodyModel[]; color: ViewerColors['section']; dark: boolean }) {
+  const shot = useShotScale();
   const { position, quaternion, size } = useMemo(() => {
     const box = bodiesBox(bodies);
     const centre = box.getCenter(new Vector3());
@@ -382,13 +386,14 @@ export function SectionPlaneMark({ plane, bodies, color, dark }: { plane: Plane;
         {/* Fainter on a dark background, where the same fill competed with the cap (B10 review). */}
         <meshBasicMaterial color={color} transparent opacity={dark ? 0.05 : 0.1} side={DoubleSide} depthWrite={false} />
       </mesh>
-      <Line points={[[-h, -h, 0], [h, -h, 0], [h, h, 0], [-h, h, 0], [-h, -h, 0]]} color={color} lineWidth={1} transparent opacity={0.6} raycast={noRaycast} />
+      <Line points={[[-h, -h, 0], [h, -h, 0], [h, h, 0], [-h, h, 0], [-h, -h, 0]]} color={color} lineWidth={shot} transparent opacity={0.6} raycast={noRaycast} />
     </group>
   );
 }
 
 /** Explosion lines: dashed, from where each part sits assembled to where it stands now. */
 function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targets: Map<string, Pose>; color: ViewerColors['edge'] }) {
+  const shot = useShotScale();
   const lines = useMemo(
     () =>
       bodies.flatMap((body, i) => {
@@ -402,7 +407,7 @@ function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targe
   return (
     <>
       {lines.map((line) => (
-        <Line key={line.key} points={line.points} color={color} lineWidth={1} dashed dashSize={2} gapSize={1.5} raycast={noRaycast} />
+        <Line key={line.key} points={line.points} color={color} lineWidth={shot} dashed dashSize={2} gapSize={1.5} raycast={noRaycast} />
       ))}
     </>
   );
@@ -464,10 +469,11 @@ function FatEdges({ geometry, color, width, opacity, clipping }: { geometry: Bod
 
 /** The world axes through the origin on the ground, X red and Y green, as CAD programs draw them. */
 function OriginAxes({ colors, reach }: { colors: ViewerColors; reach: number }) {
+  const shot = useShotScale();
   return (
     <group name="origin axes" position={[0, 0, 0.02]}>
-      <Line points={[[-reach, 0, 0], [reach, 0, 0]]} color={colors.axisX} lineWidth={1} transparent opacity={0.45} raycast={noRaycast} />
-      <Line points={[[0, -reach, 0], [0, reach, 0]]} color={colors.axisY} lineWidth={1} transparent opacity={0.45} raycast={noRaycast} />
+      <Line points={[[-reach, 0, 0], [reach, 0, 0]]} color={colors.axisX} lineWidth={shot} transparent opacity={0.45} raycast={noRaycast} />
+      <Line points={[[0, -reach, 0], [0, reach, 0]]} color={colors.axisY} lineWidth={shot} transparent opacity={0.45} raycast={noRaycast} />
     </group>
   );
 }
@@ -555,14 +561,16 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
   const toggle = useStudio((s) => s.toggle);
   // Escape in a field of the HUD resets the field first; outside it, with no menu or dialog open, it clears the selection.
   useCommand('selection.clear', () => {
-    // While measuring Esc drops the started point first, then ends the tool (B11).
-    const { measuring, measureStart, dropMeasure, setMeasuring } = useStudio.getState();
+    // While measuring Esc drops the started points first, then ends the tool (B11); the measures stay until a later Esc
+    // with nothing selected removes them (W5).
+    const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections } = useStudio.getState();
     if (measuring) {
-      if (measureStart) dropMeasure();
+      if (measurePoints.length > 0) dropMeasure();
       else setMeasuring(false);
       return;
     }
-    select(null);
+    if (selections.length === 0 && measurements.length > 0) clearMeasurements();
+    else select(null);
   });
 
   useEffect(() => {
@@ -736,6 +744,7 @@ function sketchBox(sketch: MirroredSketch, box = new Box3()): Box3 {
  * faces behind a sketch stay selectable.
  */
 function Sketch({ sketch, colors }: { sketch: MirroredSketch; colors: ViewerColors }) {
+  const shot = useShotScale();
   const changes = useStudio((s) => s.changes);
   // The structure tree picked this sketch: drawn in the selection colour, strong.
   const picked = useStudio((s) => s.treeSelection?.kind === 'sketch' && s.treeSelection.id === sketch.id);
@@ -773,7 +782,7 @@ function Sketch({ sketch, colors }: { sketch: MirroredSketch; colors: ViewerColo
           points={lines.solid}
           segments
           vertexColors={lines.solidColors}
-          lineWidth={sketch.active || picked ? scene.activeSketchWidth : scene.sketchWidth}
+          lineWidth={(sketch.active || picked ? scene.activeSketchWidth : scene.sketchWidth) * shot}
           raycast={noRaycast}
         />
       ) : null}
@@ -785,7 +794,7 @@ function Sketch({ sketch, colors }: { sketch: MirroredSketch; colors: ViewerColo
           dashed
           dashSize={lines.dash}
           gapSize={lines.dash * 0.6}
-          lineWidth={scene.constructionWidth}
+          lineWidth={scene.constructionWidth * shot}
           raycast={noRaycast}
         />
       ) : null}
@@ -1394,8 +1403,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           sectionSize={cell * scene.gridSections}
           cellColor={colors.grid}
           sectionColor={colors.gridSection}
-          cellThickness={0.8}
-          sectionThickness={1.1}
+          cellThickness={0.8 * (capture?.factor ?? 1)}
+          sectionThickness={1.1 * (capture?.factor ?? 1)}
           fadeDistance={fadeDistance}
           fadeStrength={1.5}
           infiniteGrid

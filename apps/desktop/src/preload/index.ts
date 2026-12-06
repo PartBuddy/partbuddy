@@ -160,6 +160,7 @@ const api: PartBuddyApi = {
     setTitleBarColors: (colors) => invoke(invokeChannels.windowTitleBar, colors),
     theme: () => invoke(invokeChannels.windowTheme),
     setTheme: (theme) => invoke(invokeChannels.windowSetTheme, { theme }),
+    setFullScreen: (on) => invoke(invokeChannels.windowFullScreen, { on }),
   },
   chat: {
     load: () => invoke(invokeChannels.chatLoad),

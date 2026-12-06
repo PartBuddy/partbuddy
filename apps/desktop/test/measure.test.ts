@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { circleOf, edgePoints, lineDirection, localMeasure, snapOf, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
+import { angleArc, angleOf, circleOf, edgePoints, lineDirection, localMeasure, snapOf, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
 
 /** Points of an arc of radius r around (cx, cy) at height z, from a0 to a1 (radians). */
 const arc = (r: number, cx: number, cy: number, z: number, a0: number, a1: number, n = 12): Vec3[] =>
@@ -75,5 +75,23 @@ describe('measure snapping (UI 2027, B11)', () => {
   });
   it('gives the distance and its parts along the axes', () => {
     expect(spanOf([0, 0, 0], [3, -4, 12])).toEqual({ distance: 13, dx: 3, dy: -4, dz: 12 });
+  });
+});
+
+describe('angle measure (UI 2027, W5)', () => {
+  it('measures the angle at the middle point', () => {
+    expect(angleOf([10, 0, 0], [0, 0, 0], [0, 5, 0])).toBeCloseTo(90, 9);
+    expect(angleOf([1, 0, 0], [0, 0, 0], [1, 1, 0])).toBeCloseTo(45, 9);
+    expect(angleOf([1, 0, 0], [0, 0, 0], [-1, 0, 0])).toBeCloseTo(180, 9);
+    expect(angleOf([0, 0, 0], [0, 0, 0], [1, 0, 0])).toBe(0);
+  });
+
+  it('draws the arc from one leg to the other at the radius', () => {
+    const points = angleArc([4, 1, 1], [1, 1, 1], [1, 9, 1], 2, 4);
+    expect(points).toHaveLength(5);
+    expect(points[0]?.[0]).toBeCloseTo(3, 9);
+    expect(points[4]?.[1]).toBeCloseTo(3, 9);
+    for (const p of points) expect(Math.hypot(p[0] - 1, p[1] - 1, p[2] - 1)).toBeCloseTo(2, 9);
+    expect(angleArc([1, 0, 0], [0, 0, 0], [2, 0, 0], 1)).toEqual([]);
   });
 });

@@ -130,6 +130,12 @@ export interface MeasureEnd {
   point: Vec3;
   kind: SnapKind;
 }
+export type MeasureMode = 'distance' | 'angle';
+/** A finished measure: a distance from the first point to the second, or the angle at the second of three (W5). */
+export interface Measurement {
+  kind: MeasureMode;
+  points: MeasureEnd[];
+}
 
 /** At most three section planes: `section` and two more. */
 export const MAX_EXTRA_SECTIONS = 2;
@@ -176,10 +182,13 @@ interface StudioState {
   setExtraSections: (sections: Section[]) => void;
   /**
    * The measure tool (UI 2027 B11): while on, a click sets a point (snapped: corner, a round edge's centre, a straight
-   * edge's middle, a face) instead of picking; every second point closes a measurement. Off clears them.
+   * edge's middle, a face) instead of picking; two points close a distance, three an angle (at the middle one). Off
+   * drops a started measure; the finished ones stay in the view until removed (W5).
    */
   measuring: boolean;
   setMeasuring: (on: boolean) => void;
+  measureMode: MeasureMode;
+  setMeasureMode: (mode: MeasureMode) => void;
   /** Printability colours on the model (UI 2027 B12): overhang by angle as printed, thin walls. */
   printability: boolean;
   setPrintability: (on: boolean) => void;
@@ -192,11 +201,13 @@ interface StudioState {
   /** The presentation view (B13): panels and tools away, the camera turns around the model until paused. */
   presenting: { paused: boolean } | null;
   setPresenting: (presenting: { paused: boolean } | null) => void;
-  measureStart: MeasureEnd | null;
-  measurements: { a: MeasureEnd; b: MeasureEnd }[];
+  /** The points of the measure being set. */
+  measurePoints: MeasureEnd[];
+  measurements: Measurement[];
   measureAt: (end: MeasureEnd) => void;
-  /** Drops the started point, or a measurement by its index. */
+  /** Drops the last started point, or a measurement by its index. */
   dropMeasure: (index?: number) => void;
+  clearMeasurements: () => void;
   /** Exploded view (F7): 0 assembled to 1 fully apart, null while closed; it and a section exclude each other. */
   explode: number | null;
   setExplode: (explode: number | null) => void;
@@ -408,16 +419,25 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   measuring: false,
   setMeasuring: (measuring) => {
-    set(measuring ? { measuring, selection: null, selections: [], treeSelection: null } : { measuring, measureStart: null, measurements: [] });
+    set(measuring ? { measuring, selection: null, selections: [], treeSelection: null } : { measuring, measurePoints: [] });
   },
-  measureStart: null,
+  measureMode: 'distance',
+  setMeasureMode: (measureMode) => {
+    set({ measureMode, measurePoints: [] });
+  },
+  measurePoints: [],
   measurements: [],
   measureAt: (end) => {
-    const { measureStart, measurements } = useStudio.getState();
-    set(measureStart ? { measureStart: null, measurements: [...measurements, { a: measureStart, b: end }] } : { measureStart: end });
+    const { measurePoints, measurements, measureMode } = useStudio.getState();
+    const points = [...measurePoints, end];
+    if (points.length < (measureMode === 'angle' ? 3 : 2)) set({ measurePoints: points });
+    else set({ measurePoints: [], measurements: [...measurements, { kind: measureMode, points }] });
   },
   dropMeasure: (index) => {
-    set((state) => (index === undefined ? { measureStart: null } : { measurements: state.measurements.filter((_, i) => i !== index) }));
+    set((state) => (index === undefined ? { measurePoints: state.measurePoints.slice(0, -1) } : { measurements: state.measurements.filter((_, i) => i !== index) }));
+  },
+  clearMeasurements: () => {
+    set({ measurePoints: [], measurements: [] });
   },
   extraSections: [],
   setExtraSections: (extraSections) => {
@@ -586,13 +606,13 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set({ model, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [] }) });
+    set({ model, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) });
   },
   showRevision: (model, changes, latency) => {
     // A revision that changed no geometry of the same design (a save that renamed it, B2) keeps
     // what the user selected; anything else starts without a selection.
     const unchanged = changes !== null && changes.count === 0 && changes.sketchCurves === 0;
-    const hidden = sameDesign(model) ? {} : { viewHidden: [] };
+    const hidden = sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] };
     set(unchanged ? { model, latency, ...hidden } : { model, changes, latency, hover: null, selection: null, selections: [], ...hidden });
   },
   markGhost: null,

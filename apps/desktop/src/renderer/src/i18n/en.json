@@ -92,7 +92,9 @@
       "top": "Top",
       "bottom": "Bottom",
       "title": "View cube",
-      "projection": "Projection"
+      "projection": "Projection",
+      "edge": "Edge {sides}",
+      "corner": "Corner {sides}"
     },
     "kind": {
       "face": "Face",
@@ -204,7 +206,11 @@
       "done": "Done",
       "none": "No view saved yet.",
       "nameOf": "View {n} (Alt+{n})",
-      "delete": "Delete {name}"
+      "delete": "Delete {name}",
+      "saveTitle": "Save view",
+      "name": "Name",
+      "save": "Save",
+      "cancel": "Cancel"
     }
   },
   "status": {
@@ -2592,7 +2598,11 @@
       },
       "measure": {
         "label": "Measure",
-        "keywords": "measure, distance, ruler, gauge"
+        "keywords": "measure, distance, angle, ruler, gauge"
+      },
+      "measureClear": {
+        "label": "Clear measurements",
+        "keywords": "clear measurements, remove, delete measures"
       },
       "printability": {
         "label": "Printability on the model",
@@ -2862,6 +2872,7 @@
     "jointMoves": "Its joint moves this body",
     "pickBody": "Pick a body first",
     "noSavedView": "No view saved yet",
+    "noMeasurements": "No measurements in the view",
     "viewsFull": "At most 9 views – delete one first",
     "chatEmpty": "The chat is still empty"
   },
@@ -2996,6 +3007,11 @@
   "measure": {
     "title": "Measure",
     "hint": "A click sets points: corner, circle centre, edge middle, face. Esc cancels.",
+    "hintAngle": "Three clicks: point, vertex, point.",
+    "mode": "What to measure",
+    "modeDistance": "Distance",
+    "modeAngle": "Angle",
+    "degrees": "{value}°",
     "clear": "Clear all",
     "done": "Done",
     "distance": "{value} mm",

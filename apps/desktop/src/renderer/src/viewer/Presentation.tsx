@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Vector3 } from 'three';
 
 import { commandKeysText } from '../commands/registry';
+import { platform } from '../platform';
 import { useStudio } from '../state/store';
 
 /** One turn of the turntable takes this long (seconds), whatever the frame rate. */
@@ -17,6 +18,35 @@ const HINT_MS = 4000;
 /** Starts the presentation view (UI 2027 B13); under reduced motion the turntable starts paused. */
 export function startPresenting(): void {
   useStudio.getState().setPresenting({ paused: matchMedia('(prefers-reduced-motion: reduce)').matches });
+}
+
+/**
+ * The presentation fills the screen (W5): the window goes full screen when it starts and back when it ends, whichever
+ * way it ends. True while the window is full, so the title bar steps aside.
+ */
+export function usePresentationFullScreen(): boolean {
+  const presenting = useStudio((s) => s.presenting !== null);
+  const [full, setFull] = useState(false);
+  const entered = useRef(false);
+  useEffect(() => {
+    // Nothing to give back before the first presentation.
+    if (!presenting && !entered.current) return;
+    entered.current = presenting;
+    let live = true;
+    platform()
+      .window.setFullScreen(presenting)
+      .then((on) => {
+        if (live) setFull(presenting && on);
+      })
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: the presentation could not change full screen', error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [presenting]);
+  // The title bar comes back at once when it ends, not only once the window answered.
+  return presenting && full;
 }
 
 /** The camera turns around the model's upright axis (Z), evenly in time; a drag in the view pauses it. */

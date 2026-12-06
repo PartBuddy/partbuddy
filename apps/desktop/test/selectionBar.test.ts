@@ -27,4 +27,10 @@ describe('the bar at the selection (UI 2027, B6)', () => {
     expect(top).toBeGreaterThanOrEqual(56);
     expect(top + bar.height).toBeLessThanOrEqual(view.height - 8);
   });
+
+  it('goes to the bottom of the view, clear of tools and cube, when a picked face fills it (W5)', () => {
+    const tools = { left: 100, top: 12, width: 600, height: 60 };
+    const cube = { left: 656, top: 12, width: 132, height: 156 };
+    expect(placeBar({ minX: -50, maxX: 850, minY: -40, maxY: 640 }, bar, view, [tools, cube])).toEqual({ left: 300, top: 556 });
+  });
 });

@@ -92,7 +92,9 @@
       "top": "Oben",
       "bottom": "Unten",
       "title": "Ansichtswürfel",
-      "projection": "Projektion"
+      "projection": "Projektion",
+      "edge": "Kante {sides}",
+      "corner": "Ecke {sides}"
     },
     "kind": {
       "face": "Fläche",
@@ -204,7 +206,11 @@
       "done": "Fertig",
       "none": "Noch keine Ansicht gespeichert.",
       "nameOf": "Ansicht {n} (Alt+{n})",
-      "delete": "{name} löschen"
+      "delete": "{name} löschen",
+      "saveTitle": "Ansicht speichern",
+      "name": "Name",
+      "save": "Speichern",
+      "cancel": "Abbrechen"
     }
   },
   "status": {
@@ -2592,7 +2598,11 @@
       },
       "measure": {
         "label": "Messen",
-        "keywords": "messen, Abstand, Distanz, Maß nehmen, Lineal, measure, distance, ruler"
+        "keywords": "messen, Abstand, Distanz, Winkel, Maß nehmen, Lineal, measure, distance, angle, ruler"
+      },
+      "measureClear": {
+        "label": "Messungen entfernen",
+        "keywords": "Messungen löschen, entfernen, Maße weg, clear measurements"
       },
       "printability": {
         "label": "Druckbarkeit am Modell",
@@ -2862,6 +2872,7 @@
     "jointMoves": "Sein Gelenk bewegt diesen Körper",
     "pickBody": "Erst einen Körper wählen",
     "noSavedView": "Noch keine Ansicht gespeichert",
+    "noMeasurements": "Keine Messungen in der Ansicht",
     "viewsFull": "Höchstens 9 Ansichten – erst eine löschen",
     "chatEmpty": "Der Chat ist noch leer"
   },
@@ -2996,6 +3007,11 @@
   "measure": {
     "title": "Messen",
     "hint": "Klick setzt Punkte: Ecke, Kreismitte, Kantenmitte, Fläche. Esc bricht ab.",
+    "hintAngle": "Drei Klicks: Punkt, Scheitel, Punkt.",
+    "mode": "Was messen",
+    "modeDistance": "Abstand",
+    "modeAngle": "Winkel",
+    "degrees": "{value}°",
     "clear": "Alle löschen",
     "done": "Fertig",
     "distance": "{value} mm",

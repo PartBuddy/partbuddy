@@ -261,6 +261,7 @@ function EmptyMenu() {
   const explode = useStudio((s) => s.explode !== null);
   const plate = useStudio((s) => s.viewMode === 'plate');
   const picked = useStudio((s) => s.selections.length > 0);
+  const measured = useStudio((s) => s.measurements.length > 0);
   const view: ToolRow[] = [
     commandRow('view.fit', undefined, t),
     commandRow('view.iso', undefined, t),
@@ -280,7 +281,11 @@ function EmptyMenu() {
   return (
     <>
       {rowSections('view', t('viewer.tools.group.view'), view, display)}
-      {rowSections('analysis', t('viewer.tools.group.analysis'), [commandRow('view.section', undefined, t, { label: t('viewer.section.title'), selected: section, testId: 'view-menu-section' })])}
+      {rowSections('analysis', t('viewer.tools.group.analysis'), [
+        commandRow('view.section', undefined, t, { label: t('viewer.section.title'), selected: section, testId: 'view-menu-section' }),
+        // Measures left in the view after the tool (W5) go from here too, besides their own ×.
+        ...(measured ? [commandRow('view.measureClear', undefined, t, { testId: 'view-menu-measure-clear' })] : []),
+      ])}
       {rowSections('assembly', t('viewer.tools.group.assembly'), [
         commandRow('view.explode', undefined, t, { label: t('viewer.explode.title'), selected: explode }),
         commandRow('view.plate', undefined, t, { label: t('plate.title'), selected: plate }),

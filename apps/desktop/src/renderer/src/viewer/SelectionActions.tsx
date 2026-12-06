@@ -15,6 +15,7 @@ import { parseLength } from './lengthInput';
 import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './measure';
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
+import { useLogoSpot } from './LogoPanel';
 import { passKey, NumberField, TextField } from '../ui/Field';
 import { Checkbox, chipToggleClass } from '../ui/Choice';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
@@ -97,7 +98,9 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
 /** The changes that fit the picks, as the dock offers them: a body a joint moves keeps its place (G1). */
 export function useActionKinds(bodies: BodyModel[], picks: Pick[]): ActionKind[] {
   const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
-  return actionsFor(bodies, picks, new Set((joints ?? []).flatMap((joint) => joint.bodies ?? [])));
+  // A picked logo has its own controls in the dock, not the changes of its faces: none are offered (W5).
+  const logo = useLogoSpot(picks);
+  return logo ? [] : actionsFor(bodies, picks, new Set((joints ?? []).flatMap((joint) => joint.bodies ?? [])));
 }
 
 /** A change asked for outside the dock (the bar at the selection, the 3D view's menu, UI 2027 B6): the dock opens it. */

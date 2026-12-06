@@ -1,4 +1,4 @@
-import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -28,14 +28,15 @@ import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 const tool = `${iconButtonClass('md')} text-xs font-semibold ${toggleSelected}`;
 
 /**
- * In a wide 3D view the tools say their names beside the symbols (target picture viewport-leisten); narrower, the
- * symbols alone, with the names in the tooltips. "More" measures what fits either way.
+ * Where the whole bar fits with them, the tools say their names beside the symbols (target picture viewport-leisten,
+ * W5: no longer only from a 64 rem view); narrower, the symbols alone with the names in the tooltips, and only then
+ * do tools go under "More" (useOverflow).
  */
-const wide = '@min-[64rem]:w-auto @min-[64rem]:gap-1 @min-[64rem]:px-2';
+const wide = 'group-data-[words]/bar:w-auto group-data-[words]/bar:gap-1 group-data-[words]/bar:px-2';
 const barTool = `${tool} ${wide}`;
 
 function ToolWord({ children }: { children: string }) {
-  return <span className="hidden text-sm font-normal @min-[64rem]:inline">{children}</span>;
+  return <span className="hidden text-sm font-normal group-data-[words]/bar:inline">{children}</span>;
 }
 
 /** The tools' tooltips open below them, away from the model. */
@@ -52,7 +53,7 @@ function DisplayModeMenu() {
     <MenuTrigger>
       <Tip label={t('viewer.display.title')}>
         {/* The arrow says it opens a menu (target picture viewport-leisten). */}
-        <AriaButton aria-label={t('viewer.display.title')} className={`${iconButtonClass('md')} w-auto gap-hairline px-1 @min-[64rem]:gap-1 @min-[64rem]:px-2`} data-testid="display-mode" data-slot="display">
+        <AriaButton aria-label={t('viewer.display.title')} className={`${iconButtonClass('md')} w-auto gap-hairline px-1 group-data-[words]/bar:gap-1 group-data-[words]/bar:px-2`} data-testid="display-mode" data-slot="display">
           <IconBoxMultiple className="size-icon-sm" aria-hidden />
           <ToolWord>{t('viewer.display.title')}</ToolWord>
           <IconChevronDown className="size-icon-sm text-text-subtle" aria-hidden />
@@ -368,11 +369,13 @@ function ScreenshotMenu() {
   );
 }
 
-/** While measuring (B11): what a click does, how many measurements there are, clear them, done. */
+/** While measuring (B11): distance or angle (W5), what a click does, clear the measures, done. */
 function MeasurePanel() {
   const { t } = useTranslation();
   const count = useStudio((s) => s.measurements.length);
   const setMeasuring = useStudio((s) => s.setMeasuring);
+  const mode = useStudio((s) => s.measureMode);
+  const setMode = useStudio((s) => s.setMeasureMode);
   return (
     <div
       role="group"
@@ -382,14 +385,23 @@ function MeasurePanel() {
       data-testid="measure-panel"
     >
       <span className="px-1 text-xs font-semibold text-text-muted">{t('measure.title')}</span>
-      <p className="px-1 text-xs text-text-muted">{t('measure.hint')}</p>
+      <SegmentedControl
+        aria-label={t('measure.mode')}
+        size="md"
+        value={mode}
+        options={[
+          { id: 'distance', label: t('measure.modeDistance'), icon: IconRuler, testId: 'measure-mode-distance' },
+          { id: 'angle', label: t('measure.modeAngle'), icon: IconAngle, testId: 'measure-mode-angle' },
+        ]}
+        onChange={setMode}
+      />
+      <p className="px-1 text-xs text-text-muted">{t(mode === 'angle' ? 'measure.hintAngle' : 'measure.hint')}</p>
       <div className="flex items-center justify-end gap-2">
         <AriaButton
           className={`${iconButtonClass('sm')} w-auto px-2 text-sm`}
           isDisabled={count === 0}
           onPress={() => {
-            setMeasuring(false);
-            setMeasuring(true);
+            runCommand('view.measureClear');
           }}
           data-testid="measure-clear"
         >
@@ -533,6 +545,14 @@ export function ViewTools() {
   useCommand('view.measure', () => {
     setMeasuring(!useStudio.getState().measuring);
   });
+  const measured = useStudio((s) => s.measurements.length > 0);
+  useCommand(
+    'view.measureClear',
+    () => {
+      useStudio.getState().clearMeasurements();
+    },
+    { enabled: measured || 'reasons.noMeasurements' },
+  );
   // Output (B13): S copies a picture with the last choice, P presents; no picture while the turntable turns.
   const presenting = useStudio((s) => s.presenting !== null);
   const setPresenting = useStudio((s) => s.setPresenting);
@@ -983,7 +1003,7 @@ export function ViewTools() {
       row: { label: t('present.title'), icon: <IconPresentation className="size-icon-sm" aria-hidden />, command: 'view.present', selected: presenting, run: present },
     },
   ];
-  const { room, bar, hidden } = useOverflow();
+  const { room, bar, hidden, words } = useOverflow();
   // Most kept first: the bar gives up the end of this list (YIELD_FIRST last), so the common tools stay in reach.
   const kept = [...slots.filter((slot) => !YIELD_FIRST.includes(slot.id)), ...YIELD_FIRST.flatMap((id) => slots.filter((slot) => slot.id === id)).reverse()];
   const gone = new Set(kept.slice(kept.length - hidden).map((slot) => slot.id));
@@ -996,8 +1016,9 @@ export function ViewTools() {
         <Toolbar
           ref={bar}
           aria-label={t('viewer.views.toolbar')}
-          className="pointer-events-auto flex w-max shrink-0 flex-row items-center gap-1 rounded-lg border border-border bg-surface-raised p-1 shadow-2"
+          className="group/bar pointer-events-auto flex w-max shrink-0 flex-row items-center gap-1 rounded-lg border border-border bg-surface-raised p-1 shadow-2"
           data-view-overlay
+          data-words={words || undefined}
           data-testid="view-tools"
           data-slots={kept.map((slot) => slot.id).join(',')}
           data-hidden={hidden}
@@ -1099,6 +1120,8 @@ function useOverflow() {
   const room = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState(0);
+  // Names beside the symbols while the whole bar fits with them; they go before any tool does.
+  const [words, setWords] = useState(true);
   useEffect(() => {
     const roomElement = room.current;
     const barElement = bar.current;
@@ -1106,7 +1129,22 @@ function useOverflow() {
     const widths = new Map<string, number>();
     let frame = 0;
     let rounds = 0;
+    // The bar's width with the names, measured the last time they did not fit: exact, so they come back as soon as it fits.
+    let wordsWidth = Infinity;
     const check = () => {
+      const named = barElement.dataset.words !== undefined;
+      const room = roomElement.clientWidth;
+      if (named && room < barElement.offsetWidth) {
+        wordsWidth = barElement.offsetWidth;
+        setWords(false);
+        if (rounds++ < 20) frame = requestAnimationFrame(check);
+        return;
+      }
+      if (!named && Number(barElement.dataset.hidden ?? 0) === 0 && room >= wordsWidth) {
+        setWords(true);
+        if (rounds++ < 20) frame = requestAnimationFrame(check);
+        return;
+      }
       for (const element of barElement.querySelectorAll<HTMLElement>('[data-slot]')) widths.set(element.dataset.slot ?? '', element.offsetWidth);
       const ids = (barElement.dataset.slots ?? '').split(',').filter(Boolean);
       const more = barElement.querySelector<HTMLElement>('[data-more]')?.offsetWidth ?? 0;
@@ -1135,7 +1173,7 @@ function useOverflow() {
       observer.disconnect();
     };
   }, []);
-  return { room, bar, hidden };
+  return { room, bar, hidden, words };
 }
 
 const GROUP_ORDER: readonly ToolGroup[] = ['view', 'analysis', 'assembly', 'output'];

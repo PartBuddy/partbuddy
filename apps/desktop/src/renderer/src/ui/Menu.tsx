@@ -77,6 +77,8 @@ export interface MenuItemProps {
   marks?: readonly (readonly [number, number])[] | undefined;
   /** A Tabler icon (`size-icon-sm`), shown in front. */
   icon?: ReactNode;
+  /** A small picture in front instead of the icon (a saved view's, W5), as a data URL. */
+  preview?: string | undefined;
   /** A short second line under the name (about 40 characters at most); more goes into `hint`. */
   description?: ReactNode;
   /** A longer explanation, shown beside the row while it is pointed at or reached with the keys. */
@@ -103,7 +105,7 @@ export interface MenuItemProps {
  * One row (target picture `kontextmenue.webp`): icon, name, keys as caps on the right; a check in front when it
  * is the chosen one of a selection; the arrow of a submenu; locked with the reason as second line; red for deleting.
  */
-export function MenuItem({ id, label, marks, icon, description, hint, detail, command, keys, reason, isDisabled, danger, onAction, testId, data }: MenuItemProps) {
+export function MenuItem({ id, label, marks, icon, preview, description, hint, detail, command, keys, reason, isDisabled, danger, onAction, testId, data }: MenuItemProps) {
   const ref = useRef<HTMLDivElement>(null);
   const shownKeys = keys ?? (command ? commandKeys(command) : undefined);
   const locked = reason !== undefined;
@@ -120,7 +122,8 @@ export function MenuItem({ id, label, marks, icon, description, hint, detail, co
     >
       {({ isSelected, selectionMode, hasSubmenu, isFocused }) => (
         <>
-          {selectionMode === 'none' || icon ? (
+          {preview ? <img src={preview} alt="" className="h-control-lg w-auto shrink-0 rounded-sm border border-border" data-testid="menu-preview" /> : null}
+          {preview ? null : selectionMode === 'none' || icon ? (
             icon ? <span className={`${iconClass} ${danger ? 'text-danger' : 'text-text-muted'}`}>{icon}</span> : null
           ) : (
             <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
@@ -139,7 +142,7 @@ export function MenuItem({ id, label, marks, icon, description, hint, detail, co
           </span>
           {detail ? <span className="shrink-0 text-xs text-text-muted tabular-nums">{detail}</span> : null}
           {/* A switch with its own symbol (the 3D view's menus) keeps the symbol in front and shows its check here. */}
-          {selectionMode !== 'none' && icon ? <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span> : null}
+          {selectionMode !== 'none' && (icon || preview) ? <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span> : null}
           {/* Assistive technology hears the keys from aria-keyshortcuts; the name stays the name. */}
           {shownKeys ? (
             <span aria-hidden className="ml-2 shrink-0">
