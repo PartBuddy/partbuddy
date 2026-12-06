@@ -63,7 +63,7 @@ import { readGraphics } from '../viewer/readGraphics';
 import { connectSpaceMouse, spaceMouseSupported } from '../viewer/useSpaceMouse';
 import { EnginePanel, SOLIDCRAFT_RELEASE } from './EnginePanel';
 import { useLayout } from './layout';
-import { filterShortcuts, searchSettings, type SettingEntry } from './settingsIndex';
+import { filterShortcuts, hintText, searchSettings, type SettingEntry } from './settingsIndex';
 import { Group, labelId, Setting } from './SettingsParts';
 
 /** The sections as in the approved click dummy (UI 2027, A14), with SolidCraft beside the 3D view. */
@@ -960,7 +960,7 @@ function SearchResults({ results, query, open, clear, listRef }: { results: Sett
               <span className="text-xs text-text-subtle">
                 {t(`settings.section.${entry.section}`)} › {t(`settings.group.${entry.group}`)}
               </span>
-              {entry.hint ? <span className="line-clamp-2 text-sm text-text-muted">{t(entry.hint)}</span> : null}
+              {entry.hint ? <span className="line-clamp-2 text-sm text-text-muted">{hintText(entry, (key, values) => t(key, values))}</span> : null}
             </span>
             {/* Enter in the field opens this one (audit SH-163). */}
             {entry.id === results[0]?.id ? <KeyHint keys={['enter']} className="mt-hairline text-text-muted" /> : null}
@@ -991,7 +991,7 @@ export function SettingsDialog() {
   };
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const results = useMemo(() => searchSettings(query, (key) => t(key)), [query, t]);
+  const results = useMemo(() => searchSettings(query, (key, values = {}) => t(key, values)), [query, t]);
   const close = () => {
     setQuery('');
     setSection(null);

@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio } from '../state/store';
-import { settingById, type SettingEntry } from './settingsIndex';
+import { hintText, settingById, type SettingEntry } from './settingsIndex';
 
 /** The id of a setting's name, for the control that it names. */
 export const labelId = (id: string) => `setting-${id}-label`;
@@ -72,7 +72,7 @@ export function Setting({ id, layout = 'row', children }: { id: string; layout?:
             </span>
           ) : null}
         </span>
-        {entry.hint ? <p className="max-w-chat-max text-sm text-text-muted">{t(entry.hint)}</p> : null}
+        {entry.hint ? <p className="max-w-chat-max text-sm text-text-muted">{hintText(entry, (key, values) => t(key, values))}</p> : null}
       </div>
       {layout === 'row' ? <div className="flex shrink-0 items-center">{children}</div> : children}
     </div>

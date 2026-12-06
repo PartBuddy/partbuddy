@@ -1,6 +1,6 @@
 import { DESIGN_RULES, PRINT_HINTS, type Navigation } from '../../../shared/contract';
 import type { SettingsSection } from '../state/store';
-import { COMMANDS, keyLabel, shownKeys, type Command } from '../commands/registry';
+import { COMMANDS, commandKeysText, keyLabel, shownKeys, type Command, type CommandId } from '../commands/registry';
 
 /**
  * Every option of the settings with its section, group and the translation keys of its name and
@@ -18,6 +18,8 @@ export interface SettingEntry {
   applies?: 'restart' | 'nextStart' | 'nextChat';
   /** Translation key of more words people search with ("colour" for the theme, audit N-04). */
   keywords?: string;
+  /** Commands whose keys the help text names as `{name}`, so the text follows the register (A19b). */
+  keys?: Readonly<Record<string, CommandId>>;
 }
 
 /** A row of the shortcut overview: a command with keys that no other row stands for (keyless ones live in the command search). */
@@ -43,8 +45,8 @@ export const SETTINGS: readonly SettingEntry[] = [
   { id: 'tolerance', section: 'print', group: 'profiles', label: 'print.tolerance.title', hint: 'settings.profiles.tolerance', keywords: 'settings.keywords.tolerance' },
   ...PRINT_HINTS.map((hint) => ({ id: `hints.${hint}`, section: 'print' as const, group: 'checks', label: `print.hints.${hint}.label`, hint: `print.hints.${hint}.hint` })),
   { id: 'viewportQuality', section: 'viewport', group: 'display', label: 'settings.viewportQuality.title', hint: 'settings.viewportQuality.hint', keywords: 'settings.keywords.viewportQuality' },
-  { id: 'projection', section: 'viewport', group: 'display', label: 'settings.projection.title', hint: 'settings.projection.hint', keywords: 'settings.keywords.projection' },
-  { id: 'displayMode', section: 'viewport', group: 'display', label: 'settings.displayMode.title', hint: 'settings.displayMode.hint', keywords: 'settings.keywords.displayMode' },
+  { id: 'projection', section: 'viewport', group: 'display', label: 'settings.projection.title', hint: 'settings.projection.hint', keys: { keys: 'view.projection' }, keywords: 'settings.keywords.projection' },
+  { id: 'displayMode', section: 'viewport', group: 'display', label: 'settings.displayMode.title', hint: 'settings.displayMode.hint', keys: { first: 'view.display.shadedEdges', last: 'view.display.wireframe' }, keywords: 'settings.keywords.displayMode' },
   { id: 'navigation', section: 'viewport', group: 'navigation', label: 'settings.navigation.title', hint: 'settings.navigation.hint', keywords: 'settings.keywords.navigation' },
   { id: 'touchpadGestures', section: 'viewport', group: 'navigation', label: 'settings.touchpadGestures.title', hint: 'settings.touchpadGestures.hint', keywords: 'settings.keywords.touchpadGestures' },
   { id: 'spaceMouse', section: 'viewport', group: 'navigation', label: 'settings.spaceMouse.title', hint: 'settings.spaceMouse.hint', keywords: 'settings.keywords.spaceMouse' },
@@ -64,6 +66,15 @@ export const SETTINGS: readonly SettingEntry[] = [
   ...COMMANDS.filter(inOverview).map(({ id, group, label, keywords }) => ({ id: `key.${id}`, section: 'shortcuts' as const, group: `keys.${group}`, label, keywords })),
 ];
 
+type Text = (key: string, values: Record<string, string>) => string;
+
+/** An option's help text, with the keys it names spelled from the command register. */
+export function hintText(entry: SettingEntry, text: Text): string {
+  if (!entry.hint) return '';
+  const keys = Object.entries(entry.keys ?? {}).map(([name, id]): [string, string] => [name, commandKeysText(id, (key, options) => text(key, options))]);
+  return text(entry.hint, Object.fromEntries(keys));
+}
+
 export function settingById(id: string): SettingEntry | undefined {
   return SETTINGS.find((entry) => entry.id === id);
 }
@@ -77,13 +88,13 @@ function fold(text: string): string {
  * The options whose name, help text, section or group contain every word of the query; options
  * whose name matches come first. `text` turns a translation key into the shown text.
  */
-export function searchSettings(query: string, text: (key: string) => string): SettingEntry[] {
+export function searchSettings(query: string, text: (key: string, values?: Record<string, string>) => string): SettingEntry[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const scored: { entry: SettingEntry; score: number }[] = [];
   for (const entry of SETTINGS) {
     const label = fold(text(entry.label));
-    const all = `${label} ${entry.hint ? fold(text(entry.hint)) : ''} ${entry.keywords ? fold(text(entry.keywords)) : ''} ${fold(text(`settings.section.${entry.section}`))} ${fold(text(`settings.group.${entry.group}`))}`;
+    const all = `${label} ${fold(hintText(entry, text))} ${entry.keywords ? fold(text(entry.keywords)) : ''} ${fold(text(`settings.section.${entry.section}`))} ${fold(text(`settings.group.${entry.group}`))}`;
     if (!words.every((word) => all.includes(word))) continue;
     scored.push({ entry, score: words.filter((word) => label.includes(word)).length });
   }

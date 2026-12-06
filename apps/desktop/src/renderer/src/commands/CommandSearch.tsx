@@ -38,7 +38,7 @@ import { MenuItem, MenuSection } from '../ui/Menu';
 import { COMMAND_ICONS } from './icons';
 import { offerKey, offers, type Offer } from './offers';
 import { COMMANDS, type Command, type CommandId } from './registry';
-import { keywordList, rank, readRecent, splitPrefix, withRecent, writeRecent, type SearchEntry } from './search';
+import { keywordList, matchRanges, rank, readRecent, splitPrefix, withRecent, writeRecent, type SearchEntry } from './search';
 import { commandState, runCommand, useCommand } from './useCommand';
 import { useOfferLabel, useOfferState, useRunOffer } from './useOffers';
 
@@ -359,6 +359,7 @@ function SearchDialog({ text, onText }: { text: string; onText: (text: string | 
                       id={`${section.id}:${row.id}`}
                       icon={<row.icon className="size-icon-sm" aria-hidden />}
                       label={row.label}
+                      marks={matchRanges(row.label, query)}
                       description={row.description}
                       detail={row.area}
                       keys={row.keys}

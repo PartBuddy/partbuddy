@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { COMMANDS } from '../src/renderer/src/commands/registry';
-import { keywordList, rank, score, splitPrefix, withRecent, type SearchEntry } from '../src/renderer/src/commands/search';
+import { keywordList, matchRanges, rank, score, splitPrefix, withRecent, type SearchEntry } from '../src/renderer/src/commands/search';
 import de from '../src/renderer/src/i18n/de.json';
 import en from '../src/renderer/src/i18n/en.json';
 
@@ -72,6 +72,19 @@ describe('command search ranking (UI 2027, A8)', () => {
     const full = Array.from({ length: 50 }, (_, index) => String(index));
     expect(withRecent(full, 'new')).toHaveLength(50);
     expect(withRecent(full, 'new')[0]).toBe('new');
+  });
+
+  it('marks where the query stands in the shown name, for bold matches', () => {
+    const bold = (name: string, query: string) => matchRanges(name, query).map(([start, end]) => name.slice(start, end));
+    expect(bold('Schnittansicht', 'schn')).toEqual(['Schn']);
+    expect(bold('Zoom auf Auswahl', 'ausw')).toEqual(['Ausw']);
+    expect(bold('Über PartBuddy', 'uber')).toEqual(['Über']);
+    // Fuzzy from a word start: the letters, adjacent ones together.
+    expect(bold('Schnittansicht', 'schnt')).toEqual(['Schn', 't']);
+    // Found by a synonym or not at all: nothing bold.
+    expect(bold('Als STL exportieren', 'drucken')).toEqual([]);
+    expect(bold('Löschen', 'schn')).toEqual([]);
+    expect(matchRanges('Löschen', '')).toEqual([]);
   });
 
   it('gives every searched command a name and synonyms in both languages', () => {

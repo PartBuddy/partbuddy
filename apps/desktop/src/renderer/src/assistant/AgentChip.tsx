@@ -129,7 +129,7 @@ function PhaseSection({ status }: { status: AgentStatus }) {
         <span className="text-xs text-text-muted">{t('assistant.phases.pinned')}</span>
         <Button
           size="sm"
-          variant="quiet"
+          variant="text"
           onPress={() => {
             void api.automatic();
           }}
@@ -234,7 +234,7 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
         ) : (
           <Button
             size="sm"
-            variant="quiet"
+            variant="text"
             onPress={() => {
               choose({ model: current.id, effort }, true);
             }}
@@ -335,7 +335,7 @@ function AccountActions({ setup, status }: { setup: boolean; status: AgentStatus
       <Button
         key="refresh"
         size="sm"
-        variant="quiet"
+        variant="text"
         isPending={checking}
         onPress={() => {
           setChecking(true);
@@ -352,7 +352,7 @@ function AccountActions({ setup, status }: { setup: boolean; status: AgentStatus
       <Button
         key="subscription"
         size="sm"
-        variant="quiet"
+        variant="text"
         onPress={() => {
           void api.allowApiBilling(false);
         }}
@@ -365,7 +365,7 @@ function AccountActions({ setup, status }: { setup: boolean; status: AgentStatus
       <Button
         key="connect"
         size="sm"
-        variant="quiet"
+        variant="text"
         onPress={() => {
           void api.signIn();
         }}
@@ -378,7 +378,7 @@ function AccountActions({ setup, status }: { setup: boolean; status: AgentStatus
       <Button
         key="sign-out"
         size="sm"
-        variant="quiet"
+        variant="text"
         onPress={() => {
           void api.signOut();
         }}
@@ -466,7 +466,7 @@ export function AgentChip() {
                 <p className="text-xs text-text-subtle">{t('assistant.chip.switchNote')}</p>
                 <Button
                   size="sm"
-                  variant="quiet"
+                  variant="text"
                   className="-mx-2"
                   onPress={() => {
                     close();
