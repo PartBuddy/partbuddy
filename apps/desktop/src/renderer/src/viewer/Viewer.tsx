@@ -13,7 +13,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackSide, Box3, BufferAttribute, Color, DoubleSide, GreaterDepth, Group, Quaternion, LineSegments, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { BackSide, Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { acceleratedRaycast } from 'three-mesh-bvh';
 
@@ -93,7 +93,7 @@ const scene = {
   // Hover and selection fade in and out over this long, at once under reduced motion (audit M-12).
   colorFadeMs: 120,
   // See-through faces in the X-ray display mode.
-  xrayOpacity: 0.3,
+  xrayOpacity: 0.4,
   // Studio look: soft room light from above (Z up).
   environmentIntensity: 0.45,
   // Highlight line widths in CSS pixels.
@@ -283,6 +283,9 @@ function Body({
           polygonOffsetFactor={1}
           polygonOffsetUnits={1}
           visible={mode !== 'wireframe'}
+          // X-ray: both sides, which three draws as two passes (back, then front), so the faces blend in order
+          // within a body; bodies are sorted by the centre of their bounds.
+          side={mode === 'xray' ? DoubleSide : FrontSide}
           transparent={mode === 'xray' || fade < 1}
           opacity={(mode === 'xray' ? scene.xrayOpacity : 1) * fade}
           depthWrite={mode !== 'xray' && fade > 0.5}
@@ -297,12 +300,12 @@ function Body({
         </mesh>
       ) : null}
       {plane === null && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : lineScale} /> : null}
-      {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} /> : null}
-      {mode === 'shaded' || fade === 0 ? null : plane === null && mode !== 'xray' ? (
+      {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
+      {mode === 'shaded' || fade === 0 ? null : plane === null ? (
         <FatEdges geometry={model.edges} color={edge} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} />
       ) : (
         <lineSegments geometry={model.edges} raycast={noRaycast}>
-          <lineBasicMaterial key={plane ? 'cut' : 'whole'} color={colors.edge} clippingPlanes={clipping} />
+          <lineBasicMaterial color={colors.edge} clippingPlanes={clipping} />
         </lineSegments>
       )}
     </group>
@@ -357,21 +360,18 @@ function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targe
  * Edges behind the faces, dashed and faint (display mode "hidden edges"): drawn only where the
  * depth test fails, so they never cover the visible edges.
  */
-function HiddenEdges({ geometry, color, plane }: { geometry: BodyModel['model']['edges']; color: ViewerColors['edge']; plane: Plane[] }) {
-  const lines = useRef<LineSegments>(null);
+function HiddenEdges({ geometry, color, plane, width }: { geometry: BodyModel['model']['edges']; color: ViewerColors['edge']; plane: Plane[]; width: number }) {
+  const points = useMemo(() => Array.from((geometry.getAttribute('position') as BufferAttribute).array as Float32Array), [geometry]);
   const diagonal = useMemo(() => {
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     return geometry.boundingBox?.getSize(new Vector3()).length() ?? 100;
   }, [geometry]);
-  useEffect(() => {
-    lines.current?.computeLineDistances();
-  }, [geometry]);
+  if (points.length === 0) return null;
   const dash = Math.min(scene.dashMax, Math.max(scene.dashMin, diagonal * scene.dashPerDiagonal));
-  return (
-    <lineSegments ref={lines} geometry={geometry} raycast={noRaycast} renderOrder={1}>
-      <lineDashedMaterial color={color} dashSize={dash} gapSize={dash * 0.7} depthFunc={GreaterDepth} depthWrite={false} transparent opacity={0.7} clippingPlanes={plane} />
-    </lineSegments>
-  );
+  // Fat dashed lines like the visible edges (UI 2027 B7; the 1-px WebGL lines were barely there), a little thinner.
+  // Pulled toward the camera past the visible edges, so an edge on the surface never passes the "behind" test
+  // and the visible edges do not break into grey dashes (B7 review).
+  return <Line points={points} segments dashed dashSize={dash} gapSize={dash * 0.7} color={color} lineWidth={width * 0.8} depthFunc={GreaterDepth} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-6} transparent opacity={0.7} clippingPlanes={plane} renderOrder={1} raycast={noRaycast} />;
 }
 
 /** The outline of curved faces where they turn away (see silhouette.ts); one draw call per body. */

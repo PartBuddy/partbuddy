@@ -13,6 +13,7 @@ import { launchApp, type LaunchedApp } from './launch';
 // (high, low, or software when unset). Models: templates by id, files by path (PARTBUDDY_BASELINE_FILES,
 // "name=path;name=path"). Opt in with PARTBUDDY_VIEWPORT_BASELINE set to the output folder. The display quality is
 // the default (auto) unless PARTBUDDY_BASELINE_QUALITY names a level, e.g. balanced to compare like with like.
+// PARTBUDDY_BASELINE_DISPLAY names a display mode (e.g. xray) to measure instead of shaded with edges.
 const folder = process.env.PARTBUDDY_VIEWPORT_BASELINE;
 test.skip(!folder, 'needs SolidCraft; set PARTBUDDY_VIEWPORT_BASELINE to a folder');
 
@@ -274,7 +275,7 @@ test('viewport baseline', async () => {
   test.setTimeout(1_800_000);
   mkdirSync(folder ?? '', { recursive: true });
   const gpu = process.env.PARTBUDDY_E2E_GPU ?? 'software';
-  const tag = process.env.PARTBUDDY_BASELINE_QUALITY ? `${gpu}-${process.env.PARTBUDDY_BASELINE_QUALITY}` : gpu;
+  const tag = [gpu, process.env.PARTBUDDY_BASELINE_QUALITY, process.env.PARTBUDDY_BASELINE_DISPLAY].filter(Boolean).join('-');
   const results: Record<string, unknown> = {};
   const models: { name: string; open: (page: Page, launched: LaunchedApp) => Promise<void> }[] = [
     ...TEMPLATES.map((id) => ({ name: id, open: (page: Page) => page.getByTestId('home-page').locator(`[data-template="${id}"]`).click() })),
@@ -291,9 +292,9 @@ test('viewport baseline', async () => {
   for (const model of models) {
     // The long path: SolidCraft refuses short (8.3) names such as ADMINI~1 in TEMP.
     const work = realpathSync.native(mkdtempSync(join(tmpdir(), 'partbuddy-baseline-')));
-    if (process.env.PARTBUDDY_BASELINE_QUALITY) {
+    if (process.env.PARTBUDDY_BASELINE_QUALITY || process.env.PARTBUDDY_BASELINE_DISPLAY) {
       mkdirSync(join(work, 'profile'), { recursive: true });
-      writeFileSync(join(work, 'profile', 'settings.json'), JSON.stringify({ viewportQuality: process.env.PARTBUDDY_BASELINE_QUALITY }));
+      writeFileSync(join(work, 'profile', 'settings.json'), JSON.stringify({ viewportQuality: process.env.PARTBUDDY_BASELINE_QUALITY, displayMode: process.env.PARTBUDDY_BASELINE_DISPLAY }));
     }
     let launched: LaunchedApp | null = null;
     try {
