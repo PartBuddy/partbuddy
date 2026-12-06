@@ -13,22 +13,43 @@ const shorten = (text: string, max: number) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
+/** What went along with a message, as the summary names it. */
+const attached = (item: Extract<StoredChatItem, { kind: 'user' }>) =>
+  item.photo ? ' (with photos)' : item.sketch ? ' (with a sketch)' : item.drawing ? ' (with a drawing)' : '';
+
 /**
  * The note the model gets once after a restart (decided with Manuel on 2026-11-05): not the whole
- * conversation, which would fill its context with old tool output, but what was asked last, the
- * last answer and how many steps were built. Everything else it reads from the design itself.
+ * conversation, which would fill its context with old tool output, but the first request (the brief), the
+ * later ones, the last plan and how it was answered, the last answer and the steps built. Everything else
+ * it reads from the design itself. Plans and photos went missing before (Manuel's test, 2026-12-06).
  */
-export function chatDigest(items: readonly StoredChatItem[], maxChars = 1500): string | null {
-  const requests = items.flatMap((item) => (item.kind === 'user' ? [shorten(item.text, 160)] : []));
-  if (requests.length === 0) return null;
-  const answers = items.flatMap((item) => (item.kind === 'assistant' ? [shorten(item.text, 400)] : []));
+export function chatDigest(items: readonly StoredChatItem[], maxChars = 4000): string | null {
+  const requests = items.flatMap((item) => (item.kind === 'user' ? [`${shorten(item.text, 300)}${attached(item)}`] : []));
+  const first = items.find((item) => item.kind === 'user');
+  if (!first) return null;
+  const answers = items.flatMap((item) => (item.kind === 'assistant' ? [shorten(item.text, 600)] : []));
   const steps = items.filter((item) => item.kind === 'step' && item.state === 'applied');
   const lastSteps = steps.slice(-6).flatMap((item) => (item.kind === 'step' ? [shorten(phrasesText(item.step.phrases), 120)] : []));
+  const plan = items.findLast((item) => item.kind === 'question' && item.question.kind === 'plan');
+  const planLines =
+    plan?.kind === 'question' && plan.question.kind === 'plan'
+      ? [
+          `- Your last plan (${plan.choice === 'go' ? 'the user pressed Go' : plan.choice === 'cancel' ? 'the user cancelled it' : 'not answered with Go or Cancel'}): ${shorten(plan.question.summary, 300)}`,
+          ...plan.question.steps.map((step, i) => `  ${String(i + 1)}. ${shorten(step, 160)}`),
+        ]
+      : [];
+  const later = requests.slice(1).slice(-8);
   const lines = [
-    '[PartBuddy: the user worked on this design with you in an earlier session. A short summary of that conversation, oldest first:',
-    ...requests.slice(-6).map((request) => `- The user asked: ${request}`),
+    '[PartBuddy: the user worked on this design with you before this conversation. A summary of it:',
+    `- The user's first request: ${shorten(first.text, 600)}${attached(first)}`,
+    ...(requests.length > 9 ? [`- (${String(requests.length - 9)} requests in between left out)`] : []),
+    ...later.map((request) => `- Then the user asked: ${request}`),
+    ...planLines,
     ...(answers.length > 0 ? [`- Your last answer: ${answers.at(-1) ?? ''}`] : []),
     ...(steps.length > 0 ? [`- ${String(steps.length)} steps were built, the last ones: ${lastSteps.join(' | ')}`] : []),
+    ...(items.some((item) => item.kind === 'user' && item.photo === true)
+      ? ["- Photos the user sent are not attached again; they lie in the project's photos folder. Ask the user if a detail of them matters."]
+      : []),
     'Inspect the design before you change it; the summary may miss details.]',
   ];
   const text = lines.join('\n');
