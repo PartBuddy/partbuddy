@@ -40,7 +40,7 @@ import { Printability, usePrintability } from './printability';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
-import { nearSegments, nearVertices, PICK_PIXELS, pickFrustum, type Project } from './picking';
+import { nearSegments, nearVertices, PICK_PIXELS, pickFrustum, prebuildPickTrees, type Project } from './picking';
 import { useTokenColors, type ViewerColors } from './useTokenColors';
 import { StepPreviews } from './StepPreviews';
 import { animateCamera, ViewCube, ViewCubeSync } from './ViewCube';
@@ -1514,6 +1514,20 @@ export function Viewer() {
   useDimensionMarks();
   useProjectViewData();
   const bodies = model.status === 'ready' ? model.bodies : NO_BODIES;
+  // The first hover would build the pick trees (up to ~4 ms); build them body by body while the browser is idle.
+  useEffect(() => {
+    let next = 0;
+    let idle = 0;
+    const build = (deadline: IdleDeadline) => {
+      while (next < bodies.length && deadline.timeRemaining() > 0) {
+        const body = bodies[next++];
+        if (body) prebuildPickTrees(body.model.vertices, body.model.edgeSegments);
+      }
+      if (next < bodies.length) idle = requestIdleCallback(build);
+    };
+    idle = requestIdleCallback(build);
+    return () => cancelIdleCallback(idle);
+  }, [bodies]);
   const { steps, source } = usePlaySteps(bodies);
   const plateOpen = useStudio((s) => s.viewMode === 'plate' && bodies.length > 1);
   const bed = useStudio((s) => s.print?.printer.bed ?? null);

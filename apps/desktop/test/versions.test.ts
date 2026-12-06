@@ -65,7 +65,8 @@ describe('versions (B5)', () => {
     expect(list.some((version) => version.label === 'Named')).toBe(true);
     expect(list[0]?.label).toBe(`Request ${String(MAX_AUTOMATIC + 2)}`);
     expect(readdirSync(join(design, '..', 'versions'))).toHaveLength(MAX_AUTOMATIC + 1);
-  });
+    // Writes a version folder per round: 6.8 s seen under load against the default 5 s.
+  }, 30_000);
 
   it('refuses ids that are not versions of the project', () => {
     const store = new VersionStore();
