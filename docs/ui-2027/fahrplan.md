@@ -40,6 +40,16 @@ Textaktionen im Chip-Menü unterstrichen (`Button variant="text"`); Tastennamen 
 Prüfkörperbild ohne Hintergrund. Bewusst offen: Minus-Lücke in Eingabefeldern (Inters Tabellenziffern-Bindestrich,
 React Arias Parser liest nur „-“), Ungültig-Look für Segment/Schalter/Suche (kein Aufrufer kann sie ungültig machen).
 
+Nachträge W2 (Restpunkte aus A11–A14): Kachelmenü der Startseite mit Kürzeln an den Zeilen wie im Zielbild `start.webp`
+(ohne Symbolzeile, Papierkorb zuletzt); Pfeiltasten im Kachelraster; Strg+F zur Projektsuche; Reihenfolge-Knopf nennt die
+geltende Richtung (HO-009); Neu/Öffnen mit Kürzel im Tooltip (HO-011). Einstellungssuche zeigt die gefundenen Zeilen
+selbst mit ihren Bedienelementen und fetten Treffern; Oberflächengröße als Zahlenfeld in 10-%-Schritten; Version kopieren;
+Projektordner „Im Explorer zeigen“; ohne Selbst-Update kein Update-Schalter (SH-347). Erststart: Toleranz-Assistent nur
+noch in den Einstellungen, Neustart-Zustand mit einem Hauptknopf und E2E. Leisten bei 125/150 % geprüft, nichts bricht.
+Schon vorher erledigt: Begriffe der Druckprüfung (A17/A19b), „My printer“ (A17), ruhige Fläche hinter dem Erststart und
+ungefüllte Assistentenzeile (A19a). Offen: HO-060 (Fortschritt/Abbrechen beim Vorlagenbau braucht den Hauptprozess),
+Vorlagen bei 1440×900 mit zwei Kachelreihen unter dem Falz (Entscheidung).
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

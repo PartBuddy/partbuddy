@@ -1192,7 +1192,8 @@
       "revealLogHint": "Für eine Fehlermeldung: PartBuddy notiert dort, was es tut, ohne deine Nachrichten oder Anmeldungen.",
       "updatesHint": "Neue Versionen kommen von GitHub. PartBuddy sieht nach dem Start nach und lädt nur, wenn du es willst.",
       "licenceTitle": "Lizenz und Quellcode",
-      "revealLogButton": "Im Explorer zeigen"
+      "revealLogButton": "Im Explorer zeigen",
+      "copyVersion": "Version kopieren"
     },
     "research": {
       "label": "Im Web recherchieren",
@@ -1206,7 +1207,8 @@
       "count": "{count, plural, one {# Einstellung} other {# Einstellungen}}",
       "results": "Gefundene Einstellungen",
       "clear": "Suche leeren",
-      "emptyHint": "Versuch ein kürzeres oder anderes Wort."
+      "emptyHint": "Versuch ein kürzeres oder anderes Wort.",
+      "enterHint": "öffnet „{name}“ in seinem Bereich"
     },
     "group": {
       "appearance": "Sprache und Darstellung",
@@ -1854,7 +1856,6 @@
       "settings": "SolidCraft einrichten …",
       "missingTitle": "SolidCraft ist nicht installiert"
     },
-    "reverse": "Reihenfolge umkehren",
     "loading": "Projekte werden geladen …",
     "loadFailedFolder": "Projektordner ändern …",
     "duplicated": "Kopie von „{name}“ angelegt",
@@ -1885,7 +1886,22 @@
     "trashButton": "Papierkorb ({count, number})",
     "noFavorites": "Noch keine Favoriten. Der Stern auf einer Kachel holt ein Projekt hierher.",
     "loadFailed": "Die Projekte konnten nicht geladen werden: Der Projektordner ist gerade nicht lesbar. Ist das Laufwerk erreichbar?",
-    "loadFailedIn": "Die Projekte konnten nicht geladen werden: Der Projektordner {folder} ist gerade nicht lesbar. Ist das Laufwerk erreichbar?"
+    "loadFailedIn": "Die Projekte konnten nicht geladen werden: Der Projektordner {folder} ist gerade nicht lesbar. Ist das Laufwerk erreichbar?",
+    "order": {
+      "label": "Reihenfolge: {order}",
+      "modified": {
+        "normal": "Neueste zuerst",
+        "reversed": "Älteste zuerst"
+      },
+      "created": {
+        "normal": "Neueste zuerst",
+        "reversed": "Älteste zuerst"
+      },
+      "name": {
+        "normal": "A bis Z",
+        "reversed": "Z bis A"
+      }
+    }
   },
   "versions": {
     "title": "Versionen",
@@ -2261,6 +2277,10 @@
       "trash": {
         "label": "Projekt in den Papierkorb",
         "keywords": "Kachel, löschen, entfernen, Startseite, delete, remove, tile"
+      },
+      "find": {
+        "label": "Projekte suchen",
+        "keywords": "finden, Suche, Startseite, find, search"
       }
     },
     "settings": {
@@ -2828,9 +2848,6 @@
       "view": "Ansicht",
       "structure": "Struktur",
       "danger": "Gefährlich"
-    },
-    "tool": {
-      "trash": "Papierkorb"
     }
   },
   "errors": {

@@ -1192,7 +1192,8 @@
       "revealLogHint": "For a problem report: PartBuddy notes what it does there, without your messages or sign-ins.",
       "updatesHint": "New versions come from GitHub. PartBuddy looks after the start and downloads only when you say so.",
       "licenceTitle": "Licence and source code",
-      "revealLogButton": "Show in Explorer"
+      "revealLogButton": "Show in Explorer",
+      "copyVersion": "Copy version"
     },
     "research": {
       "label": "Research on the web",
@@ -1206,7 +1207,8 @@
       "count": "{count, plural, one {# setting} other {# settings}}",
       "results": "Matching settings",
       "clear": "Clear search",
-      "emptyHint": "Try a shorter or different word."
+      "emptyHint": "Try a shorter or different word.",
+      "enterHint": "opens “{name}” in its section"
     },
     "group": {
       "appearance": "Language and appearance",
@@ -1854,7 +1856,6 @@
       "settings": "Set up SolidCraft …",
       "missingTitle": "SolidCraft is not installed"
     },
-    "reverse": "Reverse the order",
     "loading": "Loading projects …",
     "loadFailedFolder": "Change folder …",
     "duplicated": "Copy of “{name}” created",
@@ -1885,7 +1886,22 @@
     "trashButton": "Recycle bin ({count, number})",
     "noFavorites": "No favourites yet. The star on a tile brings a project here.",
     "loadFailed": "The projects could not be loaded: the project folder cannot be read right now. Is the drive reachable?",
-    "loadFailedIn": "The projects could not be loaded: the project folder {folder} cannot be read right now. Is the drive reachable?"
+    "loadFailedIn": "The projects could not be loaded: the project folder {folder} cannot be read right now. Is the drive reachable?",
+    "order": {
+      "label": "Order: {order}",
+      "modified": {
+        "normal": "Newest first",
+        "reversed": "Oldest first"
+      },
+      "created": {
+        "normal": "Newest first",
+        "reversed": "Oldest first"
+      },
+      "name": {
+        "normal": "A to Z",
+        "reversed": "Z to A"
+      }
+    }
   },
   "versions": {
     "title": "Versions",
@@ -2261,6 +2277,10 @@
       "trash": {
         "label": "Move project to the recycle bin",
         "keywords": "tile, delete, remove, start page, löschen"
+      },
+      "find": {
+        "label": "Search projects",
+        "keywords": "find, search, start page, finden, Suche"
       }
     },
     "settings": {
@@ -2828,9 +2848,6 @@
       "view": "View",
       "structure": "Structure",
       "danger": "Danger zone"
-    },
-    "tool": {
-      "trash": "Recycle bin"
     }
   },
   "errors": {

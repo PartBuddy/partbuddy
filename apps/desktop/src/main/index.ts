@@ -560,6 +560,16 @@ if (!app.requestSingleInstanceLock()) {
       if (!testRun) shell.showItemInFolder(logFile.file);
       return undefined;
     });
+    // The folder the settings show: the chosen one, also while it waits for a restart.
+    bridge.handle(invokeChannels.settingsRevealProjects, async () => {
+      const folder = generalInfo().projectsFolder;
+      log('project folder shown in Explorer');
+      if (testRun) return undefined;
+      mkdirSync(folder, { recursive: true });
+      const failed = await shell.openPath(folder);
+      if (failed) throw new Error(failed);
+      return undefined;
+    });
     bridge.handle(invokeChannels.settingsSetLanguage, ({ language }) => {
       general.setLanguage(language);
       german = (language === 'system' ? app.getSystemLocale() : language).toLowerCase().startsWith('de');

@@ -110,6 +110,8 @@ export interface PartBuddyApi {
     setApp(request: AppSettingRequest): Promise<AppSettings>;
     /** Shows PartBuddy's log file in Explorer, for a problem report. */
     revealLog(): Promise<void>;
+    /** Opens the project folder the settings show in Explorer. */
+    revealProjects(): Promise<void>;
   };
   /** Updates of the installed app through GitHub releases (B10); "unavailable" in development. */
   updates: {

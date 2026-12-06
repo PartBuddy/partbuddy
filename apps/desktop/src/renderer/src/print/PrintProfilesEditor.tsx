@@ -226,7 +226,8 @@ function PrinterForm({ printer, onChange }: { printer: PrinterProfile; onChange:
   );
 }
 
-function MaterialForm({ material, onChange, onMeasure, returned, onReturned }: { material: MaterialProfile; onChange: (material: MaterialProfile) => void; onMeasure: () => void; returned: boolean; onReturned: () => void }) {
+/** `onMeasure` null: no tolerance assistant here (the first start, where a wizard inside the setup's steps confused, A13). */
+function MaterialForm({ material, onChange, onMeasure, returned, onReturned }: { material: MaterialProfile; onChange: (material: MaterialProfile) => void; onMeasure: (() => void) | null; returned: boolean; onReturned: () => void }) {
   const { t } = useTranslation();
   return (
     <>
@@ -267,10 +268,12 @@ function MaterialForm({ material, onChange, onMeasure, returned, onReturned }: {
       </fieldset>
       <div className="flex flex-col items-start gap-1 border-t border-border pt-3">
         <p className="text-xs text-text-muted">{t('print.materialHint')}</p>
-        <Button autoFocus={returned} onFocus={onReturned} onPress={onMeasure} data-testid="tolerance-start">
-          <IconRuler2 className="size-icon-sm" aria-hidden />
-          {t('print.tolerance.start')}
-        </Button>
+        {onMeasure ? (
+          <Button autoFocus={returned} onFocus={onReturned} onPress={onMeasure} data-testid="tolerance-start">
+            <IconRuler2 className="size-icon-sm" aria-hidden />
+            {t('print.tolerance.start')}
+          </Button>
+        ) : null}
       </div>
     </>
   );
@@ -284,9 +287,10 @@ const SAVE_DELAY_MS = 400;
  * use and which material new parts get, as rows of their own; then the profiles, each kind a list and the form of the
  * picked one. Every change applies at once, as in the other settings (audit A-23), and says it is saved. A profile
  * without a name, a layer over its nozzle or fits that do not grow from clamp to turn are held back and say so until
- * fixed (`printSettingsProblem`).
+ * fixed (`printSettingsProblem`). `inDialog`: inside the first start, which has steps of its own, the tolerance
+ * assistant stays in the settings (A13).
  */
-export function PrintProfilesEditor({ after }: { after?: ReactNode } = {}) {
+export function PrintProfilesEditor({ after, inDialog = false }: { after?: ReactNode; inDialog?: boolean } = {}) {
   const { t } = useTranslation();
   const part = useStudio((s) => s.print);
   const tab = useStudio((s) => s.profilesTab);
@@ -540,7 +544,7 @@ export function PrintProfilesEditor({ after }: { after?: ReactNode } = {}) {
                   key={material.id}
                   material={material}
                   onChange={setMaterial}
-                  onMeasure={() => setMeasuring(true)}
+                  onMeasure={inDialog ? null : () => setMeasuring(true)}
                   returned={returned}
                   onReturned={() => setReturned(false)}
                 />

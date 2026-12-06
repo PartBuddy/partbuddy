@@ -280,7 +280,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-208 | Darstellung: Dunkel | Auswahl | `shell/SettingsDialog.tsx:364` | 1 | sichtbar | – | `settings.theme.dark`: „Dunkel“ / „Dark“ | – | – | A6 |
 | SH-209 | Oberflächengröße | Text | `shell/SettingsDialog.tsx:373` | 1 | sichtbar | – | `settings.zoom.title`: „Oberflächengröße“ / „Interface size“ | Kein Kürzel (Strg+Plus/Minus/0 üblich) | Kürzel ergänzen | |
 | SH-210 | Hilfe Oberflächengröße | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.zoom.hint`: „Macht Schrift und Bedienelemente größer oder kleiner. Wirkt sofort.“ / „Makes text and controls larger or smaller. Applies at once.“ | – | – | A14 |
-| SH-211 | Oberflächengröße 90 / 100 / 110 / 125 / 150 % | Auswahl | `shell/SettingsDialog.tsx:374-382` | 1 | sichtbar | – | im Code `` `${Math.round(step*100)} %` `` | Prozent im Code gebaut: EN „90 %“ statt „90%“ | `Intl.NumberFormat(lang, {style:'percent'})` | A6 |
+| SH-211 | Oberflächengröße 90 / 100 / 110 / 125 / 150 % | Auswahl | `shell/SettingsDialog.tsx:374-382` | 1 | sichtbar | – | im Code `` `${Math.round(step*100)} %` `` | Prozent im Code gebaut: EN „90 %“ statt „90%“ | `Intl.NumberFormat(lang, {style:'percent'})` | A6, W2 |
 | SH-212 | Gruppe Start | Überschrift | `shell/SettingsDialog.tsx:385` | 1 | sichtbar | – | `settings.group.startup`: „Start“ / „Start“ | – | – | A14 |
 | SH-213 | Beim Start zeigen | Text | `shell/SettingsDialog.tsx:386` | 1 | sichtbar | – | `settings.startPage.title`: „Beim Start zeigen“ / „Show at start“ | – | – | A14 |
 | SH-214 | Hilfe Beim Start zeigen | Text | `shell/SettingsDialog.tsx:146` | 1 | sichtbar | – | `settings.startPage.hint`: „Die Startseite mit allen Projekten oder gleich das zuletzt geöffnete Projekt. Gilt beim nächsten Start.“ / „The start page with all projects, or the last project right away. Applies at the next start.“ | – | – | A14 |
@@ -441,7 +441,7 @@ als `Schlüssel`: „de“ / „en“; ⚠ markiert fehlende oder ungleichwertig
 | SH-344 | Gruppe PartBuddy | Überschrift | `shell/SettingsDialog.tsx:722` | 2 | sichtbar | – | `settings.group.app`: „PartBuddy“ / „PartBuddy“ | Zweites „PartBuddy“ direkt unter dem ersten | „Updates und Lizenz“ | A14 |
 | SH-345 | Updates | Text | `shell/SettingsDialog.tsx:723` | 2 | sichtbar | – | `updates.title`: „Updates“ / „Updates“ | – | – | A14 |
 | SH-346 | Hilfe Updates | Text | `shell/SettingsDialog.tsx:146` | 2 | sichtbar | – | `settings.about.updatesHint`: „Neue Versionen kommen von GitHub. PartBuddy sieht nach dem Start nach und lädt nur, wenn du es willst.“ / „New versions come from GitHub. PartBuddy looks after the start and downloads only when you say so.“ | – | – | A14 |
-| SH-347 | Update: nicht verfügbar | Text | `shell/SettingsDialog.tsx:680` | 2 | bedingt (Entwicklerbuild) | – | `updates.state.unavailable`: „Dieser Build aktualisiert sich nicht selbst; die installierte App sucht neue Versionen auf GitHub.“ / „This build does not update itself; the installed app looks for new versions on GitHub.“ | Steht über einem eingeschalteten „Automatisch nach Updates suchen“ (A-37) | Schalter in diesem Zustand ausblenden | |
+| SH-347 | Update: nicht verfügbar | Text | `shell/SettingsDialog.tsx:680` | 2 | bedingt (Entwicklerbuild) | – | `updates.state.unavailable`: „Dieser Build aktualisiert sich nicht selbst; die installierte App sucht neue Versionen auf GitHub.“ / „This build does not update itself; the installed app looks for new versions on GitHub.“ | Steht über einem eingeschalteten „Automatisch nach Updates suchen“ (A-37) | Schalter in diesem Zustand ausblenden | W2 |
 | SH-348 | Update: noch nicht gesucht | Text | `shell/SettingsDialog.tsx:680` | 2 | bedingt | – | `updates.state.idle`: „Noch nicht gesucht.“ / „Not looked yet.“ ⚠ | EN ungrammatisch | „Not checked yet.“ | A14 |
 | SH-349 | Update: sucht | Ladezustand | `shell/SettingsDialog.tsx:680` | 2 | bedingt | – | `updates.state.checking`: „Suche nach einer neuen Version …“ / „Looking for a new version …“ | – | – | A14 |
 | SH-350 | Update: aktuell | Text | `shell/SettingsDialog.tsx:677` | 2 | bedingt | – | `updates.state.current`: „PartBuddy {version} ist die neueste Version.“ / „PartBuddy {version} is the newest version.“ | – | – | A14 |
@@ -1200,16 +1200,16 @@ Tiefe ab Startseite.
 | ID | Element | Art | Ort | Tiefe | Sichtbar | Gebraucht wenn | Text de / en | Problem | Vorschlag | PR |
 |---|---|---|---|---|---|---|---|---|---|---|
 | HO-001 | Titel | Überschrift | home/HomePage.tsx:173 | 0 | sichtbar | – | `home.title` „Projekte“ / „Projects“ | – | – | A12 |
-| HO-002 | Projekte suchen | Feld | home/HomePage.tsx:176 | 0 | sichtbar | – | `home.search` „Projekte suchen“ / „Search projects“ (auch Platzhalter) | Sucht auch Vorlagen, Name sagt nur Projekte; kein Kürzel (Strg+F) | „Projekte und Vorlagen suchen“ | A19b |
+| HO-002 | Projekte suchen | Feld | home/HomePage.tsx:176 | 0 | sichtbar | – | `home.search` „Projekte suchen“ / „Search projects“ (auch Platzhalter) | Sucht auch Vorlagen, Name sagt nur Projekte; kein Kürzel (Strg+F) | „Projekte und Vorlagen suchen“ | A19b, W2 |
 | HO-003 | Suche leeren (X) | Icon-Knopf | home/HomePage.tsx:183 | 0 | bedingt (Text eingegeben) | – | `home.searchClear` „Suche leeren“ / „Clear search“ | Kein Tooltip | `IconButton` | A3 |
 | HO-004 | Sortieren | Auswahl | home/HomePage.tsx:187 | 0 | sichtbar | – | `home.sort` „Sortieren“ / „Sort“ | – | – | A6 |
 | HO-005 | Tooltip Sortieren | Tooltip | home/HomePage.tsx:197 | 0 | bei Hover | – | `home.sort` | – | – | |
 | HO-006 | Zuletzt geändert | Menüeintrag | home/HomePage.tsx:207 | 1 | im Menü | – | `home.modified` „Zuletzt geändert“ / „Last changed“ | – | – | |
 | HO-007 | Name | Menüeintrag | home/HomePage.tsx:207 | 1 | im Menü | – | `home.name` „Name“ / „Name“ | – | – | |
 | HO-008 | Zuletzt angelegt | Menüeintrag | home/HomePage.tsx:207 | 1 | im Menü | – | `home.created` „Zuletzt angelegt“ / „Last created“ | – | – | |
-| HO-009 | Reihenfolge umkehren | Schalter | home/HomePage.tsx:216 | 0 | sichtbar | – | `home.reverse` „Reihenfolge umkehren“ / „Reverse the order“ | Zeigt nicht, welche Richtung gilt (bei „Name“ unklar); eigene Selected-Farbe statt `IconToggle` | Richtung im Icon (↑/↓) und Tooltip „A→Z / Z→A“ | |
+| HO-009 | Reihenfolge umkehren | Schalter | home/HomePage.tsx:216 | 0 | sichtbar | – | `home.reverse` „Reihenfolge umkehren“ / „Reverse the order“ | Zeigt nicht, welche Richtung gilt (bei „Name“ unklar); eigene Selected-Farbe statt `IconToggle` | Richtung im Icon (↑/↓) und Tooltip „A→Z / Z→A“ | W2 |
 | HO-010 | Tooltip Umkehren | Tooltip | home/HomePage.tsx:215 | 0 | bei Hover | – | `home.reverse` | – | – | |
-| HO-011 | Neues Projekt | Knopf | home/HomePage.tsx:229 | 0 | sichtbar (gesperrt ohne SolidCraft) | – | `project.new` „Neues Projekt“ / „New project“ | Kein Kürzelhinweis (A-21) | Tooltip mit Strg+N | |
+| HO-011 | Neues Projekt | Knopf | home/HomePage.tsx:229 | 0 | sichtbar (gesperrt ohne SolidCraft) | – | `project.new` „Neues Projekt“ / „New project“ | Kein Kürzelhinweis (A-21) | Tooltip mit Strg+N | W2 |
 | HO-012 | Öffnen … | Knopf | home/HomePage.tsx:233 | 0 | sichtbar (gesperrt) | – | `project.open` „Öffnen …“ / „Open …“ | – | – | |
 | HO-013 | Importieren … | Knopf | home/HomePage.tsx:237 | 0 | sichtbar (gesperrt) | – | `home.import` „Importieren …“ / „Import …“ | Unterscheidet sich von „Als neues Projekt importieren …“ im Projektmenü | Gleicher Wortlaut | A19b |
 | HO-014 | Esc schließt Startseite | Kürzel | home/HomePage.tsx:132 | Kürzel | nur Kürzel | zurück zum Projekt | – | Auch ohne offenes Projekt; kein sichtbarer „Zurück“-Knopf auf der Seite | Knopf „Zurück zum Projekt“ (`home.close` existiert) | |
@@ -1259,12 +1259,12 @@ Tiefe ab Startseite.
 | HO-043 | Nicht mehr anheften | Schalter | home/HomePage.tsx:308 | 0 | bedingt | – | `home.unfavorite` „„{name}“ nicht mehr anheften“ / „Unpin “{name}”“ | wie HO-042 | – | A12 |
 | HO-044 | Aktionen (…) | Icon-Knopf | home/HomePage.tsx:444 | 0 | bei Hover / Fokus | – | `home.actions` „Aktionen für {name}“ / „Actions for {name}“ | Kein Tooltip | `Tip` „Weitere Aktionen“ | A3, A12 |
 | HO-045 | Öffnen | Menüeintrag | home/HomePage.tsx:453 | 1 | im Menü | – | `home.openProject` „Öffnen“ / „Open“ | Gesperrt ohne SolidCraft ohne Grund | – | A4 |
-| HO-046 | Umbenennen … | Menüeintrag | home/HomePage.tsx:454 | 1 | im Menü | – | `project.rename` „Umbenennen …“ / „Rename …“ | Beim offenen Projekt ohne SolidCraft gesperrt ohne Grund | – | A4 |
-| HO-047 | Duplizieren | Menüeintrag | home/HomePage.tsx:455 | 1 | im Menü | – | `project.duplicate` „Duplizieren“ / „Duplicate“ | Keine Erfolgsmeldung, neue Kachel erscheint still | Toast „Kopie angelegt“ | A4 |
+| HO-046 | Umbenennen … | Menüeintrag | home/HomePage.tsx:454 | 1 | im Menü | – | `project.rename` „Umbenennen …“ / „Rename …“ | Beim offenen Projekt ohne SolidCraft gesperrt ohne Grund | – | A4, W2 |
+| HO-047 | Duplizieren | Menüeintrag | home/HomePage.tsx:455 | 1 | im Menü | – | `project.duplicate` „Duplizieren“ / „Duplicate“ | Keine Erfolgsmeldung, neue Kachel erscheint still | Toast „Kopie angelegt“ | A4, W2 |
 | HO-048 | Im Explorer zeigen | Menüeintrag | home/HomePage.tsx:456 | 1 | im Menü | – | `project.reveal` „Im Explorer zeigen“ / „Show in Explorer“ | – | – | A4 |
 | HO-049 | Tags … | Menüeintrag | home/HomePage.tsx:457 | 1 | im Menü | – | `home.tags.edit` „Tags …“ / „Tags …“ | – | – | A4 |
 | HO-050 | Als Datei exportieren … | Menüeintrag | home/HomePage.tsx:458 | 1 | im Menü | – | `project.exportPackage` „Als Datei exportieren …“ / „Export as a file …“ | – | – | A4 |
-| HO-051 | In den Papierkorb … | Menüeintrag | home/HomePage.tsx:460 | 1 | im Menü | – | `project.trash` „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als Gefahr markiert | Gefahr-Variante für Menüeinträge | A4 |
+| HO-051 | In den Papierkorb … | Menüeintrag | home/HomePage.tsx:460 | 1 | im Menü | – | `project.trash` „In den Papierkorb …“ / „Move to recycle bin …“ | Nicht als Gefahr markiert | Gefahr-Variante für Menüeinträge | A4, W2 |
 | HO-052 | Aktion gescheitert | Toast | home/HomePage.tsx:120 | 1 | bedingt | – | `project.failed` „Das ging nicht: {detail}“ / „That did not work: {detail}“ | `detail` roh (oft englisch) | Aktion nennen: „Duplizieren ging nicht: …“ | A5 |
 
 ## Startseite – Vorlagen
