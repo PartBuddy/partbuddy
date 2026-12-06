@@ -1,5 +1,5 @@
 import { IconCheck, IconChevronDown, IconMinus, type Icon } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import {
   Button as AriaButton,
   CheckboxButton,
@@ -89,6 +89,8 @@ export function SwitchMark() {
       className={
         'inline-flex h-thumb w-6 shrink-0 items-center rounded-full border border-border-strong bg-surface p-hairline transition-colors ' +
         'group-hover:border-text-subtle group-selected:border-accent group-selected:bg-accent group-selected:group-hover:bg-accent-hover group-focus-visible:focus-ring ' +
+        // Invalid as the checkbox: a red frame, on it fills red.
+        'group-invalid:border-danger group-invalid:group-hover:border-danger group-selected:group-invalid:bg-danger-solid group-selected:group-invalid:group-hover:bg-danger-solid-hover ' +
         'group-disabled:border-border group-disabled:bg-surface-sunken group-selected:group-disabled:border-text-disabled group-selected:group-disabled:bg-text-disabled'
       }
     >
@@ -108,7 +110,7 @@ export const chipToggleClass =
 
 /** The track of a segmented control: one of a few, side by side, sunken and as high as a field (the click dummy's `Segment`). */
 export function segmentGroupClass(size: FieldSize = 'sm'): string {
-  return `inline-flex ${size === 'sm' ? 'h-control-sm' : 'h-control-md'} shrink-0 items-stretch gap-hairline rounded-md border border-border bg-surface-sunken p-hairline`;
+  return `inline-flex ${size === 'sm' ? 'h-control-sm' : 'h-control-md'} shrink-0 items-stretch gap-hairline rounded-md border border-border bg-surface-sunken p-hairline data-invalid:border-danger`;
 }
 
 /**
@@ -150,16 +152,21 @@ export interface SegmentedControlProps<T extends string> {
   size?: FieldSize;
   isDisabled?: boolean;
   disabledReason?: string | undefined;
+  /** The error below the track, tied to the group; frames the track red. */
+  error?: ReactNode;
   className?: string;
   testId?: string;
 }
 
 /** One of two to five choices side by side (Apple HIG, Linear); arrows move between them, each a radio for screen readers. */
-export function SegmentedControl<T extends string>({ value, options, onChange, size = 'sm', isDisabled, disabledReason, className = '', testId, ...props }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ value, options, onChange, size = 'sm', isDisabled, disabledReason, error, className = '', testId, ...props }: SegmentedControlProps<T>) {
+  const errorId = useId();
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={isDisabled} className={`items-start ${className}`}>
       <ToggleButtonGroup
         {...props}
+        // React Aria's group knows no invalid state and drops aria-invalid and aria-describedby: set by hand.
+        {...(error ? { 'data-invalid': true, render: (group: object) => <div {...group} aria-invalid aria-describedby={errorId} /> } : {})}
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={value === null ? [] : [value]}
@@ -188,6 +195,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, s
           );
         })}
       </ToggleButtonGroup>
+      <FieldMessage error={error} id={errorId} />
     </FieldShell>
   );
 }
@@ -223,21 +231,23 @@ export interface SwitchProps extends Omit<SwitchFieldProps, 'className' | 'child
   /** The label beside the switch; without it name the switch with `aria-label` or `aria-labelledby`. */
   children?: ReactNode;
   hint?: ReactNode;
+  /** The error below the switch, tied to it; marks it invalid. */
+  error?: ReactNode;
   disabledReason?: string | undefined;
   className?: string;
   testId?: string;
 }
 
 /** An on/off option that acts at once (settings, follow the camera). */
-export function Switch({ children, hint, disabledReason, className = '', testId, ...props }: SwitchProps) {
+export function Switch({ children, hint, error, disabledReason, className = '', testId, ...props }: SwitchProps) {
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={`gap-hairline ${className}`} testId={testId}>
-      <SwitchField {...props} className="contents">
+      <SwitchField {...props} isInvalid={Boolean(error) || props.isInvalid === true} className="contents">
         <SwitchButton className={choiceInlineClass}>
           <SwitchMark />
           {children}
         </SwitchButton>
-        <FieldMessage hint={hint} className="pl-6" />
+        <FieldMessage error={error} hint={hint} className="pl-6" />
       </SwitchField>
     </FieldShell>
   );

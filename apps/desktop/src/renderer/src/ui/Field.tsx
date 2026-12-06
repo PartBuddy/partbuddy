@@ -43,6 +43,15 @@ export const fieldBox =
   '[&[readonly]]:border-border [&[readonly]]:bg-surface-sunken ' +
   'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-sunken disabled:text-text-disabled disabled:placeholder:text-text-disabled';
 
+/**
+ * Even digits in a field, except while its value is negative: Inter's tabular hyphen is as wide as a digit and stood
+ * apart from the number ("- 5"), and React Aria's parser takes only "-" in de/en, so the true minus (U+2212, no gap)
+ * cannot go into a field (A6 review).
+ */
+function figures(negative: boolean): string {
+  return negative ? '' : 'tabular-nums';
+}
+
 /** Class of a single-line input. */
 export function inputClass(size: FieldSize = 'md', width = 'w-full'): string {
   return `${width} min-w-0 px-2 placeholder:text-text-subtle ${boxSizes[size]} ${fieldBox}`;
@@ -60,10 +69,10 @@ export function passKey(event: object): void {
 }
 
 /** A hint under a field, or its error once there is one; both are tied to the input (aria-describedby). */
-export function FieldMessage({ error, hint, testId, className = '' }: { error?: ReactNode; hint?: ReactNode; testId?: string | undefined; className?: string }) {
+export function FieldMessage({ error, hint, testId, id, className = '' }: { error?: ReactNode; hint?: ReactNode; testId?: string | undefined; id?: string; className?: string }) {
   if (error) {
     return (
-      <Text slot="errorMessage" role="alert" className={`flex basis-full items-start gap-1 text-xs text-danger ${className}`} data-testid={testId}>
+      <Text slot="errorMessage" role="alert" id={id} className={`flex basis-full items-start gap-1 text-xs text-danger ${className}`} data-testid={testId}>
         <IconAlertCircle className="mt-hairline size-icon-sm shrink-0" aria-hidden />
         <span>{error}</span>
       </Text>
@@ -153,7 +162,7 @@ export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className' | '
 
 /** A one-line text field with its label, hint and error (UI 2027 concept, section 10). */
 export function TextField({ label, hint, error, disabledReason, size = 'md', inline, className, style, testId, inputTestId, errorTestId, inputRef, placeholder, unit, numeric, inputClassName = '', 'aria-keyshortcuts': keys, ...props }: TextFieldProps) {
-  const align = numeric || unit ? 'text-right tabular-nums' : '';
+  const align = numeric || unit ? `text-right ${figures(typeof props.value === 'string' && props.value.trimStart().startsWith('-'))}` : '';
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} inline={inline} className={className} style={style} testId={testId}>
       <AriaTextField {...props} isInvalid={Boolean(error) || props.isInvalid === true} className="contents">
@@ -242,11 +251,12 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
           ? t('field.min', { min: format(minValue) })
           : t('field.max', { max: format(maxValue ?? 0) });
   const shown = error ?? rangeError;
+  const current = rejected ?? value ?? own;
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} inline={inline} className={className} style={style} testId={testId}>
       <AriaNumberField
         {...props}
-        value={rejected ?? value ?? own}
+        value={current}
         {...(minValue === undefined ? {} : { minValue })}
         {...(maxValue === undefined ? {} : { maxValue })}
         {...(step === undefined ? {} : { step })}
@@ -267,13 +277,15 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
       >
         <FieldLabel label={label} unit={unit} />
         <Group className={`group/number flex shrink-0 items-center overflow-hidden ${inline ? 'min-w-0 flex-1' : ''} ${boxSizes[size]} ${fieldBox}`}>
-          <Input placeholder={placeholder ?? ''} className="h-full w-full min-w-0 bg-transparent pl-2 text-right tabular-nums outline-none placeholder:text-text-subtle" data-testid={inputTestId} />
+          <Input placeholder={placeholder ?? ''} className={`h-full w-full min-w-0 bg-transparent pl-2 text-right outline-none placeholder:text-text-subtle ${figures(current < 0)}`} data-testid={inputTestId} />
           <span aria-hidden className={`shrink-0 text-xs text-text-subtle ${unit ? 'pl-1' : ''} ${stepper ? 'pr-1' : 'pr-2'}`}>
             {unit}
           </span>
           {stepper ? (
-            // One up-down mark over two halves, as in the target picture: two 12 px chevrons did not fit a 24 px field (A6 review).
-            <span className="relative flex h-full w-5 shrink-0 flex-col">
+            // One up-down mark over two halves, as in the target picture (a 24 px icon, its mark 14 px high and 8 wide):
+            // two 12 px chevrons did not fit a 24 px field (A6 review). The column is 24 px wide and as high as the field;
+            // typing and the arrow keys do the same in the field itself (WCAG 2.5.8, equivalent).
+            <span className="relative flex h-full w-control-sm shrink-0 flex-col">
               <AriaButton slot="increment" className={stepClass} />
               <AriaButton slot="decrement" className={stepClass} />
               <IconSelector className="pointer-events-none absolute inset-0 m-auto size-5 text-text-subtle group-disabled/number:text-text-disabled" aria-hidden />
@@ -286,7 +298,7 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
   );
 }
 
-export interface SearchFieldProps extends Omit<AriaSearchFieldProps, 'className' | 'children' | 'style'>, Omit<FieldChromeProps, 'label' | 'error'> {
+export interface SearchFieldProps extends Omit<AriaSearchFieldProps, 'className' | 'children' | 'style'>, Omit<FieldChromeProps, 'label'> {
   placeholder?: string;
   /** Name of the clear button. */
   clearLabel: string;
@@ -296,11 +308,11 @@ export interface SearchFieldProps extends Omit<AriaSearchFieldProps, 'className'
   inputRef?: Ref<HTMLInputElement>;
 }
 
-/** A search field: the magnifier in front, a clear button with its tooltip once there is text (Esc clears too). */
-export function SearchField({ hint, disabledReason, size = 'md', className, style, testId, placeholder, clearLabel, clearCommand, inputTestId, inputRef, ...props }: SearchFieldProps) {
+/** A search field: the magnifier in front, a clear button with its tooltip once there is text (Esc clears too); an error turns it red like a text field. */
+export function SearchField({ hint, error, disabledReason, size = 'md', className, style, testId, errorTestId, placeholder, clearLabel, clearCommand, inputTestId, inputRef, ...props }: SearchFieldProps) {
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={className} style={style} testId={testId}>
-      <AriaSearchField {...props} className="group contents">
+      <AriaSearchField {...props} isInvalid={Boolean(error) || props.isInvalid === true} className="group contents">
         <div className="relative flex items-center">
           <IconSearch className="pointer-events-none absolute left-2 size-icon-sm text-text-subtle group-disabled:text-text-disabled" aria-hidden />
           <Input ref={inputRef} placeholder={placeholder ?? ''} className={`${inputClass(size)} pr-control-md pl-control-md [&::-webkit-search-cancel-button]:hidden`} data-testid={inputTestId} />
@@ -308,7 +320,7 @@ export function SearchField({ hint, disabledReason, size = 'md', className, styl
             <IconX className="size-icon-sm" aria-hidden />
           </IconButton>
         </div>
-        <FieldMessage hint={hint} />
+        <FieldMessage error={error} hint={hint} testId={errorTestId} />
       </AriaSearchField>
     </FieldShell>
   );

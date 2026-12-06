@@ -39,6 +39,11 @@ Textaktionen im Chip-Menü unterstrichen (`Button variant="text"`); Tastennamen 
 (Darstellungsart, Projektion, Maß-Hinweis); ChatGPT „Abo“/„subscription“ wie Claude; Befunde höchstens 25 Wörter;
 Prüfkörperbild ohne Hintergrund. Bewusst offen: Minus-Lücke in Eingabefeldern (Inters Tabellenziffern-Bindestrich,
 React Arias Parser liest nur „-“), Ungültig-Look für Segment/Schalter/Suche (kein Aufrufer kann sie ungültig machen).
+Nachgezogen (A6/A8-Reste): negative Werte in Zahlenfeldern ohne Tabellenziffern, damit das Minus an der Zahl steht;
+Segment, Schalter und Suche nehmen `error` (roter Rahmen bzw. rote Füllung wie die Checkbox, Fehlertext verknüpft);
+Stepper-Spalte 24 px (`w-control-sm`), Tippen und Pfeiltasten im Feld als gleichwertiger Weg; Treffer-Test um
+Groß-/Kleinschreibung, Umlaute und Treffer in der anderen Sprache ergänzt. Testfenster öffnen 4000 px links aller
+Bildschirme, damit `setSize` auf Fotogröße nicht kurz in einen hineinwächst.
 
 Nachträge W2 (Restpunkte aus A11–A14): Kachelmenü der Startseite mit Kürzeln an den Zeilen wie im Zielbild `start.webp`
 (ohne Symbolzeile, Papierkorb zuletzt); Pfeiltasten im Kachelraster; Strg+F zur Projektsuche; Reihenfolge-Knopf nennt die
