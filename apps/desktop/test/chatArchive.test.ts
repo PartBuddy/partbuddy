@@ -73,6 +73,14 @@ describe('the conversation kept with the design (2026-11-05)', () => {
     expect(archive.handover()).toBeNull();
   });
 
+  it("keeps the Claude Code conversation's id with the chat (2026-12-06)", () => {
+    folder = mkdtempSync(join(tmpdir(), 'partbuddy-chat-'));
+    const design = join(folder, 'Grundplatte.sc');
+    const id = '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b';
+    new ChatArchive({ designFile: () => design, conversationId: () => id, log: () => undefined }).save(conversation);
+    expect(new ChatArchive({ designFile: () => design, log: () => undefined }).load()?.claude).toBe(id);
+  });
+
   it('leaves out a file that does not match its format', () => {
     folder = mkdtempSync(join(tmpdir(), 'partbuddy-chat-'));
     const design = join(folder, 'Grundplatte.sc');

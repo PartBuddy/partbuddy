@@ -23,7 +23,7 @@ const attached = (item: Extract<StoredChatItem, { kind: 'user' }>) =>
  * later ones, the last plan and how it was answered, the last answer and the steps built. Everything else
  * it reads from the design itself. Plans and photos went missing before (Manuel's test, 2026-12-06).
  */
-export function chatDigest(items: readonly StoredChatItem[], maxChars = 4000): string | null {
+export function chatDigest(items: readonly StoredChatItem[], facts: readonly string[] = [], maxChars = 6000): string | null {
   const requests = items.flatMap((item) => (item.kind === 'user' ? [`${shorten(item.text, 300)}${attached(item)}`] : []));
   const first = items.find((item) => item.kind === 'user');
   if (!first) return null;
@@ -41,6 +41,8 @@ export function chatDigest(items: readonly StoredChatItem[], maxChars = 4000): s
   const later = requests.slice(1).slice(-8);
   const lines = [
     '[PartBuddy: the user worked on this design with you before this conversation. A summary of it:',
+    // First: they hold exactly what the user settled, and the summary is cut from its end.
+    ...(facts.length > 0 ? ['- The key facts you kept with partbuddy_facts:', ...facts.map((fact) => `  • ${fact}`)] : []),
     `- The user's first request: ${shorten(first.text, 600)}${attached(first)}`,
     ...(requests.length > 9 ? [`- (${String(requests.length - 9)} requests in between left out)`] : []),
     ...later.map((request) => `- Then the user asked: ${request}`),
@@ -59,6 +61,8 @@ export function chatDigest(items: readonly StoredChatItem[], maxChars = 4000): s
 export interface ChatArchiveOptions {
   /** The file of the open design, or null while it has none yet. */
   designFile(): string | null;
+  /** The Claude Code conversation of the chat, saved with it; none without. */
+  conversationId?(): string | null;
   log(message: string): void;
 }
 
@@ -71,6 +75,8 @@ export class ChatArchive {
   private digest: string | null = null;
   /** The conversation as last loaded or saved, for the summary a fresh conversation starts with. */
   private items: StoredChatItem[] = [];
+  /** The key facts the assistant kept (partbuddy_facts), saved with the chat. */
+  private facts: string[] = [];
 
   constructor(private readonly options: ChatArchiveOptions) {}
 
@@ -79,6 +85,7 @@ export class ChatArchive {
     // Another design: the earlier project's conversation must not be handed over to this one.
     this.digest = null;
     this.items = [];
+    this.facts = [];
     const design = this.options.designFile();
     if (!design) return null;
     const file = chatFileOf(design);
@@ -89,7 +96,8 @@ export class ChatArchive {
         this.options.log(`the saved conversation does not match its format and is left out: ${file}`);
         return null;
       }
-      this.digest = chatDigest(parsed.data.items);
+      this.facts = parsed.data.facts ?? [];
+      this.digest = chatDigest(parsed.data.items, this.facts);
       this.items = parsed.data.items;
       return parsed.data;
     } catch (error) {
@@ -104,12 +112,20 @@ export class ChatArchive {
     this.flush();
   }
 
+  /** Keeps the assistant's key facts with the chat, written with it (held until the design has a file). */
+  keepFacts(facts: string[]): void {
+    this.facts = facts;
+    this.pending ??= this.items;
+    this.flush();
+  }
+
   /** Writes the held conversation once the design has a file. */
   flush(): void {
     const design = this.options.designFile();
     if (!design || !this.pending) return;
     const file = chatFileOf(design);
-    const chat: StoredChat = { version: 1, savedAt: new Date().toISOString(), items: this.pending };
+    const claude = this.options.conversationId?.() ?? null;
+    const chat: StoredChat = { version: 1, savedAt: new Date().toISOString(), items: this.pending, ...(claude ? { claude } : {}), ...(this.facts.length > 0 ? { facts: this.facts } : {}) };
     try {
       // Written next to it first and then moved, so a crash never leaves half a file.
       writeFileSync(`${file}.tmp`, JSON.stringify(chat), 'utf8');
@@ -134,6 +150,6 @@ export class ChatArchive {
    */
   handover(): string | null {
     this.digest = null;
-    return chatDigest(this.items);
+    return chatDigest(this.items, this.facts);
   }
 }

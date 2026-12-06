@@ -56,6 +56,8 @@ const ALLOWED = new Set([
   'partbuddy_standard',
   // The review before "done": view, check, pictures and checklist (review.ts), answered by PartBuddy; it changes nothing.
   'partbuddy_review',
+  // The key facts of the part, kept with the project's chat (factsTool.ts), answered by PartBuddy; it changes nothing.
+  'partbuddy_facts',
 ]);
 
 /**
