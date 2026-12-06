@@ -150,6 +150,14 @@ interface StudioState {
   setProjection: (projection: Projection) => void;
   displayMode: DisplayMode;
   setDisplayMode: (mode: DisplayMode) => void;
+  /**
+   * Bodies hidden in the view only (UI 2027 B8, as in Onshape): no new revision, still checked, printed and exported.
+   * A body SolidCraft hides is not printed and not mirrored at all (shell/visibility.ts). Another design starts with all shown.
+   */
+  viewHidden: readonly string[];
+  /** The design `viewHidden` belongs to. */
+  viewHiddenIn: string | null;
+  setViewHidden: (names: readonly string[]) => void;
   section: Section | null;
   setSection: (section: Section | null) => void;
   /** Exploded view (F7): 0 assembled to 1 fully apart, null while closed; it and a section exclude each other. */
@@ -321,6 +329,16 @@ export const useStudio = create<StudioState>()((set, get) => ({
   setDisplayMode: (displayMode) => {
     set({ displayMode });
   },
+  viewHidden: [],
+  viewHiddenIn: null,
+  setViewHidden: (viewHidden) => {
+    const { model, selections } = useStudio.getState();
+    if (model.status !== 'ready') return;
+    // What is hidden cannot stay picked or under the pointer.
+    const kept = selections.filter((pick) => !viewHidden.includes(model.bodies[pick.body]?.name ?? ''));
+    const hidden = { viewHidden, viewHiddenIn: model.documentId };
+    set(kept.length === selections.length ? hidden : { ...hidden, selections: kept, selection: kept.at(-1) ?? null, hover: null });
+  },
   section: null,
   setSection: (section) => {
     set(section ? { section, explode: null, viewMode: 'assembled', playback: null } : { section });
@@ -473,13 +491,14 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set({ model, hover: null, selection: null, selections: [] });
+    set({ model, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [] }) });
   },
   showRevision: (model, changes, latency) => {
     // A revision that changed no geometry of the same design (a save that renamed it, B2) keeps
     // what the user selected; anything else starts without a selection.
     const unchanged = changes !== null && changes.count === 0 && changes.sketchCurves === 0;
-    set(unchanged ? { model, latency } : { model, changes, latency, hover: null, selection: null, selections: [] });
+    const hidden = sameDesign(model) ? {} : { viewHidden: [] };
+    set(unchanged ? { model, latency, ...hidden } : { model, changes, latency, hover: null, selection: null, selections: [], ...hidden });
   },
   markGhost: null,
   setMarkGhost: (markGhost) => {
@@ -541,4 +560,9 @@ export const useStudio = create<StudioState>()((set, get) => ({
 export function samePick(a: Pick | null, b: Pick | null): boolean {
   if (a === null || b === null) return a === b;
   return a.kind === b.kind && a.body === b.body && pickIndex(a) === pickIndex(b);
+}
+
+/** Whether what is hidden in the view stays with `model`: it does for the same design, another one shows every body. */
+function sameDesign(model: ModelState): boolean {
+  return model.status !== 'ready' || model.documentId === useStudio.getState().viewHiddenIn;
 }

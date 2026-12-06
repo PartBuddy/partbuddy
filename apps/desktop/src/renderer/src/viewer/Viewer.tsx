@@ -844,10 +844,11 @@ function pickArrays(model: BodyModel['model']): PickArrays {
 const SELECTION_CONTEXT = 12;
 
 /** Runs the standard view the user asked for (buttons or keys in ViewTools). */
-function StandardViews({ bodies, sketches }: { bodies: BodyModel[]; sketches: MirroredSketch[] }) {
+function StandardViews({ bodies, shown, sketches }: { bodies: BodyModel[]; shown: BodyModel[]; sketches: MirroredSketch[] }) {
   const controls = useThree((state) => state.controls) as CameraControls | null;
   const request = useStudio((s) => s.viewRequest);
-  const bounds = useMemo(() => boundsOf(bodies, sketches), [bodies, sketches]);
+  // Fit frames what is in the view: an isolated body fills it.
+  const bounds = useMemo(() => boundsOf(shown, sketches), [shown, sketches]);
   const done = useRef(0);
   useEffect(() => {
     if (!controls || !request || request.serial === done.current || bounds.radius <= 0) return;
@@ -1093,6 +1094,9 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const posed = useStudio((s) => s.jointPreview !== null);
   const moved = exploded || plateOpen || playback || posed;
   const targets = useTargetPoses(bodies, steps, layout);
+  // Bodies hidden in the view (B8) are not drawn, so neither picked, shadowed nor framed.
+  const viewHidden = useStudio((s) => s.viewHidden);
+  const shown = useMemo(() => bodies.filter((body) => !viewHidden.includes(body.name)), [bodies, viewHidden]);
   const bed = useStudio((s) => s.print?.printer.bed ?? null);
   // Select the step number, not a list: a new list on every read would loop (React #185).
   const playing = useStudio((s) => (s.playback ? activeStep(s.playback.position, steps.length) : -1));
@@ -1144,13 +1148,14 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <StudioLight />
       <SkyLight sky={colors.sky} ground={colors.ground} />
       <directionalLight position={scene.keyLight} intensity={0.85} />
-      <OverheadLight bodies={bodies} intensity={0.35} />
+      <OverheadLight bodies={shown} intensity={0.35} />
       {/* Not under a cut, an X-ray or a wireframe (it would show what is not drawn), nor under parts on the move. */}
       {moved || plane || profile.shadowMap === 0 || displayMode === 'xray' || displayMode === 'wireframe' ? null : (
-        <SoftShadow bodies={bodies} meshes={meshes} color={colors.shadow} opacity={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3 ? 0.95 : 0.75} size={profile.shadowMap} />
+        <SoftShadow bodies={shown} meshes={meshes} color={colors.shadow} opacity={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3 ? 0.95 : 0.75} size={profile.shadowMap} />
       )}
       <directionalLight position={scene.fillLight} intensity={0.3} />
-      {bodies.map((body, i) => (
+      {bodies.map((body, i) =>
+        viewHidden.includes(body.name) ? null : (
         <Body
           key={`${body.name}-${i}`}
           index={i}
@@ -1213,7 +1218,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <CameraControls makeDefault dollyToCursor />
       <AdaptiveDpr />
       <FrameDesign documentId={documentId} bodies={bodies} sketches={sketches} />
-      <StandardViews bodies={bodies} sketches={sketches} />
+      <StandardViews bodies={bodies} shown={shown} sketches={sketches} />
       <CursorNavigation meshes={meshes} />
       <FollowChanges />
       <FocusRequest />

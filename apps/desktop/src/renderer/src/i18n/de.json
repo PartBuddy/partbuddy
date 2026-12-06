@@ -954,7 +954,11 @@
       "imported": "Importierter Körper",
       "standard": "Normteil",
       "sketch": "Skizze"
-    }
+    },
+    "notPrinted": "wird nicht gedruckt",
+    "printOff": "Nicht drucken",
+    "printOn": "Wieder drucken",
+    "showPrinted": "{name} wieder drucken"
   },
   "parameters": {
     "changeIn": "{name} in {unit} ändern",
@@ -2440,6 +2444,18 @@
       "menu": {
         "label": "Menü der 3D-Ansicht",
         "keywords": "Kontextmenü, Rechtsklick, Menütaste, context menu, right click"
+      },
+      "hide": {
+        "label": "Körper in der Ansicht ausblenden",
+        "keywords": "ausblenden, verstecken, Auge, Sichtbarkeit, hide, visibility"
+      },
+      "isolate": {
+        "label": "Körper isolieren",
+        "keywords": "isolieren, nur diesen zeigen, allein, isolate, solo, show only"
+      },
+      "showAll": {
+        "label": "Alle Körper einblenden",
+        "keywords": "alle zeigen, einblenden, Sichtbarkeit, show all, unhide"
       }
     },
     "note": {
@@ -2674,7 +2690,8 @@
     "pickPlace": "Erst eine Fläche, Kante oder Ecke wählen",
     "flatFace": "Nur an einer ebenen Fläche",
     "oneBody": "Nur für einen Körper",
-    "jointMoves": "Sein Gelenk bewegt diesen Körper"
+    "jointMoves": "Sein Gelenk bewegt diesen Körper",
+    "pickBody": "Erst einen Körper wählen"
   },
   "menu": {
     "group": {

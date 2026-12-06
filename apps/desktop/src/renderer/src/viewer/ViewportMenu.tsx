@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { IconBoxMultiple, IconDots, IconEyeCheck, IconEyeOff, IconFocus2, IconPrinter, IconTool, IconTransform, type Icon } from '@tabler/icons-react';
+import { IconBoxMultiple, IconDots, IconPrinter, IconTool, IconTransform, type Icon } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Separator, SubmenuTrigger, Toolbar } from 'react-aria-components';
@@ -11,7 +11,6 @@ import { offerKey, offers, type Offer } from '../commands/offers';
 import type { CommandId } from '../commands/registry';
 import { commandState, runCommand, useCommand, useCommandStates } from '../commands/useCommand';
 import { useOfferLabel, useOfferState, useRunOffer } from '../commands/useOffers';
-import { useBodyVisibility } from '../shell/visibility';
 import { samePick, useStudio, type BodyModel, type Pick } from '../state/store';
 import { IconButton } from '../ui/Button';
 import { CadIcon } from '../ui/CadIcon';
@@ -199,8 +198,6 @@ function PickMenu({ bodies, picks, skip }: { bodies: BodyModel[]; picks: readonl
   useCommandStates();
   const kinds = useActionKinds(bodies, [...picks]);
   const busy = selectedStatus(useAssistant((s) => s.state)).state === 'busy';
-  const structure = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.bodies : []));
-  const visibility = useBodyVisibility();
   const names = [...new Set(picks.map((pick) => bodies[pick.body]?.name ?? ''))];
   const [body = ''] = names;
   const tool = names[1] ?? '';
@@ -235,30 +232,12 @@ function PickMenu({ bodies, picks, skip }: { bodies: BodyModel[]; picks: readonl
       : []),
     commandRow('selection.moveBody', undefined, t, { testId: 'view-menu-move' }),
   ];
-  const one = names.length === 1;
   const view: ToolRow[] = [
     commandRow('view.selection', undefined, t),
     ...(picks.some((pick) => pick.kind === 'face') ? [commandRow('view.sectionHere', undefined, t, { testId: 'view-menu-section-here' })] : []),
-    // The same as in the structure tree, through SolidCraft.
-    {
-      id: 'hide',
-      label: t('viewer.menu.hide'),
-      icon: icon(IconEyeOff),
-      reason: one ? undefined : t('reasons.oneBody'),
-      run: () => {
-        visibility.set({ bodies: [body], sketches: [], visible: false });
-      },
-      testId: 'view-menu-hide',
-    },
-    {
-      id: 'isolate',
-      label: t('viewer.menu.isolate'),
-      icon: icon(IconFocus2),
-      reason: one ? undefined : t('reasons.oneBody'),
-      run: () => {
-        visibility.isolate(structure, body);
-      },
-    },
+    // In the view only, every picked body (B8); the structure tree has the same.
+    commandRow('view.hide', undefined, t, { label: t('viewer.menu.hide'), testId: 'view-menu-hide' }),
+    commandRow('view.isolate', undefined, t, { label: t('viewer.menu.isolate'), testId: 'view-menu-isolate' }),
   ];
   // What the symbol row on top has is not listed again (concept section 7: the row, then the groups).
   const rest = (rows: ToolRow[]) => rows.filter((row) => !skip.has(row.id.replace(/^action-/, 'action.')));
@@ -281,22 +260,11 @@ function EmptyMenu() {
   const section = useStudio((s) => s.section !== null);
   const explode = useStudio((s) => s.explode !== null);
   const plate = useStudio((s) => s.viewMode === 'plate');
-  const structure = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.bodies : []));
   const picked = useStudio((s) => s.selections.length > 0);
-  const visibility = useBodyVisibility();
-  const hidden = structure.filter((body) => !body.visible).map((body) => body.name);
   const view: ToolRow[] = [
     commandRow('view.fit', undefined, t),
     commandRow('view.iso', undefined, t),
-    {
-      id: 'show-all',
-      label: t('structure.showAll'),
-      icon: icon(IconEyeCheck),
-      reason: hidden.length === 0 ? t('structure.reason.allShown') : undefined,
-      run: () => {
-        visibility.set({ bodies: hidden, sketches: [], visible: true });
-      },
-    },
+    commandRow('view.showAll', undefined, t, { label: t('structure.showAll'), testId: 'view-menu-show-all' }),
     commandRow('view.projection', undefined, t, { label: t('viewer.views.ortho'), selected: projection === 'orthographic' }),
     commandRow('view.dimensions', <CadIcon name="dimension" className="size-icon-sm" />, t, { label: t('dimensions.tool'), selected: dimensions !== 'off' }),
   ];
