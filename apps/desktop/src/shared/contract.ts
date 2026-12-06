@@ -392,6 +392,28 @@ export const projectionSchema = z.enum(['perspective', 'orthographic']);
 export type Projection = z.infer<typeof projectionSchema>;
 /** How bodies are drawn (keys Shift+1 to Shift+5); the settings choose the one the 3D view starts with (A14). */
 export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe']);
+const viewPointSchema = z.tuple([z.number(), z.number(), z.number()]);
+/** A named view of a project (UI 2027 B9): where the camera stands and looks, how it draws, the section, what is hidden. */
+export const savedViewSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    position: viewPointSchema,
+    target: viewPointSchema,
+    projection: projectionSchema,
+    displayMode: displayModeSchema,
+    section: z
+      .object({
+        axis: z.enum(['x', 'y', 'z']),
+        position: z.number(),
+        flip: z.boolean(),
+        face: z.object({ origin: viewPointSchema, normal: viewPointSchema }).strict().optional(),
+      })
+      .strict()
+      .nullable(),
+    hidden: z.array(z.string().max(200)).max(500),
+  })
+  .strict();
+export const savedViewsSchema = z.array(savedViewSchema).max(9);
 export type DisplayMode = z.infer<typeof displayModeSchema>;
 /** One graphics card as Windows' graphics settings name it: vendor, device and subsystem in hex. */
 export const gpuAdapterIdSchema = z.string().regex(/^[0-9A-F]{4}&[0-9A-F]{4}&[0-9A-F]{8}$/);
@@ -1410,6 +1432,8 @@ export const invokeContract = {
   [invokeChannels.projectTrashList]: { request: none, response: trashListSchema },
   [invokeChannels.projectParts]: { request: none, response: partsStateSchema },
   [invokeChannels.projectSetPart]: { request: partSetSchema, response: partsStateSchema },
+  [invokeChannels.projectViews]: { request: none, response: savedViewsSchema },
+  [invokeChannels.projectSetViews]: { request: savedViewsSchema, response: savedViewsSchema },
   [invokeChannels.projectSetMeta]: { request: projectMetaSchema, response: none },
   [invokeChannels.projectExportPackage]: { request: projectTargetSchema, response: packageExportResultSchema },
   [invokeChannels.projectTrashRestore]: { request: trashIdSchema, response: none },
@@ -1548,6 +1572,7 @@ export type ProjectEntry = z.infer<typeof projectEntrySchema>;
 export type TrashEntry = z.infer<typeof trashEntrySchema>;
 export type PartNote = z.infer<typeof partNoteSchema>;
 export type PartsState = z.infer<typeof partsStateSchema>;
+export type SavedView = z.infer<typeof savedViewSchema>;
 export type ProjectPreview = z.infer<typeof projectPreviewSchema>;
 export type EngineChoiceError = z.infer<typeof engineChoiceErrorSchema>;
 export type EngineChoiceResult = z.infer<typeof engineChoiceResultSchema>;

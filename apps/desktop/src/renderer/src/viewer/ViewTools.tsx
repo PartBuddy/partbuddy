@@ -1,13 +1,14 @@
-import { IconArrowsExchange, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconArrowsExchange, IconBookmarkPlus, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, MenuTrigger, Separator, ToggleButton, Toolbar } from 'react-aria-components';
 
 import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
-import { useCommand } from '../commands/useCommand';
+import { runCommand, useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
 import { JointPanel, playableValues } from './JointPanel';
+import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
 import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
 import { bodiesBox, faceSection, sectionSpan } from './section';
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
@@ -366,6 +367,20 @@ export function ViewTools() {
   // The tools in their groups (concept section 13): view, analysis, assembly. One that does not fit moves into
   // "More" from the end instead of wrapping (elemente.md VW-016, B-17); the display menu always stays.
   const slots: Slot[] = [
+    // Named views (B9); under "More" it saves the view, the keys and the command search reach the rest.
+    {
+      id: 'views',
+      group: 'view',
+      control: <SavedViewsMenu />,
+      row: {
+        label: t('commands.view.saveView.label'),
+        icon: <IconBookmarkPlus className="size-icon-sm" aria-hidden />,
+        command: 'view.saveView',
+        run: () => {
+          runCommand('view.saveView');
+        },
+      },
+    },
     {
       id: 'fit',
       group: 'view',
@@ -668,6 +683,7 @@ export function ViewTools() {
           {more.length > 0 ? <MoreMenu slots={more} /> : null}
         </Toolbar>
       </div>
+      <SavedViews />
       {section ? <SectionPanel section={section} /> : null}
       {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
       {moving && joints ? <JointPanel joints={joints} /> : null}

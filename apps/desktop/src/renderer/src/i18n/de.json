@@ -191,6 +191,15 @@
         "selection": "Einpassen",
         "clear": "Aufheben"
       }
+    },
+    "saved": {
+      "title": "Ansichten",
+      "defaultName": "Ansicht {n}",
+      "editTitle": "Gespeicherte Ansichten",
+      "done": "Fertig",
+      "none": "Noch keine Ansicht gespeichert.",
+      "nameOf": "Ansicht {n} (Alt+{n})",
+      "delete": "{name} löschen"
     }
   },
   "status": {
@@ -2456,6 +2465,50 @@
       "showAll": {
         "label": "Alle Körper einblenden",
         "keywords": "alle zeigen, einblenden, Sichtbarkeit, show all, unhide"
+      },
+      "saveView": {
+        "label": "Aktuelle Ansicht speichern",
+        "keywords": "Ansicht merken, Kamera speichern, benannte Ansicht, save view, named view, bookmark"
+      },
+      "editViews": {
+        "label": "Gespeicherte Ansichten bearbeiten …",
+        "keywords": "Ansichten umbenennen, löschen, verwalten, edit views, rename, delete"
+      },
+      "recall1": {
+        "label": "Gespeicherte Ansicht 1",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall2": {
+        "label": "Gespeicherte Ansicht 2",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall3": {
+        "label": "Gespeicherte Ansicht 3",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall4": {
+        "label": "Gespeicherte Ansicht 4",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall5": {
+        "label": "Gespeicherte Ansicht 5",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall6": {
+        "label": "Gespeicherte Ansicht 6",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall7": {
+        "label": "Gespeicherte Ansicht 7",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall8": {
+        "label": "Gespeicherte Ansicht 8",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall9": {
+        "label": "Gespeicherte Ansicht 9",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
       }
     },
     "note": {
@@ -2691,7 +2744,9 @@
     "flatFace": "Nur an einer ebenen Fläche",
     "oneBody": "Nur für einen Körper",
     "jointMoves": "Sein Gelenk bewegt diesen Körper",
-    "pickBody": "Erst einen Körper wählen"
+    "pickBody": "Erst einen Körper wählen",
+    "noSavedView": "Noch keine Ansicht gespeichert",
+    "viewsFull": "Höchstens 9 Ansichten – erst eine löschen"
   },
   "menu": {
     "group": {

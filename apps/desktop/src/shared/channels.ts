@@ -31,6 +31,8 @@ export const invokeChannels = {
   projectTrashList: 'project:trash-list',
   projectParts: 'project:parts',
   projectSetPart: 'project:set-part',
+  projectViews: 'project:views',
+  projectSetViews: 'project:set-views',
   projectSetMeta: 'project:set-meta',
   projectExportPackage: 'project:export-package',
   projectTrashRestore: 'project:trash-restore',

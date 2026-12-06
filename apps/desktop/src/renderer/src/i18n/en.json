@@ -191,6 +191,15 @@
         "selection": "Fit",
         "clear": "Clear"
       }
+    },
+    "saved": {
+      "title": "Views",
+      "defaultName": "View {n}",
+      "editTitle": "Saved views",
+      "done": "Done",
+      "none": "No view saved yet.",
+      "nameOf": "View {n} (Alt+{n})",
+      "delete": "Delete {name}"
     }
   },
   "status": {
@@ -2456,6 +2465,50 @@
       "showAll": {
         "label": "Show all bodies",
         "keywords": "show all, unhide, visibility"
+      },
+      "saveView": {
+        "label": "Save the current view",
+        "keywords": "remember view, save camera, named view, bookmark"
+      },
+      "editViews": {
+        "label": "Edit saved views …",
+        "keywords": "rename views, delete, manage views"
+      },
+      "recall1": {
+        "label": "Saved view 1",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall2": {
+        "label": "Saved view 2",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall3": {
+        "label": "Saved view 3",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall4": {
+        "label": "Saved view 4",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall5": {
+        "label": "Saved view 5",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall6": {
+        "label": "Saved view 6",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall7": {
+        "label": "Saved view 7",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall8": {
+        "label": "Saved view 8",
+        "keywords": "saved view, named view, bookmark"
+      },
+      "recall9": {
+        "label": "Saved view 9",
+        "keywords": "saved view, named view, bookmark"
       }
     },
     "note": {
@@ -2691,7 +2744,9 @@
     "flatFace": "Only on a flat face",
     "oneBody": "For one body only",
     "jointMoves": "Its joint moves this body",
-    "pickBody": "Pick a body first"
+    "pickBody": "Pick a body first",
+    "noSavedView": "No view saved yet",
+    "viewsFull": "At most 9 views – delete one first"
   },
   "menu": {
     "group": {
