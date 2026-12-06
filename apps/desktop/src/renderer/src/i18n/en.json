@@ -2516,6 +2516,10 @@
       "measure": {
         "label": "Measure",
         "keywords": "measure, distance, ruler, gauge"
+      },
+      "printability": {
+        "label": "Printability on the model",
+        "keywords": "overhang, support, wall thickness, thin wall, printability, colours"
       }
     },
     "note": {
@@ -2901,5 +2905,13 @@
       "edge": "On the edge",
       "face": "On the face"
     }
+  },
+  "printability": {
+    "title": "Printability",
+    "asPrinted": "As printed (on its print face).",
+    "fine": "up to {angle}° fine",
+    "borderline": "{from}–{to}° borderline",
+    "support": "over {angle}° support",
+    "thin": "Wall under {value} mm"
   }
 }

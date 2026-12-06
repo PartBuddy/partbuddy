@@ -180,6 +180,9 @@ interface StudioState {
    */
   measuring: boolean;
   setMeasuring: (on: boolean) => void;
+  /** Printability colours on the model (UI 2027 B12): overhang by angle as printed, thin walls. */
+  printability: boolean;
+  setPrintability: (on: boolean) => void;
   measureStart: MeasureEnd | null;
   measurements: { a: MeasureEnd; b: MeasureEnd }[];
   measureAt: (end: MeasureEnd) => void;
@@ -373,6 +376,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   section: null,
   setSection: (section) => {
     set(section ? { section, explode: null, viewMode: 'assembled', playback: null } : { section, extraSections: [] });
+  },
+  printability: false,
+  setPrintability: (printability) => {
+    set({ printability });
   },
   measuring: false,
   setMeasuring: (measuring) => {

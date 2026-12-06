@@ -2516,6 +2516,10 @@
       "measure": {
         "label": "Messen",
         "keywords": "messen, Abstand, Distanz, Maß nehmen, Lineal, measure, distance, ruler"
+      },
+      "printability": {
+        "label": "Druckbarkeit am Modell",
+        "keywords": "Überhang, Stützen, Wandstärke, dünne Wand, Druckbarkeit, Einfärbung, overhang, support, wall thickness, printability"
       }
     },
     "note": {
@@ -2901,5 +2905,13 @@
       "edge": "Auf der Kante",
       "face": "Auf der Fläche"
     }
+  },
+  "printability": {
+    "title": "Druckbarkeit",
+    "asPrinted": "Wie gedruckt (auf der Druckfläche).",
+    "fine": "bis {angle}° ok",
+    "borderline": "{from}–{to}° Grenze",
+    "support": "über {angle}° Stütze",
+    "thin": "Wand unter {value} mm"
   }
 }

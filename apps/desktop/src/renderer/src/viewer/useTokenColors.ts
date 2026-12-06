@@ -19,6 +19,10 @@ const names = {
   bed: '--cs-viewer-bed',
   bedEdge: '--cs-viewer-bed-edge',
   misfit: '--cs-viewer-misfit',
+  // Printability on the model (B12).
+  overhangBorderline: '--cs-viewer-overhang-borderline',
+  overhangSupport: '--cs-viewer-overhang-support',
+  thinWall: '--cs-viewer-thin-wall',
   hover: '--cs-viewer-hover',
   selection: '--cs-viewer-selection',
   note: '--cs-viewer-note',
