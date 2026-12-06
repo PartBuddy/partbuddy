@@ -26,6 +26,7 @@ import {
   DESIGN_RULES,
   displayModeSchema,
   navigationSchema,
+  spaceMouseSpeedSchema,
   PRINT_HINTS,
   ZOOM_STEPS,
   type AppInfo,
@@ -59,6 +60,7 @@ import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { adapterName } from '../viewer/graphicsInfo';
 import { autoQuality } from '../viewer/quality';
 import { readGraphics } from '../viewer/readGraphics';
+import { connectSpaceMouse, spaceMouseSupported } from '../viewer/useSpaceMouse';
 import { EnginePanel, SOLIDCRAFT_RELEASE } from './EnginePanel';
 import { useLayout } from './layout';
 import { filterShortcuts, searchSettings, type SettingEntry } from './settingsIndex';
@@ -381,6 +383,31 @@ function GeneralSection() {
 
 const readApp = () => platform().settings.app();
 
+/** Which 3D mouse is connected (B15), and the button that asks for one; the main process lets only 3Dconnexion's in. */
+function SpaceMouseConnect() {
+  const { t } = useTranslation();
+  const name = useStudio((s) => s.spaceMouse);
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      <span className="text-sm text-text-muted" data-testid="settings-space-mouse-state">
+        {name ? t('settings.spaceMouse.connected', { name }) : t('settings.spaceMouse.none')}
+      </span>
+      <Button
+        onPress={() => {
+          connectSpaceMouse().catch((error: unknown) => {
+            console.warn('PartBuddy: connecting the 3D mouse failed', error);
+          });
+        }}
+        isDisabled={!spaceMouseSupported()}
+        disabledReason={spaceMouseSupported() ? undefined : t('settings.spaceMouse.unavailable')}
+        data-testid="settings-space-mouse-connect"
+      >
+        {t('settings.spaceMouse.connect')}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The 3D view (UI 2027, A14): quality, the projection and display mode it starts with, the frame counters, the mouse
  * navigation of another program and touchpad gestures (B14), and the graphics card.
@@ -391,7 +418,10 @@ function ViewportSection() {
   const saveApp = useSaveApp(setApp);
   // The view mirrors quality, frame counters and navigation, also after a reset of this section.
   useEffect(() => {
-    if (app) useStudio.setState({ viewportQuality: app.viewportQuality, viewportStats: app.viewportStats, navigation: app.navigation, touchpadGestures: app.touchpadGestures });
+    if (app) {
+      const { viewportQuality, viewportStats, navigation, touchpadGestures, spaceMouseSpeed, spaceMouseInvertRotate, spaceMouseInvertPan } = app;
+      useStudio.setState({ viewportQuality, viewportStats, navigation, touchpadGestures, spaceMouseSpeed, spaceMouseInvertRotate, spaceMouseInvertPan });
+    }
   }, [app]);
   if (!app) return placeholder;
   return (
@@ -474,6 +504,40 @@ function ViewportSection() {
               saveApp({ key: 'touchpadGestures', value: next });
             }}
             testId="settings-touchpad-gestures"
+          />
+        </Setting>
+        <Setting id="spaceMouse">
+          <SpaceMouseConnect />
+        </Setting>
+        <Setting id="spaceMouseSpeed">
+          <Segmented
+            id="spaceMouseSpeed"
+            value={app.spaceMouseSpeed}
+            options={spaceMouseSpeedSchema.options.map((id) => ({ id, label: t(`settings.spaceMouseSpeed.${id}`) }))}
+            onChange={(next) => {
+              saveApp({ key: 'spaceMouseSpeed', value: next });
+            }}
+            testId="settings-space-mouse-speed"
+          />
+        </Setting>
+        <Setting id="spaceMouseInvertRotate">
+          <Toggle
+            id="spaceMouseInvertRotate"
+            isSelected={app.spaceMouseInvertRotate}
+            onChange={(next) => {
+              saveApp({ key: 'spaceMouseInvertRotate', value: next });
+            }}
+            testId="settings-space-mouse-invert-rotate"
+          />
+        </Setting>
+        <Setting id="spaceMouseInvertPan">
+          <Toggle
+            id="spaceMouseInvertPan"
+            isSelected={app.spaceMouseInvertPan}
+            onChange={(next) => {
+              saveApp({ key: 'spaceMouseInvertPan', value: next });
+            }}
+            testId="settings-space-mouse-invert-pan"
           />
         </Setting>
       </Group>

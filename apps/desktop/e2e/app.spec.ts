@@ -1826,6 +1826,59 @@ test('the navigation of another program moves the view with its buttons, and the
   expect((await drag('middle', true)).target).toBeGreaterThan(0.1);
 });
 
+test('a 3D mouse turns the view and shows as connected in the settings (UI 2027, B15)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page, 15_000);
+  // No device in the test: a SpaceMouse Compact made up in the page, plugged in through WebHID's own connect event.
+  await page.evaluate(() => {
+    const hid = (globalThis as unknown as { navigator: { hid?: EventTarget } }).navigator.hid;
+    if (!hid) throw new Error('no WebHID in this build');
+    const device = Object.assign(new EventTarget(), {
+      opened: false,
+      vendorId: 0x256f,
+      productId: 0xc635,
+      productName: 'SpaceMouse Compact',
+      collections: [],
+      open: () => Promise.resolve(),
+      close: () => Promise.resolve(),
+    });
+    (globalThis as unknown as { fakeSpaceMouse: EventTarget }).fakeSpaceMouse = device;
+    hid.dispatchEvent(Object.assign(new Event('connect'), { device }));
+  });
+  const report = (reportId: number, values: number[]) =>
+    page.evaluate(
+      ([id, counts]) => {
+        const device = (globalThis as unknown as { fakeSpaceMouse: EventTarget }).fakeSpaceMouse;
+        device.dispatchEvent(Object.assign(new Event('inputreport'), { device, reportId: id, data: new DataView(new Int16Array(counts).buffer) }));
+      },
+      [reportId, values] as [number, number[]],
+    );
+  // Twisting the cap (report 2: rx, ry, rz) turns the camera about the pivot while it is held, and stops at rest.
+  const before = await cameraOf(page);
+  if (!before) throw new Error('no camera');
+  const moved = async () => {
+    const now = await cameraOf(page);
+    return now ? Math.hypot(...now.position.map((v, i) => v - (before.position[i] ?? 0))) : 0;
+  };
+  await report(2, [0, 0, 300]);
+  // The test window may draw only a few frames a second: held until the camera has turned.
+  await expect.poll(moved).toBeGreaterThan(1);
+  await report(2, [0, 0, 0]);
+  await cameraSettled(page);
+  const after = await cameraOf(page);
+  await page.waitForTimeout(300);
+  expect(await cameraOf(page)).toEqual(after);
+
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
+  await expect(dialog.getByTestId('settings-space-mouse-state')).toHaveText('Connected: SpaceMouse Compact');
+  await dialog.getByTestId('settings-space-mouse-invert-pan').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('settings-space-mouse.png') });
+});
+
 test('the bar at the selection floats beside the pick with what can run, and "More" opens the menu (UI 2027, B6)', async () => {
   const { app } = await connectedApp();
   const { page } = app;

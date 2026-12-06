@@ -393,7 +393,7 @@ für Hover. Für viele Körper/Kanten taugt nur der STEP-Import oder ein Skript-
 | Raster mit Horizont-Ausblendung | vorhanden | drei `Grid` infinite mit Fade (`V/Viewer.tsx:1160-1172`); nicht auf der Druckplatte, kein Raster-Fang |
 | Bildschirmfoto/Präsentation | vorhanden (B13) | PNG der Ansicht 1×/2×/4× gekachelt, transparent wählbar, Zwischenablage oder Datei (`V/screenshot.ts`); Präsentation mit Drehteller (`V/Presentation.tsx`); Linien von Raster und Skizzen bei 2×/4× dünner |
 | Navigationsvoreinstellungen | vorhanden (B14) | Einstellung „Maus wie in“: PartBuddy, Fusion, SOLIDWORKS, Onshape, Blender, Slicer (`V/navigation.ts`); Belegung je Druck samt Umschalt/Strg, Raddrehung für Fusion/SOLIDWORKS umgekehrt; Kürzelübersicht zeigt die gewählte |
-| 3D-Maus | fehlt | kein WebHID/3Dconnexion im Code |
+| 3D-Maus | vorhanden (B15) | SpaceMouse über eine eigene WebHID-Anbindung (kein 3Dconnexion-SDK): drehen um den Drehpunkt, schieben, zoomen, zwei Tasten; Einstellung mit Verbinden, Tempo, Umkehren; nicht an einem Gerät geprüft |
 | Touchpad-Gesten | vorhanden (B14) | Zwei-Finger-Wischen schiebt, Umschalt+Wischen dreht, Pinch zoomt; Maus/Touchpad per Heuristik (`wheelSource`), Schalter „Touchpad-Gesten“; nicht auf echter Hardware geprüft |
 
 ---
@@ -912,3 +912,56 @@ camera-controls, nicht gegen die Programme geprüft. Pinch zoomt wie bisher übe
 perspektivischer Kamera Brennweiten-Zoom, nicht Dolly). Fusion-Zoom per Strg+Umschalt+Mitte nicht belegt und
 weggelassen; keine Rahmenauswahl per Links-Ziehen; keine Tasten-Navigation je Programm (nur Blender-Ziffern wie vorher).
 Rechtsklick-Menüs und Links-Ziehen ins Leere der Vorbilder nicht recherchiert.
+
+## Nach B15 (3D-Maus)
+
+- **Anbindung:** nur WebHID, **nicht** das 3Dconnexion-SDK `@3dconnexion/3dconnexionjs` (Lizenz widerrufbar, Quelltext
+  Geschäftsgeheimnis, Pflichthinweis – passt nicht zum Open-Source-Repo; Entscheidung Manuel). Aus dem SDK ist nichts
+  übernommen; das Berichtsformat ist aus den Quellen unten belegt, kein fremder Code kopiert (kein Eintrag in
+  THIRD-PARTY-NOTICES).
+- **Hauptprozess** (`main/index.ts`): `setPermissionCheckHandler` erlaubt `hid` nur dem Hauptfenster mit der eigenen
+  Herkunft; alle anderen Prüfungen antworten wie Electron ohne Handler (`true`, außer `deprecated-sync-clipboard-read`,
+  `shell/browser/electron_permission_manager.cc` in v45.3.2). `setDevicePermissionHandler` lässt nur HID-Geräte aus
+  `SPACE_MICE` (`shared/spaceMouse.ts`) zu, `select-hid-device` wählt das erste davon (sonst Abbruch, mit Log-Zeile).
+  `setPermissionRequestHandler` (nur `local-fonts`) unverändert.
+- **Geräte** (`SPACE_MICE`): Logitech 0x046d C623 SpaceTraveler, C625 SpacePilot, C626 SpaceNavigator, C627
+  SpaceExplorer, C628 SpaceNavigator for Notebooks, C629 SpacePilot Pro, C62B SpaceMouse Pro; 3Dconnexion 0x256f
+  C62E/C62F SpaceMouse Wireless (Kabel/Empfänger), C631/C632 SpaceMouse Pro Wireless (Kabel/Empfänger), C633 Enterprise,
+  C635 Compact, C636 Module, C638 Pro Wireless (Bluetooth), C63A Wireless (Bluetooth), C652 Universal Receiver nur mit
+  der Sammlung Generic Desktop / Multi-axis Controller (0x01/0x08, HID Usage Tables), weil am selben Empfänger CadMouse
+  oder Tastatur hängen können. Nicht zugelassen: CadMouse (C650 ff.), Keyboard/Numpad Pro, C62C, C641 (bei spacenavd
+  ausgeschlossen, bei PySpaceMouse „SpaceMouse USB“ – widersprüchlich) und nuLOOQ.
+- **Berichtsformat** (`R/viewer/spaceMouse.ts`, `readReport`): Bericht 1 = X, Y, Z als 16-Bit-Ganzzahlen
+  (Little Endian); 12 Byte und mehr = neuere Geräte mit Rx, Ry, Rz direkt dahinter; Bericht 2 = Rx, Ry, Rz; Bericht 3 =
+  Tasten als Bitmaske (Bit 0 zuerst). Andere Berichte (z. B. 23 Batterie), zu kurze oder leere werden ignoriert, Werte
+  auf ±350 (logischer Bereich) begrenzt. Rohachsen: X rechts, Y zum Benutzer, Z nach unten (spacenavd tauscht und
+  negiert Y/Z, PySpaceMouse negiert Y/Z – beide passen dazu).
+- **Bewegung** (`cameraStep`, `SpaceMouseNavigation` in `V/Viewer.tsx`): Objektmodus, das Teil folgt der Kappe –
+  verdrehen = Azimut um den Drehpunkt, kippen vor/zurück = Höhenwinkel, schieben = `truck` (Anteil der sichtbaren Höhe),
+  ziehen/drücken = `dolly` (orthografisch: `zoom`); seitliches Kippen (Ry) bleibt ungenutzt (camera-controls rollt
+  nicht). Alles mit `enableTransition=false`, zeitbasiert (Ausschlag × Δt, Δt höchstens 100 ms), Totzone 6 %,
+  Tempo Langsam/Normal/Schnell = ×0,5/1/2. Jeder Bericht weckt die Ansicht (`frameloop="demand"`), sie zeichnet weiter,
+  solange die Kappe nicht ruht. Eine Bewegung hält den Drehteller der Präsentation an. Messen und Auswahl unberührt.
+- **Tasten:** zwei Tasten (Compact, Wireless, SpaceNavigator …): links `view.fit`, rechts `view.iso`; Pro-Familie
+  (Menu/Fit/Top …): nur Fit → `view.fit`. Ausgelöst über `runCommand` des Registers, beim Drücken (Flanke).
+- **Einstellung** Einstellungen › 3D-Ansicht › Navigation: Zustand („Keine verbunden“ / „Verbunden: Name“), Knopf
+  „Verbinden …“ (`requestDevice` mit den Filtern aus `SPACE_MICE`), Tempo, „Drehen umkehren“, „Schieben umkehren“;
+  in `settingsSchema`/`appSettings`, Zurücksetzen der Ansicht nimmt Tempo und Richtungen mit. Ein schon erlaubtes Gerät
+  nimmt `useSpaceMouse` beim Start (`getDevices`) und beim Einstecken (`connect`) auf. Ohne `navigator.hid` geschieht
+  nichts, der Knopf ist gesperrt und sagt warum.
+- **Tests:** Unit `test/spaceMouse.test.ts` (Beispielberichte, Totzone, Δt und Tempo, Richtungen, Tasten,
+  Gerätefilter); E2E „a 3D mouse turns the view …“ setzt ein erfundenes Gerät per `connect`-Ereignis in
+  `navigator.hid` und schickt `inputreport`-Ereignisse.
+
+| Quelle | Lizenz | Belegt |
+|---|---|---|
+| [Linux `drivers/hid/hid-ids.h`, `hid-lg.c`](https://github.com/torvalds/linux/tree/master/drivers/hid) | GPL-2.0 | Logitech-IDs C623 SpaceTraveller, C626 SpaceNavigator |
+| [spacenavd `src/dev.c`, `src/dev_usb_freebsd.c`](https://github.com/FreeSpacenav/spacenavd) | GPL-3.0 (nur gelesen) | Geräteliste und Ausschlüsse; Berichte 1/2/3 (16 Bit LE), 6 Achsen in Bericht 1, Bericht 23 Batterie; Y/Z tauschen und negieren |
+| [PySpaceMouse `pyspacemouse/devices.toml`](https://github.com/JakubAndrysek/PySpaceMouse) | MIT | Byte-Lage je Gerät, kombinierter Bericht 1 bei neueren Geräten, Bereich 350, Tastenbits (links/rechts, Pro: Menu/Fit/Top) |
+| [nytamin/spacemouse `packages/core/src/products.ts`](https://github.com/nytamin/spacemouse) | MIT | Produkt-IDs, WebHID-Filter per Vendor/Produkt |
+
+**Offen:** an keinem Gerät geprüft (keins im Haus): Vorzeichen der Achsen, Tempo, Totzone und die Tasten feilt
+Manuel am Gerät nach. Ob Chromium unter Windows die SpaceMouse über WebHID freigibt, während 3DxWare (3Dconnexion-
+Treiber) läuft, nicht geprüft. Der Universal Receiver hängt an der Annahme Usage 0x01/0x08. Alte Geräte, die Bericht 1
+mit 12 Byte auffüllen, würden die Drehung aus Bericht 2 überschreiben (nicht belegt). Nur ein Gerät gleichzeitig; kein
+Rollen, keine Dominant-Achse, keine weiteren Tasten der Pro-Familie (Top, Right, Front, 1–4 …), keine LED.
