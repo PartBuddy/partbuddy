@@ -2512,6 +2512,10 @@
       "recall9": {
         "label": "Gespeicherte Ansicht 9",
         "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "measure": {
+        "label": "Messen",
+        "keywords": "messen, Abstand, Distanz, Maß nehmen, Lineal, measure, distance, ruler"
       }
     },
     "note": {
@@ -2880,6 +2884,22 @@
       "noSteps": "Noch keine Schritte",
       "timeline": "Jede Änderung am Teil wird hier ein Schritt, zum Zurückgehen oder späteren Ändern.",
       "describe": "Teil beschreiben"
+    }
+  },
+  "measure": {
+    "title": "Messen",
+    "hint": "Klick setzt Punkte: Ecke, Kreismitte, Kantenmitte, Fläche. Esc bricht ab.",
+    "clear": "Alle löschen",
+    "done": "Fertig",
+    "distance": "{value} mm",
+    "copy": "Messung kopieren",
+    "remove": "Messung entfernen",
+    "snap": {
+      "vertex": "Ecke",
+      "center": "Kreismitte",
+      "middle": "Kantenmitte",
+      "edge": "Auf der Kante",
+      "face": "Auf der Fläche"
     }
   }
 }

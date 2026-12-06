@@ -98,3 +98,33 @@ export function localMeasure(a: MeasurePick, b: MeasurePick): { distance: number
   const distance = parallelFaces && a.normal ? Math.abs(dot(sub(b.point, a.point), a.normal)) : length(sub(b.point, a.point));
   return { distance, angle: angle === null ? null : Math.round(angle * 1000) / 1000 };
 }
+
+/** Where a measure point snaps to (UI 2027 B11): a corner, a round edge's centre, a straight edge's middle, on an edge, on a face. */
+export type SnapKind = 'vertex' | 'center' | 'middle' | 'edge' | 'face';
+
+/** Within this share of a straight edge's length around its middle, a point on it snaps to the middle. */
+const MIDDLE_SHARE = 0.15;
+
+/**
+ * The point a measure takes from a pick: a corner as it is; on a round edge its centre (as CAD tools snap to a hole's
+ * centre); on a straight edge its middle when the pick lies near it, else the picked point; on a face the picked point.
+ * `points` are the edge's points in order (edgePoints), for an edge pick.
+ */
+export function snapOf(kind: 'vertex' | 'edge' | 'face', point: Vec3, points: readonly Vec3[] = []): { point: Vec3; kind: SnapKind } {
+  if (kind !== 'edge') return { point, kind };
+  const circle = circleOf(points);
+  if (circle) return { point: circle.center, kind: 'center' };
+  if (points.length >= 2 && lineDirection(points)) {
+    const a = points[0] as Vec3;
+    const b = points[points.length - 1] as Vec3;
+    const middle = scale(add(a, b), 0.5);
+    if (length(sub(point, middle)) <= length(sub(b, a)) * MIDDLE_SHARE) return { point: middle, kind: 'middle' };
+  }
+  return { point, kind: 'edge' };
+}
+
+/** Distance and its parts along X, Y and Z from `a` to `b` (mm). */
+export function spanOf(a: Vec3, b: Vec3): { distance: number; dx: number; dy: number; dz: number } {
+  const d = sub(b, a);
+  return { distance: length(d), dx: d[0], dy: d[1], dz: d[2] };
+}

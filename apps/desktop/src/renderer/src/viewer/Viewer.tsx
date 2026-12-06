@@ -30,6 +30,7 @@ import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLo
 import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
 import { SectionHandle } from './SectionHandle';
+import { MeasureLayer, snapOfPick } from './MeasureTool';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
@@ -514,6 +515,13 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
   const toggle = useStudio((s) => s.toggle);
   // Escape in a field of the HUD resets the field first; outside it, with no menu or dialog open, it clears the selection.
   useCommand('selection.clear', () => {
+    // While measuring Esc drops the started point first, then ends the tool (B11).
+    const { measuring, measureStart, dropMeasure, setMeasuring } = useStudio.getState();
+    if (measuring) {
+      if (measureStart) dropMeasure();
+      else setMeasuring(false);
+      return;
+    }
     select(null);
   });
 
@@ -614,6 +622,11 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       pressed = null;
       if (moved > scene.clickSlop) return;
       const found = pickAt(event.clientX, event.clientY);
+      // The measure tool takes the point instead (B11); a click into empty space sets nothing.
+      if (useStudio.getState().measuring) {
+        if (found) useStudio.getState().measureAt(snapOfPick(bodies, found));
+        return;
+      }
       // Alt picks exactly this face or edge, also on a logo (a plain click there picks the whole logo).
       const pick = found && event.altKey ? { ...found, exact: true as const } : found;
       // Ctrl or Shift adds to the selection or removes from it; a plain click starts anew.
@@ -1226,6 +1239,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <LogoArrows />
           <LogoOutline color={colors.selection} />
           <ScenePins bodies={bodies} />
+          <MeasureLayer bodies={bodies} color={colors.selection} />
           <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
           <ParameterGhost color={colors.selection} />
           <Picker bodies={bodies} meshes={meshes} />

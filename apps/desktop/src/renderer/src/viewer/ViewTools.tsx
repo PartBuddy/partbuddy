@@ -1,4 +1,4 @@
-import { IconArrowsExchange, IconBookmarkPlus, IconPlus, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconArrowsExchange, IconBookmarkPlus, IconPlus, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, MenuTrigger, Separator, ToggleButton, Toolbar } from 'react-aria-components';
@@ -240,6 +240,47 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
   );
 }
 
+/** While measuring (B11): what a click does, how many measurements there are, clear them, done. */
+function MeasurePanel() {
+  const { t } = useTranslation();
+  const count = useStudio((s) => s.measurements.length);
+  const setMeasuring = useStudio((s) => s.setMeasuring);
+  return (
+    <div
+      role="group"
+      aria-label={t('measure.title')}
+      className="pointer-events-auto flex w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
+      data-view-overlay
+      data-testid="measure-panel"
+    >
+      <span className="px-1 text-xs font-semibold text-text-muted">{t('measure.title')}</span>
+      <p className="px-1 text-xs text-text-muted">{t('measure.hint')}</p>
+      <div className="flex items-center justify-end gap-2">
+        <AriaButton
+          className={`${iconButtonClass('sm')} w-auto px-2 text-sm`}
+          isDisabled={count === 0}
+          onPress={() => {
+            setMeasuring(false);
+            setMeasuring(true);
+          }}
+          data-testid="measure-clear"
+        >
+          {t('measure.clear')}
+        </AriaButton>
+        <AriaButton
+          className={`${iconButtonClass('sm')} w-auto px-2 text-sm`}
+          onPress={() => {
+            setMeasuring(false);
+          }}
+          data-testid="measure-done"
+        >
+          {t('measure.done')}
+        </AriaButton>
+      </div>
+    </div>
+  );
+}
+
 /** The exploded view (F7): one slider from assembled to fully apart. */
 function ExplodePanel({ amount }: { amount: number }) {
   const { t } = useTranslation();
@@ -353,6 +394,11 @@ export function ViewTools() {
   });
   useCommand('view.display.wireframe', () => {
     setDisplayMode('wireframe');
+  });
+  const measuring = useStudio((s) => s.measuring);
+  const setMeasuring = useStudio((s) => s.setMeasuring);
+  useCommand('view.measure', () => {
+    setMeasuring(!useStudio.getState().measuring);
   });
   // Hide and isolate what is picked, in the view only (B8).
   const pickedBody = useStudio((s) => s.selections.length > 0 || s.treeSelection?.kind === 'body');
@@ -528,6 +574,28 @@ export function ViewTools() {
         selected: dimensions === 'all',
         run: () => {
           setDimensions(dimensions === 'all' ? 'feature' : 'all');
+        },
+      },
+    },
+    // B11: clicks set measure points while it is on.
+    {
+      id: 'measure',
+      group: 'analysis',
+      control: (
+        <Tip label={t('measure.title')} command="view.measure">
+          <ToggleButton aria-label={t('measure.title')} isSelected={measuring} onChange={setMeasuring} className={barTool} data-testid="measure" data-slot="measure">
+            <IconRuler3 className="size-icon-sm" aria-hidden />
+            <ToolWord>{t('measure.title')}</ToolWord>
+          </ToggleButton>
+        </Tip>
+      ),
+      row: {
+        label: t('measure.title'),
+        icon: <IconRuler3 className="size-icon-sm" aria-hidden />,
+        command: 'view.measure',
+        selected: measuring,
+        run: () => {
+          setMeasuring(!measuring);
         },
       },
     },
@@ -738,6 +806,7 @@ export function ViewTools() {
         </Toolbar>
       </div>
       <SavedViews />
+      {measuring ? <MeasurePanel /> : null}
       {section ? <SectionPanel section={section} /> : null}
       {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
       {moving && joints ? <JointPanel joints={joints} /> : null}

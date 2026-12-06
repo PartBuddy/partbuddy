@@ -14,6 +14,8 @@ export type DraggedDimension = DimensionHandle & {
 import type { FindingBox, PrintCheck, ViewerModel } from '@partbuddy/geometry';
 import { create } from 'zustand';
 
+import type { SnapKind } from '../viewer/measure';
+
 import type { AssemblyPlan } from '../../../shared/assembly';
 import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, NotesState, PartPrint, Projection, SavedView, Structure, ViewportQuality } from '../../../shared/contract';
 
@@ -123,6 +125,12 @@ export type ProfilesTab = 'printer' | 'material';
  * A section through the design along one axis: `position` from 0 to 1 across the bodies' box,
  * `flip` keeps the other side. Picks never reach the part that is cut away.
  */
+/** A measure point and what it snapped to (UI 2027 B11). */
+export interface MeasureEnd {
+  point: Vec3;
+  kind: SnapKind;
+}
+
 /** At most three section planes: `section` and two more. */
 export const MAX_EXTRA_SECTIONS = 2;
 
@@ -166,6 +174,17 @@ interface StudioState {
   /** Up to two more planes beside `section` (UI 2027 B10b): together they cut away the corner on their sides. */
   extraSections: Section[];
   setExtraSections: (sections: Section[]) => void;
+  /**
+   * The measure tool (UI 2027 B11): while on, a click sets a point (snapped: corner, a round edge's centre, a straight
+   * edge's middle, a face) instead of picking; every second point closes a measurement. Off clears them.
+   */
+  measuring: boolean;
+  setMeasuring: (on: boolean) => void;
+  measureStart: MeasureEnd | null;
+  measurements: { a: MeasureEnd; b: MeasureEnd }[];
+  measureAt: (end: MeasureEnd) => void;
+  /** Drops the started point, or a measurement by its index. */
+  dropMeasure: (index?: number) => void;
   /** Exploded view (F7): 0 assembled to 1 fully apart, null while closed; it and a section exclude each other. */
   explode: number | null;
   setExplode: (explode: number | null) => void;
@@ -354,6 +373,19 @@ export const useStudio = create<StudioState>()((set, get) => ({
   section: null,
   setSection: (section) => {
     set(section ? { section, explode: null, viewMode: 'assembled', playback: null } : { section, extraSections: [] });
+  },
+  measuring: false,
+  setMeasuring: (measuring) => {
+    set(measuring ? { measuring, selection: null, selections: [], treeSelection: null } : { measuring, measureStart: null, measurements: [] });
+  },
+  measureStart: null,
+  measurements: [],
+  measureAt: (end) => {
+    const { measureStart, measurements } = useStudio.getState();
+    set(measureStart ? { measureStart: null, measurements: [...measurements, { a: measureStart, b: end }] } : { measureStart: end });
+  },
+  dropMeasure: (index) => {
+    set((state) => (index === undefined ? { measureStart: null } : { measurements: state.measurements.filter((_, i) => i !== index) }));
   },
   extraSections: [],
   setExtraSections: (extraSections) => {

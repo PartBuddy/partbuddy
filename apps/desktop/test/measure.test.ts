@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { circleOf, edgePoints, lineDirection, localMeasure, type Vec3 } from '../src/renderer/src/viewer/measure';
+import { circleOf, edgePoints, lineDirection, localMeasure, snapOf, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
 
 /** Points of an arc of radius r around (cx, cy) at height z, from a0 to a1 (radians). */
 const arc = (r: number, cx: number, cy: number, z: number, a0: number, a1: number, n = 12): Vec3[] =>
@@ -54,5 +54,26 @@ describe('localMeasure', () => {
 
   it('measures point to point without an angle for vertices', () => {
     expect(localMeasure({ point: [0, 0, 0] }, { point: [3, 4, 0] })).toEqual({ distance: 5, angle: null });
+  });
+});
+
+describe('measure snapping (UI 2027, B11)', () => {
+  const line: Vec3[] = [[0, 0, 0], [5, 0, 0], [10, 0, 0]];
+  it('keeps corners and face points as picked', () => {
+    expect(snapOf('vertex', [1, 2, 3])).toEqual({ point: [1, 2, 3], kind: 'vertex' });
+    expect(snapOf('face', [4, 5, 6])).toEqual({ point: [4, 5, 6], kind: 'face' });
+  });
+  it('snaps a round edge to its centre', () => {
+    const snap = snapOf('edge', [13, 5, 2], arc(3, 10, 5, 2, 0, Math.PI * 2, 24));
+    expect(snap.kind).toBe('center');
+    expect(snap.point[0]).toBeCloseTo(10, 6);
+    expect(snap.point[1]).toBeCloseTo(5, 6);
+  });
+  it('snaps a straight edge to its middle when picked near it, else keeps the point', () => {
+    expect(snapOf('edge', [5.9, 0, 0], line)).toEqual({ point: [5, 0, 0], kind: 'middle' });
+    expect(snapOf('edge', [8, 0, 0], line)).toEqual({ point: [8, 0, 0], kind: 'edge' });
+  });
+  it('gives the distance and its parts along the axes', () => {
+    expect(spanOf([0, 0, 0], [3, -4, 12])).toEqual({ distance: 13, dx: 3, dy: -4, dz: 12 });
   });
 });
