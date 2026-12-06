@@ -25,6 +25,7 @@ import { Dialog as AriaDialog, DialogTrigger, ListBox, ListBoxItem, Popover, Tab
 import {
   DESIGN_RULES,
   displayModeSchema,
+  navigationSchema,
   PRINT_HINTS,
   ZOOM_STEPS,
   type AppInfo,
@@ -39,7 +40,7 @@ import {
   type UpdateState,
 } from '../../../shared/contract';
 import { AssistantChoice } from '../assistant/AgentChip';
-import { COMMAND_GROUPS } from '../commands/registry';
+import { COMMAND_GROUPS, shownKeys } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
 import { applyLanguage } from '../i18n';
 import { PrintProfilesEditor } from '../print/PrintProfilesEditor';
@@ -381,16 +382,16 @@ function GeneralSection() {
 const readApp = () => platform().settings.app();
 
 /**
- * The 3D view (UI 2027, A14): quality, the projection and display mode it starts with, the frame counters, and the
- * graphics card. Mouse navigation like other CAD programs is not offered: the view does not know it yet (plan B6).
+ * The 3D view (UI 2027, A14): quality, the projection and display mode it starts with, the frame counters, the mouse
+ * navigation of another program and touchpad gestures (B14), and the graphics card.
  */
 function ViewportSection() {
   const { t } = useTranslation();
   const { value: app, setValue: setApp, placeholder } = useLoaded(readApp, 'the view settings', 6);
   const saveApp = useSaveApp(setApp);
-  // The view mirrors quality and frame counters, also after a reset of this section.
+  // The view mirrors quality, frame counters and navigation, also after a reset of this section.
   useEffect(() => {
-    if (app) useStudio.setState({ viewportQuality: app.viewportQuality, viewportStats: app.viewportStats });
+    if (app) useStudio.setState({ viewportQuality: app.viewportQuality, viewportStats: app.viewportStats, navigation: app.navigation, touchpadGestures: app.touchpadGestures });
   }, [app]);
   if (!app) return placeholder;
   return (
@@ -449,6 +450,30 @@ function ViewportSection() {
               saveApp({ key: 'viewportStats', value: next });
             }}
             testId="settings-viewport-stats"
+          />
+        </Setting>
+      </Group>
+      <Group id="navigation">
+        <Setting id="navigation">
+          <Select
+            aria-label={t('settings.navigation.title')}
+            value={app.navigation}
+            items={navigationSchema.options.map((id) => ({ id, label: t(`settings.navigation.${id}`) }))}
+            onChange={(next) => {
+              saveApp({ key: 'navigation', value: next });
+            }}
+            className="w-field-select"
+            testId="settings-navigation"
+          />
+        </Setting>
+        <Setting id="touchpadGestures">
+          <Toggle
+            id="touchpadGestures"
+            isSelected={app.touchpadGestures}
+            onChange={(next) => {
+              saveApp({ key: 'touchpadGestures', value: next });
+            }}
+            testId="settings-touchpad-gestures"
           />
         </Setting>
       </Group>
@@ -622,7 +647,19 @@ function CheckUpdatesToggle() {
 function ShortcutsSection() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
-  const rows = useMemo(() => filterShortcuts(filter, (name, options) => (options ? t(name, options) : t(name))), [filter, t]);
+  const navigation = useStudio((s) => s.navigation);
+  // Opened before any 3D view read the settings (start page), the store still has the default navigation.
+  useEffect(() => {
+    readApp().then(
+      (app) => {
+        useStudio.setState({ navigation: app.navigation });
+      },
+      (error: unknown) => {
+        console.warn('PartBuddy: reading the navigation for the shortcuts failed', error);
+      },
+    );
+  }, []);
+  const rows =useMemo(() => filterShortcuts(filter, (name, options) => (options ? t(name, options) : t(name)), navigation), [filter, t, navigation]);
   return (
     <>
       <SearchField
@@ -646,7 +683,7 @@ function ShortcutsSection() {
             .map((shortcut) => (
               <Setting key={shortcut.id} id={`key.${shortcut.id}`}>
                 <span className="flex items-center gap-2 text-sm text-text-muted" data-testid={`shortcut-${shortcut.id}`}>
-                  {shortcut.keys.map((combo, index) => (
+                  {shownKeys(shortcut, navigation).map((combo, index) => (
                     <span key={combo.join('+')} className="inline-flex items-center gap-2">
                       {index > 0 ? t('settings.keys.or') : null}
                       <KeyHint keys={combo} size="md" />

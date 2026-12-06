@@ -1,6 +1,7 @@
 import {
   AdaptiveDpr,
   CameraControls,
+  CameraControlsImpl,
   GizmoHelper,
   GizmoViewport,
   Grid,
@@ -52,6 +53,7 @@ import { PostEffects } from './PostEffects';
 import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
 import { lastView } from './lastView';
+import { dragAction, GESTURE_MS, NAVIGATION, wheelSource, type Button } from './navigation';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { NotePins } from '../notes/NotePins';
@@ -915,33 +917,61 @@ function StandardViews({ bodies, shown, sketches }: { bodies: BodyModel[]; shown
   return null;
 }
 
+const BUTTONS: readonly Button[] = ['left', 'middle', 'right'];
+
 /**
  * CAD navigation on top of the camera controls: zoom goes toward the cursor, and a drag turns
  * around the point of the part under the cursor where the press began (empty space keeps the
- * last pivot), as in Onshape and Fusion.
+ * last pivot), as in Onshape and Fusion. The buttons follow the chosen navigation (B14): the
+ * controls know no modifiers, so each press sets them for the keys held; a touchpad's swipe pans.
  */
 function CursorNavigation({ meshes }: { meshes: MeshList }) {
   const controls = useThree((state) => state.controls) as CameraControls | null;
   const regress = useThree((state) => state.performance.regress);
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
+  const navigation = useStudio((s) => s.navigation);
+  const touchpad = useStudio((s) => s.touchpadGestures);
   useEffect(() => {
     if (!controls) return;
     const dom = gl.domElement;
     const raycaster = new Raycaster();
     (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true;
     const ndc = new Vector2();
+    const { ACTION } = CameraControlsImpl;
+    // The controls chose dolly for a perspective camera and zoom for an orthographic one.
+    const zoom = controls.mouseButtons.wheel;
+    const actions = { rotate: ACTION.ROTATE, pan: ACTION.TRUCK, zoom };
+    // Set at each press, before the controls read them; nothing else reads the buttons.
+    const assign = (keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+      for (const button of BUTTONS) {
+        const action = dragAction(navigation, button, keys);
+        controls.mouseButtons[button] = action ? actions[action] : ACTION.NONE;
+      }
+    };
     const onDown = (event: PointerEvent) => {
+      assign(event);
+      const button = BUTTONS[event.button];
       // Only at rest: camera-controls moves the camera when the pivot changes during a transition.
-      if (event.button !== 0 || controls.active) return;
+      if (!button || dragAction(navigation, button, event) !== 'rotate' || controls.active) return;
       const rect = dom.getBoundingClientRect();
       ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
       const hit = raycaster.intersectObjects(meshes.current.filter((mesh): mesh is Mesh => mesh !== null), false)[0];
       if (hit) controls.setOrbitPoint(hit.point.x, hit.point.y, hit.point.z);
     };
-    // Capture: before the controls start turning around the old pivot.
+    let touchpadUntil = 0;
+    const onWheel = (event: WheelEvent) => {
+      const source = touchpad ? wheelSource(event, touchpadUntil) : 'mouse';
+      if (source === 'touchpad') touchpadUntil = event.timeStamp + GESTURE_MS;
+      // A pinch (Ctrl) zooms in the controls themselves.
+      controls.mouseButtons.wheel = source === 'touchpad' ? (event.shiftKey ? ACTION.ROTATE : ACTION.TRUCK) : zoom;
+      // The controls zoom in on a wheel turned away; Fusion and SOLIDWORKS zoom out. The event's delta is read-only.
+      if (source === 'mouse' && NAVIGATION[navigation].wheelOut) Object.defineProperty(event, 'deltaY', { value: -event.deltaY });
+    };
+    // Capture: before the controls start turning around the old pivot or read the wheel.
     dom.addEventListener('pointerdown', onDown, { capture: true });
+    dom.addEventListener('wheel', onWheel, { capture: true, passive: true });
     // A camera move counts as busy: AdaptiveDpr may lower the resolution until it rests.
     const busy = () => {
       regress();
@@ -949,9 +979,11 @@ function CursorNavigation({ meshes }: { meshes: MeshList }) {
     controls.addEventListener('control', busy);
     return () => {
       dom.removeEventListener('pointerdown', onDown, { capture: true });
+      dom.removeEventListener('wheel', onWheel, { capture: true });
       controls.removeEventListener('control', busy);
+      controls.mouseButtons.wheel = zoom;
     };
-  }, [controls, camera, gl, meshes, regress]);
+  }, [controls, camera, gl, meshes, regress, navigation, touchpad]);
   return null;
 }
 
@@ -1351,7 +1383,14 @@ export function Viewer() {
       .settings.app()
       .then((app) => {
         // The projection and display mode the view starts with (settings › 3D view, A14); keys switch them later.
-        useStudio.setState({ viewportStats: app.viewportStats, viewportQuality: app.viewportQuality, projection: app.projection, displayMode: app.displayMode });
+        useStudio.setState({
+          viewportStats: app.viewportStats,
+          viewportQuality: app.viewportQuality,
+          projection: app.projection,
+          displayMode: app.displayMode,
+          navigation: app.navigation,
+          touchpadGestures: app.touchpadGestures,
+        });
       })
       .catch((error: unknown) => {
         console.warn('PartBuddy: reading the view settings failed', error);

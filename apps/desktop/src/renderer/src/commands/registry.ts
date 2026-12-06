@@ -1,3 +1,6 @@
+import type { Navigation } from '../../../shared/contract';
+import { navigationKeys, type DragAction } from '../viewer/navigation';
+
 /**
  * Every command of PartBuddy that has a key or a mouse gesture (UI 2027, A2): the one list the key handler,
  * the shortcut overview in the settings and later the command search (A8) read. Name and search words are
@@ -5,7 +8,7 @@
  *
  * `keys` are alternatives; each is a list of tokens, modifiers first: `ctrl` (also Cmd), `shift`, `alt`, then
  * one key: a lower-case letter, a digit (by physical key, so it works on every layout), a sign such as `,`
- * or `?` (as the layout types it), a named key (`NAMED_KEYS`), or a mouse token (`click`, `doubleClick`, `drag`, `rightDrag`, `wheel`).
+ * or `?` (as the layout types it), a named key (`NAMED_KEYS`), or a mouse token (`click`, `doubleClick`, `drag`, `middleDrag`, `rightDrag`, `wheel`).
  *
  * `scope` says where a key applies; the handler (`commands/keys.ts`) tries the scopes the focus is in first,
  * then `home`, `note` and `viewport` (only while no dialog, menu or popover is open), then `global` (under an
@@ -151,9 +154,10 @@ export const COMMANDS = [
   // The 3D view's context menu and the bar at the selection (UI 2027, B6).
   command('view.sectionHere', 'view', 'viewport', []),
   command('view.menu', 'view', 'viewport', [['menu'], ['shift', 'f10']], local),
-  command('view.rotate', 'view', 'viewport', [['drag']], mouse),
-  command('view.pan', 'view', 'viewport', [['rightDrag']], mouse),
-  command('view.zoom', 'view', 'viewport', [['wheel']], mouse),
+  // The navigation PartBuddy starts with; the overview shows the chosen one (`shownKeys`, B14).
+  command('view.rotate', 'view', 'viewport', navigationKeys('partbuddy', 'rotate'), mouse),
+  command('view.pan', 'view', 'viewport', navigationKeys('partbuddy', 'pan'), mouse),
+  command('view.zoom', 'view', 'viewport', navigationKeys('partbuddy', 'zoom'), mouse),
   command('note.close', 'view', 'note', [['esc']], closes),
   // Selection
   command('selection.clear', 'selection', 'viewport', [['esc']]),
@@ -299,6 +303,14 @@ export function commandFor(press: KeyPress, context: KeyContext, registered: (id
 /** A key as the overview shows it: letters in capitals, named keys and mouse tokens translated (`settings.keys.token`). */
 export function keyLabel(key: string, t: (key: string, options: { defaultValue: string }) => string): string {
   return key.length === 1 ? key.toUpperCase() : t(`settings.keys.token.${key}`, { defaultValue: key.toUpperCase() });
+}
+
+const NAVIGATION_ROWS: Readonly<Record<string, DragAction>> = { 'view.rotate': 'rotate', 'view.pan': 'pan', 'view.zoom': 'zoom' };
+
+/** The keys the shortcut overview shows: the view's mouse gestures follow the chosen navigation (B14). */
+export function shownKeys(entry: Command, navigation: Navigation): readonly (readonly string[])[] {
+  const action = NAVIGATION_ROWS[entry.id];
+  return action ? navigationKeys(navigation, action) : entry.keys;
 }
 
 /** The keys a command is shown with in tooltips and menus: its first combination, or none (mouse-only and unknown ids). */

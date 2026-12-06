@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import { OfferActions } from '../commands/OfferActions';
+import { keyLabel } from '../commands/registry';
 import { useStudio } from '../state/store';
+import { navigationKeys, type DragAction } from '../viewer/navigation';
 import { selectionLabel, selectionName, selectionOf } from '../viewer/viewState';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
 import { barGroup } from './barGroup';
@@ -24,6 +26,10 @@ export function StatusBar() {
   const latency = useStudio((s) => s.latency);
   // The part's material in sight, as the target picture shows it; it is chosen in the print check (A17).
   const material = useStudio((s) => s.print?.material.name);
+  const navigation = useStudio((s) => s.navigation);
+  // Another program's navigation (B14) names its own buttons; PartBuddy's keeps the short sentence.
+  const gesture = (action: DragAction) => (navigationKeys(navigation, action)[0] ?? []).map((key) => keyLabel(key, t)).join('+');
+  const viewHint = navigation === 'partbuddy' ? null : t('viewer.hintNavigation', { rotate: gesture('rotate'), pan: gesture('pan'), zoom: gesture('zoom') });
   const number = new Intl.NumberFormat(i18n.language);
   const focus = hover ?? selection;
   const bodies = model.status === 'ready' ? model.bodies : [];
@@ -74,9 +80,9 @@ export function StatusBar() {
           ) : shown ? (
             // How to select and move the view, once there is something to pick; the first to go when the window narrows.
             <span className={`${barGroup} gap-3 @max-5xl:hidden`}>
-              <TextTip label={t('viewer.hint')}>
+              <TextTip label={viewHint ?? t('viewer.hint')}>
                 <span className={`min-w-0 truncate ${tipTextClass}`} data-testid="view-hint">
-                  {t('viewer.hintShort')}
+                  {viewHint ?? t('viewer.hintShort')}
                 </span>
               </TextTip>
             </span>
