@@ -79,7 +79,7 @@ Farben: Token hell / dunkel aus `packages/design-tokens/src/tokens.css:166-201, 
 - **Finden:** Menü „Darstellung“ (1 Klick + Wahl), `Shift+1…5`.
 - **Güte:** Röntgen: transparent ohne Tiefenschreiben und ohne Sortierung → Überlagerungsfehler bei mehreren Körpern
   möglich; Kanten dort nur 1-px-`lineBasic`. Drahtmodell blendet Flächen aus, sie bleiben pickbar. Verdeckte Kanten
-  über `depthFunc: GreaterDepth` (`:324-339`). Nicht gespeichert.
+  über `depthFunc: GreaterDepth` (`:324-339`). Nicht gespeichert. *(Stand vor B7, siehe „Nach B7“ am Ende.)*
 - **Aussehen:** Kanten `--cs-viewer-edge` (#1f2328 / #0c0e10) 1,6 px × Linienmaßstab, verdeckte Kanten
   `--cs-viewer-hidden-edge` gestrichelt, 70 % Deckkraft, Strichlänge nach Teilegröße (0,4–8 mm).
 
@@ -708,3 +708,39 @@ Spalten fps, p95, GPU-ms wie „Messung nach B2“ (Drehen); *Hover ms* = Median
 - **Funktion:** E2E `app.spec.ts` mit `-g` (Ansicht zeichnet nur bei Änderung, Ecken/Kanten + Strg-Klick, geänderte Flächen hervorheben, Bohrungswand, Notizen, Verschieben, Esc/Menü, Strukturbaum-Auswahl, Darstellungsarten + Schnitt): 9/9 grün. Alt-Klick auf Logos und Messen laufen nur in den Vertragstests (vor Release).
 
 **Offen:** BVH-Aufbau beim ersten Hover einmalig bis ~4 ms (sign) – bei Bedarf beim Laden im Leerlauf bauen; React-Arbeit außerhalb von rAF misst die Spec nicht; UHD-Zeilen mit nur 2 Läufen, Bildtakt-Sprünge 50/66 Hz machen fps-Vergleiche über Runden hinweg unsicher.
+
+## Nach B7 (Darstellungsarten)
+
+**Was sich geändert hat** ([Viewer.tsx](../../apps/desktop/src/renderer/src/viewer/Viewer.tsx))
+- **Röntgen sortiert:** Körpermaterial zweiseitig; three zeichnet transparente zweiseitige Materialien in zwei Durchgängen
+  (Rückseiten, dann Vorderseiten), Körper sortiert three nach dem Mittelpunkt ihrer Hüllkugel. Deckkraft 0,3 → 0,4
+  (Gutachter: zu blass). Kanten als Fat Lines wie bei „Schattiert mit Kanten“ statt 1-px-`lineBasic`.
+- **Verdeckte Kanten:** gestrichelte Fat Line (0,8 × Kantenbreite) statt 1-px-`lineDashedMaterial`, `GreaterDepth`,
+  zur Kamera versetzt (`polygonOffset` −2/−6), damit Kanten auf der Oberfläche den „dahinter“-Test nicht bestehen –
+  sonst zerfielen die sichtbaren Kanten in graue Striche (Gutachter Runde 1).
+- **Drahtmodell:** Fat Lines statt 1-px-Linien. Mit Schnitt bleiben 1-px-Linien (wie bisher).
+- **Tasten** Umschalt+1…5 und Speichern in den Einstellungen gab es schon (A2, A14).
+- [viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts): `PARTBUDDY_BASELINE_DISPLAY` misst eine
+  Darstellungsart.
+
+**Messung** 06.12.2026, Quadro RTX 4000, Stufe Ausgewogen, je 2 Läufe, vorher = `main` d0558030 (fps / p95 ms /
+Draw Calls, Mittel der Läufe; Stand vor der Deckkraft- und Versatz-Korrektur, die keine Draw Calls ändert):
+
+| Modell | Art | vorher | nachher |
+|---|---|---|---|
+| housing | schattiert mit Kanten | 65,9 / 15,6 / 28,6 | 66,0 / 15,6 / 28,7 |
+| housing | Röntgen | 65,7 / 15,6 / 21,8 | 65,2 / 15,6 / 27,7 |
+| housing | verdeckte Kanten | 66,0 / 15,6 / 34,6 | 65,9 / 15,6 / 34,5 |
+| housing | Drahtmodell | 64,8 / 15,6 / 15,9 | 65,3 / 15,6 / 15,9 |
+| wallHolder | Röntgen | 65,2 / 15,6 / 12 | 64,5 / 15,6 / 14 |
+| wallHolder | verdeckte Kanten | 65,2 / 15,5 / 16 | 65,1 / 15,6 / 16 |
+| wallHolder | Drahtmodell | 66,0 / 15,6 / 12 | 65,3 / 15,6 / 11 |
+
+fps und p95 in allen Arten am Bildtakt; Röntgen kostet die zweiten Durchgänge (housing +6, wallHolder +2 Draw Calls).
+
+**Bewertung** (unabhängiger Subagent, Runde 1, gegen Zielbild `zielbilder/darstellungsarten.webp`): Röntgen Form 3 ·
+Kanten 4 · Treue 3; verdeckte Kanten 4 · 2 · 2; Drahtmodell 3 · 3 · 4. Behoben: Zerfall der sichtbaren Kanten, Röntgen
+zu blass. **Offen:** „Verdeckte Kanten“ im Zielbild als Linienzeichnung auf fast weißen, ungeschatteten Flächen (heute
+schattiert, damit nah an „Schattiert mit Kanten“); Röntgen-Kanten hinter Flächen leicht gedämpft (wie im Zielbild, aber
+nicht wörtlich „deckend“); Draht ohne Tiefenstaffelung, Moiré an fast deckungsgleichen Kanten (Geometrie); Strichlänge
+in Weltmaß, nicht in Pixeln.
