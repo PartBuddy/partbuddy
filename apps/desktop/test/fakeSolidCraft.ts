@@ -206,7 +206,7 @@ export class FakeSolidCraft {
             return { completed: index, results, failed: { index, command: step.command, error: (error as Error).message } };
           }
         }
-        if (commands.some((step) => ['parameters.change', 'body.rename', 'browser.visibility', 'joint.drive', 'timeline.roll_to', 'timeline.suppress'].includes(step.command))) {
+        if (commands.some((step) => ['parameters.change', 'body.rename', 'browser.visibility', 'joint.drive', 'timeline.roll_to', 'timeline.suppress', 'timeline.rename', 'timeline.delete', 'solid.remove'].includes(step.command))) {
           setTimeout(() => {
             this.change();
           }, 0);
@@ -326,6 +326,30 @@ export class FakeSolidCraft {
         if (!step) throw new Error(`no step ${String(params.feature)}`);
         step.suppressed = params.suppressed === true;
         return { suppressed: step.suppressed };
+      }
+      // A sketch is a step of the timeline too (measured with SolidCraft 0.5x: the same ids, timeline.rename and timeline.delete take both).
+      case 'timeline.rename': {
+        const step = this.timeline.find((entry) => entry.id === params.feature);
+        const sketch = this.sketches.find((entry) => entry.id === params.feature);
+        if (!step && !sketch) throw new Error(`no feature ${String(params.feature)}`);
+        if (step) step.name = String(params.name);
+        if (sketch) sketch.name = String(params.name);
+        return { feature: params.feature, name: params.name };
+      }
+      case 'timeline.delete': {
+        const known = this.timeline.some((entry) => entry.id === params.feature) || this.sketches.some((entry) => entry.id === params.feature);
+        if (!known) throw new Error(`no feature ${String(params.feature)}`);
+        this.timeline = this.timeline.filter((entry) => entry.id !== params.feature);
+        this.sketches = this.sketches.filter((entry) => entry.id !== params.feature);
+        this.undoDepth++;
+        return { deleted: [params.feature] };
+      }
+      case 'solid.remove': {
+        const bodies = (params.bodies as string[]).filter((name) => this.bodies.includes(name));
+        if (bodies.length === 0) throw new Error(`no body ${String(params.bodies)}`);
+        this.bodies = this.bodies.filter((name) => !bodies.includes(name));
+        this.undoDepth++;
+        return { removed: bodies };
       }
       case 'timeline.inspect':
         // No inputs: the step has no values to change here.

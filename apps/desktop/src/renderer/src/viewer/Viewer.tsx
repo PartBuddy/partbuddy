@@ -142,6 +142,28 @@ function ParameterGhost({ color }: { color: ViewerColors['selection'] }) {
   return ghost ? <Ghost preview={ghost} color={color} /> : null;
 }
 
+/**
+ * A body hidden in the view (B8) that the structure tree picks shows as a faint ghost in the selection colour, so the
+ * pick points at something, as SolidWorks shows a hidden body picked in its tree; not drawn into picks or shadows.
+ */
+function HiddenPick({ bodies, color }: { bodies: BodyModel[]; color: ViewerColors['selection'] }) {
+  const name = useStudio((s) => (s.treeSelection?.kind === 'body' && s.viewHidden.includes(s.treeSelection.name) ? s.treeSelection.name : null));
+  const body = name === null ? undefined : bodies.find((entry) => entry.name === name);
+  if (!body) return null;
+  // Its B-rep edges carry the shape (ghosts as edges, after APS: referenzen.md), a faint fill says it is one body; both
+  // through the other bodies, as a screw in its hole is mostly inside.
+  return (
+    <group name="hidden pick">
+      <mesh geometry={body.model.geometry} raycast={noRaycast} renderOrder={3}>
+        <meshBasicMaterial color={color} transparent opacity={0.12} depthWrite={false} depthTest={false} />
+      </mesh>
+      <lineSegments geometry={body.model.edges} raycast={noRaycast} renderOrder={3}>
+        <lineBasicMaterial color={color} transparent opacity={0.9} depthWrite={false} depthTest={false} />
+      </lineSegments>
+    </group>
+  );
+}
+
 function Body({
   index,
   body,
@@ -1350,6 +1372,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         <>
           <Highlights bodies={bodies} colors={colors} />
           <SelectionGhost color={colors.selection} />
+          <HiddenPick bodies={bodies} color={colors.selection} />
           <DimensionArrow />
           <LogoArrows />
           <LogoOutline color={colors.selection} />

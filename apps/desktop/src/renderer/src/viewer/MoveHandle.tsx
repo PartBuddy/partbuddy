@@ -16,11 +16,12 @@ import { failureNotice } from '../ui/failure';
 type Vec3 = [number, number, number];
 
 /**
- * The body the handle moves and its middle: one picked as a whole in the structure tree, in the assembled view, that no
- * joint moves (G1: its slider moves it). Null otherwise.
+ * The body the handle moves and its middle: one picked as a whole in the structure tree and shown, in the assembled view,
+ * that no joint moves (G1: its slider moves it). Null otherwise.
  */
 function useMoveTarget(bodies: BodyModel[]): { body: BodyModel; middle: Vec3; revision: number } | null {
-  const picked = useStudio((s) => (s.treeSelection?.kind === 'body' ? s.treeSelection.name : null));
+  // A body hidden in the view (B8) is only its ghost there: nothing to drag (W4).
+  const picked = useStudio((s) => (s.treeSelection?.kind === 'body' && !s.viewHidden.includes(s.treeSelection.name) ? s.treeSelection.name : null));
   const viewMode = useStudio((s) => s.viewMode);
   const exploded = useStudio((s) => s.explode !== null || s.playback !== null);
   const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));

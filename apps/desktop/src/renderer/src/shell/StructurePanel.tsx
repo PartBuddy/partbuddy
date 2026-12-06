@@ -1,4 +1,4 @@
-import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconFocusCentered, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconSparkles, IconTransform, IconTool } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconFocusCentered, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
@@ -12,6 +12,7 @@ import { useBodyVisibility } from './visibility';
 import { hideInView, isolateInView, showInView } from '../viewer/viewHidden';
 import { NoChevron, RenameField, Tree, TreeEmpty, TreeExtra, TreeItem, TreeSection, rowIcon, rowTool, type TreeAction } from './Tree';
 import { NoPart } from './NoPart';
+import type { TimelineCommand } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio, type ModelState } from '../state/store';
 import { Button, IconButton, iconButtonClass } from '../ui/Button';
@@ -123,6 +124,7 @@ export function StructurePanel() {
   const { parts, save } = useParts(ready?.documentId ?? null, printable);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [renamingSketch, setRenamingSketch] = useState<number | null>(null);
   const findings = useStudio((s) => s.printCheck?.result.findings);
   // Hiding is a view action (B8); SolidCraft's visibility decides what is printed ("Don't print").
   const { set: toggle } = useBodyVisibility();
@@ -181,6 +183,14 @@ export function StructurePanel() {
         setExpanded((open) => (open === body ? name : open));
       })
       .catch(fail);
+  };
+  // Renaming and deleting a sketch, taking a body out: steps of the timeline, undone with the work log's Undo (A16).
+  const timeline = (command: TimelineCommand) => {
+    void platform().design.timeline(command).catch(fail);
+  };
+  const renameSketch = (id: number, name: string | null) => {
+    setRenamingSketch(null);
+    if (name !== null) timeline({ action: 'rename', feature: id, name });
   };
   const progress = {
     printed: printable.reduce((sum, name) => sum + (parts[name]?.printed ?? 0), 0),
@@ -263,6 +273,7 @@ export function StructurePanel() {
               tool: true,
               label: t('structure.isolate'),
               icon: <IconFocus2 className="size-icon-sm" aria-hidden />,
+              command: 'view.isolate',
               reason: body.visible ? undefined : t('structure.notPrinted'),
               onAction: () => {
                 isolateInView([body.name]);
@@ -307,6 +318,8 @@ export function StructurePanel() {
                   } satisfies TreeAction,
                 ]
               : []),
+            // Concept section 7: dangerous last, not in the symbol row (three fit). A Remove step from the marker on; Undo brings the body back.
+            { id: 'delete', group: 'danger', label: t('structure.delete'), icon: <IconTrash className="size-icon-sm" aria-hidden />, onAction: () => timeline({ action: 'removeBody', body: body.name }) },
           ];
           return (
             <Fragment key={body.name}>
@@ -322,6 +335,15 @@ export function StructurePanel() {
                 onOpen={() => focus(item)}
                 onSpace={flip}
                 onRename={() => setRenaming(body.name)}
+                // H and I act on this row, as in the view on what is picked (B8); the eye's own rules for an unprinted body.
+                commands={{
+                  'view.hide': () => {
+                    if (shown) hideInView([body.name]);
+                  },
+                  'view.isolate': () => {
+                    if (body.visible) isolateInView([body.name]);
+                  },
+                }}
                 // The field takes the name's place; the symbol stays, as in the explorer.
                 rename={
                   renaming === body.name ? (
@@ -394,16 +416,34 @@ export function StructurePanel() {
               onSelect={() => selectInTree(item)}
               onOpen={() => focus(item)}
               onSpace={() => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible })}
+              onRename={() => setRenamingSketch(sketch.id)}
+              rename={
+                renamingSketch === sketch.id ? (
+                  <>
+                    <CadIcon name="sketch" className={rowIcon} />
+                    <RenameField name={name} label={t('structure.renameLabel', { name })} onDone={(next) => renameSketch(sketch.id, next)} />
+                  </>
+                ) : undefined
+              }
+              commands={{
+                'view.hide': () => {
+                  if (sketch.visible) toggle({ bodies: [], sketches: [sketch.id], visible: false });
+                },
+              }}
               actions={[
+                { id: 'rename', group: 'edit', tool: true, label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'tree.rename', onAction: () => setRenamingSketch(sketch.id) },
                 {
                   id: 'visibility',
                   group: 'view',
+                  tool: true,
                   label: t(sketch.visible ? 'structure.hideShort' : 'structure.showShort'),
                   icon: sketch.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
                   command: 'tree.toggle',
                   onAction: () => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible }),
                 },
                 { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+                // SolidCraft takes the steps built on the sketch along; Undo brings them back in one step.
+                { id: 'delete', group: 'danger', label: t('structure.delete'), icon: <IconTrash className="size-icon-sm" aria-hidden />, onAction: () => timeline({ action: 'delete', feature: sketch.id }) },
               ]}
               menuHead={`${name} · ${t('structure.kind.sketch')}`}
               testId="structure-sketch"

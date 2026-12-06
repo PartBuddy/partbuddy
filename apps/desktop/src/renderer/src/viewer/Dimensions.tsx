@@ -84,8 +84,10 @@ export function useMarkText(): (mark: DimensionMark) => { value: string; formula
     const prefix = mark.kind === 'diameter' ? 'Ø' : mark.kind === 'radius' ? 'R' : '';
     const value = `${prefix}${number.format(shown)}${mark.unit === 'deg' ? '°' : ''}`;
     // SolidCraft names its inputs in fixed English ("Wall thickness"); unknown ones stay as SolidCraft wrote them (A19b).
-    const key = `dimensions.label.${mark.label.toLowerCase().replace(/\s+/g, '_')}`;
-    const label = i18n.exists(key) ? t(key) : mark.label;
+    // A second side's input is numbered ("Distance 2"): the word translated, the number kept.
+    const [, word = mark.label, side] = /^(.*?)(?:\s+(\d+))?$/.exec(mark.label.trim()) ?? [];
+    const key = `dimensions.label.${word.toLowerCase().replace(/\s+/g, '_')}`;
+    const label = i18n.exists(key) ? `${t(key)}${side ? ` ${side}` : ''}` : mark.label;
     return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${mark.feature.name} · ${label}`, label };
   };
 }
@@ -481,7 +483,8 @@ export function LooseDimensions() {
  * Dimensions as rows of name and value; a press opens the row's field (the loose ones, a step's values). `bare`: the
  * rows of one step, under its name, leave the step's name out.
  */
-export function MarkList({ marks, onGhost, bare = false }: { marks: DimensionMark[]; onGhost: (ghost: Uint8Array | null) => void; bare?: boolean }) {
+/** `names`: a parameter's readable label by its formula name, so a value set by one says "= Wall thickness", not "= wall" (A16). */
+export function MarkList({ marks, onGhost, bare = false, names }: { marks: DimensionMark[]; onGhost: (ghost: Uint8Array | null) => void; bare?: boolean; names?: ReadonlyMap<string, string> }) {
   const openMark = useStudio((s) => s.openMark);
   const setOpenMark = useStudio((s) => s.setOpenMark);
   const text = useMarkText();
@@ -500,8 +503,12 @@ export function MarkList({ marks, onGhost, bare = false }: { marks: DimensionMar
               className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm text-text outline-none transition-colors hover:bg-surface-hover pressed:bg-surface-pressed focus-visible:focus-ring"
               data-testid="loose-mark"
             >
-              <span className="truncate">{bare ? shown.label : shown.name}</span>
-              <span className="shrink-0 tabular-nums">{shown.formula ? `${shown.formula} = ${shown.value}` : shown.value}</span>
+              {/* Name and value on the line; what the value follows (a parameter's label, or its formula) quieter below it. */}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{bare ? shown.label : shown.name}</span>
+                {shown.formula ? <span className="text-xs wrap-break-word text-text-muted">{`= ${names?.get(shown.formula) ?? shown.formula}`}</span> : null}
+              </span>
+              <span className="shrink-0 self-start tabular-nums">{shown.value}</span>
             </AriaButton>
             {open ? (
               <MarkField

@@ -955,6 +955,7 @@
     "insertFile": "Insert file …",
     "drawSketch": "Sketch for the assistant",
     "rename": "Rename",
+    "delete": "Delete",
     "renameLabel": "New name for {name}",
     "hideShort": "Hide",
     "showShort": "Show",
@@ -1053,8 +1054,7 @@
     },
     "atEnd": "Already at the end",
     "valuesLoading": "Loading values …",
-    "valuesFailed": "The values could not be read.",
-    "rollToShort": "Roll back"
+    "valuesFailed": "The values could not be read."
   },
   "notes": {
     "title": "Notes ({count})",
@@ -1151,7 +1151,12 @@
       "start_angle": "Start angle",
       "total_angle": "Total angle",
       "corner_radius": "Corner radius",
-      "bend_radius": "Bend radius"
+      "bend_radius": "Bend radius",
+      "section_size": "Section size",
+      "arc_length": "Arc length",
+      "distance_z": "Distance Z",
+      "major": "Major half-axis",
+      "minor": "Minor half-axis"
     }
   },
   "settings": {

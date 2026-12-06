@@ -955,6 +955,7 @@
     "insertFile": "Datei einfügen …",
     "drawSketch": "Skizze für den Assistenten",
     "rename": "Umbenennen",
+    "delete": "Löschen",
     "renameLabel": "Neuer Name für {name}",
     "hideShort": "Ausblenden",
     "showShort": "Einblenden",
@@ -1053,8 +1054,7 @@
     },
     "atEnd": "Steht schon am Ende",
     "valuesLoading": "Werte werden geladen …",
-    "valuesFailed": "Die Werte ließen sich nicht lesen.",
-    "rollToShort": "Zurückrollen"
+    "valuesFailed": "Die Werte ließen sich nicht lesen."
   },
   "notes": {
     "title": "Notizen ({count})",
@@ -1151,7 +1151,12 @@
       "start_angle": "Startwinkel",
       "total_angle": "Gesamtwinkel",
       "corner_radius": "Eckenradius",
-      "bend_radius": "Biegeradius"
+      "bend_radius": "Biegeradius",
+      "section_size": "Querschnitt",
+      "arc_length": "Bogenlänge",
+      "distance_z": "Abstand Z",
+      "major": "Große Halbachse",
+      "minor": "Kleine Halbachse"
     }
   },
   "settings": {

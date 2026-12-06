@@ -1000,7 +1000,7 @@ test('project: structure, timeline, parameters and part details after the target
     await state(app, page, '12-timeline-menu', stepMenu, () => escape(page, 'timeline-menu').catch(() => page.keyboard.press('Escape')));
     const values = async () => {
       await stepMenu();
-      await page.getByTestId('timeline-menu').getByRole('menuitem').first().click();
+      await page.getByTestId('timeline-menu').getByRole('menuitem', { name: 'Werte ändern …' }).click();
       await expect(page.getByTestId('step-values')).toBeVisible();
       await page.waitForTimeout(1500);
     };
@@ -1045,6 +1045,68 @@ test('project: structure, timeline, parameters and part details after the target
       () => page.keyboard.press('Escape'),
     );
     await state(app, page, '18-structure-hover', () => row('M3-Schraube 2').hover());
+
+    // W4 (A16, B8): a sketch's menu with rename and delete, renaming a sketch and a step in place, a body hidden in the
+    // view picked in the tree (its ghost), a parameter's tooltip.
+    const sketchRow = page.getByTestId('structure-sketch').first();
+    await state(
+      app,
+      page,
+      '19-sketch-menu',
+      async () => {
+        await sketchRow.click({ button: 'right' });
+        await expect(page.getByTestId('tree-menu')).toBeVisible();
+      },
+      () => escape(page, 'tree-menu').catch(() => page.keyboard.press('Escape')),
+    );
+    await state(
+      app,
+      page,
+      '20-sketch-rename',
+      async () => {
+        await sketchRow.click();
+        await page.keyboard.press('F2');
+        await expect(page.getByTestId('tree-rename')).toBeFocused();
+      },
+      () => page.keyboard.press('Escape'),
+    );
+    // The lid hidden with H on its row (B8) stays picked: a faint ghost in the view; Alt+H shows it again.
+    await state(
+      app,
+      page,
+      '21-hidden-picked',
+      async () => {
+        await row('Deckel').click();
+        await page.keyboard.press('h');
+        await expect(row('Deckel')).toHaveAttribute('data-visible', 'false');
+        await page.mouse.move(700, 450);
+        await page.waitForTimeout(1000);
+      },
+      () => page.keyboard.press('Alt+H'),
+    );
+    await tab('timeline');
+    await state(
+      app,
+      page,
+      '22-step-rename',
+      async () => {
+        await steps.nth(2).focus();
+        await page.keyboard.press('F2');
+        await expect(page.getByTestId('tree-rename')).toBeFocused();
+      },
+      () => page.keyboard.press('Escape'),
+    );
+    await tab('parameters');
+    await state(
+      app,
+      page,
+      '23-parameter-tip',
+      async () => {
+        await parameter.hover();
+        await expect(page.getByRole('tooltip')).toBeVisible();
+      },
+      () => page.mouse.move(700, 450),
+    );
   } finally {
     await launched?.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
