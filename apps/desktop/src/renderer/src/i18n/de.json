@@ -124,7 +124,10 @@
       "alignFace": "An der gewählten Fläche ausrichten",
       "fromFace": "{value, number, ::.# unit/millimeter} von der Fläche",
       "faceHint": "Wähle eine ebene Fläche, um an ihr entlang zu schneiden.",
-      "at": "Lage auf {axis}"
+      "at": "Lage auf {axis}",
+      "add": "Ebene hinzufügen",
+      "plane": "Ebene {n}",
+      "remove": "Ebene {n} entfernen"
     },
     "explode": {
       "title": "Explosionsansicht",

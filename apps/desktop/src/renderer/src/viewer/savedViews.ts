@@ -48,8 +48,8 @@ function keep(views: SavedView[], t: TFunction): void {
 
 /** The view on screen now under `name`. */
 function captureView(name: string): SavedView {
-  const { projection, displayMode, section, viewHidden } = useStudio.getState();
-  return { name, ...currentCamera(), projection, displayMode, section: section ?? null, hidden: [...viewHidden] };
+  const { projection, displayMode, section, extraSections, viewHidden } = useStudio.getState();
+  return { name, ...currentCamera(), projection, displayMode, section: section ?? null, extraSections: section ? [...extraSections] : [], hidden: [...viewHidden] };
 }
 
 /** Saves the view on screen as "View N" (renamed in the views dialog); a tenth replaces nothing and is refused. */
@@ -78,6 +78,7 @@ export function applyView(view: SavedView): void {
   state.setProjection(view.projection);
   state.setDisplayMode(view.displayMode);
   state.setSection(view.section);
+  if (view.section) state.setExtraSections(view.extraSections ?? []);
   // A body gone since is simply not there to hide.
   state.setViewHidden(view.hidden);
   state.requestCamera(view.position, view.target);

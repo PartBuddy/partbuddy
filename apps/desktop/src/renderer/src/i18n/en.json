@@ -124,7 +124,10 @@
       "alignFace": "Align to the selected face",
       "fromFace": "{value, number, ::.# unit/millimeter} from the face",
       "faceHint": "Select a flat face to cut along it.",
-      "at": "Position on {axis}"
+      "at": "Position on {axis}",
+      "add": "Add a plane",
+      "plane": "Plane {n}",
+      "remove": "Remove plane {n}"
     },
     "explode": {
       "title": "Exploded view",

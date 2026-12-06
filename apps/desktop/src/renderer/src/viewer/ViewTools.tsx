@@ -1,9 +1,9 @@
-import { IconArrowsExchange, IconBookmarkPlus, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconArrowsExchange, IconBookmarkPlus, IconPlus, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, MenuTrigger, Separator, ToggleButton, Toolbar } from 'react-aria-components';
 
-import { useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
+import { MAX_EXTRA_SECTIONS, useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { runCommand, useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
@@ -83,10 +83,63 @@ export function DisplayModeList() {
   );
 }
 
-/** The settings of an open section: axis, where it cuts, and which side stays. */
+/**
+ * The open section (B10b: up to three planes): one row per plane, a plane added on the next free axis, the
+ * others removed by their cross. Together they take away the corner on their cut sides.
+ */
 function SectionPanel({ section }: { section: Section }) {
   const { t } = useTranslation();
   const setSection = useStudio((s) => s.setSection);
+  const extra = useStudio((s) => s.extraSections);
+  const setExtra = useStudio((s) => s.setExtraSections);
+  const used = [section, ...extra].flatMap((entry) => (entry.face ? [] : [entry.axis]));
+  const free = (['x', 'y', 'z'] as const).find((axis) => !used.includes(axis)) ?? 'x';
+  return (
+    <div
+      role="group"
+      aria-label={t('viewer.section.title')}
+      className="pointer-events-auto flex w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
+      data-view-overlay
+      data-testid="section-panel"
+    >
+      <span className="px-1 text-xs font-semibold text-text-muted">{t('viewer.section.title')}</span>
+      <SectionRow section={section} index={0} count={extra.length + 1} onChange={setSection} />
+      {extra.map((entry, i) => (
+        <SectionRow
+          key={String(i)}
+          section={entry}
+          index={i + 1}
+          count={extra.length + 1}
+          onChange={(next) => {
+            setExtra(extra.map((other, j) => (j === i ? next : other)));
+          }}
+          onRemove={() => {
+            setExtra(extra.filter((_, j) => j !== i));
+          }}
+        />
+      ))}
+      {extra.length < MAX_EXTRA_SECTIONS ? (
+        <AriaButton
+          className={`${iconButtonClass('sm')} w-auto gap-1 self-start px-2 text-sm`}
+          onPress={() => {
+            setExtra([...extra, { axis: free, position: 0.5, flip: false }]);
+          }}
+          data-testid="section-add"
+        >
+          <IconPlus className="size-icon-sm" aria-hidden />
+          {t('viewer.section.add')}
+        </AriaButton>
+      ) : null}
+    </div>
+  );
+}
+
+/** One plane of the section: axis, where it cuts, and which side stays. */
+function SectionRow({ section, index, count, onChange, onRemove }: { section: Section; index: number; count: number; onChange: (section: Section) => void; onRemove?: () => void }) {
+  const { t } = useTranslation();
+  const setSection = onChange;
+  // The first plane keeps the test ids it always had; the others count on.
+  const id = (name: string) => (index === 0 ? name : `${name}-${String(index + 1)}`);
   const model = useStudio((s) => s.model);
   // Where the cut lies in the part, in mm along its axis (polish round 2: the slider alone said nothing).
   const bodies = model.status === 'ready' ? model.bodies : [];
@@ -99,14 +152,8 @@ function SectionPanel({ section }: { section: Section }) {
   const pick = useStudio((s) => (s.selection?.kind === 'face' ? s.selection : null));
   const pickedNormal = pick ? bodies[pick.body]?.model.table.faces[pick.face]?.planeNormal : undefined;
   return (
-    <div
-      role="group"
-      aria-label={t('viewer.section.title')}
-      className="pointer-events-auto flex w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
-      data-view-overlay
-      data-testid="section-panel"
-    >
-      <span className="px-1 text-xs font-semibold text-text-muted">{t('viewer.section.title')}</span>
+    <div role="group" aria-label={t('viewer.section.plane', { n: index + 1 })} className={`flex flex-col gap-2 ${index > 0 ? 'border-t border-border pt-2' : ''}`} data-testid={id('section-row')}>
+      {count > 1 ? <span className="px-1 text-xs text-text-muted">{t('viewer.section.plane', { n: index + 1 })}</span> : null}
       <div className="flex items-center gap-2">
         <SegmentedControl
           aria-label={t('viewer.section.axis')}
@@ -126,7 +173,7 @@ function SectionPanel({ section }: { section: Section }) {
               if (pick && pickedNormal) setSection({ ...faceSection(pick.point, pickedNormal, box), flip: section.flip });
             }}
             className={tool}
-            data-testid="section-face"
+            data-testid={id('section-face')}
           >
             <CadIcon name="plane" className="size-icon-sm" />
           </ToggleButton>
@@ -139,11 +186,18 @@ function SectionPanel({ section }: { section: Section }) {
             onPress={() => {
               setSection({ ...section, flip: !section.flip });
             }}
-            data-testid="section-flip"
+            data-testid={id('section-flip')}
           >
             <IconArrowsExchange className="size-icon-sm" aria-hidden />
           </AriaButton>
         </Tip>
+        {onRemove ? (
+          <Tip label={t('viewer.section.remove', { n: index + 1 })}>
+            <AriaButton aria-label={t('viewer.section.remove', { n: index + 1 })} className={tool} onPress={onRemove} data-testid={id('section-remove')}>
+              <IconX className="size-icon-sm" aria-hidden />
+            </AriaButton>
+          </Tip>
+        ) : null}
       </div>
       <Slider
         label={t('viewer.section.position')}
@@ -154,7 +208,7 @@ function SectionPanel({ section }: { section: Section }) {
           setSection({ ...section, position: value / 100 });
         }}
         className="px-1"
-        testId="section-position"
+        testId={id('section-position')}
         field={
           fromFace === null && at !== null && span ? (
             // Where it cuts, to type exactly (audit B-20); the slider moves the same value.
@@ -171,17 +225,17 @@ function SectionPanel({ section }: { section: Section }) {
                 if (Number.isFinite(next) && span.max > span.min) setSection({ ...section, position: (next - span.min) / (span.max - span.min) });
               }}
               className="w-field-number"
-              testId="section-at"
+              testId={id('section-at')}
             />
           ) : null
         }
       />
       {fromFace !== null ? (
-        <span className="px-1 text-xs tabular-nums text-text-muted" data-testid="section-at">
+        <span className="px-1 text-xs tabular-nums text-text-muted" data-testid={id('section-at')}>
           {t('viewer.section.fromFace', { value: Math.round(fromFace * 10) / 10 })}
         </span>
       ) : null}
-      {!section.face && !pickedNormal ? <span className="px-1 text-xs text-text-subtle">{t('viewer.section.faceHint')}</span> : null}
+      {index === 0 && !section.face && !pickedNormal ? <span className="px-1 text-xs text-text-subtle">{t('viewer.section.faceHint')}</span> : null}
     </div>
   );
 }

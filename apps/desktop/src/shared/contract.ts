@@ -393,6 +393,14 @@ export type Projection = z.infer<typeof projectionSchema>;
 /** How bodies are drawn (keys Shift+1 to Shift+5); the settings choose the one the 3D view starts with (A14). */
 export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe']);
 const viewPointSchema = z.tuple([z.number(), z.number(), z.number()]);
+const viewSectionSchema = z
+  .object({
+    axis: z.enum(['x', 'y', 'z']),
+    position: z.number(),
+    flip: z.boolean(),
+    face: z.object({ origin: viewPointSchema, normal: viewPointSchema }).strict().optional(),
+  })
+  .strict();
 /** A named view of a project (UI 2027 B9): where the camera stands and looks, how it draws, the section, what is hidden. */
 export const savedViewSchema = z
   .object({
@@ -401,15 +409,9 @@ export const savedViewSchema = z
     target: viewPointSchema,
     projection: projectionSchema,
     displayMode: displayModeSchema,
-    section: z
-      .object({
-        axis: z.enum(['x', 'y', 'z']),
-        position: z.number(),
-        flip: z.boolean(),
-        face: z.object({ origin: viewPointSchema, normal: viewPointSchema }).strict().optional(),
-      })
-      .strict()
-      .nullable(),
+    section: viewSectionSchema.nullable(),
+    /** The second and third plane of the section (B10b); views saved before have none. */
+    extraSections: z.array(viewSectionSchema).max(2).optional(),
     hidden: z.array(z.string().max(200)).max(500),
   })
   .strict();

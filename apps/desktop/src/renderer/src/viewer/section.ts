@@ -62,15 +62,22 @@ export function faceSection(origin: [number, number, number], normal: [number, n
   return { ...section, position: max > min ? (at - min) / (max - min) : 0.5 };
 }
 
-/** Whether a point is on the side of the section that stays visible (always, without a section). */
-export function keeps(plane: Plane | null, point: Vector3 | readonly [number, number, number]): boolean {
-  if (!plane) return true;
+/**
+ * Whether a point stays visible: without a section always; with several planes (B10b) the cut takes away only what
+ * lies on the cut side of every plane (three's clipIntersection), so a point kept by any one of them stays.
+ */
+export function keeps(planes: readonly Plane[], point: Vector3 | readonly [number, number, number]): boolean {
+  if (planes.length === 0) return true;
   const p = point instanceof Vector3 ? point : new Vector3(point[0], point[1], point[2]);
-  return plane.distanceToPoint(p) >= -1e-6;
+  return planes.some((plane) => plane.distanceToPoint(p) >= -1e-6);
 }
 
-/** The section plane of the current design, shared by the bodies, the picker and the pen. */
-export function useSectionPlane(bodies: readonly BodyModel[]): Plane | null {
+/** The section planes of the current design (none, or up to three), shared by the bodies, the picker and the pen. */
+export function useSectionPlanes(bodies: readonly BodyModel[]): Plane[] {
   const section = useStudio((s) => s.section);
-  return useMemo(() => sectionPlane(section, bodiesBox(bodies)), [section, bodies]);
+  const extra = useStudio((s) => s.extraSections);
+  return useMemo(() => {
+    const box = bodiesBox(bodies);
+    return [section, ...(section ? extra : [])].flatMap((entry) => sectionPlane(entry, box) ?? []);
+  }, [section, extra, bodies]);
 }

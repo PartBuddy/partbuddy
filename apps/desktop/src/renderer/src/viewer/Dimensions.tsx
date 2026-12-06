@@ -283,7 +283,7 @@ function overlayRects(canvas: HTMLCanvasElement): { left: number; top: number; r
  * the open one always shows. Runs when the view, the marks or the open label change. Returns
  * the slot of a mark, for its label and lines to register in when they mount.
  */
-function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane: Plane | null, openMark: string | null): (id: string) => Slot {
+function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, planes: readonly Plane[], openMark: string | null): (id: string) => Slot {
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const canvas = useThree((state) => state.gl.domElement);
@@ -326,7 +326,7 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
 
     const { raycaster, ndc, pointer, anchor, slots } = state;
     // With a section the first hit may lie in the part that is cut away; then every hit is needed.
-    (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = plane === null;
+    (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = planes.length === 0;
     const bodies = meshes.current.filter((mesh): mesh is Mesh => mesh !== null);
     const hidden = new Map<string, Shown>();
     const boxes: (LabelBox & { distance: number; open: boolean })[] = [];
@@ -339,7 +339,7 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
       raycaster.setFromCamera(pointer.set(ndc.x, ndc.y), camera);
       const distance = raycaster.ray.origin.distanceTo(anchor);
       const open = mark.id === openMark;
-      const hit = open || ndc.z > 1 ? null : raycaster.intersectObjects(bodies, false).find((entry) => keeps(plane, entry.point));
+      const hit = open || ndc.z > 1 ? null : raycaster.intersectObjects(bodies, false).find((entry) => keeps(planes, entry.point));
       if (hit && hit.distance < distance - Math.max(0.3, distance * 0.004)) {
         hidden.set(mark.id, 'behind');
         continue;
@@ -379,7 +379,7 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
 }
 
 /** Dimension lines and labels in the 3D view; a label opens its field (M2b-3, ADR 0020). */
-export function DimensionMarks({ color, ghostColor, meshes, plane }: { color: Color; ghostColor: Color; meshes: MeshList; plane: Plane | null }) {
+export function DimensionMarks({ color, ghostColor, meshes, planes }: { color: Color; ghostColor: Color; meshes: MeshList; planes: readonly Plane[] }) {
   const marks = useStudio((s) => s.marks);
   const openMark = useStudio((s) => s.openMark);
   const setOpenMark = useStudio((s) => s.setOpenMark);
@@ -389,7 +389,7 @@ export function DimensionMarks({ color, ghostColor, meshes, plane }: { color: Co
     // A closed field leaves no ghost behind.
     if (openMark === null) setGhost(null);
   }, [openMark, setGhost]);
-  const slot = useLabelLayout(marks, meshes, plane, openMark);
+  const slot = useLabelLayout(marks, meshes, planes, openMark);
   // Like the note pins: Html attaches one frame after the scene first mounts.
   const [attached, setAttached] = useState(false);
   useEffect(() => {

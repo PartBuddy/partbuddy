@@ -123,6 +123,9 @@ export type ProfilesTab = 'printer' | 'material';
  * A section through the design along one axis: `position` from 0 to 1 across the bodies' box,
  * `flip` keeps the other side. Picks never reach the part that is cut away.
  */
+/** At most three section planes: `section` and two more. */
+export const MAX_EXTRA_SECTIONS = 2;
+
 export interface Section {
   axis: 'x' | 'y' | 'z';
   position: number;
@@ -160,6 +163,9 @@ interface StudioState {
   setViewHidden: (names: readonly string[]) => void;
   section: Section | null;
   setSection: (section: Section | null) => void;
+  /** Up to two more planes beside `section` (UI 2027 B10b): together they cut away the corner on their sides. */
+  extraSections: Section[];
+  setExtraSections: (sections: Section[]) => void;
   /** Exploded view (F7): 0 assembled to 1 fully apart, null while closed; it and a section exclude each other. */
   explode: number | null;
   setExplode: (explode: number | null) => void;
@@ -347,11 +353,15 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   section: null,
   setSection: (section) => {
-    set(section ? { section, explode: null, viewMode: 'assembled', playback: null } : { section });
+    set(section ? { section, explode: null, viewMode: 'assembled', playback: null } : { section, extraSections: [] });
+  },
+  extraSections: [],
+  setExtraSections: (extraSections) => {
+    set({ extraSections: extraSections.slice(0, MAX_EXTRA_SECTIONS) });
   },
   explode: null,
   setExplode: (explode) => {
-    set(explode === null ? { explode } : { explode, section: null, viewMode: 'assembled', playback: null, ...JOINTS_CLOSED });
+    set(explode === null ? { explode } : { explode, section: null, extraSections: [], viewMode: 'assembled', playback: null, ...JOINTS_CLOSED });
   },
   handleDown: false,
   moveDrag: null,
@@ -372,7 +382,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   viewMode: 'assembled',
   setViewMode: (viewMode) => {
-    set(viewMode === 'plate' ? { viewMode, plate: 0, section: null, explode: null, playback: null, ...JOINTS_CLOSED } : { viewMode });
+    set(viewMode === 'plate' ? { viewMode, plate: 0, section: null, extraSections: [], explode: null, playback: null, ...JOINTS_CLOSED } : { viewMode });
   },
   plate: 0,
   setPlate: (plate) => {
@@ -380,7 +390,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   playback: null,
   setPlayback: (playback) => {
-    set(playback ? { playback, section: null, explode: null, viewMode: 'assembled', ...JOINTS_CLOSED } : { playback });
+    set(playback ? { playback, section: null, extraSections: [], explode: null, viewMode: 'assembled', ...JOINTS_CLOSED } : { playback });
   },
   assembly: null,
   setAssembly: (assembly) => {
