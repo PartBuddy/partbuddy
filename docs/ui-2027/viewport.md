@@ -965,3 +965,59 @@ Manuel am Gerät nach. Ob Chromium unter Windows die SpaceMouse über WebHID fre
 Treiber) läuft, nicht geprüft. Der Universal Receiver hängt an der Annahme Usage 0x01/0x08. Alte Geräte, die Bericht 1
 mit 12 Byte auffüllen, würden die Drehung aus Bericht 2 überschreiben (nicht belegt). Nur ein Gerät gleichzeitig; kein
 Rollen, keine Dominant-Achse, keine weiteren Tasten der Pro-Familie (Top, Right, Front, 1–4 …), keine LED.
+
+## Nach B16 (große Baugruppen)
+
+**Ergebnis: nicht gebaut.** Bei 20–50 Körpern liegt das Drehen auf beiden Karten am Bildtakt, und ein zu einem Körper
+verbundenes Modell (14–15 statt 72 Draw Calls) dreht nicht flüssiger. Wo die UHD 770 ab 25 Körpern Bilder verliert,
+folgt das der Dreieckszahl, nicht den Draw Calls. `BatchedMesh` für den Flächen-Durchgang hätte nur ein Drittel der Calls
+gespart (Silhouette und Kanten bleiben je Körper) und Tönung je Körper (`faceTint`), Explosion/Animation je Gruppe, Röntgen-
+Sortierung und Picking je Mesh umgebaut. Instanzen für gleiche Normteile sparen Speicher und Upload, aber keine
+gezeichneten Dreiecke.
+
+**Messung** 06.12.2026 (14:51–15:24), `feat/ui-2027-b16-batched` (B15-Stand, ohne Codeänderung), [viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts)
+über `PARTBUDDY_BASELINE_FILES`, Stufe Automatisch (Quadro → Qualität, UHD → Ausgewogen), je Karte 2 Läufe,
+Quadro und UHD abwechselnd. Modelle: STEP-Baugruppen aus `solidcraft-cli run` (0.54.1): eine Grundplatte und darauf
+im 12-mm-Raster Quader 8 × 8 mm und Zylinder Ø 8 mm abwechselnd, Höhe 4–10 mm, je als eigener Körper (`sepN`) bzw. alle
+mit der Platte verbunden (`joinN`, gleiche Form als ein Körper); `boxN` nur Quader (viele Körper, wenig Dreiecke);
+`screws25` Platte mit 24 × `parts.insert` M3×8 Linsenkopf; dazu fluxclick (13 Körper). Spalten wie „Messung nach B2“;
+*Calls* und *Dreiecke* je Bild über alle Durchgänge; fps/p95 als Spanne der Läufe.
+
+| Modell | Körper | Calls | Dreiecke | Quadro fps | p95 ms | GPU-ms | UHD fps | p95 ms | GPU-ms | Ruhebild ms (UHD) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| fluxclick | 13 | 51 | 358.307 | 66 | 15,6 | 5,9 | 65,4–65,6 | 15,6 | 8,3 | 23,4 |
+| sep20 | 20 | 72 | 221.627 | 65,8–66 | 15,6 | 5,1 | 64,3–65,8 | 15,6 | 8,1 | 22,1 |
+| join20 | 1 | 15 | 50.221 | 65,6–66 | 15,6 | 6,2 | 65,1–65,4 | 15,5–15,6 | 8,1 | 20 |
+| screws25 | 25 | 86 | 841.433 | 66 | 15,5 | 5,4 | 61,4–62,6 | **30–30,1** | 10,7 | 25,7 |
+| sep50 | 50 | 162 | 589.935 | 65,6–65,8 | 15,6 | 5,4 | 59,6–65,1 | 15,6–**30,3** | 10 | 25,4 |
+| sep100 | 100 | 311 | 1.202.499 | 65,8–66 | 15,5–15,6 | 6 | 59,8 | 16,8–**30,5** | 12,4 | 22,2 |
+| sep200 | 200 | 611 | 2.426.819 | 65,6–66 | 15,5–15,6 | 7,8 | 61,8–64,5 | 15,6–**30,2** | 15,7 | 31,5 |
+| join200 | 1 | 14 | 222.457 | 65,3–65,8 | 15,6 | 5,4 | 65,4–65,6 | 15,6 | 8,9 | 24,3 |
+| box200 | 200 | 611 | 118.481 | 65,6 | 15,6 | 5,8 | 59,6–60,8 | 15,5–15,6 | 9,6 | 25,1 |
+| boxjoin200 | 1 | 14 | 24.463 | 65,6 | 15,6 | 3,4 | 62,3–64,3 | 15,6 | 7,3 | 18,2 |
+| box400 | 400 | 1212 | 237.589 | 65,3–66 | 15,6 | 10,2 | **41,8–55,9** | **30,5–30,6** | **21,9** | **42,4** |
+
+(Zeilen fluxclick bis join200 aus Serie 1, box* und eine Kontrolle sep20 aus Serie 2: sep20 dort Quadro 4,7 / UHD 8,1
+GPU-ms, also dieselbe Lage.)
+
+**Einordnung**
+- **≥ 20 Körper, realistisch (13–25 Körper, 51–86 Calls):** fps und p95 am Bildtakt; sep20 gegen join20 (72 gegen 15
+  Calls) gleich, GPU-ms auf der UHD gleich (8,1). Zusammenfassen brächte hier nichts Messbares.
+- **Preis eines Draw Calls** (box200/box400 gegen boxjoin200, Dreiecke dort auch weniger, also Obergrenze): Quadro
+  ~4–6 µs, UHD ~4 µs bei 600 und ~12 µs bei 1200 Calls. Die Quadro hält den Takt auch bei 400 Körpern (1212 Calls),
+  die UHD bis 200 Körper (611 Calls) und fällt bei 400 auf 42–56 fps, p95 30 ms.
+- **Was die UHD bremst, sind Dreiecke:** screws25 (86 Calls, 841k Dreiecke) springt auf p95 30 ms, box200 (611 Calls,
+  118k) nicht. Kleine Körper werden fein vernetzt: dieselbe Form hat getrennt 221k (20 Körper) bzw. 2,4 M (200 Körper)
+  Dreiecke, verbunden 50k bzw. 222k; eine M3-Schraube ~35k. Vermutlich, weil SolidCraft die Sehne relativ zur
+  Körpergröße wählt (`quality: 'standard'`; `solidcraft-cli --help`: „a chord of 2e-4 … of each body's size“; für den
+  Spiegel-Export nicht geprüft).
+- **Schwelle für einen Umbau:** ab ~300–400 Körpern (> 1000 Calls) auf integrierter Grafik. Dann reicht `BatchedMesh` nur
+  für die Flächen nicht (−⅓ der Calls); Silhouette und Kanten müssten mit zusammengefasst werden.
+
+Modelle (STEP + Skript), Generator `b16-models.mjs`, Messskript `b16-measure.ps1`, Tabellen-Skript `b16-table.mjs`,
+Rohdaten und Fotos: `docs/ui-2027/.lokal/b16-messung/` (`serie/`, `quader/`, `modelle/`; nicht im Repo).
+
+**Offen:** Software-Stufe (SwiftShader) nicht gemessen – dort ist jede Baugruppe dreiecksgebunden (Ausgangsbasis:
+fluxclick 3 fps). Feinheit der Vernetzung kleiner Körper und Normteile (Sehne absolut statt relativ, oder gröber für
+Normteile) wäre der größere Hebel für schwache Grafik – eigener Punkt, nicht B16. Öffnen wächst mit der Körperzahl
+(sep200 29 s Quadro, 38 s UHD; SolidCraft-Import und Spiegel), nicht untersucht.
