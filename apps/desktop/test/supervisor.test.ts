@@ -132,7 +132,8 @@ describe('SolidCraft supervisor', () => {
     expect(curves.curves.length).toBe(57);
     // The fixture sketch lies on XZ, offset 5 mm.
     for (let i = 1; i < curves.positions.length; i += 3) expect(curves.positions[i]).toBeCloseTo(5, 4);
-    expect(fake.methods.filter((method) => method === 'engine.batch')).toHaveLength(2);
+    // Structure, the bodies' sizes for their chords, then the exports and sketches.
+    expect(fake.methods.filter((method) => method === 'engine.batch')).toHaveLength(3);
   });
 
   it('undoes and redoes the user\'s steps and mirrors the history depth (ADR 0016)', async () => {

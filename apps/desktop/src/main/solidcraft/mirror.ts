@@ -495,6 +495,28 @@ export function withColours(structure: Structure, listing: unknown): Structure {
 }
 
 /**
+ * How finely the view's meshes follow curved faces: SolidCraft's standard quality is a chord of 2e-4 of each body's size,
+ * which meshed a 10 mm screw at 2 µm (35k triangles); small bodies get 0.01 mm instead, a third to a fifth of the
+ * triangles (B16 measurement, docs/ui-2027/viewport.md). Exports for printing keep their own quality.
+ */
+const VIEW_CHORD = { share: 2e-4, minMm: 0.01, maxMm: 1000 };
+
+/** Each body's chord in mm by name, from the boxes `inspect.measure` gives; a body without a box is left out. */
+export function viewChords(measured: unknown): Map<string, number> {
+  const chords = new Map<string, number>();
+  const bodies = (measured as { bodies?: unknown } | undefined)?.bodies;
+  if (!Array.isArray(bodies)) return chords;
+  for (const body of bodies as { name?: unknown; bbox?: { min?: unknown; max?: unknown } }[]) {
+    const { min, max } = body.bbox ?? {};
+    if (typeof body.name !== 'string' || !Array.isArray(min) || !Array.isArray(max) || min.length !== 3 || max.length !== 3) continue;
+    const size = Math.hypot(...[0, 1, 2].map((i) => Number(max[i]) - Number(min[i])));
+    if (!Number.isFinite(size)) continue;
+    chords.set(body.name, Math.min(VIEW_CHORD.maxMm, Math.max(VIEW_CHORD.minMm, size * VIEW_CHORD.share)));
+  }
+  return chords;
+}
+
+/**
  * Mirrors the active design (ADR 0004): one `engine.batch` with `document.revision`, then
  * `model.faces` and a face-tagged 3MF export per visible body, then `sketch.inspect` per visible
  * or active sketch (issue #21). Exports go only into the disposable cache folder; `allow_paths`
@@ -519,13 +541,24 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
     .filter((body) => body.visible !== false && typeof body.name === 'string' && body.name !== '')
     .map((body) => body.name as string);
 
+  // The bodies' sizes for their chords; without them each body keeps SolidCraft's standard quality.
+  const chords = bodies.length === 0
+    ? new Map<string, number>()
+    : await client
+        .request<BatchResult>('engine.batch', { commands: [{ command: 'inspect.measure', params: { bodies } }], rollback: false }, 60_000)
+        .then((measured) => viewChords(measured.failed ? undefined : measured.results[0]))
+        .catch((error: unknown) => {
+          checks.log(`body sizes not read for the view's meshes (${(error as Error).message}); standard quality`);
+          return new Map<string, number>();
+        });
+
   const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const files = bodies.map((_, i) => join(cacheDir, `mirror-${stamp}-${i}.3mf`));
   const commands: { command: string; params: Record<string, unknown> }[] = [{ command: 'document.revision', params: {} }];
   bodies.forEach((name, i) => {
     commands.push(
       { command: 'model.faces', params: { body: name } },
-      { command: 'file.export', params: { path: files[i], format: '3mf-tagged', bodies: [name], quality: 'standard' } },
+      { command: 'file.export', params: { path: files[i], format: '3mf-tagged', bodies: [name], ...(chords.has(name) ? { chord: chords.get(name) } : { quality: 'standard' }) } },
     );
   });
   const sketches = sketchesToMirror(inspect);
