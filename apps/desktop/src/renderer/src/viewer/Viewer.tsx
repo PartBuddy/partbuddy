@@ -28,7 +28,8 @@ import { DimensionArrow, LogoArrows } from './DimensionArrow';
 import { frameDrawn } from './recording';
 import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLook';
 import { silhouetteMaterial } from './silhouette';
-import { bodiesBox, keeps, useSectionPlane } from './section';
+import { bodiesBox, keeps, useSectionPlanes } from './section';
+import { SectionHandle } from './SectionHandle';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
@@ -137,7 +138,7 @@ function Body({
   register,
   registerGroup,
   mode,
-  plane,
+  planes,
   emphasis,
   dimmed,
   lineScale,
@@ -149,7 +150,8 @@ function Body({
   /** The group the animator moves between assembled, exploded, played and on the plate. */
   registerGroup: (index: number, group: Group | null) => void;
   mode: DisplayMode;
-  plane: Plane | null;
+  /** The section planes (B10b: up to three), none without a section. */
+  planes: Plane[];
   /** The part of the assembly step that plays, or a part that does not fit the bed. */
   emphasis: 'active' | 'misfit' | null;
   /** Another part plays in the assembly: this one steps back instead of the playing one being tinted. */
@@ -259,7 +261,8 @@ function Body({
   }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate]);
   const edge = picked ? colors.selection : colors.edge;
 
-  const clipping = useMemo(() => (plane ? [plane] : []), [plane]);
+  const clipping = planes;
+  const cut = planes.length > 0;
   return (
     <group
       name={body.name}
@@ -276,7 +279,7 @@ function Body({
       >
         {/* Wireframe keeps the faces for picking but does not draw them. */}
         <meshStandardMaterial
-          key={`${mode}-${plane ? 'cut' : 'whole'}-${fade < 1 ? 'fade' : 'solid'}`}
+          key={`${mode}-${String(planes.length)}-${fade < 1 ? 'fade' : 'solid'}`}
           vertexColors
           onBeforeCompile={patch}
           roughness={scene.roughness}
@@ -292,11 +295,27 @@ function Body({
           opacity={(mode === 'xray' ? scene.xrayOpacity : 1) * fade}
           depthWrite={mode !== 'xray' && fade > 0.5}
           clippingPlanes={clipping}
+          // Several planes take away only the corner on the cut side of all of them (B10b).
+          clipIntersection
         />
       </mesh>
       {/* The cut (B10): a hatched cap where the body is closed, its outline always; X-ray and wireframe show the outline only. */}
-      {plane && fade > 0 ? <SectionCut model={model} plane={plane} turned={index % 2 === 1} colors={colors} filled={mode === 'shadedEdges' || mode === 'shaded' || mode === 'hiddenEdges'} width={scene.edgeWidth * lineScale} /> : null}
-      {plane === null && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : lineScale} /> : null}
+      {fade > 0
+        ? planes.map((plane, i) => (
+            <SectionCut
+              key={String(i)}
+              model={model}
+              plane={plane}
+              // A plane's cap shows only where the other planes cut too: elsewhere the body is whole there.
+              others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())}
+              turned={index % 2 === 1}
+              colors={colors}
+              filled={mode === 'shadedEdges' || mode === 'shaded' || mode === 'hiddenEdges'}
+              width={scene.edgeWidth * lineScale}
+            />
+          ))
+        : null}
+      {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : lineScale} /> : null}
       {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
       {mode === 'shaded' || fade === 0 ? null : <FatEdges geometry={model.edges} color={edge} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />}
     </group>
@@ -307,7 +326,7 @@ function Body({
  * The section plane itself, faint and outlined, so the user sees where it cuts and how it lies
  * when it follows a slanted face (viewport CAD round). Never picked.
  */
-function SectionPlaneMark({ plane, bodies, color, dark }: { plane: Plane; bodies: BodyModel[]; color: ViewerColors['section']; dark: boolean }) {
+export function SectionPlaneMark({ plane, bodies, color, dark }: { plane: Plane; bodies: BodyModel[]; color: ViewerColors['section']; dark: boolean }) {
   const { position, quaternion, size } = useMemo(() => {
     const box = bodiesBox(bodies);
     const centre = box.getCenter(new Vector3());
@@ -363,7 +382,7 @@ function HiddenEdges({ geometry, color, plane, width }: { geometry: BodyModel['m
   // Fat dashed lines like the visible edges (UI 2027 B7; the 1-px WebGL lines were barely there), a little thinner.
   // Pulled toward the camera past the visible edges, so an edge on the surface never passes the "behind" test
   // and the visible edges do not break into grey dashes (B7 review).
-  return <Line points={points} segments dashed dashSize={dash} gapSize={dash * 0.7} color={color} lineWidth={width * 0.8} depthFunc={GreaterDepth} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-6} transparent opacity={0.7} clippingPlanes={plane} renderOrder={1} raycast={noRaycast} />;
+  return <Line points={points} segments dashed dashSize={dash} gapSize={dash * 0.7} color={color} lineWidth={width * 0.8} depthFunc={GreaterDepth} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-6} transparent opacity={0.7} clippingPlanes={plane} clipIntersection renderOrder={1} raycast={noRaycast} />;
 }
 
 /** The outline of curved faces where they turn away (see silhouette.ts); one draw call per body. */
@@ -399,7 +418,7 @@ function FatEdges({ geometry, color, width, opacity, clipping }: { geometry: Bod
   if (points.length === 0) return null;
   // Pulled a little toward the camera: on hole rims and faces seen at a slant the faces beside an edge
   // otherwise cut into the line and it broke up (UI 2027 B5 review).
-  return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} clippingPlanes={clipping} raycast={noRaycast} />;
+  return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} clippingPlanes={clipping} clipIntersection raycast={noRaycast} />;
 }
 
 /** The world axes through the origin on the ground, X red and Y green, as CAD programs draw them. */
@@ -487,7 +506,7 @@ function Highlights({ bodies, colors }: { bodies: BodyModel[]; colors: ViewerCol
  * clears the selection.
  */
 function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
-  const plane = useSectionPlane(bodies);
+  const planes = useSectionPlanes(bodies);
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
   const setHover = useStudio((s) => s.setHover);
@@ -502,7 +521,7 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
     const dom = gl.domElement;
     const raycaster = new Raycaster();
     // With a section the first hit may lie in the part that is cut away; then every hit is needed.
-    (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = plane === null;
+    (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = planes.length === 0;
     const ndc = new Vector2();
     const scratch = new Vector3();
     const radius = boundsOf(bodies, []).radius;
@@ -520,12 +539,12 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       const firstHit = (x: number, y: number) => {
         ndc.set((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1);
         raycaster.setFromCamera(ndc, camera);
-        return raycaster.intersectObjects(list, false).find((hit) => keeps(plane, hit.point)) ?? null;
+        return raycaster.intersectObjects(list, false).find((hit) => keeps(planes, hit.point)) ?? null;
       };
       // Only vertices and segments near the pointer are projected (BVH); the same candidates as projecting all of them.
       const region = pickFrustum(camera, rect.width, rect.height, pointer, Math.max(PICK_PIXELS.vertex, PICK_PIXELS.edge), tolerance);
       const visible = (point: [number, number, number]) => {
-        if (!keeps(plane, point)) return false;
+        if (!keeps(planes, point)) return false;
         const screen = project(...point);
         if (!screen) return false;
         const hit = firstHit(screen.x, screen.y);
@@ -615,7 +634,7 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       dom.removeEventListener('pointerdown', onDown);
       dom.removeEventListener('pointerup', onUp);
     };
-  }, [camera, gl, bodies, meshes, setHover, select, toggle, plane]);
+  }, [camera, gl, bodies, meshes, setHover, select, toggle, planes]);
   return null;
 }
 
@@ -1096,7 +1115,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const viewportStats = useStudio((s) => s.viewportStats);
   const profileName = qualityLevel(useStudio((s) => s.viewportQuality), readGraphics);
   const profile = QUALITY[profileName];
-  const plane = useSectionPlane(bodies);
+  const planes = useSectionPlanes(bodies);
   const colors = useTokenColors();
   // The exploded view, the playback and the plate are for looking: picks, notes and dimensions sit on the assembled part.
   const exploded = useStudio((s) => s.explode !== null);
@@ -1162,7 +1181,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <directionalLight position={scene.keyLight} intensity={0.85} />
       <OverheadLight bodies={shown} intensity={0.35} />
       {/* Not under a cut, an X-ray or a wireframe (it would show what is not drawn), nor under parts on the move. */}
-      {moved || plane || profile.shadowMap === 0 || displayMode === 'xray' || displayMode === 'wireframe' ? null : (
+      {moved || planes.length > 0 || profile.shadowMap === 0 || displayMode === 'xray' || displayMode === 'wireframe' ? null : (
         <SoftShadow bodies={shown} meshes={meshes} color={colors.shadow} opacity={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3 ? 0.95 : 0.75} size={profile.shadowMap} />
       )}
       <directionalLight position={scene.fillLight} intensity={0.3} />
@@ -1176,7 +1195,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           register={register}
           registerGroup={registerGroup}
           mode={displayMode}
-          plane={plane}
+          planes={planes}
           emphasis={active.includes(body.name) ? 'active' : misfits.includes(body.name) ? 'misfit' : null}
           dimmed={active.length > 0 && !active.includes(body.name)}
           lineScale={lineScale}
@@ -1193,7 +1212,10 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         </>
       ) : null}
       {plateOpen && bed ? <PlateBed bed={bed} colors={colors} /> : null}
-      {plane ? <SectionPlaneMark plane={plane} bodies={bodies} color={colors.section} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} /> : null}
+      {planes.map((plane, i) => (
+        <SectionPlaneMark key={String(i)} plane={plane} bodies={bodies} color={colors.section} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
+      ))}
+      {moved ? null : <SectionHandle bodies={bodies} color={colors.section} />}
       {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {moved ? null : (
@@ -1204,7 +1226,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <LogoArrows />
           <LogoOutline color={colors.selection} />
           <ScenePins bodies={bodies} />
-          <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} plane={plane} />
+          <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
           <ParameterGhost color={colors.selection} />
           <Picker bodies={bodies} meshes={meshes} />
           <SelectionBarSync bodies={bodies} />

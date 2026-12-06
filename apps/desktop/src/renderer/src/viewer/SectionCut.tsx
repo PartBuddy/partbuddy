@@ -41,7 +41,7 @@ function hatchMaterial(color: Color, turned: boolean, dpr: number): MeshBasicMat
 }
 
 /** Where the section cuts one body: the hatched cap (when `filled`) and the outline as fat lines. */
-export function SectionCut({ model, plane, turned, colors, filled, width }: { model: BodyModel['model']; plane: Plane; turned: boolean; colors: ViewerColors; filled: boolean; width: number }) {
+export function SectionCut({ model, plane, others, turned, colors, filled, width }: { model: BodyModel['model']; plane: Plane; others: Plane[]; turned: boolean; colors: ViewerColors; filled: boolean; width: number }) {
   const dpr = useThree((state) => state.viewport.dpr);
   const cut = useMemo(() => {
     const bvh = model.geometry.boundsTree as unknown as MeshBVH | undefined;
@@ -66,8 +66,13 @@ export function SectionCut({ model, plane, turned, colors, filled, width }: { mo
   if (!cut) return null;
   return (
     <>
-      {cut.cap ? <mesh geometry={cut.cap} material={material} raycast={noRaycast} name="section cap" /> : null}
-      {cut.points.length > 0 ? <Line points={cut.points} segments color={colors.edge} lineWidth={width} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} raycast={noRaycast} /> : null}
+      {cut.cap ? (
+        <mesh geometry={cut.cap} raycast={noRaycast} name="section cap">
+          {/* Clipped by the other planes: a cap shows only where they cut too. */}
+          <primitive object={material} attach="material" clippingPlanes={others} />
+        </mesh>
+      ) : null}
+      {cut.points.length > 0 ? <Line points={cut.points} segments color={colors.edge} lineWidth={width} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} clippingPlanes={others} raycast={noRaycast} /> : null}
     </>
   );
 }

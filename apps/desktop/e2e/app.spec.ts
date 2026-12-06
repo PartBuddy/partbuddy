@@ -1443,6 +1443,37 @@ test('the view switches display modes and opens a section with its own controls'
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('radio', { name: 'Cut across Z' })).toBeChecked();
   await shot('section-z');
+
+  // B10b: the arrow at the middle of the cut pulls the plane along its normal (here up); the field follows.
+  const at = panel.getByTestId('section-at').locator('input');
+  const before = await at.inputValue();
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  await expect(async () => {
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y - 35);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 75, { steps: 8 });
+    await page.mouse.up();
+    expect(await at.inputValue()).not.toBe(before);
+  }).toPass({ timeout: 10_000 });
+  await shot('section-pulled');
+
+  // Two more planes at most; together they take away the corner on their cut sides.
+  await panel.getByTestId('section-add').click();
+  await expect(panel.getByTestId('section-row-2')).toBeVisible();
+  await panel.getByTestId('section-add').click();
+  await expect(panel.getByTestId('section-row-3')).toBeVisible();
+  await expect(panel.getByTestId('section-add')).toHaveCount(0);
+  await shot('section-three-planes');
+  await panel.getByTestId('section-remove-3').click();
+  await panel.getByTestId('section-remove-2').click();
+  await expect(panel.getByTestId('section-row-2')).toHaveCount(0);
+  // Off and on again starts in the middle once more.
+  await page.getByTestId('section').click();
+  await expect(panel).toHaveCount(0);
+  await page.getByTestId('section').click();
+  await expect(panel).toBeVisible();
   await panel.getByRole('radio', { name: 'Cut across X' }).click();
   await panel.getByTestId('section-flip').click();
   await expect(panel.getByRole('slider', { name: 'Where the section cuts' })).toHaveValue('50');

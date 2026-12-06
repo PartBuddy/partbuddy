@@ -799,3 +799,18 @@ B10 ist geteilt: **B10a** (hier) die Darstellung, **B10b** bis zu drei Ebenen un
 2 → 4, Hell/Dunkel 3 → 3; danach Schraffur dichter, kräftiger, bildschirmfest und je Körper gedreht, Ebene dunkel
 schwächer (nicht nachbewertet). **Offen:** Schraffur „schwimmt“ beim Drehen (bildschirmfest); Scharnierhülsen im
 Spalt ungeprüft; Tangentialkanten an Rundungen hart (nicht B10).
+
+## Nach B10b (Schnitt: bis 3 Ebenen, Griff)
+
+- **Bis zu drei Ebenen:** `section` plus `extraSections` (höchstens 2) im Store; das Panel hat eine Zeile je Ebene
+  (Achse, Fläche, Seite, Lage, mm), „Ebene hinzufügen“ auf der nächsten freien Achse, weitere Ebenen per ✕ weg.
+  Zusammen nehmen sie nur die Ecke auf den Schnittseiten aller Ebenen weg (`clipIntersection`, wie SolidWorks);
+  Picking und Maße folgen (`keeps(planes, …)`: sichtbar, wenn eine Ebene den Punkt behält). Die Kappe einer Ebene
+  ist an den anderen Ebenen (umgedreht) beschnitten: sie zeigt sich nur, wo auch die anderen schneiden.
+- **Griff im 3D:** je Ebene drei `PivotControls` mit nur der Normalachse (wie der Verschiebe-Griff, 70 px, ohne
+  Drehen/Skalieren) in der Mitte der Körper auf der Ebene; Ziehen verschiebt den Schnitt sofort.
+- Benannte Ansichten (B9) speichern die weiteren Ebenen mit (`extraSections`, optional).
+- Messung: keine neue nötig – eine Ebene zeichnet wie in B10a, jede weitere fügt je Körper Kappe und Kontur hinzu.
+
+**Offen:** Ebenenmarken mehrerer Ebenen überdecken sich groß; Griffe zweier Ebenen am selben Punkt liegen
+übereinander; kein Kürzel für „Ebene hinzufügen“.
