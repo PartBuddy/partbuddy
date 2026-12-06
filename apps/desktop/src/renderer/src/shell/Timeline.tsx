@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconAlertTriangle, IconBan, IconBox, IconCylinder, IconPlayerTrackNext, IconPlayerTrackPrev, IconPoint, IconRestore, IconSparkles, IconTimeline, IconVariable } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconBan, IconBox, IconCylinder, IconPencil, IconPlayerTrackNext, IconPlayerTrackPrev, IconPoint, IconRestore, IconSparkles, IconTimeline, IconTrash, IconVariable } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, Dialog, Popover } from 'react-aria-components';
@@ -18,7 +18,8 @@ import { failureNotice, rawMessage } from '../ui/failure';
 import { DialogClose } from '../ui/Dialog';
 import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
 import { NoPart } from './NoPart';
-import { rowClass, rowTone } from './Tree';
+import { labelOf } from './parameterRange';
+import { RenameField, rowClass, rowTone } from './Tree';
 
 /** "ExtrudeFeature" → "Extrude": the kind of step, as the timeline names it. */
 export function featureKind(type: string): string {
@@ -172,16 +173,19 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
   const revision = useStudio((s) => (s.model.status === 'ready' ? `${s.model.documentId}:${String(s.model.revision)}` : ''));
   const setGhost = useStudio((s) => s.setMarkGhost);
   const [marks, setMarks] = useState<DimensionMark[] | null>(null);
+  // Parameters by their formula name, read along: a value one sets says its label (A16).
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   // A failed read is no "no values" (audit SH-518): it says so and reads again on request.
   const [failed, setFailed] = useState<string | null>(null);
   const [reads, setReads] = useState(0);
   useEffect(() => {
     let live = true;
-    platform()
-      .design.dimensions([feature.id])
-      .then((found) => {
+    // Without the labels the values still show, with their formula names.
+    Promise.all([platform().design.dimensions([feature.id]), platform().design.parameters().catch(() => [])])
+      .then(([found, parameters]) => {
         if (!live) return;
         setMarks(found);
+        setNames(new Map(parameters.flatMap((parameter) => (labelOf(parameter.comment) ? [[parameter.name, labelOf(parameter.comment)] as const] : []))));
         setFailed(null);
       })
       .catch((error: unknown) => {
@@ -237,7 +241,7 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
             {t('timeline.noValues')}
           </p>
         ) : (
-          <MarkList marks={marks} onGhost={setGhost} bare />
+          <MarkList marks={marks} onGhost={setGhost} bare names={names} />
         )}
       </Dialog>
     </Popover>
@@ -307,6 +311,30 @@ function TimelineStep({
   };
   const suppress = () => run({ action: 'suppress', feature: feature.id, suppressed: !feature.suppressed });
   const roll = () => run({ action: 'rollTo', position: index + 1 });
+  // Renamed in place as in the structure tree (F2; Enter or leaving keeps, Esc drops); the focus goes back to the step.
+  const [renaming, setRenaming] = useState(false);
+  const rename = () => {
+    if (!busy) setRenaming(true);
+  };
+  const remove = () => run({ action: 'delete', feature: feature.id });
+  if (renaming) {
+    return (
+      <li className="flex shrink-0" style={gap ? { marginTop: HANDLE_EXTRA } : undefined}>
+        <div className={`${rowClass} ${rowTone(true)} min-w-0 flex-1 pl-2`}>
+          <span className="inline-flex shrink-0 text-accent-text">{iconOf(feature)}</span>
+          <RenameField
+            name={feature.name}
+            label={t('structure.renameLabel', { name: feature.name })}
+            onDone={(name) => {
+              setRenaming(false);
+              if (name !== null) run({ action: 'rename', feature: feature.id, name });
+              requestAnimationFrame(() => ref.current?.focus());
+            }}
+          />
+        </div>
+      </li>
+    );
+  }
   return (
     // The item takes the right click: React Aria's button keeps no context menu handler of its own.
     <li className="flex shrink-0" style={gap ? { marginTop: HANDLE_EXTRA } : undefined} onContextMenu={menu.onContextMenu}>
@@ -320,7 +348,8 @@ function TimelineStep({
           excludeFromTabOrder={!current}
           onFocus={onCurrent}
           onKeyDown={(event) => {
-            if (!menu.onKeyDown(event)) event.continuePropagation();
+            if (event.key === 'F2') rename();
+            else if (!menu.onKeyDown(event)) event.continuePropagation();
           }}
           aria-haspopup="menu"
           aria-expanded={menu.anchor !== null}
@@ -342,10 +371,11 @@ function TimelineStep({
         triggerRef={ref}
         label={feature.name}
         // The symbol row of every context menu (concept section 7): what a step can do most often.
+        // Three fit with their words at the menu's width (W4); rolling back and deleting stay in the groups below.
         tools={[
+          { id: 'rename', label: t('structure.rename'), icon: <IconPencil className="size-icon" aria-hidden />, command: 'tree.rename', reason: waiting, onAction: rename, testId: 'timeline-tool-rename' },
           { id: 'values', label: t('timeline.values'), icon: <IconVariable className="size-icon" aria-hidden />, reason: waiting, onAction: values, testId: 'timeline-tool-values' },
           { id: 'suppress', label: feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress'), icon: feature.suppressed ? <IconRestore className="size-icon" aria-hidden /> : <IconBan className="size-icon" aria-hidden />, reason: waiting, onAction: suppress, testId: 'timeline-tool-suppress' },
-          { id: 'roll', label: t('timeline.rollToShort'), icon: <IconPlayerTrackPrev className="size-icon" aria-hidden />, reason: waiting, onAction: roll, testId: 'timeline-tool-roll' },
         ]}
         head={
           <MenuHead
@@ -358,6 +388,7 @@ function TimelineStep({
         testId="timeline-menu"
       >
         <MenuSection heading={t('menu.group.edit')}>
+          <MenuItem id="rename" icon={<IconPencil className="size-icon-sm" aria-hidden />} label={t('structure.rename')} command="tree.rename" reason={waiting} onAction={rename} />
           <MenuItem id="values" icon={<IconVariable className="size-icon-sm" aria-hidden />} label={t('timeline.values')} reason={waiting} onAction={values} />
           <MenuItem
             id="suppress"
@@ -377,6 +408,10 @@ function TimelineStep({
             reason={waiting ?? (marker === null ? t('timeline.atEnd') : undefined)}
             onAction={() => run({ action: 'rollTo', position: 'end' })}
           />
+        </MenuSection>
+        {/* Dangerous last (concept section 7); what is built on it goes along, Undo brings it back. */}
+        <MenuSection>
+          <MenuItem id="delete" icon={<IconTrash className="size-icon-sm" aria-hidden />} label={t('structure.delete')} reason={waiting} danger onAction={remove} />
         </MenuSection>
       </ContextMenu>
     </li>

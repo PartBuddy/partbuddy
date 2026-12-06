@@ -1179,10 +1179,20 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.designTimeline, async (command) => {
       assistantIdle();
+      // A new name is no step of the work log, as a body's is not.
+      if (command.action === 'rename') {
+        await supervisor.timeline(command);
+        log('renamed a step');
+        return undefined;
+      }
       const phrase =
         command.action === 'rollTo'
           ? describeUserAction({ kind: 'rollTo', position: command.position })
-          : describeUserAction({ kind: 'suppress', suppressed: command.suppressed });
+          : command.action === 'suppress'
+            ? describeUserAction({ kind: 'suppress', suppressed: command.suppressed })
+            : command.action === 'delete'
+              ? describeUserAction({ kind: 'deleteFeature' })
+              : describeUserAction({ kind: 'removeBody', body: command.body });
       await steps.recordUser(phrase, () => supervisor.timeline(command));
       return undefined;
     });

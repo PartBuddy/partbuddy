@@ -1383,10 +1383,21 @@ export class SolidCraftSupervisor {
     return this.run({ command, params: {} });
   }
 
-  /** Rolls the timeline back or forward, or suppresses a feature (the user's timeline, M1c). */
+  /** Rolls the timeline back or forward, suppresses, renames or deletes a feature, removes a body (the user's timeline, M1c, A16). */
   timeline(command: TimelineCommand): Promise<void> {
-    if (command.action === 'rollTo') return this.run({ command: 'timeline.roll_to', params: { position: command.position } });
-    return this.run({ command: 'timeline.suppress', params: { feature: command.feature, suppressed: command.suppressed } });
+    switch (command.action) {
+      case 'rollTo':
+        return this.run({ command: 'timeline.roll_to', params: { position: command.position } });
+      case 'suppress':
+        return this.run({ command: 'timeline.suppress', params: { feature: command.feature, suppressed: command.suppressed } });
+      case 'rename':
+        return this.run({ command: 'timeline.rename', params: { feature: command.feature, name: command.name } });
+      // A sketch takes the features built on it along (SolidCraft 0.5x); Undo brings them back in one step.
+      case 'delete':
+        return this.run({ command: 'timeline.delete', params: { feature: command.feature } });
+      case 'removeBody':
+        return this.run({ command: 'solid.remove', params: { bodies: [command.body] } });
+    }
   }
 
   /** Renames a body (the user's structure tree). */

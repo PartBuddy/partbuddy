@@ -59,6 +59,22 @@ Arbeitsschritt“ im Assistent-Menü zugeklappt mit den Modellen in der Zeile, p
 „Details“ an der Kontingentkarte. Bewusst offen: „Eigener Wert“ bleibt Freitext (Rückfragen tragen keine Einheit),
 Senden bei 100 % Kontingent bleibt frei.
 
+Nachträge W4 (Restpunkte aus A16 und B8): Skizzen und Schritte lassen sich umbenennen (F2, Menü; `timeline.rename`) und
+löschen (letzte, rote Menüzeile; `timeline.delete` – eine Skizze nimmt die Schritte mit, die auf ihr bauen), Körper
+löschen als Entfernen-Schritt (`solid.remove`); Löschen steht im Arbeitsprotokoll und geht mit Rückgängig zurück. Die
+Symbolzeile zeigt höchstens drei Befehle, Kopieren/Duplizieren gibt es nicht (Begründung in konzept.md, Abschnitt 7).
+Parameter: Kommentar, Formelname, Bereich und Formel im Haus-Tooltip der Zeile statt im nativen `title` (auch per
+Tastatur). Werte-Popover: Eingaben mit Seitennummer („Abstand 2“), Querschnitt, Bogenlänge, Halbachsen übersetzt; ein Wert,
+der einem Parameter folgt, nennt dessen Beschriftung statt des Formelnamens. B8: H und I gehören im Baum der Zeile,
+ein im Baum gewählter ausgeblendeter Körper steht als blasser Geist in der Ansicht (viewport.md „Nachtrag W4“).
+Ein ausgeblendeter Körper bekommt keinen Verschiebe-Griff. Bewertung (unabhängiger Subagent, Fotos `.lokal/w4-fotos/`,
+Runde 1 → 2): Menüs 3 → 4, Umbenennen 4 → 4, Geist 2 → 4 (Kanten statt nur Fläche), Hell/Dunkel/1024 3 → 4, Tooltip
+3 → 3, Werte-Popover 2 → 2, Texte 3 → 3; danach Popover mit der Parameter-Beschriftung als leise zweite Zeile statt
+rechts umgebrochen (nicht nachbewertet). Widersprüche: Tooltip ohne Spitze und Symbolzeilen-Symbole 12 statt 20 px sind
+Hausbausteine (A3/A4), „Steht schon am Ende“ als zweite Menüzeile ist A4 – nicht in W4 geändert. Offen: keine Entf-Taste
+zum Löschen (Zielbild `kontextmenue.webp` zeigt sie) und kein Kopf „Gefährlich“, keine Warnung, wie viele Schritte das
+Löschen einer Skizze mitnimmt (das Protokoll sagt „Feature gelöscht“).
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

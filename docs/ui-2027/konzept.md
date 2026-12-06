@@ -130,6 +130,11 @@ Arbeit für den Assistenten füllt nur die Eingabe (Regel vom 04.12.2026 bleibt)
 - Gleicher Aufbau überall (Baum, Viewport, Kacheln, Zeitleiste, Notizen, Chat-Nachricht):
   **Symbolzeile** (Kopieren · Duplizieren · Umbenennen · Löschen, WinUI-Muster) → **Bearbeiten** → **Ansicht**
   (Isolieren, Ausblenden, Zoom auf Auswahl) → **Struktur** (Gruppieren, Material) → **Gefährlich** zuletzt, rot.
+  Die Symbolzeile zeigt nur, was am Objekt wirkt, höchstens drei, damit die Wörter bei 300 px ganz stehen (W4): Körper
+  Umbenennen · Ausblenden · Isolieren, Skizzen Umbenennen · Ausblenden, Schritte Umbenennen · Werte ändern ·
+  Unterdrücken. Löschen steht nur als letzte, rote Zeile. Kein Kopieren/Duplizieren: es gibt kein Ziel zum Einfügen,
+  eine Kopie läge deckungsgleich im Original (die Druckprüfung meldet Überlappung), und „noch einmal drucken“ ist die
+  Anzahl in der Teileliste.
 - 200–300 px breit, Kürzel rechtsbündig, Untermenü-Pfeil, Typeahead, Öffnen per Rechtsklick, Menütaste,
   Umschalt+F10; deaktivierte Einträge bleiben sichtbar mit Grund im Tooltip.
 - Nur was zum angeklickten Objekt passt; dieselben Befehle im Baum und im Viewport.

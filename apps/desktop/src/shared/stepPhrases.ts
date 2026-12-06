@@ -40,6 +40,8 @@ export const STEP_PHRASE_KEYS = [
   'dimension',
   'editFeature',
   'deleteFeature',
+  // A body taken out from the marker on, by the user or the assistant (A16).
+  'removeBody',
   'rollTo',
   'rollToEnd',
   'suppress',
@@ -221,6 +223,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
       return { key: 'editFeature', values: { feature: typeof params.feature === 'number' ? params.feature : text(params.feature, '?') } };
     case 'timeline.delete':
       return { key: 'deleteFeature', values: { count: Math.max(1, count(params.features)) } };
+    case 'solid.remove':
+      return { key: 'removeBody', values: { name: Array.isArray(params.bodies) ? params.bodies.map(String).join(', ').slice(0, 60) : '?' } };
     case 'timeline.roll_to':
     case 'timeline.rollback':
       return params.position === 'end' || params.position === undefined
@@ -337,6 +341,8 @@ export function describeUserAction(
     | { kind: 'action'; action: 'fillet' | 'chamfer' | 'extrude' | 'hole' | 'shell'; size: number; count: number; depth?: number | undefined }
     | { kind: 'rollTo'; position: number | 'end' }
     | { kind: 'suppress'; suppressed: boolean }
+    | { kind: 'deleteFeature' }
+    | { kind: 'removeBody'; body: string }
     | { kind: 'insertFile'; name: string }
     | { kind: 'repairBody' | 'convertMesh'; body: string }
     | { kind: 'standardPart'; name: string }
@@ -359,6 +365,10 @@ export function describeUserAction(
       return action.position === 'end' ? { key: 'rollToEnd', values: {} } : { key: 'rollTo', values: { position: action.position } };
     case 'suppress':
       return { key: action.suppressed ? 'suppress' : 'unsuppress', values: {} };
+    case 'deleteFeature':
+      return { key: 'deleteFeature', values: { count: 1 } };
+    case 'removeBody':
+      return { key: 'removeBody', values: { name: action.body.slice(0, 60) } };
     case 'insertFile':
       return { key: 'insertFile', values: { name: action.name.slice(0, 60) } };
     case 'repairBody':
@@ -446,6 +456,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     dimension: '{name} set to {value} mm',
     editFeature: 'Feature {feature} changed',
     deleteFeature: '{count, plural, one {Feature deleted} other {# features deleted}}',
+    removeBody: '{name} deleted',
     rollTo: 'Timeline rolled back to step {position}',
     rollToEnd: 'Timeline rolled to the end',
     suppress: 'Feature suppressed',
@@ -520,6 +531,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     dimension: '{name} auf {value} mm gesetzt',
     editFeature: 'Feature {feature} geändert',
     deleteFeature: '{count, plural, one {Feature gelöscht} other {# Features gelöscht}}',
+    removeBody: '{name} gelöscht',
     rollTo: 'Zeitleiste auf Schritt {position} zurückgerollt',
     rollToEnd: 'Zeitleiste ans Ende gerollt',
     suppress: 'Feature unterdrückt',

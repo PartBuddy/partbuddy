@@ -208,6 +208,9 @@ describe('joints of parts that move (ADR 0027)', () => {
 
   it('names the steps in the work log', () => {
     expect(describeUserAction({ kind: 'jointMove', name: 'Hinge', value: -90.004, unit: 'deg' })).toEqual({ key: 'jointMove', values: { name: 'Hinge', value: '-90°' } });
+    // A body deleted in the tree (A16) and by the assistant read alike in the work log.
+    expect(describeUserAction({ kind: 'removeBody', body: 'Deckel' })).toEqual({ key: 'removeBody', values: { name: 'Deckel' } });
+    expect(describeCommands([{ command: 'solid.remove', params: { bodies: ['Deckel'] } }])).toEqual([{ key: 'removeBody', values: { name: 'Deckel' } }]);
     expect(
       describeCommands([
         { command: 'component.from_bodies', params: { bodies: ['Base', 'Flap'] } },

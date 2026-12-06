@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { RECOMMENDED_VERSION } from '../src/main/solidcraft/engineVersion';
 import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
@@ -1008,6 +1008,18 @@ test('the camera keeps a growing design in view until the user moves it', async 
   expect((await sketchPixels()).edge).toBeGreaterThan(0);
 });
 
+/** The house tooltip of a tree row (A16: no native title), its lines as shown: focus and pointer leave first, then it hovers the row. */
+async function rowTip(page: Page, row: Locator): Promise<string> {
+  // A string: the e2e project has no DOM types.
+  await page.evaluate('document.activeElement?.blur()');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await row.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  return (await tip.innerText()).trim();
+}
+
 test('the parameter panel lists the design parameters and changes a length with a preview first', async () => {
   const { app, fake: solidcraft } = await connectedApp();
   const { page } = app;
@@ -1025,18 +1037,19 @@ test('the parameter panel lists the design parameters and changes a length with 
   await projectTab(page, 'parameters');
   const panel = page.getByTestId('parameters');
   await expect(panel).toHaveAccessibleName('Parameters (3)');
-  // Favourites first, one row each (label, value, unit); comment, name, range and formula show on hover.
+  // Favourites first, one row each (label, value, unit); comment, name, range and formula show in the row's tooltip.
   const rows = panel.getByTestId('parameter');
   await expect(rows.first()).toHaveAttribute('data-name', 'breite');
   await expect(rows.first()).toHaveAccessibleName('Favourite Plate width 40 mm');
-  await expect(rows.first().locator('[title]').first()).toHaveAttribute('title', 'Plate width\nIn formulas: breite\nRange 30 to 60 mm');
+  expect(await rowTip(page, rows.first())).toBe('Plate width\nIn formulas: breite\nRange 30 to 60 mm');
   // A formula waits folded under "Computed" (decided 2026-11-14).
   const wandRow = panel.locator('[data-testid="parameter"][data-name="wand"]');
   await expect(wandRow).toHaveCount(0);
   await panel.getByRole('treeitem', { name: 'Computed (1)' }).click();
-  await expect(wandRow.locator('[title]').first()).toHaveAttribute('title', /^= breite \/ 10\n/);
+  expect(await rowTip(page, wandRow)).toMatch(/^= breite \/ 10\n/);
   const floorRow = panel.locator('[data-testid="parameter"][data-name="boden"]');
-  await expect(floorRow.locator('[title]').first()).toHaveAttribute('title', "Floor\nIn formulas: boden\nChosen by the assistant, follows the printer's nozzle and layer height");
+  expect(await rowTip(page, floorRow)).toBe("Floor\nIn formulas: boden\nChosen by the assistant, follows the printer's nozzle and layer height");
+  await page.mouse.move(0, 0);
   await expect(panel.getByRole('textbox')).toHaveCount(0);
   // A formula stays as it is: a double click opens no field.
   await wandRow.dblclick();
@@ -1079,7 +1092,11 @@ test('the parameter panel lists the design parameters and changes a length with 
   await expect(panel.getByText('Preview in the view – Enter changes it, Esc cancels')).toBeVisible();
   await floor.press('Enter');
   await expect.poll(() => solidcraft.parameters.find((entry) => entry.name === 'boden')?.comment).toBe('Floor');
-  await expect(floorRow.locator('[title]').first()).toHaveAttribute('title', 'Floor\nIn formulas: boden');
+  // After typing, React Aria waits for the pointer before a hover shows a tooltip; keyboard focus shows it at once.
+  await expect(floorRow).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => page.getByRole('tooltip').innerText()).toBe('Floor\nIn formulas: boden');
 });
 
 /** A stand like Manuel's "Monitor Halter Sim-Lab" (14 November 2026): many sizes, many formulas. */
@@ -1331,9 +1348,11 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(body).toHaveAttribute('data-visible', 'false');
   await expect(body).toHaveAttribute('data-printed', 'true');
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  // The menu closed and gave the focus back before the keys open it again (a late focus return took it, 1 in 4 runs).
+  const treeMenu = page.getByTestId('tree-menu');
+  await expect(treeMenu).toHaveCount(0);
   await body.focus();
   await page.keyboard.press('Shift+F10');
-  const treeMenu = page.getByTestId('tree-menu');
   await expect(treeMenu).toBeVisible();
   await expect(treeMenu.getByText('View', { exact: true })).toBeVisible();
   await expect(page.getByTestId('tree-tool-rename')).toBeVisible();
@@ -1379,6 +1398,37 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await body.getByTestId('part-expand').click();
   await expect(page.getByTestId('part-details')).toBeVisible();
   expect(await axeAtRest(page, '[data-testid="structure"]')).toEqual([]);
+
+  // B8: on a focused row H hides and I isolates that body, before the typeahead; picked in the tree while hidden, it
+  // shows as a faint ghost in the view.
+  await body.click();
+  await page.keyboard.press('h');
+  await expect(body).toHaveAttribute('data-visible', 'false');
+  await expect(body).toBeFocused();
+  const ghost = () => page.evaluate(`document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().scene.getObjectByName('hidden pick') !== undefined`);
+  await expect.poll(ghost).toBe(true);
+  await page.keyboard.press('i');
+  await expect(body).toHaveAttribute('data-visible', 'true');
+  await expect.poll(ghost).toBe(false);
+
+  // A16: a sketch is renamed in place and deleted from its menu (SolidCraft's timeline.rename and timeline.delete).
+  await sketch.focus();
+  await page.keyboard.press('F2');
+  await tree.getByTestId('tree-rename').fill('Outline');
+  await page.keyboard.press('Enter');
+  await expect(sketch).toHaveAttribute('aria-label', 'Outline', { timeout: 15_000 });
+  // Deleting is the menu's last row, red, not in its symbol row.
+  await sketch.click({ button: 'right' });
+  const remove = page.getByTestId('tree-menu').getByRole('menuitem', { name: 'Delete' });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(sketch).toHaveCount(0, { timeout: 15_000 });
+  // A body goes as a Remove step; the work log can bring it back.
+  await body.click({ button: 'right' });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(body).toHaveCount(0, { timeout: 15_000 });
+  expect(solidcraft.bodies).toEqual([]);
 });
 
 test('the timeline lists the steps as rows, opens a step\'s menu by click, right click and keys, and rolls back (UI 2027, A16)', async () => {
@@ -1446,6 +1496,18 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   expect(await axeAtRest(page, '[data-testid="timeline"]')).toEqual([]);
+
+  // A16: F2 renames a step in place, the last row of its menu deletes it (timeline.rename, timeline.delete).
+  await steps.nth(3).focus();
+  await page.keyboard.press('F2');
+  await page.getByTestId('tree-rename').fill('Mid plane');
+  await page.keyboard.press('Enter');
+  await expect(steps.nth(3)).toHaveText('Mid plane', { timeout: 15_000 });
+  await expect(steps.nth(3)).toBeFocused();
+  await steps.nth(3).click();
+  await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges'], { timeout: 15_000 });
 });
 
 test('a named view keeps camera, display mode and hidden bodies, Alt+1 brings it back, the dialog renames it (UI 2027, B9)', async () => {

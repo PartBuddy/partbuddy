@@ -761,6 +761,14 @@ Die bisherige SolidCraft-Sichtbarkeit (`design.visibility`: nicht gespiegelt, ge
 **Offen:** keine Ansicht ausgeblendeter Körper als Geist; H/I im fokussierten Baum gehen an die Tippsuche; nicht je
 Projekt gespeichert (kommt mit B9 „Ansichten merken“).
 
+**Nachtrag W4:** Im fokussierten Baum gehören H und I der Zeile (`commands` an `TreeItem`): H blendet diesen Körper
+aus, I isoliert ihn, auf einer Skizze blendet H sie aus; die Tippsuche nimmt die übrigen Buchstaben. Bewusst nicht
+„alle Buchstaben mit Befehl“: F, M, D, O, S, P und die Ziffern wirken auf die ganze Ansicht, und Namen mit diesen
+Anfängen („Deckel“, „Fuß“, „Platte“) wären per Tippsuche nicht mehr erreichbar. Ein ausgeblendeter Körper, der im Baum
+gewählt ist, steht als blasser Geist in der Auswahlfarbe in der Ansicht (`HiddenPick`, Deckkraft 0,3 wie Röntgen,
+nicht gepickt, kein Schatten) – wie SolidWorks einen im Baum gewählten ausgeblendeten Körper zeigt. Ein Schalter
+„ausgeblendete immer als Geist“ ist nicht gebaut.
+
 ## Nach B9 (Ansichten merken)
 
 Benannte Ansichten je Projekt in `views.json` neben der Konstruktion (wie die Teileliste; „Version als Projekt“

@@ -1105,10 +1105,16 @@ export const clearanceResultSchema = z
   })
   .strict();
 
-/** Timeline commands of the user (M1c): roll back to a position or to the end, suppress a feature. */
+/**
+ * Timeline commands of the user (M1c): roll back to a position or to the end, suppress a feature; rename or delete a
+ * feature or sketch (a sketch is a feature of the timeline); take a body out from the marker on, a Remove step (A16).
+ */
 export const timelineCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rollTo'), position: z.union([z.number().int().nonnegative().max(5000), z.literal('end')]) }).strict(),
   z.object({ action: z.literal('suppress'), feature: z.number().int().nonnegative(), suppressed: z.boolean() }).strict(),
+  z.object({ action: z.literal('rename'), feature: z.number().int().nonnegative(), name: bodyName }).strict(),
+  z.object({ action: z.literal('delete'), feature: z.number().int().nonnegative() }).strict(),
+  z.object({ action: z.literal('removeBody'), body: bodyName }).strict(),
 ]);
 /** Shows or hides bodies (by name) and sketches (by id). */
 export const visibilityCommandSchema = z

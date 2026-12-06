@@ -1,11 +1,12 @@
 import { IconChevronRight, IconFolder, IconFolderOpen } from '@tabler/icons-react';
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton } from 'react-aria-components';
+import { Button as AriaButton, Focusable } from 'react-aria-components';
 import { ChatResizer } from './ChatResizer';
 import { pressable } from '../ui/Button';
 import { fieldBox } from '../ui/Field';
-import type { CommandId } from '../commands/registry';
+import { commandKeys, type CommandId } from '../commands/registry';
+import { Tip } from '../ui/Tooltip';
 import { ContextMenu, MENU_GROUPS, MenuHead, MenuItem, MenuSection, useContextMenu, useMenuGroupTitle, type MenuGroup } from '../ui/Menu';
 
 /**
@@ -437,6 +438,8 @@ export function TreeItem({
   rename,
   actions,
   menuHead,
+  commands,
+  tip,
   lead,
   children,
   testId,
@@ -461,6 +464,13 @@ export function TreeItem({
   actions?: TreeAction[];
   /** The head of its context menu: the name and the kind, as the timeline's steps have (UI 2027, A16). */
   menuHead?: string;
+  /** Letter keys of the register that act on this row (H hides, I isolates: B8); they win over the tree's typeahead. */
+  commands?: Partial<Record<CommandId, () => void>>;
+  /**
+   * More about the row (a parameter's note, formula and range) in the house tooltip, on hover and focus (A16); null while
+   * the row is typed in: its Esc must reach the field, not close the tooltip (the row keeps its place in the tree).
+   */
+  tip?: ReactNode;
   /** Before the icon, in the chevron's place: the row's own chevron, or `NoChevron` to line up with rows that have one. */
   lead?: ReactNode;
   children: ReactNode;
@@ -476,6 +486,11 @@ export function TreeItem({
   const menu = useContextMenu(ref);
   const title = useMenuGroupTitle();
   const dataAttributes = Object.fromEntries(Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, String(value)]));
+  // A plain letter whose command acts on this row: the row runs it for itself, not for what the view has picked.
+  const own = (event: KeyboardEvent<HTMLDivElement>) =>
+    event.ctrlKey || event.altKey || event.metaKey
+      ? undefined
+      : Object.entries(commands ?? {}).find(([id]) => commandKeys(id as CommandId)?.join('+') === event.key.toLowerCase())?.[1];
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
     const handled = (run: (() => void) | undefined) => {
@@ -489,36 +504,46 @@ export function TreeItem({
     else if (event.key === 'ArrowRight' && expanded === false) handled(() => onExpand?.(true));
     else if (event.key === 'ArrowLeft' && expanded === true) handled(() => onExpand?.(false));
     else if (event.key === 'ArrowLeft') handled(() => toParent(event.currentTarget)?.focus());
+    else if (own(event)) handled(own(event));
     else if (actions?.length) menu.onKeyDown(event);
   };
+  const item = (
+    <div
+      {...row}
+      {...dataAttributes}
+      ref={ref}
+      role="treeitem"
+      aria-level={level}
+      {...(label === undefined ? {} : { 'aria-label': label })}
+      aria-selected={selected ?? false}
+      {...(expanded === undefined ? {} : { 'aria-expanded': expanded })}
+      onClick={(event) => {
+        if (event.detail <= 1) onSelect?.();
+      }}
+      onDoubleClick={onOpen}
+      onKeyDown={onKeyDown}
+      onContextMenu={(event) => {
+        if (!actions?.length) return;
+        onSelect?.();
+        menu.onContextMenu(event);
+      }}
+      style={indent}
+      className={`${rowClass} ${rowTone(selected ?? false)} ${dimmed ? 'text-text-subtle' : 'text-text'} ${className}`}
+      data-testid={testId}
+    >
+      {lead}
+      {rename ?? children}
+    </div>
+  );
   return (
     <>
-      <div
-        {...row}
-        {...dataAttributes}
-        ref={ref}
-        role="treeitem"
-        aria-level={level}
-        {...(label === undefined ? {} : { 'aria-label': label })}
-        aria-selected={selected ?? false}
-        {...(expanded === undefined ? {} : { 'aria-expanded': expanded })}
-        onClick={(event) => {
-          if (event.detail <= 1) onSelect?.();
-        }}
-        onDoubleClick={onOpen}
-        onKeyDown={onKeyDown}
-        onContextMenu={(event) => {
-          if (!actions?.length) return;
-          onSelect?.();
-          menu.onContextMenu(event);
-        }}
-        style={indent}
-        className={`${rowClass} ${rowTone(selected ?? false)} ${dimmed ? 'text-text-subtle' : 'text-text'} ${className}`}
-        data-testid={testId}
-      >
-        {lead}
-        {rename ?? children}
-      </div>
+      {tip !== undefined ? (
+        <Tip label={<span className="whitespace-pre-line">{tip}</span>} placement="right" isDisabled={!tip}>
+          <Focusable>{item}</Focusable>
+        </Tip>
+      ) : (
+        item
+      )}
       {actions?.length ? (
         <ContextMenu
           menu={menu}

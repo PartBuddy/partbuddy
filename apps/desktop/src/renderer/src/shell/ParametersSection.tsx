@@ -112,8 +112,8 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
   const back = () => {
     box.current?.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
   };
-  // Comment, name, range and formula show on hover; the row stays one line (Label · Value · Unit).
-  const title = [note, label === parameter.name ? null : t('parameters.formulaName', { name: parameter.name }), fitMarkOf(parameter.comment) ? t('parameters.fitted') : null, range ? t('parameters.range', { min: format(range.min), max: format(range.max), unit: parameter.unit }) : null, parameter.editable ? null : `= ${parameter.expression}`, parameter.editable ? null : t('parameters.formulaHint')]
+  // Comment, name, range and formula show in the row's tooltip, on hover and on focus; the row stays one line (Label · Value · Unit).
+  const tip = [note, label === parameter.name ? null : t('parameters.formulaName', { name: parameter.name }), fitMarkOf(parameter.comment) ? t('parameters.fitted') : null, range ? t('parameters.range', { min: format(range.min), max: format(range.max), unit: parameter.unit }) : null, parameter.editable ? null : `= ${parameter.expression}`, parameter.editable ? null : t('parameters.formulaHint')]
     .filter(Boolean)
     .join('\n');
 
@@ -129,9 +129,10 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
         data={{ name: parameter.name }}
         level={level}
         className="tabular-nums"
+        tip={editing ? null : tip}
       >
         {/* Name left, value right, as in the target picture and the click dummy: the name gets the room. */}
-        <span className="min-w-0 flex-1 truncate" title={title || undefined}>
+        <span className="min-w-0 flex-1 truncate">
           {parameter.favorite ? <span className="sr-only">{`${t('parameters.favorite')} `}</span> : null}
           {label}
         </span>
@@ -188,7 +189,6 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
             className={`-mr-1 max-w-1/2 shrink-0 truncate rounded-md border border-transparent px-1 text-right whitespace-nowrap ${parameter.error ? 'text-danger' : ''} ${
               parameter.editable && !busy ? 'cursor-text group-hover/row:border-border-strong group-hover/row:bg-surface' : parameter.editable ? '' : 'text-text-muted'
             }`}
-            title={title || undefined}
             onClick={parameter.editable ? start : undefined}
           >
             {format(parameter.value)}
