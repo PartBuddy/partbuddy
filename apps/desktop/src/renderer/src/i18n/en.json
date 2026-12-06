@@ -1264,7 +1264,7 @@
         "assistant": "Web research, the design rules and model and effort per assistant go back to the defaults. Sign-ins stay.",
         "print": "Printers and materials go back to the starting profiles; your own profiles are removed. The extra checks are all turned on again. The assistant's design rules stay.",
         "all": "All settings go back to the defaults, the extra checks too. Printer and material profiles, projects and sign-ins stay.",
-        "viewport": "Display quality, projection, display mode, mouse, touchpad gestures, frame rate and the choice of graphics card go back to the defaults. The graphics card applies after a restart."
+        "viewport": "Display quality, projection, display mode, mouse, touchpad gestures, the 3D mouse's speed and directions, frame rate and the choice of graphics card go back to the defaults. The graphics card applies after a restart."
       }
     },
     "zoom": {
@@ -1359,7 +1359,8 @@
       "printerInUse": "Bambu, Prusa, build volume, nozzle, Drucker, Düse",
       "tolerance": "tolerance, fit, clearance, calibrate, test pieces, Toleranz, Passung",
       "navigation": "mouse button navigation rotate orbit pan zoom wheel Fusion SolidWorks Onshape Blender slicer Bambu Orca Prusa",
-      "touchpadGestures": "touchpad trackpad gestures swipe pinch laptop two fingers"
+      "touchpadGestures": "touchpad trackpad gestures swipe pinch laptop two fingers",
+      "spaceMouse": "3D mouse SpaceMouse SpaceNavigator 3Dconnexion six axes cap speed invert"
     },
     "loading": "Loading settings …",
     "loadFailed": "The settings could not be read.",
@@ -1393,6 +1394,28 @@
     "touchpadGestures": {
       "title": "Touchpad gestures",
       "hint": "A two-finger swipe pans, Shift+swipe rotates, a pinch zooms. If a mouse wheel pans instead of zooming, turn this off."
+    },
+    "spaceMouse": {
+      "title": "3D mouse",
+      "hint": "A SpaceMouse from 3Dconnexion turns, pans and zooms the view. Its left key fits the view, the right one shows the standard view.",
+      "none": "None connected",
+      "connected": "Connected: {name}",
+      "connect": "Connect …",
+      "unavailable": "This version of PartBuddy cannot reach a 3D mouse."
+    },
+    "spaceMouseSpeed": {
+      "title": "3D mouse speed",
+      "slow": "Slow",
+      "normal": "Normal",
+      "fast": "Fast"
+    },
+    "spaceMouseInvertRotate": {
+      "title": "Reverse turning",
+      "hint": "Tilting and twisting the cap turn the view the other way."
+    },
+    "spaceMouseInvertPan": {
+      "title": "Reverse panning",
+      "hint": "Pushing and pulling the cap move and zoom the view the other way."
     }
   },
   "print": {

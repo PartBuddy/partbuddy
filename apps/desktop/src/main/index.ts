@@ -17,6 +17,7 @@ import { AppearanceSettings } from './appearance';
 import { GeneralSettings } from './generalSettings';
 import { SettingsStore } from './settingsStore';
 import { RESET_KEYS } from '../shared/settings';
+import { spaceMouseOf } from '../shared/spaceMouse';
 import { Updates } from './updates';
 import { applyWindowsGpuPreference, gpuAdapters, macGpuSwitch, type GpuDevice } from './gpuPreference';
 import { Assistant } from './agents/assistant';
@@ -287,6 +288,19 @@ if (!app.requestSingleInstanceLock()) {
     // Only the installed fonts' names, for the font of a text block; every other permission is refused.
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
       callback(permission === 'local-fonts' && contents.id === mainWindow?.webContents.id);
+    });
+    // WebHID (UI 2027, B15) only for the app's own page and only for 3Dconnexion's 3D mice; every other device stays
+    // closed. Every other check keeps Electron's answer without a handler (electron_permission_manager.cc).
+    const ownPage = (url: string) => url === rendererOrigin || url.startsWith(`${rendererOrigin}/`);
+    session.defaultSession.setPermissionCheckHandler((contents, permission, origin) =>
+      permission === 'hid' ? contents !== null && contents.id === mainWindow?.webContents.id && ownPage(origin) : permission !== 'deprecated-sync-clipboard-read',
+    );
+    session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === 'hid' && ownPage(details.origin) && spaceMouseOf(details.device as Electron.HIDDevice) !== undefined);
+    session.defaultSession.on('select-hid-device', (event, details, callback) => {
+      event.preventDefault();
+      const device = details.frame && ownPage(details.frame.url) ? details.deviceList.find((entry) => spaceMouseOf(entry)) : undefined;
+      log(device ? `3D mouse chosen: ${device.name}` : `no 3D mouse among ${String(details.deviceList.length)} HID devices offered`);
+      callback(device?.deviceId ?? null);
     });
 
     const appearance = new AppearanceSettings(settingsStore);
@@ -610,6 +624,9 @@ if (!app.requestSingleInstanceLock()) {
       displayMode: settingsStore.get('displayMode'),
       navigation: settingsStore.get('navigation'),
       touchpadGestures: settingsStore.get('touchpadGestures'),
+      spaceMouseSpeed: settingsStore.get('spaceMouseSpeed'),
+      spaceMouseInvertRotate: settingsStore.get('spaceMouseInvertRotate'),
+      spaceMouseInvertPan: settingsStore.get('spaceMouseInvertPan'),
       gpuPreference: settingsStore.get('gpuPreference'),
       softwareRendering: settingsStore.get('softwareRendering'),
       gpuAdapters: await gpuCards,

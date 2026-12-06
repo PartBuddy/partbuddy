@@ -25,6 +25,7 @@ import { Toast } from './shell/Toast';
 import { useStartPage } from './home/useStartPage';
 import { useStudio } from './state/store';
 import { useMirror } from './viewer/useMirror';
+import { useSpaceMouse } from './viewer/useSpaceMouse';
 import { Viewer } from './viewer/Viewer';
 
 /** While folded, the assistant's rail still shows that it works. */
@@ -100,6 +101,7 @@ export function App() {
   usePrintBridge();
   usePrintCheck();
   useProjectPreview();
+  useSpaceMouse();
   const homeOpen = useStudio((s) => s.homeOpen);
   const presenting = useStudio((s) => s.presenting !== null);
   // React Aria's number fields follow the interface language, not Windows' (audit B-09).

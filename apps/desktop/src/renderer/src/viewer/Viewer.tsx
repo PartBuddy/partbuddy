@@ -14,7 +14,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, type PerspectiveCamera as ThreePerspectiveCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { acceleratedRaycast } from 'three-mesh-bvh';
 
@@ -29,6 +29,8 @@ import { DimensionArrow, LogoArrows } from './DimensionArrow';
 import { frameDrawn } from './recording';
 import { shotFrame, shotView } from './screenshot';
 import { PresentationHint, Turntable } from './Presentation';
+import { cameraStep, LONGEST_STEP as SPACE_MOUSE_LONGEST_STEP } from './spaceMouse';
+import { onSpaceMouseMove, spaceMouseAxes } from './useSpaceMouse';
 import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLook';
 import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
@@ -987,6 +989,48 @@ function CursorNavigation({ meshes }: { meshes: MeshList }) {
   return null;
 }
 
+/**
+ * The 3D mouse (UI 2027, B15): turns the camera about the pivot, pans and zooms, as far per second as the cap is
+ * pushed. The view draws on demand, so each report wakes it and it keeps drawing while the cap is out of rest.
+ * Moving the cap holds the presentation's turntable, as a drag does.
+ */
+function SpaceMouseNavigation() {
+  const controls = useThree((state) => state.controls) as CameraControls | null;
+  const camera = useThree((state) => state.camera);
+  const invalidate = useThree((state) => state.invalidate);
+  const regress = useThree((state) => state.performance.regress);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    onSpaceMouseMove(invalidate);
+    return () => {
+      onSpaceMouseMove(null);
+    };
+  }, [invalidate]);
+  useFrame(() => {
+    const state = useStudio.getState();
+    const feel = { speed: state.spaceMouseSpeed, invertRotate: state.spaceMouseInvertRotate, invertPan: state.spaceMouseInvertPan };
+    const now = performance.now();
+    const seconds = last.current === null ? 0 : Math.min(now - last.current, SPACE_MOUSE_LONGEST_STEP) / 1000;
+    const step = controls ? cameraStep(spaceMouseAxes.translation, spaceMouseAxes.rotation, seconds, feel) : null;
+    if (!controls || !step) {
+      last.current = null;
+      return;
+    }
+    last.current = now;
+    if (state.presenting && !state.presenting.paused) state.setPresenting({ paused: true });
+    // Pan by the height the view shows at the pivot; an orthographic camera zooms instead of coming closer.
+    const ortho = camera instanceof ThreeOrthographicCamera;
+    const height = ortho ? (camera.top - camera.bottom) / camera.zoom : 2 * controls.distance * Math.tan(((camera as ThreePerspectiveCamera).fov * Math.PI) / 360);
+    void controls.rotate(step.azimuth, step.polar, false);
+    void controls.truck(step.truckX * height, step.truckY * height, false);
+    if (ortho) void controls.zoom(camera.zoom * step.zoom, false);
+    else void controls.dolly(controls.distance * step.zoom, false);
+    regress();
+    invalidate();
+  });
+  return null;
+}
+
 /** Moves the camera where a saved view had it; an orthographic camera gets the zoom of that distance. */
 function CameraRequest() {
   const controls = useThree((state) => state.controls) as CameraControls | null;
@@ -1341,6 +1385,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <FrameDesign documentId={documentId} bodies={bodies} sketches={sketches} />
       <StandardViews bodies={bodies} shown={shown} sketches={sketches} />
       <CursorNavigation meshes={meshes} />
+      <SpaceMouseNavigation />
       <FollowChanges />
       <FocusRequest />
       <CameraRequest />
@@ -1390,6 +1435,9 @@ export function Viewer() {
           displayMode: app.displayMode,
           navigation: app.navigation,
           touchpadGestures: app.touchpadGestures,
+          spaceMouseSpeed: app.spaceMouseSpeed,
+          spaceMouseInvertRotate: app.spaceMouseInvertRotate,
+          spaceMouseInvertPan: app.spaceMouseInvertPan,
         });
       })
       .catch((error: unknown) => {

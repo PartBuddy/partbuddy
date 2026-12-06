@@ -395,6 +395,9 @@ export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges',
 /** Mouse navigation in the 3D view like another program (UI 2027, B14); `partbuddy` is the one before. */
 export const navigationSchema = z.enum(['partbuddy', 'fusion', 'solidworks', 'onshape', 'blender', 'slicer']);
 export type Navigation = z.infer<typeof navigationSchema>;
+/** How far the 3D mouse moves the view per second at full deflection (UI 2027, B15). */
+export const spaceMouseSpeedSchema = z.enum(['slow', 'normal', 'fast']);
+export type SpaceMouseSpeed = z.infer<typeof spaceMouseSpeedSchema>;
 const viewPointSchema = z.tuple([z.number(), z.number(), z.number()]);
 const viewSectionSchema = z
   .object({
@@ -441,6 +444,10 @@ export const appSettingsSchema = z
     navigation: navigationSchema,
     /** A touchpad's swipe pans and its pinch zooms; off, every wheel event zooms (B14). */
     touchpadGestures: z.boolean(),
+    /** The 3D mouse (B15): speed, and turning or moving the other way. */
+    spaceMouseSpeed: spaceMouseSpeedSchema,
+    spaceMouseInvertRotate: z.boolean(),
+    spaceMouseInvertPan: z.boolean(),
     gpuPreference: gpuPreferenceSchema,
     softwareRendering: z.boolean(),
     /** The graphics cards of this computer to choose one by one (Windows, empty elsewhere). */
@@ -459,6 +466,9 @@ export const appSettingRequestSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('displayMode'), value: displayModeSchema }).strict(),
   z.object({ key: z.literal('navigation'), value: navigationSchema }).strict(),
   z.object({ key: z.literal('touchpadGestures'), value: z.boolean() }).strict(),
+  z.object({ key: z.literal('spaceMouseSpeed'), value: spaceMouseSpeedSchema }).strict(),
+  z.object({ key: z.literal('spaceMouseInvertRotate'), value: z.boolean() }).strict(),
+  z.object({ key: z.literal('spaceMouseInvertPan'), value: z.boolean() }).strict(),
   z.object({ key: z.literal('gpuPreference'), value: gpuPreferenceSchema }).strict(),
   z.object({ key: z.literal('softwareRendering'), value: z.boolean() }).strict(),
 ]);

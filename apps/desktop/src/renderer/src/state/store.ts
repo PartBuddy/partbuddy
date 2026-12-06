@@ -17,7 +17,7 @@ import { create } from 'zustand';
 import type { SnapKind } from '../viewer/measure';
 
 import type { AssemblyPlan } from '../../../shared/assembly';
-import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, Structure, ViewportQuality } from '../../../shared/contract';
+import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
 
 /**
  * The ready-to-print check of one revision of one design (M7). `measuring`: SolidCraft still measures gaps and the
@@ -262,6 +262,11 @@ interface StudioState {
   /** Mouse navigation and touchpad gestures of the 3D view (B14), mirrored from the app settings. */
   navigation: Navigation;
   touchpadGestures: boolean;
+  /** The 3D mouse (B15): the name of the one connected, or null; its feel mirrored from the app settings. */
+  spaceMouse: string | null;
+  spaceMouseSpeed: SpaceMouseSpeed;
+  spaceMouseInvertRotate: boolean;
+  spaceMouseInvertPan: boolean;
   /** Which tab of the printer and material profiles shows. */
   profilesTab: ProfilesTab;
   setProfilesTab: (tab: ProfilesTab) => void;
@@ -493,6 +498,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   viewportQuality: 'auto',
   navigation: 'partbuddy',
   touchpadGestures: true,
+  spaceMouse: null,
+  spaceMouseSpeed: 'normal',
+  spaceMouseInvertRotate: false,
+  spaceMouseInvertPan: false,
   setSettingsSection: (settingsSection, settingsOption = null) => {
     set({ settingsSection, settingsOption });
   },
