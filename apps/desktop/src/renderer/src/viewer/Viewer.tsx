@@ -31,6 +31,7 @@ import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
 import { SectionHandle } from './SectionHandle';
 import { MeasureLayer, snapOfPick } from './MeasureTool';
+import { Printability, usePrintability } from './printability';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
@@ -143,6 +144,7 @@ function Body({
   emphasis,
   dimmed,
   lineScale,
+  printClasses,
 }: {
   index: number;
   body: BodyModel;
@@ -159,6 +161,8 @@ function Body({
   dimmed: boolean;
   /** Line widths shrink with the part on screen (lineScale), so a small part keeps clean lines. */
   lineScale: number;
+  /** The printability class per vertex while those colours are on (B12), else null. */
+  printClasses: Uint8Array | null;
 }) {
   // Only this body's hovered and selected faces: a hover elsewhere does not touch it.
   const hovered = useStudio((s) => (s.hover?.kind === 'face' && s.hover.body === index ? s.hover.face : -1));
@@ -233,6 +237,11 @@ function Body({
     for (let v = 0; v < model.vertexFaces.length; v += 1) {
       const face = model.vertexFaces[v] ?? -1;
       let color = whole ?? base;
+      // Printability (B12) over the body colour, under a change being shown.
+      const printClass = printClasses?.[v] ?? Printability.None;
+      if (printClass === Printability.ThinWall) color = colors.thinWall;
+      else if (printClass === Printability.Support) color = colors.overhangSupport;
+      else if (printClass === Printability.Borderline) color = colors.overhangBorderline;
       if (changed.has(face)) color = stepHighlight ? colors.changed : tint;
       target.set([color.r, color.g, color.b], v * 3);
     }
@@ -259,7 +268,7 @@ function Body({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate]);
+  }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate, printClasses]);
   const edge = picked ? colors.selection : colors.edge;
 
   const clipping = planes;
@@ -1141,6 +1150,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   // Bodies hidden in the view (B8) are not drawn, so neither picked, shadowed nor framed.
   const viewHidden = useStudio((s) => s.viewHidden);
   const shown = useMemo(() => bodies.filter((body) => !viewHidden.includes(body.name)), [bodies, viewHidden]);
+  const printClasses = usePrintability(bodies);
   const bed = useStudio((s) => s.print?.printer.bed ?? null);
   // Select the step number, not a list: a new list on every read would loop (React #185).
   const playing = useStudio((s) => (s.playback ? activeStep(s.playback.position, steps.length) : -1));
@@ -1210,6 +1220,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           mode={displayMode}
           planes={planes}
           emphasis={active.includes(body.name) ? 'active' : misfits.includes(body.name) ? 'misfit' : null}
+          printClasses={printClasses[i] ?? null}
           dimmed={active.length > 0 && !active.includes(body.name)}
           lineScale={lineScale}
         />

@@ -828,3 +828,18 @@ Spalt ungeprüft; Tangentialkanten an Rundungen hart (nicht B10).
 
 **Offen:** kein Winkelwerkzeug im Messmodus (Winkel weiter über zwei gewählte Flächen/Kanten im Auswahl-Dock); kein
 Fang auf Kanten-Endpunkte ohne B-rep-Ecke; Messungen gehen beim Beenden verloren (nicht in benannten Ansichten).
+
+## Nach B12 (Druckbarkeit am Modell)
+
+- **Schalter „Druckbarkeit“** (Werkzeugleiste, Gruppe Analyse, Taste **O**): färbt je Ecke ein, wie der Körper
+  gedruckt wird (`laidBodies`: auf seiner Druckfläche, ein Print-in-Place-Stück auf einem Bett). Überhang aus der Karte
+  der Druckprüfung (`overhangMapOf`, aus `bodyMeasures` herausgezogen, damit Prüfung und Farbe dieselben Zahlen haben):
+  Grenze gelb, Stütze rot; dünne Wände aus den Befunden `thinWall` violett (gewinnt). Normteile und offene Körper nicht.
+- **Legende** mit den Winkeln des Materials (Grenze = Stütze − 10°) und der dünnsten Wand der Düse (`minimumWall`).
+- Neue Tokens `--cs-viewer-overhang-borderline/-support`, `--cs-viewer-thin-wall` (hell/dunkel).
+- Kein neuer Zeichenpfad (nur Ecken-Farben, keine Draw Calls), daher keine fps-Messung; die Klassen rechnet ein `useMemo`
+  einmal je Revision, Profil und Befund.
+- Werkzeugleiste: „Druckbarkeit“ klappt nach „Druckplatte“ unter „Mehr“ (YIELD_FIRST).
+
+**Offen:** keine Wandstärken-Karte als Verlauf (nur die Flächen der Befunde); Auflagefläche (Bett) nicht markiert;
+Rechenzeit großer Modelle (gross500k) nicht gemessen; dunkel nicht fotografiert.

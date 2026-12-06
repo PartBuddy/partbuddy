@@ -1,4 +1,4 @@
-import { IconArrowsExchange, IconBookmarkPlus, IconPlus, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconPlus, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, MenuTrigger, Separator, ToggleButton, Toolbar } from 'react-aria-components';
@@ -10,6 +10,7 @@ import { CadIcon } from '../ui/CadIcon';
 import { JointPanel, playableValues } from './JointPanel';
 import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
 import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
+import { usePrintabilityLimits } from './printability';
 import { bodiesBox, faceSection, sectionSpan } from './section';
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
@@ -240,6 +241,39 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
   );
 }
 
+/** The printability colours' legend (B12): the material's overhang angles and the nozzle's thinnest wall, as printed. */
+function PrintabilityLegend() {
+  const { t, i18n } = useTranslation();
+  const { borderline, support, wall } = usePrintabilityLimits();
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const rows = [
+    { id: 'fine', swatch: 'var(--cs-viewer-body)', text: t('printability.fine', { angle: borderline }) },
+    { id: 'borderline', swatch: 'var(--cs-viewer-overhang-borderline)', text: t('printability.borderline', { from: borderline, to: support }) },
+    { id: 'support', swatch: 'var(--cs-viewer-overhang-support)', text: t('printability.support', { angle: support }) },
+    { id: 'thin', swatch: 'var(--cs-viewer-thin-wall)', text: t('printability.thin', { value: number.format(wall) }) },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label={t('printability.title')}
+      className="pointer-events-auto flex w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
+      data-view-overlay
+      data-testid="printability-legend"
+    >
+      <span className="px-1 text-xs font-semibold text-text-muted">{t('printability.title')}</span>
+      <ul className="flex flex-col gap-1 px-1">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center gap-2 text-sm text-text" data-testid={`printability-${row.id}`}>
+            <span aria-hidden className="size-icon-sm shrink-0 rounded-sm border border-border" style={{ background: row.swatch }} />
+            {row.text}
+          </li>
+        ))}
+      </ul>
+      <p className="px-1 text-xs text-text-muted">{t('printability.asPrinted')}</p>
+    </div>
+  );
+}
+
 /** While measuring (B11): what a click does, how many measurements there are, clear them, done. */
 function MeasurePanel() {
   const { t } = useTranslation();
@@ -397,6 +431,11 @@ export function ViewTools() {
   });
   const measuring = useStudio((s) => s.measuring);
   const setMeasuring = useStudio((s) => s.setMeasuring);
+  const printability = useStudio((s) => s.printability);
+  const setPrintability = useStudio((s) => s.setPrintability);
+  useCommand('view.printability', () => {
+    setPrintability(!useStudio.getState().printability);
+  });
   useCommand('view.measure', () => {
     setMeasuring(!useStudio.getState().measuring);
   });
@@ -574,6 +613,28 @@ export function ViewTools() {
         selected: dimensions === 'all',
         run: () => {
           setDimensions(dimensions === 'all' ? 'feature' : 'all');
+        },
+      },
+    },
+    // B12: overhang by angle as printed and thin walls, coloured on the model.
+    {
+      id: 'printability',
+      group: 'analysis',
+      control: (
+        <Tip label={t('printability.title')} command="view.printability">
+          <ToggleButton aria-label={t('printability.title')} isSelected={printability} onChange={setPrintability} className={barTool} data-testid="printability" data-slot="printability">
+            <IconAngle className="size-icon-sm" aria-hidden />
+            <ToolWord>{t('printability.title')}</ToolWord>
+          </ToggleButton>
+        </Tip>
+      ),
+      row: {
+        label: t('printability.title'),
+        icon: <IconAngle className="size-icon-sm" aria-hidden />,
+        command: 'view.printability',
+        selected: printability,
+        run: () => {
+          setPrintability(!printability);
         },
       },
     },
@@ -809,6 +870,7 @@ export function ViewTools() {
         </Toolbar>
       </div>
       <SavedViews />
+      {printability ? <PrintabilityLegend /> : null}
       {measuring ? <MeasurePanel /> : null}
       {section ? <SectionPanel section={section} /> : null}
       {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
@@ -823,7 +885,7 @@ type ToolGroup = 'view' | 'analysis' | 'assembly';
  * The tools that go under "More" first when the bar is too narrow, rarest first (UI 2027 B11: with the measure tool the
  * motion's play button went there and was out of reach). Tools not named here go last, from the end of the bar.
  */
-const YIELD_FIRST = ['dimensions-all', 'selection', 'views', 'plate', 'measure', 'dimensions'];
+const YIELD_FIRST = ['dimensions-all', 'selection', 'views', 'plate', 'printability', 'measure', 'dimensions'];
 
 /** One tool of the bar and its row in "More". */
 interface Slot {

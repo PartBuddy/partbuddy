@@ -231,6 +231,10 @@
   --cs-viewer-bed: #e6e9ed;
   --cs-viewer-bed-edge: #8a929c;
   --cs-viewer-misfit: #c93b3b;
+  /* Printability on the model (UI 2027 B12): overhang near and past the material's limit, walls thinner than printable. */
+  --cs-viewer-overhang-borderline: #e0a21b;
+  --cs-viewer-overhang-support: #d4513f;
+  --cs-viewer-thin-wall: #8a5cd6;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #1f5fd1;
   --cs-viewer-note: #c2410c;
@@ -314,6 +318,9 @@
     --cs-viewer-bed: #262a2f;
     --cs-viewer-bed-edge: #6a727c;
     --cs-viewer-misfit: #e05555;
+    --cs-viewer-overhang-borderline: #f0b43a;
+    --cs-viewer-overhang-support: #e8705f;
+    --cs-viewer-thin-wall: #a382ea;
     --cs-viewer-hover: #6f9ce8;
     --cs-viewer-selection: #4d86ec;
     --cs-viewer-note: #f28b4b;
@@ -386,6 +393,9 @@
   --cs-viewer-bed: #262a2f;
   --cs-viewer-bed-edge: #6a727c;
   --cs-viewer-misfit: #e05555;
+  --cs-viewer-overhang-borderline: #f0b43a;
+  --cs-viewer-overhang-support: #e8705f;
+  --cs-viewer-thin-wall: #a382ea;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #4d86ec;
   --cs-viewer-note: #f28b4b;

@@ -1448,6 +1448,24 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   await expect(label).toHaveCount(0);
 });
 
+test('the printability colours show overhang by angle and thin walls with a legend, O turns them on and off (UI 2027, B12)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('o');
+  const legend = page.getByTestId('printability-legend');
+  await expect(legend).toBeVisible();
+  await expect(page.getByTestId('printability')).toHaveAttribute('aria-pressed', 'true');
+  await expect(legend.getByTestId('printability-support')).toHaveText(/over \d+° support/);
+  await expect(legend.getByTestId('printability-thin')).toHaveText(/Wall under [\d.]+ mm/);
+  await page.getByTestId('viewport').screenshot({ path: test.info().outputPath('printability.png') });
+  // The clip's jaws hang over: they show in the support and borderline colours.
+  expect(await countViewportPixels(page, ['--cs-viewer-overhang-support', '--cs-viewer-overhang-borderline'], 30)).toBeGreaterThan(100);
+  await page.keyboard.press('o');
+  await expect(legend).toHaveCount(0);
+});
+
 test('the view switches display modes and opens a section with its own controls', async () => {
   const { app } = await connectedApp();
   const { page } = app;
