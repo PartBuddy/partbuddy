@@ -13,7 +13,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackSide, Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { acceleratedRaycast } from 'three-mesh-bvh';
 
@@ -29,6 +29,7 @@ import { frameDrawn } from './recording';
 import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLook';
 import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlane } from './section';
+import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
 import { nearSegments, nearVertices, PICK_PIXELS, pickFrustum, type Project } from './picking';
@@ -293,22 +294,11 @@ function Body({
           clippingPlanes={clipping}
         />
       </mesh>
-      {plane && (mode === 'shadedEdges' || mode === 'shaded' || mode === 'hiddenEdges') ? (
-        // The inside of the cut, seen through the open section: drawn flat in the section colour,
-        // it reads as a filled cut face. Not in X-ray, where every inside shows through.
-        <mesh geometry={model.geometry} raycast={noRaycast}>
-          <meshBasicMaterial color={colors.section} side={BackSide} clippingPlanes={clipping} />
-        </mesh>
-      ) : null}
+      {/* The cut (B10): a hatched cap where the body is closed, its outline always; X-ray and wireframe show the outline only. */}
+      {plane && fade > 0 ? <SectionCut model={model} plane={plane} turned={index % 2 === 1} colors={colors} filled={mode === 'shadedEdges' || mode === 'shaded' || mode === 'hiddenEdges'} width={scene.edgeWidth * lineScale} /> : null}
       {plane === null && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : lineScale} /> : null}
       {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
-      {mode === 'shaded' || fade === 0 ? null : plane === null ? (
-        <FatEdges geometry={model.edges} color={edge} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} />
-      ) : (
-        <lineSegments geometry={model.edges} raycast={noRaycast}>
-          <lineBasicMaterial color={colors.edge} clippingPlanes={clipping} />
-        </lineSegments>
-      )}
+      {mode === 'shaded' || fade === 0 ? null : <FatEdges geometry={model.edges} color={edge} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />}
     </group>
   );
 }
@@ -317,7 +307,7 @@ function Body({
  * The section plane itself, faint and outlined, so the user sees where it cuts and how it lies
  * when it follows a slanted face (viewport CAD round). Never picked.
  */
-function SectionPlaneMark({ plane, bodies, color }: { plane: Plane; bodies: BodyModel[]; color: ViewerColors['section'] }) {
+function SectionPlaneMark({ plane, bodies, color, dark }: { plane: Plane; bodies: BodyModel[]; color: ViewerColors['section']; dark: boolean }) {
   const { position, quaternion, size } = useMemo(() => {
     const box = bodiesBox(bodies);
     const centre = box.getCenter(new Vector3());
@@ -329,7 +319,8 @@ function SectionPlaneMark({ plane, bodies, color }: { plane: Plane; bodies: Body
     <group position={position} quaternion={quaternion} name="section plane">
       <mesh raycast={noRaycast} renderOrder={3}>
         <planeGeometry args={[size, size]} />
-        <meshBasicMaterial color={color} transparent opacity={0.1} side={DoubleSide} depthWrite={false} />
+        {/* Fainter on a dark background, where the same fill competed with the cap (B10 review). */}
+        <meshBasicMaterial color={color} transparent opacity={dark ? 0.05 : 0.1} side={DoubleSide} depthWrite={false} />
       </mesh>
       <Line points={[[-h, -h, 0], [h, -h, 0], [h, h, 0], [-h, h, 0], [-h, -h, 0]]} color={color} lineWidth={1} transparent opacity={0.6} raycast={noRaycast} />
     </group>
@@ -403,12 +394,12 @@ function Silhouette({ geometry, color, opacity, scale }: { geometry: BodyModel['
 }
 
 /** Model edges as fat lines, for a look with stronger edges (lines of WebGL are always 1 px). */
-function FatEdges({ geometry, color, width, opacity }: { geometry: BodyModel['model']['edges']; color: ViewerColors['edge']; width: number; opacity: number }) {
+function FatEdges({ geometry, color, width, opacity, clipping }: { geometry: BodyModel['model']['edges']; color: ViewerColors['edge']; width: number; opacity: number; clipping: Plane[] }) {
   const points = useMemo(() => Array.from((geometry.getAttribute('position') as BufferAttribute).array as Float32Array), [geometry]);
   if (points.length === 0) return null;
   // Pulled a little toward the camera: on hole rims and faces seen at a slant the faces beside an edge
   // otherwise cut into the line and it broke up (UI 2027 B5 review).
-  return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} raycast={noRaycast} />;
+  return <Line points={points} segments color={color} lineWidth={width} transparent={opacity < 1} opacity={opacity} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} clippingPlanes={clipping} raycast={noRaycast} />;
 }
 
 /** The world axes through the origin on the ground, X red and Y green, as CAD programs draw them. */
@@ -1202,7 +1193,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         </>
       ) : null}
       {plateOpen && bed ? <PlateBed bed={bed} colors={colors} /> : null}
-      {plane ? <SectionPlaneMark plane={plane} bodies={bodies} color={colors.section} /> : null}
+      {plane ? <SectionPlaneMark plane={plane} bodies={bodies} color={colors.section} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} /> : null}
       {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {moved ? null : (

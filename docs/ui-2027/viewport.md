@@ -772,3 +772,30 @@ sind die Gegenansichten), „Aktuelle Ansicht speichern“ (als „Ansicht N“)
 
 **Offen:** keine automatische Markierung, wenn die Kamera einer gespeicherten Ansicht entspricht (Onshape tut das);
 kein Vorschaubild je Ansicht; Speichern fragt nicht nach dem Namen (Umbenennen im Dialog).
+
+## Nach B10a (Schnitt: Kappe, Schraffur, Kontur)
+
+B10 ist geteilt: **B10a** (hier) die Darstellung, **B10b** bis zu drei Ebenen und der Griff im 3D.
+
+- **Kappe als Geometrie statt Stencil:** die Schnittkontur je Körper kommt aus dem BVH (nur Dreiecke, die die Ebene
+  schneidet, `V/sectionCap.ts`), wird zu geschlossenen Schleifen verbunden, nach gerade/ungerade verschachtelt
+  (Loch, Insel im Loch) und in der Ebene trianguliert. Kein Stencil-Puffer in Leinwand und Composer nötig; hohle
+  Teile zeigen ihre Wände, eine offene Schale bekommt die Kontur, aber keine Kappe. Ersetzt den Rückseiten-Trick.
+- **Schraffur** im Bildschirmraum, 7 CSS-px Abstand, 45°, je zweiter Körper 135° (Gutachter: in der Ebene sah 45°
+  aus der Iso-Ansicht senkrecht aus und wuchs mit dem Zoom). Eigener Shader-Schlüssel je Richtung.
+- **Kontur** als Fat Line in Kantenfarbe, in allen Darstellungsarten (Röntgen und Draht nur Kontur). Kanten unter
+  Schnitt sind jetzt Fat Lines mit Clipping statt 1-px-Linien. Ebenenmarke im Dunkelmodus halb so deckend.
+- Mess-Spec: `PARTBUDDY_BASELINE_SECTION=1` öffnet den Schnitt (quer zu Z, Mitte).
+
+**Messung** 06.12.2026, Quadro, Ausgewogen, je 2 Läufe, vorher = `main` fd740fc7 (fps / p95 ms / Draw Calls):
+
+| Modell | ohne Schnitt vorher → nachher | mit Schnitt vorher → nachher |
+|---|---|---|
+| wallHolder | 65,4 / 15,5 / 15 → 65,3 / 15,6 / 15 | 64,9 / 15,6 / 16 → 64,7 / 15,5 / 17 |
+| housing | 66,0 / 15,5 / 28,7 → 66,0 / 15,6 / 28,6 | 64,7 / 15,6 / 30,7 → 64,5 / 15,6 / 26,8 |
+| hingedBox | 65,8 / 15,6 / 17 → 66,0 / 15,6 / 17 | 64,4 / 15,6 / 19 → 64,4 / 15,6 / 21 |
+
+**Bewertung** (unabhängiger Subagent, vorher → nachher): Lesbarkeit 2 → 4, Kappe/Schraffur 1–2 → 3, Kontur/Kanten
+2 → 4, Hell/Dunkel 3 → 3; danach Schraffur dichter, kräftiger, bildschirmfest und je Körper gedreht, Ebene dunkel
+schwächer (nicht nachbewertet). **Offen:** Schraffur „schwimmt“ beim Drehen (bildschirmfest); Scharnierhülsen im
+Spalt ungeprüft; Tangentialkanten an Rundungen hart (nicht B10).
