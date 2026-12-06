@@ -92,6 +92,8 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.designExport]: { reason: FILES },
   [invokeChannels.designRevealExport]: { reason: FILES },
   [invokeChannels.designSaveVideo]: { reason: FILES },
+  [invokeChannels.designSaveImage]: { reason: FILES },
+  [invokeChannels.designCopyImage]: { reason: 'puts a picture of the view on the clipboard for the user; the assistant sees the view with partbuddy_view' },
   [invokeChannels.designShare]: { reason: FILES },
   [invokeChannels.designOpenInSolidCraft]: { reason: 'opens SolidCraft’s own window for the user' },
   [invokeChannels.designProbeDimension]: { reason: PREVIEW },

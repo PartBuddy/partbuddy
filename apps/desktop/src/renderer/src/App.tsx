@@ -55,6 +55,8 @@ function WorkArea() {
     setOpen(id, !resolveLayout(useLayout.getState(), windowWidth)[id].open, windowWidth);
   };
   const workArea = !homeOpen;
+  // The presentation view (B13) hides the panels but keeps them mounted: the chat and the tree keep their state.
+  const side = useStudio((s) => (s.presenting ? 'hidden' : 'contents'));
   useCommand('layout.toggleProject', () => toggle('project'), { enabled: workArea });
   useCommand('layout.toggleAssistant', () => toggle('assistant'), { enabled: workArea });
   useCommand('layout.nextRegion', () => cycleRegion(false), { enabled: workArea });
@@ -68,19 +70,23 @@ function WorkArea() {
   return (
     // The work area stays mounted under the start page (B3), so the view and the chat keep their state.
     <div className="flex min-h-0 min-w-0 flex-1" inert={homeOpen}>
-      <ProjectPanel />
+      <div className={side}>
+        <ProjectPanel />
+      </div>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Viewer />
       </div>
-      <Panel
-        id="assistant"
-        title={t('assistant.title')}
-        // Its rail names it as the project's names its tabs (A10 review round 2).
-        rail={[{ id: 'chat', label: t('assistant.title'), icon: <IconSparkles className="size-icon" aria-hidden />, active: true, onPress: () => undefined }]}
-        railExtra={<AssistantRailBusy />}
-      >
-        <AssistantPanel />
-      </Panel>
+      <div className={side}>
+        <Panel
+          id="assistant"
+          title={t('assistant.title')}
+          // Its rail names it as the project's names its tabs (A10 review round 2).
+          rail={[{ id: 'chat', label: t('assistant.title'), icon: <IconSparkles className="size-icon" aria-hidden />, active: true, onPress: () => undefined }]}
+          railExtra={<AssistantRailBusy />}
+        >
+          <AssistantPanel />
+        </Panel>
+      </div>
     </div>
   );
 }
@@ -95,6 +101,7 @@ export function App() {
   usePrintCheck();
   useProjectPreview();
   const homeOpen = useStudio((s) => s.homeOpen);
+  const presenting = useStudio((s) => s.presenting !== null);
   // React Aria's number fields follow the interface language, not Windows' (audit B-09).
   const { i18n } = useTranslation();
   useStartPage();
@@ -107,7 +114,7 @@ export function App() {
           {homeOpen ? <HomePage /> : null}
           <Toast />
         </div>
-        <StatusBar />
+        {presenting ? null : <StatusBar />}
         <SettingsDialog />
         <FileDrop />
         <FirstStart />

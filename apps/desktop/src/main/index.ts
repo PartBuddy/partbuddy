@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, net, protocol, screen, session, shell } from 'electron';
 
 import { invokeChannels, eventChannels } from '../shared/channels';
 import type { AssemblyPlan } from '../shared/assembly';
@@ -1018,6 +1018,26 @@ if (!app.requestSingleInstanceLock()) {
       writeFileSync(choice.filePath, bytes);
       log(`saved a recording of the view as ${format}, ${String(bytes.length)} bytes`);
       return { file: basename(choice.filePath) };
+    });
+    // A picture of the view (UI 2027 B13): the PNG comes from the view, checked by the contract (signature, size).
+    bridge.handle(invokeChannels.designSaveImage, async ({ png }) => {
+      const name = safeDesignFileName(supervisor.currentRevision()?.designName ?? '');
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const options = { title: german ? 'Bildschirmfoto speichern' : 'Save picture', defaultPath: join(folder, `${name}.png`), filters: [{ name: 'PNG', extensions: ['png'] }] };
+      const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
+      if (choice.canceled || !choice.filePath) return null;
+      writeFileSync(choice.filePath, png);
+      log(`saved a picture of the view, ${String(png.length)} bytes`);
+      return { file: basename(choice.filePath) };
+    });
+    // In the main process, not the page's clipboard: that one refuses while the window is not focused, and a 4× picture
+    // takes long enough to switch windows meanwhile.
+    bridge.handle(invokeChannels.designCopyImage, async ({ png }) => {
+      await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+      log(`copied a picture of the view, ${String(png.length)} bytes`);
+      return undefined;
     });
     // The sharing package (F5): everything Printables or MakerWorld asks for, in one new folder.
     bridge.handle(invokeChannels.designShare, async () => {

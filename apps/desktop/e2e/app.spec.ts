@@ -1466,6 +1466,124 @@ test('the printability colours show overhang by angle and thin walls with a lege
   await expect(legend).toHaveCount(0);
 });
 
+/** What a PNG of the view holds, read in the main process: its size, the top left pixel's alpha, how many pixels show something. */
+async function lookAtPng(app: LaunchedApp, png: Buffer): Promise<{ width: number; height: number; corner: number; drawn: number }> {
+  return app.app.evaluate(({ nativeImage }, base64) => {
+    const image = nativeImage.createFromBuffer(Buffer.from(base64, 'base64'));
+    const { width, height } = image.getSize();
+    // BGRA, one byte each: alpha is the fourth.
+    const bitmap = image.toBitmap();
+    let drawn = 0;
+    for (let i = 3; i < bitmap.length; i += 4) if ((bitmap[i] ?? 0) > 0) drawn += 1;
+    return { width, height, corner: bitmap[3] ?? -1, drawn };
+  }, png.toString('base64'));
+}
+
+test('a screenshot of the view is copied and saved at 1× and 2×, transparent on request, and the choice is kept (UI 2027, B13)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  // The clipboard is caught in the main process before anything is copied: the test never touches the machine's.
+  await app.app.evaluate(({ clipboard }) => {
+    const store = globalThis as unknown as { copied?: string };
+    clipboard.write = async function caught(items) {
+      const blob = await items[0]?.getType('image/png');
+      store.copied = blob ? Buffer.from(await blob.arrayBuffer()).toString('base64') : '';
+    };
+  });
+  expect(await app.app.evaluate(({ clipboard }) => clipboard.write.name)).toBe('caught');
+  // The view at rest at its full resolution: a framing still running could change both.
+  await cameraSettled(page);
+  const copied = async () => {
+    const base64 = await app.app.evaluate(() => (globalThis as unknown as { copied?: string }).copied ?? '');
+    return Buffer.from(base64, 'base64');
+  };
+  const view = await page.locator('[data-testid="viewport"] canvas').evaluate((canvas) => ({ width: (canvas as unknown as { width: number }).width, height: (canvas as unknown as { height: number }).height }));
+  const panel = page.getByTestId('screenshot-panel');
+  // 1×, opaque, to the clipboard: the view's own pixels, the studio background behind the part.
+  await page.getByTestId('screenshot').click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('screenshot-size-1')).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: test.info().outputPath('screenshot-panel.png') });
+  await panel.getByTestId('screenshot-copy').click();
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.', { timeout: 30_000 });
+  const opaque = await copied();
+  writeFileSync(test.info().outputPath('screenshot-1x.png'), opaque);
+  const one = await lookAtPng(app, opaque);
+  expect(one).toMatchObject({ width: view.width, height: view.height, corner: 255, drawn: view.width * view.height });
+  // 2×, transparent, saved: the save dialog is the system's; the test answers it with a file in its own folder.
+  const folder = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-shot-'));
+  await app.app.evaluate(({ dialog }, target) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: target });
+  }, join(folder, 'clip.png'));
+  await page.getByTestId('screenshot').click();
+  await expect(panel).toBeVisible();
+  await panel.getByTestId('screenshot-size-2').click();
+  await panel.getByText('Transparent background').click();
+  await expect(panel.getByRole('switch', { name: 'Transparent background' })).toBeChecked();
+  await panel.getByTestId('screenshot-save').click();
+  await expect(page.getByTestId('notice')).toHaveText('Saved as clip.png', { timeout: 60_000 });
+  const saved = readFileSync(join(folder, 'clip.png'));
+  copyFileSync(join(folder, 'clip.png'), test.info().outputPath('screenshot-2x-transparent.png'));
+  // The PNG header's size, then the picture: no background in the corner, the part drawn.
+  expect([saved.readUInt32BE(16), saved.readUInt32BE(20)]).toEqual([view.width * 2, view.height * 2]);
+  const two = await lookAtPng(app, saved);
+  expect(two.corner).toBe(0);
+  expect(two.drawn).toBeGreaterThan(1000);
+  expect(two.drawn).toBeLessThan(two.width * two.height);
+  // S copies with the choice kept: 2× and transparent.
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.', { timeout: 60_000 });
+  expect(await lookAtPng(app, await copied())).toMatchObject({ width: view.width * 2, height: view.height * 2, corner: 0 });
+  await page.getByTestId('screenshot').click();
+  await expect(panel.getByTestId('screenshot-size-2')).toHaveAttribute('aria-checked', 'true');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+});
+
+test('the presentation hides panels and tools, turns the model until Space or a drag, and Esc brings everything back (UI 2027, B13)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page);
+  await page.getByTestId('present').click();
+  // The view alone, as wide as the window; a hint says how to leave.
+  await expect(page.getByTestId('view-tools')).toBeHidden();
+  await expect(page.locator('#view-cube')).toBeHidden();
+  await expect(page.getByTestId('panel-project')).toBeHidden();
+  await expect(page.getByTestId('mesh-summary')).toHaveCount(0);
+  await expect(page.getByTestId('present-hint')).toHaveText('Esc ends · Space pauses');
+  const width = await page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth);
+  await expect.poll(async () => (await page.getByTestId('viewport').boundingBox())?.width).toBe(width);
+  // The turntable turns around the upright axis: the camera moves, its height stays.
+  const before = await cameraOf(page);
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(before?.position));
+  const turning = await cameraOf(page);
+  expect(turning?.position[2]).toBeCloseTo(before?.position[2] ?? 0, 3);
+  await page.screenshot({ path: test.info().outputPath('presentation.png') });
+  // Space pauses: the camera stands still.
+  await page.keyboard.press('Space');
+  await cameraSettled(page);
+  const paused = await cameraOf(page);
+  await page.waitForTimeout(500);
+  expect(await cameraOf(page)).toEqual(paused);
+  // Esc ends it: tools, cube and status bar are back.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('view-tools')).toBeVisible();
+  await expect(page.locator('#view-cube')).toBeVisible();
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await expect(page.getByTestId('present-hint')).toHaveCount(0);
+  // P presents again from the keyboard.
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('p');
+  await expect(page.getByTestId('view-tools')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('view-tools')).toBeVisible();
+});
+
 test('the view switches display modes and opens a section with its own controls', async () => {
   const { app } = await connectedApp();
   const { page } = app;
@@ -1769,8 +1887,9 @@ test('the view tools keep one row at 1024 px and put what does not fit under "Mo
   await expect(page.getByTestId('view-tools-more-menu').getByTestId('more-plate')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('view-tools-more-menu').getByTestId('more-plate').click();
   await expect(page.getByTestId('plate-bar')).toHaveCount(0);
-  // Wider again, everything is back in the bar.
-  await windowSize(launched, 1440, 900);
+  // Wider again, everything is back in the bar; with the chat at its widest that takes more than 1440 px since the
+  // output tools came (B13).
+  await windowSize(launched, 1680, 900);
   await expect(page.getByTestId('view-tools-more')).toHaveCount(0);
   await expect(page.getByTestId('view-plate')).toBeVisible();
 });

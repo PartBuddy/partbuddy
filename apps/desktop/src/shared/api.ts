@@ -207,6 +207,10 @@ export interface PartBuddyApi {
     revealExport(): Promise<void>;
     /** Asks where to save a recording of the view, then writes it; null when the user cancelled. */
     saveVideo(video: VideoSave): Promise<ExportResult>;
+    /** Asks where to save a picture of the view (UI 2027 B13), then writes the PNG; null when the user cancelled. */
+    saveImage(png: Uint8Array): Promise<ExportResult>;
+    /** Puts a picture of the view on the clipboard (B13). */
+    copyImage(png: Uint8Array): Promise<void>;
     /** The sharing package (F5): 3MF, STEP, pictures and a description in a folder of the project's exports. */
     share(): Promise<ShareResult>;
     /** Saves the design to the project folder and opens it in the SolidCraft window. */

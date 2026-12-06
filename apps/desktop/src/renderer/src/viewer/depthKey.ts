@@ -1,5 +1,8 @@
 import { Mesh, type Camera, type Material, type Object3D, type Vector2 } from 'three';
 
+/** Frames of occlusion summed at rest (16 samples each): enough to smooth the grain of a single frame. */
+export const AO_FRAMES = 12;
+
 /**
  * What the depth buffer depends on (PostEffects reuses the ambient occlusion while it stays the same): the camera, every mesh that writes depth, its geometry, place
  * and clipping, and the buffer size. Colours (vertex colours of hover and selection) and fat lines

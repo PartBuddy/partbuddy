@@ -391,7 +391,7 @@ für Hover. Für viele Körper/Kanten taugt nur der STEP-Import oder ein Skript-
 | Bildbasierte Beleuchtung | teilweise | `RoomEnvironment` 64 px, fest (`V/Viewer.tsx:589-615`); keine HDRI, keine Wahl |
 | Kantenglättung | teilweise | nur MSAA über den Kontext, bei „Leistung“ keine (`V/quality.ts`); kein SMAA/FXAA/TAA |
 | Raster mit Horizont-Ausblendung | vorhanden | drei `Grid` infinite mit Fade (`V/Viewer.tsx:1160-1172`); nicht auf der Druckplatte, kein Raster-Fang |
-| Bildschirmfoto/Präsentation | fehlt | kein PNG-Export der Ansicht, kein Drehteller/Präsentationsmodus; nur Gelenk-Video (`V/recording.ts`) und interne Bilder (Schrittkarten, Startseite) |
+| Bildschirmfoto/Präsentation | vorhanden (B13) | PNG der Ansicht 1×/2×/4× gekachelt, transparent wählbar, Zwischenablage oder Datei (`V/screenshot.ts`); Präsentation mit Drehteller (`V/Presentation.tsx`); Linien von Raster und Skizzen bei 2×/4× dünner |
 | Navigationsvoreinstellungen | fehlt | Maus fest auf camera-controls-Standard (kein `mouseButtons` im Code); nur Blender-Zifferntasten (`V/ViewTools.tsx:36-39`) |
 | 3D-Maus | fehlt | kein WebHID/3Dconnexion im Code |
 | Touchpad-Gesten | teilweise | kein eigener Zweig: Zwei-Finger-Wischen und Pinch kommen als `wheel` und zoomen beide; Schieben nur per Rechts-Ziehen |
@@ -843,3 +843,31 @@ Fang auf Kanten-Endpunkte ohne B-rep-Ecke; Messungen gehen beim Beenden verloren
 
 **Offen:** keine Wandstärken-Karte als Verlauf (nur die Flächen der Befunde); Auflagefläche (Bett) nicht markiert;
 Rechenzeit großer Modelle (gross500k) nicht gemessen; dunkel nicht fotografiert.
+
+## Nach B13 (Bildschirmfoto und Präsentation)
+
+- **Bildschirmfoto** (Werkzeugleiste, neue Gruppe Ausgabe; Taste **S** kopiert mit der letzten Wahl): ein Klick öffnet
+  Größe 1×/2×/4×, „Transparenter Hintergrund“, „In Zwischenablage kopieren“ und „Als PNG speichern …“ (Vorschlag
+  `<Entwurf>.png` im `exports`-Ordner). Die Wahl liegt im localStorage des Renderers. Unter „Mehr“ kopiert die Zeile direkt.
+- **Bild:** was der Viewport zeigt (Kamera, Darstellungsart, Schnitt, Farben, AO), ohne HTML-Überlagerungen; Hover,
+  Auswahl, Griffe, Pins und das Achsenkreuz bleiben weg (`capture` im Store, wie `moved`). 2×/4× gekachelt mit
+  `camera.setViewOffset` in Canvasgröße, je Kachel 13 Bilder (AO summiert 12), dann `clearViewOffset`; kein großer
+  Composer-Puffer. Der Verlauf läuft über alle Kacheln (`viewBand` im Ton-Shader bzw. am Hintergrund-Texture).
+- **Transparent:** `SceneToneMapping` schreibt mit Schalter `transparent` die Deckung als Alpha (Canvas premultiplied,
+  R3F-Canvas hat Alpha); ohne Composer fällt `StudioBackground` für die Aufnahme weg. Raster und Ursprungsachsen fehlen
+  im transparenten Bild, der Bodenschatten bleibt halbtransparent.
+- **Linienbreiten:** Körperkanten, Silhouetten und Schnittkonturen werden mit dem Faktor breiter (`lineScale`), Raster,
+  Skizzen und Schnittebenen-Rahmen nicht (drei-`Line`/`Grid` in Canvas-Pixeln) und wirken bei 4× dünner.
+- **Ausgabe über den Hauptprozess:** Kanäle `design:save-image` und `design:copy-image`; der Vertrag prüft PNG-Signatur
+  und höchstens 256 MB. Die Zwischenablage schreibt der Hauptprozess (`clipboard.write`), weil die Seite ohne Fokus
+  ablehnt; E2E fängt sie dort ab.
+- **Präsentation** (Taste **P**, Knopf in Ausgabe): Projekt- und Assistent-Paneel, Statusleiste, Werkzeugleiste,
+  ViewCube und Auswahl-Leisten ausgeblendet (gemountet, nur `hidden`), der Viewport füllt das Fenster bis auf die
+  Titelleiste. Drehteller um Z, eine Umdrehung in 24 s nach Zeit; Leertaste hält an/weiter, Ziehen hält an, Esc beendet
+  (eigener Scope `present`, Esc-Zeile „schließt, was offen ist“). Hinweis unten blendet nach 4 s aus;
+  `prefers-reduced-motion` startet angehalten.
+
+**Offen:** kein Fenster-Vollbild (die Titelleiste mit den Fensterknöpfen bleibt; `requestFullscreen` würde die
+E2E-Fenster sichtbar machen); AO an Kachelrändern nicht gezielt auf Nähte geprüft (4×-Probe ohne sichtbare Naht);
+Raster- und Skizzenlinien bei 2×/4× nicht mitskaliert; Profil „Leistung“ und dunkles Thema nicht fotografiert; kein
+Bildschirmfoto während der Präsentation (S ist dann gesperrt).

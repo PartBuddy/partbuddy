@@ -26,6 +26,8 @@ import { ConnectionNotice } from './ConnectionNotice';
 import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
 import { DimensionArrow, LogoArrows } from './DimensionArrow';
 import { frameDrawn } from './recording';
+import { shotFrame, shotView } from './screenshot';
+import { PresentationHint, Turntable } from './Presentation';
 import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLook';
 import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
@@ -124,6 +126,9 @@ const scene = {
 
 const noRaycast = () => null;
 
+/** A picture of the view is taken or the model presented (B13): without hover, selection and the view's tools. */
+const plainView = (s: { capture: unknown; presenting: unknown }) => s.capture !== null || s.presenting !== null;
+
 /** The body meshes, for picking; filled by each body, indexed like the bodies. */
 type MeshList = RefObject<(Mesh | null)[]>;
 
@@ -164,14 +169,14 @@ function Body({
   /** The printability class per vertex while those colours are on (B12), else null. */
   printClasses: Uint8Array | null;
 }) {
-  // Only this body's hovered and selected faces: a hover elsewhere does not touch it.
-  const hovered = useStudio((s) => (s.hover?.kind === 'face' && s.hover.body === index ? s.hover.face : -1));
-  const selectedFaces = useStudio((s) => s.selections.flatMap((pick) => (pick.kind === 'face' && pick.body === index ? [pick.face] : [])).join(','));
+  // Only this body's hovered and selected faces: a hover elsewhere does not touch it. None in a picture or a presentation (B13).
+  const hovered = useStudio((s) => (!plainView(s) && s.hover?.kind === 'face' && s.hover.body === index ? s.hover.face : -1));
+  const selectedFaces = useStudio((s) => (plainView(s) ? '' : s.selections.flatMap((pick) => (pick.kind === 'face' && pick.body === index ? [pick.face] : [])).join(',')));
   const changes = useStudio((s) => s.changes);
   const stepHighlight = useStudio((s) => s.stepHighlight);
   const glow = useStudio((s) => s.changeGlow);
   // The structure tree picked this body as a whole.
-  const picked = useStudio((s) => s.treeSelection?.kind === 'body' && s.treeSelection.name === body.name);
+  const picked = useStudio((s) => !plainView(s) && s.treeSelection?.kind === 'body' && s.treeSelection.name === body.name);
   // With a ghost on screen, how much of the part as it is now shows.
   const fade = useStudio((s) => (s.selectionGhost || s.parameterGhost || s.markGhost ? blendWeights(PREVIEW_BLEND).before : 1));
   const { model } = body;
@@ -1131,6 +1136,22 @@ function RecordingTap() {
   return null;
 }
 
+/** Hands each drawn frame to a picture being taken (B13), as RecordingTap does, and asks for the next frame it needs. */
+function CaptureTap() {
+  const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    shotView({ canvas: gl.domElement, invalidate });
+    return () => {
+      shotView(null);
+    };
+  }, [gl, invalidate]);
+  useFrame(({ gl: renderer, camera, scene: drawn }) => {
+    if (shotFrame(renderer.domElement, camera, drawn)) invalidate();
+  }, 2);
+  return null;
+}
+
 function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: string; bodies: BodyModel[]; sketches: MirroredSketch[]; steps: PlayStep[]; layout: PlateLayout }) {
   const { t } = useTranslation();
   const displayMode = useStudio((s) => s.displayMode);
@@ -1146,6 +1167,10 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   // So are joints away from where the mirror has them (dragged, playing or paused): what is picked, pinned and measured sits where the design is.
   const posed = useStudio((s) => s.jointPreview !== null);
   const moved = exploded || plateOpen || playback || posed;
+  // A picture being taken or the presentation (B13): no highlights, handles or pins; a transparent picture has no grid.
+  const capture = useStudio((s) => s.capture);
+  const presenting = useStudio((s) => s.presenting !== null);
+  const bare = moved || capture !== null || presenting;
   const targets = useTargetPoses(bodies, steps, layout);
   // Bodies hidden in the view (B8) are not drawn, so neither picked, shadowed nor framed.
   const viewHidden = useStudio((s) => s.viewHidden);
@@ -1198,7 +1223,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
     >
       <Cameras />
       {/* With post-processing the composer lays the scene over the gradient (PostEffects). */}
-      {profile.post ? null : <StudioBackground top={colors.backgroundTop} bottom={colors.backgroundBottom} />}
+      {profile.post || capture?.transparent ? null : <StudioBackground top={colors.backgroundTop} bottom={colors.backgroundBottom} />}
       <StudioLight />
       <SkyLight sky={colors.sky} ground={colors.ground} />
       <directionalLight position={scene.keyLight} intensity={0.85} />
@@ -1222,12 +1247,15 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           emphasis={active.includes(body.name) ? 'active' : misfits.includes(body.name) ? 'misfit' : null}
           printClasses={printClasses[i] ?? null}
           dimmed={active.length > 0 && !active.includes(body.name)}
-          lineScale={lineScale}
+          // A picture larger than the view keeps the lines as wide as on screen (B13).
+          lineScale={lineScale * (capture?.factor ?? 1)}
         />
       ))}
       <Animator bodies={bodies} groups={groups} targets={targets} />
       <MoveHandle bodies={bodies} />
       <RecordingTap />
+      <CaptureTap />
+      {presenting ? <Turntable center={bounds.center} /> : null}
       <LineScale bounds={bounds} onChange={setLineScale} />
       {playback ? (
         <>
@@ -1239,10 +1267,10 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       {planes.map((plane, i) => (
         <SectionPlaneMark key={String(i)} plane={plane} bodies={bodies} color={colors.section} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
       ))}
-      {moved ? null : <SectionHandle bodies={bodies} color={colors.section} />}
+      {bare ? null : <SectionHandle bodies={bodies} color={colors.section} />}
       {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
-      {moved ? null : (
+      {bare ? null : (
         <>
           <Highlights bodies={bodies} colors={colors} />
           <SelectionGhost color={colors.selection} />
@@ -1260,20 +1288,22 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       {sketches.map((sketch) => (
         <Sketch key={sketch.id} sketch={sketch} colors={colors} />
       ))}
-      <Grid
-        rotation={[Math.PI / 2, 0, 0]}
-        cellSize={cell}
-        sectionSize={cell * scene.gridSections}
-        cellColor={colors.grid}
-        sectionColor={colors.gridSection}
-        cellThickness={0.8}
-        sectionThickness={1.1}
-        fadeDistance={fadeDistance}
-        fadeStrength={1.5}
-        infiniteGrid
-        position={[0, 0, -0.01]}
-      />
-      <OriginAxes colors={colors} reach={fadeDistance} />
+      {capture?.transparent ? null : (
+        <Grid
+          rotation={[Math.PI / 2, 0, 0]}
+          cellSize={cell}
+          sectionSize={cell * scene.gridSections}
+          cellColor={colors.grid}
+          sectionColor={colors.gridSection}
+          cellThickness={0.8}
+          sectionThickness={1.1}
+          fadeDistance={fadeDistance}
+          fadeStrength={1.5}
+          infiniteGrid
+          position={[0, 0, -0.01]}
+        />
+      )}
+      {capture?.transparent ? null : <OriginAxes colors={colors} reach={fadeDistance} />}
       <CameraControls makeDefault dollyToCursor />
       <AdaptiveDpr />
       <FrameDesign documentId={documentId} bodies={bodies} sketches={sketches} />
@@ -1286,12 +1316,12 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <StepPreviews />
       <ViewCubeSync />
       {viewportStats ? <StatsProbe /> : null}
-      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe'} top={colors.backgroundTop} bottom={colors.backgroundBottom} /> : null}
+      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe'} top={colors.backgroundTop} bottom={colors.backgroundBottom} capture={capture} /> : null}
       {/* Without a composer the axis triad's helper draws the scene and the triad (priority 1); with one the composer draws the scene (1) and the helper only adds the triad (1.5). */}
       <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={profile.post ? 1.5 : 1}>
         <GizmoViewport
           axisColors={[`#${colors.axisX.getHexString()}`, `#${colors.axisY.getHexString()}`, `#${colors.axisZ.getHexString()}`]}
-          labelColor={`#${colors.axisLabel.getHexString()}`} hideNegativeAxes axisHeadScale={0.8} scale={scene.triadScale} disabled />
+          labelColor={`#${colors.axisLabel.getHexString()}`} hideNegativeAxes axisHeadScale={0.8} scale={scene.triadScale} disabled visible={capture === null && !presenting} />
       </GizmoHelper>
     </Canvas>
   );
@@ -1313,6 +1343,9 @@ export function Viewer() {
   const layout = usePlateLayout(bodies, plateOpen, bed);
   const playback = useStudio((s) => s.playback !== null);
   const viewportStats = useStudio((s) => s.viewportStats);
+  // The presentation (B13): the view alone; the tools stay mounted (their keys work), only hidden.
+  const presenting = useStudio((s) => s.presenting !== null);
+  const hud = presenting ? 'hidden' : 'contents';
   useEffect(() => {
     void platform()
       .settings.app()
@@ -1355,20 +1388,23 @@ export function Viewer() {
           <div className={`h-full w-full ${offline ? 'opacity-50 grayscale' : ''}`} data-testid="viewport">
             <Scene documentId={model.documentId} bodies={model.bodies} sketches={model.sketches} steps={steps} layout={layout} />
           </div>
-          <ViewCube />
-          <ViewportControls bodies={model.bodies} />
-          {viewportStats ? <StatsOverlay /> : null}
-          {plateOpen ? <PlateBar layout={layout} bed={bed} /> : playback ? <AssemblyPlayer steps={steps} source={source} /> : (
-            <>
-              <SelectionDock bodies={model.bodies} />
-              <MoveFields bodies={model.bodies} />
-            </>
-          )}
+          <div className={hud}>
+            <ViewCube />
+            <ViewportControls bodies={model.bodies} />
+            {viewportStats ? <StatsOverlay /> : null}
+            {plateOpen ? <PlateBar layout={layout} bed={bed} /> : playback ? <AssemblyPlayer steps={steps} source={source} /> : (
+              <>
+                <SelectionDock bodies={model.bodies} />
+                <MoveFields bodies={model.bodies} />
+              </>
+            )}
+          </div>
+          {presenting ? <PresentationHint /> : null}
         </>
       ) : null}
       {/* One column at the top left: view tools first, then what the view reports; nothing overlaps at any width. */}
       {/* Room on the right for the view cube (120 px and its margin), so the tools never run under it. */}
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-start gap-2 p-3" style={{ paddingRight: 140 }}>
+      <div className={`pointer-events-none absolute inset-0 flex flex-col items-start gap-2 p-3 ${presenting ? 'hidden' : ''}`} style={{ paddingRight: 140 }}>
         {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0) ? <ViewTools /> : null}
         {connection.state === 'connected' && connection.mirror === 'rebuilding' ? (
           <div className="rounded-md bg-surface-raised px-2 py-1 shadow-2">
