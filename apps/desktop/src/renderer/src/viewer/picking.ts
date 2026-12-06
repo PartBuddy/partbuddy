@@ -113,6 +113,12 @@ function treeOf(values: Float32Array, Kind: typeof PointsBVH | typeof LineSegmen
   return tree;
 }
 
+/** Builds the hover trees of a body ahead of the first hover (UI 2027 B4); later calls find them built. */
+export function prebuildPickTrees(vertices: Float32Array, segments: Float32Array): void {
+  if (vertices.length > 0) treeOf(vertices, PointsBVH);
+  if (segments.length > 0) treeOf(segments, LineSegmentsBVH);
+}
+
 function near(values: Float32Array, Kind: typeof PointsBVH | typeof LineSegmentsBVH, test: (index: number) => ScreenCandidate | null, frustum: Frustum): ScreenCandidate[] {
   const found: ScreenCandidate[] = [];
   if (values.length === 0) return found;
