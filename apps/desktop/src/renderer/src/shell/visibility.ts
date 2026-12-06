@@ -7,10 +7,10 @@ import { failureNotice } from '../ui/failure';
 type Visibility = { bodies: string[]; sketches: number[]; visible: boolean };
 
 /**
- * Showing and hiding bodies through SolidCraft (`design.visibility`, a new revision), the same from the structure tree
- * and from the 3D view's menu (UI 2027 concept, section 7: the same commands in both).
+ * Whether SolidCraft shows a body (`design.visibility`, a new revision): a body it hides is not mirrored, checked, exported
+ * or printed. The structure tree offers it as "Don't print"; hiding in the view is `viewHidden` (UI 2027 B8).
  */
-export function useBodyVisibility(): { set: (command: Visibility) => void; isolate: (bodies: readonly { name: string; visible: boolean }[], name: string) => void } {
+export function useBodyVisibility(): { set: (command: Visibility) => void } {
   const { t } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
   const set = (command: Visibility) => {
@@ -20,13 +20,5 @@ export function useBodyVisibility(): { set: (command: Visibility) => void; isola
         setNotice(failureNotice(error, t));
       });
   };
-  return {
-    set,
-    // Only this body: the other visible ones go, and it comes back if it was hidden.
-    isolate: (bodies, name) => {
-      const others = bodies.filter((other) => other.name !== name && other.visible).map((other) => other.name);
-      if (others.length > 0) set({ bodies: others, sketches: [], visible: false });
-      if (bodies.some((body) => body.name === name && !body.visible)) set({ bodies: [name], sketches: [], visible: true });
-    },
-  };
+  return { set };
 }

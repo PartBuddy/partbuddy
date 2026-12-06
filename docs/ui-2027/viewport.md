@@ -256,7 +256,7 @@ Farben: Token hell / dunkel aus `packages/design-tokens/src/tokens.css:166-201, 
 ### 28. Ausblenden/Isolieren
 - **Was:** im Strukturbaum: Ausblenden (Leertaste), Isolieren, Alle zeigen. `R/shell/StructurePanel.tsx:191-217`.
 - **Güte:** läuft über SolidCraft (`design.visibility` → neue Revision, `:131-133`), ist also eine Konstruktions-
-  änderung, keine reine Ansichtsaktion; im Viewport selbst kein Kontextmenü dafür.
+  änderung, keine reine Ansichtsaktion; im Viewport selbst kein Kontextmenü dafür. *(Stand vor B8, siehe „Nach B8“ am Ende.)*
 
 ---
 
@@ -744,3 +744,19 @@ zu blass. **Offen:** „Verdeckte Kanten“ im Zielbild als Linienzeichnung auf 
 schattiert, damit nah an „Schattiert mit Kanten“); Röntgen-Kanten hinter Flächen leicht gedämpft (wie im Zielbild, aber
 nicht wörtlich „deckend“); Draht ohne Tiefenstaffelung, Moiré an fast deckungsgleichen Kanten (Geometrie); Strichlänge
 in Weltmaß, nicht in Pixeln.
+
+## Nach B8 (Ausblenden/Isolieren)
+
+Entscheidung Manuel 06.12.2026 (wie Onshape/SolidWorks): Auge, Leertaste, „Ausblenden“ (H), „Isolieren“ (I) und „Alle
+einblenden“ (Alt+H) wirken nur auf die Ansicht – keine Revision, sofort, der Körper wird weiter geprüft, exportiert und
+gedruckt. Gilt für alle gewählten Körper (Ansicht oder Baum), im Baum und im 3D-Menü gleich; ein anderes Projekt zeigt
+wieder alle (`viewHidden` im Store, an die Dokument-ID gebunden). Ausgeblendete Körper werden nicht gezeichnet, nicht
+gepickt, werfen keinen Schatten und zählen beim Einpassen nicht; ihre Auswahl fällt weg.
+
+Die bisherige SolidCraft-Sichtbarkeit (`design.visibility`: nicht gespiegelt, geprüft, exportiert, gedruckt) heißt jetzt
+„Nicht drucken“ / „Wieder drucken“ (Baum-Kontextmenü, Gruppe Struktur; nicht an Normteilen). Die Zeile zeigt
+„wird nicht gedruckt“, das Auge wird zum durchgestrichenen Drucker und druckt den Körper wieder. Der Assistent nutzt
+`browser.visibility` unverändert. Skizzen blenden weiter über SolidCraft aus.
+
+**Offen:** keine Ansicht ausgeblendeter Körper als Geist; H/I im fokussierten Baum gehen an die Tippsuche; nicht je
+Projekt gespeichert (kommt mit B9 „Ansichten merken“).

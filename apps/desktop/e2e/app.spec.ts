@@ -1231,10 +1231,13 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(body).toHaveAttribute('aria-label', 'Clip', { timeout: 15_000 });
   expect(solidcraft.bodies).toEqual(['Clip']);
 
-  // The context menu hides it; Shift+F10 opens it from the keyboard, grouped (A4), with the keys of the register.
+  // The context menu hides it in the view only (B8): no revision, still mirrored and printed. Shift+F10 opens the
+  // menu from the keyboard, grouped (A4), with the keys of the register.
   await body.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Hide' }).click();
-  await expect(body).toHaveAttribute('data-visible', 'false', { timeout: 15_000 });
+  await expect(body).toHaveAttribute('data-visible', 'false');
+  await expect(body).toHaveAttribute('data-printed', 'true');
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   await body.focus();
   await page.keyboard.press('Shift+F10');
   const treeMenu = page.getByTestId('tree-menu');
@@ -1247,7 +1250,29 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await page.keyboard.press('Escape');
   await expect(treeMenu).toHaveCount(0);
   await expect(body).toBeFocused();
+
+  // In the view: Alt+H shows every body again, H hides the picked one, I brings it back as the only one.
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('F6');
+  await page.keyboard.press('Alt+H');
+  await expect(body).toHaveAttribute('data-visible', 'true');
+  await page.keyboard.press('h');
+  await expect(body).toHaveAttribute('data-visible', 'false');
+  await page.keyboard.press('i');
+  await expect(body).toHaveAttribute('data-visible', 'true');
+
+  // "Don't print" is the design's: SolidCraft hides it, so it is neither mirrored nor printed; the eye prints it again.
+  await body.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: "Don't print" }).click();
+  await expect(body).toHaveAttribute('data-printed', 'false', { timeout: 15_000 });
+  await expect(body).toContainText('not printed');
+  await page.getByTestId('structure').screenshot({ path: test.info().outputPath('structure-not-printed.png') });
   await expect(page.getByTestId('mesh-summary')).toBeHidden();
+  await body.hover();
+  await page.getByRole('button', { name: 'Print Clip again' }).click();
+  await expect(body).toHaveAttribute('data-printed', 'true', { timeout: 15_000 });
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
+  await body.focus();
 
   // UI 2027, A16: a letter jumps to the next row whose name starts with it; leaving the name field keeps the name,
   // as in the explorer; the chevron at the start of a body opens its parts details.

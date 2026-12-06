@@ -624,15 +624,16 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     await page.getByRole('menuitem', { name: 'Activate again' }).click();
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
 
-    // Hide the body in the structure tree, then show it again.
+    // Take the body out of the print in the structure tree (SolidCraft hides it, UI 2027 B8), then print it again.
     await projectTab(page, 'structure');
     const body = page.getByTestId('structure-body');
-    await expect(body).toHaveAttribute('data-visible', 'true');
-    await body.hover();
-    await page.getByRole('button', { name: 'Hide Body1' }).click();
-    await expect(body).toHaveAttribute('data-visible', 'false', { timeout: 15_000 });
+    await expect(body).toHaveAttribute('data-printed', 'true');
+    await body.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: "Don't print" }).click();
+    await expect(body).toHaveAttribute('data-printed', 'false', { timeout: 15_000 });
     await expect(summary).toBeHidden();
-    await page.getByRole('button', { name: 'Show Body1' }).click();
+    await body.hover();
+    await page.getByRole('button', { name: 'Print Body1 again' }).click();
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
     // F2 renames the body in SolidCraft (body.rename).
     await body.focus();

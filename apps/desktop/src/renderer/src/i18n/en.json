@@ -954,7 +954,11 @@
       "imported": "Imported body",
       "standard": "Standard part",
       "sketch": "Sketch"
-    }
+    },
+    "notPrinted": "not printed",
+    "printOff": "Don't print",
+    "printOn": "Print again",
+    "showPrinted": "Print {name} again"
   },
   "parameters": {
     "changeIn": "Change {name} in {unit}",
@@ -2440,6 +2444,18 @@
       "menu": {
         "label": "3D view menu",
         "keywords": "context menu, right click, menu key, Kontextmenü"
+      },
+      "hide": {
+        "label": "Hide bodies in the view",
+        "keywords": "hide, conceal, eye, visibility"
+      },
+      "isolate": {
+        "label": "Isolate bodies",
+        "keywords": "isolate, solo, show only, alone"
+      },
+      "showAll": {
+        "label": "Show all bodies",
+        "keywords": "show all, unhide, visibility"
       }
     },
     "note": {
@@ -2674,7 +2690,8 @@
     "pickPlace": "Select a face, edge or vertex first",
     "flatFace": "Only on a flat face",
     "oneBody": "For one body only",
-    "jointMoves": "Its joint moves this body"
+    "jointMoves": "Its joint moves this body",
+    "pickBody": "Pick a body first"
   },
   "menu": {
     "group": {

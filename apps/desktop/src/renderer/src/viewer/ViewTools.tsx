@@ -8,6 +8,7 @@ import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localComman
 import { useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
 import { JointPanel, playableValues } from './JointPanel';
+import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
 import { bodiesBox, faceSection, sectionSpan } from './section';
 import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
@@ -298,6 +299,30 @@ export function ViewTools() {
   useCommand('view.display.wireframe', () => {
     setDisplayMode('wireframe');
   });
+  // Hide and isolate what is picked, in the view only (B8).
+  const pickedBody = useStudio((s) => s.selections.length > 0 || s.treeSelection?.kind === 'body');
+  const anyHidden = useStudio((s) => s.viewHidden.length > 0);
+  useCommand(
+    'view.hide',
+    () => {
+      hideInView(pickedBodies());
+    },
+    { enabled: pickedBody || 'reasons.pickBody' },
+  );
+  useCommand(
+    'view.isolate',
+    () => {
+      isolateInView(pickedBodies());
+    },
+    { enabled: pickedBody || 'reasons.pickBody' },
+  );
+  useCommand(
+    'view.showAll',
+    () => {
+      showInView();
+    },
+    { enabled: anyHidden || 'structure.reason.allShown' },
+  );
   // Without a key; the command search runs them (A8). A section needs a part to cut, the exploded and plate views two.
   useCommand(
     'view.section',
