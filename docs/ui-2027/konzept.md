@@ -225,7 +225,8 @@ CI für jede Fläche (Audit-Spec wird Prüfspec).
   nach 300 ms Ruhe wieder voll und AO/Schatten aufsummiert.
 - **Hover billiger:** Hover-Farbe über eine Uniform/Textur je Fläche statt Neuaufbau aller Farbpuffer;
   Picking über `three-mesh-bvh` (BVH je Körper, Kanten-/Eckenfang im BVH statt JS-Projektion aller Ecken).
-- **Baugruppen ab ~20 Körpern** als `BatchedMesh`, Normteile instanziert.
+- **Baugruppen ab ~20 Körpern** als `BatchedMesh`, Normteile instanziert. *B16 gemessen: bei 20–200 Körpern nicht der
+  Engpass, nicht gebaut; Schwelle ~300–400 Körper auf integrierter Grafik (viewport.md, „Nach B16“).*
 - **Budgets – nur relativ (Entscheidung Manuel 04.12.2026):** Der Server hat keine Consumer-GPU, seine Zahlen
   gelten nicht absolut. Jeder Viewport-PR wird auf dem Server mit `viewport-baseline.spec.ts` auf allen drei Stufen
   (Quadro, UHD 770, Software) gegen die Ausgangsbasis gemessen und darf in keiner Zeile schlechter werden: fps und
