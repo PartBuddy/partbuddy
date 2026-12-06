@@ -780,8 +780,11 @@ export function ViewTools() {
       : []),
   ];
   const { room, bar, hidden } = useOverflow();
-  const shown = slots.slice(0, slots.length - hidden);
-  const more = slots.slice(slots.length - hidden);
+  // Most kept first: the bar gives up the end of this list (YIELD_FIRST last), so the common tools stay in reach.
+  const kept = [...slots.filter((slot) => !YIELD_FIRST.includes(slot.id)), ...YIELD_FIRST.flatMap((id) => slots.filter((slot) => slot.id === id)).reverse()];
+  const gone = new Set(kept.slice(kept.length - hidden).map((slot) => slot.id));
+  const shown = slots.filter((slot) => !gone.has(slot.id));
+  const more = slots.filter((slot) => gone.has(slot.id));
 
   return (
     <>
@@ -792,7 +795,7 @@ export function ViewTools() {
           className="pointer-events-auto flex w-max shrink-0 flex-row items-center gap-1 rounded-lg border border-border bg-surface-raised p-1 shadow-2"
           data-view-overlay
           data-testid="view-tools"
-          data-slots={slots.map((slot) => slot.id).join(',')}
+          data-slots={kept.map((slot) => slot.id).join(',')}
           data-hidden={hidden}
         >
           <DisplayModeMenu />
@@ -815,6 +818,12 @@ export function ViewTools() {
 }
 
 type ToolGroup = 'view' | 'analysis' | 'assembly';
+
+/**
+ * The tools that go under "More" first when the bar is too narrow, rarest first (UI 2027 B11: with the measure tool the
+ * motion's play button went there and was out of reach). Tools not named here go last, from the end of the bar.
+ */
+const YIELD_FIRST = ['dimensions-all', 'selection', 'views', 'plate', 'measure', 'dimensions'];
 
 /** One tool of the bar and its row in "More". */
 interface Slot {
