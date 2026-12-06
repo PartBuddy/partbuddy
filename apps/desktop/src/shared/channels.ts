@@ -57,6 +57,7 @@ export const invokeChannels = {
   windowSetTheme: 'window:set-theme',
   settingsGeneral: 'settings:general',
   settingsRevealLog: 'settings:reveal-log',
+  settingsRevealProjects: 'settings:reveal-projects',
   settingsSetLanguage: 'settings:set-language',
   settingsChooseProjectsFolder: 'settings:choose-projects-folder',
   settingsResetProjectsFolder: 'settings:reset-projects-folder',

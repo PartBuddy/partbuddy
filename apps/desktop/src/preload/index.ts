@@ -40,6 +40,7 @@ const api: PartBuddyApi = {
     app: () => invoke(invokeChannels.settingsApp),
     setApp: (request: AppSettingRequest) => invoke(invokeChannels.settingsSetApp, request),
     revealLog: () => invoke(invokeChannels.settingsRevealLog),
+    revealProjects: () => invoke(invokeChannels.settingsRevealProjects),
   },
   updates: {
     state: () => invoke(invokeChannels.updatesState),

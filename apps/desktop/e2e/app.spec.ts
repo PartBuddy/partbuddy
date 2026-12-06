@@ -2434,6 +2434,9 @@ test('the settings switch the language at once and show the project folder and t
     // Tests set the project folder themselves, so it cannot be changed here.
     await expect(dialog.getByTestId('settings-projects-folder')).toHaveText(join(work, 'projects'));
     await expect(dialog.getByTestId('settings-projects-choose')).toBeDisabled();
+    // "Show in Explorer" opens the folder (a test run opens nothing) and reports no failure.
+    await dialog.getByTestId('settings-projects-reveal').click();
+    await expect(page.getByTestId('notice')).toHaveCount(0);
     await dialog.getByTestId('settings-language').getByRole('button').click();
     await page.getByRole('option', { name: 'Deutsch' }).click();
     await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
@@ -2448,6 +2451,18 @@ test('the settings switch the language at once and show the project folder and t
     await expect(dialog.getByTestId('settings-sponsor')).toHaveAttribute('href', 'https://ko-fi.com/partbuddy');
     // A development build does not update itself (B10).
     await expect(dialog.getByTestId('updates')).toHaveAttribute('data-state', 'unavailable');
+    // So it has no update switch either (SH-347), and the search does not offer one.
+    await expect(dialog.getByTestId('settings-check-updates')).toHaveCount(0);
+    // The version is copied for a problem report; caught in the page, the machine's clipboard stays untouched.
+    await page.evaluate(() => {
+      const w = globalThis as unknown as { copied?: string; navigator: { clipboard: { writeText: (text: string) => Promise<void> } } };
+      w.navigator.clipboard.writeText = (text: string) => {
+        w.copied = text;
+        return Promise.resolve();
+      };
+    });
+    await dialog.getByTestId('settings-version-copy').click();
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toMatch(/^PartBuddy \d+\.\d+\.\d+.* \((win32|darwin|linux)\)$/);
     await page.screenshot({ path: test.info().outputPath('settings-about.png') });
     await page.getByTestId('settings-general').click();
     await dialog.getByTestId('settings-language').getByRole('button').click();
@@ -2489,6 +2504,11 @@ test('the first start walks through SolidCraft, assistant, printer and project f
     await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'done');
     await setup.getByTestId('first-start-step-print').click();
     await expect(setup).toHaveAttribute('data-step', 'print');
+    // No tolerance assistant inside the setup's own steps; it waits in the settings (A13).
+    await setup.getByTestId('print-tab-material').click();
+    await expect(setup.getByTestId('materials-list')).toBeVisible();
+    await expect(setup.getByTestId('tolerance-start')).toHaveCount(0);
+    await setup.getByTestId('print-tab-printer').click();
     // A question asked inside the first start sits above it, not hidden beneath (the click checks what is on top).
     await setup.getByTestId('printers-copy').click();
     await expect(setup.getByTestId('printers-list').getByRole('option')).toHaveCount(2);
@@ -2555,6 +2575,20 @@ test('the first start without SolidCraft offers the download, and Escape asks be
     await expect(setup).toHaveAttribute('data-step', 'assistant');
     await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'skipped');
 
+    // Installed while the setup is open, SolidCraft runs only after a restart: "Look again" finds it, the step says so
+    // and offers the restart (A13). The test points the main process at an existing program instead of installing one.
+    await setup.getByTestId('first-start-step-solidcraft').click();
+    await launched.app.evaluate((_electron, exe) => {
+      process.env.PARTBUDDY_SOLIDCRAFT_EXE = exe;
+    }, process.execPath);
+    await setup.getByTestId('first-start-search').click();
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-engine', 'restart');
+    await expect(setup.getByTestId('first-start-state')).toContainText('Restart needed');
+    await expect(setup.getByTestId('first-start-engine-missing')).toHaveCount(0);
+    await expect(setup.getByTestId('engine-restart-hint')).toBeVisible();
+    await expect(setup.getByTestId('engine-restart')).toBeVisible();
+    await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'skipped');
+
     await setup.getByTestId('first-start-next').focus();
     await page.keyboard.press('Escape');
     await question.getByTestId('first-start-skip-confirm').click();
@@ -2595,8 +2629,11 @@ test('the settings open with Ctrl+comma, find every option by search and open on
     await expect(search).toBeFocused();
     await search.fill('dark');
     const results = dialog.getByTestId('settings-search-results');
-    await expect(results.getByRole('option')).toHaveCount(1);
-    await expect(results.getByRole('option')).toContainText('Theme');
+    await expect(results.locator('[data-setting]')).toHaveCount(1);
+    // The row itself, with its control and the match in bold, named with its section and group.
+    await expect(results.locator('[data-setting="theme"]')).toContainText('Theme');
+    await expect(results.getByTestId('settings-theme')).toBeVisible();
+    await expect(results.getByRole('heading', { name: 'General › Language and appearance' })).toBeVisible();
     // No section is marked while the results from all of them show (audit N-04).
     await expect(page.getByTestId('settings-general')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await search.press('Enter');
@@ -2604,10 +2641,19 @@ test('the settings open with Ctrl+comma, find every option by search and open on
     await expect(dialog.locator('[data-setting="theme"]')).toHaveAttribute('data-highlighted', 'true');
     await expect(dialog.locator('[data-setting="theme"]')).not.toHaveAttribute('data-highlighted', 'true', { timeout: 5000 });
 
-    // Down from the field into the results, Enter on one opens its section.
+    // Down from the field reaches the first control among the results; a hit changes right there.
     await search.fill('web');
+    await expect(results.locator('[data-setting="research"]').getByTestId('setting-match').first()).toHaveText(/^web$/i);
     await search.press('ArrowDown');
-    await page.keyboard.press('Enter');
+    const research = results.getByTestId('research').getByRole('switch');
+    await expect(research).toBeFocused();
+    await expect(research).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(research).not.toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(research).toBeChecked();
+    // Enter in the field opens the first hit in its section.
+    await search.press('Enter');
     await expect(page.getByTestId('settings-assistant')).toHaveAttribute('aria-selected', 'true');
     await expect(dialog.locator('[data-setting="research"]')).toBeInViewport();
     await search.fill('nothing like this');
@@ -2625,8 +2671,11 @@ test('the settings open with Ctrl+comma, find every option by search and open on
 
     // Every option opens directly from anywhere in the app (deep link).
     await page.keyboard.press('Control+Comma');
+    // The section of the best hit comes first, the one Enter opens.
+    await search.fill('printer');
+    await expect(results.locator('[data-section]').first()).toHaveAttribute('data-section', 'print');
     await search.fill('materials');
-    await results.getByRole('option').first().click();
+    await search.press('Enter');
     await expect(page.getByTestId('settings-print')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('print-tab-material')).toHaveAttribute('aria-selected', 'true');
     await dialog.getByTestId('dialog-close').click();
@@ -2782,19 +2831,21 @@ test('interface size, start behaviour and update check are kept, and the shortcu
     await expect(page.getByTestId('settings')).toBeVisible();
     await page.keyboard.press('Control+Comma');
     let dialog = page.getByTestId('settings-dialog');
-    await dialog.getByTestId('settings-zoom').getByRole('button').click();
-    await page.getByRole('option', { name: /^125\s?%$/ }).click();
-    await expect.poll(() => zoom(app)).toBe(1.25);
+    // A number in 10 % steps, as in the target picture: typed, or one step up.
+    const size = dialog.getByTestId('settings-zoom').getByRole('textbox');
+    await size.fill('110');
+    await size.press('Enter');
+    await expect.poll(() => zoom(app)).toBe(1.1);
+    // The stored value is back in the field before the next step counts from it.
+    await expect(size).toHaveValue('110');
+    await size.press('ArrowUp');
+    await expect.poll(() => zoom(app)).toBe(1.2);
     await dialog.getByTestId('settings-start-page').getByText('Last project').click();
-    await page.getByTestId('settings-about').click();
-    const check = dialog.getByTestId('settings-check-updates').getByRole('switch', { name: 'Check for updates automatically' });
-    await expect(check).toBeChecked();
-    await check.press('Space');
-    await expect(check).not.toBeChecked();
 
     // The shortcuts, found by what they do.
     await dialog.getByTestId('settings-search').fill('undo');
-    await dialog.getByTestId('settings-search-results').getByRole('option', { name: /Undo/ }).click();
+    await expect(dialog.getByTestId('settings-search-results').getByTestId('shortcut-design.undo')).toContainText('Ctrl');
+    await dialog.getByTestId('settings-search').press('Enter');
     await expect(page.getByTestId('settings-shortcuts')).toHaveAttribute('aria-selected', 'true');
     await expect(dialog.getByTestId('shortcut-design.redo')).toContainText('Ctrl');
     await page.screenshot({ path: test.info().outputPath('settings-shortcuts.png') });
@@ -2802,12 +2853,11 @@ test('interface size, start behaviour and update check are kept, and the shortcu
     await launched.close();
     launched = await launchApp({ work });
     ({ app, page } = launched);
-    await expect.poll(() => zoom(app)).toBe(1.25);
+    await expect.poll(() => zoom(app)).toBe(1.2);
     await page.getByTestId('settings').click();
     dialog = page.getByTestId('settings-dialog');
+    await expect(dialog.getByTestId('settings-zoom').getByRole('textbox')).toHaveValue('120');
     await expect(dialog.getByTestId('settings-start-page').getByRole('radio', { name: 'Last project' })).toBeChecked();
-    await page.getByTestId('settings-about').click();
-    await expect(dialog.getByTestId('settings-check-updates').getByRole('switch')).not.toBeChecked();
     // Reset of the general section brings the size back at once.
     await page.getByTestId('settings-general').click();
     await dialog.getByTestId('settings-reset-general').click();
@@ -3907,19 +3957,27 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await page.locator('[data-testid="home-sort-option"][data-id="name"]').click();
     await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Cable clip');
     await expect(tiles.nth(2)).toHaveAttribute('data-name', 'Wall holder');
+    // The order in force is named, and a press turns it round (HO-009).
+    const order = page.getByTestId('home-sort-reverse');
+    await expect(order).toHaveAccessibleName('Order: A to Z');
+    await order.click();
+    await expect(order).toHaveAccessibleName('Order: Z to A');
+    await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Wall holder');
+    await order.click();
+    await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Cable clip');
     const menuOf = async (name: string) => {
       const tile = home.locator('li', { has: page.locator(`[data-testid="home-tile"][data-name="${name}"]`) });
       await tile.hover();
       await tile.getByTestId('home-tile-menu').click();
     };
     await menuOf('Cable clip');
-    await page.getByTestId('home-tool-rename').click();
+    await page.getByTestId('home-tile-rename').click();
     await page.getByTestId('project-name-input').fill('Cable holder');
     await page.getByTestId('project-rename-save').click();
     await expect(home.locator('[data-testid="home-tile"][data-name="Cable holder"]')).toBeVisible();
     expect(existsSync(join(projects, 'Cable holder', 'Cable holder.sc'))).toBe(true);
     await menuOf('Cable holder');
-    await page.getByTestId('home-tool-duplicate').click();
+    await page.getByTestId('home-tile-duplicate').click();
     await expect(tiles).toHaveCount(4);
     await expect(home.locator('[data-testid="home-tile"][data-name="Cable holder copy"]')).toBeVisible();
     await expect(home).toBeVisible();
@@ -3927,7 +3985,7 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     // Deleted into PartBuddy's recycle bin (P2) and restored with everything in it.
     writeFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), '[]');
     await menuOf('Cable holder copy');
-    await page.getByTestId('home-tool-trash').click();
+    await page.getByTestId('home-tile-trash').click();
     await expect(tiles).toHaveCount(3);
     // No question before the bin: the notice offers Undo for 10 s (UI 2027, A5).
     await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is in the recycle bin.');
@@ -3942,7 +4000,7 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is back.');
     expect(readFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), 'utf8')).toBe('[]');
     await menuOf('Cable holder copy');
-    await page.getByTestId('home-tool-trash').click();
+    await page.getByTestId('home-tile-trash').click();
     await expect(tiles).toHaveCount(3);
     expect(existsSync(join(projects, 'Cable holder copy'))).toBe(false);
     await page.getByTestId('notice-close').click();
@@ -3984,19 +4042,21 @@ test('PartBuddy starts on the start page with the projects, which searches and c
 
     expect(await axeAtRest(page, '[data-testid="home-page"]')).toEqual([]);
 
-    // The context menu of a tile (A4): a right click opens it at the pointer, with the symbol row on top.
-      const context = page.getByTestId('home-tile-context');
+    // The context menu of a tile (A4): a right click opens it at the pointer.
+    const context = page.getByTestId('home-tile-context');
     const wall = home.locator('[data-testid="home-tile"][data-name="Wall holder"]');
     const tileBox = await wall.boundingBox();
     if (!tileBox) throw new Error('tile not visible');
     await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
     await expect(context).toBeVisible();
-    const toolsBox = await page.getByTestId('context-menu-tools').boundingBox();
-    expect(Math.abs((toolsBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
-    expect(Math.abs((toolsBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
-    // The symbol row's commands are not repeated in the list.
-    await expect(page.getByTestId('home-tool-rename')).toBeVisible();
-    await expect(context.getByTestId('home-tile-rename')).toHaveCount(0);
+    const contextBox = await context.boundingBox();
+    expect(Math.abs((contextBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
+    expect(Math.abs((contextBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
+    // Rows with their keys beside them, as in the target picture (A12), the bin last.
+    await expect(context.getByTestId('home-tile-rename')).toContainText('F2');
+    await expect(context.getByTestId('home-tile-duplicate')).toContainText('Ctrl');
+    await expect(context.getByTestId('home-tile-trash')).toContainText('Del');
+    await expect(context.getByRole('menuitem').last()).toHaveAttribute('data-testid', 'home-tile-trash');
     // Without SolidCraft, opening is locked: the row stays, says why in its second line, and a press does nothing.
     const openRow = context.getByTestId('home-tile-open');
     await expect(openRow).toHaveAttribute('aria-disabled', 'true');
@@ -4026,9 +4086,9 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await expect(page.getByTestId('project-rename-dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('project-rename-dialog')).toHaveCount(0);
-    // The symbol row duplicates, and says so.
+    // The menu duplicates, and says so.
     await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
-    await page.getByTestId('home-tool-duplicate').click();
+    await context.getByTestId('home-tile-duplicate').click();
     await expect(context).toHaveCount(0);
     await expect(home.locator('[data-testid="home-tile"][data-name="Wall holder copy"]')).toBeVisible();
     await expect(page.getByTestId('notice')).toHaveText(/Copy of “Wall holder” created/);
@@ -4054,6 +4114,21 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await copy.focus();
     await page.keyboard.press('Control+d');
     await expect(tiles).toHaveCount(6);
+    // The arrow keys move between the tiles (A12); Ctrl+F goes to the search (HO-002).
+    await tiles.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(tiles.nth(1)).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tiles.nth(0)).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(tiles.last()).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    const above = await home.locator('[data-testid="home-tile"]:focus').boundingBox();
+    expect(above?.y ?? Infinity).toBeLessThan((await tiles.last().boundingBox())?.y ?? 0);
+    await page.keyboard.press('Home');
+    await expect(tiles.nth(0)).toBeFocused();
+    await page.keyboard.press('Control+f');
+    await expect(page.getByTestId('home-search')).toBeFocused();
 
     // Escape and the logo both go back to the work area.
     await page.mouse.move(0, 0);

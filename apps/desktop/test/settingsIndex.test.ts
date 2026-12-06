@@ -63,7 +63,7 @@ describe('shortcut overview', () => {
       return typeof found === 'string' ? found : (options?.defaultValue ?? key);
     };
     const ids = (query: string) => filterShortcuts(query, text).map((entry) => entry.id);
-    expect(ids('F')).toEqual(['view.fit', 'view.selection', 'settings.find']);
+    expect(ids('F')).toEqual(['view.fit', 'view.selection', 'home.find', 'settings.find']);
     expect(ids('strg z')).toEqual(['design.undo', 'design.redo', 'sketch.undo', 'sketch.redo']);
     expect(ids('Kreis')).toEqual(['sketch.circle']);
     expect(ids('esc')).toContain('app.closeOverlay');

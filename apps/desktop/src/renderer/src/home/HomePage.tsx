@@ -1,7 +1,6 @@
 import {
   IconAlertCircle,
   IconAlertTriangle,
-  IconArrowsDownUp,
   IconArrowsSort,
   IconCircleCheckFilled,
   IconCircleDashed,
@@ -17,6 +16,10 @@ import {
   IconLayoutGrid,
   IconList,
   IconPencil,
+  IconSortAscending,
+  IconSortAscendingLetters,
+  IconSortDescending,
+  IconSortDescendingLetters,
   IconSparkles,
   IconStack2,
   IconStar,
@@ -32,6 +35,7 @@ import type { ProjectEntry, ProjectInfo, TrashEntry } from '../../../shared/cont
 import { TEMPLATE_IDS, type TemplateId } from '../../../shared/templates';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { askOnNextDesign } from '../assistant/useAssistantBridge';
+import type { CommandId } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { useFileImport } from '../shell/fileImport';
@@ -47,7 +51,7 @@ import { ContextMenu, MenuItem, MenuSection, useContextMenu, type ContextMenuHan
 import { Tip } from '../ui/Tooltip';
 import { TagsDialog } from './TagsDialog';
 import { TrashSection } from './TrashSection';
-import { matching, PROJECT_SORTS, relativeTime, sortProjects, tagsOf, type ProjectSort } from './projectTiles';
+import { matching, PROJECT_SORTS, relativeTime, sortProjects, tagsOf, tileStep, type ProjectSort } from './projectTiles';
 import hingedBox from './templates/hingedBox.png';
 import housing from './templates/housing.png';
 import sign from './templates/sign.png';
@@ -190,8 +194,16 @@ export function HomePage() {
   useCommand('home.close', () => {
     setHomeOpen(false);
   });
+  // Ctrl+F goes to the search, as in Explorer (HO-002).
+  const searchRef = useRef<HTMLInputElement>(null);
+  useCommand('home.find', () => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  });
 
   const tags = useMemo(() => tagsOf(projects ?? [], i18n.language), [projects, i18n.language]);
+  // Names run A to Z, dates newest first; reversed the other way.
+  const OrderIcon = (sort === 'name') !== reversed ? (sort === 'name' ? IconSortAscendingLetters : IconSortAscending) : sort === 'name' ? IconSortDescendingLetters : IconSortDescending;
   const shown = useMemo(() => {
     const kept = (projects ?? []).filter(
       (project) => (filter === 'all' || project.favorite) && (tag === null || project.tags.some((own) => own.toLocaleLowerCase() === tag.toLocaleLowerCase())),
@@ -280,7 +292,25 @@ export function HomePage() {
     );
   else
     list = (
-      <ul aria-label={t('home.list', { count: shown.length })} className={layout === 'grid' ? TILE_GRID : 'flex flex-col gap-1'} data-testid="home-projects" data-layout={layout}>
+      <ul
+        aria-label={t('home.list', { count: shown.length })}
+        className={layout === 'grid' ? TILE_GRID : 'flex flex-col gap-1'}
+        // The arrow keys move between the tiles, Up and Down by rows (A12); Tab still reaches star and menu.
+        onKeyDown={(event) => {
+          if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+          const tiles = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-testid="home-tile"]')];
+          const to = tileStep(
+            tiles.map((tile) => tile.getBoundingClientRect()),
+            tiles.indexOf(event.target as HTMLElement),
+            event.key,
+          );
+          if (to === null) return;
+          event.preventDefault();
+          tiles[to]?.focus();
+        }}
+        data-testid="home-projects"
+        data-layout={layout}
+      >
         {shown.map((project) => (
           <TileItem
             key={project.folder}
@@ -312,11 +342,11 @@ export function HomePage() {
         </Heading>
         {/* Plain buttons, no ribbon with group names: enough for a start page (target picture review). */}
         <nav aria-label={t('home.bar')} className="flex flex-wrap items-center gap-1">
-          <Button variant="quiet" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.create())} data-testid="home-new">
+          <Button variant="quiet" tooltip={t('project.new')} command="app.newProject" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.create())} data-testid="home-new">
             <IconFilePlus className="size-icon" aria-hidden />
             {t('project.new')}
           </Button>
-          <Button variant="quiet" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.open())} data-testid="home-open">
+          <Button variant="quiet" tooltip={t('project.open')} command="app.openProject" isDisabled={!ready} disabledReason={notReady} onPress={() => run(() => api.open())} data-testid="home-open">
             <IconFolderOpen className="size-icon" aria-hidden />
             {t('project.open')}
           </Button>
@@ -411,7 +441,7 @@ export function HomePage() {
                 </ToggleButton>
               </ToggleButtonGroup>
               <span className="flex-1" />
-              <SearchField aria-label={t('home.search')} value={query} onChange={setQuery} placeholder={t('home.search')} clearLabel={t('home.searchClear')} className="w-search" inputTestId="home-search" />
+              <SearchField aria-label={t('home.search')} value={query} onChange={setQuery} placeholder={t('home.search')} clearLabel={t('home.searchClear')} inputRef={searchRef} className="w-search" inputTestId="home-search" />
               {tags.length > 0 ? (
                 <Select
                   aria-label={t('home.tags.filter')}
@@ -439,18 +469,19 @@ export function HomePage() {
                 testId="home-sort"
                 itemTestId="home-sort-option"
               />
-              <IconToggle
+              {/* The order in force, in words and in the icon (HO-009); a press turns it round. */}
+              <IconButton
                 size="md"
-                label={t('home.reverse')}
-                isSelected={reversed}
-                onChange={(next) => {
-                  setReversed(next);
-                  keep(REVERSED_KEY, next ? '1' : '0');
+                label={t('home.order.label', { order: t(`home.order.${sort}.${reversed ? 'reversed' : 'normal'}`) })}
+                onPress={() => {
+                  setReversed(!reversed);
+                  keep(REVERSED_KEY, reversed ? '0' : '1');
                 }}
                 data-testid="home-sort-reverse"
+                data-reversed={reversed}
               >
-                <IconArrowsDownUp className="size-icon-sm" aria-hidden />
-              </IconToggle>
+                <OrderIcon className="size-icon-sm" aria-hidden />
+              </IconButton>
               <SegmentedControl
                 aria-label={t('home.layout.label')}
                 size="md"
@@ -596,15 +627,15 @@ interface TileProps {
 }
 
 /**
- * A tile's menu (UI 2027 concept, section 7), the same from the "…" button and as context menu: duplicate, rename and
- * the bin in the symbol row with their keys, then open and show, then tags and export. Only opening and the open
+ * A tile's menu, the same from the "…" button and as context menu, as in the target picture `start.webp`: open and show,
+ * then rename, duplicate and tags with their keys beside them, export, and the bin last. Only opening and the open
  * project's rename and delete switch the design and wait for SolidCraft.
  */
 function TileMenu({ menu, trigger, label, testId, open, ready, reason, onAction }: Pick<TileProps, 'open' | 'ready' | 'reason' | 'onAction'> & { menu: ContextMenuHandle; trigger: RefObject<HTMLElement | null>; label: string; testId: string }) {
   const { t } = useTranslation();
   const locked = (needs: boolean) => (needs && !ready ? reason : undefined);
-  const row = (id: string, icon: ReactNode, text: string, rowReason?: string) => (
-    <MenuItem id={id} icon={icon} label={text} reason={rowReason} onAction={() => onAction(id)} testId={`home-tile-${id}`} />
+  const row = (id: string, icon: ReactNode, text: string, rowReason?: string, command?: CommandId, danger = false) => (
+    <MenuItem id={id} icon={icon} label={text} reason={rowReason} command={command} danger={danger} onAction={() => onAction(id)} testId={`home-tile-${id}`} />
   );
   return (
     <ContextMenu
@@ -612,20 +643,18 @@ function TileMenu({ menu, trigger, label, testId, open, ready, reason, onAction 
       triggerRef={trigger}
       label={label}
       testId={testId}
-      tools={[
-        { id: 'duplicate', label: t('project.duplicate'), icon: <IconCopy className="size-icon-sm" aria-hidden />, command: 'home.duplicate', onAction: () => onAction('duplicate'), testId: 'home-tool-duplicate' },
-        { id: 'rename', label: t('project.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'home.rename', reason: locked(open), onAction: () => onAction('rename'), testId: 'home-tool-rename' },
-        { id: 'trash', label: t('project.trash'), caption: t('menu.tool.trash'), danger: true, icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'home.trash', reason: locked(open), onAction: () => onAction('trash'), testId: 'home-tool-trash' },
-      ]}
     >
       <MenuSection>
         {row('open', <IconFolderOpen className="size-icon-sm" aria-hidden />, t('home.openProject'), locked(!open))}
         {row('reveal', <IconFolderSearch className="size-icon-sm" aria-hidden />, t('project.reveal'))}
       </MenuSection>
       <MenuSection>
+        {row('rename', <IconPencil className="size-icon-sm" aria-hidden />, t('project.rename'), locked(open), 'home.rename')}
+        {row('duplicate', <IconCopy className="size-icon-sm" aria-hidden />, t('project.duplicate'), undefined, 'home.duplicate')}
         {row('tags', <IconTags className="size-icon-sm" aria-hidden />, t('home.tags.edit'))}
         {row('export', <IconFileExport className="size-icon-sm" aria-hidden />, t('project.exportPackage'))}
       </MenuSection>
+      <MenuSection>{row('trash', <IconTrash className="size-icon-sm" aria-hidden />, t('project.trash'), locked(open), 'home.trash', true)}</MenuSection>
     </ContextMenu>
   );
 }

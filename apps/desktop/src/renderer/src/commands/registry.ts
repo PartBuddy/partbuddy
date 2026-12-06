@@ -203,6 +203,7 @@ export const COMMANDS = [
   command('sketch.editValue', 'sketch', 'sketch', [['doubleClick']], mouse),
   // Start page
   command('home.close', 'home', 'home', [['esc']], { fields: 'always', ...closes }),
+  command('home.find', 'home', 'home', [['ctrl', 'f']], { fields: 'always' }),
   command('home.rename', 'home', 'home', [['f2']], local),
   command('home.duplicate', 'home', 'home', [['ctrl', 'd']], local),
   command('home.trash', 'home', 'home', [['del']], local),

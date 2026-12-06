@@ -1,9 +1,12 @@
 import {
   IconBrandGithub,
+  IconCheck,
+  IconCopy,
   IconCube,
   IconDeviceDesktop,
   IconFileText,
   IconFolder,
+  IconFolderSearch,
   IconHeart,
   IconInfoCircle,
   IconKeyboard,
@@ -17,10 +20,9 @@ import {
   IconSun,
   type Icon,
 } from '@tabler/icons-react';
-import i18next from 'i18next';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog as AriaDialog, DialogTrigger, ListBox, ListBoxItem, Popover, Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
+import { Dialog as AriaDialog, DialogTrigger, Popover, Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 
 import {
   DESIGN_RULES,
@@ -48,12 +50,12 @@ import { PrintProfilesEditor } from '../print/PrintProfilesEditor';
 import { withSwitch } from '../print/settingsMerge';
 import { platform } from '../platform';
 import { useStudio, type SettingsSection } from '../state/store';
-import { Button, linkClass } from '../ui/Button';
+import { Button, IconButton, linkClass } from '../ui/Button';
 import { SegmentedControl, Select, Switch } from '../ui/Choice';
 import { Dialog } from '../ui/Dialog';
 import { rawMessage, showFailure } from '../ui/failure';
 import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
-import { SearchField } from '../ui/Field';
+import { NumberField, SearchField } from '../ui/Field';
 import { KeyHint } from '../ui/KeyHint';
 import { tabClass, tabListClass } from '../ui/Navigation';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
@@ -63,8 +65,8 @@ import { readGraphics } from '../viewer/readGraphics';
 import { connectSpaceMouse, spaceMouseSupported } from '../viewer/useSpaceMouse';
 import { EnginePanel, SOLIDCRAFT_RELEASE } from './EnginePanel';
 import { useLayout } from './layout';
-import { filterShortcuts, hintText, searchSettings, type SettingEntry } from './settingsIndex';
-import { Group, labelId, Setting } from './SettingsParts';
+import { filterShortcuts, searchSettings, type SettingEntry } from './settingsIndex';
+import { Group, labelId, Setting, SettingsFilter } from './SettingsParts';
 
 /** The sections as in the approved click dummy (UI 2027, A14), with SolidCraft beside the 3D view. */
 const SECTIONS: { id: SettingsSection; icon: Icon }[] = [
@@ -76,6 +78,9 @@ const SECTIONS: { id: SettingsSection; icon: Icon }[] = [
   { id: 'shortcuts', icon: IconKeyboard },
   { id: 'about', icon: IconInfoCircle },
 ];
+
+/** What Down in the search field reaches first among the results: the first control. */
+const FOCUSABLE = 'input:not([disabled]), button:not([disabled]), a[href], [tabindex="0"]';
 
 const DONATE = 'https://ko-fi.com/partbuddy';
 const SOURCE = 'https://github.com/PartBuddy/partbuddy';
@@ -180,13 +185,18 @@ function ResetButton({ section, done, label, quiet = false }: { section: Setting
 }
 
 /** One section: its heading, its groups, and "Reset section" last, where a rare action belongs (audit A-24). */
-function Section({ id, reset, testId, children }: { id: SettingsSection; reset?: (() => void) | undefined; testId: string; children: ReactNode }) {
+function Section({ id, reset, testId, empty, children }: { id: SettingsSection; reset?: (() => void) | undefined; testId: string; empty: boolean; children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <TabPanel id={id} className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 outline-none" data-testid={testId}>
-      <h2 className="text-xl font-semibold text-text">{t(`settings.section.${id}`)}</h2>
-      {children}
-      {reset && id !== 'shortcuts' && id !== 'about' ? <ResetButton section={id} done={reset} label={t('settings.reset.section')} quiet /> : null}
+      {/* Empty while searching: the results beside the tabs show the rows, each once. */}
+      {empty ? null : (
+        <>
+          <h2 className="text-xl font-semibold text-text">{t(`settings.section.${id}`)}</h2>
+          {children}
+          {reset && id !== 'shortcuts' && id !== 'about' ? <ResetButton section={id} done={reset} label={t('settings.reset.section')} quiet /> : null}
+        </>
+      )}
     </TabPanel>
   );
 }
@@ -219,8 +229,11 @@ function useSaveApp(apply: (stored: AppSettings) => void) {
   };
 }
 
-/** The project folder with "choose another" and "back to Documents" (B6); also in the first-start setup (B9). */
-export function ProjectsFolderField({ info, onChange, titled = true }: { info: GeneralSettingsInfo; onChange: (info: GeneralSettingsInfo) => void; titled?: boolean }) {
+/**
+ * The project folder with "choose another", "back to Documents" and "show in Explorer" (B6); also in the first-start
+ * setup (B9), where the restart is a secondary button beside the dialog's own Next (`inDialog`, A13).
+ */
+export function ProjectsFolderField({ info, onChange, titled = true, inDialog = false }: { info: GeneralSettingsInfo; onChange: (info: GeneralSettingsInfo) => void; titled?: boolean; inDialog?: boolean }) {
   const { t } = useTranslation();
   const change = (request: Promise<GeneralSettingsInfo>) => {
     void request.then(onChange, (error: unknown) => {
@@ -262,11 +275,25 @@ export function ProjectsFolderField({ info, onChange, titled = true }: { info: G
             {t('settings.projects.reset')}
           </Button>
         ) : null}
+        <Button
+          onPress={() => {
+            // The folder shown here, also before the restart that puts it in use; a test run opens nothing.
+            void platform()
+              .settings.revealProjects()
+              .catch((error: unknown) => {
+                showFailure(error, t);
+              });
+          }}
+          data-testid="settings-projects-reveal"
+        >
+          <IconFolderSearch className="size-icon-sm" aria-hidden />
+          {t('project.reveal')}
+        </Button>
       </div>
       {info.restartNeeded ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-text" data-testid="settings-restart-hint">
           <span className="flex-1">{t('settings.projects.restartHint')}</span>
-          <Button variant="primary" onPress={() => void platform().relaunch()} data-testid="settings-restart">
+          <Button variant={inDialog ? 'secondary' : 'primary'} onPress={() => void platform().relaunch()} data-testid="settings-restart">
             {t('engine.restart')}
           </Button>
         </div>
@@ -289,7 +316,6 @@ function GeneralSection() {
   const setInfo = (next: GeneralSettingsInfo) => {
     setValue((current) => (current ? [next, current[1], current[2]] : current));
   };
-  const percent = new Intl.NumberFormat(i18next.language, { style: 'percent' });
   return (
     <>
       <Group id="appearance">
@@ -337,14 +363,18 @@ function GeneralSection() {
           />
         </Setting>
         <Setting id="zoom">
-          <Select
-            aria-label={t('settings.zoom.title')}
-            value={String(app.zoom)}
-            items={ZOOM_STEPS.map((step) => ({ id: String(step), label: percent.format(step) }))}
+          {/* A number in 10 % steps, as in the target picture; the range is the one the main process takes. */}
+          <NumberField
+            aria-labelledby={labelId('zoom')}
+            unit="%"
+            value={Math.round(app.zoom * 100)}
+            minValue={Math.min(...ZOOM_STEPS) * 100}
+            maxValue={Math.max(...ZOOM_STEPS) * 100}
+            step={10}
             onChange={(next) => {
-              saveApp({ key: 'zoom', value: Number(next) });
+              if (Number.isFinite(next)) saveApp({ key: 'zoom', value: next / 100 });
             }}
-            className="w-field-dock"
+            className="w-field-number"
             testId="settings-zoom"
           />
         </Setting>
@@ -724,17 +754,21 @@ function ShortcutsSection() {
     );
   }, []);
   const rows =useMemo(() => filterShortcuts(filter, (name, options) => (options ? t(name, options) : t(name)), navigation), [filter, t, navigation]);
+  // Among the settings search's results only the rows found show; the overview's own filter is not needed there.
+  const searched = useContext(SettingsFilter) !== null;
   return (
     <>
-      <SearchField
-        aria-label={t('settings.keys.filter')}
-        value={filter}
-        onChange={setFilter}
-        placeholder={t('settings.keys.filterPlaceholder')}
-        clearLabel={t('settings.search.clear')}
-        className="w-search"
-        inputTestId="shortcuts-filter"
-      />
+      {searched ? null : (
+        <SearchField
+          aria-label={t('settings.keys.filter')}
+          value={filter}
+          onChange={setFilter}
+          placeholder={t('settings.keys.filterPlaceholder')}
+          clearLabel={t('settings.search.clear')}
+          className="w-search"
+          inputTestId="shortcuts-filter"
+        />
+      )}
       {rows.length === 0 ? (
         <p className="px-1 text-md text-text-muted" role="status" data-testid="shortcuts-empty">
           {t('settings.keys.noMatch')}
@@ -762,9 +796,8 @@ function ShortcutsSection() {
   );
 }
 
-/** Updates through GitHub releases (B10): look now, download, restart and install. */
-function UpdatesBlock() {
-  const { t } = useTranslation();
+/** The update state of the main process, followed live; null while it is read. */
+function useUpdateState() {
   const [state, setState] = useState<UpdateState | null>(null);
   useEffect(() => {
     let live = true;
@@ -784,6 +817,12 @@ function UpdatesBlock() {
       off();
     };
   }, []);
+  return [state, setState] as const;
+}
+
+/** Updates through GitHub releases (B10): look now, download, restart and install. */
+function UpdatesBlock({ state, setState }: { state: UpdateState | null; setState: (state: UpdateState) => void }) {
+  const { t } = useTranslation();
   if (!state) return <LoadingControl />;
   const api = platform().updates;
   const run = (action: Promise<unknown>) => {
@@ -819,22 +858,65 @@ function UpdatesBlock() {
 
 const readAppInfo = () => platform().appInfo();
 
-function AboutSection({ done }: { done: () => void }) {
+/** The version, and a button that copies it with the system for a problem report. */
+function VersionLine({ app }: { app: AppInfo | null }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [copied]);
+  const version = t('settings.about.version', { version: app?.version ?? '…' });
+  return (
+    <p className="-mt-4 flex items-center gap-1 text-md text-text-muted tabular-nums">
+      <span data-testid="settings-version">{version}</span>
+      {app ? (
+        <IconButton
+          label={copied ? t('assistant.message.copied') : t('settings.about.copyVersion')}
+          onPress={() => {
+            navigator.clipboard.writeText(`${app.name} ${app.version} (${app.platform})`).then(
+              () => {
+                setCopied(true);
+              },
+              (error: unknown) => {
+                console.warn('PartBuddy: copying the version failed', error);
+                useStudio.getState().setNotice({ tone: 'danger', text: t('assistant.message.copyFailed') });
+              },
+            );
+          }}
+          data-testid="settings-version-copy"
+        >
+          {copied ? <IconCheck className="size-icon-sm text-success" aria-hidden /> : <IconCopy className="size-icon-sm" aria-hidden />}
+        </IconButton>
+      ) : null}
+    </p>
+  );
+}
+
+function AboutSection({ done, updates, setUpdates }: { done: () => void; updates: UpdateState | null; setUpdates: (state: UpdateState) => void }) {
   const { t } = useTranslation();
   const { value: app } = useLoaded<AppInfo>(readAppInfo, 'the app version');
+  const filter = useContext(SettingsFilter);
   const link = `inline-flex min-h-control-sm items-center gap-2 text-sm ${linkClass}`;
   return (
     <>
-      <p className="-mt-4 text-md text-text-muted tabular-nums" data-testid="settings-version">
-        {t('settings.about.version', { version: app?.version ?? '…' })}
-      </p>
+      {filter ? null : <VersionLine app={app} />}
       <Group id="app">
-        <Setting id="updates" layout="block">
-          <UpdatesBlock />
+        {/* A build without updates says only that; how the installed app updates would contradict it (SH-347). */}
+        <Setting id="updates" layout="block" hint={updates?.state !== 'unavailable'}>
+          <UpdatesBlock state={updates} setState={setUpdates} />
         </Setting>
-        <Setting id="checkUpdates">
-          <CheckUpdatesToggle />
-        </Setting>
+        {/* A build that never updates itself has nothing to switch (SH-347). */}
+        {updates?.state === 'unavailable' ? null : (
+          <Setting id="checkUpdates">
+            <CheckUpdatesToggle />
+          </Setting>
+        )}
         <Setting id="licence" layout="block">
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <a href={DONATE} target="_blank" rel="noreferrer" className={link} data-testid="settings-sponsor">
@@ -913,9 +995,13 @@ function SolidCraftSection() {
   );
 }
 
-/** Search results across every section; choosing one opens its section at the option, Enter the first (marked). */
-function SearchResults({ results, query, open, clear, listRef }: { results: SettingEntry[]; query: string; open: (entry: SettingEntry) => void; clear: () => void; listRef: RefObject<HTMLDivElement | null> }) {
+/**
+ * Search results across every section: the rows found with their controls, so a hit is changed right here (click
+ * dummy), grouped as in their sections and named with them; Enter in the field opens the first in its section.
+ */
+function SearchResults({ results, query, clear, listRef, body }: { results: SettingEntry[]; query: string; clear: () => void; listRef: RefObject<HTMLDivElement | null>; body: (id: SettingsSection) => ReactNode }) {
   const { t } = useTranslation();
+  const filter = useMemo(() => ({ ids: new Set(results.map((entry) => entry.id)), query }), [results, query]);
   if (results.length === 0) {
     return (
       <div className="flex min-w-0 flex-1" role="status">
@@ -929,44 +1015,30 @@ function SearchResults({ results, query, open, clear, listRef }: { results: Sett
       </div>
     );
   }
+  const first = results[0];
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
+    <div ref={listRef} className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5" data-testid="settings-search-results">
       <div className="flex flex-col gap-hairline">
         <h2 className="text-xl font-semibold text-text">{t('settings.search.results')}</h2>
-        <p className="text-sm text-text-muted" role="status">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-muted" role="status">
           {t('settings.search.count', { count: results.length })}
+          {/* Enter in the field opens the first in its section (audit SH-163). */}
+          {first ? (
+            <span className="inline-flex items-center gap-1">
+              <KeyHint keys={['enter']} />
+              {t('settings.search.enterHint', { name: t(first.label) })}
+            </span>
+          ) : null}
         </p>
       </div>
-      <ListBox
-        ref={listRef}
-        aria-label={t('settings.search.results')}
-        items={results}
-        onAction={(key) => {
-          const entry = results.find((candidate) => candidate.id === key);
-          if (entry) open(entry);
-        }}
-        className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface outline-none"
-        data-testid="settings-search-results"
-      >
-        {(entry) => (
-          <ListBoxItem
-            id={entry.id}
-            textValue={t(entry.label)}
-            className="flex cursor-default items-start gap-3 px-4 py-3 outline-none transition-colors hover:bg-surface-hover pressed:bg-surface-pressed focused:bg-surface-hover focus-visible:focus-ring-inset"
-            data-setting={entry.id}
-          >
-            <span className="flex min-w-0 flex-1 flex-col gap-hairline">
-              <span className="text-md font-medium text-text">{t(entry.label)}</span>
-              <span className="text-xs text-text-subtle">
-                {t(`settings.section.${entry.section}`)} › {t(`settings.group.${entry.group}`)}
-              </span>
-              {entry.hint ? <span className="line-clamp-2 text-sm text-text-muted">{hintText(entry, (key, values) => t(key, values))}</span> : null}
-            </span>
-            {/* Enter in the field opens this one (audit SH-163). */}
-            {entry.id === results[0]?.id ? <KeyHint keys={['enter']} className="mt-hairline text-text-muted" /> : null}
-          </ListBoxItem>
-        )}
-      </ListBox>
+      <SettingsFilter.Provider value={filter}>
+        {/* Sections in the order of their best hit, so the first shown is the one Enter opens. */}
+        {[...new Set(results.map((entry) => entry.section))].map((id) => (
+          <div key={id} className="contents" data-section={id}>
+            {body(id)}
+          </div>
+        ))}
+      </SettingsFilter.Provider>
     </div>
   );
 }
@@ -991,7 +1063,9 @@ export function SettingsDialog() {
   };
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const results = useMemo(() => searchSettings(query, (key, values = {}) => t(key, values)), [query, t]);
+  const [updates, setUpdates] = useUpdateState();
+  // A build without updates shows no update switch, so the search does not offer it either (SH-347).
+  const results = useMemo(() => searchSettings(query, (key, values = {}) => t(key, values)).filter((entry) => entry.id !== 'checkUpdates' || updates?.state !== 'unavailable'), [query, t, updates]);
   const close = () => {
     setQuery('');
     setSection(null);
@@ -1031,6 +1105,42 @@ export function SettingsDialog() {
     setSection(entry.section, entry.id);
   };
   const searching = query.trim() !== '';
+  /** What a section holds: in its tab, and the rows found among the search results. */
+  const body = (id: SettingsSection): ReactNode => {
+    switch (id) {
+      case 'general':
+        return <GeneralSection />;
+      case 'assistant':
+        return (
+          <>
+            <Group id="route">
+              <Setting id="assistant" layout="block">
+                <AssistantChoice />
+              </Setting>
+            </Group>
+            <Group id="work">
+              <Setting id="research">
+                <ResearchToggle />
+              </Setting>
+            </Group>
+            {/* The rules' own explanation (chat wishes go first, named sizes are exact) heads the group (audit SH-285). */}
+            <Group id="rules" hint={t('print.design.hint')}>
+              <PrintRuleSettings group="design" />
+            </Group>
+          </>
+        );
+      case 'print':
+        return <PrintSection />;
+      case 'viewport':
+        return <ViewportSection />;
+      case 'solidcraft':
+        return <SolidCraftSection />;
+      case 'shortcuts':
+        return <ShortcutsSection />;
+      case 'about':
+        return <AboutSection done={reload} updates={updates} setUpdates={setUpdates} />;
+    }
+  };
 
   return (
     <Dialog
@@ -1052,7 +1162,7 @@ export function SettingsDialog() {
           }}
           onKeyDown={(event) => {
             // Down moves into the results; Esc stays with the field (it clears it first).
-            if (event.key === 'ArrowDown' && searching) listRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
+            if (event.key === 'ArrowDown' && searching) listRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
             else if (event.key !== 'Escape' || query === '') event.continuePropagation();
           }}
           placeholder={t('settings.search.placeholder')}
@@ -1097,39 +1207,26 @@ export function SettingsDialog() {
             ))}
           </TabList>
           <div key={revision} className={searching ? 'hidden' : 'flex min-w-0 flex-1'}>
-            <Section id="general" reset={reload} testId="settings-general-panel">
-              <GeneralSection />
+            <Section id="general" reset={reload} empty={searching} testId="settings-general-panel">
+              {body('general')}
             </Section>
-            <Section id="assistant" reset={reload} testId="settings-assistant-panel">
-              <Group id="route">
-                <Setting id="assistant" layout="block">
-                  <AssistantChoice />
-                </Setting>
-              </Group>
-              <Group id="work">
-                <Setting id="research">
-                  <ResearchToggle />
-                </Setting>
-              </Group>
-              {/* The rules' own explanation (chat wishes go first, named sizes are exact) heads the group (audit SH-285). */}
-              <Group id="rules" hint={t('print.design.hint')}>
-                <PrintRuleSettings group="design" />
-              </Group>
+            <Section id="assistant" reset={reload} empty={searching} testId="settings-assistant-panel">
+              {body('assistant')}
             </Section>
-            <Section id="print" reset={reload} testId="print-profiles">
-              <PrintSection />
+            <Section id="print" reset={reload} empty={searching} testId="print-profiles">
+              {body('print')}
             </Section>
-            <Section id="viewport" reset={reload} testId="settings-viewport-panel">
-              <ViewportSection />
+            <Section id="viewport" reset={reload} empty={searching} testId="settings-viewport-panel">
+              {body('viewport')}
             </Section>
-            <Section id="solidcraft" reset={reload} testId="solidcraft-engine">
-              <SolidCraftSection />
+            <Section id="solidcraft" reset={reload} empty={searching} testId="solidcraft-engine">
+              {body('solidcraft')}
             </Section>
-            <Section id="shortcuts" testId="settings-shortcuts-panel">
-              <ShortcutsSection />
+            <Section id="shortcuts" empty={searching} testId="settings-shortcuts-panel">
+              {body('shortcuts')}
             </Section>
-            <Section id="about" testId="settings-about-panel">
-              <AboutSection done={reload} />
+            <Section id="about" empty={searching} testId="settings-about-panel">
+              {body('about')}
             </Section>
           </div>
         </Tabs>
@@ -1137,7 +1234,7 @@ export function SettingsDialog() {
           <SearchResults
             results={results}
             query={query.trim()}
-            open={open}
+            body={body}
             clear={() => {
               setQuery('');
             }}

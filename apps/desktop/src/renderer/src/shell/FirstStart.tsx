@@ -174,7 +174,8 @@ export function FirstStart() {
           <Button isDisabled={index === 0} disabledReason={t('firstStart.firstStep')} onPress={() => go(index - 1)} data-testid="first-start-back">
             {t('firstStart.back')}
           </Button>
-          <Button variant="primary" onPress={() => (last ? finish() : go(index + 1))} data-testid="first-start-next">
+          {/* While SolidCraft waits for a restart, the panel's "Restart PartBuddy" is the one main button (A13 review). */}
+          <Button variant={engineNote === 'restart' ? 'secondary' : 'primary'} onPress={() => (last ? finish() : go(index + 1))} data-testid="first-start-next">
             {last ? t('firstStart.done') : t('firstStart.next')}
           </Button>
         </>
@@ -218,12 +219,12 @@ export function FirstStart() {
         ) : step === 'print' ? (
           <>
             <p className="text-sm text-text">{t('firstStart.print')}</p>
-            <PrintProfilesEditor />
+            <PrintProfilesEditor inDialog />
           </>
         ) : info ? (
           <>
             <p className="text-sm text-text">{t('firstStart.projects')}</p>
-            <ProjectsFolderField info={info} onChange={setInfo} titled={false} />
+            <ProjectsFolderField info={info} onChange={setInfo} titled={false} inDialog />
           </>
         ) : (
           <Busy label={t('firstStart.loading')} />
