@@ -62,6 +62,7 @@ import { drawingFile, drawingFrom, isSvg, isSvgText, type OutgoingDrawing } from
 import { DrawingDetailNote } from './DrawingDetailNote';
 import { drawingFacts, type DrawingProblem } from '../../../shared/svgDrawing';
 import { useChatScroll } from './useChatScroll';
+import { ConnectionAction } from '../shell/ConnectionStatus';
 import { labelOf } from '../shell/parameterRange';
 import { card } from './Fold';
 import { SourceCard } from './SourceCard';
@@ -709,7 +710,8 @@ export function AssistantPanel() {
   // The plan window closest to its limit, as the route last reported it (issue #446).
   const fullest = (status.usage ?? []).reduce<NonNullable<typeof status.usage>[number] | null>((top, entry) => (entry.used > (top?.used ?? -1) ? entry : top), null);
   const items = useAssistant((s) => s.items);
-  const connected = useStudio((s) => s.connection.state === 'connected');
+  const connection = useStudio((s) => s.connection.state);
+  const connected = connection === 'connected';
   const model = useStudio((s) => s.model);
   const picks = useStudio((s) => s.selections);
   const deselect = useStudio((s) => s.deselect);
@@ -1081,8 +1083,15 @@ export function AssistantPanel() {
                 size="sm"
                 variant="quiet"
                 onPress={() => {
+                  const waiting = queued;
                   setQueued(null);
                   setSendNow(false);
+                  // Discarded words come back with Undo, ahead of anything written to wait since (A15a).
+                  useStudio.getState().setNotice({
+                    tone: 'info',
+                    text: t('assistant.queued.dropped'),
+                    action: { label: t('dialog.undo'), testId: 'notice-undo', run: () => setQueued((now) => (now ? joinQueued(waiting, now) : waiting)) },
+                  });
                 }}
                 data-testid="chat-queued-drop"
               >
@@ -1143,9 +1152,11 @@ export function AssistantPanel() {
           </p>
         ) : null}
         {!connected && (status.state === 'ready' || busy) ? (
-          <p className="flex items-center gap-1 text-sm text-text-muted" data-testid="composer-locked">
-            <IconPlugConnectedX className="size-icon-sm shrink-0" aria-hidden />
-            {t('assistant.needsSolidCraft')}
+          <p className="flex items-start gap-1 text-sm text-text-muted" data-testid="composer-locked">
+            <IconPlugConnectedX className="mt-hairline size-icon-sm shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">{t('assistant.needsSolidCraft')}</span>
+            {/* The way to SolidCraft right where it is missing (AS-163), as the status bar offers it, in whole words. */}
+            <ConnectionAction state={connection} testId="composer-connection-action" whole />
           </p>
         ) : null}
         {fullest && fullest.used >= USAGE_HIGH ? (

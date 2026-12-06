@@ -4,6 +4,7 @@ import { I18nProvider } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
 import { AssistantPanel } from './assistant/AssistantPanel';
+import { ChatActions } from './assistant/ChatActions';
 import { CommandSearch } from './commands/CommandSearch';
 import { useCommand, useCommandKeys } from './commands/useCommand';
 import { selectedStatus, useAssistant } from './assistant/store';
@@ -84,6 +85,7 @@ function WorkArea() {
           // Its rail names it as the project's names its tabs (A10 review round 2).
           rail={[{ id: 'chat', label: t('assistant.title'), icon: <IconSparkles className="size-icon" aria-hidden />, active: true, onPress: () => undefined }]}
           railExtra={<AssistantRailBusy />}
+          actions={<ChatActions />}
         >
           <AssistantPanel />
         </Panel>

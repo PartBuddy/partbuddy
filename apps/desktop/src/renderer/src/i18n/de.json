@@ -517,7 +517,7 @@
         "eraser": "Radierer"
       },
       "hint": {
-        "select": "Klick wählt ein Element, Ziehen verschiebt es, {del} löscht es. Doppelklick auf ein Maß oder eine Beschriftung ändert sie.",
+        "select": "Klick oder Pfeiltaste wählt, Ziehen oder Pfeiltasten verschieben, {del} löscht. Doppelklick auf ein Maß oder eine Beschriftung ändert sie.",
         "pen": "Frei zeichnen mit Maus oder Stift.",
         "line": "Vom Anfang zum Ende ziehen. Umschalt: in 45°-Schritten.",
         "rect": "Von Ecke zu Ecke ziehen. Umschalt: ein Quadrat.",
@@ -539,7 +539,7 @@
         "top": "Oben",
         "side": "Seite"
       },
-      "scale": "1 Kästchen =",
+      "scale": "1 Kästchen (optional) =",
       "scaleHint": "Optional: die Länge eines Kästchens in mm. Formen am Raster haben dann Größen; eingetippte Maße haben Vorrang.",
       "photo": "Foto unterlegen",
       "photoRemove": "Foto unter diesem Blatt entfernen",
@@ -675,7 +675,8 @@
       "sendHint": "Wird gesendet, sobald die Antwort fertig ist",
       "label": "Wartende Nachricht",
       "edit": "Bearbeiten",
-      "nowHint": "Stoppt die laufende Antwort und sendet sofort"
+      "nowHint": "Stoppt die laufende Antwort und sendet sofort",
+      "dropped": "Wartende Nachricht verworfen"
     },
     "opencode": {
       "ready": "OpenCode {version}",
@@ -692,7 +693,15 @@
     "openSettings": "Einstellungen öffnen",
     "queriesFailedNote": "Fehlgeschlagene Abfragen sieht der Assistent; er hat ohne sie weitergearbeitet.",
     "previewHint": "Der Assistent ist neu in PartBuddy und ändert sich noch.",
-    "placeholderShaped": "Beschreib eine Änderung oder frag etwas …"
+    "placeholderShaped": "Beschreib eine Änderung oder frag etwas …",
+    "history": {
+      "label": "Frühere Chats",
+      "none": "In diesem Projekt gibt es noch keinen früheren Chat.",
+      "loading": "Lese die Chats …",
+      "untitled": "Ohne Anfrage",
+      "started": "Neuer Chat begonnen",
+      "date": "{date, date, short} {date, time, short}"
+    }
   },
   "live": {
     "thinking": "Der Assistent plant den nächsten Schritt",
@@ -2722,6 +2731,10 @@
         "label": "Halb Gezeichnetes verwerfen",
         "keywords": "Skizze, abbrechen, schließen, sketch, cancel"
       },
+      "nudge": {
+        "label": "Gewähltes Element verschieben, Alt fein",
+        "keywords": "Skizze, Pfeiltasten, verschieben, Tastatur, sketch, move, nudge, arrows"
+      },
       "editValue": {
         "label": "Maß oder Text ändern",
         "keywords": "Skizze, Wert, Text, sketch, edit"
@@ -2801,6 +2814,10 @@
       "menu": {
         "label": "Assistent, Modell und Verbrauch",
         "keywords": "Assistent, Modell, Aufwand, Verbrauch, Kontingent, anmelden, Claude, ChatGPT, assistant, model, effort, usage, plan, sign in"
+      },
+      "newChat": {
+        "label": "Neuer Chat",
+        "keywords": "Chat, Gespräch, neu, leeren, Verlauf, new chat, conversation, clear"
       }
     }
   },
@@ -2840,7 +2857,8 @@
     "jointMoves": "Sein Gelenk bewegt diesen Körper",
     "pickBody": "Erst einen Körper wählen",
     "noSavedView": "Noch keine Ansicht gespeichert",
-    "viewsFull": "Höchstens 9 Ansichten – erst eine löschen"
+    "viewsFull": "Höchstens 9 Ansichten – erst eine löschen",
+    "chatEmpty": "Der Chat ist noch leer"
   },
   "menu": {
     "group": {

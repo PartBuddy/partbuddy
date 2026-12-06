@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -79,6 +79,29 @@ describe('the conversation kept with the design (2026-11-05)', () => {
     const id = '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b';
     new ChatArchive({ designFile: () => design, conversationId: () => id, log: () => undefined }).save(conversation);
     expect(new ChatArchive({ designFile: () => design, log: () => undefined }).load()?.claude).toBe(id);
+  });
+
+  it('puts the conversation away for a new one, keeps the key facts and brings it back (A15a)', () => {
+    folder = mkdtempSync(join(tmpdir(), 'partbuddy-chat-'));
+    const design = join(folder, 'Grundplatte.sc');
+    const archive = new ChatArchive({ designFile: () => design, log: () => undefined });
+    archive.save(conversation);
+    archive.keepFacts(['Plate 140 mm wide']);
+    const id = archive.startNew();
+    expect(id).toMatch(/^chat-\d{13}$/);
+    expect(existsSync(chatFileOf(design))).toBe(false);
+    // An empty chat is not put away again.
+    expect(archive.startNew()).toBeNull();
+    // The new conversation knows the facts, nothing of the one put away.
+    const note = archive.handover() ?? '';
+    expect(note).toContain('- Plate 140 mm wide');
+    expect(note).not.toContain('base plate');
+    expect(archive.earlier()).toEqual([{ id, savedAt: expect.any(String) as string, title: conversation[0]?.kind === 'user' ? conversation[0].text : '' }]);
+
+    archive.save([{ kind: 'user', text: 'A hook' }]);
+    expect(archive.reopen(id ?? '')?.items).toEqual(conversation);
+    expect(archive.earlier().map((chat) => chat.title)).toEqual(['A hook']);
+    expect(archive.reopen('../Grundplatte')).toBeNull();
   });
 
   it('leaves out a file that does not match its format', () => {

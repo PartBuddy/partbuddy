@@ -1,7 +1,7 @@
-import { IconChevronDown, IconExternalLink } from '@tabler/icons-react';
+import { IconChevronDown, IconChevronRight, IconExternalLink } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Dialog, DialogTrigger, Heading, Popover } from 'react-aria-components';
+import { Button as AriaButton, Dialog, DialogTrigger, Disclosure, DisclosurePanel, Heading, Popover } from 'react-aria-components';
 
 import type { AgentKind, AgentStatus, ModelChoice } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
@@ -146,24 +146,35 @@ function PhaseSection({ status }: { status: AgentStatus }) {
       label: effort ? `${modelName(t, model)} · ${effortLabel(t, effort)}` : modelName(t, model),
     })),
   );
+  // Folded, its line still says that it is on and with which models.
+  const chosen = [...new Set(PHASES.flatMap((phase) => (status.models ?? []).filter((model) => model.id === steps[phase]?.model).map((model) => modelName(t, model))))];
   return (
-    <div className="flex flex-col gap-2 px-2" data-testid="agent-phases">
-      <span className="text-xs font-semibold text-text-muted">{t('assistant.phases.title')}</span>
-      {PHASES.map((phase) => (
-        <Select
-          key={phase}
-          label={t(`assistant.phases.${phase}`)}
-          value={stepId(steps[phase])}
-          items={items}
-          onChange={(id) => {
-            const [model = '', effort = ''] = id.split('|');
-            void api.phaseModel(phase, { model, effort: effort || null });
-          }}
-          testId={`phase-${phase}`}
-        />
-      ))}
-      <span className="text-xs text-text-subtle">{t('assistant.phases.hint')}</span>
-    </div>
+    // Folded, so the menu fits a 900 px high window without scrolling (A15b).
+    <Disclosure className="group flex flex-col px-2" data-testid="agent-phases">
+      <AriaButton slot="trigger" className={`-ml-1 inline-flex h-control-sm items-center gap-1 self-start rounded-sm px-1 text-xs font-semibold text-text-muted hover:text-text ${pressable}`} data-testid="agent-phases-toggle">
+        <IconChevronRight className="size-icon-sm shrink-0 transition-transform group-data-[expanded]:rotate-90 motion-reduce:transition-none" aria-hidden />
+        {t('assistant.phases.title')}
+        <span className="font-normal text-text-subtle" data-testid="agent-phases-models">
+          {chosen.join(' · ')}
+        </span>
+      </AriaButton>
+      <DisclosurePanel className="flex flex-col gap-2 pt-1">
+        {PHASES.map((phase) => (
+          <Select
+            key={phase}
+            label={t(`assistant.phases.${phase}`)}
+            value={stepId(steps[phase])}
+            items={items}
+            onChange={(id) => {
+              const [model = '', effort = ''] = id.split('|');
+              void api.phaseModel(phase, { model, effort: effort || null });
+            }}
+            testId={`phase-${phase}`}
+          />
+        ))}
+        <span className="text-xs text-text-subtle">{t('assistant.phases.hint')}</span>
+      </DisclosurePanel>
+    </Disclosure>
   );
 }
 

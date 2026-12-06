@@ -178,6 +178,7 @@ export const COMMANDS = [
   command('assistant.describe', 'chat', 'global', []),
   command('assistant.sketch', 'chat', 'global', []),
   command('assistant.menu', 'chat', 'global', []),
+  command('assistant.newChat', 'chat', 'global', []),
   command('composer.send', 'chat', 'composer', [['enter']], local),
   command('composer.newline', 'chat', 'composer', [['shift', 'enter']], local),
   command('composer.stop', 'chat', 'composer', [['esc']], local),
@@ -200,6 +201,7 @@ export const COMMANDS = [
   command('sketch.undo', 'sketch', 'sketch', [['ctrl', 'z']], { fields: 'never' }),
   command('sketch.redo', 'sketch', 'sketch', [['ctrl', 'y'], ['ctrl', 'shift', 'z']], { fields: 'never' }),
   command('sketch.cancel', 'sketch', 'sketch', [['esc']], local),
+  command('sketch.nudge', 'sketch', 'sketch', [['up'], ['down'], ['left'], ['right']], local),
   command('sketch.editValue', 'sketch', 'sketch', [['doubleClick']], mouse),
   // Start page
   command('home.close', 'home', 'home', [['esc']], { fields: 'always', ...closes }),

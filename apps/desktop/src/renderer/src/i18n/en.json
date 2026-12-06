@@ -517,7 +517,7 @@
         "eraser": "Eraser"
       },
       "hint": {
-        "select": "Click an element to select it, drag to move it, {del} removes it. Double-click a dimension or label to change it.",
+        "select": "Click or an arrow key selects, drag or the arrow keys move, {del} removes. Double-click a dimension or label to change it.",
         "pen": "Draw freely with the mouse or a pen.",
         "line": "Drag from start to end. Shift: in steps of 45°.",
         "rect": "Drag from corner to corner. Shift: a square.",
@@ -539,7 +539,7 @@
         "top": "Top",
         "side": "Side"
       },
-      "scale": "1 square =",
+      "scale": "1 square (optional) =",
       "scaleHint": "Optional: the length of one square in mm. Shapes on the grid then have sizes; typed dimensions win.",
       "photo": "Put a photo under the sheet",
       "photoRemove": "Remove the photo under this sheet",
@@ -675,7 +675,8 @@
       "sendHint": "Sends once the answer is done",
       "label": "Waiting message",
       "edit": "Edit",
-      "nowHint": "Stops the current answer and sends at once"
+      "nowHint": "Stops the current answer and sends at once",
+      "dropped": "Waiting message discarded"
     },
     "opencode": {
       "ready": "OpenCode {version}",
@@ -692,7 +693,15 @@
     "openSettings": "Open settings",
     "queriesFailedNote": "The assistant sees failed queries and went on without them.",
     "previewHint": "The assistant is new in PartBuddy and still changes.",
-    "placeholderShaped": "Describe a change or ask something …"
+    "placeholderShaped": "Describe a change or ask something …",
+    "history": {
+      "label": "Earlier chats",
+      "none": "No earlier chat in this project yet.",
+      "loading": "Reading the chats …",
+      "untitled": "No request",
+      "started": "New chat started",
+      "date": "{date, date, short} {date, time, short}"
+    }
   },
   "live": {
     "thinking": "The assistant is planning the next step",
@@ -2722,6 +2731,10 @@
         "label": "Drop what is half drawn",
         "keywords": "sketch, cancel, close, abbrechen"
       },
+      "nudge": {
+        "label": "Move the selected element, Alt finely",
+        "keywords": "sketch, arrows, move, keyboard, nudge, Skizze, verschieben"
+      },
       "editValue": {
         "label": "Edit a dimension or label",
         "keywords": "sketch, edit, value, ändern"
@@ -2801,6 +2814,10 @@
       "menu": {
         "label": "Assistant, model and usage",
         "keywords": "assistant, model, effort, usage, plan, sign in, Claude, ChatGPT, Assistent, Modell, Verbrauch"
+      },
+      "newChat": {
+        "label": "New chat",
+        "keywords": "chat, conversation, new, clear, history, Gespräch, neu"
       }
     }
   },
@@ -2840,7 +2857,8 @@
     "jointMoves": "Its joint moves this body",
     "pickBody": "Pick a body first",
     "noSavedView": "No view saved yet",
-    "viewsFull": "At most 9 views – delete one first"
+    "viewsFull": "At most 9 views – delete one first",
+    "chatEmpty": "The chat is still empty"
   },
   "menu": {
     "group": {

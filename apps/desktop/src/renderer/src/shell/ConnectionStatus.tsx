@@ -42,7 +42,7 @@ function useSolidCraftVersion(): string | null {
  * The next step where SolidCraft is not there, with the ways the app already has: the SolidCraft settings, starting
  * it, or looking again (SH-029, SH-030, SH-035, SH-036).
  */
-function ConnectionAction({ state }: { state: Connection['state'] }) {
+export function ConnectionAction({ state, testId = 'connection-action', whole = false }: { state: Connection['state']; testId?: string; whole?: boolean }) {
   const { t } = useTranslation();
   const [starting, setStarting] = useState(false);
   const action =
@@ -67,8 +67,8 @@ function ConnectionAction({ state }: { state: Connection['state'] }) {
           : null;
   if (!action) return null;
   return (
-    <AriaButton onPress={action.run} aria-label={action.name ?? action.label} isPending={starting} className={`shrink-0 ${textActionClass}`} data-testid="connection-action">
-      {action.label}
+    <AriaButton onPress={action.run} aria-label={action.name ?? action.label} isPending={starting} className={`shrink-0 ${textActionClass}`} data-testid={testId}>
+      {whole ? (action.name ?? action.label) : action.label}
     </AriaButton>
   );
 }

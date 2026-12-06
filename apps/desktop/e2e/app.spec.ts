@@ -584,6 +584,22 @@ test('a drawn sketch asks before it is discarded, an untouched one closes at onc
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 8 });
   await page.mouse.up();
+  // Seen, not only heard: the scale is optional (AS-299).
+  await expect(pad.getByTestId('sketch-scale')).toHaveAccessibleName(/^1 square \(optional\) =/);
+  // Without a mouse (AS-342): an arrow picks the last element, the next ones move it.
+  await pad.getByTestId('sketch-tool-select').click();
+  const canvas = pad.getByTestId('sketch-canvas');
+  await canvas.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(canvas).toHaveAttribute('data-selected', '0');
+  await page.keyboard.press('ArrowDown');
+  await expect(pad.getByTestId('sketch-undo')).not.toHaveAttribute('aria-disabled', 'true');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`sketch-keys-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
   // The first Escape may only drop a picked line; the next one asks.
   const ask = page.getByTestId('sketch-discard');
   await expect(async () => {
@@ -608,6 +624,83 @@ test('a drawn sketch asks before it is discarded, an untouched one closes at onc
   await page.keyboard.press('Escape');
   await expect(pad).toBeHidden();
   await expect(ask).toHaveCount(0);
+});
+
+test('a new chat puts the conversation away with an undo, earlier chats bring one back, a discarded waiting message comes back (A15a)', async () => {
+  launched = await launchApp();
+  const { app, page } = launched;
+  // The project's chats as the main process keeps them (chatArchive.test); here its answers, recorded.
+  const open = { version: 1, savedAt: '2026-12-01T09:30:00.000Z', items: [{ kind: 'user', text: 'A hook for the wall' }, { kind: 'assistant', text: 'Here is the hook.' }] };
+  await app.evaluate(({ ipcMain }, chat) => {
+    const calls: string[] = [];
+    Object.assign(globalThis, { chatCalls: calls });
+    const id = 'chat-1764581400000';
+    const handlers: Record<string, (event: unknown, request: { id?: string }) => unknown> = {
+      'chat:load': () => chat,
+      'chat:save': () => undefined,
+      'chat:new': () => {
+        calls.push('new');
+        return id;
+      },
+      'chat:earlier': () => [{ id, savedAt: chat.savedAt, title: 'A hook for the wall' }],
+      'chat:reopen': (_event, request) => {
+        calls.push(`reopen ${request.id ?? ''}`);
+        return chat;
+      },
+    };
+    for (const [channel, handle] of Object.entries(handlers)) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, handle);
+    }
+  }, open);
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  await fake.start();
+  await lookAgain(page);
+  const earlier = page.getByTestId('earlier-session');
+  await expect(earlier).toBeVisible({ timeout: 15_000 });
+  const shots = async (name: string) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: test.info().outputPath(`${name}-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  };
+  await shots('chat-head');
+
+  // A new chat: the conversation goes, the notice brings it back.
+  await page.getByTestId('chat-new').click();
+  await expect(earlier).toHaveCount(0);
+  await expect(page.getByTestId('notice')).toHaveText('New chat started');
+  await expect(page.getByTestId('chat-new')).toHaveAttribute('aria-disabled', 'true');
+  await shots('chat-new-notice');
+  await page.getByTestId('notice-undo').click();
+  await expect(earlier).toBeVisible();
+
+  // The earlier chats, newest first, by their first request.
+  await page.getByTestId('chat-history').click();
+  const entry = page.getByTestId('chat-history-entry');
+  await expect(entry).toContainText('A hook for the wall');
+  await shots('chat-history');
+  await entry.click();
+  await expect(entry).toHaveCount(0);
+  expect(await app.evaluate(() => (globalThis as unknown as { chatCalls: string[] }).chatCalls)).toEqual(['new', 'reopen chat-1764581400000', 'reopen chat-1764581400000']);
+
+  // While the assistant works a new chat waits, and a message written meanwhile waits too; discarded, Undo brings it back.
+  const state = await page.evaluate(() => (globalThis as unknown as { partbuddy: { agent: { status: () => Promise<{ selected: string; agents: { agent: string; state: string }[] }> } } }).partbuddy.agent.status());
+  const busy = { ...state, agents: state.agents.map((agent) => (agent.agent === state.selected ? { ...agent, state: 'busy' } : agent)) };
+  await app.evaluate(({ BrowserWindow }, next) => BrowserWindow.getAllWindows()[0]?.webContents.send('agent:status-changed', next), busy);
+  await expect(page.getByTestId('chat-new')).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Make it 2 mm thicker');
+  await page.getByTestId('composer-queue').click();
+  const queued = page.getByTestId('chat-queued');
+  await expect(queued).toContainText('Make it 2 mm thicker');
+  await page.getByTestId('chat-queued-drop').click();
+  await expect(queued).toHaveCount(0);
+  await expect(page.getByTestId('notice')).toHaveText('Waiting message discarded');
+  await shots('chat-queued-dropped');
+  await page.getByTestId('notice-undo').click();
+  await expect(queued).toContainText('Make it 2 mm thicker');
 });
 
 /**
@@ -3257,6 +3350,7 @@ test('OpenCode is a route of its own, with its models and the way to connect a p
 test('the assistant shows the signed-in plan and needs SolidCraft', async () => {
   launched = await launchApp();
   const { page } = launched;
+  await windowSize(launched, 1440, 900);
   // The assistant sits in the title bar (A15b): provider and model; the effort in its tooltip, the plan in its menu.
   const chip = page.getByTestId('agent-status');
   await expect(chip).toHaveText('Claude · Opus 9');
@@ -3265,10 +3359,29 @@ test('the assistant shows the signed-in plan and needs SolidCraft', async () => 
   await chip.click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Signed in · Claude Code 9.9.9 · Claude subscription');
   await expect(page.getByRole('radio', { name: /^Claude Code/ })).toBeChecked();
-  await page.screenshot({ path: test.info().outputPath('agent-menu.png') });
+  // At 900 px the menu fits without scrolling: the models per step are folded (A15b).
+  const overflow = await page.getByTestId('agent-menu').evaluate((menu) => {
+    const box = menu as unknown as { scrollHeight: number; clientHeight: number };
+    return box.scrollHeight - box.clientHeight;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`agent-menu-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('agent-menu')).toBeHidden();
   await expect(page.getByText('Connect SolidCraft first; the assistant works on the open part.')).toBeVisible();
+  // The way to SolidCraft where it is missing (AS-163).
+  await expect(page.getByTestId('composer-connection-action')).toBeVisible();
+  await page.mouse.move(700, 500);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`composer-locked-${scheme}.png`) });
+  }
   await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled();
 });
 
@@ -3282,7 +3395,9 @@ test('model and effort are chosen at the chip and kept for new chats (B1)', asyn
     const menu = page.getByTestId('agent-menu');
     // Only what the plan offers: the aliases, without pinned older versions.
     await expect(menu.getByTestId('model-option')).toHaveText([/^Opus 9/, /^Sonnet 9/, /^Haiku 9/]);
-    // Automatic per step (issue #446): Opus plans and builds, Haiku reviews, until a model pins the chat.
+    // Automatic per step (issue #446): Opus plans and builds, Haiku reviews, until a model pins the chat. Folded (A15b).
+    await expect(menu.getByTestId('agent-phases-models')).toHaveText('Opus 9 · Haiku 9');
+    await menu.getByTestId('agent-phases-toggle').click();
     await expect(menu.getByTestId('phase-plan')).toContainText('Opus 9 · Medium');
     await expect(menu.getByTestId('phase-build')).toContainText('Opus 9 · Medium');
     await expect(menu.getByTestId('phase-review')).toContainText('Haiku 9 · Medium');

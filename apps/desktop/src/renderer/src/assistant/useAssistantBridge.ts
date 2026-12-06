@@ -35,6 +35,23 @@ export async function beforeProjectSwitch(): Promise<void> {
   reloadOnNextDesign = true;
 }
 
+/** "New chat" (A15a): the open conversation is written and put away in the project; the id of the one put away. */
+export async function startNewChat(): Promise<string | null> {
+  await saveNow?.();
+  const id = await platform().chat.startNew();
+  useAssistant.getState().reset();
+  return id;
+}
+
+/** An earlier conversation comes back in place of the open one, which is put away. */
+export async function reopenChat(id: string): Promise<void> {
+  await saveNow?.();
+  const chat = await platform().chat.reopen(id);
+  if (!chat) return;
+  useAssistant.getState().reset();
+  useAssistant.getState().restore(chat);
+}
+
 /**
  * Keeps the conversation with the project (decided 2026-11-05): once a design is on screen, the
  * conversation saved with it comes back above anything new; after that every change is written

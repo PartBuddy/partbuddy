@@ -50,6 +50,15 @@ Schon vorher erledigt: Begriffe der Druckprüfung (A17/A19b), „My printer“ (
 ungefüllte Assistentenzeile (A19a). Offen: HO-060 (Fortschritt/Abbrechen beim Vorlagenbau braucht den Hauptprozess),
 Vorlagen bei 1440×900 mit zwei Kachelreihen unter dem Falz (Entscheidung).
 
+Nachträge W3 (Restpunkte aus A15a/A15b): Panelkopf mit „Neuer Chat“ (Befehl `assistant.newChat`, legt das Gespräch
+in `chats/` des Projekts ab, Hinweis mit Rückgängig; Claude-Code-Sitzung endet, bleibt aber mit dem abgelegten Chat
+fortsetzbar; Eckdaten bleiben) und „Frühere Chats“ (Menü, holt einen zurück, der offene wird abgelegt); verworfene
+wartende Nachricht mit Rückgängig; „SolidCraft starten“ neben „Verbinde zuerst SolidCraft“ (AS-163); „Automatisch je
+Arbeitsschritt“ im Assistent-Menü zugeklappt mit den Modellen in der Zeile, passt bei 900 px ohne Scrollen; Maßstab
+„1 Kästchen (optional) =“ (AS-299); Pfeiltasten wählen und verschieben in der Skizze (AS-342). Schon erledigt in A15b:
+„Details“ an der Kontingentkarte. Bewusst offen: „Eigener Wert“ bleibt Freitext (Rückfragen tragen keine Einheit),
+Senden bei 100 % Kontingent bleibt frei.
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

@@ -1215,6 +1215,14 @@ export const storedChatSchema = z
   })
   .strict();
 export const chatSaveSchema = z.object({ items: z.array(storedChatItemSchema).max(400) }).strict();
+/** An earlier conversation of the project (A15a), put away by "New conversation": when, and what it began with. */
+export const earlierChatSchema = z
+  .object({
+    id: z.string().regex(/^chat-\d{13}$/),
+    savedAt: z.string().max(40),
+    title: z.string().max(200),
+  })
+  .strict();
 
 /**
  * Printer and material profiles (M7, decided 2026-11-05): printers are kept for the whole
@@ -1540,6 +1548,10 @@ export const invokeContract = {
   [invokeChannels.designProbeParameter]: { request: parameterProbeSchema, response: actionPreviewSchema },
   [invokeChannels.designParameters]: { request: none, response: designParametersSchema },
   [invokeChannels.chatLoad]: { request: none, response: storedChatSchema.nullable() },
+  // A new conversation puts the open one away and says which, for its undo; an earlier one comes back in its place (A15a).
+  [invokeChannels.chatNew]: { request: none, response: earlierChatSchema.shape.id.nullable() },
+  [invokeChannels.chatEarlier]: { request: none, response: z.array(earlierChatSchema).max(50) },
+  [invokeChannels.chatReopen]: { request: z.object({ id: earlierChatSchema.shape.id }).strict(), response: storedChatSchema.nullable() },
   // The project's assembly order (ADR 0026); null when the assistant has not set one.
   [invokeChannels.assemblyGet]: { request: none, response: assemblyPlanSchema.nullable() },
   [invokeChannels.sketchList]: { request: none, response: z.array(keptSketchSchema).max(50) },
@@ -1628,6 +1640,7 @@ export type EdgeSelection = z.infer<typeof edgeSelectionSchema>;
 export type Selection = z.infer<typeof selectionSchema>;
 export type StoredChatItem = z.infer<typeof storedChatItemSchema>;
 export type StoredChat = z.infer<typeof storedChatSchema>;
+export type EarlierChat = z.infer<typeof earlierChatSchema>;
 export type WorkStep = z.infer<typeof workStepSchema>;
 export type AgentQuestion = z.infer<typeof agentQuestionSchema>;
 export type MessageAnswer = z.infer<typeof messageAnswerSchema>;

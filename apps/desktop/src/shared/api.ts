@@ -52,6 +52,7 @@ import type {
   TimelineCommand,
   VisibilityCommand,
   Selection,
+  EarlierChat,
   StoredChat,
   StoredChatItem,
   MirrorRevision,
@@ -283,6 +284,12 @@ export interface PartBuddyApi {
     /** The conversation saved with the design, or null when there is none. */
     load(): Promise<StoredChat | null>;
     save(items: StoredChatItem[]): Promise<void>;
+    /** Puts the conversation away and starts an empty one; the id of the one put away, null when it was empty. */
+    startNew(): Promise<string | null>;
+    /** The earlier conversations of the project, newest first. */
+    earlier(): Promise<EarlierChat[]>;
+    /** Brings back an earlier conversation in place of the open one, which is put away. */
+    reopen(id: string): Promise<StoredChat | null>;
   };
   /** Sketches kept in the open project (F10), newest first, and one of them to draw on again. */
   sketches: {
