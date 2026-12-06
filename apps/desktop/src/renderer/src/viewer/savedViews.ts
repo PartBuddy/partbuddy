@@ -49,8 +49,8 @@ function keep(views: SavedView[], t: TFunction): void {
 
 /** The view on screen now under `name`. */
 export function captureView(name: string): SavedView {
-  const { projection, displayMode, section, extraSections, viewHidden } = useStudio.getState();
-  return { name, ...currentCamera(), projection, displayMode, section: section ?? null, extraSections: section ? [...extraSections] : [], hidden: [...viewHidden] };
+  const { projection, displayMode, section, extraSections, viewHidden, measurements } = useStudio.getState();
+  return { name, ...currentCamera(), projection, displayMode, section: section ?? null, extraSections: section ? [...extraSections] : [], hidden: [...viewHidden], measurements: [...measurements] };
 }
 
 /** "View N" with the first N no saved view has. */
@@ -103,7 +103,7 @@ export function deleteView(index: number, t: TFunction): void {
   keep(useStudio.getState().savedViews.filter((_, i) => i !== index), t);
 }
 
-/** Shows a saved view: projection, display mode, section and hidden bodies at once, the camera moves there. */
+/** Shows a saved view: projection, display mode, section, hidden bodies and its measures at once, the camera moves there. */
 export function applyView(view: SavedView): void {
   const state = useStudio.getState();
   state.setProjection(view.projection);
@@ -112,5 +112,7 @@ export function applyView(view: SavedView): void {
   if (view.section) state.setExtraSections(view.extraSections ?? []);
   // A body gone since is simply not there to hide.
   state.setViewHidden(view.hidden);
+  // A view saved before measures were kept (W5) leaves the ones on screen alone.
+  if (view.measurements) state.setMeasurements(view.measurements);
   state.requestCamera(view.position, view.target);
 }

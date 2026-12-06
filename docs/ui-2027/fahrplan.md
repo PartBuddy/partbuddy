@@ -90,7 +90,10 @@ benannte Ansichten fragen den Namen, haben ein Vorschaubild und sind abgehakt, w
 im Fenster-Vollbild; Raster-, Skizzen- und Schnittrahmenlinien wachsen im 2×/4×-Bild mit; Würfel-Kanten/Ecken per
 Pfeiltasten, Ziehen am Würfel; Wörter in der Leiste, sobald sie ganz passen; Auswahl-Leiste bei bildfüllender Auswahl
 am unteren Rand; keine toten Dock-Änderungen auf einem Logo. Schon erledigt in B6: Gruppenüberschriften unter „Mehr“.
-Bewusst offen: 90°-Pfeile am Würfel, Gruppenüberschriften in der Leiste selbst (zweite Zeile, Entscheidung).
+Reste W5: Messlabels mit Zeiger zur Linie, gegenseitig ausweichend (seitlich/oben); benannte Ansichten merken sich
+die stehenden Messungen.
+Bewusst offen: 90°-Pfeile am Würfel und Ziehen an ihnen, Gruppenüberschriften in der Leiste selbst (zweite Zeile,
+Entscheidung), echtes Vollbild (nur Ersatzantwort im E2E).
 
 Nachträge W6 (Viewport-Optik, viewport.md „Nachtrag W6“): verdeckte Kanten als Linienzeichnung mit Strichen in Pixeln,
 Drahtmodell mit Tiefenstaffelung, Schraffur in der Schnittebene, Ebenenmarken und Griffe mehrerer Ebenen getrennt (B7,

@@ -1,10 +1,13 @@
 import { Html, Line } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
 import { IconCircleDot, IconCirclePlus, IconCopy, IconLineDashed, IconPoint, IconSquareDot, IconX, type Icon } from '@tabler/icons-react';
-import type { Color } from 'three';
+import { useEffect, useMemo, useRef } from 'react';
+import { Vector3, type Color } from 'three';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio, type BodyModel, type MeasureEnd, type Measurement, type Pick } from '../state/store';
 import { IconButton } from '../ui/Button';
+import { stackLabels, type LabelBox } from './labelLayout';
 import { angleArc, angleOf, edgePoints, snapOf, spanOf, type SnapKind, type Vec3 } from './measure';
 
 const noRaycast = () => null;
@@ -55,17 +58,101 @@ function SnapMark({ end, color, testId }: { end: MeasureEnd; color: Color; testI
   );
 }
 
-/** Where a finished measure's label sits: over a distance's middle, beyond an angle's arc. */
-function labelOf({ kind, points }: Measurement): { at: Vec3; lines: Vec3[] } {
+/** How far above a distance's middle its label stands, in CSS pixels: the length of its leader (W5). */
+const LIFT = 12;
+
+/**
+ * Where a finished measure's label belongs: its leader starts at `anchor` on the measure (a distance's middle, an
+ * angle's arc), the label stands `LIFT` above it or, for an angle, at `at` beyond the arc.
+ */
+function labelOf({ kind, points }: Measurement): { anchor: Vec3; at: Vec3 | null; lines: Vec3[] } {
   const [a, b, c] = points.map((end) => end.point) as [Vec3, Vec3, Vec3 | undefined];
-  if (kind !== 'angle' || !c) return { at: middleOf(a, b), lines: [a, b] };
+  if (kind !== 'angle' || !c) return { anchor: middleOf(a, b), at: null, lines: [a, b] };
   const radius = 0.4 * Math.min(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]));
   const arc = angleArc(a, b, c, radius);
   // Both legs from the vertex and the arc between them, as one set of segments (one draw call).
   const lines: Vec3[] = [b, a, b, c, ...arc.slice(1).flatMap((point, i) => [arc[i] as Vec3, point])];
   const middle = arc[Math.floor(arc.length / 2)] ?? b;
   // Well beyond the arc, so the label sits between the legs rather than on one (review W5).
-  return { at: [b[0] + (middle[0] - b[0]) * 2, b[1] + (middle[1] - b[1]) * 2, b[2] + (middle[2] - b[2]) * 2], lines };
+  return { anchor: middle, at: [b[0] + (middle[0] - b[0]) * 2, b[1] + (middle[1] - b[1]) * 2, b[2] + (middle[2] - b[2]) * 2], lines };
+}
+
+/** A finished measure's React key and label slot: its place in the list and its points. */
+const keyOf = (measurement: Measurement, i: number) => `${String(i)}-${measurement.points.map((end) => end.point.join()).join('|')}`;
+
+interface LabelSlot {
+  label: HTMLElement | null;
+  leader: HTMLElement | null;
+}
+
+/**
+ * Places the measure labels on screen each frame (W5): a label over its measure with a leader back to it, labels that
+ * would cover each other moved the shortest way aside or up (`stackLabels`). Hidden until placed, so none flashes at
+ * the anchor.
+ */
+function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSlot {
+  // By key, not index: a removed measure's Html may let go of its elements after the next one took its place.
+  const slots = useRef(new Map<string, LabelSlot>());
+  const tries = useRef(0);
+  const point = useMemo(() => new Vector3(), []);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const keys = new Set(measurements.map(keyOf));
+    for (const key of slots.current.keys()) if (!keys.has(key)) slots.current.delete(key);
+    tries.current = 0;
+    invalidate();
+  }, [measurements, invalidate]);
+  useFrame(({ camera, size }) => {
+    const screen = (at: Vec3) => {
+      point.set(...at).project(camera);
+      return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height };
+    };
+    const anchors = new Map<string, { x: number; y: number }>();
+    const boxes: LabelBox[] = [];
+    let missing = false;
+    for (const [i, measurement] of measurements.entries()) {
+      const id = keyOf(measurement, i);
+      const label = slots.current.get(id)?.label;
+      // Html mounts its content a frame later; until then there is nothing to measure.
+      if (!label || label.offsetWidth === 0) {
+        missing = true;
+        continue;
+      }
+      const { anchor, at } = labelOf(measurement);
+      const from = screen(anchor);
+      const home = at ? screen(at) : { x: from.x, y: from.y - LIFT - label.offsetHeight / 2 };
+      anchors.set(id, from);
+      boxes.push({ id, ...home, width: label.offsetWidth, height: label.offsetHeight });
+    }
+    const placed = stackLabels(boxes);
+    for (const box of boxes) {
+      const slot = slots.current.get(box.id);
+      const from = anchors.get(box.id);
+      if (!slot?.label || !slot.leader || !from) continue;
+      // The label's top left and the leader, both from the anchor (the Html's origin).
+      const shift = placed.get(box.id) ?? { dx: 0, dy: 0 };
+      const left = box.x + shift.dx - from.x - box.width / 2;
+      const top = box.y + shift.dy - from.y - box.height / 2;
+      slot.label.style.transform = `translate(${String(left)}px, ${String(top)}px)`;
+      const x = Math.min(Math.max(0, left), left + box.width);
+      const y = Math.min(Math.max(0, top), top + box.height);
+      const length = Math.hypot(x, y);
+      slot.leader.style.width = `${String(length)}px`;
+      slot.leader.style.transform = `translateY(-50%) rotate(${String(Math.atan2(y, x))}rad)`;
+      slot.leader.style.visibility = length < 4 ? 'hidden' : '';
+      slot.label.style.visibility = '';
+    }
+    // A label behind the camera never gets a size; a few frames are enough for the others.
+    if (missing && tries.current < 30) {
+      tries.current += 1;
+      invalidate();
+    }
+  });
+  return (key) => {
+    const found = slots.current.get(key) ?? { label: null, leader: null };
+    slots.current.set(key, found);
+    return found;
+  };
 }
 
 /**
@@ -82,6 +169,7 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
   const measurements = useStudio((s) => s.measurements);
   const drop = useStudio((s) => s.dropMeasure);
   const text = useMeasureText();
+  const slot = useMeasureLabels(measurements);
   if (!measuring && measurements.length === 0) return null;
   const snap = measuring && hover ? snapOfPick(bodies, hover) : null;
   const last = started[started.length - 1];
@@ -94,41 +182,58 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
       {measuring && started.length === 2 ? <Line points={started.map((end) => end.point)} color={color} lineWidth={1.5} depthTest={false} renderOrder={4} raycast={noRaycast} /> : null}
       {measuring && last && snap ? <Line points={[last.point, snap.point]} color={color} lineWidth={1.5} dashed dashSize={1} gapSize={0.6} depthTest={false} renderOrder={4} raycast={noRaycast} /> : null}
       {measurements.map((measurement, i) => {
-        const { at, lines } = labelOf(measurement);
+        const { anchor, lines } = labelOf(measurement);
+        const key = keyOf(measurement, i);
         return (
-          <group key={`${String(i)}-${measurement.points.map((end) => end.point.join()).join('|')}`}>
+          <group key={key}>
             <Line points={lines} segments color={color} lineWidth={2} depthTest={false} renderOrder={4} raycast={noRaycast} />
             {measurement.points.map((end, j) => (
               <SnapMark key={String(j)} end={end} color={color} testId="measure-end" />
             ))}
-            <Html position={at} center zIndexRange={[16, 12]}>
-              {/* Above the line's middle, so the line itself stays in sight. */}
+            {/* The leader from the measure to its label, in the measure's colour and under every label (W5). */}
+            <Html position={anchor} zIndexRange={[11, 10]} style={{ pointerEvents: 'none' }}>
               <span
-                className="flex items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface-raised py-hairline pl-2 pr-hairline text-sm tabular-nums text-text shadow-1"
-                style={measurement.kind === 'angle' ? undefined : { transform: 'translateY(-140%)' }}
-                data-testid="measure-label"
-                data-kind={measurement.kind}
-              >
-                {text(measurement)}
-                <IconButton
-                  label={t('measure.copy')}
-                  onPress={() => {
-                    void navigator.clipboard.writeText(text(measurement)).catch(() => undefined);
+                className="absolute left-0 top-0 block"
+                style={{ height: 1.5, background: `#${color.getHexString()}`, transformOrigin: '0 50%', visibility: 'hidden' }}
+                data-testid="measure-leader"
+                ref={(leader) => {
+                  slot(key).leader = leader;
+                }}
+              />
+            </Html>
+            <Html position={anchor} zIndexRange={[16, 12]} style={{ pointerEvents: 'none' }}>
+              <div className="relative">
+                <span
+                  style={{ visibility: 'hidden' }}
+                  className="pointer-events-auto absolute left-0 top-0 flex w-max items-center gap-1 whitespace-nowrap rounded-md border border-border bg-surface-raised py-hairline pl-2 pr-hairline text-sm tabular-nums text-text shadow-1"
+                  data-testid="measure-label"
+                  data-kind={measurement.kind}
+                  ref={(label) => {
+                    slot(key).label = label;
                   }}
-                  data-testid="measure-copy"
                 >
-                  <IconCopy className="size-icon-sm" aria-hidden />
-                </IconButton>
-                <IconButton
-                  label={t('measure.remove')}
-                  onPress={() => {
-                    drop(i);
-                  }}
-                  data-testid="measure-remove"
-                >
-                  <IconX className="size-icon-sm" aria-hidden />
-                </IconButton>
-              </span>
+                  {/* The value in the accent's text colour, as the target picture has it (review W5). */}
+                  <span className="text-accent-text">{text(measurement)}</span>
+                  <IconButton
+                    label={t('measure.copy')}
+                    onPress={() => {
+                      void navigator.clipboard.writeText(text(measurement)).catch(() => undefined);
+                    }}
+                    data-testid="measure-copy"
+                  >
+                    <IconCopy className="size-icon-sm" aria-hidden />
+                  </IconButton>
+                  <IconButton
+                    label={t('measure.remove')}
+                    onPress={() => {
+                      drop(i);
+                    }}
+                    data-testid="measure-remove"
+                  >
+                    <IconX className="size-icon-sm" aria-hidden />
+                  </IconButton>
+                </span>
+              </div>
             </Html>
           </group>
         );

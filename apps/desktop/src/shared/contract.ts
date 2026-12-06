@@ -426,6 +426,18 @@ export const savedViewSchema = z
       .max(60_000)
       .regex(/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/)
       .optional(),
+    /** The measures standing in the view (W5); views saved before have none and leave the measures on screen alone. */
+    measurements: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['distance', 'angle']),
+            points: z.array(z.object({ point: viewPointSchema, kind: z.enum(['vertex', 'center', 'middle', 'edge', 'face']) }).strict()).min(2).max(3),
+          })
+          .strict(),
+      )
+      .max(50)
+      .optional(),
   })
   .strict();
 export const savedViewsSchema = z.array(savedViewSchema).max(9);
