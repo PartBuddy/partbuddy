@@ -3,25 +3,23 @@ import { useMemo, useRef, useState } from 'react';
 import { Quaternion, Vector3, type Box3, type Color } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
-import { bodiesBox, sectionSpan } from './section';
+import { bodiesBox, handlePoint, sectionPlane, sectionSpan } from './section';
 
 const Z = new Vector3(0, 0, 1);
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
 /**
- * One plane's handle (UI 2027 B10b): drei's PivotControls with its arrow along the plane's normal only, at the middle
- * of the bodies on the plane; pulling it moves the cut there at once. While pulled the handle stays where the pull
- * began (it carries its own offset), and starts afresh when let go.
+ * One plane's handle (UI 2027 B10b): drei's PivotControls with its arrow along the plane's normal only, at `point` on
+ * the plane; pulling it moves the cut there at once. While pulled the handle stays where the pull began (it carries its
+ * own offset), and starts afresh when let go.
  */
-function PlaneHandle({ section, box, color, onMove }: { section: Section; box: Box3; color: string; onMove: (position: number) => void }) {
+function PlaneHandle({ section, box, point, color, onMove }: { section: Section; box: Box3; point: Vector3; color: string; onMove: (position: number) => void }) {
   const { axis, min, max } = sectionSpan(section, box);
   const at = min + clamp01(section.position) * (max - min);
-  const start = useRef<{ center: Vector3; at: number } | null>(null);
+  const start = useRef<{ at: number } | null>(null);
   const [held, setHeld] = useState<Vector3 | null>(null);
   const [serial, setSerial] = useState(0);
-  const centre = box.getCenter(new Vector3());
-  const onPlane = centre.addScaledVector(axis, at - axis.dot(centre));
-  const position = held ?? onPlane;
+  const position = held ?? point;
   const quaternion = new Quaternion().setFromUnitVectors(Z, axis);
   if (max <= min) return null;
   return (
@@ -39,8 +37,8 @@ function PlaneHandle({ section, box, color, onMove }: { section: Section; box: B
         axisColors={[color, color, color]}
         onDragStart={() => {
           useStudio.setState({ handleDown: true });
-          start.current = { center: onPlane.clone(), at };
-          setHeld(onPlane.clone());
+          start.current = { at };
+          setHeld(point.clone());
         }}
         onDrag={(local) => {
           // The arrow is the group's Z: its pull along Z is the distance along the plane's normal.
@@ -57,11 +55,15 @@ function PlaneHandle({ section, box, color, onMove }: { section: Section; box: B
   );
 }
 
-/** The handles of every open section plane. */
+/** The handles of every open section plane, each in the corner the other planes cut away (W6). */
 export function SectionHandle({ bodies, color }: { bodies: BodyModel[]; color: Color }) {
   const section = useStudio((s) => s.section);
   const extra = useStudio((s) => s.extraSections);
   const box = useMemo(() => bodiesBox(bodies), [bodies]);
+  const points = useMemo(() => {
+    const planes = [section, ...extra].flatMap((entry) => sectionPlane(entry, box) ?? []);
+    return planes.map((plane, i) => handlePoint(plane, planes.filter((_, j) => j !== i), box));
+  }, [section, extra, box]);
   if (!section || box.isEmpty()) return null;
   const hex = `#${color.getHexString()}`;
   return (
@@ -69,6 +71,7 @@ export function SectionHandle({ bodies, color }: { bodies: BodyModel[]; color: C
       <PlaneHandle
         section={section}
         box={box}
+        point={points[0] ?? box.getCenter(new Vector3())}
         color={hex}
         onMove={(position) => {
           const current = useStudio.getState().section;
@@ -80,6 +83,7 @@ export function SectionHandle({ bodies, color }: { bodies: BodyModel[]; color: C
           key={String(i)}
           section={entry}
           box={box}
+          point={points[i + 1] ?? box.getCenter(new Vector3())}
           color={hex}
           onMove={(position) => {
             const list = useStudio.getState().extraSections;

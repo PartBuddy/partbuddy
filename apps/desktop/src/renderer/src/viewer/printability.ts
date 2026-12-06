@@ -5,7 +5,7 @@ import { overhangMapOf } from '../print/bodyMeasures';
 import { useStudio, type BodyModel } from '../state/store';
 
 /** What a vertex shows in the printability colours (UI 2027 B12). */
-export const Printability = { None: 0, Borderline: 1, Support: 2, ThinWall: 3 } as const;
+export const Printability = { None: 0, Borderline: 1, Support: 2, ThinWall: 3, Bed: 4 } as const;
 export type Printability = (typeof Printability)[keyof typeof Printability];
 
 /** The nozzle reckoned with when no printer is chosen yet. */
@@ -40,6 +40,8 @@ export function printabilityOf(
       if (thinIndex.has(body.model.vertexFaces[v] ?? -1)) classes[v] = Printability.ThinWall;
       else if (map.vertices[v] === Overhang.Support) classes[v] = Printability.Support;
       else if (map.vertices[v] === Overhang.Borderline) classes[v] = Printability.Borderline;
+      // The faces it stands on, the first layer (W6, target picture `druckbarkeit-overlay.webp`).
+      else if (map.vertices[v] === Overhang.Bed) classes[v] = Printability.Bed;
     }
     return classes;
   });

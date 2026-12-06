@@ -227,6 +227,10 @@
   --cs-viewer-edge: #202124;
   /* Hidden edges in the "hidden edges" display mode, dashed behind the faces. */
   --cs-viewer-hidden-edge: #8d8d86;
+  /* Lines of the wireframe, alone on the background (W6: the edge colour vanished on a dark one). */
+  --cs-viewer-wire: #202124;
+  /* Faces of the "hidden edges" line drawing: flat, nearly white paper (W6). */
+  --cs-viewer-paper: #fbfbfa;
   /* The print bed of the plate view, its outline and a part that does not fit. */
   --cs-viewer-bed: #e6e9ed;
   --cs-viewer-bed-edge: #8a929c;
@@ -235,6 +239,8 @@
   --cs-viewer-overhang-borderline: #e0a21b;
   --cs-viewer-overhang-support: #d4513f;
   --cs-viewer-thin-wall: #8a5cd6;
+  /* Faces that lie on the bed as printed (B12, W6). */
+  --cs-viewer-bed-contact: #3d9a58;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #1f5fd1;
   --cs-viewer-note: #c2410c;
@@ -315,12 +321,15 @@
     --cs-viewer-body: #9ea3aa;
     --cs-viewer-edge: #0b0b0c;
     --cs-viewer-hidden-edge: #6f6d68;
+    --cs-viewer-wire: #c6c9ce;
+    --cs-viewer-paper: #c6c9ce;
     --cs-viewer-bed: #262a2f;
     --cs-viewer-bed-edge: #6a727c;
     --cs-viewer-misfit: #e05555;
     --cs-viewer-overhang-borderline: #f0b43a;
     --cs-viewer-overhang-support: #e8705f;
     --cs-viewer-thin-wall: #a382ea;
+    --cs-viewer-bed-contact: #5fbf7a;
     --cs-viewer-hover: #6f9ce8;
     --cs-viewer-selection: #4d86ec;
     --cs-viewer-note: #f28b4b;
@@ -390,12 +399,15 @@
   --cs-viewer-body: #9ea3aa;
   --cs-viewer-edge: #0b0b0c;
   --cs-viewer-hidden-edge: #6f6d68;
+  --cs-viewer-wire: #c6c9ce;
+  --cs-viewer-paper: #c6c9ce;
   --cs-viewer-bed: #262a2f;
   --cs-viewer-bed-edge: #6a727c;
   --cs-viewer-misfit: #e05555;
   --cs-viewer-overhang-borderline: #f0b43a;
   --cs-viewer-overhang-support: #e8705f;
   --cs-viewer-thin-wall: #a382ea;
+  --cs-viewer-bed-contact: #5fbf7a;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #4d86ec;
   --cs-viewer-note: #f28b4b;

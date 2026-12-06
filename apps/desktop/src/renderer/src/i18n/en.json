@@ -3031,7 +3031,8 @@
     "fine": "up to {angle}° fine",
     "borderline": "{from}–{to}° borderline",
     "support": "over {angle}° support",
-    "thin": "Wall under {value} mm"
+    "thin": "Wall under {value} mm",
+    "bed": "Lies on the bed"
   },
   "screenshot": {
     "title": "Screenshot",

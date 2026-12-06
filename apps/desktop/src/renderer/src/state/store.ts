@@ -289,9 +289,13 @@ interface StudioState {
   /** Counts "Check again": the check runs once more on the same revision. */
   printCheckRuns: number;
   recheckPrint: () => void;
+  /** The check's popover is open: its findings stand as numbered marks on the model (W6). */
+  checkOpen: boolean;
+  setCheckOpen: (open: boolean) => void;
   /** A place the camera should move to (a finding of the check), with a serial to repeat it. */
-  focusRequest: { box: FindingBox; serial: number } | null;
-  requestFocus: (box: FindingBox) => void;
+  focusRequest: { box: FindingBox; serial: number; keepView: boolean } | null;
+  /** `keepView` frames the place from where the user looks instead of turning to the nearest side. */
+  requestFocus: (box: FindingBox, keepView?: boolean) => void;
   /** Where a saved view puts the camera (UI 2027 B9), with a serial to repeat it. */
   cameraRequest: { position: Vec3; target: Vec3; serial: number } | null;
   requestCamera: (position: Vec3, target: Vec3) => void;
@@ -541,9 +545,13 @@ export const useStudio = create<StudioState>()((set, get) => ({
   recheckPrint: () => {
     set((state) => ({ printCheckRuns: state.printCheckRuns + 1 }));
   },
+  checkOpen: false,
+  setCheckOpen: (checkOpen) => {
+    set({ checkOpen });
+  },
   focusRequest: null,
-  requestFocus: (box) => {
-    set((state) => ({ focusRequest: { box, serial: (state.focusRequest?.serial ?? 0) + 1 } }));
+  requestFocus: (box, keepView = false) => {
+    set((state) => ({ focusRequest: { box, serial: (state.focusRequest?.serial ?? 0) + 1, keepView } }));
   },
   cameraRequest: null,
   requestCamera: (position, target) => {

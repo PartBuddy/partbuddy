@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Box3, Plane, Vector3 } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
+import { VIEW_DIRECTIONS } from './camera';
 
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
@@ -48,6 +49,37 @@ export function sectionSpan(section: Section, box: Box3): { axis: Vector3; min: 
     }
   }
   return { axis, min, max };
+}
+
+/**
+ * The direction of a cap's hatch lines in its plane (W6): fixed to the plane, so the hatch stays on the model while it
+ * turns (it wandered when drawn on the screen), and chosen so the start view sees it at 45° on screen, 135° when
+ * `turned`. The plane through that screen diagonal and the view direction cuts the section plane along the line.
+ */
+export function hatchDirection(normal: Vector3, turned: boolean): Vector3 {
+  const view = new Vector3(...VIEW_DIRECTIONS.iso).normalize();
+  const right = new Vector3(0, 0, 1).cross(view).normalize();
+  const up = view.clone().cross(right);
+  const diagonal = right.add(turned ? up.negate() : up).normalize();
+  const along = normal.clone().cross(diagonal.clone().cross(view));
+  // A plane seen edge-on from the start view holds the diagonal itself.
+  return along.lengthSq() > 1e-8 ? along.normalize() : diagonal;
+}
+
+/**
+ * Where a plane's handle stands (W6): on its plane in the middle of the bodies, moved into the corner the other planes
+ * cut away, halfway to the box's edge there, so the handles of several planes no longer lie on one point.
+ */
+export function handlePoint(own: Plane, others: readonly Plane[], box: Box3): Vector3 {
+  const point = own.projectPoint(box.getCenter(new Vector3()), new Vector3());
+  const corners = [box.min, box.max].flatMap((a) => [box.min, box.max].flatMap((b) => [box.min, box.max].map((c) => new Vector3(a.x, b.y, c.z))));
+  for (const other of others) {
+    // The other plane keeps its normal's side: its cut side reaches as far as the farthest corner behind it.
+    const far = Math.min(...corners.map((corner) => other.distanceToPoint(corner)));
+    point.addScaledVector(other.normal, far / 2 - other.distanceToPoint(point));
+    own.projectPoint(point, point);
+  }
+  return point;
 }
 
 /** How far behind a picked face its section starts (mm). */

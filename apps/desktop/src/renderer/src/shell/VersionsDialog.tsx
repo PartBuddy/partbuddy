@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconBookmark, IconCheck, IconCube, IconDots, IconFileExport, IconFolderPlus, IconGitCompare, IconHistory, IconPencil, IconSparkles } from '@tabler/icons-react';
+import { IconArrowBackUp, IconBookmark, IconCheck, IconCube, IconDots, IconFileExport, IconFolderPlus, IconGitCompare, IconHistory, IconPencil, IconSparkles, IconZoomScan } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Header, ListBox, ListBoxItem, ListBoxSection, MenuTrigger, ToggleButton } from 'react-aria-components';
@@ -16,15 +16,38 @@ import { Busy, EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
 import { FieldMessage, TextField } from '../ui/Field';
 import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
 import { rowClass, rowIcon, rowTone } from './Tree';
+import { changedPlaces } from './versionPlaces';
 
 const volume = (mm3: number, language: string) => new Intl.NumberFormat(language, { maximumFractionDigits: mm3 < 10 ? 1 : 0 }).format(mm3);
 
 /** Why a version was saved, as the symbol in its row: by the user (a milestone), at an export, before the assistant or a restore. */
 const REASON_ICON = { manual: IconBookmark, export: IconFileExport, assistant: IconSparkles, restore: IconArrowBackUp } as const;
 
-/** One line per body: what changed since the version. */
-function ChangeList({ comparison }: { comparison: VersionComparison }) {
+/** How long "Show" keeps the changed faces lit, as the glow after a change, only longer (W6). */
+const SHOWN_MS = 6000;
+
+/**
+ * One line per body: what changed since the version. A changed, new or moved body has "Show on the model" (W6,
+ * SH-143): the dialog closes, the camera frames the places and their faces light up as a step's changes do.
+ */
+function ChangeList({ comparison, onShown }: { comparison: VersionComparison; onShown: () => void }) {
   const { t, i18n } = useTranslation();
+  const bodies = useStudio((s) => (s.model.status === 'ready' ? s.model.bodies : null));
+  const setStepHighlight = useStudio((s) => s.setStepHighlight);
+  const requestFocus = useStudio((s) => s.requestFocus);
+  const show = (change: VersionComparison['bodies'][number]) => {
+    const body = bodies?.find((entry) => entry.name === change.body);
+    const place = body ? changedPlaces(change, body) : null;
+    if (!place) return;
+    const highlight = [{ body: change.body, faces: place.faces }];
+    setStepHighlight(highlight);
+    requestFocus(place.box, true);
+    onShown();
+    // shortcut: the light goes out after a while; "until the next click in the view" would need a hook in the viewer.
+    window.setTimeout(() => {
+      if (useStudio.getState().stepHighlight === highlight) setStepHighlight(null);
+    }, SHOWN_MS);
+  };
   if (comparison.bodies.length === 0) return <p className="text-sm text-text-muted">{t('versions.compareEmpty')}</p>;
   const changes = comparison.bodies.filter((body) => body.status !== 'same');
   const same = comparison.bodies.length - changes.length;
@@ -42,6 +65,13 @@ function ChangeList({ comparison }: { comparison: VersionComparison }) {
                   ? t('versions.moved', { distance: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(body.movedMm) })
                   : t(`versions.${body.status}`)}
             </span>
+            {body.status !== 'removed' && bodies?.some((entry) => entry.name === body.body) ? (
+              // Worded as the print check's "Show on the part", so both read as one action (W6 review).
+              <Button size="sm" aria-label={`${t('check.show')}: ${body.body}`} onPress={() => show(body)} className="shrink-0" data-testid="version-change-show">
+                <IconZoomScan className="size-icon-sm" aria-hidden />
+                {t('check.show')}
+              </Button>
+            ) : null}
           </li>
         ))}
         {same > 0 && changes.length > 0 ? (
@@ -117,6 +147,7 @@ function VersionDetail({
   onRestore,
   onAsProject,
   onChanged,
+  onClose,
 }: {
   version: VersionEntry;
   busy: string | null;
@@ -124,6 +155,8 @@ function VersionDetail({
   onRestore: () => void;
   onAsProject: () => void;
   onChanged: () => void;
+  /** Closes the dialog, so a change shown on the model can be seen. */
+  onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [naming, setNaming] = useState(false);
@@ -229,7 +262,7 @@ function VersionDetail({
           ) : 'error' in comparison ? (
             <ErrorState compact text={failureText(new Error(comparison.error), t, t('versions.compareFailed'))} detail={comparison.error} onRetry={compare} testId="version-compare-failed" />
           ) : (
-            <ChangeList comparison={comparison} />
+            <ChangeList comparison={comparison} onShown={onClose} />
           )}
         </section>
       )}
@@ -439,6 +472,7 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
             onRestore={() => leave('restore', current.id)}
             onAsProject={() => leave('project', current.id)}
             onChanged={load}
+            onClose={onClose}
           />
         ) : (
           <div className="flex-1" />
