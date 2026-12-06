@@ -441,6 +441,14 @@ export class ClaudeSession {
     );
   }
 
+  /**
+   * Stops the running turn and keeps the session: Claude Code answers with a result of `error_during_execution` and
+   * then takes the next message with the whole conversation still in mind.
+   */
+  interrupt(): void {
+    if (this.child?.stdin?.writable) this.child.stdin.write(`${JSON.stringify({ type: 'control_request', request_id: `partbuddy-interrupt-${String(++this.control)}`, request: { subtype: 'interrupt' } })}\n`);
+  }
+
   /** Ends the session and resolves once the process has exited (Windows keeps its folder locked until then). */
   stop(): Promise<void> {
     const child = this.child;

@@ -209,7 +209,11 @@ export class AgentService implements AgentBackend {
 
   async allowApiBilling(allow: boolean): Promise<void> {
     this.options.apiBilling.set(allow);
-    if (!allow) await this.stop();
+    if (!allow) {
+      // The session ends: the next message starts one under the new billing.
+      this.stopping = true;
+      await this.session?.stop();
+    }
     await this.refresh();
   }
 
@@ -218,10 +222,15 @@ export class AgentService implements AgentBackend {
     await Promise.resolve();
   }
 
+  /**
+   * Stops the turn, not the session: ending the process lost the whole conversation (plan, photos) for the next message,
+   * which then started fresh with only a short summary (Manuel's test, 2026-12-06).
+   */
   async stop(): Promise<void> {
     // A turn ending after Stop is not sent back for the review.
     this.stopping = true;
-    await this.session?.stop();
+    this.session?.interrupt();
+    await Promise.resolve();
   }
 
   /** Ends the session; Claude Code keeps nothing of it (`--no-session-persistence`). */
@@ -310,7 +319,8 @@ export class AgentService implements AgentBackend {
             session.send(back);
             break;
           }
-          const { reason, ...done } = event;
+          // An interrupted turn ends as `error_during_execution`; after Stop the chat says stopped, not failed.
+          const { reason, ...done } = this.stopping && event.detail === 'error_during_execution' ? { ...event, detail: 'stopped', reason: undefined } : event;
           delete done.tokens;
           // The whole turn, the review pass included.
           if (done.durationMs !== null) done.durationMs += this.reviewMs;

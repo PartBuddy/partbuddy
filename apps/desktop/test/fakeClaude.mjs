@@ -84,6 +84,13 @@ if (args[0] === '--version') {
     process.stdin.once('end', () => setTimeout(() => appendFileSync(join(traceDir, 'left'), 'left\n'), 300));
   }
   const lines = createInterface({ input: process.stdin });
+  // An interrupt arrives while a slow turn still runs, as with Claude Code: seen here at once, answered in the loop.
+  let interrupted = false;
+  lines.on('line', (line) => {
+    if (line.includes('"interrupt"')) interrupted = true;
+  });
+  // What the user said so far in this session, so a test can tell a kept conversation from a fresh one.
+  const said = [];
   for await (const line of lines) {
     const message = JSON.parse(line);
     if (message.type === 'control_request') {
@@ -119,13 +126,26 @@ if (args[0] === '--version') {
     const raw = message.message.content;
     const content = typeof raw === 'string' ? raw : raw.map((block) => (block.type === 'text' ? block.text : `[${block.type}]`)).join('\n');
     // "Take your time": a slow turn, so a test sees the composer while the assistant works.
+    said.push(content);
+    // "What did I say": every message of this session, oldest first.
+    if (content.includes('What did I say')) {
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: said.join(' | ') }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     if (content.includes('Take your time')) {
       // Streams its words over four seconds, so the pictures show an answer as it arrives.
       const slow = 'Ich prüfe zuerst die Wandstärken und die Bohrungen, dann schaue ich, ob der Haken ohne Stützen druckbar ist.\n\nDone, slowly.';
       const words = slow.match(/\S+\s*/g);
       for (const word of words) {
+        if (interrupted) break;
         out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: word } } });
         await new Promise((done) => setTimeout(done, 4000 / words.length));
+      }
+      if (interrupted) {
+        interrupted = false;
+        out({ type: 'result', subtype: 'error_during_execution', is_error: true, duration_ms: 12 });
+        continue;
       }
       out({ type: 'assistant', message: { content: [{ type: 'text', text: slow }] } });
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 4000 });
