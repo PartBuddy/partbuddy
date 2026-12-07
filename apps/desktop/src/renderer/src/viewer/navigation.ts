@@ -6,7 +6,7 @@ import type { Navigation } from '../../../shared/contract';
  */
 export type DragAction = 'rotate' | 'pan' | 'zoom';
 export type Button = 'left' | 'middle' | 'right';
-type Modifier = 'plain' | 'shift' | 'ctrl';
+type Modifier = 'plain' | 'shift' | 'ctrl' | 'ctrlShift';
 
 interface Preset {
   drag: Partial<Record<Button, Partial<Record<Modifier, DragAction>>>>;
@@ -17,7 +17,7 @@ interface Preset {
 export const NAVIGATION: Readonly<Record<Navigation, Preset>> = {
   // camera-controls' own defaults, the navigation before B14.
   partbuddy: { drag: { left: { plain: 'rotate' }, middle: { plain: 'zoom' }, right: { plain: 'pan' } }, wheelOut: false },
-  fusion: { drag: { middle: { plain: 'pan', shift: 'rotate' } }, wheelOut: true },
+  fusion: { drag: { middle: { plain: 'pan', shift: 'rotate', ctrlShift: 'zoom' } }, wheelOut: true },
   solidworks: { drag: { middle: { plain: 'rotate', ctrl: 'pan', shift: 'zoom' } }, wheelOut: true },
   onshape: { drag: { right: { plain: 'rotate', ctrl: 'pan' }, middle: { plain: 'pan' } }, wheelOut: false },
   blender: { drag: { middle: { plain: 'rotate', shift: 'pan', ctrl: 'zoom' } }, wheelOut: false },
@@ -28,18 +28,22 @@ export const NAVIGATION: Readonly<Record<Navigation, Preset>> = {
 export function dragAction(navigation: Navigation, button: Button, keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): DragAction | null {
   const byModifier = NAVIGATION[navigation].drag[button];
   if (!byModifier) return null;
-  const modifier: Modifier = keys.ctrlKey || keys.metaKey ? 'ctrl' : keys.shiftKey ? 'shift' : 'plain';
+  const ctrl = keys.ctrlKey || keys.metaKey;
+  // Ctrl+Shift has an entry in Fusion only (its zoom); elsewhere it drags as Ctrl.
+  if (ctrl && keys.shiftKey && byModifier.ctrlShift) return byModifier.ctrlShift;
+  const modifier: Modifier = ctrl ? 'ctrl' : keys.shiftKey ? 'shift' : 'plain';
   return byModifier[modifier] ?? byModifier.plain ?? null;
 }
 
 const TOKENS: Record<Button, string> = { left: 'drag', middle: 'middleDrag', right: 'rightDrag' };
+const MODIFIER_KEYS: Record<Modifier, string[]> = { plain: [], shift: ['shift'], ctrl: ['ctrl'], ctrlShift: ['ctrl', 'shift'] };
 
 /** The gestures of one action in a preset as the shortcut overview spells them (`commands/registry.ts` tokens). */
 export function navigationKeys(navigation: Navigation, action: DragAction): string[][] {
   const keys: string[][] = action === 'zoom' ? [['wheel']] : [];
   for (const [button, byModifier] of Object.entries(NAVIGATION[navigation].drag) as [Button, Partial<Record<Modifier, DragAction>>][]) {
     for (const [modifier, done] of Object.entries(byModifier) as [Modifier, DragAction][]) {
-      if (done === action) keys.push(modifier === 'plain' ? [TOKENS[button]] : [modifier, TOKENS[button]]);
+      if (done === action) keys.push([...MODIFIER_KEYS[modifier], TOKENS[button]]);
     }
   }
   return keys;

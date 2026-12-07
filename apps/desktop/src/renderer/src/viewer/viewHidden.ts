@@ -1,11 +1,11 @@
-import { useStudio } from '../state/store';
+import { treeBodies, useStudio } from '../state/store';
 
 /** The bodies picked in the view or the structure tree, by name. */
 export function pickedBodies(): string[] {
   const { model, selections, treeSelection } = useStudio.getState();
   if (model.status !== 'ready') return [];
   const names = selections.map((pick) => model.bodies[pick.body]?.name ?? '');
-  if (treeSelection?.kind === 'body') names.push(treeSelection.name);
+  names.push(...treeBodies(treeSelection));
   return [...new Set(names.filter(Boolean))];
 }
 

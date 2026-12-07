@@ -8,7 +8,7 @@ import { useFindingText } from '../print/PrintCheckChip';
 import { checkNow } from '../print/report';
 import { bodyKindOf } from '../shell/bodyKinds';
 import { useConvertMesh, useRepairBody } from '../shell/bodyFixes';
-import { useStudio, type BodyModel } from '../state/store';
+import { treeBodies, useStudio, type BodyModel } from '../state/store';
 import { requestAction, useActionKinds } from '../viewer/SelectionActions';
 import type { Offer, OfferState, SelectionKind } from './offers';
 import { runCommand } from './useCommand';
@@ -90,7 +90,7 @@ export function useOfferState(suggestion: string | null = null): OfferState & { 
     };
   }, [status]);
   const findings = check?.result.findings ?? [];
-  const bodiesPicked = new Set(selections.map((pick) => pick.body)).size;
+  const bodiesPicked = Math.max(new Set(selections.map((pick) => pick.body)).size, treeBodies(treeSelection).length);
   const kind: SelectionKind = bodiesPicked > 1 ? 'bodies' : selection?.kind === 'face' ? 'face' : selection ? 'edge' : treeSelection?.kind === 'body' ? 'body' : 'none';
   return {
     bodies,

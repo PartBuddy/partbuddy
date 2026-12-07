@@ -2086,6 +2086,72 @@ test('the navigation of another program moves the view with its buttons, and the
   expect((await drag('middle', true)).target).toBeGreaterThan(0.1);
 });
 
+test('a left drag in the Fusion navigation frames whole bodies: rightwards what lies inside, leftwards what it touches (UI 2027, B14)', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  fake.bodies = ['CableClip', 'Second clip'];
+  await fake.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
+  await dialog.getByTestId('settings-navigation').getByRole('button').click();
+  await page.getByRole('option', { name: 'Fusion' }).click();
+  await expect(dialog.getByTestId('settings-navigation')).toContainText('Fusion');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await projectTab(page, 'structure');
+  const rows = page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body');
+  await expect(rows).toHaveCount(2);
+  await cameraSettled(page, 15_000);
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  const selected = () => page.getByRole('tree', { name: 'Structure' }).locator('[data-testid="structure-body"][aria-selected="true"]').count();
+  const frame = page.getByTestId('selection-frame');
+  const at = (x: number, y: number) => ({ x: view.x + view.width * x, y: view.y + view.height * y });
+  // The frame shows while the button is held (photographed then) and goes on release; the camera stays.
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, name: string, crossing: boolean) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await expect(frame).toHaveAttribute('data-crossing', String(crossing));
+    await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+    await page.mouse.up();
+    await expect(frame).toHaveCount(0);
+  };
+  const before = JSON.stringify(await cameraOf(page));
+
+  // A window round both parts takes both as whole bodies: both rows marked, the offers for several bodies.
+  await drag(at(0.06, 0.95), at(0.985, 0.16), 'frame-window', false);
+  await expect.poll(selected).toBe(2);
+  // A thin window through the middle holds no part wholly: nothing is selected.
+  await drag(at(0.06, 0.48), at(0.94, 0.52), 'frame-window-thin', false);
+  await expect.poll(selected).toBe(0);
+  // The same band leftwards crosses: it takes what it touches.
+  await drag(at(0.94, 0.48), at(0.06, 0.52), 'frame-crossing', true);
+  await expect.poll(selected).toBeGreaterThan(0);
+  // Dark, for the review photos (before the Esc below gives the view a keyboard focus ring).
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await drag(at(0.06, 0.95), at(0.985, 0.16), 'frame-window-dark', false);
+  await drag(at(0.94, 0.48), at(0.06, 0.52), 'frame-crossing-dark', true);
+  await page.emulateMedia({ colorScheme: null });
+  // Esc drops a frame being drawn and keeps the selection.
+  const kept = await selected();
+  await page.mouse.move(at(0.06, 0.48).x, at(0.06, 0.48).y);
+  await page.mouse.down();
+  await page.mouse.move(at(0.94, 0.52).x, at(0.94, 0.52).y, { steps: 8 });
+  await expect(frame).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(frame).toHaveCount(0);
+  await page.mouse.up();
+  expect(await selected()).toBe(kept);
+  expect(JSON.stringify(await cameraOf(page))).toBe(before);
+});
+
 test('a 3D mouse turns the view and shows as connected in the settings (UI 2027, B15)', async () => {
   const { app } = await connectedApp();
   const { page } = app;

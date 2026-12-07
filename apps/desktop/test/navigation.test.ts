@@ -27,6 +27,16 @@ describe('navigation presets (B14)', () => {
     expect(dragAction('slicer', 'right', none)).toBe('pan');
   });
 
+  it('zooms with Ctrl+Shift+middle-drag in Fusion only; elsewhere Ctrl+Shift drags as Ctrl', () => {
+    const both = { ...none, ctrlKey: true, shiftKey: true };
+    expect(dragAction('fusion', 'middle', both)).toBe('zoom');
+    expect(dragAction('fusion', 'middle', { ...both, ctrlKey: false, metaKey: true })).toBe('zoom');
+    expect(dragAction('fusion', 'middle', ctrl)).toBe('pan');
+    expect(dragAction('solidworks', 'middle', both)).toBe('pan');
+    expect(dragAction('blender', 'middle', both)).toBe('zoom');
+    expect(navigationKeys('fusion', 'zoom')).toEqual([['wheel'], ['ctrl', 'shift', 'middleDrag']]);
+  });
+
   it('spells the gestures for the shortcut overview', () => {
     expect(navigationKeys('fusion', 'rotate')).toEqual([['shift', 'middleDrag']]);
     expect(navigationKeys('solidworks', 'zoom')).toEqual([['wheel'], ['shift', 'middleDrag']]);

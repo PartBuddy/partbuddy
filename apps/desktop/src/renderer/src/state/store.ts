@@ -98,8 +98,16 @@ export function pickIndex(pick: Pick): number {
   return pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex;
 }
 
-/** What the structure tree selected: a body by name (names survive a rebuild) or a sketch by id. */
-export type TreeSelection = { kind: 'body'; name: string } | { kind: 'sketch'; id: number };
+/**
+ * What the structure tree selected: a body by name (names survive a rebuild) or a sketch by id; or several whole bodies a
+ * frame took in the view (B14).
+ */
+export type TreeSelection = { kind: 'body'; name: string } | { kind: 'bodies'; names: string[] } | { kind: 'sketch'; id: number };
+
+/** The whole bodies the tree or a frame selected, by name. */
+export function treeBodies(selection: TreeSelection | null): string[] {
+  return selection?.kind === 'body' ? [selection.name] : selection?.kind === 'bodies' ? selection.names : [];
+}
 
 /** How many steps SolidCraft can undo and redo, from the newest mirrored revision. */
 export interface History {
@@ -337,7 +345,7 @@ interface StudioState {
   selection: Pick | null;
   /** Everything selected, in picking order (Ctrl- or Shift-click adds and removes, M1b-2). */
   selections: Pick[];
-  /** A whole body (by name) or sketch (by id) picked in the structure tree; lit in the view. */
+  /** A whole body (by name) or sketch (by id) picked in the structure tree, or bodies a frame took; lit in the view. */
   treeSelection: TreeSelection | null;
   selectInTree: (item: TreeSelection | null) => void;
   changes: LiveChanges | null;

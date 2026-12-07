@@ -128,10 +128,10 @@ Strukturbaum 4/3/4/3 → 4/3/4/4 (Art „Normteil“ blasst mit dem ausgeblendet
 `text-subtle` fast gleich); Druckprüfung/Toleranz 3/3/3/4 → 4/3/3/4 (Prüfkörper-Bild 16 rem hoch auf die Mitte
 beschnitten statt halb leer); Kontextmenüs 4/4/3/3 → 4/4/4/4 (Kopf „Gefährlich“ über Löschen in Baum und Zeitleiste
 nach `kontextmenue.webp`, „Als gedruckt markieren“ zu „Nicht drucken“ unter Struktur). Offen: Würfelschrift bei 1440
-klein, Start-Knopf und Projektion breiter als der Würfel (ausgeschriebene Wörter: frühere Entscheidung); „Alle
-Bemaßungen“ und „Messen“ mit fast gleichem Lineal; Pfeile zum Aufklappen im Baum nur bei Hover/Auswahl; Prüfkörper-Bild
+klein, Start-Knopf und Projektion breiter als der Würfel (ausgeschriebene Wörter: frühere Entscheidung); Prüfkörper-Bild
 schneidet den Stift an, Exportknöpfe erst nach Scrollen (Rahmung im gerenderten Bild selbst); „Am Modell zeigen“ am
-Befund; Neuaufbau in ms, Skizzennamen „Sketch1“ englisch; Hover im Dunkeln (Token).
+Befund; Neuaufbau in ms, Skizzennamen „Sketch1“ englisch; Hover im Dunkeln (Token). Nachgezogen mit dem B14-Rest: „Alle Bemaßungen“ mit
+Maßlinie statt Lineal (unterscheidbar von „Messen“), Pfeile zum Aufklappen im Baum dauerhaft.
 
 ## Strang B – 3D-Viewport
 

@@ -95,9 +95,9 @@ export function ExpandToggle({ body, open, onToggle }: { body: string; open: boo
         aria-expanded={open}
         onPress={onToggle}
         excludeFromTabOrder
-        // A 24 px target over the 16 px room of a chevron (WCAG 2.5.8), so the icons of all rows line up.
-        // Closed, it shows on hover, focus and selection only, so the tree reads as in the target picture (no fold on every leaf).
-        className={`-mx-1 inline-flex size-control-sm shrink-0 items-center justify-center rounded-md hover:bg-surface-pressed pressed:bg-surface-pressed ${pressable} ${open ? '' : rowTool}`}
+        // A 24 px target over the 16 px room of a chevron (WCAG 2.5.8), so the icons of all rows line up. Always shown, in
+        // the chevron's quiet tone: a row with details says so before the pointer finds it (re-review 07.12.2026).
+        className={`-mx-1 inline-flex size-control-sm shrink-0 items-center justify-center rounded-md hover:bg-surface-pressed pressed:bg-surface-pressed ${pressable}`}
         data-testid="part-expand"
       >
         <Chevron open={open} />

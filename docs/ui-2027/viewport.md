@@ -990,7 +990,7 @@ Bildschirmfoto während der Präsentation (S ist dann gesperrt).
   `TRUCK`, mit Umschalt `ROTATE`, sonst Dolly bzw. Zoom der Kamera) und kehrt für Fusion/SOLIDWORKS `deltaY` um.
 - **Kontextmenü:** öffnet weiter beim Loslassen der rechten Taste ohne Bewegung (B6, `V/ViewportMenu.tsx`); bei Onshape
   (rechts dreht) also nur nach Klick, ein Rechts-Ziehen dreht. Linksklick (Auswahl, Messen) bleibt in allen
-  Voreinstellungen; wo links nicht dreht, tut ein Links-Ziehen nichts (keine Rahmenauswahl).
+  Voreinstellungen; wo links nicht dreht, zieht ein Links-Ziehen einen Auswahlrahmen auf (Nachtrag unten).
 - **Kürzelübersicht:** `shownKeys` (`R/commands/registry.ts`) ersetzt die Zeilen `view.rotate/pan/zoom` durch die
   Belegung der gewählten Voreinstellung (`navigationKeys`), auch im Filter; neues Zeichen `middleDrag`. Der Hinweis in
   der Statusleiste nennt bei einer fremden Voreinstellung deren Tasten (`viewer.hintNavigation`), bei PartBuddy den
@@ -1004,7 +1004,7 @@ Bildschirmfoto während der Präsentation (S ist dann gesperrt).
 | Voreinstellung | Drehen | Schieben | Zoomen (Ziehen) | Rad nach vorn | Quelle |
 |---|---|---|---|---|---|
 | PartBuddy | links | rechts | Mitte | hinein | camera-controls 3.1.2, Standard-`mouseButtons` (`dist/camera-controls.module.js`) |
-| Fusion | Umschalt+Mitte | Mitte | – | heraus | [Autodesk Help: Pan, zoom, orbit](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-878489CD-3A23-4303-8450-C2F4F8E410B1.htm); Rad: [Autodesk-Forum, Antwort einer Autodesk-Mitarbeiterin](https://forums.autodesk.com/t5/fusion-electronics-forum/mouse-scroll-direction-reversed/m-p/13254439) (keine offizielle Hilfeseite gefunden), Umkehr-Option: [Fusion-Blog](https://www.autodesk.com/products/fusion-360/blog/quick-tip-pan-zoom-orbit-preferences/) |
+| Fusion | Umschalt+Mitte | Mitte | Strg+Umschalt+Mitte | heraus | [Autodesk Help: Pan, zoom, orbit](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-878489CD-3A23-4303-8450-C2F4F8E410B1.htm); Rad: [Autodesk-Forum, Antwort einer Autodesk-Mitarbeiterin](https://forums.autodesk.com/t5/fusion-electronics-forum/mouse-scroll-direction-reversed/m-p/13254439) (keine offizielle Hilfeseite gefunden), Umkehr-Option: [Fusion-Blog](https://www.autodesk.com/products/fusion-360/blog/quick-tip-pan-zoom-orbit-preferences/) |
 | SOLIDWORKS | Mitte | Strg+Mitte | Umschalt+Mitte | heraus | [SOLIDWORKS-Blog](https://blogs.solidworks.com/products/solidworks/how-do-i-manipulate-my-model-view-let-me-count-the-ways/) („By default, scrolling the wheel forward … zooms out“; help.solidworks.com lädt per JS und kam leer) |
 | Onshape | rechts | Strg+rechts, Mitte | – | hinein | [Onshape Help: View navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm), [Preferences](https://cad.onshape.com/help/Content/Plans/my_account_preferences.htm) |
 | Blender | Mitte | Umschalt+Mitte | Strg+Mitte | hinein | [Blender Manual: Navigation](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/navigation.html); Rad: `blender_default.py` (`WHEELINMOUSE` → `view3d.zoom` +1) |
@@ -1015,9 +1015,35 @@ Touchpad; die Richtung des Schiebens kommt von camera-controls' `TRUCK` am Rad);
 Umschalt die Achsen eines Touchpad-Wischens tauscht, nicht geprüft; Kipp-Räder (seitlich) gelten als Touchpad; rein senkrechtes Wischen zoomt
 statt zu schieben. Zoomrichtung beim Ziehen (SOLIDWORKS Umschalt+Mitte, Blender Strg+Mitte) folgt
 camera-controls, nicht gegen die Programme geprüft. Pinch zoomt wie bisher über `ACTION.ZOOM` der Controls (bei
-perspektivischer Kamera Brennweiten-Zoom, nicht Dolly). Fusion-Zoom per Strg+Umschalt+Mitte nicht belegt und
-weggelassen; keine Rahmenauswahl per Links-Ziehen; keine Tasten-Navigation je Programm (nur Blender-Ziffern wie vorher).
+perspektivischer Kamera Brennweiten-Zoom, nicht Dolly). Keine Tasten-Navigation je Programm (nur Blender-Ziffern wie
+vorher).
 Rechtsklick-Menüs und Links-Ziehen ins Leere der Vorbilder nicht recherchiert.
+
+### Nachtrag B14: Rahmenauswahl und Fusion-Zoom
+
+- **Rahmenauswahl** (`V/frameSelect.ts`, im `Picker` von `V/Viewer.tsx`, Unit-Test `test/frameSelect.test.ts`): in
+  Fusion, SOLIDWORKS, Onshape und Blender (links ohne Ziehbelegung) zieht Links-Ziehen ab der Klick-Toleranz ein Rechteck
+  auf, überall in der Ansicht, nicht nur auf leerem Grund (dort dreht links nichts, was es verdrängen könnte). Nach
+  CAD-Brauch (AutoCAD, SOLIDWORKS, Fusion): nach rechts gezogen ein **Fenster** (durchgezogener Rand, nimmt Körper ganz
+  im Rahmen), nach links ein **Kreuzen** (gestrichelt, nimmt, was der Rahmen berührt). Umriss eines Körpers = Rechteck um
+  alle projizierten Punkte seines Netzes, einmal beim Loslassen (die acht Ecken der Box standen bei Schrägansicht weit
+  neben dem Teil, ein Fenster um das sichtbare Teil traf es nicht); beim Kreuzen bei L-Formen etwas großzügig; ein Punkt
+  hinter der Kamera heißt „nicht ganz drin“. Strg/Umschalt ergänzt (vereinigt, wie Strg-Rahmen in den Vorbildern; ein leerer Rahmen ändert dann
+  nichts), gewählte Flächen zählen als ihr Körper. Esc verwirft den gezeichneten Rahmen, die Auswahl bleibt. Nicht in
+  PartBuddy und Slicer (links dreht), nicht beim Messen, nicht über dem Verschiebe- oder Schnittgriff.
+- **Auswahl im Store:** gewählt werden ganze Körper, nicht Flächen. Die Baumauswahl kannte nur einen Körper; neu ist
+  `{ kind: 'bodies', names }` (ein Körper bleibt `{ kind: 'body' }` mit Verschiebegriff). Lesen über `treeBodies()`:
+  Hervorhebung, Baumzeilen, Angebote „mehrere Körper“ (Auswahl einpassen, Explosion), Ausblenden/Isolieren. „Auswahl
+  einpassen“ rahmt jetzt auch ganz gewählte Körper (vorher passte es bei einem Baumkörper alles ein). Bewusst **keine**
+  Ersatzauswahl über je eine Fläche pro Körper: der Aktionsdock böte dann Flächenaktionen auf einer zufälligen Fläche an.
+- **Rahmen-Aussehen:** `--cs-viewer-selection` als Rand (1 px), Füllung dieselbe Farbe zu 18 % (`color-mix`).
+- **Fusion-Zoom:** Strg+Umschalt+Mitte-Ziehen zoomt (`ctrlShift` in `NAVIGATION.fusion`). Kein Konflikt: in Fusion war
+  die Kombination nicht belegt (sie schob wie Mitte); in den anderen Voreinstellungen wirkt Strg+Umschalt weiter wie Strg.
+  Die Kürzelübersicht nennt es unter Zoomen.
+
+**Offen:** keine Flächen-, Kanten- oder Skizzen-Rahmenauswahl; der Rahmen nimmt keine im Schnitt weggeschnittenen
+Teile aus; kein Rahmen per Tastatur; die Vorbilder unterscheiden teils Strg (ergänzen) und Umschalt (umschalten) – hier
+ergänzen beide.
 
 ## Nach B15 (3D-Maus)
 
