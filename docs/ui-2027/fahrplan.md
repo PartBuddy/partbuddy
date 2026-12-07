@@ -212,8 +212,11 @@ Gutachter durch (2/3/4/4 gegen 4/4/4/4 blau); Kontrast gemessen: Akzent 5,95 hel
 Ort“), und das Zielbild zeigt ihn nur an Befunden mit Stelle; der Körper steht jetzt im Kopf. Bewertung (T/K/D/L, alt →
 neu): Titelleiste warn 2/3/3/2 → 4/4/4/4, Titelleiste block 2/3/3/3 → 4/4/4/4, Druckprüfung 3/2/3/3 → 4/4/4/4,
 Statusleiste unverändert 4/4/4/4. Offen (Gutachter): bei 1024 und kurzer Ampel bleibt ein leeres Feld von 75 px statt
-des Lupen-Quadrats; bei 1440 mit langer Ampel nur „Strg K“ ohne Text (Zwischenstufe „Suchen“ denkbar); „Am Teil zeigen“
-für ganze Körper wünscht der Gutachter (Entscheidung Manuel); Kopf „… berühren sich, sind aber getrennte Körper“ bricht
+des Lupen-Quadrats; bei 1440 mit langer Ampel nur „Strg K“ ohne Text (Zwischenstufe „Suchen“ denkbar); ~~„Am Teil zeigen“
+für ganze Körper wünscht der Gutachter (Entscheidung Manuel)~~ umgesetzt (Manuel 07.12.2026): Befunde ohne Stelle, die
+Körper nennen (Bauraum, getrennt, verschmolzen, offen, Druckfläche verloren, Paarbefunde ohne Kasten), wählen sie im
+Baum und passen die Auswahl ein, das Popover bleibt offen wie beim Knopf mit Stelle (DR-022, Fotos
+`.lokal/show-fotos/`); Kopf „… berühren sich, sind aber getrennte Körper“ bricht
 um (A19).
 
 ## Strang B – 3D-Viewport

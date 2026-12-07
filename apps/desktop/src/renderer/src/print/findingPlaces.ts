@@ -11,3 +11,15 @@ export function markNumbers(findings: readonly PrintFinding[]): (number | null)[
   let count = 0;
   return findings.map((finding) => (placeOf(finding) ? (count += 1) : null));
 }
+
+/**
+ * The bodies a finding names, for "Show on the part" without a place (Manuel 2026-12-07): the size of a body, bodies apart
+ * or fused, and the like. None for bodies without faces: there is nothing in the view to frame.
+ */
+export function bodiesOf(finding: PrintFinding): string[] {
+  if (finding.kind === 'size') return [finding.body];
+  if (finding.kind === 'noFaces') return [];
+  if (finding.kind === 'sharpEdge') return finding.bodies.map((body) => body.body);
+  if ('bodies' in finding && Array.isArray(finding.bodies)) return finding.bodies;
+  return 'places' in finding ? [...new Set(finding.places.map((place) => place.body))] : [];
+}

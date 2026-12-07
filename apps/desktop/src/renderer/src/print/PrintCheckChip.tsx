@@ -18,7 +18,7 @@ import { rawMessage } from '../ui/failure';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { useCommand } from '../commands/useCommand';
 import { FindingNumber } from './FindingNumber';
-import { markNumbers } from './findingPlaces';
+import { bodiesOf, markNumbers } from './findingPlaces';
 
 /** The chip in the title bar (UI 2027, A11): framed and filled in the tone of the check, the text stays in the text colour. */
 const CHIP: Record<Exclude<Tone, 'accent' | 'info'>, string> = {
@@ -155,15 +155,19 @@ function splitFinding(text: string): [string, string | null] {
 
 /**
  * One finding (target picture `druckpruefung.webp`): its tone's sign, what is wrong in the text tone and the rest quiet
- * below; "Show on the model" for a finding with a place (pointed at or focused, it lights the faces up), and "Have it
- * fixed", which only fills the assistant's input (Manuel, 2026-12-04).
+ * below; "Show on the model" for a finding with a place (pointed at or focused, it lights the faces up) and for one
+ * that names bodies only (it selects them and frames the selection, Manuel 2026-12-07), and "Have it fixed", which
+ * only fills the assistant's input (Manuel, 2026-12-04).
  */
 function FindingRow({ finding, mark, onAsk }: { finding: PrintFinding; mark: number | null; onAsk: () => void }) {
   const { t } = useTranslation();
   const text = useFindingText()(finding);
   const setStepHighlight = useStudio((s) => s.setStepHighlight);
   const requestFocus = useStudio((s) => s.requestFocus);
+  const selectInTree = useStudio((s) => s.selectInTree);
+  const requestView = useStudio((s) => s.requestView);
   const located = 'places' in finding ? finding : null;
+  const named = located?.box ? [] : bodiesOf(finding);
   const faces = located ? located.places.reduce((sum, place) => sum + place.faces.length, 0) : 0;
   const [head, rest] = splitFinding(text);
   const highlight = () => {
@@ -197,7 +201,7 @@ function FindingRow({ finding, mark, onAsk }: { finding: PrintFinding; mark: num
         </p>
         {faces > 0 ? <p className="text-xs text-text-muted tabular-nums">{t('check.faces', { count: faces })}</p> : null}
         <div className="mt-1 flex flex-wrap gap-2">
-          {located?.box ? (
+          {located?.box || named.length > 0 ? (
             <Button
               size="sm"
               aria-label={`${t('check.show')}: ${head}`}
@@ -206,8 +210,15 @@ function FindingRow({ finding, mark, onAsk }: { finding: PrintFinding; mark: num
               onFocus={highlight}
               onBlur={clear}
               onPress={() => {
-                setStepHighlight(located.places);
-                if (located.box) requestFocus(located.box);
+                if (located?.box) {
+                  setStepHighlight(located.places);
+                  requestFocus(located.box);
+                  return;
+                }
+                // No place to point at: the bodies it names, picked whole and framed as "Fit selection" does (B14).
+                // Always `bodies`, one name too: `body` would bring the move handle, and showing opens nothing to edit.
+                selectInTree({ kind: 'bodies', names: named });
+                requestView('selection');
               }}
               data-testid="check-show"
             >
