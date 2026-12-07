@@ -119,12 +119,14 @@ export async function lookAgain(page: Page): Promise<void> {
  * first (a runner's window may be that narrow): the project's rail opens it there.
  */
 export async function projectTab(page: Page, tab: 'structure' | 'timeline' | 'parameters' | 'notes'): Promise<void> {
-  // Tried again: a window resized right after the start folds the panel a moment later.
+  // Tried again: a window resized right after the start folds the panel a moment later. One try gets 10 s: after the
+  // start the renderer is held for seconds (WebGL contexts of view, graphics check and start page picture, made at once
+  // with SwiftShader); a busy runner took over 2 s just to find the tab and stayed so for 16 s (run 47934600734).
   await expect(async () => {
     const expand = page.getByTestId('project-expand');
     if (await expand.isVisible()) await expand.click();
-    await page.getByTestId(`project-tab-${tab}`).click({ timeout: 2000 });
-  }).toPass({ timeout: 15_000 });
+    await page.getByTestId(`project-tab-${tab}`).click({ timeout: 10_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 /** The assistant's panel, unfolded when the window kept only the project open. */
