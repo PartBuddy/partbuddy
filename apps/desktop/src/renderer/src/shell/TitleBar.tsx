@@ -135,7 +135,6 @@ function CommandSearchField() {
           onPress={() => {
             setCommandSearch('');
           }}
-          aria-label={t('commandSearch.field')}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-keyshortcuts="Control+K"
@@ -143,6 +142,9 @@ function CommandSearchField() {
           data-testid="command-search-field"
         >
           <IconSearch className="size-icon shrink-0 text-text-subtle" aria-hidden />
+          {/* The name from content, not aria-label: an aria-label left the visible short word or keys outside the name
+              (axe label-content-name-mismatch, WCAG 2.5.3). What shows below is the same words, short, or gone. */}
+          <span className="sr-only">{t('commandSearch.field')}</span>
           {/* Whole or not at all, should a font run wider than the steps: placed from the right, the words wrap onto
               the hidden second line first, the keys after them (A17 review). */}
           <span aria-hidden className="flex h-[1lh] min-w-0 flex-1 flex-row-reverse flex-wrap items-center overflow-hidden @max-[6rem]/search:hidden">
