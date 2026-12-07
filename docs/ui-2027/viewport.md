@@ -1301,7 +1301,8 @@ Rechtsklick-Menüs und Links-Ziehen ins Leere der Vorbilder nicht recherchiert.
   die Kombination nicht belegt (sie schob wie Mitte); in den anderen Voreinstellungen wirkt Strg+Umschalt weiter wie Strg.
   Die Kürzelübersicht nennt es unter Zoomen.
 
-**Offen:** keine Flächen-, Kanten- oder Skizzen-Rahmenauswahl; der Rahmen nimmt keine im Schnitt weggeschnittenen
+**Offen:** ~~keine Flächen-, Kanten- oder Skizzen-Rahmenauswahl~~ bewusst: der Rahmen nimmt nur Körper (Entscheidung
+Manuel 07.12.2026); der Rahmen nimmt keine im Schnitt weggeschnittenen
 Teile aus; kein Rahmen per Tastatur; die Vorbilder unterscheiden teils Strg (ergänzen) und Umschalt (umschalten) – hier
 ergänzen beide.
 

@@ -155,6 +155,7 @@ export function ToleranceAssistant({
             className="flex flex-col gap-4"
             data-testid="tolerance-assistant"
             data-step={step}
+            data-section-takeover
             onKeyDown={(event) => {
               // Escape goes back to the profiles, not out of the settings; the question above it handles its own.
               if (event.key !== 'Escape' || event.defaultPrevented || asking) return;
@@ -172,14 +173,17 @@ export function ToleranceAssistant({
               testId="tolerance-discard"
               confirmTestId="tolerance-discard-confirm"
             />
-            <Button variant="quiet" onPress={leave} className="-ml-2 self-start" data-testid="tolerance-cancel">
-              <IconArrowLeft className="size-icon-sm" aria-hidden />
-              {t('print.tolerance.backToMaterials')}
-            </Button>
             <div className="flex flex-col gap-3">
-              <Heading ref={heading} id="tolerance-title" level={3} tabIndex={-1} className="text-xl font-semibold text-text outline-none">
-                {t('print.tolerance.title')}
-              </Heading>
+              {/* Title and the way back in one row: at 1024 × 640 the steps need the height (A17 review). */}
+              <div className="flex items-center gap-2">
+                <Heading ref={heading} id="tolerance-title" level={3} tabIndex={-1} className="flex-1 text-xl font-semibold text-text outline-none">
+                  {t('print.tolerance.title')}
+                </Heading>
+                <Button variant="quiet" onPress={leave} className="-mr-2" data-testid="tolerance-cancel">
+                  <IconArrowLeft className="size-icon-sm" aria-hidden />
+                  {t('print.tolerance.backToMaterials')}
+                </Button>
+              </div>
               {/* The steps as the first start shows them (A13): done ones ticked, the current one filled. */}
               <ol aria-label={progress} className="flex items-center gap-2 rounded-lg bg-surface-sunken p-2" data-testid="tolerance-steps">
                 {STEPS.map((name, n) => (

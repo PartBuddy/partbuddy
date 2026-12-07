@@ -141,7 +141,7 @@ function ResetButton({ section, done, label, quiet = false }: { section: Setting
   const [resetting, setResetting] = useState(false);
   return (
     <DialogTrigger>
-      <Button variant={quiet ? 'quiet' : 'secondary'} className={quiet ? '-ml-2 self-start' : ''} data-testid={`settings-reset-${section}`}>
+      <Button variant={quiet ? 'quiet' : 'secondary'} className={quiet ? `-ml-2 self-start ${TAKEOVER_HIDDEN}` : ''} data-testid={`settings-reset-${section}`}>
         <IconRestore className="size-icon-sm" aria-hidden />
         {label}
       </Button>
@@ -184,15 +184,21 @@ function ResetButton({ section, done, label, quiet = false }: { section: Setting
   );
 }
 
+/**
+ * A view that takes a section's place (the tolerance assistant, `data-section-takeover`) hides the section's heading and
+ * its reset: its own head says where it is and the reset is no step of it (A17 review, 1024 × 640).
+ */
+const TAKEOVER_HIDDEN = 'group-has-[[data-section-takeover]]/section:hidden';
+
 /** One section: its heading, its groups, and "Reset section" last, where a rare action belongs (audit A-24). */
 function Section({ id, reset, testId, empty, children }: { id: SettingsSection; reset?: (() => void) | undefined; testId: string; empty: boolean; children: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <TabPanel id={id} className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 outline-none" data-testid={testId}>
+    <TabPanel id={id} className="group/section flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 outline-none" data-testid={testId}>
       {/* Empty while searching: the results beside the tabs show the rows, each once. */}
       {empty ? null : (
         <>
-          <h2 className="text-xl font-semibold text-text">{t(`settings.section.${id}`)}</h2>
+          <h2 className={`text-xl font-semibold text-text ${TAKEOVER_HIDDEN}`}>{t(`settings.section.${id}`)}</h2>
           {children}
           {reset && id !== 'shortcuts' && id !== 'about' ? <ResetButton section={id} done={reset} label={t('settings.reset.section')} quiet /> : null}
         </>
