@@ -67,13 +67,25 @@ export function hatchDirection(normal: Vector3, turned: boolean): Vector3 {
 }
 
 /**
- * Where a plane's handle stands (W6): on its plane in the middle of the bodies, moved into the corner the other planes
- * cut away, halfway to the box's edge there, so the handles of several planes no longer lie on one point.
+ * Where the handle of `planes[index]` stands (W6): on its plane in the middle of the bodies, moved into the corner the
+ * other planes cut away, halfway to the box's edge there, so the handles of several planes no longer lie on one point.
+ * A parallel plane cuts no corner: the two handles step apart sideways along their planes instead (B10 rests).
  */
-export function handlePoint(own: Plane, others: readonly Plane[], box: Box3): Vector3 {
+export function handlePoint(planes: readonly Plane[], index: number, box: Box3): Vector3 {
+  const own = planes[index];
+  if (!own) return box.getCenter(new Vector3());
   const point = own.projectPoint(box.getCenter(new Vector3()), new Vector3());
   const corners = [box.min, box.max].flatMap((a) => [box.min, box.max].flatMap((b) => [box.min, box.max].map((c) => new Vector3(a.x, b.y, c.z))));
-  for (const other of others) {
+  // Sideways in the plane: the axis least along its normal; half the box's reach along it.
+  const side = Object.values(AXES).reduce((best, axis) => (Math.abs(axis.dot(own.normal)) < Math.abs(best.dot(own.normal)) ? axis : best));
+  const across = side.clone().addScaledVector(own.normal, -side.dot(own.normal)).normalize();
+  const reach = box.getSize(new Vector3()).dot(new Vector3(Math.abs(across.x), Math.abs(across.y), Math.abs(across.z))) / 2;
+  for (const [j, other] of planes.entries()) {
+    if (j === index) continue;
+    if (Math.abs(other.normal.dot(own.normal)) > 0.999) {
+      point.addScaledVector(across, (Math.sign(index - j) * reach) / 2);
+      continue;
+    }
     // The other plane keeps its normal's side: its cut side reaches as far as the farthest corner behind it.
     const far = Math.min(...corners.map((corner) => other.distanceToPoint(corner)));
     point.addScaledVector(other.normal, far / 2 - other.distanceToPoint(point));

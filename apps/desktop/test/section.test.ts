@@ -93,13 +93,25 @@ describe('hatch and handles of a cut (W6)', () => {
     const z = sectionPlane({ axis: 'z', position: 0.5, flip: false }, box);
     const x = sectionPlane({ axis: 'x', position: 0.5, flip: false }, box);
     if (!z || !x) throw new Error('no planes');
-    expect(handlePoint(z, [], box).toArray()).toEqual([50, 20, 10]);
-    const onZ = handlePoint(z, [x], box);
-    const onX = handlePoint(x, [z], box);
+    expect(handlePoint([z], 0, box).toArray()).toEqual([50, 20, 10]);
+    const onZ = handlePoint([z, x], 0, box);
+    const onX = handlePoint([z, x], 1, box);
     expect(z.distanceToPoint(onZ)).toBeCloseTo(0);
     expect(x.distanceToPoint(onX)).toBeCloseTo(0);
     // Halfway between the other plane and the box's edge on its cut side.
     expect(onZ.x).toBeCloseTo(75);
     expect(onX.z).toBeCloseTo(15);
+  });
+
+  it('steps the handles of parallel planes apart along their planes', async () => {
+    const { handlePoint } = await import('../src/renderer/src/viewer/section');
+    const low = sectionPlane({ axis: 'z', position: 0.25, flip: true }, box);
+    const high = sectionPlane({ axis: 'z', position: 0.5, flip: false }, box);
+    if (!low || !high) throw new Error('no planes');
+    const [a, b] = [handlePoint([low, high], 0, box), handlePoint([low, high], 1, box)];
+    expect(low.distanceToPoint(a)).toBeCloseTo(0);
+    expect(high.distanceToPoint(b)).toBeCloseTo(0);
+    // Seen along Z they no longer stand on one point: a quarter of the box apart on each side of the middle.
+    expect([a.x, a.y, b.x, b.y]).toEqual([25, 20, 75, 20]);
   });
 });

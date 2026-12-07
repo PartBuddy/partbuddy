@@ -1,18 +1,23 @@
-import { Html, PivotControls } from '@react-three/drei';
+import { calculateScaleFactor, Html, PivotControls } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
-import { Quaternion, Vector3, type Box3, type Color } from 'three';
+import { Quaternion, Vector3, type Box3, type Color, type Group } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
 import { bodiesBox, handlePoint, sectionPlane, sectionSpan } from './section';
 
 const Z = new Vector3(0, 0, 1);
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+/** The arrow's length on screen (px), and where the centre of its number stands: just past the tip. */
+const ARROW_PX = 70;
+const LABEL_PX = ARROW_PX + 16;
 
 /**
  * One plane's handle (UI 2027 B10b): drei's PivotControls with its arrow along the plane's normal only, at `point` on
  * the plane; pulling it moves the cut there at once. While pulled the handle stays where the pull began (it carries its
- * own offset), and starts afresh when let go. With several planes `label` stands at its foot: the number of its row in
- * the section panel, so the handles tell apart (W6b).
+ * own offset), and starts afresh when let go. The arrow points to the side the cut keeps, the way one looks at the
+ * section (as a drawing's section arrows): away from the other planes' handles, which stand in its cut-away side. With
+ * several planes `label` stands just past the arrow's tip: the number of its row in the section panel (W6b, B10 rests).
  */
 function PlaneHandle({ section, box, point, color, label, onMove }: { section: Section; box: Box3; point: Vector3; color: string; label: number | null; onMove: (position: number) => void }) {
   const { axis, min, max } = sectionSpan(section, box);
@@ -21,14 +26,27 @@ function PlaneHandle({ section, box, point, color, label, onMove }: { section: S
   const [held, setHeld] = useState<Vector3 | null>(null);
   const [serial, setSerial] = useState(0);
   const position = held ?? point;
-  const quaternion = new Quaternion().setFromUnitVectors(Z, axis);
+  // The kept side, as the clipping plane's normal (sectionPlane): along the axis only when flipped.
+  const sign = section.flip ? 1 : -1;
+  const quaternion = new Quaternion().setFromUnitVectors(Z, axis.clone().multiplyScalar(sign));
+  const tip = useRef<Group>(null);
+  useFrame(({ camera, size, invalidate }) => {
+    const label = tip.current;
+    if (!label?.parent) return;
+    // World units per LABEL_PX at the handle, as PivotControls scales its fixed arrow.
+    const along = (calculateScaleFactor(label.parent.getWorldPosition(new Vector3()), ARROW_PX, camera, size) * LABEL_PX) / ARROW_PX;
+    if (Math.abs(label.position.z - along) > 1e-6 * Math.max(1, along)) {
+      label.position.z = along;
+      invalidate();
+    }
+  });
   if (max <= min) return null;
   return (
     <group position={position} quaternion={quaternion}>
       <PivotControls
         key={serial}
         // The same size on screen at any zoom (pixels), as the move handle.
-        scale={70}
+        scale={ARROW_PX}
         fixed
         depthTest={false}
         activeAxes={[false, false, true]}
@@ -44,21 +62,25 @@ function PlaneHandle({ section, box, point, color, label, onMove }: { section: S
         onDrag={(local) => {
           // The arrow is the group's Z: its pull along Z is the distance along the plane's normal.
           const from = start.current;
-          if (from) onMove(clamp01((from.at + local.elements[14] - min) / (max - min)));
+          if (from) onMove(clamp01((from.at + sign * local.elements[14] - min) / (max - min)));
         }}
         onDragEnd={() => {
           start.current = null;
           setHeld(null);
           setSerial((n) => n + 1);
         }}
-      />
-      {label !== null ? (
-        <Html zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
-          <span aria-hidden className="absolute -translate-x-full -translate-y-full pr-2 pb-2" data-testid="section-handle-label">
-            <PlaneNumber n={label} pin />
-          </span>
-        </Html>
-      ) : null}
+      >
+        {/* A child of the controls: it goes along while the arrow is pulled. */}
+        {label !== null ? (
+          <group ref={tip}>
+            <Html center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+              <span aria-hidden className="flex" data-testid="section-handle-label">
+                <PlaneNumber n={label} pin />
+              </span>
+            </Html>
+          </group>
+        ) : null}
+      </PivotControls>
     </group>
   );
 }
@@ -86,7 +108,7 @@ export function SectionHandle({ bodies, color }: { bodies: BodyModel[]; color: C
   const box = useMemo(() => bodiesBox(bodies), [bodies]);
   const points = useMemo(() => {
     const planes = [section, ...extra].flatMap((entry) => sectionPlane(entry, box) ?? []);
-    return planes.map((plane, i) => handlePoint(plane, planes.filter((_, j) => j !== i), box));
+    return planes.map((_, i) => handlePoint(planes, i, box));
   }, [section, extra, box]);
   if (!section || box.isEmpty()) return null;
   const hex = `#${color.getHexString()}`;
