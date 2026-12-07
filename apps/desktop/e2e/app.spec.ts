@@ -1806,8 +1806,19 @@ test('the presentation hides panels and tools, turns the model until Space or a 
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   await cameraSettled(page);
+  // A notice open when the presentation starts (a picture copied; the clipboard caught in the main process).
+  await app.app.evaluate(({ clipboard }) => {
+    clipboard.write = async function caught() {
+      await Promise.resolve();
+    };
+  });
+  expect(await app.app.evaluate(({ clipboard }) => clipboard.write.name)).toBe('caught');
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.', { timeout: 30_000 });
   await page.getByTestId('present').click();
-  // The view alone, as wide as the window; a hint says how to leave.
+  // The view alone, as wide as the window; a hint says how to leave. The notice waits hidden.
+  await expect(page.getByTestId('notice')).toHaveCount(0);
   await expect(page.getByTestId('view-tools')).toBeHidden();
   await expect(page.locator('#view-cube')).toBeHidden();
   await expect(page.getByTestId('panel-project')).toBeHidden();
@@ -1829,9 +1840,10 @@ test('the presentation hides panels and tools, turns the model until Space or a 
   const paused = await cameraOf(page);
   await page.waitForTimeout(500);
   expect(await cameraOf(page)).toEqual(paused);
-  // Esc ends it: tools, cube, title bar and status bar are back.
+  // Esc ends it: tools, cube, title bar, status bar and the notice (its time stood still meanwhile) are back.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('view-tools')).toBeVisible();
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.');
   await expect(page.getByTestId('title-bar')).toBeVisible();
   await expect(page.locator('#view-cube')).toBeVisible();
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');

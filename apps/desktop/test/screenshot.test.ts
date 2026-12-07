@@ -1,7 +1,8 @@
+import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { viewImageSchema } from '../src/shared/contract';
-import { fittingFactor, tilesOf, viewBand } from '../src/renderer/src/viewer/shotTiles';
+import { fittingFactor, overlapOf, tilesOf, viewBand } from '../src/renderer/src/viewer/shotTiles';
 
 const png = (size: number) => {
   const bytes = new Uint8Array(size);
@@ -23,6 +24,38 @@ describe('a picture of the view (UI 2027 B13)', () => {
     // Together they cover the picture once: no gap, no overlap.
     expect(four.reduce((sum, tile) => sum + tile.width * tile.height, 0)).toBe(4000 * 2000);
     expect(four.at(-1)).toEqual({ x: 3000, y: 1500, width: 1000, height: 500 });
+  });
+
+  it('lets overlapping tiles keep only their inner part and still cover the picture without a gap', () => {
+    // The view 1000 × 500, overlap 100: each tile keeps 800 × 300; the last row and column move back inside.
+    const tiles = tilesOf(1000, 500, 2, 100);
+    expect(tiles.map((tile) => tile.x).slice(0, 3)).toEqual([0, 800, 1200]);
+    expect([...new Set(tiles.map((tile) => tile.y))]).toEqual([0, 300, 600, 700]);
+    expect(tiles).toHaveLength(12);
+    for (const tile of tiles) expect(tile).toMatchObject({ width: 800, height: 300 });
+    // Every pixel of the 2000 × 1000 picture lies in a tile.
+    const covered = (x: number, y: number) => tiles.some((tile) => x >= tile.x && x < tile.x + tile.width && y >= tile.y && y < tile.y + tile.height);
+    for (let y = 0; y < 1000; y += 7) for (let x = 0; x < 2000; x += 7) expect(covered(x, y)).toBe(true);
+    expect(covered(1999, 999)).toBe(true);
+  });
+
+  it('overlaps the tiles by the occlusion radius as large as it appears, plus the blur, at most a third of a tile', () => {
+    const tile = { width: 1216, height: 976 };
+    // Parallel: 100 mm high in a picture of 2000 px are 20 px per mm; 10 mm occlusion: 1.25 × 200 + 24.
+    const parallel = new OrthographicCamera(-50, 50, 50, -50);
+    expect(overlapOf(parallel, 2000, { center: new Vector3(), radius: 30, ao: 10 }, tile)).toBe(274);
+    expect(overlapOf(parallel, 2000, null, tile)).toBe(0);
+    // Twice the zoom, twice the pixels; too much is held at a third of the shorter side.
+    parallel.zoom = 2;
+    expect(overlapOf(parallel, 2000, { center: new Vector3(), radius: 30, ao: 10 }, tile)).toBe(325);
+    // Perspective, 90°: the sphere's nearest point 50 mm ahead, 1000 px high: 10 px per mm there; 4 mm: 1.25 × 40 + 24.
+    const perspective = new PerspectiveCamera(90, 1, 0.1, 1000);
+    perspective.position.set(0, 0, 100);
+    perspective.lookAt(0, 0, 0);
+    perspective.updateMatrixWorld();
+    expect(overlapOf(perspective, 1000, { center: new Vector3(), radius: 50, ao: 4 }, tile)).toBe(74);
+    // The camera inside the sphere: the nearest point is the near plane, the overlap the largest allowed.
+    expect(overlapOf(perspective, 1000, { center: new Vector3(), radius: 200, ao: 4 }, tile)).toBe(325);
   });
 
   it('lowers the factor where the picture would be wider than a canvas holds', () => {

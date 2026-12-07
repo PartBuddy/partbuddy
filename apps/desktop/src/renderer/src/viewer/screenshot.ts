@@ -2,7 +2,7 @@ import { Texture, type Camera, type OrthographicCamera, type PerspectiveCamera, 
 
 import { useStudio } from '../state/store';
 import { AO_FRAMES } from './depthKey';
-import { fittingFactor, tilesOf, viewBand, type Tile } from './shotTiles';
+import { fittingFactor, overlapOf, tilesOf, viewBand, type Reach, type Tile } from './shotTiles';
 
 /** The sizes a picture of the view comes in: the view's own pixels, or twice or four times as many on each side. */
 export const SHOT_FACTORS = [1, 2, 4] as const;
@@ -38,7 +38,11 @@ type ViewCamera = Camera & Pick<PerspectiveCamera | OrthographicCamera, 'setView
 const hasOffset = (camera: Camera): camera is ViewCamera => 'setViewOffset' in camera;
 
 interface Job {
+  factor: number;
+  /** Filled at the first frame, when the camera is known: the overlap depends on it. */
   tiles: Tile[];
+  overlap: number;
+  view: { width: number; height: number };
   full: { width: number; height: number };
   index: number;
   frames: number;
@@ -49,8 +53,8 @@ interface Job {
 }
 
 let job: Job | null = null;
-/** The view's canvas and its invalidate, while the view is on screen. */
-let view: { canvas: HTMLCanvasElement; invalidate: () => void } | null = null;
+/** The view's canvas, its invalidate and a way to draw a frame at once, while the view is on screen. */
+let view: { canvas: HTMLCanvasElement; invalidate: () => void; advance: () => void } | null = null;
 
 /** The view registers itself; null when it goes, which ends a picture being taken. */
 export function shotView(next: typeof view): void {
@@ -72,7 +76,8 @@ function bandBackground(scene: Scene, camera: ViewCamera): void {
 function aim(camera: ViewCamera, scene: Scene, current: Job): void {
   const tile = current.tiles[current.index];
   if (!tile) return;
-  camera.setViewOffset(current.full.width, current.full.height, tile.x, tile.y, tile.width, tile.height);
+  const { overlap } = current;
+  camera.setViewOffset(current.full.width, current.full.height, tile.x - overlap, tile.y - overlap, tile.width + 2 * overlap, tile.height + 2 * overlap);
   bandBackground(scene, camera);
   current.frames = 0;
 }
@@ -81,9 +86,14 @@ function aim(camera: ViewCamera, scene: Scene, current: Job): void {
  * The view calls this right after it drew a frame (as the recording's tap), while the picture is still in its canvas:
  * reads a tile once it is drawn ripe and aims the camera at the next. Returns whether another frame is needed.
  */
-export function shotFrame(canvas: HTMLCanvasElement, camera: Camera, scene: Scene): boolean {
+export function shotFrame(canvas: HTMLCanvasElement, camera: Camera, scene: Scene, reach: Reach | null): boolean {
   const current = job;
   if (!current || !hasOffset(camera)) return false;
+  if (current.tiles.length === 0) {
+    const { factor, view, full } = current;
+    current.overlap = factor > 1 ? overlapOf(camera as PerspectiveCamera | OrthographicCamera, full.height, reach, view) : 0;
+    current.tiles = tilesOf(view.width, view.height, factor, current.overlap);
+  }
   // The first frame, or a new camera (projection switched): aim, and count from the next frame.
   if (current.camera !== camera) {
     current.camera?.clearViewOffset();
@@ -95,8 +105,10 @@ export function shotFrame(canvas: HTMLCanvasElement, camera: Camera, scene: Scen
   current.frames += 1;
   if (current.frames < TILE_FRAMES) return true;
   const tile = current.tiles[current.index];
-  // Scaled to the tile: the view may have lowered its resolution meanwhile (AdaptiveDpr).
-  if (tile) current.out.drawImage(canvas, tile.x, tile.y, tile.width, tile.height);
+  // Only the inner part, scaled to the tile: the view may have lowered its resolution meanwhile (AdaptiveDpr).
+  const scale = canvas.width / current.view.width;
+  const inset = current.overlap * scale;
+  if (tile) current.out.drawImage(canvas, inset, inset, tile.width * scale, tile.height * scale, tile.x, tile.y, tile.width, tile.height);
   current.index += 1;
   if (current.index < current.tiles.length) {
     aim(camera, scene, current);
@@ -105,6 +117,17 @@ export function shotFrame(canvas: HTMLCanvasElement, camera: Camera, scene: Scen
   current.end();
   return true;
 }
+
+/** The next task, without the 4 ms a chain of timeouts waits. */
+const nextTask = () =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
 
 const delay = (ms: number) =>
   new Promise((resolve) => {
@@ -120,7 +143,7 @@ export async function takeShot(choice: ShotChoice): Promise<Uint8Array> {
   const target = view;
   if (!target) throw new Error('the view is not on screen');
   if (job) throw new Error('a picture is already being taken');
-  const { canvas, invalidate } = target;
+  const { canvas, invalidate, advance } = target;
   const factor = fittingFactor(canvas.width, canvas.height, choice.factor);
   const out = document.createElement('canvas');
   out.width = canvas.width * factor;
@@ -128,12 +151,17 @@ export async function takeShot(choice: ShotChoice): Promise<Uint8Array> {
   const context = out.getContext('2d');
   if (!context) throw new Error('no 2D canvas for the picture');
   useStudio.getState().setCapture({ factor, transparent: choice.transparent });
+  const started = performance.now();
+  let drawn = '';
   let timer = 0;
   try {
     await delay(SETTLE_MS);
-    await new Promise<void>((resolve, reject) => {
+    const done = new Promise<void>((resolve, reject) => {
       job = {
-        tiles: tilesOf(canvas.width, canvas.height, factor),
+        factor,
+        tiles: [],
+        overlap: 0,
+        view: { width: canvas.width, height: canvas.height },
         full: { width: out.width, height: out.height },
         index: 0,
         frames: 0,
@@ -141,7 +169,8 @@ export async function takeShot(choice: ShotChoice): Promise<Uint8Array> {
         scene: null,
         out: context,
         end: (error) => {
-          const { camera, scene } = job ?? {};
+          const { camera, scene, tiles, overlap } = job ?? {};
+          drawn = `${tiles?.length ?? 0} tiles, overlap ${overlap ?? 0} px`;
           camera?.clearViewOffset();
           if (camera && scene) bandBackground(scene, camera);
           job = null;
@@ -150,8 +179,15 @@ export async function takeShot(choice: ShotChoice): Promise<Uint8Array> {
         },
       };
       timer = window.setTimeout(() => job?.end(new Error('the view stopped drawing')), TIMEOUT_MS);
-      invalidate();
     });
+    // As fast as the GPU draws, not at the display's rate: a 4× picture with overlapping tiles takes over a thousand frames.
+    const drive = async () => {
+      while (job) {
+        advance();
+        await nextTask();
+      }
+    };
+    await Promise.all([done, drive()]);
   } finally {
     window.clearTimeout(timer);
     useStudio.getState().setCapture(null);
@@ -161,5 +197,7 @@ export async function takeShot(choice: ShotChoice): Promise<Uint8Array> {
     out.toBlob(resolve, 'image/png');
   });
   if (!blob) throw new Error('the picture could not be packed as PNG');
+  // The GPU's work shows up only here: reading the tiles back waits for it.
+  console.info(`PartBuddy: picture ${factor}× in ${drawn}, ${Math.round(performance.now() - started)} ms`);
   return new Uint8Array(await blob.arrayBuffer());
 }
