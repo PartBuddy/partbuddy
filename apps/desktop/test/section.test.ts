@@ -115,3 +115,22 @@ describe('hatch and handles of a cut (W6)', () => {
     expect([a.x, a.y, b.x, b.y]).toEqual([25, 20, 75, 20]);
   });
 });
+
+describe('direction of a handle seen along its normal (B10)', () => {
+  it('marks the foot with a dot toward the eye, a cross away, and nothing where the arrow reads', async () => {
+    const { arrowSeen } = await import('../src/renderer/src/viewer/section');
+    const up = new Vector3(0, 0, 1);
+    expect(arrowSeen(up, new Vector3(0, 0, 1))).toBe('toward');
+    expect(arrowSeen(up, new Vector3(0, 0, -1))).toBe('away');
+    expect(arrowSeen(up, new Vector3(0, 0.5, 1).normalize())).toBe('toward');
+    expect(arrowSeen(up, new Vector3(0, 1, 1).normalize())).toBeNull();
+  });
+
+  it('keeps the number clear of a foreshortened tip, within an arrow length', async () => {
+    const { labelGap } = await import('../src/renderer/src/viewer/section');
+    expect(labelGap(0)).toBe(20);
+    // 30° off the normal the arrow shows at half its length: the gap doubles to stay 16 px on screen.
+    expect(labelGap(Math.cos(Math.PI / 6)) * Math.sin(Math.PI / 6)).toBeCloseTo(16);
+    expect(labelGap(1)).toBe(70);
+  });
+});

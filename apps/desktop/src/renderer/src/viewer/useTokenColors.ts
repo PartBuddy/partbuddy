@@ -13,6 +13,7 @@ const names = {
   section: '--cs-viewer-section',
   sectionPlane: '--cs-viewer-section-plane',
   surface: '--cs-color-surface',
+  onAccent: '--cs-color-text-on-accent',
   grid: '--cs-viewer-grid',
   gridSection: '--cs-viewer-grid-section',
   body: '--cs-viewer-body',
