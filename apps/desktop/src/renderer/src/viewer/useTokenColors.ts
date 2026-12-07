@@ -16,6 +16,7 @@ const names = {
   gridSection: '--cs-viewer-grid-section',
   body: '--cs-viewer-body',
   edge: '--cs-viewer-edge',
+  featureEdge: '--cs-viewer-feature-edge',
   hiddenEdge: '--cs-viewer-hidden-edge',
   wire: '--cs-viewer-wire',
   paper: '--cs-viewer-paper',
@@ -29,6 +30,7 @@ const names = {
   bedContact: '--cs-viewer-bed-contact',
   hover: '--cs-viewer-hover',
   selection: '--cs-viewer-selection',
+  selectionOutline: '--cs-viewer-selection-outline',
   note: '--cs-viewer-note',
   // Faces the latest step added or changed (#14).
   changed: '--cs-viewer-changed',

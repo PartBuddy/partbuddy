@@ -10,7 +10,7 @@ import {
   PerspectiveCamera,
   PointMaterial,
 } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,6 +33,7 @@ import { cameraStep, LONGEST_STEP as SPACE_MOUSE_LONGEST_STEP } from './spaceMou
 import { onSpaceMouseMove, spaceMouseAxes } from './useSpaceMouse';
 import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLook';
 import { silhouetteMaterial } from './silhouette';
+import { faceGeometry, outlineMaskMaterial, outlineScene } from './selectionOutline';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
 import { SectionHandle } from './SectionHandle';
 import { MeasureLayer, snapOfPick } from './MeasureTool';
@@ -98,6 +99,8 @@ const scene = {
   // CSS pixels, so the same at every pixel ratio).
   edgeWidth: 1.5,
   silhouetteWidth: 1.5,
+  // Feature edges of the shaded look finer still, in a grey of their own (target picture, UI 2027 B3): the silhouette carries the shape.
+  featureEdgeWidth: 1.25,
   // How far a changed face moves from the body colour toward the change colour.
   // At full glow; the glow fades out after a change (LiveBar), so no face stays tinted.
   changeTint: 0.35,
@@ -118,7 +121,8 @@ const scene = {
   selectedFaceOutline: 2.5,
   // The part of a selection's outline behind the part shows faintly (UI 2027 B5): this far toward the body colour
   // it is seen through (toward the background it stayed too strong on the light body of the dark theme), this wide.
-  hiddenSelectionFade: 0.55,
+  // 0.55 read pale from behind (B3); the composer draws it as wide as the seen outline.
+  hiddenSelectionFade: 0.35,
   hiddenSelectionWidth: 1.5,
   vertexPixels: 11,
   // A press that moves less than this is a click, not an orbit.
@@ -415,7 +419,14 @@ function Body({
       {mode === 'shaded' || fade === 0 ? null : mode === 'wireframe' ? (
         <WireEdges geometry={model.edges} color={picked ? colors.selection : colors.wire} background={colors.background} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />
       ) : (
-        <FatEdges geometry={model.edges} color={edge} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />
+        <FatEdges
+          geometry={model.edges}
+          // The line drawing of hidden edges keeps its dark lines (darstellungsarten.webp).
+          color={picked || mode === 'hiddenEdges' ? edge : colors.featureEdge}
+          width={(picked ? scene.selectedFaceOutline : mode === 'hiddenEdges' ? scene.edgeWidth : scene.featureEdgeWidth) * lineScale}
+          opacity={fade}
+          clipping={clipping}
+        />
       )}
       {printClasses && fade > 0 ? <BedOutline model={model} classes={printClasses} color={colors.bedContact} width={scene.selectedEdgeWidth * lineScale} clipping={clipping} /> : null}
     </group>
@@ -582,6 +593,8 @@ function edgesAroundFace(model: BodyModel['model'], face: number): number[] {
   return edges;
 }
 
+type SelectionOutlineColors = { seen: Color; hidden: Color };
+
 /** Pre-highlight and selection: a fat line for edges and face outlines, a dot for a vertex. */
 function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodies: BodyModel[]; color: ViewerColors['hover']; hidden?: Color; selected: boolean }) {
   const model = bodies[pick.body]?.model;
@@ -591,6 +604,18 @@ function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodi
     if (pick.kind === 'face' && selected) return edgePoints(model, edgesAroundFace(model, pick.face));
     return [];
   }, [model, pick, selected]);
+  // The face in the composer's mask (selectionOutline.ts), for an outline of even width in screen space.
+  const mask = useMemo(() => {
+    if (!model || pick.kind !== 'face' || !selected) return null;
+    const arrays = pickArrays(model);
+    return faceGeometry(arrays.positions, arrays.index, arrays.triangleFaces, pick.face);
+  }, [model, pick, selected]);
+  useEffect(
+    () => () => {
+      mask?.dispose();
+    },
+    [mask],
+  );
   const vertex = useMemo(
     () => (model && pick.kind === 'vertex' ? Float32Array.from(model.vertices.subarray(pick.vertex * 3, pick.vertex * 3 + 3)) : null),
     [model, pick],
@@ -599,6 +624,7 @@ function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodi
   const width = pick.kind === 'face' ? scene.selectedFaceOutline : selected ? scene.selectedEdgeWidth : scene.hoverEdgeWidth;
   return (
     <group name={selected ? 'selection' : 'hover'}>
+      {mask ? createPortal(<mesh geometry={mask} material={outlineMaskMaterial} raycast={noRaycast} />, outlineScene) : null}
       {/* Pulled toward the camera past the body's edge lines (−1/−2), which otherwise covered its middle: 2.5 px read as 1. */}
       {points.length > 0 ? <Line points={points} segments color={color} lineWidth={width} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} raycast={noRaycast} /> : null}
       {/* Only where something lies in front: a selection stays findable when the part turns away from it. Pulled
@@ -618,7 +644,7 @@ function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodi
   );
 }
 
-function Highlights({ bodies, colors }: { bodies: BodyModel[]; colors: ViewerColors }) {
+function Highlights({ bodies, colors, outline }: { bodies: BodyModel[]; colors: ViewerColors; outline: SelectionOutlineColors }) {
   const hover = useStudio((s) => s.hover);
   const selections = useStudio((s) => s.selections);
   const hidden = useMemo(() => colors.selection.clone().lerp(colors.body, scene.hiddenSelectionFade), [colors]);
@@ -626,7 +652,14 @@ function Highlights({ bodies, colors }: { bodies: BodyModel[]; colors: ViewerCol
     <>
       {hover && !selections.some((pick) => samePick(pick, hover)) ? <Highlight pick={hover} bodies={bodies} color={colors.hover} selected={false} /> : null}
       {selections.map((pick) => (
-        <Highlight key={`${pick.kind}:${pick.body}:${pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex}`} pick={pick} bodies={bodies} color={colors.selection} hidden={hidden} selected />
+        <Highlight
+          key={`${pick.kind}:${pick.body}:${pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex}`}
+          pick={pick}
+          bodies={bodies}
+          color={pick.kind === 'face' ? outline.seen : colors.selection}
+          hidden={pick.kind === 'face' ? outline.hidden : hidden}
+          selected
+        />
       ))}
     </>
   );
@@ -1460,6 +1493,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const profile = QUALITY[profileName];
   const planes = useSectionPlanes(bodies);
   const colors = useTokenColors();
+  // A selected face's outline, seen and behind the part: the fat lines and the composer's ring alike.
+  const outline = useMemo(() => ({ seen: colors.selectionOutline, hidden: colors.selectionOutline.clone().lerp(colors.body, scene.hiddenSelectionFade) }), [colors]);
   // The exploded view, the playback and the plate are for looking: picks, notes and dimensions sit on the assembled part.
   const exploded = useStudio((s) => s.explode !== null);
   const plateOpen = useStudio((s) => s.viewMode === 'plate');
@@ -1575,7 +1610,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {bare ? null : (
         <>
-          <Highlights bodies={bodies} colors={colors} />
+          <Highlights bodies={bodies} colors={colors} outline={outline} />
           <SelectionGhost color={colors.selection} />
           <HiddenPick bodies={bodies} color={colors.selection} />
           <DimensionArrow />
@@ -1622,7 +1657,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <StepPreviews />
       <ViewCubeSync />
       {viewportStats ? <StatsProbe /> : null}
-      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe' && displayMode !== 'hiddenEdges'} top={colors.backgroundTop} bottom={colors.backgroundBottom} capture={capture} /> : null}
+      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe' && displayMode !== 'hiddenEdges'} top={colors.backgroundTop} bottom={colors.backgroundBottom} capture={capture} outline={{ ...outline, width: scene.selectedFaceOutline }} /> : null}
       {/* Without a composer the axis triad's helper draws the scene and the triad (priority 1); with one the composer draws the scene (1) and the helper only adds the triad (1.5). */}
       <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={profile.post ? 1.5 : 1}>
         <GizmoViewport
