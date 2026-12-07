@@ -8,7 +8,7 @@ import { ACESFilmicToneMapping, Color, SRGBColorSpace, Uniform, Vector2, type Ca
 
 import { AO_FRAMES, depthKey, same } from './depthKey';
 import { gradientTexture } from './SceneLook';
-import { SelectionOutline } from './selectionOutline';
+import { outlineLines, SelectionOutline } from './selectionOutline';
 import { viewBand } from './shotTiles';
 
 import type { PostProfile } from './quality';
@@ -328,15 +328,24 @@ export function PostEffects({
     ring.configure(outline.seen, outline.hidden, outline.width * dpr);
     invalidate();
   }, [ring, outline.seen, outline.hidden, outline.width, dpr, invalidate]);
-  useFrame(({ camera: drawn }) => {
-    tone.setBand(drawn);
-    ring.setCamera(drawn);
-  }, 0.5);
   const aoRadius = aoRadiusOf(radius);
   // A picture (B13) is drawn at rest, through the composer with occlusion, also right after a turn.
   const still = !moving || capture !== null;
   const aoOn = occlusion && still;
   const direct = profile.directWhileMoving && !still;
+  useFrame(({ camera: drawn }) => {
+    tone.setBand(drawn);
+    ring.setCamera(drawn);
+    // The ring lies mostly inside the face; the fat lines centred on its edge would stick out (selectionOutline.ts). Before
+    // AoReuse (0.5): its depth key counts visible lines, so a selection keeps the summed occlusion.
+    for (const line of outlineLines) line.visible = direct;
+  }, 0.4);
+  useEffect(
+    () => () => {
+      for (const line of outlineLines) line.visible = true;
+    },
+    [],
+  );
   useEffect(() => {
     configureAo(ao, aoOn, profile.aoHalfRes, aoRadius);
     invalidate();
