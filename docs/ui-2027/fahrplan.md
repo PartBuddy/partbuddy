@@ -199,6 +199,23 @@ scrollt bei 1024 × 640 weiter (die Lochfelder schneidet die Fußlinie); Prüfk�
 „Am Modell zeigen“ fehlt bei Befunden ohne Ort (Bauraum, getrennte Körper); zwei Befunde mit gleichem Kopf „Zu groß für
 den Bauraum“ (A19); Statusleisten-Link im Block-Zustand blau statt im Fehlerton.
 
+**Nachbewertung A17 – Reste** (07.12.2026; Fotos `.lokal/rests-fotos/`, deutsch, 1440/1280/1024, hell und dunkel, Gutachter
+1 Runde blind A/B): **Suchfeld** der Titelleiste weicht in Stufen statt abzuschneiden – Text, dann „Strg K“ (von rechts
+gesetzt, Umbruch auf eine verdeckte zweite Zeile), zuletzt die Lupe mit mindestens 34 px; Tooltip mit Name und Kürzel.
+Vorher schnitt die lange Druckampel bei 1280 und 1024 erst „g K“, dann die Lupe selbst an. **Befundköpfe** nennen den
+Körper: „Gehäuse ist zu groß für den Bauraum“ / „Deckel ist …“ (`check.finding.size`, `sizeLying`, de/en).
+**Statusleisten-Link** bleibt im Akzent: das Zielbild `toast-status.webp` zeigt Aktionslinks auch im roten Fehler-Toast
+blau, `textActionClass` folgt dem (Manuel 06.12.2026); den Zustand trägt die rote Ampel. Ein roter Versuch fiel beim
+Gutachter durch (2/3/4/4 gegen 4/4/4/4 blau); Kontrast gemessen: Akzent 5,95 hell / 8,60 dunkel, Fehlerton wäre
+5,24 / 8,36. **„Am Teil zeigen“** fehlt bei Bauraum- und Getrennt-Befunden zu Recht: die Befunde tragen keine
+`places` (Vertrag `contract.ts`, `size` nur mit `body`), der Knopf hängt an `located.box` (DR-022 „Befundzeile mit
+Ort“), und das Zielbild zeigt ihn nur an Befunden mit Stelle; der Körper steht jetzt im Kopf. Bewertung (T/K/D/L, alt →
+neu): Titelleiste warn 2/3/3/2 → 4/4/4/4, Titelleiste block 2/3/3/3 → 4/4/4/4, Druckprüfung 3/2/3/3 → 4/4/4/4,
+Statusleiste unverändert 4/4/4/4. Offen (Gutachter): bei 1024 und kurzer Ampel bleibt ein leeres Feld von 75 px statt
+des Lupen-Quadrats; bei 1440 mit langer Ampel nur „Strg K“ ohne Text (Zwischenstufe „Suchen“ denkbar); „Am Teil zeigen“
+für ganze Körper wünscht der Gutachter (Entscheidung Manuel); Kopf „… berühren sich, sind aber getrennte Körper“ bricht
+um (A19).
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

@@ -125,26 +125,32 @@ function CommandSearchField() {
   const open = useStudio((s) => s.commandSearch !== null);
   const setCommandSearch = useStudio((s) => s.setCommandSearch);
   return (
-    <AriaButton
-      onPress={() => {
-        setCommandSearch('');
-      }}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      aria-keyshortcuts="Control+K"
-      className={`flex h-control-md w-search min-w-0 shrink items-center gap-2 px-2 text-sm @max-5xl:w-auto ${fieldBox}`}
-      data-testid="command-search-field"
-    >
-      <IconSearch className="size-icon shrink-0 text-text-subtle" aria-hidden />
-      {/* Whole or not at all: a full bar left "S…". The empty first item makes the words wrap onto a hidden second line. */}
-      <span className="flex h-[1lh] min-w-0 flex-1 flex-wrap overflow-hidden @max-5xl:sr-only">
-        <span aria-hidden className="w-0" />
-        <span className="whitespace-nowrap text-left text-text-subtle">{t('commandSearch.field')}</span>
-      </span>
-      <span aria-hidden className="shrink-0">
-        <KeyHint command="app.commandSearch" />
-      </span>
-    </AriaButton>
+    // Once its words and keys give way, the tooltip still names it and its keys, like the other buttons of the bar.
+    <Tip label={t('commandSearch.field')} command="app.commandSearch" placement="bottom">
+      <AriaButton
+        onPress={() => {
+          setCommandSearch('');
+        }}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-keyshortcuts="Control+K"
+        // Never narrower than its icon with even padding (A17 review: a long print chip squeezed it to a cut icon).
+        className={`flex h-control-md w-search min-w-[calc(var(--spacing-icon)+1rem+2px)] shrink items-center gap-2 px-2 text-sm @max-5xl:w-auto ${fieldBox}`}
+        data-testid="command-search-field"
+      >
+        <IconSearch className="size-icon shrink-0 text-text-subtle" aria-hidden />
+        {/* Whole or not at all: a full bar left "S…", a long print chip "g K" (A17 review). Placed from the right, the
+            words wrap onto the hidden second line first, the keys after them. */}
+        <span className="flex h-[1lh] min-w-0 flex-1 flex-row-reverse flex-wrap items-center overflow-hidden">
+          {/* A full line high, so what wraps lands below the clip instead of on an empty first line. */}
+          <span aria-hidden className="h-[1lh] w-0" />
+          <span aria-hidden className="shrink-0" data-testid="command-search-keys">
+            <KeyHint command="app.commandSearch" />
+          </span>
+          <span className="mr-auto whitespace-nowrap pr-2 text-left text-text-subtle @max-5xl:sr-only">{t('commandSearch.field')}</span>
+        </span>
+      </AriaButton>
+    </Tip>
   );
 }
 

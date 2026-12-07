@@ -3482,6 +3482,19 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   const words = await page.getByTestId('command-search-field').locator('span.whitespace-nowrap').boundingBox();
   if (!field || !words) throw new Error('search field not measured');
   expect(words.y >= field.y + field.height || words.x + words.width <= field.x + field.width).toBe(true);
+  // So are its keys, and its icon always shows whole (A17 review: a long print chip cut "Strg K" and the icon).
+  const searchWhole = async () => {
+    expect((await page.getByTestId('command-search-field').boundingBox())?.width).toBeGreaterThanOrEqual(34);
+    // Inside the clipping row whole, or wrapped onto its hidden second line.
+    type Rect = { top: number; bottom: number; left: number; right: number };
+    const keys = await page.getByTestId('command-search-keys').evaluate((element: { getBoundingClientRect(): Rect; parentElement: { getBoundingClientRect(): Rect } | null }) => {
+      const own = element.getBoundingClientRect();
+      const row = element.parentElement?.getBoundingClientRect() ?? own;
+      return own.top >= row.bottom ? 'hidden' : own.left >= row.left - 0.5 && own.right <= row.right + 0.5 ? 'whole' : 'cut';
+    });
+    expect(keys).not.toBe('cut');
+  };
+  await searchWhole();
   // Connection | bodies and faces | how to pick … unit; material and printer moved into the print check (A17).
   const status = page.locator('footer');
   await expect(status.getByTestId('connection-status')).toHaveText('SolidCraft connected');
@@ -3515,6 +3528,7 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   // A short project name stays whole.
   expect(await page.getByTestId('design-name').evaluate((name: { scrollWidth: number; clientWidth: number }) => name.scrollWidth - name.clientWidth)).toBeLessThanOrEqual(0);
   expect(await fits()).toEqual([]);
+  await searchWhole();
   const titleRight = await page.getByTestId('settings').boundingBox();
   const overlay = await page.evaluate(() => (globalThis as unknown as { navigator: { windowControlsOverlay?: { getTitlebarAreaRect(): { x: number; width: number } } } }).navigator.windowControlsOverlay?.getTitlebarAreaRect());
   if (titleRight && overlay && overlay.width > 0) expect(titleRight.x + titleRight.width).toBeLessThanOrEqual(overlay.x + overlay.width);
@@ -4114,6 +4128,11 @@ test('the ready-to-print light follows the printer, points at its findings and a
   await page.keyboard.press('Escape');
   await expect(light).toHaveAttribute('data-status', 'block');
   await expect(light).toHaveText('Not ready to print · 1 finding');
+  // With the assistant folded the status bar offers the fix, a text action in the accent like every action of a note
+  // (target picture toast-status: blue on a red toast too; the red chip carries the state; A17 rests).
+  await page.keyboard.press('Control+J');
+  await expect(page.getByTestId('status-offer')).toHaveAttribute('data-offer', 'fixFindings');
+  await page.keyboard.press('Control+J');
   await light.click();
   const panel = page.getByTestId('print-check-panel');
   await expect(panel.getByTestId('print-check-banner')).toHaveText('Not ready to print: 1 finding stops the print');
@@ -4121,7 +4140,8 @@ test('the ready-to-print light follows the printer, points at its findings and a
   // No export while red; the finding's own way out goes to the assistant's input (Manuel, 2026-12-04).
   await expect(page.getByTestId('print-check-export')).toHaveCount(0);
   await expect(panel.getByTestId('check-fix')).toBeVisible();
-  await expect(panel).toContainText('Too large for the build volume: CableClip, 64 × 32 × 20 mm, the printer takes 50 × 50 × 256 mm');
+  // The body leads the head, so two bodies too large read apart (A17 review).
+  await expect(panel).toContainText('CableClip is too large for the build volume: 64 × 32 × 20 mm, the printer takes 50 × 50 × 256 mm');
   expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);
   await expect(async () => {
     await page.keyboard.press('Escape');
@@ -4133,7 +4153,7 @@ test('the ready-to-print light follows the printer, points at its findings and a
   await expect(page.getByTestId('export-slicer-none')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('export-3mf').click();
   const confirm = page.getByTestId('export-confirm');
-  await expect(confirm).toContainText('Too large for the build volume');
+  await expect(confirm).toContainText('is too large for the build volume');
   await expect(confirm).toContainText('The print check reports findings');
   await page.screenshot({ path: test.info().outputPath('export-confirm.png') });
   await confirm.getByTestId('export-confirm-cancel').click();
