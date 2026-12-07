@@ -166,6 +166,33 @@ describe('measure label stack (UI 2027 W5)', () => {
     expect(383 - rect.bottom).toBeLessThan(30);
   });
 
+  it('keeps a stack at the top of the view inside it, off the bars, growing where there is room (B11)', () => {
+    // Six distances just under the top edge, a tool bar over the middle of it: aside and up the stack would leave the view.
+    const crowd = Array.from({ length: 6 }, (_, i) => ({ ...label(String(i), 400 + i * 4, 30, 120, 20), anchor: { x: 400 + i * 4, y: 52 }, toward: { x: 0, y: -1 } }));
+    const bar = { left: 250, top: 0, right: 550, bottom: 12 };
+    const outside = (b: ReturnType<typeof box>) => b.top < 0 || b.left < 0 || b.right > view.width || b.bottom > view.height;
+    expect(crowd.some((one) => outside(box(one, stackLabels(crowd).get(one.id))))).toBe(true);
+    const placed = stackLabels(crowd, [], view, [bar]);
+    const boxes = crowd.map((one) => box(one, placed.get(one.id)));
+    for (const b of boxes) {
+      expect(outside(b)).toBe(false);
+      expect(apart(b, bar)).toBe(true);
+    }
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(apart(a, b)).toBe(true);
+    // A measure off the view takes its label with it.
+    expect(stackLabels([label('off', 400, -40)], [], view).get('off')).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it('rather covers another label than leave the view when no place inside is free (B11)', () => {
+    const small = { width: 100, height: 40 };
+    const placed = stackLabels([label('a', 50, 20, 90, 30), label('b', 50, 20, 90, 30)], [], small);
+    const b = box(label('b', 50, 20, 90, 30), placed.get('b'));
+    expect(b.top).toBeGreaterThanOrEqual(0);
+    expect(b.bottom).toBeLessThanOrEqual(40);
+    expect(b.left).toBeGreaterThanOrEqual(0);
+    expect(b.right).toBeLessThanOrEqual(100);
+  });
+
   it('keeps the shortest free place when every place hides a leader', () => {
     // b's measure ends under a: no place has a clear line, so it stacks as without leaders, covering no label.
     const placed = stackLabels([label('a', 200, 200), { ...label('b', 202, 200), anchor: { x: 200, y: 200 } }]);

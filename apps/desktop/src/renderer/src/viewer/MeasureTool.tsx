@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useStudio, type BodyModel, type MeasureEnd, type Measurement, type Pick } from '../state/store';
 import { IconButton } from '../ui/Button';
 import { Arrow, STYLE, worldPerPixel } from './DimensionLines';
+import { overlayRects } from './Dimensions';
 import { leaderStart, stackLabels, type LabelBox, type Segment } from './labelLayout';
 import { angleOf, arcInside, edgePoints, outOfCircle, outsideCircles, screenArc, snapOf, spanOf, type Point2, type SnapKind, type Vec3 } from './measure';
 
@@ -188,8 +189,8 @@ interface LabelSlot {
 
 /**
  * Places the measure labels on screen each frame (W5): a label over its measure with a leader back to it, labels that
- * would cover each other moved the shortest way aside or up (`stackLabels`). Hidden until placed, so none flashes at
- * the anchor.
+ * would cover each other moved the shortest way aside or up (`stackLabels`), inside the view and off its bars and panels.
+ * Hidden until placed, so none flashes at the anchor.
  */
 function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSlot {
   // By key, not index: a removed measure's Html may let go of its elements after the next one took its place.
@@ -203,7 +204,7 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
     tries.current = 0;
     invalidate();
   }, [measurements, invalidate]);
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size, gl }) => {
     const cam = camera as OrthographicCamera | PerspectiveCamera;
     const screen = (at: Vec3) => toScreen(at, point, cam, size);
     const origins = new Map<string, { x: number; y: number }>();
@@ -265,7 +266,7 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
     }
     // Angles first: an angle's label belongs at its small arc, a distance's anywhere over its long line (B11, a triangle:
     // placed after the distance, the angle's label ended far from its vertex).
-    const placed = stackLabels([...boxes.filter((box) => arcs.has(box.id)), ...boxes.filter((box) => !arcs.has(box.id))], segments);
+    const placed = stackLabels([...boxes.filter((box) => arcs.has(box.id)), ...boxes.filter((box) => !arcs.has(box.id))], segments, size, overlayRects(gl.domElement));
     for (const box of boxes) {
       const slot = slots.current.get(box.id);
       const origin = origins.get(box.id);

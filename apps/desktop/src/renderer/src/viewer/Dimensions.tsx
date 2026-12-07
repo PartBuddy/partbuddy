@@ -274,7 +274,7 @@ const newLayout = (): Layout => ({
 });
 
 /** The view's bars and panels (tools, chips, the selection dock), in canvas pixels: no label covers them. */
-function overlayRects(canvas: HTMLCanvasElement): { left: number; top: number; right: number; bottom: number }[] {
+export function overlayRects(canvas: HTMLCanvasElement): { left: number; top: number; right: number; bottom: number }[] {
   const origin = canvas.getBoundingClientRect();
   return [...(canvas.closest('main')?.querySelectorAll<HTMLElement>('[data-view-overlay]') ?? [])].map((element) => {
     const r = element.getBoundingClientRect();
