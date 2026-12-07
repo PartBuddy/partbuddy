@@ -3605,7 +3605,9 @@ test('every connection state explains itself', async () => {
   await expect(page.getByTestId('connection-action')).toHaveCount(0);
 
   await fake.stop();
-  await expect(page.getByText('The connection to SolidCraft was lost')).toBeVisible();
+  // The lost state stands about 2 s before the look again reads "not running": under CI load the check came after it
+  // (red at #734 and #745), so either of the two may show here.
+  await expect(page.getByText(/^(The connection to SolidCraft was lost|SolidCraft is not running)$/).first()).toBeVisible();
   // A lost connection is looked for again after 2 s and then reads "not running": either step names its own next step.
   await expect
     .poll(async () => `${await page.getByTestId('connection-status').textContent()}: ${await page.getByTestId('connection-action').textContent()}`)
