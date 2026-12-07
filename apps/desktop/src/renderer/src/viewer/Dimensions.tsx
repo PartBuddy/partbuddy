@@ -488,11 +488,14 @@ export function MarkList({ marks, onGhost, bare = false, names }: { marks: Dimen
   const openMark = useStudio((s) => s.openMark);
   const setOpenMark = useStudio((s) => s.setOpenMark);
   const text = useMarkText();
+  const { t } = useTranslation();
   return (
     <>
       {marks.map((mark) => {
         const shown = text(mark);
         const open = openMark === mark.id;
+        // A parameter's label says what the value follows; only a real formula keeps its "=" (re-review A16).
+        const follows = shown.formula ? names?.get(shown.formula) : undefined;
         return (
           <div key={mark.id} className="flex flex-col gap-1">
             <AriaButton
@@ -506,9 +509,16 @@ export function MarkList({ marks, onGhost, bare = false, names }: { marks: Dimen
               {/* Name and value on the line; what the value follows (a parameter's label, or its formula) quieter below it. */}
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{bare ? shown.label : shown.name}</span>
-                {shown.formula ? <span className="text-xs wrap-break-word text-text-muted">{`= ${names?.get(shown.formula) ?? shown.formula}`}</span> : null}
+                {follows ? (
+                  <span className="flex items-start gap-1 text-xs wrap-break-word text-text-muted">
+                    <IconVariable className="mt-hairline size-icon-sm shrink-0" aria-hidden />
+                    {follows}
+                  </span>
+                ) : shown.formula ? (
+                  <span className="text-xs wrap-break-word text-text-muted">{`= ${shown.formula}`}</span>
+                ) : null}
               </span>
-              <span className="shrink-0 self-start tabular-nums">{shown.value}</span>
+              <span className="shrink-0 self-start tabular-nums">{mark.unit === 'mm' ? `${shown.value} ${t('units.mmShort')}` : shown.value}</span>
             </AriaButton>
             {open ? (
               <MarkField
