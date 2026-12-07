@@ -335,7 +335,7 @@ export function PostEffects({
   const direct = profile.directWhileMoving && !still;
   useFrame(({ camera: drawn }) => {
     tone.setBand(drawn);
-    ring.setCamera(drawn);
+    ring.setView(scene, drawn);
     // The ring lies mostly inside the face; the fat lines centred on its edge would stick out (selectionOutline.ts). Before
     // AoReuse (0.5): its depth key counts visible lines, so a selection keeps the summed occlusion.
     for (const line of outlineLines) line.visible = direct;

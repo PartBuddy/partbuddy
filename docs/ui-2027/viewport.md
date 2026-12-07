@@ -736,7 +736,7 @@ Gemessen 06.12.2026 (21:49–22:20), UHD 770 (`PARTBUDDY_E2E_GPU=low`), Stufe �
 **Einordnung**
 - **Drehen:** GPU-ms, p95 und rAF-Median liegen im Band von alt. Der größte Anstieg ist +0,5 ms (knot-500k UHD, Höchstwert). Auf der UHD dreht „Ausgewogen“ direkt auf die Leinwand, dort zeichnet der Ring gar nicht.
 - **hingedBox auf der UHD:** Die fps-Spanne kommt von einer einzelnen Lücke von 360–425 ms im 3.–5. Bild der ersten Drehung. Sie trat alt in 4 von 9 Läufen auf, neu in 6 von 9; ohne MSAA in der Maske in 1 von 2. Es gibt keine neu gebauten Programme, und alt zeigt dieselbe Lücke. Das ist das bekannte Aufwachbild (siehe oben), kein Dauerkostenpunkt. Deshalb wurde nichts auf eine Stufe beschränkt.
-- **Ruhe/Hover:** Auf der Quadro kostet der Ring mit Auswahl 0–0,5 ms je Bild, beim wallHolder mit großer gewählter Fläche ~4 ms im Hover (5,7 → 9,6). Auf der UHD schwanken Ruhe- und Hover-Bilder zwischen ~13 und ~30 ms auch innerhalb eines Stands; knot-100k Ruhe +6 ms in beiden Läufen. Bei fluxclick ohne Auswahl (Ring aus) wechselt der Hover-Median ebenfalls zwischen ~13 und ~23 ms, das ist also Rauschen.
+- **Ruhe/Hover:** Auf der Quadro kostet der Ring mit Auswahl 0–0,5 ms je Bild, beim wallHolder mit großer gewählter Fläche ~4 ms im Hover (5,7 → 9,6; das war die Taktlage der GPU, nicht der Ring, siehe „Nachtrag Hover-Kosten des Auswahl-Rings“). Auf der UHD schwanken Ruhe- und Hover-Bilder zwischen ~13 und ~30 ms auch innerhalb eines Stands; knot-100k Ruhe +6 ms in beiden Läufen. Bei fluxclick ohne Auswahl (Ring aus) wechselt der Hover-Median ebenfalls zwischen ~13 und ~23 ms, das ist also Rauschen.
 
 **Bewertung** (Subagent, alt/neu blind als A/B gegen die Zielbilder; Treue/Klarheit/Dichte/Lesbarkeit, alt → neu Runde 2):
 
@@ -799,6 +799,61 @@ In Runde 1 (nur nach innen) hatte der Gutachter alt bei Bohrung von hinten, Seit
 - hingedBox von unten: Die verdeckte Linie ist ihm zu kräftig (gilt alt wie neu, `hiddenSelectionFade`).
 - fluxclick von unten: eine dunkle Kerbe an der Endkappe.
 - Fotos: `docs/ui-2027/.lokal/outline-fotos/` (`alt`, `neu1` = Runde 1, `neu3` = Runde 2, `neu4` = Endstand mit 8 + 4 Abtastpunkten, optisch gleich `neu3`).
+
+### Nachtrag Hover-Kosten des Auswahl-Rings
+
+07.12.2026, Zweig `perf/ui-2027-hover-ring` (von `main` 750e7d37).
+
+**Befund:** Die ~4 ms mehr beim Überfahren (wallHolder, Quadro, 5,7 → 9,6 ms) stammen nicht vom Ring. Der Hover-Median der
+Baseline wechselt in *beiden* Ständen zwischen zwei Lagen, ~3–6 ms und ~9,3 ms (alt: 3,4 / 3,2 / 9,2 / 9,5 / 9,4 ms). Die
+Hover-Bilder kommen nur alle 60 ms, gemessen wird bis zum GPU-Sync. Die Lage hängt deshalb am Taktzustand der GPU, nicht
+an der Arbeit im Bild. Belastbar ist die GPU-Zeit (Timer-Query) über 150 Bilder am Stück mit gewählter Fläche, ohne
+Kamerabewegung, also mit derselben Arbeit wie ein Hover-Bild. Zerlegt mit Schaltern im Diagnose-Build (UHD 770, hingedBox):
+Ring aus 9,2 ms, Ring an 10,24 ms. Der Ring kostet dort ~1 ms je Bild:
+- ~0,6 ms: Die Maske wurde jedes Bild neu gezeichnet und ihr MSAA aufgelöst, obwohl sich Tiefe, Kamera und Fläche beim
+  Überfahren nicht ändern.
+- ~0,4 ms: Der Ring-Shader las auch dort 13-mal die Maske, wo weit und breit keine Fläche liegt (der größte Teil des Bilds).
+
+Auf der Quadro kostet der Ring ~0,2–0,4 ms, der Rest ist Rauschen.
+
+**Änderung** ([selectionOutline.ts](../../apps/desktop/src/renderer/src/viewer/selectionOutline.ts)):
+- Die Maske wird nur neu gezeichnet, wenn sich ihr Schlüssel ändert. Der Schlüssel ist der `depthKey` der Szene (Kamera,
+  Puffergröße, Tiefe schreibende Meshes) plus die umrissenen Flächen. Ein neuer Tiefenpuffer oder eine neue Größe zeichnen
+  sie ebenfalls neu. PostEffects reicht dafür die Szene mit (`setView` statt `setCamera`).
+- Der Shader liest zuerst die 5 äußeren Punkte. Ist dort keine Fläche (Grün 0, Rot liegt nie über Grün), ist der Ring 0, und
+  er springt vor den 8 inneren Punkten zurück. Das Ergebnis ist bitgleich.
+- Grenze (`shortcut:` im Code): Fat-Lines fehlen im Schlüssel, wie bei der Umgebungsverdeckung. Eine Hover-Linie ragt etwa
+  1 px über die Silhouette eines Körpers. Wurde die Maske gezeichnet, während eine zu sehen war, bleibt dieses Pixel bis
+  zur nächsten Änderung.
+
+**Messung** (`PARTBUDDY_BASELINE_SELECT=1`, Stufe Automatisch, alt = 750e7d37 im Wechsel alt/neu/neu/alt; Rohdaten
+`docs/ui-2027/.lokal/hover-messung/`, Diagnose `probe1–3`). GPU-ms Hover = Median der Timer-Query über 150 Bilder am Stück, je
+Lauf 6 Blöcke:
+
+| GPU | Modell | GPU-ms Hover alt → neu | Hover-Median ms (Baseline) | fps / p95 | GPU-ms Drehen |
+|---|---|---|---|---|---|
+| Quadro | wallHolder (5 Läufe je Stand) | 2,86–2,94 → 2,69–2,71 (ein neu-Lauf 4,67, ganzer Lauf langsamer, Drehen ebenso) | 3,2–9,5 → 5,4–9,3 | 65,8–66 → 65,6–66 / 15,5–15,6 | 4,2–6,1 → 4,1–6,1 |
+| Quadro | hingedBox | 3,52 → 3,47 / 4,17 (Taktlage) | 4,7–7,2 → 6,2 | 65,8 / 15,6 | 2,5–3,9 → 2,8–4,6 |
+| UHD 770 | wallHolder | 9,35–9,41 → 9,31–9,33 | 11,3–23,9 → 11,2–20 | 65,6–65,8 → 64,7–65,1 / 15,5–15,6 | 6,9–7,7 → 7,7–7,9 |
+| UHD 770 | hingedBox | 10,27 → 9,22–9,26 | 14,9–24,7 → 14,3–22,1 | 65,6 → 65,8–66 / 15,5–15,6 | 8,4–8,6 → 8,4–8,7 |
+
+- hingedBox auf der UHD: −1 ms je Hover-Bild (−10 %), gleich auf mit „Ring aus“. Beim wallHolder füllt die gewählte Fläche
+  einen großen Teil des Bilds. Dort braucht der Ring alle 13 Punkte, und es bleibt beim Stand von alt.
+- Ruhebild, Drehen und p95 liegen im Band von alt. Beim wallHolder auf der UHD lagen die fps neu bei 64,7–65,1 statt
+  65,6–65,8. Dort dreht „Ausgewogen“ direkt auf die Leinwand, ohne Composer, und die geänderte Stelle läuft gar nicht.
+
+**Optik:** Fotos hell/dunkel mit gewählter Fläche (wallHolder Bohrung/Fläche aus vier Richtungen, hingedBox, fluxclick;
+`.lokal/hover-messung/fotos/alt|neu`), pixelweise verglichen: gleich. 17 von 18 Aufnahmen weichen höchstens 4 Tonstufen ab, kein Pixel um mehr als 8
+(Rauschen der Verdeckung). Die Ausnahme ist „wallHolder Fläche“ (~350 Pixel an Kanten). Diese Aufnahme schwankt schon
+zwischen zwei Läufen desselben Stands um 386–641 Pixel, weil die Kamerafahrt der Ansicht „0“ nicht immer gleich endet.
+
+**Endlosschleife aus #736** (durchsichtige Scheibe am Schnittgriff): Andere Ursache, nur dokumentiert. three zeichnet ein
+durchsichtiges, doppelseitiges Material in zwei Durchgängen (Rück-, dann Vorderseite) und setzt dafür in *jedem* Render
+zweimal `material.needsUpdate` (`WebGLRenderer.renderObject`, `forceSinglePass === false`). `depthKey` zählt die
+`material.version` jedes Tiefe schreibenden Meshes. Der Schlüssel ändert sich so jedes Bild, `AoReuse` beginnt die
+Verdeckung neu und ruft `invalidate()` auf. Nachgestellt mit der durchsichtig geschalteten Scheibe: Version +2 je Bild,
+~730 Renders/s im Ruhezustand; undurchsichtig 0. Das betrifft jedes sichtbare Mesh mit `transparent` + `DoubleSide` +
+`depthWrite`. Abhilfe, falls wieder eins gebraucht wird: am Material `forceSinglePass` setzen oder `depthWrite={false}`.
 
 ## Nachtrag Auswahlfüllung und B13-Prüfung
 
