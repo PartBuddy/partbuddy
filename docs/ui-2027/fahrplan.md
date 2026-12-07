@@ -178,6 +178,27 @@ beginnt mit 15 % vollem Violett (Stufe an der Mindestwand): dunkel sind halbe Mi
 Verlauf allein las sich grau. Glossar: „Druckbereit“; elemente.md DR-011/-019 auf Stand. Fotos `.lokal/schliff2-fotos/`,
 `.lokal/a6a8-rest/`, `.lokal/b12-legende/`. Nicht nachbewertet durch Gutachter.
 
+**Nachbewertung A17** (07.12.2026; Druckprüfung und Toleranz-Assistent bei 1440 × 900, 1280 × 800 und 1024 × 640, hell
+und dunkel, Fotos `.lokal/a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): Befunde: bei 1024 × 640 und drei Befunden
+lief das Popover der Druckprüfung über die Statusleiste und „Profile bearbeiten …“ lag außer Sicht; „n Befunde beheben
+lassen“ stand zugleich in der Statusleiste und über dem Eingabefeld des Assistenten; im Toleranz-Assistenten kosteten
+Abschnittsüberschrift und eigene Zeile für „Zurück zu den Profilen“ bei 1024 × 640 rund 100 px (Bild und Hinweise in
+Schritt 2, Tabelle in Schritt 4 abgeschnitten), „Bereich zurücksetzen“ hing unter dem Assistenten. Die Exportknöpfe
+stehen bei 1024 × 640 seit #733 ohne Scrollen da (bestätigt). Änderungen: Popover mit `containerPadding` 36 (endet
+12 px über der Statusleiste) und stehendem Fuß; das Statusleisten-Angebot entfällt bei offenem Assistenten-Paneel;
+Abschnittsüberschrift und „Bereich zurücksetzen“ entfallen, solange der Toleranz-Assistent offen ist
+(`data-section-takeover`), „Zurück zu den Profilen“ rechts neben dem Titel. Entscheidungen: **Textlink statt Toast** –
+ein Angebot hängt am Zustand und gehört in die stehende Leiste, Toasts melden Ereignisse (`toast-status.webp`, Muster A9);
+**Material mit zwei Klicks** bleibt – das Zielbild zeigt genau diese Auswahl im Popover, mit Überhang je Eintrag; beide
+Gutachter: kein Mangel. Bewertung (T/K/D/L, Runde 1 alter Stand → Runde 2 neu): Druckprüfung 4/4/3/4 → 4/4/4/4,
+Toleranz 4/4/3/3 → 4/4/4/4, Statusleisten-Angebot 4/3/4/4 → 3/4/4/4; Runde 2 sah den alten Stand blind strenger
+(4/3/3/4, 3/3/2/3, 4/3/3/4). Widerspruch der Runden: Runde 1 sah die Doppelung als Mangel und schlug das
+Ausblenden bei offenem Chat vor; Runde 2 gab dafür Treue 3, weil bereiche.md das Angebot verlangte, und nannte als
+kleinste Änderung, die Regel dort festzuhalten – nachgetragen (bereiche.md › Statusleiste). Offen: Toleranz Schritt 3
+scrollt bei 1024 × 640 weiter (die Lochfelder schneidet die Fußlinie); Prüfkörper-Ziffern bei 1024 nur knapp lesbar;
+„Am Modell zeigen“ fehlt bei Befunden ohne Ort (Bauraum, getrennte Körper); zwei Befunde mit gleichem Kopf „Zu groß für
+den Bauraum“ (A19); Statusleisten-Link im Block-Zustand blau statt im Fehlerton.
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

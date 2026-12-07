@@ -493,7 +493,8 @@ export function PrintCheckChip() {
           </span>
           <IconChevronDown className="size-icon shrink-0 text-text-muted" aria-hidden />
         </AriaButton>
-        <Popover placement="bottom end" offset={POPOVER_OFFSET + 6} className={popoverPanelClass}>
+        {/* Ends above the 24-px status bar (`--cs-statusbar-height`) with the usual 12 px, not over it (A17 review, 1024 × 640). */}
+        <Popover placement="bottom end" offset={POPOVER_OFFSET + 6} containerPadding={36} className={popoverPanelClass}>
           {/* Anchored to the chip (target picture review: the popover must hang from it, not read as a side panel). */}
           <OverlayArrow>
             <span aria-hidden className="block size-3 translate-y-1/2 rotate-45 border-t border-l border-border bg-surface-raised" />
@@ -565,7 +566,8 @@ export function PrintCheckChip() {
                 {t('check.hidden', { bodies: bodyList(hidden) })}
               </p>
             ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            {/* The foot stays in sight while many findings scroll (A17 review). */}
+            <div className="sticky -bottom-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-raised pt-3 pb-4">
               <Button
                 size="sm"
                 variant="quiet"
