@@ -192,9 +192,11 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     // Shifts that put the label right beside, above or below a placed one or its leader (so it can stand at its own
     // anchor next to another's leader); above the highest label is always free.
     // A leader keeps twice the room: in a gap as narrow as between two labels it is lost (review W9).
+    // Not beside the bars: a place lined up with a bar's edge moved the triangle's distance label over the angle's.
+    const labelsPlaced = placed.slice(blocked.length);
     const edges = [
-      ...placed.map(({ rect }) => rect),
-      ...placed.flatMap(({ leader }) =>
+      ...labelsPlaced.map(({ rect }) => rect),
+      ...labelsPlaced.flatMap(({ leader }) =>
         leader
           ? [
               {
@@ -244,7 +246,12 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
       return placed.reduce((sum, { rect: o }) => sum + Math.max(0, Math.min(r.right, o.right) - Math.max(r.left, o.left)) * Math.max(0, Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top)), 0);
     };
     const least = all.reduce<Placement | null>((a, b) => (a && (covered(a) < covered(b) || (covered(a) === covered(b) && cost(a) <= cost(b))) ? a : b), null);
-    const best = pick(unlined) ?? pick(unhidden) ?? pick(free) ?? least ?? { dx: 0, dy: 0 };
+    // A clear leader or line is worth a few steps aside or up, not a jump across the view (B11: in a full stack at the top the
+    // last label hung at the bottom edge on a leader through the whole view).
+    const nearest = pick(free);
+    const limit = nearest ? cost(nearest) + 2 * (label.width + label.height) : Infinity;
+    const close = (shifts: Placement[]) => shifts.filter((shift) => cost(shift) <= limit);
+    const best = pick(close(unlined)) ?? pick(close(unhidden)) ?? pick(free) ?? least ?? { dx: 0, dy: 0 };
     placed.push({ rect: at(best), leader: leaderOf(at(best)) });
     result.set(label.id, best);
   }

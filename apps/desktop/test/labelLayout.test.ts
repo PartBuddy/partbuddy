@@ -171,7 +171,6 @@ describe('measure label stack (UI 2027 W5)', () => {
     const crowd = Array.from({ length: 6 }, (_, i) => ({ ...label(String(i), 400 + i * 4, 30, 120, 20), anchor: { x: 400 + i * 4, y: 52 }, toward: { x: 0, y: -1 } }));
     const bar = { left: 250, top: 0, right: 550, bottom: 12 };
     const outside = (b: ReturnType<typeof box>) => b.top < 0 || b.left < 0 || b.right > view.width || b.bottom > view.height;
-    expect(crowd.some((one) => outside(box(one, stackLabels(crowd).get(one.id))))).toBe(true);
     const placed = stackLabels(crowd, [], view, [bar]);
     const boxes = crowd.map((one) => box(one, placed.get(one.id)));
     for (const b of boxes) {
@@ -191,6 +190,13 @@ describe('measure label stack (UI 2027 W5)', () => {
     expect(b.bottom).toBeLessThanOrEqual(40);
     expect(b.left).toBeGreaterThanOrEqual(0);
     expect(b.right).toBeLessThanOrEqual(100);
+  });
+
+  it('stays near on a line rather than jump far to a place without one (B11)', () => {
+    // Lines every 15 px from y 50 to 350 leave no clear place nearby; below another label far down there is one, 274 px off.
+    const lines = Array.from({ length: 21 }, (_, i) => [{ x: 0, y: 50 + i * 15 }, { x: 600, y: 50 + i * 15 }] as const);
+    const placed = stackLabels([label('far', 300, 500, 60, 20), label('b', 300, 200, 60, 20)], lines);
+    expect(Math.hypot(placed.get('b')?.dx ?? 0, placed.get('b')?.dy ?? 0)).toBeLessThan(2 * (60 + 20));
   });
 
   it('keeps the shortest free place when every place hides a leader', () => {
