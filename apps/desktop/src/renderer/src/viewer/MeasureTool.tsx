@@ -124,9 +124,16 @@ const SIDE: Vec3 = [0, 1, 0];
  * line whenever that plane was seen from the side), with the dimensions' arrowhead (`Arrow`) at each end. A holder at
  * the vertex faces the camera and is scaled to one pixel per unit, so the arc and arrows are laid out in pixels.
  */
-function AngleArc({ points: [a, b, c], others, color }: { points: [Vec3, Vec3, Vec3]; others: Vec3[]; color: Color }) {
+/**
+ * A rim in the view's background colour under the measure lines (B11): the dark theme's light blue on the light grey part
+ * stood at about 1.1:1; no one blue holds 3:1 against both the dark ground and the grey part, a rim does, as in CAD tools.
+ */
+const HALO = 1.5;
+
+function AngleArc({ points: [a, b, c], others, color, halo }: { points: [Vec3, Vec3, Vec3]; others: Vec3[]; color: Color; halo: Color }) {
   const holder = useRef<Group>(null);
   const line = useRef<ComponentRef<typeof Line>>(null);
+  const rim = useRef<ComponentRef<typeof Line>>(null);
   const first = useRef<Group>(null);
   const last = useRef<Group>(null);
   const scratch = useMemo(() => new Vector3(), []);
@@ -140,7 +147,9 @@ function AngleArc({ points: [a, b, c], others, color }: { points: [Vec3, Vec3, V
     holder.current.scale.setScalar(worldPerPixel(cam, size.height, scratch.set(...b)));
     // On screen y runs down, in the holder up.
     const at = (angle: number): Vec3 => [arc.radius * Math.cos(angle), -arc.radius * Math.sin(angle), 0];
-    line.current.geometry.setPositions(Array.from({ length: ARC_STEPS + 1 }, (_, i) => at(arc.start + (arc.sweep * i) / ARC_STEPS)).flat());
+    const positions = Array.from({ length: ARC_STEPS + 1 }, (_, i) => at(arc.start + (arc.sweep * i) / ARC_STEPS)).flat();
+    line.current.geometry.setPositions(positions);
+    rim.current?.geometry.setPositions(positions);
     // Each tip points along the arc away from its middle; arrows shrink with an arc shortened by a short leg.
     const turn = Math.sign(arc.sweep) || 1;
     for (const [end, angle, out] of [
@@ -157,6 +166,7 @@ function AngleArc({ points: [a, b, c], others, color }: { points: [Vec3, Vec3, V
   });
   return (
     <group ref={holder} position={b}>
+      <Line ref={rim} points={ARC_START} color={halo} lineWidth={2 + 2 * HALO} depthTest={false} renderOrder={3} raycast={noRaycast} />
       <Line ref={line} points={ARC_START} color={color} lineWidth={2} depthTest={false} renderOrder={4} raycast={noRaycast} />
       <group ref={first}>
         <Arrow tip={TIP} direction={ALONG} side={SIDE} color={color} size={STYLE.arrowLength} onTop />
@@ -295,7 +305,7 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
  * axes' parts, or the angle; copy, remove), also after the tool is closed. Lines are drawn over the part, so a measure
  * through it stays visible.
  */
-export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Color }) {
+export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; color: Color; halo: Color }) {
   const { t } = useTranslation();
   const measuring = useStudio((s) => s.measuring);
   const hover = useStudio((s) => s.hover);
@@ -320,8 +330,9 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
         const key = keyOf(measurement, i);
         return (
           <group key={key}>
+            <Line points={lines} segments color={halo} lineWidth={2 + 2 * HALO} depthTest={false} renderOrder={3} raycast={noRaycast} />
             <Line points={lines} segments color={color} lineWidth={2} depthTest={false} renderOrder={4} raycast={noRaycast} />
-            {angle ? <AngleArc points={angle} others={measurements.flatMap((other, j) => (j === i ? [] : shapeOf(other).lines))} color={color} /> : null}
+            {angle ? <AngleArc points={angle} others={measurements.flatMap((other, j) => (j === i ? [] : shapeOf(other).lines))} color={color} halo={halo} /> : null}
             {measurement.points.map((end, j) => (
               <SnapMark key={String(j)} end={end} color={color} testId="measure-end" />
             ))}
@@ -329,7 +340,7 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
             <Html position={origin} zIndexRange={[11, 10]} style={{ pointerEvents: 'none' }}>
               <span
                 className="absolute left-0 top-0 block"
-                style={{ height: 1.5, background: `#${color.getHexString()}`, transformOrigin: '0 50%', visibility: 'hidden' }}
+                style={{ height: 1.5, background: `#${color.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${halo.getHexString()}`, transformOrigin: '0 50%', visibility: 'hidden' }}
                 data-testid="measure-leader"
                 ref={(leader) => {
                   slot(key).leader = leader;
