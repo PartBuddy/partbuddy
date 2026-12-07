@@ -264,8 +264,10 @@ function PrintabilityLegend() {
     { id: 'borderline', swatch: 'var(--cs-viewer-overhang-borderline)', text: t('printability.borderline', { from: borderline, to: support }) },
     { id: 'support', swatch: 'var(--cs-viewer-overhang-support)', text: t('printability.support', { angle: support }) },
     { id: 'thin', swatch: 'var(--cs-viewer-thin-wall)', text: t('printability.thin', { value: number.format(wall) }) },
-    // The thickness map above the minimum (`wallTint`), mixed as the view mixes them (linear light), on a wider swatch.
-    { id: 'wall', wide: true, swatch: `linear-gradient(to right, color-mix(in srgb-linear, var(--cs-viewer-thin-wall) ${String(WALL_NEAR * 100)}%, var(--cs-viewer-body)), var(--cs-viewer-body))`, text: t('printability.wall', { from: number.format(wall), to: number.format(wall * WALL_FADE) }) },
+    // The thickness map above the minimum (`wallTint`), mixed as the view mixes them (linear light), on a wider swatch. It
+    // starts with a sliver of the full colour, the step at the minimum: in the dark theme the half mix and the body are about
+    // as light, and the fade alone read as one grey (B12 review).
+    { id: 'wall', wide: true, swatch: `linear-gradient(to right, var(--cs-viewer-thin-wall) 0 15%, color-mix(in srgb-linear, var(--cs-viewer-thin-wall) ${String(WALL_NEAR * 100)}%, var(--cs-viewer-body)) 15%, var(--cs-viewer-body))`, text: t('printability.wall', { from: number.format(wall), to: number.format(wall * WALL_FADE) }) },
     { id: 'bed', swatch: 'var(--cs-viewer-bed-contact)', text: t('printability.bed') },
   ];
   return (
