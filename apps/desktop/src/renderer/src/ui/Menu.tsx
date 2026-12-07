@@ -73,7 +73,7 @@ export interface MenuItemProps {
   id: string;
   /** The name; also what typeahead matches. */
   label: string;
-  /** Parts of the name in bold, as [start, end) ranges: where a search query matched it (`matchRanges`). */
+  /** Parts of the name in bold, as [start, end) ranges: where a search query matched it (`matchRanges`). Given, the name is a search row's, in medium. */
   marks?: readonly (readonly [number, number])[] | undefined;
   /** A Tabler icon (`size-icon-sm`), shown in front. */
   icon?: ReactNode;
@@ -129,7 +129,8 @@ export function MenuItem({ id, label, marks, icon, preview, description, hint, d
             <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
           )}
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate">{marks?.length ? <Marked text={label} marks={marks} /> : label}</span>
+            {/* Search rows carry their names in medium, as the target picture `befehlssuche` and the click dummy do. */}
+            <span className={`truncate ${marks ? 'font-medium' : ''}`}>{marks?.length ? <Marked text={label} marks={marks} /> : label}</span>
             {locked ? (
               <span className="text-xs text-text-subtle" data-testid="menu-reason">
                 {reason}
@@ -162,7 +163,7 @@ function Marked({ text, marks }: { text: string; marks: readonly (readonly [numb
   const parts: ReactNode[] = [];
   let from = 0;
   for (const [start, end] of marks) {
-    parts.push(text.slice(from, start), <b key={start} className="font-semibold">{text.slice(start, end)}</b>);
+    parts.push(text.slice(from, start), <b key={start} className="font-bold">{text.slice(start, end)}</b>);
     from = end;
   }
   parts.push(text.slice(from));
