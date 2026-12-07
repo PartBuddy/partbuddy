@@ -35,6 +35,7 @@ export {
   minimumFloor,
   minimumWall,
   wallThickness,
+  printDowns,
   narrowestGap,
   thinnestLine,
   withClearance,
@@ -54,6 +55,7 @@ export {
   type PrintCheckProfile,
   type PrintFinding,
   type PrintStatus,
+  type WallThickness,
 } from './printCheck';
 export { buildRenderMesh, renderMeshTransferables, type RenderMesh } from './renderMesh';
 export { FACE_TAG_NAMESPACE, parseTagged3mf, type TaggedMesh } from './tagged3mf';

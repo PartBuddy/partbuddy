@@ -912,11 +912,43 @@ Fang auf Kanten-Endpunkte ohne B-rep-Ecke; Messungen gehen beim Beenden verloren
   Verlaufsfeld (breiter, 70 % statt 60 %); Runde 2 bleibt bei Wolken an den Deckelwänden hell (Klarheit 3).
 
 **Offen (B12):** ein Strahl je Ecke: eine Dünnstelle mitten in einer großen Fläche ohne Ecke dort zeigt nur der Befund;
-lange Dreiecke über eine Stufe der Wand (Deckel mit Lippe) mischen die Farben ihrer Ecken zu Wolken; Keilspitzen unter 30°
-lesen dünn, obwohl die Prüfung sie auslässt; Böden werden an `minimumWall` gemessen, nicht an `minimumFloor`. Aus der
-Bewertung nicht mehr umgesetzt: Dicke je Ecke über die Nachbarn glätten (Median) gegen die Wolken; volles Violett ohne
-Licht, damit „unter der Mindestwand“ am Modell so satt wie in der Legende aussieht (die Scharnieraugen lesen lavendel);
-Text der Verlaufszeile rückt wegen des breiten Felds aus der Flucht.
+~~lange Dreiecke über eine Stufe der Wand mischen die Farben ihrer Ecken zu Wolken~~ (gemildert, Nachtrag B12b);
+~~Keilspitzen unter 30° lesen dünn~~; ~~Böden an `minimumWall` gemessen~~; ~~volles Violett beleuchtet lavendel~~;
+~~Text der Verlaufszeile aus der Flucht~~ (alles Nachtrag B12b).
+
+**Nachtrag B12b** (Reste der Wandstärken-Karte):
+
+- **Glätten:** `neighbourMedian` (printCheck.ts) nimmt je Ecke den Median aus ihr und ihren direkten Nachbarn, in
+  derselben Leerlauf-Rechnung. Render-Ecken sind je Fläche getrennt, also nie über eine Flächenkante. Bei gerader Anzahl
+  die untere Mitte (ein gemessener Wert, der dünnere). Ein Strahl, der die Gegenseite schräg trifft (am Flächenrand oft die
+  Rundung dahinter), liefert keinen Wert (NaN) und übernimmt den Median der Nachbarn; vorher las die Oberkante des
+  Deckelrands „keine Wand“ und die langen Dreiecke von dort verliefen ins Grau. Unit-Tests: Stufe bleibt scharf,
+  Ausreißer (dünn wie dick) verschwindet, Rand ohne Wert übernimmt die Nachbarn, gefaste Wand liest bis zur Kante.
+- **Keilspitzen:** Keile von 10–30° unter einer Linie (Boden: einer Schicht) und Keile am Lochrand lässt die Karte aus wie
+  die Prüfung (`SHARP_EDGE`, `OPPOSITE`).
+- **Böden:** Ecken, die so, wie der Körper liegt (`printDowns`, aus `laidBodies` herausgezogen), innerhalb 45° flach liegen,
+  werden gegen `minimumFloor(layer)` gemessen und gefärbt, die übrigen gegen `minimumWall` (wie `thinWalls`). Neuer Rechenlauf
+  je Geometrie, Düse, Schicht und Drucklage. Die Legende nennt weiter nur die Wandwerte (bei 0,4/0,2 liegen 0,9 und 0,8 mm
+  nah beieinander).
+- **Volles Violett:** die Ansicht tont mit ACES; eine satte Farbe kommt dabei blasser heraus als das Grau des Körpers.
+  `beforeTone` (wallTint.ts) setzt die Wandfarbe um die Umkehrung der Kurve zurück, so dass eine Fläche im Bezugslicht
+  (Licht 1, bei dem das Grau unverändert durchgeht) genau den Token zeigt; kein Shader, keine neue Farbe. Befund dazu: die
+  Scharnieraugen bei Düse 0,6 lagen gar nicht unter der Mindestwand, sondern knapp darüber (70 % des Verlaufs, gemessen an
+  den Eckenfarben); volles Violett zeigt erst Düse 0,8, dafür ein zweites Foto der Scharnierbox.
+- **Verlauf:** beginnt mit 50 % statt 70 % (Gutachter Runde 1: bei Düse 0,8 las der ganze Kasten lavendel, Dichte 3).
+- **Legende:** Liste als Raster mit gemeinsamer Feldspalte (subgrid), alle Texte in einer Flucht.
+- **Rechenzeit** (Strahlen und Glätten, ohne Leerlauf), vorher → nachher: Wandhalter 28–35 → 34–43 ms, Scharnierbox Box
+  32–45 → 53–61 ms, Deckel 64–120 → 92–142 ms (App, Quadro); knot-100k 74–97 → 95–151 ms, knot-500k 367–388 → 381–433 ms
+  (Node, gleiche Maschine, direkt nacheinander gemessen). Glätten allein 6–12 ms bzw. 26–53 ms, längster Schritt ≤ 7 ms
+  (warm).
+- **Bewertung** (unabhängiger Subagent, Fotos `.lokal/b12b-fotos/`, Treue/Klarheit/Dichte/Lesbarkeit, Runde 1 → 2):
+  Scharnierbox Düse 0,6 hell und dunkel 4/3/4/4 → 4/3/4/4; Düse 0,8 4/4/3/4 → 4/4/4/4; Wandhalter 4/5/5/5 → 4/5/5/5.
+
+**Offen (B12b):** Klarheit 3 bei Düse 0,6: wo eine echte Stufe der Wand (Deckelrand) zwischen den Ecken liegt, franst die
+Grenze aus; Eckenfarben können eine Stufe nur so fein zeigen wie das Netz. Vorschlag des Gutachters „Median je ebener
+Fläche“ nicht umgesetzt: er löscht echte Stufen auf einer Fläche (das dünne Band des Deckelrands); sauber ginge es nur mit
+der Dicke je Fragment (Shader/Textur). Ebenso nicht umgesetzt: Verlauf bei 15 % enden lassen (neue harte Kante bei 2×
+Mindestwand). Dunkel wirkt das Verlaufsfeld der Legende fast einfarbig. Das Wandhalter-Foto zeigt keine dünne Wand.
 
 ## Nach B13 (Bildschirmfoto und Präsentation)
 

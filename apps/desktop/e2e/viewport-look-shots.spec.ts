@@ -234,14 +234,20 @@ test('W6 look: hidden edges, wireframe, cuts, printability, finding marks, versi
   });
 
   await open('hingedBox', '7975', async ({ app, page }) => {
-    // The thickness map on the box's walls and the hinge (B12): a 0.6 mm nozzle (walls from 1.35 mm) puts the lid's lip
-    // under the minimum and the walls in the bands.
+    // The thickness map on the box's walls and the hinge (B12): a 0.6 mm nozzle (walls from 1.35 mm) puts the lid's lip and
+    // the knuckles just over the minimum and the walls in the fade.
     await printSettings(page, [[null, 'printer-nozzle', '0.6']]);
     await page.getByTestId('viewport').hover();
     await page.keyboard.press('o');
     await expect(page.getByTestId('printability-legend')).toBeVisible();
     await wallTimes(page, 'hingedBox');
     await shoot(app, page, `${tag}-druckbarkeit-scharnierbox`);
+    // A 0.8 mm nozzle (walls from 1.8 mm) puts them under it: the full thin-wall colour, as in the legend (B12 review).
+    await page.evaluate(() => performance.clearMarks('wall-thickness'));
+    await printSettings(page, [[null, 'printer-nozzle', '0.8']]);
+    await wallTimes(page, 'hingedBox (0.8 mm)');
+    await page.getByTestId('viewport').hover();
+    await shoot(app, page, `${tag}-druckbarkeit-scharnierbox-08`);
     await page.getByTestId('viewport').hover();
     await page.keyboard.press('o');
     await page.getByTestId('section').click();
