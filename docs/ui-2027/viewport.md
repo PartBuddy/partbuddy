@@ -1338,6 +1338,19 @@ bei ~600 Draw Calls auf der UHD.
   3 → 4, Klarheit 2 → 3, Dichte 3 → 4, Lesbarkeit 4 → 4; Ansichten-Menü Treue 3, Klarheit 4, Dichte 4, Lesbarkeit 5
   (Haken hinter dem Namen und gefüllte Tasten im Dunkeln sind der Menübaustein A3/A4, nicht geändert).
 
+- **Winkelbogen** (B11-Rest aus W9, 07.12.2026): Der Bogen ist ein Kreisbogen auf dem Bildschirm zwischen den Schenkeln,
+  wie man sie sieht (`screenArc`). Sein Radius ist 40 px, bei kurzen Schenkeln höchstens 0,4 × der kürzere, unter 18 px
+  wird er ausgeblendet. Der 3D-Bogen in der Schenkelebene (`angleArc`) ist entfallen: Sah man die Ebene von der Seite,
+  war er nur ein flacher Strich. An beiden Enden sitzt die Pfeilspitze der Bemaßungen (`Arrow` aus `DimensionLines`,
+  9 px, in der Messfarbe). Sie hängt mit dem Bogen in einer Gruppe am Scheitel, die zur Kamera gedreht ist; Linie,
+  Bogen und zwei Pfeile sind vier Draw Calls je Winkel statt einer. Das Winkel-Label steht 12 px jenseits der
+  Bogenmitte, sein Zeiger beginnt am Bogenpunkt, der ihm am nächsten ist. `stackLabels` nimmt die Linien und Bögen
+  aller Messungen als Hindernisse: Ein Label sitzt nicht auf ihnen, solange es eine Lage ohne gibt. Der Zeiger eines
+  Abstands beginnt außerhalb jedes Bogens (`outOfCircle`). Die Statusleiste sagt „Klick: wählen“ / „Click: select“
+  wie die übrigen Gesten. Bewertung (Subagent, Fotos `.lokal/bogen-fotos/`, nah/fern, Runde 1 → 2): Messgruppe
+  3/3/2/4 (dunkel Lesbarkeit 3) → 4/3/3/4 (dunkel 4/3/3/3). Danach umgesetzt, nicht nachbewertet: Der Zeiger des
+  Abstands läuft nicht mehr durch den Bogen, die Grenze fürs Ausblenden ist von 12 auf 18 px gestiegen.
+
 **Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
 mit dauernd sichtbaren Knöpfen; ein nach oben ausgewichenes Label führt seinen Zeiger unter dem darunter durch (dort

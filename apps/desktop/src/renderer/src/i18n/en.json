@@ -173,8 +173,8 @@
       }
     },
     "hintShort": "Click selects · drag orbits · right-drag pans · scroll zooms",
-    "hintNavigation": "Click selects · {rotate}: orbit · {pan}: pan · {zoom}: zoom",
-    "hintNavigationFrame": "Click selects · {frame}: box select · {rotate}: orbit · {pan}: pan · {zoom}: zoom",
+    "hintNavigation": "Click: select · {rotate}: orbit · {pan}: pan · {zoom}: zoom",
+    "hintNavigationFrame": "Click: select · {frame}: box select · {rotate}: orbit · {pan}: pan · {zoom}: zoom",
     "tools": {
       "more": "More",
       "group": {

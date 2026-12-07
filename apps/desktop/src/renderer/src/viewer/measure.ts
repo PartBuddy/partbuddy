@@ -6,6 +6,10 @@
  */
 
 export type Vec3 = [number, number, number];
+export interface Point2 {
+  x: number;
+  y: number;
+}
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -138,23 +142,37 @@ export function angleOf(a: Vec3, vertex: Vec3, b: Vec3): number {
 }
 
 /**
- * The arc that marks an angle (B11 follow-up): `steps` + 1 points at `radius` around `vertex`, from the leg towards
- * `a` to the leg towards `b`, turning in their plane. Empty when a leg has no length or the legs are parallel.
+ * `point` on the segment p–q, moved along it out of the circle at `centre` to the nearer crossing that still lies on
+ * the segment; as it is when outside, or when neither crossing does. Screen pixels (B11: a distance's leader clear of an arc).
  */
-export function angleArc(a: Vec3, vertex: Vec3, b: Vec3, radius: number, steps = 24): Vec3[] {
-  const u = sub(a, vertex);
-  const lu = length(u);
-  const lv = length(sub(b, vertex));
-  if (lu < 1e-9 || lv < 1e-9) return [];
-  const x = scale(u, 1 / lu);
-  // The second axis in the legs' plane, square to the first.
-  const w = sub(scale(sub(b, vertex), 1 / lv), scale(x, dot(scale(sub(b, vertex), 1 / lv), x)));
-  const lw = length(w);
-  if (lw < 1e-9) return [];
-  const y = scale(w, 1 / lw);
-  const angle = (angleOf(a, vertex, b) * Math.PI) / 180;
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    const t = (angle * i) / steps;
-    return add(vertex, add(scale(x, radius * Math.cos(t)), scale(y, radius * Math.sin(t))));
-  });
+export function outOfCircle(point: Point2, p: Point2, q: Point2, centre: Point2, radius: number): Point2 {
+  if (Math.hypot(point.x - centre.x, point.y - centre.y) >= radius) return point;
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-9) return point;
+  // |p + s·d − centre|² = radius², solved for s.
+  const fx = p.x - centre.x;
+  const fy = p.y - centre.y;
+  const b = 2 * (fx * dx + fy * dy);
+  const root = Math.sqrt(Math.max(0, b * b - 4 * a * (fx * fx + fy * fy - radius * radius)));
+  const now = ((point.x - p.x) * dx + (point.y - p.y) * dy) / a;
+  const s = [(-b - root) / (2 * a), (-b + root) / (2 * a)].filter((v) => v >= 0 && v <= 1).sort((u, v) => Math.abs(u - now) - Math.abs(v - now))[0];
+  return s === undefined ? point : { x: p.x + s * dx, y: p.y + s * dy };
+}
+
+/**
+ * The arc that marks an angle on screen (B11): from the vertex's leg towards `a` to the one towards `c` the short way,
+ * at `radius` px or 0.4 of the shorter leg, so it is round from any side and stays clear of the legs' ends. Screen
+ * pixels with y down; angles as `Math.atan2` gives them there. Null when a leg is under a pixel long on screen.
+ */
+export function screenArc(vertex: Point2, a: Point2, c: Point2, radius: number): { start: number; sweep: number; radius: number } | null {
+  const la = Math.hypot(a.x - vertex.x, a.y - vertex.y);
+  const lc = Math.hypot(c.x - vertex.x, c.y - vertex.y);
+  if (la < 1 || lc < 1) return null;
+  const start = Math.atan2(a.y - vertex.y, a.x - vertex.x);
+  let sweep = Math.atan2(c.y - vertex.y, c.x - vertex.x) - start;
+  if (sweep > Math.PI) sweep -= 2 * Math.PI;
+  if (sweep <= -Math.PI) sweep += 2 * Math.PI;
+  return { start, sweep, radius: Math.min(radius, 0.4 * Math.min(la, lc)) };
 }

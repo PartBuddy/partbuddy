@@ -1,14 +1,15 @@
 import { Html, Line } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { IconCircleDot, IconCirclePlus, IconCopy, IconLineDashed, IconPoint, IconSquareDot, IconX, type Icon } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef } from 'react';
-import { Vector3, type Color } from 'three';
+import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { Vector3, type Color, type Group, type OrthographicCamera, type PerspectiveCamera } from 'three';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio, type BodyModel, type MeasureEnd, type Measurement, type Pick } from '../state/store';
 import { IconButton } from '../ui/Button';
-import { stackLabels, type LabelBox } from './labelLayout';
-import { angleArc, angleOf, edgePoints, snapOf, spanOf, type SnapKind, type Vec3 } from './measure';
+import { Arrow, STYLE, worldPerPixel } from './DimensionLines';
+import { stackLabels, type LabelBox, type Segment } from './labelLayout';
+import { angleOf, edgePoints, outOfCircle, screenArc, snapOf, spanOf, type Point2, type SnapKind, type Vec3 } from './measure';
 
 const noRaycast = () => null;
 
@@ -58,23 +59,91 @@ function SnapMark({ end, color, testId }: { end: MeasureEnd; color: Color; testI
   );
 }
 
-/** How far above a distance's middle its label stands, in CSS pixels: the length of its leader (W5). */
+/** How far above a distance's middle, or beyond an angle's arc, its label stands, in CSS pixels: its leader (W5). */
 const LIFT = 12;
 
+/** The angle's arc radius in CSS pixels, the same at any zoom (B11, target picture); shorter only where a leg is. */
+const ARC_PX = 40;
+
+/** Under this radius in CSS pixels (legs short on screen, zoomed far out) the arc and its arrows would be a blot: none. */
+const ARC_MIN_PX = 18;
+
+/** The angle's arc on screen as `screenArc` gives it, or null where it would be too small to read. */
+const arcSeen = (vertex: Point2, a: Point2, c: Point2) => {
+  const arc = screenArc(vertex, a, c, ARC_PX);
+  return arc && arc.radius >= ARC_MIN_PX ? arc : null;
+};
+
+/** Points along the arc; its line keeps this many, only their places change each frame. */
+const ARC_STEPS = 24;
+const ARC_START: Vec3[] = Array.from({ length: ARC_STEPS + 1 }, (_, i) => [Math.cos(i / ARC_STEPS), Math.sin(i / ARC_STEPS), 0]);
+
 /**
- * Where a finished measure's label belongs: its leader starts at `anchor` on the measure (a distance's middle, an
- * angle's arc), the label stands `LIFT` above it or, for an angle, at `at` beyond the arc.
+ * A finished measure as drawn: its straight lines (a distance, or the angle's legs) as pairs of points, where its label
+ * hangs in the view (`origin`: a distance's middle, an angle's vertex) and, for an angle, its three points.
  */
-function labelOf({ kind, points }: Measurement): { anchor: Vec3; at: Vec3 | null; lines: Vec3[] } {
+function shapeOf({ kind, points }: Measurement): { origin: Vec3; lines: Vec3[]; angle: [Vec3, Vec3, Vec3] | null } {
   const [a, b, c] = points.map((end) => end.point) as [Vec3, Vec3, Vec3 | undefined];
-  if (kind !== 'angle' || !c) return { anchor: middleOf(a, b), at: null, lines: [a, b] };
-  const radius = 0.4 * Math.min(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]));
-  const arc = angleArc(a, b, c, radius);
-  // Both legs from the vertex and the arc between them, as one set of segments (one draw call).
-  const lines: Vec3[] = [b, a, b, c, ...arc.slice(1).flatMap((point, i) => [arc[i] as Vec3, point])];
-  const middle = arc[Math.floor(arc.length / 2)] ?? b;
-  // Well beyond the arc, so the label sits between the legs rather than on one (review W5).
-  return { anchor: middle, at: [b[0] + (middle[0] - b[0]) * 2, b[1] + (middle[1] - b[1]) * 2, b[2] + (middle[2] - b[2]) * 2], lines };
+  if (kind !== 'angle' || !c) return { origin: middleOf(a, b), lines: [a, b], angle: null };
+  return { origin: b, lines: [b, a, b, c], angle: [a, b, c] };
+}
+
+/** Screen pixels (y down) of a point in the view, with the scratch vector it projects through. */
+function toScreen(at: Vec3, scratch: Vector3, camera: OrthographicCamera | PerspectiveCamera, size: { width: number; height: number }): Point2 {
+  scratch.set(...at).project(camera);
+  return { x: ((scratch.x + 1) / 2) * size.width, y: ((1 - scratch.y) / 2) * size.height };
+}
+
+/** The arrowhead's own frame inside its holder: tip at the origin along +X, flat in XY (facing the camera). */
+const TIP: Vec3 = [0, 0, 0];
+const ALONG: Vec3 = [1, 0, 0];
+const SIDE: Vec3 = [0, 1, 0];
+
+/**
+ * An angle's arc, round on screen between the legs as they are seen (B11; a 3D arc in the legs' plane turned into a flat
+ * line whenever that plane was seen from the side), with the dimensions' arrowhead (`Arrow`) at each end. A holder at
+ * the vertex faces the camera and is scaled to one pixel per unit, so the arc and arrows are laid out in pixels.
+ */
+function AngleArc({ points: [a, b, c], color }: { points: [Vec3, Vec3, Vec3]; color: Color }) {
+  const holder = useRef<Group>(null);
+  const line = useRef<ComponentRef<typeof Line>>(null);
+  const first = useRef<Group>(null);
+  const last = useRef<Group>(null);
+  const scratch = useMemo(() => new Vector3(), []);
+  useFrame(({ camera, size }) => {
+    const cam = camera as OrthographicCamera | PerspectiveCamera;
+    const arc = arcSeen(toScreen(b, scratch, cam, size), toScreen(a, scratch, cam, size), toScreen(c, scratch, cam, size));
+    if (!holder.current || !line.current) return;
+    holder.current.visible = arc !== null;
+    if (!arc) return;
+    holder.current.quaternion.copy(camera.quaternion);
+    holder.current.scale.setScalar(worldPerPixel(cam, size.height, scratch.set(...b)));
+    // On screen y runs down, in the holder up.
+    const at = (angle: number): Vec3 => [arc.radius * Math.cos(angle), -arc.radius * Math.sin(angle), 0];
+    line.current.geometry.setPositions(Array.from({ length: ARC_STEPS + 1 }, (_, i) => at(arc.start + (arc.sweep * i) / ARC_STEPS)).flat());
+    // Each tip points along the arc away from its middle; arrows shrink with an arc shortened by a short leg.
+    const turn = Math.sign(arc.sweep) || 1;
+    for (const [end, angle, out] of [
+      [first.current, arc.start, -turn],
+      [last.current, arc.start + arc.sweep, turn],
+    ] as const) {
+      if (!end) continue;
+      end.position.set(...at(angle));
+      end.rotation.set(0, 0, Math.atan2(-Math.cos(angle) * out, -Math.sin(angle) * out));
+      end.scale.setScalar(arc.radius / ARC_PX);
+    }
+  });
+  return (
+    <group ref={holder} position={b}>
+      <Line ref={line} points={ARC_START} color={color} lineWidth={2} depthTest={false} renderOrder={4} raycast={noRaycast} />
+      <group ref={first}>
+        <Arrow tip={TIP} direction={ALONG} side={SIDE} color={color} size={STYLE.arrowLength} onTop />
+      </group>
+      <group ref={last}>
+        <Arrow tip={TIP} direction={ALONG} side={SIDE} color={color} size={STYLE.arrowLength} onTop />
+      </group>
+    </group>
+  );
 }
 
 /** A finished measure's React key and label slot: its place in the list and its points. */
@@ -107,8 +176,32 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
       point.set(...at).project(camera);
       return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height };
     };
-    const anchors = new Map<string, { x: number; y: number }>();
+    const origins = new Map<string, { x: number; y: number }>();
     const boxes: LabelBox[] = [];
+    // Each angle's arc on screen, 13 points: no label sits on it, and its leader starts at the point nearest the label.
+    const arcs = new Map<string, { arc: NonNullable<ReturnType<typeof screenArc>>; vertex: Point2; points: Point2[] }>();
+    for (const [i, measurement] of measurements.entries()) {
+      const { angle } = shapeOf(measurement);
+      const vertex = angle ? screen(angle[1]) : null;
+      const arc = angle && vertex ? arcSeen(vertex, screen(angle[0]), screen(angle[2])) : null;
+      if (!arc || !vertex) continue;
+      const at = (k: number) => ({ x: vertex.x + arc.radius * Math.cos(arc.start + (arc.sweep * k) / 12), y: vertex.y + arc.radius * Math.sin(arc.start + (arc.sweep * k) / 12) });
+      arcs.set(keyOf(measurement, i), { arc, vertex, points: Array.from({ length: 13 }, (_, k) => at(k)) });
+    }
+    // Every measure's lines and arcs on screen: a label stands clear of them where it can (B11). Behind the camera, none.
+    const segments: Segment[] = [
+      ...measurements.flatMap((measurement) => {
+        const { lines } = shapeOf(measurement);
+        return lines.flatMap((p, i) => {
+          const q = lines[i + 1];
+          if (i % 2 === 1 || !q) return [];
+          const from = point.set(...p).project(camera).z > 1 ? null : screen(p);
+          const to = point.set(...q).project(camera).z > 1 ? null : screen(q);
+          return from && to ? [[from, to] as const] : [];
+        });
+      }),
+      ...[...arcs.values()].flatMap(({ points }) => points.slice(1).map((q, k) => [points[k] ?? q, q] as const)),
+    ];
     let missing = false;
     for (const [i, measurement] of measurements.entries()) {
       const id = keyOf(measurement, i);
@@ -118,29 +211,47 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
         missing = true;
         continue;
       }
-      const { anchor, at } = labelOf(measurement);
-      const from = screen(anchor);
-      const home = at ? screen(at) : { x: from.x, y: from.y - LIFT - label.offsetHeight / 2 };
-      anchors.set(id, from);
+      const { origin, angle, lines } = shapeOf(measurement);
+      const width = label.offsetWidth;
+      const height = label.offsetHeight;
+      let from = screen(origin);
+      const [p, q] = lines;
+      // A distance's leader starts outside every arc, so it does not run through one and read as the angle's (B11).
+      if (!angle && p && q) for (const other of arcs.values()) from = outOfCircle(from, screen(p), screen(q), other.vertex, other.arc.radius + LIFT);
+      let home = { x: from.x, y: from.y - LIFT - height / 2 };
+      const arc = arcs.get(id)?.arc;
+      if (arc) {
+        // An angle's label stands `LIFT` beyond the arc's middle, along the line from the vertex through it.
+        const middle = arc.start + arc.sweep / 2;
+        const dx = Math.cos(middle);
+        const dy = Math.sin(middle);
+        const edge = Math.min(Math.abs(dx) < 1e-6 ? Infinity : width / 2 / Math.abs(dx), Math.abs(dy) < 1e-6 ? Infinity : height / 2 / Math.abs(dy));
+        from = { x: from.x + dx * arc.radius, y: from.y + dy * arc.radius };
+        home = { x: from.x + dx * (LIFT + edge), y: from.y + dy * (LIFT + edge) };
+      }
+      origins.set(id, screen(origin));
       // Copy and × show beside the value on hover: their room stays free, so they never cover a neighbour (B11).
       const tools = label.lastElementChild instanceof HTMLElement ? label.lastElementChild.offsetWidth : 0;
-      boxes.push({ id, x: home.x + tools / 2, y: home.y, width: label.offsetWidth + tools, height: label.offsetHeight, anchor: from });
+      boxes.push({ id, x: home.x + tools / 2, y: home.y, width: width + tools, height, anchor: from });
     }
-    const placed = stackLabels(boxes);
+    const placed = stackLabels(boxes, segments);
     for (const box of boxes) {
       const slot = slots.current.get(box.id);
-      const from = anchors.get(box.id);
-      if (!slot?.label || !slot.leader || !from) continue;
-      // The label's top left and the leader, both from the anchor (the Html's origin).
+      const origin = origins.get(box.id);
+      if (!slot?.label || !slot.leader || !origin || !box.anchor) continue;
+      // The label's top left and the leader, on screen; the Html hangs at the origin.
       const shift = placed.get(box.id) ?? { dx: 0, dy: 0 };
-      const left = box.x + shift.dx - from.x - box.width / 2;
-      const top = box.y + shift.dy - from.y - box.height / 2;
-      slot.label.style.transform = `translate(${String(left)}px, ${String(top)}px)`;
-      const x = Math.min(Math.max(0, left), left + slot.label.offsetWidth);
-      const y = Math.min(Math.max(0, top), top + box.height);
+      const left = box.x + shift.dx - box.width / 2;
+      const top = box.y + shift.dy - box.height / 2;
+      const right = left + slot.label.offsetWidth;
+      const gap = (p: Point2) => Math.hypot(p.x - Math.min(Math.max(p.x, left), right), p.y - Math.min(Math.max(p.y, top), top + box.height));
+      const from = (arcs.get(box.id)?.points ?? []).reduce((best, p) => (gap(p) < gap(best) ? p : best), box.anchor);
+      slot.label.style.transform = `translate(${String(left - origin.x)}px, ${String(top - origin.y)}px)`;
+      const x = Math.min(Math.max(from.x, left), right) - from.x;
+      const y = Math.min(Math.max(from.y, top), top + box.height) - from.y;
       const length = Math.hypot(x, y);
       slot.leader.style.width = `${String(length)}px`;
-      slot.leader.style.transform = `translateY(-50%) rotate(${String(Math.atan2(y, x))}rad)`;
+      slot.leader.style.transform = `translate(${String(from.x - origin.x)}px, ${String(from.y - origin.y)}px) translateY(-50%) rotate(${String(Math.atan2(y, x))}rad)`;
       slot.leader.style.visibility = length < 4 ? 'hidden' : '';
       slot.label.style.visibility = '';
     }
@@ -184,16 +295,17 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
       {measuring && started.length === 2 ? <Line points={started.map((end) => end.point)} color={color} lineWidth={1.5} depthTest={false} renderOrder={4} raycast={noRaycast} /> : null}
       {measuring && last && snap ? <Line points={[last.point, snap.point]} color={color} lineWidth={1.5} dashed dashSize={1} gapSize={0.6} depthTest={false} renderOrder={4} raycast={noRaycast} /> : null}
       {measurements.map((measurement, i) => {
-        const { anchor, lines } = labelOf(measurement);
+        const { origin, lines, angle } = shapeOf(measurement);
         const key = keyOf(measurement, i);
         return (
           <group key={key}>
             <Line points={lines} segments color={color} lineWidth={2} depthTest={false} renderOrder={4} raycast={noRaycast} />
+            {angle ? <AngleArc points={angle} color={color} /> : null}
             {measurement.points.map((end, j) => (
               <SnapMark key={String(j)} end={end} color={color} testId="measure-end" />
             ))}
             {/* The leader from the measure to its label, in the measure's colour and under every label (W5). */}
-            <Html position={anchor} zIndexRange={[11, 10]} style={{ pointerEvents: 'none' }}>
+            <Html position={origin} zIndexRange={[11, 10]} style={{ pointerEvents: 'none' }}>
               <span
                 className="absolute left-0 top-0 block"
                 style={{ height: 1.5, background: `#${color.getHexString()}`, transformOrigin: '0 50%', visibility: 'hidden' }}
@@ -203,7 +315,7 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
                 }}
               />
             </Html>
-            <Html position={anchor} zIndexRange={[16, 12]} style={{ pointerEvents: 'none' }}>
+            <Html position={origin} zIndexRange={[16, 12]} style={{ pointerEvents: 'none' }}>
               <div className="relative">
                 <span
                   style={{ visibility: 'hidden' }}
