@@ -145,3 +145,26 @@ export function testPieceSizes(printer: { nozzle: number; layer: number }): Reco
   }
   return Object.fromEntries(Object.entries(boxes).map(([body, [x0, y0, x1, y1]]) => [body, [round(x1 - x0), round(y1 - y0)]]));
 }
+
+/**
+ * Where the pieces lie in their picture (re-review A17: SolidCraft's iso view leaves them small, and a picture cut to its
+ * middle lost the pin): the box round every pixel that is not see-through, `margin` of its larger side added all round
+ * and kept inside the picture. `pixels` four bytes each with alpha fourth (RGBA or BGRA); null when nothing is drawn.
+ */
+export function pictureFrame(pixels: Uint8Array, width: number, height: number, margin = 0.03): { x: number; y: number; width: number; height: number } | null {
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if ((pixels[(y * width + x) * 4 + 3] ?? 0) === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < 0) return null;
+  const room = Math.round(margin * Math.max(right - left + 1, bottom - top + 1));
+  const x = Math.max(0, left - room);
+  const y = Math.max(0, top - room);
+  return { x, y, width: Math.min(width, right + 1 + room) - x, height: Math.min(height, bottom + 1 + room) - y };
+}

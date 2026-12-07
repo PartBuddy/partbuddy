@@ -15,6 +15,15 @@ export interface LabelBox {
   height: number;
   /** Where its leader starts (`stackLabels`): the leader runs from here to the nearest point of the label. */
   anchor?: { x: number; y: number };
+  /** The side of the anchor the label belongs on (`stackLabels`, an angle's: into the angle); one behind it is a last resort. */
+  toward?: { x: number; y: number };
+  /**
+   * Where on its measure the leader may start (`stackLabels`, B11): at the point of these pieces nearest the label's
+   * middle, so a label pushed aside still hangs straight over its line or arc; without them at `anchor`.
+   */
+  along?: readonly Segment[];
+  /** Room at the right end of `width` held free for the label's buttons; the leader aims at the label left of it. */
+  buttons?: number;
 }
 
 export interface Placement {
@@ -112,6 +121,21 @@ function clearOf([p, q]: Segment, x: number, y: number, w: number, h: number, ga
   return { xs, ys };
 }
 
+/** Where the leader of `label` standing at `rect` (its whole box) starts: on `along` nearest the label's middle, else at `anchor`. */
+export function leaderStart(label: LabelBox, rect: Rect): Point | null {
+  const middle = { x: (rect.left + rect.right - (label.buttons ?? 0)) / 2, y: (rect.top + rect.bottom) / 2 };
+  let best: Point | null = null;
+  for (const [p, q] of label.along ?? []) {
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const span = dx * dx + dy * dy;
+    const s = span < 1e-9 ? 0 : Math.min(1, Math.max(0, ((middle.x - p.x) * dx + (middle.y - p.y) * dy) / span));
+    const point = { x: p.x + s * dx, y: p.y + s * dy };
+    if (!best || Math.hypot(point.x - middle.x, point.y - middle.y) < Math.hypot(best.x - middle.x, best.y - middle.y)) best = point;
+  }
+  return best ?? label.anchor ?? null;
+}
+
 /** Whether the segment from p to q runs through the inside of r (Liang–Barsky); touching its edge does not count. */
 export function crosses(p: Point, q: Point, r: Rect): boolean {
   let enter = 0;
@@ -151,8 +175,11 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     const h = label.height / 2;
     const at = ({ dx, dy }: Placement): Rect => ({ left: label.x + dx - w, right: label.x + dx + w, top: label.y + dy - h, bottom: label.y + dy + h });
     const { anchor } = label;
-    // The leader ends at the label's nearest point to its anchor.
-    const leaderOf = (rect: Rect) => (anchor ? ([anchor, { x: Math.min(Math.max(anchor.x, rect.left), rect.right), y: Math.min(Math.max(anchor.y, rect.top), rect.bottom) }] as const) : null);
+    // The leader ends at the label's nearest point to where it starts.
+    const leaderOf = (rect: Rect) => {
+      const start = leaderStart(label, rect);
+      return start ? ([start, { x: Math.min(Math.max(start.x, rect.left), rect.right - (label.buttons ?? 0)), y: Math.min(Math.max(start.y, rect.top), rect.bottom) }] as const) : null;
+    };
     // The way moved plus the leader's length: of two places equally near, the one with the shorter leader (B11, the
     // angle's label beside a long distance label pulled its leader across the whole measure). Where nothing is in the
     // way the wanted place stays cheapest: a shift never shortens the leader by more than its own length.
@@ -196,7 +223,12 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
       const room = { left: r.left - STACK_GAP / 2, right: r.right + STACK_GAP / 2, top: r.top - STACK_GAP / 2, bottom: r.bottom + STACK_GAP / 2 };
       return lines.every(([p, q]) => !crosses(p, q, room));
     });
-    const best = cheapest(unlined) ?? cheapest(unhidden) ?? cheapest(free) ?? { dx: 0, dy: 0 };
+    // Of each kind, a place on the label's own side first (B11, a triangle: the angle's label went behind its vertex, where
+    // it reads as the outer angle's).
+    const { toward } = label;
+    const ahead = (shift: Placement) => !anchor || !toward || (label.x + shift.dx - anchor.x) * toward.x + (label.y + shift.dy - anchor.y) * toward.y > 0;
+    const pick = (shifts: Placement[]) => cheapest(shifts.filter(ahead)) ?? cheapest(shifts);
+    const best = pick(unlined) ?? pick(unhidden) ?? pick(free) ?? { dx: 0, dy: 0 };
     placed.push({ rect: at(best), leader: leaderOf(at(best)) });
     result.set(label.id, best);
   }

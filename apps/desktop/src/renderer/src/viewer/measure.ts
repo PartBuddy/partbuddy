@@ -162,6 +162,36 @@ export function outOfCircle(point: Point2, p: Point2, q: Point2, centre: Point2,
 }
 
 /**
+ * The pieces of the segment p–q outside every circle, in order; none where it lies inside them all. Screen pixels (B11:
+ * a distance's leader starts on its line, never inside an angle's arc).
+ */
+export function outsideCircles(p: Point2, q: Point2, circles: readonly { centre: Point2; radius: number }[]): [Point2, Point2][] {
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-9) return [];
+  let free: [number, number][] = [[0, 1]];
+  for (const { centre, radius } of circles) {
+    // |p + s·d − centre|² = radius², solved for s: inside between the two roots.
+    const fx = p.x - centre.x;
+    const fy = p.y - centre.y;
+    const b = 2 * (fx * dx + fy * dy);
+    const root = b * b - 4 * a * (fx * fx + fy * fy - radius * radius);
+    if (root <= 0) continue;
+    const enter = (-b - Math.sqrt(root)) / (2 * a);
+    const leave = (-b + Math.sqrt(root)) / (2 * a);
+    free = free.flatMap(([u, v]) => {
+      const pieces: [number, number][] = [
+        [u, Math.min(v, enter)],
+        [Math.max(u, leave), v],
+      ];
+      return pieces.filter(([m, n]) => n > m);
+    });
+  }
+  return free.map(([u, v]) => [{ x: p.x + u * dx, y: p.y + u * dy }, { x: p.x + v * dx, y: p.y + v * dy }]);
+}
+
+/**
  * The arc that marks an angle on screen (B11): from the vertex's leg towards `a` to the one towards `c` the short way,
  * at `radius` px or 0.4 of the shorter leg, so it is round from any side and stays clear of the legs' ends. Screen
  * pixels with y down; angles as `Math.atan2` gives them there. Null when a leg is under a pixel long on screen.
@@ -175,4 +205,44 @@ export function screenArc(vertex: Point2, a: Point2, c: Point2, radius: number):
   if (sweep > Math.PI) sweep -= 2 * Math.PI;
   if (sweep <= -Math.PI) sweep += 2 * Math.PI;
   return { start, sweep, radius: Math.min(radius, 0.4 * Math.min(la, lc)) };
+}
+
+/**
+ * The radius an angle's arc keeps so no other line cuts it (B11: measuring a triangle, the distance across the angle ran
+ * through its arc): `gap` inside the point nearest the vertex of every segment within the angle. A segment through the
+ * vertex (a leg, a distance from it) does not count; no radius would clear it. Screen pixels, as `screenArc` gives them.
+ */
+export function arcInside(vertex: Point2, { start, sweep, radius }: { start: number; sweep: number; radius: number }, segments: readonly (readonly [Point2, Point2])[], gap: number): number {
+  const from = (p: Point2) => Math.hypot(p.x - vertex.x, p.y - vertex.y);
+  const within = (p: Point2) => {
+    const turn = Math.atan2(p.y - vertex.y, p.x - vertex.x) - start;
+    const into = Math.atan2(Math.sin(turn), Math.cos(turn)) * (Math.sign(sweep) || 1);
+    return into >= -1e-9 && into <= Math.abs(sweep) + 1e-9;
+  };
+  let fit = radius;
+  for (const [p, q] of segments) {
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const span = dx * dx + dy * dy;
+    const s = span < 1e-9 ? 0 : Math.min(1, Math.max(0, ((vertex.x - p.x) * dx + (vertex.y - p.y) * dy) / span));
+    const nearest = { x: p.x + s * dx, y: p.y + s * dy };
+    if (from(nearest) < 1) continue;
+    // Distance from the vertex is convex along the segment: its least inside the angle lies at the nearest point, an end
+    // or where the segment meets a leg.
+    const onLegs = [start, start + sweep].flatMap((angle) => {
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      // p + s·d = vertex + t·u, solved for s and t.
+      const det = ux * dy - uy * dx;
+      if (Math.abs(det) < 1e-9) return [];
+      const wx = vertex.x - p.x;
+      const wy = vertex.y - p.y;
+      const along = (ux * wy - uy * wx) / det;
+      const t = (dx * wy - dy * wx) / det;
+      return along >= 0 && along <= 1 && t >= 0 ? [t] : [];
+    });
+    const least = Math.min(...[nearest, p, q].filter(within).map(from), ...onLegs);
+    if (least < fit + gap) fit = least - gap;
+  }
+  return fit;
 }

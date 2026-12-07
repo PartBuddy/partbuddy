@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { crosses, layoutLabels, stackLabels } from '../src/renderer/src/viewer/labelLayout';
+import { crosses, layoutLabels, leaderStart, stackLabels } from '../src/renderer/src/viewer/labelLayout';
 
 const view = { width: 800, height: 600 };
 const label = (id: string, x: number, y: number, width = 30, height = 16) => ({ id, x, y, width, height });
@@ -126,6 +126,44 @@ describe('measure label stack (UI 2027 W5)', () => {
     expect(shift).toEqual({ dx: 0, dy: 17.5 });
     // Without lines nothing moves.
     expect(stackLabels([angle]).get('angle')).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it('keeps an angle label on its own side when the distance of a triangle takes its place (B11)', () => {
+    // Distance a–c 17 px above the vertex at (400, 400), its label over the middle; the angle opens upwards, its small arc
+    // under the distance, its label wanted right where the distance label stands. Below the vertex was nearest, but there
+    // it reads as the outer angle's: now it stands beside the distance label, above its arc.
+    const a = { x: 220, y: 383 };
+    const c = { x: 580, y: 383 };
+    const vertex = { x: 400, y: 400 };
+    const lines = [[a, c], [vertex, a], [vertex, c]] as const;
+    const distance = { ...label('distance', 400, 361, 200, 20), anchor: { x: 400, y: 383 } };
+    const angle = { ...label('angle', 400, 365, 100, 20), anchor: { x: 400, y: 387 } };
+    expect(stackLabels([distance, angle], lines).get('angle')?.dy).toBeGreaterThan(0);
+    const shift = stackLabels([distance, { ...angle, toward: { x: 0, y: -1 } }], lines).get('angle');
+    const rect = box(angle, shift);
+    expect(rect.bottom).toBeLessThan(387);
+    for (const [p, q] of lines) expect(crosses(p, q, rect)).toBe(false);
+    expect(apart(rect, box(distance, { dx: 0, dy: 0 }))).toBe(true);
+  });
+
+  it('puts the angle first at its arc and hangs the distance label straight over its line beside it (B11)', () => {
+    // The triangle as above, the angle placed first (MeasureTool orders them so): it keeps its place over the arc; the
+    // distance label moves aside, not under the vertex, and its leader starts on the line right under it.
+    const a = { x: 220, y: 383 };
+    const c = { x: 580, y: 383 };
+    const vertex = { x: 400, y: 400 };
+    const lines = [[a, c], [vertex, a], [vertex, c]] as const;
+    const angle = { ...label('angle', 400, 365, 60, 20), anchor: { x: 400, y: 387 }, toward: { x: 0, y: -1 } };
+    const distance = { ...label('distance', 400, 361, 200, 20), anchor: { x: 400, y: 383 }, toward: { x: 0, y: -1 }, along: [[a, c]] as const };
+    const placed = stackLabels([angle, distance], lines);
+    expect(placed.get('angle')).toEqual({ dx: 0, dy: 0 });
+    const rect = box(distance, placed.get('distance'));
+    expect(rect.bottom).toBeLessThan(383);
+    expect(apart(rect, box(angle))).toBe(true);
+    const start = leaderStart(distance, rect);
+    expect(start?.y).toBe(383);
+    expect(start?.x).toBeCloseTo((rect.left + rect.right) / 2, 9);
+    expect(383 - rect.bottom).toBeLessThan(30);
   });
 
   it('keeps the shortest free place when every place hides a leader', () => {

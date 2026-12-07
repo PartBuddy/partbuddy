@@ -13,7 +13,7 @@ import { TextField } from '../ui/Field';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 import { Tip } from '../ui/Tooltip';
 import { currentCamera, sameView } from './lastView';
-import { applyView, captureView, deleteView, MAX_SAVED_VIEWS, nextViewName, renameView, saveView, useSavedViewsLoader, viewThumbnail } from './savedViews';
+import { addThumbnail, applyView, captureView, deleteView, MAX_SAVED_VIEWS, nextViewName, renameView, saveView, useSavedViewsLoader, viewThumbnail } from './savedViews';
 
 const RECALL = ['view.recall1', 'view.recall2', 'view.recall3', 'view.recall4', 'view.recall5', 'view.recall6', 'view.recall7', 'view.recall8', 'view.recall9'] as const satisfies readonly CommandId[];
 
@@ -67,9 +67,13 @@ export function SavedViews() {
         name={naming.name}
         onSave={(name) => {
           setNaming(null);
-          void viewThumbnail().then((thumbnail) => {
-            saveView({ ...naming, name, ...(thumbnail ? { thumbnail } : {}) }, t);
-          });
+          // Kept at once, its picture added when taken: Alt+n right after saving found no view while the picture was
+          // still being drawn (over a second in software rendering, CI of polish 1).
+          const saved = saveView({ ...naming, name }, t);
+          if (saved)
+            void viewThumbnail().then((thumbnail) => {
+              if (thumbnail) addThumbnail(saved, thumbnail, t);
+            });
         }}
         onClose={() => {
           setNaming(null);

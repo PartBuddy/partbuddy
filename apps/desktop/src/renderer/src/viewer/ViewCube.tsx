@@ -30,11 +30,15 @@ export function animateCamera(): boolean {
  * shortcut: no 90° turn arrows (iTwin has them); a neighbouring face is one click or key away. Add them if users reach for them.
  */
 
-// Larger than iTwin's 64 px so the labels read at a glance (audit B-21), and room for 24 px cells (B6).
-const CUBE = 84;
+// Larger than iTwin's 64 px so the labels read at a glance (audit B-21), and room for 24 px cells (B6). In a view of
+// 700 px and more 120 px (84 below; re-review): the names read at 1440 px, and the start view and projection under it
+// stand out about as much as in the target picture. Below, the view tools need the room (1280 px with both panels:
+// "Present" and "Print plate" went under "More"). The box around it, 1.4 times as wide as a face (the cube turned to a
+// corner), and the view tools' room beside it (Viewer) follow the same container query.
+const CUBE_SIZE = 'size-[84px] [perspective:300px] @min-[700px]:size-[120px] @min-[700px]:[perspective:430px]';
+const BOX_SIZE = 'w-[120px] @min-[700px]:w-[170px]';
+const BOX_SQUARE = 'size-[120px] @min-[700px]:size-[170px]';
 const CELL = 24;
-// The cube turned to a corner is about 1.4 times as wide as a face.
-const BOX = 120;
 const CELLS = [-1, 0, 1] as const;
 
 /** The view a face's centre turns to, with its key (VW-026 … VW-031). */
@@ -46,13 +50,15 @@ type FaceRefs = Partial<Record<CubeFace, HTMLDivElement | null>>;
 /** Outside the component: turns the face elements to the camera (the compiler keeps hook values immutable). */
 function turnFaces(faces: FaceRefs, world: ArrayLike<number>, last: { key: string }): void {
   const rotation = viewRotation(world);
-  const key = rotation.map((value) => value.toFixed(4)).join(',');
+  // The cube's size comes from the view's width (CUBE_SIZE): a face is as wide as the cube.
+  const size = faces.front?.offsetWidth ?? 0;
+  const key = `${rotation.map((value) => value.toFixed(4)).join(',')}|${String(size)}`;
   if (key === last.key) return;
   last.key = key;
   for (const face of FACE_ORDER) {
     const element = faces[face];
     if (!element) continue;
-    element.style.transform = faceTransform(rotation, face, CUBE / 2);
+    element.style.transform = faceTransform(rotation, face, size / 2);
     // Only the faces towards the viewer are tab stops; the hidden ones behind would take the focus out of sight (VW-114).
     const centre = element.querySelector<HTMLElement>('[data-centre]');
     if (centre) centre.tabIndex = faceFacing(rotation, face) ? 0 : -1;
@@ -150,12 +156,12 @@ export function ViewCube() {
       id="view-cube"
       role="group"
       aria-label={t('viewer.cube.title')}
-      className="pointer-events-none absolute right-3 top-3 z-10 flex select-none flex-col items-center gap-1"
-      style={{ width: BOX }}
+      className={`pointer-events-none absolute right-3 top-3 z-10 flex select-none flex-col items-center gap-1 ${BOX_SIZE}`}
       data-view-overlay
     >
-      <div className="flex items-center justify-center" style={{ width: BOX, height: BOX }}>
-        <div style={{ position: 'relative', width: CUBE, height: CUBE, perspective: 300, transformStyle: 'preserve-3d' }}>
+      <div className={`flex items-center justify-center ${BOX_SQUARE}`}>
+        {/* The perspective grows with the cube, so it looks the same at either size. */}
+        <div className={`relative ${CUBE_SIZE}`} style={{ transformStyle: 'preserve-3d' }}>
           {FACE_ORDER.map((face) => (
             <div
               key={face}
@@ -226,7 +232,8 @@ export function ViewCube() {
                         drag.x = event.clientX;
                         drag.y = event.clientY;
                         // Across the cube's width turns the view half round, the way dragging the view turns it.
-                        void link.controls?.rotate((-dx * Math.PI) / CUBE, (-dy * Math.PI) / CUBE, false);
+                        const size = link.faces.front?.offsetWidth || 84;
+                        void link.controls?.rotate((-dx * Math.PI) / size, (-dy * Math.PI) / size, false);
                         link.invalidate();
                       }}
                       // Edges and corners show as a thin bevel along the face's rim at rest (target picture viewcube-griffe),
@@ -246,19 +253,25 @@ export function ViewCube() {
                   );
                 }),
               )}
-              {/* A size larger, to read at a glance (usability U-21); over the cells, which take the pointer. */}
-              <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-md font-semibold text-text">
+              {/*
+                Large, to read at a glance at 1440 px too (usability U-21, re-review), about as large on the face as in the
+                target picture; over the cells, which take the pointer.
+              */}
+              <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-lg font-semibold text-text @min-[700px]:text-xl">
                 {t(`viewer.cube.${face}`)}
               </span>
             </div>
           ))}
         </div>
       </div>
-      {/* Under the cube, flush with its right edge: the words of the projection need more room than the cube. */}
+      {/*
+        Under the cube, flush with its right edge: the words of the projection need more room than the cube. The small size,
+        so the row is not much wider than the cube (re-review: it looked wider than the cube, the target picture has it about
+        1.4 times as wide).
+      */}
       <div className="pointer-events-auto flex items-center gap-1 self-end" data-testid="view-cube-tools">
         <IconButton
           command="view.iso"
-          size="md"
           tooltipPlacement="left"
           onPress={() => {
             requestView('iso');
@@ -269,7 +282,6 @@ export function ViewCube() {
         </IconButton>
         <SegmentedControl
           aria-label={t('viewer.cube.projection')}
-          size="md"
           value={projection}
           options={[
             // The same words as in the settings and the menu (zielbilder-bewertung: one word, "Ortho" written out); the tooltip adds the key.

@@ -204,9 +204,10 @@ export function ToleranceAssistant({
                     {t('print.tolerance.pictureFailed')}
                   </p>
                 ) : picture ? (
-                  // shortcut: cut to its middle, where the picture has the pieces (re-review A17: half of it was empty and the
-                  // export below out of sight); frame the pieces in the picture itself if a render ever places them off centre.
-                  <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-[16rem] w-full rounded-md border border-border bg-surface object-cover" data-testid="tolerance-picture" />
+                  // Framed round the pieces in the main process, so all of it shows, pin included; low enough that the export
+                  // below stays in sight at 1440 × 900 over the dialog's footer (re-review A17; 12 px to spare); as high as the
+                  // places held while it loads or failed.
+                  <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-tile w-full rounded-md border border-border bg-surface object-contain" data-testid="tolerance-picture" />
                 ) : layerFits ? (
                   <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="h-tile w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
                 ) : null}

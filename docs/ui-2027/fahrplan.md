@@ -127,9 +127,9 @@ ihnen nicht); Werte-Popover 4/3/4/4 → 4/4/4/4 (Werte mit „mm“, Parameter-B
 Strukturbaum 4/3/4/3 → 4/3/4/4 (Art „Normteil“ blasst mit dem ausgeblendeten Körper aus; hell sind `text-muted` und
 `text-subtle` fast gleich); Druckprüfung/Toleranz 3/3/3/4 → 4/3/3/4 (Prüfkörper-Bild 16 rem hoch auf die Mitte
 beschnitten statt halb leer); Kontextmenüs 4/4/3/3 → 4/4/4/4 (Kopf „Gefährlich“ über Löschen in Baum und Zeitleiste
-nach `kontextmenue.webp`, „Als gedruckt markieren“ zu „Nicht drucken“ unter Struktur). Offen: Würfelschrift bei 1440
-klein, Start-Knopf und Projektion breiter als der Würfel (ausgeschriebene Wörter: frühere Entscheidung); Prüfkörper-Bild
-schneidet den Stift an, Exportknöpfe erst nach Scrollen (Rahmung im gerenderten Bild selbst); „Am Modell zeigen“ am
+nach `kontextmenue.webp`, „Als gedruckt markieren“ zu „Nicht drucken“ unter Struktur). Offen: ~~Würfelschrift bei 1440
+klein, Start-Knopf und Projektion breiter als der Würfel~~ (ausgeschriebene Wörter: frühere Entscheidung); ~~Prüfkörper-Bild
+schneidet den Stift an, Exportknöpfe erst nach Scrollen~~ (beides Nachtrag Schliff 1 unten); „Am Modell zeigen“ am
 Befund; Neuaufbau in ms, Skizzennamen „Sketch1“ englisch; Hover im Dunkeln (Token). Nachgezogen mit dem B14-Rest: „Alle Bemaßungen“ mit
 Maßlinie statt Lineal (unterscheidbar von „Messen“), Pfeile zum Aufklappen im Baum dauerhaft.
 
@@ -146,8 +146,28 @@ Pfeilspitzen, Abstandslinie durch das Winkel-Label), Label-Knöpfe dunkel 4/4/4/
 Nachtrag Winkelbogen (07.12.2026, viewport.md „Nachtrag W5“, Absatz Winkelbogen): Der Bogen ist auf dem Bildschirm
 rund und hat einen festen Radius von 40 px. An beiden Enden sitzt die Pfeilspitze der Bemaßungen. Labels meiden die
 Linien und Bögen der Messungen. Die Statusleiste sagt „Klick: wählen“. Bewertung Messgruppe 3/3/2/4 → 4/3/3/4.
-Offen: Klarheit und Dichte stehen bei 3, wenn Abstand und Winkel an denselben Punkten hängen (Dreieck). Im Dunkeln heben
-sich die 2-px-Linien auf hellgrauen Flächen nur schwach ab.
+Offen: ~~Klarheit und Dichte stehen bei 3, wenn Abstand und Winkel an denselben Punkten hängen (Dreieck)~~ (Nachtrag
+Schliff 1). Im Dunkeln heben sich die 2-px-Linien auf hellgrauen Flächen nur schwach ab.
+
+Nachtrag Schliff 1 (07.12.2026; Reste aus B11 und der Nachbewertung): **Dreieck-Messung** – schneidet eine andere
+Messlinie den Winkelbogen (Abstand über dem Scheitel), wird der Bogen kleiner und bleibt 4 px innerhalb (`arcInside`,
+bis 10 px Radius, unter 18 px ohne Pfeilspitzen). Winkel-Labels werden vor den Abständen gesetzt und stehen an ihrem
+Bogen; ein ausweichendes Label bleibt auf seiner Seite (`toward`: Winkel in den Winkel hinein, Abstand über der Linie
+statt unter dem Scheitel). Der Zeiger eines Abstands beginnt auf seiner Linie unter dem Label (`along`, außerhalb der
+Bögen, `outsideCircles`), sodass ein beiseite gerücktes Label senkrecht über ihr hängt. **ViewCube** ab 700 px
+Ansichtsbreite 120 statt 84 px (Raum 190 statt 140 px, Container-Abfrage; darunter wie bisher, sonst wanderten bei
+1280 px mit beiden Seitenleisten „Präsentation“ und „Druckplatte“ unter „Mehr“ – CI von PR #725), Flächennamen
+`text-xl` halbfett (klein `text-lg`); Start-Knopf und
+Projektion in der kleinen Größe, die Zeile ist rund 1,4× so breit wie der Würfel wie im Zielbild. **Prüfkörper-Bild**:
+der Hauptprozess schneidet das Iso-Bild von SolidCraft auf die Teile mit 3 % Rand zu (`pictureFrame`, Alpha), angezeigt
+ganz (`object-contain`) in `h-tile`; so ist der Stift drin und die Exportknöpfe stehen bei 1440 × 900 ohne Scrollen
+12 px über der Fußleiste. **Benannte Ansicht** wird sofort gespeichert, ihr Vorschaubild kommt nach (`addThumbnail`):
+Alt+1 direkt nach dem Speichern fand sie nicht, solange das Bild in Software-Darstellung noch über 1 s rechnete (CI
+von PR #725). Bewertung (zwei Subagenten, Fotos `.lokal/schliff1-fotos/`, Runde 1 → 2): Dreieck 3/3/4/4 →
+4/4/4/4 (hell und dunkel), Würfel 4/4/4/4, Toleranz 4/4/3/3 → 4/4/3/3. Offen: Toleranz-Bild füllt die Breite nur
+halb und die Ziffern darauf sind etwa 6 px hoch (Vorschlag: Bild und Text in zwei Spalten, Spielstufen −0,1 bis 0,5 mm
+in den Text); der Zeiger des Winkels kreuzt in der Startansicht die Abstandslinie (dort ist zwischen Scheitel und
+Linie kein Platz für ein Label).
 
 ## Strang B – 3D-Viewport
 
