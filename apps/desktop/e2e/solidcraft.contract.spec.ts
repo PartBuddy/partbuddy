@@ -2571,6 +2571,14 @@ test('a template from the start page becomes a project whose sizes are its param
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await expect(home.getByTestId('home-template')).toHaveCount(5);
     await page.screenshot({ path: test.info().outputPath('home-templates.png') });
+    // Cancelled while SolidCraft builds it (HO-060): the start page stays and the half-made project goes.
+    await home.locator('[data-template="hingedBox"]').click();
+    await expect(home.getByTestId('home-template-building')).toContainText(/\d+ s/);
+    await page.screenshot({ path: test.info().outputPath('home-template-cancel.png') });
+    await home.getByTestId('home-template-cancel').click();
+    await expect(home.getByTestId('home-template-building')).toHaveCount(0, { timeout: 15_000 });
+    await expect(home).toBeVisible();
+    await expect.poll(() => existsSync(join(projects, 'Hinged box'))).toBe(false);
     await home.locator('[data-template="housing"]').click();
     // While SolidCraft builds it, its tile says so and the other templates wait (audit P-02).
     await expect(home.locator('[data-template="housing"]')).toHaveAttribute('data-building', 'true');

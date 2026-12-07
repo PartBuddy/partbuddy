@@ -1846,7 +1846,8 @@
           "body": "Ein Haken für die Wand mit zwei Senkbohrungen."
         }
       },
-      "building": "Wird gebaut …"
+      "building": "Wird gebaut …",
+      "buildingFor": "„{name}“ wird gebaut … {seconds} s"
     },
     "sort": "Sortieren",
     "modified": "Zuletzt geändert",

@@ -115,6 +115,17 @@ export function HomePage() {
   const run = useProjectSwitch();
   // The template SolidCraft is building: its tile says so, and the others wait (audit P-02).
   const [building, setBuilding] = useState<TemplateId | null>(null);
+  // Seconds since the build began, under the tiles beside "Cancel" (HO-060): SolidCraft says nothing on the way, so time it is.
+  const [buildSeconds, setBuildSeconds] = useState(0);
+  useEffect(() => {
+    if (building === null) return;
+    const started = Date.now();
+    const timer = setInterval(() => setBuildSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => {
+      clearInterval(timer);
+      setBuildSeconds(0);
+    };
+  }, [building]);
   const { asProject } = useFileImport();
   const [projects, setProjects] = useState<ProjectEntry[] | null>(null);
   // The list could not be read: say so instead of greeting with "your first part" (UI 2027, A0).
@@ -545,6 +556,15 @@ export function HomePage() {
                 </li>
               ))}
             </ul>
+            {building !== null ? (
+              <div className="flex items-center gap-3" data-testid="home-template-building">
+                {/* Words only: the tile above carries the bar; not live, it would be read out every second. */}
+                <span className="text-sm text-text-muted tabular-nums">{t('home.templates.buildingFor', { name: t(`home.templates.items.${building}.name`), seconds: buildSeconds })}</span>
+                <Button size="sm" onPress={() => void api.cancelTemplate()} data-testid="home-template-cancel">
+                  {t('dialog.cancel')}
+                </Button>
+              </div>
+            ) : null}
           </section>
         ) : null}
         {trashOpen ? <TrashSection id="home-trash" entries={trash} now={now} onChange={reload} /> : null}

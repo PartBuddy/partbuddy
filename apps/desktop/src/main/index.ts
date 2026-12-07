@@ -1535,14 +1535,27 @@ if (!app.requestSingleInstanceLock()) {
       log('saved the test pieces as 3MF');
       return { file: basename(choice.filePath), slicer: null };
     });
-    // Templates (F3): the template's script becomes the design of a new project, then it opens.
+    // Templates (F3): the template's script becomes the design of a new project, then it opens. The build (some 18 s on
+    // a slow machine) can be cancelled from the start page until the design is written (HO-060).
+    let templateBuild: AbortController | null = null;
+    bridge.handle(invokeChannels.projectCancelTemplate, () => {
+      if (templateBuild) log('the template build was cancelled');
+      templateBuild?.abort();
+      return undefined;
+    });
     bridge.handle(invokeChannels.projectFromTemplate, async ({ template, name }) => {
       const target = projectStore.newDesignFile(name);
+      const build = new AbortController();
+      templateBuild = build;
       try {
-        await supervisor.designFromSteps(templateSteps(template, german, toolPrinter()), target);
+        await supervisor.designFromSteps(templateSteps(template, german, toolPrinter()), target, false, undefined, build.signal);
       } catch (error) {
-        rmSync(dirname(target), { recursive: true, force: true });
+        // A killed run may hold the file a moment longer on Windows: removing it retries.
+        rmSync(dirname(target), { recursive: true, force: true, maxRetries: 5 });
+        if (build.signal.aborted) return { opened: false, imported: false };
         throw error;
+      } finally {
+        if (templateBuild === build) templateBuild = null;
       }
       await switchProject(() => Promise.resolve(target));
       // A part the template lays down for printing (the stop on its top) lies so on the plate as well.

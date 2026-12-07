@@ -39,6 +39,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.projectOpenFolder]: { reason: PROJECT },
   [invokeChannels.projectImport]: { reason: PROJECT },
   [invokeChannels.projectFromTemplate]: { reason: PROJECT },
+  [invokeChannels.projectCancelTemplate]: { reason: PROJECT },
   [invokeChannels.projectSavePreview]: { reason: PROJECT },
   [invokeChannels.projectVersions]: { reason: PROJECT },
   [invokeChannels.projectSaveVersion]: { reason: PROJECT },

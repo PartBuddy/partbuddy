@@ -1493,6 +1493,7 @@ export const invokeContract = {
   [invokeChannels.projectOpenFolder]: { request: projectOpenFolderSchema, response: projectOpenResultSchema },
   [invokeChannels.projectImport]: { request: importRequestSchema, response: projectOpenResultSchema },
   [invokeChannels.projectFromTemplate]: { request: templateRequestSchema, response: projectOpenResultSchema },
+  [invokeChannels.projectCancelTemplate]: { request: none, response: none },
   [invokeChannels.projectSavePreview]: { request: projectPreviewSchema, response: none },
   [invokeChannels.projectVersions]: { request: none, response: versionListSchema },
   [invokeChannels.projectSaveVersion]: { request: versionSaveSchema, response: none },
