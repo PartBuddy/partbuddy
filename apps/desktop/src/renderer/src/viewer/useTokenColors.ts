@@ -12,6 +12,7 @@ const names = {
   shadow: '--cs-viewer-shadow',
   section: '--cs-viewer-section',
   sectionPlane: '--cs-viewer-section-plane',
+  surface: '--cs-color-surface',
   grid: '--cs-viewer-grid',
   gridSection: '--cs-viewer-grid-section',
   body: '--cs-viewer-body',

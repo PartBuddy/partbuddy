@@ -17,7 +17,7 @@ import { startPresenting } from './Presentation';
 import { keepShotChoice, readShotChoice, SHOT_FACTORS, takeShot, type ShotChoice } from './screenshot';
 import { platform } from '../platform';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
-import { bodiesBox, faceSection, sectionSpan } from './section';
+import { bodiesBox, faceSection, leaveSection, sectionSpan } from './section';
 import { PlaneNumber } from './SectionHandle';
 import { ariaKeys, commandKeys, keyLabel, type CommandId } from '../commands/registry';
 import { Button, iconButtonClass, lockedProps, toggleSelected } from '../ui/Button';
@@ -160,8 +160,23 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
   // A picked flat face can carry the section (viewport CAD round).
   const pick = useStudio((s) => (s.selection?.kind === 'face' ? s.selection : null));
   const pickedNormal = pick ? bodies[pick.body]?.model.table.faces[pick.face]?.planeNormal : undefined;
+  // The row of the plane whose handle is under the pointer lights up, and over the row its plane and handle do (B10).
+  const lit = useStudio((s) => s.sectionHover === index);
+  useEffect(() => () => leaveSection(index), [index]);
   return (
-    <div role="group" aria-label={t('viewer.section.plane', { n: index + 1 })} className={`flex flex-col gap-2 ${index > 0 ? 'border-t border-border pt-2' : ''}`} data-testid={id('section-row')}>
+    <div
+      role="group"
+      aria-label={t('viewer.section.plane', { n: index + 1 })}
+      className={`-mx-1 flex flex-col gap-2 rounded-md px-1 pb-1 transition-colors ${index > 0 ? 'border-t border-border pt-2' : ''} ${lit ? 'bg-surface-selected' : ''}`}
+      onPointerEnter={() => {
+        useStudio.setState({ sectionHover: index });
+      }}
+      onPointerLeave={() => {
+        leaveSection(index);
+      }}
+      data-lit={lit || undefined}
+      data-testid={id('section-row')}
+    >
       {count > 1 ? (
         <span className="flex items-center gap-2 px-1 text-xs text-text-muted">
           <PlaneNumber n={index + 1} />
