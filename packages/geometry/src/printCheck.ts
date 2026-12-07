@@ -689,22 +689,33 @@ function thinWalls(body: PrintCheckBody, profile: PrintCheckProfile, down = new 
   return { walls, floors, gaps };
 }
 
-/** Vertices {@link wallThickness} measures between two yields. */
+/** Vertices {@link wallThickness} and {@link neighbourMedian} handle between two yields. */
 const WALL_STEP = 1_000;
 /** How far toward its triangle's middle a vertex's ray starts: off the edge, so a side met at the corner is not grazed. */
 const WALL_INSIDE = 0.002;
 
+/** The wall under each render vertex ({@link wallThickness}). */
+export interface WallThickness {
+  /** In mm; Infinity where no wall lies within reach. */
+  thickness: Float32Array;
+  /** 1 where the vertex lies flat as the body lies (within 45°): a floor or a lid, held to `minimumFloor` as in the check. */
+  floor: Uint8Array;
+}
+
 /**
  * The wall under each render vertex, for the thickness map of the 3D view (UI 2027 B12): a ray from just inside one of its
- * triangles straight into the material (against the vertex normal) to the first face, which must be the other side of a wall, facing
- * back within 30° as the check's sharpest wedge (`SHARP_EDGE`): a side met at a slant across a rounded corner is no wall;
- * between two faces round one axis the difference of their radii, as {@link thinWalls} measures. Infinity where no such
- * face lies within `reach`. A generator, so the view spreads it over idle time: it yields every WALL_STEP vertices and
- * returns the thicknesses in mm.
+ * triangles straight into the material (against the vertex normal) to the first face, which must be the other side of a wall,
+ * facing back within 30° as the check's sharpest wedge (`SHARP_EDGE`): a side met at a slant across a rounded corner is no
+ * wall; between two faces round one axis the difference of their radii, as {@link thinWalls} measures. As in the check, a
+ * vertex lying flat as the body lies (`down`) is a floor, measured up to `fade` times `minimumFloor`, the others up to `fade`
+ * times `minimumWall`; a wedge's tip under one line (a layer, for a floor) and a wedge at a hole's rim are left out. Then
+ * each vertex takes the median of its neighbours ({@link neighbourMedian}), a vertex whose ray met a side at a slant (on a
+ * face's edge, often the rounding beyond it) theirs alone. A generator, so the view spreads it over idle time: it yields
+ * every WALL_STEP vertices.
  * shortcut: one ray per vertex, so a thin spot inside a large face without a vertex there does not show (the findings
- * colour the faces they name), and a sharp wedge's tip reads thin though the check leaves it out.
+ * colour the faces they name).
  */
-export function* wallThickness(model: ViewerModel, reach: number): Generator<undefined, Float32Array> {
+export function* wallThickness(model: ViewerModel, profile: Pick<PrintCheckProfile, 'nozzle' | 'layer'>, fade: number, down = new Vector3(0, 0, -1)): Generator<undefined, WallThickness> {
   const { geometry } = model;
   const bvh = geometry.boundsTree as unknown as MeshBVH | undefined;
   const index = geometry.index?.array;
@@ -712,7 +723,11 @@ export function* wallThickness(model: ViewerModel, reach: number): Generator<und
   const normals = geometry.getAttribute('normal').array;
   const count = positions.length / 3;
   const out = new Float32Array(count).fill(Number.POSITIVE_INFINITY);
-  if (!bvh || !index) return out;
+  const floor = new Uint8Array(count);
+  if (!bvh || !index) return { thickness: out, floor };
+  // Per kind, wall (0) and floor (1): the minimum and the thinnest line that prints, as `thinWalls` holds them.
+  const minima = [minimumWall(profile.nozzle), minimumFloor(profile.layer)] as const;
+  const lines = [thinnestLine(profile.nozzle), layerOf(profile.layer)] as const;
   const owner = new Int32Array(count).fill(-1);
   for (let i = 0; i < index.length; i += 1) {
     const v = index[i] ?? 0;
@@ -720,6 +735,20 @@ export function* wallThickness(model: ViewerModel, reach: number): Generator<und
   }
   const ray = new Ray();
   const middle = new Vector3();
+  /** The wall from the vertex along `ray.direction`: Infinity past the reach or for a wedge's tip, null where the side met is no wall. */
+  const cast = (v: number, kind: 0 | 1, reach: number): number | null => {
+    ray.origin.set(positions[v * 3] ?? 0, positions[v * 3 + 1] ?? 0, positions[v * 3 + 2] ?? 0).lerp(middle, WALL_INSIDE).addScaledVector(ray.direction, EPSILON);
+    const hit = bvh.raycastFirst(ray, DoubleSide, 0, reach);
+    if (!hit || hit.faceIndex === undefined || hit.faceIndex === null || !hit.face) return Number.POSITIVE_INFINITY;
+    // How the side met faces back (-1: straight back); past 30° it is no wall.
+    const facing = -hit.face.normal.dot(ray.direction);
+    if (facing > SHARP_EDGE) return null;
+    const [face, other] = [model.table.faces[model.vertexFaces[v] ?? 0], model.table.faces[model.triangleFaces[hit.faceIndex] ?? 0]];
+    const thickness = coaxial(face, other) ?? hit.distance + EPSILON;
+    // A wedge of 10° to 30°: the slicer leaves out its tip under one line, and the check a hole's rim altogether.
+    if (facing > OPPOSITE && (thickness < lines[kind] - EPSILON || face?.name.includes(':bore') || other?.name.includes(':bore'))) return Number.POSITIVE_INFINITY;
+    return thickness <= reach ? thickness : Number.POSITIVE_INFINITY;
+  };
   for (let v = 0; v < count; v += 1) {
     if (v % WALL_STEP === WALL_STEP - 1) yield;
     const t = owner[v] ?? -1;
@@ -728,11 +757,67 @@ export function* wallThickness(model: ViewerModel, reach: number): Generator<und
     for (let k = 0; k < 3; k += 1) middle.setComponent(k, ((positions[a + k] ?? 0) + (positions[b + k] ?? 0) + (positions[c + k] ?? 0)) / 3);
     ray.direction.set(-(normals[v * 3] ?? 0), -(normals[v * 3 + 1] ?? 0), -(normals[v * 3 + 2] ?? 0));
     if (ray.direction.lengthSq() === 0) continue;
-    ray.origin.set(positions[v * 3] ?? 0, positions[v * 3 + 1] ?? 0, positions[v * 3 + 2] ?? 0).lerp(middle, WALL_INSIDE).addScaledVector(ray.direction, EPSILON);
-    const hit = bvh.raycastFirst(ray, DoubleSide, 0, reach);
-    if (!hit || hit.faceIndex === undefined || hit.faceIndex === null || !hit.face || hit.face.normal.dot(ray.direction) < -SHARP_EDGE) continue;
-    const thickness = coaxial(model.table.faces[model.vertexFaces[v] ?? 0], model.table.faces[model.triangleFaces[hit.faceIndex] ?? 0]) ?? hit.distance + EPSILON;
-    if (thickness <= reach) out[v] = thickness;
+    const kind = Math.abs(ray.direction.dot(down)) >= FLAT ? 1 : 0;
+    floor[v] = kind;
+    const reach = fade * minima[kind];
+    // No reading (NaN) where the side met is no wall: on a face's edge often the rounding beyond it (a lip's rounded top),
+    // while the face itself is a wall; its neighbours tell (`neighbourMedian`), else the long triangles from that edge into
+    // the face fade to nothing (B12 review, clouds).
+    out[v] = cast(v, kind, reach) ?? Number.NaN;
+  }
+  return { thickness: yield* neighbourMedian(out, index), floor };
+}
+
+/**
+ * Each vertex's value as the median of its own and its direct neighbours' (B12): a ray that reads a wall step otherwise than
+ * the vertices round it no longer paints the long triangles it spans as a cloud, while a step that a row of vertices shares
+ * stays sharp. Render vertices are split per face, so no neighbour lies across a face's edge. Of an even count the lower
+ * middle: a reading that was measured, the thinner one, not an average of two. NaN is no reading and left out: such a vertex
+ * takes its neighbours' median, Infinity when none of them has one. Yields every WALL_STEP vertices.
+ */
+export function* neighbourMedian(values: Float32Array, index: ArrayLike<number>): Generator<undefined, Float32Array> {
+  const count = values.length;
+  // The neighbours of vertex v are ring[start[v]] up to ring[start[v + 1]], once per triangle they share.
+  const start = new Uint32Array(count + 1);
+  for (let i = 0; i < index.length; i += 1) start[(index[i] ?? 0) + 1] = (start[(index[i] ?? 0) + 1] ?? 0) + 2;
+  for (let v = 0; v < count; v += 1) start[v + 1] = (start[v + 1] ?? 0) + (start[v] ?? 0);
+  const fill = start.slice(0, count);
+  const ring = new Uint32Array(index.length * 2);
+  const link = (v: number, p: number, q: number) => {
+    const at = fill[v] ?? 0;
+    ring[at] = p;
+    ring[at + 1] = q;
+    fill[v] = at + 2;
+  };
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t] ?? 0, index[t + 1] ?? 0, index[t + 2] ?? 0];
+    link(a, b, c);
+    link(b, c, a);
+    link(c, a, b);
+  }
+  const out = new Float32Array(count);
+  const seen = new Int32Array(count).fill(-1);
+  let window = new Float64Array(16);
+  for (let v = 0; v < count; v += 1) {
+    if (v % WALL_STEP === WALL_STEP - 1) yield;
+    const [from, to] = [start[v] ?? 0, start[v + 1] ?? 0];
+    if (window.length <= to - from) window = new Float64Array(2 * (to - from + 1));
+    // Sorted as they come in (insertion): a vertex has some six neighbours.
+    let n = 0;
+    seen[v] = v;
+    for (let i = from - 1; i < to; i += 1) {
+      // The vertex itself first, then its neighbours, each once.
+      const w = i < from ? v : (ring[i] ?? 0);
+      if (i >= from && seen[w] === v) continue;
+      seen[w] = v;
+      const value = values[w] ?? Number.NaN;
+      if (Number.isNaN(value)) continue;
+      let j = n;
+      n += 1;
+      for (; j > 0 && (window[j - 1] ?? 0) > value; j -= 1) window[j] = window[j - 1] ?? 0;
+      window[j] = value;
+    }
+    out[v] = n > 0 ? (window[(n - 1) >> 1] ?? Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
   }
   return out;
 }
@@ -1079,9 +1164,14 @@ const pieceOf = (bodies: readonly PrintCheckBody[], b: number): number[] => {
   return group === undefined ? [b] : bodies.flatMap((other, i) => (other.group === group ? [i] : []));
 };
 
+/** Per body the direction that points at the bed as it lies: its print face's, or its group's (`group`). */
+export function printDowns(bodies: readonly PrintCheckBody[]): (Vector3 | undefined)[] {
+  return bodies.map((_, b) => pieceOf(bodies, b).map((i) => (bodies[i] ? printDown(bodies[i]) : undefined)).find(Boolean));
+}
+
 /** The bodies as they lie on the bed: each on its own lowest point and print face, a group as one piece (`group`). */
 export function laidBodies(bodies: readonly PrintCheckBody[]): LaidBody[] {
-  const downs = bodies.map((_, b) => pieceOf(bodies, b).map((i) => (bodies[i] ? printDown(bodies[i]) : undefined)).find(Boolean));
+  const downs = printDowns(bodies);
   const meshes = bodies.map((body, b) => laid(body, downs[b]));
   const lows = meshes.map((mesh) => bedOf(mesh.positions));
   return meshes.map((mesh, b) => ({ ...mesh, down: downs[b], bed: Math.min(...pieceOf(bodies, b).map((i) => lows[i] ?? Infinity)) }));

@@ -1,10 +1,11 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
 
 import type { FaceTable } from './faceTable';
 import { smallOverhangReach } from './overhang';
-import { checkPrint, laidBodies, minimumFloor, minimumWall, thinnestLine, wallThickness, withClearance, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
+import { checkPrint, laidBodies, minimumFloor, minimumWall, neighbourMedian, thinnestLine, wallThickness, withClearance, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
 import { buildRenderMesh } from './renderMesh';
 import { parseTagged3mf, type TaggedMesh } from './tagged3mf';
 import { boxesBody, gridBody, lathe, lyingRod, lyingTube, posed, prismBody, rawBody, revolved } from './testShapes';
@@ -759,30 +760,95 @@ describe('the check on large meshes', () => {
 });
 
 describe('the wall under each vertex, for the thickness map (UI 2027 B12)', () => {
-  const measured = (model: PrintCheckBody['model'], reach: number) => {
-    const run = wallThickness(model, reach);
+  const finished = <T>(run: Generator<undefined, T>): T => {
     let step = run.next();
     while (!step.done) step = run.next();
     return step.value;
   };
-  /** The thicknesses at the vertices of the faces whose names end so. */
-  const on = (body: PrintCheckBody, values: Float32Array, ...ends: string[]) =>
+  /** A 0.4 mm nozzle and 0.2 mm layers: walls looked at up to 1.8 mm, floors up to 1.6 mm. */
+  const measured = (model: PrintCheckBody['model']) => finished(wallThickness(model, { nozzle: 0.4, layer: 0.2 }, 2));
+  /** The values at the vertices of the faces whose names end so. */
+  const on = (body: PrintCheckBody, values: Float32Array | Uint8Array, ...ends: string[]) =>
     [...values].filter((_, v) => ends.some((end) => body.model.table.faces[body.model.vertexFaces[v] ?? 0]?.name.endsWith(end)));
 
   it('reads a plate across its thickness, and nothing past the reach', () => {
     const plate = boxesBody('Plate', [[[0, 0, 0], [20, 1.2, 15]]]);
-    const values = measured(plate.model, 2);
-    expect(on(plate, values, ':-y', ':+y').length).toBeGreaterThan(0);
-    for (const value of on(plate, values, ':-y', ':+y')) expect(value).toBeCloseTo(1.2, 4);
+    const { thickness } = measured(plate.model);
+    expect(on(plate, thickness, ':-y', ':+y').length).toBeGreaterThan(0);
+    for (const value of on(plate, thickness, ':-y', ':+y')) expect(value).toBeCloseTo(1.2, 4);
     // Across the plate's width and height it is 15 and 20 mm: further than the map looks.
-    for (const value of on(plate, values, ':-x', ':+x', ':-z', ':+z')) expect(value).toBe(Number.POSITIVE_INFINITY);
+    for (const value of on(plate, thickness, ':-x', ':+x', ':-z', ':+z')) expect(value).toBe(Number.POSITIVE_INFINITY);
   });
 
   it('reads a tube by the difference of its radii, from outside and from the hole, however coarse its mesh', () => {
     const tube = lyingTube('Tube', 3, 2.5, 20, 24, 48);
-    const values = measured(tube.model, 2);
-    const round = on(tube, values, ':outer', ':hole');
-    expect(round.length).toBe(values.length - on(tube, values, ':-x', ':+x').length);
+    const { thickness } = measured(tube.model);
+    const round = on(tube, thickness, ':outer', ':hole');
+    expect(round.length).toBe(thickness.length - on(tube, thickness, ':-x', ':+x').length);
     for (const value of round) expect(value).toBeCloseTo(0.5, 6);
+  });
+
+  it('marks what lies flat as a floor, as the body lies, to be held to the floor minimum', () => {
+    const sheet = boxesBody('Sheet', [[[0, 0, 0], [20, 15, 0.85]]]);
+    const { thickness, floor } = measured(sheet.model);
+    for (const value of on(sheet, thickness, ':-z', ':+z')) expect(value).toBeCloseTo(0.85, 4);
+    expect(new Set(on(sheet, floor, ':-z', ':+z'))).toEqual(new Set([1]));
+    expect(new Set(on(sheet, floor, ':-x', ':+x', ':-y', ':+y'))).toEqual(new Set([0]));
+    // Stood on its long side, the same sheet is a wall.
+    const standing = finished(wallThickness(sheet.model, { nozzle: 0.4, layer: 0.2 }, 2, new Vector3(0, -1, 0)));
+    expect(new Set(on(sheet, standing.floor, ':-z', ':+z'))).toEqual(new Set([0]));
+  });
+
+  it('reads a wall up to its edge where the far side is rounded off there', () => {
+    // A wall 1.2 mm thick and 10 high, chamfered outside at the top: from the inside face's top corners the ray meets the
+    // chamfer at 45°, no wall; they take the reading of the face's other corners.
+    const wall = prismBody('Lip', [[0, 0], [1.2, 0], [1.2, 9.5], [0.7, 10], [0, 10]], 20);
+    const { thickness } = measured(wall.model);
+    const inside = on(wall, thickness, ':s4');
+    expect(inside.length).toBeGreaterThan(0);
+    for (const value of inside) expect(value).toBeCloseTo(1.2, 4);
+  });
+
+  it('leaves out the tip of a sharp wedge, as the check does', () => {
+    // 11° at x = 20: under one line there, which the slicer does not print.
+    const wedge = prismBody('Wedge', [[0, 0], [20, 0], [0, 4]], 10);
+    const { thickness } = measured(wedge.model);
+    const positions = wedge.model.geometry.getAttribute('position');
+    const tips = [...thickness].filter((_, v) => positions.getX(v) > 19.9);
+    expect(tips.length).toBeGreaterThan(0);
+    for (const value of tips) expect(value).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  describe('the median over the neighbours', () => {
+    // A grid of 6 × 5 vertices, each square cut along its diagonal, as a tessellation runs.
+    const [columns, rows] = [6, 5];
+    const index: number[] = [];
+    for (let j = 0; j < rows - 1; j += 1) {
+      for (let i = 0; i < columns - 1; i += 1) {
+        const at = j * columns + i;
+        index.push(at, at + 1, at + columns + 1, at, at + columns + 1, at + columns);
+      }
+    }
+    const grid = (value: (i: number, j: number) => number) => Float32Array.from({ length: columns * rows }, (_, v) => value(v % columns, Math.floor(v / columns)));
+    const smoothed = (values: Float32Array) => [...finished(neighbourMedian(values, index))];
+
+    it('keeps a step that a row of vertices shares sharp', () => {
+      const step = grid((i) => (i < 3 ? 1 : 3));
+      expect(smoothed(step)).toEqual([...step]);
+    });
+
+    it('drops a vertex that reads otherwise than all round it', () => {
+      expect(smoothed(grid((i, j) => (i === 2 && j === 2 ? 0.5 : 3)))).toEqual([...grid(() => 3)]);
+      // A ray that missed the wall amid a thin one.
+      expect(smoothed(grid((i, j) => (i === 3 && j === 1 ? Number.POSITIVE_INFINITY : 1.2)))).toEqual([...grid(() => 1.2)].map((value) => Math.fround(value)));
+    });
+
+    it('gives a vertex without a reading its neighbours\', and nothing where none has one', () => {
+      // The top row met a rounding at a slant (NaN): it reads as the row under it, a step further down stays.
+      const edge = smoothed(grid((i, j) => (j === rows - 1 ? Number.NaN : j >= 2 ? 1.4 : 2.5)));
+      expect(edge.slice((rows - 1) * columns)).toEqual(new Array<number>(columns).fill(Math.fround(1.4)));
+      expect(edge.slice(0, 2 * columns)).toEqual(new Array<number>(2 * columns).fill(2.5));
+      expect(smoothed(grid(() => Number.NaN))).toEqual(new Array<number>(columns * rows).fill(Number.POSITIVE_INFINITY));
+    });
   });
 });

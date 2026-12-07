@@ -277,9 +277,10 @@ function PrintabilityLegend() {
       data-testid="printability-legend"
     >
       <span className="px-1 text-xs font-semibold text-text-muted">{t('printability.title')}</span>
-      <ul className="flex flex-col gap-1 px-1">
+      {/* One column for the swatches, as wide as the widest: the texts start in one line (B12 review). */}
+      <ul className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 px-1">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-center gap-2 text-sm text-text" data-testid={`printability-${row.id}`}>
+          <li key={row.id} className="col-span-2 grid grid-cols-subgrid items-center text-sm text-text" data-testid={`printability-${row.id}`}>
             <span aria-hidden className="h-icon-sm shrink-0 rounded-sm border border-border" style={{ background: row.swatch, width: `calc(var(--cs-size-icon-sm) * ${'wide' in row ? '2.5' : '1'})` }} />
             {row.text}
           </li>

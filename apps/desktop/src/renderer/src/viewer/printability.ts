@@ -1,4 +1,4 @@
-import { laidBodies, overhangLimits, OVERHANG_LIMITS, Overhang, minimumWall, wallThickness, type PrintCheck } from '@partbuddy/geometry';
+import { laidBodies, overhangLimits, OVERHANG_LIMITS, Overhang, minimumFloor, minimumWall, printDowns, wallThickness, type PrintCheck, type WallThickness } from '@partbuddy/geometry';
 import { useEffect, useMemo, useState } from 'react';
 
 import { overhangMapOf } from '../print/bodyMeasures';
@@ -58,35 +58,42 @@ export function usePrintabilityLimits(): { borderline: number; support: number; 
 }
 
 /** The walls measured per geometry, kept while it lives, so turning the colours off and on again does not measure anew. */
-const measuredWalls = new WeakMap<BodyModel['model'], { reach: number; values: Float32Array }>();
+const measuredWalls = new WeakMap<BodyModel['model'], { key: string; walls: WallThickness }>();
 
 /**
  * Per body (as `bodies` lists them) the thin-wall tint per vertex (`wallTint`) while the printability colours are on, for
- * the bodies they colour (`classes` not null); null until measured. The walls are measured once per geometry and nozzle,
- * in steps while the browser is idle: a part of 500 000 triangles takes up to a second (viewport.md, Nachtrag B12).
+ * the bodies they colour (`classes` not null); null until measured. Walls are held to the nozzle's minimum, floors and
+ * lids as the body lies to the layers' (`minimumFloor`), as in the check. The walls are measured once per geometry, nozzle,
+ * layer and print face, in steps while the browser is idle: a part of 500 000 triangles takes up to a second (viewport.md,
+ * Nachtrag B12).
  */
 export function useWallTints(bodies: readonly BodyModel[], classes: readonly (Uint8Array | null)[]): (Float32Array | null)[] {
-  const { wall } = usePrintabilityLimits();
-  const reach = WALL_FADE * wall;
+  const nozzle = useStudio((s) => s.print?.printer.nozzle ?? DEFAULT_NOZZLE);
+  // 0: the check's usual layer (`minimumFloor`).
+  const layer = useStudio((s) => s.print?.printer.layer ?? 0);
+  const laid = useLaidBodies(bodies);
+  const downs = useMemo(() => printDowns(laid), [laid]);
+  const keys = useMemo(() => downs.map((down) => `${String(nozzle)}|${String(layer)}|${down?.toArray().join(',') ?? ''}`), [downs, nozzle, layer]);
   const [measured, setMeasured] = useState(0);
   // Which bodies are coloured, as a key: new findings bring new classes, but must not start the measuring over.
   const coloured = classes.map((entry) => (entry ? 1 : 0)).join('');
   useEffect(() => {
-    const todo = bodies.filter((body, i) => coloured[i] === '1' && measuredWalls.get(body.model)?.reach !== reach);
+    const todo = bodies.flatMap((body, i) => (coloured[i] === '1' && measuredWalls.get(body.model)?.key !== keys[i] ? [i] : []));
     let [at, ms, idle] = [0, 0, 0];
-    let run: Generator<undefined, Float32Array> | null = null;
+    let run: Generator<undefined, WallThickness> | null = null;
     const work = (deadline: IdleDeadline) => {
       while (at < todo.length && deadline.timeRemaining() > 0) {
-        const body = todo[at];
+        const i = todo[at] ?? 0;
+        const body = bodies[i];
         if (!body) break;
-        run ??= wallThickness(body.model, reach);
+        run ??= wallThickness(body.model, { nozzle, layer }, WALL_FADE, downs[i]);
         const start = performance.now();
         const step = run.next();
         ms += performance.now() - start;
         if (!step.done) continue;
-        measuredWalls.set(body.model, { reach, values: step.value });
-        // For the view's measures: the time of the rays alone, without the idle gaps between the steps.
-        performance.mark('wall-thickness', { detail: { body: body.name, vertices: step.value.length, ms } });
+        measuredWalls.set(body.model, { key: keys[i] ?? '', walls: step.value });
+        // For the view's measures: the time of the rays and the smoothing, without the idle gaps between the steps.
+        performance.mark('wall-thickness', { detail: { body: body.name, vertices: step.value.thickness.length, ms } });
         [run, ms, at] = [null, 0, at + 1];
         setMeasured((count) => count + 1);
       }
@@ -94,17 +101,28 @@ export function useWallTints(bodies: readonly BodyModel[], classes: readonly (Ui
     };
     if (todo.length > 0) idle = requestIdleCallback(work);
     return () => cancelIdleCallback(idle);
-  }, [bodies, coloured, reach]);
+  }, [bodies, coloured, downs, keys, nozzle, layer]);
   return useMemo(
-    () =>
-      bodies.map((body, i) => {
-        const walls = measuredWalls.get(body.model);
-        return classes[i] && walls?.reach === reach ? Float32Array.from(walls.values, (thickness) => wallTint(thickness, wall)) : null;
-      }),
+    () => {
+      const minima = [minimumWall(nozzle), minimumFloor(layer)] as const;
+      return bodies.map((body, i) => {
+        const measuredBody = measuredWalls.get(body.model);
+        if (!classes[i] || !measuredBody || measuredBody.key !== keys[i]) return null;
+        const { thickness, floor } = measuredBody.walls;
+        return Float32Array.from(thickness, (value, v) => wallTint(value, minima[floor[v] ?? 0] ?? minima[0]));
+      });
+    },
     // `measured` counts the bodies done: their walls are in the WeakMap, not in state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bodies, classes, reach, wall, measured],
+    [bodies, classes, keys, measured],
   );
+}
+
+/** The bodies as the print check lays them: on their print face, a print-in-place piece on one bed. */
+function useLaidBodies(bodies: readonly BodyModel[]): (BodyModel & { printFace: string | undefined; group: string | undefined })[] {
+  const printFaces = useStudio((s) => s.printFaces);
+  const groups = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.printGroups : undefined));
+  return useMemo(() => bodies.map((body) => ({ ...body, printFace: printFaces[body.name], group: groups?.find((group) => group.includes(body.name))?.[0] })), [bodies, printFaces, groups]);
 }
 
 /** The classes of the bodies on screen while the printability colours are on; empty while off. */
@@ -113,14 +131,11 @@ export function usePrintability(bodies: readonly BodyModel[]): (Uint8Array | nul
   const overhang = useStudio((s) => s.print?.material.overhang ?? OVERHANG_LIMITS.support);
   const nozzle = useStudio((s) => s.print?.printer.nozzle ?? DEFAULT_NOZZLE);
   const findings = useStudio((s) => s.printCheck?.result.findings);
-  const printFaces = useStudio((s) => s.printFaces);
   const structure = useStudio((s) => (s.model.status === 'ready' ? s.model.structure : null));
+  const laid = useLaidBodies(bodies);
   return useMemo(() => {
     if (!on) return [];
     const skip = new Set([...(structure?.standardParts ?? []), ...(structure?.pendingParts ?? [])]);
-    // As the print check lays them: on their print face, a print-in-place piece on one bed.
-    const groupOf = (name: string) => structure?.printGroups?.find((group) => group.includes(name))?.[0];
-    const laid = bodies.map((body) => ({ ...body, printFace: printFaces[body.name], group: groupOf(body.name) }));
     return printabilityOf(laid, { overhang, nozzle }, findings ?? [], skip);
-  }, [on, bodies, overhang, nozzle, findings, printFaces, structure]);
+  }, [on, laid, overhang, nozzle, findings, structure]);
 }

@@ -37,6 +37,7 @@ import { bodiesBox, keeps, useSectionPlanes } from './section';
 import { SectionHandle } from './SectionHandle';
 import { MeasureLayer, snapOfPick } from './MeasureTool';
 import { Printability, usePrintability, useWallTints } from './printability';
+import { beforeTone } from './wallTint';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
@@ -291,6 +292,8 @@ function Body({
     // the step that plays stands out by the others stepping back (audit B-22).
     const whole = emphasis === 'misfit' ? base.clone().lerp(colors.misfit, 0.6) : null;
     const tinted = new Color();
+    // Set back by the tone curve, so lit faces show the legend's violet, not a paler one (`beforeTone`).
+    const thinWall = beforeTone(colors.thinWall);
     for (let v = 0; v < model.vertexFaces.length; v += 1) {
       const face = model.vertexFaces[v] ?? -1;
       let color = whole ?? base;
@@ -299,10 +302,10 @@ function Body({
       // gives way to both, but shows over the bed, whose rim the outline marks anyway.
       const printClass = printClasses?.[v] ?? Printability.None;
       const wall = wallTints?.[v] ?? 0;
-      if (printClass === Printability.ThinWall || wall >= 1) color = colors.thinWall;
+      if (printClass === Printability.ThinWall || wall >= 1) color = thinWall;
       else if (printClass === Printability.Support) color = colors.overhangSupport;
       else if (printClass === Printability.Borderline) color = colors.overhangBorderline;
-      else if (wall > 0) color = tinted.copy(color).lerp(colors.thinWall, wall);
+      else if (wall > 0) color = tinted.copy(color).lerp(thinWall, wall);
       else if (printClass === Printability.Bed) color = colors.bedContact;
       if (changed.has(face)) color = !stepHighlight ? tint : taken.has(face) ? colors.removed : colors.changed;
       target.set([color.r, color.g, color.b], v * 3);
