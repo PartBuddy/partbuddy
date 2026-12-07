@@ -41,6 +41,8 @@ export function Toast() {
   const notice = useStudio((s) => s.notice);
   const setNotice = useStudio((s) => s.setNotice);
   const homeOpen = useStudio((s) => s.homeOpen);
+  // The presentation (B13) shows the model alone: an open notice waits hidden and comes back, with its full time, after it.
+  const presenting = useStudio((s) => s.presenting !== null);
   const region = useRef<HTMLDivElement>(null);
   const inset = useViewInset(region, !homeOpen);
   const [hovered, setHovered] = useState(false);
@@ -77,7 +79,7 @@ export function Toast() {
       setNotice({ tone: 'info', text: t('connection.restarted') });
     }
   }, [connection, setNotice, t]);
-  const paused = hovered || focused;
+  const paused = hovered || focused || presenting;
   useEffect(() => {
     const duration = notice ? noticeDuration(notice) : null;
     if (duration === null || paused) return;
@@ -100,7 +102,7 @@ export function Toast() {
       className="pointer-events-none absolute left-0 z-30 flex justify-end p-3"
       style={{ right: inset.right, bottom: inset.bottom }}
     >
-      {notice ? (
+      {notice && !presenting ? (
         <div
           className="pointer-events-auto w-full max-w-toast"
           onPointerEnter={() => setHovered(true)}

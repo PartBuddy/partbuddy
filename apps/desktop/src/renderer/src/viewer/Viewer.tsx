@@ -10,7 +10,7 @@ import {
   PerspectiveCamera,
   PointMaterial,
 } from '@react-three/drei';
-import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
+import { advance, Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +28,7 @@ import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
 import { DimensionArrow, LogoArrows } from './DimensionArrow';
 import { frameDrawn } from './recording';
 import { shotFrame, shotView } from './screenshot';
+import { type Reach } from './shotTiles';
 import { PresentationHint, Turntable } from './Presentation';
 import { cameraStep, LONGEST_STEP as SPACE_MOUSE_LONGEST_STEP } from './spaceMouse';
 import { onSpaceMouseMove, spaceMouseAxes } from './useSpaceMouse';
@@ -53,7 +54,7 @@ import { pickerLink, SelectionBarSync, ViewportControls } from './ViewportMenu';
 import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
-import { PostEffects } from './PostEffects';
+import { aoRadiusOf, PostEffects } from './PostEffects';
 import { createFaceTint, faceTintUniforms, patchFaceTint, selectionFill, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
 import { lastView } from './lastView';
@@ -1470,18 +1471,22 @@ function RecordingTap() {
   return null;
 }
 
-/** Hands each drawn frame to a picture being taken (B13), as RecordingTap does, and asks for the next frame it needs. */
-function CaptureTap() {
+/**
+ * Hands each drawn frame to a picture being taken (B13), as RecordingTap does, and asks for the next frame it needs;
+ * `reach` is what the occlusion reaches (null without), for the overlap of the tiles.
+ */
+function CaptureTap({ reach }: { reach: Reach | null }) {
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
+  const get = useThree((state) => state.get);
   useEffect(() => {
-    shotView({ canvas: gl.domElement, invalidate });
+    shotView({ canvas: gl.domElement, invalidate, advance: () => advance(performance.now(), true, get()) });
     return () => {
       shotView(null);
     };
-  }, [gl, invalidate]);
+  }, [gl, invalidate, get]);
   useFrame(({ gl: renderer, camera, scene: drawn }) => {
-    if (shotFrame(renderer.domElement, camera, drawn)) invalidate();
+    if (shotFrame(renderer.domElement, camera, drawn, reach)) invalidate();
   }, 2);
   return null;
 }
@@ -1529,6 +1534,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
     groups.current[index] = group;
   }, []);
   const radius = useMemo(() => Math.max(1, boundsOf(bodies, sketches).radius), [bodies, sketches]);
+  const occlusion = displayMode !== 'xray' && displayMode !== 'wireframe' && displayMode !== 'hiddenEdges';
+  const reach = useMemo(() => (profile.post && occlusion ? { center: bounds.center, radius: Math.max(0, bounds.radius), ao: aoRadiusOf(radius) } : null), [profile.post, occlusion, bounds, radius]);
   const cell = gridStep(radius);
   const fadeDistance = Math.max(scene.gridFadeMin, radius * scene.gridFadeRadii);
 
@@ -1593,7 +1600,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <Animator bodies={bodies} groups={groups} targets={targets} />
       <MoveHandle bodies={bodies} />
       <RecordingTap />
-      <CaptureTap />
+      <CaptureTap reach={reach} />
       {presenting ? <Turntable center={bounds.center} /> : null}
       <LineScale bounds={bounds} onChange={setLineScale} />
       {playback ? (
@@ -1658,7 +1665,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <StepPreviews />
       <ViewCubeSync />
       {viewportStats ? <StatsProbe /> : null}
-      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={displayMode !== 'xray' && displayMode !== 'wireframe' && displayMode !== 'hiddenEdges'} top={colors.backgroundTop} bottom={colors.backgroundBottom} capture={capture} outline={{ ...outline, width: scene.selectedFaceOutline }} /> : null}
+      {profile.post ? <PostEffects profile={profile.post} radius={radius} occlusion={occlusion} top={colors.backgroundTop} bottom={colors.backgroundBottom} capture={capture} outline={{ ...outline, width: scene.selectedFaceOutline }} /> : null}
       {/* Without a composer the axis triad's helper draws the scene and the triad (priority 1); with one the composer draws the scene (1) and the helper only adds the triad (1.5). */}
       <GizmoHelper alignment="bottom-left" margin={scene.triadMargin} renderPriority={profile.post ? 1.5 : 1}>
         <GizmoViewport

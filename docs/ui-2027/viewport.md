@@ -1068,9 +1068,31 @@ Mindestwand). Dunkel wirkt das Verlaufsfeld der Legende fast einfarbig. Das Wand
   `prefers-reduced-motion` startet angehalten.
 
 **Offen:** ~~kein Fenster-Vollbild~~ (W5); ~~Raster- und Skizzenlinien bei 2×/4× nicht mitskaliert~~ (W5);
-**AO-Nähte an Kachelrändern bei 4×** (2× nicht eigens geprüft, gleiche Ursache; geprüft 07.12.2026, siehe „Nachtrag Auswahlfüllung und B13-Prüfung“);
-~~Profil „Leistung“ und dunkles Thema nicht fotografiert~~ (dort); kein Bildschirmfoto während der Präsentation (S tut
-dann nichts, auch kein Hinweis).
+~~AO-Nähte an Kachelrändern bei 2×/4×~~ (gefunden 07.12.2026, siehe „Nachtrag Auswahlfüllung und B13-Prüfung“; behoben,
+Nachtrag B13); ~~Profil „Leistung“ und dunkles Thema nicht fotografiert~~ (dort); ~~offene Meldung bleibt in der
+Präsentation stehen~~ (Nachtrag B13); kein Bildschirmfoto während der Präsentation (S tut dann nichts, auch kein Hinweis).
+
+**Nachtrag B13** (Kachelnähte, Meldung in der Präsentation):
+
+- **Nähte:** N8AO sieht je Kachel nur deren Tiefenpuffer; Proben jenseits des Rands fallen weg, an der Grenze fehlte die
+  Verdeckung (hingedBox hell 4×: Sprung 122 Graustufen gegen 0,6 daneben). Jetzt zeichnet jede Kachel mit Rand
+  (`overlapOf` in `shotTiles.ts`: AO-Radius × 1,25 so groß, wie er am nächsten Punkt der Modellkugel erscheint, + 24 px
+  Entrauschen, höchstens ein Drittel der kürzeren Kachelseite), das Teilfrustum ist um den Rand größer, übernommen wird nur
+  das Innere; letzte Reihe und Spalte rücken in das Bild zurück. Ohne AO (Profil „Leistung“, Röntgen, Draht, verdeckte
+  Kanten) und bei 1× kein Rand. Bodenschatten (`SoftShadow`, Weltraum) und Ton-/Verlaufs-Shader sind kachelfest; Hover-
+  und Auswahl-Umriss fehlen im Foto ohnehin.
+- **Tempo:** Die Bilder zeichnet `takeShot` selbst (R3F `advance`, je Bild ein Task), nicht im Bildschirmtakt; vorher
+  war ein Foto an 60 Hz gebunden (16 Kacheln × 14 Bilder). 4× hat jetzt 108 Kacheln (1216 × 976, Rand 325 px).
+- **Messung** (1216 × 976, Mittel aus Sprung über die Grenze gegen 1 px daneben, schlimmstes 32-px-Fenster auf glatter
+  Fläche): hingedBox hell 2× 96 → 7,5 (daneben 1,0 → 2,6, eine Kante), 4× 122 → 8,5 (Kante kreuzt); housing dunkel 2×
+  4,1 → 4,0, 4× 73 → 3,9 (daneben 0,3). Gutachter (Subagent, 4 Nachher-Fotos): keine Naht, Treue 5, Klarheit 5, Dichte 4,
+  Lesbarkeit 5. Dauer bis zur Zwischenablage, Quadro: 2× 1,2 → 1,1 s, 4× 3,8 → 2,0 s; UHD 770: 2× 1,2 → 4,3 s,
+  4× 3,7 → 13,5 s. Die Konsole meldet je Foto Kacheln, Rand und Dauer.
+- **Meldung:** `Toast` blendet die Meldung aus, solange präsentiert wird, und hält ihre Zeit an; nach Esc steht sie mit
+  voller Zeit wieder da (E2E im Präsentationstest).
+
+**Offen:** UHD 770 braucht für 4× jetzt 13,5 s (mehr Pixel durch den Rand); der Rand ist bei 4× gedeckelt (gewünscht wären
+bei hingedBox 672 px) – gemessen ohne sichtbare Naht, bei stark herangezoomten Teilen nicht geprüft.
 
 ## Nach B14 (Navigationsvoreinstellungen und Touchpad)
 

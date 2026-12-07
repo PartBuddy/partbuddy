@@ -96,6 +96,9 @@ class SceneToneMapping extends Effect {
   }
 }
 
+/** The occlusion radius in model units (mm) for a part of this radius; a picture's tiles overlap by it (B13). */
+export const aoRadiusOf = (radius: number) => Math.min(post.aoRadiusMax, Math.max(post.aoRadiusMin, radius * post.aoRadiusShare));
+
 /** A frame count past N8AO's accumulation limit (1024 / samples): it composites its stored result without computing. */
 const REUSE = 1e9;
 
@@ -329,7 +332,7 @@ export function PostEffects({
     tone.setBand(drawn);
     ring.setCamera(drawn);
   }, 0.5);
-  const aoRadius = Math.min(post.aoRadiusMax, Math.max(post.aoRadiusMin, radius * post.aoRadiusShare));
+  const aoRadius = aoRadiusOf(radius);
   // A picture (B13) is drawn at rest, through the composer with occlusion, also right after a turn.
   const still = !moving || capture !== null;
   const aoOn = occlusion && still;
