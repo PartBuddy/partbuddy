@@ -150,6 +150,8 @@ export interface PartBuddyApi {
     import(path?: string): Promise<ProjectOpenResult>;
     /** A new project from a template (F3), opened; `name` is the template's name in the user's language. */
     fromTemplate(template: TemplateId, name: string): Promise<ProjectOpenResult>;
+    /** Stops the template being built (HO-060): `fromTemplate` then answers `opened: false` and leaves no project behind. */
+    cancelTemplate(): Promise<void>;
     /** The path of a file dropped onto the window, for import (B4); empty for a file without one. */
     pathOfFile(file: File): string;
     /** The saved versions of the open project, newest first (B5). */

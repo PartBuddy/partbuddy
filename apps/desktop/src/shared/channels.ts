@@ -21,6 +21,7 @@ export const invokeChannels = {
   projectOpenFolder: 'project:open-folder',
   projectImport: 'project:import',
   projectFromTemplate: 'project:from-template',
+  projectCancelTemplate: 'project:cancel-template',
   projectSavePreview: 'project:save-preview',
   projectVersions: 'project:versions',
   projectSaveVersion: 'project:save-version',

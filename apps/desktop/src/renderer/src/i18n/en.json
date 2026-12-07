@@ -1846,7 +1846,8 @@
           "body": "A hook for the wall with two countersunk screw holes."
         }
       },
-      "building": "Building …"
+      "building": "Building …",
+      "buildingFor": "Building “{name}” … {seconds} s"
     },
     "sort": "Sort",
     "modified": "Last changed",

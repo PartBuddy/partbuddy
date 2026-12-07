@@ -381,7 +381,7 @@ export class SolidCraftSupervisor {
    * target that is no `.sc` is written as that format instead (the tolerance assistant's 3MF). With `results` it
    * gives what each step answered.
    */
-  async designFromSteps(steps: { command: string; params: Record<string, unknown> }[], target: string, results = false, from?: string): Promise<unknown[]> {
+  async designFromSteps(steps: { command: string; params: Record<string, unknown> }[], target: string, results = false, from?: string, signal?: AbortSignal): Promise<unknown[]> {
     const cli = this.cli();
     await mkdir(this.options.cacheDir, { recursive: true });
     await mkdir(dirname(target), { recursive: true });
@@ -390,7 +390,7 @@ export class SolidCraftSupervisor {
     try {
       // A mesh file (the test pieces' 3MF) follows round faces as finely as the export (audit D22).
       const design = /\.sc$/i.test(target);
-      const printed = await this.runCli(cli, ['run', script, ...(from ? ['--in', from] : []), design ? '--save' : '--out', target, ...(design ? [] : ['--quality', EXPORT_QUALITY]), '--quiet', ...(results ? ['--results'] : [])]);
+      const printed = await this.runCli(cli, ['run', script, ...(from ? ['--in', from] : []), design ? '--save' : '--out', target, ...(design ? [] : ['--quality', EXPORT_QUALITY]), '--quiet', ...(results ? ['--results'] : [])], signal);
       if (!existsSync(target)) throw new Error('SolidCraft wrote no design');
       if (!results) return [];
       try {
@@ -483,10 +483,11 @@ export class SolidCraftSupervisor {
   }
 
   /** Runs `solidcraft-cli` and gives what it printed. */
-  private runCli(cli: string, args: string[]): Promise<string> {
+  /** `signal` ends the run early (a template build cancelled, HO-060): the process is killed and the promise fails. */
+  private runCli(cli: string, args: string[], signal?: AbortSignal): Promise<string> {
     return new Promise<string>((done, fail) => {
       // Argument array, no shell (architecture: security boundaries).
-      execFile(cli, args, { env: this.options.environment.env, windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
+      execFile(cli, args, { env: this.options.environment.env, windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024, ...(signal ? { signal } : {}) }, (error, stdout, stderr) => {
         if (!error) done(stdout);
         else fail(new Error(stderr.trim().replace(/^error:\s*/i, '').slice(0, 500) || error.message));
       });
