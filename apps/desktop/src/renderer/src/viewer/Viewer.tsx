@@ -21,7 +21,7 @@ import { acceleratedRaycast } from 'three-mesh-bvh';
 import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
-import { samePick, treeBodies, useStudio, type BodyModel, type DisplayMode, type Pick } from '../state/store';
+import { samePick, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick } from '../state/store';
 import { Busy } from '../ui/Feedback';
 import { ConnectionNotice } from './ConnectionNotice';
 import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
@@ -148,8 +148,12 @@ const scene = {
 const noRaycast = () => null;
 
 /** A picture of the view is taken or the model presented (B13): without hover, selection and the view's tools. */
-/** A picture larger than the view widens lines drawn in screen pixels by its factor, so they keep their weight (W5). */
-const useShotScale = () => useStudio((s) => s.capture?.factor ?? 1);
+/**
+ * A picture larger than the view widens lines drawn in screen pixels by its factor, so they keep their weight (W5); its
+ * tiles drawn at a higher resolution widen them by their scale already.
+ */
+const shotScale = (capture: Capture | null) => (capture ? capture.factor / capture.scale : 1);
+const useShotScale = () => useStudio((s) => shotScale(s.capture));
 
 const plainView = (s: { capture: unknown; presenting: unknown }) => s.capture !== null || s.presenting !== null;
 
@@ -1493,7 +1497,9 @@ function CaptureTap({ reach }: { reach: Reach | null }) {
   const invalidate = useThree((state) => state.invalidate);
   const get = useThree((state) => state.get);
   useEffect(() => {
-    shotView({ canvas: gl.domElement, invalidate, advance: () => advance(performance.now(), true, get()) });
+    const context = gl.getContext();
+    const maxSide = Math.min(gl.capabilities.maxTextureSize, context.getParameter(context.MAX_RENDERBUFFER_SIZE) as number);
+    shotView({ canvas: gl.domElement, invalidate, advance: () => advance(performance.now(), true, get()), dpr: () => get().viewport.dpr, maxSide });
     return () => {
       shotView(null);
     };
@@ -1559,7 +1565,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       // The quality profile (issue #484); anti-aliasing belongs to the WebGL context, so a new profile builds the canvas anew.
       key={profileName}
       gl={{ antialias: profile.antialias }}
-      dpr={profile.dpr}
+      // A picture draws its tiles at a higher resolution (B13), fewer of them.
+      dpr={capture?.dpr ?? profile.dpr}
       // While the camera moves, a large part may draw at a lower resolution for a moment (AdaptiveDpr).
       performance={{ min: profile.minDpr }}
       // The canvas starts with a camera of its own before ours takes over; with the same field of
@@ -1607,7 +1614,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           hatch={radius * scene.hatchPerRadius}
           dimmed={active.length > 0 && !active.includes(body.name)}
           // A picture larger than the view keeps the lines as wide as on screen (B13).
-          lineScale={lineScale * (capture?.factor ?? 1)}
+          lineScale={lineScale * shotScale(capture)}
         />
       ))}
       <Animator bodies={bodies} groups={groups} targets={targets} />

@@ -2,7 +2,7 @@ import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { viewImageSchema } from '../src/shared/contract';
-import { fittingFactor, overlapOf, tilesOf, viewBand } from '../src/renderer/src/viewer/shotTiles';
+import { fittingFactor, overlapOf, tileScale, tilesOf, viewBand } from '../src/renderer/src/viewer/shotTiles';
 
 const png = (size: number) => {
   const bytes = new Uint8Array(size);
@@ -12,14 +12,15 @@ const png = (size: number) => {
 
 describe('a picture of the view (UI 2027 B13)', () => {
   it('cuts a picture of twice the size into four tiles of the view, row by row from the top left', () => {
-    expect(tilesOf(800, 600, 1)).toEqual([{ x: 0, y: 0, width: 800, height: 600 }]);
-    expect(tilesOf(800, 600, 2)).toEqual([
+    const view = { width: 800, height: 600 };
+    expect(tilesOf(view, view)).toEqual([{ x: 0, y: 0, width: 800, height: 600 }]);
+    expect(tilesOf({ width: 1600, height: 1200 }, view)).toEqual([
       { x: 0, y: 0, width: 800, height: 600 },
       { x: 800, y: 0, width: 800, height: 600 },
       { x: 0, y: 600, width: 800, height: 600 },
       { x: 800, y: 600, width: 800, height: 600 },
     ]);
-    const four = tilesOf(1000, 500, 4);
+    const four = tilesOf({ width: 4000, height: 2000 }, { width: 1000, height: 500 });
     expect(four).toHaveLength(16);
     // Together they cover the picture once: no gap, no overlap.
     expect(four.reduce((sum, tile) => sum + tile.width * tile.height, 0)).toBe(4000 * 2000);
@@ -28,7 +29,7 @@ describe('a picture of the view (UI 2027 B13)', () => {
 
   it('lets overlapping tiles keep only their inner part and still cover the picture without a gap', () => {
     // The view 1000 × 500, overlap 100: each tile keeps 800 × 300; the last row and column move back inside.
-    const tiles = tilesOf(1000, 500, 2, 100);
+    const tiles = tilesOf({ width: 2000, height: 1000 }, { width: 1000, height: 500 }, 100);
     expect(tiles.map((tile) => tile.x).slice(0, 3)).toEqual([0, 800, 1200]);
     expect([...new Set(tiles.map((tile) => tile.y))]).toEqual([0, 300, 600, 700]);
     expect(tiles).toHaveLength(12);
@@ -39,7 +40,24 @@ describe('a picture of the view (UI 2027 B13)', () => {
     expect(covered(1999, 999)).toBe(true);
   });
 
-  it('overlaps the tiles by the occlusion radius as large as it appears, plus the blur, at most a third of a tile', () => {
+  it('draws a canvas as large as the picture in one tile, a larger one cut back to the picture', () => {
+    expect(tilesOf({ width: 2432, height: 1952 }, { width: 2432, height: 1952 })).toEqual([{ x: 0, y: 0, width: 2432, height: 1952 }]);
+    // One pixel more (a resolution that rounds up): still one tile at the corner, the rest falls outside the picture.
+    expect(tilesOf({ width: 2432, height: 1952 }, { width: 2433, height: 1953 })).toEqual([{ x: 0, y: 0, width: 2433, height: 1953 }]);
+  });
+
+  it('draws the tiles as large as the picture, at most a 4K view and the longest side the GPU takes', () => {
+    const view = { width: 1216, height: 976 };
+    expect(tileScale(view, 1, 16_384)).toBe(1);
+    // 2×: the whole picture in one canvas; 4×: as many pixels as a 4K view.
+    expect(tileScale(view, 2, 16_384)).toBe(2);
+    expect(tileScale(view, 4, 16_384)).toBeCloseTo(Math.sqrt((3840 * 2160) / (1216 * 976)), 6);
+    expect(tileScale(view, 4, 2432)).toBe(2);
+    // A view as large as 4K already: as large as it is.
+    expect(tileScale({ width: 3840, height: 2160 }, 4, 16_384)).toBe(1);
+  });
+
+  it('overlaps the tiles by the occlusion radius as large as it appears, plus the blur, at most a third of the view', () => {
     const tile = { width: 1216, height: 976 };
     // Parallel: 100 mm high in a picture of 2000 px are 20 px per mm; 10 mm occlusion: 1.25 × 200 + 24.
     const parallel = new OrthographicCamera(-50, 50, 50, -50);

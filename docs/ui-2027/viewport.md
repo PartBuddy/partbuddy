@@ -1258,8 +1258,41 @@ Präsentation stehen~~ (Nachtrag B13); kein Bildschirmfoto während der Präsent
 - **Meldung:** `Toast` blendet die Meldung aus, solange präsentiert wird, und hält ihre Zeit an; nach Esc steht sie mit
   voller Zeit wieder da (E2E im Präsentationstest).
 
-**Offen:** UHD 770 braucht für 4× jetzt 13,5 s (mehr Pixel durch den Rand); der Rand ist bei 4× gedeckelt (gewünscht wären
-bei hingedBox 672 px) – gemessen ohne sichtbare Naht, bei stark herangezoomten Teilen nicht geprüft.
+**Offen:** ~~UHD 770 braucht für 4× jetzt 13,5 s (mehr Pixel durch den Rand)~~ (Nachtrag B13 Tempo); der Rand ist bei 4×
+gedeckelt (gewünscht wären bei hingedBox 672 px) – gemessen ohne sichtbare Naht, bei stark herangezoomten Teilen nicht geprüft.
+
+**Nachtrag B13 Tempo** (Kacheln größer als die Ansicht):
+
+- **Ursache** (Messung mit GPU-Sync nach jedem Bild, 1216 × 976): ein Bild kostet auf der UHD 770 rund 14 ms, davon AO
+  nur ~2 ms (Bild mit wiederverwendeter AO 12 ms), Auslesen (`drawImage`) 0,1 ms je Kachel, PNG 0,1–0,4 s. Die Zeit ist
+  also 108 Kacheln × 13 Bilder × Pixel; vom Kachelinhalt (1216 × 976) bleiben nach 325 px Rand nur 566 × 326 übrig.
+  Die Kosten je Bild wachsen linear mit den Pixeln (2432 × 1952: ~45 ms, 3214 × 2580: ~89 ms).
+- **Änderung:** Für das Foto zeichnet der Canvas mit höherer Auflösung (`dpr` des Canvas aus `capture.dpr`,
+  `tileScale` in `shotTiles.ts`): so groß wie das Bild, höchstens 3840 × 2160 Pixel und die GPU-Grenze
+  (`maxTextureSize`, `MAX_RENDERBUFFER_SIZE`). Der Rand bleibt an der Ansichtsgröße gedeckelt (gleiche Pixel wie vorher,
+  also gleiche AO an der Grenze); deckt der Canvas das ganze Bild, entfällt er. 2× ist damit eine Kachel ohne Rand, 4×
+  sechs Kacheln 3214 × 2580. Linien in CSS-Pixeln (drei `Line`, Silhouetten) teilen den Faktor durch die Skala
+  (`shotScale`), das Raster (Pufferpixel) nicht. Linien ohne Faktor (Druckbett-Umriss der Platte) sind im Foto um die
+  Skala breiter als vorher.
+- **Hover-Rest:** Der größere Puffer hielt den Thread so lange, dass das Ausblenden von Hover/Auswahl (läuft auf
+  `requestAnimationFrame`) in den 200 ms keinen Takt bekam; die Zeichenschleife danach lässt auch keinen. Ein 4×-Foto
+  auf der UHD trug so in der oberen Kachelreihe noch den Hover-Ton. `takeShot` wartet jetzt zusätzlich auf einen
+  Bildschirmtakt (höchstens 1 s); danach 4 Läufe auf der UHD bitgleich.
+- **Messung** (Taste S bis Zwischenablage, Läufe im Wechsel alt/neu/neu/alt, Mittel; alt 4 Läufe, neu die Runde mit
+  Taktwarten: UHD 4, Quadro 2 Läufe; hingedBox hell / housing dunkel):
+
+| GPU | Faktor | alt | neu |
+|---|---|---|---|
+| UHD 770 | 2× | 4,3 / 4,3 s | 1,3 / 1,2 s |
+| UHD 770 | 4× | 14,3 / 13,8 s | 6,9 / 6,5 s |
+| Quadro | 2× | 0,85 / 0,84 s | 0,44 / 0,36 s |
+| Quadro | 4× | 2,15 / 1,93 s | 1,22 / 1,02 s |
+
+- **Nähte** (Sprung über die Grenze gegen 1 px daneben, schlimmstes 32-px-Fenster, glatt heißt: jeder Pixel der Schritte
+  daneben ≤ 4 Graustufen): 4× hingedBox alt 3,4 (daneben 0,4) → neu 2,1 (1,3), housing alt 3,5 (0,5) → neu 1,5 (1,4)
+  auf der UHD; Quadro 3,8 → 3,0 und 4,0 → 1,5. Neu liegt auf Höhe der Kontrolle 16 px neben den Grenzen (1,1–2,4); 2× hat
+  keine Grenze mehr. Pixelvergleich neu gegen alt: mittlere Abweichung 0,07–0,18, über 32 Stufen 0,002–0,025 % der
+  Pixel (Kantenpixel); alt gegen alt 0. Sichtbar unverändert (Ausschnitte verglichen), daher kein Gutachter.
 
 ## Nach B14 (Navigationsvoreinstellungen und Touchpad)
 
