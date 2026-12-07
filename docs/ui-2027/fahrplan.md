@@ -235,6 +235,17 @@ scrollt bei 1024 noch 86 px (de) bzw. 54 px (en) statt 170/138: Kamm und Lochfel
 Druckprüfung 3/4/4/3 → 4/4/4/4, Toleranz-Assistent 3/3/2/3 → 4/4/4/4. Offen: Hinweis der Überhang-Treppe läuft bei 1024
 (de) unter den Fuß.
 
+**Nachbewertung A17 – Toleranz-Schritt 3 bei 1024** (07.12.2026; Fotos `.lokal/tol3-fotos/`, de und en, 1280/1024, hell,
+Gutachter 2 Runden blind A/B): Hinweise gestrafft (de/en) und jeder einzeilig: Kamm ohne „in die Löcher“, Lochplatte in
+einem Schlüssel (`holes`, `holesSmall` entfällt) „Miss oberhalb der unteren Fase. Wo der Messschieber nicht passt (etwa
+3 mm), miss den Schaft des dicksten Bohrers, der hineingeht.“; „Leer lassen, was du nicht misst“ entfällt (das leere Feld
+sagt es). Überhang-Treppe als Zeile: Titel und Hinweis links über drei Spalten, die Auswahl in der vierten Spalte
+(`role="group"` statt `fieldset`, weil eine Legende in keiner Rasterzelle steht); Hinweis beginnt „Bewerte die
+Unterseite.“, die Auswahl heißt „Größter sauberer Überhang“ / „Largest clean overhang“ statt „Steilste Stufe mit sauberer
+Unterseite“. Abstand der Gruppen 16 → 12 px. Schritt 3 scrollt bei 1024 × 640 nicht mehr (vorher 86 px de, 54 px en), bei
+1280 weiter nicht. Bewertung C (T/K/D/L): de 5/4/5/4, en 5/4/5/4 (Ursprung de 5/4/2/3, en 5/4/2/3); laut Gutachter fehlt
+nichts fürs Messen oder Drucken. Reserve bis zum Scrollen bei 1024: 6 px; ein Hinweis, der umbricht, kippt das.
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

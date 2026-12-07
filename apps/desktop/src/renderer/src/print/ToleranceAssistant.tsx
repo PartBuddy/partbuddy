@@ -276,12 +276,11 @@ export function ToleranceAssistant({
                 </div>
               </div>
             ) : step === 'results' ? (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 <fieldset className="flex flex-col gap-2">
                   <legend className="text-sm font-medium text-text">{t('print.tolerance.combTitle')}</legend>
                   <p className="text-xs text-text-subtle">{t('print.tolerance.comb')}</p>
-                  {/* Four in a row, bottom-aligned should a label wrap: at 1024 × 640 the comb and the hole plate show
-                      whole before the foot, the staircase follows on scrolling (A17 rests). */}
+                  {/* Four in a row, bottom-aligned should a label wrap (A17 rests). */}
                   <div className="grid grid-cols-4 items-end gap-2">
                     {FIT_KINDS.map((fit) => (
                       <Select
@@ -297,9 +296,7 @@ export function ToleranceAssistant({
                 </fieldset>
                 <fieldset className="flex flex-col gap-2">
                   <legend className="text-sm font-medium text-text">{t('print.tolerance.holesTitle')}</legend>
-                  <p className="text-xs text-text-subtle">
-                    {t('print.tolerance.holes')} {t('print.tolerance.holesSmall', { size: number.format(HOLE_SIZES[0]) })}
-                  </p>
+                  <p className="text-xs text-text-subtle">{t('print.tolerance.holes', { size: number.format(HOLE_SIZES[0]) })}</p>
                   <div className="grid grid-cols-4 gap-2">
                     {HOLE_SIZES.map((size, i) => (
                       <NumberField
@@ -320,19 +317,24 @@ export function ToleranceAssistant({
                     ))}
                   </div>
                 </fieldset>
-                <fieldset className="flex flex-col gap-2">
-                  <legend className="text-sm font-medium text-text">{t('print.tolerance.overhangTitle')}</legend>
-                  {/* Audit T57: the staircase leans one way; a fan on one side prints the other way worse. */}
-                  <p className="text-xs text-text-subtle">{t('print.tolerance.overhangHint')}</p>
+                {/* Title and hint beside the one select, in the fourth column of the rows above: at 1024 × 640 the
+                    step shows whole before the foot (A17 rests). A group, since a legend cannot sit in a grid cell. */}
+                <div role="group" aria-labelledby="tolerance-overhang-title" className="grid grid-cols-4 items-end gap-2">
+                  <div className="col-span-3 flex flex-col">
+                    <span id="tolerance-overhang-title" className="text-sm font-medium text-text">
+                      {t('print.tolerance.overhangTitle')}
+                    </span>
+                    {/* Audit T57: the staircase leans one way; a fan on one side prints the other way worse. */}
+                    <p className="text-xs text-text-subtle">{t('print.tolerance.overhangHint')}</p>
+                  </div>
                   <Select
                     label={t('print.tolerance.overhang')}
                     value={readings.overhang === null ? NONE : String(readings.overhang)}
                     items={overhangItems}
                     onChange={(id) => setReadings({ ...readings, overhang: id === NONE ? null : Number(id) })}
-                    className="max-w-xs"
                     testId="tolerance-overhang"
                   />
-                </fieldset>
+                </div>
               </div>
             ) : (
               <div className="flex flex-col gap-3">
