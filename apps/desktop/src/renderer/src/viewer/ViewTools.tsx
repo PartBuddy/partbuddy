@@ -1155,7 +1155,6 @@ export function rowSections(key: string, heading: string | undefined, rows: read
 
 /** Room a tool takes beside its neighbours: the gap, and a divider with its gap where a group starts (px, upper bound). */
 const SLOT_EXTRA = 12;
-const CUBE_SHIFT = 64;
 
 /**
  * How many tools at the end go into "More": the bar never wraps (elemente.md, 1024 px). Measured after layout on every
@@ -1199,8 +1198,10 @@ function useOverflow() {
       const need = (widths.get(next) ?? more) + SLOT_EXTRA - (current === 1 ? more + 4 : 0);
       const wanted = free < 0 ? Math.min(ids.length, current + 1) : current > 0 && free >= need ? current - 1 : current;
       // Centred over the whole view where it fits: the room ends at the cube, so the middle lies half the cube's room
-      // (140 px less the 12 px margin on the left) further right than the room's own.
-      barElement.style.marginLeft = `${String(Math.max(0, Math.min(free, free / 2 + CUBE_SHIFT)))}px`;
+      // (the column's right padding, which grows with the cube, less the 12 px margin on the left) further right.
+      const column = roomElement.parentElement;
+      const shift = column ? (parseFloat(getComputedStyle(column).paddingRight) - 12) / 2 : 0;
+      barElement.style.marginLeft = `${String(Math.max(0, Math.min(free, free / 2 + shift)))}px`;
       if (wanted === current) {
         rounds = 0;
         return;

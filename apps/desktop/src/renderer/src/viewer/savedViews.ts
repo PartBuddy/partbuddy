@@ -61,12 +61,22 @@ export function nextViewName(t: TFunction): string {
   return t('viewer.saved.defaultName', { n });
 }
 
-/** Adds a view captured before (named in the save dialog, W5); a tenth replaces nothing and is refused. */
-export function saveView(view: SavedView, t: TFunction): void {
+/** Adds a view captured before (named in the save dialog, W5); a tenth replaces nothing and is refused. Gives the name kept. */
+export function saveView(view: SavedView, t: TFunction): string | null {
   const views = useStudio.getState().savedViews;
   const name = view.name.trim().slice(0, 80);
-  if (views.length >= MAX_SAVED_VIEWS || !name) return;
+  if (views.length >= MAX_SAVED_VIEWS || !name) return null;
   keep([...views, { ...view, name }], t);
+  return name;
+}
+
+/** Gives the saved view `name` its picture, taken after it was kept; a view renamed or deleted meanwhile goes without. */
+export function addThumbnail(name: string, thumbnail: string, t: TFunction): void {
+  const views = useStudio.getState().savedViews;
+  // The last of that name: the one just added.
+  const at = views.map((view) => view.name).lastIndexOf(name);
+  if (at < 0) return;
+  keep(views.map((view, i) => (i === at ? { ...view, thumbnail } : view)), t);
 }
 
 /** A saved view's picture: the view as a screenshot takes it, shrunk to 112 × 72 px from its middle (W5). */

@@ -1350,6 +1350,10 @@ bei ~600 Draw Calls auf der UHD.
   wie die übrigen Gesten. Bewertung (Subagent, Fotos `.lokal/bogen-fotos/`, nah/fern, Runde 1 → 2): Messgruppe
   3/3/2/4 (dunkel Lesbarkeit 3) → 4/3/3/4 (dunkel 4/3/3/3). Danach umgesetzt, nicht nachbewertet: Der Zeiger des
   Abstands läuft nicht mehr durch den Bogen, die Grenze fürs Ausblenden ist von 12 auf 18 px gestiegen.
+- **Dreieck** (Schliff 1, 07.12.2026, fahrplan.md „Nachtrag Schliff 1“): Der Bogen bleibt 4 px innerhalb jeder anderen
+  Messlinie, die durch den Winkel läuft (`arcInside`; bis 10 px Radius, unter 18 px ohne Pfeile). `stackLabels` setzt
+  Winkel vor Abständen; jedes Label bevorzugt seine Seite (`toward`), der Zeiger eines Abstands beginnt auf dessen
+  Linie unter dem Label (`along`). Bewertung Dreieck in der Startansicht 3/3/4/4 → 4/4/4/4.
 
 **Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels

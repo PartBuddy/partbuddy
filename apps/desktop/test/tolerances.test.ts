@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MaterialProfile } from '../src/shared/contract';
 import { fitsInOrder, materialProfileSchema } from '../src/shared/contract';
-import { testPieceSteps } from '../src/shared/testPieces';
+import { pictureFrame, testPieceSteps } from '../src/shared/testPieces';
 import { applyReadings, FIT_STEPS, holeAllowance, HOLE_SIZES, LARGEST_HOLE, OVERHANG_STEPS, PRINT_UNDERSIZE } from '../src/shared/tolerances';
 
 const pla: MaterialProfile = { id: 'pla', name: 'PLA', overhang: 45, holeShrink: 0.15, clearance: { clamp: 0.05, push: 0.15, slide: 0.25, turn: 0.3 } };
@@ -141,6 +141,20 @@ describe('the test pieces', () => {
     const measured = { holeShrink: shrink, clearance: { clamp: 0.05, push: read, slide: 0.25, turn: 0.3 }, measuredNozzle: 0.4 };
     expect(Math.round((magnetPocket({ diameter: 6, height: 2, hold: 'glue' }, { nozzle: 0.4, layer: 0.2, material: measured }).drawn - shrink) * 1000) / 1000).toBe(6 + 2 * read);
     expect(Math.round((pegBore({ diameter: 5, gap: read, material: measured }) - shrink) * 1000) / 1000).toBe(5 + 2 * read);
+  });
+
+  it('frame their picture round what is drawn, the pin at the edge included (re-review A17)', () => {
+    // 100 × 50, see-through but for the plates (20–59, 10–29) and the pin lower down (70–74, 40–44).
+    const pixels = new Uint8Array(100 * 50 * 4);
+    const draw = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) pixels[(y * 100 + x) * 4 + 3] = 255;
+    };
+    draw(20, 10, 59, 29);
+    draw(70, 40, 74, 44);
+    // The pieces span 20–74 × 10–44 (55 × 35); 3 % of 55 is 2 px all round.
+    expect(pictureFrame(pixels, 100, 50)).toEqual({ x: 18, y: 8, width: 59, height: 39 });
+    expect(pictureFrame(pixels, 100, 50, 0.2)).toEqual({ x: 9, y: 0, width: 77, height: 50 });
+    expect(pictureFrame(new Uint8Array(16), 2, 2)).toBeNull();
   });
 });
 

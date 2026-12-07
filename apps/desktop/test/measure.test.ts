@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { angleOf, circleOf, edgePoints, lineDirection, localMeasure, snapOf, outOfCircle, screenArc, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
+import { angleOf, arcInside, circleOf, edgePoints, lineDirection, localMeasure, snapOf, outOfCircle, outsideCircles, screenArc, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
 
 /** Points of an arc of radius r around (cx, cy) at height z, from a0 to a1 (radians). */
 const arc = (r: number, cx: number, cy: number, z: number, a0: number, a1: number, n = 12): Vec3[] =>
@@ -105,5 +105,33 @@ describe('angle measure (UI 2027, W5)', () => {
     // A short leg on screen shortens the arc.
     expect(screenArc(v, { x: 120, y: 100 }, { x: 100, y: 0 }, 40)?.radius).toBeCloseTo(8, 9);
     expect(screenArc(v, { x: 100.5, y: 100 }, { x: 100, y: 0 }, 40)).toBeNull();
+  });
+
+  it('cuts a line where it runs through circles, keeping the pieces outside (B11)', () => {
+    const p = { x: 0, y: 0 };
+    const q = { x: 100, y: 0 };
+    expect(outsideCircles(p, q, [{ centre: { x: 50, y: 0 }, radius: 10 }])).toEqual([
+      [p, { x: 40, y: 0 }],
+      [{ x: 60, y: 0 }, q],
+    ]);
+    // A circle round one end, and one away from the line.
+    expect(outsideCircles(p, q, [{ centre: q, radius: 20 }, { centre: { x: 50, y: 50 }, radius: 10 }])).toEqual([[p, { x: 80, y: 0 }]]);
+    expect(outsideCircles(p, q, [{ centre: { x: 50, y: 0 }, radius: 80 }])).toEqual([]);
+  });
+
+  it('shrinks the arc inside a triangle so the distance across the angle does not cut it (B11)', () => {
+    // The start view's triangle: the angle at v opens upwards, the distance a–c passes 17 px above it.
+    const v = { x: 0, y: 0 };
+    const a = { x: -150, y: -17 };
+    const c = { x: 150, y: -17 };
+    const arc = screenArc(v, a, c, 40);
+    if (!arc) throw new Error('no arc');
+    expect(arcInside(v, arc, [[a, c]], 3)).toBeCloseTo(14, 9);
+    // The legs themselves, a distance from the vertex and a line on the far side of it leave the arc as it is.
+    expect(arcInside(v, arc, [[v, a], [c, v], [{ x: -100, y: 30 }, { x: 100, y: 30 }]], 3)).toBe(40);
+    // A line ending inside the angle: its end is the nearest point there.
+    expect(arcInside(v, arc, [[{ x: -200, y: -10 }, { x: -20, y: -10 }]], 3)).toBeCloseTo(Math.hypot(20, 10) - 3, 9);
+    // One crossing a leg, nearest the vertex outside the angle: where it meets the leg counts.
+    expect(arcInside(v, arc, [[{ x: -30, y: 10 }, { x: -30, y: -40 }]], 3)).toBeCloseTo(Math.hypot(30, 3.4) - 3, 9);
   });
 });

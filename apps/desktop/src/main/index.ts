@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { copyFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, net, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, nativeTheme, net, protocol, screen, session, shell } from 'electron';
 
 import { invokeChannels, eventChannels } from '../shared/channels';
 import type { AssemblyPlan } from '../shared/assembly';
@@ -71,7 +71,7 @@ import { ChatArchive } from './chat/chatArchive';
 import { withFactsTool } from './agents/factsTool';
 import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templatePrintFaces, templateSteps } from '../shared/templates';
-import { testPieceSteps } from '../shared/testPieces';
+import { pictureFrame, testPieceSteps } from '../shared/testPieces';
 import { sketchNote } from './agents/sketchNote';
 import { photoFile, photoNote } from './agents/photoNote';
 import { drawingNote, Drawings, withDrawings } from './agents/drawingTool';
@@ -1506,7 +1506,13 @@ if (!app.requestSingleInstanceLock()) {
         // picture cached with SolidCraft's light background is not shown again.
         const picture = design.replace(/\.sc$/, '-clear.png');
         if (!existsSync(picture)) await supervisor.snapshot(design, 'iso', picture, true);
-        return { picture: `data:image/png;base64,${readFileSync(picture).toString('base64')}` };
+        // Cut to the pieces with a little room (re-review A17): the iso view leaves most of the picture empty. One drawn
+        // with SolidCraft's background (before 0.48) has nothing see-through and stays whole.
+        const image = nativeImage.createFromPath(picture);
+        const { width, height } = image.getSize();
+        const frame = pictureFrame(image.toBitmap(), width, height);
+        if (!frame) log('the picture of the test pieces is empty');
+        return { picture: (frame ? image.crop(frame) : image).toDataURL() };
       } catch (error) {
         log(`no picture of the test pieces: ${(error as Error).message}`);
         return { picture: null };
