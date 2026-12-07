@@ -1778,6 +1778,8 @@ export function Viewer() {
             <ViewCube />
             <ViewportControls bodies={model.bodies} />
             {viewportStats ? <StatsOverlay /> : null}
+            {/* The axis triad is drawn in the canvas: this empty box over it keeps labels off it (B11, a measure label covered it). */}
+            <div aria-hidden className="pointer-events-none absolute size-[100px]" style={{ left: scene.triadMargin[0] - 50, bottom: scene.triadMargin[1] - 50 }} data-view-overlay />
             {plateOpen ? <PlateBar layout={layout} bed={bed} /> : playback ? <AssemblyPlayer steps={steps} source={source} /> : (
               <>
                 <SelectionDock bodies={model.bodies} />

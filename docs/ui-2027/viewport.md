@@ -1513,14 +1513,30 @@ bei ~600 Draw Calls auf der UHD.
   unverändert (Labels und Zeiger pixelgleich vorher/nachher); dass dort der Winkel-Zeiger die Abstandslinie kreuzt,
   bleibt. Bewertung (unabhängiger Subagent, blind A/B, Fotos `.lokal/b11-stapel-fotos/`, Treue/Klarheit/Dichte/Lesbarkeit,
   vorher → nachher): Stapel oben 2/1/3/1 → 3/3/3/5, Stapel unten 3/2/4/2 → 4/4/3/4, Dreieck 4/4/5/5 → 4/4/5/5. Offen:
-  oben laufen bei sechs fast deckungsgleichen Messungen Zeiger als Doppelstrich hinter gestapelten Labels (der bekannte
-  Punkt „Zeiger unter dem Label darunter“); Messpunkte und Linien selbst liegen über den Panels; das Achsenkreuz ist
-  kein `data-view-overlay` und wird von einem Label verdeckt.
+  ~~oben laufen bei sechs fast deckungsgleichen Messungen Zeiger als Doppelstrich hinter gestapelten Labels~~ (Zeiger im
+  Stapel, unten); Messpunkte und Linien selbst liegen über den Panels; ~~das Achsenkreuz ist kein `data-view-overlay`
+  und wird von einem Label verdeckt~~ (Zeiger im Stapel).
+- **Zeiger im Stapel** (B11, 07.12.2026): Sechs fast deckungsgleiche Messungen bekamen je ein Label mit eigenem Zeiger;
+  im Stapel mussten die Zeiger der äußeren Labels unter den inneren durch, und wo `stackLabels` keine freie Lage fand,
+  liefen zwei davon als Doppelstrich nebeneinander. Ursache: Jedes Label suchte für sich einen Platz mit eigenem Zeiger,
+  auch wenn seine Messung fast auf einer anderen lag. Jetzt wie ein CAD-Sammel-Callout: Liegen beide Enden einer Messung
+  (`along`) höchstens eine Labelhöhe von denen einer schon gesetzten entfernt, stapelt sich ihr Label bündig über oder
+  unter deren Label (linke Kanten in einer Flucht, 6 px Abstand, nächste freie Seite, möglichst nicht auf einer Linie)
+  und zeichnet keinen eigenen Zeiger (`Placement.bundled`); der Stapel hängt am Zeiger des ersten. Nur der Anker allein
+  zählt nicht: Im Dreieck liegen Winkel und Abstand an fast einem Punkt und sind zwei Messungen. Nebenbei:
+  `stackLabels` verwarf eine Lage genau einen Abstand neben einem Label wegen Rundungsrauschen (jetzt 1e-6 Spielraum).
+  Das Achsenkreuz unten links meldet ein leeres 100-px-Feld mit `data-view-overlay` (Viewer.tsx, aus `triadMargin`),
+  Labels weichen ihm aus. Dreieck pixelgleich vorher/nachher (Fotos hell und dunkel, Label- und Zeigerlagen gleich).
+  Bewertung (unabhängiger Subagent, blind A/B, Fotos `.lokal/b11-zeiger-fotos/`, Treue/Klarheit/Dichte/Lesbarkeit,
+  vorher → nachher): Stapel oben 2/2/2/3 → 4/4/4/5, Stapel unten 1/2/1/3 → 4/4/4/5, Dreieck 3/3/4/4 → 3/3/4/4
+  (byteidentisch; derselbe Stand bekam in der Runde davor 4/4/5/5). Offen: welche Zeile des Stapels zu welcher der fast
+  gleichen Messungen gehört, sieht man nur am Wert; dunkel wirkt der eine Zeiger am Ansatz an der Linie verdickt (Halo);
+  im Dreieck kreuzt der Winkel-Zeiger weiter die Abstandslinie.
 
 **Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
-mit dauernd sichtbaren Knöpfen; ein nach oben ausgewichenes Label führt seinen Zeiger unter dem darunter durch (dort
-zwei fast parallele Striche; Abhilfe: Lagen verwerfen, deren Zeiger unter einem Label läge); ~~ein hoher Stapel
+mit dauernd sichtbaren Knöpfen; ~~ein nach oben ausgewichenes Label führt seinen Zeiger unter dem darunter durch (dort
+zwei fast parallele Striche; Abhilfe: Lagen verwerfen, deren Zeiger unter einem Label läge)~~ (Zeiger im Stapel); ~~ein hoher Stapel
 ausweichender Messlabels wächst aus der Ansicht~~ (Stapel am Rand, oben); kein Fang auf
 Kanten-Endpunkte; echtes Vollbild (Fensterknöpfe weg?) nicht im E2E geprüft, nur
 mit Ersatzantwort – am PC von Hand prüfen; Präsentationshinweis klein.

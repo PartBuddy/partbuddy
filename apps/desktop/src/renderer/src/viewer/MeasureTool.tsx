@@ -189,7 +189,8 @@ interface LabelSlot {
 
 /**
  * Places the measure labels on screen each frame (W5): a label over its measure with a leader back to it, labels that
- * would cover each other moved the shortest way aside or up (`stackLabels`), inside the view and off its bars and panels.
+ * would cover each other moved the shortest way aside or up (`stackLabels`), inside the view and off its bars and panels;
+ * measures lying almost on one another stacked as one callout with one leader.
  * Hidden until placed, so none flashes at the anchor.
  */
 function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSlot {
@@ -284,7 +285,8 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
       const length = Math.hypot(x, y);
       slot.leader.style.width = `${String(length)}px`;
       slot.leader.style.transform = `translate(${String(from.x - origin.x)}px, ${String(from.y - origin.y)}px) translateY(-50%) rotate(${String(Math.atan2(y, x))}rad)`;
-      slot.leader.style.visibility = length < 4 ? 'hidden' : '';
+      // A label stacked onto a measure lying almost on its own shares that one's leader (B11).
+      slot.leader.style.visibility = shift.bundled || length < 4 ? 'hidden' : '';
       slot.label.style.visibility = '';
     }
     // A label behind the camera never gets a size; a few frames are enough for the others.
