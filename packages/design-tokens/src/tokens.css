@@ -247,7 +247,8 @@
   --cs-viewer-bed-contact: #3d9a58;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #1f5fd1;
-  /* The outline of a selected face, set apart from its tinted fill (dark: the deeper accent, B3). */
+  /* The outline of a selected face, set apart from its tinted fill (dark: a vivid blue, which the view's tone curve sets
+     back to the line of the target picture; the accent #2f6ad6 read dull there, B3 review). */
   --cs-viewer-selection-outline: var(--cs-viewer-selection);
   --cs-viewer-note: #c2410c;
   --cs-viewer-on-note: #ffffff;
@@ -341,7 +342,7 @@
     --cs-viewer-bed-contact: #5fbf7a;
     --cs-viewer-hover: #6f9ce8;
     --cs-viewer-selection: #4d86ec;
-    --cs-viewer-selection-outline: var(--cs-color-accent);
+    --cs-viewer-selection-outline: #0068ff;
     --cs-viewer-note: #f28b4b;
     --cs-viewer-on-note: #111110;
     --cs-viewer-changed: #6ea4ee;
@@ -421,7 +422,7 @@
   --cs-viewer-bed-contact: #5fbf7a;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #4d86ec;
-  --cs-viewer-selection-outline: var(--cs-color-accent);
+  --cs-viewer-selection-outline: #0068ff;
   --cs-viewer-note: #f28b4b;
   --cs-viewer-on-note: #111110;
   --cs-viewer-changed: #6ea4ee;

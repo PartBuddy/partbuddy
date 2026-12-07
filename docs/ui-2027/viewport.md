@@ -754,10 +754,51 @@ Runde 1 hatte von hinten 3/3/3/4 wegen der Treppen.
 **Offen** (Gutachter):
 - Blassblaue Ausläufer an der Nachbarwand des hingedBox: Das ist der verdeckte Teil der Fläche hinter dem Wandrand, alt zeigt sie genauso. Nachtrag W9: Seit dem Ring im Bildraum (B3, #718) ist das nur noch ein blasser Umriss ohne Füllung, nachgeprüft mit Fotos (Quadro) und 4/4/4/4 bewertet.
 - ~~Die Füllung ist grau-lavendel statt klar hellblau wie im Zielbild.~~ Erledigt, siehe „Nachtrag Auswahlfüllung und B13-Prüfung“ unten.
-- Der Umriss im Dunkeln leuchtet weniger als im Zielbild.
-- Bohrungsringe von hinten wirken wie Kapseln, und die Kante, auf die man genau von der Seite schaut, wird doppelt breit (beides Folge der festen Ringbreite).
+- ~~Der Umriss im Dunkeln leuchtet weniger als im Zielbild.~~ Erledigt, siehe „Nachtrag Umriss nach innen“ unten.
+- ~~Bohrungsringe von hinten wirken wie Kapseln, und die Kante, auf die man genau von der Seite schaut, wird doppelt breit (beides Folge der festen Ringbreite).~~ Erledigt, ebenda.
 - Die Doppellinie am Saum des fluxclick ist echte Geometrie (Nut). Mit grauer Kante neben schwarzer Silhouette wird sie sichtbar.
 - Fotos: `docs/ui-2027/.lokal/kanten-fotos/` (`alt`, `neu2` = Runde 1, `neu3` = Runde 2).
+
+### Nachtrag Umriss nach innen (B3-Reste)
+
+07.12.2026, Zweig `fix/ui-2027-outline-ring` (von `main` 44690b61).
+
+**Ursachen**
+- *Kapseln und doppelte Breite:* Der Ring lag mittig auf dem Maskenrand, 1,25 px nach innen und 1,25 px nach außen. Ist die Maske nur wenige Pixel breit, verschmelzen die Ringe beider Ränder. Eine Fläche genau von der Seite wird so zu einem Strich von Breite plus 2,5 px. Eine schräg gesehene Bohrung (Loch in der Maske) läuft zu, und von hinten wird der dünne Ring der Bohrungswand zu einem Wulst. Die Fat-Lines liegen ebenfalls mittig auf den Kanten und hätten das Gleiche gezeichnet.
+- *Dunkel matt:* Der Ring läuft vor der ACES-Tonung. `#2f6ad6` kam als (42, 112, 210) heraus, mit wenig Sättigung.
+
+**Lösung** ([selectionOutline.ts](../../apps/desktop/src/renderer/src/viewer/selectionOutline.ts))
+- Der Ring liegt zu drei Fünfteln innen: Minimum auf einem Kreis von 8 Abtastpunkten mit 1,5 px Radius. Zu zwei Fünfteln liegt er außen: Maximum aus 4 Abtastpunkten im Abstand von 1 px. Der Ring ist Maximum minus Minimum.
+- Die Bohrung bleibt offen, eine Fläche genau von der Seite wird Breite plus 2 px statt plus 2,5 px, also so breit wie jede andere Kante. Der äußere Pixel deckt die äußere Hälfte der Körperkanten. Ganz nach innen (Runde 1) blitzte die Silhouette daneben durch, und eine verdeckte Fläche von der Seite wurde zur Haarlinie.
+- Mit 13 Texturzugriffen kostet der Ring so viel wie vorher (12 + 1).
+- Die Fat-Lines einer gewählten Fläche (`outlineLines`) blendet PostEffects in Composer-Bildern aus; der Ring würde sie nicht mehr abdecken. Sie bleiben für die Bilder ohne Composer. Das Ausblenden läuft vor `AoReuse`: Eine Auswahl ändert den Tiefenschlüssel nicht mehr.
+- Das Token `--cs-viewer-selection-outline` dunkel ist jetzt `#0068ff`. Nach der Tonung ergibt das (24, 111, 227), das Zielbild liegt bei (20–44, 90–115, 201–247).
+
+**Messung** (`PARTBUDDY_BASELINE_SELECT=1`, wallHolder + hingedBox, Rohdaten `docs/ui-2027/.lokal/outline-messung/`):
+- *Quadro, im Wechsel alt/neu/neu/alt, Zwischenstand mit 12 + 4 Abtastpunkten:* fps 65,8–66, p95 15,5, GPU-ms Drehen 3–6,3 in beiden Ständen. Ruhe 4,5–5,4 ms neu gegen 5,1–8,9 alt, Hover 3,9–11,1 gegen 3,6–5,8.
+- *UHD 770, Endstand im Wechsel mit alt:* Die Ruhebilder springen zwischen ~15 und ~31 ms. Beim hingedBox lag alt bei 15,7 / 16,1 / 25 / 26,8 ms, neu bei 24–28,5 ms. Die Spannen überlappen, das ist das bekannte Rauschen. fps und p95 sind gleich.
+
+**Bewertung** (Subagent, alt/neu blind als A/B gegen die Zielbilder; Treue/Klarheit/Dichte/Lesbarkeit, Runde 2, hell | dunkel):
+
+| Kategorie | alt → neu |
+|---|---|
+| Bohrungswand von hinten | 2/2/2/3 → 3/3/3/4 \| 2/2/2/3 → 4/3/3/4 |
+| Fläche genau von der Seite | 4/4/4/4 → 4/4/4/4 \| 3/4/4/4 → 4/4/4/4 |
+| Fläche von unten (Bohrungsellipsen) | 4/4/4/4 → 4/4/4/4 \| 3/4/4/4 → 4/4/4/4 |
+| Fläche schräg | 4/4/4/4 → 3/3/4/4 \| 4/4/4/4 → 3/3/4/3 |
+| hingedBox | 4/4/4/4 → 4/3/4/4 \| 4/4/4/4 → 4/3/4/4 |
+| hingedBox von unten | 3/3/3/3 → 3/4/3/4 (beide) |
+| fluxclick Ø 2 mm | 3/4/3/4 → 4/4/4/4 \| 4/4/3/4 → 4/4/4/4 |
+| fluxclick von unten | 4/4/4/4 → 3/3/4/4 (beide) |
+
+In Runde 1 (nur nach innen) hatte der Gutachter alt bei Bohrung von hinten, Seite und fluxclick von unten noch mit 2–3 bewertet, neu mit 4/4/4/4. Insgesamt bevorzugt er neu („schmal und satt“).
+
+**Offen** (Gutachter Runde 2):
+- Bohrungswand von hinten: Ober- und Unterkante des Rings liegen fast übereinander. Das ist die echte Projektion des kurzen Zylinders, liest sich aber noch als kräftiger Ring (3–4).
+- Fläche schräg und hingedBox: Dunkle Kantenpunkte am Blau, vor allem innen am Bohrungsrand und an den Scharnier-Aussparungen. Das ist die Kante der Nachbarfläche, die auf deren Seite liegt.
+- hingedBox von unten: Die verdeckte Linie ist ihm zu kräftig (gilt alt wie neu, `hiddenSelectionFade`).
+- fluxclick von unten: eine dunkle Kerbe an der Endkappe.
+- Fotos: `docs/ui-2027/.lokal/outline-fotos/` (`alt`, `neu1` = Runde 1, `neu3` = Runde 2, `neu4` = Endstand mit 8 + 4 Abtastpunkten, optisch gleich `neu3`).
 
 ## Nachtrag Auswahlfüllung und B13-Prüfung
 

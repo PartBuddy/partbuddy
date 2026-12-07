@@ -6,6 +6,7 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   MaxEquation,
+  type Object3D,
   OrthographicCamera,
   RGFormat,
   Scene,
@@ -22,12 +23,15 @@ import {
  * The outline of a selected face in screen space (UI 2027 B3): offset fat lines along the face's edges broke into dashes
  * where a neighbour wall covered half their width (a face meeting a wall, hingedBox under the hinge rolls). Instead the
  * face is drawn into a mask, red where it is seen (its depth against the composer's), green wherever it lies; the
- * composer then draws a ring of even width around both, the seen one in the selection colour and the rest faintly. The
- * fat lines stay for the frames without a composer (performance profile, turns in the balanced one); there the ring covers them.
+ * composer then draws a ring of even width, mostly inside both, the seen one in the selection colour and the rest faintly. The
+ * fat lines stay for the frames without a composer (performance profile, turns in the balanced one); frames with one leave them out.
  */
 
 /** The selected faces to outline, put here by the view (a portal), drawn only into the mask. */
 export const outlineScene = new Scene();
+
+/** The fat lines of selected faces (Viewer.tsx), hidden in the frames the composer draws: its ring replaces them. */
+export const outlineLines = new Set<Object3D>();
 
 /** One face of a body as a geometry of its own: its triangles, with their vertices copied. */
 export function faceGeometry(positions: ArrayLike<number>, index: ArrayLike<number>, triangleFaces: ArrayLike<number>, face: number): BufferGeometry {
@@ -98,26 +102,33 @@ export const outlineMaskMaterial = new ShaderMaterial({
   blendEquation: MaxEquation,
 });
 
-// A ring as wide as twice `radius` around the mask's edges: the largest minus the smallest value on a circle of taps.
+// A ring around the mask's edges, `radius` into the face (the smallest value on a circle of taps) and `outside` out of
+// it (the largest of four taps): the largest minus the smallest. Centred on the edge, the rings of both sides merged
+// where the face is a few pixels wide (seen edge-on: twice as wide, a hole at a slant: a filled capsule; B3 review). The
+// thin outer part covers the outer half of the body's edge lines and keeps a face seen exactly edge-on a line. 8 + 4 taps:
+// as many as the centred ring had, so it costs what that did.
 const ringFragment = /* glsl */ `
 uniform sampler2D mask;
 uniform bool active;
 uniform float radius;
+uniform float outside;
 uniform vec3 seenColor;
 uniform vec3 hiddenColor;
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   outputColor = inputColor;
   if (!active) return;
-  vec2 low = texture2D(mask, uv).rg;
-  vec2 high = low;
-  for (int i = 0; i < 12; i++) {
-    float a = float(i) * 0.5235988;
-    vec2 tap = texture2D(mask, uv + vec2(cos(a), sin(a)) * radius * texelSize).rg;
-    low = min(low, tap);
-    high = max(high, tap);
+  vec2 here = texture2D(mask, uv).rg;
+  vec2 low = here;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.7853982;
+    low = min(low, texture2D(mask, uv + vec2(cos(a), sin(a)) * radius * texelSize).rg);
   }
-  float seen = high.r - low.r;
-  float hidden = (high.g - low.g) * (1.0 - seen);
+  vec2 x = vec2(outside * texelSize.x, 0.0);
+  vec2 y = vec2(0.0, outside * texelSize.y);
+  vec2 high = max(here, max(max(texture2D(mask, uv + x).rg, texture2D(mask, uv - x).rg), max(texture2D(mask, uv + y).rg, texture2D(mask, uv - y).rg)));
+  vec2 ring = high - low;
+  float seen = ring.r;
+  float hidden = ring.g * (1.0 - seen);
   // Premultiplied, as the composer's buffer: the tone mapping after it lays it over the gradient.
   outputColor = inputColor * (1.0 - seen - hidden) + vec4(seenColor, 1.0) * seen + vec4(hiddenColor, 1.0) * hidden;
 }
@@ -137,6 +148,7 @@ export class SelectionOutline extends Effect {
         ['mask', new Uniform(null)],
         ['active', new Uniform(false)],
         ['radius', new Uniform(1)],
+        ['outside', new Uniform(1)],
         ['seenColor', new Uniform(new Color())],
         ['hiddenColor', new Uniform(new Color())],
       ]),
@@ -145,11 +157,12 @@ export class SelectionOutline extends Effect {
     (this.uniforms.get('mask') as Uniform).value = this.mask.texture;
   }
 
-  /** The ring's colours and its width in drawing-buffer pixels. */
+  /** The ring's colours and its width in drawing-buffer pixels, three fifths of it inside the face. */
   configure(seen: Color, hidden: Color, width: number): void {
     (this.uniforms.get('seenColor')?.value as Color).copy(seen);
     (this.uniforms.get('hiddenColor')?.value as Color).copy(hidden);
-    (this.uniforms.get('radius') as Uniform).value = width / 2;
+    (this.uniforms.get('radius') as Uniform).value = width * 0.6;
+    (this.uniforms.get('outside') as Uniform).value = width * 0.4;
   }
 
   setCamera(camera: Camera): void {

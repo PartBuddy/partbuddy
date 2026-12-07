@@ -34,7 +34,7 @@ import { cameraStep, LONGEST_STEP as SPACE_MOUSE_LONGEST_STEP } from './spaceMou
 import { onSpaceMouseMove, spaceMouseAxes } from './useSpaceMouse';
 import { OverheadLight, SkyLight, SoftShadow, StudioBackground } from './SceneLook';
 import { silhouetteMaterial } from './silhouette';
-import { faceGeometry, outlineMaskMaterial, outlineScene } from './selectionOutline';
+import { faceGeometry, outlineLines, outlineMaskMaterial, outlineScene } from './selectionOutline';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
 import { SectionHandle } from './SectionHandle';
 import { MeasureLayer, snapOfPick } from './MeasureTool';
@@ -597,6 +597,16 @@ function edgesAroundFace(model: BodyModel['model'], face: number): number[] {
 
 type SelectionOutlineColors = { seen: Color; hidden: Color };
 
+/** A selected face's fat line, left out where the composer draws its ring instead (selectionOutline.ts). */
+function underRing(line: Object3D | null): (() => void) | undefined {
+  if (!line) return undefined;
+  outlineLines.add(line);
+  return () => {
+    outlineLines.delete(line);
+    line.visible = true;
+  };
+}
+
 /** Pre-highlight and selection: a fat line for edges and face outlines, a dot for a vertex. */
 function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodies: BodyModel[]; color: ViewerColors['hover']; hidden?: Color; selected: boolean }) {
   const model = bodies[pick.body]?.model;
@@ -624,15 +634,16 @@ function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodi
   );
   if (!model) return null;
   const width = pick.kind === 'face' ? scene.selectedFaceOutline : selected ? scene.selectedEdgeWidth : scene.hoverEdgeWidth;
+  const ref = mask ? underRing : undefined;
   return (
     <group name={selected ? 'selection' : 'hover'}>
       {mask ? createPortal(<mesh geometry={mask} material={outlineMaskMaterial} raycast={noRaycast} />, outlineScene) : null}
       {/* Pulled toward the camera past the body's edge lines (−1/−2), which otherwise covered its middle: 2.5 px read as 1. */}
-      {points.length > 0 ? <Line points={points} segments color={color} lineWidth={width} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} raycast={noRaycast} /> : null}
+      {points.length > 0 ? <Line ref={ref} points={points} segments color={color} lineWidth={width} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} raycast={noRaycast} /> : null}
       {/* Only where something lies in front: a selection stays findable when the part turns away from it. Pulled
           a little toward the camera, so it never fights the visible line drawn on the same edge (that read as dots); transparent, so it is drawn after the bodies whose depth it tests. */}
       {points.length > 0 && hidden ? (
-        <Line points={points} segments color={hidden} lineWidth={scene.hiddenSelectionWidth} depthFunc={GreaterDepth} depthWrite={false} transparent polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-8} raycast={noRaycast} />
+        <Line ref={ref} points={points} segments color={hidden} lineWidth={scene.hiddenSelectionWidth} depthFunc={GreaterDepth} depthWrite={false} transparent polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-8} raycast={noRaycast} />
       ) : null}
       {vertex ? (
         <points raycast={noRaycast} renderOrder={2}>
