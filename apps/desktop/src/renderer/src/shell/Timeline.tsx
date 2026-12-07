@@ -347,10 +347,12 @@ function TimelineStep({
   current: boolean;
   onCurrent: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const kindName = useKindName();
   const ref = useRef<HTMLButtonElement>(null);
   const menu = useContextMenu(ref);
+  // Seconds to a tenth in the language's digits ("0,4 s"); a quick step reads "< 0,1 s" (re-review of #714).
+  const tenths = new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const kind = kindName(feature.type);
   const state = stateOf(feature, faded);
   const quiet = state === 'suppressed' || state === 'rolledBack';
@@ -434,7 +436,7 @@ function TimelineStep({
           <MenuHead
             title={`${feature.name} · ${kind}`}
             // How long SolidCraft takes to build the step, in words beside it (audit SH-507).
-            note={t('timeline.rebuild', { ms: Math.round(feature.ms) })}
+            note={feature.ms < 100 ? t('timeline.rebuildQuick', { seconds: tenths.format(0.1) }) : t('timeline.rebuild', { seconds: tenths.format(feature.ms / 1000) })}
             problem={feature.error ? { tone: 'danger', text: feature.error } : feature.warning ? { tone: 'warning', text: feature.warning } : null}
           />
         }

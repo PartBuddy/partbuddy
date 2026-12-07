@@ -7,6 +7,8 @@
  */
 import { Color, type BufferAttribute, type WebGLProgramParametersWithUniforms } from 'three';
 
+import { beforeTone } from './wallTint';
+
 /** One set per body for its whole life: the material binds them once. */
 export interface FaceTintUniforms {
   faceFade: { value: number };
@@ -28,6 +30,24 @@ export interface FaceTint {
 }
 
 export const faceTintUniforms = (): FaceTintUniforms => ({ faceFade: { value: 1 }, hoverTint: { value: new Color() }, selectedTint: { value: new Color() } });
+
+const luminance = (color: Color) => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+
+/**
+ * The fill of a selected face: `share` of the selection colour over the body, mixed as CSS mixes (sRGB), lifted to the
+ * body's lightness and set back by the tone curve like the thin-wall colour. Mixed in three's linear space and toned, the
+ * blue drowned in the grey and the fill read grey-lavender beside the target picture's light blue (review of #718); the
+ * mix alone read darker than the body. The lift stops where a lit face no longer reaches the colour through the tone
+ * curve (the light theme's fill at about 70 % of the body): past it the fill turns cyan.
+ */
+export function selectionFill(body: Color, selection: Color, share: number): Color {
+  const mixed = body.clone().convertLinearToSRGB().lerp(selection.clone().convertLinearToSRGB(), share).convertSRGBToLinear();
+  for (let light = 1; ; light -= 0.05) {
+    const lifted = mixed.clone().multiplyScalar(Math.max(1, (light * luminance(body)) / Math.max(luminance(mixed), 1e-6)));
+    const fill = beforeTone(lifted.setRGB(Math.min(1, lifted.r), Math.min(1, lifted.g), Math.min(1, lifted.b)));
+    if (light <= 0.5 || Math.max(fill.r, fill.g, fill.b) < 0.999) return fill;
+  }
+}
 
 /** The tint of a model: groups its vertices by face and reads the state the attribute holds (none for a new model). */
 export function createFaceTint(vertexFaces: Uint32Array, faces: number, attribute: BufferAttribute, uniforms: FaceTintUniforms): FaceTint {

@@ -1471,7 +1471,7 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   const menu = page.getByTestId('timeline-menu');
   await expect(menu).toBeVisible();
   await expect(page.getByTestId('menu-problem')).toHaveText('Radius larger than the edge allows');
-  await expect(page.getByText('Rebuild 40 ms')).toBeVisible();
+  await expect(page.getByText('Rebuild < 0.1 s')).toBeVisible();
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
