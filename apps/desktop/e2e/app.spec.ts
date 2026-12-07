@@ -1107,7 +1107,8 @@ test('the parameter panel lists the design parameters and changes a length with 
   await expect(floorRow).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowDown');
-  await expect.poll(() => page.getByRole('tooltip').innerText()).toBe('Floor\nIn formulas: boden');
+  // The tooltip of the row above may still be fading out (data-exiting); only the one that stays counts.
+  await expect.poll(() => page.locator('[role="tooltip"]:not([data-exiting])').innerText()).toBe('Floor\nIn formulas: boden');
 });
 
 /** A stand like Manuel's "Monitor Halter Sim-Lab" (14 November 2026): many sizes, many formulas. */
