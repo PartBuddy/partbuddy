@@ -86,6 +86,32 @@ interface Point {
   y: number;
 }
 
+/** A measure's line on screen, which no label should sit on (B11). */
+export type Segment = readonly [Point, Point];
+
+/**
+ * Shifts that move a label at (x, y), w and h its half size, just off the line through `segment`: straight up and
+ * down, and straight left and right, each `gap` clear of it.
+ */
+function clearOf([p, q]: Segment, x: number, y: number, w: number, h: number, gap: number): { xs: number[]; ys: number[] } {
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const ys: number[] = [];
+  const xs: number[] = [];
+  if (Math.abs(dx) > 1e-6) {
+    // Over the label's width the line climbs |slope| × w on either side of its centre.
+    const slope = dy / dx;
+    const at = p.y + slope * (x - p.x) - y;
+    ys.push(at - Math.abs(slope) * w - h - gap, at + Math.abs(slope) * w + h + gap);
+  }
+  if (Math.abs(dy) > 1e-6) {
+    const slope = dx / dy;
+    const at = p.x + slope * (y - p.y) - x;
+    xs.push(at - Math.abs(slope) * h - w - gap, at + Math.abs(slope) * h + w + gap);
+  }
+  return { xs, ys };
+}
+
 /** Whether the segment from p to q runs through the inside of r (Liang–Barsky); touching its edge does not count. */
 export function crosses(p: Point, q: Point, r: Rect): boolean {
   let enter = 0;
@@ -112,10 +138,11 @@ export function crosses(p: Point, q: Point, r: Rect): boolean {
  * that clears all of them with the least way plus leader: beside, above or below one or its leader, or both (no physics,
  * none is hidden: each carries its ×).
  * A place where its leader would run under another label, or it would cover another's leader, is passed over (B11)
- * while a place without either exists. Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
+ * while a place without either exists; so is a place on one of the measures' `lines` (B11: the distance ran through the
+ * angle's label). Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
  */
 // shortcut: a label may leave the view at its edge; keep it inside if crowds of measures at the border show up.
-export function stackLabels(labels: readonly LabelBox[]): Map<string, Placement> {
+export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment[] = []): Map<string, Placement> {
   const placed: { rect: Rect; leader: readonly [Point, Point] | null }[] = [];
   const result = new Map<string, Placement>();
   const clear = (a: Rect, b: Rect) => a.right + STACK_GAP <= b.left || b.right + STACK_GAP <= a.left || a.bottom + STACK_GAP <= b.top || b.bottom + STACK_GAP <= a.top;
@@ -152,15 +179,24 @@ export function stackLabels(labels: readonly LabelBox[]): Map<string, Placement>
           : [],
       ),
     ];
-    const xs = [0, ...edges.flatMap((r) => [r.left - STACK_GAP - w - label.x, r.right + STACK_GAP + w - label.x])];
-    const ys = [0, ...edges.map((r) => r.top - STACK_GAP - h - label.y), ...edges.map((r) => r.bottom + STACK_GAP + h - label.y)];
+    // Shifts off the lines near the wanted place only: every arc brings 12 pieces, and the shifts multiply (xs × ys).
+    const near = { left: label.x - 3 * w, right: label.x + 3 * w, top: label.y - 3 * h, bottom: label.y + 3 * h };
+    const off = lines.filter(([p, q]) => crosses(p, q, near)).map((segment) => clearOf(segment, label.x, label.y, w, h, STACK_GAP));
+    const xs = [0, ...edges.flatMap((r) => [r.left - STACK_GAP - w - label.x, r.right + STACK_GAP + w - label.x]), ...off.flatMap((o) => o.xs)];
+    const ys = [0, ...edges.map((r) => r.top - STACK_GAP - h - label.y), ...edges.map((r) => r.bottom + STACK_GAP + h - label.y), ...off.flatMap((o) => o.ys)];
     const free = xs.flatMap((dx) => ys.map((dy) => ({ dx, dy }))).filter((shift) => placed.every((other) => clear(at(shift), other.rect)));
     const unhidden = free.filter((shift) => {
       const rect = at(shift);
       const leader = leaderOf(rect);
       return placed.every((other) => !(leader && crosses(leader[0], leader[1], other.rect)) && !(other.leader && crosses(other.leader[0], other.leader[1], rect)));
     });
-    const best = cheapest(unhidden) ?? cheapest(free) ?? { dx: 0, dy: 0 };
+    // A line may touch the label's edge, not run under it (half the gap left as slack for the rounding of the shifts).
+    const unlined = unhidden.filter((shift) => {
+      const r = at(shift);
+      const room = { left: r.left - STACK_GAP / 2, right: r.right + STACK_GAP / 2, top: r.top - STACK_GAP / 2, bottom: r.bottom + STACK_GAP / 2 };
+      return lines.every(([p, q]) => !crosses(p, q, room));
+    });
+    const best = cheapest(unlined) ?? cheapest(unhidden) ?? cheapest(free) ?? { dx: 0, dy: 0 };
     placed.push({ rect: at(best), leader: leaderOf(at(best)) });
     result.set(label.id, best);
   }

@@ -115,6 +115,19 @@ describe('measure label stack (UI 2027 W5)', () => {
     expect(placed.get('b')).toEqual({ dx: 0, dy: 26 });
   });
 
+  it('moves a label off a measure line that would run through it, the shortest way (B11)', () => {
+    // The angle label where it wants to be lies on the distance line, which climbs gently to the right.
+    const line = [{ x: 100, y: 210 }, { x: 500, y: 190 }] as const;
+    const angle = { ...label('angle', 300, 200, 60, 20), anchor: { x: 300, y: 230 } };
+    const shift = stackLabels([angle], [line]).get('angle');
+    const rect = box(angle, shift);
+    expect(crosses(line[0], line[1], rect)).toBe(false);
+    // Down, towards its anchor: 10 px half height + 1.5 px of the line's climb + 6 px gap.
+    expect(shift).toEqual({ dx: 0, dy: 17.5 });
+    // Without lines nothing moves.
+    expect(stackLabels([angle]).get('angle')).toEqual({ dx: 0, dy: 0 });
+  });
+
   it('keeps the shortest free place when every place hides a leader', () => {
     // b's measure ends under a: no place has a clear line, so it stacks as without leaders, covering no label.
     const placed = stackLabels([label('a', 200, 200), { ...label('b', 202, 200), anchor: { x: 200, y: 200 } }]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { angleArc, angleOf, circleOf, edgePoints, lineDirection, localMeasure, snapOf, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
+import { angleOf, circleOf, edgePoints, lineDirection, localMeasure, snapOf, outOfCircle, screenArc, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
 
 /** Points of an arc of radius r around (cx, cy) at height z, from a0 to a1 (radians). */
 const arc = (r: number, cx: number, cy: number, z: number, a0: number, a1: number, n = 12): Vec3[] =>
@@ -86,12 +86,24 @@ describe('angle measure (UI 2027, W5)', () => {
     expect(angleOf([0, 0, 0], [0, 0, 0], [1, 0, 0])).toBe(0);
   });
 
-  it('draws the arc from one leg to the other at the radius', () => {
-    const points = angleArc([4, 1, 1], [1, 1, 1], [1, 9, 1], 2, 4);
-    expect(points).toHaveLength(5);
-    expect(points[0]?.[0]).toBeCloseTo(3, 9);
-    expect(points[4]?.[1]).toBeCloseTo(3, 9);
-    for (const p of points) expect(Math.hypot(p[0] - 1, p[1] - 1, p[2] - 1)).toBeCloseTo(2, 9);
-    expect(angleArc([1, 0, 0], [0, 0, 0], [2, 0, 0], 1)).toEqual([]);
+  it('moves a point along its segment out of a circle, to the nearer side (B11)', () => {
+    const p = { x: 0, y: 0 };
+    const q = { x: 100, y: 0 };
+    expect(outOfCircle({ x: 55, y: 0 }, p, q, { x: 50, y: 0 }, 20)).toEqual({ x: 70, y: 0 });
+    expect(outOfCircle({ x: 10, y: 0 }, p, q, { x: 50, y: 0 }, 20)).toEqual({ x: 10, y: 0 });
+    // The nearer crossing lies past the segment's end: the other one.
+    expect(outOfCircle({ x: 95, y: 0 }, p, q, { x: 90, y: 0 }, 20)).toEqual({ x: 70, y: 0 });
+  });
+
+  it('draws the arc on screen from one leg to the other the short way, at most 0.4 of the shorter leg (B11)', () => {
+    const v = { x: 100, y: 100 };
+    // Right, then up (y down on screen): a quarter turn the negative way.
+    expect(screenArc(v, { x: 200, y: 100 }, { x: 100, y: 0 }, 40)).toEqual({ start: 0, sweep: -Math.PI / 2, radius: 40 });
+    // Across ±180°: still the short way, 90°, not 270°.
+    const back = screenArc(v, { x: 0, y: 90 }, { x: 0, y: 110 }, 40);
+    expect(back?.sweep).toBeCloseTo(-2 * Math.atan2(10, 100), 9);
+    // A short leg on screen shortens the arc.
+    expect(screenArc(v, { x: 120, y: 100 }, { x: 100, y: 0 }, 40)?.radius).toBeCloseTo(8, 9);
+    expect(screenArc(v, { x: 100.5, y: 100 }, { x: 100, y: 0 }, 40)).toBeNull();
   });
 });

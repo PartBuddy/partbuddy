@@ -173,8 +173,8 @@
       }
     },
     "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Mausrad zoomt",
-    "hintNavigation": "Klicken wählt · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
-    "hintNavigationFrame": "Klicken wählt · {frame}: Rahmenauswahl · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
+    "hintNavigation": "Klick: wählen · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
+    "hintNavigationFrame": "Klick: wählen · {frame}: Rahmenauswahl · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
     "tools": {
       "more": "Mehr",
       "group": {

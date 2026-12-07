@@ -142,7 +142,12 @@ blass). Die Statusleiste nennt in Mausbelegungen, in denen links nicht dreht, �
 Fläche; nachgeprüft, nichts geändert. Bewertung (Subagent, Fotos `.lokal/w9-fotos/`, Runde 1 → 2): Messgruppe 3/3/3/4 →
 3/3/3/4 (der Zeiger des Abstands ist wieder sichtbar; was drückt, ist die Zeichnung: flacher Winkelbogen ohne
 Pfeilspitzen, Abstandslinie durch das Winkel-Label), Label-Knöpfe dunkel 4/4/4/5 (Symbole etwa 13,7:1), Statusleiste
-4/4/4/4, verdeckter Flächenteil 4/4/4/4. Offen: Winkelbogen mit festem Bildschirmradius und Pfeilspitzen wie im Zielbild.
+4/4/4/4, verdeckter Flächenteil 4/4/4/4. ~~Offen: Winkelbogen mit festem Bildschirmradius und Pfeilspitzen wie im Zielbild.~~
+Nachtrag Winkelbogen (07.12.2026, viewport.md „Nachtrag W5“, Absatz Winkelbogen): Der Bogen ist auf dem Bildschirm
+rund und hat einen festen Radius von 40 px. An beiden Enden sitzt die Pfeilspitze der Bemaßungen. Labels meiden die
+Linien und Bögen der Messungen. Die Statusleiste sagt „Klick: wählen“. Bewertung Messgruppe 3/3/2/4 → 4/3/3/4.
+Offen: Klarheit und Dichte stehen bei 3, wenn Abstand und Winkel an denselben Punkten hängen (Dreieck). Im Dunkeln heben
+sich die 2-px-Linien auf hellgrauen Flächen nur schwach ab.
 
 ## Strang B – 3D-Viewport
 
