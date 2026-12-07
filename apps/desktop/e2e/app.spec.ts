@@ -3477,14 +3477,17 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   };
   // Logo | project, versions | undo, redo … print check, export, search, the assistant (A15b), settings.
   await inOrder(['home-button', 'project-menu', 'versions-button', 'undo', 'redo', 'print-check', 'export', 'command-search-field', 'agent-status', 'settings']);
-  // The search's words show whole inside the field or not at all, never cut to "S…".
+  // The search's words, long or short, show whole inside the field or not at all, never cut to "S…".
   const field = await page.getByTestId('command-search-field').boundingBox();
-  const words = await page.getByTestId('command-search-field').locator('span.whitespace-nowrap').boundingBox();
-  if (!field || !words) throw new Error('search field not measured');
-  expect(words.y >= field.y + field.height || words.x + words.width <= field.x + field.width).toBe(true);
+  if (!field) throw new Error('search field not measured');
+  for (const id of ['command-search-words', 'command-search-short']) {
+    const words = await page.getByTestId(id).boundingBox();
+    if (words) expect(words.y >= field.y + field.height || words.x + words.width <= field.x + field.width).toBe(true);
+  }
   // So are its keys, and its icon always shows whole (A17 review: a long print chip cut "Strg K" and the icon).
   const searchWhole = async () => {
-    expect((await page.getByTestId('command-search-field').boundingBox())?.width).toBeGreaterThanOrEqual(34);
+    const width = (await page.getByTestId('command-search-field').boundingBox())?.width ?? 0;
+    expect(width).toBeGreaterThanOrEqual(34);
     // Inside the clipping row whole, or wrapped onto its hidden second line.
     type Rect = { top: number; bottom: number; left: number; right: number };
     const keys = await page.getByTestId('command-search-keys').evaluate((element: { getBoundingClientRect(): Rect; parentElement: { getBoundingClientRect(): Rect } | null }) => {
@@ -3493,6 +3496,8 @@ test('title bar and status bar keep the order of the target picture and fit a wi
       return own.top >= row.bottom ? 'hidden' : own.left >= row.left - 0.5 && own.right <= row.right + 0.5 ? 'whole' : 'cut';
     });
     expect(keys).not.toBe('cut');
+    // Without its keys the field is the icon's square, not an empty field (A17 rests: 75 px at 1024).
+    if (keys === 'hidden') expect(width).toBeLessThan(35);
   };
   await searchWhole();
   // Connection | bodies and faces | how to pick … unit; material and printer moved into the print check (A17).

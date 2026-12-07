@@ -125,32 +125,42 @@ function CommandSearchField() {
   const open = useStudio((s) => s.commandSearch !== null);
   const setCommandSearch = useStudio((s) => s.setCommandSearch);
   return (
-    // Once its words and keys give way, the tooltip still names it and its keys, like the other buttons of the bar.
-    <Tip label={t('commandSearch.field')} command="app.commandSearch" placement="bottom">
-      <AriaButton
-        onPress={() => {
-          setCommandSearch('');
-        }}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-keyshortcuts="Control+K"
-        // Never narrower than its icon with even padding (A17 review: a long print chip squeezed it to a cut icon).
-        className={`flex h-control-md w-search min-w-[calc(var(--spacing-icon)+1rem+2px)] shrink items-center gap-2 px-2 text-sm @max-5xl:w-auto ${fieldBox}`}
-        data-testid="command-search-field"
-      >
-        <IconSearch className="size-icon shrink-0 text-text-subtle" aria-hidden />
-        {/* Whole or not at all: a full bar left "S…", a long print chip "g K" (A17 review). Placed from the right, the
-            words wrap onto the hidden second line first, the keys after them. */}
-        <span className="flex h-[1lh] min-w-0 flex-1 flex-row-reverse flex-wrap items-center overflow-hidden">
-          {/* A full line high, so what wraps lands below the clip instead of on an empty first line. */}
-          <span aria-hidden className="h-[1lh] w-0" />
-          <span aria-hidden className="shrink-0" data-testid="command-search-keys">
-            <KeyHint command="app.commandSearch" />
+    // The slot takes the room the bar leaves, the field inside only what it shows: by the slot's width the words, the
+    // short word, the keys, the icon alone (A17 rests: at 1024 a 75-px field held only its icon). Never narrower than
+    // the icon with even padding (A17 review). The steps fit the wider of the German and English words and keys.
+    <span className="flex min-w-[calc(var(--spacing-icon)+1rem+2px)] shrink basis-search justify-end @container/search @max-5xl:basis-[6rem]">
+      {/* Once its words and keys give way, the tooltip still names it and its keys, like the other buttons of the bar. */}
+      <Tip label={t('commandSearch.field')} command="app.commandSearch" placement="bottom">
+        <AriaButton
+          onPress={() => {
+            setCommandSearch('');
+          }}
+          aria-label={t('commandSearch.field')}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-keyshortcuts="Control+K"
+          className={`flex h-control-md w-full max-w-full items-center gap-2 px-2 text-sm @max-[10.5rem]/search:w-auto ${fieldBox}`}
+          data-testid="command-search-field"
+        >
+          <IconSearch className="size-icon shrink-0 text-text-subtle" aria-hidden />
+          {/* Whole or not at all, should a font run wider than the steps: placed from the right, the words wrap onto
+              the hidden second line first, the keys after them (A17 review). */}
+          <span aria-hidden className="flex h-[1lh] min-w-0 flex-1 flex-row-reverse flex-wrap items-center overflow-hidden @max-[6rem]/search:hidden">
+            {/* A full line high, so what wraps lands below the clip instead of on an empty first line. */}
+            <span className="h-[1lh] w-0" />
+            <span className="shrink-0" data-testid="command-search-keys">
+              <KeyHint command="app.commandSearch" />
+            </span>
+            <span className="mr-auto whitespace-nowrap pr-2 text-left text-text-subtle @max-[17.5rem]/search:hidden" data-testid="command-search-words">
+              {t('commandSearch.field')}
+            </span>
+            <span className="mr-auto whitespace-nowrap pr-2 text-left text-text-subtle @max-[10.5rem]/search:hidden @min-[17.5rem]/search:hidden" data-testid="command-search-short">
+              {t('commandSearch.short')}
+            </span>
           </span>
-          <span className="mr-auto whitespace-nowrap pr-2 text-left text-text-subtle @max-5xl:sr-only">{t('commandSearch.field')}</span>
-        </span>
-      </AriaButton>
-    </Tip>
+        </AriaButton>
+      </Tip>
+    </span>
   );
 }
 

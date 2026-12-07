@@ -1682,7 +1682,7 @@
       "open": "{count, plural, one {{bodies} is not a closed body} other {{bodies} are not closed bodies}}: an open surface without volume does not print",
       "noFaces": "{count, plural, one {{bodies} has} other {{bodies} have}} no faces in the view: size, walls, overhangs and bed contact are not checked",
       "faceLost": "{count, plural, one {The print face of {bodies} is no flat face of it any more} other {The print faces of {bodies} are no flat faces of them any more}} (renamed or changed): {count, plural, one {checked without it. Set it again.} other {checked without them. Set them again.}}",
-      "separate": "{bodies} touch but are separate bodies: the slicer lays each on the bed by itself. Combine them if they are one part.",
+      "separate": "{bodies} are separate bodies: they touch, but the slicer lays each on the bed by itself. Combine them if they are one part.",
       "fused": "{bodies} print as one piece and touch: they fuse there, and the mechanism between them does not move. Leave a gap there.",
       "feature": "{feature}: {message}",
       "overlap": "{a} and {b} overlap by {volume} mm³ – as separate parts they do not go together; combine them if they are one part",
@@ -2932,6 +2932,7 @@
   "commandSearch": {
     "title": "Command search",
     "field": "Search or run a command …",
+    "short": "Search",
     "placeholder": "Search commands, settings, projects or bodies …",
     "results": "Results",
     "empty": "Nothing found for “{query}”",
