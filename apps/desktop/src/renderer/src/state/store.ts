@@ -36,6 +36,8 @@ export type StepHighlight = { body: string; faces: string[]; tone?: 'added' | 'r
 
 /** What goes out: a file format, or a slicer by its id (B8). */
 export type ExportTarget = ExportFormat | `slicer:${string}` | 'share';
+/** A picture of the view being taken (B13): `factor` times its size, its tiles drawn at `dpr` (`scale` times the view's). */
+export type Capture = { factor: number; transparent: boolean; dpr: number; scale: number };
 
 /** A section of the settings (B6). */
 export type SettingsSection = 'general' | 'assistant' | 'print' | 'viewport' | 'solidcraft' | 'shortcuts' | 'about';
@@ -210,8 +212,8 @@ interface StudioState {
    * A picture of the view is being taken (UI 2027 B13): its tiles are drawn without highlights and the axis triad, lines
    * as wide as on screen; transparent also without the grid and the background.
    */
-  capture: { factor: number; transparent: boolean } | null;
-  setCapture: (capture: { factor: number; transparent: boolean } | null) => void;
+  capture: Capture | null;
+  setCapture: (capture: Capture | null) => void;
   /** The presentation view (B13): panels and tools away, the camera turns around the model until paused. */
   presenting: { paused: boolean } | null;
   setPresenting: (presenting: { paused: boolean } | null) => void;

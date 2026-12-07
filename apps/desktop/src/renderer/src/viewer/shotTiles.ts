@@ -8,24 +8,42 @@ export interface Tile {
   height: number;
 }
 
+export interface Size {
+  width: number;
+  height: number;
+}
+
 /** The longest side a 2D canvas takes in Chromium (pixels); a larger factor is lowered to fit. */
 const MAX_SIDE = 16_384;
+/**
+ * The most pixels a tile is drawn with: a 4K view's, whose composer buffers (MSAA, occlusion) a GPU driving such a
+ * display holds anyway. The whole picture at once would need over a gigabyte at 4×.
+ */
+const TILE_PIXELS = 3840 * 2160;
 
 /**
- * The tiles of a picture `factor` times the view's size, row by row from the top left. Each is drawn on its own with
- * the camera's view offset: one picture of four times the size would need composer buffers (MSAA, occlusion) of over a
- * gigabyte. The view draws a tile with `overlap` pixels more on every side and only the inner part is kept: the
- * occlusion near a tile's edge then sees what lies beyond it (no seams). The last row and column move back inside the
- * picture, so every tile has the view's size less the overlap; they cover the picture without a gap.
+ * How many times the view's resolution the tiles of a picture `factor` times its size are drawn at: as large as the
+ * picture, at most TILE_PIXELS and the GPU's longest side. Larger tiles draw the overlap fewer times: every frame costs
+ * by its pixels, on the UHD 770 108 tiles of the view's size took 13.5 s at 4× (B13).
  */
-export function tilesOf(width: number, height: number, factor: number, overlap = 0): Tile[] {
+export function tileScale(view: Size, factor: number, maxSide: number): number {
+  return Math.max(1, Math.min(factor, Math.sqrt(TILE_PIXELS / Math.max(1, view.width * view.height)), maxSide / Math.max(1, view.width, view.height)));
+}
+
+/**
+ * The tiles of a picture of size `full`, row by row from the top left. Each is drawn on its own with the camera's view
+ * offset in the view's canvas of size `tile`. The view draws a tile with `overlap` pixels more on every side and only
+ * the inner part is kept: the occlusion near a tile's edge then sees what lies beyond it (no seams). The last row and
+ * column move back inside the picture, so every tile has the canvas's size less the overlap; they cover the picture
+ * without a gap. A canvas as large as the picture draws it in one tile.
+ */
+export function tilesOf(full: Size, tile: Size, overlap = 0): Tile[] {
   const tiles: Tile[] = [];
-  const along = (size: number) => {
-    const full = size * factor;
+  const along = (whole: number, size: number) => {
     const step = size - 2 * overlap;
-    return Array.from({ length: Math.ceil(full / step) }, (_, index) => Math.min(index * step, full - step));
+    return Array.from({ length: Math.ceil(whole / step) }, (_, index) => Math.max(0, Math.min(index * step, whole - step)));
   };
-  for (const y of along(height)) for (const x of along(width)) tiles.push({ x, y, width: width - 2 * overlap, height: height - 2 * overlap });
+  for (const y of along(full.height, tile.height)) for (const x of along(full.width, tile.width)) tiles.push({ x, y, width: tile.width - 2 * overlap, height: tile.height - 2 * overlap });
   return tiles;
 }
 
@@ -44,10 +62,10 @@ const DENOISE_PX = 24;
 /**
  * The overlap a tile of a picture `fullHeight` pixels high needs, so the occlusion near its edge sees everything it
  * samples: the occlusion radius as large as it appears on the model's nearest point, plus the blur. At most a third of
- * the tile's shorter side: more would cost many tiles for the occlusion's farthest samples (no seam left at 4× with it,
- * B13 measurement); none without occlusion.
+ * the view's shorter side, also when the tiles are drawn larger: more would cost many tiles for the occlusion's farthest
+ * samples (no seam left at 4× with it, B13 measurement); none without occlusion.
  */
-export function overlapOf(camera: PerspectiveCamera | OrthographicCamera, fullHeight: number, reach: Reach | null, tile: { width: number; height: number }): number {
+export function overlapOf(camera: PerspectiveCamera | OrthographicCamera, fullHeight: number, reach: Reach | null, view: Size): number {
   if (!reach || reach.ao <= 0) return 0;
   let perUnit: number;
   if ('isOrthographicCamera' in camera) perUnit = (fullHeight * camera.zoom) / (camera.top - camera.bottom);
@@ -57,7 +75,7 @@ export function overlapOf(camera: PerspectiveCamera | OrthographicCamera, fullHe
     perUnit = (fullHeight * camera.zoom) / (2 * Math.max(camera.near, depth) * Math.tan((camera.fov * Math.PI) / 360));
   }
   const wanted = Math.ceil(OVERLAP_SAFETY * reach.ao * perUnit + DENOISE_PX);
-  return Math.min(wanted, Math.floor(Math.min(tile.width, tile.height) / 3));
+  return Math.min(wanted, Math.floor(Math.min(view.width, view.height) / 3));
 }
 
 /** The largest factor up to `wanted` whose picture a 2D canvas still holds. */

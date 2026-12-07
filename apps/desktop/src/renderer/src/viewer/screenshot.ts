@@ -2,7 +2,7 @@ import { Texture, type Camera, type OrthographicCamera, type PerspectiveCamera, 
 
 import { useStudio } from '../state/store';
 import { AO_FRAMES } from './depthKey';
-import { fittingFactor, overlapOf, tilesOf, viewBand, type Reach, type Tile } from './shotTiles';
+import { fittingFactor, overlapOf, tileScale, tilesOf, viewBand, type Reach, type Size, type Tile } from './shotTiles';
 
 /** The sizes a picture of the view comes in: the view's own pixels, or twice or four times as many on each side. */
 export const SHOT_FACTORS = [1, 2, 4] as const;
@@ -38,12 +38,13 @@ type ViewCamera = Camera & Pick<PerspectiveCamera | OrthographicCamera, 'setView
 const hasOffset = (camera: Camera): camera is ViewCamera => 'setViewOffset' in camera;
 
 interface Job {
-  factor: number;
   /** Filled at the first frame, when the camera is known: the overlap depends on it. */
   tiles: Tile[];
   overlap: number;
-  view: { width: number; height: number };
-  full: { width: number; height: number };
+  view: Size;
+  full: Size;
+  /** The canvas at the first frame, drawn larger than the view for the picture (tileScale). */
+  tile: Size;
   index: number;
   frames: number;
   camera: ViewCamera | null;
@@ -53,8 +54,11 @@ interface Job {
 }
 
 let job: Job | null = null;
-/** The view's canvas, its invalidate and a way to draw a frame at once, while the view is on screen. */
-let view: { canvas: HTMLCanvasElement; invalidate: () => void; advance: () => void } | null = null;
+/**
+ * The view's canvas, its invalidate, a way to draw a frame at once, its resolution (device pixels per CSS pixel) and the
+ * GPU's longest side of a buffer, while the view is on screen.
+ */
+let view: { canvas: HTMLCanvasElement; invalidate: () => void; advance: () => void; dpr: () => number; maxSide: number } | null = null;
 
 /** The view registers itself; null when it goes, which ends a picture being taken. */
 export function shotView(next: typeof view): void {
@@ -90,9 +94,13 @@ export function shotFrame(canvas: HTMLCanvasElement, camera: Camera, scene: Scen
   const current = job;
   if (!current || !hasOffset(camera)) return false;
   if (current.tiles.length === 0) {
-    const { factor, view, full } = current;
-    current.overlap = factor > 1 ? overlapOf(camera as PerspectiveCamera | OrthographicCamera, full.height, reach, view) : 0;
-    current.tiles = tilesOf(view.width, view.height, factor, current.overlap);
+    const { view, full } = current;
+    const tile = { width: canvas.width, height: canvas.height };
+    current.tile = tile;
+    // A canvas as large as the picture draws it whole: no tile edge, no overlap.
+    const whole = tile.width >= full.width && tile.height >= full.height;
+    current.overlap = whole ? 0 : overlapOf(camera as PerspectiveCamera | OrthographicCamera, full.height, reach, view);
+    current.tiles = tilesOf(full, tile, current.overlap);
   }
   // The first frame, or a new camera (projection switched): aim, and count from the next frame.
   if (current.camera !== camera) {
@@ -106,7 +114,7 @@ export function shotFrame(canvas: HTMLCanvasElement, camera: Camera, scene: Scen
   if (current.frames < TILE_FRAMES) return true;
   const tile = current.tiles[current.index];
   // Only the inner part, scaled to the tile: the view may have lowered its resolution meanwhile (AdaptiveDpr).
-  const scale = canvas.width / current.view.width;
+  const scale = canvas.width / current.tile.width;
   const inset = current.overlap * scale;
   if (tile) current.out.drawImage(canvas, inset, inset, tile.width * scale, tile.height * scale, tile.x, tile.y, tile.width, tile.height);
   current.index += 1;
@@ -143,34 +151,41 @@ export async function takeShot(choice: ShotChoice): Promise<Uint8Array> {
   const target = view;
   if (!target) throw new Error('the view is not on screen');
   if (job) throw new Error('a picture is already being taken');
-  const { canvas, invalidate, advance } = target;
+  const { canvas, invalidate, advance, dpr, maxSide } = target;
   const factor = fittingFactor(canvas.width, canvas.height, choice.factor);
+  // The view's size now: the canvas grows for the picture's tiles.
+  const own = { width: canvas.width, height: canvas.height };
+  const scale = tileScale(own, factor, maxSide);
   const out = document.createElement('canvas');
   out.width = canvas.width * factor;
   out.height = canvas.height * factor;
   const context = out.getContext('2d');
   if (!context) throw new Error('no 2D canvas for the picture');
-  useStudio.getState().setCapture({ factor, transparent: choice.transparent });
+  useStudio.getState().setCapture({ factor, transparent: choice.transparent, dpr: dpr() * scale, scale });
   const started = performance.now();
   let drawn = '';
   let timer = 0;
   try {
     await delay(SETTLE_MS);
+    // And one display frame: the fade runs on animation frames, and the larger canvas's buffers held the thread so long
+    // that none came in the wait; the drawing below leaves none either (hover tint in the first tiles, UHD 770). A hidden
+    // window has no frames.
+    await Promise.race([new Promise((resolve) => requestAnimationFrame(resolve)), delay(1000)]);
     const done = new Promise<void>((resolve, reject) => {
       job = {
-        factor,
         tiles: [],
         overlap: 0,
-        view: { width: canvas.width, height: canvas.height },
+        view: own,
         full: { width: out.width, height: out.height },
+        tile: { width: 0, height: 0 },
         index: 0,
         frames: 0,
         camera: null,
         scene: null,
         out: context,
         end: (error) => {
-          const { camera, scene, tiles, overlap } = job ?? {};
-          drawn = `${tiles?.length ?? 0} tiles, overlap ${overlap ?? 0} px`;
+          const { camera, scene, tiles, overlap, tile } = job ?? {};
+          drawn = `${tiles?.length ?? 0} tiles of ${tile?.width ?? 0} × ${tile?.height ?? 0}, overlap ${overlap ?? 0} px`;
           camera?.clearViewOffset();
           if (camera && scene) bandBackground(scene, camera);
           job = null;
