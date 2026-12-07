@@ -1092,9 +1092,32 @@ Pfeil nur ein Stummel bzw. Punkt ohne Ersatzgriff~~; ~~dünne Pfeile vor der bla
   5/5/4/4, Zeile überfahren 1/1/4/3 → 5/5/4/4; entlang der Normale 1/2/4/2 → 3/3/4/3. Neu in allen zehn Szenen vorn.
   Runde 1 brachte die Nummer neben die Scheibe und das Ebenenblau zurück; keine dritte Runde (höchstens zwei).
 
-**Offen (B10-Treue):** Entlang der Normale zeigt die Scheibe keine Richtung (Gutachter: Ring mit Punkt bzw. Kreuz wie
+**Offen (B10-Treue):** ~~Entlang der Normale zeigt die Scheibe keine Richtung (Gutachter: Ring mit Punkt bzw. Kreuz wie
 die Vektorschreibweise), fast entlang der Normale wirkt Scheibe plus Stummelpfeil wie eine Hantel; Nummern berühren
-teils die Pfeilspitze und liegen auf Bauteilkanten; im Dunkeln hat die Scheibe keinen hellen Rand.
+teils die Pfeilspitze~~ und liegen auf Bauteilkanten; ~~im Dunkeln hat die Scheibe keinen hellen Rand~~ (Nachtrag B10-Richtung).
+
+**Nachtrag B10-Richtung** (07.12.2026):
+
+- **Ursache:** Entlang der Normale fällt der Pfeil auf seinen Fuß; die Scheibe allein sagt nicht, wohin er zeigt, und
+  bis gut 30° daneben bilden Scheibe, Stummel und Spitze eine Hantel. Der Rand der Scheibe war Flächenfarbe, im Dunkeln
+  also fast schwarz auf fast schwarzem Grund (1,03 : 1). Die Nummer stand 20 px hinter der Spitze im Raum, auf dem
+  Bildschirm verkürzt um den Blickwinkel – schräg gesehen rückte sie an die Spitze.
+- **Lösung** (`SectionHandle.tsx`, `arrowSeen`/`labelGap` in `V/section.ts`): Innerhalb ~32° um die Normale (ab dort tritt
+  auch die Nummer zur Seite) entfällt der Pfeil (`disableAxes`) samt Trefferzylinder; die Scheibe wird 1,3× größer und
+  trägt Tablers `IconCircleDot` (Pfeil zeigt zum Betrachter) bzw. `IconCircleX` (vom Betrachter weg) als Html in
+  Weiß – die Vektorschreibweise aus dem vorhandenen Icon-Paket, kein neuer Lizenzeintrag. Der Rand ist jetzt Weiß
+  (`--cs-color-text-on-accent`, Hell unverändert) mit einem Außenring in Flächenfarbe, der ihn im Dunkeln vom hellgrauen
+  Bauteil absetzt: Rand gegen Grund 1,03 → 17,1 : 1, gegen die Scheibe 3,5 → 5,1 : 1. Die Nummer steht so weit hinter der
+  Spitze, dass ihre Mitte auf dem Bildschirm mindestens 16 px (halbe Nummer + 4 px) davon bleibt, höchstens eine
+  Pfeillänge. In Ruhe 0 Bilder (entlang der Normale und gedreht gemessen).
+- **Bewertung** (unabhängige Subagenten, blind A/B, `.lokal/b10c-fotos/runde1/` und `runde2/`, Treue/Klarheit/Dichte/
+  Lesbarkeit alt → neu): entlang der Normale weg 2/2/5/3 → 5/5/4/5, zu 2/2/5/3 → 5/4/4/4; leicht schräg (Hantel)
+  3/2/3/3 → 4/4/4/4; drei gedreht hell 2/2/4/4 → 4/4/4/3, dunkel 2/2/3/4 → 5/4/4/5; parallel von oben 2/2/4/4 → 5/4/3/4
+  (Runde 2, Dunkelszenen mit Außenring). Neu in allen Szenen vorn; Runde 1 brachte den dunklen Außenring.
+
+**Offen (B10-Richtung):** Im Hellen hebt sich der weiße Rand auf hellgrauem Bauteil nur schwach ab (Lesbarkeit 3); die
+Nummer steht teils weit vom Griff (Marke 3 gedreht, parallel von oben vier runde Marken in einer Reihe, Dichte 3) und
+liegt weiter auf Bauteilkanten; Punkt und Kreuz sind bei 100 % nur 4–5 px groß.
 
 ## Nach B11 (Messen)
 

@@ -94,6 +94,27 @@ export function handlePoint(planes: readonly Plane[], index: number, box: Box3):
   return point;
 }
 
+/**
+ * How a handle's arrow reads from the eye (B10 direction): seen within ~32° of it (where its number starts to step aside), the arrow is a stub that makes a
+ * dumbbell with its foot, so the foot shows the direction instead as a vector's end does, a dot when the arrow points
+ * at the eye, a cross when away. Null when the arrow reads on its own. Both directions are unit vectors.
+ */
+export function arrowSeen(arrow: Vector3, toEye: Vector3): 'toward' | 'away' | null {
+  const along = arrow.dot(toEye);
+  if (Math.abs(along) < 0.85) return null;
+  return along > 0 ? 'toward' : 'away';
+}
+
+/**
+ * How far (px along the arrow, in 3D) the centre of a handle's number stands past the tip: 20 px, or more when the arrow
+ * is seen foreshortened, so that on screen it stays `clear` px off the tip (half the 24 px number and 4 px, B10
+ * direction); at most an arrow's length, as near the normal the number steps aside instead.
+ */
+export function labelGap(facing: number, clear = 16): number {
+  const onScreen = Math.sqrt(Math.max(0, 1 - facing * facing));
+  return Math.min(70, Math.max(20, clear / Math.max(onScreen, 1e-3)));
+}
+
 /** Ends the hover on plane `index` (B10 fidelity) when the pointer leaves its handle or row, or they go. */
 export function leaveSection(index: number): void {
   useStudio.setState((s) => (s.sectionHover === index ? { sectionHover: null } : {}));

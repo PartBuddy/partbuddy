@@ -1,10 +1,11 @@
 import { calculateScaleFactor, Html, PivotControls } from '@react-three/drei';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { IconCircleDot, IconCircleX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DoubleSide, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Raycaster } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
-import { bodiesBox, handlePoint, leaveSection, sectionPlane, sectionSpan } from './section';
+import { arrowSeen, bodiesBox, handlePoint, labelGap, leaveSection, sectionPlane, sectionSpan } from './section';
 import type { ViewerColors } from './useTokenColors';
 
 const Z = new Vector3(0, 0, 1);
@@ -18,7 +19,7 @@ function footRaycast(this: Mesh, raycaster: Raycaster, hits: Intersection[]) {
 }
 const at = new Vector3();
 const eye = new Vector3();
-/** The arrow's length on screen (px), and where the centre of its number stands: just past the tip, clear of it. */
+/** The arrow's length on screen (px), and how far its number steps aside when seen along the normal. */
 const ARROW_PX = 70;
 const LABEL_PX = ARROW_PX + 20;
 /** The arrow's width (px; drei's 4 read thin before the blue plane in the dark, B10 review) and its foot's radius. */
@@ -35,7 +36,7 @@ const HIT = (((LINE_PX + 2) * 1.6 * 1.4) / ARROW_PX) * 1.15;
  * at the section (as a drawing's section arrows): away from the other planes' handles, which stand in its cut-away
  * side. With several planes `label` stands just past the arrow's tip: the number of its row in the section panel (W6b,
  * B10 rests). Its foot is a disc in the plane (B10 fidelity): it anchors the arrow on the plane, and seen along the
- * normal, where the arrow shrinks to a stub, it is a round grip of its own. Over the arrow or the foot, plane, handle and
+ * normal, where the arrow would shrink to a stub, it is a round grip of its own marked with a dot or a cross (B10 direction). Over the arrow or the foot, plane, handle and
  * panel row light up together (`sectionHover`).
  */
 function PlaneHandle({ section, index, box, point, colors, label, onMove }: { section: Section; index: number; box: Box3; point: Vector3; colors: ViewerColors; label: number | null; onMove: (position: number) => void }) {
@@ -44,6 +45,8 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
   const start = useRef<{ at: number } | null>(null);
   const [held, setHeld] = useState<Vector3 | null>(null);
   const [serial, setSerial] = useState(0);
+  // Seen (almost) along the normal the foot shows the arrow's direction instead of the stub (B10 direction).
+  const [seen, setSeen] = useState<'toward' | 'away' | null>(null);
   const lit = useStudio((s) => s.sectionHover === index);
   // The camera controls, read when pressed: they rest while the foot is pulled, as drei's arrow does.
   const three = useThree((s) => s.get);
@@ -57,7 +60,8 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
   const position = held ?? point;
   // The kept side, as the clipping plane's normal (sectionPlane): along the axis only when flipped.
   const sign = section.flip ? 1 : -1;
-  const quaternion = new Quaternion().setFromUnitVectors(Z, axis.clone().multiplyScalar(sign));
+  const arrow = axis.clone().multiplyScalar(sign);
+  const quaternion = new Quaternion().setFromUnitVectors(Z, arrow);
   const gizmo = useRef<Group>(null);
   const tag = useRef<Group>(null);
   // Aside means away from the middle of the bodies, where the other handles stand (in the plane's own frame).
@@ -74,15 +78,23 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
       invalidate();
     }
     // Seen along the normal the tip lies on the foot: the number steps aside in the plane, so the foot stays in sight.
-    const facing = Math.abs(eye.subVectors(camera.position, at).normalize().dot(axis));
+    eye.subVectors(camera.position, at).normalize();
+    const facing = Math.abs(eye.dot(axis));
+    const now = arrowSeen(arrow, eye);
+    if (now !== seen) setSeen(now);
     const aside = (clamp01((facing - 0.85) / 0.15) * LABEL_PX) / ARROW_PX;
-    if (tag.current && Math.abs(tag.current.position.x - away.x * aside) + Math.abs(tag.current.position.y - away.y * aside) > 1e-3) {
-      tag.current.position.set(away.x * aside, away.y * aside, LABEL_PX / ARROW_PX);
+    // Past the tip, kept clear of it on screen however foreshortened the arrow is.
+    const past = 1 + labelGap(facing) / ARROW_PX;
+    const placed = tag.current?.position;
+    if (placed && Math.abs(placed.x - away.x * aside) + Math.abs(placed.y - away.y * aside) + Math.abs(placed.z - past) > 1e-3) {
+      placed.set(away.x * aside, away.y * aside, past);
       invalidate();
     }
   });
   if (max <= min) return null;
   const color = `#${colors.sectionPlane.getHexString()}`;
+  // Larger as the only grip along the normal, so its symbol reads; larger again when lit.
+  const footScale = (seen ? 1.3 : 1) * (lit ? 1.3 : 1);
   const endPull = (event: ThreeEvent<PointerEvent>) => {
     if (!pull.current) return;
     event.stopPropagation();
@@ -104,6 +116,7 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
         disableRotations
         disableSliders
         disableScaling
+        disableAxes={seen !== null}
         axisColors={[color, color, color]}
         hoveredColor={color}
         onDragStart={() => {
@@ -132,13 +145,15 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
             leaveSection(index);
           }}
         >
-          <mesh visible={false} position={[0, 0, 0.5]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[HIT, HIT, 1.1, 8]} />
-          </mesh>
+          {seen === null ? (
+            <mesh visible={false} position={[0, 0, 0.5]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[HIT, HIT, 1.1, 8]} />
+            </mesh>
+          ) : null}
           <mesh
             renderOrder={499}
             raycast={footRaycast}
-            scale={lit ? 1.3 : 1}
+            scale={footScale}
             onPointerDown={(event) => {
               event.stopPropagation();
               (event.target as unknown as Element).setPointerCapture(event.pointerId);
@@ -165,13 +180,21 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
             {/* Opaque: a transparent one on top of everything kept the view drawing every frame. */}
             <meshBasicMaterial color={color} side={DoubleSide} depthTest={false} />
           </mesh>
-          {/* Set off whatever lies behind, as the plane's number. */}
-          <mesh renderOrder={498} scale={lit ? 1.3 : 1} raycast={noRaycast}>
+          {/* Set off whatever lies behind in white, light or dark: a dark rim vanished on the dark background (B10). */}
+          <mesh renderOrder={498} scale={footScale} raycast={noRaycast}>
             <circleGeometry args={[(FOOT_PX + 2) / ARROW_PX, 24]} />
+            <meshBasicMaterial color={colors.onAccent} side={DoubleSide} depthTest={false} />
+          </mesh>
+          {/* And that rim off a light part in the dark, as the number's border does (white on white when light). */}
+          <mesh renderOrder={497} scale={footScale} raycast={noRaycast}>
+            <circleGeometry args={[(FOOT_PX + 3.5) / ARROW_PX, 24]} />
             <meshBasicMaterial color={colors.surface} side={DoubleSide} depthTest={false} />
           </mesh>
           <Html center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
-            <span aria-hidden data-testid="section-handle" />
+            <span aria-hidden className="flex text-on-accent" data-testid="section-handle" data-direction={seen ?? undefined}>
+              {/* The vector's end, as a drawing marks one seen head-on: a dot coming toward the eye, a cross going away. */}
+              {seen === 'toward' ? <IconCircleDot className="size-control-sm" stroke={2} /> : seen === 'away' ? <IconCircleX className="size-control-sm" stroke={2} /> : null}
+            </span>
           </Html>
           {label !== null ? (
             <group ref={tag} position={[0, 0, LABEL_PX / ARROW_PX]}>
