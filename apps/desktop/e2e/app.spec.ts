@@ -1904,16 +1904,16 @@ test('the view switches display modes and opens a section with its own controls'
   await expect(panel.getByRole('radio', { name: 'Cut across Z' })).toBeChecked();
   await shot('section-z');
 
-  // B10b: the arrow at the middle of the cut pulls the plane along its normal (here up); the field follows.
+  // B10b: the arrow at the middle of the cut pulls the plane along its normal (here down, to the kept side); the field follows.
   const at = panel.getByTestId('section-at').locator('input');
   const before = await at.inputValue();
   const box = await page.getByTestId('viewport').boundingBox();
   if (!box) throw new Error('viewport not visible');
   await expect(async () => {
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(x, y - 35);
+    await page.mouse.move(x, y + 35);
     await page.mouse.down();
-    await page.mouse.move(x, y - 75, { steps: 8 });
+    await page.mouse.move(x, y + 75, { steps: 8 });
     await page.mouse.up();
     expect(await at.inputValue()).not.toBe(before);
   }).toPass({ timeout: 10_000 });

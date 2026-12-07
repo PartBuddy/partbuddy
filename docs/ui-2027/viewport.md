@@ -975,8 +975,8 @@ B10 ist geteilt: **B10a** (hier) die Darstellung, **B10b** bis zu drei Ebenen un
 
 **Bewertung** (unabhängiger Subagent, vorher → nachher): Lesbarkeit 2 → 4, Kappe/Schraffur 1–2 → 3, Kontur/Kanten
 2 → 4, Hell/Dunkel 3 → 3; danach Schraffur dichter, kräftiger, bildschirmfest und je Körper gedreht, Ebene dunkel
-schwächer (nicht nachbewertet). **Offen:** Schraffur „schwimmt“ beim Drehen (bildschirmfest); Scharnierhülsen im
-Spalt ungeprüft; Tangentialkanten an Rundungen hart (nicht B10).
+schwächer (nicht nachbewertet). **Offen:** Schraffur „schwimmt“ beim Drehen (bildschirmfest); ~~Scharnierhülsen im
+Spalt ungeprüft~~ (Nachtrag B10-Reste); Tangentialkanten an Rundungen hart (nicht B10).
 
 ## Nach B10b (Schnitt: bis 3 Ebenen, Griff)
 
@@ -990,8 +990,31 @@ Spalt ungeprüft; Tangentialkanten an Rundungen hart (nicht B10).
 - Benannte Ansichten (B9) speichern die weiteren Ebenen mit (`extraSections`, optional).
 - Messung: keine neue nötig – eine Ebene zeichnet wie in B10a, jede weitere fügt je Körper Kappe und Kontur hinzu.
 
-**Offen:** Ebenenmarken mehrerer Ebenen überdecken sich groß; Griffe zweier Ebenen am selben Punkt liegen
-übereinander; kein Kürzel für „Ebene hinzufügen“.
+**Offen:** Ebenenmarken mehrerer Ebenen überdecken sich groß; ~~Griffe zweier Ebenen am selben Punkt liegen
+übereinander~~ (W6, parallele Ebenen: Nachtrag B10-Reste); kein Kürzel für „Ebene hinzufügen“.
+
+**Nachtrag B10-Reste** (07.12.2026):
+
+- **Ursache Griffe:** Die Griffe stehen seit W6 in der Ecke, die die anderen Ebenen wegnehmen; jeder Pfeil zeigte aber
+  zur weggeschnittenen Seite, also genau auf die anderen Griffe zu, und die Nummer stand am Fuß links oben. So endete
+  Pfeil 2 an Nummer 1 (Fotos `.lokal/b10-fotos/vorher/`). Parallele Ebenen schneiden keine Ecke: ihre Griffe lagen auf
+  einer Linie, von oben gesehen auf einem Punkt.
+- **Lösung:** Der Pfeil zeigt zur behaltenen Seite, wie die Blickpfeile einer Schnittlinie in der Zeichnung (dreht sich
+  mit „Seite wechseln“); die Nummer steht mittig 16 px hinter der Pfeilspitze und geht beim Ziehen mit
+  (`SectionHandle.tsx`). Weil die anderen Griffe auf der weggeschnittenen Seite stehen, zeigen Pfeil und Nummer immer
+  von ihnen weg. Parallele Ebenen rücken ihre Griffe quer in der Ebene um je eine Viertel-Boxbreite auseinander
+  (`handlePoint(planes, index, box)`, `V/section.ts`).
+- **Hülsen im Spalt** (hingedBox, Quadro, hell/dunkel): Schnitt quer zu Y durch die Scharnierachse und quer zu X durch
+  eine Kasten- und eine Deckelhülse. Kappe je Körper, Schraffur je Körper gedreht, Kontur um jede Schleife; der Bolzen
+  (Kasten) liegt als eigene Kappe in der Bohrung der Deckelhülse, Radial- und Axialspalt bleiben offen. Kein Fehler.
+- **Bewertung** (unabhängiger Subagent, blind A/B, `.lokal/b10-fotos/runde1/`, Treue/Klarheit/Dichte/Lesbarkeit alt →
+  neu): zwei Ebenen 3/4/3/4 → 3/4/4/4, gedreht 3/3/3/4 → 3/5/4/4; drei Ebenen 3/3/2/4 → 3/4/4/4, gedreht 2/2/2/3 →
+  3/4/4/3; parallel von oben 2/1/3/2 → 2/4/5/5, parallel Iso 3/1/1/2 → 3/5/4/4. Neu in allen Szenen vorn, Klarheit
+  überall ≥ 4; keine zweite Runde, weil die Vorschläge des Gutachters über die kleinste Lösung hinausgehen.
+
+**Offen (B10-Reste):** Treue bleibt 3 (Gutachter: kein Fußpunkt auf der Ebene, die Nummer liegt oft auf dem Bauteil;
+keine Hervorhebung von Ebenenrahmen und Panel-Zeile beim Überfahren); blickt man fast entlang der Normale, ist der Pfeil
+nur ein Stummel bzw. Punkt ohne Ersatzgriff (Lesbarkeit 3 gedreht); dünne Pfeile vor der blauen Ebene im Dunkeln.
 
 ## Nach B11 (Messen)
 
@@ -1458,6 +1481,6 @@ Griffe mehrerer Ebenen gleich gefärbt~~ (W6b); Teil nicht in Drucklage gezeigt 
   Vergleichsfarben wie Grün/Magenta (keine Fremdfarben; Rot = misfit), Teil in den freien Bereich einpassen/zoomen.
 
 **Offen (W6b):** Mit offenem Popover kann das Teil rechts angeschnitten sein (nur verschoben, nicht eingepasst); die
-Nummer am Griff kann gedreht nahe am anderen Griff stehen und geht in verdeckten Kanten etwas unter; die Rahmung beim
+~~Nummer am Griff kann gedreht nahe am anderen Griff stehen~~ (Nachtrag B10-Reste) und geht in verdeckten Kanten etwas unter; die Rahmung beim
 Zeigen einer Version folgt den Stellen, nicht den ganzen eingefärbten Flächen; Rot für „weg“ teilt die Farbe mit
 „Stütze nötig“ der Druckbarkeit.
