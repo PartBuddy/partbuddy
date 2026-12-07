@@ -4133,6 +4133,13 @@ test('the ready-to-print light follows the printer, points at its findings and a
   await page.keyboard.press('Control+J');
   await expect(page.getByTestId('status-offer')).toHaveAttribute('data-offer', 'fixFindings');
   await page.keyboard.press('Control+J');
+  // The tree in sight and the view scrolled away, for "Show on the part" below.
+  await projectTab(page, 'structure');
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  await page.mouse.move(view.x + view.width * 0.5, view.y + view.height * 0.5);
+  await page.mouse.wheel(0, 1200);
+  await cameraSettled(page);
   await light.click();
   const panel = page.getByTestId('print-check-panel');
   await expect(panel.getByTestId('print-check-banner')).toHaveText('Not ready to print: 1 finding stops the print');
@@ -4140,6 +4147,21 @@ test('the ready-to-print light follows the printer, points at its findings and a
   // No export while red; the finding's own way out goes to the assistant's input (Manuel, 2026-12-04).
   await expect(page.getByTestId('print-check-export')).toHaveCount(0);
   await expect(panel.getByTestId('check-fix')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('check-placeless.png') });
+  // No place on the model, but a body: "Show on the part" picks it whole and frames it as "Fit selection" does (Manuel 2026-12-07).
+  const show = panel.getByTestId('check-show');
+  await expect(show).toHaveAccessibleName('Show on the part: CableClip is too large for the build volume');
+  const away = await cameraOf(page);
+  await show.click();
+  await expect(page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').filter({ hasText: 'CableClip' })).toHaveAttribute('aria-selected', 'true');
+  await cameraSettled(page);
+  const framed = await cameraOf(page);
+  if (!away || !framed) throw new Error('no camera');
+  const distance = (c: { position: number[]; target: number[] }) => Math.hypot(...c.position.map((v, i) => v - (c.target[i] ?? 0)));
+  expect(distance(framed)).toBeLessThan(distance(away));
+  // Like the button of a finding with a place, it leaves the popover open.
+  await expect(panel).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('check-placeless-shown.png') });
   // The body leads the head, so two bodies too large read apart (A17 review).
   await expect(panel).toContainText('CableClip is too large for the build volume: 64 × 32 × 20 mm, the printer takes 50 × 50 × 256 mm');
   expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);

@@ -2,7 +2,7 @@ import type { FindingBox, PrintFinding } from '@partbuddy/geometry';
 import { BufferAttribute, BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { markNumbers } from '../src/renderer/src/print/findingPlaces';
+import { bodiesOf, markNumbers } from '../src/renderer/src/print/findingPlaces';
 import type { BodyModel } from '../src/renderer/src/state/store';
 import { clearShift, markPoint } from '../src/renderer/src/viewer/markPoint';
 
@@ -30,6 +30,19 @@ describe('finding marks on the model (W6)', () => {
   it('numbers only the findings with a place', () => {
     const size: PrintFinding = { kind: 'size', severity: 'block', body: 'Hook', size: [1, 1, 1], bed: [1, 1, 1], lying: false };
     expect(markNumbers([overhang(['F1']), size, overhang([]), overhang(['F2'])])).toEqual([1, null, null, 2]);
+  });
+});
+
+describe('"Show on the part" for findings without a place (Manuel 2026-12-07)', () => {
+  it('names the bodies a finding is about, none where it names no body or one without faces', () => {
+    expect(bodiesOf({ kind: 'size', severity: 'block', body: 'Housing', size: [1, 1, 1], bed: [1, 1, 1], lying: false })).toEqual(['Housing']);
+    expect(bodiesOf({ kind: 'separate', severity: 'warn', bodies: ['Box', 'Lid'] })).toEqual(['Box', 'Lid']);
+    expect(bodiesOf({ kind: 'fused', severity: 'warn', bodies: ['Leg', 'Top'] })).toEqual(['Leg', 'Top']);
+    expect(bodiesOf({ kind: 'overlap', severity: 'warn', bodies: ['Housing', 'Lid'], volume: 1, places: [], box: null })).toEqual(['Housing', 'Lid']);
+    expect(bodiesOf({ kind: 'overhang', severity: 'warn', area: 4, limit: 45, places: [{ body: 'Hook', faces: ['F1'] }, { body: 'Hook', faces: ['F2'] }], box: null })).toEqual(['Hook']);
+    expect(bodiesOf({ kind: 'noFaces', severity: 'warn', bodies: ['Ghost'] })).toEqual([]);
+    expect(bodiesOf({ kind: 'feature', severity: 'block', feature: 'Fillet1', message: 'failed' })).toEqual([]);
+    expect(bodiesOf({ kind: 'posed', severity: 'warn', joint: 'Hinge', value: 10, unit: 'deg' })).toEqual([]);
   });
 });
 
