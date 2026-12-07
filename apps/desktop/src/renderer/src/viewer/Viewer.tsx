@@ -1626,7 +1626,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <LogoOutline color={colors.selection} />
           <ScenePins bodies={bodies} />
           <FindingMarks bodies={shown} />
-          <MeasureLayer bodies={bodies} color={colors.selection} />
+          <MeasureLayer bodies={bodies} color={colors.selection} halo={colors.background} />
           <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
           <ParameterGhost color={colors.selection} />
           <Picker bodies={bodies} meshes={meshes} />
