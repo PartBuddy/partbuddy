@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { faceGeometry } from '../src/renderer/src/viewer/selectionOutline';
+import { BoxGeometry, type Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Texture, type WebGLRenderer } from 'three';
+
+import { faceGeometry, outlineMaskMaterial, outlineScene, SelectionOutline } from '../src/renderer/src/viewer/selectionOutline';
 
 describe('faceGeometry', () => {
   it('keeps only the triangles of one face, with their vertices renumbered', () => {
@@ -10,5 +12,50 @@ describe('faceGeometry', () => {
     const geometry = faceGeometry(positions, index, [1, 0, 1], 1);
     expect(Array.from(geometry.getIndex()?.array ?? [])).toEqual([0, 1, 2, 0, 2, 3]);
     expect(Array.from(geometry.getAttribute('position').array)).toEqual([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+  });
+});
+
+describe('SelectionOutline mask', () => {
+  it('draws the mask again only when the depth or the outlined faces change', () => {
+    let draws = 0;
+    const renderer = {
+      getRenderTarget: () => null,
+      setRenderTarget: () => undefined,
+      getClearColor: (color: Color) => color,
+      getClearAlpha: () => 1,
+      setClearColor: () => undefined,
+      clear: () => undefined,
+      render: () => {
+        draws += 1;
+      },
+    } as unknown as WebGLRenderer;
+    const scene = new Scene();
+    scene.add(new Mesh(new BoxGeometry(), new MeshBasicMaterial()));
+    const camera = new PerspectiveCamera();
+    camera.updateMatrixWorld();
+    const ring = new SelectionOutline();
+    ring.setView(scene, camera);
+    ring.setDepthTexture(new Texture());
+    ring.setSize(100, 100);
+    const face = new Mesh(new BoxGeometry(), outlineMaskMaterial);
+    outlineScene.add(face);
+    try {
+      ring.update(renderer);
+      ring.update(renderer);
+      expect(draws).toBe(1);
+      camera.position.x = 1;
+      camera.updateMatrixWorld();
+      ring.update(renderer);
+      expect(draws).toBe(2);
+      ring.setSize(120, 100);
+      ring.update(renderer);
+      expect(draws).toBe(3);
+      face.geometry = new BoxGeometry();
+      ring.update(renderer);
+      ring.update(renderer);
+      expect(draws).toBe(4);
+    } finally {
+      outlineScene.remove(face);
+    }
   });
 });

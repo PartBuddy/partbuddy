@@ -6,18 +6,22 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   MaxEquation,
+  type Mesh,
   type Object3D,
   OrthographicCamera,
   RGFormat,
   Scene,
   ShaderMaterial,
   Uniform,
+  Vector2,
   WebGLRenderTarget,
   type Camera,
   type PerspectiveCamera,
   type Texture,
   type WebGLRenderer,
 } from 'three';
+
+import { depthKey, same } from './depthKey';
 
 /**
  * The outline of a selected face in screen space (UI 2027 B3): offset fat lines along the face's edges broke into dashes
@@ -118,14 +122,16 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   outputColor = inputColor;
   if (!active) return;
   vec2 here = texture2D(mask, uv).rg;
+  vec2 x = vec2(outside * texelSize.x, 0.0);
+  vec2 y = vec2(0.0, outside * texelSize.y);
+  vec2 high = max(here, max(max(texture2D(mask, uv + x).rg, texture2D(mask, uv - x).rg), max(texture2D(mask, uv + y).rg, texture2D(mask, uv - y).rg)));
+  // No face near (red never exceeds green): the ring is 0 here, the 8 inner taps would not change that.
+  if (high.g == 0.0) return;
   vec2 low = here;
   for (int i = 0; i < 8; i++) {
     float a = float(i) * 0.7853982;
     low = min(low, texture2D(mask, uv + vec2(cos(a), sin(a)) * radius * texelSize).rg);
   }
-  vec2 x = vec2(outside * texelSize.x, 0.0);
-  vec2 y = vec2(0.0, outside * texelSize.y);
-  vec2 high = max(here, max(max(texture2D(mask, uv + x).rg, texture2D(mask, uv - x).rg), max(texture2D(mask, uv + y).rg, texture2D(mask, uv - y).rg)));
   vec2 ring = high - low;
   float seen = ring.r;
   float hidden = ring.g * (1.0 - seen);
@@ -139,7 +145,13 @@ export class SelectionOutline extends Effect {
   private readonly mask = new WebGLRenderTarget(1, 1, { depthBuffer: false, format: RGFormat, samples: 4 });
   private depth: Texture | null = null;
   private camera: Camera | null = null;
+  private scene: Object3D | null = null;
   private readonly clear = new Color();
+  // What the mask in the buffer was drawn from (depthKey plus the outlined faces); null draws it anew. A hover frame
+  // changes neither, so it keeps the mask instead of drawing and resolving it again (UHD 770: ~0.6 ms a frame).
+  private drawn: number[] | null = null;
+  private readonly key: number[] = [];
+  private readonly size = new Vector2();
 
   constructor() {
     super('SelectionOutline', ringFragment, {
@@ -165,23 +177,33 @@ export class SelectionOutline extends Effect {
     (this.uniforms.get('outside') as Uniform).value = width * 0.4;
   }
 
-  setCamera(camera: Camera): void {
+  /** The scene whose depth the mask is tested against, and the camera that draws it. */
+  setView(scene: Object3D, camera: Camera): void {
+    this.scene = scene;
     this.camera = camera;
   }
 
   override setDepthTexture(depthTexture: Texture): void {
     this.depth = depthTexture;
+    this.drawn = null;
   }
 
   override setSize(width: number, height: number): void {
     this.mask.setSize(width, height);
+    this.drawn = null;
   }
 
   override update(renderer: WebGLRenderer): void {
-    const active = outlineScene.children.length > 0 && this.depth !== null && this.camera !== null;
+    const active = outlineScene.children.length > 0 && this.depth !== null && this.camera !== null && this.scene !== null;
     (this.uniforms.get('active') as Uniform).value = active;
-    if (!active || !this.camera) return;
+    if (!active || !this.camera || !this.scene) return;
     const camera = this.camera as PerspectiveCamera | OrthographicCamera;
+    // shortcut: fat lines are left out, as for the occlusion (depthKey); a hover line reaches past a body's silhouette by
+    // about a pixel, so a mask drawn while one showed keeps that pixel until the next change. Add lines if that ever shows.
+    depthKey(this.scene, camera, this.size.set(this.mask.width, this.mask.height), this.key);
+    for (const face of outlineScene.children) this.key.push(face.id, (face as Mesh).geometry.id);
+    if (this.drawn !== null && same(this.drawn, this.key)) return;
+    this.drawn = [...this.key];
     maskUniforms.sceneDepth.value = this.depth;
     maskUniforms.cameraNear.value = camera.near;
     maskUniforms.cameraFar.value = camera.far;
