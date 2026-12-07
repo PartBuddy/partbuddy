@@ -199,24 +199,30 @@ export function ToleranceAssistant({
               </div>
             ) : step === 'pieces' ? (
               <div className="flex flex-col gap-3">
-                {picture === PICTURE_FAILED ? (
-                  <p className="flex h-tile w-full items-center justify-center rounded-md border border-dashed border-border bg-surface-sunken px-4 text-center text-sm text-text-muted" data-testid="tolerance-picture-failed">
-                    {t('print.tolerance.pictureFailed')}
-                  </p>
-                ) : picture ? (
-                  // Framed round the pieces in the main process, so all of it shows, pin included; low enough that the export
-                  // below stays in sight at 1440 × 900 over the dialog's footer (re-review A17; 12 px to spare); as high as the
-                  // places held while it loads or failed.
-                  <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-tile w-full rounded-md border border-border bg-surface object-contain" data-testid="tolerance-picture" />
-                ) : layerFits ? (
-                  <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="h-tile w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
-                ) : null}
-                <p className="text-sm text-text">{t('print.tolerance.pieces')}</p>
-                <ul className="list-disc pl-5 text-sm text-text">
-                  {(['print', 'noCompensation', 'cool'] as const).map((key) => (
-                    <li key={key}>{t(`print.tolerance.guide.${key}`, { material: material.name })}</li>
-                  ))}
-                </ul>
+                {/* Picture and words side by side (Feinschliff 1 review): the picture gets the wider column instead of half
+                    of one full-width row, and the export below comes up higher. A wide picture is about 1.7:1. */}
+                <div className={layerFits ? 'grid grid-cols-[3fr_2fr] items-start gap-4' : 'flex flex-col gap-3'}>
+                  {picture === PICTURE_FAILED ? (
+                    <p className="flex aspect-[7/4] w-full items-center justify-center rounded-md border border-dashed border-border bg-surface-sunken px-4 text-center text-sm text-text-muted" data-testid="tolerance-picture-failed">
+                      {t('print.tolerance.pictureFailed')}
+                    </p>
+                  ) : picture ? (
+                    // Framed round the pieces in the main process, so all of it shows, pin included.
+                    <img src={picture} alt={t('print.tolerance.pictureAlt')} className="aspect-[7/4] w-full rounded-md border border-border bg-surface object-contain" data-testid="tolerance-picture" />
+                  ) : layerFits ? (
+                    <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="aspect-[7/4] w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
+                  ) : null}
+                  <div className="flex flex-col gap-3">
+                    <p className="text-sm text-text">
+                      {t('print.tolerance.pieces', { from: number.format(Math.min(...FIT_STEPS)), to: number.format(Math.max(...FIT_STEPS)) })}
+                    </p>
+                    <ul className="list-disc pl-5 text-sm text-text">
+                      {(['print', 'noCompensation', 'cool'] as const).map((key) => (
+                        <li key={key}>{t(`print.tolerance.guide.${key}`, { material: material.name })}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
                 {layerFits ? null : (
                   <p role="alert" className="text-sm text-danger" data-testid="tolerance-layer">
                     {t('print.tolerance.layerOverNozzle', { nozzle: number.format(printer.nozzle), layer: number.format(printer.layer) })}
