@@ -35,14 +35,8 @@ test('control gallery and screens, light and dark', async () => {
     await expect(page.getByTestId('composer')).toBeVisible();
     await shoot(page, 'work');
 
-    // Print profiles (fields with units, list, tabs) and the settings (radios, checkbox, tabs).
-    await page.getByTestId('print-check').click();
-    await page.waitForTimeout(400);
-    await shoot(page, 'menu');
-    await page.getByTestId('print-profiles-open').click();
-    await page.waitForTimeout(500);
-    await shoot(page, 'profiles');
-    await page.keyboard.press('Escape');
+    // The settings (radios, checkbox, tabs). The print check and its profiles need an open project: layout-shots
+    // pictures them with one.
     await page.getByTestId('settings').click();
     await page.waitForTimeout(500);
     await shoot(page, 'settings');

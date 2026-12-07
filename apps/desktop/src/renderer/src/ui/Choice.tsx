@@ -247,7 +247,8 @@ export function Switch({ children, hint, error, disabledReason, className = '', 
           <SwitchMark />
           {children}
         </SwitchButton>
-        <FieldMessage error={error} hint={hint} className="pl-6" />
+        {/* Under the words when there are some; flush with the switch when its label stands elsewhere (A6). */}
+        <FieldMessage error={error} hint={hint} className={children ? 'pl-6' : ''} />
       </SwitchField>
     </FieldShell>
   );
