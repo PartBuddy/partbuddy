@@ -2606,7 +2606,7 @@ test('a template from the start page becomes a project whose sizes are its param
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
     await page.getByTestId('print-check').click();
     // Assembled, the lid lies on the housing: the light says so, and nothing else.
-    await expect(page.getByTestId('print-check-panel')).toContainText('Housing and Lid touch but are separate bodies');
+    await expect(page.getByTestId('print-check-panel')).toContainText('Housing and Lid are separate bodies');
     await page.screenshot({ path: test.info().outputPath('template-housing.png') });
     await page.keyboard.press('Escape');
 
@@ -4738,7 +4738,7 @@ test('the assistant builds a snap closure with one call: a lip in the lid, its b
     await page.waitForTimeout(1500);
     await expect(findings.locator('[data-kind="blocked"], [data-kind="overlap"]')).toHaveCount(0);
     // What the light does say: the lid lies on the box, as it is built.
-    await expect(findings).toContainText('Box and Lid touch but are separate bodies');
+    await expect(findings).toContainText('Box and Lid are separate bodies');
     await page.screenshot({ path: test.info().outputPath('closure-built.png') });
   } finally {
     await launched.close();

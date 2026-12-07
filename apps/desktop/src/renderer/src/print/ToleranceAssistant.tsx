@@ -152,7 +152,7 @@ export function ToleranceAssistant({
   return (
           <section
             aria-labelledby="tolerance-title"
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-3"
             data-testid="tolerance-assistant"
             data-step={step}
             data-section-takeover
@@ -217,7 +217,7 @@ export function ToleranceAssistant({
                   ) : layerFits ? (
                     <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="aspect-[7/4] w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
                   ) : null}
-                  <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-2">
                     <p className="text-sm text-text">
                       {t('print.tolerance.pieces', { from: number.format(Math.min(...FIT_STEPS)), to: number.format(Math.max(...FIT_STEPS)) })}
                     </p>
@@ -280,7 +280,9 @@ export function ToleranceAssistant({
                 <fieldset className="flex flex-col gap-2">
                   <legend className="text-sm font-medium text-text">{t('print.tolerance.combTitle')}</legend>
                   <p className="text-xs text-text-subtle">{t('print.tolerance.comb')}</p>
-                  <div className="grid grid-cols-2 gap-2">
+                  {/* Four in a row, bottom-aligned should a label wrap: at 1024 × 640 the comb and the hole plate show
+                      whole before the foot, the staircase follows on scrolling (A17 rests). */}
+                  <div className="grid grid-cols-4 items-end gap-2">
                     {FIT_KINDS.map((fit) => (
                       <Select
                         key={fit}
@@ -295,8 +297,9 @@ export function ToleranceAssistant({
                 </fieldset>
                 <fieldset className="flex flex-col gap-2">
                   <legend className="text-sm font-medium text-text">{t('print.tolerance.holesTitle')}</legend>
-                  <p className="text-xs text-text-subtle">{t('print.tolerance.holes')}</p>
-                  <p className="text-xs text-text-subtle">{t('print.tolerance.holesSmall', { size: number.format(HOLE_SIZES[0]) })}</p>
+                  <p className="text-xs text-text-subtle">
+                    {t('print.tolerance.holes')} {t('print.tolerance.holesSmall', { size: number.format(HOLE_SIZES[0]) })}
+                  </p>
                   <div className="grid grid-cols-4 gap-2">
                     {HOLE_SIZES.map((size, i) => (
                       <NumberField

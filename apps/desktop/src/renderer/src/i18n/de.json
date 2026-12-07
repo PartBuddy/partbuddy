@@ -1682,7 +1682,7 @@
       "open": "{count, plural, one {{bodies} ist kein geschlossener Körper} other {{bodies} sind keine geschlossenen Körper}}: eine offene Fläche ohne Volumen wird nicht gedruckt",
       "noFaces": "{count, plural, one {{bodies} hat} other {{bodies} haben}} in der Ansicht keine Flächen: Größe, Wände, Überhänge und Auflage sind nicht geprüft",
       "faceLost": "{count, plural, one {Die Druckfläche von {bodies} ist keine ebene Fläche des Körpers mehr} other {Die Druckflächen von {bodies} sind keine ebenen Flächen der Körper mehr}} (umbenannt oder geändert): ohne sie geprüft. Leg sie neu fest.",
-      "separate": "{bodies} berühren sich, sind aber getrennte Körper: Der Slicer legt jeden für sich aufs Druckbett. Vereinige sie, wenn sie ein Teil sind.",
+      "separate": "{bodies} sind getrennte Körper: Sie berühren sich, doch der Slicer legt jeden für sich aufs Druckbett. Vereinige sie, wenn sie ein Teil sind.",
       "fused": "{bodies} werden in einem Stück gedruckt und berühren sich: Dort verschmelzen sie, und der Mechanismus zwischen ihnen bewegt sich nicht. Lass dort einen Spalt.",
       "feature": "{feature}: {message}",
       "overlap": "{a} und {b} überschneiden sich um {volume} mm³ – als getrennte Teile passen sie so nicht zusammen; gehören sie zu einem Teil, vereinen",
@@ -2932,6 +2932,7 @@
   "commandSearch": {
     "title": "Befehlssuche",
     "field": "Suchen oder Befehl …",
+    "short": "Suchen",
     "placeholder": "Befehl, Einstellung, Projekt oder Körper suchen …",
     "results": "Treffer",
     "empty": "Nichts gefunden für „{query}“",

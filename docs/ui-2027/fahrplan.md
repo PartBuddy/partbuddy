@@ -216,8 +216,24 @@ des Lupen-Quadrats; bei 1440 mit langer Ampel nur „Strg K“ ohne Text (Zwisch
 für ganze Körper wünscht der Gutachter (Entscheidung Manuel)~~ umgesetzt (Manuel 07.12.2026): Befunde ohne Stelle, die
 Körper nennen (Bauraum, getrennt, verschmolzen, offen, Druckfläche verloren, Paarbefunde ohne Kasten), wählen sie im
 Baum und passen die Auswahl ein, das Popover bleibt offen wie beim Knopf mit Stelle (DR-022, Fotos
-`.lokal/show-fotos/`); Kopf „… berühren sich, sind aber getrennte Körper“ bricht
-um (A19).
+`.lokal/show-fotos/`); ~~Kopf „… berühren sich, sind aber getrennte Körper“ bricht
+um (A19)~~ erledigt, siehe unten.
+
+**Nachbewertung A17 – Reste 1024** (07.12.2026; Fotos `.lokal/rests1024-fotos/`, de und en, 1440/1280/1024, hell und
+dunkel, Gutachter 1 Runde blind A/B): **Suchfeld** in einem Platzhalter (`@container/search`), das Feld darin umschließt
+seine Stufe: Text bei 280 px, darunter das Zielbild-Wort „Suchen“/„Search“ (`commandSearch.short`) ab 168 px, dann nur
+„Strg K“ ab 96 px, darunter das Lupen-Quadrat; der Rest des Platzhalters ist Leiste. Die Stufen sind fest auf die
+breitere Sprache gemessen (Text en 168 px, „Strg K“ 53 px), der Umbruch-Schutz bleibt für fremde Schriften. Vorher
+blieben leere Felder: 75 px (de, 1024), 91 px (en, 1024, lange Ampel), 66 px (en, 1280). **Befundkopf** „{bodies} sind
+getrennte Körper“, „berühren sich“ steht in der Erklärung (de/en). **Toleranz-Assistent**: Passungen in vier Spalten
+statt 2 × 2 (unten bündig, falls ein Name umbricht), die Lochplatten-Hinweise in einem Absatz, Abstände der Schritte 16 →
+12 px, in Schritt 2 die Textspalte 12 → 8 px. Schritt 2 scrollt bei 1024 nicht mehr (vorher 10 px), das Bild wird ohne
+Scrollbalken 417 → 426 px breit; größer geht nicht ohne Scrollen, die Textspalte ist so hoch wie das Bild. Schritt 3
+scrollt bei 1024 noch 86 px (de) bzw. 54 px (en) statt 170/138: Kamm und Lochfelder stehen ganz über dem Fuß, von der
+Überhang-Treppe Titel und Hinweis, ihre Auswahl erst nach Scrollen; ganz ohne Scrollen ginge nur mit weniger Text. Bei
+1280 passt Schritt 3 jetzt (vorher 16 px Scrollen). Bewertung (T/K/D/L, alt → neu): Titelleiste 2/3/3/3 → 4/4/4/4,
+Druckprüfung 3/4/4/3 → 4/4/4/4, Toleranz-Assistent 3/3/2/3 → 4/4/4/4. Offen: Hinweis der Überhang-Treppe läuft bei 1024
+(de) unter den Fuß.
 
 ## Strang B – 3D-Viewport
 
