@@ -1499,11 +1499,29 @@ bei ~600 Draw Calls auf der UHD.
   Messlinie, die durch den Winkel läuft (`arcInside`; bis 10 px Radius, unter 18 px ohne Pfeile). `stackLabels` setzt
   Winkel vor Abständen; jedes Label bevorzugt seine Seite (`toward`), der Zeiger eines Abstands beginnt auf dessen
   Linie unter dem Label (`along`). Bewertung Dreieck in der Startansicht 3/3/4/4 → 4/4/4/4.
+- **Stapel am Rand** (B11, 07.12.2026): Viele Messungen nah beieinander am oberen oder unteren Ansichtsrand schoben ihre
+  ausweichenden Labels aus der Ansicht oder unter Werkzeugleiste und ViewCube. Ursache: `stackLabels` kannte weder die
+  Ansicht noch ihre Leisten (bewusste Abkürzung seit W5). Jetzt bekommt es die Ansichtsgröße und die Flächen der
+  `data-view-overlay`-Leisten (`overlayRects` aus Dimensions.tsx, wie die Bemaßungslabels): Leisten zählen als Hindernis
+  wie gesetzte Labels, Lagen außerhalb der Ansicht fallen weg, die Ränder der Ansicht kommen als Lagen hinzu. So weicht
+  der Stapel in die Richtung mit Platz aus. Ist innen nichts frei, nimmt das Label die Lage innen, die am wenigsten
+  überdeckt (Leisten mitgezählt), statt hinauszuwandern. Liegt der Ankerpunkt selbst außerhalb, geht das Label wie bisher
+  mit. Zwei Folgen im ersten Versuch, behoben: Lagen bündig neben einer Leiste schoben im Dreieck das Abstands-Label über
+  das Winkel-Label (Leisten liefern deshalb keine Lagen, sie sperren nur); und ohne den Ausweg nach oben sprang das letzte
+  Label eines vollen Stapels für einen freien Zeiger an den unteren Rand. Eine Lage ohne Linie oder verdeckten Zeiger darf
+  jetzt höchstens 2 × (Breite + Höhe) teurer sein als die nächste freie. Das Dreieck in der Startansicht steht
+  unverändert (Labels und Zeiger pixelgleich vorher/nachher); dass dort der Winkel-Zeiger die Abstandslinie kreuzt,
+  bleibt. Bewertung (unabhängiger Subagent, blind A/B, Fotos `.lokal/b11-stapel-fotos/`, Treue/Klarheit/Dichte/Lesbarkeit,
+  vorher → nachher): Stapel oben 2/1/3/1 → 3/3/3/5, Stapel unten 3/2/4/2 → 4/4/3/4, Dreieck 4/4/5/5 → 4/4/5/5. Offen:
+  oben laufen bei sechs fast deckungsgleichen Messungen Zeiger als Doppelstrich hinter gestapelten Labels (der bekannte
+  Punkt „Zeiger unter dem Label darunter“); Messpunkte und Linien selbst liegen über den Panels; das Achsenkreuz ist
+  kein `data-view-overlay` und wird von einem Label verdeckt.
 
 **Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
 mit dauernd sichtbaren Knöpfen; ein nach oben ausgewichenes Label führt seinen Zeiger unter dem darunter durch (dort
-zwei fast parallele Striche; Abhilfe: Lagen verwerfen, deren Zeiger unter einem Label läge); kein Fang auf
+zwei fast parallele Striche; Abhilfe: Lagen verwerfen, deren Zeiger unter einem Label läge); ~~ein hoher Stapel
+ausweichender Messlabels wächst aus der Ansicht~~ (Stapel am Rand, oben); kein Fang auf
 Kanten-Endpunkte; echtes Vollbild (Fensterknöpfe weg?) nicht im E2E geprüft, nur
 mit Ersatzantwort – am PC von Hand prüfen; Präsentationshinweis klein.
 

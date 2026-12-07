@@ -163,11 +163,12 @@ export function crosses(p: Point, q: Point, r: Rect): boolean {
  * none is hidden: each carries its ×).
  * A place where its leader would run under another label, or it would cover another's leader, is passed over (B11)
  * while a place without either exists; so is a place on one of the measures' `lines` (B11: the distance ran through the
- * angle's label). Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
+ * angle's label). With a `view` a label whose anchor lies in it stays inside, clear of the `blocked` bars and panels;
+ * where no such place is free it takes the one inside that covers the least (B11: a stack of measures at the top grew out
+ * of the view). Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
  */
-// shortcut: a label may leave the view at its edge; keep it inside if crowds of measures at the border show up.
-export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment[] = []): Map<string, Placement> {
-  const placed: { rect: Rect; leader: readonly [Point, Point] | null }[] = [];
+export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment[] = [], view?: { width: number; height: number }, blocked: readonly Rect[] = []): Map<string, Placement> {
+  const placed: { rect: Rect; leader: readonly [Point, Point] | null }[] = blocked.map((rect) => ({ rect, leader: null }));
   const result = new Map<string, Placement>();
   const clear = (a: Rect, b: Rect) => a.right + STACK_GAP <= b.left || b.right + STACK_GAP <= a.left || a.bottom + STACK_GAP <= b.top || b.bottom + STACK_GAP <= a.top;
   for (const label of labels) {
@@ -189,11 +190,13 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     };
     const cheapest = (shifts: Placement[]) => shifts.reduce<Placement | null>((a, b) => (a && cost(a) <= cost(b) ? a : b), null);
     // Shifts that put the label right beside, above or below a placed one or its leader (so it can stand at its own
-    // anchor next to another's leader); above the highest label is always free.
+    // anchor next to another's leader); without a view, above the highest label is always free.
     // A leader keeps twice the room: in a gap as narrow as between two labels it is lost (review W9).
+    // Not beside the bars: a place lined up with a bar's edge moved the triangle's distance label over the angle's.
+    const labelsPlaced = placed.slice(blocked.length);
     const edges = [
-      ...placed.map(({ rect }) => rect),
-      ...placed.flatMap(({ leader }) =>
+      ...labelsPlaced.map(({ rect }) => rect),
+      ...labelsPlaced.flatMap(({ leader }) =>
         leader
           ? [
               {
@@ -209,9 +212,18 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     // Shifts off the lines near the wanted place only: every arc brings 12 pieces, and the shifts multiply (xs × ys).
     const near = { left: label.x - 3 * w, right: label.x + 3 * w, top: label.y - 3 * h, bottom: label.y + 3 * h };
     const off = lines.filter(([p, q]) => crosses(p, q, near)).map((segment) => clearOf(segment, label.x, label.y, w, h, STACK_GAP));
-    const xs = [0, ...edges.flatMap((r) => [r.left - STACK_GAP - w - label.x, r.right + STACK_GAP + w - label.x]), ...off.flatMap((o) => o.xs)];
-    const ys = [0, ...edges.map((r) => r.top - STACK_GAP - h - label.y), ...edges.map((r) => r.bottom + STACK_GAP + h - label.y), ...off.flatMap((o) => o.ys)];
-    const free = xs.flatMap((dx) => ys.map((dy) => ({ dx, dy }))).filter((shift) => placed.every((other) => clear(at(shift), other.rect)));
+    // A label whose measure is off the view goes with it; one whose measure is in it stays inside (B11), also at its edges.
+    const home = anchor ?? label;
+    const room = view && home.x >= 0 && home.y >= 0 && home.x <= view.width && home.y <= view.height ? view : null;
+    const sides = room ? { xs: [w - label.x, room.width - w - label.x], ys: [h - label.y, room.height - h - label.y] } : { xs: [], ys: [] };
+    const xs = [0, ...edges.flatMap((r) => [r.left - STACK_GAP - w - label.x, r.right + STACK_GAP + w - label.x]), ...off.flatMap((o) => o.xs), ...sides.xs];
+    const ys = [0, ...edges.map((r) => r.top - STACK_GAP - h - label.y), ...edges.map((r) => r.bottom + STACK_GAP + h - label.y), ...off.flatMap((o) => o.ys), ...sides.ys];
+    const inside = (shift: Placement) => {
+      const r = at(shift);
+      return !room || (r.left >= 0 && r.top >= 0 && r.right <= room.width && r.bottom <= room.height);
+    };
+    const all = xs.flatMap((dx) => ys.map((dy) => ({ dx, dy }))).filter(inside);
+    const free = all.filter((shift) => placed.every((other) => clear(at(shift), other.rect)));
     const unhidden = free.filter((shift) => {
       const rect = at(shift);
       const leader = leaderOf(rect);
@@ -228,7 +240,18 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     const { toward } = label;
     const ahead = (shift: Placement) => !anchor || !toward || (label.x + shift.dx - anchor.x) * toward.x + (label.y + shift.dy - anchor.y) * toward.y > 0;
     const pick = (shifts: Placement[]) => cheapest(shifts.filter(ahead)) ?? cheapest(shifts);
-    const best = pick(unlined) ?? pick(unhidden) ?? pick(free) ?? { dx: 0, dy: 0 };
+    // No free place inside: rather cover others (least area, the bars and panels counted too) than leave the view (B11).
+    const covered = (shift: Placement) => {
+      const r = at(shift);
+      return placed.reduce((sum, { rect: o }) => sum + Math.max(0, Math.min(r.right, o.right) - Math.max(r.left, o.left)) * Math.max(0, Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top)), 0);
+    };
+    const least = all.reduce<Placement | null>((a, b) => (a && (covered(a) < covered(b) || (covered(a) === covered(b) && cost(a) <= cost(b))) ? a : b), null);
+    // A clear leader or line is worth a few steps aside or up, not a jump across the view (B11: in a full stack at the top the
+    // last label hung at the bottom edge on a leader through the whole view).
+    const nearest = pick(free);
+    const limit = nearest ? cost(nearest) + 2 * (label.width + label.height) : Infinity;
+    const close = (shifts: Placement[]) => shifts.filter((shift) => cost(shift) <= limit);
+    const best = pick(close(unlined)) ?? pick(close(unhidden)) ?? pick(free) ?? least ?? { dx: 0, dy: 0 };
     placed.push({ rect: at(best), leader: leaderOf(at(best)) });
     result.set(label.id, best);
   }
