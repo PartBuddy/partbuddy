@@ -462,8 +462,8 @@ function TimelineStep({
             onAction={() => run({ action: 'rollTo', position: 'end' })}
           />
         </MenuSection>
-        {/* Dangerous last (concept section 7); what is built on it goes along after a question, Undo brings it back. */}
-        <MenuSection>
+        {/* Dangerous last under its own heading (concept section 7, target picture kontextmenue); what is built on it goes along after a question, Undo brings it back. */}
+        <MenuSection heading={t('menu.group.danger')}>
           <MenuItem id="delete" icon={<IconTrash className="size-icon-sm" aria-hidden />} label={t('structure.delete')} command="tree.delete" reason={waiting} danger onAction={remove} />
         </MenuSection>
       </ContextMenu>

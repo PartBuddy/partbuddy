@@ -1,4 +1,4 @@
-import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconFocusCentered, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
@@ -261,7 +261,7 @@ export function StructurePanel() {
                 : [
                     {
                       id: 'printed',
-                      group: 'edit',
+                      group: 'structure',
                       label: t(done ? 'structure.markOpen' : 'structure.markPrinted'),
                       icon: done ? <IconCircleDashed className="size-icon-sm" aria-hidden /> : <IconCircleCheck className="size-icon-sm" aria-hidden />,
                       onAction: () => keep({ ...note, printed: done ? 0 : note.quantity }),
@@ -299,7 +299,7 @@ export function StructurePanel() {
                   showInView();
                 },
               },
-              { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+              { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconZoomScan className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
               // Not printing is a change of the design (a revision): checked, exported and sent to the slicer without it.
               ...(standard
                 ? []
@@ -373,7 +373,8 @@ export function StructurePanel() {
                   <span className="min-w-0 flex-1 truncate">{body.name}</span>
                   {/* A space between name and kind, so the row's text reads as its name does ("CableClip mesh", U-27); a flex row shows none. */}
                   {standard || kind === 'mesh' ? ' ' : null}
-                  {standard ? <span className="shrink-0 text-sm font-normal text-text-muted">{t('structure.standardPart')}</span> : kind === 'mesh' ? <span className="shrink-0 text-sm font-normal text-text-muted">{t('structure.mesh')}</span> : null}
+                  {/* The kind fades with a hidden body's name (re-review B8). */}
+                  {standard || kind === 'mesh' ? <span className={`shrink-0 text-sm font-normal ${shown ? 'text-text-muted' : 'text-text-subtle'}`}>{t(standard ? 'structure.standardPart' : 'structure.mesh')}</span> : null}
                   {/* A body's own colour (a colour of a logo for a multi-colour print), as the slicer gets its filament. */}
                   {body.visible || standard ? null : (
                     <>
@@ -451,7 +452,7 @@ export function StructurePanel() {
                     command: 'tree.toggle',
                     onAction: () => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible }),
                   },
-                  { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+                  { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconZoomScan className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
                   // SolidCraft takes the steps built on the sketch along, after a question (W4); Undo brings them back in one step.
                   { id: 'delete', group: 'danger', label: t('structure.delete'), icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'tree.delete', onAction: () => deleting.remove({ id: sketch.id, name }) },
                 ]}

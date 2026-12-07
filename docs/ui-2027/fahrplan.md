@@ -117,6 +117,22 @@ Zeile 4/4/4/4, Messlabels Klarheit 2 → 3, mit Hover 2 → 4 (Kopieren/× deckt
 Ausweichen freigehalten). Offen: langer Zeiger des Winkel-Labels, wenn es dem Abstands-Label ausweicht (Lage aus W5),
 schwache Symbole von Kopieren/× im Dunkelmodus, Titel der Rückfrage kleiner als im Zielbild (Baustein `AlertDialog`).
 
+Nachbewertung (07.12.2026; Flächen, die nach ihren Fixes nie neu bewertet wurden; zwei unabhängige Subagenten, Fotos
+`.lokal/rereview-fotos/`, Treue/Klarheit/Dichte/Lesbarkeit Runde 1 → 2): ViewCube 2/2/3/3 → 4/4/3/3 (Ränder der Flächen
+als schmale Fase statt getönter Ring um ein „Aufkleber“-Feld, eine Kante/Ecke leuchtet als Fase auf, Fokusring per
+`focus-ring-inset` – `outline-none` hatte den alten verschluckt; „Oben“ steht nicht auf dem Kopf, es ist nur flach
+verkürzt, belegt mit der Ansicht von oben); Werkzeugleiste 2/2/4/3 → 4/3/4/4 („Zoom auf Auswahl“ mit Lupe statt
+fast gleichem Rahmen, auch im Baum; Wörter fehlen bei 1920 mit offenen Seitenleisten nach Regel, die Leiste passt mit
+ihnen nicht); Werte-Popover 4/3/4/4 → 4/4/4/4 (Werte mit „mm“, Parameter-Beschriftung mit Variablen-Symbol statt „=“);
+Strukturbaum 4/3/4/3 → 4/3/4/4 (Art „Normteil“ blasst mit dem ausgeblendeten Körper aus; hell sind `text-muted` und
+`text-subtle` fast gleich); Druckprüfung/Toleranz 3/3/3/4 → 4/3/3/4 (Prüfkörper-Bild 16 rem hoch auf die Mitte
+beschnitten statt halb leer); Kontextmenüs 4/4/3/3 → 4/4/4/4 (Kopf „Gefährlich“ über Löschen in Baum und Zeitleiste
+nach `kontextmenue.webp`, „Als gedruckt markieren“ zu „Nicht drucken“ unter Struktur). Offen: Würfelschrift bei 1440
+klein, Start-Knopf und Projektion breiter als der Würfel (ausgeschriebene Wörter: frühere Entscheidung); „Alle
+Bemaßungen“ und „Messen“ mit fast gleichem Lineal; Pfeile zum Aufklappen im Baum nur bei Hover/Auswahl; Prüfkörper-Bild
+schneidet den Stift an, Exportknöpfe erst nach Scrollen (Rahmung im gerenderten Bild selbst); „Am Modell zeigen“ am
+Befund; Neuaufbau in ms, Skizzennamen „Sketch1“ englisch; Hover im Dunkeln (Token).
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

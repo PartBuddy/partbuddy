@@ -112,6 +112,14 @@ const DRAG_SLOP = 4;
 const STEPS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const clampCell = (value: number) => Math.max(-1, Math.min(1, value));
 
+/** The bevel width along a face's rim, in px. */
+const RIM = 5;
+/** The bevel of an edge or corner cell: a strip on each of its outer sides, in the colour `--rim`. */
+function rimOf(row: number, column: number): string {
+  const strip = (side: string) => `linear-gradient(to ${side}, var(--rim) ${String(RIM)}px, transparent ${String(RIM)}px)`;
+  return [row < 0 ? strip('bottom') : null, row > 0 ? strip('top') : null, column < 0 ? strip('right') : null, column > 0 ? strip('left') : null].filter(Boolean).join(', ');
+}
+
 /** The sides an edge or corner touches, top/bottom first, then front/back, then right/left. */
 function sidesOf(direction: Vec3): CubeFace[] {
   const [x, y, z] = direction;
@@ -221,9 +229,11 @@ export function ViewCube() {
                         void link.controls?.rotate((-dx * Math.PI) / CUBE, (-dy * Math.PI) / CUBE, false);
                         link.invalidate();
                       }}
-                      // Edges and corners show as quiet strips at rest (target picture viewcube-griffe); under the pointer the
-                      // whole edge or corner lights up, on every face it touches.
-                      className={`cursor-pointer border-0 p-0 outline-none hover:bg-accent/50 data-[hot]:bg-accent/50 focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text forced-colors:hover:bg-[Highlight] ${centre ? 'bg-transparent' : 'bg-border/40'}`}
+                      // Edges and corners show as a thin bevel along the face's rim at rest (target picture viewcube-griffe),
+                      // not as a tinted ring around a "sticker"; under the pointer the bevel of that edge or corner lights up
+                      // on every face it touches, the 24 px zone only faintly (re-review W5).
+                      style={centre ? undefined : { backgroundImage: rimOf(row, column) }}
+                      className={`cursor-pointer border-0 bg-transparent p-0 outline-none [--rim:var(--color-border)] hover:[--rim:var(--color-accent)] data-[hot]:[--rim:var(--color-accent)] focus-visible:[--rim:var(--color-accent)] focus-visible:focus-ring-inset forced-colors:hover:bg-[Highlight] ${centre ? 'hover:bg-accent/30 data-[hot]:bg-accent/30 focus-visible:bg-accent/30' : 'hover:bg-accent/15 data-[hot]:bg-accent/15 focus-visible:bg-accent/15'}`}
                     />
                   );
                   // The face's name and key on hover and focus; corners and edges need no words.

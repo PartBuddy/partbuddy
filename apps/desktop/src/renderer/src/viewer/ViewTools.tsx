@@ -1,4 +1,4 @@
-import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconFocusCentered, IconLayoutGrid, IconMaximize, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconLayoutGrid, IconMaximize, IconZoomScan, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -726,12 +726,12 @@ export function ViewTools() {
             onPress={fit('selection')}
             data-slot="selection"
           >
-            <IconFocusCentered className="size-icon-sm" aria-hidden />
+            <IconZoomScan className="size-icon-sm" aria-hidden />
             <ToolWord>{t('viewer.views.selection')}</ToolWord>
           </AriaButton>
         </Tip>
       ),
-      row: { label: t('viewer.views.selection'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, command: 'view.selection', reason: picked ? undefined : t('reasons.pickPlace'), run: fit('selection') },
+      row: { label: t('viewer.views.selection'), icon: <IconZoomScan className="size-icon-sm" aria-hidden />, command: 'view.selection', reason: picked ? undefined : t('reasons.pickPlace'), run: fit('selection') },
     },
     {
       id: 'dimensions',
