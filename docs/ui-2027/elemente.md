@@ -2039,7 +2039,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 |---|---|---|---|---|---|---|---|---|---|---|
 | DR-009 | Ampel-Chip | Knopf (Popover) | print/PrintCheckChip.tsx:231 | 0 | bedingt: verbunden und Prüfung vorhanden | Druckbereitschaft sehen | Text je Zustand (folgende Zeilen) | Verschwindet ganz ohne Verbindung (PrintCheckChip.tsx:218), statt „nicht geprüft“ zu sagen | Chip bleibt, Zustand „Ohne SolidCraft nicht geprüft“ | |
 | DR-010 | Status druckbereit | Text | print/PrintCheckChip.tsx:213 | 0 | bedingt | – | „Druckbereit“ / “Ready to print” (`check.status.ready`) | – | – | |
-| DR-011 | Status Hinweise | Text | print/PrintCheckChip.tsx:213 | 0 | bedingt | – | „{count, plural, one {# Hinweis} other {# Hinweise}}“ / “{count, plural, one {# warning} other {# warnings}}” (`check.status.warn`) | de „Hinweis“, en “warning”: ungleichwertig | en “note(s)” oder de „Warnung(en)“ | A17 |
+| DR-011 | Status Befunde | Text | print/PrintCheckChip.tsx | 0 | bedingt | – | „Druckbereit · {count, plural, one {# Befund} other {# Befunde}}“ / “Ready to print · {count} finding(s)” (`check.status.findings`) | – | – | A17 erledigt |
 | DR-012 | Status nicht druckbereit | Text | print/PrintCheckChip.tsx:213 | 0 | bedingt | – | „Nicht druckbereit“ / “Not ready to print” (`check.status.block`) | – | – | |
 | DR-013 | Status prüft noch | Ladezustand | print/PrintCheckChip.tsx:213 | 0 | bedingt: Messung > Verzögerung | – | „Prüft noch“ / “Checking” (`check.status.measuring`) | – | – | |
 | DR-014 | Status nicht vollständig | Text | print/PrintCheckChip.tsx:213 | 0 | bedingt | – | „Nicht vollständig geprüft“ / “Not fully checked” (`check.status.unmeasured`) | – | – | |
@@ -2047,7 +2047,7 @@ zweites Modal) sind nicht mehr aufgeführt. Bestätigte offene Punkte tragen die
 | DR-016 | Ampelpunkt | Icon | print/PrintCheckChip.tsx:239 | 0 | sichtbar | – | – (aria-hidden) | – (Text steht daneben) | – | |
 | DR-017 | Spinner prüft | Ladezustand | print/PrintCheckChip.tsx:244 | 0 | bedingt | – | „Prüft noch“ / “Checking” (`check.status.measuring`) (ARIA) | – | – | |
 | DR-018 | Ansage für Screenreader | Text | print/PrintCheckChip.tsx:223 | 0 | nur Screenreader | – | Endzustand der Ampel | – | – | |
-| DR-019 | Popover-Titel | Überschrift | print/PrintCheckChip.tsx:253 | 1 | im Popover | – | „Druckbereit?“ / “Ready to print?” (`check.title`) | – | – | A17 |
+| DR-019 | Popover-Titel | Überschrift | print/PrintCheckChip.tsx:504 | 1 | im Popover | – | „Druckprüfung“ / “Print check” (`check.title`) | – | – | A17 erledigt |
 | DR-020 | Keine Probleme | Leerzustand | print/PrintCheckChip.tsx:257 | 1 | bedingt | – | „Keine Probleme gefunden: Das Teil passt in den Bauraum, die Wände sind dick genug, nichts neigt sich über den Überhangwinkel.“ / “No problems found: the part fits the build volume, the walls are thick enough, nothing leans past the overhang angle.” (`check.none`) | – | – | |
 | DR-021 | Bisher keine Probleme | Leerzustand | print/PrintCheckChip.tsx:257 | 1 | bedingt | – | „Bisher keine Probleme gefunden.“ / “No problems found so far.” (`check.noneSoFar`) | – | – | |
 | DR-022 | Befundzeile mit Ort | Knopf | print/PrintCheckChip.tsx:167 | 1 | im Popover | Stelle im Modell zeigen | Befundtext + ARIA-Zusatz „Stelle zeigen“ / “Show the place” (`check.show`) | Hover hebt hervor, Klick zoomt: zwei Wirkungen, nur am Fadenkreuz-Icon erkennbar | Sichtbarer Text „Stelle zeigen“ beim Hover | A17 |
