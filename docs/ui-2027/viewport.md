@@ -1064,7 +1064,7 @@ Mindestwand). Dunkel wirkt das Verlaufsfeld der Legende fast einfarbig. Das Wand
 - **Präsentation** (Taste **P**, Knopf in Ausgabe): Projekt- und Assistent-Paneel, Statusleiste, Werkzeugleiste,
   ViewCube und Auswahl-Leisten ausgeblendet (gemountet, nur `hidden`), der Viewport füllt das Fenster bis auf die
   Titelleiste. Drehteller um Z, eine Umdrehung in 24 s nach Zeit; Leertaste hält an/weiter, Ziehen hält an, Esc beendet
-  (eigener Scope `present`, Esc-Zeile „schließt, was offen ist“). Hinweis unten blendet nach 4 s aus;
+  (eigener Scope `present`, Esc-Zeile „schließt, was offen ist“). S fotografiert (Drehteller hält dafür an, die Meldung steht im Hinweis). Hinweis unten blendet nach 4 s aus;
   `prefers-reduced-motion` startet angehalten.
 
 **Offen:** ~~kein Fenster-Vollbild~~ (W5); ~~Raster- und Skizzenlinien bei 2×/4× nicht mitskaliert~~ (W5);

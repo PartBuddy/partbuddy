@@ -121,13 +121,28 @@ export function PresentationHint() {
       window.removeEventListener('keydown', onKey, true);
     };
   }, []);
+  // A notice from during the presentation (S: picture copied) shows here instead of the hidden toast; one from before
+  // waits for the toast after it, as do those that need a click.
+  const [before] = useState(() => useStudio.getState().notice);
+  const notice = useStudio((s) => (s.notice !== before && !s.notice?.sticky && !s.notice?.action ? s.notice : null));
+  useEffect(() => {
+    if (notice?.tone !== 'success') return;
+    const timer = window.setTimeout(() => {
+      if (useStudio.getState().notice === notice) useStudio.getState().setNotice(null);
+    }, HINT_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [notice]);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
       <p
-        className={`rounded-md bg-surface-raised px-2 py-1 text-sm text-text-muted shadow-2 transition-opacity motion-reduce:transition-none ${shown ? '' : 'opacity-0'}`}
+        role="status"
+        className={`rounded-md bg-surface-raised px-2 py-1 text-sm text-text-muted shadow-2 transition-opacity motion-reduce:transition-none ${shown || notice ? '' : 'opacity-0'}`}
         data-testid="present-hint"
       >
-        {t('present.hint', { end: commandKeysText('view.presentEnd', t), pause: commandKeysText('view.presentPause', t) })}
+        {notice?.text ??
+          t('present.hint', { end: commandKeysText('view.presentEnd', t), pause: commandKeysText('view.presentPause', t), shot: commandKeysText('view.screenshot', t) })}
       </p>
     </div>
   );
