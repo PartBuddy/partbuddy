@@ -29,6 +29,8 @@ export interface LabelBox {
 export interface Placement {
   dx: number;
   dy: number;
+  /** Stacked onto the label of a measure lying almost on its own (`stackLabels`): it shares that one's leader, draws none. */
+  bundled?: boolean;
 }
 
 export interface Rect {
@@ -158,6 +160,21 @@ export function crosses(p: Point, q: Point, r: Rect): boolean {
 }
 
 /**
+ * The ends of a label's measure on screen (its `along`): two labels whose ends lie this close share a leader. Not the anchor
+ * alone: a triangle's angle and distance meet near one point and are two measures.
+ */
+function endsOf(label: LabelBox): Point[] {
+  const first = label.along?.[0];
+  const last = label.along?.[label.along.length - 1];
+  return first && last ? [first[0], last[1]] : [];
+}
+
+const alike = (a: readonly Point[], b: readonly Point[], within: number) => {
+  const close = (one: readonly Point[]) => one.every((p, i) => Math.hypot(p.x - (b[i]?.x ?? Infinity), p.y - (b[i]?.y ?? Infinity)) <= within);
+  return a.length > 0 && a.length === b.length && (close(a) || close([...a].reverse()));
+};
+
+/**
  * Measure labels (W5): each wants its centre at (x, y); one that would cover a label placed before moves to the place
  * that clears all of them with the least way plus leader: beside, above or below one or its leader, or both (no physics,
  * none is hidden: each carries its ×).
@@ -165,12 +182,16 @@ export function crosses(p: Point, q: Point, r: Rect): boolean {
  * while a place without either exists; so is a place on one of the measures' `lines` (B11: the distance ran through the
  * angle's label). With a `view` a label whose anchor lies in it stays inside, clear of the `blocked` bars and panels;
  * where no such place is free it takes the one inside that covers the least (B11: a stack of measures at the top grew out
- * of the view). Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
+ * of the view). A label whose measure lies almost on an earlier one's (ends within a label height) stacks flush on that
+ * label's free side instead, without a leader of its own, as a CAD callout stack (B11: six such measures ran their leaders
+ * as double strokes behind the stack). Returns the shift from the wanted place. Pure, CSS pixels, earlier labels keep theirs.
  */
 export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment[] = [], view?: { width: number; height: number }, blocked: readonly Rect[] = []): Map<string, Placement> {
-  const placed: { rect: Rect; leader: readonly [Point, Point] | null }[] = blocked.map((rect) => ({ rect, leader: null }));
+  const placed: { rect: Rect; leader: readonly [Point, Point] | null; ends: Point[] }[] = blocked.map((rect) => ({ rect, leader: null, ends: [] }));
   const result = new Map<string, Placement>();
-  const clear = (a: Rect, b: Rect) => a.right + STACK_GAP <= b.left || b.right + STACK_GAP <= a.left || a.bottom + STACK_GAP <= b.top || b.bottom + STACK_GAP <= a.top;
+  // A hair under the gap: the shifts' rounding must not reject a place exactly one gap away (B11, the callout stack).
+  const gap = STACK_GAP - 1e-6;
+  const clear = (a: Rect, b: Rect) => a.right + gap <= b.left || b.right + gap <= a.left || a.bottom + gap <= b.top || b.bottom + gap <= a.top;
   for (const label of labels) {
     const w = label.width / 2;
     const h = label.height / 2;
@@ -222,6 +243,21 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
       const r = at(shift);
       return !room || (r.left >= 0 && r.top >= 0 && r.right <= room.width && r.bottom <= room.height);
     };
+    // A measure almost on a placed one's: flush above or below that label, left edges in line, covering no leader; off the
+    // lines where it can. Nearest first.
+    const ends = endsOf(label);
+    const onLine = (shift: Placement) => lines.some(([p, q]) => crosses(p, q, at(shift)));
+    const joins = labelsPlaced
+      .filter((other) => alike(ends, other.ends, label.height))
+      .flatMap(({ rect }) => [rect.top - STACK_GAP - h, rect.bottom + STACK_GAP + h].map((y) => ({ dx: rect.left + w - label.x, dy: y - label.y })))
+      .filter((shift) => inside(shift) && placed.every((other) => clear(at(shift), other.rect) && !(other.leader && crosses(other.leader[0], other.leader[1], at(shift)))))
+      .sort((a, b) => Number(onLine(a)) - Number(onLine(b)) || Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+    const joined = joins[0];
+    if (joined) {
+      placed.push({ rect: at(joined), leader: null, ends });
+      result.set(label.id, { ...joined, bundled: true });
+      continue;
+    }
     const all = xs.flatMap((dx) => ys.map((dy) => ({ dx, dy }))).filter(inside);
     const free = all.filter((shift) => placed.every((other) => clear(at(shift), other.rect)));
     const unhidden = free.filter((shift) => {
@@ -252,7 +288,7 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     const limit = nearest ? cost(nearest) + 2 * (label.width + label.height) : Infinity;
     const close = (shifts: Placement[]) => shifts.filter((shift) => cost(shift) <= limit);
     const best = pick(close(unlined)) ?? pick(close(unhidden)) ?? pick(free) ?? least ?? { dx: 0, dy: 0 };
-    placed.push({ rect: at(best), leader: leaderOf(at(best)) });
+    placed.push({ rect: at(best), leader: leaderOf(at(best)), ends });
     result.set(label.id, best);
   }
   return result;

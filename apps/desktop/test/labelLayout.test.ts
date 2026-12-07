@@ -199,6 +199,43 @@ describe('measure label stack (UI 2027 W5)', () => {
     expect(Math.hypot(placed.get('b')?.dx ?? 0, placed.get('b')?.dy ?? 0)).toBeLessThan(2 * (60 + 20));
   });
 
+  it('stacks the labels of six measures lying almost on one another as one callout with one leader (B11)', () => {
+    // The e2e scene at the top edge (sizes from the app): six short distances 14 px apart under the tool bar, the camera
+    // switch on the left, the view cube on the right. Before, each label took a leader of its own; two ran as a double
+    // stroke under the labels stacked between them and their line.
+    const wide = { width: 720, height: 836 };
+    const bars = [
+      { left: 538, top: 12, right: 708, bottom: 210 },
+      { left: 144, top: 12, right: 530, bottom: 50 },
+      { left: 12, top: 58, right: 230, bottom: 90 },
+    ];
+    const lines = Array.from({ length: 6 }, (_, i) => [{ x: 215.6 + 14.5 * i, y: 74.1 + 2.2 * i }, { x: 446.5 + 14.4 * i, y: 106.6 + 1.7 * i }] as const);
+    const crowd = lines.map((line, i) => ({
+      ...label(String(i), 364.8 + 14.4 * i, 69.2 + 1.9 * i, 261, 20),
+      anchor: { x: 336.8 + 14.4 * i, y: 91.2 + 1.9 * i },
+      toward: { x: 0, y: -1 },
+      along: [line],
+      buttons: 56,
+    }));
+    const placed = stackLabels(crowd, lines, wide, bars);
+    const boxes = crowd.map((one) => box(one, placed.get(one.id)));
+    const leaders = crowd.flatMap((one, i) => {
+      const rect = boxes[i];
+      const start = rect && !placed.get(one.id)?.bundled ? leaderStart(one, rect) : null;
+      return rect && start ? [{ i, start, end: { x: Math.min(Math.max(start.x, rect.left), rect.right - 56), y: Math.min(Math.max(start.y, rect.top), rect.bottom) } }] : [];
+    });
+    expect(leaders).toHaveLength(1);
+    for (const { i, start, end } of leaders) for (const [j, other] of boxes.entries()) if (j !== i) expect(crosses(start, end, other)).toBe(false);
+    for (const [i, a] of boxes.entries()) {
+      expect(a.left >= 0 && a.top >= 0 && a.right <= wide.width && a.bottom <= wide.height).toBe(true);
+      for (const bar of bars) expect(apart(a, bar)).toBe(true);
+      for (const b of boxes.slice(i + 1)) expect(apart(a, b)).toBe(true);
+      // One column, left edges in line, off every line.
+      expect(a.left).toBeCloseTo(boxes[0]?.left ?? 0, 6);
+      for (const [p, q] of lines) expect(crosses(p, q, a)).toBe(false);
+    }
+  });
+
   it('keeps the shortest free place when every place hides a leader', () => {
     // b's measure ends under a: no place has a clear line, so it stacks as without leaders, covering no label.
     const placed = stackLabels([label('a', 200, 200), { ...label('b', 202, 200), anchor: { x: 200, y: 200 } }]);
