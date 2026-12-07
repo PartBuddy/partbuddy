@@ -1668,8 +1668,8 @@
     "more": "{count} more",
     "show": "Show on the part",
     "finding": {
-      "size": "Too large for the build volume: {body}, {size} mm, the printer takes {bed} mm",
-      "sizeLying": "Too large for the build volume: {body}, {size} mm, the printer takes {bed} mm. Laid on another side it would fit.",
+      "size": "{body} is too large for the build volume: {size} mm, the printer takes {bed} mm",
+      "sizeLying": "{body} is too large for the build volume: {size} mm, the printer takes {bed} mm. Laid on another side it would fit.",
       "wallTooThin": "Walls only {thickness} mm, thinner than one line of the {nozzle} mm nozzle: they do not print",
       "wallThin": "Walls only {thickness} mm, at least {minimum} mm (two lines)",
       "floorTooThin": "Floors or lids only {thickness} mm, thinner than one layer: they do not print",
