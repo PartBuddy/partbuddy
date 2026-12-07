@@ -1711,6 +1711,9 @@ test('the printability colours show overhang by angle and thin walls with a lege
   await expect(page.getByTestId('printability')).toHaveAttribute('aria-pressed', 'true');
   await expect(legend.getByTestId('printability-support')).toHaveText(/over \d+° support/);
   await expect(legend.getByTestId('printability-thin')).toHaveText(/Wall under [\d.]+ mm/);
+  // The thickness map fades out above the minimum, measured while the view is idle (B12).
+  await expect(legend.getByTestId('printability-wall')).toHaveText(/^Wall [\d.]+–[\d.]+ mm$/);
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByName('wall-thickness').length)).toBeGreaterThan(0);
   // What it stands on is marked too (W6).
   await expect(legend.getByTestId('printability-bed')).toHaveText('Lies on the bed');
   await page.getByTestId('viewport').screenshot({ path: test.info().outputPath('printability.png') });

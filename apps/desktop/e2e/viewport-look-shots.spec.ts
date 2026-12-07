@@ -9,7 +9,8 @@ import { countViewportPixels } from './pixels';
 
 // Pictures of the view's look for judging W6 (docs/ui-2027/viewport.md, "Nachtrag W6"): hidden edges and wireframe,
 // cuts with one and two planes seen from two sides, the printability colours with the bed and the finding marks, the
-// print check's popover with its numbers, and a change since a version shown on the model; light and dark. Real
+// print check's popover with its numbers, and a change since a version shown on the model; light and dark (B12: the thickness
+// map on the hinged box, with the time its rays took). Real
 // headless SolidCraft; PARTBUDDY_E2E_GPU picks the adapter. Opt in with PARTBUDDY_LOOK_SHOTS_W6 set to the folder.
 const folder = process.env.PARTBUDDY_LOOK_SHOTS_W6;
 test.skip(!folder, 'needs SolidCraft; set PARTBUDDY_LOOK_SHOTS_W6 to a folder');
@@ -92,6 +93,28 @@ async function open(template: string, port: string, run: (launched: LaunchedApp)
   }
 }
 
+/** Sets fields of the print profiles in the settings, each on its tab (null: the printer's). */
+async function printSettings(page: Page, fields: readonly (readonly [string | null, string, string])[]): Promise<void> {
+  await page.getByTestId('settings').click();
+  await page.getByTestId('settings-print').click();
+  const profiles = page.getByTestId('print-profiles');
+  for (const [tab, field, value] of fields) {
+    if (tab) await profiles.getByTestId(tab).click();
+    const input = profiles.getByTestId(field).getByRole('textbox');
+    await input.fill(value);
+    await input.press('Tab');
+  }
+  await page.keyboard.press('Escape');
+}
+
+/** Waits until the thickness map has measured every coloured body (B12) and prints how long the rays took per body. */
+async function wallTimes(page: Page, template: string): Promise<void> {
+  const marks = () => page.evaluate(() => performance.getEntriesByName('wall-thickness').map((mark) => (mark as PerformanceMark).detail as { body: string; vertices: number; ms: number }));
+  let last = -1;
+  await expect.poll(async () => { const now = (await marks()).length; const done = now > 0 && now === last; last = now; return done; }, { intervals: [1000], timeout: 60_000 }).toBe(true);
+  for (const { body, vertices, ms } of await marks()) console.log(`wall thickness ${template} ${body}: ${String(vertices)} vertices, ${ms.toFixed(1)} ms`);
+}
+
 /** Turns the view a little with a left drag in its middle. */
 async function orbit(page: Page): Promise<void> {
   const box = await page.getByTestId('viewport').boundingBox();
@@ -119,23 +142,15 @@ test('W6 look: hidden edges, wireframe, cuts, printability, finding marks, versi
     await shoot(app, page, `${tag}-draht`);
     await page.keyboard.press('Shift+1');
     // The holder prints clean: a stricter material (25° overhang) and a wide nozzle give the check findings to mark.
-    await page.getByTestId('settings').click();
-    await page.getByTestId('settings-print').click();
-    const profiles = page.getByTestId('print-profiles');
-    for (const [tab, field, value] of [
+    await printSettings(page, [
       [null, 'printer-nozzle', '1'],
       ['print-tab-material', 'material-overhang', '25'],
-    ] as const) {
-      if (tab) await profiles.getByTestId(tab).click();
-      const input = profiles.getByTestId(field).getByRole('textbox');
-      await input.fill(value);
-      await input.press('Tab');
-    }
-    await page.keyboard.press('Escape');
+    ]);
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'ready', { timeout: 120_000 });
     await view.hover();
     await page.keyboard.press('o');
     await expect(page.getByTestId('printability-legend')).toBeVisible();
+    await wallTimes(page, 'wallHolder');
     // Turned toward the side it is printed on, so the bed and the marked corner are in sight.
     await orbit(page);
     await shoot(app, page, `${tag}-druckbarkeit`);
@@ -219,6 +234,16 @@ test('W6 look: hidden edges, wireframe, cuts, printability, finding marks, versi
   });
 
   await open('hingedBox', '7975', async ({ app, page }) => {
+    // The thickness map on the box's walls and the hinge (B12): a 0.6 mm nozzle (walls from 1.35 mm) puts the lid's lip
+    // under the minimum and the walls in the bands.
+    await printSettings(page, [[null, 'printer-nozzle', '0.6']]);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('o');
+    await expect(page.getByTestId('printability-legend')).toBeVisible();
+    await wallTimes(page, 'hingedBox');
+    await shoot(app, page, `${tag}-druckbarkeit-scharnierbox`);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('o');
     await page.getByTestId('section').click();
     await expect(page.getByTestId('section-panel')).toBeVisible();
     await page.getByTestId('viewport').hover();

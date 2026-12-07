@@ -34,6 +34,7 @@ export {
   uprightFaces,
   minimumFloor,
   minimumWall,
+  wallThickness,
   narrowestGap,
   thinnestLine,
   withClearance,
