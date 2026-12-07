@@ -599,7 +599,7 @@ export function ViewTools() {
     },
     { enabled: measured || 'reasons.noMeasurements' },
   );
-  // Output (B13): S copies a picture with the last choice, P presents; no picture while the turntable turns.
+  // Output (B13): S copies a picture with the last choice, P presents; the turntable holds still for the picture.
   const presenting = useStudio((s) => s.presenting !== null);
   const setPresenting = useStudio((s) => s.setPresenting);
   const present = () => {
@@ -607,20 +607,20 @@ export function ViewTools() {
     else startPresenting();
   };
   useCommand('view.present', present);
-  useCommand(
-    'view.screenshot',
-    () => {
-      void shoot('copy', t);
-    },
-    { enabled: !presenting || 'reasons.notNow' },
-  );
-  useCommand(
-    'view.screenshotSave',
-    () => {
-      void shoot('save', t);
-    },
-    { enabled: !presenting || 'reasons.notNow' },
-  );
+  const shootStill = (action: 'copy' | 'save') => {
+    const turning = useStudio.getState().presenting?.paused === false;
+    if (turning) setPresenting({ paused: true });
+    void shoot(action, t).finally(() => {
+      // Turns on again unless the presentation ended or Space already turned it on.
+      if (turning && useStudio.getState().presenting?.paused === true) setPresenting({ paused: false });
+    });
+  };
+  useCommand('view.screenshot', () => {
+    shootStill('copy');
+  });
+  useCommand('view.screenshotSave', () => {
+    shootStill('save');
+  });
   // Hide and isolate what is picked, in the view only (B8).
   const pickedBody = useStudio((s) => s.selections.length > 0 || treeBodies(s.treeSelection).length > 0);
   const anyHidden = useStudio((s) => s.viewHidden.length > 0);

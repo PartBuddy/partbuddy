@@ -1824,7 +1824,7 @@ test('the presentation hides panels and tools, turns the model until Space or a 
   await expect(page.locator('#view-cube')).toBeHidden();
   await expect(page.getByTestId('panel-project')).toBeHidden();
   await expect(page.getByTestId('mesh-summary')).toHaveCount(0);
-  await expect(page.getByTestId('present-hint')).toHaveText('Esc ends · Space pauses');
+  await expect(page.getByTestId('present-hint')).toHaveText('Esc ends · Space pauses · S copies a picture');
   // Full screen (W5): the title bar steps aside. The test window beside the displays only answers as if, so it stays unseen.
   await expect(page.getByTestId('title-bar')).toBeHidden();
   const width = await page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth);
@@ -1853,6 +1853,12 @@ test('the presentation hides panels and tools, turns the model until Space or a 
   await page.getByTestId('viewport').hover();
   await page.keyboard.press('p');
   await expect(page.getByTestId('view-tools')).toBeHidden();
+  // S takes a picture while presenting (B13): the turntable holds still for it, the hint says it, then it turns on.
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('present-hint')).toHaveText('Screenshot copied to the clipboard.', { timeout: 30_000 });
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  const shot = await cameraOf(page);
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(shot?.position));
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('view-tools')).toBeVisible();
 });

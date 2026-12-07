@@ -3062,6 +3062,6 @@
   },
   "present": {
     "title": "Present",
-    "hint": "{end} ends · {pause} pauses"
+    "hint": "{end} ends · {pause} pauses · {shot} copies a picture"
   }
 }

@@ -3062,6 +3062,6 @@
   },
   "present": {
     "title": "Präsentation",
-    "hint": "{end} beendet · {pause} hält an"
+    "hint": "{end} beendet · {pause} hält an · {shot} kopiert ein Bild"
   }
 }
