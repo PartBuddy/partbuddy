@@ -15,7 +15,7 @@ import { NoPart } from './NoPart';
 import { useDeleteStep } from './Timeline';
 import type { TimelineCommand } from '../../../shared/contract';
 import { platform } from '../platform';
-import { useStudio, type ModelState } from '../state/store';
+import { treeBodies, useStudio, type ModelState } from '../state/store';
 import { Button, IconButton, iconButtonClass } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
 import { CadIcon } from '../ui/CadIcon';
@@ -337,7 +337,7 @@ export function StructurePanel() {
                   id={`body:${body.name}`}
                   // The name says what the row shows, its kind too (WCAG 2.5.3 label in name, usability U-27).
                   label={`${standard ? `${body.name} ${t('structure.standardPart')}` : kind === 'mesh' ? `${body.name} ${t('structure.mesh')}` : body.name}${body.visible || standard ? '' : ` ${t('structure.notPrinted')}`}`}
-                  selected={(treeSelection?.kind === 'body' && treeSelection.name === body.name) || pickedInView.has(body.name)}
+                  selected={treeBodies(treeSelection).includes(body.name) || pickedInView.has(body.name)}
                   dimmed={!shown}
                   expanded={open}
                   onExpand={(next) => setExpanded(next ? body.name : null)}

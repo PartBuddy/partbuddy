@@ -1,10 +1,10 @@
-import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconLayoutGrid, IconMaximize, IconZoomScan, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconRulerMeasure, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconLayoutGrid, IconMaximize, IconZoomScan, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconArrowAutofitWidth, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, Dialog, DialogTrigger, MenuTrigger, Popover, Separator, ToggleButton, Toolbar } from 'react-aria-components';
 
-import { MAX_EXTRA_SECTIONS, useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
+import { MAX_EXTRA_SECTIONS, treeBodies, useStudio, type DisplayMode, type Section, type StandardView } from '../state/store';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { runCommand, useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
@@ -620,7 +620,7 @@ export function ViewTools() {
     { enabled: !presenting || 'reasons.notNow' },
   );
   // Hide and isolate what is picked, in the view only (B8).
-  const pickedBody = useStudio((s) => s.selections.length > 0 || s.treeSelection?.kind === 'body');
+  const pickedBody = useStudio((s) => s.selections.length > 0 || treeBodies(s.treeSelection).length > 0);
   const anyHidden = useStudio((s) => s.viewHidden.length > 0);
   useCommand(
     'view.hide',
@@ -781,14 +781,14 @@ export function ViewTools() {
             data-testid="dimensions-all"
             data-slot="dimensions-all"
           >
-            <IconRulerMeasure className="size-icon-sm" aria-hidden />
+            <IconArrowAutofitWidth className="size-icon-sm" aria-hidden />
             <ToolWord>{t('dimensions.all')}</ToolWord>
           </ToggleButton>
         </Tip>
       ),
       row: {
         label: t('dimensions.all'),
-        icon: <IconRulerMeasure className="size-icon-sm" aria-hidden />,
+        icon: <IconArrowAutofitWidth className="size-icon-sm" aria-hidden />,
         reason: dimensions === 'off' ? t('reasons.dimensionsOff') : undefined,
         selected: dimensions === 'all',
         run: () => {

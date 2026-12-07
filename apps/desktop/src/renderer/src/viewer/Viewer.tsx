@@ -14,14 +14,14 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, type PerspectiveCamera as ThreePerspectiveCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Matrix4, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, type PerspectiveCamera as ThreePerspectiveCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { acceleratedRaycast } from 'three-mesh-bvh';
 
 import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
-import { samePick, useStudio, type BodyModel, type DisplayMode, type Pick } from '../state/store';
+import { samePick, treeBodies, useStudio, type BodyModel, type DisplayMode, type Pick } from '../state/store';
 import { Busy } from '../ui/Feedback';
 import { ConnectionNotice } from './ConnectionNotice';
 import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
@@ -57,6 +57,8 @@ import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, stepFaceT
 import { viewStateOf, type CameraView } from './viewState';
 import { lastView } from './lastView';
 import { dragAction, GESTURE_MS, NAVIGATION, wheelSource, type Button } from './navigation';
+import { frameOf, inFrame, type Frame } from './frameSelect';
+import { pickedBodies } from './viewHidden';
 import { platform } from '../platform';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { NotePins } from '../notes/NotePins';
@@ -219,8 +221,8 @@ function Body({
   const changes = useStudio((s) => s.changes);
   const stepHighlight = useStudio((s) => s.stepHighlight);
   const glow = useStudio((s) => s.changeGlow);
-  // The structure tree picked this body as a whole.
-  const picked = useStudio((s) => !plainView(s) && s.treeSelection?.kind === 'body' && s.treeSelection.name === body.name);
+  // The structure tree or a frame picked this body as a whole.
+  const picked = useStudio((s) => !plainView(s) && treeBodies(s.treeSelection).includes(body.name));
   // With a ghost on screen, how much of the part as it is now shows.
   const fade = useStudio((s) => (s.selectionGhost || s.parameterGhost || s.markGhost ? blendWeights(PREVIEW_BLEND).before : 1));
   const { model } = body;
@@ -634,7 +636,7 @@ function Highlights({ bodies, colors }: { bodies: BodyModel[]; colors: ViewerCol
  * Picks what is under the pointer: a vertex within a few pixels first, then an edge, then the face
  * hit by the ray (M1a). Edges and vertices hidden behind the part are skipped: a ray towards them
  * must not hit the mesh before reaching them. A press that does not move selects; empty space
- * clears the selection.
+ * clears the selection. Where the left button does not turn the view, a left drag frames whole bodies (B14).
  */
 function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
   const planes = useSectionPlanes(bodies);
@@ -643,6 +645,7 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
   const setHover = useStudio((s) => s.setHover);
   const select = useStudio((s) => s.select);
   const toggle = useStudio((s) => s.toggle);
+  const selectInTree = useStudio((s) => s.selectInTree);
   // Escape in a field of the HUD resets the field first; outside it, with no menu or dialog open, it clears the selection.
   useCommand('selection.clear', () => {
     // While measuring Esc drops the started points first, then ends the tool (B11); the measures stay until a later Esc
@@ -741,6 +744,99 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
     };
     const onDown = (event: PointerEvent) => {
       pressed = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+      const { measuring, navigation } = useStudio.getState();
+      if (pressed && !measuring && dragAction(navigation, 'left', event) === null) startFrame(event);
+    };
+
+    // The frame (B14): drawn once the press moved past the click slop, on the window so it follows outside the view.
+    let frameStart: { x: number; y: number; add: boolean } | null = null;
+    let frameBox: HTMLDivElement | null = null;
+    const frameAt = (event: PointerEvent): Frame | null => {
+      if (!frameStart) return null;
+      const rect = dom.getBoundingClientRect();
+      const x = Math.min(rect.right, Math.max(rect.left, event.clientX)) - rect.left;
+      const y = Math.min(rect.bottom, Math.max(rect.top, event.clientY)) - rect.top;
+      return frameOf({ x: frameStart.x - rect.left, y: frameStart.y - rect.top }, { x, y });
+    };
+    const onFrameMove = (event: PointerEvent) => {
+      // A press on the move or section handle is the handle's drag.
+      if (useStudio.getState().handleDown) {
+        endFrame();
+        return;
+      }
+      const area = frameAt(event);
+      if (!area || !frameStart || (!frameBox && Math.hypot(event.clientX - frameStart.x, event.clientY - frameStart.y) <= scene.clickSlop)) return;
+      if (!frameBox) {
+        frameBox = document.createElement('div');
+        frameBox.className = 'pointer-events-none absolute border';
+        frameBox.dataset.testid = 'selection-frame';
+        // The selection colour from the tokens; dashed takes what it touches (crossing), solid what lies inside.
+        frameBox.style.borderColor = 'var(--cs-viewer-selection)';
+        frameBox.style.background = 'color-mix(in srgb, var(--cs-viewer-selection) 18%, transparent)';
+        dom.parentElement?.append(frameBox);
+      }
+      frameBox.dataset.crossing = String(area.crossing);
+      frameBox.style.borderStyle = area.crossing ? 'dashed' : 'solid';
+      frameBox.style.left = `${String(area.left)}px`;
+      frameBox.style.top = `${String(area.top)}px`;
+      frameBox.style.width = `${String(area.right - area.left)}px`;
+      frameBox.style.height = `${String(area.bottom - area.top)}px`;
+    };
+    const onFrameUp = (event: PointerEvent) => {
+      const area = frameBox && event.button === 0 ? frameAt(event) : null;
+      const add = frameStart?.add ?? false;
+      endFrame();
+      if (!area) return;
+      const rect = dom.getBoundingClientRect();
+      const point = new Vector3();
+      const toScreen = new Matrix4();
+      const framed: string[] = [];
+      for (const mesh of meshes.current) {
+        const name = mesh ? bodies[(mesh.userData as { body?: number }).body ?? -1]?.name : undefined;
+        if (!mesh || !name) continue;
+        // The outline on screen of every point of the mesh, once on release (a box's corners stand far off a part
+        // seen at an angle, so a window round the visible part missed it).
+        toScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+        const positions = mesh.geometry.getAttribute('position');
+        let [left, top, right, bottom, behind] = [Infinity, Infinity, -Infinity, -Infinity, false];
+        for (let i = 0; i < positions.count; i += 1) {
+          point.fromBufferAttribute(positions, i).applyMatrix4(toScreen);
+          if (point.z < -1 || point.z > 1) {
+            behind = true;
+            continue;
+          }
+          [left, right] = [Math.min(left, point.x), Math.max(right, point.x)];
+          [top, bottom] = [Math.min(top, point.y), Math.max(bottom, point.y)];
+        }
+        const screen = (x: number, y: number) => (Number.isFinite(x) ? { x: ((x + 1) / 2) * rect.width, y: ((1 - y) / 2) * rect.height } : null);
+        if (inFrame(area, [screen(left, bottom), screen(right, top), ...(behind ? [null] : [])])) framed.push(name);
+      }
+      // Ctrl or Shift adds to what is picked, as a click does; picked faces count as their bodies.
+      if (add && framed.length === 0) return;
+      const names = add ? [...new Set([...pickedBodies(), ...framed])] : framed;
+      const [only] = names;
+      selectInTree(names.length > 1 ? { kind: 'bodies', names } : only ? { kind: 'body', name: only } : null);
+    };
+    // Esc drops a drawn frame and nothing else (the selection stays).
+    const onFrameKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !frameBox) return;
+      event.preventDefault();
+      event.stopPropagation();
+      endFrame();
+    };
+    const startFrame = (event: PointerEvent) => {
+      frameStart = { x: event.clientX, y: event.clientY, add: event.ctrlKey || event.shiftKey || event.metaKey };
+      window.addEventListener('pointermove', onFrameMove);
+      window.addEventListener('pointerup', onFrameUp);
+      window.addEventListener('keydown', onFrameKey, true);
+    };
+    const endFrame = () => {
+      frameStart = null;
+      frameBox?.remove();
+      frameBox = null;
+      window.removeEventListener('pointermove', onFrameMove);
+      window.removeEventListener('pointerup', onFrameUp);
+      window.removeEventListener('keydown', onFrameKey, true);
     };
     const onUp = (event: PointerEvent) => {
       // A press on the move handle is the handle's: a click on it keeps the body picked and the handle there.
@@ -773,13 +869,14 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
     dom.addEventListener('pointerup', onUp);
     return () => {
       cancelAnimationFrame(frame);
+      endFrame();
       if (pickerLink.pickAt === pickAt) pickerLink.pickAt = null;
       dom.removeEventListener('pointermove', onMove);
       dom.removeEventListener('pointerleave', onLeave);
       dom.removeEventListener('pointerdown', onDown);
       dom.removeEventListener('pointerup', onUp);
     };
-  }, [camera, gl, bodies, meshes, setHover, select, toggle, planes]);
+  }, [camera, gl, bodies, meshes, setHover, select, toggle, selectInTree, planes]);
   return null;
 }
 
@@ -1014,12 +1111,22 @@ function StandardViews({ bodies, shown, sketches }: { bodies: BodyModel[]; shown
       centrePivot(controls, animateCamera());
       void controls.fitToSphere(bounds, animateCamera());
     } else if (request.view === 'selection') {
-      const picks = useStudio.getState().selections;
+      const { selections: picks, treeSelection } = useStudio.getState();
+      const whole = treeBodies(treeSelection);
       const box = selectionBox(
-        picks.map((pick) => {
-          const model = bodies[pick.body]?.model;
-          return model ? pickBox(pickArrays(model), pick) : null;
-        }),
+        [
+          ...picks.map((pick) => {
+            const model = bodies[pick.body]?.model;
+            return model ? pickBox(pickArrays(model), pick) : null;
+          }),
+          // Bodies the tree or a frame picked whole (B14).
+          ...bodies.filter((body) => whole.includes(body.name)).map((body) => {
+            const geometry = body.model.geometry;
+            if (!geometry.boundingBox) geometry.computeBoundingBox();
+            const own = geometry.boundingBox;
+            return own ? { min: own.min.toArray(), max: own.max.toArray() } : null;
+          }),
+        ],
         SELECTION_CONTEXT,
       );
       // Nothing selected: fit everything, as Fit does.
