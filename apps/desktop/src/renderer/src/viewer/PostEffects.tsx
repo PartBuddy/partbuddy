@@ -8,6 +8,7 @@ import { ACESFilmicToneMapping, Color, SRGBColorSpace, Uniform, Vector2, type Ca
 
 import { AO_FRAMES, depthKey, same } from './depthKey';
 import { gradientTexture } from './SceneLook';
+import { SelectionOutline } from './selectionOutline';
 import { viewBand } from './shotTiles';
 
 import type { PostProfile } from './quality';
@@ -281,6 +282,7 @@ export function PostEffects({
   top,
   bottom,
   capture,
+  outline,
 }: {
   profile: PostProfile;
   radius: number;
@@ -288,6 +290,8 @@ export function PostEffects({
   top: Color;
   bottom: Color;
   capture: { transparent: boolean } | null;
+  /** A selected face's outline: its colours seen and behind the part, its width in CSS pixels. */
+  outline: { seen: Color; hidden: Color; width: number };
 }) {
   const moving = useMoving();
   const scene = useThree((state) => state.scene);
@@ -312,8 +316,18 @@ export function PostEffects({
     tone.setTransparent(transparent);
     invalidate();
   }, [tone, transparent, invalidate]);
+  const ring = useMemo(() => new SelectionOutline(), []);
+  useEffect(() => () => {
+    ring.dispose();
+  }, [ring]);
+  const dpr = useThree((state) => state.viewport.dpr);
+  useEffect(() => {
+    ring.configure(outline.seen, outline.hidden, outline.width * dpr);
+    invalidate();
+  }, [ring, outline.seen, outline.hidden, outline.width, dpr, invalidate]);
   useFrame(({ camera: drawn }) => {
     tone.setBand(drawn);
+    ring.setCamera(drawn);
   }, 0.5);
   const aoRadius = Math.min(post.aoRadiusMax, Math.max(post.aoRadiusMin, radius * post.aoRadiusShare));
   // A picture (B13) is drawn at rest, through the composer with occlusion, also right after a turn.
@@ -330,6 +344,8 @@ export function PostEffects({
       {profile.directWhileMoving ? <DirectFrame active={direct} top={top} bottom={bottom} /> : null}
       <EffectComposer multisampling={4} enabled={!direct}>
         <primitive object={ao} />
+        {/* Before the tone mapping, which tones it as it toned the fat lines it replaces. */}
+        <primitive object={ring} />
         <primitive object={tone} />
       </EffectComposer>
     </>

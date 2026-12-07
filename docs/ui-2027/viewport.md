@@ -697,7 +697,67 @@ Gemessen 06.12.2026 (21:49–22:20), UHD 770 (`PARTBUDDY_E2E_GPU=low`), Stufe �
 
 **Bewertung** (unabhängiger Subagent, Fotos vorher/nachher gegen Zielbilder; Treue/Klarheit/Dichte/Lesbarkeit, vorher → nachher): Auswahl hell 2/2/4/2 → 3/3/4/3, Auswahl dunkel 2/2/4/2 → 3/3/4/3, Auswahl von hinten 2/2/3/2 → 2/2/3/2, Kontaktschatten dunkel 1/2/4/2 (unverändert), Kanten/Bohrungsränder 2/3/2/3 (unverändert). Ziel 4 nicht erreicht; Runde 2 (stärkerer Versatz) ohne Gewinn, zurückgenommen.
 
-**Offen:** Umriss an konkaven Kanten (Fläche stößt an Nachbarwand, z. B. hingedBox unter den Scharnierrollen) weiter gestrichelt – dort verdeckt die Nachbarwand die halbe Linienbreite, ein Versatz löst das nicht (bräuchte einen Bildraum-Umriss); Umriss im dunklen Thema kontrastarm zur hellblauen Füllung; verdeckter Umriss blass; Kanten schwarz und dicht statt fein grau wie im Zielbild; Aufwachbild ~500 ms auf der UHD 770; Kontaktschatten dunkel (Token-Frage); `viewport-look-shots.spec.ts` (W6) scheitert auch auf unverändertem `main` an „Marken frei vom Prüf-Popover“ (Zeile 154).
+**Offen:** Aufwachbild ~500 ms auf der UHD 770; Kontaktschatten dunkel (Token-Frage). Umriss an Nachbarwänden, Umriss dunkel, verdeckter Umriss und Kantenfarbe: erledigt im Nachtrag unten. `viewport-look-shots.spec.ts` (W6) lief am 07.12.2026 auf `feat/ui-2027-edges-outline` (Quadro) durch.
+
+## Nachtrag Kanten und Auswahl-Umriss (B3-Reste)
+
+07.12.2026, Zweig `feat/ui-2027-edges-outline` (von `main` b9b3c6af).
+
+**Kanten:** Die Modellkanten im Look „Schattiert mit Kanten“ (und Röntgen) haben ein eigenes Token `--cs-viewer-feature-edge`, das auf die Palette zeigt: hell `--cs-color-text-muted` (#63635e), dunkel `--cs-color-border` (#3b3a37). Sie sind 1,25 statt 1,5 px breit. Die Silhouette bleibt bei `--cs-viewer-edge` (fast schwarz) und 1,5 px. „Verdeckte Kanten“ (Strichzeichnung) und Drahtmodell bleiben schwarz wie im Zielbild `darstellungsarten.webp`.
+
+**Auswahl-Umriss im Bildraum** ([selectionOutline.ts](../../apps/desktop/src/renderer/src/viewer/selectionOutline.ts)):
+- Die gewählte Fläche wird als eigene kleine Geometrie in eine Maske gezeichnet (RG8, 4× MSAA, ohne Tiefentest). Rot heißt: Hier ist die Fläche sichtbar, verglichen mit der Tiefe des Composers. Grün heißt: Hier liegt die Fläche.
+- Im Composer läuft vor der Tonung ein Effekt im selben Pass. Er legt einen 2,5 px breiten Ring um beide Maskenränder: 12 Abtastpunkte auf einem Kreis, Maximum minus Minimum.
+- Der sichtbare Ring bekommt das neue Token `--cs-viewer-selection-outline`: hell = Auswahlfarbe, dunkel = `--cs-color-accent` (#2f6ad6, tiefer als die Füllung). Der verdeckte Ring bekommt dieselbe Farbe, 35 % zur Körperfarbe gemischt (vorher 55 %).
+- Ohne gewählte Fläche zeichnet der Effekt nichts, sein Shader springt über eine Uniform sofort zurück.
+- Die alten Fat-Lines bleiben für Bilder ohne Composer: das Profil „Leistung“ und das Drehen in „Ausgewogen“. In Composer-Bildern deckt der Ring sie ab.
+- Runde 2: Die Maske bekam MSAA, vorher hatte der verdeckte Umriss auf Schrägen Treppen.
+
+**Messung** ([viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts)):
+- Neu ist `PARTBUDDY_BASELINE_SELECT=1`: Vor dem Messen wird geklickt, was in der Mitte der Ansicht liegt. Damit kosten Drehen, Ruhe und Hover den Ring mit.
+- Verglichen wurde *alt* b9b3c6af (temporärer Worktree, gleiche Spec) mit *neu*, Stufe „Automatisch“ (Quadro = Qualität, UHD 770 = Ausgewogen), im Wechsel alt/neu/neu/alt, je 2 Läufe.
+- Bildtakt durchgehend 66 Hz, rAF-Median 15,1 ms in allen Läufen.
+- fluxclick: Der Klick trifft den Zuggriff der gewählten Zylinderfläche, die Drehung zieht dann statt zu drehen. Deshalb wurde fluxclick beim Drehen ohne Auswahl gemessen (je 2 Läufe); mit Auswahl nur Hover.
+- Rohdaten: `docs/ui-2027/.lokal/kanten-messung/`.
+
+| GPU | Modell | fps alt → neu | p95 ms | GPU-ms Drehen | Ruhebild ms | Hover ms |
+|---|---|---|---|---|---|---|
+| Quadro | wallHolder | 66 → 65,8 | 15,5–15,6 → 15,6 | 5,8 → 6,1 | 7,3–12,8 → 7,7–7,8 | 5,6–5,7 → 9,5–9,7 |
+| Quadro | hingedBox | 65,8–66 → 65,6–65,8 | 15,5–15,6 → 15,5 | 4,7–4,8 → 4,7–5 | 7,3–9,3 → 7,5–7,8 | 5–5,8 → 6,1–6,2 |
+| Quadro | fluxclick (ohne Auswahl) | 65,6–66 → 65,8 | 15,6 → 15,6 | 5–7,1 → 5,4–6,1 | 7–7,2 → 8,1–8,2 | 6,1–6,3 → 6,3–6,5 |
+| Quadro | knot-100k | 66 → 65,8–66 | 15,5 → 15,6 | 6,4–7,3 → 5,1–7,9 | 6,3–6,6 → 7–7,5 | 5,6–9,9 → 6–7,4 |
+| Quadro | knot-500k | 65,6–66 → 65,6–66 | 15,5–15,6 → 15,6 | 5,8–5,9 → 5,9–6,2 | 7,7–8,2 → 8–8,5 | 7–11,7 → 6,8–7,1 |
+| UHD 770 | wallHolder | 65,4–65,8 → 65,2–65,6 | 15,5–15,6 → 15,6 | 7,9–8,3 → 8,1–8,2 | 18,7–19,1 → 14,7–24,9 | 21,7–22 → 21,9–22,6 |
+| UHD 770 | hingedBox (9 Läufe je Stand) | 61,1–66 → 60,4–65,8 | 15,5–15,6 → 15,5–15,6 | 7,2–9,4 → 6,7–9,4 | 22,2–29 → 24,1–31,3 | 12,5–25,2 → 14,8–26,9 |
+| UHD 770 | fluxclick (ohne Auswahl) | 65,4–65,6 → 65,6–65,8 | 15,6 → 15,5–15,6 | 8,3–8,6 → 8,3–8,6 | 21,5–24,9 → 22,3–23,1 | 12,4–13,6 → 22,9–23,9 |
+| UHD 770 | knot-100k | 65,4–65,6 → 65,2–65,6 | 15,6 → 15,5–15,6 | 8,8–9,1 → 7,7–8,8 | 23,7–24,5 → 30,2–30,7 | 12,9–19,1 → 25,5–25,7 |
+| UHD 770 | knot-500k | 65,6 → 65,2–65,4 | 15,5–15,6 → 15,5–15,6 | 10,8–10,9 → 10,9–11,4 | 19,8–25,6 → 23,5–34,8 | 22–23,2 → 17,3–30,1 |
+
+**Einordnung**
+- **Drehen:** GPU-ms, p95 und rAF-Median liegen im Band von alt. Der größte Anstieg ist +0,5 ms (knot-500k UHD, Höchstwert). Auf der UHD dreht „Ausgewogen“ direkt auf die Leinwand, dort zeichnet der Ring gar nicht.
+- **hingedBox auf der UHD:** Die fps-Spanne kommt von einer einzelnen Lücke von 360–425 ms im 3.–5. Bild der ersten Drehung. Sie trat alt in 4 von 9 Läufen auf, neu in 6 von 9; ohne MSAA in der Maske in 1 von 2. Es gibt keine neu gebauten Programme, und alt zeigt dieselbe Lücke. Das ist das bekannte Aufwachbild (siehe oben), kein Dauerkostenpunkt. Deshalb wurde nichts auf eine Stufe beschränkt.
+- **Ruhe/Hover:** Auf der Quadro kostet der Ring mit Auswahl 0–0,5 ms je Bild, beim wallHolder mit großer gewählter Fläche ~4 ms im Hover (5,7 → 9,6). Auf der UHD schwanken Ruhe- und Hover-Bilder zwischen ~13 und ~30 ms auch innerhalb eines Stands; knot-100k Ruhe +6 ms in beiden Läufen. Bei fluxclick ohne Auswahl (Ring aus) wechselt der Hover-Median ebenfalls zwischen ~13 und ~23 ms, das ist also Rauschen.
+
+**Bewertung** (Subagent, alt/neu blind als A/B gegen die Zielbilder; Treue/Klarheit/Dichte/Lesbarkeit, alt → neu Runde 2):
+
+| Kategorie | alt → neu |
+|---|---|
+| Kanten hell | 2/3/2/3 → 4/4/4/4 |
+| Kanten dunkel | 3/3/3/3 → 4/4/4/4 |
+| Auswahl hell | 2/2/3/2 → 4/5/4/5 |
+| Auswahl dunkel | 2/2/3/2 → 4/4/4/4 |
+| Auswahl von hinten hell | 2/3/4/2 → 4/4/4/4 |
+| Auswahl von hinten dunkel | 3/3/4/3 → 4/4/4/4 |
+
+Runde 1 hatte von hinten 3/3/3/4 wegen der Treppen.
+
+**Offen** (Gutachter):
+- Blassblaue Ausläufer an der Nachbarwand des hingedBox: Das ist der verdeckte Teil der Fläche hinter dem Wandrand, alt zeigt sie genauso.
+- Die Füllung ist grau-lavendel statt klar hellblau wie im Zielbild.
+- Der Umriss im Dunkeln leuchtet weniger als im Zielbild.
+- Bohrungsringe von hinten wirken wie Kapseln, und die Kante, auf die man genau von der Seite schaut, wird doppelt breit (beides Folge der festen Ringbreite).
+- Die Doppellinie am Saum des fluxclick ist echte Geometrie (Nut). Mit grauer Kante neben schwarzer Silhouette wird sie sichtbar.
+- Fotos: `docs/ui-2027/.lokal/kanten-fotos/` (`alt`, `neu2` = Runde 1, `neu3` = Runde 2).
 
 ## Messung nach B4
 

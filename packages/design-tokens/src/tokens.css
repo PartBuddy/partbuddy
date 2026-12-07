@@ -227,6 +227,8 @@
   /* Neutral cool grey part, set apart from the background; silhouette and feature edges in near black. */
   --cs-viewer-body: #c9ccd1;
   --cs-viewer-edge: #202124;
+  /* Feature edges of the shaded look in a fine grey of the palette; the silhouette above keeps near black (UI 2027 B3, target picture). */
+  --cs-viewer-feature-edge: var(--cs-color-text-muted);
   /* Hidden edges in the "hidden edges" display mode, dashed behind the faces. */
   --cs-viewer-hidden-edge: #8d8d86;
   /* Lines of the wireframe, alone on the background (W6: the edge colour vanished on a dark one). */
@@ -245,6 +247,8 @@
   --cs-viewer-bed-contact: #3d9a58;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #1f5fd1;
+  /* The outline of a selected face, set apart from its tinted fill (dark: the deeper accent, B3). */
+  --cs-viewer-selection-outline: var(--cs-viewer-selection);
   --cs-viewer-note: #c2410c;
   --cs-viewer-on-note: #ffffff;
   --cs-viewer-changed: #3f7fd0;
@@ -324,6 +328,7 @@
     --cs-viewer-grid-section: #4a4a46;
     --cs-viewer-body: #9ea3aa;
     --cs-viewer-edge: #0b0b0c;
+    --cs-viewer-feature-edge: var(--cs-color-border);
     --cs-viewer-hidden-edge: #6f6d68;
     --cs-viewer-wire: #c6c9ce;
     --cs-viewer-paper: #c6c9ce;
@@ -336,6 +341,7 @@
     --cs-viewer-bed-contact: #5fbf7a;
     --cs-viewer-hover: #6f9ce8;
     --cs-viewer-selection: #4d86ec;
+    --cs-viewer-selection-outline: var(--cs-color-accent);
     --cs-viewer-note: #f28b4b;
     --cs-viewer-on-note: #111110;
     --cs-viewer-changed: #6ea4ee;
@@ -402,6 +408,7 @@
   --cs-viewer-grid-section: #4a4a46;
   --cs-viewer-body: #9ea3aa;
   --cs-viewer-edge: #0b0b0c;
+  --cs-viewer-feature-edge: var(--cs-color-border);
   --cs-viewer-hidden-edge: #6f6d68;
   --cs-viewer-wire: #c6c9ce;
   --cs-viewer-paper: #c6c9ce;
@@ -414,6 +421,7 @@
   --cs-viewer-bed-contact: #5fbf7a;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #4d86ec;
+  --cs-viewer-selection-outline: var(--cs-color-accent);
   --cs-viewer-note: #f28b4b;
   --cs-viewer-on-note: #111110;
   --cs-viewer-changed: #6ea4ee;
