@@ -752,7 +752,7 @@ Gemessen 06.12.2026 (21:49–22:20), UHD 770 (`PARTBUDDY_E2E_GPU=low`), Stufe �
 Runde 1 hatte von hinten 3/3/3/4 wegen der Treppen.
 
 **Offen** (Gutachter):
-- Blassblaue Ausläufer an der Nachbarwand des hingedBox: Das ist der verdeckte Teil der Fläche hinter dem Wandrand, alt zeigt sie genauso.
+- Blassblaue Ausläufer an der Nachbarwand des hingedBox: Das ist der verdeckte Teil der Fläche hinter dem Wandrand, alt zeigt sie genauso. Nachtrag W9: Seit dem Ring im Bildraum (B3, #718) ist das nur noch ein blasser Umriss ohne Füllung, nachgeprüft mit Fotos (Quadro) und 4/4/4/4 bewertet.
 - ~~Die Füllung ist grau-lavendel statt klar hellblau wie im Zielbild.~~ Erledigt, siehe „Nachtrag Auswahlfüllung und B13-Prüfung“ unten.
 - Der Umriss im Dunkeln leuchtet weniger als im Zielbild.
 - Bohrungsringe von hinten wirken wie Kapseln, und die Kante, auf die man genau von der Seite schaut, wird doppelt breit (beides Folge der festen Ringbreite).

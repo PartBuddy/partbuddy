@@ -11,6 +11,7 @@ Platzhalter, kein ungenutzter Text.
 | **Körper** (body) | Ein geschlossener Volumenkörper im Teil | Solid |
 | **Netz** (mesh) | Ein Teil aus Dreiecken (STL, 3MF, OBJ), ohne Maße zum Ändern | Mesh |
 | **Fläche, Kante, Ecke** (face, edge, vertex) | Was man im Teil anklickt | corner |
+| **Rahmenauswahl** (box select) | Ganze Körper per Rahmen wählen, Links-Ziehen in Mausbelegungen, in denen links nicht dreht | Fensterauswahl, Lasso |
 | **Normteil** (standard part) | Gekauftes Teil aus der SolidCraft-Bibliothek (Schraube, Mutter, Lager); wird weder exportiert noch gedruckt | Kaufteil |
 | **Baustein** (block) | Fertige Form, die man auf eine Fläche setzt (Schraubenloch, Text, Schnapphaken …) | Feature |
 | **Lineares Muster, Kreismuster** (linear pattern, circular pattern) | Kopien eines Körpers in einer Reihe bzw. um eine Achse | Reihe, Rund |
