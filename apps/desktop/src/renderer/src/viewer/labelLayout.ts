@@ -190,7 +190,7 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     };
     const cheapest = (shifts: Placement[]) => shifts.reduce<Placement | null>((a, b) => (a && cost(a) <= cost(b) ? a : b), null);
     // Shifts that put the label right beside, above or below a placed one or its leader (so it can stand at its own
-    // anchor next to another's leader); above the highest label is always free.
+    // anchor next to another's leader); without a view, above the highest label is always free.
     // A leader keeps twice the room: in a gap as narrow as between two labels it is lost (review W9).
     // Not beside the bars: a place lined up with a bar's edge moved the triangle's distance label over the angle's.
     const labelsPlaced = placed.slice(blocked.length);
