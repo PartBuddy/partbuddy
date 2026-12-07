@@ -3044,6 +3044,7 @@
     "borderline": "{from}–{to}° borderline",
     "support": "over {angle}° support",
     "thin": "Wall under {value} mm",
+    "wall": "Wall {from}–{to} mm",
     "bed": "Lies on the bed"
   },
   "screenshot": {

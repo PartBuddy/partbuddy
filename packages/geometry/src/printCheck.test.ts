@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { FaceTable } from './faceTable';
 import { smallOverhangReach } from './overhang';
-import { checkPrint, laidBodies, minimumFloor, minimumWall, thinnestLine, withClearance, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
+import { checkPrint, laidBodies, minimumFloor, minimumWall, thinnestLine, wallThickness, withClearance, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
 import { buildRenderMesh } from './renderMesh';
 import { parseTagged3mf, type TaggedMesh } from './tagged3mf';
 import { boxesBody, gridBody, lathe, lyingRod, lyingTube, posed, prismBody, rawBody, revolved } from './testShapes';
@@ -756,4 +756,33 @@ describe('the check on large meshes', () => {
     // Held by its growth, not in seconds: four times the mesh may take twelve times as long; quadratic would be sixteen.
     expect(full.ms / quarter.ms).toBeLessThan(12);
   }, PATIENCE);
+});
+
+describe('the wall under each vertex, for the thickness map (UI 2027 B12)', () => {
+  const measured = (model: PrintCheckBody['model'], reach: number) => {
+    const run = wallThickness(model, reach);
+    let step = run.next();
+    while (!step.done) step = run.next();
+    return step.value;
+  };
+  /** The thicknesses at the vertices of the faces whose names end so. */
+  const on = (body: PrintCheckBody, values: Float32Array, ...ends: string[]) =>
+    [...values].filter((_, v) => ends.some((end) => body.model.table.faces[body.model.vertexFaces[v] ?? 0]?.name.endsWith(end)));
+
+  it('reads a plate across its thickness, and nothing past the reach', () => {
+    const plate = boxesBody('Plate', [[[0, 0, 0], [20, 1.2, 15]]]);
+    const values = measured(plate.model, 2);
+    expect(on(plate, values, ':-y', ':+y').length).toBeGreaterThan(0);
+    for (const value of on(plate, values, ':-y', ':+y')) expect(value).toBeCloseTo(1.2, 4);
+    // Across the plate's width and height it is 15 and 20 mm: further than the map looks.
+    for (const value of on(plate, values, ':-x', ':+x', ':-z', ':+z')) expect(value).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it('reads a tube by the difference of its radii, from outside and from the hole, however coarse its mesh', () => {
+    const tube = lyingTube('Tube', 3, 2.5, 20, 24, 48);
+    const values = measured(tube.model, 2);
+    const round = on(tube, values, ':outer', ':hole');
+    expect(round.length).toBe(values.length - on(tube, values, ':-x', ':+x').length);
+    for (const value of round) expect(value).toBeCloseTo(0.5, 6);
+  });
 });

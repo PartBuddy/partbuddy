@@ -884,8 +884,39 @@ Fang auf Kanten-Endpunkte ohne B-rep-Ecke; Messungen gehen beim Beenden verloren
   einmal je Revision, Profil und Befund.
 - Werkzeugleiste: „Druckbarkeit“ klappt nach „Druckplatte“ unter „Mehr“ (YIELD_FIRST).
 
-**Offen:** keine Wandstärken-Karte als Verlauf (nur die Flächen der Befunde); Auflagefläche (Bett) nicht markiert;
-Rechenzeit großer Modelle (gross500k) nicht gemessen; dunkel nicht fotografiert.
+**Offen:** ~~keine Wandstärken-Karte als Verlauf~~ (Nachtrag B12); ~~Auflagefläche (Bett) nicht markiert~~ (W6);
+~~Rechenzeit großer Modelle (gross500k) nicht gemessen~~ (Nachtrag B12); ~~dunkel nicht fotografiert~~ (W6).
+
+**Nachtrag B12** (Wandstärken-Karte):
+
+- **Dicke je Ecke** (`wallThickness` in `packages/geometry/src/printCheck.ts`, neben `thinWalls`): ein Strahl je
+  Render-Ecke, knapp innen in einem ihrer Dreiecke, gegen die Eckennormale ins Material bis zur ersten Fläche, die innerhalb
+  30° zurückschaut (`SHARP_EDGE` der Prüfung); zwischen zwei Zylindern um eine Achse die Radiendifferenz (`coaxial`), wie
+  die Prüfung misst. Weiter als die Reichweite = keine Dünnstelle. `thinWalls` selbst taugt nicht: es zählt je Dreieck
+  nur bis zur Mindestwand und lässt Keilspitzen weg.
+- **Farbe** (`viewer/wallTint.ts`, nur Eckenfarben, kein Draw Call, kein Shader): unter `minimumWall` voll
+  `--cs-viewer-thin-wall`, knapp darüber 70 %, stufenlos bis 0 bei 2× `minimumWall`. Harte Stufen (Gutachter Runde 1)
+  verworfen: eine Wand runder Stärke (2 mm bei Düse 0,6) lag auf der Stufengrenze und zerfiel in Wolken.
+- **Vorrang:** dünn (Befund oder unter der Mindestwand) > Stütze > Grenze > Verlauf > Bett. Eine Wand, die nicht druckt,
+  wiegt schwerer als ein Überhang, der mit Stütze druckt; der Verlauf ist nur Hinweis und weicht beiden, liegt aber über
+  dem Bett, dessen Rand die Linie trägt.
+- **Legende:** Zeile „Wandstärke {von}–{bis} mm“ mit breitem Verlaufsfeld (`color-mix` in linearem Licht wie die Ansicht).
+- **Rechnen außerhalb des Bildtakts** (`useWallTints`): einmal je Geometrie und Düse (WeakMap), in Schritten zu 1000 Ecken
+  per `requestIdleCallback` (je Schritt ≤ 12 ms); Zeit der Strahlen als `performance.mark('wall-thickness')`.
+  Gemessen (Strahlen allein, ohne Leerlauf): Wandhalter 11 364 Ecken 28–35 ms, Scharnierbox Box 13 450 Ecken 32–45 ms,
+  Deckel 30 677 Ecken 64–120 ms (in der App, Quadro); knot-100k 51 200 Ecken 140 ms (alles trifft: 220 ms), knot-500k
+  256 000 Ecken 0,6–0,8 s (alles trifft: 1,0 s) in Node. Keine Bildtakt-Messung: kein neuer Zeichenpfad.
+- **Bewertung** (unabhängiger Subagent, Fotos `.lokal/b12-fotos/`, Runde 1 → 2, Treue/Klarheit/Dichte/Lesbarkeit):
+  Scharnierbox (Düse 0,6) hell 4/3/4/3 → 4/3/4/4, dunkel 4/3/4/3 → 4/4/4/4; Wandhalter (Düse 1, kein Verlauf im Bild)
+  4/4/4/4 → 4/4/4/4. Runde 1 bemängelte Kleckse an Rundungen (behoben mit der 30°-Regel) und ein zu kleines, blasses
+  Verlaufsfeld (breiter, 70 % statt 60 %); Runde 2 bleibt bei Wolken an den Deckelwänden hell (Klarheit 3).
+
+**Offen (B12):** ein Strahl je Ecke: eine Dünnstelle mitten in einer großen Fläche ohne Ecke dort zeigt nur der Befund;
+lange Dreiecke über eine Stufe der Wand (Deckel mit Lippe) mischen die Farben ihrer Ecken zu Wolken; Keilspitzen unter 30°
+lesen dünn, obwohl die Prüfung sie auslässt; Böden werden an `minimumWall` gemessen, nicht an `minimumFloor`. Aus der
+Bewertung nicht mehr umgesetzt: Dicke je Ecke über die Nachbarn glätten (Median) gegen die Wolken; volles Violett ohne
+Licht, damit „unter der Mindestwand“ am Modell so satt wie in der Legende aussieht (die Scharnieraugen lesen lavendel);
+Text der Verlaufszeile rückt wegen des breiten Felds aus der Flucht.
 
 ## Nach B13 (Bildschirmfoto und Präsentation)
 

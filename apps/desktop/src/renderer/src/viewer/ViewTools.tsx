@@ -12,6 +12,7 @@ import { JointPanel, playableValues } from './JointPanel';
 import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
 import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
 import { usePrintabilityLimits } from './printability';
+import { WALL_FADE, WALL_NEAR } from './wallTint';
 import { startPresenting } from './Presentation';
 import { keepShotChoice, readShotChoice, SHOT_FACTORS, takeShot, type ShotChoice } from './screenshot';
 import { platform } from '../platform';
@@ -253,7 +254,7 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
   );
 }
 
-/** The printability colours' legend (B12): the material's overhang angles and the nozzle's thinnest wall, as printed. */
+/** The printability colours' legend (B12): the material's overhang angles and the nozzle's thinnest wall, as printed, and the walls fading out above it. */
 function PrintabilityLegend() {
   const { t, i18n } = useTranslation();
   const { borderline, support, wall } = usePrintabilityLimits();
@@ -263,6 +264,8 @@ function PrintabilityLegend() {
     { id: 'borderline', swatch: 'var(--cs-viewer-overhang-borderline)', text: t('printability.borderline', { from: borderline, to: support }) },
     { id: 'support', swatch: 'var(--cs-viewer-overhang-support)', text: t('printability.support', { angle: support }) },
     { id: 'thin', swatch: 'var(--cs-viewer-thin-wall)', text: t('printability.thin', { value: number.format(wall) }) },
+    // The thickness map above the minimum (`wallTint`), mixed as the view mixes them (linear light), on a wider swatch.
+    { id: 'wall', wide: true, swatch: `linear-gradient(to right, color-mix(in srgb-linear, var(--cs-viewer-thin-wall) ${String(WALL_NEAR * 100)}%, var(--cs-viewer-body)), var(--cs-viewer-body))`, text: t('printability.wall', { from: number.format(wall), to: number.format(wall * WALL_FADE) }) },
     { id: 'bed', swatch: 'var(--cs-viewer-bed-contact)', text: t('printability.bed') },
   ];
   return (
@@ -277,7 +280,7 @@ function PrintabilityLegend() {
       <ul className="flex flex-col gap-1 px-1">
         {rows.map((row) => (
           <li key={row.id} className="flex items-center gap-2 text-sm text-text" data-testid={`printability-${row.id}`}>
-            <span aria-hidden className="size-icon-sm shrink-0 rounded-sm border border-border" style={{ background: row.swatch }} />
+            <span aria-hidden className="h-icon-sm shrink-0 rounded-sm border border-border" style={{ background: row.swatch, width: `calc(var(--cs-size-icon-sm) * ${'wide' in row ? '2.5' : '1'})` }} />
             {row.text}
           </li>
         ))}

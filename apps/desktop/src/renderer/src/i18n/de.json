@@ -3043,7 +3043,8 @@
     "fine": "bis {angle}° ok",
     "borderline": "{from}–{to}° Grenze",
     "support": "über {angle}° Stütze",
-    "thin": "Wand unter {value} mm",
+    "thin": "Wandstärke unter {value} mm",
+    "wall": "Wandstärke {from}–{to} mm",
     "bed": "Liegt auf dem Druckbett"
   },
   "screenshot": {

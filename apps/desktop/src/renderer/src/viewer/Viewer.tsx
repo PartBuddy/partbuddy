@@ -36,7 +36,7 @@ import { silhouetteMaterial } from './silhouette';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
 import { SectionHandle } from './SectionHandle';
 import { MeasureLayer, snapOfPick } from './MeasureTool';
-import { Printability, usePrintability } from './printability';
+import { Printability, usePrintability, useWallTints } from './printability';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
 import { blendWeights, PREVIEW_BLEND } from './blend';
@@ -187,6 +187,7 @@ function Body({
   dimmed,
   lineScale,
   printClasses,
+  wallTints,
   hatch,
 }: {
   index: number;
@@ -206,6 +207,8 @@ function Body({
   lineScale: number;
   /** The printability class per vertex while those colours are on (B12), else null. */
   printClasses: Uint8Array | null;
+  /** How much of the thin-wall colour each vertex takes by the wall under it (B12 thickness map), else null. */
+  wallTints: Float32Array | null;
   /** How far apart the hatch lines of a cut lie (mm), the same for every body. */
   hatch: number;
 }) {
@@ -287,14 +290,19 @@ function Body({
     // A part that does not fit the bed is tinted; a part picked in the tree gets an outline only, and
     // the step that plays stands out by the others stepping back (audit B-22).
     const whole = emphasis === 'misfit' ? base.clone().lerp(colors.misfit, 0.6) : null;
+    const tinted = new Color();
     for (let v = 0; v < model.vertexFaces.length; v += 1) {
       const face = model.vertexFaces[v] ?? -1;
       let color = whole ?? base;
       // Printability (B12) over the body colour, under a change being shown.
+      // A wall that does not print wins over an overhang, which prints with support; the fade above the minimum is a hint and
+      // gives way to both, but shows over the bed, whose rim the outline marks anyway.
       const printClass = printClasses?.[v] ?? Printability.None;
-      if (printClass === Printability.ThinWall) color = colors.thinWall;
+      const wall = wallTints?.[v] ?? 0;
+      if (printClass === Printability.ThinWall || wall >= 1) color = colors.thinWall;
       else if (printClass === Printability.Support) color = colors.overhangSupport;
       else if (printClass === Printability.Borderline) color = colors.overhangBorderline;
+      else if (wall > 0) color = tinted.copy(color).lerp(colors.thinWall, wall);
       else if (printClass === Printability.Bed) color = colors.bedContact;
       if (changed.has(face)) color = !stepHighlight ? tint : taken.has(face) ? colors.removed : colors.changed;
       target.set([color.r, color.g, color.b], v * 3);
@@ -322,7 +330,7 @@ function Body({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate, printClasses]);
+  }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate, printClasses, wallTints]);
   const edge = picked ? colors.selection : colors.edge;
 
   const clipping = planes;
@@ -1358,6 +1366,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const viewHidden = useStudio((s) => s.viewHidden);
   const shown = useMemo(() => bodies.filter((body) => !viewHidden.includes(body.name)), [bodies, viewHidden]);
   const printClasses = usePrintability(bodies);
+  const wallTints = useWallTints(bodies, printClasses);
   const bed = useStudio((s) => s.print?.printer.bed ?? null);
   // Select the step number, not a list: a new list on every read would loop (React #185).
   const playing = useStudio((s) => (s.playback ? activeStep(s.playback.position, steps.length) : -1));
@@ -1428,6 +1437,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           planes={planes}
           emphasis={active.includes(body.name) ? 'active' : misfits.includes(body.name) ? 'misfit' : null}
           printClasses={printClasses[i] ?? null}
+          wallTints={wallTints[i] ?? null}
           hatch={radius * scene.hatchPerRadius}
           dimmed={active.length > 0 && !active.includes(body.name)}
           // A picture larger than the view keeps the lines as wide as on screen (B13).
