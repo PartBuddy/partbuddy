@@ -169,6 +169,15 @@ halb und die Ziffern darauf sind etwa 6 px hoch (Vorschlag: Bild und Text in zwe
 in den Text); der Zeiger des Winkels kreuzt in der Startansicht die Abstandslinie (dort ist zwischen Scheitel und
 Linie kein Platz für ein Label).
 
+**Feinschliff 2** (#726–#728): **Toleranz-Assistent** Prüfkörperbild und Druckanleitung zweispaltig (3fr/2fr, Bild
+7:4), Ziffern bei 1440 × 900 gut lesbar, Exportknöpfe ohne Scrollen über der Fußleiste; der Text nennt die Spielstufen
+(aus `FIT_STEPS`). Bei 1024 × 640 scrollt der Schritt weiter. **Befehlssuche** Zeilennamen mittelstark wie Zielbild und
+Klickdummy, Treffer fett (700). **Schalter** ohne eigene Beschriftung: Fehler/Hinweis nicht mehr eingerückt.
+`ui-gallery.spec` ohne Druckprüfung (braucht ein Projekt; `layout-shots` print fotografiert sie). **Wandstärken-Legende**
+beginnt mit 15 % vollem Violett (Stufe an der Mindestwand): dunkel sind halbe Mischung und Körpergrau gleich hell, der
+Verlauf allein las sich grau. Glossar: „Druckbereit“; elemente.md DR-011/-019 auf Stand. Fotos `.lokal/schliff2-fotos/`,
+`.lokal/a6a8-rest/`, `.lokal/b12-legende/`. Nicht nachbewertet durch Gutachter.
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

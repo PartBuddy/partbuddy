@@ -28,6 +28,7 @@ Platzhalter, kein ungenutzter Text.
 | **3D-Ansicht** (3D view) | Der Bereich, der das Teil räumlich zeigt | Viewport, Viewer |
 | **Druckprüfung** (print check) | Der Chip in der Titelleiste und sein Fenster | Ampel, Druck-Check |
 | **Befund** (finding) | Eine Stelle, die die Druckprüfung meldet; ob sie den Druck verhindert, sagt der Satz dazu | Hinweis, Warnung, Problem |
+| **Druckbereit** (ready to print) | Kein Befund verhindert den Druck; mit Befunden „Druckbereit · 2 Befunde“, Aufforderung „Befunde beheben lassen“ | fertig, OK, druckfertig |
 | **Wandstärke** (wall) | Wie dick das Material quer zu einer Fläche ist; die Druckbarkeit zeigt dünne Stellen am Modell als Verlauf | Wanddicke |
 | **Slicer** | Das Programm, das aus dem Export den Druck macht | – |
 
