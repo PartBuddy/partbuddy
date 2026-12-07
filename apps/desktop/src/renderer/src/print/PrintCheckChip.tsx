@@ -216,7 +216,8 @@ function FindingRow({ finding, mark, onAsk }: { finding: PrintFinding; mark: num
                   return;
                 }
                 // No place to point at: the bodies it names, picked whole and framed as "Fit selection" does (B14).
-                selectInTree(named.length === 1 && named[0] ? { kind: 'body', name: named[0] } : { kind: 'bodies', names: named });
+                // Always `bodies`, one name too: `body` would bring the move handle, and showing opens nothing to edit.
+                selectInTree({ kind: 'bodies', names: named });
                 requestView('selection');
               }}
               data-testid="check-show"

@@ -4159,8 +4159,9 @@ test('the ready-to-print light follows the printer, points at its findings and a
   if (!away || !framed) throw new Error('no camera');
   const distance = (c: { position: number[]; target: number[] }) => Math.hypot(...c.position.map((v, i) => v - (c.target[i] ?? 0)));
   expect(distance(framed)).toBeLessThan(distance(away));
-  // Like the button of a finding with a place, it leaves the popover open.
+  // Like the button of a finding with a place, it leaves the popover open; showing opens nothing to edit.
   await expect(panel).toBeVisible();
+  await expect(page.getByTestId('move-fields')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('check-placeless-shown.png') });
   // The body leads the head, so two bodies too large read apart (A17 review).
   await expect(panel).toContainText('CableClip is too large for the build volume: 64 × 32 × 20 mm, the printer takes 50 × 50 × 256 mm');
