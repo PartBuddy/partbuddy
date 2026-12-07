@@ -1012,9 +1012,34 @@ Spalt ungeprüft~~ (Nachtrag B10-Reste); Tangentialkanten an Rundungen hart (nic
   3/4/4/3; parallel von oben 2/1/3/2 → 2/4/5/5, parallel Iso 3/1/1/2 → 3/5/4/4. Neu in allen Szenen vorn, Klarheit
   überall ≥ 4; keine zweite Runde, weil die Vorschläge des Gutachters über die kleinste Lösung hinausgehen.
 
-**Offen (B10-Reste):** Treue bleibt 3 (Gutachter: kein Fußpunkt auf der Ebene, die Nummer liegt oft auf dem Bauteil;
-keine Hervorhebung von Ebenenrahmen und Panel-Zeile beim Überfahren); blickt man fast entlang der Normale, ist der Pfeil
-nur ein Stummel bzw. Punkt ohne Ersatzgriff (Lesbarkeit 3 gedreht); dünne Pfeile vor der blauen Ebene im Dunkeln.
+**Offen (B10-Reste):** Treue bleibt 3 (Gutachter: ~~kein Fußpunkt auf der Ebene~~, die Nummer liegt oft auf dem Bauteil;
+~~keine Hervorhebung von Ebenenrahmen und Panel-Zeile beim Überfahren~~); ~~blickt man fast entlang der Normale, ist der
+Pfeil nur ein Stummel bzw. Punkt ohne Ersatzgriff~~; ~~dünne Pfeile vor der blauen Ebene im Dunkeln~~ (Nachtrag B10-Treue).
+
+**Nachtrag B10-Treue** (07.12.2026):
+
+- **Fußpunkt:** Jeder Griff steht auf einer Scheibe in seiner Ebene (9 px, Ebenenblau, Rand in Flächenfarbe wie die
+  Nummer; `SectionHandle.tsx`). Sie verankert den Pfeil sichtbar auf der Ebene und ist zugleich ein Griff: Ziehen
+  verschiebt die Ebene entlang des Pfeils auf dem Bildschirm, entlang der Normale gesehen hebt „nach oben“ sie zum
+  Betrachter. Dort tritt die Nummer seitlich neben die Scheibe (weg von der Mitte, wo die anderen Griffe stehen).
+  Die Scheibe ist undurchsichtig: durchsichtig und ohne Tiefentest ließ sie die Ansicht jedes Bild neu zeichnen.
+- **Überfahren:** `sectionHover` im Store verbindet Griff, Ebene und Panel-Zeile in beide Richtungen: die Ebenenmarke
+  wird doppelt so deckend mit doppelt breitem Rand, die Zeile hinterlegt, der Pfeil breiter, Scheibe und Nummer größer
+  (Nummer mit Akzentring). drei's Pfeil hält Zeigerereignisse an; ein unsichtbarer, etwas weiterer Zylinder um den Pfeil
+  trifft deshalb zuerst und meldet das Überfahren.
+- **Dunkel:** Pfeile 5 px statt 4 (drei's Vorgabe); ein helleres Blau (Akzenttext, dann Auswahlblau) las sich über dem
+  grauen Bauteil blasser als das Ebenenblau und wurde verworfen.
+- **Verworfen:** Griffe auf den Rand der Ebenenmarke (wie im Zielbild) – auf der eingepassten Ansicht standen sie am
+  Bildrand, unter Würfel und Werkzeugleiste.
+- **Bewertung** (unabhängiger Subagent, blind A/B, `.lokal/b10b-fotos/runde2/`, Treue/Klarheit/Dichte/Lesbarkeit alt →
+  neu): eine Ebene 2/3/5/4 → 4/4/4/4; zwei 2/3/4/3 → 4/4/4/4, gedreht 2/3/4/3 → 4/4/4/4; drei 2/3/4/3 → 4/4/3/4,
+  gedreht 1/2/3/2 → 3/3/3/3; parallel 2/3/4/3 → 4/4/4/4, von oben 1/2/4/2 → 3/3/4/3; Griff überfahren 1/1/4/3 →
+  5/5/4/4, Zeile überfahren 1/1/4/3 → 5/5/4/4; entlang der Normale 1/2/4/2 → 3/3/4/3. Neu in allen zehn Szenen vorn.
+  Runde 1 brachte die Nummer neben die Scheibe und das Ebenenblau zurück; keine dritte Runde (höchstens zwei).
+
+**Offen (B10-Treue):** Entlang der Normale zeigt die Scheibe keine Richtung (Gutachter: Ring mit Punkt bzw. Kreuz wie
+die Vektorschreibweise), fast entlang der Normale wirkt Scheibe plus Stummelpfeil wie eine Hantel; Nummern berühren
+teils die Pfeilspitze und liegen auf Bauteilkanten; im Dunkeln hat die Scheibe keinen hellen Rand.
 
 ## Nach B11 (Messen)
 

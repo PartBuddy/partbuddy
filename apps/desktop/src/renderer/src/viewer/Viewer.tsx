@@ -439,8 +439,10 @@ function Body({
  * The section plane itself, faint and outlined, so the user sees where it cuts and how it lies
  * when it follows a slanted face (viewport CAD round). Never picked.
  */
-export function SectionPlaneMark({ plane, others, bodies, color, dark }: { plane: Plane; others: Plane[]; bodies: BodyModel[]; color: ViewerColors['sectionPlane']; dark: boolean }) {
+export function SectionPlaneMark({ index, plane, others, bodies, color, dark }: { index: number; plane: Plane; others: Plane[]; bodies: BodyModel[]; color: ViewerColors['sectionPlane']; dark: boolean }) {
   const shot = useShotScale();
+  // Its handle or panel row under the pointer: fill and frame stronger, so the three are seen together (B10 fidelity).
+  const lit = useStudio((s) => s.sectionHover === index);
   const { position, quaternion, w, h } = useMemo(() => {
     const box = bodiesBox(bodies);
     const centre = plane.projectPoint(box.getCenter(new Vector3()), new Vector3());
@@ -459,9 +461,9 @@ export function SectionPlaneMark({ plane, others, bodies, color, dark }: { plane
         {/* Fainter on a dark background, where the same fill competed with the cap (B10 review). */}
         {/* With several planes only the part over the corner they cut away, as the caps (W6: they overlapped whole). */}
         {/* Blue as the target picture (W6b): orange like the cap, its rim in front of the part read as one of the part's edges. */}
-        <meshBasicMaterial color={color} transparent opacity={dark ? 0.05 : 0.1} side={DoubleSide} depthWrite={false} clippingPlanes={others} />
+        <meshBasicMaterial color={color} transparent opacity={(dark ? 0.05 : 0.1) * (lit ? 2 : 1)} side={DoubleSide} depthWrite={false} clippingPlanes={others} />
       </mesh>
-      <Line points={[[-w, -h, 0], [w, -h, 0], [w, h, 0], [-w, h, 0], [-w, -h, 0]]} color={color} lineWidth={shot} transparent opacity={dark ? 0.55 : 0.6} clippingPlanes={others} raycast={noRaycast} />
+      <Line points={[[-w, -h, 0], [w, -h, 0], [w, h, 0], [-w, h, 0], [-w, -h, 0]]} color={color} lineWidth={shot * (lit ? 2 : 1)} transparent opacity={lit ? 1 : dark ? 0.55 : 0.6} clippingPlanes={others} raycast={noRaycast} />
     </group>
   );
 }
@@ -1622,9 +1624,9 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       ) : null}
       {plateOpen && bed ? <PlateBed bed={bed} colors={colors} /> : null}
       {planes.map((plane, i) => (
-        <SectionPlaneMark key={String(i)} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.sectionPlane} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
+        <SectionPlaneMark key={String(i)} index={i} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.sectionPlane} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
       ))}
-      {bare ? null : <SectionHandle bodies={bodies} color={colors.sectionPlane} />}
+      {bare ? null : <SectionHandle bodies={bodies} colors={colors} />}
       {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {bare ? null : (

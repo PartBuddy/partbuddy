@@ -235,6 +235,8 @@ interface StudioState {
   moveDrag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null;
   /** The pointer went down on the move handle: the view's click that ends this gesture picks nothing (it reads and clears it). */
   handleDown: boolean;
+  /** The section plane (0 the first) whose handle or panel row the pointer is over: plane, handle and row light up together (B10). */
+  sectionHover: number | null;
   setMoveDrag: (drag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null) => void;
   /** The moving-parts panel is open (ADR 0027). It shows the assembled part: the plate, the exploded view and the assembly playback close it, and it closes them. */
   jointsOpen: boolean;
@@ -474,6 +476,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     set(explode === null ? { explode } : { explode, section: null, extraSections: [], viewMode: 'assembled', playback: null, ...JOINTS_CLOSED });
   },
   handleDown: false,
+  sectionHover: null,
   moveDrag: null,
   setMoveDrag: (moveDrag) => {
     set({ moveDrag });

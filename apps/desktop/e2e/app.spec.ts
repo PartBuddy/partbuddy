@@ -1907,15 +1907,23 @@ test('the view switches display modes and opens a section with its own controls'
   // B10b: the arrow at the middle of the cut pulls the plane along its normal (here down, to the kept side); the field follows.
   const at = panel.getByTestId('section-at').locator('input');
   const before = await at.inputValue();
-  const box = await page.getByTestId('viewport').boundingBox();
-  if (!box) throw new Error('viewport not visible');
   await expect(async () => {
+    // The arrow stands on its foot (B10 fidelity).
+    const box = await page.getByTestId('section-handle').boundingBox();
+    if (!box) throw new Error('section handle not visible');
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(x, y + 35);
     await page.mouse.down();
     await page.mouse.move(x, y + 75, { steps: 8 });
     await page.mouse.up();
     expect(await at.inputValue()).not.toBe(before);
+  }).toPass({ timeout: 10_000 });
+  // Over the arrow its row in the panel lights up with the plane (B10 fidelity).
+  await expect(async () => {
+    const foot = await page.getByTestId('section-handle').boundingBox();
+    if (!foot) throw new Error('section handle not visible');
+    await page.mouse.move(foot.x + foot.width / 2, foot.y + foot.height / 2 + 35);
+    await expect(panel.getByTestId('section-row')).toHaveAttribute('data-lit', 'true', { timeout: 1000 });
   }).toPass({ timeout: 10_000 });
   await shot('section-pulled');
 

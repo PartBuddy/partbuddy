@@ -94,6 +94,11 @@ export function handlePoint(planes: readonly Plane[], index: number, box: Box3):
   return point;
 }
 
+/** Ends the hover on plane `index` (B10 fidelity) when the pointer leaves its handle or row, or they go. */
+export function leaveSection(index: number): void {
+  useStudio.setState((s) => (s.sectionHover === index ? { sectionHover: null } : {}));
+}
+
 /** How far behind a picked face its section starts (mm). */
 export const FACE_INSET = 0.02;
 
