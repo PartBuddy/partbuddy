@@ -1541,7 +1541,7 @@
       "material": "Material",
       "printer": "Made for {name}: nozzle {nozzle} mm, layer {layer} mm.",
       "pictureAlt": "The test pieces: fit comb with pin, hole plate and overhang staircase",
-      "pieces": "A fit comb with a pin, a hole plate with 3, 5, 8 and 10 mm and an overhang staircase from 20° to 70°; every step carries its value.",
+      "pieces": "A fit comb with a pin and clearance steps from {from} to {to} mm, a hole plate with 3, 5, 8 and 10 mm and an overhang staircase from 20° to 70°; every step carries its value.",
       "guide": {
         "print": "Print with {material} and your usual profile, without supports and without scaling.",
         "noCompensation": "Turn off hole and XY compensation in the slicer, or you measure the compensation too.",

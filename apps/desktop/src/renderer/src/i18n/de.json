@@ -1541,7 +1541,7 @@
       "material": "Material",
       "printer": "Passend zu {name}: Düse {nozzle} mm, Schicht {layer} mm.",
       "pictureAlt": "Die Prüfkörper: Passungskamm mit Stift, Lochplatte und Überhang-Treppe",
-      "pieces": "Passungskamm mit Stift, Lochplatte mit 3, 5, 8 und 10 mm und Überhang-Treppe von 20° bis 70°; jede Stufe trägt ihren Wert.",
+      "pieces": "Passungskamm mit Stift und Spielstufen von {from} bis {to} mm, Lochplatte mit 3, 5, 8 und 10 mm und Überhang-Treppe von 20° bis 70°; jede Stufe trägt ihren Wert.",
       "guide": {
         "print": "Mit {material} und deinem üblichen Profil drucken, ohne Stützen und ohne Skalierung.",
         "noCompensation": "Lochkompensation und XY-Ausgleich im Slicer ausschalten, sonst misst du den Ausgleich mit.",
