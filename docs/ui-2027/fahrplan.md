@@ -133,6 +133,17 @@ schneidet den Stift an, Exportknöpfe erst nach Scrollen (Rahmung im gerenderten
 Befund; Neuaufbau in ms, Skizzennamen „Sketch1“ englisch; Hover im Dunkeln (Token). Nachgezogen mit dem B14-Rest: „Alle Bemaßungen“ mit
 Maßlinie statt Lineal (unterscheidbar von „Messen“), Pfeile zum Aufklappen im Baum dauerhaft.
 
+Nachträge W9 (B11-, B14- und Studio-Look-Reste, 07.12.2026): Ein Messlabel, das ausweicht, nimmt die Lage mit dem
+kleinsten Weg plus Zeigerlänge (`stackLabels`); zur Wahl stehen auch Lagen unter einem Label und neben fremden Zeigern
+(mit doppeltem Abstand, damit der Zeiger sichtbar bleibt). Das Winkel-Label steht so an seinem Bogen statt mit 144 px
+Zeiger rechts neben dem Abstands-Label. Kopieren/× in `text` statt `text-muted` (die dünnen Striche wirkten im Dunkeln
+blass). Die Statusleiste nennt in Mausbelegungen, in denen links nicht dreht, „Linke Maustaste ziehen: Rahmenauswahl“
+(Glossar). Der verdeckte Teil der gewählten Fläche an der Nachbarwand ist seit B3 (#718) nur ein blasser Umriss, keine
+Fläche; nachgeprüft, nichts geändert. Bewertung (Subagent, Fotos `.lokal/w9-fotos/`, Runde 1 → 2): Messgruppe 3/3/3/4 →
+3/3/3/4 (der Zeiger des Abstands ist wieder sichtbar; was drückt, ist die Zeichnung: flacher Winkelbogen ohne
+Pfeilspitzen, Abstandslinie durch das Winkel-Label), Label-Knöpfe dunkel 4/4/4/5 (Symbole etwa 13,7:1), Statusleiste
+4/4/4/4, verdeckter Flächenteil 4/4/4/4. Offen: Winkelbogen mit festem Bildschirmradius und Pfeilspitzen wie im Zielbild.
+
 ## Strang B – 3D-Viewport
 
 | PR | Inhalt | Messung gegen Basis |

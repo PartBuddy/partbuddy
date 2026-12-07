@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { OfferActions } from '../commands/OfferActions';
 import { keyLabel } from '../commands/registry';
 import { useStudio } from '../state/store';
-import { navigationKeys, type DragAction } from '../viewer/navigation';
+import { dragAction, navigationKeys, type DragAction } from '../viewer/navigation';
 import { selectionLabel, selectionName, selectionOf } from '../viewer/viewState';
 import { TextTip, tipTextClass } from '../ui/Tooltip';
 import { barGroup } from './barGroup';
@@ -29,7 +29,12 @@ export function StatusBar() {
   const navigation = useStudio((s) => s.navigation);
   // Another program's navigation (B14) names its own buttons; PartBuddy's keeps the short sentence.
   const gesture = (action: DragAction) => (navigationKeys(navigation, action)[0] ?? []).map((key) => keyLabel(key, t)).join('+');
-  const viewHint = navigation === 'partbuddy' ? null : t('viewer.hintNavigation', { rotate: gesture('rotate'), pan: gesture('pan'), zoom: gesture('zoom') });
+  // Where a left drag does not move the view, it draws a selection frame (B14): the hint names it too.
+  const frames = dragAction(navigation, 'left', { shiftKey: false, ctrlKey: false, metaKey: false }) === null;
+  const viewHint =
+    navigation === 'partbuddy'
+      ? null
+      : t(frames ? 'viewer.hintNavigationFrame' : 'viewer.hintNavigation', { frame: keyLabel('drag', t), rotate: gesture('rotate'), pan: gesture('pan'), zoom: gesture('zoom') });
   const number = new Intl.NumberFormat(i18n.language);
   const focus = hover ?? selection;
   const bodies = model.status === 'ready' ? model.bodies : [];

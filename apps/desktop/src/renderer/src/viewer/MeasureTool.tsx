@@ -218,7 +218,8 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
                   <span className="text-accent-text">{text(measurement)}</span>
                   {/*
                     Copy and × only on hover or focus (B11: the target picture shows the value alone), beside the label so
-                    it keeps its size and place; still in the tab order, the focus shows them.
+                    it keeps its size and place; still in the tab order, the focus shows them. The symbols in the text
+                    colour: muted, their thin strokes read faint on the dark label.
                   */}
                   <span className="pointer-events-none absolute left-full top-1/2 flex -translate-y-1/2 pl-1 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
                     <span className="flex items-center rounded-md border border-border bg-surface-raised p-hairline shadow-1">
@@ -229,7 +230,7 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
                         }}
                         data-testid="measure-copy"
                       >
-                        <IconCopy className="size-icon-sm" aria-hidden />
+                        <IconCopy className="size-icon-sm text-text" aria-hidden />
                       </IconButton>
                       <IconButton
                         label={t('measure.remove')}
@@ -238,7 +239,7 @@ export function MeasureLayer({ bodies, color }: { bodies: BodyModel[]; color: Co
                         }}
                         data-testid="measure-remove"
                       >
-                        <IconX className="size-icon-sm" aria-hidden />
+                        <IconX className="size-icon-sm text-text" aria-hidden />
                       </IconButton>
                     </span>
                   </span>

@@ -77,12 +77,13 @@ describe('measure label stack (UI 2027 W5)', () => {
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(apart(a, b)).toBe(true);
   });
   it('passes over a place where its leader would run under another label (B11)', () => {
-    // Both measures end at (200, 220); straight up, b's leader would cross a. Aside, it reaches b without.
+    // Both measures end at (200, 220); straight up, b's leader would cross a, straight down b would cover a's leader.
+    // Down and beside that leader b reaches its anchor with 12 px of leader.
     const a = { ...label('a', 200, 200), anchor: { x: 200, y: 220 } };
     const b = { ...label('b', 200, 200), anchor: { x: 200, y: 220 } };
     const placed = stackLabels([a, b]);
-    expect(placed.get('b')?.dy).toBe(0);
-    expect(Math.abs(placed.get('b')?.dx ?? 0)).toBe(36);
+    expect(placed.get('b')?.dy).toBe(22);
+    expect(Math.abs(placed.get('b')?.dx ?? 0)).toBe(27);
   });
 
   it('passes over a place that would cover an earlier label\'s leader (B11)', () => {
@@ -93,6 +94,25 @@ describe('measure label stack (UI 2027 W5)', () => {
     const rect = box(b, placed.get('b'));
     expect(crosses(a.anchor, { x: 200, y: 158 }, rect)).toBe(false);
     expect(placed.get('b')?.dy).toBe(0);
+  });
+
+  it('keeps the angle label at its arc rather than beyond a long distance label (B11)', () => {
+    // The measure group of the e2e test (cable clip): the distance label with copy and × is wide, the angle's arc lies
+    // under it, 9 px right of the distance's leader. Before, the angle label went beside the distance label on the right,
+    // its leader running 144 px across the measure; now it stands under it on its own arc, 12 px right of that leader so it stays visible.
+    const distance = { ...label('distance', 390, 458, 236, 20), anchor: { x: 364, y: 480 } };
+    const angle = { ...label('angle', 412, 476, 114, 20), anchor: { x: 372, y: 488 } };
+    const shift = stackLabels([distance, angle]).get('angle');
+    expect(shift).toEqual({ dx: 21, dy: 8 });
+    const rect = box(angle, shift);
+    expect(rect.left).toBeGreaterThanOrEqual(364 + 12);
+    expect(crosses(distance.anchor, { x: 364, y: 468 }, rect)).toBe(false);
+  });
+
+  it('of two places equally far, takes the one with the shorter leader (B11)', () => {
+    // Up and down are both 26 px away; the anchor lies below and to the right, so down keeps the leader short.
+    const placed = stackLabels([label('a', 300, 100, 200, 20), { ...label('b', 390, 100, 60, 20), anchor: { x: 450, y: 150 } }]);
+    expect(placed.get('b')).toEqual({ dx: 0, dy: 26 });
   });
 
   it('keeps the shortest free place when every place hides a leader', () => {

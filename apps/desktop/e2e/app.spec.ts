@@ -2076,7 +2076,7 @@ test('the navigation of another program moves the view with its buttons, and the
     await expect(dialog).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 10_000 });
   // The status bar's hint names the buttons too (it may be hidden in a narrow window; its text is there).
-  await expect(page.getByTestId('view-hint')).toHaveText('Click selects · Middle-drag: orbit · Shift+Middle-drag: pan · Mouse wheel: zoom');
+  await expect(page.getByTestId('view-hint')).toHaveText('Click selects · Left-drag: box select · Middle-drag: orbit · Shift+Middle-drag: pan · Mouse wheel: zoom');
 
   const centre = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
   const drag = async (button: 'left' | 'middle', shift = false) => {
