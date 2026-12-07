@@ -198,7 +198,8 @@ export function MenuSection<T extends object>({ heading, children, ...props }: O
 
 /**
  * The head of a context menu (UI 2027, A16): what it belongs to and its kind in the text tone, a quiet note on the
- * right (a step's rebuild time), a problem below in its tone; above the symbol row, so it reads as no group title.
+ * right (a step's rebuild time, in the muted tone: subtle was hard to read on the dark menu), a problem below in its
+ * tone; above the symbol row, so it reads as no group title.
  * The tree's and the timeline's menus start alike. Pass it as `ContextMenu`'s `head`.
  */
 export function MenuHead({ title, note, problem }: { title: string; note?: string | undefined; problem?: { tone: 'danger' | 'warning'; text: string } | null }) {
@@ -206,7 +207,7 @@ export function MenuHead({ title, note, problem }: { title: string; note?: strin
     <div className="mb-1 flex flex-col gap-hairline border-b border-border px-2 pt-1 pb-2" data-testid="menu-head">
       <p className="flex items-baseline gap-2 text-sm font-medium text-text">
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        {note ? <span className="shrink-0 text-xs font-normal text-text-subtle tabular-nums">{note}</span> : null}
+        {note ? <span className="shrink-0 text-xs font-normal text-text-muted tabular-nums">{note}</span> : null}
       </p>
       {problem ? (
         <p className={`flex items-start gap-1 text-sm ${problem.tone === 'danger' ? 'text-danger' : 'text-warning'}`} data-testid="menu-problem">

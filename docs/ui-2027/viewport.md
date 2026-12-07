@@ -109,8 +109,8 @@ Farben: Token hell / dunkel aus `packages/design-tokens/src/tokens.css:166-201, 
   zu Beginn und am Ende der Überblendung) und ein Überblend-Uniform; eine Änderung schreibt nur die Ecken der
   betroffenen Flächen und lädt diesen Bereich hoch, nur in den Körpern, deren gehoverte/gewählte Flächen sich ändern. Unit-Tests `T/picking.test.ts` (Vergleich Vollscan ↔ BVH an 1200
   Zufallspositionen auf Gewinde + Rändel), `T/faceTint.test.ts`, `T/camera.test.ts`.
-- **Aussehen:** Hover: Fläche 35 % zu `--cs-viewer-hover` (#6f9ce8) getönt, Kante 3 px; Auswahl: Fläche 25 % zu
-  `--cs-viewer-selection` (#1f5fd1 / #4d86ec) plus 2,5-px-Umriss aus den Randkanten, Kante 3,5 px, Ecke 11-px-Punkt
+- **Aussehen:** Hover: Fläche 35 % zu `--cs-viewer-hover` (#6f9ce8) getönt, Kante 3 px; Auswahl: Fläche 40 % zu
+  `--cs-viewer-selection` (#1f5fd1 / #4d86ec), in sRGB gemischt und vor die Tonkurve gestellt (`selectionFill`), plus 2,5-px-Umriss aus den Randkanten, Kante 3,5 px, Ecke 11-px-Punkt
   ohne Tiefentest. Überblendung 120 ms im Shader (Audit M-12 erledigt), unter `prefers-reduced-motion` sofort.
 
 ### 10. Messen
@@ -662,7 +662,7 @@ Spalten wie „Messung nach B2“; *Aufwachbild* = Median des ersten Bilds ohne 
 
 **Bewertung (unabhängiger Subagent, Fotos vorher/nachher + ×2-Ausschnitte gegen Prototyp, Zielbilder und Profi-Niveau; Kriterium: Note Runde 1 → Runde 2 → Nachprüfung):** Kantenqualität 3 → 3 → 4 · Tiefenwirkung 4 → 4 → 4 · Ruhe 3,5 → 4 → 4 · Lesbarkeit der Form 4 → 4 → 4 · Auswahl-Erkennbarkeit 2,5 → 4 → 4 · Hell/Dunkel 3 → 4 → 4. Nach Runde 1: Raster dunkel heller und kräftiger, Kontaktschatten stärker und breiter, verdeckter Auswahl-Umriss zur Körperfarbe gemischt (dunkel war er satt blau); nach Runde 2: Kanten 1,5 px und zur Kamera versetzt (Bohrungsränder brachen auf). Ein Befund aus Runde 1 (Auswahl schlägt durch die Wand) war laut Gutachter selbst unbelegt, die Doppellinien an den Scharnierrollen sind Geometrie (vorher genauso).
 
-**Offen:** Kontaktschatten im dunklen Thema kaum sichtbar; die Kante zwischen fast gleich ausgerichteten Flächen am Wandhalter bleibt dünn; kleine Lücke an einem Bohrungsrand, leichte Körnung der Verdeckung im Bohrungsinneren (Quadro); Auswahl-Umriss wirkt eher 1 als 2 px, Füllung blasser als im Zielbild (Füllstärke kommt aus A19a, hier nicht geändert); Unterseite in der Ansicht von unten flach; UHD-Zeilen housing/gross500k mit mehr Läufen nachmessen; Software-Stufe nicht neu gemessen; das Aufwachbild nach Leerlauf auf der UHD 770 (vorher wie nachher) – nicht in der Hand der App.
+**Offen:** Kontaktschatten im dunklen Thema kaum sichtbar; die Kante zwischen fast gleich ausgerichteten Flächen am Wandhalter bleibt dünn; kleine Lücke an einem Bohrungsrand, leichte Körnung der Verdeckung im Bohrungsinneren (Quadro); Auswahl-Umriss wirkt eher 1 als 2 px, ~~Füllung blasser als im Zielbild~~ (Nachtrag Auswahlfüllung); Unterseite in der Ansicht von unten flach; UHD-Zeilen housing/gross500k mit mehr Läufen nachmessen; Software-Stufe nicht neu gemessen; das Aufwachbild nach Leerlauf auf der UHD 770 (vorher wie nachher) – nicht in der Hand der App.
 
 ## Nachtrag Studio-Look (Nachmessung)
 
@@ -753,11 +753,45 @@ Runde 1 hatte von hinten 3/3/3/4 wegen der Treppen.
 
 **Offen** (Gutachter):
 - Blassblaue Ausläufer an der Nachbarwand des hingedBox: Das ist der verdeckte Teil der Fläche hinter dem Wandrand, alt zeigt sie genauso.
-- Die Füllung ist grau-lavendel statt klar hellblau wie im Zielbild.
+- ~~Die Füllung ist grau-lavendel statt klar hellblau wie im Zielbild.~~ Erledigt, siehe „Nachtrag Auswahlfüllung und B13-Prüfung“ unten.
 - Der Umriss im Dunkeln leuchtet weniger als im Zielbild.
 - Bohrungsringe von hinten wirken wie Kapseln, und die Kante, auf die man genau von der Seite schaut, wird doppelt breit (beides Folge der festen Ringbreite).
 - Die Doppellinie am Saum des fluxclick ist echte Geometrie (Nut). Mit grauer Kante neben schwarzer Silhouette wird sie sichtbar.
 - Fotos: `docs/ui-2027/.lokal/kanten-fotos/` (`alt`, `neu2` = Runde 1, `neu3` = Runde 2).
+
+## Nachtrag Auswahlfüllung und B13-Prüfung
+
+Stand 07.12.2026, Fotos Quadro (`PARTBUDDY_E2E_GPU=high`) unter `docs/ui-2027/.lokal/w8-fotos/`.
+
+**Auswahlfüllung** ([faceTint.ts](../../apps/desktop/src/renderer/src/viewer/faceTint.ts) `selectionFill`): Die Füllung
+war die Körperfarbe, in three's linearem Farbraum zu 40 % zur Auswahlfarbe gemischt, danach durch die ACES-Tonkurve.
+Linear gemischt geht das Blau im Grau unter (Grün kaum über Rot), und die Tonkurve nimmt weitere Sättigung. Das ergab
+hell #b2b9d0, also grau-lavendel. Jetzt wird wie in CSS gemischt (sRGB), auf die Helligkeit des Körpers angehoben und wie
+die Dünnwandfarbe um die Tonkurve vorgestellt (`beforeTone`). Das Anheben endet dort, wo eine beleuchtete Fläche die
+Farbe durch die Tonkurve nicht mehr erreicht; sonst kippt sie ins Cyan. Das ist hell bei etwa 65 % der Körperhelligkeit,
+dunkel bei voller. In der Bildmitte gemessen: hell (179,186,207) → (144,171,219), dunkel (151,167,200) → (137,163,210).
+Gutachter (Treue/Klarheit/Dichte/Lesbarkeit, vorher → nachher): hell 2/3/4/3 → 4/3/4/4, dunkel 2/3/4/3 → 4/4/4/4.
+Offen: In Kehlen dunkelt die Umgebungsverdeckung die Füllung ins Marineblau ab. Die Füllung ist etwas satter als im
+Zielbild.
+
+**Neuaufbau-Zeit im Menükopf** der Zeitleiste: in Sekunden auf eine Nachkommastelle in den Ziffern der Sprache
+(„Neuaufbau 0,4 s“, unter 100 ms „Neuaufbau < 0,1 s“), statt „Neuaufbau 40 ms“. Die Notiz im Menükopf steht jetzt im
+gedämpften statt im leisen Textton; der leise Ton war im dunklen Menü schwer lesbar. Gutachter (Menükopf, hell und dunkel): 3/3/3/3 → 4/4/4/4.
+
+**B13-Prüfung** (temporäre Spec auf Basis von `viewport-photos.spec.ts`, nicht eingecheckt; wallHolder, housing,
+hingedBox; Stufe Automatisch = Qualität und Leistung; hell und dunkel):
+- **4×-Bildschirmfoto, AO-Nähte: vorhanden, deutlich.** Gemessen als mittlerer Farbsprung über die Kachelgrenze gegen den
+  Sprung daneben: hingedBox hell, Mitte waagrecht 53 gegen 5; housing dunkel bei 3/4 der Höhe 33 gegen 0,7. Schon im
+  verkleinerten Bild sichtbar: Die Verdeckung bricht an der Kachelkante ab, weil N8AO je Kachel nur sieht, was in der
+  Kachel liegt. Ohne AO (Profil „Leistung“) gibt es keine Naht. Eine Lösung wären überlappende Kacheln mit einem Rand von
+  etwa dem AO-Radius mal Faktor. Bei 4× ist das rund ein Viertel der Kachel, also 2–4× so viele Kacheln. Das ist keine
+  kleine Änderung und hier nicht umgesetzt.
+- **Profil „Leistung“, dunkel:** Bild und 4× sind sauber. Es gibt weder Kontaktschatten noch Verdeckung (so gewollt),
+  dadurch wirkt das Bild flacher.
+- **Präsentation:** Ansicht ohne Werkzeuge, Würfel und Titelleiste; der Hinweis blendet aus. Das E2E-Fenster meldet
+  danach `isFullScreen() === false`: Neben den Bildschirmen schaltet es nur „als ob“. Eine Meldung (Toast), die vor
+  dem Start kam, bleibt im Präsentationsbild stehen. Raster und Ursprungsachsen bleiben sichtbar (B13). S tut während
+  der Präsentation nichts.
 
 ## Messung nach B4
 
@@ -1033,10 +1067,10 @@ Mindestwand). Dunkel wirkt das Verlaufsfeld der Legende fast einfarbig. Das Wand
   (eigener Scope `present`, Esc-Zeile „schließt, was offen ist“). Hinweis unten blendet nach 4 s aus;
   `prefers-reduced-motion` startet angehalten.
 
-**Offen:** kein Fenster-Vollbild (die Titelleiste mit den Fensterknöpfen bleibt; `requestFullscreen` würde die
-E2E-Fenster sichtbar machen); AO an Kachelrändern nicht gezielt auf Nähte geprüft (4×-Probe ohne sichtbare Naht);
-Raster- und Skizzenlinien bei 2×/4× nicht mitskaliert; Profil „Leistung“ und dunkles Thema nicht fotografiert; kein
-Bildschirmfoto während der Präsentation (S ist dann gesperrt).
+**Offen:** ~~kein Fenster-Vollbild~~ (W5); ~~Raster- und Skizzenlinien bei 2×/4× nicht mitskaliert~~ (W5);
+**AO-Nähte an Kachelrändern bei 4×** (2× nicht eigens geprüft, gleiche Ursache; geprüft 07.12.2026, siehe „Nachtrag Auswahlfüllung und B13-Prüfung“);
+~~Profil „Leistung“ und dunkles Thema nicht fotografiert~~ (dort); kein Bildschirmfoto während der Präsentation (S tut
+dann nichts, auch kein Hinweis).
 
 ## Nach B14 (Navigationsvoreinstellungen und Touchpad)
 

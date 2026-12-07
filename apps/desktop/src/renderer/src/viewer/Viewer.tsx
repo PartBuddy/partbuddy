@@ -54,7 +54,7 @@ import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
 import { PostEffects } from './PostEffects';
-import { createFaceTint, faceTintUniforms, patchFaceTint, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
+import { createFaceTint, faceTintUniforms, patchFaceTint, selectionFill, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
 import { lastView } from './lastView';
 import { dragAction, GESTURE_MS, NAVIGATION, wheelSource, type Button } from './navigation';
@@ -106,6 +106,7 @@ const scene = {
   changeTint: 0.35,
   hoverTint: 0.35,
   // A tint that keeps the shading readable (audit B-22); the outline carries the selection. 0.25 read greyish beside the target picture (B3).
+  // Mixed as CSS mixes and set back by the tone curve (`selectionFill`): mixed linearly it read grey-lavender (review of #718).
   selectionTint: 0.4,
   // Parts outside the assembly step that plays move this far toward the background (audit B-22).
   dimmedTint: 0.6,
@@ -249,7 +250,7 @@ function Body({
   }, [model]);
   useEffect(() => {
     uniforms.current.hoverTint.value.copy(base).lerp(colors.hover, scene.hoverTint);
-    uniforms.current.selectedTint.value.copy(base).lerp(colors.selection, scene.selectionTint);
+    uniforms.current.selectedTint.value.copy(selectionFill(base, colors.selection, scene.selectionTint));
     invalidate();
   }, [base, colors, invalidate]);
   useEffect(() => {
