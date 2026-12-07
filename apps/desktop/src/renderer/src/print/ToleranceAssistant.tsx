@@ -200,7 +200,8 @@ export function ToleranceAssistant({
             ) : step === 'pieces' ? (
               <div className="flex flex-col gap-3">
                 {/* Picture and words side by side (Feinschliff 1 review): the picture gets the wider column instead of half
-                    of one full-width row, and the export below comes up higher. A wide picture is about 1.7:1. */}
+                    of one full-width row. A wide picture is about 1.7:1. The export sits under the words, before the slicer
+                    hints, so it shows without scrolling at 1024 × 640 too. */}
                 <div className={layerFits ? 'grid grid-cols-[3fr_2fr] items-start gap-4' : 'flex flex-col gap-3'}>
                   {picture === PICTURE_FAILED ? (
                     <p className="flex aspect-[7/4] w-full items-center justify-center rounded-md border border-dashed border-border bg-surface-sunken px-4 text-center text-sm text-text-muted" data-testid="tolerance-picture-failed">
@@ -216,6 +217,52 @@ export function ToleranceAssistant({
                     <p className="text-sm text-text">
                       {t('print.tolerance.pieces', { from: number.format(Math.min(...FIT_STEPS)), to: number.format(Math.max(...FIT_STEPS)) })}
                     </p>
+                    {layerFits ? null : (
+                      <p role="alert" className="text-sm text-danger" data-testid="tolerance-layer">
+                        {t('print.tolerance.layerOverNozzle', { nozzle: number.format(printer.nozzle), layer: number.format(printer.layer) })}
+                      </p>
+                    )}
+                    {tooLarge ? (
+                      <p className="text-sm text-warning" data-testid="tolerance-too-large">
+                        {t('print.tolerance.piecesTooLarge', { length: number.format(tooLarge[0]), width: number.format(tooLarge[1]), x: number.format(bedX), y: number.format(bedY) })}
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        isPending={exporting === ''}
+                        isDisabled={!layerFits || (exporting !== null && exporting !== '')}
+                        disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
+                        onPress={() => exportPieces(null)}
+                        data-testid="tolerance-save"
+                      >
+                        {t('print.tolerance.save3mf')}
+                      </Button>
+                      {slicers.map((slicer) => (
+                        <Button
+                          key={slicer.id}
+                          isPending={exporting === slicer.id}
+                          isDisabled={!layerFits || (exporting !== null && exporting !== slicer.id)}
+                          disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
+                          onPress={() => exportPieces(slicer.id)}
+                          data-testid="tolerance-slicer"
+                        >
+                          {t('print.tolerance.openIn', { name: slicer.name })}
+                        </Button>
+                      ))}
+                    </div>
+                    {status?.state === 'working' ? (
+                      <div data-testid="tolerance-status">
+                        <Busy label={t('print.tolerance.working')} />
+                      </div>
+                    ) : status?.state === 'failed' ? (
+                      <p role="alert" className="text-sm text-danger" data-testid="tolerance-status">
+                        {t('print.tolerance.exportFailed')}
+                      </p>
+                    ) : status ? (
+                      <p role="status" className="text-sm text-text-muted" data-testid="tolerance-status">
+                        {status.text}
+                      </p>
+                    ) : null}
                     <ul className="list-disc pl-5 text-sm text-text">
                       {(['print', 'noCompensation', 'cool'] as const).map((key) => (
                         <li key={key}>{t(`print.tolerance.guide.${key}`, { material: material.name })}</li>
@@ -223,52 +270,6 @@ export function ToleranceAssistant({
                     </ul>
                   </div>
                 </div>
-                {layerFits ? null : (
-                  <p role="alert" className="text-sm text-danger" data-testid="tolerance-layer">
-                    {t('print.tolerance.layerOverNozzle', { nozzle: number.format(printer.nozzle), layer: number.format(printer.layer) })}
-                  </p>
-                )}
-                {tooLarge ? (
-                  <p className="text-sm text-warning" data-testid="tolerance-too-large">
-                    {t('print.tolerance.piecesTooLarge', { length: number.format(tooLarge[0]), width: number.format(tooLarge[1]), x: number.format(bedX), y: number.format(bedY) })}
-                  </p>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    isPending={exporting === ''}
-                    isDisabled={!layerFits || (exporting !== null && exporting !== '')}
-                    disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
-                    onPress={() => exportPieces(null)}
-                    data-testid="tolerance-save"
-                  >
-                    {t('print.tolerance.save3mf')}
-                  </Button>
-                  {slicers.map((slicer) => (
-                    <Button
-                      key={slicer.id}
-                      isPending={exporting === slicer.id}
-                      isDisabled={!layerFits || (exporting !== null && exporting !== slicer.id)}
-                      disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
-                      onPress={() => exportPieces(slicer.id)}
-                      data-testid="tolerance-slicer"
-                    >
-                      {t('print.tolerance.openIn', { name: slicer.name })}
-                    </Button>
-                  ))}
-                </div>
-                {status?.state === 'working' ? (
-                  <div data-testid="tolerance-status">
-                    <Busy label={t('print.tolerance.working')} />
-                  </div>
-                ) : status?.state === 'failed' ? (
-                  <p role="alert" className="text-sm text-danger" data-testid="tolerance-status">
-                    {t('print.tolerance.exportFailed')}
-                  </p>
-                ) : status ? (
-                  <p role="status" className="text-sm text-text-muted" data-testid="tolerance-status">
-                    {status.text}
-                  </p>
-                ) : null}
               </div>
             ) : step === 'results' ? (
               <div className="flex flex-col gap-4">
