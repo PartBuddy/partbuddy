@@ -14,6 +14,7 @@ import {
 } from 'three';
 
 import type { BodyModel } from '../state/store';
+import { pictureCanvas, pictureContext } from './readGraphics';
 
 /** Size of the picture in pixels: twice the tile of the start page, sharp on 200 % displays. */
 export const THUMBNAIL_SIZE = { width: 480, height: 360 } as const;
@@ -46,16 +47,42 @@ let renderer: WebGLRenderer | null = null;
  */
 let materials: { faces: MeshStandardMaterial; edges: LineBasicMaterial } | null = null;
 
-/** One small renderer for every picture; a second WebGL context beside the view's, made once. */
+/**
+ * One small renderer for every picture, made once: a second WebGL context beside the view's, the one the graphics were
+ * read from (readGraphics), so the start makes no third.
+ */
 function pictureRenderer(): WebGLRenderer {
   if (!renderer) {
-    const canvas = document.createElement('canvas');
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer = new WebGLRenderer({ canvas: pictureCanvas(), antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
     renderer.setSize(THUMBNAIL_SIZE.width, THUMBNAIL_SIZE.height, false);
     renderer.setClearColor(0x000000, 0);
   }
   return renderer;
+}
+
+/**
+ * Resolves once the GPU has done all asked of it so far, read from a fence in the picture's context without waiting.
+ * Under software GL the view's first frames and shaders keep the GPU process busy for seconds after the start: the
+ * picture's first call then waited 1-2 s for it and held up the renderer (PR #748); a picture drawn after waits for nothing.
+ */
+export function gpuIdle(): Promise<void> {
+  const gl = pictureContext();
+  const fence = gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
+  if (!gl || !fence) return Promise.resolve();
+  gl.flush();
+  return new Promise((resolve) => {
+    const poll = () => {
+      // WebGL updates a fence's status between tasks, never within one: hence the timer.
+      if (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) {
+        setTimeout(poll, 50);
+        return;
+      }
+      gl.deleteSync(fence);
+      resolve();
+    };
+    setTimeout(poll, 0);
+  });
 }
 
 /** The bounds of the bodies, or null when there is nothing to show. */
@@ -82,7 +109,8 @@ export function renderThumbnail(bodies: BodyModel[]): string | null {
   let gl: WebGLRenderer;
   try {
     gl = pictureRenderer();
-  } catch {
+  } catch (error) {
+    console.warn('PartBuddy: the start page picture has no WebGL renderer', error);
     return null;
   }
   const scene = new Scene();
