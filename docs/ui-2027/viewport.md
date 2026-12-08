@@ -693,7 +693,7 @@ Gemessen 06.12.2026 (21:49–22:20), UHD 770 (`PARTBUDDY_E2E_GPU=low`), Stufe �
 - **Auswahl-Umriss:** Die Ursache für „wirkt 1 px“ war die schwarze Körperkante (zur Kamera versetzt, −1/−2), die die Mitte des 2,5-px-Umrisses überdeckte – im 3×-Ausschnitt ein blau-schwarzer Strichsaum. Der Umriss ist jetzt selbst versetzt (−2/−4) und durchgehend blau. Ein stärkerer Versatz (−2/−16, verdeckter Umriss −2/−24) brachte in Runde 2 nichts und im dunklen Thema wieder Strichel, daher verworfen.
 - **Füllung:** `selectionTint` 0,25 → 0,4 (Token-Farbe, nur Mischanteil): hell klarer blau, Schattierung bleibt lesbar.
 - **Kontaktschatten dunkel:** nicht geändert. Er ist schon Schwarz mit Deckkraft 0,95 auf `--cs-viewer-background-bottom` #161615; dunkler geht nicht, sichtbarer nur mit hellerem Boden (Token-Änderung). Das Zielbild `arbeitsbereich-dunkel.webp` zeigt ebenfalls keinen Bodenschatten.
-- **Bohrungsrand:** Die Lücke an der zur Kamera abgewandten Seite des Bohrungsrands (wallHolder) ist noch da; **dünne Kante am Wandhalter** ist die normale 1,5-px-Kante zwischen zwei fast gleich geneigten Flächen, keine Lücke. Beides nicht geändert.
+- **Bohrungsrand:** Die Lücke an der zur Kamera abgewandten Seite des Bohrungsrands (wallHolder) ist noch da; **dünne Kante am Wandhalter** ist die normale 1,5-px-Kante zwischen zwei fast gleich geneigten Flächen, keine Lücke. Beides nicht geändert. Nachtrag 08.12.2026: Die Lücke ist der Durchblick durch die Bohrung auf den Hintergrund, kein Renderfehler (siehe „Nachtrag Studio-Look-Reste“).
 
 **Bewertung** (unabhängiger Subagent, Fotos vorher/nachher gegen Zielbilder; Treue/Klarheit/Dichte/Lesbarkeit, vorher → nachher): Auswahl hell 2/2/4/2 → 3/3/4/3, Auswahl dunkel 2/2/4/2 → 3/3/4/3, Auswahl von hinten 2/2/3/2 → 2/2/3/2, Kontaktschatten dunkel 1/2/4/2 (unverändert), Kanten/Bohrungsränder 2/3/2/3 (unverändert). Ziel 4 nicht erreicht; Runde 2 (stärkerer Versatz) ohne Gewinn, zurückgenommen.
 
@@ -752,7 +752,7 @@ Gemessen 06.12.2026 (21:49–22:20), UHD 770 (`PARTBUDDY_E2E_GPU=low`), Stufe �
 Runde 1 hatte von hinten 3/3/3/4 wegen der Treppen.
 
 **Offen** (Gutachter):
-- Blassblaue Ausläufer an der Nachbarwand des hingedBox: Das ist der verdeckte Teil der Fläche hinter dem Wandrand, alt zeigt sie genauso. Nachtrag W9: Seit dem Ring im Bildraum (B3, #718) ist das nur noch ein blasser Umriss ohne Füllung, nachgeprüft mit Fotos (Quadro) und 4/4/4/4 bewertet.
+- Blassblaue Ausläufer an der Nachbarwand des hingedBox: Das ist der verdeckte Teil der Fläche hinter dem Wandrand, alt zeigt sie genauso. Nachtrag W9: Seit dem Ring im Bildraum (B3, #718) ist das nur noch ein blasser Umriss ohne Füllung, nachgeprüft mit Fotos (Quadro) und 4/4/4/4 bewertet. Seit 08.12.2026 entfällt der verdeckte Umriss bei größtenteils sichtbaren Flächen (Entscheidung „Nur ganz verdeckt“, siehe „Nachtrag Studio-Look-Reste“).
 - ~~Die Füllung ist grau-lavendel statt klar hellblau wie im Zielbild.~~ Erledigt, siehe „Nachtrag Auswahlfüllung und B13-Prüfung“ unten.
 - ~~Der Umriss im Dunkeln leuchtet weniger als im Zielbild.~~ Erledigt, siehe „Nachtrag Umriss nach innen“ unten.
 - ~~Bohrungsringe von hinten wirken wie Kapseln, und die Kante, auf die man genau von der Seite schaut, wird doppelt breit (beides Folge der festen Ringbreite).~~ Erledigt, ebenda.
@@ -794,7 +794,7 @@ Runde 1 hatte von hinten 3/3/3/4 wegen der Treppen.
 In Runde 1 (nur nach innen) hatte der Gutachter alt bei Bohrung von hinten, Seite und fluxclick von unten noch mit 2–3 bewertet, neu mit 4/4/4/4. Insgesamt bevorzugt er neu („schmal und satt“).
 
 **Offen** (Gutachter Runde 2):
-- Bohrungswand von hinten: Ober- und Unterkante des Rings liegen fast übereinander. Das ist die echte Projektion des kurzen Zylinders, liest sich aber noch als kräftiger Ring (3–4).
+- Bohrungswand von hinten: Ober- und Unterkante des Rings liegen fast übereinander. Das ist die echte Projektion des kurzen Zylinders, liest sich aber noch als kräftiger Ring (3–4). Untersucht im „Nachtrag Studio-Look-Reste“.
 - Fläche schräg und hingedBox: Dunkle Kantenpunkte am Blau, vor allem innen am Bohrungsrand und an den Scharnier-Aussparungen. Das ist die Kante der Nachbarfläche, die auf deren Seite liegt.
 - hingedBox von unten: Die verdeckte Linie ist ihm zu kräftig (gilt alt wie neu, `hiddenSelectionFade`).
 - fluxclick von unten: eine dunkle Kerbe an der Endkappe.
@@ -888,6 +888,123 @@ hingedBox; Stufe Automatisch = Qualität und Leistung; hell und dunkel):
   danach `isFullScreen() === false`: Neben den Bildschirmen schaltet es nur „als ob“. Eine Meldung (Toast), die vor
   dem Start kam, bleibt im Präsentationsbild stehen. Raster und Ursprungsachsen bleiben sichtbar (B13). S tut während
   der Präsentation nichts.
+
+## Nachtrag Studio-Look-Reste (08.12.2026)
+
+Zweig `fix/ui-2027-studio-rests` (von `main` 6f205b56, danach `main` 341280cf eingemischt). Drei offene Punkte nach
+#734: blassblaue Ausläufer der Auswahl an einer Nachbarwand, Bohrungswand von hinten, Lücke am Bohrungsrand des
+Wandhalters. Fotos Quadro (`PARTBUDDY_E2E_GPU=high`), hell und dunkel, unter `docs/ui-2027/.lokal/studio-reste-fotos/`:
+- `vorher2` gegen `final2` (Endstand ohne die Kostenbedingung) und `final3` (Endstand, mit `final2` bildgleich bis auf
+  höchstens 50 Pixel je Foto).
+- `diag-*`: Proben.
+- `gutachten1` bis `gutachten3b`: blinde Sätze, Schlüssel daneben.
+- `reste-photos.spec.ts` (Grundlage `outline-photos.spec.ts`, dazu Nahansichten über Umschalt+F und eine Bildzählung in
+  Ruhe) und `diag-photos.spec.ts`. Beide sind nicht eingecheckt.
+
+**Entscheidung (Manuel, 08.12.2026): „Nur ganz verdeckt“.** Ist eine gewählte Fläche größtenteils sichtbar, entfällt ihr
+verdeckter Umriss, wie in Fusion 360 und Onshape. Eine ganz oder fast ganz verdeckte Fläche behält ihn, damit man sie
+findet. Vorausgegangen waren zwei blinde Runden, die sich im Grundsatz widersprachen. Die erste sagte, Profi-CAD zeige
+keine Röntgenumrisse. Die zweite fand den durchgehenden verdeckten Umriss klarer als die Strichel, die beim Ausblenden
+zunächst übrig blieben.
+
+**Ursachen**
+- *Ausläufer an der Nachbarwand:* Die Maske des Rings zeichnet die Fläche in Grün ohne Tiefentest. Der Ring legt deshalb
+  um jeden verdeckten Teil einen blassen Umriss (`hiddenColor`), auch direkt neben dem sichtbaren Teil:
+  - beim hingedBox hinter der rechten Wand und hinter der linken Scharnierrolle,
+  - beim Wandhalter als „Röhre“ der ganzen Bohrung hinter der Platte.
+
+  Das ist die B5-Regel, kein Fehler der Maske.
+- *Strichel an Silhouetten (beim Ausblenden sichtbar geworden):* Die Toleranz des Masken-Tiefentests war
+  `2·fwidth(vViewZ)`. Dreht sich eine gewölbte Fläche weg, wächst die Neigung der Fläche selbst auf Millimeter. Dann
+  galten Pixel der Bohrungsröhre hinter der Platte als „sichtbar“. Aus demselben Grund war die hingedBox-Wand von unten
+  ein kräftiger blauer Strich, obwohl sie hinter dem Boden liegt. Das Gleiche gilt für die Vorderfläche des Wandhalters
+  von unten und genau von der Seite: Sie ist dort von der Kamera abgewandt.
+- *Lücke am Bohrungsrand:* Kein Renderfehler. Es ist der Durchblick durch die Durchgangsbohrung auf den Hintergrund:
+  eine Sichel zwischen vorderem und hinterem Bohrungsrand, in der Iso-Ansicht etwa 1 px breit.
+  - Die Kantenlinien, rot gefärbt und ohne Silhouette, laufen geschlossen um die Bohrung (`diag-rand/diag-4-rot`).
+  - In der Nahansicht ist die Lücke eine weiße Sichel (`vorher/wallHolder-rand-nah`).
+  - Die hellen Pixel haben den Ton des Hintergrunds (~235), nicht den der Fläche (~200). Ein größerer Polygonversatz der
+    Körper ändert nichts.
+- *Bohrungswand von hinten:* Hell ist ebenfalls der Durchblick auf den Hintergrund.
+  - Der Ring wirkte oben dreifach: sichtbarer Ring, dazu der verdeckte Ring des Wandteils hinter der Senkungskante.
+  - Die Füllung ist im Bohrungsinneren marineblau. Das macht die Umgebungsverdeckung in der Kehle (bekannt, siehe
+    „Nachtrag Auswahlfüllung“).
+  - Die schwarzen Pünktchen im Ring der Nahansicht bleiben auch ohne Silhouette und ohne Modellkanten (`diag-punkte`).
+    Vermutlich ist es Körnung der Verdeckung; belegt ist das nicht.
+
+**Lösung** ([selectionOutline.ts](../../apps/desktop/src/renderer/src/viewer/selectionOutline.ts))
+- *Sichtbarer Anteil der Fläche:* Der Ring zeichnet den verdeckten Teil nur noch mit dem Gewicht
+  `1 − smoothstep(0.1, 0.4, Anteil)`. Der Anteil ist Rot geteilt durch Grün im Mittelwert der Maske.
+- *Woher der Mittelwert kommt:* Die Gesichter werden ein zweites Mal gezeichnet, in eine kleine Maske (256 × 256,
+  Half-Float, mit Mipmaps). Der Ring liest deren letzte Stufe.
+  - Das geschieht nur, wenn die große Maske neu entsteht. Beim Überfahren und in Ruhe kommt kein Aufruf hinzu.
+  - Die Mipmaps der bildschirmgroßen Maske taugten dafür nicht. Auf der Quadro (ANGLE) ging die Bohrung auf dem Weg zur
+    letzten Stufe verloren, wohl wegen der ungeraden Stufengrößen. Stufe 16 statt der letzten lieferte dort 0. In 8 Bit
+    wird der Mittelwert einer kleinen Fläche 0.
+- *Toleranz des Tiefentests:* Die Toleranz nimmt jetzt die kleinere der beiden Neigungen: die der Fläche und die der
+  gezeichneten Tiefe. Die gezeichnete Tiefe wird über ±2 px gemessen, also über eine Kantenlinie auf der Fläche hinweg.
+  Deren eigene Tiefe ist flach; mit `fwidth` der Szenentiefe bekam die Bohrungswand von hinten Bänder.
+- *Kosten der Toleranz:* Die vier zusätzlichen Tiefenwerte liest der Test nur dort, wo sich die Fläche wegdreht, also bei
+  einer Neigung über 0,1 % der Entfernung je Pixel. Ohne diese Bedingung kostete das Drehen des hingedBox mit seiner großen
+  gewählten Wand auf der Quadro 6,1–6,2 statt 4,5–5,6 ms (`messung-a`). Mit ihr lagen alt und neu in einer Probe bei
+  5,8–6,4 ms (`messung-probe`).
+- *Folge, gewollt:* Die hingedBox-Wand von unten und die Vorderfläche des Wandhalters von unten und von der Seite sind
+  jetzt blass verdeckt statt kräftig blau. Sie liegen wirklich hinter dem Teil.
+- *Unit-Test:* [selectionOutline.test.ts](../../apps/desktop/test/selectionOutline.test.ts) zählt jetzt nur die Zeichnungen
+  in die große Maske und prüft, dass danach die kleine folgt.
+
+**Bewertung** (unabhängiger Subagent, blind A/B mit der Vorgabe oben; Treue/Klarheit/Dichte/Lesbarkeit, `main` →
+neu; Szenen 04, 06, 07, 09 und 10 in einer Nachprüfung des Endstands, die übrigen aus der Runde davor):
+
+| Szene | hell | dunkel |
+|---|---|---|
+| hingedBox Iso, Nachbarwand | 2/3/2/4 → 4/4/4/5 | 2/3/2/4 → 4/4/4/5 |
+| hingedBox nah | 3/4/3/5 → 4/4/4/5 | 3/4/3/5 → 4/4/4/5 |
+| hingedBox von unten (hinter dem Boden) | 3/5/4/3 → 5/4/4/4 | 3/5/4/3 → 5/4/4/4 |
+| Bohrung vorn-schräg | 2/3/2/3 → 4/3/4/4 | 2/3/2/3 → 4/3/4/4 |
+| Bohrung nah | 2/3/2/3 → 4/4/4/4 | 2/3/2/3 → 4/4/4/4 |
+| Bohrung von hinten | 3/3/2/3 → 4/3/3/4 | 4/3/4/4 → 3/3/3/3 |
+| Bohrung von hinten nah | 4/4/3/4 → 4/4/4/4 | 4/4/3/4 → 4/4/4/4 |
+| Vorderfläche von unten | 3/4/4/4 → 5/4/4/4 | 3/4/3/4 → 4/4/3/4 |
+| Vorderfläche von der Seite | 3/4/4/4 → 5/4/4/4 | 3/4/3/4 → 4/4/3/4 |
+| Vorderfläche Iso, fluxclick, fluxclick von unten | gleich (5/5/5/5, 4/4/4/4, 4/4/4/4) | gleich |
+
+Die betroffenen Szenen erreichen 4 bis auf:
+- Klarheit 3 bei der kleinen Bohrung: Der Griff deckt sie zu.
+- Bohrung von hinten: Ober- und Unterkante der kurzen Wand bilden ein Doppelband. Dunkel ist sie schlechter als
+  vorher, weil der verdeckte Ring den Spalt zwischen beiden Kanten zuvor füllte.
+- Dichte 3 dunkel bei Vorderfläche von unten und von der Seite, wie vorher.
+
+**Messung** ([viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts), `PARTBUDDY_BASELINE_SELECT=1`, wallHolder und
+hingedBox, Stufe Automatisch; *alt* = `main` 341280cf im zweiten Worktree, im Wechsel alt/neu/neu/alt/alt/neu, je 3
+Läufe; Rohdaten `.lokal/studio-reste-fotos/messung/`):
+
+| GPU | Modell | fps alt → neu | p95 ms | GPU-ms Drehen | Ruhebild ms | Hover ms |
+|---|---|---|---|---|---|---|
+| Quadro | wallHolder | 65,4–65,8 → 64,3–65,8 | 15,6 → 15,6 | 6 → 6,1–6,2 | 6,9–8,6 → 6,3–7,5 | 4,6–9,4 → 5,4–9,1 |
+| Quadro | hingedBox | 65,6–65,8 → 65,6–66 | 15,6 → 15,6 | 5,7–6,4 → 5,8–6,4 | 7,6–8,2 → 7–7,8 | 3,6–5,7 → 4,9–6,1 |
+| UHD 770 | wallHolder | 65,4–65,8 → 65,6–65,8 | 15,6 → 15,5–15,6 | 7,4–7,9 → 7–7,7 | 13,6–17,1 → 13,1–14,7 | 12,3–17,5 → 10,8–18 |
+| UHD 770 | hingedBox | 64,3–65,6 → 65,1–65,8 | 15,6 → 15,6 | 8,1–8,4 → 8,1–8,5 | 27–27,6 → 15,6–22,1 | 14,7–23 → 12,8–21,8 |
+
+- **Drehen:** fps, p95 und GPU-ms liegen im Band von alt. Auf der UHD dreht „Ausgewogen“ ohne Composer, dort läuft die
+  Änderung gar nicht. Ein neu-Lauf wallHolder Quadro hatte 64,3 fps bei gleichem p95. In `messung-a` hatte alt dort
+  64,9 fps.
+- **Ruhe und Überfahren:** im Band von alt. Auf der UHD springen die Ruhebilder zwischen ~14 und ~27 ms, wie in den
+  früheren Nachträgen; hingedBox neu lag dabei niedriger als alt. Beim Überfahren bleibt die Maske stehen (#737); die
+  kleine Maske entsteht nur mit ihr neu.
+
+Bilder in Ruhe mit gewählter Fläche (hingedBox, 3 s nach 1,5 s Wartezeit, `ruhe-*`, `final3`): Quadro 10 → 5–10, UHD 770 5 → 5. Die
+kleine Maske löst keine Bilder aus. Die verbleibenden Bilder kommen schon auf `main` vor.
+
+**Offen**
+- Bohrung von hinten: das Doppelband der kurzen Wand (dunkel 3/3/3/3).
+- Marineblaue Füllung und schwarze Krümel in Bohrungen (Verdeckung auf der Auswahl).
+- Der Zieh-Griff verdeckt kleine Bohrungen.
+- Verdeckte Umrisse im Dunkelthema zu hell. Die Bohrungsellipsen einer verdeckten Fläche wirken wie Löcher in der
+  sichtbaren Seite. Beides kann über `hiddenSelectionFade` laufen oder darüber, dass innere Ränder verdeckter Flächen
+  entfallen.
+- Bilder ohne Composer zeigen den verdeckten Umriss weiter als Fat-Line, unabhängig vom Anteil: das Profil „Leistung“
+  und das Drehen in „Ausgewogen“.
 
 ## Messung nach B4
 
