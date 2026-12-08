@@ -1652,6 +1652,8 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   });
   // Copy and remove only take clicks while the label is hovered or focused (they stay clear of the view otherwise).
   await label.hover();
+  // The hovered label's measure shows which it is: its two end marks filled (B11, a callout stack of measures alike).
+  await expect(page.locator('[data-testid="measure-end"][data-hot]')).toHaveCount(2);
   await label.getByTestId('measure-copy').click();
   await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toBe(await label.innerText());
   // An angle (W5): three points, the angle at the middle one, with its arc and label.

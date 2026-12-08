@@ -1,7 +1,7 @@
 import { Html, Line } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { IconCircleDot, IconCirclePlus, IconCopy, IconLineDashed, IconPoint, IconSquareDot, IconX, type Icon } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Vector3, type Color, type Group, type OrthographicCamera, type PerspectiveCamera } from 'three';
 import { useTranslation } from 'react-i18next';
 
@@ -48,12 +48,20 @@ export function useMeasureText(): (measurement: Measurement) => string {
 
 const middleOf = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 
-function SnapMark({ end, color, testId }: { end: MeasureEnd; color: Color; testId: string }) {
+/** `hot`: the measure whose label is under the pointer (B11), filled in its colour and over the other marks. */
+function SnapMark({ end, color, testId, hot }: { end: MeasureEnd; color: Color; testId: string; hot?: Color | undefined }) {
   const { t } = useTranslation();
   const Glyph = SNAP_ICONS[end.kind];
   return (
-    <Html position={end.point} center zIndexRange={[15, 11]} style={{ pointerEvents: 'none' }}>
-      <span className="flex size-icon items-center justify-center rounded-full bg-surface-raised shadow-1" style={{ color: `#${color.getHexString()}` }} aria-label={t(`measure.snap.${end.kind}`)} data-testid={testId} data-kind={end.kind}>
+    <Html position={end.point} center zIndexRange={hot ? [16, 16] : [15, 11]} style={{ pointerEvents: 'none' }}>
+      <span
+        className="flex size-icon items-center justify-center rounded-full bg-surface-raised shadow-1"
+        style={hot ? { color: `#${hot.getHexString()}`, background: `#${color.getHexString()}` } : { color: `#${color.getHexString()}` }}
+        aria-label={t(`measure.snap.${end.kind}`)}
+        data-testid={testId}
+        data-kind={end.kind}
+        data-hot={hot ? true : undefined}
+      >
         <Glyph className="size-icon-sm" stroke={2} aria-hidden />
       </span>
     </Html>
@@ -131,7 +139,7 @@ const SIDE: Vec3 = [0, 1, 0];
  */
 const HALO = 1.5;
 
-function AngleArc({ points: [a, b, c], others, color, halo }: { points: [Vec3, Vec3, Vec3]; others: Vec3[]; color: Color; halo: Color }) {
+function AngleArc({ points: [a, b, c], others, color, halo, width }: { points: [Vec3, Vec3, Vec3]; others: Vec3[]; color: Color; halo: Color; width: number }) {
   const holder = useRef<Group>(null);
   const line = useRef<ComponentRef<typeof Line>>(null);
   const rim = useRef<ComponentRef<typeof Line>>(null);
@@ -167,8 +175,8 @@ function AngleArc({ points: [a, b, c], others, color, halo }: { points: [Vec3, V
   });
   return (
     <group ref={holder} position={b}>
-      <Line ref={rim} points={ARC_START} color={halo} lineWidth={2 + 2 * HALO} depthTest={false} renderOrder={3} raycast={noRaycast} />
-      <Line ref={line} points={ARC_START} color={color} lineWidth={2} depthTest={false} renderOrder={4} raycast={noRaycast} />
+      <Line ref={rim} points={ARC_START} color={halo} lineWidth={width + 2 * HALO} depthTest={false} renderOrder={3} raycast={noRaycast} />
+      <Line ref={line} points={ARC_START} color={color} lineWidth={width} depthTest={false} renderOrder={4} raycast={noRaycast} />
       <group ref={first}>
         <Arrow tip={TIP} direction={ALONG} side={SIDE} color={color} size={STYLE.arrowLength} onTop />
       </group>
@@ -317,6 +325,9 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
   const drop = useStudio((s) => s.dropMeasure);
   const text = useMeasureText();
   const slot = useMeasureLabels(measurements);
+  // The measure whose label is under the pointer or holds the focus: its lines drawn bolder over the others and its end marks
+  // filled, so a row of a callout stack shows which of the measures lying almost on one another it belongs to (B11).
+  const [hot, setHot] = useState<string | null>(null);
   if (!measuring && measurements.length === 0) return null;
   const snap = measuring && hover ? snapOfPick(bodies, hover) : null;
   const last = started[started.length - 1];
@@ -331,19 +342,29 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
       {measurements.map((measurement, i) => {
         const { origin, lines, angle } = shapeOf(measurement);
         const key = keyOf(measurement, i);
+        const lit = hot === key;
+        const width = lit ? 3.5 : 2;
         return (
           <group key={key}>
-            <Line points={lines} segments color={halo} lineWidth={2 + 2 * HALO} depthTest={false} renderOrder={3} raycast={noRaycast} />
-            <Line points={lines} segments color={color} lineWidth={2} depthTest={false} renderOrder={4} raycast={noRaycast} />
-            {angle ? <AngleArc points={angle} others={measurements.flatMap((other, j) => (j === i ? [] : shapeOf(other).lines))} color={color} halo={halo} /> : null}
+            <Line points={lines} segments color={halo} lineWidth={width + 2 * HALO} depthTest={false} renderOrder={lit ? 5 : 3} raycast={noRaycast} />
+            <Line points={lines} segments color={color} lineWidth={width} depthTest={false} renderOrder={lit ? 6 : 4} raycast={noRaycast} />
+            {angle ? <AngleArc points={angle} others={measurements.flatMap((other, j) => (j === i ? [] : shapeOf(other).lines))} color={color} halo={halo} width={width} /> : null}
             {measurement.points.map((end, j) => (
-              <SnapMark key={String(j)} end={end} color={color} testId="measure-end" />
+              // Remounted when lit: Html sets its stacking order only when it moves.
+              <SnapMark key={`${String(j)}-${String(lit)}`} end={end} color={color} testId="measure-end" hot={lit ? halo : undefined} />
             ))}
             {/* The leader from the measure to its label, in the measure's colour and under every label (W5). */}
             <Html position={origin} zIndexRange={[11, 10]} style={{ pointerEvents: 'none' }}>
               <span
                 className="absolute left-0 top-0 block"
-                style={{ height: 1.5, background: `#${color.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${halo.getHexString()}`, transformOrigin: '0 50%', visibility: 'hidden' }}
+                style={{
+                  height: 1.5,
+                  background: `#${color.getHexString()}`,
+                  // The rim along its sides only: round its end it covered the measure line and the leader read as thickened there (B11).
+                  boxShadow: `0 ${String(HALO)}px #${halo.getHexString()}, 0 -${String(HALO)}px #${halo.getHexString()}`,
+                  transformOrigin: '0 50%',
+                  visibility: 'hidden',
+                }}
                 data-testid="measure-leader"
                 ref={(leader) => {
                   slot(key).leader = leader;
@@ -354,9 +375,21 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
               <div className="relative">
                 <span
                   style={{ visibility: 'hidden' }}
-                  className="group pointer-events-auto absolute left-0 top-0 flex w-max items-center whitespace-nowrap rounded-md border border-border bg-surface-raised px-2 py-hairline text-sm tabular-nums text-text shadow-1"
+                  className="group pointer-events-auto absolute left-0 top-0 flex w-max items-center whitespace-nowrap rounded-md border border-border bg-surface-raised px-2 py-hairline text-sm tabular-nums text-text shadow-1 hover:border-accent focus-within:border-accent"
                   data-testid="measure-label"
                   data-kind={measurement.kind}
+                  onPointerEnter={() => {
+                    setHot(key);
+                  }}
+                  onPointerLeave={() => {
+                    setHot(null);
+                  }}
+                  onFocus={() => {
+                    setHot(key);
+                  }}
+                  onBlur={() => {
+                    setHot(null);
+                  }}
                   ref={(label) => {
                     slot(key).label = label;
                   }}
