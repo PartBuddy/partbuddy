@@ -334,6 +334,26 @@ export function LogoPanel({ spot, busy, onGhost }: { spot: LogoSpot; busy: boole
 /** The readable name of a picked logo, without the sketch prefix. */
 export const logoTitleOf = (spot: LogoSpot) => logoTitle(spot.logo);
 
+/** The read in flight and its pick. */
+let reading: { point: Vec3; spot: Promise<LogoSpot | null> } | null = null;
+
+/**
+ * One read per pick for every caller at once: the dock, the selection bar and the view's menu ask for the same pick
+ * together (since W5), and the main process answers only the newest read, the others with null; the dock then showed
+ * the face instead of the logo.
+ */
+function readLogoAt(point: Vec3): Promise<LogoSpot | null> {
+  if (reading?.point === point) return reading.spot;
+  const spot = platform().design.logoAt(point);
+  const own = { point, spot };
+  reading = own;
+  const done = () => {
+    if (reading === own) reading = null;
+  };
+  spot.then(done, done);
+  return spot;
+}
+
 /**
  * The logo under a single plain pick (decided 2026-11-09: a click on a logo picks the whole logo),
  * null when there is none or the design has no logos, undefined while it is being read. An
@@ -347,8 +367,7 @@ export function useLogoSpot(picks: Pick[]): LogoSpot | null | undefined {
   useEffect(() => {
     if (!point) return;
     let live = true;
-    platform()
-      .design.logoAt(point)
+    readLogoAt(point)
       .then((spot) => {
         if (live) setFound({ point, spot });
       })

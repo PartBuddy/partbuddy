@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSION } from '../src/main/agents/knownCommands';
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
-import { launchApp, projectTab } from './launch';
+import { launchApp, projectTab, showAssistant } from './launch';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -14,6 +14,13 @@ import { launchApp, projectTab } from './launch';
  */
 async function turnEnded(page: Page): Promise<void> {
   await expect(page.getByTestId('composer-stop')).toBeHidden({ timeout: 30_000 });
+}
+
+/** No step of the design failed: the timeline, a tab of the project panel since A10, lists its steps and none in error. */
+async function noFailedSteps(page: Page): Promise<void> {
+  await projectTab(page, 'timeline');
+  await expect(page.getByTestId('timeline-feature').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
 }
 
 /** A renderer element in evaluate callbacks, typed loosely because this file is compiled for Node. */
@@ -439,8 +446,11 @@ test('the dimension field changes the driving parameter directly, with a preview
     await expect(cards.nth(1).getByTestId('step-text')).toHaveText(/Box1 · (Length|Width) set to 32 mm/);
     await expect(cards.nth(2).getByTestId('step-text')).toHaveText(new RegExp(`Box1 · (Length|Width) set to ${longer} mm`));
     await expect(cards.nth(2)).toHaveAttribute('data-current', 'true');
-    await expect(cards.nth(0).getByTestId('step-preview')).toHaveAttribute('src', /^data:image\//, { timeout: 10_000 });
     await expect(page.getByTestId('tool-call')).toBeHidden();
+    // Since A15a a card is folded and draws its picture only when opened.
+    await cards.nth(0).getByRole('button', { expanded: false }).click();
+    await expect(cards.nth(0).getByTestId('step-preview')).toHaveAttribute('src', /^data:image\//, { timeout: 10_000 });
+    await cards.nth(0).getByRole('button', { expanded: true }).click();
     const axe = await new AxeBuilder({ page })
       .setLegacyMode(true)
       .include('aside')
@@ -603,7 +613,8 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     await page.mouse.down();
     await page.mouse.move(bar.x + bar.width / 2, fillet.y - 2, { steps: 6 });
     // While held, the bar follows the pointer and nothing is rolled back yet.
-    await expect.poll(async () => (await handle.boundingBox())?.y ?? 0).toBeLessThan(fillet.y);
+    // It moves up into the slot between box and fillet; its top then meets where the fillet's row began, so compare with its own start.
+    await expect.poll(async () => (await handle.boundingBox())?.y ?? Infinity).toBeLessThan(bar.y);
     await expect(handle).toHaveAttribute('data-position', '1');
     await expect(summary).toContainText('1 body · 7 faces');
     await page.mouse.up();
@@ -689,7 +700,7 @@ test('a plan waits for Go: PartBuddy refuses building before the answer (M2a)', 
     // The plan's limits from the answer show in the assistant menu.
     await page.getByTestId('agent-status').click();
     await expect(page.getByTestId('agent-usage-row')).toHaveText([/^5 hours\s*23% · resets .+$/, /^Week\s*69% · resets .+$/]);
-    await expect(page.getByTestId('agent-context')).toHaveText('Context: 22% of 200,000 tokens');
+    await expect(page.getByTestId('agent-context')).toHaveText('Conversation memory: 22% used');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('step-card')).toHaveCount(0);
     const axe = await new AxeBuilder({ page }).setLegacyMode(true).include('aside').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -701,6 +712,8 @@ test('a plan waits for Go: PartBuddy refuses building before the answer (M2a)', 
     // The first save names the new part after its project (B2) and mirrors it once more; picks wait for that.
     await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 15_000 });
     await expect(page.getByTestId('step-card').getByTestId('step-text')).toHaveText('Box 20 × 20 × 10 mm');
+    // Folded since A15a: the picture shows once the card is opened.
+    await page.getByTestId('step-card').getByRole('button', { expanded: false }).click();
     await expect(page.getByTestId('step-card').getByTestId('step-preview')).toHaveAttribute('src', /^data:image\//, { timeout: 10_000 });
     await expect(card.getByTestId('question-answered')).toHaveText(/^(Approved, the assistant builds it|Built)$/);
     await expect(card.getByRole('button', { name: 'Build' })).toHaveCount(0);
@@ -961,19 +974,22 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     await projectTab(page, 'notes');
     const row = page.getByTestId('note-row');
     await expect(row).toContainText('Wall 2 mm here');
-    await expect(row.getByTestId('note-status')).toHaveAttribute('data-status', 'attached');
-    await expect(row.getByTestId('note-status')).toHaveAttribute('data-own', 'true');
+    // Since A18 a note that is the user's own and sits where it was pinned is one plain line: no status, nothing to accept.
+    await expect(row).toHaveAttribute('data-status', 'attached');
+    await expect(page.getByTestId('note-status')).toHaveCount(0);
+    await expect(page.getByTestId('note-row-accept')).toHaveCount(0);
     // The row names the place readably (surface kind and body), not SolidCraft's face name.
     await expect(row).toContainText('Plane · Body1');
     await pin.click();
     await expect(page.getByTestId('note-card').getByTestId('note-text')).toHaveText('Wall 2 mm here');
     await page.screenshot({ path: test.info().outputPath('note-card.png') });
-    const axe = await new AxeBuilder({ page }).setLegacyMode(true).include('[data-testid="structure"]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    const axe = await new AxeBuilder({ page }).setLegacyMode(true).include('[data-testid="panel-project"]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
     await page.keyboard.press('Escape');
 
     // The assistant hears about the note with its next message, but inspect_design hides the
     // text, and its undo may not take the user's note away.
+    await showAssistant(page);
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Check the notes');
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('assistant-text').last()).toHaveText('inspect hides the note; undo refused; the message quotes the note', { timeout: 30_000 });
@@ -982,6 +998,7 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     // The user's own Undo removes the note; PartBuddy offers it for restoring.
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(pin).toHaveCount(0, { timeout: 15_000 });
+    await projectTab(page, 'notes');
     const restorable = page.getByTestId('notes-restorable');
     await expect(restorable).toContainText('1 note removed by undo or going back');
     await page.screenshot({ path: test.info().outputPath('note-restorable.png') });
@@ -995,8 +1012,10 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     launched = await launchApp({ isolated: false, work, env });
     page = launched.page;
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await projectTab(page, 'notes');
     await expect(page.getByTestId('note-row')).toContainText('Wall 2 mm here', { timeout: 15_000 });
-    await expect(page.getByTestId('note-row').getByTestId('note-status')).toHaveAttribute('data-own', 'true');
+    await expect(page.getByTestId('note-row')).toHaveAttribute('data-status', 'attached');
+    await expect(page.getByTestId('note-row-accept')).toHaveCount(0);
     await expect(page.getByTestId('note-pin')).toHaveCount(1);
   } catch (error) {
     await page.screenshot({ path: test.info().outputPath('notes-failed.png') }).catch(() => undefined);
@@ -1515,7 +1534,7 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await page.getByTestId('home-button').click();
     await home.getByTestId('home-import').click();
     await expect(name).toHaveText('Deckel', { timeout: 30_000 });
-    await expect(notice).toContainText('has no sizes to change');
+    await expect(notice).toContainText('has no dimensions to change');
     // Its size as it came in, so a file in the wrong unit shows at once (audit D44).
     await expect(notice).toContainText(/Size: [\d.,]+ × [\d.,]+ × [\d.,]+ mm\./);
     await page.getByTestId('notice-close').click();
@@ -1532,11 +1551,13 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     const lid = bodies.filter({ hasText: 'Deckel' });
     await expect(lid).toContainText('mesh');
     // The chat offers the same above its input (context buttons): the mesh, by its name.
+    await showAssistant(page);
     await expect(page.getByTestId('context-convert')).toContainText('Deckel', { timeout: 30_000 });
     await page.getByTestId('context-convert').click();
-    await expect(notice).toContainText('now has faces', { timeout: 30_000 });
+    await expect(notice).toContainText('can now be edited', { timeout: 30_000 });
     // How much the volume changed (audit S-28).
     await expect(notice).toContainText(/Volume: [-+−]?[\d.]+ %\./);
+    await projectTab(page, 'structure');
     await expect(lid).not.toContainText('mesh', { timeout: 15_000 });
     await expect(lid.getByTestId('structure-convert')).toHaveCount(0);
 
@@ -1548,6 +1569,7 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(notice).toContainText('is not closed', { timeout: 30_000 });
     await expect(bodies.filter({ hasText: 'Kaputt' })).toContainText('mesh');
     // Its findings measured, the chat offers to have them fixed.
+    await showAssistant(page);
     await expect(page.getByTestId('context-fixFindings')).toContainText(/Have \d+ findings? fixed/, { timeout: 30_000 });
     // Pressed, the findings go into the input in words, so it is plain what is to be fixed.
     await page.getByTestId('context-fixFindings').click();
@@ -1604,7 +1626,6 @@ test('a mesh over the 20 000 triangles PartBuddy converts is reduced first, conv
   };
   const launched = await launchApp({ isolated: false, work, env });
   const { page, app } = launched;
-  await projectTab(page, 'structure');
   const bodies = page.getByTestId('structure-body');
   const notice = page.getByTestId('notice');
   try {
@@ -1616,16 +1637,18 @@ test('a mesh over the 20 000 triangles PartBuddy converts is reduced first, conv
     await page.getByTestId('home-page').getByTestId('home-import').click();
     await expect(page.getByTestId('design-name')).toHaveText('Kugel', { timeout: 60_000 });
     await page.getByTestId('notice-close').click();
+    // The project panel is inert behind the start page: its tab is chosen once the project is open.
+    await projectTab(page, 'structure');
     await expect(bodies).toHaveCount(1, { timeout: 30_000 });
     await expect(bodies.first()).toContainText('mesh');
     await bodies.first().getByTestId('structure-convert').click();
     // Over 20 000 triangles PartBuddy reduces a copy first (the faces of more do not come through the mirror) and removes the original.
-    await expect(notice).toContainText('now has faces', { timeout: 180_000 });
+    await expect(notice).toContainText('can now be edited', { timeout: 180_000 });
     await expect(notice).toContainText(/had 79,600 triangles, more than PartBuddy converts \(20,000\)/);
     await expect(notice).toContainText(/Volume: [-+−]?0(\.\d+)? %\./);
     await expect(bodies).toHaveCount(1, { timeout: 30_000 });
     await expect(bodies.first()).not.toContainText('mesh', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('big-mesh-converted.png') });
   } finally {
     await launched.close();
@@ -1652,7 +1675,6 @@ test('Repair closes an imported part with a whole face missing: the hole is patc
   };
   const launched = await launchApp({ isolated: false, work, env });
   const { page, app } = launched;
-  await projectTab(page, 'structure');
   const bodies = page.getByTestId('structure-body');
   const notice = page.getByTestId('notice');
   try {
@@ -1663,6 +1685,8 @@ test('Repair closes an imported part with a whole face missing: the hole is patc
     }, join(outside, 'Halter.step'));
     await page.getByTestId('home-page').getByTestId('home-import').click();
     await expect(page.getByTestId('design-name')).toHaveText('Halter', { timeout: 60_000 });
+    // Inert behind the start page until a project is open.
+    await projectTab(page, 'structure');
     await expect(bodies).toHaveCount(1, { timeout: 30_000 });
     // The print check finds it open, and the part offers Repair.
     await bodies.first().getByTestId('structure-repair').click({ timeout: 60_000 });
@@ -1674,7 +1698,7 @@ test('Repair closes an imported part with a whole face missing: the hole is patc
     await expect(page.getByTestId('print-check-panel')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('print-check-panel')).not.toContainText('not closed', { timeout: 30_000 });
     await page.keyboard.press('Escape');
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('repair-closed.png') });
   } finally {
     await launched.close();
@@ -1719,7 +1743,10 @@ test('versions are saved by name, before requests and at exports, compared with 
     await dialog.getByTestId('version-name').fill('First box');
     await dialog.getByTestId('version-save').click();
     await expect(versions).toHaveCount(1);
-    await expect(versions.first().getByTestId('version-label')).toHaveText('First box');
+    // Since A18 the list names the versions; the chosen one (the newest at first) shows beside it with its actions.
+    const detail = dialog.getByTestId('version-detail');
+    await expect(versions.first()).toContainText('First box');
+    await expect(detail.getByTestId('version-label')).toHaveText('First box');
     await page.keyboard.press('Escape');
 
     // Before a request: none while the design is as the newest version, one after a change.
@@ -1728,20 +1755,20 @@ test('versions are saved by name, before requests and at exports, compared with 
     await page.getByTestId('versions-button').click();
     await expect(versions).toHaveCount(2);
     await expect(versions.first()).toHaveAttribute('data-reason', 'assistant');
-    await expect(versions.first().getByTestId('version-label')).toHaveText('Build one more box');
+    await expect(versions.first()).toContainText('Build one more box');
 
     // Compared with now: the first box is as it was, two boxes are new.
-    const first = versions.filter({ hasText: 'First box' });
-    await first.getByTestId('version-compare').click();
-    const changes = first.getByTestId('version-change');
-    await expect(changes).toHaveCount(3, { timeout: 60_000 });
-    await expect(first.locator('[data-status="same"]')).toHaveCount(1);
-    await expect(first.locator('[data-status="added"]')).toHaveCount(2);
+    await versions.filter({ hasText: 'First box' }).click();
+    await expect(detail.getByTestId('version-label')).toHaveText('First box');
+    await detail.getByTestId('version-compare').click();
+    await expect(detail.getByTestId('version-change')).toHaveCount(2, { timeout: 60_000 });
+    await expect(detail.locator('[data-testid="version-change"][data-status="added"]')).toHaveCount(2);
+    await expect(detail.getByTestId('version-same')).toHaveText('1 more body unchanged');
     await page.screenshot({ path: test.info().outputPath('versions-compare.png') });
 
     // Restoring keeps the state before as a version and opens the first box again.
-    await first.getByTestId('version-restore').click();
-    await first.getByTestId('version-restore-confirm').click();
+    await detail.getByTestId('version-restore').click();
+    await page.getByTestId('version-restore-confirm').click();
     await expect(dialog).toHaveCount(0);
     await expect(summary).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await page.getByTestId('versions-button').click();
@@ -1757,20 +1784,26 @@ test('versions are saved by name, before requests and at exports, compared with 
     await page.getByTestId('versions-button').click();
     await expect(versions).toHaveCount(4);
     await expect(versions.first()).toHaveAttribute('data-reason', 'export');
-    await expect(versions.first().getByTestId('version-label')).toHaveText('Box.3mf');
+    // The dialog keeps the version chosen before: the new one is chosen by hand.
+    await versions.first().click();
+    await expect(detail.getByTestId('version-label')).toHaveText('Box.3mf');
 
-    // An automatic version kept as a milestone (P4); the filter shows only the named ones.
-    await versions.first().getByTestId('version-rename').click();
+    // An automatic version kept as a milestone (P4) from its "more" menu; the filter shows only the named ones.
+    await detail.getByTestId('version-more').click();
+    await page.getByTestId('version-rename').click();
     await dialog.getByTestId('version-rename-input').fill('Printed box');
     await dialog.getByTestId('version-rename-save').click();
-    await expect(versions.first().getByTestId('version-label')).toHaveText('Printed box');
+    await expect(detail.getByTestId('version-label')).toHaveText('Printed box');
     await expect(versions.first()).toHaveAttribute('data-reason', 'manual');
     await dialog.getByTestId('versions-milestones').click();
     await expect(versions).toHaveCount(2);
     await expect(dialog.getByTestId('versions-day')).toHaveCount(1);
 
     // A version opens as a project of its own; the original stays.
-    await versions.filter({ hasText: 'First box' }).getByTestId('version-as-project').click();
+    await versions.filter({ hasText: 'First box' }).click();
+    await expect(detail.getByTestId('version-label')).toHaveText('First box');
+    await detail.getByTestId('version-more').click();
+    await page.getByTestId('version-as-project').click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId('design-name')).toHaveText('Part First box', { timeout: 30_000 });
     await expect(summary).toContainText('1 body · 6 faces', { timeout: 30_000 });
@@ -2067,6 +2100,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
       expect({ block: block.block, ...(await preview(block)) }).toEqual({ block: block.block, ok: true, error: null });
       await apply(block);
     }
+    await showAssistant(page);
     for (const line of ['Text “PB”', 'Nut trap M2', 'Slot 6 mm', 'Lip 1.2 mm']) {
       await expect(page.getByTestId('step-text').and(page.getByText(line, { exact: true }))).toBeVisible({ timeout: 30_000 });
     }
@@ -2078,6 +2112,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     // Every new revision drops the selection (face indices change), so the model settles first:
     // all eleven features mirrored (the nut trap opens downwards and keeps a layer over its hole, audit T30) and the
     // design saved. Then pick until the form stays open.
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(11, { timeout: 30_000 });
     await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
     await page.waitForTimeout(1000);
@@ -2109,6 +2144,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-text.png') });
     await page.getByTestId('block-apply').click();
+    await showAssistant(page);
     await expect(page.getByText('Text “UI”')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
@@ -2244,6 +2280,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     const bare = { ...logo, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="10"/></svg>', point: [10, 10, 10], normal: [0, 0, 1], depth: 0.6, mode: 'deboss' };
     expect(await preview(bare).catch(() => ({ ok: false }))).toMatchObject({ ok: false });
     // Once the rocket's sketch is listed, the view has it too.
+    await projectTab(page, 'structure');
     await expect(page.getByText('SVG-Logo rocket', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('blocks-logo.png') });
 
@@ -2337,7 +2374,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await expect(page.getByTestId('block-apply')).toBeDisabled();
     const input = page.getByTestId('block-logo').locator('input[type=file]');
     await input.setInputFiles({ name: 'page.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<html><body>no</body></html>') });
-    await expect(page.getByTestId('block-logo-problem')).toHaveText('This is no SVG drawing.');
+    await expect(page.getByTestId('block-logo-problem')).toHaveText('This is not an SVG drawing.');
     await input.setInputFiles({ name: 'badge.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
     await expect(page.getByTestId('block-logo-name')).toHaveText('badge');
     await expect(page.getByTestId('block-logo-problem')).toHaveCount(0);
@@ -2359,6 +2396,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-logo.png') });
     await page.getByTestId('block-apply').click();
+    await showAssistant(page);
     await expect(page.getByText('Logo “badge” engraved')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
@@ -2542,7 +2580,8 @@ test('the light measures parts against each other: an overlap and a gap under th
     await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'warn');
     await page.screenshot({ path: test.info().outputPath('clearance.png') });
     // The finding points at the place: the camera goes to the gap.
-    await panel.locator('[data-kind="tight"]', { hasText: 'Case and Clip' }).getByRole('button').click();
+    // Beside "Show on the part" a finding now offers "Have it fixed" as well.
+    await panel.locator('[data-kind="tight"]', { hasText: 'Case and Clip' }).getByTestId('check-show').click();
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -2601,6 +2640,8 @@ test('a template from the start page becomes a project whose sizes are its param
     await length.fill('100');
     await length.press('Enter');
     await expect(lengthRow).toHaveAccessibleName(/length.* 100 mm$/, { timeout: 30_000 });
+    // The model built again: its steps show in the timeline, which is a tab of its own since A10 (and stays chosen).
+    await projectTab(page, 'timeline');
     await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="timeline-feature"][data-state="ok"]').first()).toBeVisible();
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
@@ -2622,6 +2663,7 @@ test('a template from the start page becomes a project whose sizes are its param
       await expect(page.getByTestId('design-name')).toHaveText(name, { timeout: 30_000 });
       await expect(page.getByTestId('mesh-summary')).toContainText(bodies, { timeout: 30_000 });
       await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
+      await expect(page.locator('[data-testid="timeline-feature"][data-state="ok"]').first()).toBeVisible();
       await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath(`template-${id}.png`) });
       if (id === 'slideStop') {
@@ -2636,10 +2678,13 @@ test('a template from the start page becomes a project whose sizes are its param
         await page.screenshot({ path: test.info().outputPath('template-slideStop-check.png') });
         await page.keyboard.press('Escape');
         // On the plate the stop lies on its top, as its print face says: taller than wide it would stand otherwise.
-        await page.getByRole('radio', { name: 'Print plate' }).click();
+        // The plate is a switch in the view's tools, no longer a choice beside "Assembled".
+        await page.getByTestId('view-plate').click();
+        await expect(page.getByTestId('plate-label')).toBeVisible({ timeout: 20_000 });
         await page.waitForTimeout(1500);
         await page.screenshot({ path: test.info().outputPath('template-slideStop-plate.png') });
-        await page.getByRole('radio', { name: 'Assembled' }).click();
+        await page.getByTestId('view-plate').click();
+        await expect(page.getByTestId('plate-bar')).toHaveCount(0);
       }
       if (id !== 'hingedBox') continue;
       // The hinge came joined and closes all the way: the bead of the closure pressing past the box's rim is a snap fit, no stop.
@@ -3442,6 +3487,7 @@ test('a built text is picked as a whole and changed afterwards: words, height an
     // Raised 0.6 mm on the top face's middle, the sketch named after its words.
     const text = { block: 'text', body: 'Body1', point: [10, 10, 10], normal: [0, 0, 1], size: 'M3', text: 'PB', height: 6, depth: 0.6, mode: 'emboss', bold: false };
     await page.evaluate((b) => (globalThis as unknown as Bridge).partbuddy.design.applyBlock(b), text);
+    await projectTab(page, 'structure');
     await expect(page.getByText('Text PB', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     // Seen from the top (key 7), the letters lie flat in the middle.
     await page.getByTestId('viewport').hover();
@@ -4149,7 +4195,7 @@ test('a hinge whose knuckles start above the bed carries them on webs at 45°: o
     await expect(page.getByText(/It turns from -179° to/)).toBeVisible();
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4334,7 +4380,7 @@ test('the assistant hangs a part on the wall with its blocks: keyhole slots on t
     await expect(page.getByText(/Built 2 pockets for 6 × 2 mm disc magnets in Plate: 6\.3 mm wide as printed \(drawn 6\.45 mm, the material's hole allowance wider\) and 2\.2 mm deep.* PartBuddy measured that plastic before building, from 0\.5 mm under the face on: it is there\./)).toBeVisible();
     await expect(page.getByText('Pocket for a 6 × 2 mm magnet')).toHaveCount(1);
     await expect(page.getByText(/SolidCraft warns:/)).toHaveCount(0);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('wall-plate-built.png') });
   } finally {
@@ -4367,7 +4413,7 @@ test('the assistant writes a name into a round cup and raises one on a mug: the 
     await expect(page.getByTestId('assistant-text').last()).not.toContainText('Not built');
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText(/SolidCraft warns:/)).toHaveCount(0);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('named-cup.png') });
   } finally {
     await launched.close();
@@ -4425,7 +4471,7 @@ test('the form puts text and a logo on a round wall: only those two are offered,
     await page.getByTestId('block-apply').click();
     await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “ring”/))).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('round-wall-logo.png') });
   } finally {
     await launched.close();
@@ -4456,7 +4502,7 @@ test('the assistant makes a knob for a D shaft with one call: a part of its own 
     await expect(page.getByText(/SolidCraft warns:/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
     await expect(page.getByText('Knob “Volume” for a shaft')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('knob-built.png') });
   } finally {
@@ -4489,7 +4535,7 @@ test('the assistant latches a lid onto its box: the arm grows out of the lid and
     await expect(page.getByText(/stand apart/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Snap latch “Front latch” outside, between lid and box')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4529,7 +4575,7 @@ test('the assistant plugs the halves of a split block together: pegs in their po
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Plugged connection “Alignment” between two parts')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4571,7 +4617,7 @@ test('the assistant clips a cover onto its base with snap hooks: each hook catch
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Snap hooks “Back clip” with their windows')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // Hooks and cover share no volume: each catch lies in its window.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
@@ -4608,7 +4654,7 @@ test('the assistant makes a screw lid for a jar with one call: the threads mesh 
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Screw lid “Jar lid” with its thread on the container')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // The two threads share no volume: they were built to mesh.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
@@ -4621,7 +4667,8 @@ test('the assistant makes a screw lid for a jar with one call: the threads mesh 
       await expect(findings).toBeHidden({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
     // On the plate the lid lies on its top, the jar stands: two parts side by side.
-    await page.getByRole('radio', { name: 'Print plate' }).click();
+    await page.getByTestId('view-plate').click();
+    await expect(page.getByTestId('plate-label')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: test.info().outputPath('screw-lid-plate.png') });
   } finally {
@@ -4656,7 +4703,7 @@ test('the assistant builds a screw joint with one call: holes on one line in bot
     // The screws count once SolidCraft has built one to hold them against, a mirror after the bodies show.
     await expect(page.getByText('standard part', { exact: true })).toHaveCount(2, { timeout: 30_000 });
     await expect(page.getByText('Screw joint “Plate screws” between two parts')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // The screws overlap nothing: every hole is where its screw is.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
@@ -4693,7 +4740,7 @@ test('a flat plate as the lid gets the lip alone: one piece, nothing through its
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     // The lip grew onto the plate: a loose piece would have been taken back, with a message instead of "Built".
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4730,7 +4777,7 @@ test('the assistant builds a snap closure with one call: a lip in the lid, its b
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     // The closure is one step of the work log, and no feature of it failed.
     await expect(page.getByText('Snap closure “Lid closure” between lid and box')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // Lip and box neither overlap nor stop anything: there is no joint.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
