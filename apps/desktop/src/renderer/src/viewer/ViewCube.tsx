@@ -129,12 +129,17 @@ const DRAG_SLOP = 4;
 const STEPS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const clampCell = (value: number) => Math.max(-1, Math.min(1, value));
 
-/** The bevel width along a face's rim, in px. */
+/** The bevel width along a face's rim, and how far a corner's chamfer reaches in along its diagonal, in px. */
 const RIM = 5;
-/** The bevel of an edge or corner cell: a strip on each of its outer sides, in the colour `--rim`. */
+const CHAMFER = 9;
+/**
+ * The bevel of an edge or corner cell: a strip on each outer side in the colour `--rim`, and on a corner a chamfer across it
+ * a shade darker (`--rim-corner`), so corners and edges are told apart at rest (review B6, as Fusion 360's cut corners).
+ */
 function rimOf(row: number, column: number): string {
   const strip = (side: string) => `linear-gradient(to ${side}, var(--rim) ${String(RIM)}px, transparent ${String(RIM)}px)`;
-  return [row < 0 ? strip('bottom') : null, row > 0 ? strip('top') : null, column < 0 ? strip('right') : null, column > 0 ? strip('left') : null].filter(Boolean).join(', ');
+  const chamfer = row !== 0 && column !== 0 ? `linear-gradient(to ${row < 0 ? 'bottom' : 'top'} ${column < 0 ? 'right' : 'left'}, var(--rim-corner) ${String(CHAMFER)}px, transparent ${String(CHAMFER)}px)` : null;
+  return [chamfer, row < 0 ? strip('bottom') : null, row > 0 ? strip('top') : null, column < 0 ? strip('right') : null, column > 0 ? strip('left') : null].filter(Boolean).join(', ');
 }
 
 /** The sides an edge or corner touches, top/bottom first, then front/back, then right/left. */
@@ -193,15 +198,31 @@ function roll(sign: 1 | -1): void {
   step();
 }
 
-/** The triangles to the neighbouring faces and the quarter turns: where they sit beside the cube, their name, symbol and move. */
+/**
+ * The triangles to the neighbouring faces and the quarter turns: where they sit beside the cube, their name, symbol, move
+ * and where the arrow keys go from them (`cube`: back to the face looked at). The triangles are drawn 24 px, past a shallow zone
+ * (review: the 14 px carets were small), the turns 16 px.
+ */
 const ARROWS = [
-  { id: 'turnUp', place: 'left-1/2 top-0 -translate-x-1/2 h-[18px] w-6 @min-[700px]:h-6', Icon: IconCaretUpFilled, press: () => look(neighbour(currentRotation(), 'up')) },
-  { id: 'turnDown', place: 'bottom-0 left-1/2 -translate-x-1/2 h-[18px] w-6 @min-[700px]:h-6', Icon: IconCaretDownFilled, press: () => look(neighbour(currentRotation(), 'down')) },
-  { id: 'turnLeft', place: 'left-0 top-1/2 -translate-y-1/2 h-6 w-[18px] @min-[700px]:w-6', Icon: IconCaretLeftFilled, press: () => look(neighbour(currentRotation(), 'left')) },
-  { id: 'turnRight', place: 'right-0 top-1/2 -translate-y-1/2 h-6 w-[18px] @min-[700px]:w-6', Icon: IconCaretRightFilled, press: () => look(neighbour(currentRotation(), 'right')) },
-  { id: 'rollLeft', place: 'left-0 top-0 size-[18px] @min-[700px]:size-6', Icon: IconRotate, press: () => roll(-1) },
-  { id: 'rollRight', place: 'right-0 top-0 size-[18px] @min-[700px]:size-6', Icon: IconRotateClockwise, press: () => roll(1) },
+  { id: 'turnUp', place: 'left-1/2 top-0 -translate-x-1/2 h-[18px] w-6 @min-[700px]:h-6', Icon: IconCaretUpFilled, icon: 'size-[24px] shrink-0', press: () => look(neighbour(currentRotation(), 'up')), keys: { ArrowLeft: 'rollLeft', ArrowRight: 'rollRight', ArrowDown: 'cube' } },
+  { id: 'turnDown', place: 'bottom-0 left-1/2 -translate-x-1/2 h-[18px] w-6 @min-[700px]:h-6', Icon: IconCaretDownFilled, icon: 'size-[24px] shrink-0', press: () => look(neighbour(currentRotation(), 'down')), keys: { ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ArrowUp: 'cube' } },
+  { id: 'turnLeft', place: 'left-0 top-1/2 -translate-y-1/2 h-6 w-[18px] @min-[700px]:w-6', Icon: IconCaretLeftFilled, icon: 'size-[24px] shrink-0', press: () => look(neighbour(currentRotation(), 'left')), keys: { ArrowUp: 'rollLeft', ArrowDown: 'turnDown', ArrowRight: 'cube' } },
+  { id: 'turnRight', place: 'right-0 top-1/2 -translate-y-1/2 h-6 w-[18px] @min-[700px]:w-6', Icon: IconCaretRightFilled, icon: 'size-[24px] shrink-0', press: () => look(neighbour(currentRotation(), 'right')), keys: { ArrowUp: 'rollRight', ArrowDown: 'turnDown', ArrowLeft: 'cube' } },
+  { id: 'rollLeft', place: 'left-0 top-0 size-[18px] @min-[700px]:size-6', Icon: IconRotate, icon: 'size-icon shrink-0', press: () => roll(-1), keys: { ArrowRight: 'turnUp', ArrowDown: 'turnLeft' } },
+  { id: 'rollRight', place: 'right-0 top-0 size-[18px] @min-[700px]:size-6', Icon: IconRotateClockwise, icon: 'size-icon shrink-0', press: () => roll(1), keys: { ArrowLeft: 'turnUp', ArrowDown: 'turnRight' } },
 ] as const;
+
+/** The triangle beside the cube on the side an arrow key leaves a face from (W5: the keys go on past the rim). */
+const SIDE_ARROW: Record<string, string> = { ArrowUp: 'turnUp', ArrowDown: 'turnDown', ArrowLeft: 'turnLeft', ArrowRight: 'turnRight' };
+
+/** Focuses a triangle or turn beside the cube, or with `cube` the centre of the face looked at; false when it is not shown. */
+function focusArrow(id: string): boolean {
+  const target = id === 'cube' ? link.square?.querySelector<HTMLElement>('[data-centre][tabindex="0"]') : link.square?.querySelector<HTMLElement>(`[data-testid="cube-${id}"]`);
+  // Hidden (not looking straight at a face): offsetParent is null.
+  if (!target?.offsetParent) return false;
+  target.focus();
+  return true;
+}
 
 /** The view rotation of the camera now (identity before the canvas lends its controls). */
 function currentRotation() {
@@ -238,7 +259,7 @@ export function ViewCube() {
                 link.faces[face] = element;
                 link.last.key = '';
               }}
-              className="dark:[--cube-lift:12%]"
+              className="group/face dark:[--cube-lift:12%]"
               style={{ ...faceStyle, boxShadow: `inset 0 0 0 1px var(--cs-color-border-strong), inset 0 0 0 999px rgb(0 0 0 / ${String(SHADE[face])})` }}
               data-face={face}
             >
@@ -274,8 +295,10 @@ export function ViewCube() {
                         // The view's own keys must not take the arrows while a cell has the focus.
                         event.preventDefault();
                         event.stopPropagation();
-                        const cell = `${String(clampCell(row + step[0]))},${String(clampCell(column + step[1]))}`;
-                        event.currentTarget.closest('[data-face]')?.querySelector<HTMLElement>(`[data-cell="${cell}"]`)?.focus();
+                        const [nextRow, nextColumn] = [clampCell(row + step[0]), clampCell(column + step[1])];
+                        // Past the rim, on to the triangle beside the cube there (only shown looking straight at a face).
+                        if (nextRow === row && nextColumn === column && focusArrow(SIDE_ARROW[event.key] ?? '')) return;
+                        event.currentTarget.closest('[data-face]')?.querySelector<HTMLElement>(`[data-cell="${String(nextRow)},${String(nextColumn)}"]`)?.focus();
                       }}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -310,7 +333,8 @@ export function ViewCube() {
                       // not as a tinted ring around a "sticker"; under the pointer the bevel of that edge or corner lights up
                       // on every face it touches, the 24 px zone only faintly (re-review W5).
                       style={centre ? undefined : { backgroundImage: rimOf(row, column) }}
-                      className={`cursor-pointer border-0 bg-transparent p-0 outline-none [--rim:var(--color-border)] hover:[--rim:var(--color-accent)] data-[hot]:[--rim:var(--color-accent)] focus-visible:[--rim:var(--color-accent)] focus-visible:focus-ring-inset forced-colors:hover:bg-[Highlight] ${centre ? 'hover:bg-accent/30 data-[hot]:bg-accent/30 focus-visible:bg-accent/30' : 'hover:bg-accent/15 data-[hot]:bg-accent/15 focus-visible:bg-accent/15'}`}
+                      // The centre's light is the whole face inside the bevel (the span after the cells), as Fusion 360 lights a face.
+                      className={`cursor-pointer border-0 bg-transparent p-0 outline-none [--rim:var(--color-border)] [--rim-corner:color-mix(in_oklab,var(--color-border),var(--color-text)_10%)] hover:[--rim:var(--color-accent)] data-[hot]:[--rim:var(--color-accent)] focus-visible:[--rim:var(--color-accent)] hover:[--rim-corner:var(--color-accent)] data-[hot]:[--rim-corner:var(--color-accent)] focus-visible:[--rim-corner:var(--color-accent)] focus-visible:focus-ring-inset forced-colors:hover:bg-[Highlight] ${centre ? '' : 'hover:bg-accent/15 data-[hot]:bg-accent/15 focus-visible:bg-accent/15'}`}
                     />
                   );
                   // The face's name and key on hover and focus, clear of the triangle beside the cube (past the edge cell and
@@ -324,6 +348,10 @@ export function ViewCube() {
                   );
                 }),
               )}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-[5px] bg-accent/30 opacity-0 group-has-[[data-centre]:hover]/face:opacity-100 group-has-[[data-centre]:focus-visible]/face:opacity-100 group-has-[[data-centre][data-hot]]/face:opacity-100 dark:bg-accent/45"
+              />
               {/*
                 Capitals, letter-spaced, as Fusion 360 labels its cube (B6; the mixed-case bold words read like stickers);
                 in the text colour, so they read at a glance at 1440 px too (usability U-21, review B6). Over the cells, which take the pointer.
@@ -337,10 +365,10 @@ export function ViewCube() {
         {/*
           In the margin around the cube, only while it looks straight at a face (data-aligned) and the pointer is on the cube
           or the keyboard focus on one of them (not on a face: it keeps the focus of a click, turned away); at rest they
-          draw nothing. shortcut: 18 px deep below a 700 px view (the margin there), not 24 (WCAG 2.5.8); the cube's faces
+          draw nothing. Tab stops after the face; the arrow keys reach them past a face's rim and go round them. shortcut: 18 px deep below a 700 px view (the margin there), not 24 (WCAG 2.5.8); the cube's faces
           and the keys reach the same views.
         */}
-        {ARROWS.map(({ id, place, Icon, press }) => (
+        {ARROWS.map(({ id, place, Icon, icon, press, keys }) => (
           <Tip key={id} label={t(`viewer.cube.${id}`)} placement="left">
             <Focusable>
               <button
@@ -353,11 +381,21 @@ export function ViewCube() {
                 }}
                 onClick={(event) => {
                   event.stopPropagation();
+                  // A click lets go of the focus (detail 0: a key, which keeps it): a later key press would show them at rest.
+                  if (event.detail > 0) event.currentTarget.blur();
                   press();
                 }}
-                className={`pointer-events-auto absolute hidden items-center justify-center rounded-sm p-0 text-text-muted opacity-0 outline-none transition-opacity hover:bg-surface-hover hover:text-accent-text focus-visible:opacity-100 focus-visible:focus-ring group-hover/cube:opacity-100 group-has-[[data-cube-arrow]:focus-visible]/cube:opacity-100 group-data-[aligned]/cube:flex motion-reduce:transition-none ${place}`}
+                onKeyDown={(event) => {
+                  if (!(event.key in STEPS)) return;
+                  // Between the triangles and turns and back to the face, as between a face's cells; the view's own keys keep off.
+                  event.preventDefault();
+                  event.stopPropagation();
+                  focusArrow((keys as Record<string, string>)[event.key] ?? '');
+                }}
+                // focus-visible:flex: the turn the key started leaves the face for a moment; hidden, the button would drop the focus.
+                className={`pointer-events-auto absolute hidden items-center justify-center rounded-sm p-0 text-text-muted opacity-0 outline-none transition-opacity hover:bg-surface-hover hover:text-accent-text focus-visible:flex focus-visible:opacity-100 focus-visible:focus-ring group-hover/cube:opacity-100 group-has-[[data-cube-arrow]:focus-visible]/cube:opacity-100 group-data-[aligned]/cube:flex motion-reduce:transition-none ${place}`}
               >
-                <Icon className="size-icon-sm" aria-hidden />
+                <Icon className={icon} aria-hidden />
               </button>
             </Focusable>
           </Tip>

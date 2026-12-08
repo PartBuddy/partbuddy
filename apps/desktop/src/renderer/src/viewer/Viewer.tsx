@@ -1356,12 +1356,16 @@ function Cameras() {
     // resize of the view must not undo the framing of the design that happened since.
     const distance = lastView.position.distanceTo(lastView.target);
     const { position: p, target: t } = lastView;
+    // The new camera keeps a quarter turn of the old one (B6): its up first, then the orbit about it.
+    controls.camera.up.copy(lastView.up);
+    controls.updateCameraUp();
     void controls.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, false);
     if (controls.camera instanceof ThreeOrthographicCamera) {
       void controls.zoomTo(height.current / (2 * distance * Math.tan((fov * Math.PI) / 360)), false);
     }
     return () => {
       controls.removeEventListener('update', remember);
+      lastView.up.copy(controls.camera.up);
     };
   }, [controls, fov]);
 

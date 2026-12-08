@@ -2371,11 +2371,44 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
   await page.getByTestId('view-home').click();
   await expect.poll(async () => (await up())[2] ?? 0).toBeGreaterThan(0.999);
   await cameraSettled(page);
-  // The projection is a choice of two beside it.
+  // By keyboard (B6 rests): past the front face's rim the arrow keys go on to the triangle there; Enter turns the view and
+  // the triangle keeps the focus through the turn.
+  await frontCentre.click();
+  await cameraSettled(page);
+  await page.mouse.move(5, 5);
+  // Settled is not yet drawn under software rendering (a slow frame looks like a still camera): the cube marks the face.
+  const aligned = page.locator('#view-cube [data-aligned]');
+  await expect(aligned).toHaveCount(1);
+  await frontCentre.focus();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(turnUp).toBeFocused();
+  await expect(turnUp).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await look())[2] ?? 0).toBeGreaterThan(0.999);
+  await cameraSettled(page);
+  await expect(aligned).toHaveCount(1);
+  await expect(turnUp).toBeFocused();
+  // Round to the quarter turn: Space turns the part counter-clockwise, so the right (+X) becomes the screen's top.
+  await page.keyboard.press('ArrowLeft');
+  const rollLeft = page.getByTestId('cube-rollLeft');
+  await expect(rollLeft).toBeFocused();
+  await expect(rollLeft).toHaveAccessibleName('Turn 90° counter-clockwise');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
+  // And back to the face looked at.
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('cube-turnLeft')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#view-cube [data-face="top"] [data-centre]')).toBeFocused();
+  // The projection is a choice of two beside it; the new camera keeps the quarter turn.
   await page.getByTestId('projection').click();
   await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
+  await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
+  expect((await look())[2]).toBeGreaterThan(0.999);
   await page.getByTestId('projection-perspective').click();
   await expect(page.getByTestId('projection')).not.toHaveAttribute('data-selected', 'true');
+  await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
 });
 
 test('the view tools keep one row at 1024 px and put what does not fit under "More" (UI 2027, B6)', async () => {

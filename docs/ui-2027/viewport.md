@@ -2207,8 +2207,45 @@ kommt beim Start also bis zu 0,3 s später. Linux/xvfb nicht gemessen.
   Treue 3 → Schrift in Textfarbe und größer, dunkel gehoben. Runde 2, vorher → nachher: hell Start Ruhe 3/4/4/3 →
   4/4/4/4, Start Hover 3/4/4/3 → 4/4/4/4, vorne Ruhe 3/4/4/5 → 4/4/4/5, vorne Hover 2/3/3/5 → 4/4/4/4; dunkel Start
   Ruhe 3/3/4/4 → 4/4/4/4, Start Hover 3/3/4/3 → 4/4/4/4, vorne Ruhe 3/3/4/5 → 4/4/4/5, vorne Hover 2/3/3/4 → 4/4/4/4.
-  Draufsicht 3/3/4/4 (hell und dunkel), weil die Pfeile dort ohne Zeiger standen: Der Fokus der vorher angeklickten
+  ~~Draufsicht 3/3/4/4 (hell und dunkel), weil die Pfeile dort ohne Zeiger standen: Der Fokus der vorher angeklickten
   Fläche wurde mit dem Tastendruck „sichtbar“. Danach umgesetzt, nicht nachbewertet: nur der Fokus auf einem Pfeil
-  zeigt sie (Foto ohne Pfeile). Offen: Rand des Würfels gleich dick wie ein Rahmen, Kanten und Ecken in Ruhe kaum als
-  Zonen zu sehen (Fase angedeutet); Dreiecke klein (Tabler-Caret in `size-icon-sm`); Würfel bei 120 px (Ansicht ab
-  700 px) nicht fotografiert.
+  zeigt sie (Foto ohne Pfeile).~~ (Nachtrag B6-Würfel-Reste: nachbewertet 4/4/4/5.) Offen: ~~Rand des Würfels gleich
+  dick wie ein Rahmen, Kanten und Ecken in Ruhe kaum als Zonen zu sehen (Fase angedeutet); Dreiecke klein (Tabler-Caret
+  in `size-icon-sm`)~~ (Nachtrag B6-Würfel-Reste); Würfel bei 120 px (Ansicht ab 700 px) nicht fotografiert.
+
+## Nachtrag B6-Würfel-Reste (08.12.2026)
+
+- **Draufsicht nachbewertet:** Das Foto vor dem Fix zeigte in Ruhe noch alle sechs Pfeile samt Fokusring am oberen
+  Dreieck: Ein *angeklickter* Pfeil behielt den Fokus, und der nächste Tastendruck machte ihn „sichtbar“. Ein Mausklick
+  gibt den Fokus jetzt ab (`event.detail > 0`), Enter und Leertaste behalten ihn. Draufsicht danach hell 4/4/4/5,
+  dunkel 4/3/4/5 (vorher 2/3/3/4).
+- **Tastatur:** Die sechs Pfeile sind Tab-Stopps nach der Fläche (wie bisher, nur wenn der Würfel gerade auf eine
+  Fläche schaut). Neu: Eine Pfeiltaste, die über den Rand einer Fläche hinausführt, springt zum Dreieck auf dieser Seite
+  (`SIDE_ARROW`); zwischen den Pfeilen gehen die Pfeiltasten im Kreis, zurück zur Fläche führt die Taste zum Würfel hin
+  (`keys` je Pfeil in `ARROWS`, `focusArrow`). Enter/Leertaste lösen aus (native Knöpfe, Namen wie bisher aus
+  `viewer.cube.*`, de/en). Damit der Fokus die Drehung übersteht, bleibt ein per Tastatur fokussierter Pfeil sichtbar,
+  solange die Ansicht unterwegs nicht auf eine Fläche schaut (`focus-visible:flex`); vorher fiel er auf `body`.
+- **Zonen in Ruhe:** Die Ecken tragen eine Fase quer über die Ecke, einen Ton dunkler als der Kantenstreifen
+  (`--rim-corner`, 10 % Textfarbe), so heben sich Ecken von Kanten ab und der Rand wirkt nicht mehr wie ein Rahmen.
+  Ein erster Versuch mit nach innen auslaufenden Streifen sah wie eine abgerundete Fläche mit grauen Eckquadraten aus
+  (Runde 1: front 3/3/4/5, schlechter) und ist verworfen. Die Fläche leuchtet beim Überfahren ihrer Mitte jetzt ganz
+  innerhalb der Fase (`group/face`-Span, dunkel 45 %) statt nur im mittleren Feld hinter dem Wort. Die Dreiecke
+  werden 24 statt 14 px groß gezeichnet (über ihre flache Zone hinaus), die Drehpfeile 16 statt 14 px.
+- **Projektionswechsel:** `lastView.up` hält das Oben der alten Kamera fest (beim Abbau ihrer Controls), die neue Kamera
+  übernimmt es vor `setLookAt`, so bleibt eine 90°-Drehung um die Blickachse erhalten.
+- **Unter 700 px:** Bei 1024 × 640 ist die Ansicht 576 px breit, bei 1280 × 800 mit beiden Leisten 560 px. Dort gilt
+  also die 18-px-Tiefe (Breite 32 px, `w-6` ist im Token-Raster 32 px). Auf dem Foto
+  `nachher/light-1024-front-hover.png` stören die Pfeile nicht, sie stoßen nicht an den Würfel. Der `shortcut:`
+  bleibt.
+- **Tests:** E2E „the view cube has 24 px zones …“ erweitert: Pfeiltaste über den Rand → Dreieck oben, Enter → Draufsicht,
+  Fokus bleibt; ArrowLeft → Drehpfeil (Name geprüft), Leertaste → `camera.up` ≈ +X; ArrowDown/ArrowRight zurück zur
+  Fläche; Ortho und zurück behalten `up` ≈ +X. Die Tastatur-Schritte warten auf `data-aligned`: Unter
+  Software-Rendering meldet `cameraSettled` eine ruhige Kamera, bevor der letzte Frame gezeichnet ist.
+- **Bewertung** (unabhängiger Subagent, blind A/B gegen Fusion 360, Fotos `.lokal/b6b-wuerfel-fotos/` bei 1280 × 800,
+  1,25-fach; Treue/Klarheit/Dichte/Lesbarkeit). Runde 2, vorher (origin/main) → nachher: hell Start Ruhe 3/2/4/4 →
+  4/4/4/4, Start Hover 2/2/4/4 → 4/4/4/4, vorne Ruhe 3/3/4/5 → 4/4/4/5, vorne Hover 2/3/3/4 → 4/4/4/4, Draufsicht
+  2/3/2/4 → 4/4/4/5; dunkel Start Ruhe 3/2/4/4 → 4/3/4/4, Start Hover 2/2/4/4 → 4/4/4/5, vorne Ruhe 3/2/4/5 → 4/3/4/5,
+  vorne Hover 2/3/3/4 → 4/4/4/5, Draufsicht 2/3/2/4 → 4/3/4/5. Keine Szene schlechter.
+  **Offen:** dunkel Klarheit 3 in drei Ruhe-Szenen: Fasen im Dunkeln kontrastarm. Ein kräftigerer Rand
+  (`--cs-color-border-strong`) wirkte auf dem Foto wieder wie ein heller Rahmen und ist verworfen, ohne Gutachterrunde
+  (Runden ausgeschöpft).
