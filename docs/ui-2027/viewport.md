@@ -1713,3 +1713,52 @@ Griffe mehrerer Ebenen gleich gefärbt~~ (W6b); Teil nicht in Drucklage gezeigt 
 ~~Nummer am Griff kann gedreht nahe am anderen Griff stehen~~ (Nachtrag B10-Reste) und geht in verdeckten Kanten etwas unter; die Rahmung beim
 Zeigen einer Version folgt den Stellen, nicht den ganzen eingefärbten Flächen; Rot für „weg“ teilt die Farbe mit
 „Stütze nötig“ der Druckbarkeit.
+
+## Nachtrag Start der Ansicht unter Software-GL (nach #749)
+
+Folge zu #748/#749 (Startseiten-Bild wartet per `gpuIdle()`/`fenceSync` auf freie GPU): Was blockierte die Ansicht
+selbst nach dem Start?
+
+- **Ursache, gemessen** (08.12.2026, SwiftShader, Muster-Teil des Test-SolidCraft, lange Tasks des Renderers ab dem
+  Verbinden; CPU-Profil und Chromium-Trace über CDP): Nicht das WebGL selbst kostet, sondern das Warten darauf. Jeder
+  synchrone GL-Aufruf des Renderers (Kontext anlegen, `GetString`, Erweiterungen, Link-Status) wartet, bis der
+  GPU-Prozess mit dem laufenden Fensterbild fertig ist. Dessen `WindowSurfaceVk::present` dauert unter SwiftShader
+  20–600 ms, in den ersten 3 s sind es 18 Stück, zusammen 1,5 s. Der Renderer wartete im Trace 0,93 s: Kontext 321,
+  `GetString` 213, Link-Status 135, Erweiterungen 126, `CheckFramebufferStatus` 64 und Bild-Readback 71 ms. Die Tasks
+  beim Öffnen: der Kontext von `readGraphics` 415–452 ms (davon 295 ms Warten auf ein 294-ms-Present), der Kontext der
+  Ansicht 230–320 ms, die Druckprüfung (reines JS) 280–290 ms, das Umgebungslicht etwa 70 ms.
+  **Beleg:** Derselbe `readGraphics`-Kontext kostet beim Laden des Renderers, wenn die GPU noch nichts zu tun hat, 3–4 ms,
+  unter Last 4–22 ms. Auf der GPU sind es 3–4 statt 68–157 ms.
+- **Änderung:** `main.tsx` ruft `readGraphics()` beim Laden auf, bevor React rendert. Die Ansicht findet die
+  Grafikangaben dann fertig vor, das Startseiten-Bild zeichnet weiter in diesem Kontext. `usePrintCheck.ts` wartet nach
+  den 250 ms Ruhe zusätzlich auf eine Leerlaufzeit, höchstens 1 s (`requestIdleCallback`). Ohne das lief die Prüfung
+  unter Last vor dem Kontext der Ansicht, denn r3f legt ihn erst nach dem nächsten Frame an, und der wartet unter
+  SwiftShader auf die GPU. Die Ansicht kam dann um die Dauer der Prüfung später, und das Startseiten-Bild fiel mitten in
+  ihre ersten Frames: Es wartete 1,8–2,0 s, in 5 von 8 Läufen mit 2+2 Apps. Belegt ist das mit vier Profilen: Die
+  Prüfung lief 4 von 4 Mal vor `createRenderer`, mit Leerlauf 4 von 4 Mal danach.
+- **Messung** (alt = `main` a59cc044 im zweiten Worktree, Summe und längster der langen Tasks vom Verbinden bis +9 s,
+  Median [Spanne]):
+
+  | Lauf | Summe alt → neu (ms) | längster alt → neu (ms) |
+  |---|---|---|
+  | Software, nacheinander, 5 + 5 abwechselnd | 1614 [1580–1629] → 1246 [1231–1299] | 480 [466–501] → 282 [275–429] |
+  | GPU (Quadro), nacheinander, 3 + 3 | 1522 [1476–1530] → 1364 [1353–1373] | 345 → 336 |
+  | Software, 2 + 2 Apps gleichzeitig, 4 Runden | 3211 [2356–3338] → 2479 [1974–2718] | 861 [574–965] → 780 [444–918] |
+  | Software, 3 + 3 Apps gleichzeitig, 3 Runden | 4276 [2824–4760] → 4016 [2457–6512] | 1168 [752–1601] → 1166 [766–1928] |
+
+  Der Kontext der Ansicht entsteht nacheinander gemessen etwa 0,1 s später, bei 1,1 statt 1,0 s, weil die Prüfung nun
+  in die Wartezeit auf den Frame fällt. Mit 2+2 Apps entsteht er früher, bei 1,3–1,7 statt 1,5–1,9 s.
+  `viewport-baseline` (GPU, wallHolder, je ein Lauf): Ruhebild 7,3 → 7,1 ms, 65 → 66 fps, p95 15,6 ms gleich.
+- **Bild:** byteidentisch. Ansicht und Startseiten-Bild ergeben unter Software 8 von 8 Mal denselben Hash wie alt, auf der
+  GPU 6 von 6 Mal. Ein alter GPU-Lauf, der erste nach dem Umschalten, wich selbst ab. Das Baseline-Bild ist ebenfalls
+  gleich.
+- **Rohdaten:** `.lokal/startup-view/` mit Spec, A/B-Skripten, `runs.jsonl`, Trace und Auswertung.
+
+**Offen:** Der Kontext der Ansicht kostet beim Öffnen unter Software weiter 0,2–0,45 s Warten auf die GPU, unter Last
+0,4–1 s. Ihn früher anzulegen hieße, den Canvas ohne Modell zu halten (r3f legt den Kontext erst nach dem Messen an),
+ein größerer Umbau. Mit 3+3 gleichzeitig startenden Apps zeichnete das Startseiten-Bild in 3 von 9 Läufen mitten in
+die ersten Frames der Ansicht und wartete 1,35–1,4 s, vorher in 0 von 9. Der Grund: Das erste Bild kommt vor dem
+Prüfergebnis, und `gpuIdle()` erkennt nur eine Pause zwischen zwei GPU-Schüben. Eine strengere Bedingung, nämlich eine
+Marke spätestens beim zweiten Blick erreicht, half nicht: Mit 2+2 Apps ohne Leerlauf-Prüfung lag die Summe bei 4,8 s und der längste Task bei 1,7–2,0 s. Die
+Druckprüfung selbst blockiert als reines JS 0,2–0,3 s, unter Last bis 1,3 s, das wäre ein Fall für einen Worker. Auf
+der GPU kostet der erste Frame der Ansicht 335–345 ms in einem Task, vermutlich Shader samt Nachbearbeitung (nicht untersucht), unverändert.

@@ -8,8 +8,13 @@ import { buttonClass } from './ui/Button';
 import { applyLanguage, initI18n, localeFrom } from './i18n';
 import '@fontsource-variable/inter';
 import './styles.css';
+import { readGraphics } from './viewer/readGraphics';
 
 initI18n(localeFrom(navigator.language));
+// The graphics are read now, while the GPU process is idle: the WebGL context this takes was made when the view first
+// opened, and under software GL (SwiftShader) it waited there 0.4-1 s in the renderer for the GPU process to finish
+// drawing the window; made here, it takes a few milliseconds. The start page picture draws in it later (readGraphics.ts).
+readGraphics();
 // The window starts in the language of the app's start (`--lang`, which tests also set); a language chosen since then
 // holds after a reload too, as the crash screen's "Reload" does.
 if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') {

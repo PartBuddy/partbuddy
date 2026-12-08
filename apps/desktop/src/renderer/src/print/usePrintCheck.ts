@@ -140,19 +140,29 @@ export function usePrintCheck(): void {
           report(final, false, failed, unchecked);
         });
     };
+    let idle = 0;
+    // After the quiet time the check waits for an idle moment (at most 1 s more): under software GL and load it ran
+    // before the 3D view had made its WebGL context, held the view back by its 0.3-1.3 s, and the start page picture
+    // then came amid the view's first frames and waited 1-2 s for the GPU (docs/ui-2027/viewport.md, start of the view).
     const timer = setTimeout(() => {
-      try {
-        run();
-      } catch (error) {
-        // A check that throws must not leave the light on "checking" until the next change: not checked, and said so.
-        console.warn('PartBuddy: the ready-to-print check failed', error);
-        useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: { status: 'ready', findings: [] }, unmeasured: ['check'] });
-      }
+      idle = requestIdleCallback(
+        () => {
+          try {
+            run();
+          } catch (error) {
+            // A check that throws must not leave the light on "checking" until the next change: not checked, and said so.
+            console.warn('PartBuddy: the ready-to-print check failed', error);
+            useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: { status: 'ready', findings: [] }, unmeasured: ['check'] });
+          }
+        },
+        { timeout: 1000 },
+      );
     }, CHECK_DELAY_MS);
     let stale = false;
     return () => {
       stale = true;
       clearTimeout(timer);
+      cancelIdleCallback(idle);
     };
   }, [model, print, printFaces, assembly, runs]);
 }
