@@ -86,29 +86,32 @@ export function CatalogPicker({
               clearLabel={t('settings.search.clear')}
               inputTestId={`${testId}-search`}
             />
-            <ListBox
-              aria-label={t(`${texts}.catalog`)}
-              items={sections}
-              selectionMode="none"
-              onAction={(key) => {
-                onPick(String(key));
-                setOpen(false);
-              }}
-              renderEmptyState={() => <p className="px-2 py-1 text-sm text-text-muted">{t(`${texts}.catalogEmpty`)}</p>}
-              className="max-h-menu-max overflow-auto outline-none"
-            >
-              {(group) => (
-                <ListBoxSection id={group.id}>
-                  {group.header ? <Header className="px-2 pt-2 pb-1 text-xs font-medium text-text-muted">{group.header}</Header> : null}
-                  {group.items.map((entry) => (
-                    <ListBoxItem key={entry.id} id={entry.id} textValue={group.header ? `${group.header} ${entry.label}` : entry.label} className={listItemClass} data-testid={`${testId}-option`}>
-                      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                      {entry.detail ? <span className="shrink-0 text-xs text-text-muted tabular-nums">{entry.detail}</span> : null}
-                    </ListBoxItem>
-                  ))}
-                </ListBoxSection>
-              )}
-            </ListBox>
+            {/* The search moves through the list without focusing it, so the list scrolls in a region of its own the keyboard reaches too (WCAG 2.1.1, axe: scrollable-region-focusable), as a wide chat table does. */}
+            <div role="region" aria-label={t(`${texts}.catalog`)} tabIndex={0} className="max-h-menu-max overflow-auto rounded-md outline-none focus-visible:focus-ring">
+              <ListBox
+                aria-label={t(`${texts}.catalog`)}
+                items={sections}
+                selectionMode="none"
+                onAction={(key) => {
+                  onPick(String(key));
+                  setOpen(false);
+                }}
+                renderEmptyState={() => <p className="px-2 py-1 text-sm text-text-muted">{t(`${texts}.catalogEmpty`)}</p>}
+                className="outline-none"
+              >
+                {(group) => (
+                  <ListBoxSection id={group.id}>
+                    {group.header ? <Header className="px-2 pt-2 pb-1 text-xs font-medium text-text-muted">{group.header}</Header> : null}
+                    {group.items.map((entry) => (
+                      <ListBoxItem key={entry.id} id={entry.id} textValue={group.header ? `${group.header} ${entry.label}` : entry.label} className={listItemClass} data-testid={`${testId}-option`}>
+                        <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                        {entry.detail ? <span className="shrink-0 text-xs text-text-muted tabular-nums">{entry.detail}</span> : null}
+                      </ListBoxItem>
+                    ))}
+                  </ListBoxSection>
+                )}
+              </ListBox>
+            </div>
           </Autocomplete>
           <p className="px-2 text-xs text-text-subtle">{t(`${texts}.catalogHint`)}</p>
           <FocusOnEntry entering={isEntering} target={search} />

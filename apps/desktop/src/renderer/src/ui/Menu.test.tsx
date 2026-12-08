@@ -37,6 +37,11 @@ describe('menus (UI 2027, A4)', () => {
     expect(html).toMatch(/data-testid="menu-reason"><svg[^>]*tabler-icon-lock[^>]*aria-hidden="true"[^>]*>.*?<\/svg><span[^>]*>Erst zwei Körper wählen</);
     expect(html).not.toMatch(/data-key="join"[^>]*data-disabled/);
     expect(html).toMatch(/text-danger[^"]*"[^>]*>.*In den Papierkorb/);
+    // Lit, a deleting row keeps 4.5:1: red on its subtle red, not on the grey or blue steps (axe, usability run).
+    const trash = /<div[^>]*data-key="trash"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(trash).toContain('focus:bg-danger-subtle');
+    expect(trash).not.toMatch(/bg-surface-(hover|selected|pressed)/);
+    expect(/<div[^>]*data-key="rename"[^>]*>/.exec(html)?.[0]).toContain('focus:bg-surface-hover');
     expect(html).toContain('>Gefährlich<');
     // The long explanation is a tooltip, read out with the row, not a third line.
     expect(html).toContain('sr-only">, Mehrere Teile');

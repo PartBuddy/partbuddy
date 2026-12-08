@@ -3988,6 +3988,9 @@ test('a printer from the catalog becomes an ordinary profile that can be changed
   const catalog = page.getByTestId('printer-catalog');
   // The search has the focus as the list comes in.
   await expect(catalog.getByTestId('printer-catalog-search')).toBeFocused();
+  // The full list scrolls; the keyboard reaches its region too (axe scrollable-region-focusable, usability run).
+  await expect(page.locator('[data-placement]', { has: catalog })).not.toHaveAttribute('style', /opacity: 0/);
+  expect(await axeAtRest(page, '[data-testid="printer-catalog"]')).toEqual([]);
   await page.keyboard.type('prusa');
   await expect(catalog.getByTestId('printer-catalog-option')).toHaveCount(6);
   // React Aria hides a popover while placing it; focusing too early used to leave it hidden.
@@ -4576,6 +4579,8 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await deleted.getByTestId('home-trash-restore').click();
     await expect(tiles).toHaveCount(4);
     await expect(page.getByTestId('home-trash')).toHaveCount(0);
+    // React Aria announced the busy Restore by its id; the entry goes with the button, so no nameless image stays (axe role-img-alt).
+    expect(await axeAtRest(page, '[role="log"]')).toEqual([]);
     expect(readFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), 'utf8')).toBe('[]');
 
     // A favourite stays on top in every order; tags are kept in project.json and filter (P5).
@@ -4622,6 +4627,9 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await expect(context.getByTestId('home-tile-duplicate')).toContainText('Ctrl');
     await expect(context.getByTestId('home-tile-trash')).toContainText('Del');
     await expect(context.getByRole('menuitem').last()).toHaveAttribute('data-testid', 'home-tile-trash');
+    // Pointed at, the red row keeps 4.5:1 (axe color-contrast, usability run).
+    await context.getByTestId('home-tile-trash').hover();
+    expect(await axeAtRest(page, '[data-testid="home-tile-context"]')).toEqual([]);
     // Without SolidCraft, opening is locked: the row stays, says why in its second line, and a press does nothing.
     const openRow = context.getByTestId('home-tile-open');
     await expect(openRow).toHaveAttribute('aria-disabled', 'true');

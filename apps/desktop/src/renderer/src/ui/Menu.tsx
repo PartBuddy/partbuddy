@@ -45,10 +45,12 @@ const listClass = 'max-h-menu-max min-h-0 overflow-auto outline-none [scrollbar-
  * dims (the disabled step was too pale on white for a row the search finds on purpose, A8 review).
  */
 const itemClass =
-  'group flex min-h-row cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm font-menu outline-none ' +
-  'focus:bg-surface-hover focus-visible:bg-surface-selected pressed:bg-surface-pressed disabled:text-text-disabled open:bg-surface-hover ' +
+  'group flex min-h-row cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm font-menu outline-none disabled:text-text-disabled ' +
   'aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:focus:bg-transparent aria-disabled:focus-visible:bg-transparent aria-disabled:pressed:bg-transparent ' +
   'aria-disabled:focus-visible:focus-ring-inset';
+const litClass = 'focus:bg-surface-hover focus-visible:bg-surface-selected pressed:bg-surface-pressed open:bg-surface-hover';
+/** Red reads 4.0–4.3:1 on the grey and blue lit steps (light theme, axe in the usability run): a deleting row lights up in its own subtle red (4.55:1). */
+const dangerLitClass = 'focus:bg-danger-subtle pressed:bg-danger-subtle open:bg-danger-subtle';
 
 // The row's symbol fills its 16 px slot whatever size the caller drew it in (target picture `kontextmenue.webp`).
 const iconClass = 'inline-flex size-icon shrink-0 items-center justify-center *:size-icon group-disabled:text-text-disabled group-aria-disabled:text-text-disabled';
@@ -120,7 +122,7 @@ export function MenuItem({ id, label, marks, icon, preview, description, hint, d
       isDisabled={isDisabled ?? false}
       {...(locked ? { shouldCloseOnSelect: false } : onAction ? { onAction } : {})}
       render={(props) => <div {...(props as object)} {...extra} aria-disabled={locked || undefined} aria-keyshortcuts={shownKeys ? ariaKeys(shownKeys) : undefined} data-testid={testId} />}
-      className={`${itemClass} ${danger ? 'text-danger' : 'text-text'} ${description || locked ? 'items-start' : ''}`}
+      className={`${itemClass} ${danger ? `text-danger ${dangerLitClass}` : `text-text ${litClass}`} ${description || locked ? 'items-start' : ''}`}
     >
       {({ isSelected, selectionMode, hasSubmenu, isFocused }) => (
         <>
@@ -345,7 +347,7 @@ function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => v
         {...lockedProps(tool.reason, locked)}
         {...(locked ? {} : { onPress })}
         className={`flex min-w-0 flex-1 flex-col items-center justify-start gap-hairline rounded-md px-0 py-1 text-xs font-menu ${pressable} ${
-          locked ? 'cursor-not-allowed text-text-disabled' : `${tool.danger ? 'text-danger' : 'text-text'} hover:bg-surface-pressed focus-visible:bg-surface-selected pressed:bg-surface-pressed`
+          locked ? 'cursor-not-allowed text-text-disabled' : tool.danger ? 'text-danger hover:bg-danger-subtle focus-visible:bg-danger-subtle pressed:bg-danger-subtle' : 'text-text hover:bg-surface-pressed focus-visible:bg-surface-selected pressed:bg-surface-pressed'
         }`}
         data-testid={tool.testId}
       >

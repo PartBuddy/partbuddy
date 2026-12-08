@@ -1,5 +1,5 @@
 import { IconLoader2 } from '@tabler/icons-react';
-import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
+import { useEffect, useId, type ComponentPropsWithRef, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button as AriaButton,
@@ -118,13 +118,29 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'render
 }
 
 /** A text button: primary for the one main action of a view, secondary, quiet or danger. */
-export function Button({ variant = 'secondary', size = 'md', className, children, disabledReason, tooltip, command, tooltipPlacement, isDisabled, onKeyDown, ...props }: ButtonProps) {
+export function Button({ variant = 'secondary', size = 'md', className, children, disabledReason, tooltip, command, tooltipPlacement, isDisabled, onKeyDown, id: givenId, ...props }: ButtonProps) {
   const locked = Boolean(isDisabled && disabledReason);
+  const ownId = useId();
+  const id = givenId ?? ownId;
+  // React Aria announces a busy button by a live-region entry that points at the button's id and stays 7 s
+  // (react-aria-components 1.22.1). Gone with its dialog, the button leaves the entry nameless and mute (axe role-img-alt).
+  useEffect(
+    () => () => {
+      const drop = () => {
+        for (const entry of document.querySelectorAll(`[role="log"] > [role="img"][aria-labelledby~="${CSS.escape(id)}"]`)) entry.remove();
+      };
+      drop();
+      // The very first announcement comes 100 ms late, once React Aria's live region is in the page.
+      setTimeout(drop, 150);
+    },
+    [id],
+  );
   // Always inside the tooltip trigger, so the button is not mounted anew (and loses the focus) when it unlocks.
   return (
     <Tip label={tooltip} command={command} reason={locked ? disabledReason : undefined} isDisabled={!locked && !tooltip && !command} placement={tooltipPlacement}>
       <AriaButton
         {...props}
+        id={id}
         {...lockedProps(disabledReason, isDisabled)}
         // The tooltip trigger would keep every key from the window (React Aria's keyboard default); a text button lets them through, as before.
         onKeyDown={(event) => {
