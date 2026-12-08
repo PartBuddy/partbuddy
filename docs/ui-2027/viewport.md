@@ -1844,3 +1844,24 @@ ersten Frames der Ansicht (`renderThumbnail` 1,3 s). Das ist der `gpuIdle()`-Pun
 Prüfergebnis, und kommt das später, fällt es eher in die Frames. Mit Vorladen kam das in 5 von 5 Läufen nicht vor.
 Für die erste Prüfung nach dem Start rechnet der Worker kalt, 0,3–0,7 s statt 0,28–0,4 s im Hauptthread. Die Ampel
 kommt beim Start also bis zu 0,3 s später. Linux/xvfb nicht gemessen.
+
+**Nachtrag CI-Rot an #755** (Linux, xvfb, SwiftShader, 1280 px; zwei Tests 2 von 2 rot):
+- *„one click plays the joints …“:* Der Klick erreichte `joints-play` (fokussiert), drückte ihn aber nicht. Nach dem
+  Modell versteckt die Werkzeugleiste, was nicht passt, und tat das ein Werkzeug je Frame. Lokal bei 1280 × 720
+  wanderte `joints-play` dabei über 4–5 Frames: x 717 → 685 → 653 → 612 → 622. Unter Software-GL dauert das
+  Sekunden, und die CPU des Workers auf dem knappen Runner zieht es weiter in die Länge. Vorher hielt die Prüfung im
+  Renderer den Klick des Tests so lange auf, bis die Leiste stand. Jetzt landet der Klick in der Bewegung, und Drücken
+  und Loslassen treffen verschiedene Stellen. Im CI-Log fällt der Messaufruf nach dem Prüfergebnis auf das Ende des
+  2,6 s langen Klicks. **Fix:** `useOverflow` (ViewTools.tsx) versteckt jetzt so viele Werkzeuge auf einmal, wie der
+  Platz verlangt, und rechnet dabei mit der kleinsten Lücke. Jetzt steht die Leiste in einem Schritt (Probe 3 von 3:
+  gleich bei 622, Endzustand wie vorher 5 versteckt).
+- *„the main view has no WCAG 2.2 AA violations …“:* Nachgestellt mit einem um 4 s verzögerten Worker: axe meldet
+  `Export` mit 3,34:1 (#8d8d86). Das ist die 120-ms-Farbblende vom gesperrten zum freien Knopf, als das Modell kam.
+  1,5 s später ist der Kontrast in Ordnung. Bisher lief axe erst nach der Prüfung im Renderer und damit nach der
+  Blende. `prefers-reduced-motion` hält eine schon laufende Transition nicht an. **Fix:** `axeAtRest` wartet auf das
+  Ende aller endlichen Animationen.
+  Lokal ließ sich das Rot nicht nachstellen. Versucht wurde es mit 1 und 2 CPUs, 6-fach gedrosseltem Renderer und einem
+  um 0–3 s verzögerten Worker. Die Ursache ist deshalb aus Probe und CI-Zeitachse geschlossen, nicht im Rot gesehen.
+- **Tests:** Beide Tests liefen mit 2 CPUs (Affinität) bei 1280 × 720 3 von 3 grün, der axe-Test mit verzögertem Worker
+  4 von 4 grün, ohne Fix 1 von 1 rot.
+  Zusammen mit Druckprüfungs-Specs, „More“-Leiste bei 1024 px, Titel- und Statusleiste bei 1024 × 640: 10 von 10.

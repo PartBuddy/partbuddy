@@ -1172,6 +1172,8 @@ export function rowSections(key: string, heading: string | undefined, rows: read
 
 /** Room a tool takes beside its neighbours: the gap, and a divider with its gap where a group starts (px, upper bound). */
 const SLOT_EXTRA = 12;
+/** The gap beside a tool alone (gap-1), the least a tool that goes gives back: hiding counts with it, so it never hides too few. */
+const TOOL_GAP = 4;
 
 /**
  * How many tools at the end go into "More": the bar never wraps (elemente.md, 1024 px). Measured after layout on every
@@ -1213,7 +1215,15 @@ function useOverflow() {
       const current = Math.min(Number(barElement.dataset.hidden ?? 0), ids.length);
       const next = ids[ids.length - current] ?? '';
       const need = (widths.get(next) ?? more) + SLOT_EXTRA - (current === 1 ? more + 4 : 0);
-      const wanted = free < 0 ? Math.min(ids.length, current + 1) : current > 0 && free >= need ? current - 1 : current;
+      // Too narrow: as many tools go at once as the room asks for. One per frame walked the bar over 4–5 frames after
+      // the model came, seconds under software GL, and a click in between missed its tool (PR #755). The first one's
+      // place goes to "More", as wide as a tool without its name.
+      let wanted = current;
+      for (let over = -free; over > 0 && wanted < ids.length; wanted += 1) {
+        over -= (widths.get(ids[ids.length - 1 - wanted] ?? '') ?? 0) + TOOL_GAP;
+        if (wanted === 0) over += (more || Math.min(...widths.values())) + TOOL_GAP;
+      }
+      if (free >= 0 && current > 0 && free >= need) wanted = current - 1;
       // Centred over the whole view where it fits: the room ends at the cube, so the middle lies half the cube's room
       // (the column's right padding, which grows with the cube, less the 12 px margin on the left) further right.
       const column = roomElement.parentElement;
