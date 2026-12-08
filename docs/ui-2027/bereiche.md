@@ -161,6 +161,7 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Foto: [hell](fotos/vorher/work-light.webp) · [dunkel](fotos/vorher/work-dark.webp)
 - Auffälligkeiten: Auge und Teile-Details-Pfeil haben kein Tooltip, nur `aria-label`; das Auge erscheint bei sichtbaren Körpern nur bei Hover/Fokus/Auswahl (`StructurePanel.tsx:32`). Umbenennen verwirft bei Fokusverlust still (`Tree.tsx:466-468`), anders als im Explorer. Skizzen lassen sich nicht umbenennen. Das Paneel hat keine sichtbare Überschrift („Struktur“ nur als `aria-label`).
 - Umsetzung A16: eine gemeinsame Zeile für Baum, Parameter und Zeitleiste (`rowClass`/`rowTone`/`rowIcon`/`rowTool` in `shell/Tree.tsx`): 28 px, 13 px, Symbol 16 px, 24 px Einzug je Ebene ab dem 12-px-Rand, Auswahl `surface-selected` mit Akzent-Symbol wie im Zielbild, Fokusring innen, rechte Spalte für Zahl/Wert/Zustand. Abschnittsköpfe als Zeilen mit Zahl rechts, ohne Führungslinie. Symbol je Körperart (Körper, importiert, Netz, Normteil), Teile-Details-Pfeil am Zeilenanfang wie bei Ordnern (zu nur bei Hover/Fokus/Auswahl), Auge und Gedruckt-Kreis bei Hover/Fokus/Auswahl, Zustände (ausgeblendet, gedruckt) immer. Typeahead im Baum, Umbenennen übernimmt beim Wegklicken (Esc verwirft), Fokus zurück auf die Zeile; Fortschritt erst ab dem ersten gedruckten Teil; Skizze ohne Namen „Skizze 12“. Ganz leeres Teil: Leerzustand mit „Teil beschreiben“/„Datei einfügen …“; ohne Teil laden/Fehler/leer je Tab über `shell/NoPart.tsx` mit nächstem Schritt. Kontextmenü mit Kopf „Name · Art“ (`MenuHead` in `ui/Menu.tsx`, auch im Schritt-Menü), nur passende Einträge (Umwandeln nur bei Netz, Reparieren nur bei importierten Teilen, Gedruckt nicht bei Normteilen). Fotos: `.lokal/a16-fotos/`. Offen: Netzfarbe weiter mit Hex im nativen `title`; Skizzen nicht umbenennbar; kein „⋯“ an der Zeile.
+- Nachtrag Teile-Baum und Baummenü (08.12.2026, Entscheidung Manuel, ersetzt die vom 14.11.2026): der ganze Baum scrollt als ein Bereich, die Abschnittsköpfe kleben oben; keine Abschnittshöhen mehr zum Ziehen.
 
 ### Baum-Kontextmenü (`shell/Tree.tsx`, Aktionen in `shell/StructurePanel.tsx`)
 - Zweck: Aktionen einer Baumzeile.
@@ -168,6 +169,7 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Zustände: Körper: Umbenennen, Ausblenden/Einblenden, Isolieren, Alle Körper zeigen (nur wenn einer versteckt ist), Heranzoomen (`StructurePanel.tsx:191-221`); Skizze: Ausblenden/Einblenden, Heranzoomen (`:295-303`). Parameter und Abschnittsköpfe haben kein Menü.
 - Foto: Kontextmenü: [hell](fotos/vorher/tree-context-menu-light.webp) · [dunkel](fotos/vorher/tree-context-menu-dark.webp), Umbenennen: [hell](fotos/vorher/tree-rename-light.webp) · [dunkel](fotos/vorher/tree-rename-dark.webp)
 - Auffälligkeiten: Kein Löschen, kein Kopieren, keine Isolierung-aufheben; bei Skizzen fehlt der Kürzel-Hinweis „Leertaste“, obwohl sie wirkt. Das Menü der Zeitleiste öffnet per Linksklick, das des Baums per Rechtsklick – zwei Muster.
+- Nachtrag Teile-Baum und Baummenü (08.12.2026): die Liste wiederholt die Symbolzeile nicht mehr (wie das Menü der Ansicht); das Menü passt bei 1024 × 640 ohne Scrollen. Notizen: „Löschen“ nur unter „Gefährlich“.
 
 ### Teile-Details (`shell/PartDetails.tsx`)
 - Zweck: Stückzahl, gedruckte Stück, Filament und Notiz je Körper (Teileliste P6).
@@ -225,7 +227,7 @@ Klicktiefe zählt ab der Hauptansicht mit offenem Projekt (Startseite geschlosse
 - Auffälligkeiten: Fehlertexte enthalten rohe, oft englische Meldungen des Hauptprozesses (`{detail}`, gekürzt auf 200 Zeichen). Zwei Formeln für dasselbe: „Das ging nicht:“ (`project.failed`) und „Das hat nicht geklappt:“ (`actions.failed`). Einige Erfolgstexte sind 40–50 Wörter lang (`structure.convertReduced`, `project.importedMesh`).
 
 ### Größenregler (`shell/ChatResizer.tsx`)
-- Zweck: Breite von Chat und Struktur, Höhe der Baumabschnitte ziehen oder per Tastatur ändern.
+- Zweck: Breite von Chat und Struktur ziehen oder per Tastatur ändern (die Höhe der Baumabschnitte entfällt seit 08.12.2026).
 - Erreichbar über: Kante zwischen den Paneelen bzw. Unterkante eines offenen Abschnitts (Tiefe 0, unsichtbar bis Hover/Fokus).
 - Zustände: Ruhe (unsichtbar), Hover/Fokus (Linie), Ziehen (`:125`, `:161-163`). Fehlt: sichtbare Ruhe-Markierung.
 - Foto: Hover: [hell](fotos/vorher/chat-resizer-hover-light.webp) · [dunkel](fotos/vorher/chat-resizer-hover-dark.webp), Fokus: [hell](fotos/vorher/chat-resizer-focus-light.webp) · [dunkel](fotos/vorher/chat-resizer-focus-dark.webp)

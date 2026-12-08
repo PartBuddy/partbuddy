@@ -124,7 +124,8 @@ export function NotesSection({ bare = false }: { bare?: boolean }) {
             },
             ...(note.own ? [] : [{ id: 'accept', group: 'edit', label: t('notes.accept'), icon: <IconCheck className="size-icon-sm" aria-hidden />, reason: busy ? wait : undefined, onAction: () => accept(note) } satisfies TreeAction]),
             { id: 'reattach', group: 'structure', label: t('notes.reattach'), icon: <IconPin className="size-icon-sm" aria-hidden />, reason: busy ? wait : target ? undefined : pickFirst, onAction: () => reattach(note) },
-            { id: 'delete', group: 'danger', tool: true, label: t('notes.delete'), icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'tree.delete', reason: busy ? wait : undefined, onAction: () => void remove(note) },
+            // Dangerous last under its heading, not in the symbol row (concept section 7), which the list no longer repeats.
+            { id: 'delete', group: 'danger', label: t('notes.delete'), icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'tree.delete', reason: busy ? wait : undefined, onAction: () => void remove(note) },
           ];
           return (
             <Fragment key={note.id}>
