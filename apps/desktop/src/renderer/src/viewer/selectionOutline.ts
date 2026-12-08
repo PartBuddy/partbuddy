@@ -32,7 +32,7 @@ import { depthKey, same } from './depthKey';
  * composer then draws a ring of even width, mostly inside both, the seen one in the selection colour and the rest faintly,
  * but only while most of the face is out of sight: beside a seen face it read as the face shining through its neighbour. The
  * fat lines stay for the frames without a composer (performance profile, turns in the balanced one); frames with one leave them out.
- * The mask is drawn by a pass of its own before the occlusion, which keeps most of its darkening off the seen face (`liftOcclusion`).
+ * The mask is drawn by a pass of its own before the occlusion, which keeps its deep darkening off the seen face (`liftOcclusion`).
  */
 
 /** The selected faces to outline, put here by the view (a portal), drawn only into the mask. */
@@ -182,6 +182,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 // Where N8AO 2.1.0's composite declares its inputs and has its final occlusion.
 const AO_INPUTS = 'uniform sampler2D tDiffuse;';
 const AO_FINAL = 'finalAo = mix(finalAo, 1.0, fogFactor);';
+// On a seen selected face the occlusion goes no deeper than this (a smooth floor, 0.2 wide): a bore's navy and black
+// specks come off, the soft occlusion of a large wall stays as it is (it lies above the floor; review of the bore fix).
+const OCCLUSION_FLOOR = 0.4;
+// A smooth maximum of the occlusion and the floor, where the mask sees a selected face (selectionLift 1 with one, else 0).
+const AO_LIFT = `        float liftH = clamp(0.5 + 0.5 * (finalAo - ${OCCLUSION_FLOOR.toFixed(2)}) / 0.2, 0.0, 1.0);
+        float liftAo = mix(${OCCLUSION_FLOOR.toFixed(2)}, finalAo, liftH) + 0.2 * liftH * (1.0 - liftH);
+        finalAo = mix(finalAo, liftAo, selectionLift * texture2D(selectionMask, vUv).r);`;
 
 /** The parts of N8AO's pass (n8ao.d.ts) the lift touches. */
 interface OcclusionComposite {
@@ -189,9 +196,6 @@ interface OcclusionComposite {
   standardCompositerMaterial: ShaderMaterial | null;
   neuralCompositerMaterial: ShaderMaterial | null;
 }
-
-// Most of the occlusion comes off a seen selected face: a trace of it stays in the corners, the fill reads as the selection colour.
-const OCCLUSION_LIFT = 0.75;
 
 /** Runs a drawing between the composer's passes, without touching its buffers. */
 class MaskPass extends Pass {
@@ -269,7 +273,7 @@ export class SelectionOutline extends Effect {
   }
 
   /**
-   * Lets the occlusion's composite (N8AO 2.1.0) read the mask: where it sees a selected face, most of the occlusion comes off.
+   * Lets the occlusion's composite (N8AO 2.1.0) read the mask: where it sees a selected face, the deep occlusion comes off.
    * In a bore it had turned the fill navy, with black specks (its noise to the power of its intensity). N8AO builds the
    * composite anew when half resolution or the camera type changes; its materials share one uniforms object.
    */
@@ -282,7 +286,7 @@ export class SelectionOutline extends Effect {
       }
       material.fragmentShader = material.fragmentShader
         .replace(AO_INPUTS, () => `${AO_INPUTS}\nuniform sampler2D selectionMask;\nuniform float selectionLift;`)
-        .replace(AO_FINAL, () => `${AO_FINAL}\n        finalAo = mix(finalAo, 1.0, selectionLift * texture2D(selectionMask, vUv).r);`);
+        .replace(AO_FINAL, () => `${AO_FINAL}\n${AO_LIFT}`);
       material.uniforms.selectionMask = this.occlusion.mask;
       material.uniforms.selectionLift = this.occlusion.lift;
       material.needsUpdate = true;
@@ -311,7 +315,7 @@ export class SelectionOutline extends Effect {
   drawMask(renderer: WebGLRenderer): void {
     const active = outlineScene.children.length > 0 && this.depth !== null && this.camera !== null && this.scene !== null;
     (this.uniforms.get('active') as Uniform).value = active;
-    this.occlusion.lift.value = active ? OCCLUSION_LIFT : 0;
+    this.occlusion.lift.value = active ? 1 : 0;
     if (!active || !this.camera || !this.scene) return;
     const camera = this.camera as PerspectiveCamera | OrthographicCamera;
     // shortcut: fat lines are left out, as for the occlusion (depthKey); a hover line reaches past a body's silhouette by

@@ -356,7 +356,7 @@ export function PostEffects({
       <AoReuse pass={ao} />
       {profile.directWhileMoving ? <DirectFrame active={direct} top={top} bottom={bottom} /> : null}
       <EffectComposer multisampling={4} enabled={!direct}>
-        {/* The ring's mask first: the occlusion takes most of its darkening off the selected face it sees. */}
+        {/* The ring's mask first: the occlusion keeps its deep darkening off the selected face it sees. */}
         <primitive object={ring.maskPass} />
         <primitive object={ao} />
         {/* Before the tone mapping, which tones it as it toned the fat lines it replaces. */}
