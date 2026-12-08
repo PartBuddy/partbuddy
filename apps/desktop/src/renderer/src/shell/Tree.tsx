@@ -1,8 +1,6 @@
 import { IconChevronRight, IconFolder, IconFolderOpen } from '@tabler/icons-react';
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { createContext, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button as AriaButton, Focusable } from 'react-aria-components';
-import { ChatResizer } from './ChatResizer';
 import { pressable } from '../ui/Button';
 import { fieldBox } from '../ui/Field';
 import { commandKeys, type CommandId } from '../commands/registry';
@@ -53,7 +51,7 @@ export function NoChevron() {
   return <span aria-hidden className="w-icon shrink-0" />;
 }
 
-/** Kept in the renderer's localStorage: which sections and groups are open and how high a section was dragged. */
+/** Kept in the renderer's localStorage: which sections and groups are open. */
 function useStored<T>(key: string, initial: T): [T, (value: T) => void] {
   const [value, setValue] = useState<T>(() => {
     try {
@@ -73,9 +71,6 @@ function useStored<T>(key: string, initial: T): [T, (value: T) => void] {
   };
   return [value, set];
 }
-
-/** The smallest a section dragged up may be: its head and one row. */
-const LEAST_SECTION = 56;
 
 const rows = (tree: Element) => [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]:not([data-extra])')];
 
@@ -121,8 +116,16 @@ export function Tree({ label, first, children, testId }: { label: string; first:
   };
   return (
     <Roving.Provider value={{ current, setCurrent }}>
-      {/* Each open section scrolls on its own, heads stay in sight; the tree scrolls only when the window is too low for all of them. */}
-      <div ref={stop} role="tree" aria-label={label} onKeyDown={onKeyDown} className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto py-1" data-testid={testId}>
+      {/* The whole tree scrolls as one, the section heads stick on top (decided 2026-12-08); a row reached by the keys stops below them. */}
+      <div
+        ref={stop}
+        role="tree"
+        aria-label={label}
+        onKeyDown={onKeyDown}
+        className="flex min-h-0 w-full min-w-0 flex-1 scroll-pt-row flex-col overflow-y-auto py-1"
+        style={{ scrollbarWidth: 'thin' }}
+        data-testid={testId}
+      >
         {children}
       </div>
     </Roving.Provider>
@@ -144,11 +147,11 @@ function useRow(id: string) {
 const toParent = (row: HTMLElement) => row.parentElement?.closest('[role="group"]')?.previousElementSibling as HTMLElement | null | undefined;
 
 /**
- * A folding section: chevron, type icon, name and a count badge; Left and Right fold it. Open or closed and a height
- * dragged at its lower edge are remembered (decided 2026-11-14); without a dragged height it is as high as its rows
- * and gives way with a scrollbar of its own when the sections do not fit, the more the more rows it has, keeping up
- * to five rows in sight; an empty one does not give way. An empty section starts folded, its head and its 0 only,
- * and opens once it has rows, unless the user opened or closed it: that choice is kept (decided 2026-11-14).
+ * A folding section: chevron, type icon, name and a count badge; Left and Right fold it. Whether it is open is
+ * remembered (decided 2026-11-14). It is as high as its rows and scrolls with the whole tree, its head sticking on top
+ * while its rows pass under it (decided 2026-12-08; before, each section scrolled on its own with a divider for its
+ * height, and an open parts card left two bodies in sight at 1024 × 640). An empty section starts folded, its head and
+ * its 0 only, and opens once it has rows, unless the user opened or closed it: that choice is kept (decided 2026-11-14).
  */
 export function TreeSection({
   id,
@@ -176,7 +179,6 @@ export function TreeSection({
   children: ReactNode;
   testId?: string;
 }) {
-  const { t } = useTranslation();
   // null: the user has not chosen, so it is open when it has something to show.
   const [chosen, choose] = useStored<boolean | null>(`partbuddy.tree.${id}.open`, null);
   const open = chosen ?? !empty;
@@ -184,27 +186,11 @@ export function TreeSection({
   const setOpen = (next: boolean) => {
     choose(next === !empty ? null : next);
   };
-  const [height, setHeight] = useStored<number | null>(`partbuddy.tree.${id}.height`, null);
-  const box = useRef<HTMLDivElement>(null);
-  // The height on screen, for the divider's value while the section is as high as its rows.
-  const [actual, setActual] = useState(0);
-  useEffect(() => {
-    if (!box.current) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setActual(Math.round(entry?.borderBoxSize[0]?.blockSize ?? 0));
-    });
-    observer.observe(box.current);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
   const row = useRow(id);
-  const room = () => box.current?.parentElement?.clientHeight ?? 2000;
-  const shown = Math.min(Math.max(count, 1), 5);
   const indent = useIndent(1);
   if (bare) {
     return (
-      <div ref={box} role="group" aria-label={label} className="relative min-h-0 flex-1 animate-fade-in overflow-y-auto pb-1" style={{ scrollbarWidth: 'thin' }} data-testid={testId}>
+      <div role="group" aria-label={label} className="relative min-h-0 flex-1 animate-fade-in overflow-y-auto pb-1" style={{ scrollbarWidth: 'thin' }} data-testid={testId}>
         {/* Without a head its rows start at the panel's edge, where the structure's section heads do. */}
         <div className="flex min-h-full flex-col" data-testid={testId ? `${testId}-body` : undefined}>
           <Base.Provider value={2}>
@@ -215,12 +201,7 @@ export function TreeSection({
     );
   }
   return (
-    <div
-      ref={box}
-      className="relative flex min-h-0 flex-col border-border not-first:mt-1 not-first:border-t not-first:pt-1"
-      style={open ? (height === null ? { flex: `0 ${String(count)} auto`, minHeight: `calc(var(--spacing-row) * ${String(shown + 1)} + 0.25rem)` } : { flex: `0 0 ${String(height)}px` }) : { flex: 'none' }}
-      data-testid={testId}
-    >
+    <div className="shrink-0 border-border not-first:mt-1 not-first:border-t not-first:pt-1" data-testid={testId}>
       <div
         {...row}
         role="treeitem"
@@ -240,8 +221,12 @@ export function TreeSection({
           }
         }}
         style={indent}
-        className={`${rowClass} font-semibold text-text hover:bg-surface-hover active:bg-surface-pressed`}
+        // Sticks on top of the tree: the panel's fill under it reaches the panel's edges and the tree's top padding, so
+        // passing rows do not show beside or above it; its own hover tone stays rounded inside the row, as on every row.
+        className={`${rowClass.replace('relative', 'sticky top-0 z-10')} font-semibold text-text before:absolute before:-inset-x-1 before:-top-1 before:bottom-0 before:-z-20 before:bg-surface after:absolute after:inset-0 after:-z-10 after:rounded-md after:transition-colors hover:after:bg-surface-hover active:after:bg-surface-pressed [container-type:scroll-state]`}
       >
+        {/* A line under the head only while rows pass under it, so a cut-off card does not seem to hang from it. */}
+        <span aria-hidden className="pointer-events-none absolute -inset-x-1 -bottom-px h-px bg-border opacity-0 [@container_scroll-state(stuck:top)]:opacity-100" />
         <Chevron open={open} />
         <span className="inline-flex shrink-0 text-text-muted">{icon}</span>
         <span className="min-w-0 flex-1 truncate">
@@ -255,32 +240,9 @@ export function TreeSection({
         </span>
       </div>
       {open ? (
-        <div role="group" className="min-h-0 animate-fade-in overflow-y-auto" style={{ scrollbarWidth: 'thin' }} data-testid={testId ? `${testId}-body` : undefined}>
-          <div className="pb-1">
-            <Depth.Provider value={1}>{children}</Depth.Provider>
-          </div>
+        <div role="group" className="animate-fade-in pb-1" data-testid={testId ? `${testId}-body` : undefined}>
+          <Depth.Provider value={1}>{children}</Depth.Provider>
         </div>
-      ) : null}
-      {open ? (
-        // A tree holds only rows, so the divider sits in one, left out of the arrow keys and reached with Tab.
-        <TreeExtra level={2} className="relative h-0 shrink-0">
-          <ChatResizer
-            edge="bottom"
-            // Home, Enter and a double click go back to as high as its rows (0).
-            width={height ?? actual}
-            // Dragging and the keys start from the height on screen, read when they begin (the observer may lag behind).
-            measure={() => box.current?.getBoundingClientRect().height ?? 0}
-            min={0}
-            max={window.innerHeight}
-            standard={0}
-            onChange={(next) => {
-              setHeight(next <= 0 ? null : Math.round(Math.min(room(), Math.max(LEAST_SECTION, next))));
-            }}
-            label={t('structure.sectionHeight', { name: title })}
-            hint={t('structure.sectionHeightHint')}
-            testId={testId ? `${testId}-resizer` : 'section-resizer'}
-          />
-        </TreeExtra>
       ) : null}
     </div>
   );
@@ -410,7 +372,7 @@ export interface TreeAction {
   group: MenuGroup;
   /** The command of the register whose keys the row shows. */
   command?: CommandId;
-  /** Also in the symbol row on top of the menu (UI 2027 concept, section 7). */
+  /** In the symbol row on top of the menu instead of the list (UI 2027 concept, section 7). */
   tool?: boolean;
   /** Why it cannot run now. */
   reason?: string | undefined;
@@ -555,10 +517,11 @@ export function TreeItem({
           head={menuHead ? <MenuHead title={menuHead} /> : undefined}
           testId="tree-menu"
         >
-          {MENU_GROUPS.filter((group) => actions.some((action) => action.group === group)).map((group) => (
+          {/* The list does not repeat the symbol row, as in the view's menu (B8 review: it fits at 1024 × 640 without scrolling). */}
+          {MENU_GROUPS.filter((group) => actions.some((action) => action.group === group && !action.tool)).map((group) => (
             <MenuSection key={group} heading={title(group)}>
               {actions
-                .filter((action) => action.group === group)
+                .filter((action) => action.group === group && !action.tool)
                 .map((action) => (
                   <MenuItem
                     key={action.id}

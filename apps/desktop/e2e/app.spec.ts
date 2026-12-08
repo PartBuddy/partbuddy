@@ -1224,30 +1224,21 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   await expect(panel.getByTestId('parameter')).toHaveCount(22);
   await page.screenshot({ path: test.info().outputPath('sidebar-groups-folded.png') });
 
-  // In the structure tab an empty section opened by the user shows its hint, a section's divider sets its height,
-  // both kept for the next start, as the folded parameter groups are.
+  // In the structure tab an empty section opened by the user shows its hint, kept for the next start, as the folded
+  // parameter groups are. The tree scrolls as one, its section heads stick on top (decided 2026-12-08).
   await projectTab(page, 'structure');
   await expect(tree.locator('[role="treeitem"][aria-level="1"]')).toHaveText([/^Bodies/, /^Sketches/]);
   await tree.getByRole('treeitem', { name: 'Sketches (0)' }).click();
   await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'true');
   await expect(tree.getByTestId('structure-empty-sketch')).toBeVisible();
-  const bodies = page.getByTestId('bodies');
-  const resizer = page.getByTestId('bodies-resizer');
-  await resizer.focus();
-  await page.keyboard.press('Home');
-  const before = (await bodies.boundingBox())?.height ?? 0;
-  await page.keyboard.press('Shift+ArrowDown');
-  await expect.poll(async () => (await bodies.boundingBox())?.height ?? 0).toBeGreaterThan(before + 40);
-  const kept = Math.round((await bodies.boundingBox())?.height ?? 0);
   await page.reload();
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', /^\d+$/);
   await projectTab(page, 'structure');
   await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'true');
-  await expect.poll(async () => Math.round((await bodies.boundingBox())?.height ?? 0)).toBe(kept);
-  await expect(resizer).toHaveAttribute('aria-valuenow', String(kept));
-  // A double click on the divider goes back to as high as its rows.
-  await resizer.dblclick();
-  await expect.poll(async () => Math.round((await bodies.boundingBox())?.height ?? 0)).not.toBe(kept);
+  await expect(tree).toHaveCSS('overflow-y', 'auto');
+  await expect(page.getByTestId('bodies-body')).toHaveCSS('overflow-y', 'visible');
+  await expect(tree.getByRole('treeitem', { name: /^Bodies/ })).toHaveCSS('position', 'sticky');
+  await expect(page.getByTestId('bodies-resizer')).toHaveCount(0);
   expect(await axeAtRest(page, '[data-testid="structure"]')).toEqual([]);
   await projectTab(page, 'parameters');
   await expect(panel).toHaveAccessibleName('Parameters (88)');
@@ -1396,10 +1387,10 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(body).toHaveAttribute('aria-label', 'Clip', { timeout: 15_000 });
   expect(solidcraft.bodies).toEqual(['Clip']);
 
-  // The context menu hides it in the view only (B8): no revision, still mirrored and printed. Shift+F10 opens the
-  // menu from the keyboard, grouped (A4), with the keys of the register.
+  // The context menu's symbol row hides it in the view only (B8): no revision, still mirrored and printed. Shift+F10
+  // opens the menu from the keyboard, grouped (A4), with the keys of the register; the list does not repeat the symbol row.
   await body.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Hide' }).click();
+  await page.getByTestId('tree-tool-visibility').click();
   await expect(body).toHaveAttribute('data-visible', 'false');
   await expect(body).toHaveAttribute('data-printed', 'true');
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
@@ -1412,7 +1403,9 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(treeMenu.getByText('View', { exact: true })).toBeVisible();
   await expect(page.getByTestId('tree-tool-rename')).toBeVisible();
   await expect(page.getByTestId('tree-tool-isolate')).toBeVisible();
-  await expect(treeMenu.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute('aria-keyshortcuts', 'F2');
+  await expect(treeMenu.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0);
+  await expect(treeMenu.getByRole('menuitem', { name: 'Zoom to fit' })).toBeVisible();
+  await expect(treeMenu.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-keyshortcuts', 'Delete');
   await expect(treeMenu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(treeMenu).toHaveCount(0);

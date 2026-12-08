@@ -98,12 +98,33 @@ tabellarischer Bindestrich riss im Namen Lücken („Schraubdom - Durchmesser“
 der Fußleiste „62 Schritte zurückgerollt“ neben „Ans Ende“ (`timeline.rolledBack`); die blassen Zeilen allein lasen
 sich dunkel kaum anders. Bewertung (T/K/D/L, 1024 hell; Runde 1 alter Stand, Runde 2 blind alt → neu): Struktur
 4/4/4/4, Zeitleiste 4/4/4/4, Parameter 4/3/4/3 → (blind 3/3/4/3) 4/4/4/4, zurückgerollt 4/3/4/4 → (blind 3/3/4/4)
-4/4/4/4, Teile-Details 4/4/3/3 (1280: 4/4/4/4), Baum- und Schrittmenü 4/4/3/3 bzw. 4/4/3/4. Nicht geändert: die
+4/4/4/4, Teile-Details 4/4/3/3 (1280: 4/4/4/4), Baum- und Schrittmenü 4/4/3/3 bzw. 4/4/3/4. Nicht geändert: ~~die
 **Menüs** (Symbolzeile wiederholt drei Befehle der Liste, Hausbaustein A4 und W4-Entscheidung; bei 1024 scrollt das
 Baummenü und „Löschen“ steht an der Statusleiste an) liegen in `ui/Menu.tsx`, an dem parallel gearbeitet wird – offen;
 **Teile-Details** bei 1024: Körper und Skizzen scrollen je für sich (Entscheidung 14.11.2026), mit offener Karte bleiben
-zwei Körperzeilen in Sicht – der Gutachter wünscht einen Scrollbereich für den ganzen Baum (Entscheidung Manuel), offen.
+zwei Körperzeilen in Sicht – der Gutachter wünscht einen Scrollbereich für den ganzen Baum (Entscheidung Manuel), offen.~~
+(Teile-Baum und Baummenü unten; das Schrittmenü der Zeitleiste wiederholt seine Symbolzeile weiter.)
 Ausgelassene Schritte bleiben in `text-subtle` (A16); die Zeile in der Fußleiste trägt den Zustand.
+
+**Teile-Baum und Baummenü (08.12.2026)** (Fotos `.lokal/teile-fotos/` vorher/nachher/nachher2, 1280 × 800 und
+1024 × 640, de und en, hell und dunkel, echter SolidCraft mit der Vorlage Gehäuse; Gutachter 2 Runden blind A/B).
+**Entscheidung Manuel 08.12.2026** (ersetzt die vom 14.11.2026): im Tab „Struktur“ scrollt der ganze Baum – Körper,
+Skizzen, aufgeklappte Teile-Karte – als ein Bereich, die Abschnittsköpfe kleben beim Scrollen oben. `TreeSection` hat
+keinen eigenen Scrollbereich und keinen Höhen-Trenner mehr (`structure.sectionHeight*` entfällt, gemerkte Höhen werden
+nicht mehr gelesen); der Kopf ist `sticky`, unter ihm liegt die Paneelfläche bis an die Ränder und über das Polster des
+Baums, eine Linie unter ihm erscheint nur, solange Zeilen unter ihm durchlaufen (`scroll-state(stuck: top)`). Per
+Pfeiltaste erreichte Zeilen bleiben ganz unter dem Kopf sichtbar (`scroll-padding-top` eine Zeile; geprüft von „Ende“
+aufwärts, keine verdeckt). Bei 1024 mit offener Karte sind jetzt alle sechs Körper und drei Skizzen zu sehen (vorher:
+Karte, Deckel, halbe Schraube 1; die gewählte Zeile verdeckt). Notiz-Platzhalter de kürzer („Worauf ist zu achten?“),
+damit die Karte bei 1024 einzeilig bleibt. **Baummenü**: die Liste wiederholt die Symbolzeile nicht mehr (wie das Menü
+der Ansicht seit B6); Notizen haben „Löschen“ nur noch unter „Gefährlich“ statt auch in der Symbolzeile. Das Menü eines
+Körpers ist bei 1024 351 statt 442 px hoch, scrollt nicht mehr und endet 79 px über der Statusleiste (vorher 12 px
+darüber hinaus). Bewertung (T/K/D/L, blind alt → neu, Runde 2): Baummenü 1024 hell/dunkel 3/2/3/4 → 4/4/4/4, tiefere
+Zeile 3/2/3/4 → 4/4/4/4, Teile-Karte 1024 hell/dunkel 3/2/3/4 → 4/4/4/4 (Runde 1: 4/4/3/4, Notiz zweizeilig),
+gescrollt 3/2/3/4 → 4/4/4/4, 1280 gleich 4/4/4/4. Offen: die Kürzel F2, Leertaste und I stehen im Menü nicht mehr
+(nur im Tooltip der Symbolzeile; das Zielbild zeigt Kürzel in der Liste); gescrollt verschwindet die Zeile des Körpers
+unter dem Kopf, die Karte sagt dann nicht mehr, zu wem sie gehört; Symbolzeile 3 statt 4 Befehle (Kopieren und
+Duplizieren gibt es nicht).
 
 Nachträge W5 (Restpunkte aus B6, B9, B11, B13; viewport.md „Nachtrag W5“): Winkel im Messmodus (drei Punkte) und
 Messungen, die nach dem Werkzeug stehen bleiben, bis × / „Messungen entfernen“ / eine weitere Esc-Stufe sie löscht;
