@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 
 import { useStudio, type DraggedDimension } from '../state/store';
 import { buttonVariants } from '../ui/Button';
-import { draggedValue } from './dimensionOf';
+import { draggedValue, gripShift } from './dimensionOf';
 
 /** Measured over this many mm along the arrow, so a short step on screen keeps its precision. */
 const REACH_MM = 10;
@@ -39,6 +39,7 @@ export function LogoArrows() {
 function DragArrow({ handle, label, testId }: { handle: DraggedDimension; label: string; testId: string }) {
   const { camera, size } = useThree();
   const icon = useRef<HTMLDivElement>(null);
+  const grip = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; step: { x: number; y: number }; base: number; value: number | null } | null>(null);
 
   // Where 1 mm along the arrow lands on screen, from its foot.
@@ -52,11 +53,21 @@ function DragArrow({ handle, label, testId }: { handle: DraggedDimension; label:
     if (!icon.current) return;
     const s = step();
     icon.current.style.transform = `rotate(${Math.atan2(s.y, s.x)}rad)`;
+    if (!grip.current || !handle.outline) return;
+    // Beside a small face instead of on it, so a picked hole stays visible.
+    const point = new Vector3();
+    const toPx = (p: readonly number[]) => {
+      point.set(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0).project(camera);
+      return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height };
+    };
+    const shift = gripShift(toPx(handle.origin), s, handle.outline.map(toPx), grip.current.offsetWidth);
+    grip.current.style.transform = `translate(${shift.x}px, ${shift.y}px)`;
   });
 
   return (
     <Html position={handle.origin} center zIndexRange={[20, 15]}>
       <div
+        ref={grip}
         aria-hidden
         title={label}
         data-testid={testId}

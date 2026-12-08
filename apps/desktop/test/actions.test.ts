@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
-import { dimensionFor, draggedValue, handleOf } from '../src/renderer/src/viewer/dimensionOf';
+import { dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
 import { designActionSchema } from '../src/shared/contract';
 import { rootGrowth, type FeatureBlock } from '../src/shared/blocks';
@@ -314,10 +314,22 @@ describe('the drag arrow of the dimension field', () => {
     expect(handleOf([{ name: 'B', model: edgeModel }] as unknown as BodyModel[], [edgePick], length)).toEqual({ origin: [20, 0, 0], direction: [1, 0, 0], perMm: 1 });
 
     const hole = { name: 'F2:hole', point: [0, 0, 0], cylinder: { origin: [0, 0, 0], axis: [0, 0, 1], radius: 3 } };
-    const holeBodies = [{ name: 'B', model: { table: { faces: [hole] } } }] as unknown as BodyModel[];
+    // The hole's rim (edge 0, two segments) borders it; edge 1 belongs to other faces.
+    const rim = { edgeFaces: Uint32Array.from([0, 1, 1, 2]), edgeRanges: Uint32Array.from([0, 2, 2, 1]), edgeSegments: Float32Array.from([3, 0, 0, 0, 3, 0, 0, 3, 0, -3, 0, 0, 9, 9, 9, 8, 8, 8]) };
+    const holeBodies = [{ name: 'B', model: { ...rim, table: { faces: [hole] } } }] as unknown as BodyModel[];
     const diameter = { shown: 'diameter' as const, value: 6, target: { measure: 'radius' as const, body: 'B', face: 'F2:hole' }, scale: 0.5 };
     const facePick: Pick = { kind: 'face', body: 0, face: 0, point: [0, 3, 7], normal: [0, -1, 0] };
-    expect(handleOf(holeBodies, [facePick], diameter)).toEqual({ origin: [0, 3, 7], direction: [0, 1, 0], perMm: 2 });
+    expect(handleOf(holeBodies, [facePick], diameter)).toEqual({
+      origin: [0, 3, 7],
+      direction: [0, 1, 0],
+      perMm: 2,
+      outline: [
+        [3, 0, 0],
+        [0, 3, 0],
+        [0, 3, 0],
+        [-3, 0, 0],
+      ],
+    });
 
     const faces = [
       { name: 'F1:+z', point: [0, 0, 10], planeNormal: [0, 0, 1] },
@@ -327,6 +339,20 @@ describe('the drag arrow of the dimension field', () => {
     const at = (face: number, z: number): Pick => ({ kind: 'face', body: 0, face, point: [1, 1, z], normal: [0, 0, 1] });
     const spacing = dimensionFor(wallBodies, [at(1, 0), at(0, 10)]);
     expect(spacing && handleOf(wallBodies, [at(1, 0), at(0, 10)], spacing)).toEqual({ origin: [1, 1, 10], direction: [0, 0, 1], perMm: 1 });
+  });
+
+  it('sits beside a small face on screen, past its outline along the arrow, and on a large one', () => {
+    // A hole 20 px across around (100, 100); the arrow's foot on its rim points right, out into the wall.
+    const ring = Array.from({ length: 8 }, (_, i) => ({ x: 100 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
+    const shift = gripShift({ x: 110, y: 100 }, { x: 5, y: 0 }, ring, 24);
+    expect(shift.x).toBeCloseTo(16);
+    expect(shift.y).toBeCloseTo(0);
+    // From the far side the arrow points left, and the whole hole lies ahead of its foot.
+    expect(gripShift({ x: 110, y: 100 }, { x: -5, y: 0 }, ring, 24).x).toBeCloseTo(-36);
+    // Wider than three arrows, or an arrow that points at the camera: it stays on its foot.
+    const wide = ring.map((p) => ({ x: 100 + (p.x - 100) * 4, y: 100 + (p.y - 100) * 4 }));
+    expect(gripShift({ x: 140, y: 100 }, { x: 5, y: 0 }, wide, 24)).toEqual({ x: 0, y: 0 });
+    expect(gripShift({ x: 110, y: 100 }, { x: 0, y: 0 }, ring, 24)).toEqual({ x: 0, y: 0 });
   });
 
   it('turns screen movement along the arrow into whole millimetres, or tenths', () => {
