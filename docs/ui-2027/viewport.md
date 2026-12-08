@@ -1944,7 +1944,8 @@ bei ~600 Draw Calls auf der UHD.
   Dauer-Draw-Call (die Messebene rendert nichts). Rohdaten `.lokal/w5-messung/`.
 - **Bewertung** (unabhängiger Subagent, Fotos `.lokal/w5-fotos/`, Runde 1 → 2): Messwerkzeug 3 → 3, Messungen
   stehen 3 → 3, Name-Dialog 4, Ansichten-Menü 4, Würfel-Ecke 3 → 3, Präsentation 4, Werkzeugleiste 4 → 2 → nach
-  Fix (Wörter kamen nach Verkleinern nicht zurück) nicht nachbewertet.
+  Fix (Wörter kamen nach Verkleinern nicht zurück) ~~nicht nachbewertet~~ (nachbewertet 08.12.2026, fahrplan.md
+  „Werkzeugleiste und Projektmenü“: 4/4/4/4).
 
 - **Reste W5** (06.12.2026): Messlabels stehen 12 px über der Linienmitte (Winkel: jenseits des Bogens) mit einem
   1,5-px-Zeiger in Messfarbe zur Linie bzw. Bogenmitte; Zeiger liegen unter allen Labels (eigene `Html`-Ebene). Labels,

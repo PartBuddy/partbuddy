@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { IconBoxMultiple, IconDots, IconPrinter, IconTool, IconTransform, type Icon } from '@tabler/icons-react';
+import { IconBoxMultiple, IconDimensions, IconDots, IconPrinter, IconTool, IconTransform, type Icon } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Separator, SubmenuTrigger, Toolbar } from 'react-aria-components';
@@ -13,7 +13,6 @@ import { commandState, runCommand, useCommand, useCommandStates } from '../comma
 import { useOfferLabel, useOfferState, useRunOffer } from '../commands/useOffers';
 import { samePick, useStudio, type BodyModel, type Pick } from '../state/store';
 import { IconButton } from '../ui/Button';
-import { CadIcon } from '../ui/CadIcon';
 import { ContextMenu, MenuHead, MenuItem, MenuPopover, useContextMenu, type ContextMenuTool } from '../ui/Menu';
 import { useDockPassThrough } from './DimensionHud';
 import { printFaceOf, setPrintFace } from './PrintFaceButton';
@@ -277,7 +276,7 @@ function EmptyMenu() {
     commandRow('view.iso', undefined, t),
     commandRow('view.showAll', undefined, t, { label: t('structure.showAll'), testId: 'view-menu-show-all' }),
     commandRow('view.projection', undefined, t, { label: t('viewer.views.ortho'), selected: projection === 'orthographic' }),
-    commandRow('view.dimensions', <CadIcon name="dimension" className="size-icon-sm" />, t, { label: t('dimensions.tool'), selected: dimensions !== 'off' }),
+    commandRow('view.dimensions', <IconDimensions className="size-icon-sm" aria-hidden />, t, { label: t('dimensions.tool'), selected: dimensions !== 'off' }),
   ];
   // The display modes as a submenu under the view's actions (target picture viewport-leisten).
   const display = (
