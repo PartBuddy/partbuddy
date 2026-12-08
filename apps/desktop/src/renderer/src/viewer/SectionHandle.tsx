@@ -1,4 +1,4 @@
-import { calculateScaleFactor, Html, PivotControls } from '@react-three/drei';
+import { Billboard, calculateScaleFactor, Html, PivotControls } from '@react-three/drei';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { IconPointFilled, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -23,11 +23,33 @@ const tip = new Vector3();
 const out = new Vector3();
 /** The arrow's length on screen (px). */
 const ARROW_PX = 70;
-/** How far (px) the number's centre stands off the foot's outer ring: half the 24 px number and a 3 px gap (B10 numbers). */
-const BADGE_PX = 12 + 3;
+/** How far (px) the number's centre stands off the foot's outer ring: half the 20 px number and a 5 px gap (B10 edge). */
+const BADGE_PX = 10 + 5;
 /** The arrow's width (px; drei's 4 read thin before the blue plane in the dark, B10 review) and its foot's radius. */
 const LINE_PX = 5;
 const FOOT_PX = 9;
+/** The dark ring round the arrow (px), as round the foot (B10 edge), a hair thinner: the foot's 1.5 made the tips blotchy. */
+const RING_PX = 1;
+
+/** The arrow's dark ring (B10 edge): drei's shaft (0 to 0.8) and cone (0.8 to 1, `lineWidth` × 1.6 px wide) a ring wider. */
+function ArrowRing({ width, color }: { width: number; color: ViewerColors['edge'] }) {
+  const cone = (width * 1.6) / ARROW_PX;
+  const slope = cone / 0.2;
+  const back = RING_PX / ARROW_PX;
+  const length = 0.2 + back + back * (Math.hypot(1, slope) / slope);
+  return (
+    <group rotation={[Math.PI / 2, 0, 0]}>
+      <mesh renderOrder={496} raycast={noRaycast} position={[0, 0.4, 0]}>
+        <cylinderGeometry args={[(width / 2 + RING_PX) / ARROW_PX, (width / 2 + RING_PX) / ARROW_PX, 0.8, 12]} />
+        <meshBasicMaterial color={color} depthTest={false} />
+      </mesh>
+      <mesh renderOrder={496} raycast={noRaycast} position={[0, 0.8 - back + length / 2, 0]}>
+        <coneGeometry args={[length * slope, length, 24]} />
+        <meshBasicMaterial color={color} depthTest={false} />
+      </mesh>
+    </group>
+  );
+}
 /** drei's hit cylinder round the arrow (radius, in arrow lengths), and ours a hair wider and longer, so a ray meets ours first. */
 // Measured on the lit arrow (wider): else the lit arrow outgrows ours and the hover flickers.
 const HIT = (((LINE_PX + 2) * 1.6 * 1.4) / ARROW_PX) * 1.15;
@@ -38,7 +60,7 @@ const HIT = (((LINE_PX + 2) * 1.6 * 1.4) / ARROW_PX) * 1.15;
  * carries its own offset), and starts afresh when let go. The arrow points to the side the cut keeps, the way one looks
  * at the section (as a drawing's section arrows): away from the other planes' handles, which stand in its cut-away
  * side. With several planes `label` stands beside the foot, across the arrow on screen: the number of its row in the
- * section panel (W6b, B10 numbers). Its foot is a disc in the plane (B10 fidelity): it anchors the arrow on the plane, and seen along the
+ * section panel (W6b, B10 numbers). Its foot is a disc at the plane, round on screen from any side (B10 fidelity, B10 edge): it anchors the arrow on the plane, and seen along the
  * normal, where the arrow would shrink to a stub, it is a round grip of its own marked with a dot or a cross (B10 direction). Over the arrow or the foot, plane, handle and
  * panel row light up together (`sectionHover`).
  */
@@ -169,55 +191,62 @@ function PlaneHandle({ section, index, box, point, colors, label, feet, onMove }
           }}
         >
           {seen === null ? (
-            <mesh visible={false} position={[0, 0, 0.5]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[HIT, HIT, 1.1, 8]} />
-            </mesh>
+            <>
+              <mesh visible={false} position={[0, 0, 0.5]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[HIT, HIT, 1.1, 8]} />
+              </mesh>
+              <ArrowRing width={lit ? LINE_PX + 2 : LINE_PX} color={colors.edge} />
+            </>
           ) : null}
-          <mesh
-            renderOrder={499}
-            raycast={footRaycast}
-            scale={footScale}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              (event.target as unknown as Element).setPointerCapture(event.pointerId);
-              rest(false);
-              useStudio.setState({ handleDown: true });
-              // The kept side's normal in the camera's frame: x right, y up, z toward the eye.
-              const normal = axis.clone().multiplyScalar(sign).transformDirection(event.camera.matrixWorldInverse);
-              pull.current = { x: event.clientX, y: event.clientY, at: position_, normal, perPx: calculateScaleFactor(event.point, 1, event.camera, size) };
-            }}
-            onPointerMove={(event) => {
-              const from = pull.current;
-              if (!from) return;
-              event.stopPropagation();
-              const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
-              // Along the arrow on screen; seen (almost) along the normal, up on screen pulls the cut toward the eye.
-              const flat = from.normal.x ** 2 + from.normal.y ** 2;
-              const px = flat > 0.12 ? (dx * from.normal.x - dy * from.normal.y) / flat : -dy * (Math.sign(from.normal.z) || 1);
-              onMove(clamp01((from.at + sign * px * from.perPx - min) / (max - min)));
-            }}
-            onPointerUp={endPull}
-            onPointerCancel={endPull}
-          >
-            <circleGeometry args={[FOOT_PX / ARROW_PX, 24]} />
-            {/* Opaque: a transparent one on top of everything kept the view drawing every frame. */}
-            <meshBasicMaterial color={color} side={DoubleSide} depthTest={false} />
-          </mesh>
-          {/* Set off whatever lies behind in white, light or dark: a dark rim vanished on the dark background (B10). */}
-          <mesh renderOrder={498} scale={footScale} raycast={noRaycast}>
-            <circleGeometry args={[(FOOT_PX + 2) / ARROW_PX, 24]} />
-            <meshBasicMaterial color={colors.onAccent} side={DoubleSide} depthTest={false} />
-          </mesh>
-          {/* And that rim off a light part, light or dark, as the number's ring does: in the part edges' near black (B10 numbers). */}
-          <mesh renderOrder={497} scale={footScale} raycast={noRaycast}>
-            <circleGeometry args={[(FOOT_PX + 3.5) / ARROW_PX, 24]} />
-            <meshBasicMaterial color={colors.edge} side={DoubleSide} depthTest={false} />
-          </mesh>
+          {/* Round on screen from any side, as Onshape's and Fusion's: seen edge-on a disc in the plane was a stroke, and
+              foot and arrow read as a dimension line (B10 edge). */}
+          <Billboard>
+            <mesh
+              renderOrder={499}
+              raycast={footRaycast}
+              scale={footScale}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                (event.target as unknown as Element).setPointerCapture(event.pointerId);
+                rest(false);
+                useStudio.setState({ handleDown: true });
+                // The kept side's normal in the camera's frame: x right, y up, z toward the eye.
+                const normal = axis.clone().multiplyScalar(sign).transformDirection(event.camera.matrixWorldInverse);
+                pull.current = { x: event.clientX, y: event.clientY, at: position_, normal, perPx: calculateScaleFactor(event.point, 1, event.camera, size) };
+              }}
+              onPointerMove={(event) => {
+                const from = pull.current;
+                if (!from) return;
+                event.stopPropagation();
+                const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
+                // Along the arrow on screen; seen (almost) along the normal, up on screen pulls the cut toward the eye.
+                const flat = from.normal.x ** 2 + from.normal.y ** 2;
+                const px = flat > 0.12 ? (dx * from.normal.x - dy * from.normal.y) / flat : -dy * (Math.sign(from.normal.z) || 1);
+                onMove(clamp01((from.at + sign * px * from.perPx - min) / (max - min)));
+              }}
+              onPointerUp={endPull}
+              onPointerCancel={endPull}
+            >
+              <circleGeometry args={[FOOT_PX / ARROW_PX, 24]} />
+              {/* Opaque: a transparent one on top of everything kept the view drawing every frame. */}
+              <meshBasicMaterial color={color} side={DoubleSide} depthTest={false} />
+            </mesh>
+            {/* Set off whatever lies behind in white, light or dark: a dark rim vanished on the dark background (B10). */}
+            <mesh renderOrder={498} scale={footScale} raycast={noRaycast}>
+              <circleGeometry args={[(FOOT_PX + 2) / ARROW_PX, 24]} />
+              <meshBasicMaterial color={colors.onAccent} side={DoubleSide} depthTest={false} />
+            </mesh>
+            {/* And that rim off a light part, light or dark, as the arrow's ring does: in the part edges' near black (B10 numbers). */}
+            <mesh renderOrder={497} scale={footScale} raycast={noRaycast}>
+              <circleGeometry args={[(FOOT_PX + 3.5) / ARROW_PX, 24]} />
+              <meshBasicMaterial color={colors.edge} side={DoubleSide} depthTest={false} />
+            </mesh>
+          </Billboard>
           <Html center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
             <span aria-hidden className="flex text-on-accent" data-testid="section-handle" data-direction={seen ?? undefined}>
               {/* The vector's end, as a drawing marks one seen head-on: a dot coming toward the eye, a cross going away. The
-                  white rim is the circle; the symbols fill the disc so they read at 100 % (10 and 12 px, B10 numbers). */}
-              {seen === 'toward' ? <IconPointFilled className="size-control-sm" /> : seen === 'away' ? <IconX className="size-control-sm" stroke={3} /> : null}
+                  white rim is the circle; the symbols fill the disc so they read at 100 % (dot and cross 12 px; B10 numbers, B10 edge). */}
+              {seen === 'toward' ? <IconPointFilled className="size-control-md" /> : seen === 'away' ? <IconX className="size-control-sm" stroke={3} /> : null}
             </span>
           </Html>
           {label !== null ? (
@@ -234,14 +263,15 @@ function PlaneHandle({ section, index, box, point, colors, label, feet, onMove }
 }
 
 /**
- * The number of a section plane (W6b): at its handle in the view (`pin`, larger and set off the part like a finding's
- * mark) and before its row in the section panel, filled in the plane's blue, so handle and row are found together.
+ * The number of a section plane (W6b): at its handle in the view (`pin`, larger, its border a halo that breaks the edges
+ * beneath; lighter than the foot, which is the grip: B10 edge) and before its row in the section panel, filled in the
+ * plane's blue, so handle and row are found together.
  */
 export function PlaneNumber({ n, pin = false, lit = false }: { n: number; pin?: boolean; lit?: boolean }) {
   return (
     <span
       aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center rounded-full text-xs font-semibold text-on-accent tabular-nums ${pin ? 'size-control-sm border-2 border-surface shadow-2 ring-1 ring-(--cs-viewer-edge) transition-transform' : 'size-icon'} ${lit ? 'scale-110 outline-2 outline-accent' : ''}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full text-xs font-semibold text-on-accent tabular-nums ${pin ? 'size-5 border-2 border-on-accent transition-transform' : 'size-icon'} ${lit ? 'scale-110 outline-2 outline-accent' : ''}`}
       style={{ background: 'var(--cs-viewer-section-plane)' }}
     >
       {n}
