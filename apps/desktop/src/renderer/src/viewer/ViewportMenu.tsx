@@ -17,7 +17,7 @@ import { CadIcon } from '../ui/CadIcon';
 import { ContextMenu, MenuHead, MenuItem, MenuPopover, useContextMenu, type ContextMenuTool } from '../ui/Menu';
 import { useDockPassThrough } from './DimensionHud';
 import { printFaceOf, setPrintFace } from './PrintFaceButton';
-import { placeBar, selectionPoints, type Vec3 } from './selectionBar';
+import { placeBar, selectionPoints, type Rect, type Vec3 } from './selectionBar';
 import { bodiesBox, faceSection } from './section';
 import { ACTION_ICONS, requestAction, useActionKinds } from './SelectionActions';
 import { DisplayModeList, rowSections, type ToolRow } from './ViewTools';
@@ -62,6 +62,15 @@ function placeElement(element: HTMLElement, points: readonly Vec3[], camera: Cam
   element.style.visibility = 'visible';
 }
 
+/** Where the bar at the selection is in the canvas, or null while it is hidden: the drag arrow keeps off it. */
+export function selectionBarRect(canvas: HTMLElement): Rect | null {
+  const element = barLink.element;
+  if (!element || element.style.visibility !== 'visible') return null;
+  const bar = element.getBoundingClientRect();
+  const origin = canvas.getBoundingClientRect();
+  return { left: bar.left - origin.left, top: bar.top - origin.top, width: bar.width, height: bar.height };
+}
+
 /** Inside the canvas: keeps the bar at the selection where the pick is on the screen, each frame the view draws. */
 export function SelectionBarSync({ bodies }: { bodies: BodyModel[] }) {
   const selections = useStudio((s) => s.selections);
@@ -86,7 +95,8 @@ export function SelectionBarSync({ bodies }: { bodies: BodyModel[] }) {
     if (key === last.current.key && element === last.current.element) return;
     last.current = { key, element };
     placeElement(element, points, camera, size, canvas);
-  });
+    // Before the drag arrow (0), which keeps off the bar where it stands this frame.
+  }, -1);
   return null;
 }
 
