@@ -122,8 +122,8 @@ export function Dialog({
       {lead ? <div className="shrink-0 px-5 pt-4">{lead}</div> : null}
       <div className={`flex shrink-0 items-center gap-2 pl-5 ${lead ? 'pt-4 pr-5 pb-2' : 'border-b border-border py-2 pr-2'}`}>
         {icon}
-        {/* Under steps the title is the page's heading, a step larger than a dialog's. */}
-        <Heading slot="title" className={`mr-auto min-w-0 py-1 ${lead ? 'text-xl font-semibold text-text' : dialogTitleClass}`}>
+        {/* Under steps the title is the page's heading, a step larger than a dialog's; so is a question's (target picture `dialog.webp`). */}
+        <Heading slot="title" className={`mr-auto min-w-0 py-1 ${lead || role === 'alertdialog' ? 'text-xl font-semibold text-text' : dialogTitleClass}`}>
           {title}
         </Heading>
         {headExtra}
@@ -208,9 +208,10 @@ export function AlertDialog({
       role="alertdialog"
       closeButton={false}
       title={title}
-      icon={tone === 'danger' ? <IconAlertTriangle className="size-icon shrink-0 text-danger" aria-hidden /> : undefined}
+      icon={tone === 'danger' ? <IconAlertTriangle className="size-icon-xl shrink-0 text-danger" aria-hidden /> : undefined}
       testId={testId}
-      bodyClassName="flex flex-col gap-2 overflow-y-auto px-5 py-4 text-sm text-text"
+      // The text a step larger and its lines close together, as in the target picture.
+      bodyClassName="flex flex-col gap-1 overflow-y-auto px-5 py-4 text-md text-text"
       footer={
         <>
           {/* The ring shows where Enter goes also after a click opened the question (target picture). */}

@@ -211,12 +211,14 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
       }}
       // Beside the list, so the steps and the tabs stay in sight.
       placement="end top"
-      offset={POPOVER_OFFSET}
+      // Clear of the panel's edge.
+      offset={2 * POPOVER_OFFSET}
       className={`${popoverClass} w-menu p-2`}
     >
       <Dialog aria-label={t('timeline.valuesOf', { name: feature.name })} className="flex flex-col gap-1 outline-none" data-testid="step-values">
         <div className="flex items-center gap-1 pl-2">
-          <p className="flex-1 text-xs font-medium text-text-subtle">{t('timeline.valuesOf', { name: feature.name })}</p>
+          {/* A heading like a menu group's, above the values (W4 review: small and pale it read below them). */}
+          <p className="flex-1 text-sm font-menu-heading text-text">{t('timeline.valuesOf', { name: feature.name })}</p>
           <DialogClose onPress={onClose} />
         </div>
         {failed !== null ? (
