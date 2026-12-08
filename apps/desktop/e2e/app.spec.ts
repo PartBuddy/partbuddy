@@ -2491,6 +2491,35 @@ test('the view tools keep one row at 1024 px and put what does not fit under "Mo
   await expect(page.getByTestId('view-plate')).toBeVisible();
 });
 
+test('the view\'s panels scroll at 1024 × 640 and their scrollbar can be dragged', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await windowSize(app, 1024, 640);
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('o');
+  await page.keyboard.press('d');
+  await page.getByTestId('section').click();
+  const panels = page.getByTestId('view-panels');
+  await expect(page.getByTestId('measure-panel')).toBeVisible();
+  // Only a scrolling area takes the pointer: at rest the room around the panels stays part of the view.
+  await expect(panels).toHaveAttribute('data-scrolls', '');
+  const box = await panels.boundingBox();
+  if (!box) throw new Error('panels not visible');
+  // The bar lies at the area's right edge; under it the view's canvas took the press and turned the view (#769).
+  const edge = box.x + box.width - 4;
+  expect(await page.evaluate(([x, y]) => (globalThis as unknown as { document: { elementFromPoint(x: number, y: number): { closest(s: string): unknown } | null } }).document.elementFromPoint(x ?? 0, y ?? 0)?.closest('[data-testid="view-panels"]') != null, [edge, box.y + 40])).toBe(true);
+  expect(await panels.evaluate((element: { scrollTop: number }) => element.scrollTop)).toBe(0);
+  await page.mouse.move(edge, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(edge, box.y + 120, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => panels.evaluate((element: { scrollTop: number }) => element.scrollTop)).toBeGreaterThan(0);
+  // With room again it scrolls no more and lets the pointer through.
+  await windowSize(app, 1440, 900);
+  await expect(panels).not.toHaveAttribute('data-scrolls');
+});
+
 test('a joint moves with its slider and goes back to as designed (ADR 0027)', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });

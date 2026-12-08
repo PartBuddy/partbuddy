@@ -541,7 +541,7 @@ export function Timeline() {
   return (
     <section aria-label={t('timeline.title')} className="flex min-h-0 flex-1 flex-col" data-testid="timeline" data-marker={marker ?? 'end'}>
       {/* Room below the last step for the bar at the end. */}
-      <ol ref={list} onKeyDown={onKeyDown} className="relative flex min-h-0 flex-1 scroll-py-2 flex-col overflow-y-auto pt-1 pb-5" style={{ scrollbarWidth: 'thin' }}>
+      <ol ref={list} onKeyDown={onKeyDown} className="relative flex min-h-0 flex-1 scroll-py-2 flex-col overflow-y-auto pt-1 pb-5">
         {features.map((feature, index) => (
           <TimelineStep
             key={feature.id}

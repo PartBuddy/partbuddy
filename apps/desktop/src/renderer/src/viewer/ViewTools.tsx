@@ -1065,6 +1065,7 @@ export function ViewTools() {
     },
   ];
   const { room, bar, hidden, words } = useOverflow();
+  const panels = useScrolls([printability, shownTones, measuring, section, explode !== null && parts > 1, moving && joints].map(Boolean).join());
   // Most kept first: the bar gives up the end of this list (YIELD_FIRST last), so the common tools stay in reach.
   const kept = [...slots.filter((slot) => !YIELD_FIRST.includes(slot.id)), ...YIELD_FIRST.flatMap((id) => slots.filter((slot) => slot.id === id)).reverse()];
   const gone = new Set(kept.slice(kept.length - hidden).map((slot) => slot.id));
@@ -1098,7 +1099,13 @@ export function ViewTools() {
       {printability || shownTones || measuring || section || (explode !== null && parts > 1) || (moving && joints) ? (
         // Where the view is too low for the open panels (1024 × 640), they scroll here instead of running over the status
         // bar; the 12 px around them keep their shadow and lie in the column's padding.
-        <div className="-m-3 flex min-h-0 flex-col items-start gap-2 overflow-y-auto p-3 [scrollbar-width:thin]" data-testid="view-panels">
+        // While they scroll, the area takes the pointer, so its bar can be dragged; its track is a surface of its own, the
+        // thumb keeps 3:1 against it over any part of the model.
+        <div
+          ref={panels}
+          className="-m-3 flex min-h-0 flex-col items-start gap-2 overflow-y-auto p-3 data-scrolls:pointer-events-auto data-scrolls:[scrollbar-color:var(--cs-color-border-strong)_var(--cs-color-surface-raised)]"
+          data-testid="view-panels"
+        >
           {printability ? <PrintabilityLegend /> : null}
           {shownTones ? <ChangeLegend tones={shownTones.split(',') as ('added' | 'removed')[]} since={shownSince} /> : null}
           {measuring ? <MeasurePanel /> : null}
@@ -1180,6 +1187,26 @@ export function rowSections(key: string, heading: string | undefined, rows: read
 const SLOT_EXTRA = 12;
 /** The gap beside a tool alone (gap-1), the least a tool that goes gives back: hiding counts with it, so it never hides too few. */
 const TOOL_GAP = 4;
+
+/**
+ * Marks an area with `data-scrolls` while its content runs past it. The view's overlay column passes the pointer
+ * through to the view (pointer-events-none is inherited), and so did the area's own scrollbar (#769: wheel and keys
+ * scrolled, dragging the bar turned the view). `content` names what the area holds, so new panels are watched too.
+ */
+function useScrolls(content: string) {
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => element.toggleAttribute('data-scrolls', element.scrollHeight > element.clientHeight));
+    observer.observe(element);
+    for (const child of element.children) observer.observe(child);
+    return () => {
+      observer.disconnect();
+    };
+  }, [content]);
+  return area;
+}
 
 /**
  * How many tools at the end go into "More": the bar never wraps (elemente.md, 1024 px). Measured after layout on every

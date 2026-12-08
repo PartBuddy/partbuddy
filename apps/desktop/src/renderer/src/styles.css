@@ -36,6 +36,17 @@ body,
 }
 
 /*
+ * One scrollbar everywhere: thin, without arrows (B6 review: the classic bar looked heavy in a menu), its thumb in the
+ * strong border colour, 3:1 against every surface it lies on (WCAG 1.4.11). Base layer: a utility still overrides it.
+ */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cs-color-border-strong) transparent;
+  }
+}
+
+/*
  * Integrated title bar: the bar drags the window; the system's window buttons sit in the
  * window-controls overlay, so the content keeps clear of it (right on Windows, left on macOS).
  */
