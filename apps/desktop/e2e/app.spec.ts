@@ -1639,6 +1639,8 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   const label = page.getByTestId('measure-label');
   await expect(label).toHaveText(/\d+[.,]\d mm/);
   await expect(page.getByTestId('measure-end')).toHaveCount(2);
+  // A finished measure's ends are plain points; the snap's symbol only while placing or lit (B11, end marks).
+  await expect(page.locator('[data-testid="measure-end"] svg')).toHaveCount(0);
   // A click while measuring picks nothing.
   await expect(page.getByTestId('selection-bar')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('measure.png') });
@@ -1654,6 +1656,7 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   await label.hover();
   // The hovered label's measure shows which it is: its two end marks filled (B11, a callout stack of measures alike).
   await expect(page.locator('[data-testid="measure-end"][data-hot]')).toHaveCount(2);
+  await expect(page.locator('[data-testid="measure-end"][data-hot] svg')).toHaveCount(2);
   await label.getByTestId('measure-copy').click();
   await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toBe(await label.innerText());
   // An angle (W5): three points, the angle at the middle one, with its arc and label.
