@@ -1585,9 +1585,28 @@ bei ~600 Draw Calls auf der UHD.
   Labels weichen ihm aus. Dreieck pixelgleich vorher/nachher (Fotos hell und dunkel, Label- und Zeigerlagen gleich).
   Bewertung (unabhängiger Subagent, blind A/B, Fotos `.lokal/b11-zeiger-fotos/`, Treue/Klarheit/Dichte/Lesbarkeit,
   vorher → nachher): Stapel oben 2/2/2/3 → 4/4/4/5, Stapel unten 1/2/1/3 → 4/4/4/5, Dreieck 3/3/4/4 → 3/3/4/4
-  (byteidentisch; derselbe Stand bekam in der Runde davor 4/4/5/5). Offen: welche Zeile des Stapels zu welcher der fast
-  gleichen Messungen gehört, sieht man nur am Wert; dunkel wirkt der eine Zeiger am Ansatz an der Linie verdickt (Halo);
-  im Dreieck kreuzt der Winkel-Zeiger weiter die Abstandslinie.
+  (byteidentisch; derselbe Stand bekam in der Runde davor 4/4/5/5). Offen: ~~welche Zeile des Stapels zu welcher der fast
+  gleichen Messungen gehört, sieht man nur am Wert~~; ~~dunkel wirkt der eine Zeiger am Ansatz an der Linie verdickt
+  (Halo)~~ (beides Zuordnung im Sammel-Callout); im Dreieck kreuzt der Winkel-Zeiger weiter die Abstandslinie.
+- **Zuordnung im Sammel-Callout** (B11, 08.12.2026): Im Stapel fast gleicher Messungen zeigte nur der Wert, welche Zeile zu
+  welcher Messung gehört, und der eine Zeiger wirkte am Ansatz verdickt. Ursachen: Labels und Messlinien hatten keinen
+  gemeinsamen Hover-Zustand; der Halo des Zeigers (`box-shadow` mit Spread) lag auch um dessen Enden und damit als Kappe
+  über der Messlinie. Lösung (`MeasureTool.tsx`): Überfahren oder Fokus eines Labels hebt seine Messung hervor – Linie
+  bzw. Bogen 3,5 statt 2 px über den anderen, beide End-Marken in der Messfarbe gefüllt und obenauf, Label-Rand in der
+  Akzentfarbe. Das ist die Vorhervorhebung, mit der Fusion, Onshape und SolidWorks Bemaßung und Geometrie verbinden; feste
+  Index-Marken an Linie und Zeile gibt es dort für Messungen nicht, sie würden den dichten Stapel zusätzlich füllen. In
+  Ruhe kostet das nichts (nur ein React-Zustand, kein Bild ohne Wechsel). Der Halo des Zeigers liegt nur noch an seinen
+  Längsseiten (zwei Schatten ohne Spread); kreuzt er eine Linie, unterbricht er sie sauber wie eine Überführung. Die
+  umgekehrte Richtung (Linie überfahren → Label) fehlt: Linien und End-Marken nehmen keine Zeigerereignisse an, damit sie
+  beim Messen das Picking nicht stören. Bewertung (unabhängiger Subagent, blind A/B, Fotos `.lokal/b11-callout-fotos/`
+  samt Hover über der dritten Stapelzeile, Treue/Klarheit/Dichte/Lesbarkeit, vorher → nachher): Stapel oben 3/2/3/4 →
+  4/4/3/4, Stapel unten 3/2/3/4 → 4/4/3/4, Dreieck 4/3/4/4 → 4/3/4/4. Offen: Dichte bleibt 3 – zwölf überlappende
+  End-Marken je Stapel wirken als schwere Perlenkette, dunkel als schwarze Scheiben (derselbe Ruhestand bekam in der
+  Runde zu #743 Dichte 4); End-Marken liegen über der Werkzeugleiste bzw. werden am Ansichtsrand abgeschnitten (siehe
+  Stapel am Rand); im Ruhebild ist die Zuordnung weiter nur am Wert zu sehen; im Dreieck kreuzt der Winkel-Zeiger die
+  Abstandslinie (Klarheit 3) – das liegt an der Geometrie: das Label gehört in den Winkel, der Abstand schließt das
+  Dreieck dicht über dem Bogen, jeder Zeiger von dort nach außen quert ihn; hinter dem Scheitel läse es sich als
+  Außenwinkel.
 
 **Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
