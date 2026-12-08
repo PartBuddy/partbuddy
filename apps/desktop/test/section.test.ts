@@ -126,11 +126,16 @@ describe('direction of a handle seen along its normal (B10)', () => {
     expect(arrowSeen(up, new Vector3(0, 1, 1).normalize())).toBeNull();
   });
 
-  it('keeps the number clear of a foreshortened tip, within an arrow length', async () => {
-    const { labelGap } = await import('../src/renderer/src/viewer/section');
-    expect(labelGap(0)).toBe(20);
-    // 30° off the normal the arrow shows at half its length: the gap doubles to stay 16 px on screen.
-    expect(labelGap(Math.cos(Math.PI / 6)) * Math.sin(Math.PI / 6)).toBeCloseTo(16);
-    expect(labelGap(1)).toBe(70);
+  it('sets the number beside the foot, across the arrow and away from the other handles', async () => {
+    const { badgeOffset } = await import('../src/renderer/src/viewer/section');
+    // Arrow up on screen, the way out to the left (and a little up): the number stands left of the foot, not on the arrow.
+    const left = badgeOffset({ x: 0, y: -70 }, { x: -10, y: -30 }, 27);
+    expect(left.x).toBeCloseTo(-27);
+    expect(left.y).toBeCloseTo(0);
+    expect(badgeOffset({ x: 0, y: -70 }, { x: 10, y: 0 }, 27).x).toBeCloseTo(27);
+    // Seen along the normal (no arrow) it stands toward the way out.
+    const along = badgeOffset({ x: 0, y: 0 }, { x: 3, y: 4 }, 30);
+    expect(along.x).toBeCloseTo(18);
+    expect(along.y).toBeCloseTo(24);
   });
 });

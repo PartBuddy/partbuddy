@@ -1115,9 +1115,35 @@ teils die Pfeilspitze~~ und liegen auf Bauteilkanten; ~~im Dunkeln hat die Schei
   3/2/3/3 → 4/4/4/4; drei gedreht hell 2/2/4/4 → 4/4/4/3, dunkel 2/2/3/4 → 5/4/4/5; parallel von oben 2/2/4/4 → 5/4/3/4
   (Runde 2, Dunkelszenen mit Außenring). Neu in allen Szenen vorn; Runde 1 brachte den dunklen Außenring.
 
-**Offen (B10-Richtung):** Im Hellen hebt sich der weiße Rand auf hellgrauem Bauteil nur schwach ab (Lesbarkeit 3); die
-Nummer steht teils weit vom Griff (Marke 3 gedreht, parallel von oben vier runde Marken in einer Reihe, Dichte 3) und
-liegt weiter auf Bauteilkanten; Punkt und Kreuz sind bei 100 % nur 4–5 px groß.
+**Offen (B10-Richtung):** ~~Im Hellen hebt sich der weiße Rand auf hellgrauem Bauteil nur schwach ab (Lesbarkeit 3); die
+Nummer steht teils weit vom Griff (Marke 3 gedreht, parallel von oben vier runde Marken in einer Reihe, Dichte 3)~~ und
+liegt weiter auf Bauteilkanten; ~~Punkt und Kreuz sind bei 100 % nur 4–5 px groß~~ (Nachtrag B10-Nummern).
+
+**Nachtrag B10-Nummern** (08.12.2026):
+
+- **Ursache:** Ohne Pfeil (entlang der Normale) trat die Nummer 90 px in der Ebene zur Seite und stand damit frei im Raum
+  bzw. in einer Reihe mit den Scheiben; mit Pfeil stand sie hinter der Spitze, verdeckte den Griff und las sich, als
+  zeige der Pfeil auf sie. Der Außenring der Scheibe war Flächenfarbe, im Hellen also Weiß um Weiß. Tablers
+  `IconCircleDot`/`IconCircleX` zeichnen in der Scheibe noch einen Kreis, Punkt und Kreuz blieben 4–5 px.
+- **Lösung** (`SectionHandle.tsx`, `badgeOffset` in `V/section.ts` statt `labelGap`): Die Nummer sitzt immer am Rand der
+  Scheibe, 3 px Luft, auf dem Bildschirm quer zum Pfeil; ohne Pfeil geradeaus. Die Seite wählt sie weg von den anderen
+  Füßen (jeder Griff meldet seinen Fuß auf dem Bildschirm, die näheren drücken stärker; der Weg aus den Körpern
+  entscheidet bei Gleichstand). Gesetzt wird ein CSS-`translate` am Html, also exakt in Pixeln und ohne neues Bild.
+  Außenring von Scheibe und Nummer in Kantenfarbe (`--cs-viewer-edge`, Nummer `ring-1`): im Dunkeln fast wie bisher, im
+  Hellen setzt er den weißen Rand vom hellgrauen Bauteil und von Kanten ab. Punkt und Kreuz sind jetzt Tablers
+  `IconPointFilled` und `IconX` (Strich 3) ohne eigenen Kreis – der weiße Rand ist der Kreis –, 10 bzw. 12 px.
+- **Bewertung** (unabhängige Subagenten, blind A/B, `.lokal/b10d-fotos/runde1/` und `runde2/`, Treue/Klarheit/Dichte/
+  Lesbarkeit alt → neu, Runde 2): entlang der Normale weg hell 3/3/4/2 → 4/4/4/5, zu dunkel 3/3/4/3 → 4/4/4/4; drei
+  gedreht hell 3/2/3/3 → 4/4/3/3, dunkel 3/2/3/3 → 4/4/3/4; parallel von oben hell 3/2/2/2 → 4/5/4/5, dunkel 3/2/2/3 →
+  4/5/4/5; drei hell 3/3/3/4 → 4/4/3/4; zwei gedreht hell 3/3/3/4 → 4/4/3/3. Neu in allen acht Szenen vorn. Runde 1
+  (Nummer nur ohne Pfeil am Fuß) ließ „1“ und „2“ an der Spitze; Runde 2 brachte sie an den Fuß, quer zum Pfeil und weg
+  von den anderen Füßen. Keine dritte Runde (höchstens zwei).
+
+**Offen (B10-Nummern):** Ziel ≥ 4 überall nicht ganz erreicht: Dichte 3 in den Szenen mit drei bzw. zwei gedrehten
+Ebenen, Lesbarkeit 3 in drei gedreht und zwei gedreht hell. Gutachter: Nummern liegen weiter teils auf Bauteil- und
+Schnittkanten (die Seite weicht den anderen Füßen aus, nicht freier Fläche); in Kantenansicht wird die Scheibe zum Strich,
+Fuß und Pfeil lesen sich dann wie eine Maßlinie (ein Mindestumriss am Fuß wie bei Onshape/Fusion fehlt); die Scheibe hat
+einen dunklen Außenring, der Pfeil nicht; Nummer fast so schwer wie die Scheibe.
 
 ## Nach B11 (Messen)
 
