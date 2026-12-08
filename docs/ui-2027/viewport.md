@@ -1139,11 +1139,37 @@ liegt weiter auf Bauteilkanten; ~~Punkt und Kreuz sind bei 100 % nur 4–5 px gr
   (Nummer nur ohne Pfeil am Fuß) ließ „1“ und „2“ an der Spitze; Runde 2 brachte sie an den Fuß, quer zum Pfeil und weg
   von den anderen Füßen. Keine dritte Runde (höchstens zwei).
 
-**Offen (B10-Nummern):** Ziel ≥ 4 überall nicht ganz erreicht: Dichte 3 in den Szenen mit drei bzw. zwei gedrehten
-Ebenen, Lesbarkeit 3 in drei gedreht und zwei gedreht hell. Gutachter: Nummern liegen weiter teils auf Bauteil- und
-Schnittkanten (die Seite weicht den anderen Füßen aus, nicht freier Fläche); in Kantenansicht wird die Scheibe zum Strich,
+**Offen (B10-Nummern):** ~~Ziel ≥ 4 überall nicht ganz erreicht: Dichte 3 in den Szenen mit drei bzw. zwei gedrehten
+Ebenen, Lesbarkeit 3 in drei gedreht und zwei gedreht hell~~. Gutachter: Nummern liegen weiter teils auf Bauteil- und
+Schnittkanten (die Seite weicht den anderen Füßen aus, nicht freier Fläche); ~~in Kantenansicht wird die Scheibe zum Strich,
 Fuß und Pfeil lesen sich dann wie eine Maßlinie (ein Mindestumriss am Fuß wie bei Onshape/Fusion fehlt); die Scheibe hat
-einen dunklen Außenring, der Pfeil nicht; Nummer fast so schwer wie die Scheibe.
+einen dunklen Außenring, der Pfeil nicht; Nummer fast so schwer wie die Scheibe~~ (Nachtrag B10-Kante).
+
+**Nachtrag B10-Kante** (08.12.2026):
+
+- **Ursache:** Die Fuß-Scheibe lag in der Ebene. Von der Kante gesehen war sie ein Strich bzw. gar nicht da, schräg eine
+  dünne Ellipse; übrig blieb ein Pfeil ohne Ansatzpunkt, der sich mit dem Strich wie eine Maßlinie las (Fotos
+  `.lokal/b10e-fotos/vorher/`). Die Nummer war mit 24 px, Schatten und dunklem Ring fast so schwer wie die Scheibe, ihr
+  Rand im Dunkeln Flächenfarbe und ging in schwarzen Schnittkanten unter.
+- **Lösung** (`SectionHandle.tsx`): Die Scheibe samt weißem Rand und dunklem Außenring ist ein drei-`Billboard`, also von
+  jeder Seite rund auf dem Bildschirm wie der Griff-Fuß bei Onshape und Fusion; ihre Mitte bleibt der Punkt auf der
+  Ebene. Der Pfeil bekommt einen dunklen Ring in Kantenfarbe (1 px; 1,5 px wie an der Scheibe ließ die Spitzen
+  klecksig wirken): ein Zylinder und ein Kegel hinter drei's Schaft und Spitze (`ArrowRing`), mit dem Pfeil breiter, ohne
+  Pfeil (entlang der Normale) weg. Die Nummer ist leichter als der Griff: 20 px, weißer Rand (`border-on-accent`, hell
+  unverändert) als Halo, der Kanten darunter unterbricht, ohne Schatten und dunklen Ring, 5 px Luft zum Fuß statt 3.
+  Der Punkt entlang der Normale (zum Betrachter) ist 12 px statt 10. In Ruhe 0 Bilder (entlang der Normale und gedreht).
+- **Verworfen:** eine Seitenwahl nach freier Fläche (Bild auslesen je Bild, zu teuer); der Halo und die 5 px Luft
+  reichten bis auf parallel von oben.
+- **Bewertung** (unabhängige Subagenten, blind A/B, `.lokal/b10e-fotos/runde1/` und `runde2/`, Treue/Klarheit/Dichte/
+  Lesbarkeit alt → neu, Runde 2): neu von der Kante hell 2/3/5/4 → 5/5/5/5, dunkel 2/3/5/3 → 5/5/5/4; drei gedreht hell
+  2/2/3/2 → 5/4/4/5, dunkel 2/2/3/2 → 5/4/4/4; drei hell 3/3/4/3 → 5/5/4/5; zwei gedreht hell 2/3/4/3 → 5/5/4/5;
+  parallel von oben dunkel 4/3/3/3 → 4/4/3/4, hell 4/4/3/4 gleich; entlang der Normale weg hell 4/4/4/4 und zu dunkel
+  4/4/5/4 gleich (pixelgleich bzw. nur der Punkt). Neu in allen Szenen vorn oder gleich, keine schlechter. Runde 1
+  brachte den weißen Rand der Nummer im Dunkeln, 5 px Luft, den dünneren Pfeilring und den größeren Punkt.
+
+**Offen (B10-Kante):** Parallel von oben liegen die Nummern weiter auf der Schnittlinie (Dichte 3): ohne Pfeil stehen
+sie in Richtung weg von den anderen Füßen, und das ist dort die Linie selbst. Die Rahmenlinie der Ebenenmarke läuft
+von der Kante gesehen sichtbar durch die Scheibe (die Marke ist durchsichtig und kommt danach).
 
 ## Nach B11 (Messen)
 
