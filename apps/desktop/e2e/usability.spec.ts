@@ -192,17 +192,18 @@ for (const run of RUNS) {
         });
       }
       await step('t1-home', () => expect(page.getByTestId('home-page')).toBeVisible());
-      await step('t1-agent-menu', async () => {
-        await page.getByTestId('agent-status').click();
-        await expect(page.getByTestId('agent-menu')).toBeVisible();
-      });
-      await closeOverlays(page);
 
       // 2 · Erstes Teil per Chat: Wandhaken, Maß ändern, Druckprüfung.
       await step('t2-new-project', async () => {
         await page.getByTestId('home-new').click();
         await expect(page.getByTestId('home-page')).toHaveCount(0, { timeout: 60_000 });
       });
+      // The start page has no assistant menu (title bar: usability U-11, audit A-14); a project's title bar has it.
+      await step('t2-agent-menu', async () => {
+        await page.getByTestId('agent-status').click();
+        await expect(page.getByTestId('agent-menu')).toBeVisible();
+      });
+      await closeOverlays(page);
       await step('t2-chat-empty', () => expect(page.getByTestId('composer')).toBeVisible());
       await step('t2-ask-wall-hook', async () => {
         await send(page, de ? 'Bau mir einen Wandhaken (wall holder) für eine Jacke' : 'Build me a wall holder for a jacket');
@@ -396,7 +397,8 @@ for (const run of RUNS) {
       });
 
       // 6 · Drucker und Material, Einstellungen, Update-Hinweis.
-      await page.getByTestId('home-tile').first().click().catch(() => undefined);
+      // The hinge box, not the first tile: that is the restored cable clip, an import without parameters, which task 7 needs.
+      await page.getByTestId('home-tile').filter({ hasText: de ? 'Scharnierbox Werkstatt' : 'Workshop hinge box' }).click().catch(() => undefined);
       await expect(page.getByTestId('home-page')).toHaveCount(0, { timeout: 60_000 }).catch(() => undefined);
       await step('t6-material-menu', async () => {
         await page.getByTestId('print-check').click();
@@ -435,6 +437,7 @@ for (const run of RUNS) {
 
       // 7 (with SolidCraft running): invalid input and a crashed SolidCraft.
       await step('t7-parameter-invalid', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
         await page.getByTestId('parameters').getByRole('textbox').first().fill('-5');
         await page.keyboard.press('Enter');
