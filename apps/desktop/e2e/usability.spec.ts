@@ -181,9 +181,14 @@ for (const run of RUNS) {
       await step('t1-solidcraft-ready', () => expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 120_000 }));
       if (de) {
         await step('t1-language-german', async () => {
+          // The language is a select, its native options hidden (as german() in layout-shots).
           await page.getByTestId('settings').click();
-          await page.getByTestId('settings-dialog').getByTestId('settings-language').getByText('Deutsch').click();
+          const language = page.getByTestId('settings-dialog').getByTestId('settings-language').getByRole('button');
+          await language.click();
+          await page.getByRole('option', { name: 'Deutsch' }).click();
+          await expect(language).toBeFocused();
           await page.keyboard.press('Escape');
+          await expect(page.getByTestId('settings-dialog')).toHaveCount(0);
         });
       }
       await step('t1-home', () => expect(page.getByTestId('home-page')).toBeVisible());

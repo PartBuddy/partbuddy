@@ -332,6 +332,15 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
   useEffect(() => {
     if (open) load();
   }, [open, load]);
+  // Each opening starts at the newest version, as Fusion's or Onshape's history: one chosen before may be long outdated.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setChosen(null);
+      setMilestones(false);
+    }
+  }
 
   const save = () => {
     setBusy('save');

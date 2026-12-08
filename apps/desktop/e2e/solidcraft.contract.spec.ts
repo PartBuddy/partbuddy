@@ -1784,8 +1784,8 @@ test('versions are saved by name, before requests and at exports, compared with 
     await page.getByTestId('versions-button').click();
     await expect(versions).toHaveCount(4);
     await expect(versions.first()).toHaveAttribute('data-reason', 'export');
-    // The dialog keeps the version chosen before: the new one is chosen by hand.
-    await versions.first().click();
+    // Opened again, the dialog chooses the newest version, not the one chosen before.
+    await expect(versions.first()).toHaveAttribute('aria-selected', 'true');
     await expect(detail.getByTestId('version-label')).toHaveText('Box.3mf');
 
     // An automatic version kept as a milestone (P4) from its "more" menu; the filter shows only the named ones.
