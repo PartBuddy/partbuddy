@@ -1,18 +1,19 @@
-import { IconArrowLeft } from '@tabler/icons-react';
+import { IconArrowLeft, IconZoomIn } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Heading } from 'react-aria-components';
+import { Button as AriaButton, Heading } from 'react-aria-components';
 
 import { FIT_KINDS, layerFitsNozzle, type FitKind, type MaterialProfile, type PrinterProfile, type Slicer } from '../../../shared/contract';
 import { testPieceSizes } from '../../../shared/testPieces';
 import { applyReadings, FIT_STEPS, HOLE_SIZES, OVERHANG_STEPS, type ToleranceReadings } from '../../../shared/tolerances';
 import { platform } from '../platform';
-import { Button } from '../ui/Button';
+import { Button, pressable } from '../ui/Button';
 import { Select } from '../ui/Choice';
-import { AlertDialog } from '../ui/Dialog';
+import { AlertDialog, Dialog } from '../ui/Dialog';
 import { badgeClass, Busy } from '../ui/Feedback';
 import { NumberField } from '../ui/Field';
 import { StepMark } from '../ui/Navigation';
+import { Tip } from '../ui/Tooltip';
 
 const STEPS = ['material', 'pieces', 'results', 'preview'] as const;
 type Step = (typeof STEPS)[number];
@@ -50,6 +51,8 @@ export function ToleranceAssistant({
   const [materialId, setMaterialId] = useState(initial);
   const [readings, setReadings] = useState<ToleranceReadings>({ fits: {}, holes: HOLE_SIZES.map(() => null), overhang: null });
   const [picture, setPicture] = useState<string | null>(null);
+  // The picture large: at 1024 × 640 its digits are about 8 px high in the step (A17 rests).
+  const [large, setLarge] = useState(false);
   const [slicers, setSlicers] = useState<Slicer[]>([]);
   const [status, setStatus] = useState<ExportState | null>(null);
   // Leaving with readings asks first: they are typed off a caliper and lost with the assistant.
@@ -158,7 +161,7 @@ export function ToleranceAssistant({
             data-section-takeover
             onKeyDown={(event) => {
               // Escape goes back to the profiles, not out of the settings; the question above it handles its own.
-              if (event.key !== 'Escape' || event.defaultPrevented || asking) return;
+              if (event.key !== 'Escape' || event.defaultPrevented || asking || large) return;
               event.stopPropagation();
               leave();
             }}
@@ -173,6 +176,11 @@ export function ToleranceAssistant({
               testId="tolerance-discard"
               confirmTestId="tolerance-discard-confirm"
             />
+            {large && picture && picture !== PICTURE_FAILED ? (
+              <Dialog onClose={() => setLarge(false)} size="xl" centered className="" title={t('print.tolerance.pictureAlt')} testId="tolerance-picture-dialog" bodyClassName="flex justify-center bg-surface">
+                <img src={picture} alt="" className="block max-h-dialog-max max-w-full object-contain" draggable={false} />
+              </Dialog>
+            ) : null}
             <div className="flex flex-col gap-3">
               {/* Title and the way back in one row: at 1024 × 640 the steps need the height (A17 review). */}
               <div className="flex items-center gap-2">
@@ -212,8 +220,16 @@ export function ToleranceAssistant({
                       {t('print.tolerance.pictureFailed')}
                     </p>
                   ) : picture ? (
-                    // Framed round the pieces in the main process, so all of it shows, pin included.
-                    <img src={picture} alt={t('print.tolerance.pictureAlt')} className="aspect-[7/4] w-full rounded-md border border-border bg-surface object-contain" data-testid="tolerance-picture" />
+                    // Framed round the pieces in the main process, so all of it shows, pin included; a click shows it large.
+                    <Tip label={t('print.tolerance.pictureLarge')}>
+                      <AriaButton onPress={() => setLarge(true)} aria-label={t('print.tolerance.pictureLarge')} className={`relative block w-full cursor-zoom-in overflow-hidden rounded-md border border-border hover:border-border-strong pressed:border-accent ${pressable}`} data-testid="tolerance-picture-large">
+                        <img src={picture} alt={t('print.tolerance.pictureAlt')} className="block aspect-[7/4] w-full bg-surface object-contain" draggable={false} data-testid="tolerance-picture" />
+                        {/* The magnifier says the picture opens large; the tooltip names it. */}
+                        <span aria-hidden className="absolute right-2 bottom-2 inline-flex rounded-md border border-border bg-surface-raised p-1 text-text-muted shadow-1">
+                          <IconZoomIn className="size-icon-sm" />
+                        </span>
+                      </AriaButton>
+                    </Tip>
                   ) : layerFits ? (
                     <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="aspect-[7/4] w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
                   ) : null}

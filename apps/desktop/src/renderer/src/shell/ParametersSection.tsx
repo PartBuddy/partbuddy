@@ -129,7 +129,6 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
         testId="parameter"
         data={{ name: parameter.name }}
         level={level}
-        className="tabular-nums"
         tip={editing ? null : tip}
       >
         {/* Name left, value right, as in the target picture and the click dummy: the name gets the room. */}
@@ -187,7 +186,8 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
           // A value to set looks like a quiet field on hover (audit SH-449) and opens with a click; a formula is text.
           <span
             // As wide as its value at rest, so the name keeps the room; the field typed into gets the column's width.
-            className={`-mr-1 max-w-1/2 shrink-0 truncate rounded-md border border-transparent px-1 text-right whitespace-nowrap ${parameter.error ? 'text-danger' : ''} ${
+            // Tabular digits on the value only: in a label Inter's tabular hyphen opens gaps ("Schraubdom - Durchmesser", B8).
+            className={`-mr-1 max-w-1/2 shrink-0 truncate rounded-md border border-transparent px-1 text-right whitespace-nowrap tabular-nums ${parameter.error ? 'text-danger' : ''} ${
               parameter.editable && !busy ? 'cursor-text group-hover/row:border-border-strong group-hover/row:bg-surface' : parameter.editable ? '' : 'text-text-muted'
             }`}
             onClick={parameter.editable ? start : undefined}

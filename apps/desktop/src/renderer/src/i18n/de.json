@@ -1037,6 +1037,7 @@
     "suppress": "Unterdrücken",
     "unsuppress": "Wieder aktivieren",
     "toEnd": "Ans Ende",
+    "rolledBack": "{count, plural, one {# Schritt zurückgerollt} other {# Schritte zurückgerollt}}",
     "kind": {
       "Sketch": "Skizze",
       "Extrude": "Extrusion",
@@ -1547,6 +1548,7 @@
       "material": "Material",
       "printer": "Passend zu {name}: Düse {nozzle} mm, Schicht {layer} mm.",
       "pictureAlt": "Die Prüfkörper: Passungskamm mit Stift, Lochplatte und Überhang-Treppe",
+      "pictureLarge": "Prüfkörper groß zeigen",
       "pieces": "Passungskamm mit Stift und Spielstufen von {from} bis {to} mm, Lochplatte mit 3, 5, 8 und 10 mm und Überhang-Treppe von 20° bis 70°; jede Stufe trägt ihren Wert.",
       "guide": {
         "print": "Mit {material} und deinem üblichen Profil drucken, ohne Stützen und ohne Skalierung.",

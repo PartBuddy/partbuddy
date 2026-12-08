@@ -604,7 +604,11 @@ export function Timeline() {
       ) : null}
       {deleting.dialog}
       {marker !== null ? (
-        <div className="shrink-0 border-t border-border px-3 py-2">
+        // How many steps the bar leaves out, beside the way back: the faded rows alone read close to the others in dark (B8).
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-2">
+          <span className="min-w-0 truncate text-sm text-text-muted tabular-nums" data-testid="timeline-rolled-back">
+            {t('timeline.rolledBack', { count: features.filter((feature) => feature.rolledBack).length })}
+          </span>
           <Button
             size="sm"
             isDisabled={busy}
