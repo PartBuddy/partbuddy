@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSION } from '../src/main/agents/knownCommands';
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
-import { launchApp, projectTab } from './launch';
+import { launchApp, projectTab, showAssistant } from './launch';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -989,6 +989,7 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
 
     // The assistant hears about the note with its next message, but inspect_design hides the
     // text, and its undo may not take the user's note away.
+    await showAssistant(page);
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Check the notes');
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('assistant-text').last()).toHaveText('inspect hides the note; undo refused; the message quotes the note', { timeout: 30_000 });
@@ -997,6 +998,7 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     // The user's own Undo removes the note; PartBuddy offers it for restoring.
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(pin).toHaveCount(0, { timeout: 15_000 });
+    await projectTab(page, 'notes');
     const restorable = page.getByTestId('notes-restorable');
     await expect(restorable).toContainText('1 note removed by undo or going back');
     await page.screenshot({ path: test.info().outputPath('note-restorable.png') });
@@ -1010,6 +1012,7 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     launched = await launchApp({ isolated: false, work, env });
     page = launched.page;
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await projectTab(page, 'notes');
     await expect(page.getByTestId('note-row')).toContainText('Wall 2 mm here', { timeout: 15_000 });
     await expect(page.getByTestId('note-row')).toHaveAttribute('data-status', 'attached');
     await expect(page.getByTestId('note-row-accept')).toHaveCount(0);
@@ -1548,11 +1551,13 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     const lid = bodies.filter({ hasText: 'Deckel' });
     await expect(lid).toContainText('mesh');
     // The chat offers the same above its input (context buttons): the mesh, by its name.
+    await showAssistant(page);
     await expect(page.getByTestId('context-convert')).toContainText('Deckel', { timeout: 30_000 });
     await page.getByTestId('context-convert').click();
     await expect(notice).toContainText('can now be edited', { timeout: 30_000 });
     // How much the volume changed (audit S-28).
     await expect(notice).toContainText(/Volume: [-+−]?[\d.]+ %\./);
+    await projectTab(page, 'structure');
     await expect(lid).not.toContainText('mesh', { timeout: 15_000 });
     await expect(lid.getByTestId('structure-convert')).toHaveCount(0);
 
@@ -1564,6 +1569,7 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(notice).toContainText('is not closed', { timeout: 30_000 });
     await expect(bodies.filter({ hasText: 'Kaputt' })).toContainText('mesh');
     // Its findings measured, the chat offers to have them fixed.
+    await showAssistant(page);
     await expect(page.getByTestId('context-fixFindings')).toContainText(/Have \d+ findings? fixed/, { timeout: 30_000 });
     // Pressed, the findings go into the input in words, so it is plain what is to be fixed.
     await page.getByTestId('context-fixFindings').click();
@@ -2094,6 +2100,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
       expect({ block: block.block, ...(await preview(block)) }).toEqual({ block: block.block, ok: true, error: null });
       await apply(block);
     }
+    await showAssistant(page);
     for (const line of ['Text “PB”', 'Nut trap M2', 'Slot 6 mm', 'Lip 1.2 mm']) {
       await expect(page.getByTestId('step-text').and(page.getByText(line, { exact: true }))).toBeVisible({ timeout: 30_000 });
     }
@@ -2105,6 +2112,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     // Every new revision drops the selection (face indices change), so the model settles first:
     // all eleven features mirrored (the nut trap opens downwards and keeps a layer over its hole, audit T30) and the
     // design saved. Then pick until the form stays open.
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(11, { timeout: 30_000 });
     await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
     await page.waitForTimeout(1000);
@@ -2136,6 +2144,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-text.png') });
     await page.getByTestId('block-apply').click();
+    await showAssistant(page);
     await expect(page.getByText('Text “UI”')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
@@ -2271,6 +2280,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     const bare = { ...logo, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="10"/></svg>', point: [10, 10, 10], normal: [0, 0, 1], depth: 0.6, mode: 'deboss' };
     expect(await preview(bare).catch(() => ({ ok: false }))).toMatchObject({ ok: false });
     // Once the rocket's sketch is listed, the view has it too.
+    await projectTab(page, 'structure');
     await expect(page.getByText('SVG-Logo rocket', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('blocks-logo.png') });
 
@@ -2386,6 +2396,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-logo.png') });
     await page.getByTestId('block-apply').click();
+    await showAssistant(page);
     await expect(page.getByText('Logo “badge” engraved')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
@@ -3476,6 +3487,7 @@ test('a built text is picked as a whole and changed afterwards: words, height an
     // Raised 0.6 mm on the top face's middle, the sketch named after its words.
     const text = { block: 'text', body: 'Body1', point: [10, 10, 10], normal: [0, 0, 1], size: 'M3', text: 'PB', height: 6, depth: 0.6, mode: 'emboss', bold: false };
     await page.evaluate((b) => (globalThis as unknown as Bridge).partbuddy.design.applyBlock(b), text);
+    await projectTab(page, 'structure');
     await expect(page.getByText('Text PB', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     // Seen from the top (key 7), the letters lie flat in the middle.
     await page.getByTestId('viewport').hover();
