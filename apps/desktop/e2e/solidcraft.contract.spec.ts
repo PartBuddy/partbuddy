@@ -2325,11 +2325,13 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
       await page.mouse.up();
       await expect(field).toHaveValue(start);
     }
-    await page.getByTestId('block-count-x').getByRole('textbox').fill('3');
+    // Two holes either side of the middle: SolidCraft 0.58 refuses a hole whose point lies under the ring built up there
+    // (on no face); 10 mm apart, each point is on the face and its head's room still cuts into the ring.
+    await page.getByTestId('block-count-x').getByRole('textbox').fill('2');
     await page.getByTestId('block-count-x').getByRole('textbox').press('Tab');
-    await page.getByTestId('block-pitch-x').getByRole('textbox').fill('5');
+    await page.getByTestId('block-pitch-x').getByRole('textbox').fill('10');
     await page.getByTestId('block-pitch-x').getByRole('textbox').press('Tab');
-    // The middle holds the ring built before: a preview through it takes SolidCraft up to half a minute, twice when the count and spacing come one after the other.
+    // Through the ring's edge a preview takes SolidCraft up to half a minute, twice when the count and spacing come one after the other.
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 90_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-row.png') });
     await page.getByTestId('block-x').getByRole('textbox').fill(picked[0] ?? '0');
