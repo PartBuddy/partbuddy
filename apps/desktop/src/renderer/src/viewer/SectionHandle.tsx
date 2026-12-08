@@ -2,10 +2,10 @@ import { Billboard, calculateScaleFactor, Html, PivotControls } from '@react-thr
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { IconPointFilled, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DoubleSide, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Raycaster } from 'three';
+import { DoubleSide, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Plane, type Raycaster } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
-import { arrowSeen, badgeOffset, bodiesBox, handlePoint, leaveSection, sectionPlane, sectionSpan } from './section';
+import { arrowSeen, badgeOffset, bodiesBox, handlePoint, leaveSection, middleLines, sectionPlane, sectionSpan, type ScreenLine } from './section';
 import type { ViewerColors } from './useTokenColors';
 
 const Z = new Vector3(0, 0, 1);
@@ -21,6 +21,10 @@ const at = new Vector3();
 const eye = new Vector3();
 const tip = new Vector3();
 const out = new Vector3();
+const mark = new Vector3();
+const step = new Vector3();
+/** Seen this near edge-on (|normal · eye|, ~6°) a plane is a line on screen, its trace through the bodies (B10 trace). */
+const EDGE_ON = 0.1;
 /** The arrow's length on screen (px). */
 const ARROW_PX = 70;
 /** How far (px) the number's centre stands off the foot's outer ring: half the 20 px number and a 5 px gap (B10 edge). */
@@ -64,7 +68,7 @@ const HIT = (((LINE_PX + 2) * 1.6 * 1.4) / ARROW_PX) * 1.15;
  * normal, where the arrow would shrink to a stub, it is a round grip of its own marked with a dot or a cross (B10 direction). Over the arrow or the foot, plane, handle and
  * panel row light up together (`sectionHover`).
  */
-function PlaneHandle({ section, index, box, point, colors, label, feet, onMove }: { section: Section; index: number; box: Box3; point: Vector3; colors: ViewerColors; label: number | null; feet: Map<number, { x: number; y: number }>; onMove: (position: number) => void }) {
+function PlaneHandle({ section, index, box, point, planes, colors, label, feet, onMove }: { section: Section; index: number; box: Box3; point: Vector3; planes: readonly Plane[]; colors: ViewerColors; label: number | null; feet: Map<number, { x: number; y: number }>; onMove: (position: number) => void }) {
   const { axis, min, max } = sectionSpan(section, box);
   const position_ = min + clamp01(section.position) * (max - min);
   const start = useRef<{ at: number } | null>(null);
@@ -125,6 +129,17 @@ function PlaneHandle({ section, index, box, point, colors, label, feet, onMove }
       v.project(camera);
       return { x: ((v.x + 1) * view.width) / 2 - foot.x, y: ((1 - v.y) * view.height) / 2 - foot.y };
     };
+    // Off the planes seen edge-on, its own included: across the arrow is then along the plane's trace (B10 trace).
+    const lines: ScreenLine[] = [];
+    for (const plane of planes) {
+      if (Math.abs(plane.normal.dot(eye)) > EDGE_ON) continue;
+      step.crossVectors(plane.normal, eye).multiplyScalar(unit).add(plane.projectPoint(at, mark));
+      const from = px(mark);
+      const to = px(step);
+      lines.push({ at: from, along: { x: to.x - from.x, y: to.y - from.y } });
+    }
+    // Seen along the normal, off the lines to the other feet that run through the bodies' middle (parallel planes from above).
+    if (now) lines.push(...middleLines([...feet].flatMap(([other, there]) => (other === index ? [] : [{ x: there.x - foot.x, y: there.y - foot.y }])), px(box.getCenter(mark))));
     // Pushed off by the others' feet, the nearer the harder; the way out of the bodies breaks a tie.
     const way = px(own.localToWorld(eye.copy(away)));
     const side = Math.hypot(way.x, way.y) || 1;
@@ -134,7 +149,7 @@ function PlaneHandle({ section, index, box, point, colors, label, feet, onMove }
       const d2 = dx * dx + dy * dy;
       if (other !== index && d2 > 1e-6) [aside.x, aside.y] = [aside.x + dx / d2, aside.y + dy / d2];
     }
-    const offset = badgeOffset(now ? { x: 0, y: 0 } : px(own.localToWorld(tip.set(0, 0, 1))), aside, (FOOT_PX + 3.5) * footScale + BADGE_PX);
+    const offset = badgeOffset(now ? { x: 0, y: 0 } : px(own.localToWorld(tip.set(0, 0, 1))), aside, (FOOT_PX + 3.5) * footScale + BADGE_PX, lines);
     const transform = `translate(${offset.x.toFixed(1)}px, ${offset.y.toFixed(1)}px)`;
     if (label.style.transform !== transform) label.style.transform = transform;
   });
@@ -228,18 +243,18 @@ function PlaneHandle({ section, index, box, point, colors, label, feet, onMove }
               onPointerCancel={endPull}
             >
               <circleGeometry args={[FOOT_PX / ARROW_PX, 24]} />
-              {/* Opaque: a transparent one on top of everything kept the view drawing every frame. */}
-              <meshBasicMaterial color={color} side={DoubleSide} depthTest={false} />
+              {/* Transparent at full opacity: drawn after the plane mark, whose frame ran through the foot seen edge-on (B10 trace). */}
+              <meshBasicMaterial color={color} side={DoubleSide} depthTest={false} transparent />
             </mesh>
             {/* Set off whatever lies behind in white, light or dark: a dark rim vanished on the dark background (B10). */}
             <mesh renderOrder={498} scale={footScale} raycast={noRaycast}>
               <circleGeometry args={[(FOOT_PX + 2) / ARROW_PX, 24]} />
-              <meshBasicMaterial color={colors.onAccent} side={DoubleSide} depthTest={false} />
+              <meshBasicMaterial color={colors.onAccent} side={DoubleSide} depthTest={false} transparent />
             </mesh>
             {/* And that rim off a light part, light or dark, as the arrow's ring does: in the part edges' near black (B10 numbers). */}
             <mesh renderOrder={497} scale={footScale} raycast={noRaycast}>
               <circleGeometry args={[(FOOT_PX + 3.5) / ARROW_PX, 24]} />
-              <meshBasicMaterial color={colors.edge} side={DoubleSide} depthTest={false} />
+              <meshBasicMaterial color={colors.edge} side={DoubleSide} depthTest={false} transparent />
             </mesh>
           </Billboard>
           <Html center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
@@ -286,9 +301,9 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
   const box = useMemo(() => bodiesBox(bodies), [bodies]);
   // Each handle's foot on screen, so a number steps away from the other handles (B10 numbers).
   const feet = useMemo(() => new Map<number, { x: number; y: number }>(), []);
-  const points = useMemo(() => {
-    const planes = [section, ...extra].flatMap((entry) => sectionPlane(entry, box) ?? []);
-    return planes.map((_, i) => handlePoint(planes, i, box));
+  const { planes, points } = useMemo(() => {
+    const all = [section, ...extra].flatMap((entry) => sectionPlane(entry, box) ?? []);
+    return { planes: all, points: all.map((_, i) => handlePoint(all, i, box)) };
   }, [section, extra, box]);
   if (!section || box.isEmpty()) return null;
   return (
@@ -298,6 +313,7 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
         index={0}
         box={box}
         point={points[0] ?? box.getCenter(new Vector3())}
+        planes={planes}
         colors={colors}
         label={extra.length > 0 ? 1 : null}
         feet={feet}
@@ -313,6 +329,7 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
           index={i + 1}
           box={box}
           point={points[i + 1] ?? box.getCenter(new Vector3())}
+          planes={planes}
           colors={colors}
           label={i + 2}
           feet={feet}

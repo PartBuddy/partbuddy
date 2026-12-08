@@ -138,4 +138,22 @@ describe('direction of a handle seen along its normal (B10)', () => {
     expect(along.x).toBeCloseTo(18);
     expect(along.y).toBeCloseTo(24);
   });
+
+  it('keeps the number off a plane seen edge-on and off the line to another foot (B10 trace)', async () => {
+    const { badgeOffset } = await import('../src/renderer/src/viewer/section');
+    const d = Math.SQRT1_2 * 30;
+    // Parallel from above: no arrow, the other foot to the right; straight left lies on the line of the feet, so up-left.
+    const parallel = badgeOffset({ x: 0, y: 0 }, { x: -1, y: 0 }, 30, [{ at: { x: 0, y: 0 }, along: { x: 120, y: 0 } }]);
+    expect(parallel.x).toBeCloseTo(-d);
+    expect(parallel.y).toBeCloseTo(-d);
+    // Its own plane edge-on (a vertical line through the foot), arrow left: across it would lie on the line; never at the tip.
+    const edge = badgeOffset({ x: -70, y: 0 }, { x: -1, y: 0 }, 30, [{ at: { x: 0, y: 0 }, along: { x: 0, y: 50 } }]);
+    expect(edge.x).toBeCloseTo(d);
+    expect(edge.y).toBeCloseTo(-d);
+    // Only lines of feet through the bodies' middle count: parallel planes from above, not planes turned.
+    const { middleLines } = await import('../src/renderer/src/viewer/section');
+    expect(middleLines([{ x: 120, y: 0 }, { x: -40, y: -60 }], { x: 60, y: 2 })).toEqual([{ at: { x: 0, y: 0 }, along: { x: 120, y: 0 } }]);
+    // A line far off changes nothing.
+    expect(badgeOffset({ x: 0, y: -70 }, { x: 10, y: 0 }, 27, [{ at: { x: 0, y: 60 }, along: { x: 1, y: 0 } }]).x).toBeCloseTo(27);
+  });
 });
