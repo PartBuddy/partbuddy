@@ -46,11 +46,17 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * 0.54.1 (1028) adds sixteen and removes none; ten fall in these groups: solid.vertex_chamfer, solid.cam, sketch.blend_curve3d,
  * the read-only inspect.holes, inspect.machinability, inspect.sweep_clearance, inspect.tolerance_stack, inspect.free_occurrences
  * and assembly.stability, and motion.load_case, whose `output_path` policy.ts refuses (without it the result comes back as text).
+ * 0.58.0 (1124) adds 25 in these groups and removes none: sketch groups (sketch.group.make, ungroup, properties, open,
+ * close), sketch.dimension_tolerance, sketch.set_color, component.set_color, solid.wedge, sheet.jog, frame.end_plate,
+ * parameters.name_driven, component.set_link_parameters, the read-only inspect.overhang, inspect.overhang.report,
+ * inspect.thickness, inspect.control_net, inspect.control_net_check, model.control_net, frame.end_plate.inspect,
+ * solid.loft.handles and surface.loft.handles, body.triangle_edges (a display switch), and component.save_part and
+ * component.split_all, which write part files and which policy.ts refuses.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.54.1';
+export const KNOWN_COMMANDS_VERSION = '0.58.0';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -145,6 +151,10 @@ solid.dogbone solid.dome solid.finger_joint solid.tab_slot solid.transform_face 
 surface.midsurface_analyze surface.morph surface.offset_curve
 assembly.stability inspect.free_occurrences inspect.holes inspect.machinability inspect.sweep_clearance
 inspect.tolerance_stack motion.load_case sketch.blend_curve3d solid.cam solid.vertex_chamfer
+body.triangle_edges component.save_part component.set_color component.set_link_parameters component.split_all frame.end_plate
+frame.end_plate.inspect inspect.control_net inspect.control_net_check inspect.overhang inspect.overhang.report inspect.thickness
+model.control_net parameters.name_driven sheet.jog sketch.dimension_tolerance sketch.group.close sketch.group.make
+sketch.group.open sketch.group.properties sketch.group.ungroup sketch.set_color solid.loft.handles solid.wedge surface.loft.handles
 view.apply view.list view.save
 `
     .split(/\s+/)

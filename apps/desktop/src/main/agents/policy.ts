@@ -152,6 +152,9 @@ export const REFUSED_COMMANDS: Record<string, string> = {
   // 0.49.0: the body keeps its shape, but its parameters and the blocks PartBuddy built on it no longer change it.
   'body.remove_history':
     "turns the body's features into one fixed shape: its parameters and PartBuddy's blocks no longer change it. Whether to drop a body's history is the user's choice; keep the features and ask the user.",
+  // 0.58.0: both write part files (by default into the design's folder) and turn components into links to them.
+  'component.save_part': FILES_REASON,
+  'component.split_all': FILES_REASON,
   'timeline.reorder': REORDER_REASON,
   'timeline.reorder_many': REORDER_REASON,
   // Measured with 0.40.1: {features: ["Base"], position: 4, active: false} put Base behind the marker, 2 bodies became 1.
