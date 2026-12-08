@@ -6,7 +6,7 @@ import { Button as AriaButton, Tooltip, TooltipTrigger } from 'react-aria-compon
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { buttonClass } from '../ui/Button';
-import { tooltipClass } from '../ui/Tooltip';
+import { TipArrow, TOOLTIP_OFFSET, tooltipClass } from '../ui/Tooltip';
 import { failureNotice } from '../ui/failure';
 
 /** The one picked flat face a print face can go on, with its body; null otherwise. A standard part is bought, not printed. */
@@ -56,7 +56,8 @@ export function PrintFaceButton({ bodies, picks, busy }: { bodies: BodyModel[]; 
         <IconPrinter className="size-icon-sm" aria-hidden />
         {t('printFace.action')}
       </AriaButton>
-      <Tooltip placement="top" offset={6} className={tooltipClass}>
+      <Tooltip placement="top" offset={TOOLTIP_OFFSET} className={tooltipClass}>
+        <TipArrow />
         {t('printFace.hint')}
       </Tooltip>
     </TooltipTrigger>

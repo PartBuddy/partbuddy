@@ -37,8 +37,7 @@ import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState';
 import { Button, IconButton, lockedProps, pressable, textActionClass } from '../ui/Button';
-import { POPOVER_OFFSET } from '../ui/Overlay';
-import { TextTip, Tip, TipContent, tipTextClass, tooltipClass } from '../ui/Tooltip';
+import { TextTip, Tip, TipArrow, TipContent, tipTextClass, TOOLTIP_OFFSET, tooltipClass } from '../ui/Tooltip';
 import { Dialog } from '../ui/Dialog';
 import { NumberField } from '../ui/Field';
 import { Busy, ErrorState } from '../ui/Feedback';
@@ -1492,7 +1491,8 @@ export function AssistantPanel() {
                     <IconArrowUp className="size-icon" aria-hidden />
                   </AriaButton>
                 )}
-                <Tooltip placement="top" offset={POPOVER_OFFSET} className={tooltipClass}>
+                <Tooltip placement="top" offset={TOOLTIP_OFFSET} className={tooltipClass}>
+                  <TipArrow />
                   {busy ? <TipContent label={t('assistant.queued.sendHint')} /> : <TipContent label={t('assistant.sendHint')} command="composer.send" reason={sendReason ?? undefined} />}
                 </Tooltip>
               </TooltipTrigger>

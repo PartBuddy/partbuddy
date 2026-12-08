@@ -82,6 +82,8 @@
   --spacing-dot: var(--cs-size-dot);
   --spacing-icon: var(--cs-size-icon);
   --spacing-icon-sm: var(--cs-size-icon-sm);
+  --spacing-icon-lg: var(--cs-size-icon-lg);
+  --spacing-icon-xl: var(--cs-size-icon-xl);
   --spacing-thumb: var(--cs-size-thumb);
   --spacing-pin: var(--cs-size-pin);
   --spacing-progress: var(--cs-size-progress);

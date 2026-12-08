@@ -83,10 +83,10 @@ ein im Baum gewählter ausgeblendeter Körper steht als blasser Geist in der Ans
 Ein ausgeblendeter Körper bekommt keinen Verschiebe-Griff. Bewertung (unabhängiger Subagent, Fotos `.lokal/w4-fotos/`,
 Runde 1 → 2): Menüs 3 → 4, Umbenennen 4 → 4, Geist 2 → 4 (Kanten statt nur Fläche), Hell/Dunkel/1024 3 → 4, Tooltip
 3 → 3, Werte-Popover 2 → 2, Texte 3 → 3; danach Popover mit der Parameter-Beschriftung als leise zweite Zeile statt
-rechts umgebrochen (nicht nachbewertet). Widersprüche: Tooltip ohne Spitze und Symbolzeilen-Symbole 12 statt 20 px sind
-Hausbausteine (A3/A4), „Steht schon am Ende“ als zweite Menüzeile ist A4 – nicht in W4 geändert. Offen: keine Entf-Taste
+rechts umgebrochen (nicht nachbewertet). Widersprüche: ~~Tooltip ohne Spitze und Symbolzeilen-Symbole 12 statt 20 px sind
+Hausbausteine (A3/A4)~~ (W4 Menüs und Dialoge unten), „Steht schon am Ende“ als zweite Menüzeile ist A4 – nicht in W4 geändert. Offen: ~~keine Entf-Taste
 zum Löschen (Zielbild `kontextmenue.webp` zeigt sie) und kein Kopf „Gefährlich“, keine Warnung, wie viele Schritte das
-Löschen einer Skizze mitnimmt (das Protokoll sagt „Feature gelöscht“).
+Löschen einer Skizze mitnimmt (das Protokoll sagt „Feature gelöscht“)~~ (Entf und Warnung W7b, Kopf „Gefährlich“ Nachbewertung 07.12.2026).
 
 Nachträge W5 (Restpunkte aus B6, B9, B11, B13; viewport.md „Nachtrag W5“): Winkel im Messmodus (drei Punkte) und
 Messungen, die nach dem Werkzeug stehen bleiben, bis × / „Messungen entfernen“ / eine weitere Esc-Stufe sie löscht;
@@ -115,7 +115,7 @@ Kopieren/× erscheinen erst bei Hover oder Fokus neben dem Wert. Enter/Esc in Fe
 Bewertung (Subagent, Fotos `.lokal/w7b-fotos/`, Runde 1 → 2): Rückfrage 4/4/4/4 (dunkel Lesbarkeit 3), gewählte
 Zeile 4/4/4/4, Messlabels Klarheit 2 → 3, mit Hover 2 → 4 (Kopieren/× deckten das Nachbarlabel; ihr Platz wird jetzt beim
 Ausweichen freigehalten). Offen: langer Zeiger des Winkel-Labels, wenn es dem Abstands-Label ausweicht (Lage aus W5),
-schwache Symbole von Kopieren/× im Dunkelmodus, Titel der Rückfrage kleiner als im Zielbild (Baustein `AlertDialog`).
+schwache Symbole von Kopieren/× im Dunkelmodus, ~~Titel der Rückfrage kleiner als im Zielbild (Baustein `AlertDialog`)~~ (W4 Menüs und Dialoge).
 
 Nachbewertung (07.12.2026; Flächen, die nach ihren Fixes nie neu bewertet wurden; zwei unabhängige Subagenten, Fotos
 `.lokal/rereview-fotos/`, Treue/Klarheit/Dichte/Lesbarkeit Runde 1 → 2): ViewCube 2/2/3/3 → 4/4/3/3 (Ränder der Flächen
@@ -245,6 +245,27 @@ Unterseite.“, die Auswahl heißt „Größter sauberer Überhang“ / „Large
 Unterseite“. Abstand der Gruppen 16 → 12 px. Schritt 3 scrollt bei 1024 × 640 nicht mehr (vorher 86 px de, 54 px en), bei
 1280 weiter nicht. Bewertung C (T/K/D/L): de 5/4/5/4, en 5/4/5/4 (Ursprung de 5/4/2/3, en 5/4/2/3); laut Gutachter fehlt
 nichts fürs Messen oder Drucken. Reserve bis zum Scrollen bei 1024: 6 px; ein Hinweis, der umbricht, kippt das.
+
+**W4 Menüs und Dialoge (08.12.2026)** (Reste aus W4/W7b, A3/A4; Fotos `.lokal/w4-fotos/` vorher/nachher1/nachher2, 1280 und
+1024, hell und dunkel, mit der Test-Attrappe von SolidCraft; Gutachter 2 Runden blind A/B gegen `kontextmenue.webp`,
+`menue-tooltip.webp`, `dialog.webp`). Kopf „Gefährlich“ stand schon seit der Nachbewertung vom 07.12.2026 (Baum,
+Zeitleiste, Notizen); nichts nachgezogen. Geändert, alles in den Bausteinen: **Gruppenköpfe** in Zeilengröße (12 px), fett
+(Token `weight-menu-heading` 700, dunkel 640) und in Textfarbe statt 11 px grau (`menuHeadingClass`). **Symbole**: die
+Symbolzeile zeigt sie in 20 px, Menüzeilen füllen ihren 16-px-Platz, gleich in welcher Größe der Aufrufer sie zeichnet;
+neue Tokens `icon-lg` 20 und `icon-xl` 24 px (aus `tokens-2027.css`). **Tooltip** mit Spitze (`TipArrow`: ein um 45°
+gedrehtes Quadrat aus Fläche und Rand, gesetzt von React Arias `OverlayArrow`; kein gezeichneter Pfad), Abstand 8 statt
+4 px (`TOOLTIP_OFFSET`), Text 13 statt 12 px; auch an Menüzeilen-Hinweisen, am Senden-Knopf und an „Auf dieser Fläche
+drucken“. **Rückfrage**: Titel 18 px wie unter Schritten, Warnzeichen 24 px, Text 13 px mit engerem Zeilenabstand.
+Gründe und Beschreibungen in Menüzeilen brechen ausgeglichen um (`text-pretty`, kein Einzelwort mehr allein). Am
+**Werte-Popover** ein Kopf wie ein Gruppenkopf (vorher 11 px blass, las sich unter den Werten) und 8 px Abstand zum
+Paneel. Bewertung (T/K/D/L, alt → neu, Runde 2): Kontextmenü 3/3/4/4 → 4/4/4/4, Rückfrage 3/4/4/4 → 4/5/4/4,
+Werte-Popover 3/3/4/3 → 4/4/4/4, Tooltip mit Kürzeln 3/4/3/4 → 4/4/4/4, Tooltip mit Grund 3/3/3/4 → 4/4/4/4,
+Tooltip in der Symbolzeile 2/3/3/4 → 3/3/4/4, Projektmenü 3/3/3/3 → 3/3/3/3 (Runde 1 beide 3/3/2/3; das allein stehende „führt“ ist weg). Offen: der Tooltip eines
+Symbols der Symbolzeile verdeckt den Menükopf und hebt sich auf der gleichen Fläche schwach ab (Windows-Muster oben
+beibehalten; darunter läge er auf der ersten Gruppe); Symbole der Menüzeilen in `text-muted`, das Zielbild zeigt sie in
+Textfarbe; gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
+Nachbewertung); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
+(Zielbild: Name über den Kappen, A3-Entscheidung).
 
 ## Strang B – 3D-Viewport
 

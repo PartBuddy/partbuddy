@@ -32,6 +32,9 @@
   --cs-size-dot: 8px;
   --cs-size-icon: 16px;
   --cs-size-icon-sm: 14px;
+  /* The symbols of a context menu's symbol row and a question's warning sign (UI 2027 concept, section 8: 16/20/24). */
+  --cs-size-icon-lg: 20px;
+  --cs-size-icon-xl: 24px;
   /* The thumb of a slider (A6: was 12 px, hard to grab). */
   --cs-size-thumb: 20px;
   --cs-size-pin: 24px;
@@ -114,7 +117,7 @@
   --cs-weight-semibold: 600;
   /* Menu text: light text on a dark surface looks heavier, so the dark themes step it down to read the same. */
   --cs-weight-menu: 400;
-  --cs-weight-menu-heading: 600;
+  --cs-weight-menu-heading: 700;
   --cs-tracking-label: 0.04em;
 
   /* Radii */
@@ -284,7 +287,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --cs-weight-menu: 360;
-    --cs-weight-menu-heading: 560;
+    --cs-weight-menu-heading: 640;
     --cs-color-canvas: #111110;
     --cs-color-surface: #191918;
     --cs-color-surface-sunken: #111110;
@@ -368,7 +371,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --cs-weight-menu: 360;
-  --cs-weight-menu-heading: 560;
+  --cs-weight-menu-heading: 640;
   --cs-color-canvas: #111110;
   --cs-color-surface: #191918;
   --cs-color-surface-sunken: #111110;

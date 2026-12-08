@@ -21,7 +21,7 @@ import { ariaKeys, commandKeys, type CommandId } from '../commands/registry';
 import { lockedProps, pressable } from './Button';
 import { KeyHint } from './KeyHint';
 import { POPOVER_OFFSET } from './Overlay';
-import { Tip, tooltipClass } from './Tooltip';
+import { Tip, TipArrow, TOOLTIP_OFFSET, tooltipClass } from './Tooltip';
 
 /**
  * The surface of every menu (UI 2027 concept, sections 7 and 8): 200 to 300 px wide, corners `xl`, the floating
@@ -50,9 +50,11 @@ const itemClass =
   'aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:focus:bg-transparent aria-disabled:focus-visible:bg-transparent aria-disabled:pressed:bg-transparent ' +
   'aria-disabled:focus-visible:focus-ring-inset';
 
-const iconClass = 'inline-flex size-icon shrink-0 items-center justify-center group-disabled:text-text-disabled group-aria-disabled:text-text-disabled';
+// The row's symbol fills its 16 px slot whatever size the caller drew it in (target picture `kontextmenue.webp`).
+const iconClass = 'inline-flex size-icon shrink-0 items-center justify-center *:size-icon group-disabled:text-text-disabled group-aria-disabled:text-text-disabled';
 
-export const menuHeadingClass = 'px-2 pt-2 pb-1 text-xs font-menu-heading text-text-muted';
+/** A group's heading: bold in the text tone and the rows' size, as in the target picture `kontextmenue.webp` (A3/A4 review). */
+export const menuHeadingClass = 'px-2 pt-2 pb-1 text-sm font-menu-heading text-text';
 
 /** The menu popover; `placement` and the rest as React Aria's popover. */
 export function MenuPopover({ className, offset = POPOVER_OFFSET, ...props }: Omit<PopoverProps, 'className'> & { className?: string }) {
@@ -132,11 +134,11 @@ export function MenuItem({ id, label, marks, icon, preview, description, hint, d
             {/* Search rows carry their names in medium, as the target picture `befehlssuche` and the click dummy do. */}
             <span className={`truncate ${marks ? 'font-medium' : ''}`}>{marks?.length ? <Marked text={label} marks={marks} /> : label}</span>
             {locked ? (
-              <span className="text-xs text-text-subtle" data-testid="menu-reason">
+              <span className="text-xs text-pretty text-text-subtle" data-testid="menu-reason">
                 {reason}
               </span>
             ) : description ? (
-              <span className="text-xs text-text-muted">{description}</span>
+              <span className="text-xs text-pretty text-text-muted">{description}</span>
             ) : null}
             {/* The long explanation is read with the row; the tooltip shows it to the eye. */}
             {hint && !locked ? <span className="sr-only">{`, ${hint}`}</span> : null}
@@ -180,7 +182,8 @@ const SHOWN: NonNullable<ContextType<typeof TooltipTriggerStateContext>> = { isO
 function RowTip({ trigger, hint }: { trigger: RefObject<HTMLDivElement | null>; hint: string }) {
   return (
     <TooltipTriggerStateContext.Provider value={SHOWN}>
-      <AriaTooltip triggerRef={trigger} isOpen placement="end" offset={POPOVER_OFFSET} className={tooltipClass}>
+      <AriaTooltip triggerRef={trigger} isOpen placement="end" offset={TOOLTIP_OFFSET} className={tooltipClass}>
+        <TipArrow />
         <span className="block">{hint}</span>
       </AriaTooltip>
     </TooltipTriggerStateContext.Provider>
@@ -318,7 +321,8 @@ function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => v
         }`}
         data-testid={tool.testId}
       >
-        <span aria-hidden className={`inline-flex ${locked ? '' : tool.danger ? 'text-danger' : 'text-text-muted'}`}>
+        {/* 20 px symbols, as in the target picture, whatever size the caller drew them in. */}
+        <span aria-hidden className={`inline-flex *:size-icon-lg ${locked ? '' : tool.danger ? 'text-danger' : 'text-text-muted'}`}>
           {tool.icon}
         </span>
         <span aria-hidden className="max-w-full truncate">

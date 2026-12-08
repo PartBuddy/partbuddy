@@ -1,6 +1,6 @@
 import type { DOMAttributes, ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tooltip as AriaTooltip, Focusable, TooltipTrigger, type FocusableElement, type TooltipProps } from 'react-aria-components';
+import { Tooltip as AriaTooltip, Focusable, OverlayArrow, TooltipTrigger, type FocusableElement, type TooltipProps } from 'react-aria-components';
 
 import type { CommandId } from '../commands/registry';
 import { KeyHint } from './KeyHint';
@@ -14,15 +14,39 @@ export const TOOLTIP_DELAY = 500;
 
 /**
  * The tooltip surface (Linear, Fluent 2): small, raised, framed so it reads on white panels too; it rises out of
- * its trigger; under reduced motion the global rule in styles.css shows it at once. It holds nothing to click and lets
+ * its trigger; text in 13 px like the target picture (12 px read small, A3 review); under reduced motion the global rule in styles.css shows it at once. It holds nothing to click and lets
  * the pointer through, so one over a neighbour never swallows that neighbour's click (CI flake on the start page, A15b).
  */
 export const tooltipClass =
-  'pointer-events-none max-w-text-max rounded-md border border-border bg-surface-raised px-2 py-1 text-sm text-text shadow-2 ' +
+  'pointer-events-none max-w-text-max rounded-md border border-border bg-surface-raised px-2 py-1 text-md text-text shadow-2 ' +
   'entering:animate-pop-in exiting:animate-pop-out ' +
   'placement-bottom:[--cs-pop-y:calc(var(--cs-motion-offset)*-1)] ' +
   'placement-top:[--cs-pop-y:var(--cs-motion-offset)] placement-left:[--cs-pop-x:var(--cs-motion-offset)] placement-left:[--cs-pop-y:0] ' +
   'placement-right:[--cs-pop-x:calc(var(--cs-motion-offset)*-1)] placement-right:[--cs-pop-y:0]';
+
+/** Gap between a tooltip and its control: room for the spike (`TipArrow`), which reaches about 6 px out. */
+export const TOOLTIP_OFFSET = 2 * POPOVER_OFFSET;
+
+/**
+ * The spike of a tooltip pointing at its control (target picture `menue-tooltip.webp`, A3 review): a small square of the
+ * tooltip's surface turned by 45°, framed on its two outer sides, its middle on the tooltip's edge. Put it first inside
+ * the tooltip; React Aria places it across from the control.
+ */
+export function TipArrow() {
+  return (
+    <OverlayArrow className="group">
+      <span
+        className={
+          'block size-2 rotate-45 border-border bg-surface-raised ' +
+          'group-data-[placement=top]:-translate-y-1 group-data-[placement=top]:border-r group-data-[placement=top]:border-b ' +
+          'group-data-[placement=bottom]:translate-y-1 group-data-[placement=bottom]:border-t group-data-[placement=bottom]:border-l ' +
+          'group-data-[placement=left]:-translate-x-1 group-data-[placement=left]:border-t group-data-[placement=left]:border-r ' +
+          'group-data-[placement=right]:translate-x-1 group-data-[placement=right]:border-b group-data-[placement=right]:border-l'
+        }
+      />
+    </OverlayArrow>
+  );
+}
 
 /**
  * A shortcut such as "Ctrl+N" as the reader's keyboard names it ("Strg+N" in German), in the interface
@@ -76,11 +100,12 @@ export interface TipProps extends Omit<TooltipProps, 'children' | 'className' | 
 }
 
 /** A tooltip for one control, shown on hover after a short delay and on keyboard focus at once. */
-export function Tip({ children, label, command, reason, delay = TOOLTIP_DELAY, isDisabled, offset = POPOVER_OFFSET, placement, ...props }: TipProps) {
+export function Tip({ children, label, command, reason, delay = TOOLTIP_DELAY, isDisabled, offset = TOOLTIP_OFFSET, placement, ...props }: TipProps) {
   return (
     <TooltipTrigger delay={delay} closeDelay={0} isDisabled={isDisabled ?? false}>
       {children}
       <AriaTooltip offset={offset} placement={placement ?? 'top'} {...props} className={tooltipClass}>
+        <TipArrow />
         <TipContent label={label} command={command} reason={reason} />
       </AriaTooltip>
     </TooltipTrigger>
