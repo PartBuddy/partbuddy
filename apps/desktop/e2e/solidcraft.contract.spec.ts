@@ -2810,7 +2810,7 @@ test('a sharing package holds 3MF, STEP, four pictures and a description of the 
     expect(description).toContain('# Housing');
     expect(description).toContain("- Supports: the print check found no face that needs them; the slicer decides");
     expect(description).toContain('- Housing: 104 × 60 × 30 mm');
-    expect(description).toContain('- `insert_hole` = 4 mm – Hole for an M3 heat-set insert (ruthex: 4 mm)');
+    expect(description).toContain('- `insert_hole` = 4 mm – Insert hole; for an M3 heat-set insert (ruthex: 4 mm)');
     // A second package goes beside the first, never over it.
     await page.getByTestId('export').click();
     await page.getByTestId('export-share').click();

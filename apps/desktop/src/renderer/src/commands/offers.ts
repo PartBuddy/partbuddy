@@ -25,6 +25,16 @@ export const OFFER_LIMITS: Readonly<Record<OfferPlace, number>> = { chat: 3, sel
 
 export type SelectionKind = 'none' | 'face' | 'edge' | 'body' | 'bodies';
 
+/**
+ * What the offers see picked: several bodies, else a face or an edge (a vertex counts as an edge), else one whole body
+ * from the tree – also one the print check's "Show on part" picked as `bodies` with a single name.
+ */
+export function selectionKind(pick: 'face' | 'edge' | 'vertex' | null, pickedBodies: number, treeBodies: number): SelectionKind {
+  if (Math.max(pickedBodies, treeBodies) > 1) return 'bodies';
+  if (pick) return pick === 'face' ? 'face' : 'edge';
+  return treeBodies === 1 ? 'body' : 'none';
+}
+
 export interface OfferState {
   /** The visible bodies that are not bought standard parts. */
   bodies: readonly { name: string; kind: BodyKind }[];

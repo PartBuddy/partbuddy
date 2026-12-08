@@ -10,7 +10,7 @@ import { bodyKindOf } from '../shell/bodyKinds';
 import { useConvertMesh, useRepairBody } from '../shell/bodyFixes';
 import { treeBodies, useStudio, type BodyModel } from '../state/store';
 import { requestAction, useActionKinds } from '../viewer/SelectionActions';
-import type { Offer, OfferState, SelectionKind } from './offers';
+import { selectionKind, type Offer, type OfferState } from './offers';
 import { runCommand } from './useCommand';
 
 /** Fills the chat's input with a draft for the assistant, from anywhere (the panel listens). */
@@ -90,8 +90,7 @@ export function useOfferState(suggestion: string | null = null): OfferState & { 
     };
   }, [status]);
   const findings = check?.result.findings ?? [];
-  const bodiesPicked = Math.max(new Set(selections.map((pick) => pick.body)).size, treeBodies(treeSelection).length);
-  const kind: SelectionKind = bodiesPicked > 1 ? 'bodies' : selection?.kind === 'face' ? 'face' : selection ? 'edge' : treeSelection?.kind === 'body' ? 'body' : 'none';
+  const kind = selectionKind(selection?.kind ?? null, new Set(selections.map((pick) => pick.body)).size, treeBodies(treeSelection).length);
   return {
     bodies,
     open: new Set(findings.flatMap((finding) => (finding.kind === 'open' ? finding.bodies : []))),

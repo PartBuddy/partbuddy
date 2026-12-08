@@ -88,6 +88,23 @@ Hausbausteine (A3/A4)~~ (W4 Menüs und Dialoge unten), „Steht schon am Ende“
 zum Löschen (Zielbild `kontextmenue.webp` zeigt sie) und kein Kopf „Gefährlich“, keine Warnung, wie viele Schritte das
 Löschen einer Skizze mitnimmt (das Protokoll sagt „Feature gelöscht“)~~ (Entf und Warnung W7b, Kopf „Gefährlich“ Nachbewertung 07.12.2026).
 
+**B8 Projektpaneel (08.12.2026)** (Struktur, Teile-Details, Parameter, Zeitleiste, Menüs; 1280 × 800 und 1024 × 640, de
+und en, hell und dunkel; Fotos `.lokal/b8-a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): **Parameter**: die Vorlagen
+hielten sich nicht an die Hausregel „kurze Beschriftung, der Rest nach dem Semikolon“ (`toolNotes.ts`, `labelOf`); 6 von
+10 Namen im Gehäuse schnitt die Zeile mitten im Wort ab („Loch für eine M3-Einschmelzmutter (r…“). Die 16 langen
+Kommentare aller Vorlagen tragen jetzt eine Beschriftung vorn („Mutternloch; für eine M3-Einschmelzmutter …“,
+`shared/templates.ts`, de/en), der ganze Text steht weiter im Tooltip. Ziffern gleich breit nur noch im Wert: Inters
+tabellarischer Bindestrich riss im Namen Lücken („Schraubdom - Durchmesser“). **Zeitleiste**: zurückgerollt steht in
+der Fußleiste „62 Schritte zurückgerollt“ neben „Ans Ende“ (`timeline.rolledBack`); die blassen Zeilen allein lasen
+sich dunkel kaum anders. Bewertung (T/K/D/L, 1024 hell; Runde 1 alter Stand, Runde 2 blind alt → neu): Struktur
+4/4/4/4, Zeitleiste 4/4/4/4, Parameter 4/3/4/3 → (blind 3/3/4/3) 4/4/4/4, zurückgerollt 4/3/4/4 → (blind 3/3/4/4)
+4/4/4/4, Teile-Details 4/4/3/3 (1280: 4/4/4/4), Baum- und Schrittmenü 4/4/3/3 bzw. 4/4/3/4. Nicht geändert: die
+**Menüs** (Symbolzeile wiederholt drei Befehle der Liste, Hausbaustein A4 und W4-Entscheidung; bei 1024 scrollt das
+Baummenü und „Löschen“ steht an der Statusleiste an) liegen in `ui/Menu.tsx`, an dem parallel gearbeitet wird – offen;
+**Teile-Details** bei 1024: Körper und Skizzen scrollen je für sich (Entscheidung 14.11.2026), mit offener Karte bleiben
+zwei Körperzeilen in Sicht – der Gutachter wünscht einen Scrollbereich für den ganzen Baum (Entscheidung Manuel), offen.
+Ausgelassene Schritte bleiben in `text-subtle` (A16); die Zeile in der Fußleiste trägt den Zustand.
+
 Nachträge W5 (Restpunkte aus B6, B9, B11, B13; viewport.md „Nachtrag W5“): Winkel im Messmodus (drei Punkte) und
 Messungen, die nach dem Werkzeug stehen bleiben, bis × / „Messungen entfernen“ / eine weitere Esc-Stufe sie löscht;
 benannte Ansichten fragen den Namen, haben ein Vorschaubild und sind abgehakt, wenn die Kamera dort steht; Präsentation
@@ -164,9 +181,9 @@ ganz (`object-contain`) in `h-tile`; so ist der Stift drin und die Exportknöpfe
 12 px über der Fußleiste. **Benannte Ansicht** wird sofort gespeichert, ihr Vorschaubild kommt nach (`addThumbnail`):
 Alt+1 direkt nach dem Speichern fand sie nicht, solange das Bild in Software-Darstellung noch über 1 s rechnete (CI
 von PR #725). Bewertung (zwei Subagenten, Fotos `.lokal/schliff1-fotos/`, Runde 1 → 2): Dreieck 3/3/4/4 →
-4/4/4/4 (hell und dunkel), Würfel 4/4/4/4, Toleranz 4/4/3/3 → 4/4/3/3. Offen: Toleranz-Bild füllt die Breite nur
+4/4/4/4 (hell und dunkel), Würfel 4/4/4/4, Toleranz 4/4/3/3 → 4/4/3/3. Offen: ~~Toleranz-Bild füllt die Breite nur
 halb und die Ziffern darauf sind etwa 6 px hoch (Vorschlag: Bild und Text in zwei Spalten, Spielstufen −0,1 bis 0,5 mm
-in den Text); der Zeiger des Winkels kreuzt in der Startansicht die Abstandslinie (dort ist zwischen Scheitel und
+in den Text)~~ (zweispaltig in Feinschliff 2, Großansicht in A17-Reste 1024 vom 08.12.); der Zeiger des Winkels kreuzt in der Startansicht die Abstandslinie (dort ist zwischen Scheitel und
 Linie kein Platz für ein Label).
 
 **Feinschliff 2** (#726–#728): **Toleranz-Assistent** Prüfkörperbild und Druckanleitung zweispaltig (3fr/2fr, Bild
@@ -195,7 +212,7 @@ Toleranz 4/4/3/3 → 4/4/4/4, Statusleisten-Angebot 4/3/4/4 → 3/4/4/4; Runde 2
 (4/3/3/4, 3/3/2/3, 4/3/3/4). Widerspruch der Runden: Runde 1 sah die Doppelung als Mangel und schlug das
 Ausblenden bei offenem Chat vor; Runde 2 gab dafür Treue 3, weil bereiche.md das Angebot verlangte, und nannte als
 kleinste Änderung, die Regel dort festzuhalten – nachgetragen (bereiche.md › Statusleiste). Offen: Toleranz Schritt 3
-scrollt bei 1024 × 640 weiter (die Lochfelder schneidet die Fußlinie); Prüfkörper-Ziffern bei 1024 nur knapp lesbar;
+scrollt bei 1024 × 640 weiter (die Lochfelder schneidet die Fußlinie); ~~Prüfkörper-Ziffern bei 1024 nur knapp lesbar~~ (Großansicht, siehe A17-Reste 1024 vom 08.12.);
 „Am Modell zeigen“ fehlt bei Befunden ohne Ort (Bauraum, getrennte Körper); zwei Befunde mit gleichem Kopf „Zu groß für
 den Bauraum“ (A19); Statusleisten-Link im Block-Zustand blau statt im Fehlerton.
 
@@ -211,8 +228,8 @@ Gutachter durch (2/3/4/4 gegen 4/4/4/4 blau); Kontrast gemessen: Akzent 5,95 hel
 `places` (Vertrag `contract.ts`, `size` nur mit `body`), der Knopf hängt an `located.box` (DR-022 „Befundzeile mit
 Ort“), und das Zielbild zeigt ihn nur an Befunden mit Stelle; der Körper steht jetzt im Kopf. Bewertung (T/K/D/L, alt →
 neu): Titelleiste warn 2/3/3/2 → 4/4/4/4, Titelleiste block 2/3/3/3 → 4/4/4/4, Druckprüfung 3/2/3/3 → 4/4/4/4,
-Statusleiste unverändert 4/4/4/4. Offen (Gutachter): bei 1024 und kurzer Ampel bleibt ein leeres Feld von 75 px statt
-des Lupen-Quadrats; bei 1440 mit langer Ampel nur „Strg K“ ohne Text (Zwischenstufe „Suchen“ denkbar); ~~„Am Teil zeigen“
+Statusleiste unverändert 4/4/4/4. Offen (Gutachter): ~~bei 1024 und kurzer Ampel bleibt ein leeres Feld von 75 px statt
+des Lupen-Quadrats~~ (erledigt in „Reste 1024“); ~~bei 1440 mit langer Ampel nur „Strg K“ ohne Text (Zwischenstufe „Suchen“ denkbar)~~ (erledigt in „Reste 1024“); ~~„Am Teil zeigen“
 für ganze Körper wünscht der Gutachter (Entscheidung Manuel)~~ umgesetzt (Manuel 07.12.2026): Befunde ohne Stelle, die
 Körper nennen (Bauraum, getrennt, verschmolzen, offen, Druckfläche verloren, Paarbefunde ohne Kasten), wählen sie im
 Baum und passen die Auswahl ein, das Popover bleibt offen wie beim Knopf mit Stelle (DR-022, Fotos
@@ -266,6 +283,19 @@ beibehalten; darunter läge er auf der ersten Gruppe); Symbole der Menüzeilen i
 Textfarbe; gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
 Nachbewertung); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
 (Zielbild: Name über den Kappen, A3-Entscheidung).
+**A17-Reste 1024 (08.12.2026)** (Fotos `.lokal/b8-a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): **Prüfkörperbild**
+öffnet per Klick groß (Haus-`Dialog` xl wie das Foto im Assistenten, Lupe unten rechts, Tooltip „Prüfkörper groß
+zeigen“, Esc schließt nur das Bild): die Ziffern sind dort rund 20 px statt 8 px hoch; Schritt 2 bleibt bei 1024 × 640
+ohne Scrollen, das Bild selbst unverändert (kein neuer Render). Bewertung Prüfkörper (T/K/D/L) blind alt 2/3/4/2 → neu
+4/3/4/4; danach die Lupe für die Klarheit (nicht nachbewertet). **Angebote** (`useOffers.ts:94`): „Am Teil zeigen“
+wählt Körper als `bodies`, auch einen einzigen; die Angebote zählten das als „nichts gewählt“ und boten bei einem
+gezeigten Körper Explosion und Druckplatte statt „Auswahl einpassen“ / „Auswahl aufheben“ – ein Fehler, behoben über
+`selectionKind` in `commands/offers.ts` mit Unit-Test. Die übrigen Punkte waren schon erledigt (Befundkopf „{bodies}
+sind getrennte Körper“, Suchfeld-Stufen, beide in „Reste 1024“); Runde 1 bestätigte das bei 1024 (Druckprüfung
+4/4/4/4). Offen: in der Titelleiste verbreitert „· Prüft noch“ die Ampel während einer Prüfung um rund 95 px und schiebt
+den Rest (`print/`); bei 1280 bleiben unter dem Fuß des Toleranz-Schritts 2 rund 150 px frei (Einstellungen mit fester
+Höhe, Bild an die Spaltenbreite gebunden, Dichte 3 alt wie neu). Der Vertragstest „a template from the start page …
+(F3)“ scheitert vorbestehend an einer Zeitleisten-Zeile, die er im Tab Parameter sucht (Tabs seit A10).
 
 ## Strang B – 3D-Viewport
 

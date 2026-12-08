@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { OFFER_LIMITS, offerKey, offers, type OfferPlace, type OfferState } from '../src/renderer/src/commands/offers';
+import { OFFER_LIMITS, offerKey, offers, selectionKind, type OfferPlace, type OfferState } from '../src/renderer/src/commands/offers';
 
 const base: OfferState = { bodies: [], open: new Set(), status: null, findings: 0, parameters: null, slicer: null, project: true, bodyCount: 1, selection: 'none', section: false };
 const keys = (state: OfferState, place: OfferPlace, enabled?: (id: string) => boolean) => offers(state, place, enabled).map(offerKey);
@@ -73,5 +73,15 @@ describe('offers (UI 2027, A9)', () => {
     expect(keys(busy, 'chat')).toEqual(['repair', 'convert', 'suggest']);
     expect(keys(busy, 'palette')).toHaveLength(6);
     expect(keys(busy, 'selection')).toEqual(['repair', 'convert', 'view.sectionHere', 'selection.moveBody']);
+  });
+
+  it('counts one body the print check picked as a body, not as nothing', () => {
+    // "Show on part" picks the bodies a finding names as `bodies`, one name too (PrintCheckChip).
+    expect(selectionKind(null, 0, 1)).toBe('body');
+    expect(selectionKind(null, 0, 2)).toBe('bodies');
+    expect(selectionKind(null, 0, 0)).toBe('none');
+    expect(selectionKind('face', 1, 0)).toBe('face');
+    expect(selectionKind('vertex', 1, 0)).toBe('edge');
+    expect(selectionKind('edge', 2, 0)).toBe('bodies');
   });
 });
