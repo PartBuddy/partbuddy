@@ -1164,9 +1164,61 @@ dunkel gleich; Fotos Quadro `docs/ui-2027/.lokal/griff-fotos/` `vorher`, `neu1`,
 | hingedBox Wand, fluxclick Ø 2 mm | gleich (bildgleich) |
 
 **Offen**
-- Der Pfeil im Griff zeigt an der langen Rundung (fluxclick) waagrecht statt quer zu ihr; der Griff hat hell keinen
-  dunklen Rand und verschmilzt auf großen blauen Flächen.
+- ~~Der Pfeil im Griff zeigt an der langen Rundung (fluxclick) waagrecht statt quer zu ihr; der Griff hat hell keinen
+  dunklen Rand und verschmilzt auf großen blauen Flächen.~~ Siehe „Nachtrag Zieh-Griff-Reste“.
 - Kleine ebene Flächen beim Abstandsmaß bekommen keinen Umriss (nur Radius und Durchmesser).
+
+## Nachtrag Zieh-Griff-Reste (08.12.2026)
+
+Zweig `fix/ui-2027-drag-grip-rests` (von `main` 517d24eb). Code wie oben, dazu
+[ViewportMenu.tsx](../../apps/desktop/src/renderer/src/viewer/ViewportMenu.tsx) `selectionBarRect`.
+
+- **Pfeil quer zur Rundung** (`acrossView`): Der Griff eines Zylinders zieht entlang der radialen Richtung, die senkrecht
+  auf Achse und Blickrichtung steht, also auf dem Bildschirm quer über den Zylinder, auf der Seite, zu der die Radiale
+  durch den Klickpunkt neigt (sonst nach oben). Die Radiale durch den Klickpunkt allein zeigte an der langen Rundung fast
+  auf das Auge, auf dem Bildschirm blieb von ihr nur die Perspektive übrig (waagrecht, längs der Rundung); an einer
+  schrägen Bohrung am Bildrand lief sie längs der Bohrung. Wird der Zylinder in 30° um seine Achse angesehen, liegt jede
+  Radiale auf dem Bildschirm, dann bleibt die des Klickpunkts. Icon und Ziehen nutzen dieselbe Richtung; `draggedValue`
+  rechnet unverändert (jede Radiale ändert den Radius gleich), `handleOf` liefert dazu die Achse (`axis`).
+- **Rand im Hellen:** weißer Rand 2 px und Außenring 1,5 px in Kantenfarbe (`ring-offset-2 ring-offset-on-accent
+  ring-[1.5px] ring-(--cs-viewer-edge)`), wie der Fuß der Schnittebenen-Griffe (B10). Abstand zu Umriss und Leiste
+  deshalb 8 statt 4 px (4 px frei hinter dem Ring; Gutachter Runde 2: der Ring berührte den Lochrand).
+- **Griff bleibt im Bild und frei** (`gripShift`, Parameter `room`): Läge der verschobene Griff außerhalb der Ansicht oder
+  unter der Leiste an der Auswahl, geht er auf der anderen Seite am Umriss vorbei; passt auch das nicht, rückt er senkrecht
+  von der Leiste weg und zuletzt in die Ansicht. Das gilt auch für Griffe großer Flächen, die sonst am Klickpunkt bleiben
+  (fluxclick-Rundung von hinten steckte halb unter der Leiste). Die Leiste wird dafür vor dem Griff gesetzt
+  (`useFrame`-Priorität −1).
+- **Bohrungen immer daneben:** Auch eine Bohrung, die groß im Bild ist, bekommt den Griff auf der Wand neben dem Loch
+  (`hole`: die Radiale zeigt vom Auge weg, man sieht die Innenwand). Vorher sprang er beim Heranzoomen ab 72 px auf die
+  ferne Wand mitten im Loch (Gutachter: „blau auf blau“).
+- **E2E** [app.spec.ts](../../apps/desktop/e2e/app.spec.ts) „the drag arrow of a small hole sits beside it and still
+  changes the diameter when pulled“: Bohrung des Kabelhalters wählen (Fake-SolidCraft), verschobenen Griff entlang seines
+  Pfeils ziehen, das Feld zeigt einen größeren, ganzzahligen Durchmesser.
+
+**Bewertung** (unabhängiger Subagent, blind A/B, zwei Runden; Treue/Klarheit/Dichte/Lesbarkeit, Runde 2 `main` → neu;
+Fotos Quadro `docs/ui-2027/.lokal/griff2-fotos/` `vorher`, `neu3`/`neu4` (Runden), `neu5` (Endstand), `gutachten1`/`2`
+mit Schlüssel, Spec `griff2-photos.spec.ts`; Szenen hell und dunkel gleich, wo nicht anders angegeben):
+
+| Szene | Wert |
+|---|---|
+| Bohrung vorn-schräg | 4/4/5/4 → 4/5/3/5 (Ring am Lochrand; danach Abstand 8 px, nicht neu bewertet) |
+| Bohrung am linken Bildrand | kein Griff (aus dem Bild) → 4/5/4/5 |
+| Bohrung nah | 2/2/3/3 → 5/5/5/5 |
+| Bohrung von hinten, von hinten nah | 4/4/4/4, 3/2/3/4 → 4/5/4/5, 5/5/5/5 |
+| fluxclick lange Rundung | 2/4/4/4 → 4/5/4/5 |
+| fluxclick Rundung von hinten | 4/4/2/4 → 4/5/5/5 |
+| fluxclick große Eckrundung (gewählt, blau) | 4/3/4/4 → 4/5/4/5 |
+| hingedBox Scharnier, nah (gewählt, blau) | 1/3/4/4 → 5/5/4/5 |
+
+Ruhe (hingedBox, Scharnier gewählt, 3 s nach dem Einschwingen): `main` 5–10, neu 0–10 Bilder je Lauf; mit
+ausgeblendetem Griff und ohne Auswahl 0. Das Zeichnen in Ruhe kommt also nicht neu hinzu, schwankt aber schon auf `main`.
+
+**Offen**
+- Ruhebilder mit gewähltem Zylinder (siehe oben): Ursache nicht gefunden, auch auf `main`.
+- Weicht der Griff auf die andere Seite aus (Bildrand, Leiste), zieht man ihn zum Vergrößern in Richtung Loch: die
+  Ziehrichtung bleibt die des Pfeils, der Doppelpfeil sagt nicht, welche Seite „größer“ ist.
+- Beim Drehen um 30° neben der Achse springt die Pfeilrichtung von der Klick-Radialen auf die quer liegende.
+- Die lange Rundung bekommt ihren Griff am Klickpunkt, nicht in der Mitte des Streifens (Gutachter).
 
 ## Messung nach B4
 

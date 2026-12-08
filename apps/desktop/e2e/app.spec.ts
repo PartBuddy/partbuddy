@@ -536,6 +536,42 @@ test('a picked hole wall offers a standard part (UI 2027, A0c)', async () => {
   }
 });
 
+test('the drag arrow of a small hole sits beside it and still changes the diameter when pulled (Nachtrag Zieh-Griff-Reste)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  const arrow = page.getByTestId('dimension-arrow');
+  // Moved off its foot by the hole's outline (gripShift): a translate other than 0 0.
+  const moved = async () => (await arrow.count()) > 0 && /translate\((?!0px, 0px)/.test((await arrow.getAttribute('style')) ?? '');
+  // The cable clip's mount holes: click across the view until a hole wall with a moved arrow is picked.
+  for (let y = 0.3; y <= 0.75 && !(await moved()); y += 0.03) {
+    for (let x = 0.2; x <= 0.8 && !(await moved()); x += 0.015) {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      await page.waitForTimeout(40);
+    }
+  }
+  expect(await moved(), 'a hole wall with its arrow beside the hole').toBe(true);
+  const field = page.getByTestId('dimension-field').getByRole('textbox');
+  const before = Number(await field.inputValue());
+  const turn = Number(/rotate\((-?[\d.e-]+)rad\)/.exec((await arrow.locator('div').first().getAttribute('style')) ?? '')?.[1] ?? Number.NaN);
+  expect(Number.isFinite(turn), 'the arrow faces out of the hole').toBe(true);
+  const grip = await arrow.boundingBox();
+  if (!grip) throw new Error('arrow not visible');
+  const [gx, gy] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+  await page.screenshot({ path: test.info().outputPath('moved-arrow.png') });
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i += 1) await page.mouse.move(gx + Math.cos(turn) * 6 * i, gy + Math.sin(turn) * 6 * i);
+  await page.screenshot({ path: test.info().outputPath('dragged-arrow.png') });
+  // Out of the hole makes it wider, in whole mm (a diameter: 2 mm for each mm the wall moves).
+  await expect.poll(async () => Number(await field.inputValue())).toBeGreaterThan(before);
+  expect(Number.isInteger(Number(await field.inputValue()))).toBe(true);
+  await page.mouse.up();
+});
+
 test('the start page says when the project list cannot be read and loads it again (UI 2027, A0)', async () => {
   launched = await launchApp({ env: { PARTBUDDY_START_PAGE: '1' } });
   const { app, page } = launched;

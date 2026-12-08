@@ -41,7 +41,7 @@ export interface Rect {
   height: number;
 }
 
-const overlaps = (a: Rect, b: Rect) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+export const overlaps = (a: Rect, b: Rect) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
 
 /**
  * Where the bar at the selection goes (target picture arbeitsbereich-hell): centred above what is picked, so it never

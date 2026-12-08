@@ -2,6 +2,7 @@ import type { ViewerModel } from '@partbuddy/geometry';
 
 import type { DimensionTarget } from '../../../shared/contract';
 import type { BodyModel, Pick } from '../state/store';
+import { overlaps, type Rect } from './selectionBar';
 import { edgeLabel } from './viewState';
 
 /** What the dimension field in the selection dock edits (M1b), worked out from the mirrored model. */
@@ -91,6 +92,8 @@ export interface DimensionHandle {
   signed?: boolean;
   /** The points of the picked face's own edges: when that face is small on screen, the arrow sits beside it. */
   outline?: Vec3[];
+  /** A cylinder's axis: its arrow runs across the cylinder on screen (`acrossView`). */
+  axis?: Vec3;
 }
 
 function unit(v: Vec3): Vec3 | null {
@@ -100,6 +103,11 @@ function unit(v: Vec3): Vec3 | null {
 
 const sub = (a: readonly number[], b: readonly number[]): Vec3 => [(a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0), (a[2] ?? 0) - (b[2] ?? 0)];
 const dot = (a: readonly number[], b: readonly number[]) => (a[0] ?? 0) * (b[0] ?? 0) + (a[1] ?? 0) * (b[1] ?? 0) + (a[2] ?? 0) * (b[2] ?? 0);
+const cross = (a: readonly number[], b: readonly number[]): Vec3 => [
+  (a[1] ?? 0) * (b[2] ?? 0) - (a[2] ?? 0) * (b[1] ?? 0),
+  (a[2] ?? 0) * (b[0] ?? 0) - (a[0] ?? 0) * (b[2] ?? 0),
+  (a[0] ?? 0) * (b[1] ?? 0) - (a[1] ?? 0) * (b[0] ?? 0),
+];
 
 /**
  * The drag arrow for the dimension of a selection: at the far end of an edge along it, on a
@@ -132,7 +140,7 @@ export function handleOf(bodies: BodyModel[], picks: Pick[], dimension: Dimensio
     const onAxis = [0, 1, 2].map((i) => (cylinder.origin[i] ?? 0) + (cylinder.axis[i] ?? 0) * along);
     const direction = unit(sub(a.point, onAxis));
     const face = model.table.faces.findIndex((entry) => entry.name === target.face);
-    return direction ? { origin: a.point, direction, perMm: dimension.shown === 'diameter' ? 2 : 1, outline: faceOutline(model, face) } : null;
+    return direction ? { origin: a.point, direction, perMm: dimension.shown === 'diameter' ? 2 : 1, outline: faceOutline(model, face), axis: [...cylinder.axis] } : null;
   }
   if (target.measure === 'distance' && a.kind === 'face' && b?.kind === 'face') {
     const first = model.table.faces[a.face];
@@ -157,28 +165,74 @@ export function faceOutline(model: { edgeFaces: Uint32Array; edgeRanges: Uint32A
   return points;
 }
 
+/** Seen this far off its axis (|axis × eye|, 30°), a cylinder's arrow runs across it on screen (`acrossView`). */
+const OFF_AXIS = 0.5;
+
+/**
+ * The radial line a cylinder's arrow follows (Nachtrag Zieh-Griff-Reste): the one square to axis and eye, so on screen
+ * it runs across the cylinder, on the side the radial through the picked point leans to (upwards when it leans to
+ * neither). That one alone pointed near the eye on a long fillet seen from above and showed level, along the fillet;
+ * in an oblique hole at the view's edge it ran along the bore. Seen (almost) along the axis every radial lies on the
+ * screen, and the picked one stays. `eye` is the unit vector from the point to the eye, `up` the camera's up;
+ * dragging along any radial changes the radius alike.
+ */
+export function acrossView(direction: Vec3, axis: Vec3, eye: Vec3, up: Vec3): Vec3 {
+  const across = cross(axis, eye);
+  if (Math.hypot(...across) < OFF_AXIS) return direction;
+  const unitAcross = unit(across);
+  if (!unitAcross) return direction;
+  const side = dot(unitAcross, direction);
+  const sign = Math.abs(side) > 0.1 ? Math.sign(side) : dot(unitAcross, up) >= 0 ? 1 : -1;
+  return [unitAcross[0] * sign, unitAcross[1] * sign, unitAcross[2] * sign];
+}
+
 type Px = { x: number; y: number };
 
 /** A face up to this many arrow widths across on screen keeps the arrow beside it, not on it. */
 const SMALL_FACE_GRIPS = 3;
-/** Space between the face's outline and the arrow's rim, in px. */
-const GRIP_GAP_PX = 4;
+/** Space between the face's outline, or the bar at the selection, and the arrow's disc, in px: 4 clear of its white rim and ring (3.5). */
+const GRIP_GAP_PX = 8;
 
 /**
- * How far the drag arrow moves on screen off a small face (Nachtrag Zieh-Griff): along the arrow
- * (out of a hole into the wall around it, out of a boss into the air) until its rim clears the
- * face's outline. `foot` is the handle's origin, `along` the arrow's direction, both on screen.
+ * How far the drag arrow moves on screen off its foot (Nachtrag Zieh-Griff, Zieh-Griff-Reste). Off a small face, and off
+ * any hole (`room.hole`: the wall seen is the inside, so it never jumps into the hole as it grows on screen), it goes
+ * along the arrow (out of a hole into the wall around it, out of a boss into the air) until its rim clears the face's
+ * outline. `foot` is the handle's origin, `along` the arrow's direction, both on screen. It keeps inside the view
+ * (`room.view`, px) and off the bar at the selection (`room.avoid`): else the other way past the outline, else straight
+ * up or down off the bar, and at last as far into the view as it must.
  */
-export function gripShift(foot: Px, along: Px, outline: Px[], grip: number): Px {
+export function gripShift(foot: Px, along: Px, outline: Px[], grip: number, room: { view?: { width: number; height: number }; avoid?: readonly Rect[]; hole?: boolean } = {}): Px {
   const length = Math.hypot(along.x, along.y);
   if (length < 1e-6 || outline.length === 0) return { x: 0, y: 0 };
   const xs = outline.map((p) => p.x);
   const ys = outline.map((p) => p.y);
-  if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) > SMALL_FACE_GRIPS * grip) return { x: 0, y: 0 };
+  const small = room.hole === true || Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) <= SMALL_FACE_GRIPS * grip;
+  const past = (u: Px): Px => {
+    const shift = Math.max(0, ...outline.map((p) => (p.x - foot.x) * u.x + (p.y - foot.y) * u.y)) + grip / 2 + GRIP_GAP_PX;
+    return { x: u.x * shift, y: u.y * shift };
+  };
   const u = { x: along.x / length, y: along.y / length };
-  const reach = Math.max(0, ...outline.map((p) => (p.x - foot.x) * u.x + (p.y - foot.y) * u.y));
-  const shift = reach + grip / 2 + GRIP_GAP_PX;
-  return { x: u.x * shift, y: u.y * shift };
+  const choices = small ? [past(u), past({ x: -u.x, y: -u.y })] : [{ x: 0, y: 0 }];
+  const { view, avoid = [] } = room;
+  const half = grip / 2;
+  const inView = (s: Px) => !view || (foot.x + s.x >= half && foot.x + s.x <= view.width - half && foot.y + s.y >= half && foot.y + s.y <= view.height - half);
+  const under = (s: Px) =>
+    avoid.find((rect) => overlaps({ left: foot.x + s.x - half - GRIP_GAP_PX, top: foot.y + s.y - half - GRIP_GAP_PX, width: grip + 2 * GRIP_GAP_PX, height: grip + 2 * GRIP_GAP_PX }, rect));
+  const free = choices.find((s) => inView(s) && !under(s));
+  if (free) return free;
+  let shift = choices.find(inView) ?? choices[0] ?? { x: 0, y: 0 };
+  const bar = under(shift);
+  if (bar) {
+    const y = foot.y + shift.y;
+    const down = bar.top + bar.height + GRIP_GAP_PX + half - y;
+    const up = bar.top - GRIP_GAP_PX - half - y;
+    const fitsUp = !view || y + up >= half;
+    const fitsDown = !view || y + down <= view.height - half;
+    shift = { x: shift.x, y: shift.y + (fitsUp && (!fitsDown || -up < down) ? up : down) };
+  }
+  if (!view) return shift;
+  const clamp = (at: number, size: number) => Math.min(Math.max(at, half), Math.max(half, size - half)) - at;
+  return { x: clamp(foot.x + shift.x, view.width) + shift.x, y: clamp(foot.y + shift.y, view.height) + shift.y };
 }
 
 /**

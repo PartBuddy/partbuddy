@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
-import { dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
+import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
 import { designActionSchema } from '../src/shared/contract';
 import { rootGrowth, type FeatureBlock } from '../src/shared/blocks';
@@ -329,6 +329,7 @@ describe('the drag arrow of the dimension field', () => {
         [0, 3, 0],
         [-3, 0, 0],
       ],
+      axis: [0, 0, 1],
     });
 
     const faces = [
@@ -345,14 +346,61 @@ describe('the drag arrow of the dimension field', () => {
     // A hole 20 px across around (100, 100); the arrow's foot on its rim points right, out into the wall.
     const ring = Array.from({ length: 8 }, (_, i) => ({ x: 100 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
     const shift = gripShift({ x: 110, y: 100 }, { x: 5, y: 0 }, ring, 24);
-    expect(shift.x).toBeCloseTo(16);
+    expect(shift.x).toBeCloseTo(20);
     expect(shift.y).toBeCloseTo(0);
     // From the far side the arrow points left, and the whole hole lies ahead of its foot.
-    expect(gripShift({ x: 110, y: 100 }, { x: -5, y: 0 }, ring, 24).x).toBeCloseTo(-36);
+    expect(gripShift({ x: 110, y: 100 }, { x: -5, y: 0 }, ring, 24).x).toBeCloseTo(-40);
     // Wider than three arrows, or an arrow that points at the camera: it stays on its foot.
     const wide = ring.map((p) => ({ x: 100 + (p.x - 100) * 4, y: 100 + (p.y - 100) * 4 }));
     expect(gripShift({ x: 140, y: 100 }, { x: 5, y: 0 }, wide, 24)).toEqual({ x: 0, y: 0 });
     expect(gripShift({ x: 110, y: 100 }, { x: 0, y: 0 }, ring, 24)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('keeps a moved grip in the view: the other way past the outline, else against the edge', () => {
+    const ring = Array.from({ length: 8 }, (_, i) => ({ x: 30 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
+    const view = { width: 400, height: 300 };
+    // Room to the right: as without a view.
+    expect(gripShift({ x: 40, y: 100 }, { x: 5, y: 0 }, ring, 24, { view })).toEqual(gripShift({ x: 40, y: 100 }, { x: 5, y: 0 }, ring, 24));
+    // Pointing left from the left rim, 40 px would leave the view: it goes right past the hole instead.
+    const back = gripShift({ x: 20, y: 100 }, { x: -5, y: 0 }, ring, 24, { view });
+    expect(back.x).toBeCloseTo(40);
+    expect(back.y).toBeCloseTo(0);
+    // In a view too narrow for either side it stops at the edge, its rim inside.
+    const tight = gripShift({ x: 20, y: 100 }, { x: -5, y: 0 }, ring, 24, { view: { width: 50, height: 300 } });
+    expect(20 + tight.x).toBeCloseTo(12);
+    // Under the bar at the selection above the hole: below past the hole instead.
+    const hole = Array.from({ length: 8 }, (_, i) => ({ x: 200 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
+    const bar = { left: 150, top: 50, width: 120, height: 36 };
+    const below = gripShift({ x: 200, y: 90 }, { x: 0, y: -5 }, hole, 24, { view, avoid: [bar] });
+    expect(below.x).toBeCloseTo(0);
+    expect(90 + below.y).toBeCloseTo(130);
+    // On a large face it stays on its foot, unless the bar covers it: then straight down off the bar, 8 px apart.
+    const large = Array.from({ length: 8 }, (_, i) => ({ x: 200 + 80 * Math.cos((i * Math.PI) / 4), y: 150 + 80 * Math.sin((i * Math.PI) / 4) }));
+    expect(gripShift({ x: 200, y: 150 }, { x: 0, y: -5 }, large, 24, { view, avoid: [bar] })).toEqual({ x: 0, y: 0 });
+    expect(gripShift({ x: 200, y: 90 }, { x: 0, y: -5 }, large, 24, { view, avoid: [bar] }).y).toBeCloseTo(86 + 8 + 12 - 90);
+    // A hole is passed however large it is on screen: the grip sits on the wall beside it.
+    expect(gripShift({ x: 280, y: 150 }, { x: 5, y: 0 }, large, 24, { view, hole: true }).x).toBeCloseTo(20);
+  });
+
+  it('turns a cylinder\'s arrow across it on screen, unless the cylinder is seen along its axis', () => {
+    const axis: [number, number, number] = [1, 0, 0];
+    const up: [number, number, number] = [0, 0, 1];
+    const near = (v: number[], w: number[]) => v.forEach((value, i) => expect(value).toBeCloseTo(w[i] ?? Number.NaN));
+    // Seen from the side, the own radial is across already and stays.
+    near(acrossView([0, 0, 1], axis, [0, -1, 0], up), [0, 0, 1]);
+    // A fillet facing the eye: the radial square to axis and eye, on the side the own one leans to.
+    const eye: [number, number, number] = [0, -Math.SQRT1_2, Math.SQRT1_2];
+    const leaning = acrossView([0, -0.6, 0.8], axis, eye, up);
+    expect(leaning[0]).toBeCloseTo(0);
+    expect(leaning[1]).toBeCloseTo(Math.SQRT1_2);
+    expect(leaning[2]).toBeCloseTo(Math.SQRT1_2);
+    // Straight at the eye it leans to neither side: upwards on screen.
+    expect(acrossView(eye, axis, eye, up)[2]).toBeCloseTo(Math.SQRT1_2);
+    // The far wall of an oblique hole, its radial away from the eye: across too, on its side.
+    near(acrossView([0, 0.6, -0.8], axis, eye, up), [0, -Math.SQRT1_2, -Math.SQRT1_2]);
+    // Seen along the axis, or within 30° of it, every radial is on screen: the own one stays.
+    near(acrossView([0, 1, 0], axis, [1, 0, 0], up), [0, 1, 0]);
+    near(acrossView([0, 1, 0], axis, [0.9, 0, Math.sqrt(1 - 0.81)], up), [0, 1, 0]);
   });
 
   it('turns screen movement along the arrow into whole millimetres, or tenths', () => {
