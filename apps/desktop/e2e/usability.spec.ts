@@ -52,6 +52,10 @@ async function clipped(page: Page): Promise<string[]> {
       if (element.children.length > 0 || !element.textContent.trim()) continue;
       const style = getComputedStyle(element);
       if (style.visibility === 'hidden' || style.display === 'none' || element.closest('[aria-hidden="true"]')) continue;
+      // Not cut for the eye: text for screen readers only, by class or a breakpoint (`@max-4xl:sr-only`), is a 1 px box;
+      // a name shortened with an ellipsis on purpose shows whole in its title.
+      const box = element.getBoundingClientRect();
+      if ((box.width <= 1 && box.height <= 1) || element.closest('[title]')) continue;
       if (element.scrollWidth > element.clientWidth + 1 && style.overflowX !== 'visible') found.push(element.textContent.trim().slice(0, 80));
     }
     return Array.from(new Set(found));

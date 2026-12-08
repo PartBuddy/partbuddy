@@ -215,7 +215,8 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
       offset={2 * POPOVER_OFFSET}
       className={`${popoverClass} w-menu p-2`}
     >
-      <Dialog aria-label={t('timeline.valuesOf', { name: feature.name })} className="flex flex-col gap-1 outline-none" data-testid="step-values">
+      {/* Many values scroll inside the popover; the scroller reaches into its padding so the focus rings stay whole. */}
+      <Dialog aria-label={t('timeline.valuesOf', { name: feature.name })} className="-m-2 flex min-h-0 flex-col gap-1 overflow-y-auto p-2 outline-none" data-testid="step-values">
         <div className="flex items-center gap-1 pl-2">
           {/* A heading like a menu group's, above the values (W4 review: small and pale it read below them). */}
           <p className="flex-1 text-sm font-menu-heading text-text">{t('timeline.valuesOf', { name: feature.name })}</p>

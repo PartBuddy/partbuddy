@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { RECOMMENDED_VERSION } from '../src/main/solidcraft/engineVersion';
+import { MAX_MATERIALS } from '../src/shared/contract';
 import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
 import { forceRenderError } from './crash';
@@ -3976,6 +3977,38 @@ test('the part material is chosen in the print check and the profiles are edited
   await expect(page.getByTestId('settings-assistant-panel').getByTestId('design-rounding').getByRole('switch')).not.toBeChecked();
   await expect(page.getByTestId('settings-assistant-panel').getByTestId('design-details').getByRole('switch')).toBeChecked();
   await page.keyboard.press('Escape');
+});
+
+test('a full menu and a full list scroll inside their popover in the smallest window', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await app.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1024, 640));
+  // As many materials as the profiles hold: the select's list is taller than the room below it.
+  await page.evaluate(async (max) => {
+    type Settings = { materials: { id: string; name: string }[] };
+    const print = (globalThis as unknown as { partbuddy: { print: { settings(): Promise<Settings>; saveSettings(settings: Settings): Promise<unknown> } } }).partbuddy.print;
+    const stored = await print.settings();
+    const first = stored.materials[0];
+    if (!first) throw new Error('no material');
+    const materials = Array.from({ length: max }, (_, i) => stored.materials[i] ?? { ...first, id: `extra-${String(i)}`, name: `Extra ${String(i)}` });
+    await print.saveSettings({ ...stored, materials });
+  }, MAX_MATERIALS);
+  // The content scrolls and ends inside the popover React Aria fitted into the window: a list with its own
+  // max-h-menu-max ran 11 px past it, the assistant's menu 1 px past its border (popover measures, 09.12.2026).
+  const scrollsInside = async (content: Locator) => {
+    const popover = page.locator('[data-placement]', { has: content });
+    await expect(popover).not.toHaveAttribute('style', /opacity: 0/);
+    expect(await content.evaluate((element: { scrollHeight: number; clientHeight: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
+    const [inner, outer] = [await content.boundingBox(), await popover.boundingBox()];
+    expect((inner?.y ?? 0) + (inner?.height ?? Infinity)).toBeLessThanOrEqual((outer?.y ?? 0) + (outer?.height ?? 0));
+  };
+  await page.getByTestId('agent-status').click();
+  await scrollsInside(page.getByTestId('agent-menu'));
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('agent-menu')).toBeHidden();
+  await page.getByTestId('print-check').click();
+  await page.getByTestId('print-check-panel').getByTestId('check-material').getByRole('button').click();
+  await scrollsInside(page.getByRole('listbox'));
 });
 
 test('a printer from the catalog becomes an ordinary profile that can be changed', async () => {

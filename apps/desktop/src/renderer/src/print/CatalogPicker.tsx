@@ -75,8 +75,8 @@ export function CatalogPicker({
         <IconPlus className="size-icon-sm" aria-hidden />
         {t(`${texts}.add`)}
       </Button>
-      {/* A column that ends where React Aria's height for the space below the button ends: the list scrolls instead of running past the popover (usability run t6). */}
-      <Popover placement="bottom start" offset={POPOVER_OFFSET} className={`${popoverPanelClass} flex flex-col overflow-hidden`}>
+      {/* The popover is a clipping column (`popoverPanelClass`): the list scrolls instead of running past it (usability run t6). */}
+      <Popover placement="bottom start" offset={POPOVER_OFFSET} className={popoverPanelClass}>
         {({ isEntering }) => (
         <Dialog aria-label={t(`${texts}.catalog`)} className="flex min-h-0 flex-col gap-2 p-2 outline-none" data-testid={testId}>
           <Autocomplete filter={contains}>
