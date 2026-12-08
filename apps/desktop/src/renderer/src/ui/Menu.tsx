@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconAlertTriangle, IconCheck, IconChevronRight } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconCheck, IconChevronRight, IconLock } from '@tabler/icons-react';
 import { useRef, useState, type ContextType, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -132,10 +132,12 @@ export function MenuItem({ id, label, marks, icon, preview, description, hint, d
           )}
           <span className="flex min-w-0 flex-1 flex-col">
             {/* Search rows carry their names in medium, as the target picture `befehlssuche` and the click dummy do. */}
-            <span className={`truncate ${marks ? 'font-medium' : ''}`}>{marks?.length ? <Marked text={label} marks={marks} /> : label}</span>
+            <span className={`truncate ${marks && !locked ? 'font-medium' : ''}`}>{marks?.length ? <Marked text={label} marks={marks} /> : label}</span>
+            {/* Name and reason differ by form, not colour (decision 08.12.2026): the reason smaller, behind a lock. */}
             {locked ? (
-              <span className="text-xs text-pretty text-text-subtle" data-testid="menu-reason">
-                {reason}
+              <span className="flex items-start gap-1 text-xs text-pretty text-text-subtle" data-testid="menu-reason">
+                <IconLock className="size-icon-sm shrink-0" aria-hidden />
+                <span className="min-w-0">{reason}</span>
               </span>
             ) : description ? (
               <span className="text-xs text-pretty text-text-muted">{description}</span>
@@ -148,7 +150,8 @@ export function MenuItem({ id, label, marks, icon, preview, description, hint, d
           {selectionMode !== 'none' && (icon || preview) ? <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span> : null}
           {/* Assistive technology hears the keys from aria-keyshortcuts; the name stays the name. */}
           {shownKeys ? (
-            <span aria-hidden className="ml-2 shrink-0">
+            // A locked row's caps step down with its name: full caps on a row that runs nothing invited the key (A8, dark).
+            <span aria-hidden className={`ml-2 shrink-0 ${locked ? '[&_kbd]:text-text-muted' : ''}`}>
               <KeyHint keys={shownKeys} />
             </span>
           ) : null}
@@ -315,6 +318,7 @@ export interface ContextMenuTool {
  */
 function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => void }) {
   const locked = tool.reason !== undefined;
+  const keys = tool.command ? commandKeys(tool.command) : undefined;
   const [side, setSide] = useState<{ placement: 'end' | 'start'; offset: number }>({ placement: 'end', offset: TOOLTIP_OFFSET });
   // Measured when the pointer or the focus comes, before the tooltip opens: from the symbol to the menu's outer edge
   // (its 1-px frame included), on the side with room for the tooltip.
@@ -337,9 +341,10 @@ function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => v
         onFocus={(event) => {
           place(event.target);
         }}
+        aria-keyshortcuts={keys ? ariaKeys(keys) : undefined}
         {...lockedProps(tool.reason, locked)}
         {...(locked ? {} : { onPress })}
-        className={`flex min-w-0 flex-1 flex-col items-center gap-hairline rounded-md px-0 py-1 text-xs font-menu ${pressable} ${
+        className={`flex min-w-0 flex-1 flex-col items-center justify-start gap-hairline rounded-md px-0 py-1 text-xs font-menu ${pressable} ${
           locked ? 'cursor-not-allowed text-text-disabled' : `${tool.danger ? 'text-danger' : 'text-text'} hover:bg-surface-pressed focus-visible:bg-surface-selected pressed:bg-surface-pressed`
         }`}
         data-testid={tool.testId}
@@ -351,6 +356,8 @@ function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => v
         <span aria-hidden className="max-w-full truncate">
           {caption}
         </span>
+        {/* Its keys under the word: the list no longer repeats the symbol row (#767), the target picture shows keys in the menu. */}
+        {keys ? <KeyHint keys={keys} className="mt-hairline" /> : null}
       </AriaButton>
     </Tip>
   );
@@ -398,7 +405,7 @@ export function ContextMenu({
       >
         {head}
         {tools?.length ? (
-          <div role="toolbar" aria-label={label} className="mb-1 flex items-center gap-1 border-b border-border pb-1" data-testid="context-menu-tools">
+          <div role="toolbar" aria-label={label} className="mb-1 flex items-stretch gap-1 border-b border-border pb-1" data-testid="context-menu-tools">
             {tools.map((tool) => (
               <ToolButton
                 key={tool.id}

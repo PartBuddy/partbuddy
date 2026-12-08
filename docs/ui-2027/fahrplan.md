@@ -103,7 +103,7 @@ sich dunkel kaum anders. Bewertung (T/K/D/L, 1024 hell; Runde 1 alter Stand, Run
 Baummenü und „Löschen“ steht an der Statusleiste an) liegen in `ui/Menu.tsx`, an dem parallel gearbeitet wird – offen;
 **Teile-Details** bei 1024: Körper und Skizzen scrollen je für sich (Entscheidung 14.11.2026), mit offener Karte bleiben
 zwei Körperzeilen in Sicht – der Gutachter wünscht einen Scrollbereich für den ganzen Baum (Entscheidung Manuel), offen.~~
-(Teile-Baum und Baummenü unten; das Schrittmenü der Zeitleiste wiederholt seine Symbolzeile weiter.)
+(Teile-Baum und Baummenü unten; ~~das Schrittmenü der Zeitleiste wiederholt seine Symbolzeile weiter~~, Menü-Reste unten.)
 Ausgelassene Schritte bleiben in `text-subtle` (A16); die Zeile in der Fußleiste trägt den Zustand.
 
 **Teile-Baum und Baummenü (08.12.2026)** (Fotos `.lokal/teile-fotos/` vorher/nachher/nachher2, 1280 × 800 und
@@ -121,8 +121,8 @@ der Ansicht seit B6); Notizen haben „Löschen“ nur noch unter „Gefährlich
 Körpers ist bei 1024 351 statt 442 px hoch, scrollt nicht mehr und endet 79 px über der Statusleiste (vorher 12 px
 darüber hinaus). Bewertung (T/K/D/L, blind alt → neu, Runde 2): Baummenü 1024 hell/dunkel 3/2/3/4 → 4/4/4/4, tiefere
 Zeile 3/2/3/4 → 4/4/4/4, Teile-Karte 1024 hell/dunkel 3/2/3/4 → 4/4/4/4 (Runde 1: 4/4/3/4, Notiz zweizeilig),
-gescrollt 3/2/3/4 → 4/4/4/4, 1280 gleich 4/4/4/4. Offen: die Kürzel F2, Leertaste und I stehen im Menü nicht mehr
-(nur im Tooltip der Symbolzeile; das Zielbild zeigt Kürzel in der Liste); gescrollt verschwindet die Zeile des Körpers
+gescrollt 3/2/3/4 → 4/4/4/4, 1280 gleich 4/4/4/4. Offen: ~~die Kürzel F2, Leertaste und I stehen im Menü nicht mehr
+(nur im Tooltip der Symbolzeile; das Zielbild zeigt Kürzel in der Liste)~~ (Menü-Reste unten); gescrollt verschwindet die Zeile des Körpers
 unter dem Kopf, die Karte sagt dann nicht mehr, zu wem sie gehört; Symbolzeile 3 statt 4 Befehle (Kopieren und
 Duplizieren gibt es nicht).
 
@@ -301,8 +301,8 @@ Werte-Popover 3/3/4/3 → 4/4/4/4, Tooltip mit Kürzeln 3/4/3/4 → 4/4/4/4, Too
 Tooltip in der Symbolzeile 2/3/3/4 → 3/3/4/4, Projektmenü 3/3/3/3 → 3/3/3/3 (Runde 1 beide 3/3/2/3; das allein stehende „führt“ ist weg). Offen: ~~der Tooltip eines
 Symbols der Symbolzeile verdeckt den Menükopf und hebt sich auf der gleichen Fläche schwach ab (Windows-Muster oben
 beibehalten; darunter läge er auf der ersten Gruppe); Symbole der Menüzeilen in `text-muted`, das Zielbild zeigt sie in
-Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
-Nachbewertung); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
+Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); ~~gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
+Nachbewertung)~~ (Menü-Reste unten); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
 (Zielbild: Name über den Kappen, A3-Entscheidung).
 **A17-Reste 1024 (08.12.2026)** (Fotos `.lokal/b8-a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): **Prüfkörperbild**
 öffnet per Klick groß (Haus-`Dialog` xl wie das Foto im Assistenten, Lupe unten rechts, Tooltip „Prüfkörper groß
@@ -329,11 +329,29 @@ dem Menü auf Höhe der Symbolzeile wie der Hinweis einer Menüzeile (`RowTip`),
 verdeckte die Zeile, zu der das Menü gehört – schlechter als vorher. **Symbole** der Menüzeilen und der Symbolzeile in
 Textfarbe wie im Zielbild. Bewertung (T/K/D/L, Runde 2 blind alt → neu): Ampel prüft mit Befund 3/4/2/4 → 4/4/4/4, prüft
 ohne Befund 3/3/4/4 → 4/4/4/4, fertig 4/4/4/4 → 4/4/4/4 (pixelgleich), Menü mit Symbol-Tooltip 2/3/3/3 → 4/4/4/4.
-Offen: gesperrte Zeilen Name (`text-muted`) und Grund (`text-subtle`) hell weiter fast gleich – `text-subtle` ist durch
-4,5 : 1 auf `surface-hover` gebunden, `text-muted` dunkler zu ziehen träfe jeden Nebentext (Token-Entscheidung); der Kreisel
+Offen: ~~gesperrte Zeilen Name (`text-muted`) und Grund (`text-subtle`) hell weiter fast gleich – `text-subtle` ist durch
+4,5 : 1 auf `surface-hover` gebunden, `text-muted` dunkler zu ziehen träfe jeden Nebentext (Token-Entscheidung)~~ (Menü-Reste unten); der Kreisel
 ist bei 1024 hell klein und blass, der gestrichelte Rand hell schwach; die Spitze zeigt auf den Menürand, beim ersten
 Symbol rund 250 px vom Symbol entfernt; Wechsel „Prüft noch“ → „Druckbereit · 1 Befund“ verschiebt die Nachbarn um rund
 20 px (anderer Inhalt, vertretbar).
+**Menü-Reste (08.12.2026)** (Fotos `.lokal/menue-fotos/` vorher/nachher1/nachher2, Spec dort; 1280 und 1024, de und
+en, hell und dunkel, mit der Test-Attrappe; Gutachter 2 Runden blind A/B gegen `kontextmenue.webp`). **Entscheidung
+Manuel 08.12.2026:** gesperrte Menüzeilen unterscheiden Name und Sperrgrund über die Form, nicht über neue Farben: der
+Grund steht kleiner mit einem kleinen Schloss davor (Tabler `IconLock`, `aria-hidden`; der Grund bleibt lesbarer Text),
+der Name bleibt in Zeilengröße; Tokens unverändert. Umgesetzt in `MenuItem` (`ui/Menu.tsx`), damit auch in der
+Befehlssuche, die denselben Baustein nutzt. Die Zeile ist 12 px (`text-sm`), der Grund deshalb weiter 11 px
+(`text-xs`, „kleiner“), das Schloss 14 px (`size-icon-sm`). In der Befehlssuche verliert der Name einer gesperrten
+Zeile das Medium-Gewicht und ihre Tastenkappen stehen in `text-muted` wie der Name (Runde 1: dunkel lud „Strg Z“ in
+voller Stärke zum Drücken ein). **Kürzel**: die Symbolzeile zeigt unter dem Wort die Tastenkappe ihres Befehls (F2,
+Leertaste, I im Baum; Umschalt F, Esc in der Ansicht), die Liste wiederholt die Symbolzeile weiter nicht; das
+Baummenü wird bei 1024 18 px höher und scrollt nicht. **Schrittmenü** der Zeitleiste: die Gruppe „Bearbeiten“
+(Umbenennen, Werte ändern, Unterdrücken) entfällt, sie stand schon in der Symbolzeile; 1024: 379 → 276 px.
+`ChatResizer` ohne die seit #767 ungenutzte untere Kante und `measure`. Bewertung (T/K/D/L, blind alt → neu):
+Baummenü 1024 hell/dunkel 3/3/4/4 → 4/4/4/4, 1280 en 3/3/4/4 → 4/4/4/4; Schrittmenü 1024 3/3/2/4 → 4/4/4/4, 1280
+3/3/3/4 → 4/4/4/4; Befehlssuche gesperrt 1280 hell 4/3/4/4 → 4/4/4/4, dunkel 3/3/4/3 → (Runde 1 4/4/4/3) 4/4/4/4;
+Menü der Ansicht 3/3/4/4 → 4/4/4/4. Offen: gesperrte Namen der Befehlssuche dunkel noch hell (`text-muted`, Token);
+Ausblenden heißt im Baum Leertaste, in der Ansicht H (Zielbild H) – zwei Befehle des Registers; nur Befehle mit
+Tasten tragen eine Kappe (Werte ändern, Unterdrücken keine).
 
 ## Strang B – 3D-Viewport
 

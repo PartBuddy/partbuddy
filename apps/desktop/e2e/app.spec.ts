@@ -1523,7 +1523,7 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   // Shift+F10 opens it from the keyboard; its values say there are none to change here.
   await page.keyboard.press('Shift+F10');
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  await menu.getByRole('menuitem', { name: /^Change values/ }).click();
+  await page.getByTestId('timeline-tool-values').click();
   await expect(page.getByTestId('step-values-none')).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: test.info().outputPath('timeline-values.png') });
   await page.keyboard.press('Escape');
@@ -1542,10 +1542,10 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
 
   // Suppressing marks the step in its right column and strikes its name.
   await steps.nth(1).click();
-  await menu.getByRole('menuitem', { name: 'Suppress' }).click();
+  await page.getByTestId('timeline-tool-suppress').click();
   await expect(steps.nth(1)).toHaveAttribute('data-state', 'suppressed', { timeout: 15_000 });
   await steps.nth(1).click();
-  await expect(menu.getByRole('menuitem', { name: 'Unsuppress' })).toBeVisible();
+  await expect(page.getByTestId('timeline-tool-suppress')).toHaveAccessibleName('Unsuppress');
   // Esc once the focus is in the menu, so it closes the menu and nothing else.
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('Escape');

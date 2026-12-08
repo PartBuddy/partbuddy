@@ -444,18 +444,7 @@ function TimelineStep({
         }
         testId="timeline-menu"
       >
-        <MenuSection heading={t('menu.group.edit')}>
-          <MenuItem id="rename" icon={<IconPencil className="size-icon-sm" aria-hidden />} label={t('structure.rename')} command="tree.rename" reason={waiting} onAction={rename} />
-          <MenuItem id="values" icon={<IconVariable className="size-icon-sm" aria-hidden />} label={t('timeline.values')} reason={waiting} onAction={values} />
-          <MenuItem
-            id="suppress"
-            icon={feature.suppressed ? <IconRestore className="size-icon-sm" aria-hidden /> : <IconBan className="size-icon-sm" aria-hidden />}
-            label={feature.suppressed ? t('timeline.unsuppress') : t('timeline.suppress')}
-            reason={waiting}
-            onAction={suppress}
-          />
-        </MenuSection>
-        {/* Where the design stands is the timeline's own group, not "Structure" (grouping, material). */}
+        {/* The list does not repeat the symbol row, as in the tree's menu (#767). Where the design stands is the timeline's own group, not "Structure". */}
         <MenuSection heading={t('timeline.title')}>
           <MenuItem id="roll" icon={<IconPlayerTrackPrev className="size-icon-sm" aria-hidden />} label={t('timeline.rollTo')} reason={waiting} onAction={roll} />
           <MenuItem
