@@ -1785,6 +1785,83 @@ selbst nach dem Start?
 ein größerer Umbau. Mit 3+3 gleichzeitig startenden Apps zeichnete das Startseiten-Bild in 3 von 9 Läufen mitten in
 die ersten Frames der Ansicht und wartete 1,35–1,4 s, vorher in 0 von 9. Der Grund: Das erste Bild kommt vor dem
 Prüfergebnis, und `gpuIdle()` erkennt nur eine Pause zwischen zwei GPU-Schüben. Eine strengere Bedingung, nämlich eine
-Marke spätestens beim zweiten Blick erreicht, half nicht: Mit 2+2 Apps ohne Leerlauf-Prüfung lag die Summe bei 4,8 s und der längste Task bei 1,7–2,0 s. Die
-Druckprüfung selbst blockiert als reines JS 0,2–0,3 s, unter Last bis 1,3 s, das wäre ein Fall für einen Worker. Auf
+Marke spätestens beim zweiten Blick erreicht, half nicht: Mit 2+2 Apps ohne Leerlauf-Prüfung lag die Summe bei 4,8 s und der längste Task bei 1,7–2,0 s. ~~Die
+Druckprüfung selbst blockiert als reines JS 0,2–0,3 s, unter Last bis 1,3 s, das wäre ein Fall für einen Worker.~~
+(Nachtrag Druckprüfung im Worker) Auf
 der GPU kostet der erste Frame der Ansicht 335–345 ms in einem Task, vermutlich Shader samt Nachbearbeitung (nicht untersucht), unverändert.
+
+## Nachtrag Druckprüfung im Worker (nach #753)
+
+Folge zum Offen-Punkt oben: Die Druckprüfung blockierte als reines JS den Renderer, und nach #753 kam in der CI einmal
+ein Klick auf `joints-play` nicht an, vermutlich weil die Prüfung gerade lief.
+
+- **Was teuer ist** (Node, `cable-clip`, 12 120 Dreiecke): `checkPrint` 200–235 ms, `withDesign` 14–26 ms,
+  `buildViewerModel` samt BVH 6–16 ms. Die Prüfung braucht keinen SolidCraft- oder IPC-Aufruf, nur die Netze. Die
+  SolidCraft-Messungen (Abstände, Gelenke) laufen wie bisher danach im Renderer und warten dort nur auf IPC.
+- **Änderung:** `print/checkBodies.ts` packt die Körper als reine Daten (die Puffer, die `buildViewerModel` bekommt,
+  plus Flächentabelle) und rechnet `checkPrint`, `withDesign` und `measuresOf`. `workers/printCheck.worker.ts` ruft das
+  nur auf, wie `nest.worker.ts`. Der Worker baut jedes Modell mit `buildViewerModel` aus denselben Puffern nach und
+  prüft damit, was die Ansicht zeigt. `usePrintCheck.ts` schickt die Anfrage und rechnet mit der Antwort weiter wie
+  bisher. Den Worker legt der Hook schon beim Einhängen an: Sonst kostete das Laden seines Codes (960 kB) die erste
+  Prüfung beim Start 0,8–1,3 s statt 0,3–0,7 s. Eine Prüfung, die eine neue Revision überholt, beendet den Worker,
+  damit die nächste nicht dahinter wartet. Ein neuer Worker wird gleich angelegt, und das veraltete Ergebnis wird
+  verworfen. Wirft die Prüfung oder lädt der Worker nicht, meldet die Ampel wie vorher „Check failed“. Beides habe ich
+  mit einem absichtlich werfenden Build im E2E nachgeprüft. Das Warten auf eine Leerlaufzeit aus #753 bleibt, es hält
+  nur noch das Kopieren der Puffer und die CPU des Workers aus dem Start der Ansicht heraus.
+- **Gleichheit:** `test/checkBodies.test.ts` vergleicht für `cable-clip` und alle sechs Vorlagen den Weg über
+  `structuredClone`, also das, was `postMessage` übergibt, mit dem direkten Aufruf. Verglichen werden Befunde samt
+  Flächen sowie die Maße. Dazu kommt ein Fall mit Dünnwand-Befund (Düse 2 mm), der über Strahlen durch den
+  nachgebauten BVH gefunden wird.
+- **Messung** (08.12.2026, alt = `main` fdf6c116 im zweiten Worktree, abwechselnd, Median [Spanne]):
+
+  | Lauf | alt | neu |
+  |---|---|---|
+  | Neue Revision, Software, 12 je Seite: lange Tasks je Revision (ms) | 370 [269–720] | 0 [0–118] |
+  | dto., längster Task (ms) | 370 [269–591] | 0 [0–65] |
+  | dto., Änderung bis Ampel (ms) | 778 [633–1036] | 849 [702–1058] |
+  | Neue Revision, GPU (Quadro), 12 je Seite: lange Tasks je Revision (ms) | 372 [226–452] | 0 [0–0] |
+  | dto., Änderung bis Ampel (ms) | 721 [561–823] | 685 [525–804] |
+  | Start, Software, 5 + 5: Summe / längster Task (ms) | 1310 [1239–1703] / 297 [283–604] | 1206 [1163–1598] / 493 [444–656] |
+  | Start, GPU, 3 + 3: Summe / längster Task (ms) | 1908 [1370–2132] / 428 [339–493] | 1527 [1376–1717] / 423 [394–559] |
+
+  „Neue Revision“ heißt: 4 s nach dem Start, dann sechs `fake.change()` im Abstand von 2,5 s, und gezählt werden die
+  langen Tasks bis 2,5 s nach jeder Änderung. Der alte Task war jedes Mal die Prüfung. Ein früherer Softwarelauf ohne
+  Vorladen des Workers, bei ruhigerem Rechner, ergab 199 [157–402] → 0 ms und bis zur Ampel 532 → 668 ms.
+  Beim Start unter Software verschwindet der Prüf-Task (283–399 ms). Dafür wartet der Kontext der Ansicht jetzt
+  409–613 statt 213–317 ms auf die GPU. Die Prüfung hatte diese Wartezeit bisher gefüllt. Fertig ist der Kontext
+  gleich früh, bei 1,31–1,75 s statt 1,33–1,66 s. Der längste Task beim Start ist deshalb jetzt dieses Warten, nicht
+  mehr die Prüfung.
+  Mit 3 + 3 gleichzeitig startenden Apps (3 Runden) zeigt sich kein Unterschied: Summe 6819 → 6958 ms, längster Task
+  2216 → 2606 ms bei Spannen von 4,2–7,5 s bzw. 1,4–3,2 s. Der Rechner war in diesen Läufen zusätzlich belastet,
+  Modell sichtbar nach 1–2,7 s statt 0,55 s.
+- **E2E gegen den Build:** Ampel, „still measures“, Material, Toleranz-Assistent, Material aus dem Katalog: 5/5. „one
+  click plays the joints …“: 3/3 und 1/1.
+- **Rohdaten:** `.lokal/print-check-worker/` mit Spec für den Revisionslauf, A/B-Skripten, `runs.jsonl`, `steady.jsonl`
+  und einem CPU-Profil.
+
+**Offen:** Ein ohne Vorladen gemessener Softwarelauf zeigte unter Last einmal das Startseiten-Bild mitten in den
+ersten Frames der Ansicht (`renderThumbnail` 1,3 s). Das ist der `gpuIdle()`-Punkt oben: Das Bild wartet 800 ms nach dem
+Prüfergebnis, und kommt das später, fällt es eher in die Frames. Mit Vorladen kam das in 5 von 5 Läufen nicht vor.
+Für die erste Prüfung nach dem Start rechnet der Worker kalt, 0,3–0,7 s statt 0,28–0,4 s im Hauptthread. Die Ampel
+kommt beim Start also bis zu 0,3 s später. Linux/xvfb nicht gemessen.
+
+**Nachtrag CI-Rot an #755** (Linux, xvfb, SwiftShader, 1280 px; zwei Tests 2 von 2 rot):
+- *„one click plays the joints …“:* Der Klick erreichte `joints-play` (fokussiert), drückte ihn aber nicht. Nach dem
+  Modell versteckt die Werkzeugleiste, was nicht passt, und tat das ein Werkzeug je Frame. Lokal bei 1280 × 720
+  wanderte `joints-play` dabei über 4–5 Frames: x 717 → 685 → 653 → 612 → 622. Unter Software-GL dauert das
+  Sekunden, und die CPU des Workers auf dem knappen Runner zieht es weiter in die Länge. Vorher hielt die Prüfung im
+  Renderer den Klick des Tests so lange auf, bis die Leiste stand. Jetzt landet der Klick in der Bewegung, und Drücken
+  und Loslassen treffen verschiedene Stellen. Im CI-Log fällt der Messaufruf nach dem Prüfergebnis auf das Ende des
+  2,6 s langen Klicks. **Fix:** `useOverflow` (ViewTools.tsx) versteckt jetzt so viele Werkzeuge auf einmal, wie der
+  Platz verlangt, und rechnet dabei mit der kleinsten Lücke. Jetzt steht die Leiste in einem Schritt (Probe 3 von 3:
+  gleich bei 622, Endzustand wie vorher 5 versteckt).
+- *„the main view has no WCAG 2.2 AA violations …“:* Nachgestellt mit einem um 4 s verzögerten Worker: axe meldet
+  `Export` mit 3,34:1 (#8d8d86). Das ist die 120-ms-Farbblende vom gesperrten zum freien Knopf, als das Modell kam.
+  1,5 s später ist der Kontrast in Ordnung. Bisher lief axe erst nach der Prüfung im Renderer und damit nach der
+  Blende. `prefers-reduced-motion` hält eine schon laufende Transition nicht an. **Fix:** `axeAtRest` wartet auf das
+  Ende aller endlichen Animationen.
+  Lokal ließ sich das Rot nicht nachstellen. Versucht wurde es mit 1 und 2 CPUs, 6-fach gedrosseltem Renderer und einem
+  um 0–3 s verzögerten Worker. Die Ursache ist deshalb aus Probe und CI-Zeitachse geschlossen, nicht im Rot gesehen.
+- **Tests:** Beide Tests liefen mit 2 CPUs (Affinität) bei 1280 × 720 3 von 3 grün, der axe-Test mit verzögertem Worker
+  4 von 4 grün, ohne Fix 1 von 1 rot.
+  Zusammen mit Druckprüfungs-Specs, „More“-Leiste bei 1024 px, Titel- und Statusleiste bei 1024 × 640: 10 von 10.

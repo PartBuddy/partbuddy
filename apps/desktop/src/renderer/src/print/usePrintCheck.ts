@@ -1,16 +1,66 @@
 import { assembledBodies } from '../../../shared/assembly';
 import { HINT_RULE, PRINT_HINTS } from '../../../shared/contract';
 import { isLogoColourBody, isLogoPartBody } from '../../../shared/drawingPlacement';
-import { checkPrint, withClearance, withDesign, withMotion, type PrintCheck } from '@partbuddy/geometry';
+import { withClearance, withMotion, type PrintCheck } from '@partbuddy/geometry';
 import { useEffect } from 'react';
 
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { measuresOf } from './bodyMeasures';
+import { checkRequestOf, type CheckRequest, type CheckResponse } from './checkBodies';
 import { fitsOf, jointRuns, reachOf, reportOf, sweepInBlocks } from './report';
 
 /** Quiet time after a revision before the check runs, so a burst of steps is checked once. */
 const CHECK_DELAY_MS = 250;
+
+let checker: Worker | null = null;
+let checks = 0;
+
+/** The worker of the mesh check, made ahead: loading its code took the first check at the start 0.5–1 s longer. */
+function checkWorker(): Worker {
+  if (checker) return checker;
+  const worker = new Worker(new URL('../workers/printCheck.worker.ts', import.meta.url), { type: 'module' });
+  // One that fails before a check waits on it is made again for the next check, which then hears of the failure.
+  worker.addEventListener('error', () => {
+    if (checker === worker) checker = null;
+    worker.terminate();
+  });
+  checker = worker;
+  return worker;
+}
+
+/**
+ * The mesh check in a worker: in the renderer it held clicks and the 3D view 0.2–1.3 s (docs/ui-2027/viewport.md, Nachtrag
+ * Druckprüfung im Worker). `cancel` ends a check still running, so the next revision does not wait behind it.
+ */
+function checkOffThread(request: Omit<CheckRequest, 'id'>): { done: Promise<Extract<CheckResponse, { ok: true }>>; cancel: () => void } {
+  const worker = checkWorker();
+  checks += 1;
+  const id = checks;
+  let running = true;
+  const done = new Promise<Extract<CheckResponse, { ok: true }>>((resolve, reject) => {
+    worker.onmessage = (event: MessageEvent<CheckResponse>) => {
+      const response = event.data;
+      if (response.id !== id) return;
+      running = false;
+      if (response.ok) resolve(response);
+      else reject(new Error(response.message));
+    };
+    worker.onerror = (event) => {
+      running = false;
+      reject(new Error(`print check worker: ${event.message}`));
+    };
+  });
+  worker.postMessage({ ...request, id });
+  return {
+    done,
+    cancel: () => {
+      if (!running || checker !== worker) return;
+      checker = null;
+      worker.terminate();
+      checkWorker();
+    },
+  };
+}
 
 /**
  * Runs the ready-to-print check (M7) after every revision and every change of the printer or the
@@ -25,13 +75,16 @@ export function usePrintCheck(): void {
   // "Check again" after a check or a measure that failed (audit DR-062).
   const runs = useStudio((s) => s.printCheckRuns);
   useEffect(() => {
+    checkWorker();
+  }, []);
+  useEffect(() => {
     if (model.status !== 'ready' || !print) {
       useStudio.getState().setPrintCheck(null);
       return;
     }
     // Until the check of this revision and printer is there, the one shown is of something else (audit X-1).
     useStudio.getState().checkPending();
-    const run = () => {
+    const run = async () => {
       // Standard parts (B7) are counterparts and are not printed.
       // A body whose part SolidCraft is still building is neither yet; the mirror that follows says which, and the check runs again.
       const standard = new Set([...(model.structure.standardParts ?? []), ...(model.structure.pendingParts ?? [])]);
@@ -48,7 +101,12 @@ export function usePrintCheck(): void {
       // The design hints look at the parts themselves: a logo's colour pieces are inlays, and a logo or text built as a body of
       // its own is lettering, not a part to round.
       const sketchNames = model.structure.sketches.map((sketch) => sketch.name);
-      const result = withDesign(checkPrint(printed, profile, model.structure.features), printed.filter((body) => !isLogoColourBody(body.name, sketchNames) && !isLogoPartBody(body.name, sketchNames)), profile);
+      const design = printed.filter((body) => !isLogoColourBody(body.name, sketchNames) && !isLogoPartBody(body.name, sketchNames)).map((body) => body.name);
+      // With it come what each closed body costs to print, for the assistant to see what a change saved.
+      const job = checkOffThread(checkRequestOf(printed, design, profile, model.structure.features));
+      cancel = job.cancel;
+      const { result, measures } = await job.done;
+      if (stale) return;
       // A value that follows another through a motion link (a gear) is neither swept nor posed on its own: its driver is.
       const joints = (model.structure.joints ?? []).map((joint) => ({ ...joint, values: joint.values.map((value, index) => ({ ...value, index })).filter((value) => !value.follows) })).filter((joint) => joint.values.length > 0);
       // A joint left away from "as designed" needs no measuring, so it shows at once: with a lid closed onto its
@@ -60,8 +118,6 @@ export function usePrintCheck(): void {
       const measuring = parts.length >= 2 || joints.length > 0;
       const preliminary = joints.length > 0 ? withMotion(result, { joints, stops: [] }) : result;
       useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: preliminary, ...(measuring ? { measuring } : {}) });
-      // What each closed body costs to print, for the assistant to see what a change saved.
-      const measures = measuresOf(printed, { nozzle: print.printer.nozzle, layer: print.printer.layer, overhang: print.material.overhang });
       const report = (final: typeof result, pending = false, unmeasured: ('clearance' | 'joints')[] = [], unchecked: string[] = []) => {
         const more = { ...(off.length > 0 ? { off } : {}), ...(pending ? { measuring: true } : {}), ...(unmeasured.length > 0 ? { unmeasured } : {}), ...(unchecked.length > 0 ? { unchecked } : {}), ...(measures.problem ? { problem: measures.problem } : {}) };
         void platform()
@@ -144,25 +200,27 @@ export function usePrintCheck(): void {
     // After the quiet time the check waits for an idle moment (at most 1 s more): under software GL and load it ran
     // before the 3D view had made its WebGL context, held the view back by its 0.3-1.3 s, and the start page picture
     // then came amid the view's first frames and waited 1-2 s for the GPU (docs/ui-2027/viewport.md, start of the view).
+    // Since the check runs in a worker the wait only keeps the copy of the buffers and the worker's CPU out of that start.
     const timer = setTimeout(() => {
       idle = requestIdleCallback(
         () => {
-          try {
-            run();
-          } catch (error) {
+          run().catch((error: unknown) => {
+            if (stale) return;
             // A check that throws must not leave the light on "checking" until the next change: not checked, and said so.
             console.warn('PartBuddy: the ready-to-print check failed', error);
             useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: { status: 'ready', findings: [] }, unmeasured: ['check'] });
-          }
+          });
         },
         { timeout: 1000 },
       );
     }, CHECK_DELAY_MS);
     let stale = false;
+    let cancel: () => void = () => undefined;
     return () => {
       stale = true;
       clearTimeout(timer);
       cancelIdleCallback(idle);
+      cancel();
     };
   }, [model, print, printFaces, assembly, runs]);
 }

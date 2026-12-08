@@ -20,6 +20,13 @@ import { launchApp, lookAgain, projectTab, showAssistant, type LaunchedApp } fro
  */
 async function axeAtRest(page: Page, include?: string): Promise<string[]> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // At rest also means no colour still fading: Export, enabled as the model came, read 3.34:1 in its 120 ms fade when
+  // nothing held the renderer any more (PR #755). Reduced motion does not stop a transition already running.
+  await page.evaluate(async () => {
+    type Running = { effect: { getComputedTiming(): { endTime?: number | string } } | null; finished: Promise<unknown> };
+    const { document } = globalThis as unknown as { document: { getAnimations(): Running[] } };
+    await Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity).map((animation) => animation.finished.catch(() => undefined)));
+  });
   const builder = new AxeBuilder({ page }).setLegacyMode(true).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
   const results = await (include ? builder.include(include) : builder).analyze();
   await page.emulateMedia({ reducedMotion: null });
