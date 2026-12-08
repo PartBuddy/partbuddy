@@ -75,9 +75,10 @@ export function CatalogPicker({
         <IconPlus className="size-icon-sm" aria-hidden />
         {t(`${texts}.add`)}
       </Button>
-      <Popover placement="bottom start" offset={POPOVER_OFFSET} className={popoverPanelClass}>
+      {/* A column that ends where React Aria's height for the space below the button ends: the list scrolls instead of running past the popover (usability run t6). */}
+      <Popover placement="bottom start" offset={POPOVER_OFFSET} className={`${popoverPanelClass} flex flex-col overflow-hidden`}>
         {({ isEntering }) => (
-        <Dialog aria-label={t(`${texts}.catalog`)} className="flex flex-col gap-2 p-2 outline-none" data-testid={testId}>
+        <Dialog aria-label={t(`${texts}.catalog`)} className="flex min-h-0 flex-col gap-2 p-2 outline-none" data-testid={testId}>
           <Autocomplete filter={contains}>
             <SearchField
               aria-label={t(`${texts}.catalogSearch`)}
@@ -87,7 +88,7 @@ export function CatalogPicker({
               inputTestId={`${testId}-search`}
             />
             {/* The search moves through the list without focusing it, so the list scrolls in a region of its own the keyboard reaches too (WCAG 2.1.1, axe: scrollable-region-focusable), as a wide chat table does. */}
-            <div role="region" aria-label={t(`${texts}.catalog`)} tabIndex={0} className="max-h-menu-max overflow-auto rounded-md outline-none focus-visible:focus-ring">
+            <div role="region" aria-label={t(`${texts}.catalog`)} tabIndex={0} className="max-h-menu-max min-h-0 overflow-auto rounded-md outline-none focus-visible:focus-ring">
               <ListBox
                 aria-label={t(`${texts}.catalog`)}
                 items={sections}

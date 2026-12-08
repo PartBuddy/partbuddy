@@ -3991,6 +3991,16 @@ test('a printer from the catalog becomes an ordinary profile that can be changed
   // The full list scrolls; the keyboard reaches its region too (axe scrollable-region-focusable, usability run).
   await expect(page.locator('[data-placement]', { has: catalog })).not.toHaveAttribute('style', /opacity: 0/);
   expect(await axeAtRest(page, '[data-testid="printer-catalog"]')).toEqual([]);
+  // The full list ends inside the popover and scrolls there: it ran out past its bottom into the settings (usability run t6).
+  const region = catalog.getByRole('region');
+  expect(await region.evaluate((element: { scrollHeight: number; clientHeight: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const bottom = async (locator: typeof catalog) => {
+    const box = await locator.boundingBox();
+    return box ? box.y + box.height : Infinity;
+  };
+  const popoverBottom = await bottom(page.locator('[data-placement]', { has: catalog }));
+  expect(await bottom(region)).toBeLessThanOrEqual(popoverBottom);
+  expect(await bottom(catalog.locator(':scope > p'))).toBeLessThanOrEqual(popoverBottom);
   await page.keyboard.type('prusa');
   await expect(catalog.getByTestId('printer-catalog-option')).toHaveCount(6);
   // React Aria hides a popover while placing it; focusing too early used to leave it hidden.
