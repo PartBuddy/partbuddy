@@ -94,7 +94,13 @@
       "title": "View cube",
       "projection": "Projection",
       "edge": "Edge {sides}",
-      "corner": "Corner {sides}"
+      "corner": "Corner {sides}",
+      "turnUp": "To the face above",
+      "turnDown": "To the face below",
+      "turnLeft": "To the face on the left",
+      "turnRight": "To the face on the right",
+      "rollLeft": "Turn 90° counter-clockwise",
+      "rollRight": "Turn 90° clockwise"
     },
     "kind": {
       "face": "Face",

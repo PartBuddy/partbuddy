@@ -58,6 +58,20 @@ export function viewRotation(world: ArrayLike<number>): Mat3 {
   return [0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => at(world, i)) as Mat3;
 }
 
+/** Whether the view looks straight at a face: only then the cube offers its neighbours and the quarter turns (Fusion 360). */
+export function faceOn(rotation: Mat3): boolean {
+  return Math.max(Math.abs(at(rotation, 6)), Math.abs(at(rotation, 7)), Math.abs(at(rotation, 8))) > 0.9999;
+}
+
+/** The face beside the one looked at on the screen's `side`: the world axis nearest the view's up or right. */
+export function neighbour(rotation: Mat3, side: 'up' | 'down' | 'left' | 'right'): Vec3 {
+  const row = side === 'up' || side === 'down' ? 3 : 0;
+  const sign = side === 'down' || side === 'left' ? -1 : 1;
+  const axis = [0, 1, 2].map((i) => sign * at(rotation, row + i));
+  const big = axis.reduce((best, value, i) => (Math.abs(value) > Math.abs(at(axis, best)) ? i : best), 0);
+  return [0, 1, 2].map((i) => (i === big ? Math.sign(at(axis, i)) : 0)) as Vec3;
+}
+
 /** Whether a face looks towards the viewer for the view rotation `rotation`: only those take the keyboard focus. */
 export function faceFacing(rotation: Mat3, face: CubeFace): boolean {
   // The face's outward normal is the third column of its placement; turned into the view, +Z points at the viewer.

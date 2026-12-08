@@ -94,7 +94,13 @@
       "title": "Ansichtswürfel",
       "projection": "Projektion",
       "edge": "Kante {sides}",
-      "corner": "Ecke {sides}"
+      "corner": "Ecke {sides}",
+      "turnUp": "Zur Fläche darüber",
+      "turnDown": "Zur Fläche darunter",
+      "turnLeft": "Zur Fläche links",
+      "turnRight": "Zur Fläche rechts",
+      "rollLeft": "Um 90° gegen den Uhrzeigersinn drehen",
+      "rollRight": "Um 90° im Uhrzeigersinn drehen"
     },
     "kind": {
       "face": "Fläche",

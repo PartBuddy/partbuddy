@@ -46,7 +46,7 @@ import { blendWeights, PREVIEW_BLEND } from './blend';
 import { nearSegments, nearVertices, PICK_PIXELS, pickFrustum, prebuildPickTrees, type Project } from './picking';
 import { useTokenColors, type ViewerColors } from './useTokenColors';
 import { StepPreviews } from './StepPreviews';
-import { animateCamera, ViewCube, ViewCubeSync } from './ViewCube';
+import { animateCamera, upright, ViewCube, ViewCubeSync } from './ViewCube';
 import { gridStep, lineScaleFor, needsReframe } from './framing';
 import { pickBox, selectionBox, VIEW_DIRECTIONS, type PickArrays } from './camera';
 import { ViewTools } from './ViewTools';
@@ -1119,6 +1119,7 @@ function centrePivot(controls: CameraControls, animate: boolean): void {
 function lookFrom(controls: CameraControls, direction: [number, number, number], bounds: Sphere, animate: boolean): void {
   const d = new Vector3(...direction).normalize().multiplyScalar(bounds.radius * 4.2);
   const { x, y, z } = bounds.center;
+  upright(controls);
   centrePivot(controls, animate);
   void controls.setLookAt(x + d.x, y + d.y, z + d.z, x, y, z, animate);
   void controls.fitToSphere(bounds, animate);
@@ -1319,6 +1320,7 @@ function CameraRequest() {
     // A new projection builds new controls at lastView: they start there.
     lastView.position.set(px, py, pz);
     lastView.target.set(tx, ty, tz);
+    upright(controls);
     void controls.setLookAt(px, py, pz, tx, ty, tz, animateCamera());
     if (controls.camera instanceof ThreeOrthographicCamera) {
       const distance = Math.hypot(px - tx, py - ty, pz - tz);
