@@ -1,7 +1,7 @@
 import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { IconArrowsHorizontal } from '@tabler/icons-react';
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Vector3, type OrthographicCamera } from 'three';
 
@@ -38,8 +38,20 @@ export function LogoArrows() {
 }
 
 function DragArrow({ handle, label, testId }: { handle: DraggedDimension; label: string; testId: string }) {
-  const { camera, size, gl } = useThree();
-  const icon = useRef<HTMLDivElement>(null);
+  const { camera, size, gl, invalidate } = useThree();
+  // The view draws on demand: an arrow that comes after the pick's frames (a logo's, once its read is back) needs one to
+  // turn to its line and stand at its place. Html mounts its content a moment later, so the icon's ref asks for it too.
+  useEffect(() => {
+    invalidate();
+  }, [handle, invalidate]);
+  const icon = useRef<HTMLDivElement | null>(null);
+  const iconRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      icon.current = node;
+      if (node) invalidate();
+    },
+    [invalidate],
+  );
   const grip = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; step: { x: number; y: number }; base: number; value: number | null } | null>(null);
 
@@ -104,7 +116,7 @@ function DragArrow({ handle, label, testId }: { handle: DraggedDimension; label:
           drag.current = null;
         }}
       >
-        <div ref={icon} className="flex items-center justify-center">
+        <div ref={iconRef} className="flex items-center justify-center">
           <IconArrowsHorizontal className="size-icon-sm" aria-hidden />
         </div>
       </div>
