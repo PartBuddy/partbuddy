@@ -111,8 +111,9 @@ function occlusionFrame(pass: N8AOPostPass, step: 'anew' | 'add' | 'reuse'): voi
   else if (step === 'anew') pass.needsFrame = true;
 }
 
-function newAoPass(scene: Scene, camera: Camera): N8AOPostPass {
+function newAoPass(scene: Scene, camera: Camera, ring: SelectionOutline): N8AOPostPass {
   const pass = new N8AOPostPass(scene, camera);
+  ring.liftOcclusion(pass);
   pass.setQualityMode('Medium');
   // Keeps N8AO's frame count, so a stored result can be shown again (see REUSE).
   pass.configuration.accumulate = true;
@@ -301,7 +302,11 @@ export function PostEffects({
   const camera = useThree((state) => state.camera);
   // N8AO's own pass, not drei's wrapper: the wrapper makes the composer add a copy of the whole
   // picture after it, which cost the orbit about 2 fps on the Quadro (B2 measurement).
-  const ao = useMemo(() => newAoPass(scene, camera), [scene, camera]);
+  const ring = useMemo(() => new SelectionOutline(), []);
+  useEffect(() => () => {
+    ring.dispose();
+  }, [ring]);
+  const ao = useMemo(() => newAoPass(scene, camera, ring), [scene, camera, ring]);
   useEffect(() => () => {
     ao.dispose();
   }, [ao]);
@@ -319,10 +324,6 @@ export function PostEffects({
     tone.setTransparent(transparent);
     invalidate();
   }, [tone, transparent, invalidate]);
-  const ring = useMemo(() => new SelectionOutline(), []);
-  useEffect(() => () => {
-    ring.dispose();
-  }, [ring]);
   const dpr = useThree((state) => state.viewport.dpr);
   useEffect(() => {
     ring.configure(outline.seen, outline.hidden, outline.width * dpr);
@@ -355,6 +356,8 @@ export function PostEffects({
       <AoReuse pass={ao} />
       {profile.directWhileMoving ? <DirectFrame active={direct} top={top} bottom={bottom} /> : null}
       <EffectComposer multisampling={4} enabled={!direct}>
+        {/* The ring's mask first: the occlusion takes most of its darkening off the selected face it sees. */}
+        <primitive object={ring.maskPass} />
         <primitive object={ao} />
         {/* Before the tone mapping, which tones it as it toned the fat lines it replaces. */}
         <primitive object={ring} />

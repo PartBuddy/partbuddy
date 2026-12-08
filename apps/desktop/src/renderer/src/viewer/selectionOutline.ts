@@ -1,4 +1,4 @@
-import { Effect, EffectAttribute } from 'postprocessing';
+import { Effect, EffectAttribute, Pass } from 'postprocessing';
 import {
   BufferGeometry,
   Color,
@@ -32,6 +32,7 @@ import { depthKey, same } from './depthKey';
  * composer then draws a ring of even width, mostly inside both, the seen one in the selection colour and the rest faintly,
  * but only while most of the face is out of sight: beside a seen face it read as the face shining through its neighbour. The
  * fat lines stay for the frames without a composer (performance profile, turns in the balanced one); frames with one leave them out.
+ * The mask is drawn by a pass of its own before the occlusion, which keeps most of its darkening off the seen face (`liftOcclusion`).
  */
 
 /** The selected faces to outline, put here by the view (a portal), drawn only into the mask. */
@@ -162,11 +163,47 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   }
   vec2 ring = high - low;
   float seen = ring.r;
+  // The soft inner edge of the ring, where the face is barely wider than its two rings: a pixel between them is partly
+  // ring, and the tone mapping turned that mix darker than either (a short bore wall from behind: a double band). With
+  // the face's other edge within 1.5 px past the ring on the opposite side, it is all ring. Only there: 8 more taps.
+  if (seen > 0.0 && seen < 1.0) {
+    for (int i = 0; i < 4; i++) {
+      float a = float(i) * 0.7853982;
+      vec2 d = vec2(cos(a), sin(a)) * (radius + 1.5) * texelSize;
+      seen = max(seen, here.r * (1.0 - max(texture2D(mask, uv + d).r, texture2D(mask, uv - d).r)));
+    }
+  }
   float hidden = ring.g * (1.0 - seen) * hiddenWeight();
   // Premultiplied, as the composer's buffer: the tone mapping after it lays it over the gradient.
   outputColor = inputColor * (1.0 - seen - hidden) + vec4(seenColor, 1.0) * seen + vec4(hiddenColor, 1.0) * hidden;
 }
 `;
+
+// Where N8AO 2.1.0's composite declares its inputs and has its final occlusion.
+const AO_INPUTS = 'uniform sampler2D tDiffuse;';
+const AO_FINAL = 'finalAo = mix(finalAo, 1.0, fogFactor);';
+
+/** The parts of N8AO's pass (n8ao.d.ts) the lift touches. */
+interface OcclusionComposite {
+  configureEffectCompositer(...args: unknown[]): void;
+  standardCompositerMaterial: ShaderMaterial | null;
+  neuralCompositerMaterial: ShaderMaterial | null;
+}
+
+// Most of the occlusion comes off a seen selected face: a trace of it stays in the corners, the fill reads as the selection colour.
+const OCCLUSION_LIFT = 0.75;
+
+/** Runs a drawing between the composer's passes, without touching its buffers. */
+class MaskPass extends Pass {
+  constructor(private readonly draw: (renderer: WebGLRenderer) => void) {
+    super('SelectionOutline.MaskPass');
+    this.needsSwap = false;
+  }
+
+  override render(renderer: WebGLRenderer): void {
+    this.draw(renderer);
+  }
+}
 
 export class SelectionOutline extends Effect {
   // Two channels, smoothed by MSAA: the ring's edges come from the mask's, without it they stepped on slants (B3 review).
@@ -189,6 +226,10 @@ export class SelectionOutline extends Effect {
   private drawn: number[] | null = null;
   private readonly key: number[] = [];
   private readonly size = new Vector2();
+  /** Draws the mask; the composer runs it before the occlusion, which reads the mask the same frame. */
+  readonly maskPass: Pass;
+  // For the occlusion's composite: the mask, and how much of the occlusion comes off where it sees a selected face (0 without one).
+  private readonly occlusion = { mask: new Uniform<Texture | null>(null), lift: new Uniform(0) };
 
   constructor() {
     super('SelectionOutline', ringFragment, {
@@ -207,6 +248,10 @@ export class SelectionOutline extends Effect {
     (this.uniforms.get('mask') as Uniform).value = this.mask.texture;
     this.share.texture.name = 'SelectionOutline.Share';
     (this.uniforms.get('share') as Uniform).value = this.share.texture;
+    this.occlusion.mask.value = this.mask.texture;
+    this.maskPass = new MaskPass((renderer) => {
+      this.drawMask(renderer);
+    });
   }
 
   /** The ring's colours and its width in drawing-buffer pixels, three fifths of it inside the face. */
@@ -223,6 +268,35 @@ export class SelectionOutline extends Effect {
     this.camera = camera;
   }
 
+  /**
+   * Lets the occlusion's composite (N8AO 2.1.0) read the mask: where it sees a selected face, most of the occlusion comes off.
+   * In a bore it had turned the fill navy, with black specks (its noise to the power of its intensity). N8AO builds the
+   * composite anew when half resolution or the camera type changes; its materials share one uniforms object.
+   */
+  liftOcclusion(pass: OcclusionComposite): void {
+    const patch = (material: ShaderMaterial | null) => {
+      if (!material || material.fragmentShader.includes('selectionLift')) return;
+      if (!material.fragmentShader.includes(AO_INPUTS) || !material.fragmentShader.includes(AO_FINAL)) {
+        console.warn('PartBuddy: the occlusion composite changed, a selected face keeps its full occlusion');
+        return;
+      }
+      material.fragmentShader = material.fragmentShader
+        .replace(AO_INPUTS, () => `${AO_INPUTS}\nuniform sampler2D selectionMask;\nuniform float selectionLift;`)
+        .replace(AO_FINAL, () => `${AO_FINAL}\n        finalAo = mix(finalAo, 1.0, selectionLift * texture2D(selectionMask, vUv).r);`);
+      material.uniforms.selectionMask = this.occlusion.mask;
+      material.uniforms.selectionLift = this.occlusion.lift;
+      material.needsUpdate = true;
+    };
+    const configure = pass.configureEffectCompositer.bind(pass);
+    pass.configureEffectCompositer = (...args: unknown[]) => {
+      configure(...args);
+      patch(pass.standardCompositerMaterial);
+      patch(pass.neuralCompositerMaterial);
+    };
+    patch(pass.standardCompositerMaterial);
+    patch(pass.neuralCompositerMaterial);
+  }
+
   override setDepthTexture(depthTexture: Texture): void {
     this.depth = depthTexture;
     this.drawn = null;
@@ -233,9 +307,11 @@ export class SelectionOutline extends Effect {
     this.drawn = null;
   }
 
-  override update(renderer: WebGLRenderer): void {
+  /** Draws the mask when its key changed (`maskPass`), before the occlusion and the ring read it. */
+  drawMask(renderer: WebGLRenderer): void {
     const active = outlineScene.children.length > 0 && this.depth !== null && this.camera !== null && this.scene !== null;
     (this.uniforms.get('active') as Uniform).value = active;
+    this.occlusion.lift.value = active ? OCCLUSION_LIFT : 0;
     if (!active || !this.camera || !this.scene) return;
     const camera = this.camera as PerspectiveCamera | OrthographicCamera;
     // shortcut: fat lines are left out, as for the occlusion (depthKey); a hover line reaches past a body's silhouette by
