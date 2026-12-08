@@ -617,11 +617,11 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
 
     // Suppress the fillet and activate it again.
     await page.getByTestId('timeline-feature').last().click();
-    await page.getByRole('menuitem', { name: 'Suppress' }).click();
+    await page.getByTestId('timeline-tool-suppress').click();
     await expect(page.getByTestId('timeline-feature').last()).toHaveAttribute('data-state', 'suppressed', { timeout: 15_000 });
     await expect(summary).toContainText('1 body · 6 faces');
     await page.getByTestId('timeline-feature').last().click();
-    await page.getByRole('menuitem', { name: 'Activate again' }).click();
+    await page.getByTestId('timeline-tool-suppress').click();
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
 
     // Take the body out of the print in the structure tree (SolidCraft hides it, UI 2027 B8), then print it again.
@@ -3768,7 +3768,7 @@ test("a step's values change afterwards from the timeline", async () => {
     // The last step's menu opens its values; each is a row that opens its field.
     await projectTab(page, 'timeline');
     await page.getByTestId('timeline-feature').last().click();
-    await page.getByRole('menuitem', { name: 'Change values' }).click();
+    await page.getByTestId('timeline-tool-values').click();
     const card = page.getByTestId('step-values');
     await expect(card).toBeVisible();
     const rows = card.getByTestId('loose-mark');

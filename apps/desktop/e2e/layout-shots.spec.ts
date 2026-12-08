@@ -1000,7 +1000,7 @@ test('project: structure, timeline, parameters and part details after the target
     await state(app, page, '12-timeline-menu', stepMenu, () => escape(page, 'timeline-menu').catch(() => page.keyboard.press('Escape')));
     const values = async () => {
       await stepMenu();
-      await page.getByTestId('timeline-menu').getByRole('menuitem', { name: 'Werte ändern …' }).click();
+      await page.getByTestId('timeline-tool-values').click();
       await expect(page.getByTestId('step-values')).toBeVisible();
       await page.waitForTimeout(1500);
     };
@@ -1016,13 +1016,13 @@ test('project: structure, timeline, parameters and part details after the target
 
     // A step suppressed: struck through, marked on the right; steps that need it may fail or warn.
     await stepMenu();
-    await page.getByTestId('timeline-menu').getByRole('menuitem', { name: 'Unterdrücken' }).click();
+    await page.getByTestId('timeline-tool-suppress').click();
     await expect(steps.nth(2)).toHaveAttribute('data-state', 'suppressed', { timeout: 60_000 });
     await page.waitForTimeout(2000);
     await page.mouse.move(700, 450);
     await state(app, page, '15-timeline-suppressed');
     await stepMenu();
-    await page.getByTestId('timeline-menu').getByRole('menuitem', { name: 'Wieder aktivieren' }).click();
+    await page.getByTestId('timeline-tool-suppress').click();
     await expect(steps.nth(2)).not.toHaveAttribute('data-state', 'suppressed', { timeout: 60_000 });
 
     // The tree from the keyboard: the focus ring on a row, renaming in place; a row under the pointer.
