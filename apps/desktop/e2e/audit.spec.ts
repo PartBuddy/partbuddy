@@ -62,8 +62,10 @@ async function clippedTexts(page: Page): Promise<string[]> {
     for (const element of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
       if (element.children.length > 0 || !element.textContent.trim()) continue;
       const style = getComputedStyle(element);
-      // Text for screen readers only (`sr-only`) is clipped on purpose.
+      // Text for screen readers only is clipped on purpose: by class or a breakpoint (`@max-4xl:sr-only`), a 1 px box.
       if (style.visibility === 'hidden' || style.display === 'none' || element.closest('[aria-hidden="true"], .sr-only')) continue;
+      const box = element.getBoundingClientRect();
+      if (box.width <= 1 && box.height <= 1) continue;
       const wide = element.scrollWidth > element.clientWidth + 1 && style.overflowX !== 'visible';
       const tall = element.scrollHeight > element.clientHeight + 1 && style.overflowY !== 'visible' && style.overflowY !== 'auto' && style.overflowY !== 'scroll';
       if (wide || tall) found.push(element.textContent.trim().slice(0, 80));
