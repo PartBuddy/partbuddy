@@ -463,7 +463,7 @@ export function PrintCheckChip() {
         }}
       >
         <AriaButton
-          className={`inline-flex h-control-md shrink-0 items-center gap-1 rounded-md border px-2 font-medium whitespace-nowrap outline-none transition-colors hover:border-border-hover focus-visible:focus-ring ${CHIP[state.tone]}`}
+          className={`inline-flex h-control-md shrink-0 items-center gap-1 rounded-md border px-2 font-medium whitespace-nowrap outline-none transition-colors hover:border-border-hover focus-visible:focus-ring ${checking ? 'border-dashed' : ''} ${CHIP[state.tone]}`}
           data-testid="print-check"
           data-status={status}
           data-revision={check.revision}
@@ -498,11 +498,16 @@ export function PrintCheckChip() {
                 <span className="sr-only">· {t('check.status.partly')}</span>
               </>
             ) : null}
-            {/* The spinner goes with "checking": beside a finding count it says that the check goes on, in words too. */}
-            {checking && open !== 'measuring' ? <span>· {t('check.status.measuring')}</span> : null}
-            {checking ? <IconLoader2 className="size-icon-sm animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+            {/* Beside a finding count "checking" is the spinner's word for the screen reader; shown, it widened the chip by about 95 px. */}
+            {checking && open !== 'measuring' ? <span className="sr-only">· {t('check.status.measuring')}</span> : null}
           </span>
-          <IconChevronDown className="size-icon shrink-0 text-text-muted" aria-hidden />
+          {/* While it checks the spinner takes the arrow's place and the frame is dashed (a sign without motion too): the
+              chip keeps its width and the title bar stays put, as status chips in Fusion and Figma do (title review). */}
+          {checking ? (
+            <IconLoader2 className="size-icon shrink-0 animate-spin text-text-muted motion-reduce:animate-none" aria-hidden data-testid="print-check-spinner" />
+          ) : (
+            <IconChevronDown className="size-icon shrink-0 text-text-muted" aria-hidden />
+          )}
         </AriaButton>
         {/* Ends above the 24-px status bar (`--cs-statusbar-height`) with the usual 12 px, not over it (A17 review, 1024 × 640). */}
         <Popover placement="bottom end" offset={POPOVER_OFFSET + 6} containerPadding={36} className={popoverPanelClass}>
