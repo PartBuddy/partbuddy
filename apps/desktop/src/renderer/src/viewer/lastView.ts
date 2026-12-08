@@ -1,7 +1,10 @@
 import { Vector3 } from 'three';
 
-/** Where the camera stands and looks, kept by the view as it moves; a new camera (another projection) starts there. */
-export const lastView = { position: new Vector3(78, -96, 70), target: new Vector3(0, 0, 0), height: 1 };
+/**
+ * Where the camera stands and looks, kept by the view as it moves; a new camera (another projection) starts there, with the
+ * up of the old one (a quarter turn about the line of sight, B6).
+ */
+export const lastView = { position: new Vector3(78, -96, 70), target: new Vector3(0, 0, 0), up: new Vector3(0, 0, 1), height: 1 };
 
 /**
  * Whether the view on screen is this saved one (W5, as Onshape marks it): the same projection and display mode, the
