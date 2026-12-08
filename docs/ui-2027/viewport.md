@@ -997,14 +997,145 @@ Bilder in Ruhe mit gewählter Fläche (hingedBox, 3 s nach 1,5 s Wartezeit, `ruh
 kleine Maske löst keine Bilder aus. Die verbleibenden Bilder kommen schon auf `main` vor.
 
 **Offen**
-- Bohrung von hinten: das Doppelband der kurzen Wand (dunkel 3/3/3/3).
-- Marineblaue Füllung und schwarze Krümel in Bohrungen (Verdeckung auf der Auswahl).
+- ~~Bohrung von hinten: das Doppelband der kurzen Wand (dunkel 3/3/3/3).~~ Siehe „Nachtrag Bohrung von hinten“.
+- ~~Marineblaue Füllung und schwarze Krümel in Bohrungen (Verdeckung auf der Auswahl).~~ Ebenda.
 - Der Zieh-Griff verdeckt kleine Bohrungen.
 - Verdeckte Umrisse im Dunkelthema zu hell. Die Bohrungsellipsen einer verdeckten Fläche wirken wie Löcher in der
   sichtbaren Seite. Beides kann über `hiddenSelectionFade` laufen oder darüber, dass innere Ränder verdeckter Flächen
   entfallen.
 - Bilder ohne Composer zeigen den verdeckten Umriss weiter als Fat-Line, unabhängig vom Anteil: das Profil „Leistung“
   und das Drehen in „Ausgewogen“.
+
+## Nachtrag Bohrung von hinten (08.12.2026)
+
+Zweig `fix/ui-2027-bore-back` (von `main` 31029875, danach `main` 733101f7 eingemischt). Offen nach #757 waren: das Doppelband der Bohrungswand von hinten,
+die marineblaue Füllung mit schwarzen Krümeln in Bohrungen und die zu hellen verdeckten Umrisse im Dunkelthema. Die
+Entscheidung „Nur ganz verdeckt“ bleibt unverändert. Fotos Quadro (`PARTBUDDY_E2E_GPU=high`), hell und dunkel, unter
+`docs/ui-2027/.lokal/bohrung-fotos/`:
+- `diag-ao`: Fotos mit und ohne Umgebungsverdeckung (`-ohneAO`).
+- `neu1` bis `neu7`: Zwischenstände; `neu7` ist der Endstand (`neu5`: Stand mit linearem Abzug, `neu6`: Boden 0,5).
+  Verglichen wird mit `studio-reste-fotos/final3` (= `main`).
+- `gutachten1` bis `gutachten3`: blinde Sätze, Schlüssel daneben.
+- `bohrung-photos.spec.ts` liegt nur im Worktree und ist nicht eingecheckt. Grundlage ist `reste-photos.spec.ts`, dazu
+  kommt ein Schalter für Fotos ohne Verdeckung.
+
+**Ursachen**
+- *Marineblaue Füllung und Krümel: belegt, es ist die Umgebungsverdeckung.* Mit abgeschalteter Verdeckung (`diag-ao`) ist
+  die Bohrungswand nah hellblau statt marineblau, und die schwarzen Krümel in der Bohrung vorn-schräg sind weg. N8AO
+  dunkelt die Szene mit `pow(ao, 4.5)` ab. In der engen Bohrung liegt der Wert nahe 0, und die Potenz macht aus dem
+  Rauschen der Verdeckung schwarze Punkte.
+- *Doppelband von hinten: zwei Ursachen.*
+  - Die marineblaue Füllung lag zwischen den beiden Ringen. Ohne Verdeckung wird die Lücke heller, ist aber noch zu sehen.
+  - Der Rest kommt von den Pixeln zwischen den Ringen. Oben ist die kurze Wand etwa 6 px breit, der Ring reicht je
+    Seite 1,9 px hinein. Die Pixel dazwischen sind nur teilweise Ring. Gemischt wird linear vor der ACES-Tonkurve, und
+    diese Mischung kommt dunkler und satter heraus als Ring und Füllung (Spalte x 607, dunkel: Ring (20,94,191),
+    Lücke (10,80,182)). Vor #757 füllte der verdeckte Ring die Lücke mit einem helleren Ton.
+
+**Lösung** ([selectionOutline.ts](../../apps/desktop/src/renderer/src/viewer/selectionOutline.ts),
+[PostEffects.tsx](../../apps/desktop/src/renderer/src/viewer/PostEffects.tsx))
+- *Verdeckung auf der Auswahl begrenzt:* N8AOs Abschlussshader liest die Maske des Rings. Wo sie eine gewählte Fläche
+  sichtbar zeigt (Rot), geht die Verdeckung nicht tiefer als 0,4 (`OCCLUSION_FLOOR`), als weiches Maximum über 0,2.
+  Werte über 0,5 bleiben unverändert. Damit bleibt die flache Verdeckung großer Wände wie auf `main`. Nur die tiefe in
+  Bohrungen, die Marineblau und Krümel macht, wird angehoben.
+  - Erst wurden linear 75 % der Verdeckung abgezogen (`neu5`). Das nahm der hingedBox-Wand und dem fluxclick-Zylinder die
+    Tiefe, und beide fielen hinter `main` zurück (Runde 2). Ein Boden von 0,5 (`neu6`) hob die Ecke der hingedBox-Wand
+    noch sichtbar an. Bei 0,4 weichen hingedBox Iso und nah höchstens 43 Pixel um mehr als 32 Tonstufen von `main` ab,
+    fluxclick gar nicht.
+  - Der Eingriff ist eine Textersetzung an zwei Stellen von N8AO 2.1.0 (`liftOcclusion`). Fehlt eine davon, bleibt die
+    Verdeckung voll, und es kommt eine Warnung.
+  - N8AO baut den Shader neu, wenn sich die halbe Auflösung oder die Kameraart ändert. Seine Materialien teilen dabei
+    ein Uniform-Objekt. Ob ein Material schon angepasst ist, entscheidet deshalb der Shadertext.
+  - Ein Unit-Test prüft beides und dazu, dass die Ankerstellen im installierten N8AO stehen.
+- *Maske vor der Verdeckung:* Die Maske zeichnet jetzt ein eigener Pass vor N8AO (`maskPass`), nicht mehr `update` des
+  Effekts danach. Sonst hätte die Verdeckung im Bild eines Auswahlwechsels die Maske des vorigen gelesen. Dieses Bild
+  wird oft nicht wiederholt, weil die Verdeckung dann gespeichert ist. Der Schlüssel, der das Neuzeichnen spart (#737),
+  bleibt.
+- *Naht zwischen zwei Ringen:* Wo der Ring nur teilweise deckt, liest der Shader 8 weitere Punkte im Abstand Ringbreite +
+  1,5 px. Liegen auf zwei gegenüberliegenden Seiten beide außerhalb der Fläche, ist der Pixel ganz Ring. Das sind nur
+  die weichen Innenkanten der Ringe, eine Linie von etwa 1 px; im Inneren großer Flächen kommt kein Lesezugriff hinzu.
+  Ein erster Versuch mit dem Abstand der Ringbreite selbst traf die Lücke nicht.
+- *Verdeckte Umrisse im Dunkelthema:* nicht geändert. Das ging nicht billig mit: Jede Änderung an `hiddenSelectionFade`
+  hätte eine eigene Gutachterrunde gebraucht, und die Werte haben schon zwischen hell und dunkel gependelt (B3, B5).
+
+**Bewertung** (unabhängiger Subagent, blind A/B, Vorgabe „Nur ganz verdeckt“; Treue/Klarheit/Dichte/Lesbarkeit,
+`main` → neu, hell und dunkel jeweils gleich bewertet).
+
+Runde 3, Endstand `neu7` (Boden 0,4), nur die sieben Szenen, die sich ändern:
+
+| Szene | Runde 3 |
+|---|---|
+| hingedBox Iso | gleich 4/5/4/4 |
+| hingedBox nah | 4/5/3/4 → 4/5/4/4 (neu knapp vorn) |
+| Bohrung vorn-schräg | 2/3/2/3 → 3/3/3/3 |
+| Bohrung nah | 2/3/2/3 → 3/4/3/4 |
+| Bohrung von hinten | 2/3/2/3 → 3/3/3/3 („bei A ist der Ring durchgehend“) |
+| Bohrung von hinten nah | 2/4/2/3 → 3/4/3/4 |
+| fluxclick Ø 2 mm | gleich 4/4/4/4 |
+
+- Keine Szene ist schlechter als `main`. Die Bohrungen sind in allen vier besser.
+- Gegenüber `neu5` ist die Bohrung nah im oberen Drittel wieder etwas dunkler („noch marineblau und schwer“). Die
+  Krümel bleiben weg, bis auf einzelne Punkte in „von hinten nah“. Die Bohrungsnoten liegen in Runde 3 insgesamt einen
+  Punkt tiefer als in Runde 2, auch für `main`. Das ist ein strengerer Maßstab dieser Runde, kein Rückschritt.
+- Behalten wird `neu7`: Es hält „keine Szene schlechter“. `neu5` hat die helleren Bohrungen, verliert aber hingedBox
+  und fluxclick.
+
+Runden 1 und 2 (alle Szenen; Runde 2 = linearer Abzug `neu5`):
+
+| Szene | Runde 2 | Runde 1 (`neu2`, ohne Naht-Füllung) |
+|---|---|---|
+| hingedBox Iso | 4/5/4/5 → 4/4/4/4 | 4/5/4/4 → 4/4/4/4 |
+| hingedBox nah | 4/5/4/5 → 4/4/4/4 | 3/4/3/4 → 4/4/5/4 |
+| hingedBox von unten | gleich 3/2/4/2 | gleich 3/4/4/3 |
+| Bohrung vorn-schräg | 2/3/2/3 → 3/4/3/3 | 2/3/2/3 → 3/4/3/3 |
+| Bohrung nah | 2/4/2/3 → 4/4/3/4 | 2/3/2/3 → 4/4/3/4 |
+| Bohrung von hinten | 3/4/2/3 → 4/4/4/3 | gleich 3/3/2/3 |
+| Bohrung von hinten nah | 2/3/1/3 → 4/4/3/4 | 2/3/2/3 → 4/4/3/4 |
+| Vorderfläche Iso | gleich 5/5/5/5 | gleich 5/5/5/5 |
+| Vorderfläche von unten | gleich 4/3/4/4 (dunkel 3/3/3/4) | gleich 4/4/4/4 (dunkel 4/4/3/4) |
+| Vorderfläche von der Seite | gleich 3/3/3/2 | gleich 3/4/3/3 |
+| fluxclick Ø 2 mm | 4/4/4/4 → 4/3/4/4 | 4/4/4/4 → 4/4/5/3 (keiner bevorzugt) |
+| fluxclick von unten | gleich 3/3/4/3 | gleich 4/4/4/4 |
+
+- In Runde 2 waren die Bohrungsszenen klar besser: hellblau statt marineblau, die Krümel bis auf einzelne weg, und von
+  hinten war der Ring oben geschlossen („Doppellinie mit dunkler Lücke“ → „Ring geschlossen“).
+- Das Ziel ≥ 4 in allen vier Werten erreichte schon `neu5` nicht ganz (Runde 2):
+  - Bohrung vorn-schräg 3/4/3/3: Der Zieh-Griff deckt die Bohrung fast zu, und am rechten Rand liegt eine ausgefranste
+    Doppelkontur.
+  - Bohrung nah, Dichte 3: Der Ring ist außen treppig, unten rechts doppelt.
+  - Bohrung von hinten, Lesbarkeit 3: Der Griff deckt die halbe Bohrung, links unten sitzt eine dunkle Sichel.
+- **Etwas schlechter in Runde 2:** Mit dem linearen Abzug verloren die große hingedBox-Wand und der fluxclick-Zylinder
+  Schattierung. Der Gutachter bevorzugte dort `main` („satter, räumlicher“), die Klarheit des fluxclick-Zylinders fiel
+  auf 3. Das hat Runde 3 mit dem Boden behoben.
+- Die gleich bewerteten Szenen sind bildgleich (höchstens 20 Pixel weichen um mehr als 16 Tonstufen ab). Ihre Noten schwanken zwischen
+  den Runden um einen Punkt; das ist die Streuung des Gutachters.
+
+**Messung** ([viewport-baseline.spec.ts](../../apps/desktop/e2e/viewport-baseline.spec.ts), `PARTBUDDY_BASELINE_SELECT=1`,
+wallHolder und hingedBox, Stufe Automatisch; *alt* = `main` 31029875 im zweiten Worktree, im Wechsel
+alt/neu/neu/alt/alt/neu, je 3 Läufe; Rohdaten `.lokal/bohrung-fotos/messung2`, Nachmessung hingedBox Quadro `messung3`):
+
+| GPU | Modell | fps alt → neu | p95 ms | GPU-ms Drehen | Ruhebild ms | Hover ms |
+|---|---|---|---|---|---|---|
+| Quadro | wallHolder | 65,8–66 → 65,6–66 | 15,6 → 15,5–15,6 | 3,8–9,1 → 4,1–5,7 | 4,7–7,3 → 6,1–6,8 | 3,3–9,9 → 4,1–9,8 |
+| Quadro | hingedBox | 63,7–65,8 → 65,2–65,8 | 15,6–17,1 → 15,6–16,3 | 4,1–5,1 → 5,2–5,8 | 5,3–6,5 → 5,7–7,8 | 3,4–5,4 → 2,4–5,9 |
+| Quadro | hingedBox (`messung3`) | 66 → 65,8–66 | 15,6 → 15,6 | 5,9–6,1 → 5,4–5,8 | 7,7–9,3 → 7,1–8,5 | 4–6,4 → 5,5–6 |
+| UHD 770 | wallHolder | 65–65,6 → 65,4 | 15,6 → 15,6 | 7,7–8 → 7,6–8,4 | 15,6–22,5 → 14,2–22,7 | 17–22 → 19,8–22,9 |
+| UHD 770 | hingedBox | 65,2–65,6 → 65,2–65,6 | 15,6 → 15,6 | 8,3–8,6 → 8,3–8,8 | 27–30 → 21,3–27,4 | 13,6–23,8 → 12,3–23,3 |
+
+- Drehen, Ruhe und Überfahren liegen im Band von alt. In `messung2` lag die GPU-Zeit beim Drehen des hingedBox auf der
+  Quadro neu höher (5,2–5,8 gegen 4,1–5,1 ms). In der Nachmessung war es umgekehrt (5,4–5,8 gegen 5,9–6,1 ms). Das ist
+  Streuung: Beim Drehen ist die Verdeckung aus, und die 8 zusätzlichen Punkte liest nur die Innenkante des Rings.
+- Bilder in Ruhe mit gewählter Fläche (hingedBox, 3 s nach 1,5 s Wartezeit, Quadro): `main` 5, Endstand 5.
+- Stichprobe nach dem Boden (`messung4`, Quadro hingedBox, je 2 Läufe im Wechsel gegen `main` 733101f7): fps
+  64,7–65,6 → 65,6–66, p95 15,6 → 15,6, GPU-ms Drehen 5,3–5,6 → 4,7–5, Ruhebild 5,3–7,4 → 5,7–8,4, Hover 3,9–5 →
+  5,1–5,2 ms. Die Kurve kostet nichts messbar; sie läuft nur in Ruhe im Abschlussshader.
+
+**Offen**
+- Bohrungsszenen auf 4: Zieh-Griff über kleinen Bohrungen, treppiger Außenring und Doppelkontur an schrägen
+  Bohrungsrändern. Oben in der Bohrung nah ist die Füllung noch dunkel; ein höherer Boden hellt sie auf, hebt aber die
+  Ecken großer Wände mit an (`neu6`).
+- Verdeckte Umrisse im Dunkelthema zu hell (unverändert, siehe oben).
+- `bohrung-fotos/messung` ist unbrauchbar: Ein abgebrochener Lauf lief im Hintergrund weiter, parallel zu Fotos und
+  Neubauten. Gültig ist `messung2`.
 
 ## Messung nach B4
 
