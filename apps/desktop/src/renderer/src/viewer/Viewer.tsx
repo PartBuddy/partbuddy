@@ -125,6 +125,8 @@ const scene = {
   // it is seen through (toward the background it stayed too strong on the light body of the dark theme), this wide.
   // 0.55 read pale from behind (B3); the composer draws it as wide as the seen outline.
   hiddenSelectionFade: 0.35,
+  // Dark: the vivid outline blue stayed loud on the grey body, the bores of a hidden face read as holes in the near side.
+  hiddenSelectionFadeDark: 0.6,
   hiddenSelectionWidth: 1.5,
   vertexPixels: 11,
   // A press that moves less than this is a click, not an orbit.
@@ -1525,7 +1527,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const planes = useSectionPlanes(bodies);
   const colors = useTokenColors();
   // A selected face's outline, seen and behind the part: the fat lines and the composer's ring alike.
-  const outline = useMemo(() => ({ seen: colors.selectionOutline, hidden: colors.selectionOutline.clone().lerp(colors.body, scene.hiddenSelectionFade) }), [colors]);
+  const dark = colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3;
+  const outline = useMemo(() => ({ seen: colors.selectionOutline, hidden: colors.selectionOutline.clone().lerp(colors.body, dark ? scene.hiddenSelectionFadeDark : scene.hiddenSelectionFade) }), [colors, dark]);
   // The exploded view, the playback and the plate are for looking: picks, notes and dimensions sit on the assembled part.
   const exploded = useStudio((s) => s.explode !== null);
   const plateOpen = useStudio((s) => s.viewMode === 'plate');
@@ -1637,7 +1640,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       ) : null}
       {plateOpen && bed ? <PlateBed bed={bed} colors={colors} /> : null}
       {planes.map((plane, i) => (
-        <SectionPlaneMark key={String(i)} index={i} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.sectionPlane} dark={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3} />
+        <SectionPlaneMark key={String(i)} index={i} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.sectionPlane} dark={dark} />
       ))}
       {bare ? null : <SectionHandle bodies={bodies} colors={colors} />}
       {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}

@@ -134,12 +134,17 @@ const RIM = 5;
 const CHAMFER = 9;
 /**
  * The bevel of an edge or corner cell: a strip on each outer side in the colour `--rim`, and on a corner a chamfer across it
- * a shade darker (`--rim-corner`), so corners and edges are told apart at rest (review B6, as Fusion 360's cut corners).
+ * a shade apart (`--rim-corner`), so corners and edges are told apart at rest (review B6, as Fusion 360's cut corners).
  */
 function rimOf(row: number, column: number): string {
   const strip = (side: string) => `linear-gradient(to ${side}, var(--rim) ${String(RIM)}px, transparent ${String(RIM)}px)`;
-  const chamfer = row !== 0 && column !== 0 ? `linear-gradient(to ${row < 0 ? 'bottom' : 'top'} ${column < 0 ? 'right' : 'left'}, var(--rim-corner) ${String(CHAMFER)}px, transparent ${String(CHAMFER)}px)` : null;
-  return [chamfer, row < 0 ? strip('bottom') : null, row > 0 ? strip('top') : null, column < 0 ? strip('right') : null, column > 0 ? strip('left') : null].filter(Boolean).join(', ');
+  const corner = `to ${row < 0 ? 'bottom' : 'top'} ${column < 0 ? 'right' : 'left'}`;
+  const chamfer = row !== 0 && column !== 0 ? `linear-gradient(${corner}, var(--rim-corner) ${String(CHAMFER)}px, transparent ${String(CHAMFER)}px)` : null;
+  // Below them a 1 px line toward the face (`--cs-viewer-cube-line`, dark only: there the bevel sat in the face's tone).
+  // Layers of their own: extra stops in the bevel's gradient moved its edge at fractional scales in the light theme too.
+  const line = (direction: string, px: number) => `linear-gradient(${direction}, transparent ${String(px)}px, var(--cs-viewer-cube-line) ${String(px)}px, var(--cs-viewer-cube-line) ${String(px + 1)}px, transparent ${String(px + 1)}px)`;
+  const sides = [row < 0 ? 'to bottom' : null, row > 0 ? 'to top' : null, column < 0 ? 'to right' : null, column > 0 ? 'to left' : null].filter((side) => side !== null);
+  return [chamfer, chamfer ? line(corner, CHAMFER) : null, ...sides.map((side) => strip(side.slice(3))), ...sides.map((side) => line(side, RIM))].filter(Boolean).join(', ');
 }
 
 /** The sides an edge or corner touches, top/bottom first, then front/back, then right/left. */
@@ -334,7 +339,7 @@ export function ViewCube() {
                       // on every face it touches, the 24 px zone only faintly (re-review W5).
                       style={centre ? undefined : { backgroundImage: rimOf(row, column) }}
                       // The centre's light is the whole face inside the bevel (the span after the cells), as Fusion 360 lights a face.
-                      className={`cursor-pointer border-0 bg-transparent p-0 outline-none [--rim:var(--color-border)] [--rim-corner:color-mix(in_oklab,var(--color-border),var(--color-text)_10%)] hover:[--rim:var(--color-accent)] data-[hot]:[--rim:var(--color-accent)] focus-visible:[--rim:var(--color-accent)] hover:[--rim-corner:var(--color-accent)] data-[hot]:[--rim-corner:var(--color-accent)] focus-visible:[--rim-corner:var(--color-accent)] focus-visible:focus-ring-inset forced-colors:hover:bg-[Highlight] ${centre ? '' : 'hover:bg-accent/15 data-[hot]:bg-accent/15 focus-visible:bg-accent/15'}`}
+                      className={`cursor-pointer border-0 bg-transparent p-0 outline-none [--rim:var(--cs-viewer-cube-rim)] [--rim-corner:var(--cs-viewer-cube-corner)] hover:[--rim:var(--color-accent)] data-[hot]:[--rim:var(--color-accent)] focus-visible:[--rim:var(--color-accent)] hover:[--rim-corner:var(--color-accent)] data-[hot]:[--rim-corner:var(--color-accent)] focus-visible:[--rim-corner:var(--color-accent)] focus-visible:focus-ring-inset forced-colors:hover:bg-[Highlight] ${centre ? '' : 'hover:bg-accent/15 data-[hot]:bg-accent/15 focus-visible:bg-accent/15'}`}
                     />
                   );
                   // The face's name and key on hover and focus, clear of the triangle beside the cube (past the edge cell and

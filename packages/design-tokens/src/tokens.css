@@ -267,6 +267,10 @@
   --cs-viewer-sketch: #4338ca;
   --cs-viewer-sketch-constrained: #2a3038;
   --cs-viewer-sketch-construction: #b45309;
+  /* The view cube's bevel along a face's rim and the chamfer across its corners, a shade darker (B6). */
+  --cs-viewer-cube-rim: var(--cs-color-border);
+  --cs-viewer-cube-corner: color-mix(in oklab, var(--cs-color-border), var(--cs-color-text) 10%);
+  --cs-viewer-cube-line: transparent;
 
   /* Elevation */
   --cs-shadow-1: 0 1px 2px rgb(20 20 18 / 0.08), 0 2px 8px rgb(20 20 18 / 0.1);
@@ -350,6 +354,10 @@
     --cs-viewer-sketch: #8b9cf7;
     --cs-viewer-sketch-constrained: #e3e6ea;
     --cs-viewer-sketch-construction: #f0a85a;
+    /* Dark: a step above the lifted face, corners a step more, set off from it by a dark line; the border colour sank into it (B6). */
+    --cs-viewer-cube-rim: #333331;
+    --cs-viewer-cube-corner: #474744;
+    --cs-viewer-cube-line: #1a1a19;
     --cs-shadow-1: 0 0 0 1px var(--cs-color-border), 0 4px 12px rgb(0 0 0 / 0.4);
     --cs-shadow-2: 0 0 0 1px var(--cs-color-border), 0 8px 24px rgb(0 0 0 / 0.45);
     --cs-shadow-3: 0 0 0 1px var(--cs-color-border), 0 24px 64px rgb(0 0 0 / 0.55);
@@ -430,6 +438,9 @@
   --cs-viewer-sketch: #8b9cf7;
   --cs-viewer-sketch-constrained: #e3e6ea;
   --cs-viewer-sketch-construction: #f0a85a;
+  --cs-viewer-cube-rim: #333331;
+  --cs-viewer-cube-corner: #474744;
+  --cs-viewer-cube-line: #1a1a19;
   --cs-shadow-1: 0 0 0 1px var(--cs-color-border), 0 4px 12px rgb(0 0 0 / 0.4);
   --cs-shadow-2: 0 0 0 1px var(--cs-color-border), 0 8px 24px rgb(0 0 0 / 0.45);
   --cs-shadow-3: 0 0 0 1px var(--cs-color-border), 0 24px 64px rgb(0 0 0 / 0.55);
