@@ -277,10 +277,10 @@ Gründe und Beschreibungen in Menüzeilen brechen ausgeglichen um (`text-pretty`
 **Werte-Popover** ein Kopf wie ein Gruppenkopf (vorher 11 px blass, las sich unter den Werten) und 8 px Abstand zum
 Paneel. Bewertung (T/K/D/L, alt → neu, Runde 2): Kontextmenü 3/3/4/4 → 4/4/4/4, Rückfrage 3/4/4/4 → 4/5/4/4,
 Werte-Popover 3/3/4/3 → 4/4/4/4, Tooltip mit Kürzeln 3/4/3/4 → 4/4/4/4, Tooltip mit Grund 3/3/3/4 → 4/4/4/4,
-Tooltip in der Symbolzeile 2/3/3/4 → 3/3/4/4, Projektmenü 3/3/3/3 → 3/3/3/3 (Runde 1 beide 3/3/2/3; das allein stehende „führt“ ist weg). Offen: der Tooltip eines
+Tooltip in der Symbolzeile 2/3/3/4 → 3/3/4/4, Projektmenü 3/3/3/3 → 3/3/3/3 (Runde 1 beide 3/3/2/3; das allein stehende „führt“ ist weg). Offen: ~~der Tooltip eines
 Symbols der Symbolzeile verdeckt den Menükopf und hebt sich auf der gleichen Fläche schwach ab (Windows-Muster oben
 beibehalten; darunter läge er auf der ersten Gruppe); Symbole der Menüzeilen in `text-muted`, das Zielbild zeigt sie in
-Textfarbe; gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
+Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
 Nachbewertung); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
 (Zielbild: Name über den Kappen, A3-Entscheidung).
 **A17-Reste 1024 (08.12.2026)** (Fotos `.lokal/b8-a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): **Prüfkörperbild**
@@ -292,10 +292,27 @@ wählt Körper als `bodies`, auch einen einzigen; die Angebote zählten das als 
 gezeigten Körper Explosion und Druckplatte statt „Auswahl einpassen“ / „Auswahl aufheben“ – ein Fehler, behoben über
 `selectionKind` in `commands/offers.ts` mit Unit-Test. Die übrigen Punkte waren schon erledigt (Befundkopf „{bodies}
 sind getrennte Körper“, Suchfeld-Stufen, beide in „Reste 1024“); Runde 1 bestätigte das bei 1024 (Druckprüfung
-4/4/4/4). Offen: in der Titelleiste verbreitert „· Prüft noch“ die Ampel während einer Prüfung um rund 95 px und schiebt
-den Rest (`print/`); bei 1280 bleiben unter dem Fuß des Toleranz-Schritts 2 rund 150 px frei (Einstellungen mit fester
+4/4/4/4). Offen: ~~in der Titelleiste verbreitert „· Prüft noch“ die Ampel während einer Prüfung um rund 95 px und schiebt
+den Rest (`print/`)~~ (Titelleiste und Symbolzeilen-Tooltip unten); bei 1280 bleiben unter dem Fuß des Toleranz-Schritts 2 rund 150 px frei (Einstellungen mit fester
 Höhe, Bild an die Spaltenbreite gebunden, Dichte 3 alt wie neu). Der Vertragstest „a template from the start page …
 (F3)“ scheitert vorbestehend an einer Zeitleisten-Zeile, die er im Tab Parameter sucht (Tabs seit A10).
+**Titelleiste und Symbolzeilen-Tooltip (08.12.2026)** (Fotos `.lokal/titel-fotos/` vorher/nachher1/nachher2, 1280 und
+1024, de und en, hell und dunkel, mit der Test-Attrappe; Gutachter 2 Runden blind A/B gegen `menue-tooltip.webp` und
+`kontextmenue.webp`). **Prüf-Ampel**: während einer Nachmessung steht der Kreisel an der Stelle des Aufklapppfeils und
+der Rahmen ist gestrichelt (ein Zeichen auch ohne Bewegung); „· Prüft noch“ neben der Befundzahl hört nur noch der
+Screenreader (`sr-only`, Ansage wie bisher). Die Ampel behält so ihre Breite, Export und Suche stehen pixelgleich wie
+nach der Prüfung (vorher rund 95 px breiter, die Suche schrumpfte bei 1280 auf ihr Symbol). Runde 1 (Kreisel statt
+Warnzeichen) las sich als „lädt“ statt „Befund“; das Warnzeichen bleibt deshalb. **Symbolzeilen-Tooltip**: steht neben
+dem Menü auf Höhe der Symbolzeile wie der Hinweis einer Menüzeile (`RowTip`), mit Spitze zum Menü; rechts, wenn dort
+200 px Platz sind, sonst links (gemessen beim Zeigen/Fokus in `ToolButton`, `ui/Menu.tsx`). Runde 1 (über dem Menü)
+verdeckte die Zeile, zu der das Menü gehört – schlechter als vorher. **Symbole** der Menüzeilen und der Symbolzeile in
+Textfarbe wie im Zielbild. Bewertung (T/K/D/L, Runde 2 blind alt → neu): Ampel prüft mit Befund 3/4/2/4 → 4/4/4/4, prüft
+ohne Befund 3/3/4/4 → 4/4/4/4, fertig 4/4/4/4 → 4/4/4/4 (pixelgleich), Menü mit Symbol-Tooltip 2/3/3/3 → 4/4/4/4.
+Offen: gesperrte Zeilen Name (`text-muted`) und Grund (`text-subtle`) hell weiter fast gleich – `text-subtle` ist durch
+4,5 : 1 auf `surface-hover` gebunden, `text-muted` dunkler zu ziehen träfe jeden Nebentext (Token-Entscheidung); der Kreisel
+ist bei 1024 hell klein und blass, der gestrichelte Rand hell schwach; die Spitze zeigt auf den Menürand, beim ersten
+Symbol rund 250 px vom Symbol entfernt; Wechsel „Prüft noch“ → „Druckbereit · 1 Befund“ verschiebt die Nachbarn um rund
+20 px (anderer Inhalt, vertretbar).
 
 ## Strang B – 3D-Viewport
 

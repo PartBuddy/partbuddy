@@ -126,7 +126,7 @@ export function MenuItem({ id, label, marks, icon, preview, description, hint, d
         <>
           {preview ? <img src={preview} alt="" className="h-control-lg w-auto shrink-0 rounded-sm border border-border" data-testid="menu-preview" /> : null}
           {preview ? null : selectionMode === 'none' || icon ? (
-            icon ? <span className={`${iconClass} ${danger ? 'text-danger' : 'text-text-muted'}`}>{icon}</span> : null
+            icon ? <span className={`${iconClass} ${danger ? 'text-danger' : 'text-text'}`}>{icon}</span> : null
           ) : (
             <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span>
           )}
@@ -290,6 +290,9 @@ export function useContextMenu(triggerRef: RefObject<HTMLElement | null>): Conte
   };
 }
 
+/** Room a symbol's tooltip needs beside the menu: its name and keys. */
+const TOOLTIP_ROOM = 200;
+
 /** A command of the symbol row on top of a context menu (WinUI: copy, duplicate, rename, delete). */
 export interface ContextMenuTool {
   id: string;
@@ -305,15 +308,35 @@ export interface ContextMenuTool {
   testId?: string;
 }
 
-/** One command of the symbol row: the symbol with a short word under it (target picture), its name and keys as tooltip. */
+/**
+ * One command of the symbol row: the symbol with a short word under it (target picture), its name and keys as tooltip.
+ * The tooltip stands beside the menu at the row's height, as a row's hint does (`RowTip`): above the symbol it covered
+ * the menu's head and read weakly on the same surface (W4 review), above the menu the row the menu belongs to.
+ */
 function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => void }) {
   const locked = tool.reason !== undefined;
+  const [side, setSide] = useState<{ placement: 'end' | 'start'; offset: number }>({ placement: 'end', offset: TOOLTIP_OFFSET });
+  // Measured when the pointer or the focus comes, before the tooltip opens: from the symbol to the menu's outer edge
+  // (its 1-px frame included), on the side with room for the tooltip.
+  const place = (button: Element) => {
+    if (!(button instanceof HTMLElement) || !(button.offsetParent instanceof HTMLElement)) return;
+    const menu = button.offsetParent;
+    const room = window.innerWidth - menu.getBoundingClientRect().right >= TOOLTIP_ROOM;
+    const gap = room ? menu.clientWidth - button.offsetLeft - button.offsetWidth : button.offsetLeft;
+    setSide({ placement: room ? 'end' : 'start', offset: gap + 1 + TOOLTIP_OFFSET });
+  };
   // Word and tooltip say the same; the symbol starts the action, the dialog's "…" belongs to the menu row.
   const caption = tool.caption ?? tool.label.replace(/\s…$/, '');
   return (
-    <Tip label={caption} command={tool.command} reason={tool.reason} placement="top">
+    <Tip label={caption} command={tool.command} reason={tool.reason} placement={side.placement} offset={side.offset} shouldFlip={false}>
       <AriaButton
         aria-label={caption}
+        onHoverStart={(event) => {
+          place(event.target);
+        }}
+        onFocus={(event) => {
+          place(event.target);
+        }}
         {...lockedProps(tool.reason, locked)}
         {...(locked ? {} : { onPress })}
         className={`flex min-w-0 flex-1 flex-col items-center gap-hairline rounded-md px-0 py-1 text-xs font-menu ${pressable} ${
@@ -322,7 +345,7 @@ function ToolButton({ tool, onPress }: { tool: ContextMenuTool; onPress: () => v
         data-testid={tool.testId}
       >
         {/* 20 px symbols, as in the target picture, whatever size the caller drew them in. */}
-        <span aria-hidden className={`inline-flex *:size-icon-lg ${locked ? '' : tool.danger ? 'text-danger' : 'text-text-muted'}`}>
+        <span aria-hidden className={`inline-flex *:size-icon-lg ${locked ? '' : tool.danger ? 'text-danger' : 'text-text'}`}>
           {tool.icon}
         </span>
         <span aria-hidden className="max-w-full truncate">
