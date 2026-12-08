@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchApp, type LaunchedApp, projectTab } from './launch';
+import { launchApp, type LaunchedApp, projectTab, showAssistant } from './launch';
 
 // Usability walkthroughs (docs/usability-2026-11.md): tasks 1–7 of a maker without CAD experience, step by step in the
 // real app with a headless SolidCraft and the fake Claude. Per step a picture, the time it took, axe (WCAG 2.2 AA),
@@ -122,6 +122,8 @@ async function launch(work: string, port: string, extra: Record<string, string> 
 }
 
 async function send(page: Page, text: string): Promise<void> {
+  // Under 1280 px a project tab folds the assistant into the rail (UI 2027, A10); the chat unfolds it, as a user would.
+  await showAssistant(page);
   await page.getByTestId('composer').getByRole('textbox').first().fill(text);
   await page.getByTestId('composer-send').click();
 }
@@ -259,6 +261,7 @@ for (const run of RUNS) {
         await page.waitForTimeout(2000);
       });
       await step('t3-template-parameter', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
         await page.waitForTimeout(300);
       });
