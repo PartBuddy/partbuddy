@@ -846,12 +846,12 @@ test('versions: a list by day beside the chosen one, compare, name in place, res
   const now = Date.now();
   await app.app.evaluate(({ ipcMain }, created) => {
     const calls: string[] = [];
-    Object.assign(globalThis, { versionCalls: calls });
     const list = [
       { id: 'v-lid', created: created - 1000, reason: 'manual', label: 'Before the lid', preview: null },
       { id: 'v-export', created: created - 2000, reason: 'export', label: '', preview: null },
       { id: 'v-old', created: created - 2 * 86_400_000, reason: 'assistant', label: '', preview: null },
     ];
+    Object.assign(globalThis, { versionCalls: calls, versionList: list });
     // A call without a request (the list) arrives without one.
     const handle = (channel: string, answer: () => unknown) => {
       ipcMain.removeHandler(channel);
@@ -926,9 +926,16 @@ test('versions: a list by day beside the chosen one, compare, name in place, res
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('notice')).toContainText('The version is open again');
 
-  // Ctrl+H opens the versions; "Show on the model" closes them and lights up the changed faces (W6, SH-143).
+  // Ctrl+H opens the versions again with the newest chosen, not the one chosen before (as Fusion's or Onshape's history).
+  await app.app.evaluate(() => {
+    (globalThis as unknown as { versionList: unknown[] }).versionList.unshift({ id: 'v-restore', created: Date.now(), reason: 'restore', label: '', preview: null });
+  });
   await page.keyboard.press('Control+h');
   await expect(dialog).toBeVisible();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByTestId('version-label')).toHaveText('Before restoring');
+  // "Show on the model" closes them and lights up the changed faces (W6, SH-143).
   await dialog.getByTestId('version-compare').click();
   await dialog.getByTestId('version-change-show').click();
   await expect(dialog).toBeHidden();
