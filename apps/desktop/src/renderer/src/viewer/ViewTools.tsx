@@ -1,4 +1,4 @@
-import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconLayoutGrid, IconMaximize, IconZoomScan, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconArrowAutofitWidth, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconDimensions, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconLayoutGrid, IconMaximize, IconZoomScan, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconArrowAutofitWidth, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -111,7 +111,7 @@ function SectionPanel({ section }: { section: Section }) {
       data-view-overlay
       data-testid="section-panel"
     >
-      <span className="px-1 text-xs font-semibold text-text-muted">{t('viewer.section.title')}</span>
+      <span className="px-1 text-sm font-menu-heading text-text">{t('viewer.section.title')}</span>
       <SectionRow section={section} index={0} count={extra.length + 1} onChange={setSection} />
       {extra.map((entry, i) => (
         <SectionRow
@@ -293,7 +293,7 @@ function PrintabilityLegend() {
       data-view-overlay
       data-testid="printability-legend"
     >
-      <span className="px-1 text-xs font-semibold text-text-muted">{t('printability.title')}</span>
+      <span className="px-1 text-sm font-menu-heading text-text">{t('printability.title')}</span>
       {/* One column for the swatches, as wide as the widest: the texts start in one line (B12 review). */}
       <ul className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 px-1">
         {rows.map((row) => (
@@ -325,7 +325,7 @@ function ChangeLegend({ tones, since }: { tones: ('added' | 'removed')[]; since:
       data-view-overlay
       data-testid="version-shown-legend"
     >
-      <span className="px-1 text-xs font-semibold text-text-muted">{t('versions.shownTitle', { name: since })}</span>
+      <span className="px-1 text-sm font-menu-heading text-text">{t('versions.shownTitle', { name: since })}</span>
       <ul className="flex flex-col gap-1 px-1">
         {rows.map((row) => (
           <li key={row.tone} className="flex items-center gap-2 text-sm text-text" data-testid={`version-shown-${row.tone}`}>
@@ -442,7 +442,7 @@ function MeasurePanel() {
       data-view-overlay
       data-testid="measure-panel"
     >
-      <span className="px-1 text-xs font-semibold text-text-muted">{t('measure.title')}</span>
+      <span className="px-1 text-sm font-menu-heading text-text">{t('measure.title')}</span>
       <SegmentedControl
         aria-label={t('measure.mode')}
         size="md"
@@ -766,14 +766,14 @@ export function ViewTools() {
             data-testid="dimensions"
             data-slot="dimensions"
           >
-            <CadIcon name="dimension" className="size-icon-sm" />
+            <IconDimensions className="size-icon-sm" aria-hidden />
             <ToolWord>{t('dimensions.tool')}</ToolWord>
           </ToggleButton>
         </Tip>
       ),
       row: {
         label: t('dimensions.tool'),
-        icon: <CadIcon name="dimension" className="size-icon-sm" />,
+        icon: <IconDimensions className="size-icon-sm" aria-hidden />,
         command: 'view.dimensions',
         selected: dimensions !== 'off',
         run: () => {
@@ -1095,12 +1095,18 @@ export function ViewTools() {
         </Toolbar>
       </div>
       <SavedViews />
-      {printability ? <PrintabilityLegend /> : null}
-      {shownTones ? <ChangeLegend tones={shownTones.split(',') as ('added' | 'removed')[]} since={shownSince} /> : null}
-      {measuring ? <MeasurePanel /> : null}
-      {section ? <SectionPanel section={section} /> : null}
-      {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
-      {moving && joints ? <JointPanel joints={joints} /> : null}
+      {printability || shownTones || measuring || section || (explode !== null && parts > 1) || (moving && joints) ? (
+        // Where the view is too low for the open panels (1024 × 640), they scroll here instead of running over the status
+        // bar; the 12 px around them keep their shadow and lie in the column's padding.
+        <div className="-m-3 flex min-h-0 flex-col items-start gap-2 overflow-y-auto p-3 [scrollbar-width:thin]" data-testid="view-panels">
+          {printability ? <PrintabilityLegend /> : null}
+          {shownTones ? <ChangeLegend tones={shownTones.split(',') as ('added' | 'removed')[]} since={shownSince} /> : null}
+          {measuring ? <MeasurePanel /> : null}
+          {section ? <SectionPanel section={section} /> : null}
+          {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
+          {moving && joints ? <JointPanel joints={joints} /> : null}
+        </div>
+      ) : null}
     </>
   );
 }

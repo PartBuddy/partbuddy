@@ -303,6 +303,9 @@ Symbols der Symbolzeile verdeckt den Menükopf und hebt sich auf der gleichen Fl
 beibehalten; darunter läge er auf der ersten Gruppe); Symbole der Menüzeilen in `text-muted`, das Zielbild zeigt sie in
 Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); ~~gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
 Nachbewertung)~~ (Menü-Reste unten); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
+Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
+Nachbewertung); ~~das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt)~~ (Werkzeugleiste und
+Projektmenü unten); Tooltip-Inhalt einzeilig
 (Zielbild: Name über den Kappen, A3-Entscheidung).
 **A17-Reste 1024 (08.12.2026)** (Fotos `.lokal/b8-a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): **Prüfkörperbild**
 öffnet per Klick groß (Haus-`Dialog` xl wie das Foto im Assistenten, Lupe unten rechts, Tooltip „Prüfkörper groß
@@ -352,6 +355,27 @@ Baummenü 1024 hell/dunkel 3/3/4/4 → 4/4/4/4, 1280 en 3/3/4/4 → 4/4/4/4; Sch
 Menü der Ansicht 3/3/4/4 → 4/4/4/4. Offen: gesperrte Namen der Befehlssuche dunkel noch hell (`text-muted`, Token);
 Ausblenden heißt im Baum Leertaste, in der Ansicht H (Zielbild H) – zwei Befehle des Registers; nur Befehle mit
 Tasten tragen eine Kappe (Werte ändern, Unterdrücken keine).
+**Werkzeugleiste und Projektmenü (08.12.2026)** (Fotos `.lokal/leiste-fotos/` vorher/nachher, Ausschnitte in `crop/`,
+1280 × 800 und 1024 × 640, de und en, hell und dunkel, echter SolidCraft mit der Vorlage Gehäuse; Leiste in Ruhe, mit
+Tooltip, „Mehr“ offen, Schnitt + Druckbarkeit + Messen an; Projektmenü bei offenem Projekt; Gutachter Runde 1 alter
+Stand, Runde 2 blind A/B gegen `viewport-leisten.webp`, `menue-tooltip.webp`). Erste Nachbewertung der Leiste seit W5.
+**Paneele der Werkzeuge**: bei 1024 × 640 lief der Stapel aus Druckbarkeit, Messen und Schnitt 16 px über die
+Statusleiste (verdeckte „SolidCraft verbunden“ und die Körperzahl), „Kamera folgt Änderungen“ verschwand darunter. Die
+Paneele stehen jetzt in einem eigenen Scrollbereich (`view-panels` in `ViewTools.tsx`, `min-h-0`, 12 px Rand für den
+Schatten im Polster der Spalte); er endet über dem Kamera-Schalter, die Statusleiste bleibt frei. Die Paneelköpfe
+(Druckbarkeit, Messen, Schnitt, gezeigte Änderungen) haben den Gruppenkopf der Menüs (12 px, `font-menu-heading`,
+Textfarbe statt 11 px grau): grau las sich dunkel schwächer als die Legendenzeilen darunter. **Bemaßung** zeigt Tablers
+`dimensions` (Kasten mit Maßpfeilen) statt der Zoo-Maßlinie, auch im Menü der 3D-Ansicht; die Linie war neben „Messen“
+(Lineal) kaum zu unterscheiden. Bewertung (T/K/D/L, Runde 1 alt → Runde 2 blind neu): Leiste in Ruhe 4/3/4/4 → 4/4/4/4
+(Runde 2 alt 4/4/4/4, das neue Symbol „leicht vorn“), Tooltip 4/4/4/5 → 4/4/4/4, „Mehr“ 4/4/4/4 → 4/4/4/4, aktive
+Werkzeuge 1024 3/3/2/4 → 4/4/4/4, 1280 3/4/3/4 → 4/4/4/4, Projektmenü mit offenem Projekt 4/5/4/5 → 4/4/4/4
+(unverändert). Offen (Feinschliff, nicht unter 4): der Scrollbereich schneidet das letzte Paneel hart ab und zeigt die
+klassische Scrollleiste; im Schnitt-Paneel zwei Symbolknöpfe ohne Text („An Fläche“ blass), das Zielbild beschriftet
+sie; die Verlaufsfläche der Druckbarkeits-Legende schiebt die Texte rund 60 px nach rechts; der Tooltip eines mittleren
+Werkzeugs verdeckt „Kamera folgt Änderungen“; aktive Werkzeuge hell nur am Farbton erkennbar (Fläche 1,12 : 1 zur
+Leiste), drei nebeneinander lesen sich als Block; in gesperrten Zeilen von „Mehr“ bleiben die Tastenkappen kräftig;
+„Umbenennen …“ im Projektmenü ohne F2 (SH-051); das Symbol „Schnitt“ (Messer) nennt Runde 1 mehrdeutig, Tabler hat
+keinen Würfel mit Ebene.
 
 ## Strang B – 3D-Viewport
 
