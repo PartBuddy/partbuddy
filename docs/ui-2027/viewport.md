@@ -1755,8 +1755,8 @@ bei ~600 Draw Calls auf der UHD.
   Punktpaar zu welcher Zeile gehört, zeigt nur der Hover, und die hervorgehobene Linie geht im Bündel unter; Endpunkte
   unter der Werkzeugleiste sind verdeckt, am unteren Ansichtsrand abgeschnitten.
 
-**Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
-gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
+**Offen:** ~~keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
+gedreht~~ (Nachtrag B6-Würfel); Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
 mit dauernd sichtbaren Knöpfen; ~~ein nach oben ausgewichenes Label führt seinen Zeiger unter dem darunter durch (dort
 zwei fast parallele Striche; Abhilfe: Lagen verwerfen, deren Zeiger unter einem Label läge)~~ (Zeiger im Stapel); ~~ein hoher Stapel
 ausweichender Messlabels wächst aus der Ansicht~~ (Stapel am Rand, oben); kein Fang auf
@@ -1947,3 +1947,37 @@ kommt beim Start also bis zu 0,3 s später. Linux/xvfb nicht gemessen.
 - **Tests:** Beide Tests liefen mit 2 CPUs (Affinität) bei 1280 × 720 3 von 3 grün, der axe-Test mit verzögertem Worker
   4 von 4 grün, ohne Fix 1 von 1 rot.
   Zusammen mit Druckprüfungs-Specs, „More“-Leiste bei 1024 px, Titel- und Statusleiste bei 1024 × 640: 10 von 10.
+
+## Nachtrag B6-Würfel (08.12.2026)
+
+- **90°-Pfeile** (`V/ViewCube.tsx`): Schaut die Ansicht gerade auf eine Fläche (`faceOn`, `V/navCube.ts`) und liegt der
+  Zeiger auf dem Würfel, stehen im Rand um ihn vier Dreiecke zu den Nachbarflächen und oben links/rechts zwei gebogene
+  Pfeile (Tabler `IconCaret*Filled`, `IconRotate`, `IconRotateClockwise`), wie bei Fusion 360. Ein Dreieck dreht zur
+  Fläche, die auf dem Bildschirm dort liegt (`neighbour`: die Weltachse nächst Bildschirm-oben/-rechts), über `look` wie
+  ein Klick auf die Fläche. Die Pfeile drehen die Ansicht um die Blickachse, das Modell im bzw. gegen den Uhrzeigersinn:
+  `camera.up` wird über 300 ms um die Blickachse gedreht (`applyCameraUp`, unter „Bewegung reduzieren“ sofort). Die
+  Bahn dreht danach um das gekippte Oben. Würfelflächen, Standardansichten, Home, gespeicherte Ansichten und der
+  Überblick der Bewegung stellen die Kamera vorher wieder aufrecht (`upright`: Z oben, ohne Sprung der Lage; die
+  Drehung ins Ziel gleitet wie bisher). Ein Wechsel der Projektion baut eine neue Kamera und steht damit ebenfalls
+  aufrecht. Per Tastatur erscheinen alle sechs, sobald eines den Fokus hat; der Fokus einer angeklickten, weggedrehten
+  Fläche zeigt sie nicht. Namen „Zur Fläche darüber/darunter/links/rechts“, „Um 90° (gegen den) im Uhrzeigersinn
+  drehen“ (de/en). In Ruhe nichts Neues: `data-aligned` setzt die Bildschleife nur, wenn der Würfel sich ohnehin dreht.
+  `shortcut:` unter 700 px Ansichtsbreite sind sie 18 px tief (mehr Rand hat die Box dort nicht), nicht 24.
+- **Beschriftung:** Großbuchstaben mit Sperrung in der Textfarbe, 15/17 px statt fettem „Front“ in 18/20 px; dazu ein
+  fester Lichteinfall (oben hell, Seiten 4–8 %, unten 12 % Schatten) und im dunklen Thema 12 % zum Weiß gehobene
+  Flächen, damit der Würfel nicht im Hintergrund versinkt. „Top“ liegt wie bei Fusion mit der Grundlinie an der
+  Vorderkante; dass es in der Startansicht schräg steht, ist die Perspektive, nicht eine falsche Drehung (beide
+  Gutachter-Runden: „TOP“ richtig, wenn die Schrift kräftig genug ist).
+- **Tests:** `viewCube.test.ts` (`faceOn`, `neighbour`); E2E „the view cube has 24 px zones …“ prüft: in der
+  Startansicht keine Pfeile, von vorne beim Überfahren sichtbar, Dreieck oben → Draufsicht, Pfeil rechts → `camera.up`
+  ≈ −X, Home → wieder Z oben.
+- **Bewertung** (unabhängiger Subagent, blind A/B gegen Fusion 360, Fotos `.lokal/b6-wuerfel-fotos/` bei 1280 px, Würfel
+  84 px; Treue/Klarheit/Dichte/Lesbarkeit). Runde 1: graue kleine Großbuchstaben hell Lesbarkeit 2, dunkler Würfel
+  Treue 3 → Schrift in Textfarbe und größer, dunkel gehoben. Runde 2, vorher → nachher: hell Start Ruhe 3/4/4/3 →
+  4/4/4/4, Start Hover 3/4/4/3 → 4/4/4/4, vorne Ruhe 3/4/4/5 → 4/4/4/5, vorne Hover 2/3/3/5 → 4/4/4/4; dunkel Start
+  Ruhe 3/3/4/4 → 4/4/4/4, Start Hover 3/3/4/3 → 4/4/4/4, vorne Ruhe 3/3/4/5 → 4/4/4/5, vorne Hover 2/3/3/4 → 4/4/4/4.
+  Draufsicht 3/3/4/4 (hell und dunkel), weil die Pfeile dort ohne Zeiger standen: Der Fokus der vorher angeklickten
+  Fläche wurde mit dem Tastendruck „sichtbar“. Danach umgesetzt, nicht nachbewertet: nur der Fokus auf einem Pfeil
+  zeigt sie (Foto ohne Pfeile). Offen: Rand des Würfels gleich dick wie ein Rahmen, Kanten und Ecken in Ruhe kaum als
+  Zonen zu sehen (Fase angedeutet); Dreiecke klein (Tabler-Caret in `size-icon-sm`); Würfel bei 120 px (Ansicht ab
+  700 px) nicht fotografiert.
