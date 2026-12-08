@@ -1,11 +1,11 @@
 import { calculateScaleFactor, Html, PivotControls } from '@react-three/drei';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { IconCircleDot, IconCircleX } from '@tabler/icons-react';
+import { IconPointFilled, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DoubleSide, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Raycaster } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
-import { arrowSeen, bodiesBox, handlePoint, labelGap, leaveSection, sectionPlane, sectionSpan } from './section';
+import { arrowSeen, badgeOffset, bodiesBox, handlePoint, leaveSection, sectionPlane, sectionSpan } from './section';
 import type { ViewerColors } from './useTokenColors';
 
 const Z = new Vector3(0, 0, 1);
@@ -19,9 +19,12 @@ function footRaycast(this: Mesh, raycaster: Raycaster, hits: Intersection[]) {
 }
 const at = new Vector3();
 const eye = new Vector3();
-/** The arrow's length on screen (px), and how far its number steps aside when seen along the normal. */
+const tip = new Vector3();
+const out = new Vector3();
+/** The arrow's length on screen (px). */
 const ARROW_PX = 70;
-const LABEL_PX = ARROW_PX + 20;
+/** How far (px) the number's centre stands off the foot's outer ring: half the 24 px number and a 3 px gap (B10 numbers). */
+const BADGE_PX = 12 + 3;
 /** The arrow's width (px; drei's 4 read thin before the blue plane in the dark, B10 review) and its foot's radius. */
 const LINE_PX = 5;
 const FOOT_PX = 9;
@@ -34,12 +37,12 @@ const HIT = (((LINE_PX + 2) * 1.6 * 1.4) / ARROW_PX) * 1.15;
  * the plane; pulling it moves the cut there at once. While pulled the handle stays where the pull began (it
  * carries its own offset), and starts afresh when let go. The arrow points to the side the cut keeps, the way one looks
  * at the section (as a drawing's section arrows): away from the other planes' handles, which stand in its cut-away
- * side. With several planes `label` stands just past the arrow's tip: the number of its row in the section panel (W6b,
- * B10 rests). Its foot is a disc in the plane (B10 fidelity): it anchors the arrow on the plane, and seen along the
+ * side. With several planes `label` stands beside the foot, across the arrow on screen: the number of its row in the
+ * section panel (W6b, B10 numbers). Its foot is a disc in the plane (B10 fidelity): it anchors the arrow on the plane, and seen along the
  * normal, where the arrow would shrink to a stub, it is a round grip of its own marked with a dot or a cross (B10 direction). Over the arrow or the foot, plane, handle and
  * panel row light up together (`sectionHover`).
  */
-function PlaneHandle({ section, index, box, point, colors, label, onMove }: { section: Section; index: number; box: Box3; point: Vector3; colors: ViewerColors; label: number | null; onMove: (position: number) => void }) {
+function PlaneHandle({ section, index, box, point, colors, label, feet, onMove }: { section: Section; index: number; box: Box3; point: Vector3; colors: ViewerColors; label: number | null; feet: Map<number, { x: number; y: number }>; onMove: (position: number) => void }) {
   const { axis, min, max } = sectionSpan(section, box);
   const position_ = min + clamp01(section.position) * (max - min);
   const start = useRef<{ at: number } | null>(null);
@@ -56,14 +59,22 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
   };
   const size = useThree((s) => s.size);
   const pull = useRef<{ x: number; y: number; at: number; normal: Vector3; perPx: number } | null>(null);
-  useEffect(() => () => leaveSection(index), [index]);
+  useEffect(
+    () => () => {
+      leaveSection(index);
+      feet.delete(index);
+    },
+    [index, feet],
+  );
   const position = held ?? point;
   // The kept side, as the clipping plane's normal (sectionPlane): along the axis only when flipped.
   const sign = section.flip ? 1 : -1;
   const arrow = axis.clone().multiplyScalar(sign);
   const quaternion = new Quaternion().setFromUnitVectors(Z, arrow);
   const gizmo = useRef<Group>(null);
-  const tag = useRef<Group>(null);
+  const tag = useRef<HTMLSpanElement>(null);
+  // Larger as the only grip along the normal, so its symbol reads; larger again when lit.
+  const footScale = (seen ? 1.3 : 1) * (lit ? 1.3 : 1);
   // Aside means away from the middle of the bodies, where the other handles stand (in the plane's own frame).
   const away = point.clone().sub(box.getCenter(new Vector3())).applyQuaternion(quaternion.clone().invert()).setZ(0);
   if (away.lengthSq() < 1e-9) away.set(1, 0, 0);
@@ -77,24 +88,36 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
       own.scale.setScalar(unit);
       invalidate();
     }
-    // Seen along the normal the tip lies on the foot: the number steps aside in the plane, so the foot stays in sight.
     eye.subVectors(camera.position, at).normalize();
-    const facing = Math.abs(eye.dot(axis));
     const now = arrowSeen(arrow, eye);
     if (now !== seen) setSeen(now);
-    const aside = (clamp01((facing - 0.85) / 0.15) * LABEL_PX) / ARROW_PX;
-    // Past the tip, kept clear of it on screen however foreshortened the arrow is.
-    const past = 1 + labelGap(facing) / ARROW_PX;
-    const placed = tag.current?.position;
-    if (placed && Math.abs(placed.x - away.x * aside) + Math.abs(placed.y - away.y * aside) + Math.abs(placed.z - past) > 1e-3) {
-      placed.set(away.x * aside, away.y * aside, past);
-      invalidate();
+    // The number sits on the foot's rim, across the arrow on screen and on the side away from the other feet, wherever
+    // one looks (B10 numbers): past the tip it hid the grip and read as what the arrow pointed at.
+    const label = tag.current;
+    if (!label) return;
+    own.updateWorldMatrix(true, false);
+    out.copy(at).project(camera);
+    const foot = { x: ((out.x + 1) * view.width) / 2, y: ((1 - out.y) * view.height) / 2 };
+    feet.set(index, foot);
+    const px = (v: Vector3) => {
+      v.project(camera);
+      return { x: ((v.x + 1) * view.width) / 2 - foot.x, y: ((1 - v.y) * view.height) / 2 - foot.y };
+    };
+    // Pushed off by the others' feet, the nearer the harder; the way out of the bodies breaks a tie.
+    const way = px(own.localToWorld(eye.copy(away)));
+    const side = Math.hypot(way.x, way.y) || 1;
+    const aside = { x: (way.x / side) * 1e-4, y: (way.y / side) * 1e-4 };
+    for (const [other, there] of feet) {
+      const [dx, dy] = [foot.x - there.x, foot.y - there.y];
+      const d2 = dx * dx + dy * dy;
+      if (other !== index && d2 > 1e-6) [aside.x, aside.y] = [aside.x + dx / d2, aside.y + dy / d2];
     }
+    const offset = badgeOffset(now ? { x: 0, y: 0 } : px(own.localToWorld(tip.set(0, 0, 1))), aside, (FOOT_PX + 3.5) * footScale + BADGE_PX);
+    const transform = `translate(${offset.x.toFixed(1)}px, ${offset.y.toFixed(1)}px)`;
+    if (label.style.transform !== transform) label.style.transform = transform;
   });
   if (max <= min) return null;
   const color = `#${colors.sectionPlane.getHexString()}`;
-  // Larger as the only grip along the normal, so its symbol reads; larger again when lit.
-  const footScale = (seen ? 1.3 : 1) * (lit ? 1.3 : 1);
   const endPull = (event: ThreeEvent<PointerEvent>) => {
     if (!pull.current) return;
     event.stopPropagation();
@@ -185,25 +208,24 @@ function PlaneHandle({ section, index, box, point, colors, label, onMove }: { se
             <circleGeometry args={[(FOOT_PX + 2) / ARROW_PX, 24]} />
             <meshBasicMaterial color={colors.onAccent} side={DoubleSide} depthTest={false} />
           </mesh>
-          {/* And that rim off a light part in the dark, as the number's border does (white on white when light). */}
+          {/* And that rim off a light part, light or dark, as the number's ring does: in the part edges' near black (B10 numbers). */}
           <mesh renderOrder={497} scale={footScale} raycast={noRaycast}>
             <circleGeometry args={[(FOOT_PX + 3.5) / ARROW_PX, 24]} />
-            <meshBasicMaterial color={colors.surface} side={DoubleSide} depthTest={false} />
+            <meshBasicMaterial color={colors.edge} side={DoubleSide} depthTest={false} />
           </mesh>
           <Html center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
             <span aria-hidden className="flex text-on-accent" data-testid="section-handle" data-direction={seen ?? undefined}>
-              {/* The vector's end, as a drawing marks one seen head-on: a dot coming toward the eye, a cross going away. */}
-              {seen === 'toward' ? <IconCircleDot className="size-control-sm" stroke={2} /> : seen === 'away' ? <IconCircleX className="size-control-sm" stroke={2} /> : null}
+              {/* The vector's end, as a drawing marks one seen head-on: a dot coming toward the eye, a cross going away. The
+                  white rim is the circle; the symbols fill the disc so they read at 100 % (10 and 12 px, B10 numbers). */}
+              {seen === 'toward' ? <IconPointFilled className="size-control-sm" /> : seen === 'away' ? <IconX className="size-control-sm" stroke={3} /> : null}
             </span>
           </Html>
           {label !== null ? (
-            <group ref={tag} position={[0, 0, LABEL_PX / ARROW_PX]}>
-              <Html center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
-                <span aria-hidden className="flex" data-testid="section-handle-label">
-                  <PlaneNumber n={label} pin lit={lit} />
-                </span>
-              </Html>
-            </group>
+            <Html center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+              <span ref={tag} aria-hidden className="flex" data-testid="section-handle-label">
+                <PlaneNumber n={label} pin lit={lit} />
+              </span>
+            </Html>
           ) : null}
         </group>
       </PivotControls>
@@ -219,7 +241,7 @@ export function PlaneNumber({ n, pin = false, lit = false }: { n: number; pin?: 
   return (
     <span
       aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center rounded-full text-xs font-semibold text-on-accent tabular-nums ${pin ? 'size-control-sm border-2 border-surface shadow-2 transition-transform' : 'size-icon'} ${lit ? 'scale-110 outline-2 outline-accent' : ''}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full text-xs font-semibold text-on-accent tabular-nums ${pin ? 'size-control-sm border-2 border-surface shadow-2 ring-1 ring-(--cs-viewer-edge) transition-transform' : 'size-icon'} ${lit ? 'scale-110 outline-2 outline-accent' : ''}`}
       style={{ background: 'var(--cs-viewer-section-plane)' }}
     >
       {n}
@@ -232,6 +254,8 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
   const section = useStudio((s) => s.section);
   const extra = useStudio((s) => s.extraSections);
   const box = useMemo(() => bodiesBox(bodies), [bodies]);
+  // Each handle's foot on screen, so a number steps away from the other handles (B10 numbers).
+  const feet = useMemo(() => new Map<number, { x: number; y: number }>(), []);
   const points = useMemo(() => {
     const planes = [section, ...extra].flatMap((entry) => sectionPlane(entry, box) ?? []);
     return planes.map((_, i) => handlePoint(planes, i, box));
@@ -246,6 +270,7 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
         point={points[0] ?? box.getCenter(new Vector3())}
         colors={colors}
         label={extra.length > 0 ? 1 : null}
+        feet={feet}
         onMove={(position) => {
           const current = useStudio.getState().section;
           if (current) useStudio.getState().setSection({ ...current, position });
@@ -260,6 +285,7 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
           point={points[i + 1] ?? box.getCenter(new Vector3())}
           colors={colors}
           label={i + 2}
+          feet={feet}
           onMove={(position) => {
             const list = useStudio.getState().extraSections;
             useStudio.getState().setExtraSections(list.map((other, j) => (j === i ? { ...other, position } : other)));

@@ -106,13 +106,18 @@ export function arrowSeen(arrow: Vector3, toEye: Vector3): 'toward' | 'away' | n
 }
 
 /**
- * How far (px along the arrow, in 3D) the centre of a handle's number stands past the tip: 20 px, or more when the arrow
- * is seen foreshortened, so that on screen it stays `clear` px off the tip (half the 24 px number and 4 px, B10
- * direction); at most an arrow's length, as near the normal the number steps aside instead.
+ * Where a handle's number stands off its foot on screen (px, y down; B10 numbers): `distance` from the foot's centre,
+ * across `arrow` (the tip's offset from the foot) on the side of `aside` (the plane's way out of the bodies, away from
+ * the other handles). With no arrow on screen (seen along the normal) it stands toward `aside`.
  */
-export function labelGap(facing: number, clear = 16): number {
-  const onScreen = Math.sqrt(Math.max(0, 1 - facing * facing));
-  return Math.min(70, Math.max(20, clear / Math.max(onScreen, 1e-3)));
+export function badgeOffset(arrow: { x: number; y: number }, aside: { x: number; y: number }, distance: number): { x: number; y: number } {
+  const long = Math.hypot(arrow.x, arrow.y);
+  if (long < 1) {
+    const side = Math.hypot(aside.x, aside.y);
+    return side < 1e-6 ? { x: distance, y: 0 } : { x: (aside.x / side) * distance, y: (aside.y / side) * distance };
+  }
+  const flip = -arrow.y * aside.x + arrow.x * aside.y < 0 ? -1 : 1;
+  return { x: ((-arrow.y * flip) / long) * distance, y: ((arrow.x * flip) / long) * distance };
 }
 
 /** Ends the hover on plane `index` (B10 fidelity) when the pointer leaves its handle or row, or they go. */
