@@ -18,15 +18,19 @@ describe('faceGeometry', () => {
 describe('SelectionOutline mask', () => {
   it('draws the mask again only when the depth or the outlined faces change', () => {
     let draws = 0;
+    // Each drawing goes into the mask and then into the small square one for the seen share.
+    const targets: string[] = [];
     const renderer = {
       getRenderTarget: () => null,
-      setRenderTarget: () => undefined,
+      setRenderTarget: (target: { texture: { name: string } } | null) => {
+        if (target) targets.push(target.texture.name);
+      },
       getClearColor: (color: Color) => color,
       getClearAlpha: () => 1,
       setClearColor: () => undefined,
       clear: () => undefined,
       render: () => {
-        draws += 1;
+        if (targets.at(-1) === 'SelectionOutline.Mask') draws += 1;
       },
     } as unknown as WebGLRenderer;
     const scene = new Scene();
@@ -54,6 +58,7 @@ describe('SelectionOutline mask', () => {
       ring.update(renderer);
       ring.update(renderer);
       expect(draws).toBe(4);
+      expect(targets.slice(0, 2)).toEqual(['SelectionOutline.Mask', 'SelectionOutline.Share']);
     } finally {
       outlineScene.remove(face);
     }

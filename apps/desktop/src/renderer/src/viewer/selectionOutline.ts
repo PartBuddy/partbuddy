@@ -5,6 +5,8 @@ import {
   CustomBlending,
   DoubleSide,
   Float32BufferAttribute,
+  HalfFloatType,
+  LinearMipmapNearestFilter,
   MaxEquation,
   type Mesh,
   type Object3D,
@@ -27,7 +29,8 @@ import { depthKey, same } from './depthKey';
  * The outline of a selected face in screen space (UI 2027 B3): offset fat lines along the face's edges broke into dashes
  * where a neighbour wall covered half their width (a face meeting a wall, hingedBox under the hinge rolls). Instead the
  * face is drawn into a mask, red where it is seen (its depth against the composer's), green wherever it lies; the
- * composer then draws a ring of even width, mostly inside both, the seen one in the selection colour and the rest faintly. The
+ * composer then draws a ring of even width, mostly inside both, the seen one in the selection colour and the rest faintly,
+ * but only while most of the face is out of sight: beside a seen face it read as the face shining through its neighbour. The
  * fat lines stay for the frames without a composer (performance profile, turns in the balanced one); frames with one leave them out.
  */
 
@@ -71,18 +74,33 @@ void main() {
 `;
 
 // Seen where the face is not behind what the composer drew. The tolerance takes in the body's own depth, pushed back
-// by its polygon offset, and the edge lines drawn on it, pulled forward by theirs (a share of the face's slope).
+// by its polygon offset, and the edge lines drawn on it, pulled forward by theirs (a share of the slope). The slope is
+// the smaller of the face's and the drawn surface's: where a curved face turns away behind a flat wall its own grew to
+// millimetres, and a bore's tube behind the plate showed as seen dashes along its silhouette. The drawn surface's slope
+// spans 2 px each way, past an edge line on the face: the line's own is flat, and a bore wall seen from behind banded.
 const maskFragment = /* glsl */ `
 #include <packing>
 uniform sampler2D sceneDepth;
 uniform float cameraNear;
 uniform float cameraFar;
 uniform bool ortho;
+uniform vec2 depthScale;
 varying float vViewZ;
+float sceneViewZ(ivec2 at) {
+  float depth = texelFetch(sceneDepth, at, 0).r;
+  return ortho ? orthographicDepthToViewZ(depth, cameraNear, cameraFar) : perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
+}
 void main() {
-  float depth = texelFetch(sceneDepth, ivec2(gl_FragCoord.xy), 0).r;
-  float sceneZ = ortho ? orthographicDepthToViewZ(depth, cameraNear, cameraFar) : perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
-  float tolerance = 0.0005 * abs(vViewZ) + 2.0 * fwidth(vViewZ);
+  ivec2 at = ivec2(gl_FragCoord.xy * depthScale);
+  float sceneZ = sceneViewZ(at);
+  float slope = fwidth(vViewZ);
+  // Only where the face turns away is its slope worth checking (four more reads; a large face seen flat costs none).
+  if (slope > 0.001 * abs(vViewZ)) {
+    ivec2 x = ivec2(2, 0);
+    ivec2 y = ivec2(0, 2);
+    slope = min(slope, 0.25 * (abs(sceneViewZ(at + x) - sceneViewZ(at - x)) + abs(sceneViewZ(at + y) - sceneViewZ(at - y))));
+  }
+  float tolerance = 0.0005 * abs(vViewZ) + 2.0 * slope;
   gl_FragColor = vec4(vViewZ >= sceneZ - tolerance ? 1.0 : 0.0, 1.0, 0.0, 1.0);
 }
 `;
@@ -92,6 +110,8 @@ const maskUniforms = {
   cameraNear: { value: 0.5 },
   cameraFar: { value: 5000 },
   ortho: { value: false },
+  // Scene depth pixels per mask pixel: 1, but more for the small square mask of the seen share.
+  depthScale: { value: new Vector2(1, 1) },
 };
 
 /** All faces in the mask share it; both sides, without a depth test, the brightest value wins. */
@@ -118,6 +138,14 @@ uniform float radius;
 uniform float outside;
 uniform vec3 seenColor;
 uniform vec3 hiddenColor;
+uniform sampler2D share;
+// The hidden ring helps find a face that is mostly out of sight. Beside a face that is mostly seen, its hidden rest read as
+// shining through the wall in front (hingedBox at its neighbour wall, a bore's tube behind the plate; studio look rests).
+// The share mask's last mip level is its mean: red over green is the part of the face that is seen.
+float hiddenWeight() {
+  vec2 whole = textureLod(share, vec2(0.5), 8.0).rg;
+  return 1.0 - smoothstep(0.1, 0.4, whole.r / max(whole.g, 1e-6));
+}
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   outputColor = inputColor;
   if (!active) return;
@@ -134,7 +162,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   }
   vec2 ring = high - low;
   float seen = ring.r;
-  float hidden = ring.g * (1.0 - seen);
+  float hidden = ring.g * (1.0 - seen) * hiddenWeight();
   // Premultiplied, as the composer's buffer: the tone mapping after it lays it over the gradient.
   outputColor = inputColor * (1.0 - seen - hidden) + vec4(seenColor, 1.0) * seen + vec4(hiddenColor, 1.0) * hidden;
 }
@@ -143,6 +171,15 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 export class SelectionOutline extends Effect {
   // Two channels, smoothed by MSAA: the ring's edges come from the mask's, without it they stepped on slants (B3 review).
   private readonly mask = new WebGLRenderTarget(1, 1, { depthBuffer: false, format: RGFormat, samples: 4 });
+  // The mask again, 256 square, for the seen share: its mipmaps average exactly. Those of the screen-sized mask (odd
+  // sizes on the way down) lost a bore before the last level (Quadro, ANGLE). Half floats: in 8 bits a small face averaged to 0.
+  private readonly share = new WebGLRenderTarget(256, 256, {
+    depthBuffer: false,
+    format: RGFormat,
+    type: HalfFloatType,
+    generateMipmaps: true,
+    minFilter: LinearMipmapNearestFilter,
+  });
   private depth: Texture | null = null;
   private camera: Camera | null = null;
   private scene: Object3D | null = null;
@@ -158,6 +195,7 @@ export class SelectionOutline extends Effect {
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map<string, Uniform>([
         ['mask', new Uniform(null)],
+        ['share', new Uniform(null)],
         ['active', new Uniform(false)],
         ['radius', new Uniform(1)],
         ['outside', new Uniform(1)],
@@ -167,6 +205,8 @@ export class SelectionOutline extends Effect {
     });
     this.mask.texture.name = 'SelectionOutline.Mask';
     (this.uniforms.get('mask') as Uniform).value = this.mask.texture;
+    this.share.texture.name = 'SelectionOutline.Share';
+    (this.uniforms.get('share') as Uniform).value = this.share.texture;
   }
 
   /** The ring's colours and its width in drawing-buffer pixels, three fifths of it inside the face. */
@@ -214,6 +254,11 @@ export class SelectionOutline extends Effect {
     renderer.setRenderTarget(this.mask);
     renderer.setClearColor(0x000000, 0);
     renderer.clear(true, false, false);
+    maskUniforms.depthScale.value.set(1, 1);
+    renderer.render(outlineScene, camera);
+    renderer.setRenderTarget(this.share);
+    renderer.clear(true, false, false);
+    maskUniforms.depthScale.value.set(this.mask.width / this.share.width, this.mask.height / this.share.height);
     renderer.render(outlineScene, camera);
     renderer.setClearColor(this.clear, alpha);
     renderer.setRenderTarget(target);
@@ -221,6 +266,7 @@ export class SelectionOutline extends Effect {
 
   override dispose(): void {
     this.mask.dispose();
+    this.share.dispose();
     super.dispose();
   }
 }
