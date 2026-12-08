@@ -1000,9 +1000,9 @@ kleine Maske löst keine Bilder aus. Die verbleibenden Bilder kommen schon auf `
 - ~~Bohrung von hinten: das Doppelband der kurzen Wand (dunkel 3/3/3/3).~~ Siehe „Nachtrag Bohrung von hinten“.
 - ~~Marineblaue Füllung und schwarze Krümel in Bohrungen (Verdeckung auf der Auswahl).~~ Ebenda.
 - ~~Der Zieh-Griff verdeckt kleine Bohrungen.~~ Siehe „Nachtrag Zieh-Griff an kleinen Flächen“.
-- Verdeckte Umrisse im Dunkelthema zu hell. Die Bohrungsellipsen einer verdeckten Fläche wirken wie Löcher in der
+- ~~Verdeckte Umrisse im Dunkelthema zu hell. Die Bohrungsellipsen einer verdeckten Fläche wirken wie Löcher in der
   sichtbaren Seite. Beides kann über `hiddenSelectionFade` laufen oder darüber, dass innere Ränder verdeckter Flächen
-  entfallen.
+  entfallen.~~ Siehe „Nachtrag Dunkel: Würfel und verdeckter Umriss“.
 - Bilder ohne Composer zeigen den verdeckten Umriss weiter als Fat-Line, unabhängig vom Anteil: das Profil „Leistung“
   und das Drehen in „Ausgewogen“.
 
@@ -1133,7 +1133,7 @@ alt/neu/neu/alt/alt/neu, je 3 Läufe; Rohdaten `.lokal/bohrung-fotos/messung2`, 
 - Bohrungsszenen auf 4: ~~Zieh-Griff über kleinen Bohrungen~~ (Nachtrag Zieh-Griff), treppiger Außenring und Doppelkontur an schrägen
   Bohrungsrändern. Oben in der Bohrung nah ist die Füllung noch dunkel; ein höherer Boden hellt sie auf, hebt aber die
   Ecken großer Wände mit an (`neu6`).
-- Verdeckte Umrisse im Dunkelthema zu hell (unverändert, siehe oben).
+- ~~Verdeckte Umrisse im Dunkelthema zu hell (unverändert, siehe oben).~~ Siehe „Nachtrag Dunkel: Würfel und verdeckter Umriss“.
 - `bohrung-fotos/messung` ist unbrauchbar: Ein abgebrochener Lauf lief im Hintergrund weiter, parallel zu Fotos und
   Neubauten. Gültig ist `messung2`.
 
@@ -2246,6 +2246,80 @@ kommt beim Start also bis zu 0,3 s später. Linux/xvfb nicht gemessen.
   4/4/4/4, Start Hover 2/2/4/4 → 4/4/4/4, vorne Ruhe 3/3/4/5 → 4/4/4/5, vorne Hover 2/3/3/4 → 4/4/4/4, Draufsicht
   2/3/2/4 → 4/4/4/5; dunkel Start Ruhe 3/2/4/4 → 4/3/4/4, Start Hover 2/2/4/4 → 4/4/4/5, vorne Ruhe 3/2/4/5 → 4/3/4/5,
   vorne Hover 2/3/3/4 → 4/4/4/5, Draufsicht 2/3/2/4 → 4/3/4/5. Keine Szene schlechter.
-  **Offen:** dunkel Klarheit 3 in drei Ruhe-Szenen: Fasen im Dunkeln kontrastarm. Ein kräftigerer Rand
+  **Offen:** ~~dunkel Klarheit 3 in drei Ruhe-Szenen: Fasen im Dunkeln kontrastarm. Ein kräftigerer Rand
   (`--cs-color-border-strong`) wirkte auf dem Foto wieder wie ein heller Rahmen und ist verworfen, ohne Gutachterrunde
-  (Runden ausgeschöpft).
+  (Runden ausgeschöpft).~~ Siehe „Nachtrag Dunkel: Würfel und verdeckter Umriss“.
+
+## Nachtrag Dunkel: Würfel und verdeckter Umriss (08.12.2026)
+
+Zweig `fix/ui-2027-dark-cube-outline` (von `main` 517d24eb). Offen waren die kontrastarmen Fasen des Würfels im Dunkeln
+(Nachtrag B6-Würfel-Reste) und der zu helle verdeckte Umriss im Dunkeln (Nachträge Studio-Look-Reste, Bohrung von
+hinten). Die Entscheidung „Nur ganz verdeckt“ bleibt unverändert. Hell ist alles bildgleich: 0 Pixel weichen um mehr als
+16 Tonstufen ab, in allen 6 Würfel- und 13 Umriss-Fotos. Fotos Quadro (`PARTBUDDY_E2E_GPU=high`, 1,25-fach) unter
+`docs/ui-2027/.lokal/dunkel-fotos/`:
+- `vorher` (= `main`), `neu1` und `neu2` (Zwischenstände), `final` (Endstand).
+- `gutachten1`, `gutachten2`: blinde Sätze, Schlüssel daneben.
+- Grundlage waren `b6b-photos.spec.ts` und `reste-photos.spec.ts`; beide sind nicht eingecheckt.
+
+**Lösung**
+- *Würfel* ([ViewCube.tsx](../../apps/desktop/src/renderer/src/viewer/ViewCube.tsx),
+  [tokens.css](../../packages/design-tokens/src/tokens.css)): Fase und Kantenstreifen kommen aus eigenen Tokens:
+  `--cs-viewer-cube-rim`, `--cs-viewer-cube-corner` und `--cs-viewer-cube-line`.
+  - Hell gelten die bisherigen Werte; die Linie ist dort durchsichtig.
+  - Dunkel lag der Rand (`--cs-color-border`) im Ton der gehobenen Fläche. Jetzt sind die Streifen eine Stufe heller
+    (`#333331`), die Ecken noch heller (`#474744`). Zur Fläche hin trennt sie eine 1-px-Linie (`#1a1a19`).
+  - Die Linie ist eine eigene Hintergrundebene. Als zusätzliche Stufe im Verlauf des Streifens verschob sie bei 1024 px
+    auch hell dessen Kante (185 Pixel).
+- *Verdeckter Umriss* ([Viewer.tsx](../../apps/desktop/src/renderer/src/viewer/Viewer.tsx)): Dunkel mischt der verdeckte
+  Ring 60 % zur Körperfarbe (`hiddenSelectionFadeDark`), hell bleibt es bei 35 %. Ob das Thema dunkel ist, entscheidet
+  die Hintergrundhelligkeit, wie schon bei der Schnittebene.
+- *Verworfen:*
+  - `neu1`: dunkle Streifen (`#262624`) und fast schwarze Ecken (`#151514`). Die Ecken wirkten wie Kerben, die
+    Kantenstreifen verschwanden im Hintergrund.
+  - Halbtransparentes Schwarz: Es ließ die 1-px-Kontur in `--cs-color-border-strong` als hellen Rahmen durchscheinen.
+  - 70 % statt 60 % Mischung: in Runde 2 gleich bewertet. Der Gutachter riet „einen Hauch kräftiger“.
+
+**Bewertung** (unabhängiger Subagent, blind A/B, dunkel; Treue/Klarheit/Dichte/Lesbarkeit, `main` → neu; Runde 2 =
+Endstand, der Umriss dort mit 70 %):
+
+| Szene | Runde 1 (`neu1`) | Runde 2 (`neu2`) |
+|---|---|---|
+| Würfel Start Ruhe | 2/3/2/4 → 3/3/3/4 | 3/2/4/3 → 3/4/3/4 |
+| Würfel Start Hover | 2/4/2/4 → 3/4/3/4 | 3/3/4/3 → 3/4/3/4 |
+| Würfel vorne Ruhe | 2/3/2/4 → 3/3/3/4 | 3/3/4/4 → 4/4/3/4 |
+| Würfel vorne Hover | 2/3/2/4 → 3/4/3/4 | 3/3/3/4 → 4/4/3/4 |
+| Würfel Draufsicht | 2/3/2/4 → 3/3/3/4 | 3/3/4/4 → 4/4/3/4 |
+| Vorderfläche von unten | 2/3/2/4 → 3/3/3/3 | 2/3/2/4 → 3/4/3/3 |
+| Vorderfläche von der Seite | 2/3/2/4 → 3/3/3/3 | 2/3/2/4 → 3/3/3/3 |
+| hingedBox von unten | 3/3/2/3 → 3/2/3/2 (neu knapp vorn) | 2/3/2/4 → 3/3/4/3 |
+| fluxclick von unten | 2/3/2/4 → 3/3/3/3 | 2/3/2/4 → 3/3/3/3 |
+| Bohrung von hinten, nah, Vorderfläche Iso | gleich (Umriss pixelgleich) | gleich 4/4/4/4, 3/4/3/4, 4/4/4/4 |
+
+- In beiden Runden zog der Gutachter neu jeder Szene vor, die sich ändert. Nach Gesamturteil ist keine Szene schlechter.
+- **Klarheit erreicht 4** in allen Würfelszenen, gewertet im Endstand: Ecken und Kanten lesen sich als Fasenzonen, der
+  Rand nicht mehr als Rahmen.
+- **Ziel ≥ 4 in allen vier Werten nicht erreicht:**
+  - Würfel, Dichte 3: Die 1-px-Linien sind auf den schrägen Flächen gepunktet und treppig. Auf der Vorderfläche wirkt das
+    innere Rechteck etwas zu kräftig.
+  - Umriss: Die verdeckten Bohrungsellipsen bleiben durchgezogene Ringe auf der Fläche, nur blasser.
+- **Einzelwerte tiefer als `main`**, trotz Gesamtvorzug:
+  - Würfel, Dichte 4 → 3 in Start Ruhe, Start Hover, vorne Ruhe und Draufsicht (Runde 2).
+  - Umriss, Lesbarkeit 4 → 3: Der blassere Ring ist auf hellen Flächen kontrastarm.
+- Der Endstand (`final`) ist im Würfel pixelgleich mit `neu2`. Im verdeckten Umriss ist er pixelgleich mit `neu1`, bis
+  auf einen Lauf-zu-Lauf-Wechsel: Die Oberkante der Vorderfläche von unten steht mal kräftig (sichtbar), mal blass
+  (verdeckt). Auf `main` (`vorher`) war sie kräftig; ob sie dort ebenso wechselt, ist nicht geprüft.
+
+**Tests:**
+- eslint und Typen sauber.
+- vitest `viewCube`/`selectionOutline`: 11 grün. Design-Token-Tests: 4 grün; neue Tokens sind in beiden Dunkel-Blöcken
+  gleich.
+- E2E gegen den Build, 5 grün: der Würfel-Test, „edges and vertices can be picked“, „a picked hole wall“, „the bar at
+  the selection“ und Axe der Hauptansicht (nur hell, einen Dunkel-Axe-Test gibt es nicht).
+
+**Offen**
+- Würfel dunkel, Dichte 3: Die Trennlinie unter der 3D-Drehung weicher zeichnen (1,5 px oder ein Verlauf statt harter
+  Stufe), dazu etwas leiser. Danach ist eine Runde nötig.
+- Verdeckte Bohrungsellipsen: gestrichelt zeichnen oder innere Ränder verdeckter Flächen weglassen; das ist Arbeit am
+  Shader. Der Zieh-Griff bleibt neben einem blassen Umriss kräftig blau (fluxclick von unten).
+- Die Oberkante der Vorderfläche von unten wechselt von Lauf zu Lauf zwischen sichtbar und verdeckt (Toleranz des
+  Tiefentests an der Silhouette).
