@@ -89,6 +89,8 @@ export interface DimensionHandle {
   perMm: number;
   /** The value may be zero or negative (a logo's distance from its face's middle). */
   signed?: boolean;
+  /** The points of the picked face's own edges: when that face is small on screen, the arrow sits beside it. */
+  outline?: Vec3[];
 }
 
 function unit(v: Vec3): Vec3 | null {
@@ -129,7 +131,8 @@ export function handleOf(bodies: BodyModel[], picks: Pick[], dimension: Dimensio
     const along = dot(sub(a.point, cylinder.origin), cylinder.axis);
     const onAxis = [0, 1, 2].map((i) => (cylinder.origin[i] ?? 0) + (cylinder.axis[i] ?? 0) * along);
     const direction = unit(sub(a.point, onAxis));
-    return direction ? { origin: a.point, direction, perMm: dimension.shown === 'diameter' ? 2 : 1 } : null;
+    const face = model.table.faces.findIndex((entry) => entry.name === target.face);
+    return direction ? { origin: a.point, direction, perMm: dimension.shown === 'diameter' ? 2 : 1, outline: faceOutline(model, face) } : null;
   }
   if (target.measure === 'distance' && a.kind === 'face' && b?.kind === 'face') {
     const first = model.table.faces[a.face];
@@ -140,6 +143,42 @@ export function handleOf(bodies: BodyModel[], picks: Pick[], dimension: Dimensio
     return { origin: b.point, direction: [normal[0] * away, normal[1] * away, normal[2] * away], perMm: 1 };
   }
   return null;
+}
+
+/** The end points of every segment of the face's own edges. */
+export function faceOutline(model: { edgeFaces: Uint32Array; edgeRanges: Uint32Array; edgeSegments: Float32Array }, face: number): Vec3[] {
+  const points: Vec3[] = [];
+  for (let e = 0; e * 2 < model.edgeFaces.length; e += 1) {
+    if (model.edgeFaces[e * 2] !== face && model.edgeFaces[e * 2 + 1] !== face) continue;
+    const first = model.edgeRanges[e * 2] ?? 0;
+    const count = model.edgeRanges[e * 2 + 1] ?? 0;
+    for (let i = first * 6; i < (first + count) * 6; i += 3) points.push([model.edgeSegments[i] ?? 0, model.edgeSegments[i + 1] ?? 0, model.edgeSegments[i + 2] ?? 0]);
+  }
+  return points;
+}
+
+type Px = { x: number; y: number };
+
+/** A face up to this many arrow widths across on screen keeps the arrow beside it, not on it. */
+const SMALL_FACE_GRIPS = 3;
+/** Space between the face's outline and the arrow's rim, in px. */
+const GRIP_GAP_PX = 4;
+
+/**
+ * How far the drag arrow moves on screen off a small face (Nachtrag Zieh-Griff): along the arrow
+ * (out of a hole into the wall around it, out of a boss into the air) until its rim clears the
+ * face's outline. `foot` is the handle's origin, `along` the arrow's direction, both on screen.
+ */
+export function gripShift(foot: Px, along: Px, outline: Px[], grip: number): Px {
+  const length = Math.hypot(along.x, along.y);
+  if (length < 1e-6 || outline.length === 0) return { x: 0, y: 0 };
+  const xs = outline.map((p) => p.x);
+  const ys = outline.map((p) => p.y);
+  if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) > SMALL_FACE_GRIPS * grip) return { x: 0, y: 0 };
+  const u = { x: along.x / length, y: along.y / length };
+  const reach = Math.max(0, ...outline.map((p) => (p.x - foot.x) * u.x + (p.y - foot.y) * u.y));
+  const shift = reach + grip / 2 + GRIP_GAP_PX;
+  return { x: u.x * shift, y: u.y * shift };
 }
 
 /**

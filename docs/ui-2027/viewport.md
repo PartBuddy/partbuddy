@@ -999,7 +999,7 @@ kleine Maske löst keine Bilder aus. Die verbleibenden Bilder kommen schon auf `
 **Offen**
 - ~~Bohrung von hinten: das Doppelband der kurzen Wand (dunkel 3/3/3/3).~~ Siehe „Nachtrag Bohrung von hinten“.
 - ~~Marineblaue Füllung und schwarze Krümel in Bohrungen (Verdeckung auf der Auswahl).~~ Ebenda.
-- Der Zieh-Griff verdeckt kleine Bohrungen.
+- ~~Der Zieh-Griff verdeckt kleine Bohrungen.~~ Siehe „Nachtrag Zieh-Griff an kleinen Flächen“.
 - Verdeckte Umrisse im Dunkelthema zu hell. Die Bohrungsellipsen einer verdeckten Fläche wirken wie Löcher in der
   sichtbaren Seite. Beides kann über `hiddenSelectionFade` laufen oder darüber, dass innere Ränder verdeckter Flächen
   entfallen.
@@ -1130,12 +1130,43 @@ alt/neu/neu/alt/alt/neu, je 3 Läufe; Rohdaten `.lokal/bohrung-fotos/messung2`, 
   5,1–5,2 ms. Die Kurve kostet nichts messbar; sie läuft nur in Ruhe im Abschlussshader.
 
 **Offen**
-- Bohrungsszenen auf 4: Zieh-Griff über kleinen Bohrungen, treppiger Außenring und Doppelkontur an schrägen
+- Bohrungsszenen auf 4: ~~Zieh-Griff über kleinen Bohrungen~~ (Nachtrag Zieh-Griff), treppiger Außenring und Doppelkontur an schrägen
   Bohrungsrändern. Oben in der Bohrung nah ist die Füllung noch dunkel; ein höherer Boden hellt sie auf, hebt aber die
   Ecken großer Wände mit an (`neu6`).
 - Verdeckte Umrisse im Dunkelthema zu hell (unverändert, siehe oben).
 - `bohrung-fotos/messung` ist unbrauchbar: Ein abgebrochener Lauf lief im Hintergrund weiter, parallel zu Fotos und
   Neubauten. Gültig ist `messung2`.
+
+## Nachtrag Zieh-Griff an kleinen Flächen (08.12.2026)
+
+Zweig `fix/ui-2027-drag-grip` (von `main` 4ff150ad). Wählt man eine kleine Bohrungswand, sitzt der Zieh-Griff des Maßfelds
+(`DimensionArrow`, 24 px) auf dem angeklickten Punkt der Wand und deckt die Bohrung halb oder ganz zu.
+
+**Lösung** ([dimensionOf.ts](../../apps/desktop/src/renderer/src/viewer/dimensionOf.ts) `gripShift`,
+[DimensionArrow.tsx](../../apps/desktop/src/renderer/src/viewer/DimensionArrow.tsx))
+- Der Griff eines Radius oder Durchmessers kennt die Punkte der eigenen Kanten seiner Fläche (`outline`, aus `faceOutline`).
+- Passt dieser Umriss auf dem Bildschirm in drei Griffbreiten (72 px), rückt der Griff entlang seines Pfeils, bis sein Rand
+  4 px hinter dem Umriss liegt. Bei einer Bohrung zeigt der Pfeil von der Achse weg, der Griff sitzt also auf der Wand
+  neben dem Loch, nie in ihm; bei einem Zapfen in der Luft daneben. So machen es Fusion und Onshape.
+- Größere Flächen (Bohrung nah, fluxclick Ø 2 mm, die lange Rundung) behalten den Griff am Klickpunkt. Kanten- und
+  Abstandsgriffe sowie die Logo-Pfeile haben keinen Umriss und bleiben unverändert.
+- Verschoben wird nur das HTML-Element per `translate`, im selben `useFrame` wie die Drehung des Pfeils. Fuß, Richtung
+  und Ziehrechnung (`draggedValue`) bleiben gleich; es kommt kein Bild hinzu (Ruhe hingedBox: `main` 10, neu 0 Bilder in 3 s).
+
+**Bewertung** (unabhängiger Subagent, blind A/B, eine Runde; Treue/Klarheit/Dichte/Lesbarkeit, `main` → neu, hell und
+dunkel gleich; Fotos Quadro `docs/ui-2027/.lokal/griff-fotos/` `vorher`, `neu1`, `gutachten1` mit Schlüssel):
+
+| Szene | Wert |
+|---|---|
+| Bohrung vorn-schräg | 3/2/3/3 → 4/4/4/4 |
+| Bohrung von hinten | 3/2/3/3 → 4/4/4/4 |
+| Bohrung nah, von hinten nah | gleich 4/4/5/4, 4/5/5/4 |
+| hingedBox Wand, fluxclick Ø 2 mm | gleich (bildgleich) |
+
+**Offen**
+- Der Pfeil im Griff zeigt an der langen Rundung (fluxclick) waagrecht statt quer zu ihr; der Griff hat hell keinen
+  dunklen Rand und verschmilzt auf großen blauen Flächen.
+- Kleine ebene Flächen beim Abstandsmaß bekommen keinen Umriss (nur Radius und Durchmesser).
 
 ## Messung nach B4
 
