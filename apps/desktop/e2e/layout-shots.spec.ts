@@ -70,9 +70,8 @@ test('layout: the work area at 1440, 1280, 1024 and 1920 px', async () => {
     };
     await size(1440, 900);
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-    await page.getByTestId('settings').click();
-    await page.getByTestId('settings-dialog').getByTestId('settings-language').getByText('Deutsch').click();
-    await page.keyboard.press('Escape');
+    // The language is a select now, its native options hidden.
+    await german(page);
     const home = page.getByTestId('home-page');
     await home.locator('[data-template="housing"]').click();
     await expect(home).toHaveCount(0, { timeout: 90_000 });
