@@ -48,10 +48,26 @@ export function useMeasureText(): (measurement: Measurement) => string {
 
 const middleOf = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 
-/** `hot`: the measure whose label is under the pointer (B11), filled in its colour and over the other marks. */
-function SnapMark({ end, color, testId, hot }: { end: MeasureEnd; color: Color; testId: string; hot?: Color | undefined }) {
+/**
+ * `hot`: the measure whose label is under the pointer (B11), filled in its colour and over the other marks. `dot`: a
+ * finished measure's end at rest, a small point as in Fusion and Onshape; the snap's symbol only while placing or lit (B11
+ * end marks: twelve badges in a stack read as a string of beads). Under the view's panels, as the finding marks.
+ */
+function SnapMark({ end, color, testId, hot, dot }: { end: MeasureEnd; color: Color; testId: string; hot?: Color | undefined; dot?: Color | undefined }) {
   const { t } = useTranslation();
   const Glyph = SNAP_ICONS[end.kind];
+  if (dot)
+    return (
+      <Html position={end.point} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+        <span
+          className="block size-2 rounded-full"
+          style={{ background: `#${color.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${dot.getHexString()}` }}
+          aria-label={t(`measure.snap.${end.kind}`)}
+          data-testid={testId}
+          data-kind={end.kind}
+        />
+      </Html>
+    );
   return (
     <Html position={end.point} center zIndexRange={hot ? [16, 16] : [15, 11]} style={{ pointerEvents: 'none' }}>
       <span
@@ -351,7 +367,7 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
             {angle ? <AngleArc points={angle} others={measurements.flatMap((other, j) => (j === i ? [] : shapeOf(other).lines))} color={color} halo={halo} width={width} /> : null}
             {measurement.points.map((end, j) => (
               // Remounted when lit: Html sets its stacking order only when it moves.
-              <SnapMark key={`${String(j)}-${String(lit)}`} end={end} color={color} testId="measure-end" hot={lit ? halo : undefined} />
+              <SnapMark key={`${String(j)}-${String(lit)}`} end={end} color={color} testId="measure-end" hot={lit ? halo : undefined} dot={lit ? undefined : halo} />
             ))}
             {/* The leader from the measure to its label, in the measure's colour and under every label (W5). */}
             <Html position={origin} zIndexRange={[11, 10]} style={{ pointerEvents: 'none' }}>

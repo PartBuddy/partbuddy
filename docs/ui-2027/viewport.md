@@ -1150,8 +1150,8 @@ einen dunklen Außenring, der Pfeil nicht; Nummer fast so schwer wie die Scheibe
 - **Werkzeug „Messen“** (Werkzeugleiste, Gruppe Analyse, Taste **D**): Klicks setzen Messpunkte statt auszuwählen,
   jeder zweite schließt eine Messung. Esc verwirft erst den angefangenen Punkt, dann das Werkzeug samt Messungen.
 - **Fang** aus dem vorhandenen Hover-Picking (`snapOf`, `V/measure.ts`): Ecke wie sie ist, Kreiskante → Mittelpunkt,
-  gerade Kante → Mitte (innerhalb 15 % der Länge um sie), sonst Punkt auf Kante/Fläche. Marke am Zeiger und an den
-  Enden mit Tabler-Symbolen je Fangart.
+  gerade Kante → Mitte (innerhalb 15 % der Länge um sie), sonst Punkt auf Kante/Fläche. Marke am Zeiger und an
+  gesetzten Punkten mit Tabler-Symbolen je Fangart; fertige Messungen enden in kleinen Punkten (End-Marken).
 - **Messlinie im Raum** (Fat Line, über dem Teil gezeichnet) mit Beschriftung über der Mitte: „33,3 mm · ΔX 30,4 ·
   ΔY 13,6“ (Achsenanteile unter 0,05 mm entfallen), Kopieren und Entfernen; mehrere Messungen bleiben stehen.
 - Werte aus dem Spiegel (Tessellierung): Ecken und Kantenmitten exakt, Kreismitten aus der Kreisanpassung.
@@ -1626,13 +1626,26 @@ bei ~600 Draw Calls auf der UHD.
   umgekehrte Richtung (Linie überfahren → Label) fehlt: Linien und End-Marken nehmen keine Zeigerereignisse an, damit sie
   beim Messen das Picking nicht stören. Bewertung (unabhängiger Subagent, blind A/B, Fotos `.lokal/b11-callout-fotos/`
   samt Hover über der dritten Stapelzeile, Treue/Klarheit/Dichte/Lesbarkeit, vorher → nachher): Stapel oben 3/2/3/4 →
-  4/4/3/4, Stapel unten 3/2/3/4 → 4/4/3/4, Dreieck 4/3/4/4 → 4/3/4/4. Offen: Dichte bleibt 3 – zwölf überlappende
+  4/4/3/4, Stapel unten 3/2/3/4 → 4/4/3/4, Dreieck 4/3/4/4 → 4/3/4/4. Offen: ~~Dichte bleibt 3 – zwölf überlappende
   End-Marken je Stapel wirken als schwere Perlenkette, dunkel als schwarze Scheiben (derselbe Ruhestand bekam in der
-  Runde zu #743 Dichte 4); End-Marken liegen über der Werkzeugleiste bzw. werden am Ansichtsrand abgeschnitten (siehe
-  Stapel am Rand); im Ruhebild ist die Zuordnung weiter nur am Wert zu sehen; im Dreieck kreuzt der Winkel-Zeiger die
+  Runde zu #743 Dichte 4)~~; End-Marken ~~liegen über der Werkzeugleiste bzw.~~ werden am Ansichtsrand abgeschnitten (siehe
+  Stapel am Rand; beides End-Marken); im Ruhebild ist die Zuordnung weiter nur am Wert zu sehen; im Dreieck kreuzt der Winkel-Zeiger die
   Abstandslinie (Klarheit 3) – das liegt an der Geometrie: das Label gehört in den Winkel, der Abstand schließt das
   Dreieck dicht über dem Bogen, jeder Zeiger von dort nach außen quert ihn; hinter dem Scheitel läse es sich als
   Außenwinkel.
+- **End-Marken** (B11, 08.12.2026): Im Stapel fast gleicher Messungen lagen zwölf runde Plaketten (Fang-Symbol in
+  `size-icon`, Fläche `surface-raised`) überlappend an den Linienenden – eine schwere Perlenkette, dunkel schwarze
+  Scheiben; dazu lagen sie über der Werkzeugleiste. Ursache: Fertige Messungen trugen dieselbe Marke wie der Fang beim
+  Setzen, mit `zIndexRange` über den Leisten. Lösung (`SnapMark` in `MeasureTool.tsx`): Die Enden einer fertigen
+  Messung sind in Ruhe ein 8-px-Punkt in der Messfarbe mit 1,5-px-Halo, wie Fusion und Onshape Messpunkte zeigen, und
+  liegen unter den Leisten (`zIndexRange` 0 wie die Befund-Marken). Das Fang-Symbol bleibt beim Setzen (Zeiger,
+  gesetzte Punkte) und erscheint als gefüllte Plakette über allem, solange das Label der Messung überfahren oder
+  fokussiert ist (#750). Kein neues Bild in Ruhe (nur andere DOM-Marke). Bewertung (unabhängiger Subagent,
+  blind A/B, Fotos `.lokal/b11-marken-fotos/` samt Hover über der dritten Stapelzeile, Treue/Klarheit/Dichte/Lesbarkeit,
+  vorher → nachher): Stapel oben 3/2/2/4 → 3/3/4/4, Stapel unten 3/3/2/4 → 3/3/4/4, Dreieck 4/4/3/4 → 4/4/4/4 (der Bogen
+  am Scheitel jetzt frei); Hover in beiden Ständen klar. Offen: Treue und Klarheit im Stapel bleiben 3 – welches
+  Punktpaar zu welcher Zeile gehört, zeigt nur der Hover, und die hervorgehobene Linie geht im Bündel unter; Endpunkte
+  unter der Werkzeugleiste sind verdeckt, am unteren Ansichtsrand abgeschnitten.
 
 **Offen:** keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht; Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
