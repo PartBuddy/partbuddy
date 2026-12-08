@@ -105,19 +105,57 @@ export function arrowSeen(arrow: Vector3, toEye: Vector3): 'toward' | 'away' | n
   return along > 0 ? 'toward' : 'away';
 }
 
+/** A line on screen (px, y down) through `at` along `along`, both measured from a handle's foot (B10 trace). */
+export interface ScreenLine {
+  at: { x: number; y: number };
+  along: { x: number; y: number };
+}
+
+/** How near (px) a line may pass a number's centre: its 10 px radius, the 2 px halo inside it and a 3 px gap. */
+const BADGE_CLEAR = 13;
+/** How near (px) a line of feet passes the bodies' middle on screen to run along it. */
+const MIDDLE_PX = 6;
+
+/**
+ * The lines from a handle's foot to the other feet (px, from the foot) that run through the bodies' `middle` (from the
+ * foot too; B10 trace): so stand the feet of parallel planes, and of a plane seen edge-on beside one seen face-on, along
+ * a symmetry line of the part, where its seams, ribs and hinges lie. Lines past the middle (planes turned) are left out.
+ */
+export function middleLines(others: readonly { x: number; y: number }[], middle: { x: number; y: number }): ScreenLine[] {
+  return others.filter((v) => Math.hypot(v.x, v.y) > 1e-6 && Math.abs(middle.x * v.y - middle.y * v.x) / Math.hypot(v.x, v.y) < MIDDLE_PX).map((along) => ({ at: { x: 0, y: 0 }, along }));
+}
+
 /**
  * Where a handle's number stands off its foot on screen (px, y down; B10 numbers): `distance` from the foot's centre,
  * across `arrow` (the tip's offset from the foot) on the side of `aside` (the plane's way out of the bodies, away from
- * the other handles). With no arrow on screen (seen along the normal) it stands toward `aside`.
+ * the other handles). With no arrow on screen (seen along the normal) it stands toward `aside`. Where that spot lies on
+ * one of `lines` (a plane seen edge-on, the line to another foot), it turns in steps of 45° to the free spot that
+ * leads farthest along `aside`, never toward the tip (B10 trace).
  */
-export function badgeOffset(arrow: { x: number; y: number }, aside: { x: number; y: number }, distance: number): { x: number; y: number } {
+export function badgeOffset(arrow: { x: number; y: number }, aside: { x: number; y: number }, distance: number, lines: readonly ScreenLine[] = []): { x: number; y: number } {
   const long = Math.hypot(arrow.x, arrow.y);
-  if (long < 1) {
-    const side = Math.hypot(aside.x, aside.y);
-    return side < 1e-6 ? { x: distance, y: 0 } : { x: (aside.x / side) * distance, y: (aside.y / side) * distance };
-  }
+  const side = Math.hypot(aside.x, aside.y);
+  const way = side < 1e-6 ? { x: 1, y: 0 } : { x: aside.x / side, y: aside.y / side };
   const flip = -arrow.y * aside.x + arrow.x * aside.y < 0 ? -1 : 1;
-  return { x: ((-arrow.y * flip) / long) * distance, y: ((arrow.x * flip) / long) * distance };
+  const first = long < 1 ? way : { x: (-arrow.y * flip) / long, y: (arrow.x * flip) / long };
+  const free = (d: { x: number; y: number }) =>
+    lines.every(({ at, along }) => {
+      const length = Math.hypot(along.x, along.y);
+      return length < 1e-6 || Math.abs((d.x * distance - at.x) * along.y - (d.y * distance - at.y) * along.x) / length >= BADGE_CLEAR;
+    });
+  let best = first;
+  if (!free(first)) {
+    let score = -Infinity;
+    for (let k = 1; k < 8; k++) {
+      const [cos, sin] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+      const d = { x: first.x * cos - first.y * sin, y: first.x * sin + first.y * cos };
+      if ((long >= 1 && (d.x * arrow.x + d.y * arrow.y) / long > 0.5) || !free(d)) continue;
+      // Up breaks a tie, as a callout's label stands.
+      const s = d.x * way.x + d.y * way.y - d.y * 1e-3;
+      if (s > score) [score, best] = [s, d];
+    }
+  }
+  return { x: best.x * distance, y: best.y * distance };
 }
 
 /** Ends the hover on plane `index` (B10 fidelity) when the pointer leaves its handle or row, or they go. */

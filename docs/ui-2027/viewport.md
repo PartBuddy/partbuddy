@@ -1384,9 +1384,43 @@ einen dunklen Außenring, der Pfeil nicht; Nummer fast so schwer wie die Scheibe
   4/4/5/4 gleich (pixelgleich bzw. nur der Punkt). Neu in allen Szenen vorn oder gleich, keine schlechter. Runde 1
   brachte den weißen Rand der Nummer im Dunkeln, 5 px Luft, den dünneren Pfeilring und den größeren Punkt.
 
-**Offen (B10-Kante):** Parallel von oben liegen die Nummern weiter auf der Schnittlinie (Dichte 3): ohne Pfeil stehen
+**Offen (B10-Kante):** ~~Parallel von oben liegen die Nummern weiter auf der Schnittlinie (Dichte 3): ohne Pfeil stehen
 sie in Richtung weg von den anderen Füßen, und das ist dort die Linie selbst. Die Rahmenlinie der Ebenenmarke läuft
-von der Kante gesehen sichtbar durch die Scheibe (die Marke ist durchsichtig und kommt danach).
+von der Kante gesehen sichtbar durch die Scheibe (die Marke ist durchsichtig und kommt danach).~~ (Nachtrag B10-Spur)
+
+**Nachtrag B10-Spur** (08.12.2026):
+
+- **Ursache:** Parallel von oben liegt die Linie, auf der die Nummern saßen, nicht in einer Ebene: beide Ebenen sind
+  von vorn zu sehen, haben also keine Spur. Es ist die Mitte der Körper (beim Klappkasten der Spalt zwischen Kasten und
+  Deckel). Jeder Fuß ist die Körpermitte, entlang der Normalen verschoben; parallele Füße rücken quer auseinander. Die
+  Linie von Fuß zu Fuß läuft so durch die Mitte, und „weg von den anderen Füßen“ führte genau auf sie. Bei zwei Ebenen
+  von oben stand die „2“ quer zum Pfeil auf der Spur ihrer eigenen, hochkant gesehenen Ebene.
+- **Lösung** (`badgeOffset` mit Linien, `middleLines` in `V/section.ts`; `SectionHandle.tsx`): Die Nummer meidet Linien
+  auf dem Bildschirm, die aus Ebenen und Kamera ohnehin bekannt sind: die Spur jeder Ebene, die fast hochkant zu sehen
+  ist (|n · Auge| < 0,1), und, ohne Pfeil, die Linien zu anderen Füßen, die durch die Körpermitte laufen (auf 6 px).
+  Liegt der übliche Platz (quer zum Pfeil bzw. weg von den Füßen) näher als 13 px an einer solchen Linie, dreht sie in
+  45°-Schritten zum freien Platz, der am weitesten von den anderen Füßen wegführt, nie zur Spitze; Gleichstand nach
+  oben. Sonst bleibt alles wie bisher. Bilder auslesen entfällt, gerechnet wird je Bild ein Dutzend Vektoren.
+- **Rahmenlinie:** Scheibe, weißer Rand und Außenring sind jetzt `transparent` bei voller Deckung. So kommen sie im
+  durchsichtigen Durchgang nach der Ebenenmarke (renderOrder 497–499 gegen 0) und decken deren Rahmen. Außerdem
+  verschwindet der bläuliche Schleier auf dem weißen Rand, den Ebenenfläche und Spaltlinie bisher teils darüber legten.
+  In Ruhe 0 Bilder, entlang der Normale und gedreht gemessen (die alte Sorge stammte von der durchsichtigen Scheibe).
+- **Verworfen:** Ebenen schon ab |n · Auge| < 0,35 als Linie zu werten (flach gesehene Kappen liegen als Band quer zum
+  Pfeil). Das hob „zwei gedreht“ auf 4/4/4/4 (Runde 2), schob in „drei gedreht“ aber die „1“ auf eine Zylinderrille
+  (Klarheit 4 → 3). Ebenso verworfen: die Fußlinien ohne Rücksicht auf die Mitte zu meiden. Dann rückte in „drei
+  gedreht“ die „3“ auf die Zylinderkante (Dichte 3 → 2, Runde 1).
+- **Bewertung** (unabhängige Subagenten, blind A/B, `.lokal/b10f-fotos/runde1/` und `runde2/`, Treue/Klarheit/Dichte/
+  Lesbarkeit alt → neu): parallel von oben hell und dunkel 4/3/2/4 → 4/4/4/4; zwei von oben hell und dunkel 4/3/2/4 →
+  4/4/3/4; entlang der Normale weg hell und dunkel 4/5/3/4 → 4/5/4/4 (Rand ohne Schleier). Gleich: drei hell und dunkel
+  4/4/3/4 (Rand sauberer); zwei gedreht hell und dunkel 4/4/3/4; von der Kante 4/5/4/4; leicht schräg und schräg von
+  oben 4/5/4/4; entlang der Normale zu 4/4/4/4. Drei gedreht 4/4/3/4: Nummern pixelgleich zu vorher, nur der Rahmen
+  am Fuß fehlt (Endstand mit `nachher3/` gegen `vorher/` verglichen). Keine Szene schlechter.
+
+**Offen (B10-Spur):** Ziel ≥ 4 nicht überall erreicht. Dichte 3 bleibt in „zwei von oben“: die „1“ steht schräg über
+dem Kreuz, auf der Schraffur. Ebenso in „drei“, „zwei gedreht“ und „drei gedreht“: dort liegen die Nummern auf
+Bauteilkanten wie Zylinderrillen und Schnittbändern, die keine Ebenenspur sind. Das ginge nur mit Kenntnis der Kanten
+auf dem Bildschirm. Gutachter-Vorschläge, nicht umgesetzt: eine feste Vorzugsseite (rechts oben) für alle Nummern; ein
+dunkler Haarring um die Nummer im Hellen (in B10-Kante bewusst entfernt); die Nummer als helle Plakette mit blauer Ziffer.
 
 ## Nach B11 (Messen)
 
