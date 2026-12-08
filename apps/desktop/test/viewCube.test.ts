@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cellDirection, FACE_ORDER, faceFacing, faceTransform, viewRotation, type Mat3 } from '../src/renderer/src/viewer/navCube';
+import { cellDirection, FACE_ORDER, faceFacing, faceOn, faceTransform, neighbour, viewRotation, type Mat3 } from '../src/renderer/src/viewer/navCube';
 
 const I: Mat3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -41,6 +41,19 @@ describe('view cube transform', () => {
     // From the front (camera at -Y, Z up): the front face only.
     const front = viewRotation([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, -5, 0, 1]);
     expect(FACE_ORDER.filter((face) => faceFacing(front, face))).toEqual(['front']);
+  });
+
+  it('offers the neighbouring faces only when it looks straight at a face', () => {
+    // From the front (camera at -Y, Z up): top above, left on the left.
+    const front = viewRotation([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, -5, 0, 1]);
+    expect(faceOn(front)).toBe(true);
+    expect(neighbour(front, 'up')).toEqual([0, 0, 1]);
+    expect(neighbour(front, 'down')).toEqual([0, 0, -1]);
+    expect(neighbour(front, 'left')).toEqual([-1, 0, 0]);
+    expect(neighbour(front, 'right')).toEqual([1, 0, 0]);
+    // The start view looks at a corner.
+    const s = Math.SQRT1_2;
+    expect(faceOn([s, s, 0, -0.5, 0.5, s, 0.5, -0.5, s])).toBe(false);
   });
 
   it('reads the view rotation from a camera world matrix', () => {

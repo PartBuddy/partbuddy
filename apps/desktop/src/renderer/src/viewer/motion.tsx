@@ -15,6 +15,7 @@ import { jointPoses } from './jointPose';
 import type { NestResult } from './nesting';
 import { platePieces } from './platePieces';
 import type { ViewerColors } from './useTokenColors';
+import { upright } from './ViewCube';
 
 /**
  * How the bodies move between the views of a print of several parts (viewport CAD round,
@@ -218,6 +219,7 @@ function frameBox(controls: CameraControls, box: Box3): void {
   const centre = sphere.center;
   const from = centre.clone().addScaledVector(OVERVIEW, sphere.radius * 4 + 1);
   const animate = !reducedMotion();
+  upright(controls);
   void controls.setFocalOffset(0, 0, 0, animate);
   void controls.setLookAt(from.x, from.y, from.z, centre.x, centre.y, centre.z, animate);
   void controls.fitToSphere(sphere, animate);

@@ -1,6 +1,6 @@
 import type { CameraControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { IconHome } from '@tabler/icons-react';
+import { IconCaretDownFilled, IconCaretLeftFilled, IconCaretRightFilled, IconCaretUpFilled, IconHome, IconRotate, IconRotateClockwise } from '@tabler/icons-react';
 import { useEffect, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Focusable } from 'react-aria-components';
@@ -11,7 +11,7 @@ import { useStudio } from '../state/store';
 import { IconButton } from '../ui/Button';
 import { SegmentedControl } from '../ui/Choice';
 import { Tip } from '../ui/Tooltip';
-import { cellDirection, FACE_ORDER, faceFacing, faceTransform, viewRotation, type CubeFace, type Vec3 } from './navCube';
+import { cellDirection, FACE_ORDER, faceFacing, faceOn, faceTransform, neighbour, viewRotation, type CubeFace, type Vec3 } from './navCube';
 
 /** Camera moves glide unless the system asks for reduced motion (audit M-01, WCAG 2.3.3). */
 export function animateCamera(): boolean {
@@ -27,7 +27,8 @@ export function animateCamera(): boolean {
  * Under it the start view and the projection (UI 2027, B6). Every corner, edge and face cell is at least 24 px
  * (WCAG 2.5.8); the face's name lies over its cells and lets the pointer through to them. The arrow keys move from a
  * face's centre to its edges and corners (W5); dragging the cube turns the view as dragging the view does.
- * shortcut: no 90° turn arrows (iTwin has them); a neighbouring face is one click or key away. Add them if users reach for them.
+ * Looking straight at a face, the pointer on the cube shows four triangles to the neighbouring faces and two
+ * arrows that turn the view a quarter round about the line of sight, as Fusion 360 does (B6, 08.12.2026).
  */
 
 // Larger than iTwin's 64 px so the labels read at a glance (audit B-21), and room for 24 px cells (B6). In a view of
@@ -55,6 +56,7 @@ function turnFaces(faces: FaceRefs, world: ArrayLike<number>, last: { key: strin
   const key = `${rotation.map((value) => value.toFixed(4)).join(',')}|${String(size)}`;
   if (key === last.key) return;
   last.key = key;
+  link.square?.toggleAttribute('data-aligned', faceOn(rotation));
   for (const face of FACE_ORDER) {
     const element = faces[face];
     if (!element) continue;
@@ -71,14 +73,23 @@ const faceStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: `${String(CELL)}px 1fr ${String(CELL)}px`,
   gridTemplateRows: `${String(CELL)}px 1fr ${String(CELL)}px`,
-  background: 'linear-gradient(var(--cs-color-surface-raised), var(--cs-color-surface-sunken))',
-  boxShadow: 'inset 0 0 0 1px var(--cs-color-border-strong)',
+  // In the dark theme lifted towards white (--cube-lift): Fusion 360 keeps a light cube there, so it stands off the view.
+  background: 'linear-gradient(color-mix(in oklab, var(--cs-color-surface-raised), white var(--cube-lift, 0%)), color-mix(in oklab, var(--cs-color-surface-sunken), white var(--cube-lift, 0%)))',
   backfaceVisibility: 'hidden',
   pointerEvents: 'auto',
 };
 
+/** A fixed light from above (Fusion 360): the top brightest, the sides a little and the bottom more in shade, so it reads as a solid, not six stickers. */
+const SHADE: Record<CubeFace, number> = { top: 0, front: 0.04, back: 0.04, right: 0.08, left: 0.08, bottom: 0.12 };
+
 /** The link between the cube (HTML beside the canvas) and the canvas, where the camera and its controls live. */
-const link: { faces: FaceRefs; last: { key: string }; controls: CameraControls | null; invalidate: () => void } = { faces: {}, last: { key: '' }, controls: null, invalidate: () => undefined };
+const link: { faces: FaceRefs; square: HTMLDivElement | null; last: { key: string }; controls: CameraControls | null; invalidate: () => void } = {
+  faces: {},
+  square: null,
+  last: { key: '' },
+  controls: null,
+  invalidate: () => undefined,
+};
 
 function setControls(controls: CameraControls | null, invalidate: () => void): void {
   link.controls = controls;
@@ -136,6 +147,7 @@ function sidesOf(direction: Vec3): CubeFace[] {
 function look(direction: Vec3): void {
   const { controls } = link;
   if (!controls) return;
+    upright(controls);
     const target = controls.getTarget(new Vector3());
     const distance = controls.getPosition(new Vector3()).distanceTo(target);
     // Straight up or down leans a hair to the front, so "up" stays defined.
@@ -143,6 +155,57 @@ function look(direction: Vec3): void {
     const animate = animateCamera();
     void controls.setFocalOffset(0, 0, 0, animate);
     void controls.setLookAt(target.x + d.x, target.y + d.y, target.z + d.z, target.x, target.y, target.z, animate);
+}
+
+/**
+ * Stands the camera upright again (Z up, where the orbit turns about) after a quarter turn, where it is: the cube's faces,
+ * the standard and the saved views start from there. Call it before moving the camera to a new place.
+ */
+export function upright(controls: CameraControls): void {
+  const { camera } = controls;
+  if (camera.up.z > 0.999999) return;
+  const position = controls.getPosition(new Vector3());
+  camera.up.set(0, 0, 1);
+  controls.updateCameraUp();
+  void controls.setPosition(position.x, position.y, position.z, false);
+}
+
+/** How long a quarter turn about the line of sight takes, about as long as the other moves of the camera. */
+const ROLL_MS = 300;
+
+/** Turns the view a quarter round about the line of sight, the model clockwise on the screen for `1`, animated. */
+function roll(sign: 1 | -1): void {
+  const { controls } = link;
+  if (!controls) return;
+  const { camera } = controls;
+  // Into the screen; a turn by a positive angle about it looks clockwise, and the model turns the other way.
+  const axis = camera.getWorldDirection(new Vector3());
+  const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const duration = animateCamera() ? ROLL_MS : 0;
+  const start = performance.now();
+  const step = () => {
+    const t = duration > 0 ? Math.min(1, (performance.now() - start) / duration) : 1;
+    camera.up.copy(up).applyAxisAngle(axis, (-sign * t * t * (3 - 2 * t) * Math.PI) / 2);
+    controls.applyCameraUp();
+    link.invalidate();
+    if (t < 1) requestAnimationFrame(step);
+  };
+  step();
+}
+
+/** The triangles to the neighbouring faces and the quarter turns: where they sit beside the cube, their name, symbol and move. */
+const ARROWS = [
+  { id: 'turnUp', place: 'left-1/2 top-0 -translate-x-1/2 h-[18px] w-6 @min-[700px]:h-6', Icon: IconCaretUpFilled, press: () => look(neighbour(currentRotation(), 'up')) },
+  { id: 'turnDown', place: 'bottom-0 left-1/2 -translate-x-1/2 h-[18px] w-6 @min-[700px]:h-6', Icon: IconCaretDownFilled, press: () => look(neighbour(currentRotation(), 'down')) },
+  { id: 'turnLeft', place: 'left-0 top-1/2 -translate-y-1/2 h-6 w-[18px] @min-[700px]:w-6', Icon: IconCaretLeftFilled, press: () => look(neighbour(currentRotation(), 'left')) },
+  { id: 'turnRight', place: 'right-0 top-1/2 -translate-y-1/2 h-6 w-[18px] @min-[700px]:w-6', Icon: IconCaretRightFilled, press: () => look(neighbour(currentRotation(), 'right')) },
+  { id: 'rollLeft', place: 'left-0 top-0 size-[18px] @min-[700px]:size-6', Icon: IconRotate, press: () => roll(-1) },
+  { id: 'rollRight', place: 'right-0 top-0 size-[18px] @min-[700px]:size-6', Icon: IconRotateClockwise, press: () => roll(1) },
+] as const;
+
+/** The view rotation of the camera now (identity before the canvas lends its controls). */
+function currentRotation() {
+  return viewRotation(link.controls?.camera.matrixWorld.elements ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 }
 
 /** The cube itself, an overlay in the view's top right corner, with the start view and the projection under it. */
@@ -159,7 +222,13 @@ export function ViewCube() {
       className={`pointer-events-none absolute right-3 top-3 z-10 flex select-none flex-col items-center gap-1 ${BOX_SIZE}`}
       data-view-overlay
     >
-      <div className={`flex items-center justify-center ${BOX_SQUARE}`}>
+      <div
+        ref={(element) => {
+          link.square = element;
+          link.last.key = '';
+        }}
+        className={`group/cube relative flex items-center justify-center ${BOX_SQUARE}`}
+      >
         {/* The perspective grows with the cube, so it looks the same at either size. */}
         <div className={`relative ${CUBE_SIZE}`} style={{ transformStyle: 'preserve-3d' }}>
           {FACE_ORDER.map((face) => (
@@ -169,7 +238,8 @@ export function ViewCube() {
                 link.faces[face] = element;
                 link.last.key = '';
               }}
-              style={faceStyle}
+              className="dark:[--cube-lift:12%]"
+              style={{ ...faceStyle, boxShadow: `inset 0 0 0 1px var(--cs-color-border-strong), inset 0 0 0 999px rgb(0 0 0 / ${String(SHADE[face])})` }}
               data-face={face}
             >
               {CELLS.map((row) =>
@@ -243,9 +313,10 @@ export function ViewCube() {
                       className={`cursor-pointer border-0 bg-transparent p-0 outline-none [--rim:var(--color-border)] hover:[--rim:var(--color-accent)] data-[hot]:[--rim:var(--color-accent)] focus-visible:[--rim:var(--color-accent)] focus-visible:focus-ring-inset forced-colors:hover:bg-[Highlight] ${centre ? 'hover:bg-accent/30 data-[hot]:bg-accent/30 focus-visible:bg-accent/30' : 'hover:bg-accent/15 data-[hot]:bg-accent/15 focus-visible:bg-accent/15'}`}
                     />
                   );
-                  // The face's name and key on hover and focus; corners and edges need no words.
+                  // The face's name and key on hover and focus, clear of the triangle beside the cube (past the edge cell and
+                  // the margin); corners and edges need no words.
                   return centre ? (
-                    <Tip key="centre" label={t(`viewer.cube.${face}`)} command={FACE_COMMANDS[face]} placement="left">
+                    <Tip key="centre" label={t(`viewer.cube.${face}`)} command={FACE_COMMANDS[face]} placement="left" offset={CELL + 30}>
                       <Focusable>{cell}</Focusable>
                     </Tip>
                   ) : (
@@ -254,15 +325,43 @@ export function ViewCube() {
                 }),
               )}
               {/*
-                Large, to read at a glance at 1440 px too (usability U-21, re-review), about as large on the face as in the
-                target picture; over the cells, which take the pointer.
+                Capitals, letter-spaced, as Fusion 360 labels its cube (B6; the mixed-case bold words read like stickers);
+                in the text colour, so they read at a glance at 1440 px too (usability U-21, review B6). Over the cells, which take the pointer.
               */}
-              <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-lg font-semibold text-text @min-[700px]:text-xl">
+              <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-[15px] font-semibold uppercase tracking-wide text-text @min-[700px]:text-[17px]">
                 {t(`viewer.cube.${face}`)}
               </span>
             </div>
           ))}
         </div>
+        {/*
+          In the margin around the cube, only while it looks straight at a face (data-aligned) and the pointer is on the cube
+          or the keyboard focus on one of them (not on a face: it keeps the focus of a click, turned away); at rest they
+          draw nothing. shortcut: 18 px deep below a 700 px view (the margin there), not 24 (WCAG 2.5.8); the cube's faces
+          and the keys reach the same views.
+        */}
+        {ARROWS.map(({ id, place, Icon, press }) => (
+          <Tip key={id} label={t(`viewer.cube.${id}`)} placement="left">
+            <Focusable>
+              <button
+                type="button"
+                aria-label={t(`viewer.cube.${id}`)}
+                data-testid={`cube-${id}`}
+                data-cube-arrow
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  press();
+                }}
+                className={`pointer-events-auto absolute hidden items-center justify-center rounded-sm p-0 text-text-muted opacity-0 outline-none transition-opacity hover:bg-surface-hover hover:text-accent-text focus-visible:opacity-100 focus-visible:focus-ring group-hover/cube:opacity-100 group-has-[[data-cube-arrow]:focus-visible]/cube:opacity-100 group-data-[aligned]/cube:flex motion-reduce:transition-none ${place}`}
+              >
+                <Icon className="size-icon-sm" aria-hidden />
+              </button>
+            </Focusable>
+          </Tip>
+        ))}
       </div>
       {/*
         Under the cube, flush with its right edge: the words of the projection need more room than the cube. The small size,

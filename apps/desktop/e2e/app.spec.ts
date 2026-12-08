@@ -2293,6 +2293,8 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
   );
   expect(sizes).toHaveLength(9);
   expect(Math.min(...sizes.flat())).toBeGreaterThanOrEqual(24);
+  // The start view looks at a corner: no triangles to neighbouring faces, no quarter turns.
+  await expect(page.getByTestId('cube-turnUp')).toBeHidden();
   // A face names itself and its key.
   await expect(await hoverTip(page, page.locator('#view-cube [data-face="front"] button').nth(4))).toContainText('Front');
   // The front face, then home: back to the start view.
@@ -2336,6 +2338,39 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
     await page.mouse.up();
   }
   await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(dragFrom?.position));
+  // Looking straight at a face, the pointer on the cube shows triangles to the neighbouring faces and two quarter turns
+  // (B6, as Fusion 360); they turn the view.
+  const frontCentre = page.locator('#view-cube [data-face="front"] [data-centre]');
+  await frontCentre.click();
+  await cameraSettled(page);
+  await frontCentre.hover();
+  const turnUp = page.getByTestId('cube-turnUp');
+  await expect(turnUp).toHaveCSS('opacity', '1');
+  await expect(turnUp).toHaveAccessibleName('To the face above');
+  const look = async () => {
+    const c = await cameraOf(page);
+    const d = (c?.position ?? [0, 0, 0]).map((v, i) => v - (c?.target[i] ?? 0));
+    const n = Math.hypot(...d) || 1;
+    return d.map((v) => v / n);
+  };
+  const up = () =>
+    page.evaluate(() => {
+      type Canvas = { __r3f?: () => { camera: { up: { toArray(): number[] } } } };
+      const browser = globalThis as unknown as { document: { querySelector(selector: string): Canvas | null } };
+      return browser.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().camera.up.toArray() ?? [];
+    });
+  await turnUp.click();
+  // The top: the camera above the part.
+  await expect.poll(async () => (await look())[2] ?? 0).toBeGreaterThan(0.999);
+  await cameraSettled(page);
+  // A quarter turn clockwise about the line of sight: the part turns clockwise, so the left (-X) becomes the screen's top.
+  await page.getByTestId('cube-rollRight').click();
+  await expect.poll(async () => (await up())[0] ?? 0).toBeLessThan(-0.999);
+  expect((await look())[2]).toBeGreaterThan(0.999);
+  // Home stands the view upright again.
+  await page.getByTestId('view-home').click();
+  await expect.poll(async () => (await up())[2] ?? 0).toBeGreaterThan(0.999);
+  await cameraSettled(page);
   // The projection is a choice of two beside it.
   await page.getByTestId('projection').click();
   await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
