@@ -1,6 +1,6 @@
 import type { CameraControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { IconCaretDownFilled, IconCaretLeftFilled, IconCaretRightFilled, IconCaretUpFilled, IconHome, IconRotate, IconRotateClockwise } from '@tabler/icons-react';
+import { IconCaretDownFilled, IconCaretLeftFilled, IconCaretRightFilled, IconCaretUpFilled, IconFocus2, IconHome, IconRotate, IconRotateClockwise } from '@tabler/icons-react';
 import { useEffect, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Focusable } from 'react-aria-components';
@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 
 import type { CommandId } from '../commands/registry';
 import { useStudio } from '../state/store';
-import { IconButton } from '../ui/Button';
+import { IconButton, IconToggle } from '../ui/Button';
 import { SegmentedControl } from '../ui/Choice';
 import { Tip } from '../ui/Tooltip';
 import { cellDirection, FACE_ORDER, faceFacing, faceOn, faceTransform, neighbour, viewRotation, type CubeFace, type Vec3 } from './navCube';
@@ -240,6 +240,8 @@ export function ViewCube() {
   const projection = useStudio((s) => s.projection);
   const setProjection = useStudio((s) => s.setProjection);
   const requestView = useStudio((s) => s.requestView);
+  const follow = useStudio((s) => s.followChanges);
+  const setFollow = useStudio((s) => s.setFollowChanges);
   return (
     <div
       id="view-cube"
@@ -422,6 +424,10 @@ export function ViewCube() {
         >
           <IconHome className="size-icon-sm" aria-hidden />
         </IconButton>
+        {/* A camera setting beside the start view (decision 09.12.): top left under the view tools their tooltips covered it. */}
+        <IconToggle label={t('live.follow')} tooltipPlacement="left" isSelected={follow} onChange={setFollow} data-testid="follow-changes">
+          <IconFocus2 className="size-icon-sm" aria-hidden />
+        </IconToggle>
         <SegmentedControl
           aria-label={t('viewer.cube.projection')}
           value={projection}
