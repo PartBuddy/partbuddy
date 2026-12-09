@@ -47,6 +47,10 @@ export const contrastPairs = [
   { fg: '--cs-color-danger', bg: '--cs-color-surface', min: 4.5 },
   { fg: '--cs-color-focus', bg: '--cs-color-surface', min: 3 },
   { fg: '--cs-color-border-strong', bg: '--cs-color-surface', min: 3 },
+  // The scrollbar thumb (hover too) on every surface a scrolling area has; over the 3D view it carries a raised rim.
+  ...['--cs-color-scrollbar', '--cs-color-scrollbar-hover'].flatMap((fg) =>
+    ['--cs-color-surface', '--cs-color-canvas', '--cs-color-surface-sunken', '--cs-color-surface-raised'].map((bg) => ({ fg, bg, min: 3 })),
+  ),
   // Sketch curves are graphic objects on the viewer background (1.4.11).
   { fg: '--cs-viewer-sketch', bg: '--cs-viewer-background', min: 3 },
   { fg: '--cs-viewer-sketch-constrained', bg: '--cs-viewer-background', min: 3 },

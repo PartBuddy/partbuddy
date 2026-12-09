@@ -1099,11 +1099,11 @@ export function ViewTools() {
       {printability || shownTones || measuring || section || (explode !== null && parts > 1) || (moving && joints) ? (
         // Where the view is too low for the open panels (1024 × 640), they scroll here instead of running over the status
         // bar; the 12 px around them keep their shadow and lie in the column's padding.
-        // While they scroll, the area takes the pointer, so its bar can be dragged; its track is a surface of its own, the
-        // thumb keeps 3:1 against it over any part of the model.
+        // While they scroll, the area takes the pointer, so its bar can be dragged. No track over the scene (it looked
+        // foreign, #777 review): the thumb carries a 1 px rim of the panels' surface and keeps 3:1 against it over any part.
         <div
           ref={panels}
-          className="-m-3 flex min-h-0 flex-col items-start gap-2 overflow-y-auto p-3 data-scrolls:pointer-events-auto data-scrolls:[scrollbar-color:var(--cs-color-border-strong)_var(--cs-color-surface-raised)]"
+          className="-m-3 flex min-h-0 flex-col items-start gap-2 overflow-y-auto p-3 data-scrolls:pointer-events-auto [&::-webkit-scrollbar-thumb]:[box-shadow:inset_0_0_0_1px_var(--cs-color-surface-raised)]"
           data-testid="view-panels"
         >
           {printability ? <PrintabilityLegend /> : null}
