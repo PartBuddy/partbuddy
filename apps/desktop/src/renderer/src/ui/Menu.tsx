@@ -151,8 +151,9 @@ export function MenuItem({ id, label, marks, icon, preview, description, hint, d
           {selectionMode !== 'none' && (icon || preview) ? <span className={iconClass}>{isSelected ? <IconCheck className="size-icon-sm text-accent-text" aria-hidden /> : null}</span> : null}
           {/* Assistive technology hears the keys from aria-keyshortcuts; the name stays the name. */}
           {shownKeys ? (
-            // A locked row's caps step down with its name: full caps on a row that runs nothing invited the key (A8, dark).
-            <span aria-hidden className={`ml-2 shrink-0 ${locked ? '[&_kbd]:text-text-muted' : ''}`}>
+            // A locked row's caps step down with its name: full caps on a row that runs nothing invited the key (A8, dark). They
+            // also lose their fill, a difference of form as the lock's: dark, the filled cap still read as one to press (#769 review).
+            <span aria-hidden className={`ml-2 shrink-0 ${locked ? '[&_kbd]:text-text-muted [&_kbd_kbd]:bg-transparent' : ''}`}>
               <KeyHint keys={shownKeys} />
             </span>
           ) : null}

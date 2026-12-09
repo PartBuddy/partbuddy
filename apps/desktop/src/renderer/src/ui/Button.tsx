@@ -223,9 +223,12 @@ export function IconButton({ command, label, tooltip, disabledReason, size = 'sm
   );
 }
 
-/** Selected look of a toggle: the accent's quiet fill, as Fusion and Onshape mark an active tool. */
+/**
+ * Selected look of a toggle: the accent's quiet fill, as Fusion and Onshape mark an active tool, framed in the accent as
+ * the text toggle is: light, the fill alone is 1.12:1 to the bar, a state told by hue only (WCAG 1.4.1, #769 review).
+ */
 export const toggleSelected =
-  'selected:bg-accent-subtle selected:text-accent-text selected:hover:bg-accent-subtle selected:pressed:bg-surface-selected';
+  'selected:bg-accent-subtle selected:text-accent-text selected:inset-ring selected:inset-ring-accent selected:hover:bg-accent-subtle selected:pressed:bg-surface-selected';
 
 export interface ToggleButtonProps extends Omit<AriaToggleButtonProps, 'className'> {
   size?: ButtonSize;

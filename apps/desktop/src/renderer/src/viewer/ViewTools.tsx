@@ -41,7 +41,10 @@ function ToolWord({ children }: { children: string }) {
   return <span className="hidden text-sm font-normal group-data-[words]/bar:inline">{children}</span>;
 }
 
-/** The tools' tooltips open below them, away from the model. */
+/**
+ * The tools' tooltips open below them, away from the model. Above, over the title bar, they covered the project name,
+ * undo and "Saved" and crossed the bar's edge: rated worse than covering the camera switch's label (blind review 09.12.2026).
+ */
 function Tip(props: Omit<TipProps, 'placement'>) {
   return <UiTip placement="bottom" {...props} />;
 }
@@ -193,33 +196,22 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
             setSection({ ...section, axis, face: undefined });
           }}
         />
+        {/* Named beside its symbol as in the target picture (#769 review: two bare symbols); the tooltip says it in full. */}
         <Tip label={t('viewer.section.alignFace')}>
           <ToggleButton
-            aria-label={t('viewer.section.alignFace')}
             isSelected={section.face !== undefined}
             isDisabled={!pick || !pickedNormal}
             onChange={() => {
               if (pick && pickedNormal) setSection({ ...faceSection(pick.point, pickedNormal, box), flip: section.flip });
             }}
-            className={tool}
+            className={`${iconButtonClass('md')} w-auto gap-1 px-2 text-sm ${toggleSelected}`}
             data-testid={id('section-face')}
           >
             <CadIcon name="plane" className="size-icon-sm" />
+            {t('viewer.section.alignFaceShort')}
           </ToggleButton>
         </Tip>
         <span className="flex-1" />
-        <Tip label={t('viewer.section.flip')}>
-          <AriaButton
-            aria-label={t('viewer.section.flip')}
-            className={tool}
-            onPress={() => {
-              setSection({ ...section, flip: !section.flip });
-            }}
-            data-testid={id('section-flip')}
-          >
-            <IconArrowsExchange className="size-icon-sm" aria-hidden />
-          </AriaButton>
-        </Tip>
         {onRemove ? (
           <Tip label={t('viewer.section.remove', { n: index + 1 })}>
             <AriaButton aria-label={t('viewer.section.remove', { n: index + 1 })} className={tool} onPress={onRemove} data-testid={id('section-remove')}>
@@ -264,6 +256,19 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
           {t('viewer.section.fromFace', { value: Math.round(fromFace * 10) / 10 })}
         </span>
       ) : null}
+      {/* A labelled action as "Add a plane" below it; one row with the axes was too narrow for both names. */}
+      <Tip label={t('viewer.section.flip')}>
+        <AriaButton
+          className={`${iconButtonClass('sm')} w-auto gap-1 self-start px-2 text-sm`}
+          onPress={() => {
+            setSection({ ...section, flip: !section.flip });
+          }}
+          data-testid={id('section-flip')}
+        >
+          <IconArrowsExchange className="size-icon-sm" aria-hidden />
+          {t('viewer.section.flipShort')}
+        </AriaButton>
+      </Tip>
       {index === 0 && !section.face && !pickedNormal ? <span className="px-1 text-xs text-text-subtle">{t('viewer.section.faceHint')}</span> : null}
     </div>
   );
@@ -279,10 +284,10 @@ function PrintabilityLegend() {
     { id: 'borderline', swatch: 'var(--cs-viewer-overhang-borderline)', text: t('printability.borderline', { from: borderline, to: support }) },
     { id: 'support', swatch: 'var(--cs-viewer-overhang-support)', text: t('printability.support', { angle: support }) },
     { id: 'thin', swatch: 'var(--cs-viewer-thin-wall)', text: t('printability.thin', { value: number.format(wall) }) },
-    // The thickness map above the minimum (`wallTint`), mixed as the view mixes them (linear light), on a wider swatch. It
-    // starts with a sliver of the full colour, the step at the minimum: in the dark theme the half mix and the body are about
-    // as light, and the fade alone read as one grey (B12 review).
-    { id: 'wall', wide: true, swatch: `linear-gradient(to right, var(--cs-viewer-thin-wall) 0 15%, color-mix(in srgb-linear, var(--cs-viewer-thin-wall) ${String(WALL_NEAR * 100)}%, var(--cs-viewer-body)) 15%, var(--cs-viewer-body))`, text: t('printability.wall', { from: number.format(wall), to: number.format(wall * WALL_FADE) }) },
+    // The thickness map above the minimum (`wallTint`), mixed as the view mixes them (linear light), as a strip under its
+    // text. It starts with a sliver of the full colour, the step at the minimum: in the dark theme the half mix and the body
+    // are about as light, and the fade alone read as one grey (B12 review).
+    { id: 'wall', scale: true, swatch: `linear-gradient(to right, var(--cs-viewer-thin-wall) 0 15%, color-mix(in srgb-linear, var(--cs-viewer-thin-wall) ${String(WALL_NEAR * 100)}%, var(--cs-viewer-body)) 15%, var(--cs-viewer-body))`, text: t('printability.wall', { from: number.format(wall), to: number.format(wall * WALL_FADE) }) },
     { id: 'bed', swatch: 'var(--cs-viewer-bed-contact)', text: t('printability.bed') },
   ];
   return (
@@ -294,12 +299,25 @@ function PrintabilityLegend() {
       data-testid="printability-legend"
     >
       <span className="px-1 text-sm font-menu-heading text-text">{t('printability.title')}</span>
-      {/* One column for the swatches, as wide as the widest: the texts start in one line (B12 review). */}
+      {/* One column for the square swatches: the texts start in one line with the panels' other rows (B12 review). The fade
+          stands as a strip under its text, a wide swatch pushed every text about 24 px right (#769 review). */}
       <ul className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 px-1">
         {rows.map((row) => (
           <li key={row.id} className="col-span-2 grid grid-cols-subgrid items-center text-sm text-text" data-testid={`printability-${row.id}`}>
-            <span aria-hidden className="h-icon-sm shrink-0 rounded-sm border border-border" style={{ background: row.swatch, width: `calc(var(--cs-size-icon-sm) * ${'wide' in row ? '2.5' : '1'})` }} />
-            {row.text}
+            {'scale' in row ? (
+              <>
+                <span />
+                <span className="flex flex-col gap-1">
+                  {row.text}
+                  <span aria-hidden className="h-2 rounded-sm border border-border" style={{ background: row.swatch }} />
+                </span>
+              </>
+            ) : (
+              <>
+                <span aria-hidden className="size-icon-sm shrink-0 rounded-sm border border-border" style={{ background: row.swatch }} />
+                {row.text}
+              </>
+            )}
           </li>
         ))}
       </ul>
