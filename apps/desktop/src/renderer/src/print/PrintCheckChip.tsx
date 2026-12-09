@@ -28,6 +28,8 @@ const CHIP: Record<Exclude<Tone, 'accent' | 'info'>, string> = {
   danger: 'border-danger-border bg-danger-subtle text-danger',
 };
 const TONE: Record<PrintStatus, keyof typeof CHIP> = { ready: 'success', warn: 'warning', block: 'danger' };
+/** Checking without a finding: the dashed frame in the strong border, the plain one read faint on the light title bar (#766 review). */
+const CHECKING = 'border-dashed border-border-strong bg-surface text-text-muted';
 
 /** One finding in words, with the numbers that matter. */
 export function useFindingText(): (finding: PrintFinding) => string {
@@ -463,7 +465,7 @@ export function PrintCheckChip() {
         }}
       >
         <AriaButton
-          className={`inline-flex h-control-md shrink-0 items-center gap-1 rounded-md border px-2 font-medium whitespace-nowrap outline-none transition-colors hover:border-border-hover focus-visible:focus-ring ${checking ? 'border-dashed' : ''} ${CHIP[state.tone]}`}
+          className={`inline-flex h-control-md shrink-0 items-center gap-1 rounded-md border px-2 font-medium whitespace-nowrap outline-none transition-colors hover:border-border-hover focus-visible:focus-ring ${checking && state.tone === 'neutral' ? CHECKING : `${checking ? 'border-dashed' : ''} ${CHIP[state.tone]}`}`}
           data-testid="print-check"
           data-status={status}
           data-revision={check.revision}
@@ -504,7 +506,8 @@ export function PrintCheckChip() {
           {/* While it checks the spinner takes the arrow's place and the frame is dashed (a sign without motion too): the
               chip keeps its width and the title bar stays put, as status chips in Fusion and Figma do (title review). */}
           {checking ? (
-            <IconLoader2 className="size-icon shrink-0 animate-spin text-text-muted motion-reduce:animate-none" aria-hidden data-testid="print-check-spinner" />
+            // In the text colour and a heavier line: muted it read small and faint at 1024 light (#766 review); same size, same width.
+            <IconLoader2 className="size-icon shrink-0 animate-spin text-text motion-reduce:animate-none" stroke={2.5} aria-hidden data-testid="print-check-spinner" />
           ) : (
             <IconChevronDown className="size-icon shrink-0 text-text-muted" aria-hidden />
           )}

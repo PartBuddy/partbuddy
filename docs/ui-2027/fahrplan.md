@@ -302,9 +302,7 @@ Tooltip in der Symbolzeile 2/3/3/4 → 3/3/4/4, Projektmenü 3/3/3/3 → 3/3/3/3
 Symbols der Symbolzeile verdeckt den Menükopf und hebt sich auf der gleichen Fläche schwach ab (Windows-Muster oben
 beibehalten; darunter läge er auf der ersten Gruppe); Symbole der Menüzeilen in `text-muted`, das Zielbild zeigt sie in
 Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); ~~gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
-Nachbewertung)~~ (Menü-Reste unten); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
-Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
-Nachbewertung); ~~das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt)~~ (Werkzeugleiste und
+Nachbewertung)~~ (Menü-Reste unten); ~~das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt)~~ (Werkzeugleiste und
 Projektmenü unten); Tooltip-Inhalt einzeilig
 (Zielbild: Name über den Kappen, A3-Entscheidung).
 **A17-Reste 1024 (08.12.2026)** (Fotos `.lokal/b8-a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): **Prüfkörperbild**
@@ -333,8 +331,8 @@ verdeckte die Zeile, zu der das Menü gehört – schlechter als vorher. **Symbo
 Textfarbe wie im Zielbild. Bewertung (T/K/D/L, Runde 2 blind alt → neu): Ampel prüft mit Befund 3/4/2/4 → 4/4/4/4, prüft
 ohne Befund 3/3/4/4 → 4/4/4/4, fertig 4/4/4/4 → 4/4/4/4 (pixelgleich), Menü mit Symbol-Tooltip 2/3/3/3 → 4/4/4/4.
 Offen: ~~gesperrte Zeilen Name (`text-muted`) und Grund (`text-subtle`) hell weiter fast gleich – `text-subtle` ist durch
-4,5 : 1 auf `surface-hover` gebunden, `text-muted` dunkler zu ziehen träfe jeden Nebentext (Token-Entscheidung)~~ (Menü-Reste unten); der Kreisel
-ist bei 1024 hell klein und blass, der gestrichelte Rand hell schwach; die Spitze zeigt auf den Menürand, beim ersten
+4,5 : 1 auf `surface-hover` gebunden, `text-muted` dunkler zu ziehen träfe jeden Nebentext (Token-Entscheidung)~~ (Menü-Reste unten); ~~der Kreisel
+ist bei 1024 hell klein und blass, der gestrichelte Rand hell schwach~~ (Feinschliff Werkzeugleiste und Ampel unten); die Spitze zeigt auf den Menürand, beim ersten
 Symbol rund 250 px vom Symbol entfernt; Wechsel „Prüft noch“ → „Druckbereit · 1 Befund“ verschiebt die Nachbarn um rund
 20 px (anderer Inhalt, vertretbar).
 **Menü-Reste (08.12.2026)** (Fotos `.lokal/menue-fotos/` vorher/nachher1/nachher2, Spec dort; 1280 und 1024, de und
@@ -370,12 +368,40 @@ Textfarbe statt 11 px grau): grau las sich dunkel schwächer als die Legendenzei
 (Runde 2 alt 4/4/4/4, das neue Symbol „leicht vorn“), Tooltip 4/4/4/5 → 4/4/4/4, „Mehr“ 4/4/4/4 → 4/4/4/4, aktive
 Werkzeuge 1024 3/3/2/4 → 4/4/4/4, 1280 3/4/3/4 → 4/4/4/4, Projektmenü mit offenem Projekt 4/5/4/5 → 4/4/4/4
 (unverändert). Offen (Feinschliff, nicht unter 4): der Scrollbereich schneidet das letzte Paneel hart ab und zeigt die
-klassische Scrollleiste; im Schnitt-Paneel zwei Symbolknöpfe ohne Text („An Fläche“ blass), das Zielbild beschriftet
-sie; die Verlaufsfläche der Druckbarkeits-Legende schiebt die Texte rund 60 px nach rechts; der Tooltip eines mittleren
-Werkzeugs verdeckt „Kamera folgt Änderungen“; aktive Werkzeuge hell nur am Farbton erkennbar (Fläche 1,12 : 1 zur
+klassische Scrollleiste; ~~im Schnitt-Paneel zwei Symbolknöpfe ohne Text („An Fläche“ blass), das Zielbild beschriftet
+sie; die Verlaufsfläche der Druckbarkeits-Legende schiebt die Texte rund 60 px nach rechts~~; der Tooltip eines mittleren
+Werkzeugs verdeckt „Kamera folgt Änderungen“; ~~aktive Werkzeuge hell nur am Farbton erkennbar (Fläche 1,12 : 1 zur
 Leiste), drei nebeneinander lesen sich als Block; in gesperrten Zeilen von „Mehr“ bleiben die Tastenkappen kräftig;
-„Umbenennen …“ im Projektmenü ohne F2 (SH-051); das Symbol „Schnitt“ (Messer) nennt Runde 1 mehrdeutig, Tabler hat
+„Umbenennen …“ im Projektmenü ohne F2 (SH-051)~~ (Feinschliff Werkzeugleiste und Ampel unten); das Symbol „Schnitt“ (Messer) nennt Runde 1 mehrdeutig, Tabler hat
 keinen Würfel mit Ebene.
+**Feinschliff Werkzeugleiste und Ampel (09.12.2026)** (Fotos `.lokal/schliff-fotos/` vorher/nachher1/nachher2, Spec
+`schliff-shots.spec.ts` dort; 1280 × 800 und 1024 × 640, de und en, hell und dunkel; Leiste mit echtem SolidCraft und der
+Vorlage Gehäuse, Ampel mit der Test-Attrappe; Gutachter 2 Runden blind A/B gegen `viewport-leisten.webp`,
+`menue-tooltip.webp`, `druckpruefung.webp`). **Aktive Werkzeuge** tragen zur hellen Akzentfläche einen 1-px-Rahmen im
+Akzent (`inset-ring`), wie der Text-Umschalter mit `border-accent`: ein zweites Merkmal neben dem Farbton (WCAG 1.4.1), drei
+aktive nebeneinander stehen als drei Knöpfe. Umgesetzt in `toggleSelected` (`ui/Button.tsx`), gilt damit für alle
+Symbol-Umschalter (Skizzenblock, Startseite, Notizen, Galerie). **Schnitt-Paneel**: „An Fläche“ steht als Text neben dem
+Symbol in der Achsenzeile (Zielbild), „Umdrehen“ als beschriftete Aktion unter dem Schieber wie „Ebene hinzufügen“; der
+Name ist der sichtbare Text, der Tooltip sagt ihn ausführlich. Beides in einer Zeile mit X/Y/Z wäre bei 222 px
+Paneelbreite zu schmal. **Druckbarkeits-Legende**: der Verlauf steht als Streifen unter seinem Text statt als 40-px-Feld
+in der Farbfeld-Spalte; alle Texte beginnen wieder nach dem 16-px-Feld. **Mehr**: Tastenkappen gesperrter Zeilen standen
+seit #768 schon in `text-muted`; sie verlieren jetzt zusätzlich ihre Füllung (Unterschied über die Form wie das Schloss,
+`ui/Menu.tsx`), dunkel wirkte die gefüllte Kappe sonst wie eine zum Drücken; gilt auch in der Befehlssuche. **Prüf-Ampel**:
+prüft sie ohne Befund, ist der gestrichelte Rand `border-strong` statt `border`; der Kreisel steht in Textfarbe mit
+Strich 2,5 statt grau; Größe und Breite unverändert, Export und Suche stehen pixelgleich. **F2 im Projektmenü**
+weggelassen: F2 ist im Arbeitsbereich „Körper umbenennen“ im Baum (`tree.rename`) und auf der Startseite „Projekt
+umbenennen“ (`home.rename`); eine Kappe am Menüeintrag verspräche eine Taste, die dort etwas anderes tut. **Tooltip über
+„Kamera folgt Änderungen“** nicht geändert: Runde 1 öffnete die Tooltips der Leiste nach oben; sie lagen dann über
+Projektname, Rückgängig und „Gespeichert“ und schnitten die Kante der Titelleiste – blind schlechter (3/3/4/3 statt
+4/3/4/4), deshalb zurück. Bewertung (T/K/D/L, Runde 2 blind alt → neu): aktive Werkzeuge 1280 3/3/4/4 → 4/4/4/4 (hell
+und dunkel), 1024 3/3/3/4 → 4/4/3/4 (D: Paneele scrollen, beide Stände); „Mehr“ 1024 hell 4/3/4/4 → 4/4/4/4, 1280 dunkel
+4/3/4/4 → 4/4/4/4; Ampel prüft ohne Befund 1024 hell und dunkel 4/3/4/4 → 4/4/4/4, mit Befund 4/3/4/4 → 4/4/4/4, fertig
+4/4/4/4 (pixelgleich); Tooltip 4/3/4/4 → 4/3/4/4 (gleicher Stand). Offen: der Tooltip eines Werkzeugs über dem
+Kamera-Schalter (K 3) – nach oben schlechter, mehr Abstand kostete bei 1024 × 640 rund 30 px Paneelhöhe; bleibt eine
+Platzfrage für den Schalter (z. B. an den Würfel); bei 1024 × 640 ist der Schnitt-Hinweis erst nach Scrollen zu sehen,
+der gesperrte Knopf „An Fläche“ wirkt bis dahin grundlos grau; bei 1280 schiebt ein langes Paneel den Kamera-Schalter
+über das Achsenkreuz; die Verlaufszeile der Legende ist doppelt so hoch und ohne Farbfeld (Gutachter: bricht das Raster
+leicht).
 
 ## Strang B – 3D-Viewport
 
