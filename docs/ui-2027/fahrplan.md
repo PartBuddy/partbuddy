@@ -302,9 +302,7 @@ Tooltip in der Symbolzeile 2/3/3/4 → 3/3/4/4, Projektmenü 3/3/3/3 → 3/3/3/3
 Symbols der Symbolzeile verdeckt den Menükopf und hebt sich auf der gleichen Fläche schwach ab (Windows-Muster oben
 beibehalten; darunter läge er auf der ersten Gruppe); Symbole der Menüzeilen in `text-muted`, das Zielbild zeigt sie in
 Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); ~~gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
-Nachbewertung)~~ (Menü-Reste unten); das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt); Tooltip-Inhalt einzeilig
-Textfarbe~~ (Titelleiste und Symbolzeilen-Tooltip unten); gesperrte Zeilen: Name (`text-muted`) und Grund (`text-subtle`) hell fast gleich (Token, siehe
-Nachbewertung); ~~das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt)~~ (Werkzeugleiste und
+Nachbewertung)~~ (Menü-Reste unten); ~~das Projektmenü wurde nur ganz gesperrt fotografiert (Attrappe ohne Projekt)~~ (Werkzeugleiste und
 Projektmenü unten); Tooltip-Inhalt einzeilig
 (Zielbild: Name über den Kappen, A3-Entscheidung).
 **A17-Reste 1024 (08.12.2026)** (Fotos `.lokal/b8-a17-fotos/`, Gutachter Runde 1 → 2 blind A/B): **Prüfkörperbild**
