@@ -208,6 +208,9 @@
   --cs-color-text-disabled: #8d8d86;
   --cs-color-accent-border: #a0c1f9;
   --cs-color-border-hover: #bcbbb5;
+  /* Scrollbar thumb, 3:1 on every surface; under the pointer a step stronger. */
+  --cs-color-scrollbar: #898883;
+  --cs-color-scrollbar-hover: #6f6e69;
 
   /* Viewer colours */
   /* Studio look (UI 2027 B3): a quiet gradient from top to bottom; the plain background is its middle,
@@ -325,6 +328,9 @@
     --cs-color-text-disabled: #6f6d66;
     --cs-color-accent-border: #2d5297;
     --cs-color-border-hover: #62605b;
+    /* A step above border-strong: that reached only 3.08:1 on the raised surface. */
+    --cs-color-scrollbar: #82807a;
+    --cs-color-scrollbar-hover: #a8a7a0;
     --cs-viewer-background-top: #232321;
     --cs-viewer-background-bottom: #161615;
     --cs-viewer-background: #1c1c1b;
@@ -409,6 +415,9 @@
   --cs-color-text-disabled: #6f6d66;
   --cs-color-accent-border: #2d5297;
   --cs-color-border-hover: #62605b;
+  /* A step above border-strong: that reached only 3.08:1 on the raised surface. */
+  --cs-color-scrollbar: #82807a;
+  --cs-color-scrollbar-hover: #a8a7a0;
   --cs-viewer-background-top: #232321;
   --cs-viewer-background-bottom: #161615;
   --cs-viewer-background: #1c1c1b;

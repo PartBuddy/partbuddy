@@ -46,6 +46,7 @@ it passes. Text only uses steps 11 and 12.
 | `accent` / `accent-hover` / `accent-pressed` | `#1f5fd1` / `#1152c3` / `#0146b6` | `#2f6ad6` / `#3670dd` / `#2661cc` | Primary action, selection, focus |
 | `accent-text` / `accent-subtle` / `accent-border` | `#255fc6` / `#ecf2fe` / `#a0c1f9` | `#8db6ff` / `#122549` / `#2d5297` | Accent text, selected backgrounds |
 | `focus` | `#1f5fd1` | `#2f6ad6` | Focus ring (2 px with 2 px gap, ≥ 3:1) |
+| `scrollbar` / `scrollbar-hover` | `#898883` / `#6f6e69` | `#82807a` / `#a8a7a0` | Scrollbar thumb, ≥ 3:1 on every surface (`::-webkit-scrollbar` rules in `styles.css`) |
 | `success`, `warning`, `danger`, `info` (+ `-subtle`, `-border`), `danger-solid` | see tokens | see tokens | States only, always with text or an icon |
 | `viewer-*` | see tokens | see tokens | 3D view (strand B of UI 2027 renews these) |
 | `brand-ink`, `brand-paper`, `brand-accent`, `brand-accent-on-ink` | fixed | fixed | Logo and brand graphics only ([brand guide](brand.md#colour)) |

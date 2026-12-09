@@ -36,13 +36,39 @@ body,
 }
 
 /*
- * One scrollbar everywhere: thin, without arrows (B6 review: the classic bar looked heavy in a menu), its thumb in the
- * strong border colour, 3:1 against every surface it lies on (WCAG 1.4.11). Base layer: a utility still overrides it.
+ * One scrollbar everywhere: thin, without arrows (B6 review: the classic bar looked heavy in a menu), a rounded thumb
+ * 3:1 against every surface it lies on (WCAG 1.4.11), stronger under the pointer. Webkit rules, not
+ * `scrollbar-width`/`scrollbar-color`: Chromium still draws arrows on the thin standard bar, and once an element has
+ * either standard property it ignores these rules – so neither may be set anywhere. The transparent border keeps the
+ * thumb clear of the edge. Base layer: a utility still overrides it.
  */
 @layer base {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--cs-color-border-strong) transparent;
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  /* Clear of the area's ends and a popover's rounded corners. */
+  ::-webkit-scrollbar-track {
+    margin: 4px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: var(--cs-color-scrollbar) padding-box;
+    /* Still graspable over a very long list (round 2 review: it shrank to a dot). */
+    min-height: 24px;
+    min-width: 24px;
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--cs-color-scrollbar-hover);
   }
 }
 
