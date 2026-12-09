@@ -34,8 +34,7 @@ export const menuPopoverClass =
   'entering:animate-pop-in placement-top:[--cs-pop-y:var(--cs-motion-offset)]';
 
 /** The list: scrolls when it is taller than most of the window. */
-// A thin scrollbar without arrows when the list scrolls (B6 review: the classic bar looked heavy in a menu).
-const listClass = 'max-h-menu-max min-h-0 overflow-auto outline-none [scrollbar-width:thin]';
+const listClass = 'max-h-menu-max min-h-0 overflow-auto outline-none';
 
 /**
  * A row: lit when pointed at, and in the accent's selected step when reached with the keys, so the keyboard's place

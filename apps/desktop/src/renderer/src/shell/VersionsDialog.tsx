@@ -439,7 +439,6 @@ export function VersionsDialog({ open, onClose }: { open: boolean; onClose: () =
                 if (typeof key === 'string') setChosen(key);
               }}
               className="min-h-0 flex-1 overflow-y-auto pb-2 outline-none"
-              style={{ scrollbarWidth: 'thin' }}
               data-testid="versions"
             >
               {days.map((group) => (

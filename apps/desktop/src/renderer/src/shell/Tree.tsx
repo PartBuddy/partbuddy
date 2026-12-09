@@ -123,7 +123,6 @@ export function Tree({ label, first, children, testId }: { label: string; first:
         aria-label={label}
         onKeyDown={onKeyDown}
         className="flex min-h-0 w-full min-w-0 flex-1 scroll-pt-row flex-col overflow-y-auto py-1"
-        style={{ scrollbarWidth: 'thin' }}
         data-testid={testId}
       >
         {children}
@@ -190,7 +189,7 @@ export function TreeSection({
   const indent = useIndent(1);
   if (bare) {
     return (
-      <div role="group" aria-label={label} className="relative min-h-0 flex-1 animate-fade-in overflow-y-auto pb-1" style={{ scrollbarWidth: 'thin' }} data-testid={testId}>
+      <div role="group" aria-label={label} className="relative min-h-0 flex-1 animate-fade-in overflow-y-auto pb-1" data-testid={testId}>
         {/* Without a head its rows start at the panel's edge, where the structure's section heads do. */}
         <div className="flex min-h-full flex-col" data-testid={testId ? `${testId}-body` : undefined}>
           <Base.Provider value={2}>
