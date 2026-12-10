@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -50,7 +50,7 @@ test('practice: open findings are worked off without the user asking', async () 
   const launched = await launchApp({
     isolated: false,
     work,
-    env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7950', PARTBUDDY_PROJECTS_DIR: projects, PARTBUDDY_START_PAGE: '1', PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e' },
+    env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7950', PARTBUDDY_PROJECTS_DIR: projects, PARTBUDDY_START_PAGE: '1' },
   });
   const { page } = launched;
   const report: Record<string, unknown> = { project: name };
@@ -60,6 +60,8 @@ test('practice: open findings are worked off without the user asking', async () 
     await expect(page.getByTestId('home-page')).toBeHidden({ timeout: 60_000 });
     await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 60_000 });
     report.before = await checkState(page);
+    // The assistant starts its conversation for the project after it opened.
+    await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeEnabled({ timeout: 300_000 });
     await page.screenshot({ path: join(out, 'before.png') });
     report.turn = await converse(page, process.env.PARTBUDDY_PRACTICE_MESSAGE ?? 'Benenne den Körper „Brücke vorn“ in „Brücke“ um.', undefined);
     report.notes = await page.getByTestId('review-note').allInnerTexts();
@@ -71,10 +73,12 @@ test('practice: open findings are worked off without the user asking', async () 
     report.kept = existsSync(kept) ? JSON.parse(readFileSync(kept, 'utf8')) : null;
   } catch (error) {
     report.failure = (error as Error).message.slice(0, 1000);
+    report.assistant = await page.getByTestId('agent-status').getAttribute('data-label').catch(() => null);
     await page.screenshot({ path: join(out, 'failed.png') }).catch(() => undefined);
   } finally {
     writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 2));
     await launched.close();
+    if (existsSync(join(work, 'partbuddy.log'))) copyFileSync(join(work, 'partbuddy.log'), join(out, 'partbuddy.log'));
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
   expect(report.failure).toBeUndefined();
