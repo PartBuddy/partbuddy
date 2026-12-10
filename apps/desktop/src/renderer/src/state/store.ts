@@ -17,15 +17,32 @@ import { create } from 'zustand';
 import type { SnapKind } from '../viewer/measure';
 
 import type { AssemblyPlan } from '../../../shared/assembly';
+import { apartAccepted, type AcceptedFinding } from '../../../shared/acceptedFindings';
 import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
 
 /**
  * The ready-to-print check of one revision of one design (M7). `measuring`: SolidCraft still measures gaps and the
  * joints' ways, or a newer revision is on its way; those findings follow. `unmeasured`: what SolidCraft's measure left
  * out, failed or not all of it, `mirror` when the view could not read the newest state, `check` when the check itself
- * broke off: findings may be missing. `unchecked`: mesh bodies it does not measure for gaps.
+ * broke off: findings may be missing. `unchecked`: mesh bodies it does not measure for gaps. `accepted`: findings the
+ * assistant marked as not applicable, left out of `result` and listed apart with their reasons (Manuel, 2026-12-10).
  */
-export type StudioPrintCheck = { documentId: string; revision: number; result: PrintCheck; measuring?: boolean; unmeasured?: Unmeasured[]; unchecked?: string[] };
+export type StudioPrintCheck = {
+  documentId: string;
+  revision: number;
+  result: PrintCheck;
+  measuring?: boolean;
+  unmeasured?: Unmeasured[];
+  unchecked?: string[];
+  accepted?: { finding: PrintCheck['findings'][number]; reasons: AcceptedFinding[] }[];
+};
+
+/** The check with the accepted findings apart: out of the light, the count, the marks and the export's question. */
+function withoutAccepted(check: StudioPrintCheck | null, accepted: readonly AcceptedFinding[]): StudioPrintCheck | null {
+  if (!check) return null;
+  const apart = apartAccepted(check.result.findings, accepted);
+  return apart.accepted.length === 0 ? check : { ...check, result: { status: apart.status, findings: apart.open }, accepted: apart.accepted };
+}
 export type Unmeasured = 'clearance' | 'joints' | 'mirror' | 'check';
 
 /**
@@ -304,6 +321,11 @@ interface StudioState {
   /** The ready-to-print check of the bodies on screen (M7); null until it ran. */
   printCheck: StudioPrintCheck | null;
   setPrintCheck: (check: StudioPrintCheck | null) => void;
+  /** The check as it ran, before the accepted findings are left out. */
+  printCheckAll: StudioPrintCheck | null;
+  /** Findings of the open project marked as not applicable (main/print/acceptedFindings.ts). */
+  acceptedFindings: AcceptedFinding[];
+  setAcceptedFindings: (accepted: AcceptedFinding[]) => void;
   /** A newer check is on its way (a revision being read, another printer): the one there counts as still measuring (audit X-1). */
   checkPending: () => void;
   /** Counts "Check again": the check runs once more on the same revision. */
@@ -562,11 +584,16 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   printCheck: null,
   setPrintCheck: (printCheck) => {
-    set({ printCheck });
+    set({ printCheckAll: printCheck, printCheck: withoutAccepted(printCheck, get().acceptedFindings) });
+  },
+  printCheckAll: null,
+  acceptedFindings: [],
+  setAcceptedFindings: (acceptedFindings) => {
+    set({ acceptedFindings, printCheck: withoutAccepted(get().printCheckAll, acceptedFindings) });
   },
   checkPending: () => {
-    const check = get().printCheck;
-    if (check && !check.measuring) set({ printCheck: { ...check, measuring: true } });
+    const { printCheck: check, printCheckAll: all } = get();
+    if (check && !check.measuring) set({ printCheck: { ...check, measuring: true }, ...(all ? { printCheckAll: { ...all, measuring: true } } : {}) });
   },
   printCheckRuns: 0,
   recheckPrint: () => {

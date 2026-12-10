@@ -1,5 +1,6 @@
 import { thinnestLine, withinTurn } from '@partbuddy/geometry';
 
+import { findingId } from '../../shared/acceptedFindings';
 import type { PrintCheckReport } from '../../shared/contract';
 import type { ToolResult } from '../agents/gateProxy';
 
@@ -33,7 +34,7 @@ function where(places: Places, bodies = places.length): string {
 const names = (features: readonly string[]) =>
   `feature${features.length === 1 ? '' : 's'} ${features.slice(0, 8).map((name) => JSON.stringify(name)).join(', ')}${features.length > 8 ? ` and ${String(features.length - 8)} more` : ''}`;
 
-function line(finding: Finding, nozzle: number): string {
+export function findingLine(finding: Finding, nozzle: number): string {
   const tag = finding.severity === 'block' ? 'blocks printing' : 'warning';
   switch (finding.kind) {
     case 'size':
@@ -163,6 +164,10 @@ const FIT_KINDS = new Set<Finding['kind']>(['overlap', 'tight', 'fused', 'blocke
 const FIX_BEFORE_DONE =
   'Fix what blocks printing, and either fix or name to the user every warning about parts that overlap, are too tight, fuse or stop a joint, before you call the part done; the user sees the same findings.';
 
+/** Findings the assistant marked as not applicable are out of the check; said, so it does not read them as fixed. */
+const acceptedLine = (report: PrintCheckReport) =>
+  report.accepted ? [`${String(report.accepted)} ${report.accepted === 1 ? 'finding is' : 'findings are'} marked as not applicable with partbuddy_accept_findings and left out; the user sees them with the reason.`] : [];
+
 /** Bodies listed with their measures before the rest is counted. */
 const MAX_BODIES = 6;
 
@@ -193,9 +198,12 @@ function measureLines(report: PrintCheckReport, head = MEASURES_HEAD, only: (bod
   return [head, ...bodies.map(measureLine), ...(rest > 0 ? [`- and ${String(rest)} more ${rest === 1 ? 'body' : 'bodies'}.`] : [])];
 }
 
-/** The findings as lines; what does not fit is counted, never dropped without a word. */
-function findingLines(report: PrintCheckReport): string[] {
-  const lines = report.findings.slice(0, 12).map((finding) => line(finding, report.nozzle));
+/** The findings as lines; what does not fit is counted, never dropped without a word. `ids`: each with the id partbuddy_accept_findings takes. */
+function findingLines(report: PrintCheckReport, ids = false): string[] {
+  const lines = report.findings.slice(0, 12).map((finding) => {
+    const text = findingLine(finding, report.nozzle);
+    return ids ? text.replace(/^- /, `- id ${JSON.stringify(findingId(finding))}: `) : text;
+  });
   const rest = report.findings.length - lines.length + (report.omitted ?? 0);
   if (rest > 0) lines.push(`- and ${String(rest)} more ${rest === 1 ? 'finding' : 'findings'} not listed here; the user sees them in the ready-to-print panel.`);
   return lines;
@@ -213,7 +221,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
   const preliminary = [...(report.measuring ? [preliminaryLine(view)] : []), ...(failed.length > 0 ? [unmeasuredLine(failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : [])];
   const measured = (['clearance', 'joints'] as const).filter((what) => !failed.includes(what)).map((what) => `, ${MEASURED[what]}`).join('');
   if (report.findings.length === 0)
-    return [`${head} nothing found ${report.measuring ? `so far (${checkedMesh(report)})` : `in what it checks (${checkedMesh(report)}${measured})`}.`, ...preliminary, ...measureLines(report), `${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
+    return [`${head} nothing found ${report.measuring ? `so far (${checkedMesh(report)})` : `in what it checks (${checkedMesh(report)}${measured})`}.`, ...acceptedLine(report), ...preliminary, ...measureLines(report), `${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
   // An assembly whose parts do not go together or move is no finished part, though each piece prints (audit H-12).
   const fitting = report.findings.some((finding) => FIT_KINDS.has(finding.kind));
   // A measure that failed or a body it cannot measure leaves the verdict open, never "ready" (audit H-05).
@@ -228,7 +236,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
         : incomplete
           ? 'nothing blocks it in what was measured, but not all of it was measured (see below)'
           : 'ready to print';
-  return [`${head} ${verdict}.`, ...findingLines(report), ...preliminary, ...measureLines(report), `${FIX_BEFORE_DONE} ${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
+  return [`${head} ${verdict}.`, ...findingLines(report, view), ...acceptedLine(report), ...preliminary, ...measureLines(report), `${FIX_BEFORE_DONE} ${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
 }
 
 /**
@@ -238,7 +246,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
  */
 /** Every finding with its faces and numbers, not the lines shown: a change in the thirteenth finding is a change. */
 function verdictOf(report: PrintCheckReport): string {
-  return JSON.stringify([report.status, report.measuring === true, report.unmeasured ?? [], report.unchecked ?? [], report.findings, report.omitted ?? 0]);
+  return JSON.stringify([report.status, report.measuring === true, report.unmeasured ?? [], report.unchecked ?? [], report.findings, report.omitted ?? 0, report.accepted ?? 0]);
 }
 
 export class CheckTold {

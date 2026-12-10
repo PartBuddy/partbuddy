@@ -74,9 +74,28 @@ export function usePrintCheck(): void {
   const assembly = useStudio((s) => s.assembly);
   // "Check again" after a check or a measure that failed (audit DR-062).
   const runs = useStudio((s) => s.printCheckRuns);
+  const documentId = useStudio((s) => (s.model.status === 'ready' ? s.model.documentId : null));
   useEffect(() => {
     checkWorker();
   }, []);
+  // The findings marked as not applicable, kept with the project: read for each design, then as they change.
+  useEffect(() => {
+    let live = true;
+    const set = useStudio.getState().setAcceptedFindings;
+    void platform()
+      .print.accepted()
+      .then((list) => {
+        if (live) set(list);
+      })
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the findings marked as not applicable failed', error);
+      });
+    const stop = platform().print.onAccepted(set);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [documentId]);
   useEffect(() => {
     if (model.status !== 'ready' || !print) {
       useStudio.getState().setPrintCheck(null);

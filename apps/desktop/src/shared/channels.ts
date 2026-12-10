@@ -131,6 +131,8 @@ export const invokeChannels = {
   printPart: 'print:part',
   printSetMaterial: 'print:set-material',
   printReportCheck: 'print:report-check',
+  printAccepted: 'print:accepted',
+  printUnaccept: 'print:unaccept',
   printTestPiecesPicture: 'print:test-pieces-picture',
   printTestPiecesExport: 'print:test-pieces-export',
 } as const;
@@ -145,6 +147,7 @@ export const eventChannels = {
   printChanged: 'print:changed',
   assemblyChanged: 'assembly:changed',
   printFacesChanged: 'design:print-faces-changed',
+  printAcceptedChanged: 'print:accepted-changed',
 } as const;
 
 export type InvokeChannel = (typeof invokeChannels)[keyof typeof invokeChannels];

@@ -241,9 +241,10 @@ test('the review before "done" shows in the chat with its three pictures, after 
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
     await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByTestId('assistant-text').last()).toHaveText('Reviewed with 3 pictures and the checklist: nothing to fix.', { timeout: 60_000 });
+    // The open findings of the box may send it back once more after the review (review.ts): the review is one of the answers.
+    await expect(page.getByTestId('assistant-text').filter({ hasText: 'Reviewed with 3 pictures and the checklist: nothing to fix.' })).toBeVisible({ timeout: 60_000 });
     await turnEnded(page);
-    await expect(page.getByTestId('review-note')).toHaveText('Sent back once for the final review');
+    await expect(page.locator('[data-testid="review-note"][data-outcome="sentBack"]')).toHaveText('Sent back once for the final review');
     const review = page.getByTestId('review-line');
     await expect(review).toContainText('Checked: front, top, angled');
     // Its tool call is the line, not one more query.
@@ -264,6 +265,56 @@ test('the review before "done" shows in the chat with its three pictures, after 
     await expect(page.getByTestId('photo-large')).toHaveCount(0);
   } catch (error) {
     await launched.page.screenshot({ path: test.info().outputPath('review-failed.png') }).catch(() => undefined);
+    throw error;
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the assistant works off the open findings by itself and marks what stays, which the user can take back (Manuel, 2026-12-10)', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-findings-'));
+  const launched = await launchApp({
+    isolated: false,
+    work,
+    env: {
+      SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+      PARTBUDDY_SOLIDCRAFT_PORT: '7964',
+      PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+      PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+      // The fake builds a box with sharp edges and ends; sent back with the open findings, it marks them (test/fakeClaude.mjs).
+      PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      PARTBUDDY_FINAL_REVIEW: '1',
+      FAKE_CLAUDE_ACCEPT: '1',
+    },
+  });
+  try {
+    const { page } = launched;
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    // No message of the user in between: the findings came with the send-back and were marked in that round.
+    await expect(page.getByTestId('assistant-text').last()).toContainText('as not applicable', { timeout: 60_000 });
+    await turnEnded(page);
+    const chip = page.getByTestId('print-check');
+    await expect(chip).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await chip.click();
+    await expect(page.getByTestId('print-check-banner')).toContainText('nothing open');
+    const accepted = page.getByTestId('check-accepted');
+    await expect(accepted.first()).toContainText('Reason: Bewusst so gebaut');
+    await page.getByTestId('print-check-panel').screenshot({ path: test.info().outputPath('accepted-findings.png') });
+    // Taken back, the finding counts again.
+    const count = await accepted.count();
+    for (let i = 0; i < count; i += 1) await accepted.first().getByTestId('check-accepted-undo').click();
+    await expect(page.getByTestId('print-check-accepted')).toHaveCount(0);
+    await expect(chip).toHaveAttribute('data-status', 'warn');
+    await expect(page.getByTestId('check-finding')).not.toHaveCount(0);
+  } catch (error) {
+    await launched.page.screenshot({ path: test.info().outputPath('findings-failed.png') }).catch(() => undefined);
     throw error;
   } finally {
     await launched.close();

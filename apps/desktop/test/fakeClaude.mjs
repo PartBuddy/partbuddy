@@ -280,14 +280,21 @@ if (args[0] === '--version') {
     // and countersunk holes from partbuddy_block, built step by step.
     // PartBuddy sent the model back for the review before "done" (review.ts): calls partbuddy_review and tells what came
     // with it; FAKE_CLAUDE_NO_REVIEW=1 ends again without it.
-    if (content.includes('Call partbuddy_review now')) {
-      let reply = 'Ended again without a review.';
-      if (process.env.FAKE_CLAUDE_NO_REVIEW !== '1') {
+    // Sent back for the open findings of the check (review.ts, findingsPrompt), with the review or alone.
+    if (content.includes('Call partbuddy_review now') || content.includes('partbuddy_accept_findings')) {
+      let reply = content.includes('Call partbuddy_review now') ? 'Ended again without a review.' : 'Left the findings as they are.';
+      if (content.includes('Call partbuddy_review now') && process.env.FAKE_CLAUDE_NO_REVIEW !== '1') {
         const reviewed = await client.callTool({ name: 'partbuddy_review', arguments: {} });
         const parts = reviewed.content ?? [];
         const pictures = parts.filter((block) => block.type === 'image').length;
         const checklist = parts.some((block) => (block.text ?? '').startsWith('Review checklist'));
         reply = `Reviewed with ${String(pictures)} pictures${checklist ? ' and the checklist' : ''}: nothing to fix.`;
+      }
+      // FAKE_CLAUDE_ACCEPT=1: the open findings that came along are marked as not applicable (review.ts, findingsPrompt).
+      const ids = [...content.matchAll(/^- id "([^"]+)":/gm)].map((match) => match[1]);
+      if (process.env.FAKE_CLAUDE_ACCEPT === '1' && ids.length > 0) {
+        const marked = await client.callTool({ name: 'partbuddy_accept_findings', arguments: { findings: ids.map((id) => ({ id, reason: 'Bewusst so gebaut' })) } });
+        reply += ` ${marked.content?.[0]?.text ?? ''}`;
       }
       await client.close();
       out({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] } });

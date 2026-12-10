@@ -1,5 +1,6 @@
 import type { AgentEvent } from '../../shared/contract';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
+import { ACCEPT_TOOL } from '../print/acceptedFindings';
 import { ASK_TOOL, PLAN_TOOL } from './questions';
 import { VIEW_TOOL } from './viewContext';
 
@@ -27,6 +28,31 @@ export const REVIEW_CHECKLIST = [
 export const REVIEW_PROMPT =
   `[PartBuddy: you changed the design in this turn and ended without ${REVIEW_TOOL}. Call ${REVIEW_TOOL} now, go through its checklist, ` +
   'fix what it finds or name it, then answer the user in one or two lines.]';
+
+/** A finding of the check as the model reads it: its id for {@link ACCEPT_TOOL} and the line of the check's note. */
+export interface OpenFinding {
+  id: string;
+  text: string;
+}
+
+/**
+ * How often a changing turn goes back for the check's open findings (Manuel, 2026-12-10: the assistant works them off
+ * without the user asking). Each is a whole further round, and a round that leaves the same findings ends them early.
+ */
+export const MAX_FINDING_ROUNDS = 2;
+
+/** The open findings, to be fixed or marked as not applicable in this turn; null while the check of the last change runs. */
+export function findingsPrompt(open: readonly OpenFinding[] | null): string {
+  const how =
+    'fix each one you can. One you cannot fix, or that is so on purpose (the user asked for it, it does not matter for this part), ' +
+    `mark with ${ACCEPT_TOOL}: its id and one short line why, in the user's language; it leaves the count and the user can take it back. ` +
+    'Never mark one you could fix. Then answer the user in one or two lines.';
+  if (open === null) return `[PartBuddy: the ready-to-print check of your last change is not finished. Call partbuddy_view for it; then, without waiting for the user, ${how}]`;
+  return [
+    `[PartBuddy: the ready-to-print check still has ${String(open.length)} open ${open.length === 1 ? 'finding' : 'findings'}. Work through ${open.length === 1 ? 'it' : 'them'} now, the user does not have to ask: ${how}`,
+    ...open.map((finding) => `- id ${JSON.stringify(finding.id)}: ${finding.text.replace(/^- /, '')}`),
+  ].join('\n') + ']';
+}
 
 /** The answer of a second review with nothing changed since the first. */
 export const SAME_STATE = `Nothing changed since your last ${REVIEW_TOOL} in this turn; its findings still hold.`;
@@ -68,6 +94,11 @@ export class Review implements TurnReview {
   private reviewed = false;
   /** This turn already sent the model back once. */
   private sentBack = false;
+  /** This turn changed the design: only then are its open findings worked off. */
+  private touched = false;
+  /** Rounds this turn went back for open findings, and the ids it went back with last. */
+  private findingRounds = 0;
+  private lastOpen: string | null = null;
 
   constructor(
     private readonly log: (line: string) => void,
@@ -85,12 +116,17 @@ export class Review implements TurnReview {
      * a turn whose check is clean ends without the send-back, which costs a whole further round.
      */
     private readonly findings: () => boolean = () => true,
+    /** The check's open findings of the design as it is now (accepted ones left out), null while it is not settled. */
+    private readonly open: () => readonly OpenFinding[] | null = () => [],
   ) {}
 
   /** A new message from the user: what earlier turns changed no longer asks for a review. */
   newTurn(): void {
     this.forget();
     this.sentBack = false;
+    this.touched = false;
+    this.findingRounds = 0;
+    this.lastOpen = null;
   }
 
   tools(upstream: UpstreamTools): UpstreamTools {
@@ -101,7 +137,10 @@ export class Review implements TurnReview {
         if (name === REVIEW_TOOL) return this.answer(upstream);
         const result = await upstream.callTool(name, args, callId);
         // A question or plan ends the turn waiting for the user; the part is not called done.
-        if ((name === ASK_TOOL || name === PLAN_TOOL) && result.isError !== true) this.forget();
+        if ((name === ASK_TOOL || name === PLAN_TOOL) && result.isError !== true) {
+          this.forget();
+          this.touched = false;
+        }
         return result;
       },
     };
@@ -113,23 +152,54 @@ export class Review implements TurnReview {
    */
   changed(name: string): void {
     this.reviewed = false;
+    this.touched = true;
     if (LIGHT.has(name)) return;
     if (name === 'set_parameter') this.parameters += 1;
     else this.changes += 1;
   }
 
   due(): string | null {
-    if (!this.enabled || !this.owed()) return null;
-    if (this.sentBack) {
-      this.log(`the assistant ended a changing turn without ${REVIEW_TOOL} although it was sent back once; the turn ends without it`);
+    if (!this.enabled) return null;
+    if (this.owed() && !this.sentBack) {
+      this.sentBack = true;
+      this.log(`the assistant ended a changing turn without ${REVIEW_TOOL}; it is sent back once`);
+      this.emit({ type: 'review', outcome: 'sentBack', pictures: [] });
+      // The open findings go along, so the review and working them off take one round.
+      const findings = this.findingsDue();
+      return findings ? `${REVIEW_PROMPT}\n${findings}` : REVIEW_PROMPT;
+    }
+    if (this.owed()) {
+      // Changes of a round for the findings need no review of their own: the check of each came with its answer.
+      if (this.findingRounds === 0) {
+        this.log(`the assistant ended a changing turn without ${REVIEW_TOOL} although it was sent back once; the turn ends without it`);
+        this.emit({ type: 'review', outcome: 'skipped', pictures: [] });
+      }
       this.forget();
-      this.emit({ type: 'review', outcome: 'skipped', pictures: [] });
+    }
+    const findings = this.findingsDue();
+    if (findings) this.emit({ type: 'review', outcome: 'findings', pictures: [] });
+    return findings;
+  }
+
+  /** The prompt for the open findings of a turn that changed the design, or null: none open, rounds used up, no progress. */
+  private findingsDue(): string | null {
+    if (!this.touched) return null;
+    const open = this.open();
+    if (open?.length === 0) return null;
+    const ids = open ? open.map((finding) => finding.id).join('\n') : null;
+    if (this.findingRounds >= MAX_FINDING_ROUNDS) {
+      this.log(`the check still has open findings after ${String(MAX_FINDING_ROUNDS)} rounds for them; the turn ends with them`);
       return null;
     }
+    if (ids !== null && ids === this.lastOpen) {
+      this.log('a round for the open findings left the same ones; the turn ends with them');
+      return null;
+    }
+    this.findingRounds += 1;
+    this.lastOpen = ids;
     this.sentBack = true;
-    this.log(`the assistant ended a changing turn without ${REVIEW_TOOL}; it is sent back once`);
-    this.emit({ type: 'review', outcome: 'sentBack', pictures: [] });
-    return REVIEW_PROMPT;
+    this.log(`the assistant is sent back for ${open ? String(open.length) : 'the'} open findings of the check (round ${String(this.findingRounds)})`);
+    return findingsPrompt(open);
   }
 
   private owed(): boolean {
