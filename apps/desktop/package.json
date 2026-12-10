@@ -39,7 +39,7 @@
     "i18next": "27.1.2",
     "i18next-icu": "2.7.0",
     "intl-messageformat": "12.1.5",
-    "jose": "6.2.17",
+    "jose": "6.2.19",
     "n8ao": "2.1.0",
     "ollama-ai-provider-v2": "4.1.0",
     "postprocessing": "6.39.6",
