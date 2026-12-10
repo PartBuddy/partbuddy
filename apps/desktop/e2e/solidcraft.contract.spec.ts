@@ -303,6 +303,7 @@ test('the assistant works off the open findings by itself and marks what stays, 
     const chip = page.getByTestId('print-check');
     await expect(chip).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     await chip.click();
+    await expect(page.getByTestId('print-check-banner')).toContainText('nothing open');
     const accepted = page.getByTestId('check-accepted');
     await expect(accepted.first()).toContainText('Reason: Bewusst so gebaut');
     await page.getByTestId('print-check-panel').screenshot({ path: test.info().outputPath('accepted-findings.png') });

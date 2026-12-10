@@ -1727,7 +1727,8 @@
       "measuring": "Prüft noch – bisher keine Befunde",
       "unmeasured": "Nicht vollständig geprüft – bisher keine Befunde",
       "failed": "Die Prüfung ist fehlgeschlagen",
-      "blockOf": "Nicht druckbereit: {count, plural, one {# von {total} Befunden verhindert} other {# von {total} Befunden verhindern}} den Druck"
+      "blockOf": "Nicht druckbereit: {count, plural, one {# von {total} Befunden verhindert} other {# von {total} Befunden verhindern}} den Druck",
+      "readyAccepted": "Druckbereit – nichts offen, {count, plural, one {# Befund} other {# Befunde}} als nicht anwendbar markiert"
     },
     "findings": "Befunde",
     "fix": "Beheben lassen",

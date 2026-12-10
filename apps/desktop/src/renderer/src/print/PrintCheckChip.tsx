@@ -440,7 +440,10 @@ function bannerText(t: ReturnType<typeof useTranslation>['t'], state: ReturnType
     return blocking === state.findings.length ? t('check.banner.block', { count: blocking }) : t('check.banner.blockOf', { count: blocking, total: state.findings.length });
   }
   if (state.status === 'warn') return t('check.banner.warn', { count: state.findings.length });
-  return state.hidden.length > 0 ? t('check.status.readyHidden', { count: state.hidden.length }) : t('check.banner.ready');
+  if (state.hidden.length > 0) return t('check.status.readyHidden', { count: state.hidden.length });
+  // "Nothing found" over a finding marked as not applicable read as a contradiction (popover review, 2026-12-10).
+  const accepted = state.check?.accepted?.length ?? 0;
+  return accepted > 0 ? t('check.banner.readyAccepted', { count: accepted }) : t('check.banner.ready');
 }
 
 /**

@@ -1727,7 +1727,8 @@
       "measuring": "Still checking – no findings so far",
       "unmeasured": "Not fully checked – no findings so far",
       "failed": "The check failed",
-      "blockOf": "Not ready to print: {count} of {total} findings {count, plural, one {stops} other {stop}} the print"
+      "blockOf": "Not ready to print: {count} of {total} findings {count, plural, one {stops} other {stop}} the print",
+      "readyAccepted": "Ready to print – nothing open, {count, plural, one {# finding} other {# findings}} marked as not applicable"
     },
     "findings": "Findings",
     "fix": "Have it fixed",
