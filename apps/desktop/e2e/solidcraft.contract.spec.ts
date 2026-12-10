@@ -241,9 +241,10 @@ test('the review before "done" shows in the chat with its three pictures, after 
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
     await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByTestId('assistant-text').last()).toHaveText('Reviewed with 3 pictures and the checklist: nothing to fix.', { timeout: 60_000 });
+    // The open findings of the box may send it back once more after the review (review.ts): the review is one of the answers.
+    await expect(page.getByTestId('assistant-text').filter({ hasText: 'Reviewed with 3 pictures and the checklist: nothing to fix.' })).toBeVisible({ timeout: 60_000 });
     await turnEnded(page);
-    await expect(page.getByTestId('review-note')).toHaveText('Sent back once for the final review');
+    await expect(page.locator('[data-testid="review-note"][data-outcome="sentBack"]')).toHaveText('Sent back once for the final review');
     const review = page.getByTestId('review-line');
     await expect(review).toContainText('Checked: front, top, angled');
     // Its tool call is the line, not one more query.

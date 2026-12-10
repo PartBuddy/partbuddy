@@ -280,9 +280,10 @@ if (args[0] === '--version') {
     // and countersunk holes from partbuddy_block, built step by step.
     // PartBuddy sent the model back for the review before "done" (review.ts): calls partbuddy_review and tells what came
     // with it; FAKE_CLAUDE_NO_REVIEW=1 ends again without it.
-    if (content.includes('Call partbuddy_review now')) {
-      let reply = 'Ended again without a review.';
-      if (process.env.FAKE_CLAUDE_NO_REVIEW !== '1') {
+    // Sent back for the open findings of the check (review.ts, findingsPrompt), with the review or alone.
+    if (content.includes('Call partbuddy_review now') || content.includes('partbuddy_accept_findings')) {
+      let reply = content.includes('Call partbuddy_review now') ? 'Ended again without a review.' : 'Left the findings as they are.';
+      if (content.includes('Call partbuddy_review now') && process.env.FAKE_CLAUDE_NO_REVIEW !== '1') {
         const reviewed = await client.callTool({ name: 'partbuddy_review', arguments: {} });
         const parts = reviewed.content ?? [];
         const pictures = parts.filter((block) => block.type === 'image').length;
