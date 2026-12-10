@@ -33,7 +33,7 @@
     "@shikijs/themes": "4.6.0",
     "@tabler/icons-react": "3.52.0",
     "ai": "7.0.188",
-    "clipper2-ts": "2.0.1-19",
+    "clipper2-ts": "2.0.1",
     "electron-updater": "6.8.12",
     "fflate": "0.8.3",
     "i18next": "27.1.2",
