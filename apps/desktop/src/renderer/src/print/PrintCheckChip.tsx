@@ -1,5 +1,5 @@
 import { withinTurn, type PrintFinding, type PrintStatus } from '@partbuddy/geometry';
-import { IconAlertCircle, IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleDashed, IconCircleCheckFilled, IconInfoCircle, IconLoader2, IconRefresh, IconSparkles, IconZoomScan } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconArrowBackUp, IconChevronDown, IconCircleCheck, IconCircleDashed, IconCircleCheckFilled, IconCircleMinus, IconInfoCircle, IconLoader2, IconRefresh, IconSparkles, IconZoomScan } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, Dialog, DialogTrigger, Heading, OverlayArrow, Popover } from 'react-aria-components';
@@ -7,7 +7,7 @@ import { Button as AriaButton, Dialog, DialogTrigger, Heading, OverlayArrow, Pop
 import type { MaterialProfile, PrinterProfile } from '../../../shared/contract';
 import { askAssistant } from '../commands/useOffers';
 import { platform } from '../platform';
-import { useStudio, type Unmeasured } from '../state/store';
+import { useStudio, type StudioPrintCheck, type Unmeasured } from '../state/store';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { Banner, ErrorState, type Tone } from '../ui/Feedback';
 import { checkNow, lateOn, PENDING_SHOWN_MS } from './report';
@@ -235,6 +235,55 @@ function FindingRow({ finding, mark, onAsk }: { finding: PrintFinding; mark: num
         </div>
       </div>
     </li>
+  );
+}
+
+/**
+ * The findings the assistant marked as not applicable (Manuel, 2026-12-10): out of the count, each with its reason and a
+ * button that takes it back, so nothing disappears without a trace.
+ */
+function AcceptedList({ accepted }: { accepted: NonNullable<StudioPrintCheck['accepted']> }) {
+  const { t } = useTranslation();
+  const findingText = useFindingText();
+  const setNotice = useStudio((s) => s.setNotice);
+  return (
+    <section className="flex flex-col" aria-labelledby="print-check-accepted-title" data-testid="print-check-accepted">
+      <h3 id="print-check-accepted-title" className="pb-1 text-sm font-medium text-text-muted">
+        {t('check.accepted.title', { count: accepted.length })}
+      </h3>
+      <ul className="flex flex-col">
+        {accepted.map(({ finding, reasons }, i) => {
+          const [head] = splitFinding(findingText(finding));
+          return (
+            <li key={`${finding.kind}-${String(i)}`} className="flex gap-3 border-t border-border py-2" data-testid="check-accepted" data-kind={finding.kind}>
+              <IconCircleMinus className="mt-hairline size-icon shrink-0 text-text-subtle" aria-hidden />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <p className="text-sm text-text-muted">{head}</p>
+                <p className="text-xs text-text-muted">{t('check.accepted.reason', { reason: [...new Set(reasons.map((entry) => entry.reason))].join(' · ') })}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="quiet"
+                aria-label={`${t('check.accepted.undo')}: ${head}`}
+                onPress={() => {
+                  for (const { kind, severity, subjects } of reasons) {
+                    void platform()
+                      .print.unaccept({ kind, severity, subjects })
+                      .catch((error: unknown) => {
+                        setNotice({ tone: 'danger', text: t('check.accepted.undoFailed'), detail: rawMessage(error) });
+                      });
+                  }
+                }}
+                data-testid="check-accepted-undo"
+              >
+                <IconArrowBackUp className="size-icon-sm" aria-hidden />
+                {t('check.accepted.undo')}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -559,6 +608,7 @@ export function PrintCheckChip() {
                 ))}
               </ul>
             ) : null}
+            {check.accepted && check.accepted.length > 0 ? <AcceptedList accepted={check.accepted} /> : null}
             <PassedList findings={findings} overhang={overhang} />
             {check.measuring && open !== 'measuring' ? (
               <p role="status" className="flex items-start gap-2 text-sm text-text-muted" data-testid="print-check-measuring">

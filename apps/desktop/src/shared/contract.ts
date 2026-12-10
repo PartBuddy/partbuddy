@@ -4,6 +4,7 @@ import { eventChannels, invokeChannels, type EventChannel, type InvokeChannel } 
 import { keptSketchSchema, sketchStateSchema } from './sketch';
 import { drawingSvg, naturalWidth, parseDrawing } from './svgDrawing';
 import { assemblyPlanSchema } from './assembly';
+import { acceptedFindingSchema, acceptedFindingsSchema } from './acceptedFindings';
 import { LOGO_DEPTH_MAX, LOGO_WIDTH_MAX } from './drawingPlacement';
 import { BLOCK_SIZES } from './screwSizes';
 import { MAX_PHRASES_PER_STEP, STEP_PHRASE_KEYS } from './stepPhrases';
@@ -788,7 +789,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   z
     .object({
       type: z.literal('review'),
-      outcome: z.enum(['reviewed', 'sentBack', 'skipped']),
+      // `findings`: sent back to fix the check's open findings or mark them as not applicable (Manuel, 2026-12-10).
+      outcome: z.enum(['reviewed', 'sentBack', 'skipped', 'findings']),
       pictures: z.array(z.object({ view: z.enum(['front', 'top', 'iso']), src: z.string().startsWith('data:image/').max(3_000_000) }).strict()).max(3),
       /** The route shows pictures, but none could be rendered. */
       picturesFailed: z.literal(true).optional(),
@@ -1442,6 +1444,8 @@ export const printCheckReportSchema = z
     findings: z.array(printFindingSchema).max(40),
     /** How many more findings the check has than the report carries. */
     omitted: z.number().int().positive().max(100_000).optional(),
+    /** Set by the main process: findings marked as not applicable (shared/acceptedFindings.ts), left out of `findings` and `status`. */
+    accepted: z.number().int().positive().max(100_000).optional(),
     /** The printer's nozzle the check used, for the wording of walls under it. */
     nozzle: range(0.1, 2),
     /** The mirrored revision the check belongs to, so a check of an older revision reads as pending. */
@@ -1606,6 +1610,8 @@ export const invokeContract = {
   [invokeChannels.printPart]: { request: none, response: partPrintSchema },
   [invokeChannels.printSetMaterial]: { request: partMaterialRequestSchema, response: partPrintSchema },
   [invokeChannels.printReportCheck]: { request: printCheckReportSchema, response: none },
+  [invokeChannels.printAccepted]: { request: none, response: acceptedFindingsSchema },
+  [invokeChannels.printUnaccept]: { request: acceptedFindingSchema.omit({ reason: true }), response: acceptedFindingsSchema },
   [invokeChannels.printTestPiecesPicture]: { request: testPiecesForSchema, response: z.object({ picture: z.string().startsWith('data:image/png;base64,').max(8_000_000).nullable() }).strict() },
   [invokeChannels.printTestPiecesExport]: { request: testPiecesExportSchema, response: z.object({ file: z.string().max(260).nullable(), slicer: z.string().max(120).nullable() }).strict().nullable() },
 } as const satisfies Record<InvokeChannel, { request: z.ZodType; response: z.ZodType }>;
@@ -1620,6 +1626,7 @@ export const eventContract = {
   [eventChannels.printChanged]: partPrintSchema,
   [eventChannels.assemblyChanged]: assemblyPlanSchema.nullable(),
   [eventChannels.printFacesChanged]: printFacesSchema,
+  [eventChannels.printAcceptedChanged]: acceptedFindingsSchema,
 } as const satisfies Record<EventChannel, z.ZodType>;
 
 export type FaceTableMessage = z.infer<typeof faceTableSchema>;

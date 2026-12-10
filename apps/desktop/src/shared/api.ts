@@ -1,3 +1,4 @@
+import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
   AgentEvent,
@@ -329,6 +330,11 @@ export interface PartBuddyApi {
     onChange(listener: (part: PartPrint) => void): () => void;
     /** The latest ready-to-print check, for the assistant's next message. */
     reportCheck(report: PrintCheckReport): Promise<void>;
+    /** The findings the assistant marked as not applicable for the open project, with their reasons. */
+    accepted(): Promise<AcceptedFinding[]>;
+    /** Takes one back: the finding counts again. */
+    unaccept(entry: Omit<AcceptedFinding, 'reason'>): Promise<AcceptedFinding[]>;
+    onAccepted(listener: (accepted: AcceptedFinding[]) => void): () => void;
     /** A picture of the tolerance assistant's test pieces for this nozzle and layer, rendered by SolidCraft; null when it cannot. */
     testPiecesPicture(printer: { nozzle: number; layer: number; holeShrink?: number | undefined }): Promise<{ picture: string | null }>;
     /** The test pieces as a 3MF the user saves (slicer null) or opened in a slicer; null when the save was cancelled. */

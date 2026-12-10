@@ -32,6 +32,8 @@ import { PrintFaceKeeper, readAssembly, writeAssembly } from './projects/assembl
 import { withPrintFaces } from './agents/printFaceWatch';
 import { Questions } from './agents/questions';
 import { Review } from './agents/review';
+import { AcceptedKeeper, withAcceptTool } from './print/acceptedFindings';
+import { apartAccepted, findingId, type AcceptedFinding } from '../shared/acceptedFindings';
 import { WorkLog } from './agents/workLog';
 import { withBlockTool } from './agents/blockTool';
 import { DEFAULT_PRINTER, blockLimit, limitRefusal, limitSaid } from './../shared/blocks';
@@ -69,7 +71,7 @@ import { safeDesignFileName } from './solidcraft/headless';
 import { longPath, SolidCraftSupervisor } from './solidcraft/supervisor';
 import { ChatArchive } from './chat/chatArchive';
 import { withFactsTool } from './agents/factsTool';
-import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
+import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templatePrintFaces, templateSteps } from '../shared/templates';
 import { pictureFrame, testPieceSteps } from '../shared/testPieces';
 import { sketchNote } from './agents/sketchNote';
@@ -445,6 +447,13 @@ if (!app.requestSingleInstanceLock()) {
     // The ready-to-print check (M7), as the renderer last reported it.
     const checkNote = new ProfileNote();
     let printCheck: PrintCheckReport | null = null;
+    // The check as the renderer reported it, before the findings marked as not applicable are left out (Manuel, 2026-12-10).
+    let reportedCheck: PrintCheckReport | null = null;
+    let acceptedNow: () => AcceptedFinding[] = () => [];
+    const withoutAccepted = (report: PrintCheckReport): PrintCheckReport => {
+      const { open, status, accepted } = apartAccepted(report.findings, acceptedNow());
+      return accepted.length === 0 ? report : { ...report, findings: open, status, accepted: accepted.length };
+    };
     // Hidden bodies are not mirrored, so neither checked nor exported: the check says so (audit D24, N-normteile-policy-6).
     const withHidden = (note: string) => {
       const structure = supervisor.currentRevision()?.structure;
@@ -464,7 +473,8 @@ if (!app.requestSingleInstanceLock()) {
     const checkTold = new CheckTold();
     bridge.handle(invokeChannels.printReportCheck, (report) => {
       if (report.problem) log(`print check of revision ${String(report.revision)}: ${report.problem}`);
-      printCheck = report;
+      reportedCheck = report;
+      printCheck = withoutAccepted(report);
       return undefined;
     });
     const printChanged = () => {
@@ -695,7 +705,13 @@ if (!app.requestSingleInstanceLock()) {
     // headless, since `screenshot {view}` would turn the camera of a connected SolidCraft window.
     // The send-back only when the check of the current design has findings or has not caught up yet (issue #446).
     const checkHasFindings = () => printCheck === null || printCheck.revision !== supervisor.currentRevision()?.revision || printCheck.status !== 'ready' || printCheck.findings.length > 0;
-    const review = new Review(log, () => assistant?.conversation().route === 'claude-code' && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings);
+    // The open findings of the settled check of the design as it is now, for the turn to work off (review.ts).
+    const openFindings = () => {
+      const current = printCheck;
+      if (!current || current.revision !== supervisor.currentRevision()?.revision || current.measuring) return null;
+      return current.findings.map((finding) => ({ id: findingId(finding), text: findingLine(finding, current.nozzle) }));
+    };
+    const review = new Review(log, () => assistant?.conversation().route === 'claude-code' && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings);
     const steps = new WorkLog({
       history: () => supervisor.history(),
       travel: (command, count) => supervisor.travel(command, count),
@@ -747,6 +763,26 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     const printFacesNow = () => printFaces.now();
+    // Findings marked as not applicable, kept with the project: the check leaves them out for the light and the assistant.
+    const acceptedFindings = new AcceptedKeeper({
+      folder: assemblyFolder,
+      documentId: () => supervisor.currentRevision()?.documentId ?? null,
+      changed: (list) => {
+        if (reportedCheck) printCheck = withoutAccepted(reportedCheck);
+        bridge.emit(mainWindow?.webContents ?? null, eventChannels.printAcceptedChanged, list);
+      },
+      log,
+    });
+    acceptedNow = () => acceptedFindings.now();
+    bridge.handle(invokeChannels.printAccepted, () => acceptedFindings.now());
+    bridge.handle(invokeChannels.printUnaccept, (entry) => {
+      log(`the user took back a finding marked as not applicable: ${entry.kind}/${entry.severity}: ${entry.subjects.join(', ')}`);
+      return acceptedFindings.take(entry);
+    });
+    const openOfSettled = async () => {
+      await settledCheck(() => ({ report: printCheck, revision: supervisor.currentRevision()?.revision }));
+      return printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? printCheck.findings : null;
+    };
     // A mechanism that lays its part down (a screw lid on its top) says so here, so the plate view turns it as the slicer will.
     const keepMechanismFace = (body: string, face: string | null) => {
       printFaces.keep(body, face);
@@ -773,7 +809,7 @@ if (!app.requestSingleInstanceLock()) {
       log(`key facts kept: ${String(facts.length)}`);
     };
     const track = (upstream: UpstreamTools) =>
-      review.tools(questions.tools(
+      review.tools(withAcceptTool(questions.tools(
         steps.tools(
           withDesignTool(
             withAssemblyTool(
@@ -789,7 +825,7 @@ if (!app.requestSingleInstanceLock()) {
             },
           ),
         ),
-      ));
+      ), openOfSettled, acceptedFindings, log));
     let toolsCache: { port: number; tools: UpstreamTools; close(): Promise<void> } | null = null;
     const tools = async () => {
       const headless = supervisor.headlessTools();

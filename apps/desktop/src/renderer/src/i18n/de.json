@@ -327,7 +327,8 @@
         "partbuddy_assembly": "Baugruppe ordnen",
         "partbuddy_standard": "Normteil einsetzen",
         "WebSearch": "Im Web suchen",
-        "WebFetch": "Seite lesen"
+        "WebFetch": "Seite lesen",
+        "partbuddy_accept_findings": "Befund als nicht anwendbar markieren"
       },
       "partly": "teilweise fehlgeschlagen"
     },
@@ -376,7 +377,8 @@
         "front": "Ansicht von vorne",
         "top": "Ansicht von oben",
         "iso": "Schräge Ansicht"
-      }
+      },
+      "findings": "Offene Befunde der Druckprüfung werden abgearbeitet"
     },
     "step": {
       "label": "Schritt: {text}",
@@ -1737,7 +1739,13 @@
       "overhang": "Kein Überhang über {limit}°",
       "closed": "Alle Körper geschlossen"
     },
-    "basisLabel": "Worauf die Prüfung beruht"
+    "basisLabel": "Worauf die Prüfung beruht",
+    "accepted": {
+      "title": "{count, plural, one {# Befund} other {# Befunde}} als nicht anwendbar markiert",
+      "reason": "Begründung: {reason}",
+      "undo": "Wieder zählen",
+      "undoFailed": "Der Befund ließ sich nicht wieder aufnehmen."
+    }
   },
   "engine": {
     "none": "Kein SolidCraft gefunden",

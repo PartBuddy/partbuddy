@@ -4,7 +4,7 @@ import type { AgentEvent } from '../src/shared/contract';
 import { agentEventSchema } from '../src/shared/contract';
 import type { ToolResult, UpstreamTools } from '../src/main/agents/gateProxy';
 import { reduce } from '../src/renderer/src/assistant/store';
-import { REVIEW_CHECKLIST, REVIEW_PROMPT, REVIEW_TOOL, Review, SAME_STATE } from '../src/main/agents/review';
+import { MAX_FINDING_ROUNDS, REVIEW_CHECKLIST, REVIEW_PROMPT, REVIEW_TOOL, Review, SAME_STATE, findingsPrompt, type OpenFinding } from '../src/main/agents/review';
 import { WorkLog, type DesignHistory } from '../src/main/agents/workLog';
 
 /**
@@ -12,7 +12,7 @@ import { WorkLog, type DesignHistory } from '../src/main/agents/workLog';
  * review what changed the design: `solid.*` commands and `set_parameter` add to the history, undo and redo move in it,
  * everything else only reads. `failing` names calls that answer an error and change nothing.
  */
-function setup(options: { pictures?: boolean; enabled?: boolean; failing?: string[]; noShots?: boolean; findings?: boolean } = {}) {
+function setup(options: { pictures?: boolean; enabled?: boolean; failing?: string[]; noShots?: boolean; findings?: boolean; open?: () => OpenFinding[] | null } = {}) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const lines: string[] = [];
   const history: DesignHistory = { documentId: 'd', revision: 1, undo: 0, redo: 0 };
@@ -35,7 +35,7 @@ function setup(options: { pictures?: boolean; enabled?: boolean; failing?: strin
     },
   };
   const events: AgentEvent[] = [];
-  const review = new Review((line) => lines.push(line), () => options.pictures ?? false, options.enabled ?? true, (event) => events.push(event), () => options.findings ?? true);
+  const review = new Review((line) => lines.push(line), () => options.pictures ?? false, options.enabled ?? true, (event) => events.push(event), () => options.findings ?? true, options.open);
   const steps = new WorkLog({
     history: () => Promise.resolve({ ...history }),
     travel: () => Promise.resolve(),
@@ -211,6 +211,74 @@ describe('the review before "done"', () => {
   it('keeps the send-back text free of the words that start scenes of the test double of Claude Code', () => {
     for (const word of ['plan', 'box', 'notes', 'export', 'Research', 'a hinge', 'pressed Go', 'answered your questions', 'Make it fail', 'Compact now']) {
       expect(REVIEW_PROMPT, word).not.toContain(word);
+    }
+  });
+
+  it('sends a changing turn back for its open findings until they are fixed or marked, at most twice (Manuel, 2026-12-10)', async () => {
+    let open: OpenFinding[] = [{ id: 'overhang/warn: Lid', text: '- warning: 40 mm² lean more than 45°' }, { id: 'sharpEdge/warn: Lid', text: '- warning: 4 sharp edges' }];
+    const { review, call, events, lines } = setup({ open: () => open });
+    await call('execute', box);
+    await call(REVIEW_TOOL);
+    // Reviewed, but the check still has findings: back to work them off, with their ids.
+    const first = review.due();
+    expect(first).toBe(findingsPrompt(open));
+    expect(first).toContain('- id "overhang/warn: Lid": warning: 40 mm² lean more than 45°');
+    expect(events.at(-1)).toMatchObject({ type: 'review', outcome: 'findings' });
+    // One fixed: progress, so once more; the second round's changes need no review of their own.
+    open = [open[1] as OpenFinding];
+    await call('execute', box);
+    expect(review.due()).toBe(findingsPrompt(open));
+    expect(events.filter((event) => event.type === 'review' && event.outcome === 'skipped')).toHaveLength(0);
+    // Rounds used up: the turn ends with what is left, and the log says so.
+    await call('execute', box);
+    expect(review.due()).toBeNull();
+    expect(lines.at(-1)).toBe(`the check still has open findings after ${String(MAX_FINDING_ROUNDS)} rounds for them; the turn ends with them`);
+  });
+
+  it('ends the rounds when one left the same findings, and when none are open', async () => {
+    const open = [{ id: 'overhang/warn: Lid', text: '- warning: overhang' }];
+    const stuck = setup({ open: () => open });
+    await stuck.call('execute', box);
+    await stuck.call(REVIEW_TOOL);
+    expect(stuck.review.due()).not.toBeNull();
+    expect(stuck.review.due()).toBeNull();
+    expect(stuck.lines.at(-1)).toBe('a round for the open findings left the same ones; the turn ends with them');
+    const clean = setup({ open: () => [] });
+    await clean.call('execute', box);
+    await clean.call(REVIEW_TOOL);
+    expect(clean.review.due()).toBeNull();
+  });
+
+  it('works off findings only in a turn that changed the design, not after a question, not when turned off', async () => {
+    const open = () => [{ id: 'overhang/warn: Lid', text: '- warning: overhang' }];
+    const reading = setup({ open });
+    await reading.call('inspect_design');
+    expect(reading.review.due()).toBeNull();
+    const asking = setup({ open });
+    await asking.call('execute', box);
+    await asking.call('partbuddy_ask', { questions: [] });
+    expect(asking.review.due()).toBeNull();
+    const off = setup({ open, enabled: false });
+    await off.call('execute', box);
+    expect(off.review.due()).toBeNull();
+  });
+
+  it('sends the review and the open findings in one round, and asks for partbuddy_view while the check runs', async () => {
+    const open = [{ id: 'overhang/warn: Lid', text: '- warning: overhang' }];
+    const both = setup({ open: () => open });
+    await both.call('execute', box);
+    expect(both.review.due()).toBe(`${REVIEW_PROMPT}\n${findingsPrompt(open)}`);
+    const running = setup({ open: () => null });
+    await running.call('execute', box);
+    await running.call(REVIEW_TOOL);
+    expect(running.review.due()).toBe(findingsPrompt(null));
+    expect(findingsPrompt(null)).toContain('partbuddy_view');
+  });
+
+  it('keeps the findings text free of the words that start scenes of the test double of Claude Code', () => {
+    for (const word of ['plan', 'box', 'notes', 'export', 'Research', 'a hinge', 'pressed Go', 'answered your questions', 'Make it fail', 'Compact now']) {
+      expect(findingsPrompt([]), word).not.toContain(word);
+      expect(findingsPrompt(null), word).not.toContain(word);
     }
   });
 });

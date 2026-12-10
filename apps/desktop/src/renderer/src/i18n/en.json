@@ -327,7 +327,8 @@
         "partbuddy_assembly": "Arrange the assembly",
         "partbuddy_standard": "Insert a standard part",
         "WebSearch": "Search the web",
-        "WebFetch": "Read a page"
+        "WebFetch": "Read a page",
+        "partbuddy_accept_findings": "Mark finding as not applicable"
       },
       "partly": "partly failed"
     },
@@ -376,7 +377,8 @@
         "front": "View from the front",
         "top": "View from above",
         "iso": "View at an angle"
-      }
+      },
+      "findings": "Working through the open findings of the print check"
     },
     "step": {
       "label": "Step: {text}",
@@ -1737,7 +1739,13 @@
       "overhang": "No overhang past {limit}°",
       "closed": "All bodies closed"
     },
-    "basisLabel": "What the check is based on"
+    "basisLabel": "What the check is based on",
+    "accepted": {
+      "title": "{count, plural, one {# finding} other {# findings}} marked as not applicable",
+      "reason": "Reason: {reason}",
+      "undo": "Count again",
+      "undoFailed": "The finding could not be taken back."
+    }
   },
   "engine": {
     "none": "No SolidCraft found",

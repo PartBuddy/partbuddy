@@ -289,6 +289,12 @@ if (args[0] === '--version') {
         const checklist = parts.some((block) => (block.text ?? '').startsWith('Review checklist'));
         reply = `Reviewed with ${String(pictures)} pictures${checklist ? ' and the checklist' : ''}: nothing to fix.`;
       }
+      // FAKE_CLAUDE_ACCEPT=1: the open findings that came along are marked as not applicable (review.ts, findingsPrompt).
+      const ids = [...content.matchAll(/^- id "([^"]+)":/gm)].map((match) => match[1]);
+      if (process.env.FAKE_CLAUDE_ACCEPT === '1' && ids.length > 0) {
+        const marked = await client.callTool({ name: 'partbuddy_accept_findings', arguments: { findings: ids.map((id) => ({ id, reason: 'Bewusst so gebaut' })) } });
+        reply += ` ${marked.content?.[0]?.text ?? ''}`;
+      }
       await client.close();
       out({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] } });
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });

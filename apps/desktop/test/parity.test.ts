@@ -150,6 +150,9 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.printPart]: { reason: PRINT },
   [invokeChannels.printSetMaterial]: { reason: PRINT },
   [invokeChannels.printReportCheck]: { reason: PRINT },
+  [invokeChannels.printAccepted]: { reason: READ },
+  // The assistant marks findings with partbuddy_accept_findings; taking one back is the user's.
+  [invokeChannels.printUnaccept]: { reason: 'takes back a finding the assistant marked as not applicable; that is the user’s call' },
   [invokeChannels.printTestPiecesPicture]: { reason: PRINT },
   [invokeChannels.printTestPiecesExport]: { reason: FILES },
 };
