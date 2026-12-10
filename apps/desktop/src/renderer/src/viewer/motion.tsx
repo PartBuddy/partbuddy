@@ -3,14 +3,14 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { CameraControls } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box3, BufferAttribute, Group, Quaternion, Sphere, Vector3 } from 'three';
+import { Box3, BufferAttribute, Group, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from 'three';
 
 import { playbackOrder, type PlayStep } from '../../../shared/assembly';
 import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import type { NestRequest, NestResponse } from '../workers/nest.worker';
 import { suggestAssembly, type PartBox } from './assemblyOrder';
-import { activeStep, explodeAlong, playbackPoses, type Box } from './explode';
+import { explodeTraces, fitDistance, playbackPoses, type Box } from './explode';
 import { jointPoses } from './jointPose';
 import type { NestResult } from './nesting';
 import { platePieces } from './platePieces';
@@ -34,6 +34,8 @@ export interface Pose {
   visible: boolean;
   /** Taken at once instead of glided to: a pose that follows the pointer, and the way back from it. */
   snap?: boolean;
+  /** Exploded: where the body's own last move out began, for its explosion line. */
+  from?: Vec3;
 }
 export const REST: Pose = { position: [0, 0, 0], quaternion: [0, 0, 0, 1], visible: true };
 
@@ -195,7 +197,7 @@ export function useTargetPoses(bodies: BodyModel[], steps: PlayStep[], layout: P
     } else if (position !== null) {
       for (const [name, pose] of playbackPoses(steps, boxes, position)) poses.set(name, { ...REST, position: pose.offset, visible: pose.visible });
     } else if (explode !== null) {
-      for (const [name, offset] of explodeAlong(steps, boxes, explode)) poses.set(name, { ...REST, position: offset });
+      for (const [name, trace] of explodeTraces(steps, boxes, explode)) poses.set(name, { ...REST, position: trace.offset, from: trace.from });
     } else if (preview) {
       // The joints' bodies follow their sliders (G4). Once the mirror shows them there the move is none, and they must not glide back.
       const moves = jointPoses(joints ?? [], preview);
@@ -214,15 +216,26 @@ const OVERVIEW = new Vector3(0.45, -0.8, 0.75).normalize();
  * Looks at a box from the overview direction and fits it. A sphere, not fitToBox: camera-controls
  * turns a box fit to the nearest axis, which flattened the plate into a front view.
  */
-function frameBox(controls: CameraControls, box: Box3): void {
+function frameBox(controls: CameraControls, box: Box3, direction: Vector3 = OVERVIEW, bottom = 0): void {
   const sphere = box.getBoundingSphere(new Sphere());
-  const centre = sphere.center;
-  const from = centre.clone().addScaledVector(OVERVIEW, sphere.radius * 4 + 1);
+  const centre = box.getCenter(new Vector3());
   const animate = !reducedMotion();
   upright(controls);
   void controls.setFocalOffset(0, 0, 0, animate);
+  const camera = controls.camera as PerspectiveCamera;
+  if (!camera.isPerspectiveCamera) {
+    const from = centre.clone().addScaledVector(direction, sphere.radius * 4 + 1);
+    void controls.setLookAt(from.x, from.y, from.z, centre.x, centre.y, centre.z, animate);
+    void controls.fitToSphere(sphere, animate);
+    return;
+  }
+  // A little room around the parts for the cube and the view buttons over the corners, and `bottom`
+  // (a share of the view's height) kept free below for a panel over the view.
+  const distance = (fitDistance(camera, box, centre, direction) * 1.08) / (1 - bottom);
+  const from = centre.clone().addScaledVector(direction, distance);
   void controls.setLookAt(from.x, from.y, from.z, centre.x, centre.y, centre.z, animate);
-  void controls.fitToSphere(sphere, animate);
+  // A positive focal offset lifts the camera's view, so the parts sit up in the free part above the panel.
+  void controls.setFocalOffset(0, bottom * distance * Math.tan((camera.fov * Math.PI) / 360), 0, animate);
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -309,7 +322,8 @@ export function ExplodeCamera({ bodies, targets }: { bodies: BodyModel[]; target
         const offset = new Vector3(...(targets.get(name)?.position ?? REST.position));
         box.union(new Box3(new Vector3(...own.min).add(offset), new Vector3(...own.max).add(offset)));
       }
-      if (!box.isEmpty()) void controls.fitToSphere(box.getBoundingSphere(new Sphere()), !reducedMotion());
+      // Keeps the direction the user looks from, fitted to the parts' corners.
+      if (!box.isEmpty()) frameBox(controls, box, controls.camera.position.clone().sub(controls.getTarget(new Vector3())).normalize());
     }, 300);
     return () => {
       clearTimeout(timer);
@@ -322,22 +336,26 @@ export function ExplodeCamera({ bodies, targets }: { bodies: BodyModel[]; target
 export function PlaybackCamera({ steps, bodies }: { steps: PlayStep[]; bodies: BodyModel[] }) {
   const controls = useThree((state) => state.controls) as CameraControls | null;
   const boxes = useBodyBoxes(bodies);
-  const step = useStudio((s) => (s.playback ? activeStep(s.playback.position, steps.length) : -1));
+  // One framing for the whole playback, over every part assembled and where each step starts it: framed
+  // per step, the view jumped from step to step and cut off the parts already placed (Manuel 10.12.2026).
   useEffect(() => {
-    const current = steps[step];
-    if (!controls || !current) return;
+    if (!controls) return;
     const box = new Box3();
-    const start = playbackPoses(steps, boxes, step);
-    for (const name of [...current.bodies, ...(current.target ? [current.target] : [])]) {
+    const add = (name: string, offset: readonly number[] = [0, 0, 0]) => {
       const own = boxes.get(name);
-      if (!own) continue;
-      box.union(new Box3(new Vector3(...own.min), new Vector3(...own.max)));
-      const offset = start.get(name)?.offset;
-      if (offset) box.union(new Box3(new Vector3(...own.min).add(new Vector3(...offset)), new Vector3(...own.max).add(new Vector3(...offset))));
-    }
+      if (own) box.union(new Box3(new Vector3(...own.min), new Vector3(...own.max)).translate(new Vector3(offset[0], offset[1], offset[2])));
+    };
+    for (const name of boxes.keys()) add(name);
+    steps.forEach((step, k) => {
+      const start = playbackPoses(steps, boxes, k);
+      for (const name of step.bodies) add(name, start.get(name)?.offset);
+    });
     if (box.isEmpty()) return;
-    frameBox(controls, box);
-  }, [controls, step, steps, boxes]);
+    // The player over the bottom of the view; its height, or about a fifth before it is laid out.
+    const panel = document.querySelector('[data-testid="assembly-panel"]')?.getBoundingClientRect().height ?? 0;
+    const view = document.querySelector('[data-testid="viewport"]')?.getBoundingClientRect().height ?? 0;
+    frameBox(controls, box, OVERVIEW, view > 0 && panel > 0 ? Math.min(0.4, (panel + 24) / view) : 0.2);
+  }, [controls, steps, boxes]);
   return null;
 }
 

@@ -474,16 +474,19 @@ export function SectionPlaneMark({ index, plane, others, bodies, color, dark }: 
   );
 }
 
-/** Explosion lines: dashed, from where each part sits assembled to where it stands now. */
+/** Explosion lines: dashed, along each part's own move out, from where it sat on its counterpart to where it stands now. */
 function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targets: Map<string, Pose>; color: ViewerColors['edge'] }) {
   const shot = useShotScale();
   const lines = useMemo(
     () =>
       bodies.flatMap((body, i) => {
-        const offset = targets.get(body.name)?.position;
-        if (!offset || Math.hypot(...offset) < 0.01) return [];
+        const pose = targets.get(body.name);
+        if (!pose) return [];
+        const from = new Vector3(...(pose.from ?? [0, 0, 0]));
+        const to = new Vector3(...pose.position);
+        if (from.distanceTo(to) < 0.01) return [];
         const centre = new Box3().setFromBufferAttribute(body.model.geometry.getAttribute('position') as BufferAttribute).getCenter(new Vector3());
-        return [{ key: `${body.name}-${String(i)}`, points: [centre.toArray(), centre.clone().add(new Vector3(...offset)).toArray()] as [ExplodeVec, ExplodeVec] }];
+        return [{ key: `${body.name}-${String(i)}`, points: [centre.clone().add(from).toArray(), centre.clone().add(to).toArray()] as [ExplodeVec, ExplodeVec] }];
       }),
     [bodies, targets],
   );
@@ -1378,6 +1381,33 @@ function Cameras() {
   );
 }
 
+const depthBox = new Box3();
+const depthSphere = new Sphere();
+
+/**
+ * Fits the perspective camera's near and far planes to the parts where they stand, every frame
+ * (Manuel 10.12.2026): a fixed far of 5 m cut away parts when zooming out or exploding, and a fixed
+ * near of 0.5 mm left the depth so coarse far out that faces showed black blots. Near stays at a
+ * tenth of the distance at most, so the floor in front of the parts is still drawn.
+ */
+function DepthRange({ groups, floor }: { groups: RefObject<(Group | null)[]>; floor: number }) {
+  useFrame(({ camera }) => {
+    if (!(camera as ThreePerspectiveCamera).isPerspectiveCamera) return;
+    depthBox.makeEmpty();
+    for (const group of groups.current) if (group?.visible) depthBox.expandByObject(group);
+    if (depthBox.isEmpty()) return;
+    depthBox.getBoundingSphere(depthSphere);
+    const distance = camera.position.distanceTo(depthSphere.center);
+    const near = Math.max(0.5, Math.min(distance - depthSphere.radius * 1.2, distance * 0.1));
+    const far = distance + Math.max(depthSphere.radius * 1.2, floor);
+    if (Math.abs(camera.near - near) < near * 0.01 && Math.abs(camera.far - far) < far * 0.01) return;
+    camera.near = near;
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  });
+  return null;
+}
+
 /** Moves the camera to the faces the latest step changed, when the user turned it on. */
 function FollowChanges() {
   const controls = useThree((state) => state.controls) as CameraControls | null;
@@ -1595,6 +1625,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       }}
     >
       <Cameras />
+      <DepthRange groups={groups} floor={fadeDistance} />
       {/* With post-processing the composer lays the scene over the gradient (PostEffects). */}
       {profile.post || capture?.transparent ? null : <StudioBackground top={colors.backgroundTop} bottom={colors.backgroundBottom} />}
       <StudioLight />
@@ -1676,6 +1707,9 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           sectionThickness={1.1 * (capture?.factor ?? 1)}
           fadeDistance={fadeDistance}
           fadeStrength={1.5}
+          // Fades around the origin where the parts stand, not around the camera: framed from farther away,
+          // the camera stood beyond the fade and the floor vanished (Manuel 10.12.2026).
+          fadeFrom={0}
           infiniteGrid
           position={[0, 0, -0.01]}
         />
