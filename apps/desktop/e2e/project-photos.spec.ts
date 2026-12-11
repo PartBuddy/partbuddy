@@ -107,11 +107,12 @@ test('photos of a project: view, exploded, assembly', async () => {
     await shot('04-explosion-halb');
     await page.keyboard.press('End');
     await shot('05-explosion-voll');
-    await zoom(4);
-    await shot('06-explosion-voll-weiter');
+    // Turned straight from the full view: the zoom of 06 first made the model small in 07, which is the strip's doing, not the framing's.
     await orbit(260, -60);
     await shot('07-explosion-gedreht');
     await orbit(-260, 60);
+    await zoom(4);
+    await shot('06-explosion-voll-weiter');
     await zoom(-4);
     await page.getByTestId('explode').click();
     await page.waitForTimeout(800);

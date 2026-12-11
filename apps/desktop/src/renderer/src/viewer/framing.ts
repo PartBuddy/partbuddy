@@ -28,13 +28,24 @@ export function gridStep(radius: number): number {
   return factor * power;
 }
 
+/** How the feature edges of a part this far out are drawn: their share of the full opacity and of the full width. */
+export interface EdgeLook {
+  opacity: number;
+  width: number;
+}
+
 /**
- * How much of the part's feature edges still show for a part this many pixels in radius: all from 190 px up, none
- * at 100 px and below, where the ribs of a wall lie a few pixels apart and their edges made it a curtain of stripes
- * (Rollwagen, 11.12.2026). The outline (silhouette) stays. In steps of 0.05, like `lineScaleFor`.
+ * The feature edges for a part this many pixels in radius: full from 220 px up, then fading to 40 % opacity and half
+ * width at 70 px, where the ribs of a wall lie a few pixels apart (Rollwagen, 11.12.2026), and gone at 30 px and below.
+ * Opacity alone took them all away at 100 px and left the part flat (measured at 59 px); both lowered together keep the
+ * ribs as a faint texture. A part a few dozen pixels across showed them closest to the curtain of stripes Manuel saw on
+ * his GPU, so there only the outline (silhouette) stays. In steps of 0.05, like `lineScaleFor`.
  */
-export function edgeShareFor(radiusPixels: number): number {
-  return Math.round(Math.min(1, Math.max(0, (radiusPixels - 100) / 90)) * 20) / 20;
+export function edgeLookFor(radiusPixels: number): EdgeLook {
+  const t = Math.min(1, Math.max(0, (radiusPixels - 70) / 150));
+  const gone = Math.min(1, Math.max(0, (radiusPixels - 30) / 40));
+  const step = (value: number) => Math.round(value * 20) / 20;
+  return { opacity: step((0.4 + 0.6 * t) * gone), width: step(0.5 + 0.5 * t) };
 }
 
 /**
