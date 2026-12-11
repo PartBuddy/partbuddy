@@ -1536,6 +1536,21 @@ Bauteilkanten wie Zylinderrillen und Schnittbändern, die keine Ebenenspur sind.
 auf dem Bildschirm. Gutachter-Vorschläge, nicht umgesetzt: eine feste Vorzugsseite (rechts oben) für alle Nummern; ein
 dunkler Haarring um die Nummer im Hellen (in B10-Kante bewusst entfernt); die Nummer als helle Plakette mit blauer Ziffer.
 
+**Nachtrag B10-Freifläche** (11.12.2026):
+
+- **Ursache Nachhängen:** `useFrame` las `camera.matrixWorldInverse` vom Vorbild (die Kamera aktualisiert sie erst beim Rendern) und die
+  Füße der anderen aus der `feet`-Map vom vorigen Bild: beim Drehen hing die Seitenwahl ein Bild nach.
+- **Änderung:** `camera.updateMatrixWorld()` zu Beginn, die Füße der anderen werden aus `points` mit der Kamera des Bildes
+  selbst projiziert (`SectionHandle.tsx`). Die Nummer ist 19 statt 20 px mit 1,5 px Rand (leichter; 17 px las sich zu klein).
+- **Verworfen:** Freiflächensuche über projizierte Körperkanten und Schnittumrisse, mit Ausweichen vor Fremdpfeilen und
+  Fußnähe. Dichte stieg (zwei-oben, drei, parallel-oben 2–3 → 4–5), aber die Nummern rückten 35–60 px vom Griff und
+  schwebten ohne Bezug (Klarheit 3 bzw. 2, blinder Gutachter, `.lokal/b10-2026-12-11/`); auf den Ring von höchstens 1,3-fach
+  beschränkt blieb Klarheit 3 in zwei-oben und parallel-oben. Zuordnung geht vor Freifläche.
+- **Belegt, nicht geändert:** Pfeil mit dunklem Ring und runder Fuß von der Kante gesehen (Foto vergrößert): seit #754
+  erledigt, liest sich als Griff, nicht als Maßlinie.
+- **Offen:** Nummern liegen in zwei-oben und parallel-oben weiter am Schnittrand (Halo trägt das); eine Freiflächensuche
+  bräuchte verdeckte Kanten und Silhouetten (größerer Umbau) und eine Regel gegen schwebende Nummern.
+
 ## Nach B11 (Messen)
 
 - **Werkzeug „Messen“** (Werkzeugleiste, Gruppe Analyse, Taste **D**): Klicks setzen Messpunkte statt auszuwählen,
