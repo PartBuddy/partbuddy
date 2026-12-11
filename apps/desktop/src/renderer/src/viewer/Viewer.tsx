@@ -684,7 +684,7 @@ function Highlights({ bodies, colors, outline, hiddenFaces }: { bodies: BodyMode
           pick={pick}
           bodies={bodies}
           color={pick.kind === 'face' ? outline.seen : colors.selection}
-          hidden={pick.kind === 'face' ? (hiddenFaces ? outline.hidden : undefined) : hidden}
+          {...(pick.kind !== 'face' ? { hidden } : hiddenFaces ? { hidden: outline.hidden } : {})}
           selected
         />
       ))}
