@@ -332,6 +332,9 @@ export function ExplodeCamera({ bodies, targets }: { bodies: BodyModel[]; target
   return null;
 }
 
+/** The share of the way a part starts out that the playback's framing covers (Rollwagen, 11.12.2026: the whole way left the placed model a quarter of the view wide). */
+const PLAY_FRAMED = 0.5;
+
 /** Turns the camera to the step that plays: the moving part, where it comes from and what it joins. */
 export function PlaybackCamera({ steps, bodies }: { steps: PlayStep[]; bodies: BodyModel[] }) {
   const controls = useThree((state) => state.controls) as CameraControls | null;
@@ -341,9 +344,10 @@ export function PlaybackCamera({ steps, bodies }: { steps: PlayStep[]; bodies: B
   useEffect(() => {
     if (!controls) return;
     const box = new Box3();
-    const add = (name: string, offset: readonly number[] = [0, 0, 0]) => {
+    const add = (name: string, [x = 0, y = 0, z = 0]: readonly number[] = []) => {
       const own = boxes.get(name);
-      if (own) box.union(new Box3(new Vector3(...own.min), new Vector3(...own.max)).translate(new Vector3(offset[0], offset[1], offset[2])));
+      // A part comes in from the edge of the view: only part of the way it starts out is framed, or the placed parts stay small.
+      if (own) box.union(new Box3(new Vector3(...own.min), new Vector3(...own.max)).translate(new Vector3(x, y, z).multiplyScalar(PLAY_FRAMED)));
     };
     for (const name of boxes.keys()) add(name);
     steps.forEach((step, k) => {

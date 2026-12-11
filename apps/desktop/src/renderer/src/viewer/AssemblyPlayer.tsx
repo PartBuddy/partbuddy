@@ -64,7 +64,7 @@ export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: '
           onChange={(value) => {
             go(value / 100);
           }}
-          className="mx-2 flex-1"
+          className="ml-2 mr-5 flex-1"
           testId="assembly-timeline"
         />
         <span className="shrink-0 text-xs tabular-nums text-text-muted" data-testid="assembly-count">

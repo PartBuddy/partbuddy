@@ -57,3 +57,14 @@ describe('lineScaleFor', () => {
     expect(lineScaleFor(165)).toBe(0.75);
   });
 });
+
+describe('edgeShareFor', () => {
+  it('shows all feature edges of a large part, none of a tiny one, and fades between', async () => {
+    const { edgeShareFor } = await import('../src/renderer/src/viewer/framing');
+    expect(edgeShareFor(400)).toBe(1);
+    expect(edgeShareFor(190)).toBe(1);
+    expect(edgeShareFor(145)).toBe(0.5);
+    expect(edgeShareFor(100)).toBe(0);
+    expect(edgeShareFor(10)).toBe(0);
+  });
+});

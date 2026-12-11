@@ -29,6 +29,15 @@ export function gridStep(radius: number): number {
 }
 
 /**
+ * How much of the part's feature edges still show for a part this many pixels in radius: all from 190 px up, none
+ * at 100 px and below, where the ribs of a wall lie a few pixels apart and their edges made it a curtain of stripes
+ * (Rollwagen, 11.12.2026). The outline (silhouette) stays. In steps of 0.05, like `lineScaleFor`.
+ */
+export function edgeShareFor(radiusPixels: number): number {
+  return Math.round(Math.min(1, Math.max(0, (radiusPixels - 100) / 90)) * 20) / 20;
+}
+
+/**
  * How wide lines may be for the part's size on screen: full width from about 220 px of radius,
  * down to half for a part zoomed far out, where fixed-width lines ran together into a black mass.
  * Reported in steps of 0.05, so zooming re-renders only now and then.
