@@ -984,7 +984,7 @@ test('a failure says what happened and what to do, the raw message only under De
   await page.getByTestId('export-3mf').click();
   // A red print check asks first; the export goes on.
   const go = page.getByTestId('export-confirm-go');
-  if (await go.isVisible({ timeout: 1500 }).catch(() => false)) await go.click();
+  if (await go.isVisible().catch(() => false)) await go.click();
   const notice = page.getByTestId('notice');
   await expect(notice).toHaveText('Export failed. The file is locked or read-only. Close it in other programs or choose another place.');
   // The way on: the save dialog again, for another place.

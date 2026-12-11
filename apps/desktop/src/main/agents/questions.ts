@@ -36,7 +36,7 @@ const questionInput = z
     multiSelect: z.boolean().optional(),
   })
   .strict()
-  .refine((entry) => entry.multiSelect === true || entry.options.filter((option) => option.recommended === true).length <= 1, { message: ONE_RECOMMENDED });
+  .refine((entry) => entry.multiSelect === true || entry.options.filter((option) => option.recommended === true).length <= 1, { error: ONE_RECOMMENDED });
 const askInput = z.object({ questions: z.array(questionInput).min(1).max(4) }).strict();
 
 const planInput = z
