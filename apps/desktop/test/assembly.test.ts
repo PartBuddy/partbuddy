@@ -125,6 +125,24 @@ describe('partbuddy_assembly', () => {
     expect(JSON.stringify(refused.content)).toMatch(/unknown bodies or groups: Knob.*Housing, Lid/);
     expect(saved).toHaveLength(1);
   });
+
+  it('refuses a part added twice or joined onto what is not in place yet, and keeps the order the parts go together in (Rollwagen, 11.12.2026)', async () => {
+    const { checkAssembly } = await import('../src/main/agents/assemblyTool');
+    const bodies = ['Boden', 'Sockel', 'Turm', 'Rolle'];
+    const base = [
+      { name: 'Boden hinlegen', part: 'Boden', target: null, direction: [0, 0, -1], group: 'Unterbau' },
+      { name: 'Sockel anstecken', part: 'Sockel', target: 'Boden', direction: [-1, 0, 0], group: 'Unterbau' },
+    ];
+    const groups = [{ name: 'Unterbau', parent: null }];
+    // As the assistant set it: the towers onto the base before the main assembly holds it, and the base "from below" last.
+    const late = checkAssembly({ groups, steps: [...base, { name: 'Turm aufsetzen', part: 'Turm', target: 'Unterbau', direction: [0, 0, -1] }, { name: 'Rollen anschrauben', part: 'Unterbau', target: null, direction: [0, 0, 1] }] }, bodies);
+    expect('problem' in late && late.problem).toMatch(/step 3 \("Turm aufsetzen"\) joins Turm onto Unterbau, which is not in place yet at that point of the main assembly/);
+    const twice = checkAssembly({ groups, steps: [...base, { name: 'Unterbau', part: 'Unterbau', target: null, direction: [0, 0, -1] }, { name: 'Boden nochmal', part: 'Boden', target: 'Unterbau', direction: [0, 0, 1] }] }, bodies);
+    expect('problem' in twice && twice.problem).toMatch(/step 4 \("Boden nochmal"\) adds Boden, which step 1 added already/);
+    // Base first, the tower onto a body inside it, the castor from below onto the socket.
+    const right = checkAssembly({ groups, steps: [...base, { name: 'Unterbau', part: 'Unterbau', target: null, direction: [0, 0, -1] }, { name: 'Turm aufsetzen', part: 'Turm', target: 'Sockel', direction: [0, 0, -1] }, { name: 'Rolle', part: 'Rolle', target: 'Sockel', direction: [0, 0, 1] }] }, bodies);
+    expect('plan' in right).toBe(true);
+  });
 });
 
 describe('the base of the proposal', () => {

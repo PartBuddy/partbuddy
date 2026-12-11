@@ -21,7 +21,8 @@ const assemblyTool: UpstreamTool = {
     'removed or renamed. Each step adds one body (or a finished sub-assembly) onto a target, moving along a direction ' +
     'in model space (Z up), e.g. [0, 0, -1] when the part comes down from above. Put parts that go together first into ' +
     'groups (sub-assemblies, which can be nested); a step of the parent then adds the group by its name. Order the main ' +
-    'assembly from the base up, fasteners last. Name each step in the language the user writes in, e.g. "Board into the housing".',
+    'assembly from the base up, as the parts really go together: each part once, onto what is already in place, and a ' +
+    'screw or bought part only while its holes can still be reached. Name each step in the language the user writes in, e.g. "Board into the housing".',
   inputSchema: {
     type: 'object',
     properties: {
@@ -74,7 +75,35 @@ export function checkAssembly(args: Record<string, unknown>, bodies: readonly st
   const known = new Set([...bodies, ...parsed.data.groups.map((group) => group.name)]);
   const unknown = parsed.data.steps.flatMap((step) => [step.part, step.target ?? null]).filter((name): name is string => name !== null && !known.has(name));
   if (unknown.length > 0) return { problem: `unknown bodies or groups: ${[...new Set(unknown)].join(', ')}. Bodies of the design: ${bodies.join(', ') || 'none'}` };
+  const order = orderProblem(parsed.data);
+  if (order) return { problem: order };
   return { plan: parsed.data };
+}
+
+/**
+ * A plan that cannot be built in that order: a part added twice, or one joined onto what is not in place yet in its
+ * assembly. The Rollwagen's last step added its whole base again, "from below", after the towers stood on it (11.12.2026).
+ */
+function orderProblem(plan: AssemblyPlan): string | null {
+  const steps = plan.steps;
+  // What a group holds once complete: its parts, and what its subgroups hold.
+  const holds = (group: string, seen: ReadonlySet<string> = new Set()): string[] =>
+    seen.has(group) ? [] : steps.filter((step) => step.group === group).flatMap((step) => [step.part, ...holds(step.part, new Set([...seen, group]))]);
+  const added = new Map<string, number>();
+  const placed = new Map<string | null, Set<string>>();
+  for (const [index, step] of steps.entries()) {
+    const number = index + 1;
+    const before = added.get(step.part);
+    if (before !== undefined) return `step ${String(number)} ("${step.name}") adds ${step.part}, which step ${String(before)} added already; each body or group goes in once`;
+    added.set(step.part, number);
+    const level = step.group ?? null;
+    const here = placed.get(level) ?? new Set<string>();
+    if (step.target && !here.has(step.target))
+      return `step ${String(number)} ("${step.name}") joins ${step.part} onto ${step.target}, which is not in place yet at that point of ${level === null ? 'the main assembly' : `group ${level}`}: add ${step.target} (or the group holding it) in an earlier step there, so the order is the one the parts go together in`;
+    for (const name of [step.part, ...holds(step.part)]) here.add(name);
+    placed.set(level, here);
+  }
+  return null;
 }
 
 /** The upstream tools plus `partbuddy_assembly`; `save` keeps the plan, or fails when no project is open. */
