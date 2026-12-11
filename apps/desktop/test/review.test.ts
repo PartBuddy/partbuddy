@@ -273,6 +273,8 @@ describe('the review before "done"', () => {
     await running.call(REVIEW_TOOL);
     expect(running.review.due()).toBe(findingsPrompt(null));
     expect(findingsPrompt(null)).toContain('partbuddy_view');
+    // Rollwagen, 11.12.2026: the foot recesses were removed to clear an overhang finding.
+    expect(findingsPrompt(open)).toContain('Never take away a feature');
   });
 
   it('keeps the findings text free of the words that start scenes of the test double of Claude Code', () => {
