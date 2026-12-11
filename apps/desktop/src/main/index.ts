@@ -28,7 +28,7 @@ import { guardNotes } from './agents/noteGuard';
 import { withViewTool } from './agents/viewContext';
 import { withAssemblyTool } from './agents/assemblyTool';
 import { withDesignTool } from './agents/designTool';
-import { PrintFaceKeeper, readAssembly, readPlaceholders, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
+import { PrintFaceKeeper, readAssembly, readPlaceholders, resolvePrintFaces, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
 import { withPlaceholderTool } from './agents/placeholderTool';
 import { withPrintFaces } from './agents/printFaceWatch';
 import { Questions } from './agents/questions';
@@ -805,8 +805,11 @@ if (!app.requestSingleInstanceLock()) {
       return printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? printCheck.findings : null;
     };
     // A mechanism that lays its part down (a screw lid on its top) says so here, so the plate view turns it as the slicer will.
-    const keepMechanismFace = (body: string, face: string | null) => {
-      printFaces.keep(body, face);
+    const keepMechanismFace = (body: string, face: string | null, point?: [number, number, number]) => {
+      // SolidCraft may answer with a name its face list does not use (a shell's top: "F3:shell:outer:box:+z" for "F1:+z",
+      // 0.54): the face of the mirrored body under the point set is the one the check and the export find (Rollwagen, 11.12.2026).
+      const listed = face && point ? resolvePrintFaces({ [body]: { name: face, point } }, supervisor.currentRevision()?.bodies ?? []).faces[body] : undefined;
+      printFaces.keep(body, listed ?? face);
     };
     // After a save the kept faces follow SolidCraft's: an undone, renamed or split print face reads as SolidCraft holds it.
     // A face that is on no flat face of its body any more is logged and told to the assistant once.
@@ -1626,7 +1629,7 @@ if (!app.requestSingleInstanceLock()) {
           log(`print face of ${body} not read: ${(error as Error).message}`);
           return null;
         });
-        if (face) keepMechanismFace(body, face);
+        if (face) keepMechanismFace(body, face, point);
         else log(`the template's print face of ${body} is not kept for the plate view`);
       }
       log(`made a new project from the template ${template}`);

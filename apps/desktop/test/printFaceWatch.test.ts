@@ -10,17 +10,17 @@ function watched(reply: unknown, isError = false) {
     listTools: () => Promise.resolve([]),
     callTool: () => Promise.resolve({ content: [{ type: 'text', text: JSON.stringify(reply) }], isError }),
   };
-  return { kept, tools: withPrintFaces(upstream, (body, face) => kept.push(`${body}:${String(face)}`)) };
+  return { kept, tools: withPrintFaces(upstream, (body, face, point) => kept.push(`${body}:${String(face)}${point ? `@${point.join(',')}` : ''}`)) };
 }
 
 describe('print faces the assistant sets itself', () => {
   it('keeps the face SolidCraft names, from a batch and from a single command', async () => {
     const batch = watched({ results: [{}, { body: 'Lid', face: 'face-3' }] });
     await batch.tools.callTool('batch', { commands: [{ command: 'solid.box', params: {} }, { command: 'body.print_face', params: { body: 'Lid', point: [0, 0, 5] } }] });
-    expect(batch.kept).toEqual(['Lid:face-3']);
+    expect(batch.kept).toEqual(['Lid:face-3@0,0,5']);
     const single = watched({ body: 'Lid', face: 'face-4' });
     await single.tools.callTool('execute', { command: 'body.print_face', params: { body: 'Lid', point: [0, 0, 5] } });
-    expect(single.kept).toEqual(['Lid:face-4']);
+    expect(single.kept).toEqual(['Lid:face-4@0,0,5']);
   });
 
   it('clears a face set without a point, and keeps nothing of a call that failed', async () => {
