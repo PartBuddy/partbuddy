@@ -425,7 +425,7 @@ function Body({
             />
           ))
         : null}
-      {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : lineScale} /> : null}
+      {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : Math.max(lineScale, SILHOUETTE_MIN_SCALE)} /> : null}
       {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
       {mode === 'shaded' || fade === 0 ? null : mode === 'wireframe' ? (
         <WireEdges geometry={model.edges} color={picked ? colors.selection : colors.wire} background={colors.background} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />
@@ -1498,6 +1498,9 @@ function ViewReporter() {
   }, [model, selections, changes, camera]);
   return null;
 }
+
+/** The outline does not thin below this share of its width when the part is small: with the feature edges faded out it is all that shapes it (Rollwagen, 11.12.2026). */
+const SILHOUETTE_MIN_SCALE = 0.8;
 
 const FULL_EDGES: EdgeLook = { opacity: 1, width: 1 };
 

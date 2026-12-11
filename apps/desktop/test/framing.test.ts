@@ -1,7 +1,7 @@
-import { Sphere, Vector3 } from 'three';
+import { Box3, Sphere, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { gridStep, needsReframe } from '../src/renderer/src/viewer/framing';
+import { clearOfCovers, gridStep, needsReframe } from '../src/renderer/src/viewer/framing';
 
 const sphere = (x: number, y: number, z: number, radius: number) => new Sphere(new Vector3(x, y, z), radius);
 
@@ -68,5 +68,25 @@ describe('edgeLookFor', () => {
     expect(edgeLookFor(50)).toEqual({ opacity: 0.2, width: 0.5 });
     expect(edgeLookFor(30)).toEqual({ opacity: 0, width: 0.5 });
     expect(edgeLookFor(10)).toEqual({ opacity: 0, width: 0.5 });
+  });
+});
+
+describe('clearOfCovers', () => {
+  const camera = { fov: 50, aspect: 1, up: new Vector3(0, 0, 1) };
+  const box = new Box3(new Vector3(-100, -100, -100), new Vector3(100, 100, 100));
+  const from = new Vector3(0, -1, 0);
+  const corner = { minX: 0.5, maxX: 1, minY: 0.5, maxY: 1 };
+
+  it('keeps the distance when nothing is covered or the box is clear', () => {
+    expect(clearOfCovers(camera, box, new Vector3(), from, 1000, [])).toBe(1000);
+    expect(clearOfCovers(camera, box, new Vector3(), from, 1000, [corner])).toBe(1000);
+  });
+
+  it('backs off until the box leaves the covered corner, but not without end', () => {
+    const near = clearOfCovers(camera, box, new Vector3(), from, 300, [corner]);
+    expect(near).toBeGreaterThan(300);
+    expect(near).toBeLessThanOrEqual(300 * 1.4 + 1e-6);
+    // The whole view covered: stops at the limit instead of running away.
+    expect(clearOfCovers(camera, box, new Vector3(), from, 300, [{ minX: -1, maxX: 1, minY: -1, maxY: 1 }])).toBeCloseTo(420);
   });
 });
