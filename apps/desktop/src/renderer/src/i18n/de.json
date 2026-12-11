@@ -995,6 +995,8 @@
       "sketch": "Skizze"
     },
     "notPrinted": "wird nicht gedruckt",
+    "placeholderOn": "Als Kaufteil markieren (nicht drucken)",
+    "placeholderOff": "Wieder drucken",
     "printOff": "Nicht drucken",
     "printOn": "Wieder drucken",
     "showPrinted": "{name} wieder drucken"

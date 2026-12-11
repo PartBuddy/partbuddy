@@ -128,6 +128,8 @@ async function metadataOf(client: ControlRequester, parts: readonly { id: number
 export interface PartChecks {
   log: (message: string) => void;
   references: ReferenceReader;
+  /** Bodies the user or the assistant marked as bought parts to look at (`placeholders.json`); they count as standard parts. */
+  placeholders?: () => readonly string[];
 }
 
 /** A component described as a library part that holds one body: what may be a standard part. */
@@ -596,9 +598,11 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
       : undefined;
     const told = await boughtParts(client, batch.results[tail], checks, described);
     const printGroups = described ? printGroupsOf(parts, described, batch.results[tail], batch.results[tail + 2], bodies) : [];
-    const standardParts = told.bought.map((part) => part.body).slice(0, 500);
+    const named = new Set((inspect.bodies ?? []).map((body) => body.name));
+    const placeholders = [...new Set(checks.placeholders?.() ?? [])].filter((name) => named.has(name));
+    const standardParts = [...new Set([...told.bought.map((part) => part.body), ...placeholders])].slice(0, 500);
     const pendingParts = told.pending.slice(0, 500);
-    const structure = withColours({ ...structureOf(inspect), standardParts, ...(pendingParts.length > 0 ? { pendingParts } : {}) }, batch.results[tail + 1]);
+    const structure = withColours({ ...structureOf(inspect), standardParts, ...(placeholders.length > 0 ? { placeholders: placeholders.slice(0, 500) } : {}), ...(pendingParts.length > 0 ? { pendingParts } : {}) }, batch.results[tail + 1]);
     const mirrored: MirroredBody[] = [];
     for (const [i, name] of bodies.entries()) {
       const faces = faceTableFromModelFaces(batch.results[1 + i * 2], name, designName);

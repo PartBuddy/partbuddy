@@ -1,4 +1,4 @@
-import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconShoppingCart, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
@@ -236,13 +236,14 @@ export function StructurePanel() {
           {bodies.map((body) => {
             const kind = bodyKindOf(body, model.structure.features);
             const standard = model.structure.standardParts?.includes(body.name) === true;
+            const placeholder = model.structure.placeholders?.includes(body.name) === true;
             const note = parts[body.name] ?? NEW_PART;
             const keep = (next: typeof note) => {
               save(body.name, next);
             };
             const open = expanded === body.name;
             // One symbol per kind (audit SH-396): modelled, imported, mesh, standard part.
-            const icon = standard ? <IconNut className={rowIcon} aria-hidden /> : kind === 'mesh' ? <IconPolygon className={rowIcon} aria-hidden /> : kind === 'imported' ? <IconFileImport className={rowIcon} aria-hidden /> : <IconBox className={rowIcon} aria-hidden />;
+            const icon = placeholder ? <IconShoppingCart className={rowIcon} aria-hidden /> : standard ? <IconNut className={rowIcon} aria-hidden /> : kind === 'mesh' ? <IconPolygon className={rowIcon} aria-hidden /> : kind === 'imported' ? <IconFileImport className={rowIcon} aria-hidden /> : <IconBox className={rowIcon} aria-hidden />;
             const item = { kind: 'body', name: body.name } as const;
             const done = note.printed >= note.quantity;
             const shown = body.visible && !viewHidden.includes(body.name);
@@ -310,6 +311,20 @@ export function StructurePanel() {
                       label: t(body.visible ? 'structure.printOff' : 'structure.printOn'),
                       icon: body.visible ? <IconPrinterOff className="size-icon-sm" aria-hidden /> : <IconPrinter className="size-icon-sm" aria-hidden />,
                       onAction: () => toggle({ bodies: [body.name], sketches: [], visible: !body.visible }),
+                    } satisfies TreeAction,
+                  ]),
+              // A library part is bought by itself; any other body can be marked as a placeholder for a bought part (placeholders.json).
+              ...(standard && !placeholder
+                ? []
+                : [
+                    {
+                      id: 'placeholder',
+                      group: 'structure',
+                      label: t(placeholder ? 'structure.placeholderOff' : 'structure.placeholderOn'),
+                      icon: placeholder ? <IconPrinter className="size-icon-sm" aria-hidden /> : <IconShoppingCart className="size-icon-sm" aria-hidden />,
+                      onAction: () => {
+                        void platform().design.setPlaceholder(body.name, !placeholder).catch(fail);
+                      },
                     } satisfies TreeAction,
                   ]),
               // Converting fits a mesh, repairing an imported part; a part that is closed says why it needs none.

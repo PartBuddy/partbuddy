@@ -12,6 +12,7 @@ import { ASSEMBLY_GUIDANCE, JOINT_GUIDANCE } from './assemblyTool';
 import { BLOCK_GUIDANCE, BLOCK_TOOL } from './blockTool';
 import { STANDARD_GUIDANCE } from './standardTool';
 import { FACTS_GUIDANCE } from './factsTool';
+import { PLACEHOLDER_GUIDANCE } from './placeholderTool';
 import { MECHANISM_GUIDANCE, MECHANISM_TOOL } from './mechanismTool';
 
 /**
@@ -85,6 +86,7 @@ export function rolePrompt(ownLoop: boolean, research: boolean): string {
     STANDARD_GUIDANCE,
     questionGuidance(research),
     FACTS_GUIDANCE,
+    PLACEHOLDER_GUIDANCE,
     FLEX_GUIDANCE,
     ANSWER_GUIDANCE,
     research ? RESEARCH_GUIDANCE : NO_RESEARCH_GUIDANCE,

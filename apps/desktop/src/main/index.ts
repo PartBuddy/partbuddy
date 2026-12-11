@@ -28,7 +28,8 @@ import { guardNotes } from './agents/noteGuard';
 import { withViewTool } from './agents/viewContext';
 import { withAssemblyTool } from './agents/assemblyTool';
 import { withDesignTool } from './agents/designTool';
-import { PrintFaceKeeper, readAssembly, writeAssembly } from './projects/assembly';
+import { PrintFaceKeeper, readAssembly, readPlaceholders, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
+import { withPlaceholderTool } from './agents/placeholderTool';
 import { withPrintFaces } from './agents/printFaceWatch';
 import { Questions } from './agents/questions';
 import { Review } from './agents/review';
@@ -345,6 +346,14 @@ if (!app.requestSingleInstanceLock()) {
     let prints: PrintProfiles | null = null;
     // Reads the print faces SolidCraft saved with the design after each save (audit D20); set once the supervisor exists.
     let syncPrintFaces: (() => void) | null = null;
+    // Bodies marked as placeholders for bought parts (placeholders.json); kept in memory while the design has no folder.
+    let placeholderFolder: () => string | null = () => null;
+    let loosePlaceholders: { documentId: string | null; names: string[] } = { documentId: null, names: [] };
+    const placeholdersNow = (): string[] => {
+      const folder = placeholderFolder();
+      if (folder) return readPlaceholders(folder);
+      return loosePlaceholders.documentId === (supervisor.currentRevision()?.documentId ?? null) ? loosePlaceholders.names : [];
+    };
     // Which SolidCraft runs (R0, ADR 0024): the automatic search or the program the user chose.
     const engineChoice = new EngineChoice({
       file: join(app.getPath('userData'), 'solidcraft-settings.json'),
@@ -371,6 +380,7 @@ if (!app.requestSingleInstanceLock()) {
         projectsDir: projects,
         // PartBuddy starts on the start page and opens no project on its own (B3, Manuel 2026-11-05).
         openLastOnStart: !startOnHome,
+        placeholders: () => placeholdersNow(),
         log,
       },
       {
@@ -763,6 +773,17 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     const printFacesNow = () => printFaces.now();
+    placeholderFolder = assemblyFolder;
+    // Marks or unmarks bodies, then mirrors again so the structure, check and plate follow.
+    const setPlaceholders = (bodies: string[], on: boolean): string => {
+      const names = withPlaceholders(placeholdersNow(), bodies, on);
+      const folder = placeholderFolder();
+      if (folder) writePlaceholders(folder, names);
+      else loosePlaceholders = { documentId: supervisor.currentRevision()?.documentId ?? null, names };
+      supervisor.remirror();
+      log(`${on ? 'marked' : 'unmarked'} ${String(bodies.length)} placeholder(s) for bought parts`);
+      return `${on ? 'Marked as placeholders for bought parts' : 'Printed again'}: ${bodies.join(', ')}.`;
+    };
     // Findings marked as not applicable, kept with the project: the check leaves them out for the light and the assistant.
     const acceptedFindings = new AcceptedKeeper({
       folder: assemblyFolder,
@@ -813,7 +834,12 @@ if (!app.requestSingleInstanceLock()) {
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(upstream, keepFacts), log), drawings, () => printProfiles.part().printer, log), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log), keepMechanismFace, log, toolPrinter), keepMechanismFace)), (trial) => supervisor.trialSteps(trial)), () => viewState, () => notesService.forView(), checkForView),
+              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(upstream, keepFacts), log), drawings, () => printProfiles.part().printer, log), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log), keepMechanismFace, log, toolPrinter), keepMechanismFace), (bodies, on) => {
+              const known = new Set(viewState?.bodies.map((body) => body.name));
+              const unknown = bodies.filter((body) => !known.has(body));
+              if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}`);
+              return setPlaceholders(bodies, on);
+            })), (trial) => supervisor.trialSteps(trial)), () => viewState, () => notesService.forView(), checkForView),
               () => viewState?.bodies.map((body) => body.name) ?? [],
               saveAssembly,
             ),
@@ -1697,6 +1723,11 @@ if (!app.requestSingleInstanceLock()) {
       return { name, ...(unverified.length > 0 ? { unverified } : {}) };
     });
     bridge.handle(invokeChannels.designPrintFaces, () => printFacesNow());
+    bridge.handle(invokeChannels.designPlaceholder, ({ body, placeholder }) => {
+      assistantIdle();
+      setPlaceholders([body], placeholder);
+      return undefined;
+    });
     bridge.handle(invokeChannels.designPrintFace, async ({ body, point, face }) => {
       assistantIdle();
       await steps.recordUser(describeUserAction({ kind: 'printFace', cleared: point === null }), () => supervisor.setPrintFace(body, point));

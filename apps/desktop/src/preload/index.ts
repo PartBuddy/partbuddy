@@ -115,6 +115,7 @@ const api: PartBuddyApi = {
     slicers: () => invoke(invokeChannels.designSlicers),
     sendToSlicer: (slicer) => invoke(invokeChannels.designSendToSlicer, { slicer }),
     setPrintFace: (body, point, face) => invoke(invokeChannels.designPrintFace, { body, point, ...(face ? { face } : {}) }),
+    setPlaceholder: (body, placeholder) => invoke(invokeChannels.designPlaceholder, { body, placeholder }),
     printFaces: () => invoke(invokeChannels.designPrintFaces),
     onPrintFaces: (listener) => subscribe(eventChannels.printFacesChanged, listener),
     insertPart: (part) => invoke(invokeChannels.designInsertPart, part),

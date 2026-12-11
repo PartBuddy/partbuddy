@@ -65,6 +65,8 @@ export interface SupervisorOptions {
    * is always used as it is.
    */
   launchMode?: 'headless' | 'window';
+  /** Names of the bodies marked as bought-part placeholders; the mirror counts them as standard parts and export and slicer leave them out. */
+  placeholders?: () => readonly string[];
   /** PartBuddy's own folder for the note of the last project; before B2 it held the designs. */
   designsDir?: string;
   /** The name of a new part before it has one of its own, in the user's language ("Teil"). */
@@ -164,8 +166,9 @@ export class SolidCraftSupervisor {
     const log = (message: string) => options.log(message);
     const references = options.partReferences?.(() => this.scheduler.refresh()) ?? cliReferences({ cli: () => this.cli(), dir: cacheDir, log, env: options.environment.env, built: () => this.scheduler.refresh() });
     this.references = references;
-    this.partChecks = { log, references: references.known };
-    this.settledChecks = { log, references: references.ready };
+    const placeholders = () => options.placeholders?.() ?? [];
+    this.partChecks = { log, references: references.known, placeholders };
+    this.settledChecks = { log, references: references.ready, placeholders };
     this.dimensions = new DimensionService(() => this.requester(), cacheDir, (step) => {
       this.probeLater(step);
     });
@@ -432,12 +435,18 @@ export class SolidCraftSupervisor {
     return bodies.map((name) => ({ name, size: reply.failed ? null : boxSize(reply.results[0], [name]) }));
   }
 
+  /** Mirrors the open revision once more, e.g. after a body was marked or unmarked as a placeholder. */
+  remirror(): void {
+    this.scheduler.refresh();
+  }
+
   /**
    * The standard parts to buy, counted, for the sharing package: the parts the mirror keeps out of
    * print check and export, read anew by the same recognition, so nothing is listed both to print
    * and to buy and no bought part is missing.
    */
   async hardware(): Promise<{ count: number; name: string; standard: string }[]> {
+    // shortcut: bought-part placeholders are not listed (no part number to count); add rows by body name when the package should list them.
     const { parts, listing } = await this.standardParts();
     return hardwareOf(parts, listing);
   }
@@ -469,7 +478,7 @@ export class SolidCraftSupervisor {
    */
   private async printedBodies(): Promise<{ bodies: string[]; unverified: string[] }> {
     const { parts, unverified } = await this.standardParts();
-    const standard = new Set(parts.map((part) => part.body));
+    const standard = new Set([...parts.map((part) => part.body), ...(this.options.placeholders?.() ?? [])]);
     return { bodies: this.latest?.bodies.map((body) => body.name).filter((name) => !standard.has(name)) ?? [], unverified };
   }
 
