@@ -228,8 +228,8 @@
   /* The section plane and its handle, blue as the target picture, set apart from the cap and the model's edges (W6b). */
   --cs-viewer-section-plane: var(--cs-color-accent);
   /* The CAD grid on the ground: fine cells and stronger lines every few cells, kept quiet. */
-  --cs-viewer-grid: #d6d5d2;
-  --cs-viewer-grid-section: #c9c8c5;
+  --cs-viewer-grid: #e1e0dd;
+  --cs-viewer-grid-section: #d7d6d3;
   /* Neutral cool grey part, set apart from the background; silhouette and feature edges in near black. */
   --cs-viewer-body: #c9ccd1;
   --cs-viewer-edge: #202124;

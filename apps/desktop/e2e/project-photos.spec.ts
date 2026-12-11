@@ -65,6 +65,8 @@ test('photos of a project: view, exploded, assembly', async () => {
     const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
     const shot = async (label: string) => {
       for (const [scheme, suffix] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
+        // The pointer rests beside the view: over the model it tints the face under it (hover), which read as a blue cast (11.12.2026).
+        await page.mouse.move(view.x - 40, middle.y);
         await page.emulateMedia({ colorScheme: scheme });
         await page.waitForTimeout(300);
         await settled(page);
@@ -76,6 +78,8 @@ test('photos of a project: view, exploded, assembly', async () => {
       await page.mouse.down({ button: 'left' });
       await page.mouse.move(middle.x + 200 + dx, middle.y + 150 + dy, { steps: 12 });
       await page.mouse.up({ button: 'left' });
+      // The drag ends 460 px right of the middle, over the chat's divider, whose tooltip then stood in the picture (11.12.2026).
+      await page.mouse.move(middle.x, middle.y);
     };
     const zoom = async (ticks: number) => {
       await page.mouse.move(middle.x, middle.y);
@@ -90,7 +94,7 @@ test('photos of a project: view, exploded, assembly', async () => {
     await shot('03-ansicht-gedreht');
     await orbit(-260, 60);
     // Parts vanished when zooming far out (Manuel, 10.12.2026).
-    for (const [ticks, label] of [[10, '03b-weit-raus'], [10, '03c-sehr-weit-raus']] as const) {
+    for (const [ticks, label] of [[5, '03a-raus'], [5, '03b-weit-raus'], [10, '03c-sehr-weit-raus']] as const) {
       await zoom(ticks);
       await shot(label);
     }

@@ -49,6 +49,11 @@ export function silhouetteMaterial(color: Color, width: number): ShaderMaterial 
     vertexShader,
     fragmentShader,
     side: BackSide,
+    // Behind the faces' own offset (Viewer: factor 1, units 1): a wall thinner than a pixel's depth reach let the hull of its back
+    // faces show through, and far out the ribs of a wall became stripes (Rollwagen, 11.12.2026).
+    polygonOffset: true,
+    polygonOffsetFactor: 3,
+    polygonOffsetUnits: 3,
     clipping: true,
   });
 }
