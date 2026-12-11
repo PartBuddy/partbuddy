@@ -8,7 +8,7 @@ import {
   HalfFloatType,
   LinearMipmapNearestFilter,
   MaxEquation,
-  type Mesh,
+  Mesh,
   type Object3D,
   OrthographicCamera,
   RGFormat,
@@ -321,7 +321,7 @@ export class SelectionOutline extends Effect {
     // shortcut: fat lines are left out, as for the occlusion (depthKey); a hover line reaches past a body's silhouette by
     // about a pixel, so a mask drawn while one showed keeps that pixel until the next change. Add lines if that ever shows.
     depthKey(this.scene, camera, this.size.set(this.mask.width, this.mask.height), this.key);
-    for (const face of outlineScene.children) this.key.push(face.id, (face as Mesh).geometry.id);
+    for (const face of outlineScene.children) if (face instanceof Mesh && face.geometry instanceof BufferGeometry) this.key.push(face.id, face.geometry.id);
     if (this.drawn !== null && same(this.drawn, this.key)) return;
     this.drawn = [...this.key];
     maskUniforms.sceneDepth.value = this.depth;

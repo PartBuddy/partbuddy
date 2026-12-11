@@ -376,7 +376,7 @@ for (const run of RUNS) {
         await page.getByTestId('export').click();
         await page.getByTestId('export-3mf').click();
         const go = page.getByTestId('export-confirm-go');
-        if (await go.isVisible({ timeout: 1500 }).catch(() => false)) await go.click();
+        if (await go.isVisible().catch(() => false)) await go.click();
         await page.getByTestId('notice-details').click();
         await expect(page.getByTestId('notice-detail')).toBeVisible();
       });
@@ -423,7 +423,7 @@ for (const run of RUNS) {
         await page.getByTestId('export').click();
         await page.getByTestId('export-3mf').click();
         const confirm = page.getByTestId('export-confirm-go');
-        if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click();
+        if (await confirm.isVisible().catch(() => false)) await confirm.click();
         await expect(page.locator('[data-testid="notice-card"][data-tone="progress"]')).toBeVisible();
       });
       await expect(page.locator('[data-testid="notice-card"][data-tone="progress"]')).toHaveCount(0, { timeout: 15_000 }).catch(() => undefined);

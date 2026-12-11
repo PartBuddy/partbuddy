@@ -15,7 +15,7 @@ const finite = z.number();
 /** A direction in model space (Z up); any length but zero, normalised where it is used. */
 const direction = z
   .tuple([finite, finite, finite])
-  .refine(([x, y, z]) => Math.hypot(x, y, z) > 1e-6, { message: 'the joining direction must not be zero' });
+  .refine(([x, y, z]) => Math.hypot(x, y, z) > 1e-6, { error: 'the joining direction must not be zero' });
 
 export const assemblyStepSchema = z
   .object({
