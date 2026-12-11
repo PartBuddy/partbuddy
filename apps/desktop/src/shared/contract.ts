@@ -168,6 +168,8 @@ export const structureSchema = z
     sketches: z.array(z.object({ id: z.number().int().nonnegative(), name: z.string().max(200), visible: z.boolean() }).strict()).max(2000),
     /** Bodies that are standard parts (B7): counterparts, neither exported nor checked for printing. */
     standardParts: z.array(z.string().max(200)).max(500).optional(),
+    /** Of the standard parts, those marked as bought-part placeholders (`placeholders.json`): modelled to look at, not printed; the user can take the mark back. */
+    placeholders: z.array(z.string().max(200)).max(500).optional(),
     /** Bodies whose standard part SolidCraft is still building: neither printed nor bought until the mirror that follows, so the print check leaves them out for that moment. */
     pendingParts: z.array(z.string().max(200)).max(500).optional(),
     /** The joints of parts that move against each other (ADR 0027); left out when there are none. */
@@ -1574,6 +1576,7 @@ export const invokeContract = {
   [invokeChannels.designSlicers]: { request: none, response: slicersSchema },
   [invokeChannels.designSendToSlicer]: { request: sendToSlicerSchema, response: z.object({ name: z.string().max(120), unverified: unverifiedPartsSchema }).strict() },
   [invokeChannels.designPrintFace]: { request: printFaceSchema, response: none },
+  [invokeChannels.designPlaceholder]: { request: z.object({ body: bodyName, placeholder: z.boolean() }).strict(), response: none },
   [invokeChannels.designPrintFaces]: { request: none, response: printFacesSchema },
   [invokeChannels.designInsertPart]: { request: partInsertSchema, response: partInsertResultSchema },
   [invokeChannels.designTimeline]: { request: timelineCommandSchema, response: none },

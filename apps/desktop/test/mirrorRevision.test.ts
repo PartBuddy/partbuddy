@@ -171,6 +171,14 @@ describe('standard parts in the mirrored structure (audit S-01, G2 and its revie
     expect(calls['parts.library']).toBe(1);
   });
 
+  it('takes marked placeholders in as standard parts and names them; a name the design lacks is ignored', async () => {
+    const { structure, checks } = design();
+    const told = await structure({ ...checks, placeholders: () => ['Block', 'Gone', 'Body1'] });
+    expect(told.standardParts).toEqual(['Body1', 'Body2', 'Block']);
+    expect(told.placeholders).toEqual(['Block', 'Body1']);
+    expect((await structure()).placeholders).toBeUndefined();
+  });
+
   it('keeps a body printed that is described as a part but is not shaped like it', async () => {
     // Body2 with a plate joined on: the description still says screw, the body is something else.
     const joined = design((command) => (command === 'inspect.measure' ? { bodies: [{ name: 'Body1', ...SCREW }, { name: 'Body2', ...LID }] } : undefined));

@@ -60,6 +60,8 @@ const ALLOWED = new Set([
   'partbuddy_accept_findings',
   // The key facts of the part, kept with the project's chat (factsTool.ts), answered by PartBuddy; it changes nothing.
   'partbuddy_facts',
+  // Marks bodies as placeholders for bought parts (placeholderTool.ts), kept by PartBuddy; it changes no geometry.
+  'partbuddy_placeholder',
 ]);
 
 /**

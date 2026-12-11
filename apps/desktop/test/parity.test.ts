@@ -116,6 +116,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.designSlicers]: { reason: FILES },
   [invokeChannels.designSendToSlicer]: { reason: FILES },
   [invokeChannels.designPrintFace]: { command: 'body.print_face' },
+  [invokeChannels.designPlaceholder]: { tool: 'partbuddy_placeholder' },
   [invokeChannels.designInsertPart]: { command: 'parts.insert' },
   [invokeChannels.designTimeline]: { command: 'timeline.roll_to' },
   [invokeChannels.designVisibility]: { command: 'browser.visibility' },

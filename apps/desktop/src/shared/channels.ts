@@ -97,6 +97,7 @@ export const invokeChannels = {
   designSlicers: 'design:slicers',
   designSendToSlicer: 'design:send-to-slicer',
   designPrintFace: 'design:print-face',
+  designPlaceholder: 'design:placeholder',
   designInsertPart: 'design:insert-part',
   designTimeline: 'design:timeline',
   designVisibility: 'design:visibility',

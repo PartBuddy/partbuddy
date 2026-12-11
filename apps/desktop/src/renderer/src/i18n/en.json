@@ -995,6 +995,8 @@
       "sketch": "Sketch"
     },
     "notPrinted": "not printed",
+    "placeholderOn": "Mark as bought part (don't print)",
+    "placeholderOff": "Print again",
     "printOff": "Don't print",
     "printOn": "Print again",
     "showPrinted": "Print {name} again"

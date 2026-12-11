@@ -1432,7 +1432,7 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
 
   // "Don't print" is the design's: SolidCraft hides it, so it is neither mirrored nor printed; the eye prints it again.
   await body.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: "Don't print" }).click();
+  await page.getByRole('menuitem', { name: "Don't print", exact: true }).click();
   await expect(body).toHaveAttribute('data-printed', 'false', { timeout: 15_000 });
   await expect(body).toContainText('not printed');
   await page.getByTestId('structure').screenshot({ path: test.info().outputPath('structure-not-printed.png') });

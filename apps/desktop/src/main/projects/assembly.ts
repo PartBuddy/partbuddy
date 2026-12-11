@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { z } from 'zod';
+
 import { assemblyPlanSchema, type AssemblyPlan } from '../../shared/assembly';
 import { printFacesSchema } from '../../shared/contract';
 
@@ -219,4 +221,32 @@ export function resolvePrintFaces(saved: Readonly<Record<string, SavedPrintFace>
     else lost.push(body);
   }
   return { faces, lost };
+}
+
+/**
+ * Bodies marked as placeholders for bought parts (castors, motors): modelled to look at, not printed. SolidCraft 0.54 has
+ * no mark for it, so the names are kept as `placeholders.json` like the print faces; a name the design no longer has is ignored.
+ */
+export const PLACEHOLDERS_FILE = 'placeholders.json';
+const placeholdersSchema = z.array(z.string().min(1).max(200)).max(500);
+
+export function readPlaceholders(folder: string): string[] {
+  try {
+    const parsed = placeholdersSchema.safeParse(JSON.parse(readFileSync(join(folder, PLACEHOLDERS_FILE), 'utf8')));
+    return parsed.success ? parsed.data : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writePlaceholders(folder: string, names: readonly string[]): void {
+  const file = join(folder, PLACEHOLDERS_FILE);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify(placeholdersSchema.parse([...new Set(names)]), null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
+}
+
+/** The placeholders with `bodies` added or taken out. */
+export function withPlaceholders(names: readonly string[], bodies: readonly string[], on: boolean): string[] {
+  const rest = names.filter((name) => !bodies.includes(name));
+  return on ? [...rest, ...bodies.filter((body, i) => bodies.indexOf(body) === i)] : rest;
 }

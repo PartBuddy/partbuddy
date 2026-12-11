@@ -235,6 +235,8 @@ export interface PartBuddyApi {
     sendToSlicer(slicer: string): Promise<{ name: string; unverified?: string[] | undefined }>;
     /** Marks the flat face at a point as the body's print face, or clears it (null). */
     setPrintFace(body: string, point: [number, number, number] | null, face?: string): Promise<void>;
+    /** Marks a body as a placeholder for a bought part (not printed), or takes the mark back. */
+    setPlaceholder(body: string, placeholder: boolean): Promise<void>;
     /** The print faces PartBuddy set in the open project, by body (for the plate view). */
     printFaces(): Promise<Record<string, string>>;
     /** The print faces changed without the window doing it: a mechanism of the assistant laid its part down. */
