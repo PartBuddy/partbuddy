@@ -47,7 +47,7 @@ import { nearSegments, nearVertices, PICK_PIXELS, pickFrustum, prebuildPickTrees
 import { useTokenColors, type ViewerColors } from './useTokenColors';
 import { StepPreviews } from './StepPreviews';
 import { animateCamera, upright, ViewCube, ViewCubeSync } from './ViewCube';
-import { edgeShareFor, gridStep, lineScaleFor, needsReframe } from './framing';
+import { edgeLookFor, gridStep, lineScaleFor, needsReframe, type EdgeLook } from './framing';
 import { pickBox, selectionBox, VIEW_DIRECTIONS, type PickArrays } from './camera';
 import { ViewTools } from './ViewTools';
 import { pickerLink, SelectionBarSync, ViewportControls } from './ViewportMenu';
@@ -201,7 +201,7 @@ function Body({
   emphasis,
   dimmed,
   lineScale,
-  edgeShare,
+  edgeLook,
   printClasses,
   wallTints,
   hatch,
@@ -221,8 +221,8 @@ function Body({
   dimmed: boolean;
   /** Line widths shrink with the part on screen (lineScale), so a small part keeps clean lines. */
   lineScale: number;
-  /** The share of the feature edges that shows (edgeShareFor); selected parts and the line drawing keep theirs. */
-  edgeShare: number;
+  /** How faint and thin the feature edges are drawn (edgeLookFor); selected parts and the line drawing keep theirs. */
+  edgeLook: EdgeLook;
   /** The printability class per vertex while those colours are on (B12), else null. */
   printClasses: Uint8Array | null;
   /** How much of the thin-wall colour each vertex takes by the wall under it (B12 thickness map), else null. */
@@ -434,8 +434,8 @@ function Body({
           geometry={model.edges}
           // The line drawing of hidden edges keeps its dark lines (darstellungsarten.webp).
           color={picked || mode === 'hiddenEdges' ? edge : colors.featureEdge}
-          width={(picked ? scene.selectedFaceOutline : mode === 'hiddenEdges' ? scene.edgeWidth : scene.featureEdgeWidth) * lineScale}
-          opacity={picked || mode === 'hiddenEdges' ? fade : fade * edgeShare}
+          width={(picked ? scene.selectedFaceOutline : mode === 'hiddenEdges' ? scene.edgeWidth : scene.featureEdgeWidth) * lineScale * (picked || mode === 'hiddenEdges' ? 1 : edgeLook.width)}
+          opacity={picked || mode === 'hiddenEdges' ? fade : fade * edgeLook.opacity}
           clipping={clipping}
         />
       )}
@@ -1499,18 +1499,21 @@ function ViewReporter() {
   return null;
 }
 
-function LineScale({ bounds, onChange }: { bounds: Sphere; onChange: (scale: number, edges: number) => void }) {
-  const last = useRef([1, 1]);
+const FULL_EDGES: EdgeLook = { opacity: 1, width: 1 };
+
+function LineScale({ bounds, onChange }: { bounds: Sphere; onChange: (scale: number, edges: EdgeLook) => void }) {
+  const last = useRef({ scale: 1, opacity: 1, width: 1 });
   useFrame(({ camera, size }) => {
     if (bounds.radius <= 0) return;
     const pixels =
       camera instanceof ThreeOrthographicCamera
         ? bounds.radius * camera.zoom
         : (bounds.radius / (Math.max(1e-3, camera.position.distanceTo(bounds.center)) * Math.tan((scene.fieldOfView * Math.PI) / 360))) * (size.height / 2);
-    const next = [lineScaleFor(pixels), edgeShareFor(pixels)] as const;
-    if (next[0] === last.current[0] && next[1] === last.current[1]) return;
-    last.current = [...next];
-    onChange(...next);
+    const scale = lineScaleFor(pixels);
+    const look = edgeLookFor(pixels);
+    if (scale === last.current.scale && look.opacity === last.current.opacity && look.width === last.current.width) return;
+    last.current = { scale, ...look };
+    onChange(scale, look);
   });
   return null;
 }
@@ -1589,7 +1592,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
     meshes.current[index] = mesh;
   }, []);
   const [lineScale, setLineScale] = useState(1);
-  const [edgeShare, setEdgeShare] = useState(1);
+  const [edgeLook, setEdgeLook] = useState<EdgeLook>({ opacity: 1, width: 1 });
   const bounds = useMemo(() => boundsOf(bodies, sketches), [bodies, sketches]);
   const groups = useRef<(Group | null)[]>([]);
   const registerGroup = useCallback((index: number, group: Group | null) => {
@@ -1659,7 +1662,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           dimmed={active.length > 0 && !active.includes(body.name)}
           // A picture larger than the view keeps the lines as wide as on screen (B13).
           lineScale={lineScale * shotScale(capture)}
-          edgeShare={capture || moved ? 1 : edgeShare}
+          edgeLook={capture || moved ? FULL_EDGES : edgeLook}
         />
       ))}
       <Animator bodies={bodies} groups={groups} targets={targets} />
@@ -1667,7 +1670,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <RecordingTap />
       <CaptureTap reach={reach} />
       {presenting ? <Turntable center={bounds.center} /> : null}
-      <LineScale bounds={bounds} onChange={(scale, edges) => { setLineScale(scale); setEdgeShare(edges); }} />
+      <LineScale bounds={bounds} onChange={(scale, edges) => { setLineScale(scale); setEdgeLook(edges); }} />
       {playback ? (
         <>
           <PlaybackClock count={steps.length} />
