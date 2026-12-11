@@ -2,12 +2,10 @@ import { Billboard, calculateScaleFactor, Html, PivotControls } from '@react-thr
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { IconPointFilled, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { MeshBVH } from 'three-mesh-bvh';
-import { DoubleSide, Matrix4, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Plane, type Raycaster } from 'three';
+import { DoubleSide, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Plane, type Raycaster } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
-import { arrowSeen, BADGE_CLEAR, badgeOffset, bodiesBox, handlePoint, keeps, leaveSection, middleLines, ScreenEdges, sectionPlane, sectionSpan, segmentDistance, type ScreenLine } from './section';
-import { sectionSegments } from './sectionCap';
+import { arrowSeen, badgeOffset, bodiesBox, handlePoint, leaveSection, middleLines, sectionPlane, sectionSpan, type ScreenLine } from './section';
 import type { ViewerColors } from './useTokenColors';
 
 const Z = new Vector3(0, 0, 1);
@@ -31,10 +29,6 @@ const EDGE_ON = 0.1;
 const ARROW_PX = 70;
 /** How far (px) the number's centre stands off the foot's outer ring: half the 20 px number and a 5 px gap (B10 edge). */
 const BADGE_PX = 9.5 + 5;
-const pv = new Matrix4();
-const probe = new Vector3();
-/** How far (px) around a spot the drawn edges are looked for: a little over the room a number keeps. */
-const EDGE_REACH = 16;
 /** The arrow's width (px; drei's 4 read thin before the blue plane in the dark, B10 review) and its foot's radius. */
 const LINE_PX = 5;
 const FOOT_PX = 9;
@@ -74,7 +68,7 @@ const HIT = (((LINE_PX + 2) * 1.6 * 1.4) / ARROW_PX) * 1.15;
  * normal, where the arrow would shrink to a stub, it is a round grip of its own marked with a dot or a cross (B10 direction). Over the arrow or the foot, plane, handle and
  * panel row light up together (`sectionHover`).
  */
-function PlaneHandle({ section, index, box, point, planes, colors, label, points, edges, onMove }: { section: Section; index: number; box: Box3; point: Vector3; planes: readonly Plane[]; colors: ViewerColors; label: number | null; points: readonly Vector3[]; edges: { segments: Float32Array; screen: ScreenEdges }; onMove: (position: number) => void }) {
+function PlaneHandle({ section, index, box, point, planes, colors, label, points, onMove }: { section: Section; index: number; box: Box3; point: Vector3; planes: readonly Plane[]; colors: ViewerColors; label: number | null; points: readonly Vector3[]; onMove: (position: number) => void }) {
   const { axis, min, max } = sectionSpan(section, box);
   const position_ = min + clamp01(section.position) * (max - min);
   const start = useRef<{ at: number } | null>(null);
@@ -146,17 +140,10 @@ function PlaneHandle({ section, index, box, point, planes, colors, label, points
     }
     // Seen along the normal, off the lines to the other feet that run through the bodies' middle (parallel planes from above).
     // The others' feet, projected here with this frame's camera: their own handles may not have run yet.
-    // With their arrows, which a number keeps off as well (B10 free space).
-    const arrows: { x: number; y: number; tx: number; ty: number }[] = [];
     const others = points.flatMap((p, other) => {
-      const normal = planes[other]?.normal;
-      if (other === index || !normal) return [];
-      const reach = calculateScaleFactor(p, ARROW_PX, camera, view);
+      if (other === index) return [];
       out.copy(p).project(camera);
-      const there = { x: ((out.x + 1) * view.width) / 2, y: ((1 - out.y) * view.height) / 2 };
-      out.copy(p).addScaledVector(normal, reach).project(camera);
-      arrows.push({ ...there, tx: ((out.x + 1) * view.width) / 2, ty: ((1 - out.y) * view.height) / 2 });
-      return [there];
+      return [{ x: ((out.x + 1) * view.width) / 2, y: ((1 - out.y) * view.height) / 2 }];
     });
     if (now) lines.push(...middleLines(others.map((there) => ({ x: there.x - foot.x, y: there.y - foot.y })), px(box.getCenter(mark))));
     // Pushed off by the others' feet, the nearer the harder; the way out of the bodies breaks a tie.
@@ -168,16 +155,7 @@ function PlaneHandle({ section, index, box, point, planes, colors, label, points
       const d2 = dx * dx + dy * dy;
       if (d2 > 1e-6) [aside.x, aside.y] = [aside.x + dx / d2, aside.y + dy / d2];
     }
-    // Off the drawn edges and cut outlines too (B10 free space): measured from the foot, in the same pixels.
-    edges.screen.update(edges.segments, pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, view.width, view.height);
-    const offset = badgeOffset(now ? { x: 0, y: 0 } : px(own.localToWorld(tip.set(0, 0, 1))), aside, (FOOT_PX + 3.5) * footScale + BADGE_PX, lines, (x, y) => {
-        const [sx, sy] = [foot.x + x, foot.y + y];
-        // Nearer its own foot than any other, so the number belongs to one handle (B10 free space).
-        const mine = Math.hypot(x, y);
-        const nearest = Math.min(Infinity, ...others.map((there) => Math.hypot(sx - there.x, sy - there.y)));
-        const room = nearest - 1.3 * mine + BADGE_CLEAR;
-        return Math.min(room, ...arrows.map((a) => segmentDistance(sx, sy, a.x, a.y, a.tx, a.ty)), edges.screen.distance(sx, sy, EDGE_REACH));
-      });
+    const offset = badgeOffset(now ? { x: 0, y: 0 } : px(own.localToWorld(tip.set(0, 0, 1))), aside, (FOOT_PX + 3.5) * footScale + BADGE_PX, lines);
     const transform = `translate(${offset.x.toFixed(1)}px, ${offset.y.toFixed(1)}px)`;
     if (label.style.transform !== transform) label.style.transform = transform;
   });
@@ -331,20 +309,6 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
     const all = [section, ...extra].flatMap((entry) => sectionPlane(entry, box) ?? []);
     return { planes: all, points: all.map((_, i) => handlePoint(all, i, box)) };
   }, [section, extra, box]);
-  // What a number keeps off (B10 free space): the bodies' edges where the cut leaves them, and the cut outlines.
-  const edges = useMemo(() => {
-    const all: number[] = [];
-    for (const { model } of bodies) {
-      const s = model.edgeSegments;
-      for (let i = 0; i + 5 < s.length; i += 6) {
-        const mid = probe.set(((s[i] ?? 0) + (s[i + 3] ?? 0)) / 2, ((s[i + 1] ?? 0) + (s[i + 4] ?? 0)) / 2, ((s[i + 2] ?? 0) + (s[i + 5] ?? 0)) / 2);
-        if (keeps(planes, mid)) for (let j = 0; j < 6; j++) all.push(s[i + j] ?? 0);
-      }
-      const bvh = model.geometry.boundsTree as unknown as MeshBVH | undefined;
-      if (bvh) for (const plane of planes) all.push(...sectionSegments(bvh, plane));
-    }
-    return { segments: Float32Array.from(all), screen: new ScreenEdges() };
-  }, [bodies, planes]);
   if (!section || box.isEmpty()) return null;
   return (
     <>
@@ -357,7 +321,6 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
         colors={colors}
         label={extra.length > 0 ? 1 : null}
         points={points}
-        edges={edges}
         onMove={(position) => {
           const current = useStudio.getState().section;
           if (current) useStudio.getState().setSection({ ...current, position });
@@ -374,7 +337,6 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
           colors={colors}
           label={i + 2}
           points={points}
-          edges={edges}
           onMove={(position) => {
             const list = useStudio.getState().extraSections;
             useStudio.getState().setExtraSections(list.map((other, j) => (j === i ? { ...other, position } : other)));

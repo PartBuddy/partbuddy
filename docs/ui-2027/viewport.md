@@ -1538,20 +1538,18 @@ dunkler Haarring um die Nummer im Hellen (in B10-Kante bewusst entfernt); die Nu
 
 **Nachtrag B10-Freifläche** (11.12.2026):
 
-- **Ursache:** `badgeOffset` kannte nur Ebenenspuren und Fußlinien (`section.ts`), nicht die gezeichneten Kanten; die Nummer
-  lag so auf Zylinderrillen, Schnittbändern und Schraffurkanten. Die Seite wurde zudem mit `camera.matrixWorldInverse`
-  aus dem Vorbild berechnet (die Kamera aktualisiert sie erst beim Rendern) und mit den Füßen der anderen aus dem
-  vorigen Bild (`feet`-Map): beim Drehen hing die Wahl ein Bild nach.
-- **Lösung:** `ScreenEdges` (`section.ts`) projiziert Körperkanten (nur wo der Schnitt sie stehen lässt) und
-  Schnittumrisse einmal je Kamera auf den Bildschirm; `badgeOffset` bekommt eine Kantenabfrage und sucht in 45°-Schritten
-  den freien Platz, erst im üblichen Abstand, dann bei 1,3- und 1,7-fachem, sonst den mit der größten Freiheit. Außerdem
-  weicht die Nummer den Pfeilen der anderen Ebenen und der eigenen Schaftlinie aus und bleibt näher am eigenen Fuß als
-  an jedem anderen (`SectionHandle.tsx`). `camera.updateMatrixWorld()` zu Beginn, die Füße der anderen werden mit der
-  Kamera des Bildes selbst projiziert: kein Nachhängen mehr. Die Nummer ist 19 statt 20 px mit 1,5 px Rand (leichter).
-- **Belegt, nicht geändert:** Pfeil mit dunklem Ring und runder Fuß von der Kante gesehen (Foto `kante-hell` vergrößert):
-  seit #754 erledigt, liest sich als Griff, nicht als Maßlinie.
-- **Offen:** verdeckte Kanten zählen mit (zu vorsichtig); Silhouettenlinien glatter Flächen fehlen; in "drei gedreht" stehen
-  "1" und "3" nah beieinander.
+- **Ursache Nachhängen:** `useFrame` las `camera.matrixWorldInverse` vom Vorbild (die Kamera aktualisiert sie erst beim Rendern) und die
+  Füße der anderen aus der `feet`-Map vom vorigen Bild: beim Drehen hing die Seitenwahl ein Bild nach.
+- **Änderung:** `camera.updateMatrixWorld()` zu Beginn, die Füße der anderen werden aus `points` mit der Kamera des Bildes
+  selbst projiziert (`SectionHandle.tsx`). Die Nummer ist 19 statt 20 px mit 1,5 px Rand (leichter; 17 px las sich zu klein).
+- **Verworfen:** Freiflächensuche über projizierte Körperkanten und Schnittumrisse, mit Ausweichen vor Fremdpfeilen und
+  Fußnähe. Dichte stieg (zwei-oben, drei, parallel-oben 2–3 → 4–5), aber die Nummern rückten 35–60 px vom Griff und
+  schwebten ohne Bezug (Klarheit 3 bzw. 2, blinder Gutachter, `.lokal/b10-2026-12-11/`); auf den Ring von höchstens 1,3-fach
+  beschränkt blieb Klarheit 3 in zwei-oben und parallel-oben. Zuordnung geht vor Freifläche.
+- **Belegt, nicht geändert:** Pfeil mit dunklem Ring und runder Fuß von der Kante gesehen (Foto vergrößert): seit #754
+  erledigt, liest sich als Griff, nicht als Maßlinie.
+- **Offen:** Nummern liegen in zwei-oben und parallel-oben weiter am Schnittrand (Halo trägt das); eine Freiflächensuche
+  bräuchte verdeckte Kanten und Silhouetten (größerer Umbau) und eine Regel gegen schwebende Nummern.
 
 ## Nach B11 (Messen)
 

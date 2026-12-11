@@ -112,7 +112,7 @@ export interface ScreenLine {
 }
 
 /** How near (px) a line may pass a number's centre: its 10 px radius, the 2 px halo inside it and a 3 px gap. */
-export const BADGE_CLEAR = 13;
+const BADGE_CLEAR = 13;
 /** How near (px) a line of feet passes the bodies' middle on screen to run along it. */
 const MIDDLE_PX = 6;
 
@@ -125,117 +125,35 @@ export function middleLines(others: readonly { x: number; y: number }[], middle:
   return others.filter((v) => Math.hypot(v.x, v.y) > 1e-6 && Math.abs(middle.x * v.y - middle.y * v.x) / Math.hypot(v.x, v.y) < MIDDLE_PX).map((along) => ({ at: { x: 0, y: 0 }, along }));
 }
 
-/** The distance (px) from (`x`, `y`) to the segment (`ax`, `ay`) – (`bx`, `by`). */
-export function segmentDistance(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
-  const [dx, dy] = [bx - ax, by - ay];
-  const length2 = dx * dx + dy * dy;
-  const t = length2 < 1e-9 ? 0 : Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / length2));
-  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
-}
-
-/** How near (px) a drawn edge may pass a number's centre: the same room as a trace gets. */
-const EDGE_CLEAR = BADGE_CLEAR;
-
-/**
- * The part's drawn edges and the cut outlines on screen (px; B10 free space): a handle's number looks for a spot that
- * lies on none of them. Segments come in world space (xyz xyz each) and are projected once per camera, whoever asks.
- */
-export class ScreenEdges {
-  private flat = new Float32Array(0);
-  private count = 0;
-  private key = '';
-  private source: Float32Array | null = null;
-
-  /** Projects `segments` with `viewProjection` (a Matrix4's elements) for a `width` × `height` view; a no-op while all stay as before. */
-  update(segments: Float32Array, viewProjection: ArrayLike<number>, width: number, height: number): void {
-    const key = `${Array.prototype.join.call(viewProjection, ',')},${width},${height}`;
-    if (key === this.key && segments === this.source) return;
-    this.key = key;
-    this.source = segments;
-    const m = viewProjection;
-    const n = segments.length / 6;
-    if (this.flat.length < n * 4) this.flat = new Float32Array(n * 4);
-    let k = 0;
-    for (let i = 0; i < n; i++) {
-      let ok = true;
-      for (let end = 0; end < 2; end++) {
-        const [x, y, z] = [segments[i * 6 + end * 3] ?? 0, segments[i * 6 + end * 3 + 1] ?? 0, segments[i * 6 + end * 3 + 2] ?? 0];
-        const w = (m[3] ?? 0) * x + (m[7] ?? 0) * y + (m[11] ?? 0) * z + (m[15] ?? 0);
-        // Behind the eye a point has no place on screen: the whole segment is left out.
-        if (w < 1e-6) ok = false;
-        this.flat[k + end * 2] = (((((m[0] ?? 0) * x + (m[4] ?? 0) * y + (m[8] ?? 0) * z + (m[12] ?? 0)) / w) + 1) * width) / 2;
-        this.flat[k + end * 2 + 1] = ((1 - ((m[1] ?? 0) * x + (m[5] ?? 0) * y + (m[9] ?? 0) * z + (m[13] ?? 0)) / w) * height) / 2;
-      }
-      if (ok) k += 4;
-    }
-    this.count = k / 4;
-  }
-
-  /** The distance (px) from (`x`, `y`) to the nearest segment; Infinity when none lies within `reach`. */
-  distance(x: number, y: number, reach: number): number {
-    let best = reach * reach;
-    const f = this.flat;
-    for (let i = 0; i < this.count * 4; i += 4) {
-      const [ax, ay, bx, by] = [f[i] ?? 0, f[i + 1] ?? 0, f[i + 2] ?? 0, f[i + 3] ?? 0];
-      if ((ax < x - reach && bx < x - reach) || (ax > x + reach && bx > x + reach) || (ay < y - reach && by < y - reach) || (ay > y + reach && by > y + reach)) continue;
-      const d2 = segmentDistance(x, y, ax, ay, bx, by) ** 2;
-      if (d2 < best) best = d2;
-    }
-    return best >= reach * reach ? Infinity : Math.sqrt(best);
-  }
-}
-
 /**
  * Where a handle's number stands off its foot on screen (px, y down; B10 numbers): `distance` from the foot's centre,
  * across `arrow` (the tip's offset from the foot) on the side of `aside` (the plane's way out of the bodies, away from
  * the other handles). With no arrow on screen (seen along the normal) it stands toward `aside`. Where that spot lies on
- * one of `lines` (a plane seen edge-on, the line to another foot) or on a drawn edge (`edges`, B10 free space: the
- * distance from a spot, measured from the foot, to the nearest edge), it turns in steps of 45° to the free spot that
- * leads farthest along `aside`, never toward the tip (B10 trace); with none free at `distance`, it tries 1.3 and 1.7 times that,
- * and with none there either, takes the spot farthest from any edge.
+ * one of `lines` (a plane seen edge-on, the line to another foot), it turns in steps of 45° to the free spot that
+ * leads farthest along `aside`, never toward the tip (B10 trace).
  */
-export function badgeOffset(
-  arrow: { x: number; y: number },
-  aside: { x: number; y: number },
-  distance: number,
-  lines: readonly ScreenLine[] = [],
-  edges?: (x: number, y: number) => number,
-): { x: number; y: number } {
+export function badgeOffset(arrow: { x: number; y: number }, aside: { x: number; y: number }, distance: number, lines: readonly ScreenLine[] = []): { x: number; y: number } {
   const long = Math.hypot(arrow.x, arrow.y);
   const side = Math.hypot(aside.x, aside.y);
   const way = side < 1e-6 ? { x: 1, y: 0 } : { x: aside.x / side, y: aside.y / side };
   const flip = -arrow.y * aside.x + arrow.x * aside.y < 0 ? -1 : 1;
   const first = long < 1 ? way : { x: (-arrow.y * flip) / long, y: (arrow.x * flip) / long };
-  const clear = (d: { x: number; y: number }, far: number) => (edges ? edges(d.x * far, d.y * far) : Infinity);
-  const free = (d: { x: number; y: number }, far: number) =>
+  const free = (d: { x: number; y: number }) =>
     lines.every(({ at, along }) => {
       const length = Math.hypot(along.x, along.y);
-      return length < 1e-6 || Math.abs((d.x * far - at.x) * along.y - (d.y * far - at.y) * along.x) / length >= BADGE_CLEAR;
-    }) && clear(d, far) >= EDGE_CLEAR;
-  const turned = (k: number) => {
-    const [cos, sin] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
-    return { x: first.x * cos - first.y * sin, y: first.x * sin + first.y * cos };
-  };
-  // Up breaks a tie, as a callout's label stands.
-  const score = (d: { x: number; y: number }) => d.x * way.x + d.y * way.y - d.y * 1e-3;
-  // Never toward the tip, where the number would read as what the arrow points at, nor on the shaft.
-  const allowed = (d: { x: number; y: number }, far: number) => long < 1 || ((d.x * arrow.x + d.y * arrow.y) / long <= 0.5 && segmentDistance(d.x * far, d.y * far, 0, 0, arrow.x, arrow.y) >= BADGE_CLEAR - 3);
-  for (const ring of [1, 1.3, 1.7]) {
-    const far = distance * ring;
-    if (ring === 1 && free(first, far)) return { x: first.x * far, y: first.y * far };
-    let [top, best] = [-Infinity, null as { x: number; y: number } | null];
-    for (let k = ring === 1 ? 1 : 0; k < 8; k++) {
-      const d = turned(k);
-      if (!allowed(d, far) || !free(d, far)) continue;
-      if (score(d) > top) [top, best] = [score(d), d];
+      return length < 1e-6 || Math.abs((d.x * distance - at.x) * along.y - (d.y * distance - at.y) * along.x) / length >= BADGE_CLEAR;
+    });
+  let best = first;
+  if (!free(first)) {
+    let score = -Infinity;
+    for (let k = 1; k < 8; k++) {
+      const [cos, sin] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+      const d = { x: first.x * cos - first.y * sin, y: first.x * sin + first.y * cos };
+      if ((long >= 1 && (d.x * arrow.x + d.y * arrow.y) / long > 0.5) || !free(d)) continue;
+      // Up breaks a tie, as a callout's label stands.
+      const s = d.x * way.x + d.y * way.y - d.y * 1e-3;
+      if (s > score) [score, best] = [s, d];
     }
-    if (best) return { x: best.x * far, y: best.y * far };
-  }
-  // Nothing free: the roomiest spot, the usual one if the edges do not tell them apart.
-  let [room, best] = [clear(first, distance), first];
-  for (let k = 1; k < 8; k++) {
-    const d = turned(k);
-    if (allowed(d, distance) && clear(d, distance) > room + 1) [room, best] = [clear(d, distance), d];
   }
   return { x: best.x * distance, y: best.y * distance };
 }
