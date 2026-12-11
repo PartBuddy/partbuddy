@@ -309,7 +309,7 @@ export function PlaybackClock({ count }: { count: number }) {
 }
 
 /** Room kept around the buttons over the view (px), so a part does not end up under one. */
-const COVER_GAP = 14;
+const COVER_GAP = 32;
 /** The corner of the axes at the bottom left (px, from the corner). */
 const AXES_SIZE = 124;
 
