@@ -143,9 +143,17 @@ export interface SavedPrintFace {
 
 const vec3 = (value: unknown): value is Vec3 => Array.isArray(value) && value.length === 3 && value.every((entry) => typeof entry === 'number' && Number.isFinite(entry));
 
-/** The normal a box face's certificate names (`{kind: 'box', axis: 0…2, high}`, SolidCraft 0.40.1); none for other kinds. */
+/**
+ * The normal a box face's certificate names (`{kind: 'box', axis: 0…2, high}`, SolidCraft 0.40.1), also through a
+ * shell's wall (`{kind: 'shell_planar', inner, source}`, 0.54: the inner wall faces the other way); none for other kinds.
+ * A shelled tower's top was saved with a point on its edge, also on the side's plane: without the normal it read as lost (Rollwagen, 11.12.2026).
+ */
 function certifiedNormal(certificate: unknown): Vec3 | undefined {
-  const { kind, axis, high } = (certificate ?? {}) as { kind?: unknown; axis?: unknown; high?: unknown };
+  const { kind, axis, high, inner, source } = (certificate ?? {}) as { kind?: unknown; axis?: unknown; high?: unknown; inner?: unknown; source?: unknown };
+  if (kind === 'shell_planar' && typeof inner === 'boolean') {
+    const outer = certifiedNormal(source);
+    return outer && inner ? (outer.map((value) => 0 - value) as Vec3) : outer;
+  }
   if (kind !== 'box' || typeof high !== 'boolean' || (axis !== 0 && axis !== 1 && axis !== 2)) return undefined;
   const normal: Vec3 = [0, 0, 0];
   normal[axis] = high ? 1 : -1;
