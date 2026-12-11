@@ -427,7 +427,8 @@ function Body({
         : null}
       {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : Math.max(lineScale, SILHOUETTE_MIN_SCALE)} /> : null}
       {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
-      {mode === 'shaded' || fade === 0 ? null : mode === 'wireframe' ? (
+      {/* Faint edges are not drawn at all: at opacity 0 they still wrote depth and left stripes on far-out walls (Rollwagen, 11.12.2026). */}
+      {mode === 'shaded' || fade === 0 || (!picked && mode === 'shadedEdges' && fade * edgeLook.opacity < MIN_EDGE_OPACITY) ? null : mode === 'wireframe' ? (
         <WireEdges geometry={model.edges} color={picked ? colors.selection : colors.wire} background={colors.background} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />
       ) : (
         <FatEdges
@@ -1503,6 +1504,9 @@ function ViewReporter() {
 const SILHOUETTE_MIN_SCALE = 0.8;
 
 const FULL_EDGES: EdgeLook = { opacity: 1, width: 1 };
+
+/** Feature edges fainter than this are left out instead of drawn nearly invisible. */
+const MIN_EDGE_OPACITY = 0.15;
 
 function LineScale({ bounds, onChange }: { bounds: Sphere; onChange: (scale: number, edges: EdgeLook) => void }) {
   const last = useRef({ scale: 1, opacity: 1, width: 1 });
