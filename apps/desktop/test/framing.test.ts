@@ -64,9 +64,9 @@ describe('edgeLookFor', () => {
     expect(edgeLookFor(400)).toEqual({ opacity: 1, width: 1 });
     expect(edgeLookFor(220)).toEqual({ opacity: 1, width: 1 });
     expect(edgeLookFor(145)).toEqual({ opacity: 0.7, width: 0.75 });
-    expect(edgeLookFor(70)).toEqual({ opacity: 0.4, width: 0.5 });
-    expect(edgeLookFor(50)).toEqual({ opacity: 0.2, width: 0.5 });
-    expect(edgeLookFor(30)).toEqual({ opacity: 0, width: 0.5 });
+    expect(edgeLookFor(110)).toEqual({ opacity: 0.2, width: 0.65 });
+    expect(edgeLookFor(90)).toEqual({ opacity: 0, width: 0.55 });
+    expect(edgeLookFor(70)).toEqual({ opacity: 0, width: 0.5 });
     expect(edgeLookFor(10)).toEqual({ opacity: 0, width: 0.5 });
   });
 });
