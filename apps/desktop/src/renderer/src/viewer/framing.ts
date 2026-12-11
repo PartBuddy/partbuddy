@@ -36,13 +36,13 @@ export interface EdgeLook {
 
 /**
  * The feature edges for a part this many pixels in radius: full from 220 px up, then fainter and thinner, and gone at
- * 90 px and below, where only the outline (silhouette, kept at SILHOUETTE_MIN_SCALE) shapes the part. Faint sub-pixel
+ * 110 px and below, where only the outline (silhouette, kept at SILHOUETTE_MIN_SCALE) shapes the part. Faint sub-pixel
  * edges down to 30 px still showed as stripes on Manuel's GPU at about 80 px (Rollwagen, 11.12.2026, after #788).
  * In steps of 0.05, like `lineScaleFor`.
  */
 export function edgeLookFor(radiusPixels: number): EdgeLook {
   const t = Math.min(1, Math.max(0, (radiusPixels - 70) / 150));
-  const gone = Math.min(1, Math.max(0, (radiusPixels - 90) / 50));
+  const gone = Math.min(1, Math.max(0, (radiusPixels - 110) / 50));
   const step = (value: number) => Math.round(value * 20) / 20;
   return { opacity: step((0.4 + 0.6 * t) * gone), width: step(0.5 + 0.5 * t) };
 }
