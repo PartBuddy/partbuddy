@@ -691,7 +691,7 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     const body = page.getByTestId('structure-body');
     await expect(body).toHaveAttribute('data-printed', 'true');
     await body.click({ button: 'right' });
-    await page.getByRole('menuitem', { name: "Don't print" }).click();
+    await page.getByRole('menuitem', { name: "Don't print", exact: true }).click();
     await expect(body).toHaveAttribute('data-printed', 'false', { timeout: 15_000 });
     await expect(summary).toBeHidden();
     await body.hover();
