@@ -2,10 +2,12 @@ import { Billboard, calculateScaleFactor, Html, PivotControls } from '@react-thr
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { IconPointFilled, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DoubleSide, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Plane, type Raycaster } from 'three';
+import type { MeshBVH } from 'three-mesh-bvh';
+import { DoubleSide, Matrix4, Mesh, Quaternion, Vector3, type Box3, type Group, type Intersection, type Plane, type Raycaster } from 'three';
 
 import { useStudio, type BodyModel, type Section } from '../state/store';
-import { arrowSeen, badgeOffset, bodiesBox, handlePoint, leaveSection, middleLines, sectionPlane, sectionSpan, type ScreenLine } from './section';
+import { arrowSeen, BADGE_CLEAR, badgeOffset, bodiesBox, handlePoint, keeps, leaveSection, middleLines, ScreenEdges, sectionPlane, sectionSpan, segmentDistance, type ScreenLine } from './section';
+import { sectionSegments } from './sectionCap';
 import type { ViewerColors } from './useTokenColors';
 
 const Z = new Vector3(0, 0, 1);
@@ -28,7 +30,11 @@ const EDGE_ON = 0.1;
 /** The arrow's length on screen (px). */
 const ARROW_PX = 70;
 /** How far (px) the number's centre stands off the foot's outer ring: half the 20 px number and a 5 px gap (B10 edge). */
-const BADGE_PX = 10 + 5;
+const BADGE_PX = 9.5 + 5;
+const pv = new Matrix4();
+const probe = new Vector3();
+/** How far (px) around a spot the drawn edges are looked for: a little over the room a number keeps. */
+const EDGE_REACH = 16;
 /** The arrow's width (px; drei's 4 read thin before the blue plane in the dark, B10 review) and its foot's radius. */
 const LINE_PX = 5;
 const FOOT_PX = 9;
@@ -68,7 +74,7 @@ const HIT = (((LINE_PX + 2) * 1.6 * 1.4) / ARROW_PX) * 1.15;
  * normal, where the arrow would shrink to a stub, it is a round grip of its own marked with a dot or a cross (B10 direction). Over the arrow or the foot, plane, handle and
  * panel row light up together (`sectionHover`).
  */
-function PlaneHandle({ section, index, box, point, planes, colors, label, feet, onMove }: { section: Section; index: number; box: Box3; point: Vector3; planes: readonly Plane[]; colors: ViewerColors; label: number | null; feet: Map<number, { x: number; y: number }>; onMove: (position: number) => void }) {
+function PlaneHandle({ section, index, box, point, planes, colors, label, points, edges, onMove }: { section: Section; index: number; box: Box3; point: Vector3; planes: readonly Plane[]; colors: ViewerColors; label: number | null; points: readonly Vector3[]; edges: { segments: Float32Array; screen: ScreenEdges }; onMove: (position: number) => void }) {
   const { axis, min, max } = sectionSpan(section, box);
   const position_ = min + clamp01(section.position) * (max - min);
   const start = useRef<{ at: number } | null>(null);
@@ -88,9 +94,8 @@ function PlaneHandle({ section, index, box, point, planes, colors, label, feet, 
   useEffect(
     () => () => {
       leaveSection(index);
-      feet.delete(index);
     },
-    [index, feet],
+    [index],
   );
   const position = held ?? point;
   // The kept side, as the clipping plane's normal (sectionPlane): along the axis only when flipped.
@@ -109,6 +114,8 @@ function PlaneHandle({ section, index, box, point, planes, colors, label, feet, 
     const own = gizmo.current;
     if (!own?.parent) return;
     // One unit of the foot, the hit cylinder and the number is the arrow's length, as PivotControls scales its arrow.
+    // The camera's inverse is the renderer's to refresh, after this: read as it stands it is a frame behind the turn.
+    camera.updateMatrixWorld();
     const unit = calculateScaleFactor(own.parent.getWorldPosition(at), ARROW_PX, camera, view);
     if (Math.abs(own.scale.x - unit) > 1e-6 * Math.max(1, unit)) {
       own.scale.setScalar(unit);
@@ -124,7 +131,6 @@ function PlaneHandle({ section, index, box, point, planes, colors, label, feet, 
     own.updateWorldMatrix(true, false);
     out.copy(at).project(camera);
     const foot = { x: ((out.x + 1) * view.width) / 2, y: ((1 - out.y) * view.height) / 2 };
-    feet.set(index, foot);
     const px = (v: Vector3) => {
       v.project(camera);
       return { x: ((v.x + 1) * view.width) / 2 - foot.x, y: ((1 - v.y) * view.height) / 2 - foot.y };
@@ -139,17 +145,39 @@ function PlaneHandle({ section, index, box, point, planes, colors, label, feet, 
       lines.push({ at: from, along: { x: to.x - from.x, y: to.y - from.y } });
     }
     // Seen along the normal, off the lines to the other feet that run through the bodies' middle (parallel planes from above).
-    if (now) lines.push(...middleLines([...feet].flatMap(([other, there]) => (other === index ? [] : [{ x: there.x - foot.x, y: there.y - foot.y }])), px(box.getCenter(mark))));
+    // The others' feet, projected here with this frame's camera: their own handles may not have run yet.
+    // With their arrows, which a number keeps off as well (B10 free space).
+    const arrows: { x: number; y: number; tx: number; ty: number }[] = [];
+    const others = points.flatMap((p, other) => {
+      const normal = planes[other]?.normal;
+      if (other === index || !normal) return [];
+      const reach = calculateScaleFactor(p, ARROW_PX, camera, view);
+      out.copy(p).project(camera);
+      const there = { x: ((out.x + 1) * view.width) / 2, y: ((1 - out.y) * view.height) / 2 };
+      out.copy(p).addScaledVector(normal, reach).project(camera);
+      arrows.push({ ...there, tx: ((out.x + 1) * view.width) / 2, ty: ((1 - out.y) * view.height) / 2 });
+      return [there];
+    });
+    if (now) lines.push(...middleLines(others.map((there) => ({ x: there.x - foot.x, y: there.y - foot.y })), px(box.getCenter(mark))));
     // Pushed off by the others' feet, the nearer the harder; the way out of the bodies breaks a tie.
     const way = px(own.localToWorld(eye.copy(away)));
     const side = Math.hypot(way.x, way.y) || 1;
     const aside = { x: (way.x / side) * 1e-4, y: (way.y / side) * 1e-4 };
-    for (const [other, there] of feet) {
+    for (const there of others) {
       const [dx, dy] = [foot.x - there.x, foot.y - there.y];
       const d2 = dx * dx + dy * dy;
-      if (other !== index && d2 > 1e-6) [aside.x, aside.y] = [aside.x + dx / d2, aside.y + dy / d2];
+      if (d2 > 1e-6) [aside.x, aside.y] = [aside.x + dx / d2, aside.y + dy / d2];
     }
-    const offset = badgeOffset(now ? { x: 0, y: 0 } : px(own.localToWorld(tip.set(0, 0, 1))), aside, (FOOT_PX + 3.5) * footScale + BADGE_PX, lines);
+    // Off the drawn edges and cut outlines too (B10 free space): measured from the foot, in the same pixels.
+    edges.screen.update(edges.segments, pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, view.width, view.height);
+    const offset = badgeOffset(now ? { x: 0, y: 0 } : px(own.localToWorld(tip.set(0, 0, 1))), aside, (FOOT_PX + 3.5) * footScale + BADGE_PX, lines, (x, y) => {
+        const [sx, sy] = [foot.x + x, foot.y + y];
+        // Nearer its own foot than any other, so the number belongs to one handle (B10 free space).
+        const mine = Math.hypot(x, y);
+        const nearest = Math.min(Infinity, ...others.map((there) => Math.hypot(sx - there.x, sy - there.y)));
+        const room = nearest - 1.3 * mine + BADGE_CLEAR;
+        return Math.min(room, ...arrows.map((a) => segmentDistance(sx, sy, a.x, a.y, a.tx, a.ty)), edges.screen.distance(sx, sy, EDGE_REACH));
+      });
     const transform = `translate(${offset.x.toFixed(1)}px, ${offset.y.toFixed(1)}px)`;
     if (label.style.transform !== transform) label.style.transform = transform;
   });
@@ -286,7 +314,7 @@ export function PlaneNumber({ n, pin = false, lit = false }: { n: number; pin?: 
   return (
     <span
       aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center rounded-full text-xs font-semibold text-on-accent tabular-nums ${pin ? 'size-5 border-2 border-on-accent transition-transform' : 'size-icon'} ${lit ? 'scale-110 outline-2 outline-accent' : ''}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-on-accent tabular-nums ${pin ? 'size-[19px] border-[1.5px] border-on-accent text-xs transition-transform' : 'size-icon text-xs'} ${lit ? 'scale-110 outline-2 outline-accent' : ''}`}
       style={{ background: 'var(--cs-viewer-section-plane)' }}
     >
       {n}
@@ -299,12 +327,24 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
   const section = useStudio((s) => s.section);
   const extra = useStudio((s) => s.extraSections);
   const box = useMemo(() => bodiesBox(bodies), [bodies]);
-  // Each handle's foot on screen, so a number steps away from the other handles (B10 numbers).
-  const feet = useMemo(() => new Map<number, { x: number; y: number }>(), []);
   const { planes, points } = useMemo(() => {
     const all = [section, ...extra].flatMap((entry) => sectionPlane(entry, box) ?? []);
     return { planes: all, points: all.map((_, i) => handlePoint(all, i, box)) };
   }, [section, extra, box]);
+  // What a number keeps off (B10 free space): the bodies' edges where the cut leaves them, and the cut outlines.
+  const edges = useMemo(() => {
+    const all: number[] = [];
+    for (const { model } of bodies) {
+      const s = model.edgeSegments;
+      for (let i = 0; i + 5 < s.length; i += 6) {
+        const mid = probe.set(((s[i] ?? 0) + (s[i + 3] ?? 0)) / 2, ((s[i + 1] ?? 0) + (s[i + 4] ?? 0)) / 2, ((s[i + 2] ?? 0) + (s[i + 5] ?? 0)) / 2);
+        if (keeps(planes, mid)) for (let j = 0; j < 6; j++) all.push(s[i + j] ?? 0);
+      }
+      const bvh = model.geometry.boundsTree as unknown as MeshBVH | undefined;
+      if (bvh) for (const plane of planes) all.push(...sectionSegments(bvh, plane));
+    }
+    return { segments: Float32Array.from(all), screen: new ScreenEdges() };
+  }, [bodies, planes]);
   if (!section || box.isEmpty()) return null;
   return (
     <>
@@ -316,7 +356,8 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
         planes={planes}
         colors={colors}
         label={extra.length > 0 ? 1 : null}
-        feet={feet}
+        points={points}
+        edges={edges}
         onMove={(position) => {
           const current = useStudio.getState().section;
           if (current) useStudio.getState().setSection({ ...current, position });
@@ -332,7 +373,8 @@ export function SectionHandle({ bodies, colors }: { bodies: BodyModel[]; colors:
           planes={planes}
           colors={colors}
           label={i + 2}
-          feet={feet}
+          points={points}
+          edges={edges}
           onMove={(position) => {
             const list = useStudio.getState().extraSections;
             useStudio.getState().setExtraSections(list.map((other, j) => (j === i ? { ...other, position } : other)));

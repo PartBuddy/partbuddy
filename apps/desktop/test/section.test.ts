@@ -156,4 +156,26 @@ describe('direction of a handle seen along its normal (B10)', () => {
     // A line far off changes nothing.
     expect(badgeOffset({ x: 0, y: -70 }, { x: 10, y: 0 }, 27, [{ at: { x: 0, y: 60 }, along: { x: 1, y: 0 } }]).x).toBeCloseTo(27);
   });
+
+  it('keeps the number off drawn edges, trying a wider ring before giving up (B10 free space)', async () => {
+    const { badgeOffset, ScreenEdges } = await import('../src/renderer/src/viewer/section');
+    // A vertical edge 27 px right of the foot: the usual spot (right) lies on it, so the number turns.
+    const edge = (x: number) => (px: number, py: number) => Math.abs(px - x) + 0 * py;
+    const moved = badgeOffset({ x: 0, y: -70 }, { x: 10, y: 0 }, 27, [], edge(27));
+    expect(Math.abs(moved.x - 27)).toBeGreaterThan(5);
+    // Edges everywhere within the first ring only: the second ring is taken.
+    const ring = (px: number, py: number) => (Math.hypot(px, py) < 40 ? 0 : Infinity);
+    expect(Math.hypot(...Object.values(badgeOffset({ x: 0, y: -70 }, { x: 10, y: 0 }, 27, [], ring)) as [number, number])).toBeGreaterThan(40);
+    // Nothing free anywhere: still an answer, on the usual side.
+    expect(badgeOffset({ x: 0, y: -70 }, { x: 10, y: 0 }, 27, [], () => 0).x).toBeCloseTo(27);
+    // Never on the arrow's own shaft.
+    const shaft = badgeOffset({ x: 0, y: -70 }, { x: 10, y: 0 }, 27, [{ at: { x: 27, y: 0 }, along: { x: 0, y: 1 } }]);
+    expect(shaft.x).toBeLessThan(27);
+    // Projection: an orthographic view mapping x, y to the 100 px square.
+    const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const screen = new ScreenEdges();
+    screen.update(new Float32Array([-0.5, 0, 0, 0.5, 0, 0]), m, 100, 100);
+    expect(screen.distance(50, 56, 16)).toBeCloseTo(6);
+    expect(screen.distance(50, 90, 16)).toBe(Infinity);
+  });
 });

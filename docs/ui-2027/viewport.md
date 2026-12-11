@@ -1536,6 +1536,23 @@ Bauteilkanten wie Zylinderrillen und Schnittbändern, die keine Ebenenspur sind.
 auf dem Bildschirm. Gutachter-Vorschläge, nicht umgesetzt: eine feste Vorzugsseite (rechts oben) für alle Nummern; ein
 dunkler Haarring um die Nummer im Hellen (in B10-Kante bewusst entfernt); die Nummer als helle Plakette mit blauer Ziffer.
 
+**Nachtrag B10-Freifläche** (11.12.2026):
+
+- **Ursache:** `badgeOffset` kannte nur Ebenenspuren und Fußlinien (`section.ts`), nicht die gezeichneten Kanten; die Nummer
+  lag so auf Zylinderrillen, Schnittbändern und Schraffurkanten. Die Seite wurde zudem mit `camera.matrixWorldInverse`
+  aus dem Vorbild berechnet (die Kamera aktualisiert sie erst beim Rendern) und mit den Füßen der anderen aus dem
+  vorigen Bild (`feet`-Map): beim Drehen hing die Wahl ein Bild nach.
+- **Lösung:** `ScreenEdges` (`section.ts`) projiziert Körperkanten (nur wo der Schnitt sie stehen lässt) und
+  Schnittumrisse einmal je Kamera auf den Bildschirm; `badgeOffset` bekommt eine Kantenabfrage und sucht in 45°-Schritten
+  den freien Platz, erst im üblichen Abstand, dann bei 1,3- und 1,7-fachem, sonst den mit der größten Freiheit. Außerdem
+  weicht die Nummer den Pfeilen der anderen Ebenen und der eigenen Schaftlinie aus und bleibt näher am eigenen Fuß als
+  an jedem anderen (`SectionHandle.tsx`). `camera.updateMatrixWorld()` zu Beginn, die Füße der anderen werden mit der
+  Kamera des Bildes selbst projiziert: kein Nachhängen mehr. Die Nummer ist 19 statt 20 px mit 1,5 px Rand (leichter).
+- **Belegt, nicht geändert:** Pfeil mit dunklem Ring und runder Fuß von der Kante gesehen (Foto `kante-hell` vergrößert):
+  seit #754 erledigt, liest sich als Griff, nicht als Maßlinie.
+- **Offen:** verdeckte Kanten zählen mit (zu vorsichtig); Silhouettenlinien glatter Flächen fehlen; in "drei gedreht" stehen
+  "1" und "3" nah beieinander.
+
 ## Nach B11 (Messen)
 
 - **Werkzeug „Messen“** (Werkzeugleiste, Gruppe Analyse, Taste **D**): Klicks setzen Messpunkte statt auszuwählen,
