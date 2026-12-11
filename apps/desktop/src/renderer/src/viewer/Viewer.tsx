@@ -671,7 +671,7 @@ function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodi
   );
 }
 
-function Highlights({ bodies, colors, outline }: { bodies: BodyModel[]; colors: ViewerColors; outline: SelectionOutlineColors }) {
+function Highlights({ bodies, colors, outline, hiddenFaces }: { bodies: BodyModel[]; colors: ViewerColors; outline: SelectionOutlineColors; hiddenFaces: boolean }) {
   const hover = useStudio((s) => s.hover);
   const selections = useStudio((s) => s.selections);
   const hidden = useMemo(() => colors.selection.clone().lerp(colors.body, scene.hiddenSelectionFade), [colors]);
@@ -684,7 +684,7 @@ function Highlights({ bodies, colors, outline }: { bodies: BodyModel[]; colors: 
           pick={pick}
           bodies={bodies}
           color={pick.kind === 'face' ? outline.seen : colors.selection}
-          hidden={pick.kind === 'face' ? outline.hidden : hidden}
+          {...(pick.kind !== 'face' ? { hidden } : hiddenFaces ? { hidden: outline.hidden } : {})}
           selected
         />
       ))}
@@ -1689,7 +1689,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {bare ? null : (
         <>
-          <Highlights bodies={bodies} colors={colors} outline={outline} />
+          <Highlights bodies={bodies} colors={colors} outline={outline} hiddenFaces={profile.post !== null} />
           <SelectionGhost color={colors.selection} />
           <HiddenPick bodies={bodies} color={colors.selection} />
           <DimensionArrow />
