@@ -36,14 +36,16 @@ export interface EdgeLook {
 
 /**
  * The feature edges for a part this many pixels in radius: full from 220 px up, then fading to 40 % opacity and half
- * width at 70 px and below, where the ribs of a wall lie a few pixels apart (Rollwagen, 11.12.2026). Opacity alone
- * took them all away at 100 px and left the part flat (measured at 59 px); both lowered together keep the ribs as a
- * faint texture without the curtain of stripes. The outline (silhouette) stays. In steps of 0.05, like `lineScaleFor`.
+ * width at 70 px, where the ribs of a wall lie a few pixels apart (Rollwagen, 11.12.2026), and gone at 30 px and below.
+ * Opacity alone took them all away at 100 px and left the part flat (measured at 59 px); both lowered together keep the
+ * ribs as a faint texture. A part a few dozen pixels across showed them closest to the curtain of stripes Manuel saw on
+ * his GPU, so there only the outline (silhouette) stays. In steps of 0.05, like `lineScaleFor`.
  */
 export function edgeLookFor(radiusPixels: number): EdgeLook {
   const t = Math.min(1, Math.max(0, (radiusPixels - 70) / 150));
+  const gone = Math.min(1, Math.max(0, (radiusPixels - 30) / 40));
   const step = (value: number) => Math.round(value * 20) / 20;
-  return { opacity: step(0.4 + 0.6 * t), width: step(0.5 + 0.5 * t) };
+  return { opacity: step((0.4 + 0.6 * t) * gone), width: step(0.5 + 0.5 * t) };
 }
 
 /**

@@ -59,12 +59,14 @@ describe('lineScaleFor', () => {
 });
 
 describe('edgeLookFor', () => {
-  it('draws a large part fully, a small one faint and thin but never gone, and eases between', async () => {
+  it('draws a large part fully, a small one faint and thin, a tiny one without edges, and eases between', async () => {
     const { edgeLookFor } = await import('../src/renderer/src/viewer/framing');
     expect(edgeLookFor(400)).toEqual({ opacity: 1, width: 1 });
     expect(edgeLookFor(220)).toEqual({ opacity: 1, width: 1 });
     expect(edgeLookFor(145)).toEqual({ opacity: 0.7, width: 0.75 });
     expect(edgeLookFor(70)).toEqual({ opacity: 0.4, width: 0.5 });
-    expect(edgeLookFor(10)).toEqual({ opacity: 0.4, width: 0.5 });
+    expect(edgeLookFor(50)).toEqual({ opacity: 0.2, width: 0.5 });
+    expect(edgeLookFor(30)).toEqual({ opacity: 0, width: 0.5 });
+    expect(edgeLookFor(10)).toEqual({ opacity: 0, width: 0.5 });
   });
 });
