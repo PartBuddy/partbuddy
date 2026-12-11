@@ -2038,6 +2038,17 @@ bei ~600 Draw Calls auf der UHD.
   am Scheitel jetzt frei); Hover in beiden Ständen klar. Offen: Treue und Klarheit im Stapel bleiben 3 – welches
   Punktpaar zu welcher Zeile gehört, zeigt nur der Hover, und die hervorgehobene Linie geht im Bündel unter; Endpunkte
   unter der Werkzeugleiste sind verdeckt, am unteren Ansichtsrand abgeschnitten.
+- **Sammel-Callout als eine Karte** (B11, 11.12.2026): Die Zeilen eines Stapels fast gleicher Messungen lagen mit 6 px
+  Abstand als sechs getrennte Plaketten (Dichte 2). Jetzt liegen sie 2 px auseinander (`JOIN_GAP` in `labelLayout.ts`),
+  der Stapel liest sich als eine Karte aus Zeilen; Abstand zu allem anderen bleibt 6 px. Bewertung (Subagent, Fotos
+  `.lokal/b11-2026-12-11/`, T/K/L/D hell, vorher → nachher): Stapel oben 3/2/4/2 → 4/3/4/3, Stapel unten 3/2/4/2 → 4/3/4/4,
+  Hover 3/3/4/2 → 4/4/4/4, Dreieck 4/3/4/3 → 5/3/4/4; Gegenprobe ohne Messung unverändert. Belegt, nicht geändert: Der
+  Hinweis „Camera follows changes“ (Tooltip) liegt über allen Messungen; End-Marken in Ruhe liegen unter den Leisten
+  (`zIndexRange` 0, #752), die Dichte der zwölf Marken wird nicht mehr bemängelt. Offen: Dreieck-Klarheit 3 (Winkel-Zeiger
+  quert die Abstandslinie, geometrisch nicht zu vermeiden ohne Label auf dem Bogen); im Stapel am oberen Rand hängt die
+  erste Zeile allein über der Linie, die übrigen fünf darunter (bräuchte gruppenweise Platzsuche); Zuordnung Linie → Zeile
+  in Ruhe nur am Wert (bräuchte ein Sammel-Callout mit Zahl statt Zeilen); dunkel Home/Kamera-folgt im Würfel blass auf
+  hellem Grund (Würfel, nicht B11).
 
 **Offen:** ~~keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht~~ (Nachtrag B6-Würfel); Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
