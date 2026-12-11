@@ -190,8 +190,8 @@ type Px = { x: number; y: number };
 
 /** A face up to this many arrow widths across on screen keeps the arrow beside it, not on it. */
 const SMALL_FACE_GRIPS = 3;
-/** Space between the face's outline, or the bar at the selection, and the arrow's disc, in px: 4 clear of its white rim and ring (3.5). */
-const GRIP_GAP_PX = 8;
+/** Space between the face's outline, or the bar at the selection, and the arrow's disc, in px: 8 clear of its white rim and ring (3.5). */
+const GRIP_GAP_PX = 12;
 
 /**
  * How far the drag arrow moves on screen off its foot (Nachtrag Zieh-Griff, Zieh-Griff-Reste). Off a small face, and off
