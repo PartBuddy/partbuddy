@@ -93,6 +93,9 @@ test('photos of a project: view, exploded, assembly', async () => {
     await orbit(260, -60);
     await shot('03-ansicht-gedreht');
     await orbit(-260, 60);
+    // Orbiting turns about the point under the pointer (CursorNavigation), and the way back starts at another point: the model
+    // walked to the right and the zoom-out kept it there (03a, 11.12.2026: the strip's doing). The home view centres it again.
+    await page.getByTestId('view-home').click();
     // Parts vanished when zooming far out (Manuel, 10.12.2026).
     for (const [ticks, label] of [[5, '03a-raus'], [5, '03b-weit-raus'], [10, '03c-sehr-weit-raus']] as const) {
       await zoom(ticks);

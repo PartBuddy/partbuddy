@@ -11,6 +11,7 @@ import { useStudio, type BodyModel } from '../state/store';
 import type { NestRequest, NestResponse } from '../workers/nest.worker';
 import { suggestAssembly, type PartBox } from './assemblyOrder';
 import { explodeTraces, fitDistance, playbackPoses, type Box } from './explode';
+import { clearOfCovers, type Cover } from './framing';
 import { jointPoses } from './jointPose';
 import type { NestResult } from './nesting';
 import { platePieces } from './platePieces';
@@ -216,7 +217,7 @@ const OVERVIEW = new Vector3(0.45, -0.8, 0.75).normalize();
  * Looks at a box from the overview direction and fits it. A sphere, not fitToBox: camera-controls
  * turns a box fit to the nearest axis, which flattened the plate into a front view.
  */
-function frameBox(controls: CameraControls, box: Box3, direction: Vector3 = OVERVIEW, bottom = 0): void {
+function frameBox(controls: CameraControls, box: Box3, direction: Vector3 = OVERVIEW, bottom = 0, covers: Cover[] = []): void {
   const sphere = box.getBoundingSphere(new Sphere());
   const centre = box.getCenter(new Vector3());
   const animate = !reducedMotion();
@@ -231,7 +232,7 @@ function frameBox(controls: CameraControls, box: Box3, direction: Vector3 = OVER
   }
   // A little room around the parts for the cube and the view buttons over the corners, and `bottom`
   // (a share of the view's height) kept free below for a panel over the view.
-  const distance = (fitDistance(camera, box, centre, direction) * 1.08) / (1 - bottom);
+  const distance = clearOfCovers(camera, box, centre, direction, (fitDistance(camera, box, centre, direction) * 1.08) / (1 - bottom), covers);
   const from = centre.clone().addScaledVector(direction, distance);
   void controls.setLookAt(from.x, from.y, from.z, centre.x, centre.y, centre.z, animate);
   // A positive focal offset lifts the camera's view, so the parts sit up in the free part above the panel.
@@ -307,6 +308,28 @@ export function PlaybackClock({ count }: { count: number }) {
   return null;
 }
 
+/** Room kept around the buttons over the view (px), so a part does not end up under one. */
+const COVER_GAP = 14;
+/** The corner of the axes at the bottom left (px, from the corner). */
+const AXES_SIZE = 124;
+
+/** The regions of the view the toolbar, the cube with its camera switch and the axes cover now, for the framing to keep clear. */
+function overlayCovers(): Cover[] {
+  const view = document.querySelector('[data-testid="viewport"]')?.getBoundingClientRect();
+  if (!view || view.width <= 0 || view.height <= 0) return [];
+  const around = (r: DOMRect): Cover => ({
+    minX: ((r.left - COVER_GAP - view.left) / view.width) * 2 - 1,
+    maxX: ((r.right + COVER_GAP - view.left) / view.width) * 2 - 1,
+    minY: 1 - ((r.bottom + COVER_GAP - view.top) / view.height) * 2,
+    maxY: 1 - ((r.top - COVER_GAP - view.top) / view.height) * 2,
+  });
+  const covers = [document.querySelector('[data-testid="view-tools"]'), document.querySelector('[data-testid="view-cube-tools"]')?.parentElement]
+    .filter((element): element is Element => element != null)
+    .map((element) => around(element.getBoundingClientRect()));
+  covers.push({ minX: -1, maxX: -1 + (AXES_SIZE / view.width) * 2, minY: -1, maxY: -1 + (AXES_SIZE / view.height) * 2 });
+  return covers;
+}
+
 /**
  * Keeps an exploded view in frame (audit B-19): a moment after the slider stops, the camera fits all
  * parts where they now stand, keeping its direction.
@@ -323,7 +346,7 @@ export function ExplodeCamera({ bodies, targets }: { bodies: BodyModel[]; target
         box.union(new Box3(new Vector3(...own.min).add(offset), new Vector3(...own.max).add(offset)));
       }
       // Keeps the direction the user looks from, fitted to the parts' corners.
-      if (!box.isEmpty()) frameBox(controls, box, controls.camera.position.clone().sub(controls.getTarget(new Vector3())).normalize());
+      if (!box.isEmpty()) frameBox(controls, box, controls.camera.position.clone().sub(controls.getTarget(new Vector3())).normalize(), 0, overlayCovers());
     }, 300);
     return () => {
       clearTimeout(timer);
