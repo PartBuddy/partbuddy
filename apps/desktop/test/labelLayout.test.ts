@@ -229,7 +229,8 @@ describe('measure label stack (UI 2027 W5)', () => {
     for (const [i, a] of boxes.entries()) {
       expect(a.left >= 0 && a.top >= 0 && a.right <= wide.width && a.bottom <= wide.height).toBe(true);
       for (const bar of bars) expect(apart(a, bar)).toBe(true);
-      for (const b of boxes.slice(i + 1)) expect(apart(a, b)).toBe(true);
+      // The rows of a callout stack lie 2 px apart, as one card.
+      for (const b of boxes.slice(i + 1)) expect(a.right <= b.left || b.right <= a.left || a.bottom + 2 <= b.top + 1e-6 || b.bottom + 2 <= a.top + 1e-6).toBe(true);
       // One column, left edges in line, off every line.
       expect(a.left).toBeCloseTo(boxes[0]?.left ?? 0, 6);
       for (const [p, q] of lines) expect(crosses(p, q, a)).toBe(false);

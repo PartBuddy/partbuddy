@@ -91,6 +91,8 @@ export function layoutLabels(labels: readonly LabelBox[], view: { width: number;
 
 /** Room between stacked measure labels, so two read as two (review W5). */
 const STACK_GAP = 6;
+/** The rows of a callout stack lie close, as one card of rows rather than six separate chips (B11). */
+const JOIN_GAP = 2;
 
 interface Point {
   x: number;
@@ -192,6 +194,7 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
   // A hair under the gap: the shifts' rounding must not reject a place exactly one gap away (B11, the callout stack).
   const gap = STACK_GAP - 1e-6;
   const clear = (a: Rect, b: Rect) => a.right + gap <= b.left || b.right + gap <= a.left || a.bottom + gap <= b.top || b.bottom + gap <= a.top;
+  const clearBy = (a: Rect, b: Rect, g: number) => a.right + g - 1e-6 <= b.left || b.right + g - 1e-6 <= a.left || a.bottom + g - 1e-6 <= b.top || b.bottom + g - 1e-6 <= a.top;
   for (const label of labels) {
     const w = label.width / 2;
     const h = label.height / 2;
@@ -249,8 +252,8 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     const onLine = (shift: Placement) => lines.some(([p, q]) => crosses(p, q, at(shift)));
     const joins = labelsPlaced
       .filter((other) => alike(ends, other.ends, label.height))
-      .flatMap(({ rect }) => [rect.top - STACK_GAP - h, rect.bottom + STACK_GAP + h].map((y) => ({ dx: rect.left + w - label.x, dy: y - label.y })))
-      .filter((shift) => inside(shift) && placed.every((other) => clear(at(shift), other.rect) && !(other.leader && crosses(other.leader[0], other.leader[1], at(shift)))))
+      .flatMap(({ rect }) => [rect.top - JOIN_GAP - h, rect.bottom + JOIN_GAP + h].map((y) => ({ dx: rect.left + w - label.x, dy: y - label.y })))
+      .filter((shift) => inside(shift) && placed.every((other) => (alike(ends, other.ends, label.height) ? clearBy(at(shift), other.rect, JOIN_GAP) : clear(at(shift), other.rect)) && !(other.leader && crosses(other.leader[0], other.leader[1], at(shift)))))
       .sort((a, b) => Number(onLine(a)) - Number(onLine(b)) || Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
     const joined = joins[0];
     if (joined) {
