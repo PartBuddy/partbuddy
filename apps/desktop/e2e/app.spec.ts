@@ -2056,6 +2056,7 @@ test('a right click opens the menu of what it hits, a right drag still pans, the
   await expect(page.getByTestId('view-tool-action.extrude')).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /^Extrude/ })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: /^Shell/ })).toBeVisible();
+  await expect(page.getByTestId('view-menu-paper-template')).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /^Fit the selection/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('menu-face.png') });
   // "Section here" cuts at the face: the section panel opens, aligned to it.

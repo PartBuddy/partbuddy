@@ -63,6 +63,11 @@
     "restarted": "SolidCraft had stopped and runs again. Your part is as last saved."
   },
   "viewer": {
+    "paperTemplate": {
+      "making": "Drawing the paper template …",
+      "done": "Paper template saved as {file} and opened. Print it at actual size (100 %), then lay it on the real thing.",
+      "failed": "No paper template"
+    },
     "canvasLabel": "3D view of the part",
     "flatFace": "Flat face {across, number} × {up, number} mm",
     "surface": {
@@ -2688,6 +2693,10 @@
       "moveBody": {
         "label": "Move the body",
         "keywords": "move, handle, drag, Körper verschieben"
+      },
+      "paperTemplate": {
+        "label": "Paper template 1:1 (PDF)",
+        "keywords": "paper, print, template, actual size, check fit, pdf, Papierprobe, Schablone"
       }
     },
     "move": {

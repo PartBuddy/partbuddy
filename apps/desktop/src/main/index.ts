@@ -1233,6 +1233,19 @@ if (!app.requestSingleInstanceLock()) {
       if (!result.ok) log(`preview of ${action.action} refused: ${result.error}`);
       return result;
     });
+    // A paper template 1:1 (2026-12-12): into the project's exports, then opened in the system's PDF viewer to print.
+    bridge.handle(invokeChannels.designPaperTemplate, async ({ body, others, normal }) => {
+      assistantIdle();
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const target = join(folder, `${safeDesignFileName(body)} ${german ? 'Papierprobe' : 'paper template'}.pdf`);
+      await supervisor.paperTemplate(body, others, normal, target);
+      log(`made a paper template of ${body}`);
+      const failed = await shell.openPath(target);
+      if (failed) log(`the paper template did not open: ${failed}`);
+      return { file: basename(target) };
+    });
     bridge.handle(invokeChannels.designApplyAction, async (action) => {
       assistantIdle();
       const phrase =
