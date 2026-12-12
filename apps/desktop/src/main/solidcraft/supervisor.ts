@@ -16,6 +16,8 @@ import { ControlClient, ControlError } from './controlClient';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
 import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
 import { ActionService, type ActionPreview, type ExplodedBody, type GifStudy } from './actions';
+import { plannedBlock } from '../../shared/intent';
+import { watchBuild, type KeepIntent } from '../projects/intent';
 import { DimensionService, type DimensionTarget, type ProbeResult } from './dimensions';
 import { featureMarks, pointExpressions, resolvePoints, sketchMarks, type RawFeature, type RawParameter, type RawSketch } from './dimensionMarks';
 import type { Dependents, DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
@@ -67,6 +69,8 @@ export interface SupervisorOptions {
   launchMode?: 'headless' | 'window';
   /** Names of the bodies marked as bought-part placeholders; the mirror counts them as standard parts and export and slicer leave them out. */
   placeholders?: () => readonly string[];
+  /** Keeps what a block built from the form is for (intent.json). */
+  intent?: KeepIntent;
   /** PartBuddy's own folder for the note of the last project; before B2 it held the designs. */
   designsDir?: string;
   /** The name of a new part before it has one of its own, in the user's language ("Teil"). */
@@ -1078,6 +1082,7 @@ export class SolidCraftSupervisor {
     // A snap fit's root radius, tried first and built as a step of its own: where SolidCraft refuses it or rounds other edges,
     // the hook stays without it (audit MV-10, review of BC-17 S4); the form said so on its trial.
     const root = block.block === 'snapFit' ? await this.actions.rootOf(block, steps) : null;
+    const record = await watchBuild((commands) => this.actions.run(commands), this.options.intent, (line) => this.options.log(line));
     const warned = await this.actions.applySteps(steps);
     let sharp = block.block === 'snapFit' && root === null;
     if (sharp) this.options.log(`snapFit on ${block.body}: root not rounded (SolidCraft refused it on trial, or rounded other edges)`);
@@ -1097,6 +1102,7 @@ export class SolidCraftSupervisor {
       const coloured = await this.actions.colourSplitPieces(layers);
       if (coloured > 0) this.options.log(`coloured the pieces of ${String(coloured)} split logo bodies`);
     }
+    await record(plannedBlock(block));
     await this.engine?.changed();
     return sharp ? { rootSharp: true } : null;
   }

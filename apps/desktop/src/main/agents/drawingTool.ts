@@ -2,6 +2,8 @@ import { drawingColours, drawingFacts, drawingSvg, mergedColours, withFills, typ
 import { detailCoarse, drawingDetail, type DetailBuild } from '../../shared/drawingDetail';
 import { centring, hostFace, LOGO_DEPTH_MAX, LOGO_PREFIX, LOGO_WIDTH_MAX, logoBase, movedPlane, uniqueLogoName } from '../../shared/drawingPlacement';
 import { blockLimit, colourLayers, DEFAULT_PRINTER, limitSaid, planeAt, roundLogo, splitPieceSteps, stepsOf, type FeatureBlock } from '../../shared/blocks';
+import { plannedBlock } from '../../shared/intent';
+import { watchBuild, type KeepIntent } from '../projects/intent';
 import type { FitPrinter } from '../../shared/designFit';
 import { planLogoMove, type Run } from '../solidcraft/logoMove';
 import { leastFloor, misplaced, reachOf, volumesOf, wallTrial } from './blockTool';
@@ -193,7 +195,7 @@ const vec3 = (value: unknown): [number, number, number] | null =>
  * block's is; and what fails after the first step (SolidCraft refusing a step, the wrong body) is taken back, so a logo is
  * either placed as said or not there (audit W38, W39).
  */
-async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: Record<string, unknown>, callId: string | undefined, fit: FitPrinter, log: (line: string) => void): Promise<string> {
+async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: Record<string, unknown>, callId: string | undefined, fit: FitPrinter, log: (line: string) => void, keepIntent?: KeepIntent): Promise<string> {
   const id = typeof args.drawing === 'string' ? args.drawing.trim().replace(/^drawing:/, '') : '';
   const kept = drawings.get(id);
   if (!kept) throw new Error(`"${id}" is not a drawing of this session; ask the user to attach the SVG again`);
@@ -276,6 +278,7 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   const detail = detailSaid(shown, width, fit.nozzle, part || mode === 'emboss' ? 'raised' : layers.length > 0 ? 'inlaid' : 'engraved');
   // The design before the logo, to take it back to.
   const mark = await markOf(run);
+  const record = await watchBuild(run, keepIntent, log);
   try {
     const results = await run(before ? [...steps, measure] : steps);
     if (before) {
@@ -302,6 +305,8 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
     if (taken !== 'back') log(`partbuddy_place_drawing ${sketch} could not be taken back (${taken}) after: ${(cause as Error).message.slice(0, 200)}`);
     throw new Error(`${(cause as Error).message.replace(/\.$/, '')}. ${TAKEN_BACK_SAID[taken]}`, { cause });
   }
+  // Built as a part of its own, the drawing is that body.
+  await record(plannedBlock(block).map((entry) => (part ? { ...entry, body: logoBase(kept.name) } : entry)));
   const said = `${how} ${String(depth)} mm, ${String(width)} mm wide` + (layers.length > 0 ? `, ${String(layers.length)} colour bodies` : '');
   const placed = part ? `Built "${sketch}" (${said}).` : `Placed "${sketch}" on ${body} (${said}).`;
   return placed + centred + wallSaid + detail;
@@ -324,7 +329,7 @@ function detailSaid(drawing: Drawing, width: number, nozzle: number, build: Deta
  * The upstream tools with `drawing:` references in `sketch.insert_svg` replaced, also in batch
  * steps, plus `partbuddy_move_drawing`.
  */
-export function withDrawings(upstream: UpstreamTools, drawings: Drawings, printer: () => FitPrinter = () => DEFAULT_PRINTER, log: (line: string) => void = () => undefined): UpstreamTools {
+export function withDrawings(upstream: UpstreamTools, drawings: Drawings, printer: () => FitPrinter = () => DEFAULT_PRINTER, log: (line: string) => void = () => undefined, keepIntent?: KeepIntent): UpstreamTools {
   const error = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
   const object = (value: unknown) => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
   return {
@@ -339,7 +344,7 @@ export function withDrawings(upstream: UpstreamTools, drawings: Drawings, printe
           } catch (cause) {
             log(`partbuddy_place_drawing: no printer profile, checked for a ${String(DEFAULT_PRINTER.nozzle)} mm nozzle (${(cause as Error).message.slice(0, 200)})`);
           }
-          return { content: [{ type: 'text', text: await placeDrawing(upstream, drawings, args, callId, fit, log) }] };
+          return { content: [{ type: 'text', text: await placeDrawing(upstream, drawings, args, callId, fit, log, keepIntent) }] };
         } catch (cause) {
           return error(`Not placed: ${(cause as Error).message}`);
         }

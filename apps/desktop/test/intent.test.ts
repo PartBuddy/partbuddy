@@ -1,0 +1,111 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { INTENT_FILE, IntentKeeper, readIntent, watchBuild } from '../src/main/projects/intent';
+import { BLOCK_KINDS, defaultBlock } from '../src/shared/blocks';
+import { builtEntries, followDesign, plannedBlock, plannedExtra, plannedMechanism, type IntentBody, type IntentEntry, type IntentFace } from '../src/shared/intent';
+
+const folders: string[] = [];
+const folder = () => {
+  folders.push(mkdtempSync(join(tmpdir(), 'pb-intent-')));
+  return folders.at(-1) as string;
+};
+afterEach(() => folders.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true })));
+
+/** Faces as SolidCraft names and measures a hole and a boss (0.62.0). */
+const bore = (feature: number, x: number): IntentFace => ({ name: `F${String(feature)}:bore:side`, centroid: [x, 0, 7], area: 75, cylinder: { axis: [0, 0, -1] } });
+const post = (feature: number): IntentFace => ({ name: `F${String(feature)}:post:side:0`, centroid: [0, 0, 14], area: 200, cylinder: { axis: [0, 0, 1] } });
+const plate = (...faces: IntentFace[]): IntentBody => ({ name: 'Plate', faces: [{ name: 'F1:+z', centroid: [0, 0, 10], area: 2000, planeNormal: [0, 0, 1] }, ...faces] });
+const entry = (faces: string[], body = 'Plate'): IntentEntry => ({ kind: 'boss', body, faces, at: [0, 0, 10], axis: [0, 0, 1], sizes: { height: 8 }, role: { load: 'tension' } });
+
+describe('what a build is for', () => {
+  it('gives every block kind a load', () => {
+    const loads = Object.fromEntries(BLOCK_KINDS.map((kind) => [kind, plannedBlock(defaultBlock(kind, 'Plate', [0, 0, 10], 'M3'))[0]?.role.load]));
+    expect(loads).toEqual({ tappedHole: 'thread', screwHole: 'clamp', insertSeat: 'insert', nutTrap: 'insert', boss: 'tension', slot: 'clamp', text: 'visible', logo: 'visible', lip: 'fit', snapFit: 'bend' });
+  });
+
+  it('gives a row of seats one entry each, with the top of its pocket, and a snap hook the way it bends', () => {
+    const seats = plannedBlock({ block: 'insertSeat', body: 'Plate', point: [0, 0, 10], more: [[20, 0, 10]], size: 'M3', diameter: 4, depth: 6.7 });
+    expect(seats.map((seat) => seat.role)).toEqual([{ load: 'insert', pocketTop: [0, 0, 10] }, { load: 'insert', pocketTop: [20, 0, 10] }]);
+    expect(plannedBlock(defaultBlock('snapFit', 'Plate', [0, 0, 10], 'M3'))[0]).toMatchObject({ axis: [0, 0, 1], role: { load: 'bend', direction: [0, 1, 0] } });
+    expect(plannedExtra({ block: 'magnet', body: 'Plate', point: [1, 2, 3], normal: [0, 0, 1], diameter: 8, height: 3 })[0]?.role).toEqual({ load: 'insert', pocketTop: [1, 2, 3] });
+  });
+
+  it('gives a screw joint a head on one body and an insert on the other', () => {
+    const spec = { fixed: 'Base', moving: 'Top', from: [0, 0, 14] as [number, number, number], to: [0, 0, 8] as [number, number, number], more: [], size: 'M3' as const, head: 'cap' as const, thread: 'insert' as const, screws: false, name: 'S' };
+    expect(plannedMechanism('screw', undefined, spec).map((e) => [e.body, e.role.load, e.at, e.axis])).toEqual([
+      ['Top', 'clamp', [0, 0, 14], [0, 0, 1]],
+      ['Base', 'insert', [0, 0, 8], [0, 0, 1]],
+    ]);
+  });
+
+  it('reads the faces the build made: each hole its own, the axis out of the face, a boss insert at its top', () => {
+    const planned = plannedBlock({ block: 'insertSeat', body: 'Plate', point: [0, 0, 10], more: [[20, 0, 10]], size: 'M3', diameter: 4, depth: 6.7 });
+    const seats = builtEntries(planned, [plate(bore(2, 0), bore(3, 20))], new Set([2, 3]));
+    expect(seats.map((seat) => [seat.faces, seat.axis])).toEqual([
+      [['F2:bore'], [0, 0, 1]],
+      [['F3:bore'], [0, 0, 1]],
+    ]);
+    const [boss] = builtEntries(plannedBlock({ block: 'boss', body: 'Plate', point: [0, 0, 10], size: 'M3', diameter: 9, height: 8 }), [plate(post(4))], new Set([4]));
+    expect(boss).toMatchObject({ faces: ['F4:post'], axis: [0, 0, 1], role: { load: 'tension', pocketTop: [0, 0, 18] } });
+    expect(builtEntries(planned, [plate()], new Set([2]))).toEqual([]);
+  });
+
+  it('sets an undone entry aside, brings it back on redo and follows a renamed body', () => {
+    const intent = { entries: [entry(['F4:post'])], undone: [] };
+    const undone = followDesign(intent, [plate()]);
+    expect(undone).toEqual({ entries: [], undone: [entry(['F4:post'])] });
+    expect(followDesign(undone, [plate(post(4))])).toEqual(intent);
+    expect(followDesign(intent, [{ ...plate(post(4)), name: 'Tray' }]).entries[0]?.body).toBe('Tray');
+    expect(followDesign(intent, [])).toEqual({ entries: [], undone: [entry(['F4:post'])] });
+  });
+});
+
+describe('intent.json', () => {
+  it('reads a missing, broken or older file as far as it can', () => {
+    const path = folder();
+    expect(readIntent(path)).toEqual({ entries: [], undone: [] });
+    writeFileSync(join(path, INTENT_FILE), '{');
+    expect(readIntent(path)).toEqual({ entries: [], undone: [] });
+    writeFileSync(join(path, INTENT_FILE), JSON.stringify({ entries: [entry(['F4:post']), { kind: 'boss' }] }));
+    expect(readIntent(path)).toEqual({ entries: [entry(['F4:post'])], undone: [] });
+  });
+
+  it('keeps what was built before the design had a folder, and takes it out again on undo', () => {
+    let at: string | null = null;
+    const keeper = new IntentKeeper({ folder: () => at, documentId: () => 'd' });
+    keeper.add([entry(['F4:post'])]);
+    at = folder();
+    keeper.follow([plate(post(4))]);
+    expect(readIntent(at).entries).toEqual([entry(['F4:post'])]);
+    keeper.follow([plate()]);
+    expect(readIntent(at)).toEqual({ entries: [], undone: [entry(['F4:post'])] });
+    // A new feature numbered like the undone one (a restored version) stands for those faces.
+    keeper.add([entry(['F4:post'])]);
+    expect(readIntent(at)).toEqual({ entries: [entry(['F4:post'])], undone: [] });
+  });
+
+  it('records the features added by a build and never fails it', async () => {
+    let built = false;
+    const run = (commands: { command: string }[]) =>
+      Promise.resolve(
+        commands.map(({ command }) =>
+          command === 'document.inspect'
+            ? { timeline: built ? [{ id: 1 }, { id: 4 }] : [{ id: 1 }] }
+            : { faces: [{ name: 'F4:post:side:0', centroid: [0, 0, 14], area: 200, plane_normal: null, cylinder: { axis: [0, 0, 1] } }] },
+        ),
+      );
+    const kept: IntentEntry[] = [];
+    const record = await watchBuild(run, (entries) => kept.push(...entries), () => undefined);
+    built = true;
+    await record(plannedBlock({ block: 'boss', body: 'Plate', point: [0, 0, 10], size: 'M3', diameter: 9, height: 8 }));
+    expect(kept.map((e) => e.faces)).toEqual([['F4:post']]);
+    const lines: string[] = [];
+    const broken = await watchBuild(() => Promise.reject(new Error('engine gone')), () => undefined, (line) => lines.push(line));
+    await broken([]);
+    expect(lines).toEqual(['intent not recorded: engine gone']);
+  });
+});

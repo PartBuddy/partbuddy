@@ -30,6 +30,7 @@ import { releaseHoverOverDragRegion } from './titleBarHover';
 import { withAssemblyTool } from './agents/assemblyTool';
 import { withDesignTool } from './agents/designTool';
 import { PrintFaceKeeper, readAssembly, readPlaceholders, resolvePrintFaces, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
+import { IntentKeeper, type KeepIntent } from './projects/intent';
 import { withPlaceholderTool } from './agents/placeholderTool';
 import { withPrintFaces } from './agents/printFaceWatch';
 import { Questions } from './agents/questions';
@@ -348,6 +349,8 @@ if (!app.requestSingleInstanceLock()) {
     let prints: PrintProfiles | null = null;
     // Reads the print faces SolidCraft saved with the design after each save (audit D20); set once the supervisor exists.
     let syncPrintFaces: (() => void) | null = null;
+    // What each built feature is for (intent.json); set once the supervisor exists.
+    let intent: IntentKeeper | null = null;
     // Bodies marked as placeholders for bought parts (placeholders.json); kept in memory while the design has no folder.
     let placeholderFolder: () => string | null = () => null;
     let loosePlaceholders: { documentId: string | null; names: string[] } = { documentId: null, names: [] };
@@ -383,6 +386,7 @@ if (!app.requestSingleInstanceLock()) {
         // PartBuddy starts on the start page and opens no project on its own (B3, Manuel 2026-11-05).
         openLastOnStart: !startOnHome,
         placeholders: () => placeholdersNow(),
+        intent: (entries) => intent?.add(entries),
         log,
       },
       {
@@ -400,6 +404,7 @@ if (!app.requestSingleInstanceLock()) {
         revision: (revision) => {
           bridge.emit(mainWindow?.webContents ?? null, eventChannels.mirrorRevision, revision);
           workLog?.observe({ documentId: revision.documentId, revision: revision.revision, ...revision.history });
+          intent?.follow(revision.bodies.map((body) => ({ name: body.name, faces: body.faces.faces })));
           notes?.refresh().catch((error: unknown) => {
             log(`notes could not be read: ${(error as Error).message}`);
           });
@@ -775,6 +780,12 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     const printFacesNow = () => printFaces.now();
+    const keeper = new IntentKeeper({ folder: assemblyFolder, documentId: () => supervisor.currentRevision()?.documentId ?? null, log });
+    intent = keeper;
+    const keepIntent: KeepIntent = (entries) => {
+      keeper.add(entries);
+      log(`intent recorded: ${entries.map((entry) => `${entry.kind} on ${entry.body} (${entry.role.load})`).join(', ') || 'none'}`);
+    };
     placeholderFolder = assemblyFolder;
     // Marks or unmarks bodies, then mirrors again so the structure, check and plate follow.
     const setPlaceholders = (bodies: string[], on: boolean): string => {
@@ -839,7 +850,7 @@ if (!app.requestSingleInstanceLock()) {
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(upstream, keepFacts), log), drawings, () => printProfiles.part().printer, log), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log), keepMechanismFace, log, toolPrinter), keepMechanismFace), (bodies, on) => {
+              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(upstream, keepFacts), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
               const known = new Set(viewState?.bodies.map((body) => body.name));
               const unknown = bodies.filter((body) => !known.has(body));
               if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}`);
