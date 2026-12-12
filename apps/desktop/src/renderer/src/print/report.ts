@@ -166,6 +166,8 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
           return { kind: finding.kind, severity: finding.severity, holes: finding.holes, diameter: finding.diameter, minimum: finding.minimum, places };
         case 'thinPin':
           return { kind: finding.kind, severity: finding.severity, pins: finding.pins, diameter: finding.diameter, minimum: finding.minimum, places };
+        case 'layerLoad':
+          return { kind: finding.kind, severity: finding.severity, load: finding.load, count: finding.count, angle: finding.angle, limit: finding.limit, places };
         case 'sharpEdge':
           return { kind: finding.kind, severity: finding.severity, edges: finding.edges, length: finding.length, bodies: finding.bodies, places };
         case 'edgeRadii':

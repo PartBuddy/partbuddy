@@ -2096,6 +2096,52 @@ test('the export menu offers the slicers SolidCraft finds, and a print face is s
   }
 });
 
+test('a snap arm that stands and a screw boss that lies are told as loads across the layers, and neither the right way up (BC-24)', async () => {
+  test.setTimeout(240_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-layers-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7977',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; setPrintFace(body: string, point: number[] | null): Promise<void> } } };
+  const apply = (block: unknown) => page.evaluate((b) => (globalThis as unknown as Bridge).partbuddy.design.applyBlock(b), block);
+  const lieOn = (point: number[] | null) => page.evaluate((p) => (globalThis as unknown as Bridge).partbuddy.design.setPrintFace('Body1', p), point);
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // Both on the top face: as designed the arm stands across the layers and the boss stands on them.
+    await apply({ block: 'snapFit', body: 'Body1', size: 'M3', length: 15, thickness: 1.5, width: 5, catchDepth: 0.8, catchLength: 1.5, point: [14, 10, 10], normal: [0, 0, 1], hook: 'y+' });
+    await apply({ block: 'boss', body: 'Body1', point: [5, 5, 10], size: 'M3', diameter: 8, height: 6 });
+    await expect(page.getByText('Snap fit 15 mm')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('print-check').click();
+    const loads = page.getByTestId('print-check-panel').locator('[data-kind="layerLoad"]');
+    await expect(loads).toHaveCount(1, { timeout: 60_000 });
+    await expect(loads).toContainText('A snap arm stands across the layers: there PLA holds about half (CNC Kitchen) – change print face, tilt or lay the arm flat');
+    await page.getByTestId('print-check-panel').screenshot({ path: test.info().outputPath('layer-load.png') });
+    // Laid on a side of the box, the arm lies in the layers and the boss does: the finding changes sides.
+    await lieOn([20, 10, 5]);
+    await expect(loads).toContainText('A screw boss lies in the layers; a screw splits them', { timeout: 60_000 });
+    await expect(loads).toHaveCount(1);
+    await lieOn(null);
+    await expect(loads).toContainText('A snap arm stands across the layers', { timeout: 60_000 });
+    await expect(loads).toHaveCount(1);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('function blocks are previewed and built at a face: tapped hole, screw hole, insert seat and boss (F1)', async () => {
   test.setTimeout(240_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
@@ -4657,6 +4703,13 @@ test('the assistant builds a print-in-place hinge with one call: one piece per b
     // The standard barrel keeps two lines over the roof of its bore: no thin wall.
     await expect(findings.locator('[data-kind="overhang"]')).toHaveCount(1);
     await expect(findings.locator('[data-kind="thinWall"]')).toHaveCount(0);
+    // The pin lies in the layers as designed; stood on an end face of the base it would shear along a layer (BC-24).
+    type Faces = { partbuddy: { design: { setPrintFace(body: string, point: number[] | null): Promise<void> } } };
+    await expect(findings.locator('[data-kind="layerLoad"]')).toHaveCount(0);
+    await page.evaluate(() => (globalThis as unknown as Faces).partbuddy.design.setPrintFace('Base', [10, 0, 2]));
+    await expect(findings.locator('[data-kind="layerLoad"]')).toContainText('A peg or hinge pin stands across the layers', { timeout: 60_000 });
+    await page.evaluate(() => (globalThis as unknown as Faces).partbuddy.design.setPrintFace('Base', null));
+    await expect(findings.locator('[data-kind="layerLoad"]')).toHaveCount(0, { timeout: 60_000 });
     // Escape reaches the findings only once they have the focus: again until they are gone.
     await expect(async () => {
       await page.keyboard.press('Escape');

@@ -1132,6 +1132,8 @@ export const jointSweepRequestSchema = z
 /** Per sweep, in the same order: where two parts stopped it, or null when it ran through. */
 export const jointSweepResultSchema = z.array(z.object({ stoppedAt: finite, a: z.string().max(200), b: z.string().max(200), at: point3 }).strict().nullable()).max(40);
 const boxSchema = z.object({ min: point3, max: point3 }).strict();
+/** The loads the print check holds against the layers: `LayerLoad` of the geometry package, three of the loads of shared/intent.ts. */
+export const LAYER_LOADS = ['tension', 'bend', 'shear'] as const;
 export const clearanceResultSchema = z
   .object({
     overlaps: z.array(z.object({ a: bodyName, b: bodyName, volume: finite.nonnegative(), box: boxSchema }).strict()).max(100),
@@ -1140,6 +1142,8 @@ export const clearanceResultSchema = z
     offsetHoles: z.array(z.object({ a: bodyName, b: bodyName, offset: finite.nonnegative(), diameter: finite.nonnegative(), at: point3 }).strict()).max(100).optional(),
     /** Screw holes whose own body blocks a driver (`inspect.socket_reach`). */
     screwBlocked: z.array(z.object({ body: bodyName, diameter: finite.nonnegative(), from: finite.nonnegative(), at: point3 }).strict()).max(100).optional(),
+    /** Not measured: the loaded features PartBuddy built on these bodies (intent.json), for the check of loads across the layers. */
+    loads: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, load: z.enum(LAYER_LOADS), at: point3, axis: point3, direction: point3.optional(), faces: z.array(z.string().min(1).max(100)).min(1).max(2000) }).strict()).max(200).optional(),
     /** Bodies SolidCraft left out of the measure (a mesh body): nothing is known of their clearance. */
     unchecked: z.array(bodyName).max(200).optional(),
     /** Pairs SolidCraft did not finish measuring (its time budget ran out): the measure is not whole. */
@@ -1363,12 +1367,12 @@ export const DESIGN_DEFAULTS: DesignRules = { rounding: true, printInPlace: true
  * on unless turned off. The names are `PrintHint` of the geometry package. After them the design hints (Manuel, 2026-11-14):
  * how the part looks and holds, each also off while the design rule it belongs to is off (`HINT_RULE`).
  */
-export const PRINT_HINTS = ['smallHole', 'thinPin', 'narrowGap', 'sharpEdge', 'edgeRadii', 'rootCorner', 'shallowSlope', 'shellCorner'] as const;
+export const PRINT_HINTS = ['smallHole', 'thinPin', 'narrowGap', 'layerLoad', 'sharpEdge', 'edgeRadii', 'rootCorner', 'shallowSlope', 'shellCorner'] as const;
 export type PrintHintName = (typeof PRINT_HINTS)[number];
-const HINTS_ON = { smallHole: true, thinPin: true, narrowGap: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true };
+const HINTS_ON = { smallHole: true, thinPin: true, narrowGap: true, layerLoad: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true };
 const on = () => z.boolean().catch(true).default(true);
 // Not strict, and each value falls back to on: a hint of a newer or older PartBuddy must not lose the printers and materials (BC-24 review).
-export const printHintsSchema = z.object({ smallHole: on(), thinPin: on(), narrowGap: on(), sharpEdge: on(), edgeRadii: on(), rootCorner: on(), shallowSlope: on(), shellCorner: on() }).catch(HINTS_ON);
+export const printHintsSchema = z.object({ smallHole: on(), thinPin: on(), narrowGap: on(), layerLoad: on(), sharpEdge: on(), edgeRadii: on(), rootCorner: on(), shallowSlope: on(), shellCorner: on() }).catch(HINTS_ON);
 export type PrintHints = z.infer<typeof printHintsSchema>;
 export const HINT_DEFAULTS: PrintHints = HINTS_ON;
 /** The design rule a design hint checks: turned off for the part, the hint is not looked for either (the assistant was told not to). */
@@ -1462,6 +1466,7 @@ export const printFindingSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('tight'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), gap: mmValue, minimum: mmValue, inPlace: z.literal(true).optional(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('holesOffset'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), offset: mmValue, diameter: mmValue, places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('screwBlocked'), severity: findingSeveritySchema, body: bodyName, diameter: mmValue, from: mmValue, places: findingPlacesSchema }).strict(),
+  z.object({ kind: z.literal('layerLoad'), severity: findingSeveritySchema, load: z.enum(LAYER_LOADS), count: z.number().int().positive().max(100_000), angle: range(0, 90), limit: range(0, 90), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('blocked'), severity: findingSeveritySchema, joint: z.string().max(200), bodies: z.tuple([bodyName, bodyName]), at: finite, limit: finite, unit: z.enum(['deg', 'mm']), free: z.literal(true).optional(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('posed'), severity: findingSeveritySchema, joint: z.string().max(200), value: finite, unit: z.enum(['deg', 'mm']) }).strict(),
   z.object({ kind: z.literal('leftOut'), severity: findingSeveritySchema, rolledBack: z.boolean(), features: z.array(z.string().max(200)).min(1).max(40) }).strict(),

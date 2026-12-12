@@ -30,7 +30,7 @@ import { releaseHoverOverDragRegion } from './titleBarHover';
 import { withAssemblyTool } from './agents/assemblyTool';
 import { withDesignTool } from './agents/designTool';
 import { PrintFaceKeeper, readAssembly, readPlaceholders, resolvePrintFaces, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
-import { IntentKeeper, type KeepIntent } from './projects/intent';
+import { IntentKeeper, layerLoadsOf, type KeepIntent } from './projects/intent';
 import { withPlaceholderTool } from './agents/placeholderTool';
 import { withPrintFaces } from './agents/printFaceWatch';
 import { Questions } from './agents/questions';
@@ -1301,7 +1301,12 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     bridge.handle(invokeChannels.designMeasure, ({ items }) => supervisor.measure(items));
-    bridge.handle(invokeChannels.designClearance, ({ bodies, gap }) => supervisor.clearance(bodies, gap));
+    bridge.handle(invokeChannels.designClearance, async ({ bodies, gap }) => {
+      const measured = await supervisor.clearance(bodies, gap);
+      // With the measures go the loads PartBuddy wrote down as it built, for the check of loads across the layers.
+      const loads = layerLoadsOf(keeper.now().entries, bodies);
+      return loads.length > 0 ? { ...measured, loads } : measured;
+    });
     bridge.handle(invokeChannels.designSweepJoints, ({ sweeps }) => supervisor.sweepJoints(sweeps));
     bridge.handle(invokeChannels.designDriveJoint, async ({ joint, index, value, unit, name }) => {
       assistantIdle();

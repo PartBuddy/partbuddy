@@ -23,6 +23,11 @@ describe('findings marked as not applicable', () => {
     expect(findingId(floor)).toBe('thinWall.floor/warn: Deckel');
     const posed: Finding = { kind: 'posed', severity: 'warn', joint: 'Scharnier', value: 30, unit: 'deg' };
     expect(findingId(posed)).toBe('posed/warn: Scharnier');
+    // A lying boss and a standing arm of one body are two findings; one that stands steeper than when accepted counts again.
+    const load = (kind: 'bend' | 'tension', angle = 45): Finding => ({ kind: 'layerLoad', severity: 'warn', load: kind, count: 1, angle, limit: 30, places: [{ body: 'Dose', faces: ['F4:hook'] }] });
+    expect(findingId(load('bend'))).toBe('layerLoad.bend/warn: Dose');
+    expect(apartAccepted([load('bend'), load('tension')], [acceptedOf(load('bend'), 'so gewollt')]).open).toEqual([load('tension')]);
+    expect(apartAccepted([load('bend', 90)], [acceptedOf(load('bend'), 'so gewollt')]).open).toEqual([load('bend', 90)]);
   });
 
   it('leaves out what is accepted, keeps a finding that names a body nobody accepted it for, and recounts the status', () => {

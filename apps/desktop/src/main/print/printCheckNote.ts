@@ -111,6 +111,38 @@ export function findingLine(finding: Finding, nozzle: number): string {
         : `- ${tag}: bodies ${finding.bodies.map((body) => JSON.stringify(body)).join(' and ')} come within ${mm(finding.gap)} of each other without touching, under the push fit of ${mm(finding.minimum)} per side for this nozzle (as in the print profile); they only go together with force. Widen the gap unless that is meant.`;
     case 'screwBlocked':
       return `- ${tag}: a screw hole of ${mm(finding.diameter)} in body ${JSON.stringify(finding.body)}: the body itself stands in the way ${mm(finding.from)} above its rim, so a screwdriver or hex key cannot reach the screw. Move the hole or the part in the way, or open a way for the tool.`;
+    case 'layerLoad': {
+      // BC-24 (2026-11-13): a hint, never a block. What holds is told as a span from tests of others, never as a force
+      // (no test prints of PartBuddy's own); the remedies keep their order, and the feature stays (review.ts).
+      const one = finding.count === 1;
+      const told = {
+        tension: {
+          what: one ? 'a screw boss lies' : `${String(finding.count)} screw bosses lie`,
+          why: 'a screw driven in wedges the wall apart all round, so the boss splits along a layer',
+          lying: 'the boss stands on the layers',
+          instead: 'take a heat-set insert or a nut in place of a self-tapping screw (it does not wedge), or put the boss on a face it stands on',
+        },
+        bend: {
+          what: one ? 'a snap arm stands' : `${String(finding.count)} snap arms stand`,
+          why: 'bending pulls along the arm, so it breaks at its root between two layers',
+          lying: 'the arm lies in the layers',
+          instead: 'lay the arm in the layers, along the wall it is on',
+        },
+        shear: {
+          what: one ? 'a peg or hinge pin stands' : `${String(finding.count)} pegs or hinge pins stand`,
+          why: 'a load across it shears it off along a layer',
+          lying: 'it lies in the layers',
+          instead: 'take a bought pin in a printed hole',
+        },
+      }[finding.load];
+      return (
+        `- ${tag}: ${told.what} so that the load crosses the layers as the part prints, ${String(finding.angle)}° out of them (told from ${String(finding.limit)}° on)${where(finding.places)}: ${told.why}. ` +
+        'Across the layers a print holds about half of what it holds along them: PLA 31 against 63 MPa in tensile tests (44, 40 and 36 MPa at 30°, 45° and 60°), ' +
+        'and standing hooks carried 55 % (PLA), 46 % (PETG) and 29 % (ASA) of lying ones (CNC Kitchen, 2025 and 2020). Single tests of others: tell the user the span and never promise a load it holds. ' +
+        `In this order: 1. set another print face so that ${told.lying} (body.print_face), where the rest of the part still prints well; 2. else tell the user to tilt the part in the slicer, at least 45°, which needs support; 3. else ${told.instead}. ` +
+        'Never take the feature away or weaken what it is for to clear this; where none of the three fits, tell the user and mark the finding with the reason.'
+      );
+    }
     case 'holesOffset':
       return `- ${tag}: a hole of ${mm(finding.diameter)} in body ${JSON.stringify(finding.bodies[0])} and one in body ${JSON.stringify(finding.bodies[1])} nearly line up where the bodies touch, but their axes are ${mm(finding.offset)} apart: a screw through both does not pass. Put them on one line unless that is meant.`;
     case 'blocked':
@@ -131,7 +163,9 @@ type Hint = NonNullable<PrintCheckReport['off']>[number];
 const PRINT_HINT_NAMES = { smallHole: 'holes under 2 mm', thinPin: 'pins and posts under 3 mm', narrowGap: 'slots under one nozzle' };
 /** The design hints (Manuel, 2026-11-14), off also with their design rule. */
 const DESIGN_HINT_NAMES = { sharpEdge: 'bodies with no rounded or chamfered edge', edgeRadii: 'more than three radii on outer edges', rootCorner: 'sharp inner corners at the foot of slender arms', shallowSlope: 'faces facing up that lean less than 15° from flat', shellCorner: 'shell corners rounded outside only' };
-const HINTS: Record<Hint, string> = { ...PRINT_HINT_NAMES, ...DESIGN_HINT_NAMES };
+/** Looked for with SolidCraft's clearance, from what PartBuddy wrote down as it built (intent.json): not part of the mesh check. */
+const LAYER_LOAD_NAME = 'screw bosses, snap arms, hinge pins and pegs built with a PartBuddy block or mechanism whose load crosses the layers';
+const HINTS: Record<Hint, string> = { ...PRINT_HINT_NAMES, layerLoad: LAYER_LOAD_NAME, ...DESIGN_HINT_NAMES };
 const looked = (report: PrintCheckReport, names: Partial<Record<Hint, string>>) => (Object.keys(names) as Hint[]).filter((hint) => !report.off?.includes(hint)).map((hint) => HINTS[hint]);
 /** What the mesh check looks at at once (the finding kinds of printCheck.ts), so "nothing found" claims no more: hints turned off are left out. */
 const checkedMesh = (report: PrintCheckReport) => `build volume, wall and floor thickness, overhang angle, rounded edges on the bed, ${looked(report, PRINT_HINT_NAMES).map((name) => `${name}, `).join('')}area on the bed for the height, open bodies, failed, suppressed and rolled back features, bodies that touch`;
@@ -147,18 +181,23 @@ const MEASURED = {
   clearance: 'bodies that overlap or come closer than the push fit, or than the print-in-place gap where they print as one piece and move',
   joints: 'joints that stop before a limit, or within a turn or as far as the parts reach where they have none',
 };
-const CHECKED_MEASURED = `${MEASURED.clearance}, ${MEASURED.joints}`;
+/** A measure as the note names it: the loads across the layers come with the clearance, unless that hint is off. */
+const measuredName = (report: PrintCheckReport, what: 'clearance' | 'joints') => (what === 'clearance' && !report.off?.includes('layerLoad') ? `${MEASURED.clearance}, ${LAYER_LOAD_NAME}` : MEASURED[what]);
 /** What the model is to do while the measures are out; partbuddy_view itself says only that they are coming, or a small model calls it in circles. */
 const FETCH_FULL = 'call partbuddy_view for the full check before you call the part done';
-const preliminaryLine = (view: boolean) => `Preliminary: clearance and joints still being measured (${CHECKED_MEASURED}); ${view ? 'the full check will be here in a moment' : FETCH_FULL}.`;
+const preliminaryLine = (report: PrintCheckReport, view: boolean) =>
+  `Preliminary: clearance and joints still being measured (${measuredName(report, 'clearance')}, ${measuredName(report, 'joints')}); ${view ? 'the full check will be here in a moment' : FETCH_FULL}.`;
 /** A measure that failed is said, never read as "nothing found" (audit H-05). */
-const unmeasuredLine = (failed: readonly ('clearance' | 'joints')[]) =>
-  `NOT measured, or not all of it (SolidCraft's measure failed or did not finish every pair in its time, or there were more than 200 joint runs): ${failed.map((what) => MEASURED[what]).join(', ')}. Measure it yourself (${failed.map((what) => (what === 'clearance' ? 'inspect.clearance' : 'joint.sweep')).join(', ')}) before you call the part done.`;
+const unmeasuredLine = (report: PrintCheckReport, failed: readonly ('clearance' | 'joints')[]) =>
+  `NOT measured, or not all of it (SolidCraft's measure failed or did not finish every pair in its time, or there were more than 200 joint runs): ${failed.map((what) => MEASURED[what]).join(', ')}. Measure it yourself (${failed.map((what) => (what === 'clearance' ? 'inspect.clearance' : 'joint.sweep')).join(', ')}) before you call the part done.${
+    failed.includes('clearance') && !report.off?.includes('layerLoad') ? ` Not looked for either, as it comes with the clearance: ${LAYER_LOAD_NAME}. Judge that yourself.` : ''
+  }`;
 /** Mesh bodies have no faces to measure: `inspect.clearance` leaves them out however it is called, so the way is to convert them. */
 const uncheckedLine = (bodies: readonly string[]) =>
   `NOT measured for overlaps and gaps: ${bodies.map((name) => `"${name}"`).join(', ')}, mesh bod${bodies.length === 1 ? 'y' : 'ies'} SolidCraft does not measure. Convert ${bodies.length === 1 ? 'it' : 'them'} to faces (mesh.convert, closed meshes only) to have ${bodies.length === 1 ? 'it' : 'them'} measured; until then judge ${bodies.length === 1 ? 'its' : 'their'} fit yourself.`;
 /** What a clean check says nothing about (audit R3); the model must not pass the verdict on as more. */
-const NOT_CHECKED = 'Not checked: strength and layer direction under load, the fits and hole allowances you chose, details and text too fine to print, the size of bed-edge chamfers. Judge those yourself.';
+const NOT_CHECKED =
+  'Not checked: how much load the part holds, the layer direction under load of anything not built with a PartBuddy block or mechanism (a hook, an arm or a lug you modelled yourself), the fits and hole allowances you chose, details and text too fine to print, the size of bed-edge chamfers. Judge those yourself.';
 
 /** Findings about parts that overlap, fit too tight, fuse or stop a joint: each piece prints, the whole may not work. */
 const FIT_KINDS = new Set<Finding['kind']>(['overlap', 'tight', 'fused', 'blocked']);
@@ -220,8 +259,8 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
   const head =
     '[PartBuddy: ready-to-print check of the part as it is now (each body lying on its print face when it has one, else as designed along +Z on its own lowest point; overhangs by angle only):';
   const failed = report.unmeasured ?? [];
-  const preliminary = [...(report.measuring ? [preliminaryLine(view)] : []), ...(failed.length > 0 ? [unmeasuredLine(failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : [])];
-  const measured = (['clearance', 'joints'] as const).filter((what) => !failed.includes(what)).map((what) => `, ${MEASURED[what]}`).join('');
+  const preliminary = [...(report.measuring ? [preliminaryLine(report, view)] : []), ...(failed.length > 0 ? [unmeasuredLine(report, failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : [])];
+  const measured = (['clearance', 'joints'] as const).filter((what) => !failed.includes(what)).map((what) => `, ${measuredName(report, what)}`).join('');
   if (report.findings.length === 0)
     return [`${head} nothing found ${report.measuring ? `so far (${checkedMesh(report)})` : `in what it checks (${checkedMesh(report)}${measured})`}.`, ...acceptedLine(report), ...preliminary, ...measureLines(report), `${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
   // An assembly whose parts do not go together or move is no finished part, though each piece prints (audit H-12).
@@ -279,7 +318,7 @@ export class CheckTold {
             report.findings.length === 0
               ? 'nothing found'
               : `${report.status === 'block' ? 'still not ready to print, ' : ''}the same ${String(report.findings.length + (report.omitted ?? 0))} ${report.findings.length + (report.omitted ?? 0) === 1 ? 'finding' : 'findings'} as before`
-          }${report.measuring ? `; clearance and joints still being measured: ${FETCH_FULL}` : ''}${(report.unmeasured ?? []).length > 0 ? `; ${unmeasuredLine(report.unmeasured ?? [])}` : '.'}`,
+          }${report.measuring ? `; clearance and joints still being measured: ${FETCH_FULL}` : ''}${(report.unmeasured ?? []).length > 0 ? `; ${unmeasuredLine(report, report.unmeasured ?? [])}` : '.'}`,
           ...measureLines(report, 'Measures that changed:', changed),
         ].join('\n') + ']'
       : printCheckNote(report);

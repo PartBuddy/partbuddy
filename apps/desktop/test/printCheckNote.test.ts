@@ -12,11 +12,11 @@ describe('the ready-to-print check as the assistant reads it (M7)', () => {
   it('says what it looked at when nothing was found, and what it did not (audit R3)', () => {
     const clean = printCheckNote({ status: 'ready', findings: [], nozzle: 0.4, revision: 1 });
     expect(clean).toContain('nothing found in what it checks (build volume, wall and floor thickness, overhang angle, rounded edges on the bed, holes under 2 mm, pins and posts under 3 mm, slots under one nozzle, area on the bed for the height,');
-    expect(clean).toContain('Not checked: strength and layer direction under load, the fits and hole allowances you chose,');
+    expect(clean).toContain('Not checked: how much load the part holds, the layer direction under load of anything not built with a PartBuddy block or mechanism (a hook, an arm or a lug you modelled yourself), the fits and hole allowances you chose,');
     // No verdict the model could hand on as "ready to print".
     expect(clean).not.toMatch(/ready to print[,.]/);
     // With findings the limits stand as well.
-    expect(printCheckNote({ status: 'warn', nozzle: 0.4, revision: 1, findings: [{ kind: 'open', severity: 'warn', bodies: ['A'] }] })).toContain('Not checked: strength');
+    expect(printCheckNote({ status: 'warn', nozzle: 0.4, revision: 1, findings: [{ kind: 'open', severity: 'warn', bodies: ['A'] }] })).toContain('Not checked: how much load the part holds');
   });
 
   it('words every finding with its numbers and quoted face names, blocking ones first', () => {
@@ -109,6 +109,41 @@ describe('the ready-to-print check as the assistant reads it (M7)', () => {
     expect(printCheckNote(corner)).toContain('- warning: 4 rounded outer edges of a shell thin the wall in the corner to 0.51 mm, under half the 2 mm beside it (faces "F3:blend(F1:-x|F1:-y)" of body "Box"): the outside is rounded 6 mm, the inside not to match. Round the inside to the outer radius less the wall (4 mm)');
     expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1))).toContain('Design hints looked for (how the part looks and holds; yellow, never a block): bodies with no rounded or chamfered edge, more than three radii on outer edges, sharp inner corners at the foot of slender arms, faces facing up that lean less than 15° from flat, shell corners rounded outside only.');
     expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { off: [...DESIGN_HINTS] }))).not.toContain('Design hints looked for');
+  });
+
+  it('words a load across the layers with a span and its source, the remedies in their order, and keeps the feature (BC-24)', () => {
+    const places = [{ body: 'Case', faces: ['F4:hook:side'] }];
+    const report = reportOf(
+      {
+        status: 'warn',
+        findings: [
+          { kind: 'layerLoad', severity: 'warn', load: 'bend', count: 2, angle: 90, limit: 30, places, box: null },
+          { kind: 'layerLoad', severity: 'warn', load: 'tension', count: 1, angle: 90, limit: 30, places, box: null },
+          { kind: 'layerLoad', severity: 'warn', load: 'shear', count: 1, angle: 45, limit: 30, places, box: null },
+        ],
+      },
+      0.4,
+      1,
+    );
+    expect(printCheckReportSchema.safeParse(report).success).toBe(true);
+    const note = printCheckNote(report);
+    expect(note).toContain('- warning: 2 snap arms stand so that the load crosses the layers as the part prints, 90° out of them (told from 30° on) (faces "F4:hook:side" of body "Case"): bending pulls along the arm, so it breaks at its root between two layers.');
+    expect(note).toContain('- warning: a screw boss lies so that the load crosses the layers as the part prints, 90° out of them');
+    expect(note).toContain('- warning: a peg or hinge pin stands so that the load crosses the layers as the part prints, 45° out of them');
+    // A span from tests of others with the source, never a load it holds.
+    expect(note).toContain('PLA 31 against 63 MPa in tensile tests (44, 40 and 36 MPa at 30°, 45° and 60°), and standing hooks carried 55 % (PLA), 46 % (PETG) and 29 % (ASA) of lying ones (CNC Kitchen, 2025 and 2020).');
+    expect(note).toContain('never promise a load it holds');
+    expect(note).toContain('In this order: 1. set another print face so that the boss stands on the layers (body.print_face), where the rest of the part still prints well; 2. else tell the user to tilt the part in the slicer, at least 45°, which needs support; 3. else take a heat-set insert or a nut in place of a self-tapping screw');
+    expect(note).toContain('Never take the feature away or weaken what it is for to clear this');
+    // Looked for with the clearance, and said so; turned off, it is not claimed.
+    const clean = printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1));
+    expect(clean).toContain('where they print as one piece and move, screw bosses, snap arms, hinge pins and pegs built with a PartBuddy block or mechanism whose load crosses the layers, joints that stop');
+    const off = printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { off: ['layerLoad'] }));
+    expect(off).toContain('where they print as one piece and move, joints that stop');
+    expect(off).toContain('so not looked for: screw bosses, snap arms, hinge pins and pegs built with a PartBuddy block or mechanism whose load crosses the layers.');
+    // A clearance that failed did not bring the loads either.
+    expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { unmeasured: ['clearance'] }))).toContain('Not looked for either, as it comes with the clearance: screw bosses, snap arms');
+    expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { unmeasured: ['clearance'], off: ['layerLoad'] }))).not.toContain('Not looked for either');
   });
 
   it('claims no hint the user turned off (BC-24)', () => {

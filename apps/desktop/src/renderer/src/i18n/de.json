@@ -1637,6 +1637,10 @@
         "label": "Schlitze, die zuwachsen",
         "hint": "Zeigt, wo zwei Wände näher als eine Düsenbreite (mindestens 0,3 mm) liegen: Gravuren, Schnitte und Spalte zwischen Buchstaben drucken dort zu."
       },
+      "layerLoad": {
+        "label": "Last quer zu den Lagen",
+        "hint": "Zeigt, wo ein von PartBuddy gebauter Schraubdom, Schnapphaken, Scharnierstift oder Zapfen so liegt, dass seine Last die Lagen auseinanderzieht: Dort hält ein Druck in Messungen nur etwa halb so viel."
+      },
       "sharpEdge": {
         "label": "Körper ohne jede Rundung",
         "hint": "Zeigt Körper ohne jede Rundung oder Fase. Sichtbare Kanten werden je nach Teilgröße mit 1, 2 oder 3 mm gerundet."
@@ -1726,6 +1730,11 @@
       "smallHole": "{count, plural, one {Eine Bohrung unter {minimum} mm ({diameter} mm)} other {# Bohrungen unter {minimum} mm, die kleinste {diameter} mm}}: So kleine Bohrungen wachsen zu oder werden zu klein – nach dem Druck aufbohren",
       "thinPin": "{count, plural, one {Ein Zapfen oder Steg unter {minimum} mm ({diameter} mm)} other {# Zapfen oder Stege unter {minimum} mm, der dünnste {diameter} mm}}: So dünne, frei stehende Teile brechen leicht ab – dicker machen, anbinden oder Stift einsetzen",
       "narrowGap": "Schlitze bis {gap} mm, unter den {minimum} mm, die mit dieser Düse offen bleiben: Die Wände daneben drücken sich zusammen und schließen sie",
+      "layerLoad": {
+        "tension": "{count, plural, one {Ein Schraubdom liegt} other {# Schraubdome liegen}} in den Lagen, die Schraube spaltet sie: Dort hält PLA etwa die Hälfte (CNC Kitchen) – Druckfläche ändern, Teil kippen oder Einschmelzmutter nehmen",
+        "bend": "{count, plural, one {Ein Schnapphaken steht} other {# Schnapphaken stehen}} quer zu den Lagen: Dort hält PLA etwa die Hälfte (CNC Kitchen) – Druckfläche ändern, Teil kippen oder Arm umlegen",
+        "shear": "{count, plural, one {Ein Zapfen oder Scharnierstift steht} other {# Zapfen oder Scharnierstifte stehen}} quer zu den Lagen: Dort hält PLA etwa die Hälfte (CNC Kitchen) – Druckfläche ändern, Teil kippen oder Metallstift einsetzen"
+      },
       "sharpEdge": "{count, plural, one {Eine scharfe Kante} other {# scharfe Kanten}} ({length} mm) an Körpern ohne gerundete oder gefaste Außenkante: Außenkanten nach Teilgröße runden, an Platten höchstens halbe Dicke – hier {radii}",
       "edgeRadii": "Außenkanten mit {count} verschiedenen Radien ({radii} mm): Die Konstruktionsregeln nehmen höchstens {most} Radien je Teil, damit die Rundungen zusammenpassen",
       "rootCorner": "{count, plural, one {Ein schlanker Arm} other {# Seiten schlanker Arme}} mit scharfer Innenecke am Fuß, der dünnste {thickness} mm dick, {length} mm lang: Dort bricht er zuerst – mindestens {radius} mm runden",

@@ -1,7 +1,7 @@
 import { assembledBodies } from '../../../shared/assembly';
 import { HINT_RULE, PRINT_HINTS } from '../../../shared/contract';
 import { isLogoColourBody, isLogoPartBody } from '../../../shared/drawingPlacement';
-import { withClearance, withMotion, type PrintCheck } from '@partbuddy/geometry';
+import { withClearance, withLayerLoads, withMotion, type PrintCheck } from '@partbuddy/geometry';
 import { useEffect } from 'react';
 
 import { platform } from '../platform';
@@ -177,6 +177,8 @@ export function usePrintCheck(): void {
               return null;
             });
           if (measured) final = withClearance(final, measured, fits.push, fits.inPlace);
+          // With the measure come the loads PartBuddy wrote down as it built (intent.json): told where they cross the layers (BC-24).
+          if (measured?.loads && !off.includes('layerLoad')) final = withLayerLoads(final, measured.loads, printed);
           if (!measured || measured.incomplete) failed.push('clearance');
           unchecked = measured?.unchecked ?? [];
         }

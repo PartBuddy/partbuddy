@@ -17,7 +17,7 @@ type Vec3 = [number, number, number];
 
 /** How a feature is loaded or what it is for; one is added only when a check or a list treats it on its own. */
 export const LOADS = [
-  /** A screw pulls on it along the axis (a boss): layers across the axis part there. */
+  /** A screw is driven into it along the axis (a boss): it wedges the wall apart all round, so a boss lying in the layers splits along one. */
   'tension',
   /** A screw head presses on it along the axis (screw holes, slots, wall mounts): harmless to the layers, but the place a screw goes. */
   'clamp',

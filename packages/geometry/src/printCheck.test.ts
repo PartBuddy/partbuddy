@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 
 import type { FaceTable } from './faceTable';
 import { smallOverhangReach } from './overhang';
-import { checkPrint, laidBodies, minimumFloor, minimumWall, neighbourMedian, thinnestLine, wallThickness, withClearance, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
+import { checkPrint, laidBodies, minimumFloor, minimumWall, neighbourMedian, thinnestLine, wallThickness, withClearance, withLayerLoads, type FeatureLoad, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
 import { buildRenderMesh } from './renderMesh';
 import { parseTagged3mf, type TaggedMesh } from './tagged3mf';
 import { boxesBody, gridBody, lathe, lyingRod, lyingTube, posed, prismBody, rawBody, revolved } from './testShapes';
@@ -500,6 +500,89 @@ describe('clearance between parts (F2)', () => {
     const check = withClearance(blocked, { overlaps: [{ a: 'A', b: 'B', volume: 5, box }], near: [] }, 0.15);
     expect(check.status).toBe('block');
     expect(check.findings.map((finding) => finding.kind)).toEqual(['feature', 'overlap']);
+  });
+});
+
+describe('loads across the layers (BC-24)', () => {
+  const ready = { status: 'ready' as const, findings: [] };
+  type Load = FeatureLoad['load'];
+  // A rod along X, as a boss or a pin is on its body: lying as designed, standing on its end face.
+  const rod = (printFace?: string, name = 'Rod') => ({ ...lyingRod(name, 4, 20), printFace });
+  const round = (load: Load, body = 'Rod'): FeatureLoad => ({ kind: load === 'tension' ? 'boss' : 'hinge', body, load, at: [0, 0, 4], axis: [1, 0, 0], faces: ['F1:side'] });
+  // A plate with an arm standing on it, 1.5 mm thick the way it bends (y).
+  const hooked = (printFace?: string) => ({ ...boxesBody('Case', [[[0, 0, 0], [40, 30, 3]], [[10, 10, 3], [15, 11.5, 18]]]), printFace });
+  const arm = (axis: [number, number, number] = [0, 0, 1], more: Partial<FeatureLoad> = {}): FeatureLoad => ({ kind: 'snapFit', body: 'Case', load: 'bend', at: [12.5, 10, 3], axis, direction: [0, 1, 0], faces: ['F2:-z', 'F2:+z', 'F2:-y', 'F2:+x', 'F2:+y', 'F2:-x'], ...more });
+  const kinds = (check: { findings: { kind: string }[] }) => check.findings.map((finding) => finding.kind);
+
+  it('tells a snap arm that stands across the layers, with its faces and the box round them, and none that lies in them', () => {
+    const standing = withLayerLoads(ready, [arm()], [hooked()]);
+    expect(standing.status).toBe('warn');
+    expect(standing.findings).toEqual([
+      { kind: 'layerLoad', severity: 'warn', load: 'bend', count: 1, angle: 90, limit: 30, places: [{ body: 'Case', faces: ['F2:-z', 'F2:+z', 'F2:-y', 'F2:+x', 'F2:+y', 'F2:-x'] }], box: { min: [10, 10, 3], max: [15, 11.5, 18] } },
+    ]);
+    // Laid on a side of the plate, the arm runs in the layers.
+    expect(withLayerLoads(ready, [arm()], [hooked('F1:-x')]).findings).toEqual([]);
+    expect(withLayerLoads(ready, [arm()], [hooked('F1:-z')]).findings).toHaveLength(1);
+  });
+
+  it('tells a screw boss that lies in the layers, and none that stands', () => {
+    expect(withLayerLoads(ready, [round('tension')], [rod()]).findings).toMatchObject([{ kind: 'layerLoad', load: 'tension', count: 1, angle: 90 }]);
+    expect(withLayerLoads(ready, [round('tension')], [rod('F1:-x')]).findings).toEqual([]);
+  });
+
+  it('tells a pin that stands across the layers, and none that lies; a hinge written down on both bodies is one', () => {
+    expect(withLayerLoads(ready, [round('shear')], [rod()]).findings).toEqual([]);
+    expect(withLayerLoads(ready, [round('shear')], [rod('F1:-x')]).findings).toMatchObject([{ load: 'shear', count: 1, places: [{ body: 'Rod', faces: ['F1:side'] }] }]);
+    const both = withLayerLoads(ready, [round('shear', 'Rod'), round('shear', 'Lid')], [rod('F1:-x'), rod('F1:-x', 'Lid')]);
+    expect(both.findings).toMatchObject([{ load: 'shear', count: 1, places: [{ body: 'Rod' }, { body: 'Lid' }] }]);
+  });
+
+  it('tells from 30° out of the layers on, where the first loss was measured, and counts each kind of load by itself', () => {
+    const tilted = (degrees: number) => arm([Math.cos((degrees * Math.PI) / 180), 0, Math.sin((degrees * Math.PI) / 180)]);
+    const found = (degrees: number) => withLayerLoads(ready, [tilted(degrees)], [hooked()]).findings.map((finding) => finding.kind === 'layerLoad' && finding.angle);
+    expect(found(0)).toEqual([]);
+    expect(found(29)).toEqual([]);
+    expect(found(30)).toEqual([30]);
+    expect(found(45)).toEqual([45]);
+    expect(found(90)).toEqual([90]);
+    // A boss counts the other way: 60° from upright, its wall is pulled 60° out of the layers.
+    const leaning = (degrees: number): [number, number, number] => [Math.sin((degrees * Math.PI) / 180), 0, Math.cos((degrees * Math.PI) / 180)];
+    const boss = (degrees: number) => {
+      const body = rod();
+      const faces = body.model.table.faces.map((face) => (face.cylinder ? { ...face, cylinder: { ...face.cylinder, axis: leaning(degrees) } } : face));
+      return withLayerLoads(ready, [{ ...round('tension'), axis: leaning(degrees) }], [{ ...body, model: { ...body.model, table: { ...body.model.table, faces } } }]).findings.length;
+    };
+    expect([0, 29, 31, 90].map(boss)).toEqual([0, 0, 1, 1]);
+    const two = withLayerLoads(ready, [arm(), arm([0, 0, 1], { at: [12.5, 10, 4] }), round('tension')], [hooked(), rod()]);
+    expect(two.findings.map((finding) => finding.kind === 'layerLoad' && [finding.load, finding.count])).toEqual([['tension', 1], ['bend', 2]]);
+  });
+
+  it('makes no finding of an entry that no longer fits its body, rather than a wrong one', () => {
+    const none = (entry: FeatureLoad, bodies = [hooked()]) => {
+      expect(kinds(withLayerLoads(ready, [entry], bodies))).toEqual([]);
+    };
+    // The body is gone or renamed, or the feature's faces are.
+    none(arm([0, 0, 1], { body: 'Gone' }));
+    none(arm([0, 0, 1], { faces: ['F7:arm'] }));
+    // The feature was moved: its place as built lies outside the box round its faces (1 mm of slack).
+    none(arm([0, 0, 1], { at: [30, 10, 3] }));
+    none(arm([0, 0, 1], { at: [12.5, 10, 1.9] }));
+    expect(kinds(withLayerLoads(ready, [arm([0, 0, 1], { at: [12.5, 10, 2.1] })], [hooked()]))).toEqual(['layerLoad']);
+    // The feature was turned: no flat face of the arm faces the way it was built to bend, no cylinder runs along the axis.
+    none(arm([0, 0, 1], { direction: [Math.SQRT1_2, Math.SQRT1_2, 0] }));
+    none({ ...round('shear'), axis: [0, 0, 1] }, [rod()]);
+    // A body that is no closed solid prints nothing.
+    const open = hooked();
+    none(arm(), [{ ...open, model: { ...open.model, openEdges: 4 } }]);
+  });
+
+  it('takes the print face of the group for a body printed in one piece with it, and keeps what blocks first', () => {
+    const lid = { ...rod(undefined, 'Lid'), group: 'Rod' };
+    expect(withLayerLoads(ready, [round('shear', 'Lid')], [{ ...rod('F1:-x'), group: 'Rod' }, lid]).findings).toHaveLength(1);
+    const blocked = { status: 'block' as const, findings: [{ kind: 'feature' as const, severity: 'block' as const, feature: 'Fillet1', message: 'failed' }] };
+    const check = withLayerLoads(blocked, [arm()], [hooked()]);
+    expect(check.status).toBe('block');
+    expect(kinds(check)).toEqual(['feature', 'layerLoad']);
   });
 });
 
