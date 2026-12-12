@@ -30,7 +30,7 @@ import { releaseHoverOverDragRegion } from './titleBarHover';
 import { withAssemblyTool } from './agents/assemblyTool';
 import { withDesignTool } from './agents/designTool';
 import { PrintFaceKeeper, readAssembly, readPlaceholders, resolvePrintFaces, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
-import { IntentKeeper, layerLoadsOf, type KeepIntent } from './projects/intent';
+import { IntentKeeper, insertPocketsOf, layerLoadsOf, type KeepIntent } from './projects/intent';
 import { withPlaceholderTool } from './agents/placeholderTool';
 import { withPrintFaces } from './agents/printFaceWatch';
 import { Questions } from './agents/questions';
@@ -81,6 +81,7 @@ import { sketchNote } from './agents/sketchNote';
 import { photoFile, photoNote } from './agents/photoNote';
 import { drawingNote, Drawings, withDrawings } from './agents/drawingTool';
 import { parseDrawing } from '../shared/svgDrawing';
+import { insertLines, insertSteps } from './print/insertList';
 import { shareDescription } from './share/description';
 import { freeFolder } from './share/freeFolder';
 import { PrintProfiles, ProfileNote, printNote } from './print/printProfiles';
@@ -1224,6 +1225,8 @@ if (!app.requestSingleInstanceLock()) {
           nozzle: print.printer.nozzle,
           // A check of an older revision says nothing about the design that is shared.
           check: printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? { status: printCheck.status, overhang: printCheck.findings.some((finding) => finding.kind === 'overhang') } : null,
+          // The pockets as the check of this revision saw them lie; without that check the list is left out.
+          inserts: printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? printCheck.inserts : undefined,
           files: { model, step, pictures },
         });
         writeFileSync(join(folder, german ? 'Beschreibung.md' : 'description.md'), description, 'utf8');
@@ -1274,7 +1277,10 @@ if (!app.requestSingleInstanceLock()) {
       const folder = project ? join(dirname(project), 'exports') : projects;
       mkdirSync(folder, { recursive: true });
       const target = join(folder, `${safeDesignFileName(supervisor.currentRevision()?.designName ?? '')} ${german ? 'Montageblatt' : 'assembly sheet'}.pdf`);
-      await supervisor.assemblySheet(moves, german, target);
+      // What goes into pockets and when, as the check of this revision saw them lie.
+      const { printer } = printProfiles.part();
+      const inserts = insertLines(insertSteps(printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? (printCheck.inserts ?? []) : [], printer), printer, german ? 'de' : 'en');
+      await supervisor.assemblySheet(moves, german, target, inserts ? [`${inserts.heading}:`, ...inserts.lines] : []);
       log(`made an assembly sheet of ${String(moves.length)} parts`);
       const failed = await shell.openPath(target);
       if (failed) log(`the assembly sheet did not open: ${failed}`);
@@ -1304,8 +1310,11 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.designClearance, async ({ bodies, gap }) => {
       const measured = await supervisor.clearance(bodies, gap);
       // With the measures go the loads PartBuddy wrote down as it built, for the check of loads across the layers.
-      const loads = layerLoadsOf(keeper.now().entries, bodies);
-      return loads.length > 0 ? { ...measured, loads } : measured;
+      const { entries } = keeper.now();
+      const loads = layerLoadsOf(entries, bodies);
+      // And the pockets for bought parts, for the list of what to put in and when.
+      const inserts = insertPocketsOf(entries, bodies);
+      return { ...measured, ...(loads.length > 0 ? { loads } : {}), ...(inserts.length > 0 ? { inserts } : {}) };
     });
     bridge.handle(invokeChannels.designSweepJoints, ({ sweeps }) => supervisor.sweepJoints(sweeps));
     bridge.handle(invokeChannels.designDriveJoint, async ({ joint, index, value, unit, name }) => {

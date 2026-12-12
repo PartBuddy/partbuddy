@@ -1,7 +1,7 @@
 import { assembledBodies } from '../../../shared/assembly';
 import { HINT_RULE, PRINT_HINTS } from '../../../shared/contract';
 import { isLogoColourBody, isLogoPartBody } from '../../../shared/drawingPlacement';
-import { withClearance, withLayerLoads, withMotion, type PrintCheck } from '@partbuddy/geometry';
+import { pocketsAsPrinted, withClearance, withLayerLoads, withMotion, type PrintCheck, type PrintedPocket } from '@partbuddy/geometry';
 import { useEffect } from 'react';
 
 import { platform } from '../platform';
@@ -138,8 +138,10 @@ export function usePrintCheck(): void {
       const measuring = parts.length >= 1 || joints.length > 0;
       const preliminary = joints.length > 0 ? withMotion(result, { joints, stops: [] }) : result;
       useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: preliminary, ...(measuring ? { measuring } : {}) });
+      // The pockets for bought parts as they lie in the print, for the list of what to put in and when (main/print/insertList.ts).
+      let inserts: PrintedPocket[] = [];
       const report = (final: typeof result, pending = false, unmeasured: ('clearance' | 'joints')[] = [], unchecked: string[] = []) => {
-        const more = { ...(off.length > 0 ? { off } : {}), ...(pending ? { measuring: true } : {}), ...(unmeasured.length > 0 ? { unmeasured } : {}), ...(unchecked.length > 0 ? { unchecked } : {}), ...(measures.problem ? { problem: measures.problem } : {}) };
+        const more = { ...(inserts.length > 0 ? { inserts } : {}), ...(off.length > 0 ? { off } : {}), ...(pending ? { measuring: true } : {}), ...(unmeasured.length > 0 ? { unmeasured } : {}), ...(unchecked.length > 0 ? { unchecked } : {}), ...(measures.problem ? { problem: measures.problem } : {}) };
         void platform()
           .print.reportCheck(reportOf(final, print.printer.nozzle, model.revision, measures.bodies, more))
           // A report the main process does not take would leave the assistant waiting for a check that never comes:
@@ -179,6 +181,7 @@ export function usePrintCheck(): void {
           if (measured) final = withClearance(final, measured, fits.push, fits.inPlace);
           // With the measure come the loads PartBuddy wrote down as it built (intent.json): told where they cross the layers (BC-24).
           if (measured?.loads && !off.includes('layerLoad')) final = withLayerLoads(final, measured.loads, printed);
+          if (measured?.inserts) inserts = pocketsAsPrinted(measured.inserts, printed);
           if (!measured || measured.incomplete) failed.push('clearance');
           unchecked = measured?.unchecked ?? [];
         }

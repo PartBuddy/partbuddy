@@ -5,6 +5,8 @@
  * the assistant kept of the user's answer (`partbuddy_facts`); without it the file marks the place.
  */
 
+import { insertSection, type PrintedPocket } from '../print/insertList';
+
 export interface ShareFacts {
   name: string;
   language: 'en' | 'de';
@@ -20,6 +22,8 @@ export interface ShareFacts {
   nozzle: number;
   /** From the ready-to-print check: null when it has not run. */
   check: { status: 'ready' | 'warn' | 'block'; overhang: boolean } | null;
+  /** The pockets for bought parts as the ready-to-print check saw them lie: what goes in, and before which layer. */
+  inserts?: readonly PrintedPocket[] | undefined;
   files: { model: string; step: string; pictures: string[] };
 }
 
@@ -116,6 +120,7 @@ export function shareDescription(facts: ShareFacts): string {
     lines.push('', `## ${text.hardware}`, '');
     for (const part of facts.hardware) lines.push(`- ${String(part.count)} × ${plain(part.name)} (${plain(part.standard)})`);
   }
+  lines.push(...insertSection(facts.inserts, { nozzle: facts.nozzle, layer: facts.layer }, facts.language));
   if (facts.parameters.length > 0) {
     lines.push('', `## ${text.parameters}`, '', text.parametersHint, '');
     for (const parameter of facts.parameters) {

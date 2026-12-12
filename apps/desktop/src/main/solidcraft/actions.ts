@@ -197,7 +197,7 @@ export type ExplodedBody = { body: string; offset: [number, number, number] };
  * design itself becomes one first (`<body>:1`); a component's bodies move with its first body. Checked headless with
  * SolidCraft 0.62.0. No item balloons: they need the view's id from the same batch (auto-balloon is SolidCraft #13067).
  */
-export function assemblySheetSteps(listing: unknown, moves: readonly ExplodedBody[], german: boolean, file: string): Step[] {
+export function assemblySheetSteps(listing: unknown, moves: readonly ExplodedBody[], german: boolean, file: string, notes: readonly string[] = []): Step[] {
   const loose = moves.map((move) => move.body).filter((body) => occurrenceOf(listing, body) === null);
   const seen = new Map<string, [number, number, number]>();
   for (const move of moves) {
@@ -219,8 +219,37 @@ export function assemblySheetSteps(listing: unknown, moves: readonly ExplodedBod
         set: { columns: [column('item', german ? 'Pos.' : 'Item', 'centre'), column('quantity', german ? 'Anzahl' : 'Qty', 'centre'), column('name', german ? 'Teil' : 'Part', 'left')] },
       },
     },
+    // What goes into pockets and when (insertList.ts): top left inside the frame, a line each, as many as fit over the view.
+    ...sheetNotes(notes, german).map((content, i) => ({ command: 'drawing.note.add', params: { anchor: { sheet: 'Sheet 1' }, at: [15, 193 - i * NOTE_STEP], content, cap_mm: 3 } })),
     { command: 'drawing.print', params: { path: file } },
   ];
+}
+
+/** The height (mm) from one note line to the next, and how many lines an assembly sheet takes before it says how many more there are. */
+const NOTE_STEP = 5;
+const NOTE_LINES = 9;
+/**
+ * How many characters a note line takes: at 3 mm caps a line of 95 ends 190 mm from the left edge (measured in the PDF,
+ * 0.62.0), and the parts list stands in the last 40 mm of the 277 mm frame. Longer lines go on in the next, indented.
+ * shortcut: a view that reaches higher than usual, or a parts list of long names, still meets the notes; ask SolidCraft
+ * for the view's and the table's boxes if a sheet shows it.
+ */
+const NOTE_WIDTH = 100;
+export function sheetNotes(lines: readonly string[], german: boolean): string[] {
+  const notes = lines.flatMap((line) => {
+    const rows: string[] = [];
+    let row = '';
+    for (const word of line.split(' ')) {
+      if (row !== '' && `${row} ${word}`.length > NOTE_WIDTH) {
+        rows.push(row);
+        row = `   ${word}`;
+      } else row = row === '' ? word : `${row} ${word}`;
+    }
+    return [...rows, row];
+  });
+  if (notes.length <= NOTE_LINES) return notes;
+  const rest = notes.length - (NOTE_LINES - 1);
+  return [...notes.slice(0, NOTE_LINES - 1), german ? `… und ${String(rest)} weitere Zeilen (siehe Beschreibung im Teilen-Paket)` : `… and ${String(rest)} more lines (see the description in the sharing package)`];
 }
 
 /** The name SolidCraft gives a body's copy (0.62.0, as body.rename names): the first of "<name> (2)", "<name> (3)"… no body has. */
@@ -288,9 +317,9 @@ export class ActionService {
   }
 
   /** Writes the assembly sheet to `file` (in the cache); the components, explosion and drawing go again, the design stays as it was. */
-  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, file: string): Promise<void> {
+  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, file: string, notes: readonly string[] = []): Promise<void> {
     const [listing] = await this.run([{ command: 'component.list', params: {} }]);
-    const steps = assemblySheetSteps(listing, moves, german, file);
+    const steps = assemblySheetSteps(listing, moves, german, file, notes);
     const reply = await this.batch([...steps, UNDO_ALL], true);
     if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not draw it').slice(0, 300));
   }

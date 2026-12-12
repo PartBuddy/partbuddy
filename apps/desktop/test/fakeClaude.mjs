@@ -462,6 +462,18 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "a buried nut": a plate with a nut trap the print closes over and an insert seat left open, and a foot beside it.
+    if (content.includes('a buried nut')) {
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 40, width: 30, height: 10, operation: 'new', body_name: 'Case' } } });
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 10, width: 10, height: 4, corner: [50, 0, 0], operation: 'new', body_name: 'Foot' } } });
+      const trap = await client.callTool({ name: 'partbuddy_block', arguments: { block: 'nutTrap', body: 'Case', point: [20, 15, 10], normal: [0, 0, 1], size: 'M3' } });
+      const seat = await client.callTool({ name: 'partbuddy_block', arguments: { block: 'insertSeat', body: 'Case', point: [6, 6, 10], size: 'M3' } });
+      const cover = await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 16, width: 16, height: 1.2, corner: [12, 7, 10], operation: 'join', targets: ['Case'] } } });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: [trap, seat, cover].flatMap((built) => (built.content ?? []).map((block) => block.text ?? '')).join(' ').slice(0, 600) }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "a split block": two halves of a block side by side, then PartBuddy's own pegs across the cut.
     if (content.includes('a split block')) {
       await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 30, width: 30, height: 20, operation: 'new', body_name: 'Left' } } });

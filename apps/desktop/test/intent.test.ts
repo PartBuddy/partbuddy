@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { INTENT_FILE, IntentKeeper, layerLoadsOf, readIntent, watchBuild } from '../src/main/projects/intent';
+import { INTENT_FILE, IntentKeeper, insertPocketsOf, layerLoadsOf, readIntent, watchBuild } from '../src/main/projects/intent';
 import { clearanceResultSchema } from '../src/shared/contract';
 import { BLOCK_KINDS, defaultBlock } from '../src/shared/blocks';
 import { builtEntries, followDesign, plannedBlock, plannedExtra, plannedMechanism, type IntentBody, type IntentEntry, type IntentFace } from '../src/shared/intent';
@@ -97,6 +97,13 @@ describe('intent.json', () => {
       { kind: 'snapFit', body: 'Plate', load: 'bend', at: [5, 0, 10], axis: [0, 0, 1], direction: [0, 1, 0], faces: ['F5:hook'] },
     ]);
     expect(clearanceResultSchema.safeParse({ overlaps: [], near: [], loads: layerLoadsOf([entry(['F4:post']), hook], ['Plate']) }).success).toBe(true);
+  });
+
+  it('hands the print check the pockets for bought parts, with the opening and the way out of it', () => {
+    const seat: IntentEntry = { kind: 'nutTrap', body: 'Plate', faces: ['F6:trap'], at: [8, 0, 10], axis: [0, 0, 1], sizes: { size: 'M3', flats: 5.7, depth: 2.6 }, role: { load: 'insert', pocketTop: [8, 0, 10] } };
+    const pockets = insertPocketsOf([entry(['F4:post']), seat, { ...seat, body: 'Lid' }], ['Plate']);
+    expect(pockets).toEqual([{ kind: 'nutTrap', body: 'Plate', sizes: { size: 'M3', flats: 5.7, depth: 2.6 }, top: [8, 0, 10], axis: [0, 0, 1], faces: ['F6:trap'] }]);
+    expect(clearanceResultSchema.safeParse({ overlaps: [], near: [], inserts: pockets }).success).toBe(true);
   });
 
   it('records the features added by a build and never fails it', async () => {

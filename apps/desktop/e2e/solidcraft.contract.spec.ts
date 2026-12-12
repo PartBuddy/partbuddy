@@ -3889,6 +3889,61 @@ test('the check names a screw hole its own part keeps a driver from, and not one
   }
 });
 
+test('the parts to put in are listed in the sharing package and on the assembly sheet: with the layer where the print closes a pocket', async () => {
+  test.setTimeout(300_000);
+  const { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-inserts-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7978',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a buried nut');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
+    await turnEnded(page);
+    await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 60_000 });
+    await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
+    await page.getByTestId('export').click();
+    await page.getByTestId('export-share').click();
+    await expect(page.getByText(/Sharing package saved in exports/)).toBeVisible({ timeout: 120_000 });
+    const descriptions = readdirSync(join(work, 'projects'), { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('description.md'));
+    expect(descriptions).toHaveLength(1);
+    const description = readFileSync(join(work, 'projects', descriptions[0] ?? ''), 'utf8');
+    // The trap's rim lies 10 mm over the bed, where the 50th layer ends: the cover begins with the 51st.
+    expect(description).toContain('## Parts to put in');
+    expect(description).toContain('- Pause before layer 51 (Z = 10.2 mm): put in 1 × nut M3 in Case; the pocket is open up to 10 mm');
+    expect(description).toContain('- After printing: put in 1 × heat-set insert M3 in Case');
+    expect(description).toContain('- Layers as the slicer counts them, with a first layer of 0.2 mm and 0.2 mm layers;');
+    // The same lines stand on the assembly sheet.
+    await app.evaluate(({ shell }) => {
+      (globalThis as unknown as { opened: string[] }).opened = [];
+      shell.openPath = (path: string) => {
+        (globalThis as unknown as { opened: string[] }).opened.push(path);
+        return Promise.resolve('');
+      };
+    });
+    await page.getByTestId('explode').click();
+    await page.getByTestId('explode-sheet').click();
+    await expect(page.getByTestId('notice')).toContainText('Assembly sheet saved', { timeout: 60_000 });
+    const [pdf] = await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+    expect(existsSync(pdf ?? '')).toBe(true);
+    copyFileSync(pdf ?? '', test.info().outputPath('assembly-sheet-inserts.pdf'));
+    if (process.env.PARTBUDDY_KEEP_SHEET) copyFileSync(pdf ?? '', process.env.PARTBUDDY_KEEP_SHEET);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('the exploded view makes an assembly sheet with a parts list as a PDF, and the design stays as it was', async () => {
   test.setTimeout(180_000);
   const { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } = await import('node:fs');
