@@ -155,7 +155,7 @@ export function ToleranceAssistant({
   return (
           <section
             aria-labelledby="tolerance-title"
-            className="flex flex-col gap-3"
+            className="flex flex-1 flex-col gap-3"
             data-testid="tolerance-assistant"
             data-step={step}
             data-section-takeover
@@ -221,7 +221,8 @@ export function ToleranceAssistant({
                     </p>
                   ) : picture ? (
                     // Framed round the pieces in the main process, so all of it shows, pin included; a click shows it large.
-                    <Tip label={t('print.tolerance.pictureLarge')}>
+                    // The tooltip goes below: above the picture it covered the steps.
+                    <Tip label={t('print.tolerance.pictureLarge')} placement="bottom">
                       <AriaButton onPress={() => setLarge(true)} aria-label={t('print.tolerance.pictureLarge')} className={`relative block w-full cursor-zoom-in overflow-hidden rounded-md border border-border hover:border-border-strong pressed:border-accent ${pressable}`} data-testid="tolerance-picture-large">
                         <img src={picture} alt={t('print.tolerance.pictureAlt')} className="block aspect-[7/4] w-full bg-surface object-contain" draggable={false} data-testid="tolerance-picture" />
                         {/* The magnifier says the picture opens large; the tooltip names it. */}
@@ -395,8 +396,8 @@ export function ToleranceAssistant({
                 )}
               </div>
             )}
-            {/* The step's buttons stay at the foot of the settings while the step scrolls (A17 review). */}
-            <div className="sticky -bottom-5 -mb-5 flex items-center gap-2 border-t border-border bg-surface-raised pt-3 pb-5">
+            {/* The step's buttons stay at the foot of the settings, also under a short step, while a long one scrolls (A17 review). */}
+            <div className="sticky -bottom-5 -mb-5 mt-auto flex items-center gap-2 border-t border-border bg-surface-raised pt-3 pb-5">
               <span className="flex-1" />
               {index > 0 ? (
                 <Button onPress={() => setIndex(index - 1)} data-testid="tolerance-back">
