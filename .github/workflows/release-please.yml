@@ -65,11 +65,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
+          # The German twin is the "New in" card of the German website (docs/website.md).
+          for f in site/whats-new.md site/whats-new.de.md; do
+            if [ "$(head -n 1 "$f")" != "<!-- $TAG -->" ]; then
+              echo "::error file=$f::$f is not written for $TAG. Write its What's new for $TAG, merge it to main, then re-run this job; the release stays a draft until then."
+              exit 1
+            fi
+          done
           f=site/whats-new.md
-          if [ "$(head -n 1 "$f")" != "<!-- $TAG -->" ]; then
-            echo "::error file=$f::$f is not written for $TAG. Write its What's new for $TAG, merge it to main, then re-run this job; the release stays a draft until then."
-            exit 1
-          fi
           gh release view "$TAG" --json body --jq .body --repo "$GITHUB_REPOSITORY" > body.md
           if ! grep -q "^## What's new" body.md; then
             { head -n 1 body.md; echo; tail -n +2 "$f"; tail -n +2 body.md; } > notes.md

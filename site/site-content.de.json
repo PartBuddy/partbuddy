@@ -1,0 +1,299 @@
+{
+  "$schema": "./site-content.schema.json",
+  "worksWith": [
+    "Claude Code",
+    "ChatGPT",
+    "OpenCode",
+    "GitHub Copilot",
+    "Ollama",
+    "LM Studio",
+    "vLLM",
+    "Bambu Studio",
+    "OrcaSlicer"
+  ],
+  "chapters": [
+    {
+      "kicker": "Fragen",
+      "title": "Erst fragen, dann bauen.",
+      "text": "Sag mit Worten, einer Skizze oder einem Foto, wofür das Teil gedacht ist. PartBuddy bietet Konzepte nach bewährten Konstruktionen an, fragt nach Lasten, Kabeln und den echten Maßen deiner Dinge und zeigt einen Plan. Gebaut wird erst, wenn du auf Los drückst.",
+      "points": [
+        "Fragen als Karten, die empfohlene Antwort vorgewählt und mit Begründung",
+        "Recherche mit Quellen: Datenblätter, Schraubentabellen, Normen",
+        "Die Maße auf Karopapier zeichnen oder mit einem Foto starten",
+        "Der erste Start in drei Schritten: anmelden, deinen Drucker aus einer Liste wählen, dein erstes Teil beschreiben",
+        "Der nächste sinnvolle Schritt als Schaltfläche über dem Eingabefeld"
+      ],
+      "shot": "clarify",
+      "alt": "Ein Gehäuse in der 3D-Ansicht neben Fragen des Assistenten mit empfohlenen Optionen"
+    },
+    {
+      "kicker": "Bauen",
+      "title": "Echtes CAD, vor deinen Augen gebaut.",
+      "text": "SolidCraft baut bearbeitbare Volumenkörper Schritt für Schritt in der 3D-Ansicht. Klick eine Fläche an, heft eine Notiz daran und bitte mit Worten um die Änderung, oder ändere ein Maß direkt in der Parametertabelle; der Chat schlägt Änderungen aus den eigenen Maßen des Teils vor. Oder formst du selbst: spiegeln, in einer Reihe oder um eine Nabe kopieren, vereinen, eine Fläche an die andere legen, eine Fläche ziehen, einen Körper mit einem Griff verschieben oder drehen. Jeder Schritt, ob von dir oder vom Assistenten, lässt sich später ändern oder zurücknehmen.",
+      "points": [
+        "Gewinde, Senkungen, Schnapphaken, Gewindeeinsätze und Muttertaschen auf der Fläche, die du wählst",
+        "Echte Zahnräder und Riemenscheiben, Waben- und Voronoi-Durchbrüche in einer Wand",
+        "Sichtbare Kanten verrundet, Kanten am Druckbett angefast und Maße auf deine Düse abgestimmt, ohne dass du darum bittest",
+        "Die Maße, die du nennst, bleiben exakt, und jede Verfeinerung lässt sich abschalten",
+        "Logos aus SVG-Dateien und Text in jeder installierten Schrift, direkt am Teil platziert, skaliert und geändert, auf ebenen Flächen und runden Wänden"
+      ],
+      "shot": "view",
+      "alt": "Ein Kabelclip mit gewählter Fläche, ihrem Namen, ihrer Größe und den Aktionen"
+    },
+    {
+      "kicker": "Prüfen",
+      "title": "Gegen deinen Drucker geprüft. Nach jeder Änderung.",
+      "text": "Nach jeder Änderung prüft PartBuddy das Teil gegen deinen Drucker und dein Material und zeigt auf jeden Befund, dazu Konstruktionshinweise, wo ein Teil sauberer aussehen oder mehr halten könnte. Auch der Assistent sieht das Ergebnis und arbeitet offene Befunde selbstständig ab, nie dadurch, dass er eine Funktion wegnimmt; die Normen hinter den Zahlen sind eingebaut.",
+      "points": [
+        "Bauraum, Wandstärke, Überhänge und Auflage auf dem Druckbett",
+        "Passungen je Material, mit drei Prüfkörpern auf deinem Drucker gemessen",
+        "ISO-Schrauben, Muttern und Gewindeeinsätze, für den Druck bemessen",
+        "Scharniere und Führungen laufen durch ihren ganzen Bereich: Wo sich Teile unterwegs treffen, wird vor dem Druck gefunden",
+        "Ein Schraubenloch, an das kein Schraubendreher kommt, und eine Montagereihenfolge, in der sich die Teile nicht zusammenbauen lassen"
+      ],
+      "shot": "printready",
+      "alt": "Die Druckprüfung meldet, dass Deckel und Gehäuse zu eng sitzen"
+    },
+    {
+      "kicker": "Drucken",
+      "title": "Direkt aufs Druckbett.",
+      "text": "Jedes Teil auf seiner Druckfläche, auf dem Druckbett deines Druckers angeordnet. Öffne es mit einem Klick in Bambu Studio oder OrcaSlicer, oder exportiere 3MF, STEP und STL, jedes in einfachen Worten erklärt, und öffne den Ordner direkt aus der Meldung. Stützen und Ausrichtung bleiben bei deinem Slicer.",
+      "points": [
+        "Ein Klick zu Bambu Studio oder OrcaSlicer",
+        "3MF und STL zum Drucken, STEP für andere CAD-Programme",
+        "Teile, die nicht aufs Druckbett passen, werden markiert",
+        "Eine grüne Druckprüfung führt direkt zum 3MF-Export",
+        "Ein Körper als Papierschablone in Originalgröße und ein Montageblatt mit Stückliste"
+      ],
+      "shot": "plate",
+      "alt": "Ein Gehäuse, sein Deckel und eine Platine auf einem Druckbett angeordnet, mit ihrer Größe"
+    }
+  ],
+  "standards": {
+    "fasteners": [
+      [
+        "Zylinderschrauben mit Innensechskant",
+        "ISO 4762"
+      ],
+      [
+        "Senkschrauben, 90°",
+        "ISO 10642"
+      ],
+      [
+        "Sechskantmuttern",
+        "ISO 4032"
+      ],
+      [
+        "Durchgangslöcher",
+        "ISO 273, mittel"
+      ],
+      [
+        "M3 / M4 Loch",
+        "3.4 / 4.5 mm"
+      ],
+      [
+        "Größen",
+        "M2 bis M10"
+      ],
+      [
+        "Passung",
+        "eng, normal oder locker"
+      ]
+    ],
+    "inserts": [
+      [
+        "M2",
+        "Ø 3.2 × 4 mm"
+      ],
+      [
+        "M3",
+        "Ø 4 × 5.7 mm"
+      ],
+      [
+        "M4",
+        "Ø 5.6 × 8.1 mm"
+      ],
+      [
+        "M6",
+        "Ø 8 × 12.7 mm"
+      ]
+    ],
+    "insertNote": "Die Aufnahme sitzt 1 mm tiefer als der Einsatz, Domen mit mindestens 2 mm Wand.",
+    "fits": [
+      {
+        "material": "PLA",
+        "overhang": "45°",
+        "fits": [
+          "0.05",
+          "0.15",
+          "0.25",
+          "0.30"
+        ]
+      },
+      {
+        "material": "PETG · ASA",
+        "overhang": "40°",
+        "fits": [
+          "0.10",
+          "0.20",
+          "0.30",
+          "0.35"
+        ]
+      },
+      {
+        "material": "TPU",
+        "overhang": "35°",
+        "fits": [
+          "0",
+          "0.10",
+          "0.30",
+          "0.40"
+        ]
+      }
+    ],
+    "supportFree": [
+      "Kanten zum Druckbett bekommen eine 45°-Fase statt einer Verrundung",
+      "Brücken bis 10 mm, Absätze bis 1,5 mm, breitere werden zu einer 45°-Schräge",
+      "Liegende Löcher über etwa 10 mm bekommen eine Tropfenform oder ein flaches Dach",
+      "Schnapphaken mit etwa 1,4 % Dehnung, mit Warnung ab 2 % bei PLA"
+    ],
+    "checks": [
+      "Passt in deinen Bauraum",
+      "Wände von mindestens zwei Linien, 0,9 mm bei einer 0,4-mm-Düse",
+      "Überhänge über dem Winkel deines Materials, als Hinweis",
+      "Mindestens 25 mm² auf dem Druckbett",
+      "Spalte zwischen Teilen, die enger sind als die Steckpassung",
+      "Schraubenlöcher in zwei sich berührenden Teilen, die fast fluchten, sodass keine Schraube durch beide passen würde",
+      "Löcher unter 2 mm und Schlitze, die zudrucken, als Hinweis",
+      "Konstruktionshinweise: scharfe Außenkanten, gemischte Radien, scharfe Übergänge, flache Schrägen, dünne Schalenecken"
+    ]
+  },
+  "bento": [
+    {
+      "title": "Teile, die sich bewegen",
+      "text": "Bitte um einen Deckel, der klappt, oder einen Schlitten, der gleitet. Der Assistent baut ein Print-in-Place-Scharnier oder eine Schwalbenschwanzführung mit dem Spalt, den deine Düse braucht, und du bewegst es mit einem Regler oder spielst die Bewegung ab, bevor etwas gedruckt wird. Das Abspielen stoppt, wo sich zwei Teile berühren, und du kannst es als Video oder GIF speichern.",
+      "shot": "motion",
+      "alt": "Eine flache Box, deren Deckel halb aufgeklappt auf einem Print-in-Place-Scharnier mit fünf Gliedern steht",
+      "size": "wide"
+    },
+    {
+      "title": "Durch den ganzen Bereich geprüft",
+      "text": "Die Druckprüfung fährt jedes Gelenk bis an seine Grenzen und zeigt auf die Stelle, an der sich zwei Teile zu früh treffen.",
+      "shot": "motion-check",
+      "alt": "Die Druckprüfung meldet, dass der Deckel die Box trifft, bevor das Scharnier seine Grenze erreicht"
+    },
+    {
+      "title": "Auseinanderziehen",
+      "text": "Explosionsansichten entlang der Richtungen, in denen die Teile zusammengehören, und bis zu drei Schnittebenen entlang beliebiger Achsen oder ebener Flächen, mit Griffen bewegt.",
+      "shot": "explode",
+      "alt": "Ein Gehäuse, sein Deckel und eine Schraube auseinandergezogen",
+      "size": "wide"
+    },
+    {
+      "title": "Zusehen, wie es zusammenkommt",
+      "text": "Die Montage läuft Schritt für Schritt in der richtigen Reihenfolge ab, Unterbaugruppen zuerst, vom Assistenten festgelegt oder aus der Geometrie vorgeschlagen.",
+      "shot": "assembly",
+      "alt": "Die Montage eines Gehäuses zur Hälfte, daneben die benannten Schritte"
+    },
+    {
+      "title": "Namen auf runden Teilen",
+      "text": "Schreib einen Namen rund um eine Tasse oder einen Griff, in jeder installierten Schrift, oder wickle ein SVG-Logo darum, über das Formular oder per Bitte. Ein Ring in einem Logo behält sein Loch. Ein Text oder Logo je Wand; Logos in Farbe bleiben auf ebenen Flächen.",
+      "shot": "cup",
+      "alt": "Ein Stiftebecher mit dem Namen Anna rund um die Wand graviert"
+    },
+    {
+      "title": "Die Maße skizzieren",
+      "text": "Zeichne auf Karopapier und tipp 40, Ø 8 oder R 3. Der Assistent baut danach.",
+      "shot": "sketch",
+      "alt": "Das Skizzenblatt mit getippten Maßen und der Beschriftung eines M3-Lochs"
+    },
+    {
+      "title": "Mit einem Foto starten",
+      "text": "Es fragt nach dem einen Maß, das den Maßstab festlegt. Aus Pixeln rät es nie.",
+      "shot": "photo",
+      "alt": "Der Assistent fragt nach der Länge einer Box, die auf einem Foto zu sehen ist"
+    },
+    {
+      "title": "Eine Notiz an die Fläche heften",
+      "text": "Klick eine Fläche, Kante oder Ecke an und heft eine Notiz daran: „diese Kante R2 statt R1“. Der Assistent liest sie, die Notiz folgt ihrer Fläche durch alle Neuaufbauten, sagt Bescheid, wenn sie ihren Platz verliert, und wandert mit der Datei des Teils.",
+      "shot": "notes",
+      "alt": "Ein Kabelclip mit drei nummerierten Notizen an Flächen und Kante, aufgelistet im Strukturbaum"
+    },
+    {
+      "title": "Versionen zum Vergleichen",
+      "text": "Vor jeder Anfrage gesichert. Behalte jede davon als Meilenstein, vergleiche sie mit dem jetzigen Stand oder öffne sie als eigenes Projekt.",
+      "shot": "versions",
+      "alt": "Das Fenster „Versionen“ vergleicht eine benannte Version mit dem aktuellen Teil"
+    },
+    {
+      "title": "Deinen Drucker ausmessen",
+      "text": "Wähl ein Material aus dem Katalog, druck drei kleine Prüfkörper und trag ein, was passt. Spiele, Löcher und Überhang passen dann zu deinem Drucker.",
+      "shot": "tolerance",
+      "alt": "Der Toleranzassistent mit Passungskamm, Lochplatte und Überhang-Treppe, von SolidCraft gerendert"
+    },
+    {
+      "title": "Modell und Aufwand wählen",
+      "text": "Je Chat. Mit einem Claude-Abo siehst du, wie viel davon verbraucht ist, und wenn es aufgebraucht ist, sagt der Chat, wann es weitergeht, und bietet an, mit ChatGPT weiterzumachen.",
+      "shot": "model",
+      "alt": "Das Assistentenmenü mit Claude Code, ChatGPT, lokalen Modellen, Modell und Aufwand"
+    },
+    {
+      "title": "Um echte Teile herum bauen",
+      "text": "Importiere STEP und IGES als bearbeitbare Körper (zu einer Platine wird ein Gehäuse darum angeboten), STL, 3MF und OBJ als Netze. Große Netze werden auf 20.000 Dreiecke ausgedünnt, bevor sie zu Flächen werden, und Reparieren schließt die meisten Teile mit einer fehlenden ebenen Fläche.",
+      "shot": "import",
+      "alt": "Ein Gehäuse, um eine importierte Platine gebaut",
+      "size": "wide"
+    }
+  ],
+  "privacy": [
+    {
+      "title": "Deine Dateien bleiben deine",
+      "text": "Projekte sind normale Ordner auf deinem Computer, Anmeldungen bleiben im Anmeldedatenspeicher deines Systems, und die App sendet keine Telemetrie. Ihr einziger eigener Aufruf ist die Update-Prüfung, und die kannst du abschalten. Kein Konto, keine eigene Cloud."
+    },
+    {
+      "title": "Dein Modell, deine Wahl",
+      "text": "Nutze dein Claude- oder ChatGPT-Abo, GitHub Copilot (Pro oder höher) oder deinen eigenen API-Schlüssel über OpenCode, oder behalte alles auf deinem Rechner mit einem lokalen Modell."
+    }
+  ],
+  "models": {
+    "local": [
+      "Ollama",
+      "LM Studio",
+      "llama.cpp",
+      "vLLM",
+      "Strata"
+    ],
+    "localNote": "PartBuddy findet lokale Server auf diesem Computer und bietet nur Modelle an, die Werkzeuge aufrufen können und mindestens 16K Kontext haben."
+  },
+  "roadmap": {
+    "today": [
+      "Mit einem Assistenten in echtem CAD konstruieren",
+      "Selbst formen: spiegeln, Muster, vereinen, verschieben und drehen, Fläche an Fläche",
+      "Eine 3D-Ansicht wie in anderen CAD-Programmen und Slicern: Ansichtswürfel, einrastendes Messen, Schnittebenen, benannte Ansichten",
+      "Ein Assistent, der den nächsten Schritt vorschlägt und Druckbefunde abarbeitet",
+      "Zahnräder, Riemenscheiben, Waben- und Voronoi-Durchbrüche, Gehäuse um Platinen",
+      "Papierschablonen in Originalgröße, Montageblätter mit Stückliste, GIFs von beweglichen Teilen",
+      "OpenCode als vierter Weg: GitHub Copilot (Pro oder höher), deine eigenen API-Schlüssel oder die kostenlosen Zen-Modelle",
+      "Skizzen, Fotos und Recherche als Eingabe",
+      "Druckprüfung und Übergabe an den Slicer",
+      "Deutsch und Englisch, Installer mit Update-Prüfung",
+      "Maße am Teil: tippen, schrittweise ändern oder den Pfeil ziehen",
+      "Logos und Text am Teil, auch rund um eine Tasse oder einen Griff, Löcher und Blöcke, die vor dem Bau platziert werden",
+      "Scharniere und Führungen, die sich in der Ansicht bewegen, durch ihren Bereich geprüft",
+      "Läuft auf den stabilen SolidCraft-Versionen, 0.62.0 empfohlen",
+      "Konstruktionshinweise nach jedem Bau, nicht nur Druckprüfungen",
+      "Ein experimenteller Test-Build für macOS",
+      "Eine fehlgeschlagene Antwort sagt warum, etwa keine Verbindung, und bietet den nächsten Schritt an",
+      "Ein abgestürztes SolidCraft startet von selbst neu",
+      "Durchgehend per Tastatur: Esc schließt jeden Dialog, ? zeigt die Tastenkürzel",
+      "Große STL-Dateien auf 20.000 Dreiecke ausgedünnt und Reparieren, das die meisten fehlenden ebenen Flächen schließt"
+    ],
+    "next": [],
+    "later": [
+      "MCP-Server für Claude Desktop und Codex",
+      "Berechtigungen je Werkzeug",
+      "Kostenanzeige für deine eigenen API-Schlüssel",
+      "Nur-lokal-Modus"
+    ]
+  }
+}
