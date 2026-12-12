@@ -1246,6 +1246,19 @@ if (!app.requestSingleInstanceLock()) {
       if (failed) log(`the paper template did not open: ${failed}`);
       return { file: basename(target) };
     });
+    // An assembly sheet of the exploded parts with a parts list (2026-12-12): into the exports, then opened to print.
+    bridge.handle(invokeChannels.designAssemblySheet, async ({ moves }) => {
+      assistantIdle();
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const target = join(folder, `${safeDesignFileName(supervisor.currentRevision()?.designName ?? '')} ${german ? 'Montageblatt' : 'assembly sheet'}.pdf`);
+      await supervisor.assemblySheet(moves, german, target);
+      log(`made an assembly sheet of ${String(moves.length)} parts`);
+      const failed = await shell.openPath(target);
+      if (failed) log(`the assembly sheet did not open: ${failed}`);
+      return { file: basename(target) };
+    });
     bridge.handle(invokeChannels.designApplyAction, async (action) => {
       assistantIdle();
       const phrase =

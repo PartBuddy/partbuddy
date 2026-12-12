@@ -6,7 +6,7 @@ import { BRIDGE_SPAN, minimumFloor, minimumWall } from '@partbuddy/geometry';
 import { printInPlaceGap, type FitPrinter } from '../../shared/designFit';
 import { DEFAULT_MATERIAL, DEFAULT_PRINTER, drawnHole, fitClearance, heldSaid, unmeasuredSaid, type ToolMaterial, type ToolPrinter } from '../../shared/toolFit';
 
-import { componentOf } from '../solidcraft/actions';
+import { componentOf, occurrenceOf, placed } from '../solidcraft/actions';
 import { componentsWithBodies, printGroupsOf } from '../solidcraft/mirror';
 import { CURVED_FACE, FACE_DROP, SEAT_UNDER, fallenSaid, seatStock, seatWall, shortOf, valuesOf, type Stock } from './blockTool';
 import { markOf, TAKEN_BACK_SAID, takeBack, type Mark, type Run } from './takeBack';
@@ -334,23 +334,6 @@ export function screwOf(args: Record<string, unknown>, nozzle = 0.4, material?: 
   if (!more || more.some((point) => point === null)) return 'more must be a list of points, each three numbers';
   const spec: ScrewSpec = { fixed: base.fixed, moving: base.moving, from: base.from, to: base.to, more: more as Vec3[], size: size as BlockSize, head, thread, screws: args.screws !== false, nozzle, ...(material ? { material } : {}), name: base.name };
   return screwProblem(spec) ?? spec;
-}
-
-/** The occurrence that places a body, from `component.list`; null while the body is still in the design itself. */
-export function occurrenceOf(listing: unknown, body: string): string | null {
-  return placed(listing, body)?.name ?? null;
-}
-
-/** That occurrence with its id, which is what `joint.list` names a joint's two sides by. */
-function placed(listing: unknown, body: string): { id?: unknown; name: string } | null {
-  const components = (listing as { components?: unknown } | undefined)?.components;
-  if (!Array.isArray(components)) return null;
-  for (const entry of components as { parent?: unknown; bodies?: unknown; occurrences?: unknown }[]) {
-    if (entry.parent === null || !Array.isArray(entry.bodies) || !entry.bodies.includes(body)) continue;
-    const occurrence = Array.isArray(entry.occurrences) ? (entry.occurrences[0] as { id?: unknown; name?: unknown } | undefined) : undefined;
-    if (typeof occurrence?.name === 'string') return { id: occurrence.id, name: occurrence.name };
-  }
-  return null;
 }
 
 /**

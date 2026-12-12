@@ -3831,6 +3831,59 @@ test('the check names a screw hole its own part keeps a driver from, and not one
   }
 });
 
+test('the exploded view makes an assembly sheet with a parts list as a PDF, and the design stays as it was', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-assembly-sheet-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7973',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Add a cube beside it');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
+    // No PDF viewer on the runner's desktop: the opening is only recorded.
+    await app.evaluate(({ shell }) => {
+      (globalThis as unknown as { opened: string[] }).opened = [];
+      shell.openPath = (path: string) => {
+        (globalThis as unknown as { opened: string[] }).opened.push(path);
+        return Promise.resolve('');
+      };
+    });
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.getByTestId('explode').click();
+    await page.getByTestId('explode-sheet').click();
+    await expect(page.getByTestId('notice')).toContainText('Assembly sheet saved', { timeout: 60_000 });
+    const opened = await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+    expect(opened).toHaveLength(1);
+    const pdf = opened[0] ?? '';
+    expect(pdf).toMatch(/assembly sheet\.pdf$/);
+    expect(statSync(pdf).size).toBeGreaterThan(1000);
+    expect(readFileSync(pdf).subarray(0, 5).toString()).toBe('%PDF-');
+    // Components, explosion and drawing went again: the design, its revision and the cache are as they were.
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+    expect(await page.getByTestId('viewer').getAttribute('data-revision')).toBe(revision);
+    expect(readdirSync(join(work), { recursive: true }).filter((entry) => /assembly-[a-z0-9]+\.pdf$/.test(String(entry)))).toEqual([]);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a flat face mirrors its body about its plane: one half becomes the whole, previewed first', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

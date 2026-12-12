@@ -108,6 +108,23 @@ export function componentOf(listing: unknown, body: string): number {
   return Number.isInteger(found?.id) ? (found?.id as number) : 0;
 }
 
+/** The occurrence that places a body, from `component.list`; null while the body is still in the design itself. */
+export function occurrenceOf(listing: unknown, body: string): string | null {
+  return placed(listing, body)?.name ?? null;
+}
+
+/** That occurrence with its id, which is what `joint.list` names a joint's two sides by. */
+export function placed(listing: unknown, body: string): { id?: unknown; name: string } | null {
+  const components = (listing as { components?: unknown } | undefined)?.components;
+  if (!Array.isArray(components)) return null;
+  for (const entry of components as { parent?: unknown; bodies?: unknown; occurrences?: unknown }[]) {
+    if (entry.parent === null || !Array.isArray(entry.bodies) || !entry.bodies.includes(body)) continue;
+    const occurrence = Array.isArray(entry.occurrences) ? (entry.occurrences[0] as { id?: unknown; name?: unknown } | undefined) : undefined;
+    if (typeof occurrence?.name === 'string') return { id: occurrence.id, name: occurrence.name };
+  }
+  return null;
+}
+
 interface BatchReply {
   results?: unknown[];
   failed?: { index: number; command: string; error: string };
@@ -146,6 +163,41 @@ export function paperTemplateSteps(body: string, others: readonly string[], norm
     {
       command: 'drawing.view.base',
       params: { sheet: 'Sheet 1', view: { direction: look, up }, scale: '1:1', ...(others.length > 0 ? { hide_bodies: others.map((name) => ({ path: [], body: name })) } : {}) },
+    },
+    { command: 'drawing.print', params: { path: file } },
+  ];
+}
+
+/** Where each body stands in the exploded view (its move from where it was built), as the view's slider shows it fully apart. */
+export type ExplodedBody = { body: string; offset: [number, number, number] };
+
+/**
+ * An assembly sheet (2026-12-12): the parts pulled apart as the exploded view shows them, an isometric view of that on A4
+ * landscape and a parts list beside it, printed as a PDF. Explosion and parts list need components: a body still in the
+ * design itself becomes one first (`<body>:1`); a component's bodies move with its first body. Checked headless with
+ * SolidCraft 0.62.0. No item balloons: they need the view's id from the same batch (auto-balloon is SolidCraft #13067).
+ */
+export function assemblySheetSteps(listing: unknown, moves: readonly ExplodedBody[], german: boolean, file: string): Step[] {
+  const loose = moves.map((move) => move.body).filter((body) => occurrenceOf(listing, body) === null);
+  const seen = new Map<string, [number, number, number]>();
+  for (const move of moves) {
+    const occurrence = occurrenceOf(listing, move.body) ?? `${move.body}:1`;
+    if (!seen.has(occurrence)) seen.set(occurrence, move.offset);
+  }
+  const column = (key: string, heading: string, align: string) => ({ name: key, heading, align, content: [{ field: { key, source: 'row', format: { decimals: null, unit: null } } }], width_mm: null });
+  return [
+    ...(loose.length > 0 ? [{ command: 'component.from_bodies', params: { bodies: loose } }] : []),
+    { command: 'explode.create', params: { name: 'PartBuddy assembly', moves: [...seen].map(([occurrence, translate]) => ({ occurrence, translate })) } },
+    { command: 'drawing.create', params: { name: 'PartBuddy assembly', template: 'iso-a4-part', omit_first_sheet_title_block: true, first_sheet_paper: { size: { standard: 'a4' }, orientation: 'landscape' }, language: german ? 'de' : 'en' } },
+    { command: 'drawing.view.base', params: { sheet: 'Sheet 1', view: 'iso', exploded: 'PartBuddy assembly' } },
+    {
+      command: 'drawing.table.add',
+      params: {
+        sheet: 'Sheet 1',
+        kind: 'parts_list',
+        // Item, quantity and name only: material and mass would be SolidCraft's defaults, not the print's.
+        set: { columns: [column('item', german ? 'Pos.' : 'Item', 'centre'), column('quantity', german ? 'Anzahl' : 'Qty', 'centre'), column('name', german ? 'Teil' : 'Part', 'left')] },
+      },
     },
     { command: 'drawing.print', params: { path: file } },
   ];
@@ -204,6 +256,14 @@ export class ActionService {
       if (!(reply.results?.[1] as { outside?: unknown } | undefined)?.outside) return;
     }
     throw new Error('the part is larger than an A3 sheet at 1:1');
+  }
+
+  /** Writes the assembly sheet to `file` (in the cache); the components, explosion and drawing go again, the design stays as it was. */
+  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, file: string): Promise<void> {
+    const [listing] = await this.run([{ command: 'component.list', params: {} }]);
+    const steps = assemblySheetSteps(listing, moves, german, file);
+    const reply = await this.batch([...steps, UNDO_ALL], true);
+    if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not draw it').slice(0, 300));
   }
 
   /** Steps on trial: SolidCraft takes them back and gives what they answered; null when one of them failed. */
