@@ -20,6 +20,8 @@ import type { ControlRequester } from './mirror';
 
 type Step = { command: string; params: Record<string, unknown> };
 
+/** How far the opposite-hand copy stands beside its body, in mm: apart on the bed, so the print check sees two parts. */
+export const MIRROR_GAP = 5;
 const UNDO_ALL: Step = { command: 'sketch.inspect', params: { sketch: 2147483647 } };
 const mm = (value: number) => `${Number(value.toFixed(6))} mm`;
 
@@ -63,6 +65,13 @@ export function commandOf(action: DesignAction): Step {
     case 'mirror':
       // The plane by the face's point alone: with `body` SolidCraft 0.54.1 also wants the face's index, and the plane is the same.
       return { command: 'solid.mirror', params: { bodies: [body], plane: { face: action.points[0] }, combine: true } };
+    case 'mirrorCopy': {
+      // The plane half the gap out of the face, so the copy stands MIRROR_GAP beside it as a body of its own (0.62.0: "<body> (2)").
+      const length = Math.hypot(...action.direction) || 1;
+      const normal = action.direction.map((value) => value / length) as [number, number, number];
+      const [x, y, z] = action.points[0] ?? [0, 0, 0];
+      return { command: 'solid.mirror', params: { bodies: [body], plane: { origin: [x + (normal[0] * MIRROR_GAP) / 2, y + (normal[1] * MIRROR_GAP) / 2, z + (normal[2] * MIRROR_GAP) / 2], normal } } };
+    }
     // Copies that touch or overlap the body are joined to it; the others stay bodies of their own (SolidCraft's `join`).
     case 'patternLinear':
       return { command: 'solid.pattern.rectangular', params: { bodies: [body], dir1: action.direction, count1: action.count, spacing1: mm(action.size), join: true } };
@@ -214,6 +223,11 @@ export function assemblySheetSteps(listing: unknown, moves: readonly ExplodedBod
   ];
 }
 
+/** The name SolidCraft gives a body's copy (0.62.0, as body.rename names): the first of "<name> (2)", "<name> (3)"… no body has. */
+export function copyName(body: string, names: readonly unknown[]): string {
+  for (let n = 2; ; n += 1) if (!names.includes(`${body} (${String(n)})`)) return `${body} (${String(n)})`;
+}
+
 export class ActionService {
   constructor(
     private readonly engine: () => ControlRequester,
@@ -225,12 +239,16 @@ export class ActionService {
   }
 
   /** Builds the action on trial and exports the body for the ghost; SolidCraft's refusal comes back as text. */
-  preview(action: DesignAction): Promise<ActionPreview> {
-    return this.previewFirst(alternativesOf(action), action.body);
+  async preview(action: DesignAction): Promise<ActionPreview> {
+    if (action.action !== 'mirrorCopy') return this.previewFirst(alternativesOf(action), action.body);
+    // The copy is a body of its own: the ghost shows it by the name SolidCraft will give it.
+    const [inspect] = await this.run([{ command: 'document.inspect', params: {} }]);
+    const names = ((inspect as { bodies?: { name?: unknown }[] } | undefined)?.bodies ?? []).map((body) => body.name);
+    return this.previewFirst(alternativesOf(action), [action.body, copyName(action.body, names)]);
   }
 
   /** The first of the alternatives SolidCraft builds, on trial; the last one's refusal when none is. */
-  private async previewFirst(alternatives: Step[][], body: string): Promise<ActionPreview> {
+  private async previewFirst(alternatives: Step[][], body: string | string[]): Promise<ActionPreview> {
     let result: ActionPreview = { ok: false, error: 'SolidCraft did not build it' };
     for (const steps of alternatives) {
       result = await this.previewSteps(steps, body);
