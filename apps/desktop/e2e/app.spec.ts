@@ -2232,6 +2232,23 @@ test('a left drag in the Fusion navigation frames whole bodies: rightwards what 
   await page.mouse.up();
   expect(await selected()).toBe(kept);
   expect(JSON.stringify(await cameraOf(page))).toBe(before);
+
+  // The same frames in another navigation that leaves the left button free (SOLIDWORKS).
+  await page.keyboard.press('Escape');
+  await expect.poll(selected).toBe(0);
+  await page.keyboard.press('Control+Comma');
+  await page.getByTestId('settings-viewport').click();
+  await dialog.getByTestId('settings-navigation').getByRole('button').click();
+  await page.getByRole('option', { name: 'SOLIDWORKS' }).click();
+  await expect(dialog.getByTestId('settings-navigation')).toContainText('SOLIDWORKS');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await drag(at(0.06, 0.95), at(0.985, 0.16), 'frame-window-solidworks', false);
+  await expect.poll(selected).toBe(2);
+  await drag(at(0.94, 0.48), at(0.06, 0.52), 'frame-crossing-solidworks', true);
+  await expect.poll(selected).toBeGreaterThan(0);
 });
 
 test('a 3D mouse turns the view and shows as connected in the settings (UI 2027, B15)', async () => {

@@ -1773,10 +1773,11 @@ Rechtsklick-Menüs und Links-Ziehen ins Leere der Vorbilder nicht recherchiert.
   Fusion, SOLIDWORKS, Onshape und Blender (links ohne Ziehbelegung) zieht Links-Ziehen ab der Klick-Toleranz ein Rechteck
   auf, überall in der Ansicht, nicht nur auf leerem Grund (dort dreht links nichts, was es verdrängen könnte). Nach
   CAD-Brauch (AutoCAD, SOLIDWORKS, Fusion): nach rechts gezogen ein **Fenster** (durchgezogener Rand, nimmt Körper ganz
-  im Rahmen), nach links ein **Kreuzen** (gestrichelt, nimmt, was der Rahmen berührt). Umriss eines Körpers = Rechteck um
-  alle projizierten Punkte seines Netzes, einmal beim Loslassen (die acht Ecken der Box standen bei Schrägansicht weit
-  neben dem Teil, ein Fenster um das sichtbare Teil traf es nicht); beim Kreuzen bei L-Formen etwas großzügig; ein Punkt
-  hinter der Kamera heißt „nicht ganz drin“. Strg/Umschalt ergänzt (vereinigt, wie Strg-Rahmen in den Vorbildern; ein leerer Rahmen ändert dann
+  im Rahmen), nach links ein **Kreuzen** (gestrichelt, nimmt, was der Rahmen berührt). Gerechnet wird mit den projizierten
+  Punkten des Netzes, einmal beim Loslassen (die acht Ecken der Box standen bei Schrägansicht weit neben dem Teil, ein
+  Fenster um das sichtbare Teil traf es nicht); ein Kreuzen prüft seit 12.12.2026 jedes Dreieck gegen den Rahmen, ein
+  L-förmiges Teil wird also nicht mehr an seiner leeren Ecke gegriffen. Ein Punkt hinter der Kamera heißt „nicht ganz
+  drin“. Strg/Umschalt ergänzt (vereinigt, wie Strg-Rahmen in den Vorbildern; ein leerer Rahmen ändert dann
   nichts), gewählte Flächen zählen als ihr Körper. Esc verwirft den gezeichneten Rahmen, die Auswahl bleibt. Nicht in
   PartBuddy und Slicer (links dreht), nicht beim Messen, nicht über dem Verschiebe- oder Schnittgriff.
 - **Auswahl im Store:** gewählt werden ganze Körper, nicht Flächen. Die Baumauswahl kannte nur einen Körper; neu ist
