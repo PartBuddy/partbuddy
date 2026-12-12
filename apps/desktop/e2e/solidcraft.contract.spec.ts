@@ -1859,6 +1859,8 @@ test('versions are saved by name, before requests and at exports, compared with 
     await expect(detail.getByTestId('version-change')).toHaveCount(2, { timeout: 60_000 });
     await expect(detail.locator('[data-testid="version-change"][data-status="added"]')).toHaveCount(2);
     await expect(detail.getByTestId('version-same')).toHaveText('1 more body unchanged');
+    // What the new boxes add, as an estimated span.
+    await expect(detail.locator('[data-testid="version-change"][data-status="added"]').first()).toContainText(/printed mass about \+[\d.]+ … \+[\d.]+ g \(estimate/);
     await page.screenshot({ path: test.info().outputPath('versions-compare.png') });
 
     // Restoring keeps the state before as a version and opens the first box again.
@@ -3011,6 +3013,12 @@ test('a sharing package holds 3MF, STEP, four pictures and a description of the 
     expect(description).toContain("- Supports: the print check found no face that needs them; the slicer decides");
     expect(description).toContain('- Housing: 104 × 60 × 30 mm');
     expect(description).toContain('- `insert_hole` = 4 mm – Insert hole; for an M3 heat-set insert (ruthex: 4 mm)');
+    // What to print with its estimated mass, and the four screws to buy.
+    const list = readFileSync(join(exports, folder, 'parts list.md'), 'utf8');
+    expect(list).toContain('| Part | Count | Filament | On the bed | Mass each, estimated (g) |');
+    expect(list).toMatch(/\| Housing \| 1 \| [^|]+ \| [^|]+ \| \d[\d.]*–\d[\d.]* \|/);
+    expect(list).toContain('## Standard parts');
+    expect(readFileSync(join(exports, folder, 'parts list.csv'), 'utf8')).toMatch(/\r\nstandard part,[^\r]+,4,/);
     // A second package goes beside the first, never over it.
     await page.getByTestId('export').click();
     await page.getByTestId('export-share').click();
