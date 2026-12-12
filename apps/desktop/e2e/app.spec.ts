@@ -3007,6 +3007,38 @@ test('the settings switch the language at once and show the project folder and t
   }
 });
 
+test('the settings sit in the middle of the window, and the update notice goes once the download runs', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-update-notice-'));
+  try {
+    launched = await launchApp({ work });
+    const { app, page } = launched;
+    // What the updater of an installed app reports; a development build never looks itself.
+    const report = (state: { state: string; version?: string; percent?: number }) =>
+      app.evaluate(({ BrowserWindow }, next) => {
+        for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:state-changed', next);
+      }, state);
+    // Sent again until the page listens: right after the start its subscription may not stand yet.
+    await expect(async () => {
+      await report({ state: 'available', version: '9.9.9' });
+      await expect(page.getByTestId('notice-update')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    // The download started from the settings: the notice would offer it again and do nothing (Manuel, 12.12.2026).
+    await page.getByTestId('settings').click();
+    const dialog = page.getByTestId('settings-dialog');
+    await expect(dialog).toBeVisible();
+    await report({ state: 'downloading', percent: 10 });
+    await expect(page.getByTestId('notice-update')).toHaveCount(0);
+    const box = await dialog.boundingBox();
+    const height = await page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight);
+    expect(box).not.toBeNull();
+    if (box) expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(4);
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
 test('the first start walks through SolidCraft, assistant, printer and project folder once (B9)', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-first-'));
   try {

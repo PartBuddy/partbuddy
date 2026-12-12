@@ -1154,6 +1154,8 @@ export function SettingsDialog() {
       isOpen={section !== null}
       onClose={close}
       size="settings"
+      // Its height is fixed, so it sits in the middle of the window without jumping (Manuel, 12.12.2026).
+      centered
       title={t('settings.title')}
       className="h-dialog-settings-height max-h-dialog-max"
       bodyClassName="flex p-0"
