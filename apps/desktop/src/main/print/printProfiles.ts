@@ -19,7 +19,7 @@ import { ENTRY_CHAMFER, STURDY, TEXT_STROKE, textDepth, textStroke } from '../..
 import { LEAD_IN, PEG, snapHook, snapLength, snapLimit } from '../../shared/mechanisms';
 import { BED_CHAMFER_LAYERS } from '../../shared/standards';
 import { CLEARANCE_NOZZLE, lineWidth, printInPlaceGap, scaleClearance, type FitPrinter } from '../../shared/designFit';
-import { MATERIAL_CATALOG } from '../../shared/materialCatalog';
+import { heatOf, MATERIAL_CATALOG, profileOf } from '../../shared/materialCatalog';
 import { COMPENSATED_CIRCLE, holeAllowance, HOLE_SIZES, LARGEST_HOLE } from '../../shared/tolerances';
 import { BLOCK_TOOL } from '../agents/blockTool';
 import { MECHANISM_TOOL } from '../agents/mechanismTool';
@@ -52,7 +52,7 @@ interface PartFile {
 function catalogMaterial(id: string, name: string): MaterialProfile {
   const entry = MATERIAL_CATALOG.find((item) => item.name === name);
   if (!entry) throw new Error(`${name} is not in the material catalog`);
-  return { id, name, overhang: entry.overhang, holeShrink: entry.holeShrink, clearance: { ...entry.clearance } };
+  return profileOf(entry, id);
 }
 
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
@@ -384,12 +384,33 @@ export function designLines(design: DesignRules, printer: FitPrinter, material: 
 }
 
 /**
+ * Heat: the part's material against the temperature it is used at. The margin of 10–20 K under the heat deflection
+ * temperature for load-bearing parts is from the material selection page of Homelab References
+ * (docs.vanth.me/3d-printing/material-selection); the deflection temperatures are the catalog's data sheets.
+ */
+function heatLines(used: MaterialProfile, materials: readonly MaterialProfile[]): string[] {
+  const hdt = heatOf(used);
+  if (!hdt) return [];
+  const degrees = ([low, high]: readonly [number, number]) => `${low === high ? String(low) : `${String(low)}–${String(high)}`} °C`;
+  const warmer = materials
+    .flatMap((item) => {
+      const other = heatOf(item);
+      return item.id !== used.id && other && other[0] > hdt[0] ? [{ name: JSON.stringify(item.name.slice(0, 60)), hdt: other }] : [];
+    })
+    .sort((a, b) => a.hdt[0] - b.hdt[0]);
+  const next = warmer.length > 0 ? `name the first of the user's materials that keeps that margin, or if none does the last one, saying how short it falls:${warmer.map((item) => `${item.name} ${degrees(item.hdt)}`).join(', ')}` : "say that none of the user's materials takes more heat";
+  return [
+    `Heat: this material gives way under load from about ${degrees(hdt)} (heat deflection at 0.45 MPa, data sheets of several makers: a span, no promise). If the temperature the part meets, as the user says it or as its place implies, comes within 10 K of the lower figure (20 K for a part under load), warn, say why, and ${next}.`,
+  ];
+}
+
+/**
  * The profile as the model reads it (English, like every note to the model). It names what the
  * practice run of 2026-11-04 missed: parts were built at nominal size and fits came up only when
  * asked. Names are the user's own text, so they are quoted and cut short. The clearances are named
  * once, in the design rules' fits.
  */
-export function printNote({ printer, material: used, design }: PartPrint): string {
+export function printNote({ printer, material: used, design }: PartPrint, materials: readonly MaterialProfile[] = []): string {
   const name = (text: string) => JSON.stringify(text.slice(0, 60));
   const [x, y, z] = printer.bed;
   const lines = designLines(design, printer, used);
@@ -397,6 +418,7 @@ export function printNote({ printer, material: used, design }: PartPrint): strin
     `[PartBuddy: print profile of this part. Printer ${name(printer.name)}: build volume ${String(x)} × ${String(y)} × ${String(z)} mm,`,
     `nozzle ${mm(printer.nozzle)}, layer height ${mm(printer.layer)}; walls thinner than ${mm(minimumWall(printer.nozzle))} (two lines) print poorly, and walls or details thinner than ${mm(thinnestLine(printer.nozzle))}, the narrowest line a slicer lays, do not print. The print check blocks such walls over a few mm² and does not check fine details and text.`,
     `Material ${name(used.name)}: faces leaning more than ${String(used.overhang)}° from the vertical need support; holes come out about ${mm(used.holeShrink)} smaller in diameter from ${String(HOLE_SIZES[0])} to ${String(LARGEST_HOLE)} mm (measured with the tolerance pieces' hole plate) and about ${mm(holeAllowance(used.holeShrink, COMPENSATED_CIRCLE))} at ${String(COMPENSATED_CIRCLE)} mm, growing evenly in between.`,
+    ...heatLines(used, materials),
     'It is printed as designed, standing on its lowest point along +Z. A body that prints turned over (a lid on its top) gets its print face instead: body.print_face {body, point} with a point on the flat face that goes on the bed.',
     ...lines.slice(0, -1),
     `${lines.at(-1) ?? ''}]`,

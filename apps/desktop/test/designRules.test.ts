@@ -354,3 +354,21 @@ describe('sizes fitted to nozzle and layer', () => {
     expect(refit([{ name: 'Gap', value: 0.4, comment: 'Gap [auto 1×nozzle]' }], { nozzle: 0.31, layer: 0.1 })).toEqual([{ name: 'Gap', value: 0.31 }]);
   });
 });
+
+describe('the heat line of the print profile', () => {
+  const printer = { id: 'p', name: 'P', bed: [256, 256, 256] as [number, number, number], nozzle: 0.4, layer: 0.2 };
+  const material = (id: string, name: string, hdt?: [number, number]) => ({ id, name, overhang: 45, holeShrink: 0.15, clearance: { clamp: 0.05, push: 0.15, slide: 0.25, turn: 0.3 }, ...(hdt ? { hdt } : {}) });
+  const note = (used: ReturnType<typeof material>, others: ReturnType<typeof material>[] = []) => printNote({ printer, material: used, chosen: true, design: DESIGN_DEFAULTS }, [used, ...others]);
+
+  it('names the material that takes more heat, the least warm first', () => {
+    const text = note(material('a', 'Mine', [55, 60]), [material('c', 'Hot', [100, 103]), material('b', 'Warm', [69, 78]), material('d', 'Cold', [40, 45])]);
+    expect(text).toContain('from about 55–60 °C');
+    expect(text).toContain('"Warm" 69–78 °C, "Hot" 100–103 °C');
+    expect(text).not.toContain('"Cold"');
+  });
+
+  it('says so when none of the profiles takes more, and nothing without a figure', () => {
+    expect(note(material('a', 'Mine', [100, 100]))).toContain("none of the user's materials takes more heat");
+    expect(note(material('a', 'Mine'))).not.toContain('Heat:');
+  });
+});
