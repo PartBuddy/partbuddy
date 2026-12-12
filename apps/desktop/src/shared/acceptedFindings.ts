@@ -6,8 +6,10 @@ import { z } from 'zod';
  * back, and they are kept with the project (`accepted-findings.json`).
  *
  * A finding is matched by what it is about, not by its numbers: its kind, its severity and its subjects (the bodies it
- * names, or the feature or joint). A warning accepted for "Deckel" stays accepted when the wall there gets 0.1 mm thinner,
- * and a finding that also names a body nobody accepted it for comes back whole.
+ * names, or the feature or joint). A finding that also names a body nobody accepted it for comes back whole.
+ *
+ * Only warnings (Manuel, 2026-12-12): a finding that blocks printing is never left out, and one that gets worse than it was
+ * when accepted (`worst`) counts again. In a night run a wall accepted at 0.5 mm stayed accepted at 0.1 mm.
  */
 export const acceptedFindingSchema = z
   .object({
@@ -15,6 +17,8 @@ export const acceptedFindingSchema = z
     severity: z.enum(['block', 'warn']),
     subjects: z.array(z.string().min(1).max(200)).min(1).max(40),
     reason: z.string().trim().min(1).max(300),
+    /** How bad it was when accepted, larger is worse ({@link badness}); for the kinds that have such a number. */
+    worst: z.number().optional(),
   })
   .strict();
 export type AcceptedFinding = z.infer<typeof acceptedFindingSchema>;
@@ -51,6 +55,41 @@ export function subjectsOf(finding: AnyFinding): string[] {
   return [...names].sort();
 }
 
+/** How bad the finding is, larger is worse: for the kinds with one number that grows or shrinks with the trouble. */
+function badness(finding: AnyFinding): number | undefined {
+  const own = finding as AnyFinding & Partial<Record<'thickness' | 'diameter' | 'gap' | 'area' | 'volume', number>>;
+  const less = (value: number | undefined) => (value === undefined ? undefined : -value);
+  switch (finding.kind) {
+    case 'thinWall':
+    case 'shellCorner':
+      return less(own.thickness);
+    case 'smallHole':
+    case 'thinPin':
+      return less(own.diameter);
+    case 'narrowGap':
+    case 'tight':
+      return less(own.gap);
+    case 'contact':
+      return less(own.area);
+    case 'overhang':
+    case 'roundBedEdge':
+    case 'shallowSlope':
+      return own.area;
+    case 'overlap':
+      return own.volume;
+    default:
+      return undefined;
+  }
+}
+
+/** Whether the finding is no worse than when the entry accepted it; a little slack, so the check's rounding does not bring it back. */
+function noWorse(finding: AnyFinding, entry: AcceptedFinding): boolean {
+  const now = badness(finding);
+  if (now === undefined) return true;
+  // An entry from before `worst` (2026-12-10 to 12) does not hold a finding that has a number: marked again, it gets one.
+  return entry.worst !== undefined && now <= entry.worst + Math.abs(entry.worst) * 0.02 + 0.005;
+}
+
 /** The id the assistant names a finding by: readable, and the same for the same finding in every check. */
 export function findingId(finding: AnyFinding): string {
   return `${kindOf(finding)}/${finding.severity}: ${subjectsOf(finding).join(', ')}`;
@@ -58,14 +97,16 @@ export function findingId(finding: AnyFinding): string {
 
 /** The entry that accepts this finding as it is now. */
 export function acceptedOf(finding: AnyFinding, reason: string): AcceptedFinding {
-  return { kind: kindOf(finding), severity: finding.severity, subjects: subjectsOf(finding).slice(0, 40), reason };
+  const worst = badness(finding);
+  return { kind: kindOf(finding), severity: finding.severity, subjects: subjectsOf(finding).slice(0, 40), reason, ...(worst === undefined ? {} : { worst }) };
 }
 
-/** The entries that together cover every subject of the finding; none when one subject is not covered. */
+/** The entries that together cover every subject of the finding; none when one subject is not covered, or it blocks printing. */
 function covering(finding: AnyFinding, accepted: readonly AcceptedFinding[]): AcceptedFinding[] {
+  if (finding.severity === 'block') return [];
   const kind = kindOf(finding);
   const subjects = subjectsOf(finding);
-  const same = accepted.filter((entry) => entry.kind === kind && entry.severity === finding.severity);
+  const same = accepted.filter((entry) => entry.kind === kind && entry.severity === finding.severity && noWorse(finding, entry));
   const by = subjects.map((subject) => same.find((entry) => entry.subjects.includes(subject)));
   if (subjects.length === 0 || by.some((entry) => entry === undefined)) return [];
   return [...new Set(by as AcceptedFinding[])];

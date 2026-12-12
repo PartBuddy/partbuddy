@@ -46,7 +46,9 @@ export function findingsPrompt(open: readonly OpenFinding[] | null): string {
   const how =
     'fix each one you can. One you cannot fix, or that is so on purpose (the user asked for it, it does not matter for this part), ' +
     `mark with ${ACCEPT_TOOL}: its id and one short line why, in the user's language; it leaves the count and the user can take it back. ` +
-    'Never mark one you could fix. Never take away a feature to clear a finding (a recess, hole, mount or anything the user asked for): ' +
+    'Only warnings can be marked, never one that blocks printing, and it counts again once it gets worse. ' +
+    'Never mark one you could fix, nor one you have not solved yet ("cause not found", "still open"): leave that open and say so. ' +
+    'Never take away a feature to clear a finding (a recess, hole, mount or anything the user asked for): ' +
     'reshape it so it prints, for example a cone or chamfer instead of a flat overhang, or mark the finding. ' +
     'Then answer the user in one or two lines.';
   if (open === null) return `[PartBuddy: the ready-to-print check of your last change is not finished. Call partbuddy_view for it; then, without waiting for the user, ${how}]`;

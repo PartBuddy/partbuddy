@@ -26,17 +26,33 @@ describe('findings marked as not applicable', () => {
   });
 
   it('leaves out what is accepted, keeps a finding that names a body nobody accepted it for, and recounts the status', () => {
-    const accepted = [acceptedOf(overhang(['Deckel']), 'Stützen nötig, Form vom Nutzer gewollt'), acceptedOf(size, 'Wird in zwei Teilen gedruckt')];
-    const same = apartAccepted([overhang(['Deckel'], 55), size], accepted);
+    const accepted = [acceptedOf(overhang(['Deckel']), 'Stützen nötig, Form vom Nutzer gewollt'), acceptedOf(floor, 'Dünn gewollt')];
+    const same = apartAccepted([overhang(['Deckel'], 40.5), floor], accepted);
     expect(same.open).toEqual([]);
     expect(same.status).toBe('ready');
-    expect(same.accepted.map((item) => item.reasons[0]?.reason)).toEqual(['Stützen nötig, Form vom Nutzer gewollt', 'Wird in zwei Teilen gedruckt']);
+    expect(same.accepted.map((item) => item.reasons[0]?.reason)).toEqual(['Stützen nötig, Form vom Nutzer gewollt', 'Dünn gewollt']);
     const wider = apartAccepted([overhang(['Deckel', 'Rad']), floor], accepted);
-    expect(wider.open.map(findingId)).toEqual(['overhang/warn: Deckel, Rad', 'thinWall.floor/warn: Deckel']);
+    expect(wider.open.map(findingId)).toEqual(['overhang/warn: Deckel, Rad']);
     expect(wider.status).toBe('warn');
     // An accepted warning does not hide a block of the same kind, and a floor is no wall.
     expect(apartAccepted([{ ...overhang(['Deckel']), severity: 'block' }], accepted).status).toBe('block');
     expect(apartAccepted([{ ...floor, floor: false }], [acceptedOf(floor, 'x')]).open).toHaveLength(1);
+  });
+
+  it('never leaves out a finding that blocks printing, and brings back one that got worse (night run, 2026-12-11)', () => {
+    expect(apartAccepted([size], [{ kind: 'size', severity: 'block', subjects: ['Rahmen'], reason: 'Wird geteilt' }]).status).toBe('block');
+    const wall: Finding = { kind: 'thinWall', severity: 'warn', floor: false, thickness: 0.5, minimum: 0.8, area: 10, places: [{ body: 'Schublade 1', faces: ['F'] }] };
+    const accepted = [acceptedOf(wall, 'Ursache noch nicht gefunden')];
+    expect(accepted[0]?.worst).toBe(-0.5);
+    expect(apartAccepted([{ ...wall, thickness: 0.5 }], accepted).status).toBe('ready');
+    expect(apartAccepted([{ ...wall, thickness: 0.1 }], accepted).status).toBe('warn');
+    expect(apartAccepted([{ ...wall, thickness: 0.7 }], accepted).status).toBe('ready');
+    expect(apartAccepted([overhang(['Deckel'], 55)], [acceptedOf(overhang(['Deckel']), 'x')]).status).toBe('warn');
+    // An entry from before `worst` holds nothing that has a number, only what has none.
+    const old = { ...acceptedOf(wall, 'x'), worst: undefined };
+    expect(apartAccepted([wall], [old]).status).toBe('warn');
+    const posed: Finding = { kind: 'posed', severity: 'warn', joint: 'Scharnier', value: 30, unit: 'deg' };
+    expect(apartAccepted([posed], [acceptedOf(posed, 'gewollt')]).status).toBe('ready');
   });
 
   it('keeps them in the project folder, replaces one for the same finding, and takes one back', () => {
@@ -75,9 +91,13 @@ describe('findings marked as not applicable', () => {
     const wrong = await tools.callTool(ACCEPT_TOOL, { findings: [{ id: 'size/block: Deckel', reason: 'x' }] });
     expect(wrong.isError).toBe(true);
     expect(kept).toEqual([]);
-    const done = await tools.callTool(ACCEPT_TOOL, { findings: [{ id: 'size/block: Rahmen', reason: 'Wird geteilt gedruckt' }] });
+    const blocking = await tools.callTool(ACCEPT_TOOL, { findings: [{ id: 'size/block: Rahmen', reason: 'Wird geteilt gedruckt' }, { id: 'thinWall.floor/warn: Deckel', reason: 'x' }] });
+    expect(blocking.isError).toBe(true);
+    expect(blocking.content[0]?.text).toContain('"size/block: Rahmen" blocks printing');
+    expect(kept).toEqual([]);
+    const done = await tools.callTool(ACCEPT_TOOL, { findings: [{ id: 'thinWall.floor/warn: Deckel', reason: 'Dünn gewollt' }] });
     expect(done.isError).toBeUndefined();
-    expect(kept).toEqual([{ kind: 'size', severity: 'block', subjects: ['Rahmen'], reason: 'Wird geteilt gedruckt' }]);
+    expect(kept).toEqual([{ kind: 'thinWall.floor', severity: 'warn', subjects: ['Deckel'], reason: 'Dünn gewollt', worst: -0.4 }]);
   });
 
   it('gives each finding its id in partbuddy_view, and says how many are left out', () => {

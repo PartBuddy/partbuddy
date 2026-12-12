@@ -83,7 +83,9 @@ const acceptTool: UpstreamTool = {
   description:
     'Mark findings of the ready-to-print check as not applicable: one you cannot fix with the tools, or that is so on purpose ' +
     '(the user asked for it, it does not matter for this part, a bought part takes its place). Each leaves the count and the ' +
-    'light, the user sees it with your reason and can take it back; it stays with the project. Never mark one you could fix. ' +
+    'light, the user sees it with your reason and can take it back; it stays with the project, and counts again once it gets worse. ' +
+    'Only warnings: a finding that blocks printing cannot be marked. Never mark one you could fix, nor one you have not solved yet ' +
+    '("cause not found", "still open", "check later"): leave that open and tell the user. ' +
     'Ids come with the open findings PartBuddy lists; with an empty list it answers the open findings and their ids. Changes nothing in the design.',
   inputSchema: {
     type: 'object',
@@ -127,6 +129,8 @@ export function withAcceptTool(upstream: UpstreamTools, open: () => Promise<read
       const byId = new Map(findings.map((finding) => [findingId(finding), finding]));
       const unknown = parsed.data.findings.filter((item) => !byId.has(item.id)).map((item) => item.id);
       if (unknown.length > 0) return { content: [{ type: 'text', text: `No open finding ${unknown.map((id) => JSON.stringify(id)).join(', ')}; nothing marked. ${listOf(findings)}`.slice(0, 4000) }], isError: true };
+      const blocking = parsed.data.findings.filter((item) => byId.get(item.id)?.severity === 'block').map((item) => item.id);
+      if (blocking.length > 0) return { content: [{ type: 'text', text: `${blocking.map((id) => JSON.stringify(id)).join(', ')} ${blocking.length === 1 ? 'blocks' : 'block'} printing and cannot be marked; nothing marked. Fix it, or tell the user why it stays.`.slice(0, 4000) }], isError: true };
       if (parsed.data.findings.length === 0) return { content: [{ type: 'text', text: listOf(findings).slice(0, 4000) }] };
       const entries = parsed.data.findings.flatMap((item) => {
         const finding = byId.get(item.id);
