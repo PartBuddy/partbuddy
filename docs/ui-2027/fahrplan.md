@@ -318,6 +318,12 @@ sind getrennte Körper“, Suchfeld-Stufen, beide in „Reste 1024“); Runde 1 
 den Rest (`print/`)~~ (Titelleiste und Symbolzeilen-Tooltip unten); bei 1280 bleiben unter dem Fuß des Toleranz-Schritts 2 rund 150 px frei (Einstellungen mit fester
 Höhe, Bild an die Spaltenbreite gebunden, Dichte 3 alt wie neu). Der Vertragstest „a template from the start page …
 (F3)“ scheitert vorbestehend an einer Zeitleisten-Zeile, die er im Tab Parameter sucht (Tabs seit A10).
+
+**A17-Reste Toleranz (12.12.2026):** Die Fußleiste steht auch unter einem kurzen Schritt am unteren Rand (bei 1280
+blieben unter Schritt 2 rund 130 px frei, die Knöpfe sprangen je Schritt), der Tooltip der Lupe steht unter dem Bild
+statt über dem Schrittzähler. Blind (A/B, Treue/Klarheit/Dichte/Lesbarkeit): Schritt 1 4/4/3/5 → 5/5/4/5, Schritt 2
+4/5/4/5 → 5/5/5/5, Bild überfahren 4/4/4/5 → 5/5/5/5; Großansicht 4/5/4/4. Offen: Die Vorschau (Schritt 4) kennzeichnet
+ohne abgelesene Werte nicht, dass sich nichts ändert.
 **Titelleiste und Symbolzeilen-Tooltip (08.12.2026)** (Fotos `.lokal/titel-fotos/` vorher/nachher1/nachher2, 1280 und
 1024, de und en, hell und dunkel, mit der Test-Attrappe; Gutachter 2 Runden blind A/B gegen `menue-tooltip.webp` und
 `kontextmenue.webp`). **Prüf-Ampel**: während einer Nachmessung steht der Kreisel an der Stelle des Aufklapppfeils und
