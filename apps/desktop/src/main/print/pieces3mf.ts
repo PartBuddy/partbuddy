@@ -9,7 +9,12 @@ const MODEL = '3D/3dmodel.model';
 /** Bambu Studio's and OrcaSlicer's settings of the objects and their parts, where they read the parts' names. */
 const SETTINGS = 'Metadata/model_settings.config';
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
-export const unescape = (text: string) => text.replace(/&(lt|gt|quot|apos|amp);/g, (_, name: string) => ENTITIES[name] ?? '');
+export const unescape = (text: string) =>
+  text.replace(/&(?:(lt|gt|quot|apos|amp)|#(\d{1,7})|#x([0-9a-fA-F]{1,6}));/g, (all, name: string | undefined, dec: string | undefined, hex: string | undefined) => {
+    if (name !== undefined) return ENTITIES[name] ?? all;
+    const code = dec === undefined ? Number.parseInt(hex ?? '', 16) : Number(dec);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
 export const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const number = (value: number) => String(Math.round(value * 1e6) / 1e6);
 export const unzipping = promisify(unzip);

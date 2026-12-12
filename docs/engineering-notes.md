@@ -297,6 +297,8 @@ release candidate on 0.40.1 when a step touches it.
   stays as it was. PartBuddy therefore keeps the middle of each body it sent (`<name>.sent.json`).
 - A 3MF of another program keeps `extruder` per object and part, unless it carries colours: then the colour
   dialog drops them (`standard_3mf_to_textured_meshes`).
+- Variable layer height, height ranges, brim ears and cuts are keyed by the object's 1-based number in
+  the model's order; objects are assigned to plates by where they lie (`reload_all_objects`).
 - The command line crashes (0xC0000005) on a project saved without real profiles (`--load-settings`,
   `--load-filaments`).
 

@@ -10,7 +10,7 @@ import { createActor, fromCallback, fromPromise } from 'xstate';
 import type { ConnectionStatus, ExportFormat, MirrorRevision } from '../../shared/contract';
 import type { UpstreamTools } from '../agents/gateProxy';
 import { joinPieces } from '../print/pieces3mf';
-import { writeSlicerFile } from '../print/slicerProject';
+import { writeSlicerFile, type Losses } from '../print/slicerProject';
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import { layStl } from './layStl';
 import { ControlClient, ControlError } from './controlClient';
@@ -626,9 +626,10 @@ export class SolidCraftSupervisor {
    * (`slicerFileOf`), written here: SolidCraft names its file after the bodies, so a new body meant a new file and
    * "Reload from disk" found the old one. Other slicers get SolidCraft's (`file.send_to_slicer`), which knows the formats they take.
    * `faces`: the print face of each body by name, as PartBuddy keeps them (SolidCraft does not list its own).
-   * `painted`: parts painted in the slicer whose shape changed; nothing was written and the slicer not started, unless `losePaint`.
+   * `lost`: parts the slicer's project would lose, or their painted surfaces; nothing was written and the slicer not
+   * started, unless `discard`.
    */
-  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}, losePaint = false): Promise<{ name: string; unverified: string[]; painted?: string[] }> {
+  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}, discard = false): Promise<{ name: string; unverified: string[]; lost?: Losses }> {
     const found = (await this.foundSlicers()).find((candidate) => candidate.id === slicer);
     if (!found) throw new Error('this slicer is not installed');
     const { bodies, unverified } = await this.printedBodies();
@@ -638,8 +639,8 @@ export class SolidCraftSupervisor {
     const groups = this.groupsAmong(bodies);
     if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id))) {
       if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so the parts printed together cannot be opened in it`);
-      const painted = await this.openOwnFile(found.program, bodies, groups, faces, losePaint);
-      return { name: found.name, unverified, ...(painted.length > 0 ? { painted } : {}) };
+      const lost = await this.openOwnFile(found.program, bodies, groups, faces, discard);
+      return { name: found.name, unverified, ...(lost ? { lost } : {}) };
     }
     const reply = await this.requester().request<BatchResult>(
       'engine.batch',
@@ -655,7 +656,7 @@ export class SolidCraftSupervisor {
    * export lays a body, over the design's slicer file, and opens the slicer on it. A design without a project of its own
    * (none yet) gets a file in the cache, named after it. A project the slicer saved there is kept (`writeSlicerFile`).
    */
-  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>, losePaint: boolean): Promise<string[]> {
+  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>, discard: boolean): Promise<Losses | null> {
     if (!existsSync(program)) throw new Error('this slicer is not installed');
     const design = this.designFile;
     const name = safeDesignFileName((design ? basename(design, '.sc') : this.latest?.designName) ?? '') || 'design';
@@ -669,9 +670,11 @@ export class SolidCraftSupervisor {
     const exported = await readFile(temp);
     // Filaments from the parts list: bodies of another filament get another slot.
     const filaments = design ? filamentSlots(bodies, readParts(dirname(design)).parts) : {};
-    const painted = await writeSlicerFile(file, (await joinPieces(exported, groups, downs, filaments)) ?? exported, { groups, filaments, losePaint });
-    if (painted.length === 0) await startSlicer(program, file);
-    return painted;
+    // The cache's file is shared by unsaved designs of one name: nothing is carried over from it.
+    if (!design) await rm(file, { force: true });
+    const lost = await writeSlicerFile(file, (await joinPieces(exported, groups, downs, filaments)) ?? exported, { groups, filaments, discard });
+    if (!lost) await startSlicer(program, file);
+    return lost;
   }
 
   /**

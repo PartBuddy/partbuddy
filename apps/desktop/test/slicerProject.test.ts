@@ -1,11 +1,11 @@
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { backupOf, bodyCentres, carryOver, sentNoteOf, writeSlicerFile } from '../src/main/print/slicerProject';
+import { backupsOf, sentBodies, carryOver, sentNoteOf, writeSlicerFile } from '../src/main/print/slicerProject';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 /** SolidCraft 0.62's export of two boxes (Box 20 × 20 × 10 at the origin, Deckel 10 × 10 × 4 at x 30), and Bambu Studio 02.09's project of it. */
@@ -44,6 +44,14 @@ const painted = (file: Uint8Array) => {
   return zipSync({ ...files, [BOX]: strToU8(text(files, BOX).replace(/(<triangle [^>]*?)\/>/, '$1 paint_color="4"/>')) });
 };
 
+/** The note of the last send with one body's middle elsewhere. */
+const shifted = async (body: string, centre: [number, number, number]) => {
+  const sent = await sentBodies(exported);
+  const was = sent[body];
+  if (!was) throw new Error(`no body ${body}`);
+  return { ...sent, [body]: { ...was, centre } };
+};
+
 const folders: string[] = [];
 afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
@@ -52,14 +60,14 @@ afterEach(() => {
 describe('the slicer project is kept and only the meshes are replaced', () => {
   it('takes only a project a slicer saved, and gives it back as it is when the design did not change', async () => {
     expect(await carryOver(exported, exported)).toBeNull();
-    const carried = await carryOver(project, exported, { sent: await bodyCentres(exported) });
+    const carried = await carryOver(project, exported, { sent: await sentBodies(exported) });
     expect(carried?.file).toBe(project);
     // Without the note the slicer's own offset places the meshes.
     expect((await carryOver(project, exported))?.file).toBe(project);
   });
 
   it('replaces the mesh of the changed body and leaves every other byte of the project', async () => {
-    const carried = await carryOver(project, taller(15), { sent: await bodyCentres(exported) });
+    const carried = await carryOver(project, taller(15), { sent: await sentBodies(exported) });
     const file = carried?.file ?? new Uint8Array();
     expect(changed(project, file)).toEqual([BOX]);
     expect(Math.max(...zs(text(unzipSync(file), BOX)))).toBe(15);
@@ -67,7 +75,7 @@ describe('the slicer project is kept and only the meshes are replaced', () => {
   });
 
   it('keeps a body that grew downwards on the bed, and its place on it', async () => {
-    const file = (await carryOver(project, redesigned('Box', (x, y, z) => [x, y, z < 0 ? -15 : z]), { sent: await bodyCentres(exported) }))?.file ?? new Uint8Array();
+    const file = (await carryOver(project, redesigned('Box', (x, y, z) => [x, y, z < 0 ? -15 : z]), { sent: await sentBodies(exported) }))?.file ?? new Uint8Array();
     expect(item(file, 2)).toBe('1 0 0 0 1 0 0 0 1 100 105.99998 15');
     expect(item(file, 4)).toBe(item(project, 4));
     expect(text(unzipSync(file), SETTINGS)).toBe(text(unzipSync(project), SETTINGS));
@@ -75,13 +83,13 @@ describe('the slicer project is kept and only the meshes are replaced', () => {
 
   it('moves a new mesh by the same shift as the old, whatever the slicer centred', async () => {
     // As if the last send had the box 3 mm to the side and the slicer had centred its mesh again since.
-    const file = (await carryOver(project, taller(15), { sent: { ...(await bodyCentres(exported)), Box: [3, 0, 0] } }))?.file ?? new Uint8Array();
+    const file = (await carryOver(project, taller(15), { sent: await shifted('Box', [3, 0, 0]) }))?.file ?? new Uint8Array();
     expect(Math.min(...[...text(unzipSync(file), BOX).matchAll(/<vertex x="([^"]+)"/g)].map((match) => Number(match[1])))).toBe(-13);
   });
 
   it('adds a new body beside the others and takes out one that is gone from the design', async () => {
-    const fresh = redesigned('Deckel', (x, y, z) => [x, y, z], 'Knopf');
-    const file = (await carryOver(project, fresh, { sent: await bodyCentres(exported), filaments: { Box: 1, Knopf: 2 } }))?.file ?? new Uint8Array();
+    const fresh = redesigned('Deckel', (x, y, z) => [x, y, z > 0 ? 9 : z], 'Knopf');
+    const file = (await carryOver(project, fresh, { sent: await sentBodies(exported), filaments: { Box: 1, Knopf: 2 } }))?.file ?? new Uint8Array();
     const files = unzipSync(file);
     expect(files[DECKEL]).toBeUndefined();
     expect(text(files, '3D/_rels/3dmodel.model.rels')).not.toContain('object_2.model');
@@ -95,13 +103,49 @@ describe('the slicer project is kept and only the meshes are replaced', () => {
     expect(files['Metadata/project_settings.config']).toEqual(unzipSync(project)['Metadata/project_settings.config']);
   });
 
+  it('knows a body that only got another name, settings and all', async () => {
+    const carried = await carryOver(project, redesigned('Deckel', (x, y, z) => [x, y, z], 'Knopf & Co'), { sent: await sentBodies(exported) });
+    expect(carried?.dropped).toEqual([]);
+    const file = carried?.file ?? new Uint8Array();
+    expect(changed(project, file)).toEqual([SETTINGS]);
+    expect(text(unzipSync(file), SETTINGS)).toBe(text(unzipSync(project), SETTINGS).replaceAll('value="Deckel"', 'value="Knopf &amp; Co"'));
+  });
+
+  it('turns an object whose print face changed, keeping its place on the plate, and otherwise leaves the lay', async () => {
+    const sent = await sentBodies(exported);
+    const onSide = () => {
+      const files = unzipSync(exported);
+      // The box laid on a side: a quarter turn about X.
+      return zipSync({ ...files, [ROOT]: strToU8(text(files, ROOT).replace('<item objectid="2"/>', '<item objectid="2" transform="1 0 0 0 0 1 0 -1 0 0 0 10"/>')) });
+    };
+    const carried = await carryOver(project, onSide(), { sent });
+    const file = carried?.file ?? new Uint8Array();
+    // Box 20 × 20 × 10 at 100 / 105.99998: on its side 10 mm of the 20 are its height, its middle where it was.
+    const values = (item(file, 2) ?? '').split(' ').map(Number);
+    expect(values.slice(0, 9)).toEqual([1, 0, 0, 0, 0, 1, 0, -1, 0]);
+    expect(values[9]).toBeCloseTo(100, 3);
+    expect(values[10]).toBeCloseTo(105.99998, 3);
+    expect(values[11]).toBeCloseTo(10, 3);
+    expect(item(file, 4)).toBe(item(project, 4));
+    expect(changed(project, file)).toEqual([ROOT]);
+    // The same face again: nothing to turn.
+    expect((await carryOver(file, onSide(), { sent: await sentBodies(onSide()) }))?.file).toBe(file);
+  });
+
+  it('lists a new object in the first plate', async () => {
+    const fresh = redesigned('Deckel', (x, y, z) => [x, y, z > 0 ? 9 : z], 'Knopf');
+    const file = (await carryOver(project, fresh, { sent: await sentBodies(exported) }))?.file ?? new Uint8Array();
+    const settings = text(unzipSync(file), SETTINGS);
+    expect(/<plate>[\s\S]*<metadata key="object_id" value="6"\/>[\s\S]*<\/plate>/.test(settings)).toBe(true);
+  });
+
   it('lays new bodies printed together on the bed as one object, by the lowest of them', async () => {
     const files = unzipSync(exported);
     // Two new bodies in place of the lid, the second reaching 5 mm lower than the first.
     const lid = /<object id="3"[\s\S]*?<\/object>/.exec(text(files, ROOT))?.[0] ?? '';
     const pin = lid.replace('name="Deckel"', 'name="Stift"').replace('id="3"', 'id="4"').replace(/z="-2"/g, 'z="-7"');
-    const model = text(files, ROOT).replace(lid, () => lid.replace('name="Deckel"', 'name="Knopf"') + pin).replace('</build>', '<item objectid="4"/></build>');
-    const file = (await carryOver(project, zipSync({ ...files, [ROOT]: strToU8(model) }), { sent: await bodyCentres(exported), groups: [['Knopf', 'Stift']] }))?.file ?? new Uint8Array();
+    const model = text(files, ROOT).replace(lid, () => lid.replace('name="Deckel"', 'name="Knopf"').replace(/z="2"/g, 'z="3"') + pin).replace('</build>', '<item objectid="4"/></build>');
+    const file = (await carryOver(project, zipSync({ ...files, [ROOT]: strToU8(model) }), { sent: await sentBodies(exported), groups: [['Knopf', 'Stift']] }))?.file ?? new Uint8Array();
     expect(text(unzipSync(file), SETTINGS)).toContain('<metadata key="name" value="Knopf + Stift"/>');
     const added = [...text(unzipSync(file), ROOT).matchAll(/<item objectid="(\d+)"[^>]*transform="([^"]+)"/g)].filter((match) => match[1] !== '2');
     expect(added).toHaveLength(1);
@@ -117,27 +161,35 @@ describe('the slicer project is kept and only the meshes are replaced', () => {
     const folder = mkdtempSync(join(tmpdir(), 'partbuddy-slicer-'));
     folders.push(folder);
     const file = join(folder, 'Case.3mf');
-    expect(await writeSlicerFile(file, exported, {})).toEqual([]);
-    expect(await writeSlicerFile(file, exported, {})).toEqual([]);
-    expect(existsSync(backupOf(file))).toBe(false);
+    expect(await writeSlicerFile(file, exported, {})).toBeNull();
+    expect(await writeSlicerFile(file, exported, {})).toBeNull();
+    expect(backupsOf(file)).toEqual([]);
     // The slicer saves its project over PartBuddy's file, the user paints the box.
     const saved = painted(project);
     writeFileSync(file, saved);
     // Painted but unchanged: the paint stays, nothing to ask.
-    expect(await writeSlicerFile(file, exported, {})).toEqual([]);
+    expect(await writeSlicerFile(file, exported, {})).toBeNull();
     expect(new Uint8Array(readFileSync(file))).toEqual(saved);
 
     const note = readFileSync(sentNoteOf(file), 'utf8');
-    expect(await writeSlicerFile(file, taller(15), {})).toEqual(['Box']);
+    expect(await writeSlicerFile(file, taller(15), {})).toEqual({ painted: ['Box'], dropped: [] });
     expect(new Uint8Array(readFileSync(file))).toEqual(saved);
     expect(readFileSync(sentNoteOf(file), 'utf8')).toBe(note);
 
     copyFileSync(file, `${file}.before`);
-    expect(await writeSlicerFile(file, taller(15), { losePaint: true })).toEqual([]);
+    expect(await writeSlicerFile(file, taller(15), { discard: true })).toBeNull();
     expect(text(unzipSync(readFileSync(file)), BOX)).not.toContain('paint_color');
-    expect(readFileSync(backupOf(file))).toEqual(readFileSync(`${file}.before`));
+    expect(readFileSync(backupsOf(file).at(-1) ?? '')).toEqual(readFileSync(`${file}.before`));
+    const kept = backupsOf(file);
     // PartBuddy's own result is not backed up over the slicer's file.
-    expect(await writeSlicerFile(file, taller(16), {})).toEqual([]);
-    expect(readFileSync(backupOf(file))).toEqual(readFileSync(`${file}.before`));
+    expect(await writeSlicerFile(file, taller(16), {})).toBeNull();
+    expect(backupsOf(file)).toEqual(kept);
+    // The slicer saves again and again: the last five copies stay.
+    for (let i = 0; i < 7; i += 1) {
+      writeFileSync(file, painted(project).slice());
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await writeSlicerFile(file, taller(17 + i), { discard: true });
+    }
+    expect(backupsOf(file)).toHaveLength(5);
   });
 });

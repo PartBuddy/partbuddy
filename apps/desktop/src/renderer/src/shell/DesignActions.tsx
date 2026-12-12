@@ -10,7 +10,7 @@ import type { CommandId } from '../commands/registry';
 import { useCommand } from '../commands/useCommand';
 import { useAssistant, selectedStatus } from '../assistant/store';
 import { ExportConfirm } from '../print/ExportConfirm';
-import { PaintConfirm, type LostPaint } from '../print/PaintConfirm';
+import { SlicerLossConfirm, type SlicerLoss } from '../print/SlicerLossConfirm';
 import { asksBeforeExport } from '../print/report';
 import { platform } from '../platform';
 import { useStudio, type ExportTarget } from '../state/store';
@@ -55,7 +55,7 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
   const history = useStudio((s) => s.history);
   const model = useStudio((s) => s.model);
   const [versionsOpen, setVersionsOpen] = useState(false);
-  const [paint, setPaint] = useState<LostPaint | null>(null);
+  const [loss, setLoss] = useState<SlicerLoss | null>(null);
   // null while the menu looks for them (audit SH-105).
   const [slicers, setSlicers] = useState<Slicer[] | null>(null);
   const setNotice = useStudio((s) => s.setNotice);
@@ -146,16 +146,16 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
   };
 
   // A red ready-to-print check, or one still measuring or not fully measured, asks once before the export (M7, X-1); it does not stop it.
-  const exportNow = (target: ExportTarget, losePaint = false) => {
+  const exportNow = (target: ExportTarget, discard = false) => {
     // Writing and checking take seconds on a large part: the notice says it runs until the result replaces it.
     const format = target.startsWith('slicer:') ? target.slice('slicer:'.length) : target === 'share' ? t('actions.sharePackage') : target.toUpperCase();
     setNotice({ tone: 'progress', text: t('actions.exportingAs', { format }) });
     void run(async () => {
       if (target.startsWith('slicer:')) {
         // To the slicer (B8): SolidCraft starts it with the printable bodies on their print faces.
-        const { name, unverified, painted } = await platform().design.sendToSlicer(target.slice('slicer:'.length), losePaint);
-        if (painted) {
-          setPaint({ target, parts: painted });
+        const { name, unverified, lost } = await platform().design.sendToSlicer(target.slice('slicer:'.length), discard);
+        if (lost) {
+          setLoss({ target, ...lost });
           return null;
         }
         return `${t('actions.sentToSlicer', { name })}${unchecked(unverified)}${hidden()}`;
@@ -168,7 +168,7 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
       const result = await platform().design.export(target as ExportFormat);
       if (!result) return null;
       return { text: `${t('actions.exported', { file: result.file })}${unchecked(result.unverified)}${hidden()}`, reveal: true as const };
-    }, { title: t('actions.exportFailed'), retry: () => exportNow(target, losePaint) });
+    }, { title: t('actions.exportFailed'), retry: () => exportNow(target, discard) });
   };
 
   const exportAs = (target: ExportTarget) => {
@@ -319,7 +319,7 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
     <>
       {children({ versions, history: undoRedo, exporting })}
       <ExportConfirm onConfirm={exportNow} />
-      <PaintConfirm paint={paint} onClose={() => setPaint(null)} onConfirm={(target) => exportNow(target, true)} />
+      <SlicerLossConfirm loss={loss} onClose={() => setLoss(null)} onConfirm={(target) => exportNow(target, true)} />
       <VersionsDialog open={versionsOpen} onClose={() => setVersionsOpen(false)} />
     </>
   );

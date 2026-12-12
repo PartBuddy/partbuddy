@@ -774,11 +774,13 @@
     "openedInSolidCraft": "Das Teil liegt im Projektordner und öffnet sich in SolidCraft. Änderungen dort erscheinen hier sofort.",
     "sentToSlicer": "In {name} geöffnet.",
     "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy ohne solidcraft-cli keine Normteile erkennt: {bodies}.",
-    "paint": {
-      "title": "Bemalung geht verloren",
-      "body": "Diese Teile sind im Slicer bemalt (Farbe, Stützen oder Naht) und haben sich geändert oder fallen weg: {parts}. Die neue Form kann die Bemalung nicht übernehmen. Alles andere bleibt, und die bisher gespeicherte Datei liegt als Sicherung daneben.",
+    "slicerLoss": {
+      "title": "Im Slicer geht etwas verloren",
+      "dropped": "Diese Teile sind nicht mehr im Design (entfernt, ausgeblendet, als Kaufteil markiert oder umbenannt und geändert) und fallen mit ihren Einstellungen aus dem Slicer-Projekt: {parts}.",
+      "painted": "Diese Teile sind im Slicer bemalt (Farbe, Stützen oder Naht) und haben sich geändert oder fallen weg: {parts}. Die neue Form kann die Bemalung nicht übernehmen.",
+      "kept": "Alles andere bleibt, und die bisher gespeicherte Datei liegt als Sicherung daneben.",
       "cancel": "Abbrechen",
-      "go": "Ohne Bemalung öffnen"
+      "go": "Trotzdem öffnen"
     },
     "slicer": {
       "title": "Im Slicer öffnen",

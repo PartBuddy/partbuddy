@@ -307,10 +307,10 @@ function renameDesignFiles(folder: string, from: string, to: string): string {
       const old = join(folder, `${from}${suffix}`);
       if (existsSync(old)) renameSync(old, join(folder, `${to}${suffix}`));
     }
-    // The slicer's file, the copy of what the slicer saved and PartBuddy's note on it.
-    for (const suffix of ['.3mf', '.backup.3mf', '.sent.json']) {
-      const old = join(folder, SLICER_FOLDER, `${from}${suffix}`);
-      if (existsSync(old)) renameSync(old, join(folder, SLICER_FOLDER, `${to}${suffix}`));
+    // The slicer's file, the copies of what the slicer saved and PartBuddy's note on it.
+    const slicer = join(folder, SLICER_FOLDER);
+    for (const file of existsSync(slicer) ? readdirSync(slicer) : []) {
+      if (file.startsWith(`${from}.`)) renameSync(join(slicer, file), join(slicer, `${to}${file.slice(from.length)}`));
     }
   }
   return join(folder, `${to}.sc`);

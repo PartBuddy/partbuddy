@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { copyFile, readFile, rename, writeFile } from 'node:fs/promises';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFile, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 
 import { strFromU8, strToU8, type Unzipped } from 'fflate';
 import { Matrix4, Vector3 } from 'three';
@@ -14,9 +15,10 @@ import { escape, number, unescape, unzipping, zipping } from './pieces3mf';
  * them, pictures). The next send keeps that file and replaces only the meshes of the parts that changed, by name.
  *
  * A part's mesh in such a project is the design's, moved: Bambu Studio and OrcaSlicer centre each mesh and keep the
- * shift in the transforms (checked with Bambu Studio 02.09 on the command line). So PartBuddy notes where the middle of
- * each body lay in the design when it wrote the file (`<name>.sent.json`), and moves the new mesh by the same shift.
- * Their `source_offset` is not enough: it stays as it was when a mesh is centred again.
+ * shift in the transforms (checked with Bambu Studio 02.09 on the command line). So PartBuddy notes of each body it
+ * wrote where its middle lay in the design, how it was turned onto its print face and how big it was (`<name>.sent.json`):
+ * the new mesh is moved by the same shift (their `source_offset` stays as it was when a mesh is centred again), a
+ * changed print face turns the object, and a body that only got another name is known again.
  */
 
 const ROOT = '3D/3dmodel.model';
@@ -29,7 +31,13 @@ const IDENTITY = '1 0 0 0 1 0 0 0 1 0 0 0';
 const SAME = 1e-3;
 
 type Vec3 = [number, number, number];
-export type Centres = Record<string, Vec3>;
+/** What PartBuddy wrote of a body: its middle in the design, the turn onto its print face (3MF 3 × 3), its mesh's counts and size. */
+export interface SentBody {
+  centre: Vec3;
+  turn: number[];
+  shape: number[];
+}
+export type Sent = Record<string, SentBody>;
 interface Mesh {
   vertices: number[];
   triangles: number[];
@@ -73,7 +81,7 @@ function meshOf(object: string): Mesh {
   return { vertices, triangles };
 }
 
-function boxOf(vertices: readonly number[]): { centre: Vec3 } {
+function boxOf(vertices: readonly number[]): { centre: Vec3; size: Vec3 } {
   const low: Vec3 = [Infinity, Infinity, Infinity];
   const high: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < vertices.length; i += 1) {
@@ -81,8 +89,20 @@ function boxOf(vertices: readonly number[]): { centre: Vec3 } {
     low[axis] = Math.min(low[axis], vertices[i] ?? 0);
     high[axis] = Math.max(high[axis], vertices[i] ?? 0);
   }
-  return { centre: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2] };
+  return { centre: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2], size: [high[0] - low[0], high[1] - low[1], high[2] - low[2]] };
 }
+
+const close = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((value, i) => Math.abs(value - (b[i] ?? 0)) <= SAME);
+const turnOf = (transform: string) => transform.trim().split(/\s+/).slice(0, 9).map(Number);
+const sentOf = ({ mesh, at }: { mesh: Mesh; at: string }): SentBody => {
+  const { centre, size } = boxOf(mesh.vertices);
+  return { centre, turn: turnOf(at), shape: [mesh.vertices.length / 3, mesh.triangles.length / 3, ...size] };
+};
+/** The linear part of a 3MF turn, and of any matrix. */
+const linear = (of: Matrix4) => new Matrix4().extractBasis(new Vector3().setFromMatrixColumn(of, 0), new Vector3().setFromMatrixColumn(of, 1), new Vector3().setFromMatrixColumn(of, 2));
+const turnMatrix = (turn: readonly number[]) => matrix(`${turn.join(' ')} 0 0 0`);
+/** A matrix as a 3MF transform's twelve figures. */
+const figures = (of: Matrix4) => [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14].map((i) => number(of.elements[i] ?? 0));
 
 const moved = (mesh: Mesh, by: Vec3): Mesh => ({ vertices: mesh.vertices.map((value, i) => value - by[(i % 3) as 0 | 1 | 2]), triangles: mesh.triangles });
 const sameMesh = (a: Mesh, b: Mesh) =>
@@ -147,8 +167,8 @@ function designBodies(files: Unzipped): Map<string, { mesh: Mesh; at: string }> 
   return bodies;
 }
 
-export async function bodyCentres(file: Uint8Array): Promise<Centres> {
-  return Object.fromEntries([...designBodies(await unzipping(file))].map(([name, body]) => [name, boxOf(body.mesh.vertices).centre]));
+export async function sentBodies(file: Uint8Array): Promise<Sent> {
+  return Object.fromEntries([...designBodies(await unzipping(file))].map(([name, body]) => [name, sentOf(body)]));
 }
 
 interface BasePart {
@@ -167,11 +187,13 @@ export interface Carried {
   file: Uint8Array;
   /** The parts whose painted surfaces (colour, supports, seam) the new mesh cannot keep, or that are gone. */
   painted: string[];
+  /** The parts that are gone from the design: their objects, or parts, and settings go. */
+  dropped: string[];
 }
 
 export interface CarryOptions {
-  /** The middles of the bodies of the last send (`bodyCentres`); without them nothing is removed. */
-  sent?: Centres;
+  /** The bodies of the last send (`sentBodies`); without them nothing is removed. */
+  sent?: Sent;
   groups?: readonly (readonly string[])[];
   filaments?: Readonly<Record<string, number>>;
 }
@@ -179,7 +201,8 @@ export interface CarryOptions {
 /**
  * Puts the meshes of `fresh` (the file PartBuddy just made) into `base`, the slicer's project, matching parts by name:
  * a changed mesh is replaced, a new body added beside the others, a body gone from the design since the last send taken
- * out. Everything else, and a mesh that did not change with what is painted on it, stays as it was. Null when `base` is
+ * out, an object whose print face changed turned as PartBuddy lays it now (its place in X and Y and a turn about Z on
+ * the plate stay; without a new print face the slicer's lay stays). Everything else, and a mesh that did not change with what is painted on it, stays as it was. Null when `base` is
  * no project a slicer saved.
  */
 export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}, groups = [], filaments = {} }: CarryOptions = {}): Promise<Carried | null> {
@@ -235,8 +258,27 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     const name = metadata(object.text.split('<part', 1)[0] ?? '', 'name');
     if (normal.length === 1 && name !== null) single.set(id, name);
   }
+  const sentAs = (name: string) => (Object.hasOwn(sent, name) ? sent[name] : undefined);
+  // A body sent before and gone now, and a new one of the very same mesh, is that body under another name.
+  const renamed = new Map<string, string>();
+  const unknown_ = [...bodies].filter(([name]) => !parts.some((part) => part.name === name));
+  for (const old of new Set(parts.map((part) => part.name))) {
+    const was = sentAs(old);
+    if (!was || bodies.has(old)) continue;
+    const found = unknown_.find(([name, body]) => {
+      const is = sentOf(body);
+      return ![...renamed.values()].includes(name) && close(is.centre, was.centre) && close(is.shape, was.shape);
+    });
+    if (found) renamed.set(old, found[0]);
+  }
+  for (const [old, name] of renamed) {
+    settings = settings.replace(/(<metadata key="name" value=")([^"]*)"/g, (all, head: string, value: string) => (unescape(value) === old ? `${head}${escape(name)}"` : all));
+  }
   // A part's name says which body it is; an object of one part may have been renamed with its part's name kept, or the other way.
-  const bodyOf = (part: BasePart) => (bodies.has(part.name) ? part.name : bodies.has(single.get(part.object) ?? '') ? (single.get(part.object) ?? null) : null);
+  const bodyOf = (part: BasePart) => {
+    if (bodies.has(part.name)) return part.name;
+    return renamed.get(part.name) ?? (bodies.has(single.get(part.object) ?? '') ? (single.get(part.object) ?? null) : null);
+  };
 
   const painted = new Set<string>();
   const touched = new Set<string>();
@@ -258,7 +300,7 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     if (name === null || !body) continue;
     matched.set(name, part);
     const old = oldMesh(part);
-    const centre = Object.hasOwn(sent, name) ? sent[name] : undefined;
+    const centre = (sentAs(name) ?? sentAs(part.name))?.centre;
     const oldCentre = boxOf(old.vertices).centre;
     const newCentre = boxOf(body.mesh.vertices).centre;
     const shift = (centre ? centre.map((value, i) => value - (oldCentre[i] ?? 0)) : (part.offset ?? newCentre.map((value, i) => value - (oldCentre[i] ?? 0)))) as Vec3;
@@ -277,8 +319,23 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     touched.add(part.object);
   }
 
+  // Objects whose print face changed since the last send: from which turn to which. Parts of one object laid unlike stay.
+  const turned = new Map<string, { from: number[]; to: number[] } | null>();
+  for (const [name, part] of matched) {
+    const [was, body] = [sentAs(name) ?? sentAs(part.name), bodies.get(name)];
+    if (!was || !body) continue;
+    const change = { from: was.turn, to: turnOf(body.at) };
+    const known = turned.get(part.object);
+    if (known === undefined) turned.set(part.object, change);
+    else if (known && !(close(known.from, change.from) && close(known.to, change.to))) turned.set(part.object, null);
+  }
+  for (const [id, change] of turned) {
+    if (!change || close(change.from, change.to)) turned.delete(id);
+    else touched.add(id);
+  }
+
   // Parts of bodies PartBuddy put in before and that the design no longer has.
-  const removed = parts.filter((part) => bodyOf(part) === null && Object.hasOwn(sent, part.name));
+  const removed = parts.filter((part) => bodyOf(part) === null && sentAs(part.name) !== undefined);
   for (const part of removed) {
     if (/\spaint_\w+="/.test(meshElement(part.path, part.mesh).text)) painted.add(part.name);
     touched.add(part.object);
@@ -293,8 +350,11 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
   const withUuid = root.includes('p:UUID');
   const uuid = () => (withUuid ? ` p:UUID="${randomUUID()}"` : '');
   const items = () => elements(root, 'item');
+  const firstPlate = elements(settings, 'plate')[0];
+  const onFirst = new Set(firstPlate ? elements(firstPlate.text, 'model_instance').map((instance) => metadata(instance.text, 'object_id')) : []);
   const worlds = items().flatMap((item) => {
     const id = attribute(item.head, 'objectid');
+    if (onFirst.size > 0 && !onFirst.has(id)) return [];
     const at = matrix(attribute(item.head, 'transform'));
     return parts.filter((part) => part.object === id).map((part) => ({ mesh: oldMesh(part), at: at.clone().multiply(matrix(part.at)) }));
   });
@@ -322,7 +382,7 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
       const mesh = sibling ? moved(body.mesh, shifts.get(key(sibling)) ?? [0, 0, 0]) : body.mesh;
       write(
         path,
-        `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">\n <resources>\n  <object id="${id}"${uuid()} type="model">\n   ${meshXml(mesh)}\n  </object>\n </resources>\n <build/>\n</model>\n`,
+        `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p">\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n  <object id="${id}"${uuid()} type="model">\n   ${meshXml(mesh)}\n  </object>\n </resources>\n <build/>\n</model>\n`,
       );
       const rels = strFromU8(files[ROOT_RELS] ?? strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n</Relationships>'));
       files[ROOT_RELS] = strToU8(rels.replace('</Relationships>', () => ` <Relationship Target="/${path}" Id="rel-partbuddy-${String(file)}" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n</Relationships>`));
@@ -365,24 +425,48 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     const plate = settings.search(/[ \t]*<plate>/);
     const before = plate >= 0 ? plate : settings.lastIndexOf('</config>');
     settings = `${settings.slice(0, before)}${block}${settings.slice(before)}`;
+    const [onPlate] = elements(settings, 'plate');
+    if (onPlate) {
+      const identify = Math.max(0, ...[...settings.matchAll(/key="identify_id" value="(\d+)"/g)].map((match) => Number(match[1]))) + 1;
+      const instance = `  <model_instance>\n      <metadata key="object_id" value="${object}"/>\n      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${String(identify)}"/>\n    </model_instance>\n  </plate>`;
+      settings = settings.replace(onPlate.text, () => onPlate.text.replace('</plate>', () => instance));
+    }
   }
 
-  // An object keeps standing on the bed as it did: a part that grew downwards lifts it by as much.
+  // An object keeps standing on the bed as it did: a part that grew downwards lifts it by as much. One whose print face
+  // changed is turned first, and keeps the middle of its place on the plate.
   for (const id of touched) {
     const own = parts.filter((part) => part.object === id);
     const olds = own.map((part) => ({ mesh: oldMesh(part), at: matrix(part.at) }));
     const news = [...own.filter((part) => !removed.includes(part)).map((part) => ({ mesh: after.get(key(part)) ?? oldMesh(part), at: matrix(part.at) })), ...(joined.get(id) ?? []).map((part) => ({ mesh: part.mesh, at: matrix(part.at) }))];
     if (news.length === 0) continue;
+    const change = turned.get(id);
+    const component = own.find((part) => bodyOf(part) !== null)?.at ?? IDENTITY;
     for (const item of items().filter((candidate) => attribute(candidate.head, 'objectid') === id)) {
       const at = matrix(attribute(item.head, 'transform'));
-      const under = (placed: { mesh: Mesh; at: Matrix4 }[]) => bounds(placed.map((part) => ({ mesh: part.mesh, at: at.clone().multiply(part.at) }))).low.z;
-      const lift = under(olds) - under(news);
-      if (!(Math.abs(lift) > SAME)) continue;
+      const next = at.clone();
+      if (change) {
+        const within = linear(matrix(component));
+        // What the user did on the plate, on top of the lay; kept when it only spins about Z.
+        const user = linear(at).multiply(within).multiply(turnMatrix(change.from).invert());
+        const spin = Math.abs(user.elements[10] - Math.hypot(...user.elements.slice(8, 11))) <= SAME;
+        next.copy((spin ? user : new Matrix4()).multiply(turnMatrix(change.to)).multiply(within.invert())).copyPosition(at);
+      }
+      const under = (placed: { mesh: Mesh; at: Matrix4 }[], by: Matrix4) => bounds(placed.map((part) => ({ mesh: part.mesh, at: by.clone().multiply(part.at) })));
+      const [was, is] = [under(olds, at), under(news, next)];
+      const lift = was.low.z - is.low.z;
+      if (!change && !(Math.abs(lift) > SAME)) continue;
       const values = (attribute(item.head, 'transform') ?? IDENTITY).trim().split(/\s+/);
+      if (change) {
+        const placed = figures(next);
+        placed[9] = number(Number(placed[9]) + (was.low.x + was.high.x - is.low.x - is.high.x) / 2);
+        placed[10] = number(Number(placed[10]) + (was.low.y + was.high.y - is.low.y - is.high.y) / 2);
+        values.splice(0, 12, ...placed);
+      }
       values[11] = number(Number(values[11]) + lift);
       const text = `transform="${values.join(' ')}"`;
-      const next = item.text.includes('transform="') ? item.text.replace(/transform="[^"]*"/, () => text) : item.text.replace('<item', () => `<item ${text}`);
-      root = root.replace(item.text, () => next);
+      const replaced = item.text.includes('transform="') ? item.text.replace(/transform="[^"]*"/, () => text) : item.text.replace('<item', () => `<item ${text}`);
+      root = root.replace(item.text, () => replaced);
     }
   }
 
@@ -399,6 +483,8 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
       root = root.replace(model.text, () => rest);
       if (partElement) settings = settings.replace(own.text, () => own.text.replace(partElement.text, ''));
     } else {
+      const index = elements(root, 'object').findIndex((object) => object.text === model.text) + 1;
+      renumber(files, index);
       root = root.replace(model.text, '');
       for (const item of items().filter((candidate) => attribute(candidate.head, 'objectid') === part.object)) root = root.replace(item.text, '');
       settings = settings.replace(own.text, '');
@@ -423,29 +509,76 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     }
   }
 
-  if (after.size === 0 && added.length === 0 && removed.length === 0) return { file: base, painted: [] };
+  const dropped = [...new Set(removed.map((part) => part.name))].sort();
+  if (after.size === 0 && added.length === 0 && removed.length === 0 && turned.size === 0 && renamed.size === 0) return { file: base, painted: [], dropped };
   // G-code sliced from the old shapes must not be printed.
   for (const path of Object.keys(files)) if (/^Metadata\/.*\.gcode(\.md5)?$/.test(path)) gone.add(path);
   settings = settings.replace(/(<metadata key="gcode_file" value=")[^"]*"/g, '$1"');
   files[ROOT] = strToU8(root);
   files[SETTINGS] = strToU8(settings);
   for (const path of changedFiles) if (path !== ROOT) files[path] = strToU8(read(path));
-  return { file: await zipping(Object.fromEntries(Object.entries(files).filter(([path]) => !gone.has(path)))), painted: [...painted].sort() };
+  return { file: await zipping(Object.fromEntries(Object.entries(files).filter(([path]) => !gone.has(path)))), painted: [...painted].sort(), dropped };
+}
+
+/**
+ * Takes the object numbered `index` (1 based, in the model's order) out of the files Bambu Studio and OrcaSlicer key by
+ * that number (variable layer height, height ranges, brim ears, cuts), and moves the later ones up.
+ */
+function renumber(files: Unzipped, index: number): void {
+  const shifted = (id: number) => String(id > index ? id - 1 : id);
+  const lines = ['Metadata/layer_heights_profile.txt', 'Metadata/brim_ear_points.txt'];
+  for (const path of lines) {
+    const data = files[path];
+    if (!data) continue;
+    const kept = strFromU8(data)
+      .split('\n')
+      .filter((line) => !line.startsWith(`object_id=${String(index)}|`))
+      .map((line) => line.replace(/^object_id=(\d+)\|/, (_, id: string) => `object_id=${shifted(Number(id))}|`));
+    files[path] = strToU8(kept.join('\n'));
+  }
+  for (const path of ['Metadata/layer_config_ranges.xml', 'Metadata/cut_information.xml']) {
+    const data = files[path];
+    if (!data) continue;
+    let xml = strFromU8(data);
+    for (const object of elements(xml, 'object')) {
+      const id = Number(attribute(object.head, 'id'));
+      const next = id === index ? '' : object.text.replace(/\sid="\d+"/, () => ` id="${shifted(id)}"`);
+      xml = xml.replace(object.text, () => next);
+    }
+    files[path] = strToU8(xml);
+  }
 }
 
 const hash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
-/** The note beside the slicer file: what PartBuddy wrote last, and where the bodies' middles lay. */
+/** The note beside the slicer file: what PartBuddy wrote last, the file and its bodies. */
 export const sentNoteOf = (file: string) => file.replace(/\.3mf$/, '.sent.json');
-/** The copy of the last file the slicer saved, made before PartBuddy writes over it. */
-export const backupOf = (file: string) => file.replace(/\.3mf$/, '.backup.3mf');
+/** How many copies of the slicer's files are kept. */
+const BACKUPS = 5;
+/** The copies of the files the slicer saved, made before PartBuddy wrote over them, oldest first. */
+export function backupsOf(file: string): string[] {
+  const [folder, start] = [dirname(file), `${basename(file, '.3mf')}.backup-`];
+  return readdirSync(folder)
+    .filter((name) => name.startsWith(start) && name.endsWith('.3mf'))
+    .sort()
+    .map((name) => join(folder, name));
+}
 
-function sentNote(file: string): { file?: string; bodies?: Centres } {
+async function backUp(file: string): Promise<void> {
+  const stamp = new Date().toISOString().replace(/[-:.Z]/g, '').replace('T', '-');
+  await copyFile(file, file.replace(/\.3mf$/, `.backup-${stamp}.3mf`));
+  for (const old of backupsOf(file).slice(0, -BACKUPS)) await rm(old, { force: true });
+}
+
+const numbers = (value: unknown, length: number): value is number[] => Array.isArray(value) && value.length === length && value.every((item) => typeof item === 'number' && Number.isFinite(item));
+
+function sentNote(file: string): { file?: string; bodies?: Sent } {
   try {
     const parsed = JSON.parse(readFileSync(sentNoteOf(file), 'utf8')) as { file?: unknown; bodies?: unknown };
-    const bodies = Object.entries(typeof parsed.bodies === 'object' && parsed.bodies !== null ? parsed.bodies : {}).filter(
-      (entry): entry is [string, Vec3] => Array.isArray(entry[1]) && entry[1].length === 3 && entry[1].every((value) => typeof value === 'number' && Number.isFinite(value)),
-    );
+    const bodies = Object.entries(typeof parsed.bodies === 'object' && parsed.bodies !== null ? (parsed.bodies as Record<string, unknown>) : {}).filter((entry): entry is [string, SentBody] => {
+      const body = entry[1] as Partial<SentBody> | null;
+      return body !== null && typeof body === 'object' && numbers(body.centre, 3) && numbers(body.turn, 9) && numbers(body.shape, 5);
+    });
     return { ...(typeof parsed.file === 'string' ? { file: parsed.file } : {}), bodies: Object.fromEntries(bodies) };
   } catch {
     return {};
@@ -458,19 +591,25 @@ async function replaceWith(file: string, data: Uint8Array | string): Promise<voi
   await whenFree(() => rename(`${file}.tmp`, file));
 }
 
+/** What a send would take away from the slicer's project. */
+export interface Losses {
+  painted: string[];
+  dropped: string[];
+}
+
 /**
  * Writes `fresh` as the slicer file `file`, or, when a slicer has saved its project there, into that project. A file
- * that is not what PartBuddy wrote last (the slicer saved it) is first copied to `backupOf`. When painted surfaces would be lost, nothing is
- * written and their parts are returned, unless `losePaint`.
+ * that is not what PartBuddy wrote last (the slicer saved it) is first copied beside it (`backupsOf`). When parts or
+ * painted surfaces would be lost, nothing is written and they are returned, unless `discard`.
  */
-export async function writeSlicerFile(file: string, fresh: Uint8Array, { losePaint = false, ...options }: CarryOptions & { losePaint?: boolean }): Promise<string[]> {
+export async function writeSlicerFile(file: string, fresh: Uint8Array, { discard = false, ...options }: CarryOptions & { discard?: boolean }): Promise<Losses | null> {
   const previous = existsSync(file) ? await readFile(file) : null;
   const note = previous ? sentNote(file) : {};
   const carried = previous ? await carryOver(previous, fresh, { ...options, ...(note.bodies ? { sent: note.bodies } : {}) }) : null;
-  if (carried && carried.painted.length > 0 && !losePaint) return carried.painted;
+  if (carried && !discard && (carried.painted.length > 0 || carried.dropped.length > 0)) return { painted: carried.painted, dropped: carried.dropped };
   const output = carried?.file ?? fresh;
-  if (previous && hash(previous) !== note.file) await copyFile(file, backupOf(file));
+  if (previous && hash(previous) !== note.file) await backUp(file);
   if (output !== previous) await replaceWith(file, output);
-  await replaceWith(sentNoteOf(file), `${JSON.stringify({ schema: 1, file: hash(output), bodies: await bodyCentres(fresh) })}\n`);
-  return [];
+  await replaceWith(sentNoteOf(file), `${JSON.stringify({ schema: 1, file: hash(output), bodies: await sentBodies(fresh) })}\n`);
+  return null;
 }
