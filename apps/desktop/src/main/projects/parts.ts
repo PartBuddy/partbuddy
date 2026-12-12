@@ -48,6 +48,18 @@ export function writePart(folder: string, body: string, note: PartNote, bodies: 
   return readParts(folder);
 }
 
+/**
+ * The slicer's filament slot of each body, 1 to n in the order the filaments first appear: bodies whose filament reads the
+ * same (case and spacing aside, none noted being one of its own) share a slot. Empty when all share one, which leaves the
+ * slicer's own choice. A new file makes the slicer add the slots; in a project with fewer, a higher one falls back to the
+ * default there without a word.
+ */
+export function filamentSlots(bodies: readonly string[], parts: Readonly<Record<string, PartNote>>): Record<string, number> {
+  const filaments = bodies.map((body) => (parts[body]?.filament ?? '').trim().replace(/\s+/g, ' ').toLowerCase());
+  const order = [...new Set(filaments)];
+  return order.length > 1 ? Object.fromEntries(bodies.map((body, i) => [body, order.indexOf(filaments[i] ?? '') + 1])) : {};
+}
+
 /** Printed copies of all printed bodies, for the start page tile; null without a parts list. */
 export function partsProgress(folder: string): { printed: number; total: number } | null {
   const { parts, bodies } = readParts(folder);
