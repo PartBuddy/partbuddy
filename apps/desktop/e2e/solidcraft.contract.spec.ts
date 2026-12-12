@@ -3791,6 +3791,46 @@ test('a paper template of a body is a PDF at actual size in the exports, and the
   }
 });
 
+test('the check names a screw hole its own part keeps a driver from, and not one beside a wall', async () => {
+  test.setTimeout(180_000);
+  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-screw-'));
+  const outside = join(work, 'outside');
+  mkdirSync(outside);
+  // A floor with a wall and an overhang on a post; three 3.4 mm holes: free, 3.5 mm from the wall, under the overhang.
+  const box = (length: number, width: number, height: number, corner: number[], name: string, first = false) => ({ command: 'solid.box', params: { length, width, height, corner, ...(first ? { body_name: 'Kasten' } : { operation: 'join', targets: ['Kasten'] }), name } });
+  const hole = (x: number, name: string) => ({ command: 'solid.hole', params: { position: [x, 20, 3], diameter: 3.4, depth: 3, direction: [0, 0, -1], name } });
+  writeFileSync(join(outside, 'script.json'), JSON.stringify({ commands: [box(70, 40, 3, [0, 0, 0], 'Boden', true), box(3, 40, 30, [0, 0, 0], 'Wand'), box(20, 40, 3, [50, 0, 12], 'Ueberstand'), box(3, 40, 12, [67, 0, 3], 'Stuetze'), hole(30, 'LochA'), hole(6.5, 'LochB'), hole(58, 'LochC')] }));
+  const cli = cliBeside(findExecutable(systemEnvironment) ?? '');
+  execFileSync(cli, ['run', join(outside, 'script.json'), '--save', join(outside, 'Kasten.sc'), '--quiet'], { windowsHide: true });
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7971',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Bridge = { partbuddy: { project: { import(path?: string): Promise<unknown> }; design: { clearance(bodies: string[], gap: number): Promise<{ screwBlocked?: { body: string; from: number; at: number[] }[] }> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((file) => (globalThis as unknown as Bridge).partbuddy.project.import(file), join(outside, 'Kasten.sc'));
+    await expect(page.getByTestId('design-name')).toHaveText('Kasten', { timeout: 60_000 });
+    const measured = await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.clearance(['Kasten'], 0.2));
+    // Only the hole under the overhang: blocked about 9 mm above its rim. The one beside the wall leaves room for an M3 head.
+    expect(measured.screwBlocked?.map((hole) => [hole.body, hole.at[0], Math.round(hole.from)])).toEqual([['Kasten', 58, 9]]);
+    // The light says so, for one part alone too.
+    await page.getByTestId('print-check').click();
+    await expect(page.getByTestId('print-check-panel').locator('[data-kind="screwBlocked"]')).toContainText('cannot be reached', { timeout: 60_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a flat face mirrors its body about its plane: one half becomes the whole, previewed first', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

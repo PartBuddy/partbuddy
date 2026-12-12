@@ -438,6 +438,12 @@ describe('clearance between parts (F2)', () => {
     expect(check.findings).toEqual([{ kind: 'overlap', severity: 'warn', bodies: ['Housing', 'Lid'], volume: 100, places: [], box }]);
   });
 
+  it('warns about a screw hole a driver cannot reach for its own body', () => {
+    const check = withClearance(ready, { overlaps: [], near: [], screwBlocked: [{ body: 'Kasten', diameter: 3.4, from: 9.04, at: [58, 20, 3] }] }, 0.15);
+    expect(check.status).toBe('warn');
+    expect(check.findings).toEqual([{ kind: 'screwBlocked', severity: 'warn', body: 'Kasten', diameter: 3.4, from: 9, places: [], box: { min: [52.6, 14.6, -2.4], max: [63.4, 25.4, 8.4] } }]);
+  });
+
   it('warns about gaps under the push fit, but not about touching or roomy ones', () => {
     const near = (distance: number) => ({ a: 'A', b: 'C', distance, from: [0, 10, 10] as [number, number, number], to: [0, 10 + distance, 10] as [number, number, number] });
     const check = withClearance(ready, { overlaps: [], near: [near(0.1), near(0), near(0.2)] }, 0.15);

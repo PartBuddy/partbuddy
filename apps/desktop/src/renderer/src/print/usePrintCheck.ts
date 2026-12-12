@@ -164,7 +164,8 @@ export function usePrintCheck(): void {
         // between parts printed as one piece that move.
         const fits = fitsOf(print, model.structure);
         // shortcut: with a print group every pair is measured up to the print-in-place gap, and SolidCraft's answer is cut to 100 near pairs (contract); measure the group's bodies apart when designs with many close parts and a hinge come up.
-        if (parts.length >= 2) {
+        // One part too: its screw holes are checked for a driver's way (2026-12-12).
+        if (parts.length >= 1) {
           const measured = await platform()
             .design.clearance(
               parts.map((body) => body.name),
