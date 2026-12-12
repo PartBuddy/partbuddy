@@ -947,6 +947,8 @@ export const designActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('voronoi'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length }).strict(),
   // The body mirrored about the plane of the picked flat face and joined with its mirror image: one half becomes the whole.
   z.object({ action: z.literal('mirror'), body: bodyName, points: z.array(point3).length(1) }).strict(),
+  // The opposite-hand part (2026-12-12): the body's mirror image as a body of its own, beside the picked face (`direction` out of it).
+  z.object({ action: z.literal('mirrorCopy'), body: bodyName, points: z.array(point3).length(1), direction: point3 }).strict(),
   // Copies of the body in a row along the picked flat face's normal (`direction`), `size` apart, the body counted.
   z.object({ action: z.literal('patternLinear'), body: bodyName, points: z.array(point3).length(1), direction: point3, size: length, count: z.number().int().min(2).max(50) }).strict(),
   // Copies of the body round the axis of the picked round face (a hub's hole), evenly on the full turn, the body counted.

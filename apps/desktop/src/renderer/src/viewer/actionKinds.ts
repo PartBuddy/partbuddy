@@ -35,7 +35,7 @@ export function actionsFor(bodies: BodyModel[], picks: Pick[], jointed: Readonly
   if (picks.every((pick) => pick.kind === 'edge')) return ['fillet', 'chamfer'];
   if (picks.every((pick) => pick.kind === 'face')) {
     // Laying a body down moves it: one a joint moves keeps its place, the joint's slider moves it (G1).
-    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'patternLinear', ...(jointed.has(bodies[picks[0]?.body ?? -1]?.name ?? '') ? [] : (['layFlat'] as const))];
+    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', ...(jointed.has(bodies[picks[0]?.body ?? -1]?.name ?? '') ? [] : (['layFlat'] as const))];
     if (picks.length === 1 && isRound(bodies, picks[0] as Pick)) return ['shell', 'patternCircular'];
     return ['shell'];
   }
@@ -182,6 +182,7 @@ export function startSize(kind: ActionKind, printer: FitPrinter, facingBed: bool
       // Own choice: cells up to about 10 mm bridge their tops in a standing wall.
       return 8;
     case 'mirror':
+    case 'mirrorCopy':
     case 'patternCircular':
     case 'layFlat':
     case 'combineJoin':

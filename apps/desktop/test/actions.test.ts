@@ -6,7 +6,7 @@ import { BoxGeometry } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
@@ -46,6 +46,11 @@ describe('actions at the selection (M1b-2)', () => {
     expect(commandOf({ action: 'fillet', body: 'B', points: [[40, 0, 5]], size: 2 })).toEqual({ command: 'solid.fillet', params: { edges: [[40, 0, 5]], radius: '2 mm', body: 'B' } });
     // Mirrored about the picked face's plane, by its point alone, and joined with its image (SolidCraft 0.54.1: 20 → 40 mm, one body).
     expect(commandOf({ action: 'mirror', body: 'B', points: [[20, 5, 2.5]] })).toEqual({ command: 'solid.mirror', params: { bodies: ['B'], plane: { face: [20, 5, 2.5] }, combine: true } });
+    // The opposite hand: a body of its own, the plane 2.5 mm out of the face, so the copy stands 5 mm beside it.
+    expect(commandOf({ action: 'mirrorCopy', body: 'B', points: [[40, 10, 5]], direction: [2, 0, 0] })).toEqual({ command: 'solid.mirror', params: { bodies: ['B'], plane: { origin: [42.5, 10, 5], normal: [1, 0, 0] } } });
+    // The ghost shows the copy by the name SolidCraft gives it: the first free "<name> (n)".
+    expect(copyName('B', ['B'])).toBe('B (2)');
+    expect(copyName('B', ['B', 'B (2)', 'B (3)'])).toBe('B (4)');
     // Copies in a row along the face's normal, joined where they touch (measured on 0.54.1: 10 mm blocks 15 mm apart stay three bodies).
     expect(commandOf({ action: 'patternLinear', body: 'B', points: [[10, 5, 2]], direction: [1, 0, 0], size: 15, count: 3 })).toEqual({ command: 'solid.pattern.rectangular', params: { bodies: ['B'], dir1: [1, 0, 0], count1: 3, spacing1: '15 mm', join: true } });
     // Round the hub's axis by the round face's point (0.54.1: four arms round their hole, one body, the hole kept).
@@ -159,9 +164,9 @@ describe('actions at the selection (M1b-2)', () => {
     const edge = (body = 0): Pick => ({ kind: 'edge', body, edge: 0, point: [0, 0, 0] });
     const faceAt = (index: number): Pick => ({ kind: 'face', body: 0, face: index, point: [0, 0, 0], normal: [0, 0, 1] });
     expect(actionsFor(bodies, [edge(), edge()])).toEqual(['fillet', 'chamfer']);
-    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'patternLinear', 'layFlat']);
+    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', 'layFlat']);
     // A body a joint moves is not laid down: the joint's slider moves it.
-    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'patternLinear']);
+    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear']);
     // One pick on each of two bodies: the second combined with the first.
     expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
     // Two flat faces of two bodies: the second can also be put against the first, unless a joint moves it.

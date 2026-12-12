@@ -33,6 +33,7 @@ export const ACTION_ICONS: Record<ActionKind, ReactNode> = {
   honeycomb: <IconHexagons className="size-icon-sm" aria-hidden />,
   voronoi: <IconPolygon className="size-icon-sm" aria-hidden />,
   mirror: <CadIcon name="mirror" className="size-icon-sm" />,
+  mirrorCopy: <CadIcon name="mirror" className="size-icon-sm" />,
   patternLinear: <CadIcon name="patternLinear" className="size-icon-sm" />,
   patternCircular: <CadIcon name="patternCircular" className="size-icon-sm" />,
   layFlat: <IconArrowBarToDown className="size-icon-sm" aria-hidden />,
@@ -43,7 +44,7 @@ export const ACTION_ICONS: Record<ActionKind, ReactNode> = {
 };
 
 /** Actions without a size: chosen, they are previewed at once and wait for Apply. */
-const SIZELESS: readonly ActionKind[] = ['mirror', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect', 'alignFace'];
+const SIZELESS: readonly ActionKind[] = ['mirror', 'mirrorCopy', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect', 'alignFace'];
 /** Actions that use a second body as a tool: it goes, unless kept. */
 const TOOLED: readonly ActionKind[] = ['combineJoin', 'combineCut', 'combineIntersect'];
 /** Actions that make copies: a count goes with them, the body counted. */
@@ -80,6 +81,8 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
       return { action: 'hole', body, points: [at ?? first], size };
     case 'mirror':
       return { action: 'mirror', body, points: [first] };
+    case 'mirrorCopy':
+      return { action: 'mirrorCopy', body, points: [first], direction: direction ?? [0, 0, 1] };
     case 'patternLinear':
       return { action: 'patternLinear', body, points: [first], direction: direction ?? [0, 0, 1], size, count };
     case 'patternCircular':
