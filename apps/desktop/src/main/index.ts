@@ -26,6 +26,7 @@ import { SolidCraftTools } from './agents/solidcraftTools';
 import type { UpstreamTools } from './agents/gateProxy';
 import { guardNotes } from './agents/noteGuard';
 import { withViewTool } from './agents/viewContext';
+import { releaseHoverOverDragRegion } from './titleBarHover';
 import { withAssemblyTool } from './agents/assemblyTool';
 import { withDesignTool } from './agents/designTool';
 import { PrintFaceKeeper, readAssembly, readPlaceholders, resolvePrintFaces, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
@@ -257,6 +258,7 @@ function createWindow(): BrowserWindow {
   window.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(rendererOrigin)) event.preventDefault();
   });
+  releaseHoverOverDragRegion(window);
   if (devServerUrl) void window.loadURL(devServerUrl);
   else void window.loadURL(`${rendererOrigin}/index.html`);
   return window;
