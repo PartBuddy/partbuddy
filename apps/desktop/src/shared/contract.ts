@@ -1106,7 +1106,8 @@ export const measureItemSchema = z.object({ type: z.enum(['face', 'edge', 'verte
 export const measureRequestSchema = z.object({ items: z.array(measureItemSchema).min(1).max(2) }).strict();
 export const measureResultSchema = z.object({ distance: finite.nullable(), angle: finite.nullable() }).strict();
 /** The printed bodies whose clearance SolidCraft measures (F2); standard parts stay out. */
-export const clearanceRequestSchema = z.object({ bodies: z.array(bodyName).min(2).max(200), gap: finite.min(0).max(5) }).strict();
+/** One part too: its screw holes are checked for a driver's way (2026-12-12); a pair is measured from two. */
+export const clearanceRequestSchema = z.object({ bodies: z.array(bodyName).min(1).max(200), gap: finite.min(0).max(5) }).strict();
 /** One value of a joint driven to where the user set its slider (ADR 0027); the name is for the work log. */
 export const jointDriveSchema = z
   .object({ joint: z.number().int().nonnegative(), index: z.number().int().min(0).max(5), value: finite.min(-100_000).max(100_000), unit: z.enum(['deg', 'mm']), name: z.string().max(200) })

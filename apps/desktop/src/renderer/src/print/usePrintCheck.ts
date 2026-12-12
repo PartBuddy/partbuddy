@@ -134,7 +134,8 @@ export function usePrintCheck(): void {
       // for a logo of many pieces and held up every trial after it.
       const sketches = model.structure.sketches.map((sketch) => sketch.name);
       const parts = printed.filter((body) => !isLogoColourBody(body.name, sketches));
-      const measuring = parts.length >= 2 || joints.length > 0;
+      // One part too: SolidCraft checks its screw holes for a driver's way (2026-12-12).
+      const measuring = parts.length >= 1 || joints.length > 0;
       const preliminary = joints.length > 0 ? withMotion(result, { joints, stops: [] }) : result;
       useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: preliminary, ...(measuring ? { measuring } : {}) });
       const report = (final: typeof result, pending = false, unmeasured: ('clearance' | 'joints')[] = [], unchecked: string[] = []) => {
