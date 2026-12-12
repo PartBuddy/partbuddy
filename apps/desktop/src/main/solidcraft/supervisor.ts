@@ -1,7 +1,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { named } from '../agents/blockTool';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { strFromU8, unzipSync } from 'fflate';
@@ -29,7 +29,7 @@ import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSoli
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
-import { ProjectStore } from '../projects/projectStore';
+import { ProjectStore, slicerFileOf } from '../projects/projectStore';
 import { HeadlessEngine, safeDesignFileName } from './headless';
 import { MINIMUM_VERSION, readVersion, supportOf } from './engineVersion';
 import { supervisorMachine, type DiscoveryResult, type Launched, type SupervisorActor, type SupervisorEvent } from './machine';
@@ -48,6 +48,8 @@ const STITCH_TOLERANCE = 0.01;
  * shortcut: one limit per body; converted parts add up in the mirror's one reply, which closes the engine's connection past 64 MiB (headless.ts), about five such parts. Mirror bodies apart if that turns up.
  */
 const MESH_CONVERT_MAX = 20_000;
+/** The slicers that get PartBuddy's own 3MF at a fixed place in the project; the others get SolidCraft's. */
+const OWN_FILE_SLICERS = new Set(['bambu', 'orca']);
 
 export interface SupervisorOptions {
   environment: Environment;
@@ -617,8 +619,10 @@ export class SolidCraftSupervisor {
   }
 
   /**
-   * Opens the printable bodies in a slicer SolidCraft found (B8, `file.send_to_slicer`): standard
-   * parts stay out, each body lies on its print face. The slicer is started without waiting for it.
+   * Opens the printable bodies in a slicer SolidCraft found (B8): standard parts stay out, each body lies on its print
+   * face. The slicer is started without waiting for it. Bambu Studio and OrcaSlicer get the project's own file
+   * (`slicerFileOf`), written here: SolidCraft names its file after the bodies, so a new body meant a new file and
+   * "Reload from disk" found the old one. Other slicers get SolidCraft's (`file.send_to_slicer`), which knows the formats they take.
    * `faces`: the print face of each body by name, as PartBuddy keeps them (SolidCraft does not list its own).
    */
   async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}): Promise<{ name: string; unverified: string[] }> {
@@ -626,12 +630,12 @@ export class SolidCraftSupervisor {
     if (!found) throw new Error('this slicer is not installed');
     const { bodies, unverified } = await this.printedBodies();
     if (bodies.length === 0) throw new Error('the design has no body to print');
-    // SolidCraft lays every body on the bed by itself, which takes a print-in-place hinge apart (audit G1): with such a
-    // group PartBuddy writes the file itself, the group as one object, and opens the slicer on it.
+    // SolidCraft also lays every body on the bed by itself, which takes a print-in-place hinge apart (audit G1): with
+    // such a group PartBuddy writes the file for any slicer, the group as one object.
     const groups = this.groupsAmong(bodies);
-    if (groups.length > 0) {
+    if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id))) {
       if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so the parts printed together cannot be opened in it`);
-      await this.openPieces(found.program, bodies, groups, faces);
+      await this.openOwnFile(found.program, bodies, groups, faces);
       return { name: found.name, unverified };
     }
     const reply = await this.requester().request<BatchResult>(
@@ -645,16 +649,22 @@ export class SolidCraftSupervisor {
 
   /**
    * Writes the bodies as a 3MF with each group as one object, every piece laid on its print face as SolidCraft's slicer
-   * export lays a body, and opens it in the slicer's program. The file keeps its name for the same design, so sending
-   * again replaces it, as SolidCraft's does.
+   * export lays a body, over the design's slicer file, and opens the slicer on it. A design without a project of its own
+   * (none yet) gets a file in the cache, named after it.
    */
-  private async openPieces(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>): Promise<void> {
-    const folder = join(this.options.cacheDir, 'slicer');
-    await mkdir(folder, { recursive: true });
-    const file = join(folder, `${safeDesignFileName(this.latest?.designName ?? '') || 'design'}.3mf`);
-    const downs = await this.exportLaid(file, '3mf', bodies, faces);
-    const joined = await joinPieces(await readFile(file), groups, downs);
-    if (joined) await writeFile(file, joined);
+  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>): Promise<void> {
+    const design = this.designFile;
+    const name = safeDesignFileName((design ? basename(design, '.sc') : this.latest?.designName) ?? '') || 'design';
+    // SolidCraft writes into the cache only; the finished file replaces the project's in one step.
+    const cache = join(this.options.cacheDir, 'slicer');
+    const temp = join(cache, 'export', `${name}.3mf`);
+    const file = design ? slicerFileOf(design) : join(cache, `${name}.3mf`);
+    await mkdir(dirname(temp), { recursive: true });
+    await mkdir(dirname(file), { recursive: true });
+    const downs = await this.exportLaid(temp, '3mf', bodies, faces);
+    const exported = await readFile(temp);
+    await writeFile(`${file}.tmp`, (await joinPieces(exported, groups, downs)) ?? exported);
+    await rename(`${file}.tmp`, file);
     await startSlicer(program, file);
   }
 

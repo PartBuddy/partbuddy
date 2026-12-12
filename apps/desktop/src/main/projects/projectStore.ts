@@ -10,6 +10,10 @@ import { readMeta } from './projectMeta';
 const GENERIC_BODY = /^(body|körper|solid)\s*\d*$/i;
 /** What SolidCraft calls a design that was never saved. */
 const UNTITLED = 'Untitled';
+/** The project's folder for the file "Open in slicer" writes, which the user's slicer saves over with its settings. */
+export const SLICER_FOLDER = 'slicer';
+/** The slicer's file of a design: always the same place, so the slicer's "Reload from disk" finds it again. */
+export const slicerFileOf = (design: string) => join(dirname(design), SLICER_FOLDER, `${basename(design, '.sc')}.3mf`);
 /** Files that belong to a design and travel with it: the conversation and the print settings. */
 const COMPANIONS = ['.chat.json', '.print.json'];
 /** The picture of a project on the start page (B3), written by PartBuddy after a save. */
@@ -303,6 +307,8 @@ function renameDesignFiles(folder: string, from: string, to: string): string {
       const old = join(folder, `${from}${suffix}`);
       if (existsSync(old)) renameSync(old, join(folder, `${to}${suffix}`));
     }
+    const sent = slicerFileOf(join(folder, `${from}.sc`));
+    if (existsSync(sent)) renameSync(sent, slicerFileOf(join(folder, `${to}.sc`)));
   }
   return join(folder, `${to}.sc`);
 }

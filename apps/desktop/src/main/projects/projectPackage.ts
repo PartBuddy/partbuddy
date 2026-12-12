@@ -4,12 +4,12 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 import { unzipSync, zipSync, type Zippable } from 'fflate';
 
 import { isInside, safeDesignFileName } from '../solidcraft/headless';
-import { ProjectStore } from './projectStore';
+import { ProjectStore, SLICER_FOLDER } from './projectStore';
 
 /**
  * A project as one file (plan step P3): `<name>.partbuddy` is a zip of the project folder with a
- * manifest, like Fusion's .f3z or Shapr3D's .shapr. Exports are left out (they are made again from
- * the design); versions, sketches and the parts list travel with it. Importing always makes a
+ * manifest, like Fusion's .f3z or Shapr3D's .shapr. Exports and the slicer's file are left out (they
+ * are made again from the design); versions, sketches and the parts list travel with it. Importing always makes a
  * new project and checks every entry first, because the file may come from anyone.
  *
  * The conversations and photos stay home (Manuel, 2026-12-12): they tell the receiver what the sender
@@ -20,7 +20,7 @@ import { ProjectStore } from './projectStore';
 export const PACKAGE_EXTENSION = 'partbuddy';
 const MANIFEST = 'partbuddy-package.json';
 /** Left out of a package: files PartBuddy makes again, the earlier conversations and the photos. */
-const SKIPPED_FOLDERS = new Set(['exports', 'chats', 'photos']);
+const SKIPPED_FOLDERS = new Set(['exports', 'chats', 'photos', SLICER_FOLDER]);
 /** Whether a file of the project, by its path in it with `/`, stays out of a package: see above, and half-written ones. */
 const leftOut = (path: string) => SKIPPED_FOLDERS.has(path.split('/')[0] ?? '') || path.endsWith('.chat.json') || path.endsWith('.tmp');
 const MAX_ENTRIES = 20_000;
