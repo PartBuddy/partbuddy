@@ -357,7 +357,7 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     const turn = matrix(first.laid).elements;
     const x = Number.isFinite(right) ? right + 5 - laid.low.x : -laid.low.x;
     const y = Number.isFinite(occupied.low.y) ? (occupied.low.y + occupied.high.y) / 2 - (laid.low.y + laid.high.y) / 2 : 0;
-    const transform = [turn[0], turn[1], turn[2], turn[4], turn[5], turn[6], turn[8], turn[9], turn[10], x + (turn[12] ?? 0), y + (turn[13] ?? 0), (turn[14] ?? 0) - laid.low.z].map((value) => number(value ?? 0)).join(' ');
+    const transform = [turn[0], turn[1], turn[2], turn[4], turn[5], turn[6], turn[8], turn[9], turn[10], x + turn[12], y + turn[13], turn[14] - laid.low.z].map(number).join(' ');
     right = x + laid.high.x;
     root = root.replace('</resources>', () => `  <object id="${object}"${uuid()} type="model">\n   <components>\n    ${components}\n   </components>\n  </object>\n </resources>`);
     root = root.replace('</build>', () => `  <item objectid="${object}"${uuid()} transform="${transform}" printable="1"/>\n </build>`);
@@ -386,6 +386,8 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     }
   }
 
+  /** Files of the project that are left out of the new one. */
+  const gone = new Set<string>();
   for (const part of removed) {
     const model = rootObject(part.object);
     const own = settingsObject(part.object);
@@ -413,7 +415,7 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
     const text = read(part.path).replace(meshElement(part.path, part.mesh).text, '');
     if (elements(text, 'object').length > 0) write(part.path, text);
     else {
-      delete files[part.path];
+      gone.add(part.path);
       changedFiles.delete(part.path);
       const rels = strFromU8(files[ROOT_RELS] ?? new Uint8Array());
       const relation = elements(rels, 'Relationship').find((candidate) => attribute(candidate.head, 'Target') === `/${part.path}`);
@@ -423,12 +425,12 @@ export async function carryOver(base: Uint8Array, fresh: Uint8Array, { sent = {}
 
   if (after.size === 0 && added.length === 0 && removed.length === 0) return { file: base, painted: [] };
   // G-code sliced from the old shapes must not be printed.
-  for (const path of Object.keys(files)) if (/^Metadata\/.*\.gcode(\.md5)?$/.test(path)) delete files[path];
+  for (const path of Object.keys(files)) if (/^Metadata\/.*\.gcode(\.md5)?$/.test(path)) gone.add(path);
   settings = settings.replace(/(<metadata key="gcode_file" value=")[^"]*"/g, '$1"');
   files[ROOT] = strToU8(root);
   files[SETTINGS] = strToU8(settings);
   for (const path of changedFiles) if (path !== ROOT) files[path] = strToU8(read(path));
-  return { file: await zipping(files), painted: [...painted].sort() };
+  return { file: await zipping(Object.fromEntries(Object.entries(files).filter(([path]) => !gone.has(path)))), painted: [...painted].sort() };
 }
 
 const hash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
