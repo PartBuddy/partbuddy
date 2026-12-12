@@ -32,10 +32,10 @@ interface AnyFinding {
   severity: 'block' | 'warn';
 }
 
-/** The kind, with the variant that makes it another finding (a floor is no wall, a rolled back feature no suppressed one). */
+/** The kind, with the variant that makes it another finding (a floor is no wall, a rolled back feature no suppressed one, a lying boss no standing arm). */
 function kindOf(finding: AnyFinding): string {
-  const own = finding as AnyFinding & { floor?: boolean; rolledBack?: boolean; inPlace?: boolean };
-  return `${finding.kind}${own.floor ? '.floor' : ''}${own.rolledBack ? '.rolledBack' : ''}${own.inPlace ? '.inPlace' : ''}`;
+  const own = finding as AnyFinding & { floor?: boolean; rolledBack?: boolean; inPlace?: boolean; load?: string };
+  return `${finding.kind}${own.floor ? '.floor' : ''}${own.rolledBack ? '.rolledBack' : ''}${own.inPlace ? '.inPlace' : ''}${finding.kind === 'layerLoad' && own.load ? `.${own.load}` : ''}`;
 }
 
 /** What the finding is about: the bodies it names, else its feature, joint or features. */
@@ -57,7 +57,7 @@ export function subjectsOf(finding: AnyFinding): string[] {
 
 /** How bad the finding is, larger is worse: for the kinds with one number that grows or shrinks with the trouble. */
 function badness(finding: AnyFinding): number | undefined {
-  const own = finding as AnyFinding & Partial<Record<'thickness' | 'diameter' | 'gap' | 'area' | 'volume', number>>;
+  const own = finding as AnyFinding & Partial<Record<'thickness' | 'diameter' | 'gap' | 'area' | 'volume' | 'angle', number>>;
   const less = (value: number | undefined) => (value === undefined ? undefined : -value);
   switch (finding.kind) {
     case 'thinWall':
@@ -77,6 +77,8 @@ function badness(finding: AnyFinding): number | undefined {
       return own.area;
     case 'overlap':
       return own.volume;
+    case 'layerLoad':
+      return own.angle;
     default:
       return undefined;
   }

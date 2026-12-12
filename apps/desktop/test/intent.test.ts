@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { INTENT_FILE, IntentKeeper, readIntent, watchBuild } from '../src/main/projects/intent';
+import { INTENT_FILE, IntentKeeper, layerLoadsOf, readIntent, watchBuild } from '../src/main/projects/intent';
+import { clearanceResultSchema } from '../src/shared/contract';
 import { BLOCK_KINDS, defaultBlock } from '../src/shared/blocks';
 import { builtEntries, followDesign, plannedBlock, plannedExtra, plannedMechanism, type IntentBody, type IntentEntry, type IntentFace } from '../src/shared/intent';
 
@@ -86,6 +87,16 @@ describe('intent.json', () => {
     // A new feature numbered like the undone one (a restored version) stands for those faces.
     keeper.add([entry(['F4:post'])]);
     expect(readIntent(at)).toEqual({ entries: [entry(['F4:post'])], undone: [] });
+  });
+
+  it('hands the print check the loads it holds against the layers, of the bodies asked for', () => {
+    const hook: IntentEntry = { kind: 'snapFit', body: 'Plate', faces: ['F5:hook'], at: [5, 0, 10], axis: [0, 0, 1], sizes: {}, role: { load: 'bend', direction: [0, 1, 0] } };
+    const seat: IntentEntry = { ...entry(['F6:bore']), kind: 'insertSeat', role: { load: 'insert', pocketTop: [0, 0, 10] } };
+    expect(layerLoadsOf([entry(['F4:post']), hook, seat, entry(['F7:post'], 'Lid')], ['Plate'])).toEqual([
+      { kind: 'boss', body: 'Plate', load: 'tension', at: [0, 0, 10], axis: [0, 0, 1], faces: ['F4:post'] },
+      { kind: 'snapFit', body: 'Plate', load: 'bend', at: [5, 0, 10], axis: [0, 0, 1], direction: [0, 1, 0], faces: ['F5:hook'] },
+    ]);
+    expect(clearanceResultSchema.safeParse({ overlaps: [], near: [], loads: layerLoadsOf([entry(['F4:post']), hook], ['Plate']) }).success).toBe(true);
   });
 
   it('records the features added by a build and never fails it', async () => {

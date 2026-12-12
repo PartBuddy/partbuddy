@@ -98,6 +98,8 @@ export function useFindingText(): (finding: PrintFinding) => string {
         return t(finding.inPlace ? 'check.finding.tightInPlace' : 'check.finding.tight', { a: finding.bodies[0], b: finding.bodies[1], gap: gap.format(finding.gap), minimum: gap.format(finding.minimum) });
       case 'screwBlocked':
         return t('check.finding.screwBlocked', { body: finding.body, diameter: gap.format(finding.diameter), from: gap.format(finding.from) });
+      case 'layerLoad':
+        return t(`check.finding.layerLoad.${finding.load}`, { count: finding.count });
       case 'holesOffset':
         return t('check.finding.holesOffset', { a: finding.bodies[0], b: finding.bodies[1], offset: gap.format(finding.offset), diameter: gap.format(finding.diameter) });
       case 'blocked':

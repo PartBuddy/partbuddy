@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { LAYER_LOADS, type ClearanceResult } from '../../shared/contract';
 import { builtEntries, followDesign, intentEntrySchema, type Intent, type IntentBody, type IntentEntry, type IntentFace, type PlannedEntry } from '../../shared/intent';
 
 /**
@@ -73,6 +74,18 @@ export class IntentKeeper {
     if (folder) writeIntent(folder, intent);
     this.loose = { documentId: this.options.documentId(), intent: folder ? { entries: [], undone: [] } : intent };
   }
+}
+
+/**
+ * The entries of these bodies whose load the print check holds against the layers (`withLayerLoads` of the geometry
+ * package), as it takes them; the first 200.
+ */
+export function layerLoadsOf(entries: readonly IntentEntry[], bodies: readonly string[]): NonNullable<ClearanceResult['loads']> {
+  const loaded = (LAYER_LOADS as readonly string[]).includes.bind(LAYER_LOADS);
+  return entries
+    .filter((entry) => loaded(entry.role.load) && bodies.includes(entry.body))
+    .slice(0, 200)
+    .map((entry) => ({ kind: entry.kind, body: entry.body, load: entry.role.load as (typeof LAYER_LOADS)[number], at: entry.at, axis: entry.axis, ...(entry.role.direction ? { direction: entry.role.direction } : {}), faces: entry.faces }));
 }
 
 type Run = (commands: { command: string; params: Record<string, unknown> }[]) => Promise<unknown[]>;

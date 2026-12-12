@@ -1637,6 +1637,10 @@
         "label": "Slots that print closed",
         "hint": "Says where two walls come closer than one nozzle (at least 0.3 mm): engravings, kerfs and slits between letters print closed there."
       },
+      "layerLoad": {
+        "label": "Loads across the layers",
+        "hint": "Says where a screw boss, snap fit, hinge pin or peg PartBuddy built lies so that its load pulls the layers apart: there a print holds about half as much in tests."
+      },
       "sharpEdge": {
         "label": "Bodies with no rounding at all",
         "hint": "Says where a body has no rounded or chamfered edge at all. Seen edges are rounded by 1, 2 or 3 mm, by the size of the part."
@@ -1726,6 +1730,11 @@
       "smallHole": "{count, plural, one {A hole under {minimum} mm across ({diameter} mm)} other {# holes under {minimum} mm across, the smallest {diameter} mm}}: holes that small close up or come out under size – drill them out after printing",
       "thinPin": "{count, plural, one {A pin or post under {minimum} mm ({diameter} mm)} other {# pins or posts under {minimum} mm, the thinnest {diameter} mm}}: parts this thin break off – thicken them, tie them in or use bought pins",
       "narrowGap": "Slots down to {gap} mm, under the {minimum} mm that stay open with this nozzle: the walls beside them squeeze together and close them",
+      "layerLoad": {
+        "tension": "{count, plural, one {A screw boss lies} other {# screw bosses lie}} in the layers; a screw splits them: there PLA holds about half (CNC Kitchen) – change print face, tilt or use inserts",
+        "bend": "{count, plural, one {A snap arm stands} other {# snap arms stand}} across the layers: there PLA holds about half (CNC Kitchen) – change print face, tilt or lay the arm flat",
+        "shear": "{count, plural, one {A peg or hinge pin stands} other {# pegs or hinge pins stand}} across the layers: there PLA holds about half (CNC Kitchen) – change print face, tilt or use a metal pin"
+      },
       "sharpEdge": "{count, plural, one {A sharp edge} other {# sharp edges}} ({length} mm) on bodies without rounded or chamfered edges: round edges by part size, plates at most half their thickness – here {radii}",
       "edgeRadii": "Outer edges rounded with {count} different radii ({radii} mm): the design rules use at most {most} per part, so the rounds match",
       "rootCorner": "{count, plural, one {A slender arm has} other {# sides of slender arms have}} a sharp root corner, the thinnest {thickness} by {length} mm: it breaks first – round it at least {radius} mm",

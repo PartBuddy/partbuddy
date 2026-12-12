@@ -36,7 +36,7 @@ export interface PrintCheckProfile {
  * The hints of BC-24: yellow only, each one switched off in the print settings on its own (Manuel, 2026-11-13). The design
  * hints (`withDesign`, Manuel 2026-11-14) say how the part looks and holds, not whether it prints.
  */
-export type PrintHint = 'smallHole' | 'thinPin' | 'narrowGap' | DesignHint;
+export type PrintHint = 'smallHole' | 'thinPin' | 'narrowGap' | 'layerLoad' | DesignHint;
 export type DesignHint = 'sharpEdge' | 'edgeRadii' | 'rootCorner' | 'shallowSlope' | 'shellCorner';
 
 export interface PrintCheckBody {
@@ -137,6 +137,11 @@ export type PrintFinding =
   | ({ kind: 'holesOffset'; severity: FindingSeverity; bodies: [string, string]; offset: number; diameter: number } & Located)
   /** A screw hole a driver cannot reach: the body itself stands in the way `from` mm above its rim (SolidCraft's socket reach). */
   | ({ kind: 'screwBlocked'; severity: FindingSeverity; body: string; diameter: number; from: number } & Located)
+  /**
+   * Features PartBuddy built whose load crosses the layers as their body lies ({@link withLayerLoads}): `count` of one
+   * kind of `load`, the steepest `angle`° out of the layers, told from `limit`° on.
+   */
+  | ({ kind: 'layerLoad'; severity: FindingSeverity; load: LayerLoad; count: number; angle: number; limit: number } & Located)
   /**
    * A joint does not reach a limit: two parts touch on the way (ADR 0027, SolidCraft's sweep). `free`: the joint has no
    * limit on that side, and `limit` is only where the run was to end (audit H-04).
@@ -1434,6 +1439,8 @@ export interface MeasuredClearance {
   offsetHoles?: { a: string; b: string; offset: number; diameter: number; at: [number, number, number] }[] | undefined;
   /** Screw holes whose own body blocks the way a driver comes from (`inspect.socket_reach`, 2026-12-12). */
   screwBlocked?: { body: string; diameter: number; from: number; at: [number, number, number] }[] | undefined;
+  /** Not measured: the loaded features PartBuddy built on these bodies come along from the app, for {@link withLayerLoads}. */
+  loads?: FeatureLoad[] | undefined;
 }
 
 /** Below this, a shared volume is the contact of two faces, not an overlap (mm³). */
@@ -1484,6 +1491,129 @@ export function withClearance(check: PrintCheck, measured: MeasuredClearance, pu
   findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
   return { status: statusOf(findings), findings };
 }
+/** A feature PartBuddy built and how it is loaded, as the app wrote it down when it built it (its intent.json). */
+export interface FeatureLoad {
+  /** The block or mechanism that built it. */
+  kind: string;
+  body: string;
+  /** `tension`: a screw driven in along `axis` (a boss); `bend`: an arm along `axis` bending to `direction`; `shear`: a pin along `axis`, loaded across it. */
+  load: LayerLoad;
+  /** Where it was built, mm. */
+  at: [number, number, number];
+  axis: [number, number, number];
+  direction?: [number, number, number] | undefined;
+  /** Its faces by their tags, "F4:bore". */
+  faces: string[];
+}
+export type LayerLoad = 'tension' | 'bend' | 'shear';
+
+/**
+ * From how many degrees out of the layers a load is told. CNC Kitchen pulled PLA coupons printed at five angles
+ * ("Stop Printing Flat", 2025-10-26, Prusa CORE One, 0.2 mm layers): 63 MPa lying in the layers, 44 at 30°, 40 at 45°,
+ * 36 at 60° and 31 standing across them. At 30° the part has lost 30 %, more than half of all it loses standing, and
+ * the curve is S-shaped: "small angle changes from the ideal orientation don't do much". Under 30° nothing was measured,
+ * so nothing is told there. One material on one printer: the limit says where the loss is known, not how much holds.
+ */
+export const LAYER_LOAD_LIMIT = 30;
+/** How far (mm) outside the box round its faces a feature's place may lie: it is built on a face, at the foot of what it made. */
+const PLACE_SLACK = 1;
+/** Within 5° a face still runs as the feature was built. */
+const AS_BUILT = Math.cos((5 * Math.PI) / 180);
+/** The tag of a face name, as the app's `faceTag` (shared/intent.ts) cuts it. */
+const tagOf = (name: string) => name.split(':').slice(0, 2).join(':');
+
+/**
+ * The faces of a feature on its body as it is now, or null when the entry no longer fits it: place and axis are as
+ * built, and a parameter change, a moved body or a turned feature leaves them behind. It fits when faces with its tags
+ * are there, its place lies in the box round them, and one of them still runs as built: a cylinder along the axis (a
+ * boss, a pin), or a flat face across the way an arm bends (its back). An entry that does not fit makes no finding.
+ * shortcut: a feature moved or turned is then not looked at at all, and one moved less than its own size along a
+ * straight line passes with its old place; read place and axis off the tagged faces when the app records how.
+ */
+function featureFaces(body: PrintCheckBody, entry: FeatureLoad): { names: string[]; box: Box3 } | null {
+  const tags = new Set(entry.faces);
+  const faces = body.model.table.faces;
+  const own = new Set<number>();
+  faces.forEach((face, f) => {
+    if (tags.has(tagOf(face.name))) own.add(f);
+  });
+  const index = body.model.geometry.index?.array;
+  if (own.size === 0 || !index) return null;
+  const run = new Vector3(...(entry.load === 'bend' ? (entry.direction ?? [0, 0, 0]) : entry.axis)).normalize();
+  const asBuilt = [...own].some((f) => {
+    const line = entry.load === 'bend' ? faces[f]?.planeNormal : faces[f]?.cylinder?.axis;
+    return line !== undefined && Math.abs(new Vector3(...line).normalize().dot(run)) >= AS_BUILT;
+  });
+  if (!asBuilt) return null;
+  const positions = body.model.geometry.getAttribute('position').array;
+  const box = new Box3();
+  const corner = new Vector3();
+  for (let t = 0; t < index.length / 3; t += 1) {
+    if (!own.has(body.model.triangleFaces[t] ?? -1)) continue;
+    for (let k = 0; k < 3; k += 1) box.expandByPoint(corner.fromArray(positions, (index[t * 3 + k] ?? 0) * 3));
+  }
+  if (box.isEmpty() || !box.clone().expandByScalar(PLACE_SLACK).containsPoint(new Vector3(...entry.at))) return null;
+  return { names: [...own].map((f) => faces[f]?.name ?? `F${String(f)}`), box };
+}
+
+/**
+ * Adds the loads that cross the layers (BC-24, decided 2026-11-13: yellow, never a block): for each feature PartBuddy
+ * built and wrote the load of, the angle between the pull and the layers of its body as it lies (on its print face or
+ * its group's, else as designed along +Z). What pulls the layers apart:
+ * - `bend`, an arm standing across the layers: bending pulls along the arm, and it breaks at its root between two layers;
+ * - `shear`, a pin standing across the layers: a load across it bends it, and it shears off along a layer;
+ * - `tension`, a boss lying in the layers: the screw driven in wedges the wall apart all round, and it splits along a
+ *   layer (CNC Kitchen, same article: a wood screw in a hole the layer lines run through "will try to split the part").
+ *   A boss standing is not told though the screw then pulls across its layers: it is how every guide prints a boss,
+ *   and no measurement was found that says otherwise.
+ * One finding per kind of load. Not seen: features an entry no longer fits ({@link featureFaces}), anything built
+ * without a block or mechanism, loads other than the one a feature is built for, and how much load there is at all.
+ */
+export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[], bodies: readonly PrintCheckBody[]): PrintCheck {
+  const findings: PrintFinding[] = [...check.findings];
+  const downs = printDowns(bodies);
+  for (const load of ['tension', 'bend', 'shear'] as const) {
+    const features = new Set<string>();
+    const places = new Map<string, Set<string>>();
+    const box = new Box3();
+    let steepest = 0;
+    for (const entry of loads) {
+      if (entry.load !== load) continue;
+      const b = bodies.findIndex((body) => body.name === entry.body);
+      const body = bodies[b];
+      // An open shell prints nothing, and a body without faces has none to hold the entry against.
+      if (!body || body.model.openEdges > 0) continue;
+      const along = Math.abs(new Vector3(...entry.axis).normalize().dot(downs[b] ?? new Vector3(0, 0, -1)));
+      // The largest share of the pull that leaves the layers: along the axis, or for a boss across it.
+      const across = load === 'tension' ? Math.sqrt(Math.max(0, 1 - along * along)) : along;
+      const angle = (Math.asin(Math.min(1, across)) * 180) / Math.PI;
+      if (angle < LAYER_LOAD_LIMIT - 1e-6) continue;
+      const own = featureFaces(body, entry);
+      if (!own) continue;
+      // A hinge is written down on both of its bodies: one feature.
+      features.add(`${entry.kind} ${entry.at.join()}`);
+      const named = places.get(body.name) ?? new Set<string>();
+      own.names.forEach((name) => named.add(name));
+      places.set(body.name, named);
+      box.union(own.box);
+      steepest = Math.max(steepest, angle);
+    }
+    if (features.size === 0) continue;
+    findings.push({
+      kind: 'layerLoad',
+      severity: 'warn',
+      load,
+      count: features.size,
+      angle: round(steepest, 0),
+      limit: LAYER_LOAD_LIMIT,
+      places: [...places].map(([body, faces]) => ({ body, faces: [...faces] })),
+      box: { min: box.min.toArray().map((value) => round(value, 3)) as [number, number, number], max: box.max.toArray().map((value) => round(value, 3)) as [number, number, number] },
+    });
+  }
+  findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  return { status: statusOf(findings), findings };
+}
+
 /** A free joint's angle within one turn (-180° to 180°): a run of a whole turn stops at -300°, which is 60°. */
 export const withinTurn = (deg: number) => Math.round((deg - 360 * Math.round(deg / 360)) * 10) / 10;
 /** A sweep that stops this close to its limit reached it: a flap folding flat onto its base (deg, mm). */
