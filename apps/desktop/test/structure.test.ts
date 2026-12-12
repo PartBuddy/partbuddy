@@ -2,7 +2,7 @@ import { withMotion, type PrintCheck } from '@partbuddy/geometry';
 import { describe, expect, it } from 'vitest';
 
 import { printCheckNote } from '../src/main/print/printCheckNote';
-import { jointMove, jointPoses, playRange, playStep, rotate, withFollowers } from '../src/renderer/src/viewer/jointPose';
+import { gifStudy, jointMove, jointPoses, playRange, playStep, rotate, withFollowers } from '../src/renderer/src/viewer/jointPose';
 import { snapSpan, sweepStopOf } from '../src/main/solidcraft/actions';
 
 import { boughtAmong, componentsWithBodies, hardwareOf, jointsOf, partCandidates, structureOf, withColours } from '../src/main/solidcraft/mirror';
@@ -345,6 +345,23 @@ describe('a joint followed in the view while its slider is dragged (ADR 0027, G4
     expect(playRange([-90, 90], 0, [{ at: 40, limit: 90 }, stop])).toEqual({ range: [-28.1, 40], low: stop, high: { at: 40, limit: 90 } });
     // Nothing in the way: the whole range.
     expect(playRange([-180, 0], 0, [])).toEqual({ range: [-180, 0] });
+  });
+
+
+  it('turns the playback into a looping motion study for a GIF: in turn or together, from where each value stands', () => {
+    const hinge = { joint: 9, index: 0, value: 0, range: [-90, 90] as [number, number] };
+    const slide = { joint: 10, index: 0, value: 0, range: [0, 20] as [number, number] };
+    // In turn: the hinge to both ends and back, then the slide (at its end) out and back; each stands still outside its turn.
+    expect(gifStudy([hinge, slide], false)).toEqual({
+      steps: 80,
+      keys: [
+        { joint: 9, index: 0, points: [[0, 0], [13, -90], [27, 90], [40, 0], [80, 0]] },
+        { joint: 10, index: 0, points: [[0, 0], [40, 0], [60, 20], [80, 0]] },
+      ],
+    });
+    // Together: one turn for all.
+    expect(gifStudy([hinge, slide], true).steps).toBe(40);
+    expect(gifStudy([hinge, slide], true).keys[1]?.points).toEqual([[0, 0], [20, 20], [40, 0]]);
   });
 
   it('reads the motion links of joint.list and moves a gear\'s mate with its driver', () => {

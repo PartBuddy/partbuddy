@@ -4190,6 +4190,70 @@ test('a cube put against the box joins it, a ball cut out of it takes its materi
   }
 });
 
+test('a recording of a hinge can be saved as a GIF that SolidCraft renders, and the design stays as it was', async () => {
+  test.setTimeout(240_000);
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-gif-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7975',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a hinge');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
+    // The save dialog offers the GIF second; the test picks it.
+    const target = join(work, 'hinge.gif');
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showSaveDialog = (...args: unknown[]) => {
+        const options = args[args.length - 1] as { filters?: { extensions: string[] }[] };
+        return Promise.resolve(options.filters?.[1]?.extensions[0] === 'gif' ? { canceled: false, filePath: file } : { canceled: true, filePath: '' });
+      };
+    }, target);
+    // The mirror catches up with the hinge after the turn: the revision to keep is the one that holds still.
+    const viewer = page.getByTestId('viewer');
+    let seen: string | null = null;
+    const settled = async () => {
+      await expect
+        .poll(
+          async () => {
+            const now = await viewer.getAttribute('data-revision');
+            const same = now === seen;
+            seen = now;
+            return same;
+          },
+          { intervals: [1500], timeout: 60_000 },
+        )
+        .toBe(true);
+      return seen;
+    };
+    const revision = await settled();
+    await page.getByTestId('joints').click({ timeout: 30_000 });
+    const panel = page.getByTestId('joint-panel');
+    await panel.getByRole('radio', { name: '2×' }).click();
+    await panel.getByTestId('joint-record').click();
+    await expect(panel.getByTestId('joint-video')).toHaveText('Saved as hinge.gif', { timeout: 60_000 });
+    const gif = readFileSync(target);
+    expect(gif.subarray(0, 6).toString('latin1')).toMatch(/^GIF8[79]a$/);
+    expect(gif.length).toBeGreaterThan(10_000);
+    // The study went again: the design and its revision are as they were.
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+    expect(await settled()).toBe(revision);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a hinge the assistant joined moves with its slider and goes back to as designed (ADR 0027)', async () => {
   test.setTimeout(240_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
