@@ -1226,9 +1226,12 @@ if (!app.requestSingleInstanceLock()) {
       log('changed a dimension directly');
       return undefined;
     });
-    bridge.handle(invokeChannels.designPreviewAction, (action) => {
+    bridge.handle(invokeChannels.designPreviewAction, async (action) => {
       assistantIdle();
-      return supervisor.previewAction(action);
+      const result = await supervisor.previewAction(action);
+      // The user sees only the kind of refusal; SolidCraft's own words go to the log.
+      if (!result.ok) log(`preview of ${action.action} refused: ${result.error}`);
+      return result;
     });
     bridge.handle(invokeChannels.designApplyAction, async (action) => {
       assistantIdle();

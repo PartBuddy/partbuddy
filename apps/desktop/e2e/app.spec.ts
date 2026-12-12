@@ -2072,10 +2072,9 @@ test('a right click opens the menu of what it hits, a right drag still pans, the
   await page.getByTestId('view-tool-action.extrude').click();
   await expect(page.getByTestId('action-extrude')).toHaveAttribute('data-selected', 'true');
   await page.getByTestId('action-cancel').click();
-  // A pattern of openings starts at a cell size that bridges in a standing wall, and its preview is built on trial.
+  // A pattern of openings starts at a cell size that bridges in a standing wall (built for real in the contract test).
   await page.getByTestId('action-honeycomb').click();
   await expect(page.getByTestId('action-field').getByRole('textbox')).toHaveValue('8');
-  await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true');
   await page.getByTestId('action-cancel').click();
   await page.keyboard.press('Escape');
 
