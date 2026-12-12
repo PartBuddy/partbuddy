@@ -88,7 +88,7 @@ export function modelPage(facts: ShareFacts, assembly: AssemblyPlan | null): str
   );
   if (facts.bodies.some((body) => body.grams)) printed.push('', text.massNote);
   const bought = [
-    ...facts.hardware.filter((part) => !part.placeholder).map((part) => `- ${String(part.count)} × ${plain(part.name)} (${plain(part.standard)})`.replace(' ()', '')),
+    ...facts.hardware.filter((part) => !part.placeholder).map((part) => `- ${String(part.count)} × ${plain(part.name)}${part.standard ? ` (${plain(part.standard)})` : ''}`),
     ...otherBought(facts).map((part) => `- ${String(part.count)} × ${plain(part.name)}`),
   ];
 
