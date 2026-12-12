@@ -24,7 +24,9 @@ const attached = (item: Extract<StoredChatItem, { kind: 'user' }>) =>
  * later ones, the last plan and how it was answered, the last answer and the steps built. Everything else
  * it reads from the design itself. Plans and photos went missing before (Manuel's test, 2026-12-06).
  */
-export function chatDigest(items: readonly StoredChatItem[], facts: readonly string[] = [], maxChars = 6000): string | null {
+export function chatDigest(items: readonly StoredChatItem[], kept: readonly string[] = [], maxChars = 6000, use = ''): string | null {
+  // What the part is for is a key fact like the others, and stands first.
+  const facts = use ? [`Use: ${use}`, ...kept] : kept;
   const requests = items.flatMap((item) => (item.kind === 'user' ? [`${shorten(item.text, 300)}${attached(item)}`] : []));
   const first = items.find((item) => item.kind === 'user');
   // A new conversation on the same part (A15a) still knows what the user settled.
@@ -84,6 +86,8 @@ export class ChatArchive {
   private items: StoredChatItem[] = [];
   /** The key facts the assistant kept (partbuddy_facts), saved with the chat. */
   private facts: string[] = [];
+  /** What the part is for, as the assistant kept it with the facts. */
+  private use = '';
 
   constructor(private readonly options: ChatArchiveOptions) {}
 
@@ -93,6 +97,7 @@ export class ChatArchive {
     this.digest = null;
     this.items = [];
     this.facts = [];
+    this.use = '';
     const design = this.options.designFile();
     if (!design) return null;
     const file = chatFileOf(design);
@@ -100,7 +105,8 @@ export class ChatArchive {
     const chat = this.read(file);
     if (!chat) return null;
     this.facts = chat.facts ?? [];
-    this.digest = chatDigest(chat.items, this.facts);
+    this.use = chat.use ?? '';
+    this.digest = chatDigest(chat.items, this.facts, undefined, this.use);
     this.items = chat.items;
     return chat;
   }
@@ -112,8 +118,9 @@ export class ChatArchive {
   }
 
   /** Keeps the assistant's key facts with the chat, written with it (held until the design has a file). */
-  keepFacts(facts: string[]): void {
+  keepFacts(facts: string[], use?: string): void {
     this.facts = facts;
+    this.use = use ?? this.use;
     this.pending ??= this.items;
     this.flush();
   }
@@ -124,7 +131,7 @@ export class ChatArchive {
     if (!design || !this.pending) return;
     const file = chatFileOf(design);
     const claude = this.options.conversationId?.() ?? null;
-    const chat: StoredChat = { version: 1, savedAt: new Date().toISOString(), items: this.pending, ...(claude ? { claude } : {}), ...(this.facts.length > 0 ? { facts: this.facts } : {}) };
+    const chat: StoredChat = { version: 1, savedAt: new Date().toISOString(), items: this.pending, ...(claude ? { claude } : {}), ...(this.facts.length > 0 ? { facts: this.facts } : {}), ...(this.use ? { use: this.use } : {}) };
     try {
       // Written next to it first and then moved, so a crash never leaves half a file.
       writeFileSync(`${file}.tmp`, JSON.stringify(chat), 'utf8');
@@ -211,6 +218,11 @@ export class ChatArchive {
     return null;
   }
 
+  /** What the open design's part is for, or '' while nothing is kept. */
+  partUse(): string {
+    return this.use;
+  }
+
   /** The summary of the earlier session, once: for the first message after a restart. */
   takeDigest(): string | null {
     const digest = this.digest;
@@ -225,6 +237,6 @@ export class ChatArchive {
    */
   handover(): string | null {
     this.digest = null;
-    return chatDigest(this.items, this.facts);
+    return chatDigest(this.items, this.facts, undefined, this.use);
   }
 }

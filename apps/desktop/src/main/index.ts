@@ -830,8 +830,8 @@ if (!app.requestSingleInstanceLock()) {
     const drawings = new Drawings();
     // The model reads notes only through PartBuddy; results lose the note data, undo may not take a note (ADR 0020).
     // The key facts the assistant keeps go with the project's chat and along to every fresh conversation.
-    const keepFacts = (facts: string[]) => {
-      chats?.keepFacts(facts);
+    const keepFacts = (facts: string[], use?: string) => {
+      chats?.keepFacts(facts, use);
       log(`key facts kept: ${String(facts.length)}`);
     };
     const track = (upstream: UpstreamTools) =>
@@ -1207,6 +1207,7 @@ if (!app.requestSingleInstanceLock()) {
             return [];
           }),
           parameters: parameters.map((parameter) => ({ name: parameter.name, value: parameter.value, unit: parameter.unit, comment: withoutFitMark(withoutGroup(parameter.comment).replace(/\s*\[[^\]]*\.\.[^\]]*\]\s*/, ' ')) || null })),
+          use: chats?.partUse() ?? '',
           material: print.material.name,
           layer: print.printer.layer,
           nozzle: print.printer.nozzle,

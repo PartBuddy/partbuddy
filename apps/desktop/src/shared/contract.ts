@@ -1263,6 +1263,8 @@ export const storedChatSchema = z
     claude: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).optional(),
     /** The key facts the assistant kept with `partbuddy_facts` (2026-12-06). */
     facts: z.array(z.string().max(200)).max(20).optional(),
+    /** What the part is for, kept with `partbuddy_facts`; the sharing package's description says it. */
+    use: z.string().max(200).optional(),
   })
   .strict();
 export const chatSaveSchema = z.object({ items: z.array(storedChatItemSchema).max(400) }).strict();

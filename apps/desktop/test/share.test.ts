@@ -54,6 +54,12 @@ describe('the sharing package (F5)', () => {
     expect(shareDescription({ ...facts, bodies: [{ name: 'Foot', size: [10, 10, 5], quantity: 4, filament: 'TPU black' }] })).toContain('- 4 × Foot: 10 × 10 × 5 mm (TPU black)');
   });
 
+  it('says what the part is for once the assistant kept it', () => {
+    const english = shareDescription({ ...facts, use: 'Holder for a car dashboard,\n<in the sun>.' });
+    expect(english).toContain('<!-- What is it, how is it put together? -->\n\n## What it is for\n\nHolder for a car dashboard, in the sun.\n\n## Print settings');
+    expect(shareDescription({ ...facts, language: 'de', use: 'Halter im Auto.' })).toContain('## Wofür\n\nHalter im Auto.\n');
+  });
+
   it('keeps names from the design on one line and without markup', () => {
     const text = shareDescription({ ...facts, name: 'Box <script>\nalert(1)', bodies: [{ name: 'A\nB', size: null }] });
     expect(text).toContain('# Box script alert(1)');

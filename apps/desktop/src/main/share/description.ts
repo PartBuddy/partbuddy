@@ -1,8 +1,8 @@
 /**
  * The description of a sharing package (plan step F5): a Markdown file to paste into Printables or
  * MakerWorld, with what the design says on its own (parts, sizes, parameters) and how it prints
- * (material, layer, supports from the ready-to-print check). What the part is for is the user's to
- * write; the file marks the place.
+ * (material, layer, supports from the ready-to-print check). What the part is for comes from what
+ * the assistant kept of the user's answer (`partbuddy_facts`); without it the file marks the place.
  */
 
 export interface ShareFacts {
@@ -13,6 +13,8 @@ export interface ShareFacts {
   parameters: { name: string; value: number; unit: string; comment: string | null }[];
   /** Standard parts to buy, from SolidCraft's bill of materials. */
   hardware: { count: number; name: string; standard: string }[];
+  /** What the part is for; empty while nothing is kept. */
+  use?: string;
   material: string;
   layer: number;
   nozzle: number;
@@ -24,6 +26,8 @@ export interface ShareFacts {
 const TEXT = {
   en: {
     write: '<!-- What is it, what is it for, how is it put together? -->',
+    writeRest: '<!-- What is it, how is it put together? -->',
+    use: 'What it is for',
     print: 'Print settings',
     material: 'Material',
     layer: 'Layer height',
@@ -47,6 +51,8 @@ const TEXT = {
   },
   de: {
     write: '<!-- Was ist es, wofür ist es, wie wird es zusammengesetzt? -->',
+    writeRest: '<!-- Was ist es, wie wird es zusammengesetzt? -->',
+    use: 'Wofür',
     print: 'Druckeinstellungen',
     material: 'Material',
     layer: 'Schichthöhe',
@@ -85,10 +91,11 @@ export function shareDescription(facts: ShareFacts): string {
   const mm = (value: number) => `${format(value, facts.language)} mm`;
   // The check leaves small overhangs, bridges and the lay of the part to the slicer, so it promises nothing; a blocked part is no print at all.
   const supports = !facts.check ? text.unchecked : facts.check.status === 'block' ? text.blocked : facts.check.overhang ? text.maybeSupports : text.noSupports;
+  const use = plain(facts.use ?? '');
   const lines = [
     `# ${plain(facts.name)}`,
     '',
-    text.write,
+    ...(use ? [text.writeRest, '', `## ${text.use}`, '', use] : [text.write]),
     '',
     `## ${text.print}`,
     '',
