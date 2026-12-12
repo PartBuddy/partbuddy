@@ -235,6 +235,9 @@ describe('measure label stack (UI 2027 W5)', () => {
       expect(a.left).toBeCloseTo(boxes[0]?.left ?? 0, 6);
       for (const [p, q] of lines) expect(crosses(p, q, a)).toBe(false);
     }
+    // The card stands whole on one side of the lines, its rows in their order on screen; the next row has the leader.
+    for (const [i, a] of boxes.entries()) expect(a.top).toBeGreaterThan(boxes[i - 1]?.bottom ?? Math.max(...lines.map(([p]) => p.y)));
+    expect(placed.get('0')?.bundled).toBeUndefined();
   });
 
   it('keeps the shortest free place when every place hides a leader', () => {
