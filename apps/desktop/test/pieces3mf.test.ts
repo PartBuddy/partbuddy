@@ -70,7 +70,7 @@ describe('filament per body in the file for the slicer', () => {
   });
 
   it('writes the slot of a body as its object or part, and takes the colours out that would override it', async () => {
-    const coloured = exported(design, { extra: '  <basematerials id="1"><base name="a" displaycolor="#FF0000"/></basematerials>\n' });
+    const coloured = exported(design, { extra: '  <basematerials id="1"><base name="a" displaycolor="red"/></basematerials>\n' });
     const files = unzipSync(coloured);
     const model = strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array())
       .replace('name="Loose"', 'name="Loose" pid="1" pindex="0"')
