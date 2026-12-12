@@ -32,6 +32,20 @@ describe('the key facts kept with the project (Manuel, 2026-12-06)', () => {
     expect((await tools.callTool('execute', {})).content[0]).toEqual({ type: 'text', text: 'upstream' });
   });
 
+  it('keep what the part is for until it is told anew', async () => {
+    folder = mkdtempSync(join(tmpdir(), 'partbuddy-facts-'));
+    const design = join(folder, 'Halter.sc');
+    const archive = new ChatArchive({ designFile: () => design, log: () => undefined });
+    const tools = withFactsTool(upstream, (facts, use) => archive.keepFacts(facts, use));
+    archive.save([{ kind: 'user', text: 'A holder for the dashboard' }]);
+    await tools.callTool(FACTS_TOOL, { facts: ['PETG'], use: 'Phone holder in the car, in the sun.' });
+    await tools.callTool(FACTS_TOOL, { facts: ['ASA'] });
+    const next = new ChatArchive({ designFile: () => design, log: () => undefined });
+    expect(next.load()?.use).toBe('Phone holder in the car, in the sun.');
+    expect(next.partUse()).toBe('Phone holder in the car, in the sun.');
+    expect(next.handover()).toContain('• Use: Phone holder in the car, in the sun.');
+  });
+
   it('are saved with the chat, read back and go first into the summary for a fresh conversation', () => {
     folder = mkdtempSync(join(tmpdir(), 'partbuddy-facts-'));
     const design = join(folder, 'Halter.sc');
