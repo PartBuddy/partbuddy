@@ -1134,6 +1134,8 @@ export const jointSweepResultSchema = z.array(z.object({ stoppedAt: finite, a: z
 const boxSchema = z.object({ min: point3, max: point3 }).strict();
 /** The loads the print check holds against the layers: `LayerLoad` of the geometry package, three of the loads of shared/intent.ts. */
 export const LAYER_LOADS = ['tension', 'bend', 'shear'] as const;
+/** The sizes a pocket for a bought part was built with (shared/intent.ts). */
+const pocketSizes = z.record(z.string().max(40), z.union([finite, z.string().max(40)]));
 export const clearanceResultSchema = z
   .object({
     overlaps: z.array(z.object({ a: bodyName, b: bodyName, volume: finite.nonnegative(), box: boxSchema }).strict()).max(100),
@@ -1144,6 +1146,8 @@ export const clearanceResultSchema = z
     screwBlocked: z.array(z.object({ body: bodyName, diameter: finite.nonnegative(), from: finite.nonnegative(), at: point3 }).strict()).max(100).optional(),
     /** Not measured: the loaded features PartBuddy built on these bodies (intent.json), for the check of loads across the layers. */
     loads: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, load: z.enum(LAYER_LOADS), at: point3, axis: point3, direction: point3.optional(), faces: z.array(z.string().min(1).max(100)).min(1).max(2000) }).strict()).max(200).optional(),
+    /** Not measured: the pockets PartBuddy built for bought parts on these bodies (intent.json), for the list of parts to put in. */
+    inserts: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, sizes: pocketSizes, top: point3, axis: point3, faces: z.array(z.string().min(1).max(100)).min(1).max(2000) }).strict()).max(200).optional(),
     /** Bodies SolidCraft left out of the measure (a mesh body): nothing is known of their clearance. */
     unchecked: z.array(bodyName).max(200).optional(),
     /** Pairs SolidCraft did not finish measuring (its time budget ran out): the measure is not whole. */
@@ -1506,6 +1510,11 @@ export const printCheckReportSchema = z
       .optional(),
     /** What the renderer could not measure or report, for the log. */
     problem: z.string().max(300).optional(),
+    /**
+     * The pockets for bought parts as their bodies print (`pocketsAsPrinted` of the geometry package): open, closed over
+     * with the rim `height` mm over the bed, or closed some other way. For the list of parts to put in (main/print/insertList.ts).
+     */
+    inserts: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, sizes: pocketSizes, lies: z.enum(['open', 'covered', 'enclosed']), height: finite.optional() }).strict()).max(200).optional(),
     /** How many more bodies the design has than `bodies` carries. */
     bodiesOmitted: z.number().int().positive().max(100_000).optional(),
   })

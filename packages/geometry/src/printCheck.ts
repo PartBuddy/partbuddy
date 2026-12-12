@@ -890,7 +890,7 @@ function boundsOf(body: PrintCheckBody): Box3 {
 }
 
 /** Whether a point lies in the material of a body: the first surface a ray from it meets is one the material leaves through. */
-function within(point: Vector3, bvh: MeshBVH): boolean {
+export function within(point: Vector3, bvh: MeshBVH): boolean {
   const hit = bvh.raycastFirst(new Ray(point, ASKEW), DoubleSide);
   return !!hit?.face && hit.face.normal.dot(ASKEW) > 0;
 }

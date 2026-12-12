@@ -38,6 +38,14 @@ describe('the sharing package (F5)', () => {
   it('says where supports may be needed, or that the check has not run, and speaks German', () => {
     expect(shareDescription({ ...facts, check: { status: 'warn', overhang: true } })).toContain('they need support in the slicer');
     expect(shareDescription({ ...facts, check: null })).toContain('Supports: not checked');
+    // The parts to put in, with the layer to pause before where the print closes a pocket; none without pockets.
+    const pockets = [
+      { kind: 'nutTrap', body: 'Case', sizes: { size: 'M3' }, lies: 'covered' as const, height: 7.4 },
+      { kind: 'insertSeat', body: 'Case', sizes: { size: 'M3' }, lies: 'open' as const },
+    ];
+    const listed = shareDescription({ ...facts, layer: 0.2, nozzle: 0.4, inserts: pockets });
+    expect(listed).toContain('## Parts to put in\n\n- Pause before layer 38 (Z = 7.6 mm): put in 1 × nut M3 in Case; the pocket is open up to 7.4 mm\n- After printing: put in 1 × heat-set insert M3 in Case\n- Layers as the slicer counts them, with a first layer of 0.2 mm and 0.2 mm layers;');
+    expect(shareDescription(facts)).not.toContain('Parts to put in');
     // A part the check blocks is never called printable without supports (audit D5).
     expect(shareDescription({ ...facts, check: { status: 'block', overhang: false } })).toContain("Supports: not settled: the print check found problems that keep the part from printing");
     expect(shareDescription({ ...facts, language: 'de', check: { status: 'block', overhang: false } })).toContain('Stützen: offen: die Prüfung von PartBuddy fand Probleme, die den Druck verhindern');

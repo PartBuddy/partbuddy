@@ -88,6 +88,13 @@ export function layerLoadsOf(entries: readonly IntentEntry[], bodies: readonly s
     .map((entry) => ({ kind: entry.kind, body: entry.body, load: entry.role.load as (typeof LAYER_LOADS)[number], at: entry.at, axis: entry.axis, ...(entry.role.direction ? { direction: entry.role.direction } : {}), faces: entry.faces }));
 }
 
+/** The pockets for bought parts on these bodies, as the print check takes them (`pocketsAsPrinted`); the first 200. */
+export function insertPocketsOf(entries: readonly IntentEntry[], bodies: readonly string[]): NonNullable<ClearanceResult['inserts']> {
+  return entries
+    .flatMap((entry) => (entry.role.load === 'insert' && entry.role.pocketTop && bodies.includes(entry.body) ? [{ kind: entry.kind, body: entry.body, sizes: entry.sizes, top: entry.role.pocketTop, axis: entry.axis, faces: entry.faces }] : []))
+    .slice(0, 200);
+}
+
 type Run = (commands: { command: string; params: Record<string, unknown> }[]) => Promise<unknown[]>;
 export type KeepIntent = (entries: IntentEntry[]) => void;
 

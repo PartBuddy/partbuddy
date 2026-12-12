@@ -130,7 +130,7 @@ export function asksBeforeExport(check: StudioPrintCheck | null, model: ModelSta
 }
 
 /** The check without the camera boxes, as the main process words it for the assistant; `bodies`: what each body costs to print. */
-export function reportOf(result: PrintCheck, nozzle: number, revision: number, bodies: NonNullable<PrintCheckReport['bodies']> = [], more: Pick<PrintCheckReport, 'measuring' | 'problem' | 'unmeasured' | 'unchecked' | 'off'> = {}): PrintCheckReport {
+export function reportOf(result: PrintCheck, nozzle: number, revision: number, bodies: NonNullable<PrintCheckReport['bodies']> = [], more: Pick<PrintCheckReport, 'measuring' | 'problem' | 'unmeasured' | 'unchecked' | 'off' | 'inserts'> = {}): PrintCheckReport {
   return {
     status: result.status,
     nozzle,
@@ -140,6 +140,7 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
     ...(more.unchecked && more.unchecked.length > 0 ? { unchecked: more.unchecked.slice(0, 40) } : {}),
     ...(more.off && more.off.length > 0 ? { off: more.off } : {}),
     ...(more.problem ? { problem: more.problem.slice(0, 300) } : {}),
+    ...(more.inserts && more.inserts.length > 0 ? { inserts: more.inserts.slice(0, 200) } : {}),
     ...(bodies.length > 0 ? { bodies: bodies.slice(0, 40) } : {}),
     ...(bodies.length > 40 ? { bodiesOmitted: bodies.length - 40 } : {}),
     ...(result.findings.length > 40 ? { omitted: result.findings.length - 40 } : {}),

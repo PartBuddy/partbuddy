@@ -6,7 +6,7 @@ import { BoxGeometry } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
@@ -117,6 +117,18 @@ describe('actions at the selection (M1b-2)', () => {
     expect(columns).toEqual(['Pos.', 'Anzahl', 'Teil']);
     // Everything already a component: no new ones.
     expect(assemblySheetSteps(listing, [{ body: 'Lid', offset: [0, 0, 0] }], false, 'a.pdf')[0]?.command).toBe('explode.create');
+    // What goes into pockets and when: a note a line, top left, before the print; past nine lines the last says how many more.
+    const noted = assemblySheetSteps(listing, [{ body: 'Lid', offset: [0, 0, 0] }], true, 'a.pdf', ['Einlegeteile:', 'Nach dem Druck einsetzen: 2 × Mutter M3 in Lid']);
+    expect(noted.map((step) => step.command)).toEqual(['explode.create', 'drawing.create', 'drawing.view.base', 'drawing.table.add', 'drawing.note.add', 'drawing.note.add', 'drawing.print']);
+    expect(noted[5]?.params).toEqual({ anchor: { sheet: 'Sheet 1' }, at: [15, 188], content: 'Nach dem Druck einsetzen: 2 × Mutter M3 in Lid', cap_mm: 3 });
+    const many = assemblySheetSteps(listing, [{ body: 'Lid', offset: [0, 0, 0] }], false, 'a.pdf', Array.from({ length: 12 }, (_, i) => `line ${String(i)}`)).filter((step) => step.command === 'drawing.note.add');
+    expect(many).toHaveLength(9);
+    expect(many[8]?.params.content).toBe('… and 4 more lines (see the description in the sharing package)');
+    // A line longer than the room left of the parts list goes on in the next one, indented.
+    expect(sheetNotes(['Layers as the slicer counts them, with a first layer of 0.2 mm and 0.2 mm layers; with variable layer height or a raft only the height Z holds.'], false)).toEqual([
+      'Layers as the slicer counts them, with a first layer of 0.2 mm and 0.2 mm layers; with variable',
+      '   layer height or a raft only the height Z holds.',
+    ]);
   });
 
   it('draws a paper template onto the face at 1:1, the other bodies hidden, A3 when A4 is too small', async () => {

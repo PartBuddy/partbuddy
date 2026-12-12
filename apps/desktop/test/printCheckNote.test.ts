@@ -146,6 +146,14 @@ describe('the ready-to-print check as the assistant reads it (M7)', () => {
     expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { unmeasured: ['clearance'], off: ['layerLoad'] }))).not.toContain('Not looked for either');
   });
 
+  it('carries the pockets for bought parts as they lie in the print, for the list of what to put in', () => {
+    const inserts = [{ kind: 'nutTrap', body: 'Case', sizes: { size: 'M3', depth: 2.6 }, lies: 'covered' as const, height: 7.4 }, { kind: 'magnet', body: 'Lid', sizes: { diameter: 8, height: 3 }, lies: 'open' as const }];
+    const report = reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { inserts });
+    expect(report.inserts).toEqual(inserts);
+    expect(printCheckReportSchema.safeParse(report).success).toBe(true);
+    expect(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { inserts: [] })).not.toHaveProperty('inserts');
+  });
+
   it('claims no hint the user turned off (BC-24)', () => {
     const report = reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { off: ['smallHole'] });
     expect(printCheckReportSchema.safeParse(report).success).toBe(true);

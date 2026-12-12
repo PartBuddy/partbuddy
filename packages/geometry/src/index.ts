@@ -90,3 +90,4 @@ export {
   type NoteAnchor,
   type ResolvedAnchor,
 } from './noteAnchors';
+export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pockets';

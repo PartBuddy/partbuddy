@@ -966,11 +966,11 @@ export class SolidCraftSupervisor {
   }
 
   /** The assembly sheet of the exploded parts (ActionService.assemblySheet), written to `target`; the design is left as it was. */
-  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, target: string): Promise<void> {
+  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, target: string, notes: readonly string[] = []): Promise<void> {
     await this.probing;
     const file = join(this.options.cacheDir, `assembly-${Date.now().toString(36)}.pdf`);
     try {
-      await this.actions.assemblySheet(moves, german, file);
+      await this.actions.assemblySheet(moves, german, file, notes);
       await copyFile(file, target);
     } finally {
       await rm(file, { force: true });
