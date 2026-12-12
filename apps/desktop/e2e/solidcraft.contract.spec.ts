@@ -3005,7 +3005,8 @@ test('a sharing package holds 3MF, STEP, four pictures and a description of the 
     const [folder] = readdirSync(exports);
     if (!folder) throw new Error('no package folder');
     const files = readdirSync(join(exports, folder)).sort();
-    expect(files).toEqual(['Housing-front.png', 'Housing-iso.png', 'Housing-right.png', 'Housing-top.png', 'Housing.3mf', 'Housing.step', 'description.md', 'parts list.csv', 'parts list.md']);
+    expect(files).toEqual(['Housing-front.png', 'Housing-iso.png', 'Housing-right.png', 'Housing-top.png', 'Housing.3mf', 'Housing.step', 'description.md', 'model page.md', 'parts list.csv', 'parts list.md']);
+    expect(readFileSync(join(exports, folder, 'model page.md'), 'utf8')).toContain('## Recommended print settings');
     expect(readFileSync(join(exports, folder, 'Housing-iso.png')).subarray(1, 4).toString()).toBe('PNG');
     expect(readFileSync(join(exports, folder, 'Housing.step'), 'utf8').startsWith('ISO-10303-21')).toBe(true);
     const description = readFileSync(join(exports, folder, 'description.md'), 'utf8');

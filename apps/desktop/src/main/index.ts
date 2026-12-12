@@ -81,10 +81,12 @@ import { pictureFrame, testPieceSteps } from '../shared/testPieces';
 import { sketchNote } from './agents/sketchNote';
 import { photoFile, photoNote } from './agents/photoNote';
 import { drawingNote, Drawings, withDrawings } from './agents/drawingTool';
+import { playbackOrder } from '../shared/assembly';
 import { parseDrawing } from '../shared/svgDrawing';
 import { insertLines, insertSteps } from './print/insertList';
 import { partsListCsv, partsListMarkdown, shareDescription, type ShareFacts } from './share/description';
 import { freeFolder } from './share/freeFolder';
+import { modelPage } from './share/modelPage';
 import { PrintProfiles, ProfileNote, printNote } from './print/printProfiles';
 import { logoTitle } from '../shared/drawingPlacement';
 import type { FeatureBlock } from '../shared/blocks';
@@ -1246,6 +1248,11 @@ if (!app.requestSingleInstanceLock()) {
         writeFileSync(join(folder, german ? 'Beschreibung.md' : 'description.md'), shareDescription(facts), 'utf8');
         writeFileSync(join(folder, lists[0]), partsListMarkdown(facts), 'utf8');
         writeFileSync(join(folder, lists[1]), partsListCsv(facts), 'utf8');
+        // An order that names a body the design no longer has is left out whole: the page then asks for it.
+        const order = readAssembly(dirname(design), log);
+        const known = new Set(supervisor.bodyNames());
+        const fits = order && playbackOrder(order).every((step) => step.bodies.every((body) => known.has(body)));
+        writeFileSync(join(folder, german ? 'Modellseite.md' : 'model page.md'), modelPage(facts, fits ? order : null), 'utf8');
       } catch (error) {
         rmSync(folder, { recursive: true, force: true });
         log(`no sharing package: ${(error as Error).message}`);
