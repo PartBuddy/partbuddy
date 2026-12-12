@@ -2064,6 +2064,13 @@ bei ~600 Draw Calls auf der UHD.
   erste Zeile allein über der Linie, die übrigen fünf darunter (bräuchte gruppenweise Platzsuche); Zuordnung Linie → Zeile
   in Ruhe nur am Wert (bräuchte ein Sammel-Callout mit Zahl statt Zeilen); dunkel Home/Kamera-folgt im Würfel blass auf
   hellem Grund (Würfel, nicht B11).
+- **Winkel-Label auf dem Bogen** (B11, 12.12.2026): Der Wert sitzt mittig auf dem Bogen und unterbricht ihn wie eine
+  CAD-Winkelbemaßung, ohne Zeiger – wenn beide Schenkel samt Pfeilspitzen frei bleiben und keine andere Linie den Bogen
+  einzwängt (`arcInside`); sonst wie bisher jenseits des Bogens. Blind (A/B, Treue/Klarheit/Dichte/Lesbarkeit): einzelner
+  Winkel 3/4/4/5 → 5/5/5/4. Bewusst offen: im Dreieck (Winkel und Abstand auf denselben Punkten) liegen zwischen Scheitel
+  und Abstand 22 px, das Label passt dort nicht auf den Bogen; mit vollem Bogen darüber kreuzte er die Abstandslinie
+  (4/3/3/4 gegen 3/4/4/4 des bisherigen Stands, der deshalb bleibt). Kopieren und × bewertet der Gutachter dunkel als gut
+  lesbar, daran ist nichts geändert.
 
 **Offen:** ~~keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht~~ (Nachtrag B6-Würfel); Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels

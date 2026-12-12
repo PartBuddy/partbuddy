@@ -254,3 +254,12 @@ describe('leader against a label', () => {
     expect(crosses({ x: 0, y: 0 }, { x: 9, y: 30 }, r)).toBe(false);
   });
 });
+
+describe('a label on its own line (B11, an angle on its arc)', () => {
+  it('stays on it, and moves off a line that is not its own', () => {
+    const arc = [{ x: 80, y: 100 }, { x: 120, y: 100 }] as const;
+    const box = label('angle', 100, 100);
+    expect(stackLabels([{ ...box, own: [arc] }], [arc], view).get('angle')).toEqual({ dx: 0, dy: 0 });
+    expect(stackLabels([box], [arc], view).get('angle')).not.toEqual({ dx: 0, dy: 0 });
+  });
+});
