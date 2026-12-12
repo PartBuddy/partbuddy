@@ -20,7 +20,8 @@
         "Questions as cards, with the recommended answer preselected and its reason",
         "Research with sources: data sheets, screw tables, standards",
         "Draw the sizes on squared paper or start from a photo",
-        "A first start in three steps: sign in, pick your printer from a list, describe your first part"
+        "A first start in three steps: sign in, pick your printer from a list, describe your first part",
+        "The next useful step offered as a button above the input"
       ],
       "shot": "clarify",
       "alt": "A housing in the 3D view next to questions from the assistant with recommended options"
@@ -28,9 +29,10 @@
     {
       "kicker": "Build",
       "title": "Real CAD, built while you watch.",
-      "text": "SolidCraft builds editable solid geometry step by step in the 3D view. Click a face, pin a note to it and ask for the change in words, or change a size right in the parameter table; the chat suggests changes from the part’s own sizes. Every step, yours or the assistant’s, can be taken back.",
+      "text": "SolidCraft builds editable solid geometry step by step in the 3D view. Click a face, pin a note to it and ask for the change in words, or change a size right in the parameter table; the chat suggests changes from the part’s own sizes. Or shape it yourself: mirror, copy in a row or round a hub, combine, put one face against another, pull a face, move or turn a body with a handle. Every step, yours or the assistant’s, can be changed later or taken back.",
       "points": [
         "Threads, countersinks, snap fits, inserts and nut traps on the face you pick",
+        "Real gears and belt pulleys, honeycomb and Voronoi openings in a wall",
         "Visible edges rounded, bed edges chamfered and sizes snapped to your nozzle, without being asked",
         "The sizes you name stay exact, and every refinement can be turned off",
         "Logos from SVG files and text in any installed font, placed, sized and changed right on the part, on flat faces and round walls"
@@ -41,12 +43,13 @@
     {
       "kicker": "Check",
       "title": "Checked against your printer. After every change.",
-      "text": "After every change, PartBuddy checks the part against your printer and material and points at each finding, with design hints where a part could look cleaner or hold more. The assistant sees the result too, and the standards behind the numbers are built in.",
+      "text": "After every change, PartBuddy checks the part against your printer and material and points at each finding, with design hints where a part could look cleaner or hold more. The assistant sees the result too and works off open findings by itself, never by taking a feature away, and the standards behind the numbers are built in.",
       "points": [
         "Build volume, wall thickness, overhangs and bed contact",
         "Fits per material, measured on your printer with three test pieces",
         "ISO screws, nuts and heat-set inserts, sized for printing",
-        "Hinges and guides run through their whole range: where parts meet on the way is found before you print"
+        "Hinges and guides run through their whole range: where parts meet on the way is found before you print",
+        "A screw hole a screwdriver cannot reach, and an assembly order the parts cannot go together in"
       ],
       "shot": "printready",
       "alt": "The print check reporting that lid and case are too tight"
@@ -59,7 +62,8 @@
         "One click to Bambu Studio or OrcaSlicer",
         "3MF and STL for printing, STEP for other CAD programs",
         "Parts that do not fit the bed are marked",
-        "A green print check leads straight to the 3MF export"
+        "A green print check leads straight to the 3MF export",
+        "A body as a paper template at actual size, and an assembly sheet with a parts list"
       ],
       "shot": "plate",
       "alt": "An enclosure, its lid and a board laid out on a print bed with its size"
@@ -167,7 +171,7 @@
   "bento": [
     {
       "title": "Parts that move",
-      "text": "Ask for a lid that folds or a carriage that slides. The assistant builds a print-in-place hinge or a dovetail guide with the gap your nozzle needs, and you move it with a slider or play the motion before anything is printed. Playing stops where two parts touch, and you can record it as a video.",
+      "text": "Ask for a lid that folds or a carriage that slides. The assistant builds a print-in-place hinge or a dovetail guide with the gap your nozzle needs, and you move it with a slider or play the motion before anything is printed. Playing stops where two parts touch, and you can save it as a video or a GIF.",
       "shot": "motion",
       "alt": "A shallow box whose lid stands half folded on a print-in-place hinge with five knuckles",
       "size": "wide"
@@ -180,7 +184,7 @@
     },
     {
       "title": "Pull it apart",
-      "text": "Exploded views along the directions the parts go together, and sections along any axis or flat face.",
+      "text": "Exploded views along the directions the parts go together, and up to three section planes along any axis or flat face, moved with handles.",
       "shot": "explode",
       "alt": "An enclosure, its lid and a screw pulled apart",
       "size": "wide"
@@ -235,7 +239,7 @@
     },
     {
       "title": "Build around real parts",
-      "text": "Import STEP and IGES as editable bodies, STL, 3MF and OBJ as meshes. Large meshes are thinned to 20,000 triangles before they become faces, and Repair closes most parts with a missing flat face.",
+      "text": "Import STEP and IGES as editable bodies (a circuit board gets a case offered round it), STL, 3MF and OBJ as meshes. Large meshes are thinned to 20,000 triangles before they become faces, and Repair closes most parts with a missing flat face.",
       "shot": "import",
       "alt": "A housing built around an imported circuit board",
       "size": "wide"
@@ -264,6 +268,11 @@
   "roadmap": {
     "today": [
       "Design with an assistant in real CAD",
+      "Shape it yourself: mirror, pattern, combine, move and turn, face against face",
+      "A 3D view like other CAD programs and slicers: view cube, snapping measure, section planes, named views",
+      "An assistant that suggests the next step and works off print findings",
+      "Gears, belt pulleys, honeycomb and Voronoi openings, cases round circuit boards",
+      "Paper templates at actual size, assembly sheets with a parts list, GIFs of moving parts",
       "OpenCode as a fourth route: GitHub Copilot (Pro or higher), your own API keys, or the free Zen models",
       "Sketches, photos and research as input",
       "Print check and slicer hand-off",
@@ -271,7 +280,7 @@
       "Dimensions on the part: type them, step them or drag the arrow",
       "Logos and text on the part, also round a cup or a handle, holes and blocks placed before they are built",
       "Hinges and guides that move in the view, checked through their range",
-      "Runs on the stable SolidCraft releases, 0.49.0 recommended",
+      "Runs on the stable SolidCraft releases, 0.62.0 recommended",
       "Design hints after each build, not only print checks",
       "An experimental test build for macOS",
       "A failed answer says why, such as no connection, and offers the next step",
