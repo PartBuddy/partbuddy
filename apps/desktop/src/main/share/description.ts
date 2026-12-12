@@ -2,7 +2,8 @@
  * The description of a sharing package (plan step F5): a Markdown file to paste into Printables or
  * MakerWorld, with what the design says on its own (parts, sizes, parameters) and how it prints
  * (material, layer, supports from the ready-to-print check). What the part is for comes from what
- * the assistant kept of the user's answer (`partbuddy_facts`); without it the file marks the place.
+ * the assistant kept of the user's answer (`partbuddy_facts`); without it the file marks the place. Beside it goes the
+ * parts list (`partsListMarkdown`, `partsListCsv`): what to print, what to buy.
  */
 
 import { insertSection, type PrintedPocket } from '../print/insertList';
@@ -10,10 +11,10 @@ import { insertSection, type PrintedPocket } from '../print/insertList';
 export interface ShareFacts {
   name: string;
   language: 'en' | 'de';
-  /** With copies and filament from the parts list (P6) where the user noted them. */
-  bodies: { name: string; size: [number, number, number] | null; quantity?: number; filament?: string }[];
+  /** With copies and filament from the parts list (P6) where the user noted them; `down`: the side of the design that lies on the bed, none as designed. */
+  bodies: { name: string; size: [number, number, number] | null; quantity?: number; filament?: string; down?: readonly [number, number, number] | undefined }[];
   parameters: { name: string; value: number; unit: string; comment: string | null }[];
-  /** Standard parts to buy, from SolidCraft's bill of materials. */
+  /** Parts to buy: standard parts with their norm (`standard`), then placeholders for other bought parts, without one. */
   hardware: { count: number; name: string; standard: string }[];
   /** What the part is for; empty while nothing is kept. */
   use?: string;
@@ -24,7 +25,7 @@ export interface ShareFacts {
   check: { status: 'ready' | 'warn' | 'block'; overhang: boolean } | null;
   /** The pockets for bought parts as the ready-to-print check saw them lie: what goes in, and before which layer. */
   inserts?: readonly PrintedPocket[] | undefined;
-  files: { model: string; step: string; pictures: string[] };
+  files: { model: string; step: string; pictures: string[]; lists?: string[] };
 }
 
 const TEXT = {
@@ -51,6 +52,22 @@ const TEXT = {
     model: 'each part on its print face where one is set, ready for the slicer',
     step: 'to change it in any CAD program',
     pictures: 'pictures',
+    lists: 'what to print and what to buy',
+    list: 'Parts list',
+    printed: 'Printed parts',
+    standardParts: 'Standard parts',
+    bought: 'Other parts to buy',
+    partColumn: 'Part',
+    count: 'Count',
+    filament: 'Filament',
+    lay: 'On the bed',
+    standard: 'Standard',
+    length: 'Length (mm)',
+    kind: 'Kind',
+    kinds: { printed: 'printed', standard: 'standard part', bought: 'bought' },
+    asDesigned: 'as designed',
+    slanted: 'on a slanted face',
+    sides: [['on its left side', 'on its right side'], ['on its front', 'on its back'], ['on its bottom', 'on its top']],
     made: 'Designed with [PartBuddy](https://github.com/PartBuddy/partbuddy) and SolidCraft.',
   },
   de: {
@@ -76,6 +93,22 @@ const TEXT = {
     model: 'jedes Teil auf seiner Druckfläche, wo eine gesetzt ist, fertig für den Slicer',
     step: 'zum Ändern in jedem CAD-Programm',
     pictures: 'Bilder',
+    lists: 'was zu drucken und was zu kaufen ist',
+    list: 'Stückliste',
+    printed: 'Druckteile',
+    standardParts: 'Normteile',
+    bought: 'Weitere Kaufteile',
+    partColumn: 'Teil',
+    count: 'Stück',
+    filament: 'Filament',
+    lay: 'Drucklage',
+    standard: 'Norm',
+    length: 'Länge (mm)',
+    kind: 'Art',
+    kinds: { printed: 'Druckteil', standard: 'Normteil', bought: 'Kaufteil' },
+    asDesigned: 'wie konstruiert',
+    slanted: 'auf einer schrägen Fläche',
+    sides: [['auf der linken Seite', 'auf der rechten Seite'], ['auf der Vorderseite', 'auf der Rückseite'], ['auf der Unterseite', 'auf der Oberseite']],
     made: 'Konstruiert mit [PartBuddy](https://github.com/PartBuddy/partbuddy) und SolidCraft.',
   },
 } as const;
@@ -88,6 +121,54 @@ function format(value: number, language: 'en' | 'de'): string {
 /** Text from the design (names, comments) on one line, without Markdown that would change the layout. */
 function plain(text: string): string {
   return text.replace(/[\r\n]+/g, ' ').replace(/[<>]/g, '').trim();
+}
+
+/** Which side of the design lies on the bed, from the direction that goes down (front is -Y, as in Fusion). */
+function lay(down: readonly [number, number, number] | undefined, language: 'en' | 'de'): string {
+  const text = TEXT[language];
+  if (!down) return text.asDesigned;
+  const axis = down.findIndex((value) => Math.abs(value) > 0.99);
+  return text.sides[axis]?.[(down[axis] ?? 0) > 0 ? 1 : 0] ?? text.slanted;
+}
+
+/** The length in a standard part's name, "… M3x10" → "10"; none for a part without one. */
+const lengthIn = (name: string, language: 'en' | 'de') => {
+  const length = /x(\d+(?:\.\d+)?)$/.exec(name)?.[1];
+  return length === undefined ? '' : format(Number(length), language);
+};
+
+/** The parts list as Markdown: a table each for what is printed, the standard parts and what else is bought. */
+export function partsListMarkdown(facts: ShareFacts): string {
+  const text = TEXT[facts.language];
+  const table = (title: string, head: string[], rows: string[][]) =>
+    rows.length === 0 ? [] : ['', `## ${title}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => ' --- |').join('')}`, ...rows.map((row) => `| ${row.map((cell) => plain(cell).replaceAll('|', '\\|')).join(' | ')} |`)];
+  const standard = facts.hardware.filter((part) => part.standard);
+  return [
+    `# ${text.list}: ${plain(facts.name)}`,
+    ...table(text.printed, [text.partColumn, text.count, text.filament, text.lay], facts.bodies.map((body) => [body.name, String(body.quantity ?? 1), body.filament ?? '', lay(body.down, facts.language)])),
+    ...table(text.standardParts, [text.partColumn, text.count, text.standard, text.length], standard.map((part) => [part.name, String(part.count), part.standard, lengthIn(part.name, facts.language)])),
+    ...table(text.bought, [text.partColumn, text.count], facts.hardware.filter((part) => !part.standard).map((part) => [part.name, String(part.count)])),
+    '',
+  ].join('\n');
+}
+
+/**
+ * The parts list as one CSV table for a spreadsheet: semicolons for German (its Excel reads the comma as the decimal
+ * sign), a byte order mark so Excel reads the umlauts. A name that begins like a formula gets a leading apostrophe.
+ */
+export function partsListCsv(facts: ShareFacts): string {
+  const text = TEXT[facts.language];
+  const separator = facts.language === 'de' ? ';' : ',';
+  const cell = (value: string) => {
+    const line = plain(value).replace(/^[=+\-@]/, "'$&");
+    return /[",;]/.test(line) ? `"${line.replaceAll('"', '""')}"` : line;
+  };
+  const rows = [
+    [text.kind, text.partColumn, text.count, text.filament, text.lay, text.standard, text.length],
+    ...facts.bodies.map((body) => [text.kinds.printed, body.name, String(body.quantity ?? 1), body.filament ?? '', lay(body.down, facts.language), '', '']),
+    ...facts.hardware.map((part) => [part.standard ? text.kinds.standard : text.kinds.bought, part.name, String(part.count), '', '', part.standard, part.standard ? lengthIn(part.name, facts.language) : '']),
+  ];
+  return `\uFEFF${rows.map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`;
 }
 
 export function shareDescription(facts: ShareFacts): string {
@@ -118,7 +199,7 @@ export function shareDescription(facts: ShareFacts): string {
   ];
   if (facts.hardware.length > 0) {
     lines.push('', `## ${text.hardware}`, '');
-    for (const part of facts.hardware) lines.push(`- ${String(part.count)} × ${plain(part.name)} (${plain(part.standard)})`);
+    for (const part of facts.hardware) lines.push(`- ${String(part.count)} × ${plain(part.name)}${part.standard ? ` (${plain(part.standard)})` : ''}`);
   }
   lines.push(...insertSection(facts.inserts, { nozzle: facts.nozzle, layer: facts.layer }, facts.language));
   if (facts.parameters.length > 0) {
@@ -135,6 +216,7 @@ export function shareDescription(facts: ShareFacts): string {
     `- \`${facts.files.model}\` – ${text.model}`,
     `- \`${facts.files.step}\` – ${text.step}`,
     `- ${facts.files.pictures.map((picture) => `\`${picture}\``).join(', ')} – ${text.pictures}`,
+    ...(facts.files.lists ? [`- ${facts.files.lists.map((list) => `\`${list}\``).join(', ')} – ${text.lists}`] : []),
     '',
     '---',
     '',

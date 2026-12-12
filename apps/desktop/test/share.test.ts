@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { shareDescription, type ShareFacts } from '../src/main/share/description';
+import { partsListCsv, partsListMarkdown, shareDescription, type ShareFacts } from '../src/main/share/description';
 import { freeFolder } from '../src/main/share/freeFolder';
 
 const facts: ShareFacts = {
@@ -72,6 +72,44 @@ describe('the sharing package (F5)', () => {
     const text = shareDescription({ ...facts, name: 'Box <script>\nalert(1)', bodies: [{ name: 'A\nB', size: null }] });
     expect(text).toContain('# Box script alert(1)');
     expect(text).toContain('- A B\n');
+  });
+
+  const build: ShareFacts = {
+    ...facts,
+    language: 'de',
+    bodies: [
+      { name: 'Gehäuse', size: null, quantity: 2, filament: 'PETG; schwarz', down: [0, 0, 1] },
+      { name: '=SUM(A1)', size: null, down: [0.7, 0, -0.7] },
+      { name: 'Deckel', size: null },
+    ],
+    hardware: [
+      { count: 4, name: 'Countersunk socket screw M3x10', standard: 'ISO 10642 M3x10' },
+      { count: 4, name: 'Hex nut M3', standard: 'ISO 4032 M3' },
+      { count: 2, name: 'Rolle | 30 mm', standard: '' },
+    ],
+  };
+
+  it('lists what to print, on which side, and what to buy, as Markdown', () => {
+    const text = partsListMarkdown(build);
+    expect(text).toContain('## Druckteile\n\n| Teil | Stück | Filament | Drucklage |\n| --- | --- | --- | --- |\n| Gehäuse | 2 | PETG; schwarz | auf der Oberseite |');
+    expect(text).toContain('| =SUM(A1) | 1 |  | auf einer schrägen Fläche |\n| Deckel | 1 |  | wie konstruiert |');
+    expect(text).toContain('## Normteile\n\n| Teil | Stück | Norm | Länge (mm) |\n| --- | --- | --- | --- |\n| Countersunk socket screw M3x10 | 4 | ISO 10642 M3x10 | 10 |\n| Hex nut M3 | 4 | ISO 4032 M3 |  |');
+    expect(text).toContain('## Weitere Kaufteile\n\n| Teil | Stück |\n| --- | --- |\n| Rolle \\| 30 mm | 2 |');
+    expect(partsListMarkdown(facts)).not.toContain('Standard parts');
+  });
+
+  it('writes the parts list as CSV a spreadsheet reads, with no name taken for a formula', () => {
+    const csv = partsListCsv(build);
+    expect(csv.startsWith('\uFEFFArt;Teil;Stück;Filament;Drucklage;Norm;Länge (mm)\r\n')).toBe(true);
+    expect(csv).toContain('\r\nDruckteil;Gehäuse;2;"PETG; schwarz";auf der Oberseite;;\r\n');
+    expect(csv).toContain("\r\nDruckteil;'=SUM(A1);1;");
+    expect(csv).toContain('\r\nNormteil;Countersunk socket screw M3x10;4;;;ISO 10642 M3x10;10\r\n');
+    expect(csv).toContain('\r\nKaufteil;Rolle | 30 mm;2;;;;\r\n');
+    expect(partsListCsv({ ...build, language: 'en' })).toContain('Kind,Part,Count,Filament,On the bed,Standard,Length (mm)');
+  });
+
+  it('names bought parts without a norm in the description', () => {
+    expect(shareDescription({ ...facts, hardware: [{ count: 2, name: 'Castor', standard: '' }] })).toContain('## Hardware\n\n- 2 × Castor\n');
   });
 
   it('never overwrites an earlier package', () => {
