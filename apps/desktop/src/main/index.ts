@@ -68,6 +68,7 @@ import { ProjectTrash } from './projects/trash';
 import { LogFile } from './logFile';
 import { keepSketch, listSketches, loadSketch } from './projects/sketches';
 import { summarizeComparison } from './projects/versionCompare';
+import { gramsOf } from '../shared/mass';
 import { VersionStore, type VersionReason } from './projects/versionStore';
 import { readVersion } from './solidcraft/engineVersion';
 import { safeDesignFileName } from './solidcraft/headless';
@@ -470,7 +471,9 @@ if (!app.requestSingleInstanceLock()) {
     let acceptedNow: () => AcceptedFinding[] = () => [];
     const withoutAccepted = (report: PrintCheckReport): PrintCheckReport => {
       const { open, status, accepted } = apartAccepted(report.findings, acceptedNow());
-      return accepted.length === 0 ? report : { ...report, findings: open, status, accepted: accepted.length };
+      const { density } = printProfiles.part().material;
+      const weighed = density ? { ...report, density } : report;
+      return accepted.length === 0 ? weighed : { ...weighed, findings: open, status, accepted: accepted.length };
     };
     // Hidden bodies are not mirrored, so neither checked nor exported: the check says so (audit D24, N-normteile-policy-6).
     const withHidden = (note: string) => {
@@ -1212,7 +1215,14 @@ if (!app.requestSingleInstanceLock()) {
           language: german ? 'de' : 'en',
           bodies: await supervisor
             .bodySizes()
-            .then((sizes) => sizes.map((body) => ({ ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '', down: downs[body.name] })))
+            .then((sizes) =>
+              sizes.map((body) => {
+                // The mass from the ready-to-print check's shell estimate, when the check is of this revision.
+                const measured = printCheck?.revision === supervisor.currentRevision()?.revision ? printCheck?.bodies?.find((entry) => entry.name === body.name) : undefined;
+                const grams = measured && print.material.density ? gramsOf(measured.shell, print.material.density) : undefined;
+                return { ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '', down: downs[body.name], grams };
+              }),
+            )
             .catch(() => []),
           hardware: await supervisor
             .hardware()
@@ -1911,7 +1921,8 @@ if (!app.requestSingleInstanceLock()) {
       const design = openProject();
       const file = design ? versions.fileOf(design, id) : null;
       if (!design || !file) throw new Error('not a version of the open project');
-      return summarizeComparison(await supervisor.compareWith(file));
+      const { material, printer } = printProfiles.part();
+      return summarizeComparison(await supervisor.compareWith(file), material.density ? { density: material.density, nozzle: printer.nozzle } : undefined);
     });
     bridge.handle(invokeChannels.projectSavePreview, ({ documentId, revision, png, check }) => {
       // Only a picture of the design that is open now goes into its project, never one that

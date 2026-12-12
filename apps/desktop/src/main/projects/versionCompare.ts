@@ -1,4 +1,5 @@
 import type { VersionComparison } from '../../shared/contract';
+import { gramsOf, shellVolume, type Span } from '../../shared/mass';
 
 /** At most this many differing regions per body; the rest are counted in the total volume only. */
 const MAX_REGIONS = 20;
@@ -35,9 +36,24 @@ interface RawCompare {
  * per pair of bodies (a: the version, b: now). Material only in the version was removed since,
  * material only now was added; a body that keeps its volume and moved as a whole, its box with its centre, was moved.
  */
-export function summarizeComparison(raw: { pairs: { body: string; result: unknown }[]; onlyInVersion: string[]; onlyNow: string[] }): VersionComparison {
+export function summarizeComparison(
+  raw: { pairs: { body: string; version?: string; result: unknown }[]; onlyInVersion: string[]; onlyNow: string[]; measured?: unknown; bought?: string[] },
+  print?: { density: Span; nozzle: number },
+): VersionComparison {
   const bodies: VersionComparison['bodies'] = [];
-  for (const { body, result } of raw.pairs) {
+  const listed = (raw.measured as { bodies?: unknown } | null | undefined)?.bodies;
+  const shells = new Map<string, number>();
+  const bought = new Set(raw.bought);
+  for (const entry of Array.isArray(listed) ? (listed as { name?: unknown; volume_mm3?: unknown; area_mm2?: unknown }[]) : []) {
+    const [solid, area] = [num(entry.volume_mm3), num(entry.area_mm2)];
+    if (print && typeof entry.name === 'string' && !bought.has(entry.name) && !bought.has(entry.name.replace(/ \(\d+\)$/, '')) && solid !== null && area !== null) shells.set(entry.name, shellVolume(Math.abs(solid), area, print.nozzle));
+  }
+  /** The change of the printed mass from the body `before` to the body `after`; a side that is none weighs nothing. */
+  const grams = (before: string | null, after: string | null): [number, number] | null => {
+    const [was, is] = [before === null ? 0 : shells.get(before), after === null ? 0 : shells.get(after)];
+    return print && was !== undefined && is !== undefined ? gramsOf(is - was, print.density) : null;
+  };
+  for (const { body, version, result } of raw.pairs) {
     const compare = (typeof result === 'object' && result !== null ? result : {}) as RawCompare;
     const removed = num(compare.only_in_a?.volume_mm3) ?? 0;
     const added = num(compare.only_in_b?.volume_mm3) ?? 0;
@@ -58,11 +74,12 @@ export function summarizeComparison(raw: { pairs: { body: string; result: unknow
       addedMm3: added,
       removedMm3: removed,
       movedMm: status === 'moved' ? moved : 0,
+      grams: status === 'changed' && version !== undefined ? grams(version, body) : null,
       regions: status === 'changed' ? regions : [],
     });
   }
   const without = { volumeBefore: null, volumeAfter: null, addedMm3: 0, removedMm3: 0, movedMm: 0, regions: [] };
-  for (const name of raw.onlyInVersion) bodies.push({ body: name.replace(/ \(\d+\)$/, '').slice(0, 200), status: 'removed', ...without });
-  for (const name of raw.onlyNow) bodies.push({ body: name.slice(0, 200), status: 'added', ...without });
+  for (const name of raw.onlyInVersion) bodies.push({ body: name.replace(/ \(\d+\)$/, '').slice(0, 200), status: 'removed', ...without, grams: grams(name, null) });
+  for (const name of raw.onlyNow) bodies.push({ body: name.slice(0, 200), status: 'added', ...without, grams: grams(null, name) });
   return { bodies: bodies.slice(0, 500) };
 }

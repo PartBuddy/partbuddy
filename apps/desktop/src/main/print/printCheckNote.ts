@@ -2,6 +2,7 @@ import { thinnestLine, withinTurn } from '@partbuddy/geometry';
 
 import { findingId } from '../../shared/acceptedFindings';
 import type { PrintCheckReport } from '../../shared/contract';
+import { gramsOf, gramsText, type Span } from '../../shared/mass';
 import type { ToolResult } from '../agents/gateProxy';
 
 type Finding = PrintCheckReport['findings'][number];
@@ -220,7 +221,10 @@ const MAX_BODIES = 6;
  */
 const MEASURES_HEAD =
   'Per body as it prints. Solid volume overstates what thinning a thick region saves, because the slicer fills it sparsely anyway; the shell estimate ' +
-  '(two wall lines on every surface, 15 % infill inside: an assumption, not the slicer\'s settings) is nearer to the filament. What counts for sure: fewer layers, less area to support, less surface. Promise neither grams nor minutes:';
+  '(two wall lines on every surface, 15 % infill inside: an assumption, not the slicer\'s settings) is nearer to the filament. What counts for sure: fewer layers, less area to support, less surface.';
+/** Without a density for the material there are no grams to say. */
+const promise = (report: PrintCheckReport) =>
+  report.density ? 'Say grams only as the span given with a body and call it an estimate; promise no minutes:' : 'Promise neither grams nor minutes:';
 
 /** A volume as the model reads it: under 1 cm³ in mm³, so a small part still shows what a change saved. */
 const volume = (mm3: number) => (mm3 < 1000 ? `${String(Math.round(mm3))} mm³` : `${String(Math.round(mm3 / 10) / 100)} cm³`);
@@ -228,15 +232,16 @@ const volume = (mm3: number) => (mm3 < 1000 ? `${String(Math.round(mm3))} mm³` 
 type Body = NonNullable<PrintCheckReport['bodies']>[number];
 
 /** One body's measures: the numbers the model compares before and after a change. */
-function measureLine(body: Body): string {
-  return `- ${JSON.stringify(body.name)}: ${volume(body.volume)} solid, about ${volume(body.shell)} as a shell, ${mm(body.height)} high (${String(body.layers)} layers), ${String(body.surface)} mm² of surface, ${String(body.contact)} mm² on the bed, ${String(body.support)} mm² leaning past the overhang limit.`;
+function measureLine(body: Body, density?: Span): string {
+  const weight = density ? ` (estimated ${gramsText(gramsOf(body.shell, density), 'en')} g printed)` : '';
+  return `- ${JSON.stringify(body.name)}: ${volume(body.volume)} solid, about ${volume(body.shell)} as a shell${weight}, ${mm(body.height)} high (${String(body.layers)} layers), ${String(body.surface)} mm² of surface, ${String(body.contact)} mm² on the bed, ${String(body.support)} mm² leaning past the overhang limit.`;
 }
 
-function measureLines(report: PrintCheckReport, head = MEASURES_HEAD, only: (body: Body) => boolean = () => true): string[] {
+function measureLines(report: PrintCheckReport, head = `${MEASURES_HEAD} ${promise(report)}`, only: (body: Body) => boolean = () => true): string[] {
   const bodies = (report.bodies ?? []).slice(0, MAX_BODIES).filter(only);
   if (bodies.length === 0) return [];
   const rest = (report.bodies ?? []).length - MAX_BODIES + (report.bodiesOmitted ?? 0);
-  return [head, ...bodies.map(measureLine), ...(rest > 0 ? [`- and ${String(rest)} more ${rest === 1 ? 'body' : 'bodies'}.`] : [])];
+  return [head, ...bodies.map((body) => measureLine(body, report.density)), ...(rest > 0 ? [`- and ${String(rest)} more ${rest === 1 ? 'body' : 'bodies'}.`] : [])];
 }
 
 /** The findings as lines; what does not fit is counted, never dropped without a word. `ids`: each with the id partbuddy_accept_findings takes. */

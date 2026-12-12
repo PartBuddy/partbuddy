@@ -1998,6 +1998,7 @@
     "comparing": "Comparing …",
     "restore": "Restore",
     "restored": "The version is open again; the state before is kept as a version.",
+    "mass": "printed mass about {change} g (estimate: 2 wall lines, 15 % infill)",
     "compareEmpty": "Neither the version nor the part has a body.",
     "shownTitle": "Since “{name}”",
     "shownAdded": "added or changed",

@@ -554,7 +554,7 @@ export class SolidCraftSupervisor {
    * body by body with `inspect.compare`; the trial leaves the design as it was. Bodies are paired
    * by name: SolidCraft names an inserted body that exists already `Name (2)`.
    */
-  async compareWith(versionFile: string): Promise<{ pairs: { body: string; result: unknown }[]; onlyInVersion: string[]; onlyNow: string[] }> {
+  async compareWith(versionFile: string): Promise<{ pairs: { body: string; version: string; result: unknown }[]; onlyInVersion: string[]; onlyNow: string[]; measured: unknown; bought: string[] }> {
     const cli = this.cli();
     const folder = join(this.options.cacheDir, `compare-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
@@ -575,10 +575,15 @@ export class SolidCraftSupervisor {
       }
       const paired = new Set(pairs.map((pair) => pair.body));
       const onlyNow = current.filter((name) => !paired.has(name));
-      if (pairs.length === 0) return { pairs: [], onlyInVersion, onlyNow };
-      const second = await this.trialInCache([insert, ...pairs.map((pair) => ({ command: 'inspect.compare', params: { a: pair.version, b: pair.body } }))]);
+      // Volume and area of both sides, for the estimate of the mass.
+      const measure = { command: 'inspect.measure', params: { bodies: [...versionBodies, ...current] } };
+      const second = await this.trialInCache([insert, ...pairs.map((pair) => ({ command: 'inspect.compare', params: { a: pair.version, b: pair.body } })), measure]);
       if (!second) throw new Error('the versions could not be compared');
-      return { pairs: pairs.map((pair, i) => ({ body: pair.body, result: second[i + 1] })), onlyInVersion, onlyNow };
+      // Bought parts have no printed mass; when they cannot be told apart, no body is given one.
+      // shortcut: a standard part removed since the version is weighed as printed; recognise the version's parts when that matters.
+      const printed = await this.printedBodies().then((result) => new Set(result.bodies), () => null);
+      const bought = [...(this.options.placeholders?.() ?? []), ...current.filter((name) => !printed?.has(name))];
+      return { pairs: pairs.map((pair, i) => ({ ...pair, result: second[i + 1] })), onlyInVersion, onlyNow, measured: printed ? second[pairs.length + 1] : undefined, bought };
     } finally {
       await rm(folder, { recursive: true, force: true });
     }

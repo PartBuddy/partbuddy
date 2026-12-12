@@ -7,12 +7,13 @@
  */
 
 import { insertName, insertSection, insertSteps, type PrintedPocket } from '../print/insertList';
+import { gramsText } from '../../shared/mass';
 
 export interface ShareFacts {
   name: string;
   language: 'en' | 'de';
   /** With copies and filament from the parts list (P6) where the user noted them; `down`: the side of the design that lies on the bed, none as designed. */
-  bodies: { name: string; size: [number, number, number] | null; quantity?: number; filament?: string; down?: readonly [number, number, number] | undefined }[];
+  bodies: { name: string; size: [number, number, number] | null; quantity?: number; filament?: string; down?: readonly [number, number, number] | undefined; grams?: readonly [number, number] | undefined }[];
   parameters: { name: string; value: number; unit: string; comment: string | null }[];
   /** Parts to buy: standard parts with their norm (`standard`), then placeholders for other bought parts (`placeholder`). */
   hardware: { count: number; name: string; standard: string; placeholder?: boolean }[];
@@ -61,6 +62,8 @@ const TEXT = {
     count: 'Count',
     filament: 'Filament',
     lay: 'On the bed',
+    mass: 'Mass each, estimated (g)',
+    massNote: 'Mass: an estimated span from two wall lines, 15 % infill and the density of the chosen material; the slicer decides the real figure',
     standard: 'Standard',
     length: 'Length (mm)',
     kind: 'Kind',
@@ -102,6 +105,8 @@ const TEXT = {
     count: 'Stück',
     filament: 'Filament',
     lay: 'Drucklage',
+    mass: 'Masse je Stück, geschätzt (g)',
+    massNote: 'Masse: eine geschätzte Spanne aus zwei Wandlinien, 15 % Füllung und der Dichte des gewählten Materials; den wahren Wert bestimmt der Slicer',
     standard: 'Norm',
     length: 'Länge (mm)',
     kind: 'Art',
@@ -158,12 +163,19 @@ function otherBought(facts: ShareFacts): { name: string; count: number }[] {
 /** The parts list as Markdown: a table each for what is printed, the standard parts and what else is bought. */
 export function partsListMarkdown(facts: ShareFacts): string {
   const text = TEXT[facts.language];
+  const weighed = facts.bodies.some((body) => body.grams);
+  const mass = (body: ShareFacts['bodies'][number]) => (body.grams ? gramsText(body.grams, facts.language) : '');
   const table = (title: string, head: string[], rows: string[][]) =>
     rows.length === 0 ? [] : ['', `## ${title}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => ' --- |').join('')}`, ...rows.map((row) => `| ${row.map((cell) => plain(cell).replaceAll('|', '\\|')).join(' | ')} |`)];
   const standard = facts.hardware.filter((part) => !part.placeholder);
   return [
     `# ${text.list}: ${plain(facts.name)}`,
-    ...table(text.printed, [text.partColumn, text.count, text.filament, text.lay], facts.bodies.map((body) => [body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language)])),
+    ...table(
+      text.printed,
+      [text.partColumn, text.count, text.filament, text.lay, ...(weighed ? [text.mass] : [])],
+      facts.bodies.map((body) => [body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language), ...(weighed ? [mass(body)] : [])]),
+    ),
+    ...(weighed ? ['', `${text.massNote} (${plain(facts.material)}).`] : []),
     ...table(text.standardParts, [text.partColumn, text.count, text.standard, text.length], standard.map((part) => [part.name, String(part.count), part.standard, lengthIn(part.name, facts.language)])),
     ...table(text.bought, [text.partColumn, text.count], otherBought(facts).map((part) => [part.name, String(part.count)])),
     '',
@@ -182,11 +194,14 @@ export function partsListCsv(facts: ShareFacts): string {
     const line = value.replace(/[\r\n\t]+/g, ' ').trim().replace(/^[=+\-@]/, "'$&");
     return /[",;]/.test(line) ? `"${line.replaceAll('"', '""')}"` : line;
   };
+  // No density or no check: no column, rather than one with nothing in it.
+  const weighed = facts.bodies.some((body) => body.grams);
+  const mass = (body: ShareFacts['bodies'][number]) => (body.grams ? gramsText(body.grams, facts.language) : '');
   const rows = [
-    [text.kind, text.partColumn, text.count, text.filament, text.lay, text.standard, text.length],
-    ...facts.bodies.map((body) => [text.kinds.printed, body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language), '', '']),
-    ...facts.hardware.filter((part) => !part.placeholder).map((part) => [text.kinds.standard, part.name, String(part.count), '', '', part.standard, lengthIn(part.name, facts.language)]),
-    ...otherBought(facts).map((part) => [text.kinds.bought, part.name, String(part.count), '', '', '', '']),
+    [text.kind, text.partColumn, text.count, text.filament, text.lay, text.standard, text.length, ...(weighed ? [text.mass] : [])],
+    ...facts.bodies.map((body) => [text.kinds.printed, body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language), '', '', ...(weighed ? [mass(body)] : [])]),
+    ...facts.hardware.filter((part) => !part.placeholder).map((part) => [text.kinds.standard, part.name, String(part.count), '', '', part.standard, lengthIn(part.name, facts.language), ...(weighed ? [''] : [])]),
+    ...otherBought(facts).map((part) => [text.kinds.bought, part.name, String(part.count), '', '', '', '', ...(weighed ? [''] : [])]),
   ];
   return `\uFEFF${rows.map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`;
 }

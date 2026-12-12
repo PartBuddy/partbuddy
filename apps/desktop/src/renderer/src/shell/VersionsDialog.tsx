@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Header, ListBox, ListBoxItem, ListBoxSection, MenuTrigger, ToggleButton } from 'react-aria-components';
 
 import type { VersionComparison, VersionEntry } from '../../../shared/contract';
+import { gramsText } from '../../../shared/mass';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
 import { relativeTime } from '../home/projectTiles';
 import { platform } from '../platform';
@@ -48,6 +49,11 @@ function ChangeList({ comparison, since, onShown }: { comparison: VersionCompari
       if (useStudio.getState().stepHighlight === highlight) setStepHighlight(null);
     }, SHOWN_MS);
   };
+  /** "· printed mass about +10 … +12 g (estimate)", for a change that weighs anything. */
+  const mass = (grams: VersionComparison['bodies'][number]['grams']) => {
+    const change = grams ? gramsText(grams, i18n.language, true) : '0';
+    return change === '0' ? '' : ` · ${t('versions.mass', { change })}`;
+  };
   if (comparison.bodies.length === 0) return <p className="text-sm text-text-muted">{t('versions.compareEmpty')}</p>;
   const changes = comparison.bodies.filter((body) => body.status !== 'same');
   const same = comparison.bodies.length - changes.length;
@@ -64,6 +70,7 @@ function ChangeList({ comparison, since, onShown }: { comparison: VersionCompari
                 : body.status === 'moved'
                   ? t('versions.moved', { distance: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(body.movedMm) })
                   : t(`versions.${body.status}`)}
+              {mass(body.grams)}
             </span>
             {body.status !== 'removed' && bodies?.some((entry) => entry.name === body.body) ? (
               // Worded as the print check's "Show on the part", so both read as one action (W6 review).
