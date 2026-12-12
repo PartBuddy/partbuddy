@@ -82,7 +82,7 @@ import { photoFile, photoNote } from './agents/photoNote';
 import { drawingNote, Drawings, withDrawings } from './agents/drawingTool';
 import { parseDrawing } from '../shared/svgDrawing';
 import { insertLines, insertSteps } from './print/insertList';
-import { shareDescription } from './share/description';
+import { partsListCsv, partsListMarkdown, shareDescription, type ShareFacts } from './share/description';
 import { freeFolder } from './share/freeFolder';
 import { PrintProfiles, ProfileNote, printNote } from './print/printProfiles';
 import { logoTitle } from '../shared/drawingPlacement';
@@ -1187,7 +1187,7 @@ if (!app.requestSingleInstanceLock()) {
         await readSavedFaces().catch((error: unknown) => {
           log(`print faces not read from the saved design before sharing: ${(error as Error).message}`);
         });
-        const { unverified } = await supervisor.exportDesign('3mf', join(folder, model), printFacesNow());
+        const { unverified, downs } = await supervisor.exportDesign('3mf', join(folder, model), printFacesNow());
         shared = unverified;
         await supervisor.exportDesign('step', join(folder, step));
         log('sharing package: 3MF and STEP written');
@@ -1203,21 +1203,25 @@ if (!app.requestSingleInstanceLock()) {
         log('sharing package: pictures written');
         const print = printProfiles.part();
         const parameters = (await supervisor.parameters().catch(() => [])).filter((parameter) => parameter.editable);
-        const description = shareDescription({
+        // Copies and filament from the parts list (P6), where the user noted them.
+        const { parts } = readParts(dirname(design));
+        const listName = german ? 'Stückliste' : 'parts list';
+        const lists: [string, string] = [`${listName}.md`, `${listName}.csv`];
+        const facts: ShareFacts = {
           name: supervisor.currentRevision()?.designName ?? name,
           language: german ? 'de' : 'en',
-          // Copies and filament from the parts list (P6), where the user noted them.
           bodies: await supervisor
             .bodySizes()
-            .then((sizes) => {
-              const { parts } = readParts(dirname(design));
-              return sizes.map((body) => ({ ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '' }));
-            })
+            .then((sizes) => sizes.map((body) => ({ ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '', down: downs[body.name] })))
             .catch(() => []),
-          hardware: await supervisor.hardware().catch((error: unknown) => {
-            log(`no parts list in the sharing package: ${(error as Error).message}`);
-            return [];
-          }),
+          hardware: await supervisor
+            .hardware()
+            // A placeholder is one body; how many of it the build needs is in the parts list.
+            .then((rows) => rows.map((row) => (row.placeholder ? { ...row, count: parts[row.name]?.quantity ?? 1 } : row)))
+            .catch((error: unknown) => {
+              log(`no bought parts in the sharing package: ${(error as Error).message}`);
+              return [];
+            }),
           parameters: parameters.map((parameter) => ({ name: parameter.name, value: parameter.value, unit: parameter.unit, comment: withoutFitMark(withoutGroup(parameter.comment).replace(/\s*\[[^\]]*\.\.[^\]]*\]\s*/, ' ')) || null })),
           use: chats?.partUse() ?? '',
           material: print.material.name,
@@ -1227,9 +1231,11 @@ if (!app.requestSingleInstanceLock()) {
           check: printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? { status: printCheck.status, overhang: printCheck.findings.some((finding) => finding.kind === 'overhang') } : null,
           // The pockets as the check of this revision saw them lie; without that check the list is left out.
           inserts: printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? printCheck.inserts : undefined,
-          files: { model, step, pictures },
-        });
-        writeFileSync(join(folder, german ? 'Beschreibung.md' : 'description.md'), description, 'utf8');
+          files: { model, step, pictures, lists },
+        };
+        writeFileSync(join(folder, german ? 'Beschreibung.md' : 'description.md'), shareDescription(facts), 'utf8');
+        writeFileSync(join(folder, lists[0]), partsListMarkdown(facts), 'utf8');
+        writeFileSync(join(folder, lists[1]), partsListCsv(facts), 'utf8');
       } catch (error) {
         rmSync(folder, { recursive: true, force: true });
         log(`no sharing package: ${(error as Error).message}`);

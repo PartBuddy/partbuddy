@@ -272,15 +272,16 @@ export class SolidCraftSupervisor {
    * SolidCraft writes into the cache folder only (its allowed folders); PartBuddy copies the file
    * from there, so the user may save anywhere without widening what SolidCraft may write.
    */
-  async exportDesign(format: ExportFormat, destination: string, faces: Readonly<Record<string, string>> = {}): Promise<{ unverified: string[] }> {
+  async exportDesign(format: ExportFormat, destination: string, faces: Readonly<Record<string, string>> = {}): Promise<{ unverified: string[]; downs: Record<string, [number, number, number]> }> {
     const { bodies, unverified } = await this.printedBodies();
     if (bodies.length === 0) throw new Error('the design has no body to export');
     // The file keeps the name the user chose: STEP and 3MF carry it as the part's name.
     const folder = join(this.options.cacheDir, `export-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
     const temp = join(folder, `${safeDesignFileName(basename(destination).replace(/\.[^.]*$/, ''))}.${format}`);
+    let downs: Record<string, [number, number, number]>;
     try {
-      const downs = await this.exportLaid(temp, format, bodies, format === 'step' ? {} : faces);
+      downs = await this.exportLaid(temp, format, bodies, format === 'step' ? {} : faces);
       // Bodies printed as one piece (a print-in-place hinge) go into the 3MF as one object, so the slicer keeps them together.
       const groups = this.groupsAmong(bodies);
       if (format === '3mf' && (groups.length > 0 || Object.keys(downs).length > 0)) {
@@ -295,10 +296,15 @@ export class SolidCraftSupervisor {
       }
       await mkdir(dirname(destination), { recursive: true });
       await copyFile(temp, destination);
+      // Parts printed together lie as one piece, on the first print face among them.
+      for (const group of format === '3mf' ? groups : []) {
+        const down = group.map((body) => downs[body]).find(Boolean);
+        if (down) for (const body of group) downs[body] = down;
+      }
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
-    return { unverified };
+    return { unverified, downs };
   }
 
   /**
@@ -448,14 +454,16 @@ export class SolidCraftSupervisor {
   }
 
   /**
-   * The standard parts to buy, counted, for the sharing package: the parts the mirror keeps out of
-   * print check and export, read anew by the same recognition, so nothing is listed both to print
-   * and to buy and no bought part is missing.
+   * The parts to buy, counted, for the sharing package: the parts the mirror keeps out of print check
+   * and export, read anew by the same recognition, so nothing is listed both to print and to buy and
+   * no bought part is missing; then the bodies marked as placeholders for bought parts, without a norm.
    */
-  async hardware(): Promise<{ count: number; name: string; standard: string }[]> {
-    // shortcut: bought-part placeholders are not listed (no part number to count); add rows by body name when the package should list them.
+  async hardware(): Promise<{ count: number; name: string; standard: string; placeholder?: boolean }[]> {
     const { parts, listing } = await this.standardParts();
-    return hardwareOf(parts, listing);
+    const standard = new Set(parts.map((part) => part.body));
+    const marked = new Set(this.options.placeholders?.() ?? []);
+    const bought = (this.latest?.bodies ?? []).filter((body) => marked.has(body.name) && !standard.has(body.name)).map((body) => ({ count: 1, name: body.name, standard: '', placeholder: true }));
+    return [...hardwareOf(parts, listing), ...bought];
   }
 
   /**
