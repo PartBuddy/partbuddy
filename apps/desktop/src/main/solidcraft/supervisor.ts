@@ -931,11 +931,11 @@ export class SolidCraftSupervisor {
   }
 
   /** The paper template of a body (ActionService.paperTemplate), written to `target`; the design is left as it was. */
-  async paperTemplate(body: string, others: readonly string[], normal: readonly number[], target: string): Promise<void> {
+  async paperTemplate(body: string, others: readonly string[], normal: readonly number[], german: boolean, target: string): Promise<void> {
     await this.probing;
     const file = join(this.options.cacheDir, `paper-${Date.now().toString(36)}.pdf`);
     try {
-      await this.actions.paperTemplate(body, others, normal, file);
+      await this.actions.paperTemplate(body, others, normal, german, file);
       await copyFile(file, target);
     } finally {
       await rm(file, { force: true });

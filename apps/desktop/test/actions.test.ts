@@ -115,11 +115,14 @@ describe('actions at the selection (M1b-2)', () => {
   });
 
   it('draws a paper template onto the face at 1:1, the other bodies hidden, A3 when A4 is too small', async () => {
-    const steps = paperTemplateSteps('Platte', ['Deckel'], [0, 0, 2], 'a4', 'cache/p.pdf');
-    expect(steps.map((step) => step.command)).toEqual(['drawing.create', 'drawing.view.base', 'drawing.print']);
+    const steps = paperTemplateSteps('Platte', ['Deckel'], [0, 0, 2], 'a4', false, 'cache/p.pdf');
+    expect(steps.map((step) => step.command)).toEqual(['drawing.create', 'drawing.view.base', 'drawing.note.add', 'drawing.print']);
+    // The frame's size to measure the print by, in the corner.
+    expect(steps[2]?.params.content).toBe('Print at actual size (100 %). Check: the frame measures 277 × 190 mm.');
+    expect(paperTemplateSteps('Platte', [], [0, 0, 1], 'a3', true, 'p.pdf')[2]?.params.content).toBe('In Originalgröße (100 %) drucken. Prüfen: Der Rahmen misst 400 × 277 mm.');
     // Seen from outside onto the top face: looking down, Y up on the paper.
     expect(steps[1]?.params).toEqual({ sheet: 'Sheet 1', view: { direction: [-0, -0, -1], up: [0, 1, 0] }, scale: '1:1', hide_bodies: [{ path: [], body: 'Deckel' }] });
-    expect(paperTemplateSteps('Platte', [], [1, 0, 0], 'a3', 'p.pdf')[1]?.params).toEqual({ sheet: 'Sheet 1', view: { direction: [-1, -0, -0], up: [0, 0, 1] }, scale: '1:1' });
+    expect(paperTemplateSteps('Platte', [], [1, 0, 0], 'a3', true, 'p.pdf')[1]?.params).toEqual({ sheet: 'Sheet 1', view: { direction: [-1, -0, -0], up: [0, 0, 1] }, scale: '1:1' });
     // The view says it leaves the sheet: A4, then A3, then a reason; every batch is taken back.
     const papers: unknown[] = [];
     const requester = (outside: (paper: unknown) => boolean): ControlRequester => ({
@@ -128,14 +131,14 @@ describe('actions at the selection (M1b-2)', () => {
         const paper = (commands[0]?.params.first_sheet_paper as { size: { standard: string } }).size.standard;
         papers.push(paper);
         expect(params.rollback).toBe(true);
-        return Promise.resolve({ completed: 3, results: [{}, outside(paper) ? { outside: ['view'] } : {}, {}], failed: { index: 3, command: 'sketch.inspect', error: 'no sketch' } } as T);
+        return Promise.resolve({ completed: 4, results: [{}, outside(paper) ? { outside: ['view'] } : {}, {}, {}], failed: { index: 4, command: 'sketch.inspect', error: 'no sketch' } } as T);
       },
     });
     const cache = mkdtempSync(join(tmpdir(), 'partbuddy-paper-'));
     dirs.push(cache);
-    await new ActionService(() => requester((paper) => paper === 'a4'), cache).paperTemplate('Platte', [], [0, 0, 1], 'p.pdf');
+    await new ActionService(() => requester((paper) => paper === 'a4'), cache).paperTemplate('Platte', [], [0, 0, 1], false, 'p.pdf');
     expect(papers).toEqual(['a4', 'a3']);
-    await expect(new ActionService(() => requester(() => true), cache).paperTemplate('Platte', [], [0, 0, 1], 'p.pdf')).rejects.toThrow('larger than an A3 sheet');
+    await expect(new ActionService(() => requester(() => true), cache).paperTemplate('Platte', [], [0, 0, 1], false, 'p.pdf')).rejects.toThrow('larger than an A3 sheet');
   });
 
   it('measures the wall behind a picked face, so a pattern does not cut the wall across a box', () => {

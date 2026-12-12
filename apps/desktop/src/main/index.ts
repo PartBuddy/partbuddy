@@ -1240,7 +1240,7 @@ if (!app.requestSingleInstanceLock()) {
       const folder = project ? join(dirname(project), 'exports') : projects;
       mkdirSync(folder, { recursive: true });
       const target = join(folder, `${safeDesignFileName(body)} ${german ? 'Papierprobe' : 'paper template'}.pdf`);
-      await supervisor.paperTemplate(body, others, normal, target);
+      await supervisor.paperTemplate(body, others, normal, german, target);
       log(`made a paper template of ${body}`);
       const failed = await shell.openPath(target);
       if (failed) log(`the paper template did not open: ${failed}`);
