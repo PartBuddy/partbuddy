@@ -1,7 +1,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { named } from '../agents/blockTool';
-import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { strFromU8, unzipSync } from 'fflate';
@@ -10,6 +10,7 @@ import { createActor, fromCallback, fromPromise } from 'xstate';
 import type { ConnectionStatus, ExportFormat, MirrorRevision } from '../../shared/contract';
 import type { UpstreamTools } from '../agents/gateProxy';
 import { joinPieces } from '../print/pieces3mf';
+import { writeSlicerFile } from '../print/slicerProject';
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import { layStl } from './layStl';
 import { ControlClient, ControlError } from './controlClient';
@@ -625,8 +626,9 @@ export class SolidCraftSupervisor {
    * (`slicerFileOf`), written here: SolidCraft names its file after the bodies, so a new body meant a new file and
    * "Reload from disk" found the old one. Other slicers get SolidCraft's (`file.send_to_slicer`), which knows the formats they take.
    * `faces`: the print face of each body by name, as PartBuddy keeps them (SolidCraft does not list its own).
+   * `painted`: parts painted in the slicer whose shape changed; nothing was written and the slicer not started, unless `losePaint`.
    */
-  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}): Promise<{ name: string; unverified: string[] }> {
+  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}, losePaint = false): Promise<{ name: string; unverified: string[]; painted?: string[] }> {
     const found = (await this.foundSlicers()).find((candidate) => candidate.id === slicer);
     if (!found) throw new Error('this slicer is not installed');
     const { bodies, unverified } = await this.printedBodies();
@@ -636,8 +638,8 @@ export class SolidCraftSupervisor {
     const groups = this.groupsAmong(bodies);
     if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id))) {
       if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so the parts printed together cannot be opened in it`);
-      await this.openOwnFile(found.program, bodies, groups, faces);
-      return { name: found.name, unverified };
+      const painted = await this.openOwnFile(found.program, bodies, groups, faces, losePaint);
+      return { name: found.name, unverified, ...(painted.length > 0 ? { painted } : {}) };
     }
     const reply = await this.requester().request<BatchResult>(
       'engine.batch',
@@ -651,9 +653,10 @@ export class SolidCraftSupervisor {
   /**
    * Writes the bodies as a 3MF with each group as one object, every piece laid on its print face as SolidCraft's slicer
    * export lays a body, over the design's slicer file, and opens the slicer on it. A design without a project of its own
-   * (none yet) gets a file in the cache, named after it.
+   * (none yet) gets a file in the cache, named after it. A project the slicer saved there is kept (`writeSlicerFile`).
    */
-  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>): Promise<void> {
+  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>, losePaint: boolean): Promise<string[]> {
+    if (!existsSync(program)) throw new Error('this slicer is not installed');
     const design = this.designFile;
     const name = safeDesignFileName((design ? basename(design, '.sc') : this.latest?.designName) ?? '') || 'design';
     // SolidCraft writes into the cache only; the finished file replaces the project's in one step.
@@ -666,9 +669,9 @@ export class SolidCraftSupervisor {
     const exported = await readFile(temp);
     // Filaments from the parts list: bodies of another filament get another slot.
     const filaments = design ? filamentSlots(bodies, readParts(dirname(design)).parts) : {};
-    await writeFile(`${file}.tmp`, (await joinPieces(exported, groups, downs, filaments)) ?? exported);
-    await rename(`${file}.tmp`, file);
-    await startSlicer(program, file);
+    const painted = await writeSlicerFile(file, (await joinPieces(exported, groups, downs, filaments)) ?? exported, { groups, filaments, losePaint });
+    if (painted.length === 0) await startSlicer(program, file);
+    return painted;
   }
 
   /**

@@ -71,7 +71,7 @@ describe('projects (B2)', () => {
     const { root, store } = folders();
     const design = project(root, 'Halter', { 'Halter.chat.json': '{}', 'Halter.print.json': '{}', 'Halter.sc.bak': 'b', 'exports.txt': 'e' });
     mkdirSync(join(root, 'Halter', 'slicer'));
-    writeFileSync(join(root, 'Halter', 'slicer', 'Halter.3mf'), 's');
+    for (const suffix of ['.3mf', '.backup.3mf', '.sent.json']) writeFileSync(join(root, 'Halter', 'slicer', `Halter${suffix}`), 's');
     project(root, 'Belegt');
     expect(store.usableName('Belegt', design)).toEqual({ ok: false, reason: 'exists' });
     expect(store.usableName('***', design)).toEqual({ ok: false, reason: 'empty' });
@@ -80,7 +80,7 @@ describe('projects (B2)', () => {
 
     const renamed = await store.rename(design, 'Wandhalter');
     expect(renamed).toBe(join(root, 'Wandhalter', 'Wandhalter.sc'));
-    for (const file of ['Wandhalter.sc', 'Wandhalter.chat.json', 'Wandhalter.print.json', 'Wandhalter.sc.bak', 'exports.txt', 'slicer/Wandhalter.3mf']) {
+    for (const file of ['Wandhalter.sc', 'Wandhalter.chat.json', 'Wandhalter.print.json', 'Wandhalter.sc.bak', 'exports.txt', 'slicer/Wandhalter.3mf', 'slicer/Wandhalter.backup.3mf', 'slicer/Wandhalter.sent.json']) {
       expect(existsSync(join(root, 'Wandhalter', file))).toBe(true);
     }
     expect(existsSync(join(root, 'Halter'))).toBe(false);
