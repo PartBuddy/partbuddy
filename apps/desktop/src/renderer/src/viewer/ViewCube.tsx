@@ -1,7 +1,7 @@
 import type { CameraControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { IconCaretDownFilled, IconCaretLeftFilled, IconCaretRightFilled, IconCaretUpFilled, IconFocus2, IconHome, IconRotate, IconRotateClockwise } from '@tabler/icons-react';
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Focusable } from 'react-aria-components';
 import { Vector3 } from 'three';
@@ -20,11 +20,11 @@ export function animateCamera(): boolean {
 
 /**
  * The view cube (2026-11-07, Manuel: "something professional and ready-made"): Bentley's iTwin.js
- * CubeNavigationAid (MIT), its geometry (navCube.ts) and look: flat faces with a soft gradient, a
- * hairline border, the label in the system font, 3 × 3 cells per face for corners, edges and centre
- * that light up under the pointer. HTML over the canvas, so text stays crisp; colours from the
- * design tokens. A click turns the view through camera-controls, animated.
- * Under it the start view and the projection (UI 2027, B6). Every corner, edge and face cell is at least 24 px
+ * CubeNavigationAid (MIT), its geometry (navCube.ts) and 3 × 3 cells per face for corners, edges and
+ * centre that light up under the pointer. HTML over the canvas, so text stays crisp; colours from the
+ * design tokens. A click turns the view through camera-controls, animated. Its look since 12.12.2026
+ * after the target picture "Karte" Manuel chose: flat faces, thin bevels, the names in sentence case, in
+ * one card with the start view and the projection under it (UI 2027, B6). Every corner, edge and face cell is at least 24 px
  * (WCAG 2.5.8); the face's name lies over its cells and lets the pointer through to them. The arrow keys move from a
  * face's centre to its edges and corners (W5); dragging the cube turns the view as dragging the view does.
  * Looking straight at a face, the pointer on the cube shows four triangles to the neighbouring faces and two
@@ -32,13 +32,11 @@ export function animateCamera(): boolean {
  */
 
 // Larger than iTwin's 64 px so the labels read at a glance (audit B-21), and room for 24 px cells (B6). In a view of
-// 700 px and more 120 px (84 below; re-review): the names read at 1440 px, and the start view and projection under it
-// stand out about as much as in the target picture. Below, the view tools need the room (1280 px with both panels:
-// "Present" and "Print plate" went under "More"). The box around it, 1.4 times as wide as a face (the cube turned to a
-// corner), and the view tools' room beside it (Viewer) follow the same container query.
+// 700 px and more 120 px (84 below; re-review): the names read at 1440 px. Below, the view tools need the room: the card
+// is 130 px wide there, its row in two lines (wider than 135 px, "Present" and "Print plate" went under "More" at
+// 1280 px with both panels). The box around the cube holds the triangles and turns.
 const CUBE_SIZE = 'size-[84px] [perspective:300px] @min-[700px]:size-[120px] @min-[700px]:[perspective:430px]';
-const BOX_SIZE = 'w-[120px] @min-[700px]:w-[170px]';
-const BOX_SQUARE = 'size-[120px] @min-[700px]:size-[170px]';
+const BOX_SQUARE = 'size-[120px] @min-[700px]:size-[168px]';
 const CELL = 24;
 const CELLS = [-1, 0, 1] as const;
 
@@ -73,8 +71,8 @@ const faceStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: `${String(CELL)}px 1fr ${String(CELL)}px`,
   gridTemplateRows: `${String(CELL)}px 1fr ${String(CELL)}px`,
-  // In the dark theme lifted towards white (--cube-lift): Fusion 360 keeps a light cube there, so it stands off the view.
-  background: 'linear-gradient(color-mix(in oklab, var(--cs-color-surface-raised), white var(--cube-lift, 0%)), color-mix(in oklab, var(--cs-color-surface-sunken), white var(--cube-lift, 0%)))',
+  // Flat, in a tone of the card it sits on (target picture "Karte", 12.12.2026): no gradient, the light comes from SHADE.
+  background: 'var(--cs-viewer-cube-face)',
   backfaceVisibility: 'hidden',
   pointerEvents: 'auto',
 };
@@ -130,7 +128,7 @@ const STEPS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [
 const clampCell = (value: number) => Math.max(-1, Math.min(1, value));
 
 /** The bevel width along a face's rim, and how far a corner's chamfer reaches in along its diagonal, in px. */
-const RIM = 5;
+const RIM = 7;
 const CHAMFER = 9;
 /**
  * The bevel of an edge or corner cell: a strip on each outer side in the colour `--rim`, and on a corner a chamfer across it
@@ -140,11 +138,8 @@ function rimOf(row: number, column: number): string {
   const strip = (side: string) => `linear-gradient(to ${side}, var(--rim) ${String(RIM)}px, transparent ${String(RIM)}px)`;
   const corner = `to ${row < 0 ? 'bottom' : 'top'} ${column < 0 ? 'right' : 'left'}`;
   const chamfer = row !== 0 && column !== 0 ? `linear-gradient(${corner}, var(--rim-corner) ${String(CHAMFER)}px, transparent ${String(CHAMFER)}px)` : null;
-  // Below them a 1 px line toward the face (`--cs-viewer-cube-line`, dark only: there the bevel sat in the face's tone).
-  // Layers of their own: extra stops in the bevel's gradient moved its edge at fractional scales in the light theme too.
-  const line = (direction: string, px: number) => `linear-gradient(${direction}, transparent ${String(px)}px, var(--cs-viewer-cube-line) ${String(px)}px, var(--cs-viewer-cube-line) ${String(px + 1)}px, transparent ${String(px + 1)}px)`;
   const sides = [row < 0 ? 'to bottom' : null, row > 0 ? 'to top' : null, column < 0 ? 'to right' : null, column > 0 ? 'to left' : null].filter((side) => side !== null);
-  return [chamfer, chamfer ? line(corner, CHAMFER) : null, ...sides.map((side) => strip(side.slice(3))), ...sides.map((side) => line(side, RIM))].filter(Boolean).join(', ');
+  return [chamfer, ...sides.map((side) => strip(side.slice(3)))].filter(Boolean).join(', ');
 }
 
 /** The sides an edge or corner touches, top/bottom first, then front/back, then right/left. */
@@ -237,6 +232,7 @@ function currentRotation() {
 /** The cube itself, an overlay in the view's top right corner, with the start view and the projection under it. */
 export function ViewCube() {
   const { t } = useTranslation();
+  const card = useRef<HTMLDivElement>(null);
   const projection = useStudio((s) => s.projection);
   const setProjection = useStudio((s) => s.setProjection);
   const requestView = useStudio((s) => s.requestView);
@@ -247,18 +243,34 @@ export function ViewCube() {
       id="view-cube"
       role="group"
       aria-label={t('viewer.cube.title')}
-      className={`pointer-events-none absolute right-3 top-3 z-10 flex select-none flex-col items-center gap-1 ${BOX_SIZE}`}
+      // One card with the start view and the projection, as the view tools' bar (target picture "Karte", Manuel 12.12.2026).
+      className="pointer-events-auto absolute right-3 top-3 z-10 flex w-[130px] select-none flex-col items-center gap-3 rounded-lg border border-border bg-surface-raised p-1 shadow-2 @min-[700px]:w-auto"
       data-view-overlay
+      ref={(element) => {
+        card.current = element;
+        if (!element) return;
+        // The view tools keep clear of the card (the column's right padding in Viewer); its width follows the words.
+        const root = element.closest<HTMLElement>('[data-testid="viewer"]');
+        const observer = new ResizeObserver(() => root?.style.setProperty('--view-cube-room', `${String(element.offsetWidth)}px`));
+        observer.observe(element);
+        return () => {
+          observer.disconnect();
+        };
+      }}
     >
       <div
         ref={(element) => {
           link.square = element;
           link.last.key = '';
         }}
-        className={`group/cube relative flex items-center justify-center ${BOX_SQUARE}`}
+        // Only the faces and the arrows take the pointer: the frames of the 3D context would cover faces turned away from z = 0.
+        className={`group/cube pointer-events-none relative flex items-center justify-center ${BOX_SQUARE}`}
       >
-        {/* The perspective grows with the cube, so it looks the same at either size. */}
-        <div className={`relative ${CUBE_SIZE}`} style={{ transformStyle: 'preserve-3d' }}>
+        {/*
+          The perspective grows with the cube, so it looks the same at either size. It hangs lower turned to a corner: up a
+          little there and down looking straight at a face, so the space above and below it stays even.
+        */}
+        <div className={`relative -translate-y-[2px] transition-transform group-data-[aligned]/cube:translate-y-[3px] motion-reduce:transition-none ${CUBE_SIZE}`} style={{ transformStyle: 'preserve-3d' }}>
           {FACE_ORDER.map((face) => (
             <div
               key={face}
@@ -266,8 +278,8 @@ export function ViewCube() {
                 link.faces[face] = element;
                 link.last.key = '';
               }}
-              className="group/face dark:[--cube-lift:12%]"
-              style={{ ...faceStyle, boxShadow: `inset 0 0 0 1px var(--cs-color-border-strong), inset 0 0 0 999px rgb(0 0 0 / ${String(SHADE[face])})` }}
+              className="group/face"
+              style={{ ...faceStyle, boxShadow: `inset 0 0 0 1px var(--cs-viewer-cube-line), inset 0 0 0 999px rgb(0 0 0 / ${String(SHADE[face])})` }}
               data-face={face}
             >
               {CELLS.map((row) =>
@@ -344,10 +356,9 @@ export function ViewCube() {
                       className={`cursor-pointer border-0 bg-transparent p-0 outline-none [--rim:var(--cs-viewer-cube-rim)] [--rim-corner:var(--cs-viewer-cube-corner)] hover:[--rim:var(--color-accent)] data-[hot]:[--rim:var(--color-accent)] focus-visible:[--rim:var(--color-accent)] hover:[--rim-corner:var(--color-accent)] data-[hot]:[--rim-corner:var(--color-accent)] focus-visible:[--rim-corner:var(--color-accent)] focus-visible:focus-ring-inset forced-colors:hover:bg-[Highlight] ${centre ? '' : 'hover:bg-accent/15 data-[hot]:bg-accent/15 focus-visible:bg-accent/15'}`}
                     />
                   );
-                  // The face's name and key on hover and focus, clear of the triangle beside the cube (past the edge cell and
-                  // the margin); corners and edges need no words.
+                  // The face's name and key on hover and focus, beside the card, not across its edge; corners and edges need no words.
                   return centre ? (
-                    <Tip key="centre" label={t(`viewer.cube.${face}`)} command={FACE_COMMANDS[face]} placement="left" offset={CELL + 30}>
+                    <Tip key="centre" label={t(`viewer.cube.${face}`)} command={FACE_COMMANDS[face]} placement="left" triggerRef={card}>
                       <Focusable>{cell}</Focusable>
                     </Tip>
                   ) : (
@@ -357,13 +368,15 @@ export function ViewCube() {
               )}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-[5px] bg-accent/30 opacity-0 group-has-[[data-centre]:hover]/face:opacity-100 group-has-[[data-centre]:focus-visible]/face:opacity-100 group-has-[[data-centre][data-hot]]/face:opacity-100 dark:bg-accent/45"
+                // A tint of the accent with an accent line, stronger in the dark (the full accent was louder than the app, review 30.12.2026).
+                className="pointer-events-none absolute inset-[7px] bg-accent/15 opacity-0 ring-1 ring-inset ring-accent group-has-[[data-centre]:hover]/face:opacity-100 group-has-[[data-centre]:focus-visible]/face:opacity-100 group-has-[[data-centre][data-hot]]/face:opacity-100 dark:bg-accent/35"
               />
               {/*
-                Capitals, letter-spaced, as Fusion 360 labels its cube (B6; the mixed-case bold words read like stickers);
-                in the text colour, so they read at a glance at 1440 px too (usability U-21, review B6). Over the cells, which take the pointer.
+                The name as written elsewhere in the app, semibold (target picture "Karte"; the letter-spaced capitals read as a
+                foreign widget, review 12.12.2026). Over the cells, which take the pointer. Top and bottom lie
+                flattest turned to a corner, so their names are drawn larger there.
               */}
-              <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-[15px] font-semibold uppercase tracking-wide text-text @min-[700px]:text-[17px]">
+              <span aria-hidden className={`pointer-events-none absolute inset-0 flex items-center justify-center text-[15px] font-semibold text-text @min-[700px]:text-[16px] ${face === 'top' || face === 'bottom' ? 'scale-[1.35] transition-transform group-data-[aligned]/cube:scale-100 motion-reduce:transition-none' : ''}`}>
                 {t(`viewer.cube.${face}`)}
               </span>
             </div>
@@ -376,7 +389,7 @@ export function ViewCube() {
           and the keys reach the same views.
         */}
         {ARROWS.map(({ id, place, Icon, icon, press, keys }) => (
-          <Tip key={id} label={t(`viewer.cube.${id}`)} placement="left">
+          <Tip key={id} label={t(`viewer.cube.${id}`)} placement="left" triggerRef={card}>
             <Focusable>
               <button
                 type="button"
@@ -408,12 +421,8 @@ export function ViewCube() {
           </Tip>
         ))}
       </div>
-      {/*
-        Under the cube, flush with its right edge: the words of the projection need more room than the cube. The small size,
-        so the row is not much wider than the cube (re-review: it looked wider than the cube, the target picture has it about
-        1.4 times as wide).
-      */}
-      <div className="pointer-events-auto flex items-center gap-1 self-end" data-testid="view-cube-tools">
+      {/* Under the cube in the same card; a hairline between the camera's buttons and the projection (target picture "Karte"). */}
+      <div className="flex flex-wrap items-center justify-center gap-1 self-stretch @min-[700px]:flex-nowrap" data-testid="view-cube-tools">
         <IconButton
           command="view.iso"
           tooltipPlacement="left"
@@ -428,13 +437,15 @@ export function ViewCube() {
         <IconToggle label={t('live.follow')} tooltipPlacement="left" isSelected={follow} onChange={setFollow} data-testid="follow-changes">
           <IconFocus2 className="size-icon-sm" aria-hidden />
         </IconToggle>
+        <span aria-hidden className="mx-1 hidden h-5 w-px bg-border @min-[700px]:block" />
         <SegmentedControl
           aria-label={t('viewer.cube.projection')}
           value={projection}
           options={[
-            // The same words as in the settings and the menu (zielbilder-bewertung: one word, "Ortho" written out); the tooltip adds the key.
-            { id: 'perspective', label: t('viewer.views.perspective'), tooltip: t('viewer.views.perspective'), command: 'view.projection', testId: 'projection-perspective' },
-            { id: 'orthographic', label: t('viewer.views.ortho'), tooltip: t('viewer.views.ortho'), command: 'view.projection', testId: 'projection' },
+            // Short, as in the target picture: the full words made the card twice as wide as the cube and pushed the view
+            // tools under "More". The accessible name and the tooltip say the word of the settings and the menu.
+            { id: 'perspective', label: t('viewer.cube.perspective'), tooltip: t('viewer.views.perspective'), command: 'view.projection', testId: 'projection-perspective' },
+            { id: 'orthographic', label: t('viewer.cube.ortho'), tooltip: t('viewer.views.ortho'), command: 'view.projection', testId: 'projection' },
           ]}
           onChange={setProjection}
         />

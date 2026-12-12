@@ -98,6 +98,8 @@
       "bottom": "Bottom",
       "title": "View cube",
       "projection": "Projection",
+      "perspective": "Persp",
+      "ortho": "Ortho",
       "edge": "Edge {sides}",
       "corner": "Corner {sides}",
       "turnUp": "To the face above",

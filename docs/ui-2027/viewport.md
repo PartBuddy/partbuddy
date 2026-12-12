@@ -2446,3 +2446,24 @@ fliegt fast nur senkrecht und Teile überdecken sich (3/3/2/3), das Teil des Sch
 anderen zurücktreten, die Kamera lässt das Modell klein, und „Rollen von unten anschrauben“ zeigt nichts (Rollen sind
 Kaufteile ohne Körper). Spielt die Montage durch, braucht ein so großes Modell mehrere Minuten, weil jedes Bild
 höchstens 0,1 s weiterzählt.
+
+## Ansichtswürfel in einer Karte (30.12.2026)
+
+Zielbild „Karte“ (Manuel, 12.12.2026): Würfel, Startansicht, „Kamera folgt“ und Projektion liegen in einer gerahmten Karte
+wie die Werkzeugleiste; flache Flächen, Namen in normaler Schreibung, Hover als Tönung mit 1-px-Linie.
+
+- *Maße:* Würfel 120 px, unter 700 px Ansichtsbreite 84 wie bisher. Schmal ist die Karte 130 px breit, die Knopfreihe
+  steht dort in zwei Zeilen: Ab 135 px wandern bei 1280 px Fensterbreite mit beiden Seitenleisten „Präsentieren“ und
+  „Druckplatte“ unter „Mehr“ (an einer ersten Fassung mit 180 px in der CI aufgefallen). Der Würfel hängt perspektivisch tiefer, sobald er über Eck steht; er rückt je Lage 2 px hoch oder 3 px
+  herunter, damit oben und unten gleich viel Platz bleibt.
+- *Projektion:* „Persp | Ortho“ wie im Zielbild; Tooltip und zugänglicher Name nennen das ganze Wort. Ausgeschrieben war
+  die Karte doppelt so breit wie der Würfel.
+- *Tooltips* von Flächen und Pfeilen stehen neben der Karte, nicht quer über ihrem Rand.
+- *Bewertung* (blind A/B gegen `main`, 20 Szenen, hell und dunkel, 1440 und 1024, T/K/D/L): Endstand 5/5/4/4 über Eck
+  und 5/5/4/5 von vorn und oben, `main` 3/4/3/4 und 3/4/3/5; die Karte ist in allen Szenen besser. In mehreren Runden behoben:
+  graue Schrift auf Vollblau (dunkel), Würfelecke an der Knopfreihe, leere Karte von vorn, doppelte Kantenlinien, kleines
+  „Oben“. Die schmale Karte wurde nach der Verbreiterungs-Korrektur neu bewertet (alle ≥ 4). Die letzten
+  zwei Runden werteten die übliche perspektivische Verkürzung ausdrücklich nicht als Mangel.
+- *Leistung* (Quadro, Stufe Ausgewogen, `main`/Karte im Wechsel, je drei Läufe): 65–66 Bilder/s beide, p95 15,6 ms
+  (Karte zweimal bis 16,7), Zeichenzeit Wandhalter 2,1–3,2 / 2,1–2,5 ms, Gehäuse 2,9–3,7 / 2,9–3,9 ms. Ruhebild und
+  Öffnen streuen auf beiden Ständen gleich.

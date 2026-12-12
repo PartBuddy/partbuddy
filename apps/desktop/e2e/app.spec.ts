@@ -2353,6 +2353,10 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
   );
   expect(sizes).toHaveLength(9);
   expect(Math.min(...sizes.flat())).toBeGreaterThanOrEqual(24);
+  // One card with the start view and the projection (target picture "Karte", 12.12.2026): the row lies inside the cube's card.
+  const card = await page.locator('#view-cube').boundingBox();
+  const row = await page.getByTestId('view-cube-tools').boundingBox();
+  expect(card && row && row.x >= card.x && row.x + row.width <= card.x + card.width && row.y + row.height <= card.y + card.height).toBe(true);
   // The start view looks at a corner: no triangles to neighbouring faces, no quarter turns.
   await expect(page.getByTestId('cube-turnUp')).toBeHidden();
   // A face names itself and its key.
