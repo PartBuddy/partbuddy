@@ -457,8 +457,9 @@ function decideTool(name: string, args: Record<string, unknown>, depth: number):
 export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   list_commands: ['compact', 'fields', 'filter', 'limit', 'offset', 'panel', 'prefix'],
   describe_command: ['id'],
-  execute: ['command', 'expect', 'params', 'verbose'],
-  batch: ['coalesce_parameters', 'commands', 'expect', 'profile', 'rollback', 'timings', 'verbose'],
+  // `delta` (SolidCraft 0.62.0): what each step did to the bodies, read-only; opt-in, it makes a reply about four times as long.
+  execute: ['command', 'delta', 'expect', 'params', 'verbose'],
+  batch: ['coalesce_parameters', 'commands', 'delta', 'expect', 'profile', 'rollback', 'timings', 'verbose'],
   inspect_design: ['bodies', 'joints', 'measure', 'sketches', 'timeline'],
   measure: ['body', 'items', 'names_only', 'summary'],
   body_topology: ['body', 'faces'],
