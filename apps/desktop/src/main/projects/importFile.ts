@@ -6,9 +6,10 @@ import { designChanged, type DesignHistory } from '../agents/workLog';
 /**
  * Files PartBuddy imports (plan step B4): SolidCraft designs as they are, STEP and IGES as bodies
  * with faces (`file.insert_step`), STL, 3MF and OBJ as mesh bodies (`file.insert_mesh`), and
- * PartBuddy's own project packages (P3).
+ * PartBuddy's own project packages (P3). A circuit board (a KiCad board or a zip of its Gerber and drill files) comes in
+ * with `file.insert_gerber` as the board and its copper and print, a bought part to build a case round (2026-12-12).
  */
-export type ImportKind = 'design' | 'step' | 'mesh' | 'package';
+export type ImportKind = 'design' | 'step' | 'mesh' | 'board' | 'package';
 
 const KINDS: Record<string, ImportKind> = {
   '.sc': 'design',
@@ -19,6 +20,9 @@ const KINDS: Record<string, ImportKind> = {
   '.stl': 'mesh',
   '.3mf': 'mesh',
   '.obj': 'mesh',
+  '.kicad_pcb': 'board',
+  // shortcut: every zip is taken for a board's Gerber files; SolidCraft names what it misses in one that is not.
+  '.zip': 'board',
   '.partbuddy': 'package',
 };
 
@@ -27,6 +31,7 @@ export const IMPORT_EXTENSIONS = {
   design: ['sc'],
   step: ['step', 'stp', 'iges', 'igs'],
   mesh: ['stl', '3mf', 'obj'],
+  board: ['kicad_pcb', 'zip'],
   package: ['partbuddy'],
 } as const;
 
@@ -61,7 +66,16 @@ export type MeshUnit = (typeof MESH_UNITS)[number];
 
 /** The SolidCraft command that inserts a file of this kind into the open design; `units` for an STL or OBJ not in millimetres. */
 export function insertCommand(kind: Exclude<ImportKind, 'design' | 'package'>, path: string, units?: MeshUnit): { command: string; params: Record<string, unknown> } {
+  // Gerber files keep their CAD coordinates, often far out: the board's corner goes to the origin. A KiCad board refuses
+  // `origin` and comes in at its own corner (measured on SolidCraft 0.62.0).
+  if (kind === 'board') return { command: 'file.insert_gerber', params: { set: path, ...(/\.zip$/i.test(path) ? { origin: 'corner' } : {}) } };
   return { command: kind === 'step' ? 'file.insert_step' : 'file.insert_mesh', params: { path, ...(units && units !== 'mm' ? { units } : {}) } };
+}
+
+/** The bodies an insert made, from its answer (`created_bodies`). */
+export function createdBodies(result: unknown): string[] {
+  const created = (result as { created_bodies?: unknown } | null | undefined)?.created_bodies;
+  return Array.isArray(created) ? created.filter((name): name is string => typeof name === 'string') : [];
 }
 
 /** The size of the box around `bodies` (all of them when omitted) in a result of `inspect.measure`; null where none reads. */

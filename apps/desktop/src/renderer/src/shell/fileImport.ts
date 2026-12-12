@@ -7,8 +7,8 @@ import { useProjectSwitch } from './projectSwitch';
 import { failureNotice } from '../ui/failure';
 
 /** The kinds of file PartBuddy imports (B4); the main process checks them again. */
-const PROJECT_FILES = /\.(partbuddy|sc|step|stp|iges|igs|stl|3mf|obj)$/i;
-const INSERT_FILES = /\.(step|stp|iges|igs|stl|3mf|obj)$/i;
+const PROJECT_FILES = /\.(partbuddy|sc|step|stp|iges|igs|stl|3mf|obj|kicad_pcb|zip)$/i;
+const INSERT_FILES = /\.(step|stp|iges|igs|stl|3mf|obj|kicad_pcb|zip)$/i;
 
 export function importable(name: string): boolean {
   return PROJECT_FILES.test(name);

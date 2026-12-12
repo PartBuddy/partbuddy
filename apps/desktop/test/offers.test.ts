@@ -16,6 +16,15 @@ describe('offers (UI 2027, A9)', () => {
     expect(keys({ ...empty, project: false }, 'empty')).toEqual([]);
   });
 
+  it('offers a case round bought parts while there is nothing to print yet (a board dropped in)', () => {
+    const board = { ...base, bodyCount: 6, bought: 6 };
+    expect(keys(board, 'chat')).toContain('caseAround');
+    expect(keys(board, 'empty')).toContain('caseAround');
+    // Once a printed part is there, the case is under way.
+    expect(keys({ ...board, bodies: [{ name: 'Gehäuse', kind: 'model' as const }] }, 'chat')).not.toContain('caseAround');
+    expect(keys({ ...board, bought: 0 }, 'chat')).not.toContain('caseAround');
+  });
+
   it('never offers a command that cannot run now', () => {
     const empty = { ...base, bodyCount: 0 };
     expect(keys(empty, 'empty', (id) => id !== 'assistant.describe')).toEqual(['project.fromTemplate', 'project.import']);

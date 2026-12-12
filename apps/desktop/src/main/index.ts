@@ -56,7 +56,7 @@ import { commandOf } from './solidcraft/actions';
 import { findExecutable, programInBundle, systemEnvironment } from './solidcraft/discovery';
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
-import { asksForUnit, checkImportFile, insertIsLast, IMPORT_EXTENSIONS, importName, MESH_UNITS, type ImportKind, type MeshUnit } from './projects/importFile';
+import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, MESH_UNITS, type ImportKind, type MeshUnit } from './projects/importFile';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
 import { readViews, writeViews } from './projects/views';
@@ -1483,8 +1483,14 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Import (B4): the open dialog offers every kind PartBuddy reads, or only files to insert.
     const pickImport = async (insert: boolean): Promise<string | null> => {
-      const kinds: ImportKind[] = insert ? ['step', 'mesh'] : ['package', 'design', 'step', 'mesh'];
-      const names: Record<ImportKind, string> = { package: german ? 'PartBuddy-Projekt' : 'PartBuddy project', design: 'SolidCraft', step: 'STEP, IGES', mesh: 'STL, 3MF, OBJ' };
+      const kinds: ImportKind[] = insert ? ['step', 'mesh', 'board'] : ['package', 'design', 'step', 'mesh', 'board'];
+      const names: Record<ImportKind, string> = {
+        package: german ? 'PartBuddy-Projekt' : 'PartBuddy project',
+        design: 'SolidCraft',
+        step: 'STEP, IGES',
+        mesh: 'STL, 3MF, OBJ',
+        board: german ? 'Platine (KiCad, Gerber-Zip)' : 'Circuit board (KiCad, Gerber zip)',
+      };
       const options: Electron.OpenDialogOptions = {
         title: insert ? (german ? 'Datei einfügen' : 'Insert file') : german ? 'Importieren' : 'Import',
         defaultPath: app.getPath('documents'),
@@ -1538,7 +1544,11 @@ if (!app.requestSingleInstanceLock()) {
         // The new design is made before the switch, so a file SolidCraft cannot read leaves the open project as it is.
         target = projectStore.newDesignFile(importName(file));
         try {
-          size = await supervisor.designFromFile(file, kind, target);
+          if (kind === 'board') {
+            // A board is bought, not printed: its bodies are placeholders from the start.
+            const [inserted] = await supervisor.designFromSteps([insertCommand(kind, file)], target, true);
+            writePlaceholders(dirname(target), createdBodies(inserted));
+          } else size = await supervisor.designFromFile(file, kind, target);
           const unit = kind === 'mesh' ? await askUnit(file, size) : null;
           if (unit) size = await supervisor.designFromFile(file, kind, target, unit);
         } catch (error) {
@@ -1667,6 +1677,8 @@ if (!app.requestSingleInstanceLock()) {
         }
         bodies = inserted.bodies;
       });
+      // A board is bought, not printed: the check, plate and export leave it out, and the case is built round it.
+      if (kind === 'board' && bodies.length > 0) setPlaceholders(bodies, true);
       log(`inserted a ${kind} file into the design`);
       return { inserted: true, name, bodies: bodies.slice(0, 500) };
     });

@@ -596,6 +596,8 @@
       "fixFindings": "Have {count, plural, one {# finding} other {# findings}} fixed",
       "fixFindingsDraft": "Fix these findings of the print check:",
       "parameters": "Turn the sizes into parameters",
+      "caseAround": "Build a case round it",
+      "caseAroundDraft": "Build a printable case round the bought part: with clearance all round, mounting posts at its holes and openings for its connectors. Ask me what you need to know first.",
       "slicer": "Send to {name}",
       "export": "Export as 3MF",
       "fills": "Writes the request into the input; you send it yourself."
@@ -1816,8 +1818,8 @@
     "inserted": "Inserted {name} ({count, plural, one {# body} other {# bodies}}).",
     "dropAsProject": "Drop to make a new project",
     "dropIntoDesign": "Drop to insert into this project",
-    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, a SolidCraft design or a PartBuddy project",
-    "dropUnknown": "PartBuddy imports STEP, IGES, STL, 3MF, OBJ, SolidCraft designs and PartBuddy projects (.partbuddy).",
+    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, a circuit board (KiCad, Gerber zip), a SolidCraft design or a PartBuddy project",
+    "dropUnknown": "PartBuddy imports STEP, IGES, STL, 3MF, OBJ, circuit boards (KiCad .kicad_pcb, Gerber zip), SolidCraft designs and PartBuddy projects (.partbuddy).",
     "dropNoPath": "This file has no place on the disk yet. Save it first, then drop it from Explorer.",
     "exportPackage": "Save as project file (.partbuddy) …",
     "exportedPackage": "The project is saved as a .partbuddy file, with chat, versions and sketches.",
@@ -2940,7 +2942,7 @@
       "diskFull": "The drive is full. Free some space and try again.",
       "notFound": "The file or folder is gone. Check whether it was moved or deleted.",
       "tooLarge": "The file is larger than 512 MB. Choose a smaller one.",
-      "unknownFile": "PartBuddy cannot read this file. STEP, IGES, STL, 3MF, OBJ and PartBuddy projects work.",
+      "unknownFile": "PartBuddy cannot read this file. STEP, IGES, STL, 3MF, OBJ, circuit boards (KiCad, Gerber zip) and PartBuddy projects work.",
       "network": "No connection to the internet. Check it and try again.",
       "refused": "SolidCraft refused the step. Try another value or ask the assistant.",
       "unknown": "Try again. If it keeps failing, the log file helps."

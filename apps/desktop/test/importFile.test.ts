@@ -17,6 +17,7 @@ describe('import files (B4)', () => {
     expect(importKindOf('Teile\\Teil.SC')).toBe('design');
     expect(['x.step', 'x.STP', 'x.iges', 'x.igs'].map(importKindOf)).toEqual(['step', 'step', 'step', 'step']);
     expect(['x.stl', 'x.3mf', 'x.OBJ'].map(importKindOf)).toEqual(['mesh', 'mesh', 'mesh']);
+    expect(['Board.kicad_pcb', 'gerber.ZIP'].map(importKindOf)).toEqual(['board', 'board']);
     expect(importKindOf('x.exe')).toBeNull();
     expect(importKindOf('step')).toBeNull();
     expect(importName('Platinen/Platine v2.step')).toBe('Platine v2');
@@ -38,6 +39,10 @@ describe('import files (B4)', () => {
   it('inserts STEP with insert_step and meshes with insert_mesh, and says so in the work log', () => {
     expect(insertCommand('step', 'Teile\\a.step')).toEqual({ command: 'file.insert_step', params: { path: 'Teile\\a.step' } });
     expect(insertCommand('mesh', 'Teile\\a.stl').command).toBe('file.insert_mesh');
+    // A board: a KiCad file at its own corner, Gerber files moved with their corner to the origin.
+    expect(insertCommand('board', 'P\\b.kicad_pcb')).toEqual({ command: 'file.insert_gerber', params: { set: 'P\\b.kicad_pcb' } });
+    expect(insertCommand('board', 'P\\g.zip')).toEqual({ command: 'file.insert_gerber', params: { set: 'P\\g.zip', origin: 'corner' } });
+    expect(describeCommands([{ command: 'file.insert_gerber', params: { set: 'P\\b.kicad_pcb' } }])[0]?.key).toBe('insertFile');
     expect(describeCommands([{ command: 'file.insert_mesh', params: { path: 'Teile\\Platine.stl' } }])).toEqual([{ key: 'insertFile', values: { name: 'Platine.stl' } }]);
     expect(describeCommands([{ command: 'mesh.convert', params: { body: 'Platine' } }])).toEqual([{ key: 'convertMesh', values: { name: 'Platine' } }]);
     expect(describeUserAction({ kind: 'repairBody', body: 'Gehäuse' })).toEqual({ key: 'repairBody', values: { name: 'Gehäuse' } });
