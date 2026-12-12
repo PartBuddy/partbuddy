@@ -54,11 +54,14 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * component.split_all, which write part files and which policy.ts refuses.
  * gear and pulley (gear.insert, gear.edit, pulley.insert: real teeth and GT2/HTD pulleys as components; checked
  * headless on 2026-12-11, a double-helical pair of 12 and 36 teeth meshed with 0.13 mm between the teeth) are allowed since 2026-12-12.
+ * 0.62.0 (1160, read on 2026-12-12; 0.59.0 to 0.61.0 in between) adds five in these groups and removes none: component.mirror
+ * (a component placed again as its mirror image, or a new opposite-hand part), the read-only inspect.face_kernel_info and
+ * inspect.surface_types (a display switch), frame.end_plate.split and sheet.bend_notes.add. None reads or writes a file.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.58.0';
+export const KNOWN_COMMANDS_VERSION = '0.62.0';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -155,7 +158,7 @@ surface.midsurface_analyze surface.morph surface.offset_curve
 assembly.stability inspect.free_occurrences inspect.holes inspect.machinability inspect.sweep_clearance
 inspect.tolerance_stack motion.load_case sketch.blend_curve3d solid.cam solid.vertex_chamfer
 body.triangle_edges component.save_part component.set_color component.set_link_parameters component.split_all frame.end_plate
-frame.end_plate.inspect inspect.control_net inspect.control_net_check inspect.overhang inspect.overhang.report inspect.thickness
+frame.end_plate.inspect frame.end_plate.split component.mirror inspect.face_kernel_info inspect.surface_types sheet.bend_notes.add inspect.control_net inspect.control_net_check inspect.overhang inspect.overhang.report inspect.thickness
 model.control_net parameters.name_driven sheet.jog sketch.dimension_tolerance sketch.group.close sketch.group.make
 sketch.group.open sketch.group.properties sketch.group.ungroup sketch.set_color solid.loft.handles solid.wedge surface.loft.handles
 view.apply view.list view.save
