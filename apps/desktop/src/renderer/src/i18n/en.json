@@ -1712,6 +1712,7 @@
       "overlap": "{a} and {b} overlap by {volume} mm³ – as separate parts they do not go together; combine them if they are one part",
       "tight": "{a} and {b} come within {gap} mm without touching – under the push fit of {minimum} mm per side, they only go together with force",
       "tightInPlace": "{a} and {b} print as one piece and move, but come within {gap} mm – under the print-in-place gap of {minimum} mm they fuse",
+      "screwBlocked": "A screw in the {diameter} mm hole of {body} cannot be reached: {body} stands in the way {from} mm above it – no screwdriver gets there",
       "holesOffset": "The {diameter} mm holes in {a} and {b} are {offset} mm off one line – a screw through both does not pass",
       "blocked": "{joint}: {a} and {b} touch at {at} – the joint does not reach its limit of {limit}",
       "blockedFree": "{joint}: {a} and {b} touch at {at} – the joint has no limit that way and stops there",

@@ -379,9 +379,15 @@ export class ActionService {
    * bodies are not measured; SolidCraft lists them as unchecked, and the check says so.
    */
   async clearance(bodies: string[], gap: number): Promise<ClearanceResult> {
-    const reply = await this.batch([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], false);
+    // One part has no pair to measure; its screw holes are still checked below.
+    const reply = bodies.length >= 2 ? await this.batch([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], false) : { results: [{}] };
     if (reply.failed) throw new Error(reply.failed.error);
-    const measured = clearanceOf(reply.results?.[0]);
+    const found = clearanceOf(reply.results?.[0]);
+    const screwBlocked = await this.screwReach(bodies).catch((error: unknown) => {
+      console.warn('PartBuddy: checking that a driver reaches the screws failed', error);
+      return [];
+    });
+    const measured = screwBlocked.length > 0 ? { ...found, screwBlocked } : found;
     // Screw holes only (up to an M12's clearance); a SolidCraft before 0.49 has no hole_stacks, and the clearance stands without it.
     const stacks = await this.batch([{ command: 'inspect.hole_stacks', params: { bodies, diameters: [[1, SCREW_HOLE_MAX]] } }], false).catch((error: unknown) => {
       console.warn('PartBuddy: finding holes that line up failed', error);
@@ -391,6 +397,56 @@ export class ActionService {
     const offsetHoles = stacks && !stacks.failed ? offsetHolesOf(stacks.results?.[0]) : [];
     return offsetHoles.length > 0 ? { ...measured, offsetHoles } : measured;
   }
+
+  /** The screw holes of the bodies a driver cannot reach for the body itself (screwReachSteps); a failed check names none. */
+  private async screwReach(bodies: string[]): Promise<NonNullable<ClearanceResult['screwBlocked']>> {
+    const listed = await this.batch([{ command: 'inspect.holes', params: {} }], false);
+    if (listed.failed) throw new Error(listed.failed.error);
+    const holes = screwReachSteps(listed.results?.[0], bodies);
+    if (holes.length === 0) return [];
+    const reply = await this.batch(holes.map((hole) => hole.step), false);
+    if (reply.failed) throw new Error(reply.failed.error);
+    return screwBlockedOf(holes, reply.results ?? []);
+  }
+}
+
+/**
+ * Screw holes a driver cannot reach (2026-12-12): from the side each hole was drilled from, a cylinder 1.7 times the hole
+ * across (an M3's 3.4 mm hole, a 5.8 mm head and driver) and `SCREW_REACH` long must stay clear of the hole's own body.
+ * Other bodies do not count: a lid over an insert seat is where the screw comes through. Checked headless with
+ * SolidCraft 0.62.0: a hole 3.5 mm from a wall clear, one under an overhang blocked 9 mm above its rim.
+ */
+const SCREW_REACH = 30;
+const SCREW_TOOL = 1.7;
+/** At most this many holes a check, the first ones SolidCraft lists (each a measure of about half a second). */
+const SCREW_HOLES = 30;
+
+/** The socket checks of the screw holes in an `inspect.holes` answer, with each hole's body and size. */
+export function screwReachSteps(result: unknown, bodies: readonly string[]): { body: string; diameter: number; at: [number, number, number]; step: Step }[] {
+  const holes = (result as { holes?: unknown } | null | undefined)?.holes;
+  const out: { body: string; diameter: number; at: [number, number, number]; step: Step }[] = [];
+  for (const hole of Array.isArray(holes) ? (holes as { body?: unknown; center?: unknown; axis?: unknown; diameter?: unknown }[]) : []) {
+    const body = name(hole.body);
+    const { center, axis, diameter } = hole;
+    if (!body || !bodies.includes(body) || !isVec(center) || !isVec(axis) || typeof diameter !== 'number' || !(diameter > 0) || diameter > SCREW_HOLE_MAX) continue;
+    // A point on the rim: the centre moved half the hole across, square to the axis.
+    const side = Math.abs(axis[2]) < 0.9 ? [-axis[1], axis[0], 0] : [1, 0, 0];
+    const length = Math.hypot(side[0] ?? 0, side[1] ?? 0, side[2] ?? 0);
+    const edge = center.map((value, i) => Number((value + ((side[i] ?? 0) / length) * (diameter / 2)).toFixed(6)));
+    out.push({ body, diameter, at: center, step: { command: 'inspect.socket_reach', params: { edge, diameter: Number((diameter * SCREW_TOOL).toFixed(3)), length: SCREW_REACH } } });
+    if (out.length >= SCREW_HOLES) break;
+  }
+  return out;
+}
+
+/** The holes whose own body blocks the driver, from the socket checks' answers in the same order. */
+export function screwBlockedOf(holes: readonly { body: string; diameter: number; at: [number, number, number] }[], results: readonly unknown[]): NonNullable<ClearanceResult['screwBlocked']> {
+  return holes.flatMap((hole, i) => {
+    const blocked = (results[i] as { blocked?: unknown } | undefined)?.blocked;
+    const own = Array.isArray(blocked) ? (blocked as { body?: unknown; from_mm?: unknown }[]).filter((item) => item.body === hole.body && typeof item.from_mm === 'number') : [];
+    if (own.length === 0) return [];
+    return [{ body: hole.body, diameter: hole.diameter, at: hole.at, from: Math.max(0, Math.min(...own.map((item) => item.from_mm as number))) }];
+  });
 }
 
 /**

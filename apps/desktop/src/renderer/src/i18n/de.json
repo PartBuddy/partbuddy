@@ -1712,6 +1712,7 @@
       "overlap": "{a} und {b} überschneiden sich um {volume} mm³ – als getrennte Teile passen sie so nicht zusammen; gehören sie zu einem Teil, vereinen",
       "tight": "{a} und {b} kommen sich bis auf {gap} mm nahe – unter der Steckpassung von {minimum} mm je Seite gehen sie nur mit Kraft zusammen",
       "tightInPlace": "{a} und {b}, in einem Stück gedruckt und beweglich, kommen sich bis auf {gap} mm nahe – unter {minimum} mm Print-in-Place-Spalt verschmelzen sie",
+      "screwBlocked": "Eine Schraube im {diameter}-mm-Loch von {body} ist nicht erreichbar: {body} steht {from} mm darüber im Weg – kein Schraubendreher kommt hin",
       "holesOffset": "Die {diameter}-mm-Löcher in {a} und {b} liegen {offset} mm neben einer Linie – eine Schraube geht nicht durch beide",
       "blocked": "{joint}: {a} und {b} stoßen bei {at} aneinander – das Gelenk erreicht seine Grenze von {limit} nicht",
       "blockedFree": "{joint}: {a} und {b} stoßen bei {at} aneinander – das Gelenk hat in diese Richtung keine Grenze und bleibt dort stehen",

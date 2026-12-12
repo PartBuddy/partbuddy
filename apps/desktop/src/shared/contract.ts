@@ -1106,7 +1106,8 @@ export const measureItemSchema = z.object({ type: z.enum(['face', 'edge', 'verte
 export const measureRequestSchema = z.object({ items: z.array(measureItemSchema).min(1).max(2) }).strict();
 export const measureResultSchema = z.object({ distance: finite.nullable(), angle: finite.nullable() }).strict();
 /** The printed bodies whose clearance SolidCraft measures (F2); standard parts stay out. */
-export const clearanceRequestSchema = z.object({ bodies: z.array(bodyName).min(2).max(200), gap: finite.min(0).max(5) }).strict();
+/** One part too: its screw holes are checked for a driver's way (2026-12-12); a pair is measured from two. */
+export const clearanceRequestSchema = z.object({ bodies: z.array(bodyName).min(1).max(200), gap: finite.min(0).max(5) }).strict();
 /** One value of a joint driven to where the user set its slider (ADR 0027); the name is for the work log. */
 export const jointDriveSchema = z
   .object({ joint: z.number().int().nonnegative(), index: z.number().int().min(0).max(5), value: finite.min(-100_000).max(100_000), unit: z.enum(['deg', 'mm']), name: z.string().max(200) })
@@ -1124,6 +1125,8 @@ export const clearanceResultSchema = z
     near: z.array(z.object({ a: bodyName, b: bodyName, distance: finite.nonnegative(), from: point3, to: point3 }).strict()).max(100),
     /** Holes of two touching bodies that nearly line up (`inspect.hole_stacks`, SolidCraft 0.49 and later). */
     offsetHoles: z.array(z.object({ a: bodyName, b: bodyName, offset: finite.nonnegative(), diameter: finite.nonnegative(), at: point3 }).strict()).max(100).optional(),
+    /** Screw holes whose own body blocks a driver (`inspect.socket_reach`). */
+    screwBlocked: z.array(z.object({ body: bodyName, diameter: finite.nonnegative(), from: finite.nonnegative(), at: point3 }).strict()).max(100).optional(),
     /** Bodies SolidCraft left out of the measure (a mesh body): nothing is known of their clearance. */
     unchecked: z.array(bodyName).max(200).optional(),
     /** Pairs SolidCraft did not finish measuring (its time budget ran out): the measure is not whole. */
@@ -1439,6 +1442,7 @@ export const printFindingSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('overlap'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), volume: finite.nonnegative(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('tight'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), gap: mmValue, minimum: mmValue, inPlace: z.literal(true).optional(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('holesOffset'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), offset: mmValue, diameter: mmValue, places: findingPlacesSchema }).strict(),
+  z.object({ kind: z.literal('screwBlocked'), severity: findingSeveritySchema, body: bodyName, diameter: mmValue, from: mmValue, places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('blocked'), severity: findingSeveritySchema, joint: z.string().max(200), bodies: z.tuple([bodyName, bodyName]), at: finite, limit: finite, unit: z.enum(['deg', 'mm']), free: z.literal(true).optional(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('posed'), severity: findingSeveritySchema, joint: z.string().max(200), value: finite, unit: z.enum(['deg', 'mm']) }).strict(),
   z.object({ kind: z.literal('leftOut'), severity: findingSeveritySchema, rolledBack: z.boolean(), features: z.array(z.string().max(200)).min(1).max(40) }).strict(),

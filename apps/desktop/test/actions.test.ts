@@ -6,7 +6,7 @@ import { BoxGeometry } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf, paperTemplateSteps } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
@@ -318,6 +318,19 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
       near: [{ a: 'A', b: 'C', distance: 0.1, from: [0, 10, 10], to: [0, 10.1, 10] }],
     });
     expect(clearanceOf(null)).toEqual({ overlaps: [], near: [] });
+  });
+
+  it('checks a driver\'s way to the screw holes of the parts, and names only those their own body blocks', () => {
+    // inspect.holes of SolidCraft 0.62.0 on the probe box: three 3.4 mm holes drilled down into the floor.
+    const holes = { holes: [{ body: 'Kasten', center: [6.5, 20, 3], axis: [0, 0, -1], diameter: 3.4 }, { body: 'Kasten', center: [58, 20, 3], axis: [0, 0, -1], diameter: 3.4 }, { body: 'Kasten', center: [0, 0, 0], axis: [0, 0, -1], diameter: 20 }, { body: 'Schraube', center: [1, 1, 1], axis: [0, 0, 1], diameter: 3 }] };
+    const steps = screwReachSteps(holes, ['Kasten']);
+    // Wider than an M12's hole is no screw hole, and a body that is not a part (a bought screw) is not checked.
+    expect(steps.map((hole) => hole.at)).toEqual([[6.5, 20, 3], [58, 20, 3]]);
+    expect(steps[0]?.step).toEqual({ command: 'inspect.socket_reach', params: { edge: [8.2, 20, 3], diameter: 5.78, length: 30 } });
+    // Blocked 9 mm up by the box itself (the overhang); another body in the way (a lid over an insert) does not count.
+    const answers = [{ clear: false, blocked: [{ body: 'Deckel', from_mm: 12, volume_mm3: 40 }] }, { clear: false, blocked: [{ body: 'Kasten', from_mm: 9, volume_mm3: 78.7 }] }];
+    expect(screwBlockedOf(steps, answers)).toEqual([{ body: 'Kasten', diameter: 3.4, at: [58, 20, 3], from: 9 }]);
+    expect(screwReachSteps(null, ['Kasten'])).toEqual([]);
   });
 
   it('pairs the holes of two touching bodies that nearly line up (inspect.hole_stacks, 0.49.0)', () => {
