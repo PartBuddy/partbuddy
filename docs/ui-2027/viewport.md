@@ -2071,6 +2071,12 @@ bei ~600 Draw Calls auf der UHD.
   und Abstand 22 px, das Label passt dort nicht auf den Bogen; mit vollem Bogen darüber kreuzte er die Abstandslinie
   (4/3/3/4 gegen 3/4/4/4 des bisherigen Stands, der deshalb bleibt). Kopieren und × bewertet der Gutachter dunkel als gut
   lesbar, daran ist nichts geändert.
+- **Stapel als eine Karte platziert** (B11, 12.12.2026): Die Zeilen suchten ihren Platz einzeln; hatte über den Linien nur
+  eine Platz, stand sie allein oben und die übrigen darunter. `stackLabels` setzt Labels fast gleicher Messungen jetzt
+  als eine Karte (Zeilen in der Lage ihrer Messungen) mit einem Zeiger an der Zeile neben den Linien. Blind (A/B,
+  Treue/Klarheit/Dichte/Lesbarkeit): Stapel mit geteilter Lage 3/3/4/5 → 4/4/4/5, Stapel oben und unten unverändert
+  4/4/4/5. Offen: In Ruhe zeigt weiter nur der Wert (und beim Überfahren die Hervorhebung), welche Zeile zu welcher der
+  deckungsgleichen Linien gehört.
 
 **Offen:** ~~keine 90°-Pfeile am Würfel; Flächenbeschriftungen des Würfels (iTwin) wirken wie Aufkleber, „Top“ steht
 gedreht~~ (Nachtrag B6-Würfel); Gruppenüberschriften in der Leiste selbst fehlen (bräuchten eine zweite Zeile wie das Zielbild); Messlabels
