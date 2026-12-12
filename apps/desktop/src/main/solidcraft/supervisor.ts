@@ -453,6 +453,11 @@ export class SolidCraftSupervisor {
     this.scheduler.refresh();
   }
 
+  /** Every body of the design as last mirrored, hidden ones included. */
+  bodyNames(): string[] {
+    return this.latest?.structure.bodies.map((body) => body.name) ?? [];
+  }
+
   /**
    * The parts to buy, counted, for the sharing package: the parts the mirror keeps out of print check
    * and export, read anew by the same recognition, so nothing is listed both to print and to buy and

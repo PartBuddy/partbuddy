@@ -29,7 +29,7 @@ export interface ShareFacts {
   files: { model: string; step: string; pictures: string[]; lists?: string[] };
 }
 
-const TEXT = {
+export const TEXT = {
   en: {
     write: '<!-- What is it, what is it for, how is it put together? -->',
     writeRest: '<!-- What is it, how is it put together? -->',
@@ -119,17 +119,17 @@ const TEXT = {
 } as const;
 
 /** Two decimals at most, with the language's separator. */
-function format(value: number, language: 'en' | 'de'): string {
+export function format(value: number, language: 'en' | 'de'): string {
   return new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(Math.round(value * 100) / 100);
 }
 
 /** Text from the design (names, comments) on one line, without Markdown that would change the layout. */
-function plain(text: string): string {
+export function plain(text: string): string {
   return text.replace(/[\r\n]+/g, ' ').replace(/[<>]/g, '').trim();
 }
 
 /** Which side of the design lies on the bed, from the direction that goes down (front is -Y, as in Fusion). */
-function lay(down: readonly [number, number, number] | undefined, language: 'en' | 'de'): string {
+export function lay(down: readonly [number, number, number] | undefined, language: 'en' | 'de'): string {
   const text = TEXT[language];
   if (!down) return text.asDesigned;
   const axis = down.findIndex((value) => Math.abs(value) > 0.99);
@@ -146,7 +146,7 @@ const lengthIn = (name: string, language: 'en' | 'de') => {
  * What is bought besides the standard parts: the placeholders, then what goes into pockets, added up by name. A nut that
  * is also in the design as a standard part is counted there only.
  */
-function otherBought(facts: ShareFacts): { name: string; count: number }[] {
+export function otherBought(facts: ShareFacts): { name: string; count: number }[] {
   const pockets = new Map<string, { count: number; nut: string | null }>();
   for (const step of insertSteps(facts.inserts ?? [], { nozzle: facts.nozzle, layer: facts.layer })) {
     const name = insertName(step, facts.language);
@@ -158,6 +158,12 @@ function otherBought(facts: ShareFacts): { name: string; count: number }[] {
     ...facts.hardware.filter((part) => part.placeholder).map((part) => ({ name: part.name, count: part.count })),
     ...[...pockets].map(([name, { count, nut }]) => ({ name, count: count - (nut ? listed(nut) : 0) })).filter((part) => part.count > 0),
   ];
+}
+
+/** Supports as the ready-to-print check saw them: it leaves small overhangs, bridges and the lay of the part to the slicer, so it promises nothing; a blocked part is no print at all. */
+export function supportsText(facts: ShareFacts): string {
+  const text = TEXT[facts.language];
+  return !facts.check ? text.unchecked : facts.check.status === 'block' ? text.blocked : facts.check.overhang ? text.maybeSupports : text.noSupports;
 }
 
 /** The parts list as Markdown: a table each for what is printed, the standard parts and what else is bought. */
@@ -209,8 +215,7 @@ export function partsListCsv(facts: ShareFacts): string {
 export function shareDescription(facts: ShareFacts): string {
   const text = TEXT[facts.language];
   const mm = (value: number) => `${format(value, facts.language)} mm`;
-  // The check leaves small overhangs, bridges and the lay of the part to the slicer, so it promises nothing; a blocked part is no print at all.
-  const supports = !facts.check ? text.unchecked : facts.check.status === 'block' ? text.blocked : facts.check.overhang ? text.maybeSupports : text.noSupports;
+  const supports = supportsText(facts);
   const use = plain(facts.use ?? '');
   const lines = [
     `# ${plain(facts.name)}`,

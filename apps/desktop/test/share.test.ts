@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { partsListCsv, partsListMarkdown, shareDescription, type ShareFacts } from '../src/main/share/description';
 import { freeFolder } from '../src/main/share/freeFolder';
+import { modelPage } from '../src/main/share/modelPage';
 
 const facts: ShareFacts = {
   name: 'Housing',
@@ -125,6 +126,32 @@ describe('the sharing package (F5)', () => {
 
   it('names bought parts without a norm in the description', () => {
     expect(shareDescription({ ...facts, hardware: [{ count: 2, name: 'Castor', standard: '' }] })).toContain('## Hardware\n\n- 2 × Castor\n');
+  });
+
+  it('writes a model page with what it knows, and gaps for what it does not', () => {
+    const page = modelPage(
+      { ...build, inserts: [{ kind: 'magnet', body: 'Deckel', sizes: { diameter: 6, height: 2 }, lies: 'open' }] },
+      { version: 1, source: 'assistant', groups: [], steps: [{ name: 'Deckel auf das Gehäuse', part: 'Deckel', target: 'Gehäuse', direction: [0, 0, -1] }] },
+    );
+    expect(page).toContain('**[Ergänzen: wofür das Teil da ist');
+    expect(page).toContain('- **[Foto 3: im Einsatz]**');
+    expect(page).toContain('- 2 × Gehäuse: PETG; schwarz, auf der Oberseite, je etwa 11–13 g');
+    expect(page).toContain('## Kaufteile\n\n- 4 × Countersunk socket screw M3x10 (ISO 10642 M3x10)');
+    expect(page).toContain('- 2 × Deep groove ball bearing 608\n');
+    expect(page).toContain('- 1 × Magnet 6 × 2 mm\n');
+    expect(page).toContain('- **[Ergänzen: Wandlinien und Füllung');
+    expect(page).toContain('- Nach dem Druck einsetzen: 1 × Magnet 6 × 2 mm in Deckel\n\n1. Deckel auf das Gehäuse – Deckel → Gehäuse');
+    expect(page).toContain('CC BY 4.0');
+    expect(page).toContain('Ein KI-Assistent hat dieses Modell');
+    expect(page).toContain('KI-Kennzeichnung');
+  });
+
+  it('asks for the use and the assembly, and lists nothing to buy, when it knows none', () => {
+    const page = modelPage({ ...facts, bodies: [...facts.bodies, { name: 'Lid', size: null }], hardware: [] }, null);
+    expect(page).toContain('## Assembly\n\n**[Fill in: how the parts go together]**');
+    expect(page).not.toContain('## Parts to buy');
+    expect(modelPage({ ...facts, use: 'Holds the drill.', bodies: [{ name: 'Holder', size: null }], hardware: [] }, null)).toContain('# Housing\n\nHolds the drill.\n');
+    expect(modelPage({ ...facts, bodies: [{ name: 'Holder', size: null }], hardware: [] }, null)).not.toContain('## Assembly');
   });
 
   it('never overwrites an earlier package', () => {
