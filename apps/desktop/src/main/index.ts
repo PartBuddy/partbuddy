@@ -1781,16 +1781,16 @@ if (!app.requestSingleInstanceLock()) {
     // To the slicer (B8): through SolidCraft's slicer detection. Bodies lie on their print faces, which PartBuddy keeps
     // too: with parts printed as one piece PartBuddy writes the file and lays them itself (audit G1).
     bridge.handle(invokeChannels.designSlicers, () => supervisor.slicers());
-    bridge.handle(invokeChannels.designSendToSlicer, async ({ slicer }) => {
+    bridge.handle(invokeChannels.designSendToSlicer, async ({ slicer, losePaint }) => {
       assistantIdle();
       // As the export: the faces read from the design as it is now (review of BC-04, K1).
       await supervisor.saveNow();
       await readSavedFaces().catch((error: unknown) => {
         log(`print faces not read from the saved design before the slicer: ${(error as Error).message}`);
       });
-      const { name, unverified } = await supervisor.sendToSlicer(slicer, printFacesNow());
-      log(`opened the design in ${name}`);
-      return { name, ...(unverified.length > 0 ? { unverified } : {}) };
+      const { name, unverified, painted } = await supervisor.sendToSlicer(slicer, printFacesNow(), losePaint);
+      log(painted ? `asked before painted surfaces are lost in ${name}` : `opened the design in ${name}`);
+      return { name, ...(unverified.length > 0 ? { unverified } : {}), ...(painted ? { painted } : {}) };
     });
     bridge.handle(invokeChannels.designPrintFaces, () => printFacesNow());
     bridge.handle(invokeChannels.designPlaceholder, ({ body, placeholder }) => {

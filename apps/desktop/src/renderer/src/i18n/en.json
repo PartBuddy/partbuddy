@@ -774,6 +774,12 @@
     "openedInSolidCraft": "The part is in the project folder and opens in SolidCraft. Changes made there show here at once.",
     "sentToSlicer": "Opened in {name}.",
     "uncheckedParts": "Included as printed parts, as PartBuddy cannot tell standard parts without solidcraft-cli: {bodies}.",
+    "paint": {
+      "title": "Painting will be lost",
+      "body": "These parts are painted in the slicer (colour, supports or seam) and have changed or are gone: {parts}. The new shape cannot keep the painting. Everything else stays, and the file saved before is kept beside it as a backup.",
+      "cancel": "Cancel",
+      "go": "Open without painting"
+    },
     "slicer": {
       "title": "Open in the slicer",
       "open": "Open in {name}",

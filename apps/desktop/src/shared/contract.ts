@@ -987,7 +987,7 @@ export const partInsertSchema = z
 export const partInsertResultSchema = z.object({ body: z.string().max(200).nullable() }).strict();
 /** A slicer SolidCraft found on this computer (B8): its id and name, never its path. */
 export const slicersSchema = z.array(z.object({ id: z.string().min(1).max(80), name: z.string().max(120) }).strict()).max(20);
-export const sendToSlicerSchema = z.object({ slicer: z.string().min(1).max(80) }).strict();
+export const sendToSlicerSchema = z.object({ slicer: z.string().min(1).max(80), losePaint: z.boolean().optional() }).strict();
 /** The flat face at `point` of `body` becomes the face it lies on in the slicer (B8); null clears it. */
 /** `face`: the face's name, which PartBuddy keeps for the plate view (the engine does not report print faces back). */
 export const printFaceSchema = z.object({ body: bodyName, point: point3.nullable(), face: faceName.optional() }).strict();
@@ -1612,7 +1612,7 @@ export const invokeContract = {
   [invokeChannels.designPreviewLogoMove]: { request: logoMoveSchema, response: actionPreviewSchema },
   [invokeChannels.designMoveLogo]: { request: logoMoveSchema, response: none },
   [invokeChannels.designSlicers]: { request: none, response: slicersSchema },
-  [invokeChannels.designSendToSlicer]: { request: sendToSlicerSchema, response: z.object({ name: z.string().max(120), unverified: unverifiedPartsSchema }).strict() },
+  [invokeChannels.designSendToSlicer]: { request: sendToSlicerSchema, response: z.object({ name: z.string().max(120), unverified: unverifiedPartsSchema, painted: z.array(z.string().max(200)).max(500).optional() }).strict() },
   [invokeChannels.designPrintFace]: { request: printFaceSchema, response: none },
   [invokeChannels.designPlaceholder]: { request: z.object({ body: bodyName, placeholder: z.boolean() }).strict(), response: none },
   [invokeChannels.designPrintFaces]: { request: none, response: printFacesSchema },

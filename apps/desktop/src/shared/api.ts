@@ -236,7 +236,8 @@ export interface PartBuddyApi {
     /** The slicers SolidCraft found (B8): Bambu Studio, OrcaSlicer and others. */
     slicers(): Promise<Slicer[]>;
     /** Opens the printable bodies in a slicer, laid on their print face; returns the slicer's name. */
-    sendToSlicer(slicer: string): Promise<{ name: string; unverified?: string[] | undefined }>;
+    /** `painted`: parts painted in the slicer whose shape changed; nothing was written, `losePaint` sends anyway. */
+    sendToSlicer(slicer: string, losePaint?: boolean): Promise<{ name: string; unverified?: string[] | undefined; painted?: string[] | undefined }>;
     /** Marks the flat face at a point as the body's print face, or clears it (null). */
     setPrintFace(body: string, point: [number, number, number] | null, face?: string): Promise<void>;
     /** Marks a body as a placeholder for a bought part (not printed), or takes the mark back. */
