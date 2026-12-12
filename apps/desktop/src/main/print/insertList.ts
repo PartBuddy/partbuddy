@@ -96,19 +96,23 @@ const TEXT = {
 /** No line breaks or markup from a body's name. */
 const plain = (text: string) => text.replace(/[\r\n]+/g, ' ').replace(/[<>]/g, '').trim();
 
+/** What a step puts in, as it is bought: "nut M3", "magnet 6 × 2 mm". */
+export function insertName(step: Pick<InsertStep, 'kind' | 'sizes'>, language: 'en' | 'de'): string {
+  const text = TEXT[language];
+  const number = (value: number) => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
+  const size = typeof step.sizes.size === 'string' ? ` ${step.sizes.size}` : '';
+  if (step.kind === 'nutTrap') return `${text.names.nut}${size}`;
+  if (step.kind === 'insertSeat' || step.kind === 'screw') return `${text.names.insert}${size}`;
+  if (step.kind === 'magnet') return `${text.names.magnet}${typeof step.sizes.diameter === 'number' && typeof step.sizes.height === 'number' ? ` ${number(step.sizes.diameter)} × ${number(step.sizes.height)} mm` : ''}`;
+  return text.names.other;
+}
+
 /** The steps as lines, the heading first and how the layers were counted last; none without steps. */
 export function insertLines(steps: readonly InsertStep[], printer: { nozzle: number; layer: number }, language: 'en' | 'de'): { heading: string; lines: string[] } | null {
   if (steps.length === 0) return null;
   const text = TEXT[language];
   const number = (value: number) => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
-  const named = (step: InsertStep) => {
-    const size = typeof step.sizes.size === 'string' ? ` ${step.sizes.size}` : '';
-    if (step.kind === 'nutTrap') return `${text.names.nut}${size}`;
-    if (step.kind === 'insertSeat' || step.kind === 'screw') return `${text.names.insert}${size}`;
-    if (step.kind === 'magnet') return `${text.names.magnet}${typeof step.sizes.diameter === 'number' && typeof step.sizes.height === 'number' ? ` ${number(step.sizes.diameter)} × ${number(step.sizes.height)} mm` : ''}`;
-    return text.names.other;
-  };
-  const parts = (step: InsertStep) => `${String(step.count)} × ${named(step)} ${text.into} ${plain(step.body)}`;
+  const parts = (step: InsertStep) => `${String(step.count)} × ${insertName(step, language)} ${text.into} ${plain(step.body)}`;
   const lines = steps.map((step) => {
     if (step.pause) return `${text.pause(step.pause.before, number(step.pause.z), parts(step), number(step.pause.rim))}${step.pause.short > 0.005 ? text.short(number(step.pause.short)) : ''}`;
     return step.lies === 'enclosed' ? text.enclosed(parts(step)) : text.open(parts(step));

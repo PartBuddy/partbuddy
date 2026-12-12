@@ -6,7 +6,7 @@
  * parts list (`partsListMarkdown`, `partsListCsv`): what to print, what to buy.
  */
 
-import { insertSection, type PrintedPocket } from '../print/insertList';
+import { insertName, insertSection, insertSteps, type PrintedPocket } from '../print/insertList';
 
 export interface ShareFacts {
   name: string;
@@ -137,6 +137,24 @@ const lengthIn = (name: string, language: 'en' | 'de') => {
   return length === undefined ? '' : format(Number(length), language);
 };
 
+/**
+ * What is bought besides the standard parts: the placeholders, then what goes into pockets, added up by name. A nut that
+ * is also in the design as a standard part is counted there only.
+ */
+function otherBought(facts: ShareFacts): { name: string; count: number }[] {
+  const pockets = new Map<string, { count: number; nut: string | null }>();
+  for (const step of insertSteps(facts.inserts ?? [], { nozzle: facts.nozzle, layer: facts.layer })) {
+    const name = insertName(step, facts.language);
+    const nut = step.kind === 'nutTrap' && typeof step.sizes.size === 'string' ? step.sizes.size : null;
+    pockets.set(name, { count: (pockets.get(name)?.count ?? 0) + step.count, nut });
+  }
+  const listed = (size: string) => facts.hardware.filter((part) => !part.placeholder && /\bnut\b/i.test(part.name) && part.name.endsWith(` ${size}`)).reduce((sum, part) => sum + part.count, 0);
+  return [
+    ...facts.hardware.filter((part) => part.placeholder).map((part) => ({ name: part.name, count: part.count })),
+    ...[...pockets].map(([name, { count, nut }]) => ({ name, count: count - (nut ? listed(nut) : 0) })).filter((part) => part.count > 0),
+  ];
+}
+
 /** The parts list as Markdown: a table each for what is printed, the standard parts and what else is bought. */
 export function partsListMarkdown(facts: ShareFacts): string {
   const text = TEXT[facts.language];
@@ -147,7 +165,7 @@ export function partsListMarkdown(facts: ShareFacts): string {
     `# ${text.list}: ${plain(facts.name)}`,
     ...table(text.printed, [text.partColumn, text.count, text.filament, text.lay], facts.bodies.map((body) => [body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language)])),
     ...table(text.standardParts, [text.partColumn, text.count, text.standard, text.length], standard.map((part) => [part.name, String(part.count), part.standard, lengthIn(part.name, facts.language)])),
-    ...table(text.bought, [text.partColumn, text.count], facts.hardware.filter((part) => part.placeholder).map((part) => [part.name, String(part.count)])),
+    ...table(text.bought, [text.partColumn, text.count], otherBought(facts).map((part) => [part.name, String(part.count)])),
     '',
   ].join('\n');
 }
@@ -167,7 +185,8 @@ export function partsListCsv(facts: ShareFacts): string {
   const rows = [
     [text.kind, text.partColumn, text.count, text.filament, text.lay, text.standard, text.length],
     ...facts.bodies.map((body) => [text.kinds.printed, body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language), '', '']),
-    ...facts.hardware.map((part) => [part.placeholder ? text.kinds.bought : text.kinds.standard, part.name, String(part.count), '', '', part.standard, part.placeholder ? '' : lengthIn(part.name, facts.language)]),
+    ...facts.hardware.filter((part) => !part.placeholder).map((part) => [text.kinds.standard, part.name, String(part.count), '', '', part.standard, lengthIn(part.name, facts.language)]),
+    ...otherBought(facts).map((part) => [text.kinds.bought, part.name, String(part.count), '', '', '', '']),
   ];
   return `\uFEFF${rows.map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`;
 }
