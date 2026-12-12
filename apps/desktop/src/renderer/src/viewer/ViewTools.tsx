@@ -16,6 +16,9 @@ import { WALL_FADE, WALL_NEAR } from './wallTint';
 import { startPresenting } from './Presentation';
 import { keepShotChoice, readShotChoice, SHOT_FACTORS, takeShot, type ShotChoice } from './screenshot';
 import { platform } from '../platform';
+import { failureNotice } from '../ui/failure';
+import { explodeAlong } from './explode';
+import { useBodyBoxes, usePlaySteps } from './motion';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { bodiesBox, faceSection, leaveSection, sectionSpan } from './section';
 import { PlaneNumber } from './SectionHandle';
@@ -497,10 +500,33 @@ function MeasurePanel() {
   );
 }
 
-/** The exploded view (F7): one slider from assembled to fully apart. */
+/** The exploded view (F7): one slider from assembled to fully apart, and the assembly sheet of it as a PDF. */
 function ExplodePanel({ amount }: { amount: number }) {
   const { t } = useTranslation();
   const setExplode = useStudio((s) => s.setExplode);
+  const setNotice = useStudio((s) => s.setNotice);
+  const model = useStudio((s) => s.model);
+  const bodies = model.status === 'ready' ? model.bodies : [];
+  const { steps } = usePlaySteps(bodies);
+  const boxes = useBodyBoxes(bodies);
+  const [making, setMaking] = useState(false);
+  // The parts fully apart, as the slider's end shows them, drawn by SolidCraft with a parts list (2026-12-12).
+  const sheet = () => {
+    const moves = [...explodeAlong(steps, boxes, 1)].map(([body, offset]) => ({ body, offset }));
+    setMaking(true);
+    setNotice({ tone: 'progress', text: t('viewer.explode.sheetMaking') });
+    platform()
+      .design.assemblySheet({ moves })
+      .then(({ file }) => {
+        setNotice({ tone: 'success', text: t('viewer.explode.sheetDone', { file }) });
+      })
+      .catch((error: unknown) => {
+        setNotice(failureNotice(error, t, { title: t('viewer.explode.sheetFailed') }));
+      })
+      .finally(() => {
+        setMaking(false);
+      });
+  };
   return (
     <div
       role="group"
@@ -521,6 +547,9 @@ function ExplodePanel({ amount }: { amount: number }) {
         testId="explode-amount"
       />
       <p className="text-xs text-text-muted">{t('viewer.explode.hint')}</p>
+      <Button size="sm" onPress={sheet} isDisabled={making} data-testid="explode-sheet">
+        {t('viewer.explode.sheet')}
+      </Button>
     </div>
   );
 }

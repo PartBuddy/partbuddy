@@ -149,7 +149,11 @@
       "amount": "How far the parts are apart",
       "assembled": "Assembled",
       "apart": "Apart",
-      "hint": "For looking only: selecting, notes and dimensions come back when the view is closed."
+      "hint": "For looking only: selecting, notes and dimensions come back when the view is closed.",
+      "sheet": "Assembly sheet (PDF)",
+      "sheetMaking": "Drawing the assembly sheet …",
+      "sheetDone": "Assembly sheet saved as {file} and opened: the parts apart with a parts list.",
+      "sheetFailed": "No assembly sheet"
     },
     "joints": {
       "title": "Moving parts",

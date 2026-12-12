@@ -6,7 +6,7 @@ import { BoxGeometry } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
@@ -99,6 +99,19 @@ describe('actions at the selection (M1b-2)', () => {
     expect(designActionSchema.safeParse({ action: 'fillet', body: 'B', points: [], size: 1 }).success).toBe(false);
     expect(designActionSchema.safeParse({ action: 'hole', body: 'B', points: [[0, 0, 0], [1, 1, 1]], size: 3 }).success).toBe(false);
     expect(designActionSchema.safeParse({ action: 'delete', body: 'B', points: [[0, 0, 0]], size: 1 }).success).toBe(false);
+  });
+
+  it('draws the exploded parts with a parts list: loose bodies become components, a component moves once', () => {
+    const listing = { components: [{ id: 0, parent: null, bodies: ['Base'], occurrences: [] }, { id: 4, parent: 0, bodies: ['Lid', 'Knob'], occurrences: [{ id: 5, name: 'Lid:1' }] }] };
+    const steps = assemblySheetSteps(listing, [{ body: 'Base', offset: [0, 0, 0] }, { body: 'Lid', offset: [0, 0, 20] }, { body: 'Knob', offset: [0, 0, 40] }], true, 'cache/a.pdf');
+    expect(steps.map((step) => step.command)).toEqual(['component.from_bodies', 'explode.create', 'drawing.create', 'drawing.view.base', 'drawing.table.add', 'drawing.print']);
+    expect(steps[0]?.params).toEqual({ bodies: ['Base'] });
+    expect(steps[1]?.params).toEqual({ name: 'PartBuddy assembly', moves: [{ occurrence: 'Base:1', translate: [0, 0, 0] }, { occurrence: 'Lid:1', translate: [0, 0, 20] }] });
+    expect(steps[3]?.params).toEqual({ sheet: 'Sheet 1', view: 'iso', exploded: 'PartBuddy assembly' });
+    const columns = (steps[4]?.params.set as { columns: { heading: string }[] }).columns.map((column) => column.heading);
+    expect(columns).toEqual(['Pos.', 'Anzahl', 'Teil']);
+    // Everything already a component: no new ones.
+    expect(assemblySheetSteps(listing, [{ body: 'Lid', offset: [0, 0, 0] }], false, 'a.pdf')[0]?.command).toBe('explode.create');
   });
 
   it('draws a paper template onto the face at 1:1, the other bodies hidden, A3 when A4 is too small', async () => {

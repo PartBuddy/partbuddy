@@ -231,6 +231,8 @@ export interface PartBuddyApi {
     applyAction(action: DesignAction): Promise<void>;
     /** A PDF to print at actual size of the body seen onto a flat face, kept in the project's exports and opened (2026-12-12). */
     paperTemplate(request: { body: string; others: string[]; normal: [number, number, number] }): Promise<{ file: string }>;
+    /** A PDF of the parts pulled apart as the exploded view shows them, with a parts list, kept in the exports and opened (2026-12-12). */
+    assemblySheet(request: { moves: { body: string; offset: [number, number, number] }[] }): Promise<{ file: string }>;
     /** The slicers SolidCraft found (B8): Bambu Studio, OrcaSlicer and others. */
     slicers(): Promise<Slicer[]>;
     /** Opens the printable bodies in a slicer, laid on their print face; returns the slicer's name. */

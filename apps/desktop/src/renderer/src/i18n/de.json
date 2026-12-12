@@ -149,7 +149,11 @@
       "amount": "Wie weit die Teile auseinander stehen",
       "assembled": "Zusammengebaut",
       "apart": "Auseinander",
-      "hint": "Nur zum Ansehen: Auswählen, Notizen und Maße sind wieder da, sobald die Ansicht zu ist."
+      "hint": "Nur zum Ansehen: Auswählen, Notizen und Maße sind wieder da, sobald die Ansicht zu ist.",
+      "sheet": "Montageblatt (PDF)",
+      "sheetMaking": "Montageblatt wird gezeichnet …",
+      "sheetDone": "Montageblatt als {file} gespeichert und geöffnet: die Teile auseinander, mit Stückliste.",
+      "sheetFailed": "Kein Montageblatt"
     },
     "joints": {
       "title": "Bewegliche Teile",

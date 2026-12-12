@@ -1571,6 +1571,11 @@ export const invokeContract = {
   [invokeChannels.designApplyAction]: { request: designActionSchema, response: none },
   // A paper template 1:1 of the picked flat face's body, seen onto that face; the PDF's file name once it opened.
   [invokeChannels.designPaperTemplate]: { request: z.object({ body: bodyName, others: z.array(bodyName).max(500), normal: point3 }).strict(), response: z.object({ file: z.string().max(400) }).strict() },
+  // An assembly sheet: each part's place in the exploded view; the PDF's file name once it opened.
+  [invokeChannels.designAssemblySheet]: {
+    request: z.object({ moves: z.array(z.object({ body: bodyName, offset: point3 }).strict()).min(2).max(500) }).strict(),
+    response: z.object({ file: z.string().max(400) }).strict(),
+  },
   [invokeChannels.designMeasure]: { request: measureRequestSchema, response: measureResultSchema },
   [invokeChannels.designClearance]: { request: clearanceRequestSchema, response: clearanceResultSchema },
   [invokeChannels.designDriveJoint]: { request: jointDriveSchema, response: none },

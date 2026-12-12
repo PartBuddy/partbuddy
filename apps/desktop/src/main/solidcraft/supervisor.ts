@@ -15,7 +15,7 @@ import { layStl } from './layStl';
 import { ControlClient, ControlError } from './controlClient';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
 import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
-import { ActionService, type ActionPreview } from './actions';
+import { ActionService, type ActionPreview, type ExplodedBody } from './actions';
 import { DimensionService, type DimensionTarget, type ProbeResult } from './dimensions';
 import { featureMarks, pointExpressions, resolvePoints, sketchMarks, type RawFeature, type RawParameter, type RawSketch } from './dimensionMarks';
 import type { Dependents, DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
@@ -936,6 +936,18 @@ export class SolidCraftSupervisor {
     const file = join(this.options.cacheDir, `paper-${Date.now().toString(36)}.pdf`);
     try {
       await this.actions.paperTemplate(body, others, normal, file);
+      await copyFile(file, target);
+    } finally {
+      await rm(file, { force: true });
+    }
+  }
+
+  /** The assembly sheet of the exploded parts (ActionService.assemblySheet), written to `target`; the design is left as it was. */
+  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, target: string): Promise<void> {
+    await this.probing;
+    const file = join(this.options.cacheDir, `assembly-${Date.now().toString(36)}.pdf`);
+    try {
+      await this.actions.assemblySheet(moves, german, file);
       await copyFile(file, target);
     } finally {
       await rm(file, { force: true });
