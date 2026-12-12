@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { INTENT_FILE, IntentKeeper, insertPocketsOf, layerLoadsOf, readIntent, watchBuild } from '../src/main/projects/intent';
 import { clearanceResultSchema } from '../src/shared/contract';
 import { BLOCK_KINDS, defaultBlock } from '../src/shared/blocks';
-import { builtEntries, followDesign, plannedBlock, plannedExtra, plannedMechanism, type IntentBody, type IntentEntry, type IntentFace } from '../src/shared/intent';
+import { UNDONE_LIMIT, builtEntries, followDesign, plannedBlock, plannedExtra, plannedMechanism, type IntentBody, type IntentEntry, type IntentFace } from '../src/shared/intent';
 
 const folders: string[] = [];
 const folder = () => {
@@ -73,6 +73,58 @@ describe('intent.json', () => {
     expect(readIntent(path)).toEqual({ entries: [], undone: [] });
     writeFileSync(join(path, INTENT_FILE), JSON.stringify({ entries: [entry(['F4:post']), { kind: 'boss' }] }));
     expect(readIntent(path)).toEqual({ entries: [entry(['F4:post'])], undone: [] });
+  });
+
+  it('never fails on a file it cannot write, and writes it with the next step', () => {
+    const path = folder();
+    const lines: string[] = [];
+    const keeper = new IntentKeeper({ folder: () => path, documentId: () => 'd', log: (line) => lines.push(line) });
+    keeper.add([entry(['F4:post'])]);
+    // A directory in the way of the temporary file stands for a file a scanner holds: the write throws.
+    mkdirSync(join(path, `${INTENT_FILE}.tmp`));
+    keeper.add([entry(['F5:post'])]);
+    keeper.follow([plate()]);
+    expect(lines.filter((line) => line.startsWith('intent not written'))).toHaveLength(2);
+    expect(readIntent(path).entries).toEqual([entry(['F4:post'])]);
+    expect(keeper.now().entries).toEqual([entry(['F4:post']), entry(['F5:post'])]);
+    rmSync(join(path, `${INTENT_FILE}.tmp`), { recursive: true });
+    keeper.follow([plate(post(4), post(5))]);
+    expect(readIntent(path).entries).toEqual([entry(['F4:post']), entry(['F5:post'])]);
+  });
+
+  it('does not write over a file it cannot read', () => {
+    const path = folder();
+    const keeper = new IntentKeeper({ folder: () => path, documentId: () => 'd' });
+    // A directory in its place cannot be read, as a locked file.
+    mkdirSync(join(path, INTENT_FILE));
+    keeper.add([entry(['F5:post'])]);
+    keeper.follow([plate(post(5))]);
+    rmSync(join(path, INTENT_FILE), { recursive: true });
+    writeFileSync(join(path, INTENT_FILE), JSON.stringify({ entries: [entry(['F4:post'])], undone: [] }));
+    keeper.follow([plate(post(4), post(5))]);
+    expect(readIntent(path).entries).toEqual([entry(['F4:post']), entry(['F5:post'])]);
+  });
+
+  it('keeps a damaged file aside before writing over it', () => {
+    for (const damaged of ['{', JSON.stringify({ entries: [{ kind: 'boss' }] })]) {
+      const path = folder();
+      const lines: string[] = [];
+      writeFileSync(join(path, INTENT_FILE), damaged);
+      new IntentKeeper({ folder: () => path, documentId: () => 'd', log: (line) => lines.push(line) }).add([entry(['F4:post'])]);
+      const backup = readdirSync(path).find((name) => name.startsWith('intent.damaged-')) ?? '';
+      expect(readFileSync(join(path, backup), 'utf8')).toBe(damaged);
+      expect(lines.some((line) => line.includes(backup))).toBe(true);
+      expect(readIntent(path).entries).toEqual([entry(['F4:post'])]);
+    }
+  });
+
+  it('keeps only the latest set aside entries through a long run of undos', () => {
+    let intent = { entries: Array.from({ length: UNDONE_LIMIT + 50 }, (_, i) => entry([`F${String(i + 2)}:post`])), undone: [] as IntentEntry[] };
+    for (let last = UNDONE_LIMIT + 51; last >= 2; last--) intent = followDesign(intent, [plate(...Array.from({ length: last - 2 }, (_, i) => post(i + 2)))]);
+    expect(intent.entries).toEqual([]);
+    expect(intent.undone).toHaveLength(UNDONE_LIMIT);
+    // The one undone last, the first built, is still there for a redo.
+    expect(followDesign(intent, [plate(post(2))]).entries).toEqual([entry(['F2:post'])]);
   });
 
   it('keeps what was built before the design had a folder, and takes it out again on undo', () => {

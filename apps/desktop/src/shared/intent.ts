@@ -102,6 +102,13 @@ export function builtEntries(planned: readonly PlannedEntry[], bodies: readonly 
   });
 }
 
+/**
+ * How many entries wait in `undone`, the latest set aside first. Without an end the list grows with every deleted
+ * feature and is read and compared after each step. A redo only reaches back to what was just undone; 200 is as many
+ * as one print check takes, far above one undo run or the features of a hidden body.
+ */
+export const UNDONE_LIMIT = 200;
+
 /** The entries as the design is now: in `entries` those whose faces are on a body, on that body; the rest in `undone`. */
 export function followDesign(intent: Intent, bodies: readonly IntentBody[]): Intent {
   const next: Intent = { entries: [], undone: [] };
@@ -112,6 +119,7 @@ export function followDesign(intent: Intent, bodies: readonly IntentBody[]): Int
     if (body) next.entries.push({ ...entry, body: body.name });
     else next.undone.push(entry);
   }
+  next.undone.splice(UNDONE_LIMIT);
   return next;
 }
 

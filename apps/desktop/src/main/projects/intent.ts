@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { LAYER_LOADS, type ClearanceResult } from '../../shared/contract';
@@ -10,30 +10,73 @@ import { builtEntries, followDesign, intentEntrySchema, type Intent, type Intent
  */
 export const INTENT_FILE = 'intent.json';
 
-export function readIntent(folder: string, log: (message: string) => void = () => undefined): Intent {
+const none = (): Intent => ({ entries: [], undone: [] });
+
+/** The file as far as it reads; `damaged` when writing over it would lose something. Throws when it is there but cannot be read. */
+function loadIntent(folder: string, log: (message: string) => void): { intent: Intent; damaged: boolean } {
+  let text: string;
+  try {
+    text = readFileSync(join(folder, INTENT_FILE), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { intent: none(), damaged: false };
+    throw error;
+  }
   let file: { entries?: unknown; undone?: unknown } | null = null;
   try {
-    file = JSON.parse(readFileSync(join(folder, INTENT_FILE), 'utf8')) as { entries?: unknown; undone?: unknown } | null;
+    file = JSON.parse(text) as { entries?: unknown; undone?: unknown } | null;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') log(`intent not read: ${(error as Error).message}`);
+    log(`intent not read: ${(error as Error).message}`);
   }
-  const list = (value: unknown): IntentEntry[] =>
-    (Array.isArray(value) ? (value as unknown[]) : []).flatMap((entry) => {
+  let damaged = typeof file !== 'object' || file === null || Array.isArray(file);
+  const list = (value: unknown): IntentEntry[] => {
+    if (value !== undefined && !Array.isArray(value)) damaged = true;
+    return (Array.isArray(value) ? (value as unknown[]) : []).flatMap((entry) => {
       const parsed = intentEntrySchema.safeParse(entry);
+      if (!parsed.success) damaged = true;
       return parsed.success ? [parsed.data] : [];
     });
-  return { entries: list(file?.entries), undone: list(file?.undone) };
+  };
+  return { intent: { entries: list(file?.entries), undone: list(file?.undone) }, damaged };
 }
 
-export function writeIntent(folder: string, intent: Intent): void {
+export function readIntent(folder: string, log: (message: string) => void = () => undefined): Intent {
+  try {
+    return loadIntent(folder, log).intent;
+  } catch (error) {
+    log(`intent not read: ${(error as Error).message}`);
+    return none();
+  }
+}
+
+/** A damaged file is copied aside before it is written over. */
+export function writeIntent(folder: string, intent: Intent, log: (message: string) => void = () => undefined): void {
   const file = join(folder, INTENT_FILE);
+  if (loadIntent(folder, log).damaged) {
+    // Named after the file's time, so a write that fails and is tried again makes no second copy.
+    const backup = `intent.damaged-${String(Math.floor(statSync(file).mtimeMs))}.json`;
+    copyFileSync(file, join(folder, backup));
+    log(`intent.json is damaged, the old file is kept as ${backup}`);
+  }
   writeFileSync(`${file}.tmp`, `${JSON.stringify(intent, null, 2)}\n`);
   renameSync(`${file}.tmp`, file);
 }
 
-/** The intent of the open design: in its project folder, or, while it has none, here for that design (as print faces). */
+/** `newer` over `older`: a restored version may number a new feature like an old one, then the new entry stands for those faces. */
+function over(newer: Intent, older: Intent): Intent {
+  const taken = new Set(newer.entries.flatMap((entry) => entry.faces));
+  const free = (entry: IntentEntry) => !entry.faces.some((tag) => taken.has(tag));
+  return { entries: [...older.entries.filter(free), ...newer.entries], undone: [...older.undone.filter(free), ...newer.undone] };
+}
+
+/**
+ * The intent of the open design: in its project folder, or, while it has none, here for that design (as print faces).
+ * A file a virus scanner or sync holds is never written over unread and never stops the save of the design: the
+ * failure is logged and the next step tries again.
+ */
 export class IntentKeeper {
-  private loose: { documentId: string | null; intent: Intent } = { documentId: null, intent: { entries: [], undone: [] } };
+  // What is not in a file yet, by design: built before it had a folder, or while the file could not be written.
+  // shortcut: in memory only, lost if PartBuddy closes before the file is free again.
+  private readonly held = new Map<string | null, Intent>();
 
   constructor(
     private readonly options: {
@@ -45,34 +88,45 @@ export class IntentKeeper {
 
   now(): Intent {
     const folder = this.options.folder();
-    const loose = this.loose.documentId === this.options.documentId() ? this.loose.intent : { entries: [], undone: [] };
-    if (!folder) return loose;
-    const kept = readIntent(folder, this.options.log);
-    // What was built before the design got its folder comes along with the first write.
-    return { entries: [...kept.entries, ...loose.entries], undone: [...kept.undone, ...loose.undone] };
+    return folder ? over(this.unwritten(), readIntent(folder, this.options.log)) : this.unwritten();
   }
 
   add(entries: readonly IntentEntry[]): void {
     if (entries.length === 0) return;
-    const { entries: kept, undone } = this.now();
-    // A restored version may number a new feature like an old one: the new entry stands for those faces.
-    const taken = new Set(entries.flatMap((entry) => entry.faces));
-    const free = (entry: IntentEntry) => !entry.faces.some((tag) => taken.has(tag));
-    this.set({ entries: [...kept.filter(free), ...entries], undone: undone.filter(free) });
+    this.held.set(this.options.documentId(), over({ entries: [...entries], undone: [] }, this.unwritten()));
+    this.keep((now) => now);
   }
 
   /** After each mirrored revision: entries of undone or deleted features step aside, redone ones come back. */
   follow(bodies: readonly IntentBody[]): void {
-    const now = this.now();
-    if (now.entries.length + now.undone.length === 0) return;
-    const next = followDesign(now, bodies);
-    if (JSON.stringify(next) !== JSON.stringify(now) || (this.options.folder() && this.loose.intent.entries.length + this.loose.intent.undone.length > 0)) this.set(next);
+    this.keep((now) => {
+      if (now.entries.length + now.undone.length === 0) return null;
+      const next = followDesign(now, bodies);
+      const waiting = this.options.folder() !== null && this.held.has(this.options.documentId());
+      return waiting || JSON.stringify(next) !== JSON.stringify(now) ? next : null;
+    });
   }
 
-  private set(intent: Intent): void {
-    const folder = this.options.folder();
-    if (folder) writeIntent(folder, intent);
-    this.loose = { documentId: this.options.documentId(), intent: folder ? { entries: [], undone: [] } : intent };
+  private unwritten(): Intent {
+    return this.held.get(this.options.documentId()) ?? none();
+  }
+
+  /** Writes what `change` makes of the intent as it is; null writes nothing. */
+  private keep(change: (now: Intent) => Intent | null): void {
+    const log = this.options.log ?? (() => undefined);
+    try {
+      const folder = this.options.folder();
+      const next = change(folder ? over(this.unwritten(), loadIntent(folder, log).intent) : this.unwritten());
+      if (!next) return;
+      if (folder) {
+        writeIntent(folder, next, log);
+        this.held.delete(this.options.documentId());
+      } else {
+        this.held.set(this.options.documentId(), next);
+      }
+    } catch (error) {
+      log(`intent not written, tried again with the next step: ${(error as Error).message.slice(0, 200)}`);
+    }
   }
 }
 
