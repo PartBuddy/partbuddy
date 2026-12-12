@@ -179,9 +179,9 @@ test('website pictures', async () => {
   };
   const send = async (text: string) => {
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
-    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     // A real assistant (PARTBUDDY_SITE_REAL_CLAUDE) searches for minutes.
-    await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: REAL ? 10 * 60_000 : 120_000 });
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible({ timeout: REAL ? 10 * 60_000 : 120_000 });
   };
   const open = async (title: string) => {
     if ((await home.count()) === 0) await page.getByTestId('home-button').click();
@@ -525,7 +525,7 @@ test('website pictures', async () => {
       await shot('queue');
       await page.getByTestId('chat-queued-drop').click();
       await page.getByTestId('composer-stop').click();
-      await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible({ timeout: 60_000 });
     });
     // Release 0.2.1: one message with three photos (#280). The "photos" are the clip's own views,
     // taken from the app, so they need no licence.
@@ -547,7 +547,7 @@ test('website pictures', async () => {
       await page.getByTestId('composer-photo-input').setInputFiles(views);
       await expect(page.getByTestId('composer-photo')).toHaveCount(3, { timeout: 15_000 });
       await page.getByRole('textbox', { name: 'Message to the assistant' }).fill("Here's the clip from three sides – make the snap 1 mm stronger.");
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(page.getByTestId('assistant-text').last()).toContainText('three views', { timeout: 30_000 });
       await page.waitForTimeout(1000);
       await shot('photos');
@@ -556,7 +556,7 @@ test('website pictures', async () => {
       await fresh();
       // No photo of a real object here; a rendered template picture stands in for one.
       await page.getByTestId('composer-photo-input').setInputFiles(join(__dirname, '..', 'src', 'renderer', 'src', 'home', 'templates', 'housing.png'));
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(page.getByTestId('question-card')).toHaveAttribute('data-kind', 'ask', { timeout: 30_000 });
       await shot('photo');
     });
@@ -567,7 +567,7 @@ test('website pictures', async () => {
     });
     await step('sketch-chat', async () => {
       await page.getByTestId('sketch-pad').getByTestId('sketch-attach').click();
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(page.getByTestId('question-card')).toHaveAttribute('data-kind', 'ask', { timeout: 30_000 });
       await shot('sketch-chat');
     });
@@ -628,7 +628,7 @@ test('website pictures', async () => {
       await page.getByTestId('block-centre').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 180_000 });
       await page.getByTestId('block-apply').click();
-      await expect(page.getByText('SVG-Logo twemoji-fox', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “twemoji-fox”/)).first()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(1500);
       await pickPlaced('logo-move', [[0.36, 0.5], [0.34, 0.52], [0.38, 0.48], [0.36, 0.46], [0.33, 0.5], [0.39, 0.53]]);
       await shot('logo');
