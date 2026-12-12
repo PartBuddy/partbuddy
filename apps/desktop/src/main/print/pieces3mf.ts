@@ -38,16 +38,22 @@ interface MeshObject {
  * `downs` (the normal of a body's print face, by name) each piece is also laid down as the slicer export lays a body:
  * turned so the first print face among its bodies, in the order of the group, points down, its lowest point at Z 0.
  * Build items it does not change stay as they are. Null when there is nothing to change.
+ * With `filaments` (the slicer's filament slot by body name, `filamentSlots`) each body carries its slot in
+ * `model_settings.config`, as object or as part, and the file loses its colour references: with colours Bambu Studio
+ * asks how to paint them and drops the slots (`standard_3mf_to_textured_meshes`, 02.09).
  * The model is cut and joined as bytes and (un)zipped off the main thread: a 193 MB model as one string took 13 s
  * and 1 GB on it, and from 512 MB a string is too long (review of PR #366, K3); now 3 s, the main thread free.
  * shortcut: one body's mesh laid on a print face is still read as one string, so a single body over 512 MB of 3MF text
  * cannot be laid; parse its vertices from the bytes when such bodies turn up.
  */
-export async function joinPieces(file: Uint8Array, groups: readonly (readonly string[])[], downs: Readonly<Record<string, Vec3>> = {}): Promise<Uint8Array | null> {
+export async function joinPieces(file: Uint8Array, groups: readonly (readonly string[])[], downs: Readonly<Record<string, Vec3>> = {}, filaments: Readonly<Record<string, number>> = {}): Promise<Uint8Array | null> {
   const files: Unzipped = await unzipping(file);
   const source = files[MODEL];
   if (!source) throw new Error(`the 3MF has no ${MODEL}`);
-  const model = Buffer.from(source.buffer, source.byteOffset, source.byteLength);
+  const filed = Object.keys(filaments).length > 0;
+  let model = Buffer.from(source.buffer, source.byteOffset, source.byteLength);
+  // latin1 keeps every byte of the UTF-8 text as it is.
+  if (filed && model.includes(' pid="')) model = Buffer.from(model.toString('latin1').replace(/ (?:pid|pindex|p[123])="\d+"/g, ''), 'latin1');
   const resourcesEnd = model.lastIndexOf('</resources>');
   const buildStart = model.indexOf('<build', resourcesEnd);
   const buildEnd = model.indexOf('</build>', buildStart);
@@ -77,13 +83,17 @@ export async function joinPieces(file: Uint8Array, groups: readonly (readonly st
     .filter((group) => group.length > 1);
   for (const piece of pieces) for (const name of piece) grouped.add(name);
   const laid = [...built.keys()].filter((name) => !grouped.has(name) && downs[name]);
-  if (pieces.length === 0 && laid.length === 0) return null;
+  if (pieces.length === 0 && laid.length === 0 && !filed) return null;
 
   let next = maxId + 1;
   const added: string[] = [];
   const parts: string[] = [];
   const changed = new Map<number, string>();
   const drop = new Set<number>();
+  const slot = (name: string) => (filaments[name] ? `<metadata key="extruder" value="${String(filaments[name])}"/>` : '');
+  for (const [name, object] of built) {
+    if (filed && !grouped.has(name)) parts.push(`<object id="${String(object.id)}"><metadata key="name" value="${escape(name)}"/>${slot(name)}</object>`);
+  }
   for (const piece of [...pieces, ...laid.map((name) => [name])]) {
     const members = piece.flatMap((name) => built.get(name) ?? []);
     const down = piece.map((name) => downs[name]).find(Boolean);
@@ -96,7 +106,7 @@ export async function joinPieces(file: Uint8Array, groups: readonly (readonly st
     next += 1;
     const name = escape(piece.join(' + '));
     added.push(`<object id="${String(id)}" type="model" name="${name}"><components>${members.map((member) => `<component objectid="${String(member.id)}"/>`).join('')}</components></object>`);
-    parts.push(`<object id="${String(id)}"><metadata key="name" value="${name}"/>${members.map((member) => `<part id="${String(member.id)}" subtype="normal_part"><metadata key="name" value="${escape(member.name ?? '')}"/></part>`).join('')}</object>`);
+    parts.push(`<object id="${String(id)}"><metadata key="name" value="${name}"/>${slot(piece[0] ?? '')}${members.map((member) => `<part id="${String(member.id)}" subtype="normal_part"><metadata key="name" value="${escape(member.name ?? '')}"/>${slot(member.name ?? '')}</part>`).join('')}</object>`);
     for (const member of members) drop.add(member.id);
     changed.set(members[0]?.id ?? id, `<item objectid="${String(id)}"${transform}/>`);
   }

@@ -304,6 +304,7 @@ describe('SolidCraft supervisor', () => {
         rmSync(project, { recursive: true, force: true });
       });
       Object.assign(supervisor as unknown as Record<string, unknown>, { designFile: join(project, 'Case.sc') });
+      writeFileSync(join(project, 'parts.json'), JSON.stringify({ parts: { Loose: { quantity: 1, printed: 0, filament: 'PETG', note: '' } } }));
       const sent = async () => {
         vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));
         await supervisor.sendToSlicer('bambu');
@@ -315,6 +316,10 @@ describe('SolidCraft supervisor', () => {
       expect(first).toBe(join(project, 'slicer', 'Case.3mf'));
       expect(model(first)).toBe(written);
       expect(readdirSync(join(project, 'slicer'))).toEqual(['Case.3mf']);
+      // Another filament in the parts list, another slot.
+      const settings = strFromU8(unzipSync(readFileSync(first))['Metadata/model_settings.config'] ?? new Uint8Array());
+      expect(settings).toContain('<metadata key="name" value="Loose"/><metadata key="extruder" value="2"/>');
+      expect(settings).toContain('<metadata key="name" value="Box + Lid"/><metadata key="extruder" value="1"/>');
     });
 
     it('says when the slicer cannot be started instead of reporting it opened', async () => {

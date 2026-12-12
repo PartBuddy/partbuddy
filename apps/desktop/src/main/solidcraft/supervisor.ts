@@ -27,6 +27,7 @@ import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
 import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, type ImportKind, type MeshUnit } from '../projects/importFile';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
+import { filamentSlots, readParts } from '../projects/parts';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
 import { ProjectStore, slicerFileOf } from '../projects/projectStore';
@@ -663,7 +664,9 @@ export class SolidCraftSupervisor {
     await mkdir(dirname(file), { recursive: true });
     const downs = await this.exportLaid(temp, '3mf', bodies, faces);
     const exported = await readFile(temp);
-    await writeFile(`${file}.tmp`, (await joinPieces(exported, groups, downs)) ?? exported);
+    // Filaments from the parts list: bodies of another filament get another slot.
+    const filaments = design ? filamentSlots(bodies, readParts(dirname(design)).parts) : {};
+    await writeFile(`${file}.tmp`, (await joinPieces(exported, groups, downs, filaments)) ?? exported);
     await rename(`${file}.tmp`, file);
     await startSlicer(program, file);
   }

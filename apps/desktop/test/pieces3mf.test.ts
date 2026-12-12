@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import { joinPieces } from '../src/main/print/pieces3mf';
+import { filamentSlots } from '../src/main/projects/parts';
 
 type Box = [[number, number, number], [number, number, number]];
 
@@ -55,5 +56,33 @@ describe('a print-in-place hinge in the exported 3MF (audit G1)', () => {
     const file = exported(design);
     expect(await joinPieces(file, [])).toBeNull();
     expect(await joinPieces(file, [['Lid', 'Gone']])).toBeNull();
+  });
+});
+
+describe('filament per body in the file for the slicer', () => {
+  const note = (filament: string) => ({ quantity: 1, printed: 0, filament, note: '' });
+
+  it('numbers the filaments as they first appear, spelling aside, and stays out of it with only one', () => {
+    const bodies = ['Box', 'Lid', 'Sign', 'Knob'];
+    expect(filamentSlots(bodies, { Lid: note('PETG  white'), Sign: note('petg White'), Knob: note('PLA') })).toEqual({ Box: 1, Lid: 2, Sign: 2, Knob: 3 });
+    expect(filamentSlots(bodies, {})).toEqual({});
+    expect(filamentSlots(['Lid', 'Sign'], { Lid: note('PLA'), Sign: note('pla ') })).toEqual({});
+  });
+
+  it('writes the slot of a body as its object or part, and takes the colours out that would override it', async () => {
+    const coloured = exported(design, { extra: '  <basematerials id="1"><base name="a" displaycolor="#FF0000"/></basematerials>\n' });
+    const files = unzipSync(coloured);
+    const model = strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array())
+      .replace('name="Loose"', 'name="Loose" pid="1" pindex="0"')
+      .replace('<triangle v1="0" v2="1" v3="2"/>', '<triangle v1="0" v2="1" v3="2" pid="1" p1="0"/>');
+    const file = zipSync({ ...files, '3D/3dmodel.model': strToU8(model) });
+    const joined = await joinPieces(file, [['Box & co', 'Lid']], {}, { 'Box & co': 1, Loose: 2, Lid: 3 });
+    expect(modelOf(joined)).not.toMatch(/ (pid|pindex|p1)="/);
+    const settings = entry(joined, 'Metadata/model_settings.config');
+    expect(settings).toContain('<object id="3"><metadata key="name" value="Loose"/><metadata key="extruder" value="2"/></object>');
+    expect(settings).toContain('<metadata key="name" value="Box &amp; co + Lid"/><metadata key="extruder" value="1"/>');
+    expect(settings).toContain('<part id="4" subtype="normal_part"><metadata key="name" value="Lid"/><metadata key="extruder" value="3"/></part>');
+    // Without a group or a print face the slots are still written.
+    expect(entry(await joinPieces(file, [], {}, { Loose: 2 }), 'Metadata/model_settings.config')).toContain('value="2"');
   });
 });
