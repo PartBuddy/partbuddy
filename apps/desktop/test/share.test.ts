@@ -85,15 +85,17 @@ describe('the sharing package (F5)', () => {
     hardware: [
       { count: 4, name: 'Countersunk socket screw M3x10', standard: 'ISO 10642 M3x10' },
       { count: 4, name: 'Hex nut M3', standard: 'ISO 4032 M3' },
-      { count: 2, name: 'Rolle | 30 mm', standard: '' },
+      { count: 2, name: 'Rolle | 30 mm', standard: '', placeholder: true },
+      // A standard part SolidCraft gives no part number stays a standard part.
+      { count: 2, name: 'Deep groove ball bearing 608', standard: '' },
     ],
   };
 
   it('lists what to print, on which side, and what to buy, as Markdown', () => {
     const text = partsListMarkdown(build);
     expect(text).toContain('## Druckteile\n\n| Teil | Stück | Filament | Drucklage |\n| --- | --- | --- | --- |\n| Gehäuse | 2 | PETG; schwarz | auf der Oberseite |');
-    expect(text).toContain('| =SUM(A1) | 1 |  | auf einer schrägen Fläche |\n| Deckel | 1 |  | wie konstruiert |');
-    expect(text).toContain('## Normteile\n\n| Teil | Stück | Norm | Länge (mm) |\n| --- | --- | --- | --- |\n| Countersunk socket screw M3x10 | 4 | ISO 10642 M3x10 | 10 |\n| Hex nut M3 | 4 | ISO 4032 M3 |  |');
+    expect(text).toContain('| =SUM(A1) | 1 | PLA | auf einer schrägen Fläche |\n| Deckel | 1 | PLA | wie konstruiert |');
+    expect(text).toContain('## Normteile\n\n| Teil | Stück | Norm | Länge (mm) |\n| --- | --- | --- | --- |\n| Countersunk socket screw M3x10 | 4 | ISO 10642 M3x10 | 10 |\n| Hex nut M3 | 4 | ISO 4032 M3 |  |\n| Deep groove ball bearing 608 | 2 |  |  |');
     expect(text).toContain('## Weitere Kaufteile\n\n| Teil | Stück |\n| --- | --- |\n| Rolle \\| 30 mm | 2 |');
     expect(partsListMarkdown(facts)).not.toContain('Standard parts');
   });
@@ -105,6 +107,8 @@ describe('the sharing package (F5)', () => {
     expect(csv).toContain("\r\nDruckteil;'=SUM(A1);1;");
     expect(csv).toContain('\r\nNormteil;Countersunk socket screw M3x10;4;;;ISO 10642 M3x10;10\r\n');
     expect(csv).toContain('\r\nKaufteil;Rolle | 30 mm;2;;;;\r\n');
+    expect(csv).toContain('\r\nNormteil;Deep groove ball bearing 608;2;;;;\r\n');
+    expect(partsListCsv({ ...build, bodies: [{ name: 'Lehre <5 "eng", links', size: null }] })).toContain('\r\nDruckteil;"Lehre <5 ""eng"", links";1;PLA;wie konstruiert;;\r\n');
     expect(partsListCsv({ ...build, language: 'en' })).toContain('Kind,Part,Count,Filament,On the bed,Standard,Length (mm)');
   });
 

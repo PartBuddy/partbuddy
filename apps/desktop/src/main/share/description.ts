@@ -14,8 +14,8 @@ export interface ShareFacts {
   /** With copies and filament from the parts list (P6) where the user noted them; `down`: the side of the design that lies on the bed, none as designed. */
   bodies: { name: string; size: [number, number, number] | null; quantity?: number; filament?: string; down?: readonly [number, number, number] | undefined }[];
   parameters: { name: string; value: number; unit: string; comment: string | null }[];
-  /** Parts to buy: standard parts with their norm (`standard`), then placeholders for other bought parts, without one. */
-  hardware: { count: number; name: string; standard: string }[];
+  /** Parts to buy: standard parts with their norm (`standard`), then placeholders for other bought parts (`placeholder`). */
+  hardware: { count: number; name: string; standard: string; placeholder?: boolean }[];
   /** What the part is for; empty while nothing is kept. */
   use?: string;
   material: string;
@@ -142,12 +142,12 @@ export function partsListMarkdown(facts: ShareFacts): string {
   const text = TEXT[facts.language];
   const table = (title: string, head: string[], rows: string[][]) =>
     rows.length === 0 ? [] : ['', `## ${title}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => ' --- |').join('')}`, ...rows.map((row) => `| ${row.map((cell) => plain(cell).replaceAll('|', '\\|')).join(' | ')} |`)];
-  const standard = facts.hardware.filter((part) => part.standard);
+  const standard = facts.hardware.filter((part) => !part.placeholder);
   return [
     `# ${text.list}: ${plain(facts.name)}`,
-    ...table(text.printed, [text.partColumn, text.count, text.filament, text.lay], facts.bodies.map((body) => [body.name, String(body.quantity ?? 1), body.filament ?? '', lay(body.down, facts.language)])),
+    ...table(text.printed, [text.partColumn, text.count, text.filament, text.lay], facts.bodies.map((body) => [body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language)])),
     ...table(text.standardParts, [text.partColumn, text.count, text.standard, text.length], standard.map((part) => [part.name, String(part.count), part.standard, lengthIn(part.name, facts.language)])),
-    ...table(text.bought, [text.partColumn, text.count], facts.hardware.filter((part) => !part.standard).map((part) => [part.name, String(part.count)])),
+    ...table(text.bought, [text.partColumn, text.count], facts.hardware.filter((part) => part.placeholder).map((part) => [part.name, String(part.count)])),
     '',
   ].join('\n');
 }
@@ -160,13 +160,14 @@ export function partsListCsv(facts: ShareFacts): string {
   const text = TEXT[facts.language];
   const separator = facts.language === 'de' ? ';' : ',';
   const cell = (value: string) => {
-    const line = plain(value).replace(/^[=+\-@]/, "'$&");
+    // Names stay as they are in the design; only a line break would end the row.
+    const line = value.replace(/[\r\n\t]+/g, ' ').trim().replace(/^[=+\-@]/, "'$&");
     return /[",;]/.test(line) ? `"${line.replaceAll('"', '""')}"` : line;
   };
   const rows = [
     [text.kind, text.partColumn, text.count, text.filament, text.lay, text.standard, text.length],
-    ...facts.bodies.map((body) => [text.kinds.printed, body.name, String(body.quantity ?? 1), body.filament ?? '', lay(body.down, facts.language), '', '']),
-    ...facts.hardware.map((part) => [part.standard ? text.kinds.standard : text.kinds.bought, part.name, String(part.count), '', '', part.standard, part.standard ? lengthIn(part.name, facts.language) : '']),
+    ...facts.bodies.map((body) => [text.kinds.printed, body.name, String(body.quantity ?? 1), body.filament || facts.material, lay(body.down, facts.language), '', '']),
+    ...facts.hardware.map((part) => [part.placeholder ? text.kinds.bought : text.kinds.standard, part.name, String(part.count), '', '', part.standard, part.placeholder ? '' : lengthIn(part.name, facts.language)]),
   ];
   return `\uFEFF${rows.map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`;
 }

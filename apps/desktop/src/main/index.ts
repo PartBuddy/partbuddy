@@ -1217,7 +1217,7 @@ if (!app.requestSingleInstanceLock()) {
           hardware: await supervisor
             .hardware()
             // A placeholder is one body; how many of it the build needs is in the parts list.
-            .then((rows) => rows.map((row) => (row.standard ? row : { ...row, count: parts[row.name]?.quantity ?? 1 })))
+            .then((rows) => rows.map((row) => (row.placeholder ? { ...row, count: parts[row.name]?.quantity ?? 1 } : row)))
             .catch((error: unknown) => {
               log(`no bought parts in the sharing package: ${(error as Error).message}`);
               return [];

@@ -458,11 +458,11 @@ export class SolidCraftSupervisor {
    * and export, read anew by the same recognition, so nothing is listed both to print and to buy and
    * no bought part is missing; then the bodies marked as placeholders for bought parts, without a norm.
    */
-  async hardware(): Promise<{ count: number; name: string; standard: string }[]> {
+  async hardware(): Promise<{ count: number; name: string; standard: string; placeholder?: boolean }[]> {
     const { parts, listing } = await this.standardParts();
     const standard = new Set(parts.map((part) => part.body));
     const marked = new Set(this.options.placeholders?.() ?? []);
-    const bought = (this.latest?.bodies ?? []).filter((body) => marked.has(body.name) && !standard.has(body.name)).map((body) => ({ count: 1, name: body.name, standard: '' }));
+    const bought = (this.latest?.bodies ?? []).filter((body) => marked.has(body.name) && !standard.has(body.name)).map((body) => ({ count: 1, name: body.name, standard: '', placeholder: true }));
     return [...hardwareOf(parts, listing), ...bought];
   }
 

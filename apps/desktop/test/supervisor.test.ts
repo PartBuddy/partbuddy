@@ -223,7 +223,7 @@ describe('SolidCraft supervisor', () => {
     expect(await supervisor.hardware()).toEqual([{ count: 1, name: 'Hex nut M3', standard: 'ISO 4032 M3' }]);
     // A placeholder for a bought part is listed too, without a norm; a name the design no longer has is not.
     Object.assign((supervisor as unknown as { options: Record<string, unknown> }).options, { placeholders: () => ['CableClip', 'Gone'] });
-    expect(await supervisor.hardware()).toEqual([{ count: 1, name: 'Hex nut M3', standard: 'ISO 4032 M3' }, { count: 1, name: 'CableClip', standard: '' }]);
+    expect(await supervisor.hardware()).toEqual([{ count: 1, name: 'Hex nut M3', standard: 'ISO 4032 M3' }, { count: 1, name: 'CableClip', standard: '', placeholder: true }]);
     Object.assign((supervisor as unknown as { options: Record<string, unknown> }).options, { placeholders: () => [] });
     // No solidcraft-cli, so no part can ever be checked: the nut goes along as a printed body and is named for the user (last review, 2).
     state = { unavailable: 'SolidCraft is installed without solidcraft-cli' };
