@@ -9,12 +9,17 @@ const MODEL = '3D/3dmodel.model';
 /** Bambu Studio's and OrcaSlicer's settings of the objects and their parts, where they read the parts' names. */
 const SETTINGS = 'Metadata/model_settings.config';
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
-const unescape = (text: string) => text.replace(/&(lt|gt|quot|apos|amp);/g, (_, name: string) => ENTITIES[name] ?? '');
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const number = (value: number) => String(Math.round(value * 1e6) / 1e6);
-const unzipping = promisify(unzip);
+export const unescape = (text: string) =>
+  text.replace(/&(?:(lt|gt|quot|apos|amp)|#(\d{1,7})|#x([0-9a-fA-F]{1,6}));/g, (all, name: string | undefined, dec: string | undefined, hex: string | undefined) => {
+    if (name !== undefined) return ENTITIES[name] ?? all;
+    const code = dec === undefined ? Number.parseInt(hex ?? '', 16) : Number(dec);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
+export const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const number = (value: number) => String(Math.round(value * 1e6) / 1e6);
+export const unzipping = promisify(unzip);
 // The fastest deflate: a 193 MB model zips in 3 s instead of 7.6 s, 10 % larger (review of PR #366, K3).
-const zipping = (files: Unzipped) => new Promise<Uint8Array>((resolve, reject) => {
+export const zipping = (files: Unzipped) => new Promise<Uint8Array>((resolve, reject) => {
   zip(files, { level: 1 }, (error, data) => {
     if (error) reject(error);
     else resolve(data);

@@ -315,7 +315,7 @@ describe('SolidCraft supervisor', () => {
       expect(await sent()).toBe(first);
       expect(first).toBe(join(project, 'slicer', 'Case.3mf'));
       expect(model(first)).toBe(written);
-      expect(readdirSync(join(project, 'slicer'))).toEqual(['Case.3mf']);
+      expect(readdirSync(join(project, 'slicer'))).toEqual(['Case.3mf', 'Case.sent.json']);
       // Another filament in the parts list, another slot.
       const settings = strFromU8(unzipSync(readFileSync(first))['Metadata/model_settings.config'] ?? new Uint8Array());
       expect(settings).toContain('<metadata key="name" value="Loose"/><metadata key="extruder" value="2"/>');
