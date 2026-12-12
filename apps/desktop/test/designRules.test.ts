@@ -119,7 +119,7 @@ describe('material and print time as a rule group of its own (2026-11-12)', () =
     expect(note).toContain('open frame with two 1.35 mm ribs instead of a solid plate');
     // It never outranks function, and it promises nothing the slicer decides.
     expect(note).toContain('Loaded regions and what the user wants solid stay as they are.');
-    expect(note).toContain('never promise grams or minutes');
+    expect(note).toContain('never promise minutes, and name grams only as the estimated span');
     expect(note).toContain('Goals by rank, none at the cost of an earlier one: it works, prints without support, holds, looks good, prints fast and lean.');
     const settings = profiles.settings();
     profiles.save({ ...settings, printers: settings.printers.map((printer) => ({ ...printer, nozzle: 0.6, layer: 0.3 })) });

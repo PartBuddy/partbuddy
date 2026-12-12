@@ -78,7 +78,7 @@ describe('the sharing package (F5)', () => {
     ...facts,
     language: 'de',
     bodies: [
-      { name: 'Gehäuse', size: null, quantity: 2, filament: 'PETG; schwarz', down: [0, 0, 1] },
+      { name: 'Gehäuse', size: null, quantity: 2, filament: 'PETG; schwarz', down: [0, 0, 1], grams: [11.7, 12.4] },
       { name: '=SUM(A1)', size: null, down: [0.7, 0, -0.7] },
       { name: 'Deckel', size: null },
     ],
@@ -93,9 +93,10 @@ describe('the sharing package (F5)', () => {
 
   it('lists what to print, on which side, and what to buy, as Markdown', () => {
     const text = partsListMarkdown(build);
-    expect(text).toContain('## Druckteile\n\n| Teil | Stück | Filament | Drucklage |\n| --- | --- | --- | --- |\n| Gehäuse | 2 | PETG; schwarz | auf der Oberseite |');
-    expect(text).toContain('| =SUM(A1) | 1 | PLA | auf einer schrägen Fläche |\n| Deckel | 1 | PLA | wie konstruiert |');
+    expect(text).toContain('## Druckteile\n\n| Teil | Stück | Filament | Drucklage | Masse je Stück, geschätzt (g) |\n| --- | --- | --- | --- | --- |\n| Gehäuse | 2 | PETG; schwarz | auf der Oberseite | 11–13 |');
+    expect(text).toContain('| =SUM(A1) | 1 | PLA | auf einer schrägen Fläche |  |\n| Deckel | 1 | PLA | wie konstruiert |  |');
     expect(text).toContain('## Normteile\n\n| Teil | Stück | Norm | Länge (mm) |\n| --- | --- | --- | --- |\n| Countersunk socket screw M3x10 | 4 | ISO 10642 M3x10 | 10 |\n| Hex nut M3 | 4 | ISO 4032 M3 |  |\n| Deep groove ball bearing 608 | 2 |  |  |');
+    expect(text).toContain('Masse: eine geschätzte Spanne aus zwei Wandlinien, 15 % Füllung');
     expect(text).toContain('## Weitere Kaufteile\n\n| Teil | Stück |\n| --- | --- |\n| Rolle \\| 30 mm | 2 |');
     expect(partsListMarkdown(facts)).not.toContain('Standard parts');
   });
@@ -104,21 +105,22 @@ describe('the sharing package (F5)', () => {
     const pocket = (kind: string, sizes: Record<string, number | string>, body = 'Deckel') => ({ kind, body, sizes, lies: 'open' as const });
     const csv = partsListCsv({ ...build, inserts: [...Array.from({ length: 5 }, () => pocket('nutTrap', { size: 'M3' })), pocket('magnet', { diameter: 6, height: 2 }), pocket('magnet', { diameter: 6, height: 2 }, 'Gehäuse')] });
     // Five pockets for nuts, four of them already standard parts.
-    expect(csv).toContain('\r\nKaufteil;Mutter M3;1;;;;\r\n');
-    expect(csv).toContain('\r\nKaufteil;Magnet 6 × 2 mm;2;;;;\r\n');
+    expect(csv).toContain('\r\nKaufteil;Mutter M3;1;;;;;\r\n');
+    expect(csv).toContain('\r\nKaufteil;Magnet 6 × 2 mm;2;;;;;\r\n');
     expect(partsListMarkdown({ ...facts, inserts: [pocket('insertSeat', { size: 'M3' })] })).toContain('## Other parts to buy\n\n| Part | Count |\n| --- | --- |\n| heat-set insert M3 | 1 |');
   });
 
   it('writes the parts list as CSV a spreadsheet reads, with no name taken for a formula', () => {
     const csv = partsListCsv(build);
-    expect(csv.startsWith('\uFEFFArt;Teil;Stück;Filament;Drucklage;Norm;Länge (mm)\r\n')).toBe(true);
-    expect(csv).toContain('\r\nDruckteil;Gehäuse;2;"PETG; schwarz";auf der Oberseite;;\r\n');
+    expect(csv.startsWith('\uFEFFArt;Teil;Stück;Filament;Drucklage;Norm;Länge (mm);"Masse je Stück, geschätzt (g)"\r\n')).toBe(true);
+    expect(csv).toContain('\r\nDruckteil;Gehäuse;2;"PETG; schwarz";auf der Oberseite;;;11–13\r\n');
     expect(csv).toContain("\r\nDruckteil;'=SUM(A1);1;");
-    expect(csv).toContain('\r\nNormteil;Countersunk socket screw M3x10;4;;;ISO 10642 M3x10;10\r\n');
-    expect(csv).toContain('\r\nKaufteil;Rolle | 30 mm;2;;;;\r\n');
-    expect(csv).toContain('\r\nNormteil;Deep groove ball bearing 608;2;;;;\r\n');
+    expect(csv).toContain('\r\nNormteil;Countersunk socket screw M3x10;4;;;ISO 10642 M3x10;10;\r\n');
+    expect(csv).toContain('\r\nKaufteil;Rolle | 30 mm;2;;;;;\r\n');
+    expect(csv).toContain('\r\nNormteil;Deep groove ball bearing 608;2;;;;;\r\n');
+    // No mass anywhere: no column for it.
     expect(partsListCsv({ ...build, bodies: [{ name: 'Lehre <5 "eng", links', size: null }] })).toContain('\r\nDruckteil;"Lehre <5 ""eng"", links";1;PLA;wie konstruiert;;\r\n');
-    expect(partsListCsv({ ...build, language: 'en' })).toContain('Kind,Part,Count,Filament,On the bed,Standard,Length (mm)');
+    expect(partsListCsv({ ...build, language: 'en' })).toContain('Kind,Part,Count,Filament,On the bed,Standard,Length (mm),"Mass each, estimated (g)"');
   });
 
   it('names bought parts without a norm in the description', () => {
