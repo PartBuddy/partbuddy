@@ -105,8 +105,8 @@ describe('the sharing package (F5)', () => {
     const pocket = (kind: string, sizes: Record<string, number | string>, body = 'Deckel') => ({ kind, body, sizes, lies: 'open' as const });
     const csv = partsListCsv({ ...build, inserts: [...Array.from({ length: 5 }, () => pocket('nutTrap', { size: 'M3' })), pocket('magnet', { diameter: 6, height: 2 }), pocket('magnet', { diameter: 6, height: 2 }, 'Gehäuse')] });
     // Five pockets for nuts, four of them already standard parts.
-    expect(csv).toContain('\r\nKaufteil;Mutter M3;1;;;;\r\n');
-    expect(csv).toContain('\r\nKaufteil;Magnet 6 × 2 mm;2;;;;\r\n');
+    expect(csv).toContain('\r\nKaufteil;Mutter M3;1;;;;;\r\n');
+    expect(csv).toContain('\r\nKaufteil;Magnet 6 × 2 mm;2;;;;;\r\n');
     expect(partsListMarkdown({ ...facts, inserts: [pocket('insertSeat', { size: 'M3' })] })).toContain('## Other parts to buy\n\n| Part | Count |\n| --- | --- |\n| heat-set insert M3 | 1 |');
   });
 
