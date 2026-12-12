@@ -2416,3 +2416,12 @@ Endstand, der Umriss dort mit 70 %):
   Shader. Der Zieh-Griff bleibt neben einem blassen Umriss kräftig blau (fluxclick von unten).
 - Die Oberkante der Vorderfläche von unten wechselt von Lauf zu Lauf zwischen sichtbar und verdeckt (Toleranz des
   Tiefentests an der Silhouette).
+
+## Montageansicht am Rollwagen (ROL-1, 12.12.2026)
+
+An einer Kopie des Projekts mit 16 Schritten fotografiert. Behoben: Die Schrittliste scrollte nicht mit, am Ende stand
+sie bei Schritt 1–6 (blind, Treue/Klarheit/Dichte/Lesbarkeit: 1/2/3/3 → 5/5/4/4). Offen, je unter 4: Die Explosion
+fliegt fast nur senkrecht und Teile überdecken sich (3/3/2/3), das Teil des Schritts hebt sich nur dadurch ab, dass die
+anderen zurücktreten, die Kamera lässt das Modell klein, und „Rollen von unten anschrauben“ zeigt nichts (Rollen sind
+Kaufteile ohne Körper). Spielt die Montage durch, braucht ein so großes Modell mehrere Minuten, weil jedes Bild
+höchstens 0,1 s weiterzählt.

@@ -8,6 +8,8 @@ import { IconButton } from '../ui/Button';
 import { Slider } from '../ui/Choice';
 import { badgeClass } from '../ui/Feedback';
 
+/** A ref for the step that plays: the list scrolls to it, so a long one does not leave it out of sight (ROL-1). */
+const reveal = (step: HTMLElement | null) => step?.scrollIntoView({ block: 'nearest' });
 
 /**
  * The assembly playback (ADR 0026): play and pause, a step back and forward, a timeline and the
@@ -75,6 +77,7 @@ export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: '
         {steps.map((step, k) => (
           <li key={`${step.name}-${String(k)}`}>
             <button
+              ref={k === current ? reveal : undefined}
               type="button"
               onClick={() => {
                 go(k + 1);
