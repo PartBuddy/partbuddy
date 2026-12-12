@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconAlertCircle, IconArrowBarToDown, IconLayersLinked } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowBarToDown, IconHexagons, IconLayersLinked, IconPolygon } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
@@ -9,7 +9,7 @@ import { platform } from '../platform';
 import { Button } from '../ui/Button';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { CadIcon } from '../ui/CadIcon';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionKind, type ActionNote } from './actionKinds';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionKind, type ActionNote } from './actionKinds';
 import { useFacePosition } from './facePosition';
 import { parseLength } from './lengthInput';
 import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './measure';
@@ -30,6 +30,8 @@ export const ACTION_ICONS: Record<ActionKind, ReactNode> = {
   extrude: <CadIcon name="extrude" className="size-icon-sm" />,
   hole: <CadIcon name="hole" className="size-icon-sm" />,
   shell: <CadIcon name="shell" className="size-icon-sm" />,
+  honeycomb: <IconHexagons className="size-icon-sm" aria-hidden />,
+  voronoi: <IconPolygon className="size-icon-sm" aria-hidden />,
   mirror: <CadIcon name="mirror" className="size-icon-sm" />,
   patternLinear: <CadIcon name="patternLinear" className="size-icon-sm" />,
   patternCircular: <CadIcon name="patternCircular" className="size-icon-sm" />,
@@ -67,7 +69,7 @@ function extentAlong(body: BodyModel | undefined, direction: readonly number[]):
   return high > low ? high - low : 0;
 }
 
-function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false): DesignAction {
+function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false, depth = 0): DesignAction {
   const points = picks.map((pick) => pick.point);
   const [first] = points as [[number, number, number]];
   switch (kind) {
@@ -90,6 +92,9 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
       return { action: kind, body, tool, keep, points };
     case 'alignFace':
       return { action: 'alignFace', body, tool, points: [first, points[1] ?? first] };
+    case 'honeycomb':
+    case 'voronoi':
+      return { action: kind, body, points: [first], size, depth };
     default:
       return { action: kind, body, points, size };
   }
@@ -149,6 +154,10 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const { centre, controls: position } = useFacePosition({ bodies, picks, active: open === 'hole', busy, testId: 'hole' });
   const mm3 = (value: number) => Math.round(value * 1000) / 1000;
   const at = open === 'hole' && centre ? (centre.map(mm3) as [number, number, number]) : null;
+  // A pattern cuts as deep as the wall behind the face, a hundredth more so no skin is left; a body without a hit through
+  // its whole thickness along the face.
+  const behind = (open === 'honeycomb' || open === 'voronoi') && direction && picks[0] ? (wallBehind(bodies[picks[0].body], picks[0].point, direction) ?? extentAlong(bodies[picks[0].body], direction)) : 0;
+  const depth = behind > 0 ? mm3(behind + 0.01) : 0;
 
   useEffect(() => {
     if (refused) {
@@ -162,7 +171,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     const typed = text;
     const timer = setTimeout(() => {
       platform()
-        .design.previewAction(actionOf(open, body, picks, built, at, count, direction, tool, keep))
+        .design.previewAction(actionOf(open, body, picks, built, at, count, direction, tool, keep, depth))
         .then((result) => {
           if (latest.current !== id) return;
           setState(result.ok ? { text: typed, ok: true } : { text: typed, ok: false, error: result.error });
@@ -216,7 +225,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
 
   const apply = () => {
     if (!open || !valid || busy || refused || !current?.ok) return;
-    const action = actionOf(open, body, picks, built, at, count, direction, tool, keep);
+    const action = actionOf(open, body, picks, built, at, count, direction, tool, keep, depth);
     choose(null);
     void platform()
       .design.applyAction(action)

@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { BoxGeometry } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
 import { designActionSchema } from '../src/shared/contract';
@@ -66,6 +68,12 @@ describe('actions at the selection (M1b-2)', () => {
     expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 }).map((steps) => steps.map((step) => step.command))).toEqual([['solid.offset_face'], ['solid.extrude']]);
     expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })[0]?.[0]?.params).toEqual({ faces: [[20, 10, 10]], distance: '-3 mm', body: 'B' });
     expect(alternativesOf({ action: 'mirror', body: 'B', points: [[0, 0, 0]] })).toHaveLength(1);
+    // A pattern of openings: a sketch on the face, which takes its outline, then the cells as deep as the wall.
+    const grid = alternativesOf({ action: 'voronoi', body: 'Kiste', points: [[0, -20, 15]], size: 8, depth: 2.01 });
+    expect(grid.map((steps) => steps.map((step) => step.command))).toEqual([['sketch.create', 'sketch.finish', 'solid.cell_grid']]);
+    expect(grid[0]?.[0]?.params).toEqual({ plane: { face: [0, -20, 15] } });
+    expect(grid[0]?.[2]?.params).toEqual({ shape: 'voronoi', size: '8 mm', web: '1.6 mm', depth: '2.01 mm', direction: 'negative', clip: 'whole', margin: '3 mm', targets: ['Kiste'] });
+    expect(commandOf({ action: 'honeycomb', body: 'B', points: [[0, 0, 0]], size: 5, depth: 3 }).params).toMatchObject({ shape: 'hexagon', web: '1.2 mm' });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: 2 }).params).toMatchObject({ distance: '2 mm', operation: 'join', targets: ['B'] });
     expect(commandOf({ action: 'hole', body: 'B', points: [[20, 10, 10]], size: 4, depth: 6 })).toEqual({ command: 'solid.hole', params: { position: [20, 10, 10], diameter: '4 mm', depth: '6 mm', targets: ['B'] } });
     expect(commandOf({ action: 'shell', body: 'B', points: [[20, 10, 10]], size: 1.6 })).toEqual({ command: 'solid.shell', params: { faces: [[20, 10, 10]], thickness: '1.6 mm', body: 'B' } });
@@ -93,6 +101,17 @@ describe('actions at the selection (M1b-2)', () => {
     expect(designActionSchema.safeParse({ action: 'delete', body: 'B', points: [[0, 0, 0]], size: 1 }).success).toBe(false);
   });
 
+  it('measures the wall behind a picked face, so a pattern does not cut the wall across a box', () => {
+    // The front wall of a box, 2 mm thick, from y -20 to -18.
+    const geometry = new BoxGeometry(60, 2, 30).translate(0, -19, 15);
+    geometry.boundsTree = new MeshBVH(geometry);
+    const wall = [{ name: 'Kiste', model: { geometry } }] as unknown as BodyModel[];
+    expect(wallBehind(wall[0], [0, -20, 15], [0, -1, 0])).toBeCloseTo(2, 6);
+    // A ray that leaves the body at once (the normal turned the wrong way) finds no wall.
+    expect(wallBehind(wall[0], [0, -20, 15], [0, 1, 0])).toBeNull();
+    expect(wallBehind(undefined, [0, 0, 0], [0, 0, 1])).toBeNull();
+  });
+
   it('offers only actions that fit everything selected', () => {
     const face = (planar: boolean) => ({ name: 'F', planeNormal: planar ? [0, 0, 1] : undefined });
     const round = { name: 'F:hole', planeNormal: undefined, cylinder: { origin: [0, 0, 0], axis: [0, 0, 1], radius: 2 } };
@@ -100,9 +119,9 @@ describe('actions at the selection (M1b-2)', () => {
     const edge = (body = 0): Pick => ({ kind: 'edge', body, edge: 0, point: [0, 0, 0] });
     const faceAt = (index: number): Pick => ({ kind: 'face', body: 0, face: index, point: [0, 0, 0], normal: [0, 0, 1] });
     expect(actionsFor(bodies, [edge(), edge()])).toEqual(['fillet', 'chamfer']);
-    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear', 'layFlat']);
+    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'patternLinear', 'layFlat']);
     // A body a joint moves is not laid down: the joint's slider moves it.
-    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear']);
+    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'patternLinear']);
     // One pick on each of two bodies: the second combined with the first.
     expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
     // Two flat faces of two bodies: the second can also be put against the first, unless a joint moves it.

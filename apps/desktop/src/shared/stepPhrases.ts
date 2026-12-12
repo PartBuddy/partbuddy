@@ -30,6 +30,7 @@ export const STEP_PHRASE_KEYS = [
   'fixRibs',
   'hole',
   'shell',
+  'cellGrid',
   'pressPull',
   'thread',
   'combine',
@@ -198,6 +199,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
     }
     case 'solid.shell':
       return { key: 'shell', values: { thickness: size(params.thickness) ?? '?' } };
+    case 'solid.cell_grid':
+      return { key: 'cellGrid', values: { shape: text(params.shape, 'hexagon'), size: size(params.size) ?? '?' } };
     case 'solid.press_pull':
     case 'solid.offset_face':
       return { key: 'pressPull', values: { distance: size(params.distance) ?? '?' } };
@@ -446,6 +449,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     fixRibs: '{count, plural, one {Support wall printed into the model} other {# support walls printed into the model}}',
     hole: '{depth, select, through {Hole ⌀ {diameter} mm, through} other {Hole ⌀ {diameter} mm, {depth} mm deep}}',
     shell: 'Shelled with {thickness} mm walls',
+    cellGrid: '{shape, select, voronoi {Voronoi openings} hexagon {Honeycomb openings} other {Pattern of openings}}, cells {size} mm',
     pressPull: 'Face moved by {distance} mm',
     thread: 'Thread {designation}',
     combine: '{operation, select, cut {Bodies cut} intersect {Bodies intersected} other {Bodies joined}}',
@@ -521,6 +525,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     fixRibs: '{count, plural, one {Stützwand ins Modell gesetzt} other {# Stützwände ins Modell gesetzt}}',
     hole: '{depth, select, through {Bohrung ⌀ {diameter} mm, durchgehend} other {Bohrung ⌀ {diameter} mm, {depth} mm tief}}',
     shell: 'Schale mit {thickness} mm Wand',
+    cellGrid: '{shape, select, voronoi {Voronoi-Durchbrüche} hexagon {Wabendurchbrüche} other {Durchbruchmuster}}, Zellen {size} mm',
     pressPull: 'Fläche um {distance} mm verschoben',
     thread: 'Gewinde {designation}',
     combine: '{operation, select, cut {Körper abgezogen} intersect {Körper geschnitten} other {Körper vereint}}',

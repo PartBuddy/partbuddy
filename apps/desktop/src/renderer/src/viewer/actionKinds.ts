@@ -1,3 +1,5 @@
+import { DoubleSide, Ray, Vector3 } from 'three';
+import type { MeshBVH } from 'three-mesh-bvh';
 import { LYING_HOLE, minimumFloor, minimumWall, OVERHANG_LIMITS, thinnestLine } from '@partbuddy/geometry';
 
 import { DEFAULT_PRINTER } from '../../../shared/blocks';
@@ -33,12 +35,28 @@ export function actionsFor(bodies: BodyModel[], picks: Pick[], jointed: Readonly
   if (picks.every((pick) => pick.kind === 'edge')) return ['fillet', 'chamfer'];
   if (picks.every((pick) => pick.kind === 'face')) {
     // Laying a body down moves it: one a joint moves keeps its place, the joint's slider moves it (G1).
-    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'mirror', 'patternLinear', ...(jointed.has(bodies[picks[0]?.body ?? -1]?.name ?? '') ? [] : (['layFlat'] as const))];
+    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'patternLinear', ...(jointed.has(bodies[picks[0]?.body ?? -1]?.name ?? '') ? [] : (['layFlat'] as const))];
     if (picks.length === 1 && isRound(bodies, picks[0] as Pick)) return ['shell', 'patternCircular'];
     return ['shell'];
   }
   return [];
 }
+
+/**
+ * How thick the body is behind a point of a flat face, along the face's inward normal (mm): the wall a pattern of openings
+ * cuts through, so the wall across a box stays whole. Null when the mesh has no picking BVH or the ray leaves the body.
+ */
+export function wallBehind(body: BodyModel | undefined, point: readonly number[], normal: readonly number[]): number | null {
+  // computeBoundsTree builds a MeshBVH (viewerModel.ts); the augmented type only names its base.
+  const bvh = body?.model.geometry.boundsTree as unknown as MeshBVH | undefined;
+  const inward = new Vector3(normal[0] ?? 0, normal[1] ?? 0, normal[2] ?? 0).normalize().negate();
+  if (!bvh || inward.lengthSq() === 0) return null;
+  const start = new Vector3(point[0] ?? 0, point[1] ?? 0, point[2] ?? 0).addScaledVector(inward, START_INSIDE);
+  const hit = bvh.raycastFirst(new Ray(start, inward), DoubleSide);
+  return hit ? hit.distance + START_INSIDE : null;
+}
+/** The ray starts this far inside the face (mm), so it does not hit the face it starts on. */
+const START_INSIDE = 1e-3;
 
 /** What the actions are measured against: the printer and material of the part, or the defaults before they are known. */
 export interface ActionPrint {
@@ -159,6 +177,10 @@ export function startSize(kind: ActionKind, printer: FitPrinter, facingBed: bool
       return 5;
     case 'hole':
       return 3;
+    case 'honeycomb':
+    case 'voronoi':
+      // Own choice: cells up to about 10 mm bridge their tops in a standing wall.
+      return 8;
     case 'mirror':
     case 'patternCircular':
     case 'layFlat':

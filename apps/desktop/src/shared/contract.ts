@@ -931,6 +931,9 @@ export const designActionSchema = z.discriminatedUnion('action', [
     .strict(),
   z.object({ action: z.literal('hole'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length.optional() }).strict(),
   z.object({ action: z.literal('shell'), body: bodyName, points: actionPoints, size: length }).strict(),
+  // Openings in a pattern cut into the picked flat face: cells `size` across, `depth` deep (the wall behind the face).
+  z.object({ action: z.literal('honeycomb'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length }).strict(),
+  z.object({ action: z.literal('voronoi'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length }).strict(),
   // The body mirrored about the plane of the picked flat face and joined with its mirror image: one half becomes the whole.
   z.object({ action: z.literal('mirror'), body: bodyName, points: z.array(point3).length(1) }).strict(),
   // Copies of the body in a row along the picked flat face's normal (`direction`), `size` apart, the body counted.
