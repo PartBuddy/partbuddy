@@ -238,6 +238,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
     case 'file.insert_step':
     case 'file.insert_mesh':
       return { key: 'insertFile', values: { name: fileName(params.path) } };
+    case 'file.insert_gerber':
+      return { key: 'insertFile', values: { name: fileName(params.set) } };
     case 'body.repair':
       return { key: 'repairBody', values: { name: text(params.body, '?') } };
     case 'mesh.convert':

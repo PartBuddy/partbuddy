@@ -1510,6 +1510,50 @@ test('PartBuddy starts on the start page with no project open; a saved part gets
   }
 });
 
+test('a circuit board\'s Gerber zip becomes a project: the board a bought part, and the chat offers the case round it', async () => {
+  test.setTimeout(180_000);
+  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { strToU8, zipSync } = await import('fflate');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-board-'));
+  const outside = join(work, 'outside');
+  mkdirSync(outside);
+  // A board of 60 × 40 mm with four 3.2 mm mounting holes, its outline far from the origin as CAD programs write it.
+  const outline = ['%TF.FileFunction,Profile,NP*%', '%FSLAX46Y46*%', '%MOMM*%', '%ADD10C,0.100000*%', 'G01*', 'D10*', 'X10000000Y20000000D02*', 'X70000000Y20000000D01*', 'X70000000Y60000000D01*', 'X10000000Y60000000D01*', 'X10000000Y20000000D01*', 'M02*', ''].join('\n');
+  const drills = ['M48', 'METRIC', 'T1C3.200', '%', 'G90', 'G05', 'T1', 'X13.5Y23.5', 'X66.5Y23.5', 'X66.5Y56.5', 'X13.5Y56.5', 'M30', ''].join('\n');
+  writeFileSync(join(outside, 'Sensor.zip'), zipSync({ 'Sensor-Edge_Cuts.gbr': strToU8(outline), 'Sensor.drl': strToU8(drills) }));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7969',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_START_PAGE: '1',
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    }, join(outside, 'Sensor.zip'));
+    await page.getByTestId('home-page').getByTestId('home-import').click();
+    await expect(page.getByTestId('design-name')).toHaveText('Sensor', { timeout: 60_000 });
+    // The board stands at the origin, 60 × 40 × 1.6 mm, and is not printed: the check has nothing to print yet.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
+    // Bought part, nothing printed yet: the chat offers the case round it and writes the request into the input.
+    await showAssistant(page);
+    await expect(page.getByTestId('context-caseAround')).toContainText('Build a case round it', { timeout: 30_000 });
+    await page.getByTestId('context-caseAround').click();
+    await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toHaveValue(/^Build a printable case round the bought part/);
+    await page.screenshot({ path: test.info().outputPath('board-imported.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a STEP file becomes a project, meshes are inserted into it, converted to faces, and an open mesh is refused with its reason (B4)', async () => {
   test.setTimeout(240_000);
   const { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');

@@ -23,7 +23,7 @@ import { logoAt, planLogoMove } from './logoMove';
 import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
-import { boxSize, insertCommand, statesNoUnit, surfacesBesideSolids, type ImportKind, type MeshUnit } from '../projects/importFile';
+import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, type ImportKind, type MeshUnit } from '../projects/importFile';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
@@ -343,8 +343,7 @@ export class SolidCraftSupervisor {
       if (batch.failed && batch.failed.index === 0) throw new Error(batch.failed.error);
       if (batch.failed) this.options.log(`the inserted file was not measured: ${batch.failed.error}`);
       await this.engine?.changed();
-      const created = (batch.results[0] as { created_bodies?: unknown } | undefined)?.created_bodies;
-      const bodies = Array.isArray(created) ? created.filter((name): name is string => typeof name === 'string') : [];
+      const bodies = createdBodies(batch.results[0]);
       const surfaces = kind === 'step' ? surfacesBesideSolids(batch.results[1], bodies) : [];
       if (surfaces.length > 0) {
         const hidden = await this.requester().request<BatchResult>('engine.batch', { commands: [hideSurfaces(surfaces)], rollback: false }, 60_000);

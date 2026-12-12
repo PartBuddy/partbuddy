@@ -10,7 +10,7 @@ import type { CommandId } from './registry';
 export type Offer =
   | { kind: 'repair'; body: string }
   | { kind: 'convert'; body: string }
-  | { kind: 'ask'; ask: 'fixFindings' | 'parameters' }
+  | { kind: 'ask'; ask: 'fixFindings' | 'parameters' | 'caseAround' }
   | { kind: 'slicer'; id: string; name: string }
   | { kind: 'export' }
   | { kind: 'suggest'; text: string }
@@ -59,6 +59,8 @@ export interface OfferState {
   section?: boolean | undefined;
   /** The changes the dock offers for the selection, its order (`actionsFor`). */
   actions?: readonly ActionKind[] | undefined;
+  /** Visible bodies marked as placeholders for bought parts (a board just imported, a motor). */
+  bought?: number | undefined;
 }
 
 interface Rule {
@@ -99,6 +101,8 @@ const RULES: readonly Rule[] = [
   { weight: 70, places: AT_SELECTION, offers: (s) => (s.selection === 'bodies' ? command('view.selection', 'view.explode', 'selection.clear') : []) },
   { weight: 65, places: ['selection', 'palette'], offers: (s) => (s.section ? command('view.section') : []) },
   { weight: 60, places: ['chat', 'status', 'palette'], offers: (s) => ((s.status === 'warn' || s.status === 'block') && s.findings > 0 ? [{ kind: 'ask', ask: 'fixFindings' }] : []) },
+  // Only bought parts and nothing to print yet (a board dropped in, 2026-12-12): the case or holder round them is the next step.
+  { weight: 70, places: ['chat', 'empty', 'palette'], offers: (s) => (s.project && (s.bought ?? 0) > 0 && s.bodies.length === 0 ? [{ kind: 'ask', ask: 'caseAround' }] : []) },
   // Only an imported solid gets sizes to name: a mesh has none until it is converted, a modelled part has them already.
   { weight: 59, places: ['chat', 'palette'], offers: (s) => (s.parameters === 0 && s.bodies.some((body) => body.kind === 'imported') ? [{ kind: 'ask', ask: 'parameters' }] : []) },
   {

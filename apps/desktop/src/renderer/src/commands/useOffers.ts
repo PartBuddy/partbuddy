@@ -102,6 +102,7 @@ export function useOfferState(suggestion: string | null = null): OfferState & { 
     suggestion,
     project: model.status === 'ready' && !homeOpen,
     bodyCount: model.status === 'ready' ? model.bodies.length : 0,
+    bought: structure ? structure.bodies.filter((body) => body.visible && structure.placeholders?.includes(body.name)).length : 0,
     selection: kind,
     section,
     actions,
@@ -151,7 +152,8 @@ export function useRunOffer(findingList: readonly PrintFinding[], ask: (text: st
     }
     if (offer.kind === 'ask') {
       // The findings in the message itself, so the user sees what is to be fixed (Manuel, 2026-12-04).
-      ask(offer.ask === 'parameters' ? t('parameters.askDraft') : [t('assistant.context.fixFindingsDraft'), ...findingList.map((finding) => `- ${findingText(finding)}`)].join('\n'));
+      if (offer.ask === 'caseAround') ask(t('assistant.context.caseAroundDraft'));
+      else ask(offer.ask === 'parameters' ? t('parameters.askDraft') : [t('assistant.context.fixFindingsDraft'), ...findingList.map((finding) => `- ${findingText(finding)}`)].join('\n'));
       return;
     }
     if (offer.kind === 'slicer' || offer.kind === 'export') {
