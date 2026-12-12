@@ -3652,6 +3652,53 @@ test('a hole is placed on its face before it is drilled: across and up from the 
   }
 });
 
+test('a flat face takes honeycomb openings through the wall behind it, previewed first', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-honeycomb-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7968',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('7');
+    await page.waitForTimeout(1000);
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
+      await page.getByTestId('action-honeycomb').click({ timeout: 1500 });
+    }, 'the top face and its honeycomb button').toPass({ timeout: 30_000, intervals: [500] });
+    await expect(page.getByTestId('action-field').getByRole('textbox')).toHaveValue('8');
+    // The box's top is too small for 8 mm cells inside a 3 mm rim (SolidCraft: no cell fits); 4 mm fit.
+    await page.getByTestId('action-field').getByRole('textbox').fill('4');
+    await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.getByTestId('action-apply').click();
+    await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision ?? '', { timeout: 60_000 });
+    // Still one body, with the cells' walls as new faces.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
+    await expect(page.getByTestId('mesh-summary')).not.toContainText('· 6 faces', { timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a flat face mirrors its body about its plane: one half becomes the whole, previewed first', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
