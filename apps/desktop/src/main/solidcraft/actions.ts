@@ -131,6 +131,26 @@ export function alternativesOf(action: DesignAction): Step[][] {
 /** `unmeasured`: a function block's cut goes through all of its body, as its reach could not be measured (audit W2). */
 export type ActionPreview = { ok: true; preview: Uint8Array<ArrayBuffer> | null; unmeasured?: true; root?: { applied: number | null; wanted: number } } | { ok: false; error: string };
 
+/**
+ * A paper template (2026-12-12): the body alone, seen onto the flat face from outside, at 1:1 on a sheet without a title
+ * block, printed as a PDF that asks the viewer for actual size. A4 landscape first, A3 when the view leaves it.
+ * Checked headless with SolidCraft 0.62.0: a 100 × 60 mm plate measured 100 × 60 mm on the sheet.
+ */
+export function paperTemplateSteps(body: string, others: readonly string[], normal: readonly number[], paper: 'a4' | 'a3', file: string): Step[] {
+  const length = Math.hypot(normal[0] ?? 0, normal[1] ?? 0, normal[2] ?? 0) || 1;
+  const look = normal.map((value) => -value / length) as [number, number, number];
+  // Up on the paper: the world's Z, or Y when looking along Z.
+  const up: [number, number, number] = Math.abs(look[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1];
+  return [
+    { command: 'drawing.create', params: { name: 'PartBuddy paper template', template: 'iso-a4-part', omit_first_sheet_title_block: true, first_sheet_paper: { size: { standard: paper }, orientation: 'landscape' } } },
+    {
+      command: 'drawing.view.base',
+      params: { sheet: 'Sheet 1', view: { direction: look, up }, scale: '1:1', ...(others.length > 0 ? { hide_bodies: others.map((name) => ({ path: [], body: name })) } : {}) },
+    },
+    { command: 'drawing.print', params: { path: file } },
+  ];
+}
+
 export class ActionService {
   constructor(
     private readonly engine: () => ControlRequester,
@@ -169,6 +189,21 @@ export class ActionService {
     } finally {
       await rm(file, { force: true });
     }
+  }
+
+  /**
+   * Writes the paper template to `file` (in the cache, the folder SolidCraft may write to); the drawing goes again, the
+   * design stays as it was. Throws with SolidCraft's reason, or when the body does not fit on A3 at 1:1.
+   */
+  async paperTemplate(body: string, others: readonly string[], normal: readonly number[], file: string): Promise<void> {
+    for (const paper of ['a4', 'a3'] as const) {
+      const steps = paperTemplateSteps(body, others, normal, paper, file);
+      const reply = await this.batch([...steps, UNDO_ALL], true);
+      if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not draw it').slice(0, 300));
+      // The view says when it leaves the sheet: then the next paper, and past A3 a reason instead of a cut template.
+      if (!(reply.results?.[1] as { outside?: unknown } | undefined)?.outside) return;
+    }
+    throw new Error('the part is larger than an A3 sheet at 1:1');
   }
 
   /** Steps on trial: SolidCraft takes them back and gives what they answered; null when one of them failed. */

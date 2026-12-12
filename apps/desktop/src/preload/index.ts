@@ -105,6 +105,7 @@ const api: PartBuddyApi = {
     probeDimension: (probe) => invoke(invokeChannels.designProbeDimension, probe),
     applyDimension: (apply) => invoke(invokeChannels.designApplyDimension, apply),
     previewAction: (action) => invoke(invokeChannels.designPreviewAction, action),
+    paperTemplate: (request) => invoke(invokeChannels.designPaperTemplate, request),
     applyAction: (action) => invoke(invokeChannels.designApplyAction, action),
     partsLibrary: () => invoke(invokeChannels.designPartsLibrary),
     previewBlock: (block) => invoke(invokeChannels.designPreviewBlock, block),

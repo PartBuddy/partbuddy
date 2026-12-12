@@ -1565,6 +1565,8 @@ export const invokeContract = {
   [invokeChannels.designApplyDimension]: { request: dimensionApplySchema, response: none },
   [invokeChannels.designPreviewAction]: { request: designActionSchema, response: actionPreviewSchema },
   [invokeChannels.designApplyAction]: { request: designActionSchema, response: none },
+  // A paper template 1:1 of the picked flat face's body, seen onto that face; the PDF's file name once it opened.
+  [invokeChannels.designPaperTemplate]: { request: z.object({ body: bodyName, others: z.array(bodyName).max(500), normal: point3 }).strict(), response: z.object({ file: z.string().max(400) }).strict() },
   [invokeChannels.designMeasure]: { request: measureRequestSchema, response: measureResultSchema },
   [invokeChannels.designClearance]: { request: clearanceRequestSchema, response: clearanceResultSchema },
   [invokeChannels.designDriveJoint]: { request: jointDriveSchema, response: none },

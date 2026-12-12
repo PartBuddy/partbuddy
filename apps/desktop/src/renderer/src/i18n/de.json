@@ -63,6 +63,11 @@
     "restarted": "SolidCraft hatte sich beendet und läuft wieder. Dein Teil ist wie zuletzt gespeichert."
   },
   "viewer": {
+    "paperTemplate": {
+      "making": "Papierprobe wird gezeichnet …",
+      "done": "Papierprobe als {file} gespeichert und geöffnet. In Originalgröße (100 %) drucken und aufs echte Teil legen.",
+      "failed": "Keine Papierprobe"
+    },
     "canvasLabel": "3D-Ansicht des Teils",
     "flatFace": "Ebene Fläche {across, number} × {up, number} mm",
     "surface": {
@@ -2688,6 +2693,10 @@
       "moveBody": {
         "label": "Körper verschieben",
         "keywords": "bewegen, verschieben, Griff, move body, handle"
+      },
+      "paperTemplate": {
+        "label": "Papierprobe 1:1 (PDF)",
+        "keywords": "Papier, drucken, Schablone, Originalgröße, Passform prüfen, pdf, paper template"
       }
     },
     "move": {

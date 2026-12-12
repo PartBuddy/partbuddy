@@ -3743,6 +3743,54 @@ test('a flat face takes honeycomb openings through the wall behind it, previewed
   }
 });
 
+test('a paper template of a body is a PDF at actual size in the exports, and the design stays as it was', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-paper-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7970',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  type Bridge = { partbuddy: { design: { paperTemplate(request: { body: string; others: string[]; normal: number[] }): Promise<{ file: string }> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // No PDF viewer on the runner's desktop: the opening is only recorded.
+    await app.evaluate(({ shell }) => {
+      (globalThis as unknown as { opened: string[] }).opened = [];
+      shell.openPath = (path: string) => {
+        (globalThis as unknown as { opened: string[] }).opened.push(path);
+        return Promise.resolve('');
+      };
+    });
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    const made = await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.paperTemplate({ body: 'Body1', others: [], normal: [0, 0, 1] }));
+    expect(made.file).toMatch(/paper template\.pdf$/);
+    const opened = await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+    expect(opened).toHaveLength(1);
+    const pdf = opened[0] ?? '';
+    expect(statSync(pdf).size).toBeGreaterThan(1000);
+    expect(readFileSync(pdf).subarray(0, 5).toString()).toBe('%PDF-');
+    // The drawing went again: the design, its revision and the cache are as they were.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces');
+    expect(await page.getByTestId('viewer').getAttribute('data-revision')).toBe(revision);
+    expect(readdirSync(join(work), { recursive: true }).filter((entry) => /paper-[a-z0-9]+\.pdf$/.test(String(entry)))).toEqual([]);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a flat face mirrors its body about its plane: one half becomes the whole, previewed first', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

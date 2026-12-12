@@ -84,6 +84,7 @@ export const invokeChannels = {
   designApplyDimension: 'design:apply-dimension',
   designPreviewAction: 'design:preview-action',
   designApplyAction: 'design:apply-action',
+  designPaperTemplate: 'design:paper-template',
   designMeasure: 'design:measure',
   designClearance: 'design:clearance',
   designDriveJoint: 'design:drive-joint',

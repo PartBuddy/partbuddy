@@ -166,6 +166,8 @@ export const COMMANDS = [
   command('selection.toggle', 'selection', 'viewport', [['ctrl', 'click'], ['shift', 'click']], mouse),
   command('selection.exact', 'selection', 'viewport', [['alt', 'click']], mouse),
   command('selection.moveBody', 'selection', 'viewport', []),
+  // A paper template 1:1 of the body seen onto the picked flat face, as a PDF to print (2026-12-12).
+  command('selection.paperTemplate', 'selection', 'viewport', []),
   command('move.fine', 'selection', 'viewport', [['alt', 'drag']], mouse),
   // Structure
   command('tree.move', 'structure', 'tree', [['up'], ['down']], local),

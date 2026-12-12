@@ -18,6 +18,8 @@ import { useDockPassThrough } from './DimensionHud';
 import { printFaceOf, setPrintFace } from './PrintFaceButton';
 import { placeBar, selectionPoints, type Rect, type Vec3 } from './selectionBar';
 import { bodiesBox, faceSection } from './section';
+import { platform } from '../platform';
+import { failureNotice } from '../ui/failure';
 import { ACTION_ICONS, requestAction, useActionKinds } from './SelectionActions';
 import { DisplayModeList, rowSections, type ToolRow } from './ViewTools';
 
@@ -243,7 +245,7 @@ function PickMenu({ bodies, picks, skip }: { bodies: BodyModel[]; picks: readonl
   ];
   const view: ToolRow[] = [
     commandRow('view.selection', undefined, t),
-    ...(picks.some((pick) => pick.kind === 'face') ? [commandRow('view.sectionHere', undefined, t, { testId: 'view-menu-section-here' })] : []),
+    ...(picks.some((pick) => pick.kind === 'face') ? [commandRow('view.sectionHere', undefined, t, { testId: 'view-menu-section-here' }), commandRow('selection.paperTemplate', undefined, t, { testId: 'view-menu-paper-template' })] : []),
     // In the view only, every picked body (B8); the structure tree has the same.
     commandRow('view.hide', undefined, t, { label: t('viewer.menu.hide'), testId: 'view-menu-hide' }),
     commandRow('view.isolate', undefined, t, { label: t('viewer.menu.isolate'), testId: 'view-menu-isolate' }),
@@ -338,6 +340,26 @@ export function ViewportControls({ bodies }: { bodies: BodyModel[] }) {
     'view.sectionHere',
     () => {
       if (first && flat) setSection({ ...faceSection(first.point, flat, bodiesBox(bodies)), flip: false });
+    },
+    { enabled: !first ? 'reasons.pickPlace' : flat ? true : 'reasons.flatFace' },
+  );
+  // A paper template of the picked flat face's body: drawn by SolidCraft, kept in the exports and opened to print.
+  const setNotice = useStudio((s) => s.setNotice);
+  useCommand(
+    'selection.paperTemplate',
+    () => {
+      const name = first ? bodies[first.body]?.name : undefined;
+      if (!first || !flat || !name) return;
+      const others = bodies.map((body) => body.name).filter((other) => other !== name);
+      setNotice({ tone: 'progress', text: t('viewer.paperTemplate.making') });
+      platform()
+        .design.paperTemplate({ body: name, others, normal: [flat[0], flat[1], flat[2]] })
+        .then(({ file }) => {
+          setNotice({ tone: 'success', text: t('viewer.paperTemplate.done', { file }) });
+        })
+        .catch((error: unknown) => {
+          setNotice(failureNotice(error, t, { title: t('viewer.paperTemplate.failed') }));
+        });
     },
     { enabled: !first ? 'reasons.pickPlace' : flat ? true : 'reasons.flatFace' },
   );
