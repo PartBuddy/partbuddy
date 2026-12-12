@@ -289,6 +289,17 @@ release candidate on 0.40.1 when a step touches it.
 - The `solidcraft-cli` on the PATH of the home server is the installed version (0.40.1 since 2026-11-12);
   `solidcraft-cli commands` lists every command with its parameters.
 
+## Slicer projects (Bambu Studio 02.09.02, checked 2026-12-12 on the command line, no window)
+
+- A project holds each mesh in `3D/Objects/object_N.model` (production extension), names, part types and
+  `extruder` in `Metadata/model_settings.config`, the rest in `project_settings.config`.
+- On load an off-centre mesh is centred and the shift goes into the build item; the part's `source_offset`
+  stays as it was. PartBuddy therefore keeps the middle of each body it sent (`<name>.sent.json`).
+- A 3MF of another program keeps `extruder` per object and part, unless it carries colours: then the colour
+  dialog drops them (`standard_3mf_to_textured_meshes`).
+- The command line crashes (0xC0000005) on a project saved without real profiles (`--load-settings`,
+  `--load-filaments`).
+
 ## Slicer (0.40, checked 2026-11-05)
 
 - `file.slicers` lists `{id, name, program}` (here `bambu`, `orca`). `file.send_to_slicer {slicer,
