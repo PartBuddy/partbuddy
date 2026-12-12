@@ -12,6 +12,9 @@ minimumReleaseAge: 10080
 # Security fix younger than the guard (GHSA-ghv9-86vm-4v8m): drop once 7.1.2 is a week old.
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
+  # First node-gyp made for tar 8 (see overrides), published 2026-12-09 by nodejs/node-gyp with provenance:
+  # drop once it is a week old.
+  - node-gyp@13.2.0
 
 # Install scripts run only for reviewed packages.
 allowBuilds:
@@ -25,39 +28,18 @@ overrides:
   minimatch: 11.0.10
   # GHSA-ghv9-86vm-4v8m (command injection on Windows): fixed in 7.1.0; drei, the MCP client and ESLint still request ^7.0.
   cross-spawn: 7.1.2
-  # GHSA-ph3c-p786-j4rp: fixed in 7.5.24; electron-builder 26.18 and node-gyp 13 still request ^7.5.7.
-  tar: 7.5.24
+  # tar 8 fixes every open node-tar advisory (GHSA-9239-v992-p74f and the rest); electron-builder 26.18
+  # still asks for ^7.5.7. Its one call, tar.extract({ file, cwd, strip }), is the same in tar 8.
+  tar: 8.1.3
+  # node-gyp 12 pipes into tar.extract(), a stream that tar 8 no longer has; node-gyp 13 is made for tar 8.
+  # @electron/rebuild 4.2 still asks for ^12.2.0. Drop both once electron-builder depends on tar 8.
+  '@electron/rebuild>node-gyp': 13.2.0
 
-# tar is only a build tool here (electron-builder and node-gyp unpack Electron and the Node headers from
-# their official downloads); the app does not ship it. These advisories are fixed only in tar 8, a new
-# API that electron-builder cannot use yet. Delete this list once electron-builder depends on tar 8.
-# GHSA-9239-v992-p74f (tar, fixed in 8.0.0) is one more of them. GHSA-c6wh-w8c3-cv3g (glob <= 14.0.5) reaches
-# only electron-builder's asar and squirrel tools, which ask for glob 7 to 10; no shipped package has glob or tar.
+# GHSA-c6wh-w8c3-cv3g (glob <= 14.0.5) reaches only electron-builder's asar and squirrel tools, which ask
+# for glob 7 and pass no `ignore` pattern; glob 14 has another API, and the app ships neither.
 auditConfig:
   ignoreGhsas:
-    - GHSA-9239-v992-p74f
     - GHSA-c6wh-w8c3-cv3g
-    - GHSA-25mm-r35j-6hgm
-    - GHSA-3wwj-8j6r-q339
-    - GHSA-4pf9-5fpx-xmr6
-    - GHSA-6wwr-g865-f46r
-    - GHSA-72fp-85cc-g945
-    - GHSA-7c32-79xj-j3jp
-    - GHSA-98v3-7xjr-fg83
-    - GHSA-9hmx-4f52-v64x
-    - GHSA-ffhw-4r4q-5cwv
-    - GHSA-gvrf-jx37-rjv5
-    - GHSA-hqgx-p3r3-2cfg
-    - GHSA-jmj2-9c5q-vw73
-    - GHSA-mhqm-9wj8-w7r4
-    - GHSA-mpg7-vg3p-wc3m
-    - GHSA-p96f-8xj2-g85p
-    - GHSA-qv2w-fc3h-pm27
-    - GHSA-rgjp-p5j7-w36x
-    - GHSA-wpwg-r92p-fjjh
-    - GHSA-xm6h-2993-3ch9
-    - GHSA-343g-5v7x-x325
-    - GHSA-5qxq-cgm8-6j7r
 
 # drei's <Line> disposed its material whenever its points changed, so every revision of a design compiled
 # the edge shaders again (about a second of the renderer per revision in software WebGL). Still so in
