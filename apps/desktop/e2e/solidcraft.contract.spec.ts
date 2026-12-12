@@ -2323,6 +2323,18 @@ test('a snap fit stands out of a face, its catch across the arm, with its strain
     await page.screenshot({ path: test.info().outputPath('block-form-snap-fit.png') });
     await page.getByTestId('block-apply').click();
     await expect(page.getByText('Snap fit 12 mm')).toHaveCount(1, { timeout: 30_000 });
+
+    // What each block is for is kept with the project (intent.json), and goes with the undo of its feature.
+    await apply({ block: 'screwHole', body: 'Body1', point: [4, 4, 0], size: 'M2', head: 'none', fit: 'normal' });
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const intent = () => {
+      const file = readdirSync(join(work, 'projects'), { recursive: true, encoding: 'utf8' }).find((name) => name.endsWith('intent.json'));
+      if (!file) return [];
+      return (JSON.parse(readFileSync(join(work, 'projects', file), 'utf8')) as { entries: { kind: string; body: string; axis: number[]; role: { load: string } }[] }).entries.map((entry) => `${entry.kind} ${entry.body} ${entry.axis.join()} ${entry.role.load}`);
+    };
+    await expect.poll(intent, { timeout: 30_000 }).toEqual(['snapFit Body1 0,0,1 bend', 'snapFit Body1 1,0,0 bend', expect.stringMatching(/^snapFit Body1 \S+ bend$/), 'screwHole Body1 0,0,-1 clamp']);
+    await page.getByTestId('undo').click();
+    await expect.poll(intent, { timeout: 30_000 }).toHaveLength(3);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

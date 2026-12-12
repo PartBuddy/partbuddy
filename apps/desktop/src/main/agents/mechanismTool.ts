@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
 import { LID, LIP, WEB, lipBead, gapFloor, hangs, hingeDiameter, hingeLies, printTogether, headRecess, hingeProblem, hingeSteps, pinBridge, webFoot, lidProblem, lidSkirt, lidSteps, lidThread, lipProblem, lipSteps, lipThick, RILLE_DEPTH, pinDiameter, screwFit, screwLengths, screwProblem, screwSink, screwSteps, screwWindow, sinkMost, slideOver, slideProblem, slideRoof, slideSteps, SCREWS_MORE, HOOKS_MORE, PEGS_MORE, snapFrame, snapHold, snapHook, snapLimit, snapProblem, snapSteps, snapStrain, snapWindow, limitWords, uprightSaid, latchArm, latchFrame, latchProblem, latchReach, latchSteps, latchStrain, LATCH, SNAP_OFTEN, SHARP_ROOT, pegBore, pegFloor, pegLength, pegProblem, pegSteps, PEG, SNAP, followSteps, followed, type Follow, type Size, type HingeSpec, type HingeSide, type LatchSpec, type LidSpec, type LipSpec, type PegSpec, type ScrewSpec, type SlideSpec, type SnapSpec } from '../../shared/mechanisms';
+import { plannedMechanism, type MechanismSpec } from '../../shared/intent';
+import { watchBuild, type KeepIntent } from '../projects/intent';
 import { BLOCK_SIZES, CLEARANCE_NORMAL, INSERT, type BlockSize } from '../../shared/screwSizes';
 import { BRIDGE_SPAN, minimumFloor, minimumWall } from '@partbuddy/geometry';
 import { printInPlaceGap, type FitPrinter } from '../../shared/designFit';
@@ -377,6 +379,8 @@ interface Site {
   callId: string | undefined;
   mark: { state?: Mark | null };
   shares?: { name: string; limits: [number, number] };
+  /** What was built, for its intent entries. */
+  built?: MechanismSpec;
   /** Where a fit held within its range is written (BC-16 review S2). */
   log?: (line: string) => void;
   /** The call as the model gave it, its places perhaps by expressions, and their values now. */
@@ -482,6 +486,7 @@ export function activated(steps: Step[], listing: unknown): Step[] {
  */
 async function build(site: Site, spec: { fixed: string; moving: string; name: string; from?: Vec3; to?: Vec3 }, steps: Step[] | (() => Step[]), where: string, makes = false, ready: () => Promise<void> = () => Promise.resolve(), joins?: 'revolute' | 'slider'): Promise<string> {
   const { upstream, run, callId, mark } = site;
+  site.built = spec;
   const before = jsonOf(await upstream.callTool('inspect_design', {}, callId)) as { bodies?: { name?: unknown }[] };
   const bodies = (before.bodies ?? []).map((body) => body.name);
   // A mechanism that makes its moving body (a lid) needs the name free.
@@ -1722,7 +1727,7 @@ async function buildGuide(site: Site, spec: SlideSpec, nozzle: number, overhang:
  * was. A failure after the first step (the joint refused, the travel not measurable) left knuckles and cuts behind under
  * "Not built", and the next call built them twice (audit 2026-11-12, H-02).
  */
-async function buildMechanism(upstream: UpstreamTools, args: Record<string, unknown>, printer: ToolPrinter, callId: string | undefined, keepFace: KeepFace, overhang: number, log: (line: string) => void): Promise<string> {
+async function buildMechanism(upstream: UpstreamTools, args: Record<string, unknown>, printer: ToolPrinter, callId: string | undefined, keepFace: KeepFace, overhang: number, log: (line: string) => void, keepIntent?: KeepIntent): Promise<string> {
   const run: Run = async (commands) => {
     const result = await upstream.callTool('batch', { commands }, callId);
     const text = result.content.find((part) => part.type === 'text')?.text;
@@ -1748,7 +1753,10 @@ async function buildMechanism(upstream: UpstreamTools, args: Record<string, unkn
   try {
     const unused = unusedSaid(args);
     const stays = expressions.length > 0 && args.kind !== 'hinge' && args.kind !== 'closure' ? ` ${String(args.kind)} places by the numbers its expressions come to now and stays there when the parameters change: call it again after.` : '';
-    return `${await mechanism(site, numericPlaces(args, values), printer, keepFace, overhang)}${unused}${stays}`;
+    const record = await watchBuild(run, keepIntent, log);
+    const said = await mechanism(site, numericPlaces(args, values), printer, keepFace, overhang);
+    if (site.built) await record(plannedMechanism(String(args.kind), args.shape, site.built));
+    return `${said}${unused}${stays}`;
   } catch (cause) {
     const message = (cause as Error).message;
     // Unset: the call was refused before anything was built.
@@ -2237,6 +2245,7 @@ export function withMechanismTool(
   layer: () => number = () => 0.2,
   material: () => ToolMaterial = () => DEFAULT_MATERIAL,
   log: (line: string) => void = () => undefined,
+  keepIntent?: KeepIntent,
 ): UpstreamTools {
   return {
     instructions: () => upstream.instructions(),
@@ -2258,7 +2267,7 @@ export function withMechanismTool(
         return { ...result, content: parts };
       }
       try {
-        return { content: [{ type: 'text', text: await buildMechanism(upstream, args, { nozzle: nozzle(), layer: layer(), material: material() }, callId, keepFace, overhang(), log) }] };
+        return { content: [{ type: 'text', text: await buildMechanism(upstream, args, { nozzle: nozzle(), layer: layer(), material: material() }, callId, keepFace, overhang(), log, keepIntent) }] };
       } catch (cause) {
         // The refusal reaches the model; the log keeps which kind and why, for a report (audit BC-15 rest).
         log(`partbuddy_mechanism ${String(args.kind)} not built: ${(cause as Error).message.slice(0, 300)}`);
