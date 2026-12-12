@@ -1561,12 +1561,12 @@ function featureFaces(body: PrintCheckBody, entry: FeatureLoad): { names: string
  * built and wrote the load of, the angle between the pull and the layers of its body as it lies (on its print face or
  * its group's, else as designed along +Z). What pulls the layers apart:
  * - `bend`, an arm standing across the layers: bending pulls along the arm, and it breaks at its root between two layers;
- * - `shear`, a pin standing across the layers: a load across it bends it, and it shears off along a layer;
+ * - `shear`, a hinge pin standing across the layers: a load across it bends it, and it shears off along a layer;
  * - `tension`, a boss lying in the layers: the screw driven in wedges the wall apart all round, and it splits along a
  *   layer (CNC Kitchen, same article: a wood screw in a hole the layer lines run through "will try to split the part").
  *   A boss standing is not told though the screw then pulls across its layers: it is how every guide prints a boss,
  *   and no measurement was found that says otherwise.
- * One finding per kind of load. Not seen: features an entry no longer fits ({@link featureFaces}), anything built
+ * One finding per kind of load. Not seen: the pegs of a plug joint, features an entry no longer fits ({@link featureFaces}), anything built
  * without a block or mechanism, loads other than the one a feature is built for, and how much load there is at all.
  */
 export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[], bodies: readonly PrintCheckBody[]): PrintCheck {
@@ -1578,7 +1578,9 @@ export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[],
     const box = new Box3();
     let steepest = 0;
     for (const entry of loads) {
-      if (entry.load !== load) continue;
+      // The pegs of a plug joint print standing on the parting face, as PartBuddy lays them itself: a hint on its own
+      // standard every time would soon be read past (Manuel, 2026-12-12). They stay unchecked, and the note says so.
+      if (entry.load !== load || entry.kind === 'plug') continue;
       const b = bodies.findIndex((body) => body.name === entry.body);
       const body = bodies[b];
       // An open shell prints nothing, and a body without faces has none to hold the entry against.

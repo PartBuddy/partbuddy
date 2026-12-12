@@ -129,7 +129,7 @@ export function findingLine(finding: Finding, nozzle: number): string {
           instead: 'lay the arm in the layers, along the wall it is on',
         },
         shear: {
-          what: one ? 'a peg or hinge pin stands' : `${String(finding.count)} pegs or hinge pins stand`,
+          what: one ? 'a hinge pin stands' : `${String(finding.count)} hinge pins stand`,
           why: 'a load across it shears it off along a layer',
           lying: 'it lies in the layers',
           instead: 'take a bought pin in a printed hole',
@@ -164,7 +164,7 @@ const PRINT_HINT_NAMES = { smallHole: 'holes under 2 mm', thinPin: 'pins and pos
 /** The design hints (Manuel, 2026-11-14), off also with their design rule. */
 const DESIGN_HINT_NAMES = { sharpEdge: 'bodies with no rounded or chamfered edge', edgeRadii: 'more than three radii on outer edges', rootCorner: 'sharp inner corners at the foot of slender arms', shallowSlope: 'faces facing up that lean less than 15° from flat', shellCorner: 'shell corners rounded outside only' };
 /** Looked for with SolidCraft's clearance, from what PartBuddy wrote down as it built (intent.json): not part of the mesh check. */
-const LAYER_LOAD_NAME = 'screw bosses, snap arms, hinge pins and pegs built with a PartBuddy block or mechanism whose load crosses the layers';
+const LAYER_LOAD_NAME = 'screw bosses, snap arms and hinge pins built with a PartBuddy block or mechanism whose load crosses the layers';
 const HINTS: Record<Hint, string> = { ...PRINT_HINT_NAMES, layerLoad: LAYER_LOAD_NAME, ...DESIGN_HINT_NAMES };
 const looked = (report: PrintCheckReport, names: Partial<Record<Hint, string>>) => (Object.keys(names) as Hint[]).filter((hint) => !report.off?.includes(hint)).map((hint) => HINTS[hint]);
 /** What the mesh check looks at at once (the finding kinds of printCheck.ts), so "nothing found" claims no more: hints turned off are left out. */
@@ -197,7 +197,7 @@ const uncheckedLine = (bodies: readonly string[]) =>
   `NOT measured for overlaps and gaps: ${bodies.map((name) => `"${name}"`).join(', ')}, mesh bod${bodies.length === 1 ? 'y' : 'ies'} SolidCraft does not measure. Convert ${bodies.length === 1 ? 'it' : 'them'} to faces (mesh.convert, closed meshes only) to have ${bodies.length === 1 ? 'it' : 'them'} measured; until then judge ${bodies.length === 1 ? 'its' : 'their'} fit yourself.`;
 /** What a clean check says nothing about (audit R3); the model must not pass the verdict on as more. */
 const NOT_CHECKED =
-  'Not checked: how much load the part holds, the layer direction under load of anything not built with a PartBuddy block or mechanism (a hook, an arm or a lug you modelled yourself), the fits and hole allowances you chose, details and text too fine to print, the size of bed-edge chamfers. Judge those yourself.';
+  'Not checked: how much load the part holds, the layer direction under load of anything not built with a PartBuddy block or mechanism (a hook, an arm or a lug you modelled yourself) and of the pegs of a plug joint (they print standing on the parting face, across the layers, and shear more easily: where they must carry, a bought pin), the fits and hole allowances you chose, details and text too fine to print, the size of bed-edge chamfers. Judge those yourself.';
 
 /** Findings about parts that overlap, fit too tight, fuse or stop a joint: each piece prints, the whole may not work. */
 const FIT_KINDS = new Set<Finding['kind']>(['overlap', 'tight', 'fused', 'blocked']);

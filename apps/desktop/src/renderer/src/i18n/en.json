@@ -1647,7 +1647,7 @@
       },
       "layerLoad": {
         "label": "Loads across the layers",
-        "hint": "Says where a screw boss, snap fit, hinge pin or peg PartBuddy built lies so that its load pulls the layers apart: there a print holds about half as much in tests."
+        "hint": "Says where a screw boss, snap fit or hinge pin PartBuddy built lies so that its load pulls the layers apart: there a print holds about half as much in tests."
       },
       "sharpEdge": {
         "label": "Bodies with no rounding at all",
@@ -1741,7 +1741,7 @@
       "layerLoad": {
         "tension": "{count, plural, one {A screw boss lies} other {# screw bosses lie}} in the layers; a screw splits them: there PLA holds about half (CNC Kitchen) – change print face, tilt or use inserts",
         "bend": "{count, plural, one {A snap arm stands} other {# snap arms stand}} across the layers: there PLA holds about half (CNC Kitchen) – change print face, tilt or lay the arm flat",
-        "shear": "{count, plural, one {A peg or hinge pin stands} other {# pegs or hinge pins stand}} across the layers: there PLA holds about half (CNC Kitchen) – change print face, tilt or use a metal pin"
+        "shear": "{count, plural, one {A hinge pin stands} other {# hinge pins stand}} across the layers: there PLA holds about half (CNC Kitchen) – change print face, tilt or use a metal pin"
       },
       "sharpEdge": "{count, plural, one {A sharp edge} other {# sharp edges}} ({length} mm) on bodies without rounded or chamfered edges: round edges by part size, plates at most half their thickness – here {radii}",
       "edgeRadii": "Outer edges rounded with {count} different radii ({radii} mm): the design rules use at most {most} per part, so the rounds match",

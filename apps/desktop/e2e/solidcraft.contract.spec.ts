@@ -4762,7 +4762,7 @@ test('the assistant builds a print-in-place hinge with one call: one piece per b
     type Faces = { partbuddy: { design: { setPrintFace(body: string, point: number[] | null): Promise<void> } } };
     await expect(findings.locator('[data-kind="layerLoad"]')).toHaveCount(0);
     await page.evaluate(() => (globalThis as unknown as Faces).partbuddy.design.setPrintFace('Base', [10, 0, 2]));
-    await expect(findings.locator('[data-kind="layerLoad"]')).toContainText('A peg or hinge pin stands across the layers', { timeout: 60_000 });
+    await expect(findings.locator('[data-kind="layerLoad"]')).toContainText('A hinge pin stands across the layers', { timeout: 60_000 });
     await page.evaluate(() => (globalThis as unknown as Faces).partbuddy.design.setPrintFace('Base', null));
     await expect(findings.locator('[data-kind="layerLoad"]')).toHaveCount(0, { timeout: 60_000 });
     // Escape reaches the findings only once they have the focus: again until they are gone.
