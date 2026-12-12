@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.19](https://github.com/PartBuddy/partbuddy/compare/v0.3.18...v0.3.19) (2026-12-12)
+
+
+### Features
+
+* **agent:** ask where a part is used, warn from it and say it in the sharing package ([#823](https://github.com/PartBuddy/partbuddy/issues/823)) ([42542eb](https://github.com/PartBuddy/partbuddy/commit/42542ebbb379bc7b0c7b641396076fe851788f77))
+* **check:** warn where the load of a built feature crosses the layers ([#828](https://github.com/PartBuddy/partbuddy/issues/828)) ([d3e3cbd](https://github.com/PartBuddy/partbuddy/commit/d3e3cbdbc93a894287627e6cb768e7d5b2b06dff))
+* **intent:** write down what each built feature is for ([#822](https://github.com/PartBuddy/partbuddy/issues/822)) ([742c191](https://github.com/PartBuddy/partbuddy/commit/742c19172174a9e6f052fc8ad0a19114ba880580))
+* **print:** data sheet density and heat deflection per material, warned about by the assistant ([#821](https://github.com/PartBuddy/partbuddy/issues/821)) ([b64cb42](https://github.com/PartBuddy/partbuddy/commit/b64cb42c1fe1f20e8bffe3a9d45a23a587e6b685))
+* **print:** list the parts to put in, with the layer to pause before ([#830](https://github.com/PartBuddy/partbuddy/issues/830)) ([5310251](https://github.com/PartBuddy/partbuddy/commit/5310251fa7efe8c7c755cb80edc476cad347e118))
+* **share:** add a parts list to the sharing package ([#833](https://github.com/PartBuddy/partbuddy/issues/833)) ([dd04ded](https://github.com/PartBuddy/partbuddy/commit/dd04ded47432ce0f39ba3bace3ad3314a2b60b7d))
+* **site:** german website facts and what's new, checked against the english ones ([#817](https://github.com/PartBuddy/partbuddy/issues/817)) ([0127020](https://github.com/PartBuddy/partbuddy/commit/01270204f98512ca09006e4713fa96cc78dbf343))
+* **slicer:** give each body of another filament its own slot ([#827](https://github.com/PartBuddy/partbuddy/issues/827)) ([a8044b8](https://github.com/PartBuddy/partbuddy/commit/a8044b83038f196d8e2c9de02c099833070f3b79))
+* **slicer:** keep the slicer's saved project and replace only the meshes ([#829](https://github.com/PartBuddy/partbuddy/issues/829)) ([108937c](https://github.com/PartBuddy/partbuddy/commit/108937c6ea7cb09223c4d4f1e080705a40bc0188))
+* **slicer:** open in Bambu Studio and OrcaSlicer from one file in the project ([#824](https://github.com/PartBuddy/partbuddy/issues/824)) ([3ee71ea](https://github.com/PartBuddy/partbuddy/commit/3ee71eabcf4a4d5efa5a4dfe7241aef3512265d8))
+
+
+### Bug Fixes
+
+* **check:** take no hinge bore for a screw hole a driver cannot reach ([#819](https://github.com/PartBuddy/partbuddy/issues/819)) ([5ad6fe0](https://github.com/PartBuddy/partbuddy/commit/5ad6fe04e8ec0837a177d2129a7b0b5a98aecf16))
+* **check:** tell no plug peg as a load across the layers ([#832](https://github.com/PartBuddy/partbuddy/issues/832)) ([e653246](https://github.com/PartBuddy/partbuddy/commit/e653246bc79434bbc927cc2507effbdd29cd5696))
+* **measure:** place the labels of measures alike as one card ([#826](https://github.com/PartBuddy/partbuddy/issues/826)) ([02e8ac9](https://github.com/PartBuddy/partbuddy/commit/02e8ac9940ebd31a43a8ac093ad956a587f5a23b))
+* **measure:** set a lone angle's value on its arc, without a leader ([#825](https://github.com/PartBuddy/partbuddy/issues/825)) ([4618977](https://github.com/PartBuddy/partbuddy/commit/4618977cd4a4f8d5de4ea2748d49f5a47fa61fc8))
+* **shell:** end a title bar control's hover when the pointer moves on to the drag region ([#818](https://github.com/PartBuddy/partbuddy/issues/818)) ([6e19feb](https://github.com/PartBuddy/partbuddy/commit/6e19feb7822451ebfe71866c13fabd5fff470096))
+* **ui:** settings in the middle of the window, no update notice left once the download runs ([#814](https://github.com/PartBuddy/partbuddy/issues/814)) ([a940b2c](https://github.com/PartBuddy/partbuddy/commit/a940b2c1d64bddd0681e133646c21ec94629732d))
+* **view:** take only the bodies a crossing frame actually touches ([#831](https://github.com/PartBuddy/partbuddy/issues/831)) ([a0026d0](https://github.com/PartBuddy/partbuddy/commit/a0026d0787a72fc6546cb30beb113e528c14658a))
+
 ## [0.3.18](https://github.com/PartBuddy/partbuddy/compare/v0.3.17...v0.3.18) (2026-12-12)
 
 
