@@ -66,6 +66,8 @@ export function Toast() {
               },
             },
           });
+        // Downloading or downloaded (also from the settings): a notice still offering the download would do nothing.
+        else if (useStudio.getState().notice?.action?.testId === 'notice-update') setNotice(null);
       }),
     [setNotice, t],
   );
