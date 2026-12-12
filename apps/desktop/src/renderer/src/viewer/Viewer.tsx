@@ -855,22 +855,16 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       for (const mesh of meshes.current) {
         const name = mesh ? bodies[(mesh.userData as { body?: number }).body ?? -1]?.name : undefined;
         if (!mesh || !name) continue;
-        // The outline on screen of every point of the mesh, once on release (a box's corners stand far off a part
-        // seen at an angle, so a window round the visible part missed it).
+        // Every point of the mesh on screen, once on release (a box's corners stand far off a part seen at an angle, so
+        // a window round the visible part missed it).
         toScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
         const positions = mesh.geometry.getAttribute('position');
-        let [left, top, right, bottom, behind] = [Infinity, Infinity, -Infinity, -Infinity, false];
-        for (let i = 0; i < positions.count; i += 1) {
+        const screen = Array.from({ length: positions.count }, (_, i) => {
           point.fromBufferAttribute(positions, i).applyMatrix4(toScreen);
-          if (point.z < -1 || point.z > 1) {
-            behind = true;
-            continue;
-          }
-          [left, right] = [Math.min(left, point.x), Math.max(right, point.x)];
-          [top, bottom] = [Math.min(top, point.y), Math.max(bottom, point.y)];
-        }
-        const screen = (x: number, y: number) => (Number.isFinite(x) ? { x: ((x + 1) / 2) * rect.width, y: ((1 - y) / 2) * rect.height } : null);
-        if (inFrame(area, [screen(left, bottom), screen(right, top), ...(behind ? [null] : [])])) framed.push(name);
+          return point.z < -1 || point.z > 1 ? null : { x: ((point.x + 1) / 2) * rect.width, y: ((1 - point.y) / 2) * rect.height };
+        });
+        const index = mesh.geometry.index;
+        if (inFrame(area, screen, index ? index.array : screen.map((_, i) => i))) framed.push(name);
       }
       // Ctrl or Shift adds to what is picked, as a click does; picked faces count as their bodies.
       if (add && framed.length === 0) return;

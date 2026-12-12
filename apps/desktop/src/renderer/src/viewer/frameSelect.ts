@@ -21,19 +21,28 @@ export function frameOf(start: Point, end: Point): Frame {
   return { left: Math.min(start.x, end.x), top: Math.min(start.y, end.y), right: Math.max(start.x, end.x), bottom: Math.max(start.y, end.y), crossing: end.x < start.x };
 }
 
+/** Whether the triangle and the frame have a point in common: no axis of either separates them. */
+function touches(frame: Frame, a: Point, b: Point, c: Point): boolean {
+  if (Math.min(a.x, b.x, c.x) > frame.right || Math.max(a.x, b.x, c.x) < frame.left) return false;
+  if (Math.min(a.y, b.y, c.y) > frame.bottom || Math.max(a.y, b.y, c.y) < frame.top) return false;
+  const corners = [[frame.left, frame.top], [frame.right, frame.top], [frame.left, frame.bottom], [frame.right, frame.bottom]] as const;
+  return ([[a, b, c], [b, c, a], [c, a, b]] as const).every(([p, q, r]) => {
+    const side = (x: number, y: number) => (q.y - p.y) * (x - p.x) - (q.x - p.x) * (y - p.y);
+    const inner = side(r.x, r.y);
+    return corners.some(([x, y]) => side(x, y) * inner >= 0);
+  });
+}
+
 /**
- * Whether a body's outline on screen (its projected points, null for one behind the camera) is taken by the frame: a
- * body reaching behind the camera is never wholly inside.
- * shortcut: the outline is the box around the projected points, so a crossing frame may take an L-shaped body in its
- * empty corner; testing the frame against the triangles would be exact if that is ever asked for.
+ * Whether the frame takes a body, from its points on screen (null for one behind the camera) and its triangles (three
+ * indices each): a window takes one wholly inside, so never one reaching behind the camera; a crossing takes one that
+ * has a triangle in common with it, so not an L-shaped part by its empty corner.
  */
-export function inFrame(frame: Frame, projected: readonly (Point | null)[]): boolean {
-  const corners = projected.filter((corner): corner is Point => corner !== null);
-  if (corners.length === 0 || (!frame.crossing && corners.length < projected.length)) return false;
-  const xs = corners.map((corner) => corner.x);
-  const ys = corners.map((corner) => corner.y);
-  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  return frame.crossing
-    ? left <= frame.right && right >= frame.left && top <= frame.bottom && bottom >= frame.top
-    : left >= frame.left && right <= frame.right && top >= frame.top && bottom <= frame.bottom;
+export function inFrame(frame: Frame, points: readonly (Point | null)[], triangles: ArrayLike<number>): boolean {
+  if (!frame.crossing) return points.length > 0 && points.every((p) => p !== null && p.x >= frame.left && p.x <= frame.right && p.y >= frame.top && p.y <= frame.bottom);
+  for (let i = 0; i < triangles.length; i += 3) {
+    const [a, b, c] = [points[triangles[i] ?? -1], points[triangles[i + 1] ?? -1], points[triangles[i + 2] ?? -1]];
+    if (a && b && c && touches(frame, a, b, c)) return true;
+  }
+  return false;
 }
