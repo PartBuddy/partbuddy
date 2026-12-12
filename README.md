@@ -117,11 +117,11 @@ See [SECURITY.md](SECURITY.md). PartBuddy has no account and no telemetry; it ta
 assistant you choose and, for updates, to GitHub. Every commit is scanned for secrets and personal
 data before it is created and again in CI ([ADR 0009](docs/adr/0009-privacy-guardrails.md)).
 
-## Code signing policy
+## Code signing
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). What is signed, who approves a signature and what the
-program sends where: [code signing policy](docs/code-signing-policy.md).
+The Windows installer is not code-signed: PartBuddy is a hobby project without a certificate, so
+Windows SmartScreen may warn once. Choose "More info" and "Run anyway". Every installer is built by a
+GitHub Actions workflow of this repository from a release tag and carries build provenance.
 
 ## Licence
 

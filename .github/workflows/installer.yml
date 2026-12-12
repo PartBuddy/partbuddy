@@ -3,10 +3,8 @@ name: Installer
 # Builds the Windows installer and the macOS dmg from a tag or branch on GitHub-hosted runners and
 # keeps them as workflow artifacts. Started by hand it publishes nothing unless "attach" is set; the
 # release workflow calls it to hang both installers, with build provenance, onto the new release
-# while that release is still a draft. Code signing through the
-# SignPath Foundation needs exactly this: every job up to the signing request on GitHub-hosted
-# runners, and the unsigned file stored as a workflow artifact first (docs/code-signing-policy.md).
-# The self-hosted runners of ADR 0022 are therefore not used here.
+# while that release is still a draft. Kept on GitHub-hosted runners, so a signing service can trust
+# the origin later; the self-hosted runners of ADR 0022 are not used here.
 
 on:
   workflow_dispatch:
