@@ -360,6 +360,9 @@ test('website pictures', async () => {
       await expect(page.getByTestId('note-pin')).toHaveCount(1, { timeout: 15_000 });
       // The face picked again beside the pin: its name shows with the selection.
       await pickFace(page, FACE_GRID);
+      // The face's panel opens bottom right: the clip goes beside it, and no focus ring round the view.
+      await panBesideDock();
+      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
       await shot('view');
       await page.keyboard.press('Escape');
     });
@@ -390,6 +393,8 @@ test('website pictures', async () => {
       await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.design.insert(path), board);
       await expect(page.getByTestId('structure-body')).toHaveCount(bodies + 1, { timeout: 30_000 });
       await page.keyboard.press('0');
+      // No focus ring left on the Structure tab.
+      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
       await shot('import');
     });
     await step('clarify', async () => {
