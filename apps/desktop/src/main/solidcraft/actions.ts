@@ -502,9 +502,9 @@ export class ActionService {
 
   /** The screw holes of the bodies a driver cannot reach for the body itself (screwReachSteps); a failed check names none. */
   private async screwReach(bodies: string[]): Promise<NonNullable<ClearanceResult['screwBlocked']>> {
-    const listed = await this.batch([{ command: 'inspect.holes', params: {} }], false);
+    const listed = await this.batch([{ command: 'inspect.holes', params: {} }, { command: 'joint.list', params: {} }], false);
     if (listed.failed) throw new Error(listed.failed.error);
-    const holes = screwReachSteps(listed.results?.[0], bodies);
+    const holes = screwReachSteps(listed.results?.[0], bodies, listed.results?.[1]);
     if (holes.length === 0) return [];
     const reply = await this.batch(holes.map((hole) => hole.step), false);
     if (reply.failed) throw new Error(reply.failed.error);
@@ -523,14 +523,20 @@ const SCREW_TOOL = 1.7;
 /** At most this many holes a check, the first ones SolidCraft lists (each a measure of about half a second). */
 const SCREW_HOLES = 30;
 
-/** The socket checks of the screw holes in an `inspect.holes` answer, with each hole's body and size. */
-export function screwReachSteps(result: unknown, bodies: readonly string[]): { body: string; diameter: number; at: [number, number, number]; step: Step }[] {
+/**
+ * The socket checks of the screw holes in an `inspect.holes` answer, with each hole's body and size. A bore on the line a
+ * hinge turns about (`joint.list`) holds its pin, not a screw: the knuckles of a print-in-place hinge read as blocked
+ * holes otherwise (website hinged box, 0.3.18: "A screw in the 3.8 mm hole of Lid cannot be reached", three times).
+ */
+export function screwReachSteps(result: unknown, bodies: readonly string[], joints?: unknown): { body: string; diameter: number; at: [number, number, number]; step: Step }[] {
   const holes = (result as { holes?: unknown } | null | undefined)?.holes;
+  const axes = hingeAxes(joints);
   const out: { body: string; diameter: number; at: [number, number, number]; step: Step }[] = [];
   for (const hole of Array.isArray(holes) ? (holes as { body?: unknown; center?: unknown; axis?: unknown; diameter?: unknown }[]) : []) {
     const body = name(hole.body);
     const { center, axis, diameter } = hole;
     if (!body || !bodies.includes(body) || !isVec(center) || !isVec(axis) || typeof diameter !== 'number' || !(diameter > 0) || diameter > SCREW_HOLE_MAX) continue;
+    if (axes.some((line) => onLine(center, axis, line))) continue;
     // A point on the rim: the centre moved half the hole across, square to the axis.
     const side = Math.abs(axis[2]) < 0.9 ? [-axis[1], axis[0], 0] : [1, 0, 0];
     const length = Math.hypot(side[0] ?? 0, side[1] ?? 0, side[2] ?? 0);
@@ -539,6 +545,24 @@ export function screwReachSteps(result: unknown, bodies: readonly string[]): { b
     if (out.length >= SCREW_HOLES) break;
   }
   return out;
+}
+
+/** The lines the revolute joints of a `joint.list` answer turn about, at rest (frame_a: origin and z). */
+function hingeAxes(result: unknown): { origin: Vec3; z: Vec3 }[] {
+  const joints = (result as { joints?: unknown } | null | undefined)?.joints;
+  return (Array.isArray(joints) ? (joints as { type?: unknown; frame_a?: { origin?: unknown; z?: unknown } }[]) : []).flatMap((joint) => {
+    const { origin, z } = joint.frame_a ?? {};
+    return joint.type === 'revolute' && isVec(origin) && isVec(z) ? [{ origin, z }] : [];
+  });
+}
+
+/** Whether a hole's axis runs along a joint's line: parallel, and its centre within 0.1 mm of the line. */
+function onLine(center: Vec3, axis: Vec3, line: { origin: Vec3; z: Vec3 }): boolean {
+  const cross = (a: Vec3, b: Vec3) => Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+  const length = Math.hypot(...line.z);
+  if (!(length > 0) || cross(axis, line.z) > 1e-3 * Math.hypot(...axis) * length) return false;
+  const off: Vec3 = [center[0] - line.origin[0], center[1] - line.origin[1], center[2] - line.origin[2]];
+  return cross(off, line.z) / length < 0.1;
 }
 
 /** The holes whose own body blocks the driver, from the socket checks' answers in the same order. */
