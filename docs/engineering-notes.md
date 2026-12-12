@@ -295,6 +295,10 @@ release candidate on 0.40.1 when a step touches it.
   bodies, wait: "return"}` also works without a window: it writes the 3MF to
   `%LOCALAPPDATA%\SolidCraft\slicer` (outside `--allow-path`), lays bodies on their print face and
   answers in about 50 ms without waiting for the slicer.
+- Its file name ends in a hash of the design file and the body names (checked in 0.62.0,
+  `slicer_files.rs`), so a new or renamed body means a new file. Bambu Studio and OrcaSlicer therefore get
+  PartBuddy's own 3MF at `<project>/slicer/<name>.3mf` (2026-12-12), started with the program
+  `file.slicers` names.
 - The started slicer inherits the pipes of `solidcraft-cli`, so closing the MCP client waits until
   the slicer ends; PartBuddy waits at most 3 s when it closes the engine.
 - `body.print_face {body, point}` takes a point on a flat face of a solid body and refuses others;

@@ -292,9 +292,29 @@ describe('SolidCraft supervisor', () => {
       const [program, args] = vi.mocked(spawn).mock.calls.at(-1) ?? [];
       expect(program).toBe(process.execPath);
       const file = String((args as string[] | undefined)?.[0]);
-      expect(fake.exports.at(-1)).toMatchObject({ path: file, format: '3mf', bodies: ['Box', 'Lid', 'Loose'] });
+      expect(fake.exports.at(-1)).toMatchObject({ format: '3mf', bodies: ['Box', 'Lid', 'Loose'] });
       // The lid's top down turns the hinge over, its highest point (z 15) to the bed; the loose body has no such face and lies as designed.
       expect(model(file)).toContain('<item objectid="5" transform="-1 0 0 0 1 0 0 0 -1 0 0 15"/>\n<item objectid="4"/>');
+    });
+
+    it('writes the same file in the project for every send, with the same names (slicer project)', async () => {
+      const { supervisor } = await started({ program: process.execPath });
+      const project = mkdtempSync(join(tmpdir(), 'partbuddy-project-'));
+      cleanups.push(() => {
+        rmSync(project, { recursive: true, force: true });
+      });
+      Object.assign(supervisor as unknown as Record<string, unknown>, { designFile: join(project, 'Case.sc') });
+      const sent = async () => {
+        vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));
+        await supervisor.sendToSlicer('bambu');
+        return String((vi.mocked(spawn).mock.calls.at(-1)?.[1] as string[] | undefined)?.[0]);
+      };
+      const first = await sent();
+      const written = model(first);
+      expect(await sent()).toBe(first);
+      expect(first).toBe(join(project, 'slicer', 'Case.3mf'));
+      expect(model(first)).toBe(written);
+      expect(readdirSync(join(project, 'slicer'))).toEqual(['Case.3mf']);
     });
 
     it('says when the slicer cannot be started instead of reporting it opened', async () => {

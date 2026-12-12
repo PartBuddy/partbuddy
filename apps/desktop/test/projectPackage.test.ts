@@ -30,6 +30,8 @@ function project(root: string, name: string): string {
   writeFileSync(join(folder, `${name}.chat.json`), '[]');
   writeFileSync(join(folder, 'versions', 'v-1', 'design.sc'), 'old');
   writeFileSync(join(folder, 'exports', 'part.3mf'), 'export');
+  mkdirSync(join(folder, 'slicer'));
+  writeFileSync(join(folder, 'slicer', 'part.3mf'), 'slicer project');
   writeFileSync(join(folder, 'preview.png.123.tmp'), 'half');
   mkdirSync(join(folder, 'chats'));
   writeFileSync(join(folder, 'chats', 'chat-1765500000000.json'), '[]');
