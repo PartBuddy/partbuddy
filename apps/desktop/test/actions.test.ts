@@ -354,6 +354,15 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     expect(screwReachSteps(null, ['Kasten'])).toEqual([]);
   });
 
+  it('takes no bore on a hinge\'s line for a screw hole: its pin is in it', () => {
+    // The website's hinged box: the lid's knuckles bored along x on the hinge line y 41.8, z 3; one screw hole in its top.
+    const holes = { holes: [{ body: 'Lid', center: [6, 41.8, 3], axis: [1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 41.8, 3], axis: [-1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 60, 4], axis: [0, 0, 1], diameter: 3.4 }] };
+    const joints = { joints: [{ name: 'Lid hinge', type: 'revolute', frame_a: { origin: [30, 41.8, 3], z: [1, 0, 0] } }, { name: 'Slide', type: 'prismatic', frame_a: { origin: [30, 60, 4], z: [0, 0, 1] } }] };
+    expect(screwReachSteps(holes, ['Lid'], joints).map((hole) => hole.at)).toEqual([[30, 60, 4]]);
+    // Without joints every bore is checked, as before.
+    expect(screwReachSteps(holes, ['Lid']).length).toBe(3);
+  });
+
   it('pairs the holes of two touching bodies that nearly line up (inspect.hole_stacks, 0.49.0)', () => {
     // Measured with SolidCraft 0.49.0: two 5 mm plates, one pair of 3.4 mm holes on one line, one pair 1.5 mm apart.
     const hole = (body: string, at: number[]) => ({ at, axis: [0, 0, -1], body, d_mm: 3.4, depth_mm: 5, slot: null });
