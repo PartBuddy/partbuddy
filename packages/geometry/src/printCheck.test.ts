@@ -537,6 +537,12 @@ describe('loads across the layers (BC-24)', () => {
     expect(both.findings).toMatchObject([{ load: 'shear', count: 1, places: [{ body: 'Rod' }, { body: 'Lid' }] }]);
   });
 
+  it('tells no peg of a plug joint, which stands as PartBuddy lays it itself, but the hinge pin beside it', () => {
+    const peg = { ...round('shear'), kind: 'plug' };
+    expect(withLayerLoads(ready, [peg], [rod('F1:-x')]).findings).toEqual([]);
+    expect(withLayerLoads(ready, [peg, round('shear')], [rod('F1:-x')]).findings).toMatchObject([{ load: 'shear', count: 1 }]);
+  });
+
   it('tells from 30° out of the layers on, where the first loss was measured, and counts each kind of load by itself', () => {
     const tilted = (degrees: number) => arm([Math.cos((degrees * Math.PI) / 180), 0, Math.sin((degrees * Math.PI) / 180)]);
     const found = (degrees: number) => withLayerLoads(ready, [tilted(degrees)], [hooked()]).findings.map((finding) => finding.kind === 'layerLoad' && finding.angle);
