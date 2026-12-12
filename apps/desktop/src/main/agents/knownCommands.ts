@@ -9,8 +9,8 @@
  */
 export const COMMAND_GROUPS = new Set([
   'appearance', 'assembly', 'body', 'browser', 'canvas', 'component', 'construct', 'contact', 'explode', 'expr', 'face',
-  'frame', 'inspect', 'joint', 'mesh', 'model', 'motion', 'note', 'occurrence', 'parameters', 'parts', 'plastic', 'sheet',
-  'sketch', 'solid', 'surface', 'timeline',
+  'frame', 'gear', 'inspect', 'joint', 'mesh', 'model', 'motion', 'note', 'occurrence', 'parameters', 'parts', 'plastic', 'sheet',
+  'pulley', 'sketch', 'solid', 'surface', 'timeline',
 ]);
 
 /** Single commands of a group that is not listed: undo and redo, and the saved views `screenshot {view}` shows. */
@@ -52,6 +52,8 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * inspect.thickness, inspect.control_net, inspect.control_net_check, model.control_net, frame.end_plate.inspect,
  * solid.loft.handles and surface.loft.handles, body.triangle_edges (a display switch), and component.save_part and
  * component.split_all, which write part files and which policy.ts refuses.
+ * gear and pulley (gear.insert, gear.edit, pulley.insert: real teeth and GT2/HTD pulleys as components; checked
+ * headless on 2026-12-11, a double-helical pair of 12 and 36 teeth meshed with 0.13 mm between the teeth) are allowed since 2026-12-12.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
@@ -85,6 +87,7 @@ expr.evaluate
 face.delete
 frame.end_cap frame.gusset frame.member frame.multi_trim frame.plate frame.profile.insert frame.profile.list frame.profile.properties
 frame.remove_member frame.rotate_member frame.trim
+gear.edit gear.insert pulley.insert
 inspect.accessibility inspect.analysis inspect.center_of_mass inspect.classify_points inspect.clearance inspect.colored_components inspect.compare
 inspect.compare_picture inspect.continuity inspect.curvature_comb inspect.curvature_map inspect.draft inspect.environment_map
 inspect.hole_stacks inspect.interference inspect.isocurve inspect.measure inspect.minimum_radius inspect.parameter_sweep inspect.parameter_variants
