@@ -147,6 +147,12 @@ export const JOINT_GUIDANCE =
   // audit S-20: these links move the view only (SolidCraft 0.40.1 command docs, not measured).
   'joint.gear, joint.rack_pinion, joint.screw, joint.cam and joint.motion_link only couple the motion in the view: they make no teeth, thread or cam, ' +
   'so the printed parts do not drive each other unless you model that geometry; say so to the user when you use one. ' +
+  // Since 2026-12-12 (SolidCraft's gear and pulley groups): real teeth, checked headless on 2026-12-11.
+  'Real teeth come from gear.insert {module, teeth, face_width, bore_diameter, backlash, helix_angle, double_helical, name} and a GT2 or HTD belt pulley from ' +
+  'pulley.insert {profile, teeth, belt_width, bore_diameter, name}; each is a component at the origin, changed later with gear.edit. For printing take module 1 or more ' +
+  'and backlash 0.2 to 0.3 mm; a helical pair takes opposite helix angles, and a double-helical one (herringbone) runs quiet and prints without supports lying flat. ' +
+  'Two external gears mesh at centre distance module × (teeth1 + teeth2) / 2: move one with occurrence.move {occurrence, translate, space: "world"}, check with ' +
+  'inspect.interference, and when the teeth overlap turn one about its own axis by half a tooth (180 / its teeth degrees). Then couple them with joint.gear. ' +
   'Finish the geometry of a body before you join it. To change a body that is a component afterwards, drive the joints to 0, make its component active (component.activate {component: "<its name>"}), build, then go back with component.activate {component: 0}: ' +
   'what is built from the design level onto such a body stays behind when the joint moves it, and SolidCraft then warns that the body is in separate pieces. ' +
   "Leave the joints at 0 when you are done; the user moves them with sliders in PartBuddy's view.";

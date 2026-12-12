@@ -523,7 +523,7 @@ describe('tool policy: raw commands PartBuddy builds itself are refused with the
   });
 
   it('keeps the other modelling commands, which the check after each change covers (audit S-03, S-17)', () => {
-    for (const command of ['solid.fillet', 'solid.chamfer', 'solid.shell', 'solid.extrude', 'solid.sphere', 'solid.revolve', 'solid.loft', 'solid.combine', 'solid.emboss', 'face.delete', 'surface.thicken', 'sheet.flange', 'joint.as_built', 'joint.gear', 'parts.insert', 'parts.resize']) {
+    for (const command of ['solid.fillet', 'solid.chamfer', 'solid.shell', 'solid.extrude', 'solid.sphere', 'solid.revolve', 'solid.loft', 'solid.combine', 'solid.emboss', 'face.delete', 'surface.thicken', 'sheet.flange', 'joint.as_built', 'joint.gear', 'gear.insert', 'gear.edit', 'pulley.insert', 'parts.insert', 'parts.resize']) {
       expect(execute(command), command).toEqual({ allow: true });
       expect(changesDesign('execute', { command, params: {} }), command).toBe(true);
     }
