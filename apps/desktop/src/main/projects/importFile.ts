@@ -72,9 +72,10 @@ export function insertCommand(kind: Exclude<ImportKind, 'design' | 'package'>, p
   return { command: kind === 'step' ? 'file.insert_step' : 'file.insert_mesh', params: { path, ...(units && units !== 'mm' ? { units } : {}) } };
 }
 
-/** The bodies an insert made, from its answer (`created_bodies`). */
+/** The bodies an insert made, from its answer: `created_bodies`, or `bodies` where it has none (a Gerber set, SolidCraft 0.62.0). */
 export function createdBodies(result: unknown): string[] {
-  const created = (result as { created_bodies?: unknown } | null | undefined)?.created_bodies;
+  const answer = result as { created_bodies?: unknown; bodies?: unknown } | null | undefined;
+  const created = answer?.created_bodies ?? answer?.bodies;
   return Array.isArray(created) ? created.filter((name): name is string => typeof name === 'string') : [];
 }
 

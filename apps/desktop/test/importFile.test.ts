@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { asksForUnit, boxSize, checkImportFile, insertIsLast, importKindOf, importName, insertCommand, surfacesBesideSolids } from '../src/main/projects/importFile';
+import { asksForUnit, boxSize, checkImportFile, createdBodies, insertIsLast, importKindOf, importName, insertCommand, surfacesBesideSolids } from '../src/main/projects/importFile';
 import { describeCommands, describeUserAction } from '../src/shared/stepPhrases';
 
 const folders: string[] = [];
@@ -18,6 +18,9 @@ describe('import files (B4)', () => {
     expect(['x.step', 'x.STP', 'x.iges', 'x.igs'].map(importKindOf)).toEqual(['step', 'step', 'step', 'step']);
     expect(['x.stl', 'x.3mf', 'x.OBJ'].map(importKindOf)).toEqual(['mesh', 'mesh', 'mesh']);
     expect(['Board.kicad_pcb', 'gerber.ZIP'].map(importKindOf)).toEqual(['board', 'board']);
+    // A Gerber set answers without created_bodies (SolidCraft 0.62.0).
+    expect(createdBodies({ bodies: ['Board'], body: 'Board' })).toEqual(['Board']);
+    expect(createdBodies({ bodies: ['A', 'B'], created_bodies: ['B'] })).toEqual(['B']);
     expect(importKindOf('x.exe')).toBeNull();
     expect(importKindOf('step')).toBeNull();
     expect(importName('Platinen/Platine v2.step')).toBe('Platine v2');
