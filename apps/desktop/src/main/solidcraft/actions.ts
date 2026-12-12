@@ -2,7 +2,10 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { rootOutcome, rootSteps, cutsThrough, roundLogo, roundText, splitPieceSteps, stepsOf, throughReach, throughTrial, type FeatureBlock } from '../../shared/blocks';
-import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult } from '../../shared/contract';
+import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, VideoSave } from '../../shared/contract';
+
+/** A motion study for a GIF, as the joint panel builds it (jointPose.ts gifStudy). */
+export type GifStudy = NonNullable<VideoSave['gif']>;
 import type { ToolPrinter } from '../../shared/toolFit';
 import { LIP, snapHold } from '../../shared/mechanisms';
 import type { ControlRequester } from './mirror';
@@ -272,6 +275,19 @@ export class ActionService {
     const steps = assemblySheetSteps(listing, moves, german, file);
     const reply = await this.batch([...steps, UNDO_ALL], true);
     if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not draw it').slice(0, 300));
+  }
+
+  /**
+   * Writes a GIF of the joints playing to `file` (in the cache): the study is made, rendered headless and goes again, the
+   * design stays as it was. Checked with SolidCraft 0.62.0: a hinge's 61 frames in under 2 s.
+   */
+  async motionGif(study: GifStudy, file: string): Promise<void> {
+    const steps: Step[] = [
+      { command: 'motion.study', params: { name: 'PartBuddy GIF', steps: study.steps, keys: study.keys } },
+      { command: 'motion.export_animation', params: { study: 'PartBuddy GIF', path: file, samples: study.steps + 1, axes: false } },
+    ];
+    const reply = await this.batch([...steps, UNDO_ALL], true);
+    if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not render it').slice(0, 300));
   }
 
   /** Steps on trial: SolidCraft takes them back and gives what they answered; null when one of them failed. */

@@ -133,3 +133,25 @@ export function playRange<Stop extends { at: number; limit: number }>([min, max]
   }
   return { range: [low ? Math.min(low.at, value) : min, high ? Math.max(high.at, value) : max], ...(low ? { low } : {}), ...(high ? { high } : {}) };
 }
+
+/** Steps of a GIF's study for one joint value's turn: 2 s at SolidCraft's 20 frames a second. */
+export const GIF_STEPS = 40;
+
+/**
+ * A GIF of the joints playing (2026-12-12), as a SolidCraft motion study (`motion.study` keys): each value goes from where
+ * it stands to the ends of its way and back, one after the other or all together. It ends where it began, so the GIF
+ * loops without a jump. A value standing at an end goes to the other one and back.
+ */
+export function gifStudy(ways: readonly { joint: number; index: number; value: number; range: [number, number] }[], together: boolean): { steps: number; keys: { joint: number; index: number; points: [number, number][] }[] } {
+  const steps = (together ? 1 : ways.length) * GIF_STEPS;
+  const keys = ways.map((way, turn) => {
+    const start = together ? 0 : turn * GIF_STEPS;
+    const [low, high] = way.range;
+    const ends = way.value - low < 1e-6 ? [high] : high - way.value < 1e-6 ? [low] : [low, high];
+    const path = [way.value, ...ends, way.value];
+    const points = path.map((value, at): [number, number] => [start + Math.round((GIF_STEPS * at) / (path.length - 1)), value]);
+    // Standing still before and after its turn.
+    return { joint: way.joint, index: way.index, points: [...(start > 0 ? [[0, way.value] as [number, number]] : []), ...points, ...(start + GIF_STEPS < steps ? [[steps, way.value] as [number, number]] : [])] };
+  });
+  return { steps, keys };
+}

@@ -10,7 +10,7 @@ import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
 import { SegmentedControl, SliderBar } from '../ui/Choice';
 import { canRecord, recordView, type Recording, type RecordingFault } from './recording';
-import { playRange, playStep, TRAVEL_SECONDS, withFollowers, type JointPreview } from './jointPose';
+import { gifStudy, playRange, playStep, TRAVEL_SECONDS, withFollowers, type JointPreview } from './jointPose';
 
 type JointValue = Joint['values'][number];
 type PlayMode = 'bounce' | 'loop';
@@ -226,6 +226,12 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     const once = ((mode === 'bounce' ? 2 : 1) * TRAVEL_SECONDS) / speed;
     if (!play) setPlay(keys);
     setVideo({ state: 'recording' });
+    // The same ways as the playback, stops included, for the GIF the save dialog offers too.
+    const alone = keys.length === 1 || order === 'inTurn';
+    const ways = playable
+      .filter((entry) => keys.includes(entry.key))
+      .map((entry) => ({ joint: entry.joint.id, index: entry.index, value: entry.value.value, range: playRange(entry.range, entry.value.value, alone ? stops.filter((stop) => stop.joint === entry.joint.name && stop.unit === entry.value.unit) : []).range }));
+    const gif = ways.length > 0 ? gifStudy(ways, order === 'together') : undefined;
     const take = recordView(canvas, Math.min(MAX_RECORDING, once * (order === 'inTurn' ? keys.length : 1)) * 1000);
     recording.current = take;
     void take.done
@@ -233,7 +239,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
         recording.current = null;
         if (!taken) return undefined;
         setVideo({ state: 'saving' });
-        return platform().design.saveVideo(taken);
+        return platform().design.saveVideo({ ...taken, ...(gif ? { gif } : {}) });
       })
       .then(
         (result) => {

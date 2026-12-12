@@ -1118,14 +1118,21 @@ if (!app.requestSingleInstanceLock()) {
       return { file: basename(choice.filePath), ...(unverified.length > 0 ? { unverified } : {}) };
     });
     // A recording of the joints playing: the bytes come from the view, the user says where they go.
-    bridge.handle(invokeChannels.designSaveVideo, async ({ bytes, format }) => {
+    // A GIF as the other choice (2026-12-12): SolidCraft renders the same playback as a motion study.
+    bridge.handle(invokeChannels.designSaveVideo, async ({ bytes, format, gif }) => {
       const name = safeDesignFileName(supervisor.currentRevision()?.designName ?? '');
       const project = supervisor.projectFile();
       const folder = project ? join(dirname(project), 'exports') : projects;
       mkdirSync(folder, { recursive: true });
-      const options = { title: 'Video', defaultPath: join(folder, `${name}.${format}`), filters: [{ name: format.toUpperCase(), extensions: [format] }] };
+      const filters = [{ name: format.toUpperCase(), extensions: [format] }, ...(gif ? [{ name: 'GIF', extensions: ['gif'] }] : [])];
+      const options = { title: 'Video', defaultPath: join(folder, `${name}.${format}`), filters };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
+      if (gif && choice.filePath.toLowerCase().endsWith('.gif')) {
+        await supervisor.motionGif(gif, choice.filePath);
+        log(`saved the joints' playback as a GIF of ${String(gif.steps + 1)} frames`);
+        return { file: basename(choice.filePath) };
+      }
       writeFileSync(choice.filePath, bytes);
       log(`saved a recording of the view as ${format}, ${String(bytes.length)} bytes`);
       return { file: basename(choice.filePath) };

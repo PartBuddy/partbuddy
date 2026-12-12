@@ -15,7 +15,7 @@ import { layStl } from './layStl';
 import { ControlClient, ControlError } from './controlClient';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
 import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
-import { ActionService, type ActionPreview, type ExplodedBody } from './actions';
+import { ActionService, type ActionPreview, type ExplodedBody, type GifStudy } from './actions';
 import { DimensionService, type DimensionTarget, type ProbeResult } from './dimensions';
 import { featureMarks, pointExpressions, resolvePoints, sketchMarks, type RawFeature, type RawParameter, type RawSketch } from './dimensionMarks';
 import type { Dependents, DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
@@ -948,6 +948,18 @@ export class SolidCraftSupervisor {
     const file = join(this.options.cacheDir, `assembly-${Date.now().toString(36)}.pdf`);
     try {
       await this.actions.assemblySheet(moves, german, file);
+      await copyFile(file, target);
+    } finally {
+      await rm(file, { force: true });
+    }
+  }
+
+  /** A GIF of the joints playing (ActionService.motionGif), written to `target`; the design is left as it was. */
+  async motionGif(study: GifStudy, target: string): Promise<void> {
+    await this.probing;
+    const file = join(this.options.cacheDir, `motion-${Date.now().toString(36)}.gif`);
+    try {
+      await this.actions.motionGif(study, file);
       await copyFile(file, target);
     } finally {
       await rm(file, { force: true });

@@ -817,7 +817,18 @@ export const exportRequestSchema = z.object({ format: exportFormatSchema }).stri
 /** The saved file's name only, never the folder (no paths outside the app's own folders here). */
 /** A recording of the view (the playback of the joints): the browser's own MP4 or WebM, saved where the user says. */
 export const videoSaveSchema = z
-  .object({ bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 0 && bytes.length <= 64 * 1024 * 1024, 'no video, or one over 64 MB'), format: z.enum(['mp4', 'webm']) })
+  .object({
+    bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 0 && bytes.length <= 64 * 1024 * 1024, 'no video, or one over 64 MB'),
+    format: z.enum(['mp4', 'webm']),
+    /** The same playback as a SolidCraft motion study, offered as a GIF in the save dialog (2026-12-12): at most 24 turns of 40 steps. */
+    gif: z
+      .object({
+        steps: z.number().int().min(2).max(960),
+        keys: z.array(z.object({ joint: z.number().int().nonnegative(), index: z.number().int().min(0).max(5), points: z.array(z.tuple([z.number().int().min(0).max(960), finite])).min(2).max(8) }).strict()).min(1).max(24),
+      })
+      .strict()
+      .optional(),
+  })
   .strict();
 /**
  * A picture of the view (UI 2027 B13), a PNG the renderer drew: the signature, and at most 256 MB (four times a 4K view,
