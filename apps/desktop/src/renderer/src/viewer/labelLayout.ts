@@ -22,6 +22,8 @@ export interface LabelBox {
    * middle, so a label pushed aside still hangs straight over its line or arc; without them at `anchor`.
    */
   along?: readonly Segment[];
+  /** Lines of `stackLabels` this label may sit on: an angle's own arc, which its value breaks (B11). */
+  own?: readonly Segment[];
   /** Room at the right end of `width` held free for the label's buttons; the leader aims at the label left of it. */
   buttons?: number;
 }
@@ -235,7 +237,8 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     ];
     // Shifts off the lines near the wanted place only: every arc brings 12 pieces, and the shifts multiply (xs × ys).
     const near = { left: label.x - 3 * w, right: label.x + 3 * w, top: label.y - 3 * h, bottom: label.y + 3 * h };
-    const off = lines.filter(([p, q]) => crosses(p, q, near)).map((segment) => clearOf(segment, label.x, label.y, w, h, STACK_GAP));
+    const others = lines.filter((line) => !label.own?.includes(line));
+    const off = others.filter(([p, q]) => crosses(p, q, near)).map((segment) => clearOf(segment, label.x, label.y, w, h, STACK_GAP));
     // A label whose measure is off the view goes with it; one whose measure is in it stays inside (B11), also at its edges.
     const home = anchor ?? label;
     const room = view && home.x >= 0 && home.y >= 0 && home.x <= view.width && home.y <= view.height ? view : null;
@@ -249,7 +252,7 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     // A measure almost on a placed one's: flush above or below that label, left edges in line, covering no leader; off the
     // lines where it can. Nearest first.
     const ends = endsOf(label);
-    const onLine = (shift: Placement) => lines.some(([p, q]) => crosses(p, q, at(shift)));
+    const onLine = (shift: Placement) => others.some(([p, q]) => crosses(p, q, at(shift)));
     const joins = labelsPlaced
       .filter((other) => alike(ends, other.ends, label.height))
       .flatMap(({ rect }) => [rect.top - JOIN_GAP - h, rect.bottom + JOIN_GAP + h].map((y) => ({ dx: rect.left + w - label.x, dy: y - label.y })))
@@ -272,7 +275,7 @@ export function stackLabels(labels: readonly LabelBox[], lines: readonly Segment
     const unlined = unhidden.filter((shift) => {
       const r = at(shift);
       const room = { left: r.left - STACK_GAP / 2, right: r.right + STACK_GAP / 2, top: r.top - STACK_GAP / 2, bottom: r.bottom + STACK_GAP / 2 };
-      return lines.every(([p, q]) => !crosses(p, q, room));
+      return others.every(([p, q]) => !crosses(p, q, room));
     });
     // Of each kind, a place on the label's own side first (B11, a triangle: the angle's label went behind its vertex, where
     // it reads as the outer angle's).

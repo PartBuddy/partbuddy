@@ -9,7 +9,7 @@ import { useStudio, type BodyModel, type MeasureEnd, type Measurement, type Pick
 import { IconButton } from '../ui/Button';
 import { Arrow, STYLE, worldPerPixel } from './DimensionLines';
 import { overlayRects } from './Dimensions';
-import { leaderStart, stackLabels, type LabelBox, type Segment } from './labelLayout';
+import { crosses, leaderStart, stackLabels, type LabelBox, type Segment } from './labelLayout';
 import { angleOf, arcInside, edgePoints, outOfCircle, outsideCircles, screenArc, snapOf, spanOf, type Point2, type SnapKind, type Vec3 } from './measure';
 
 const noRaycast = () => null;
@@ -84,7 +84,7 @@ function SnapMark({ end, color, testId, hot, dot }: { end: MeasureEnd; color: Co
   );
 }
 
-/** How far above a distance's middle, or beyond an angle's arc, its label stands, in CSS pixels: its leader (W5). */
+/** How far above a distance's middle, or beyond a narrow angle's arc, its label stands, in CSS pixels: its leader (W5). */
 const LIFT = 12;
 
 /** The angle's arc radius in CSS pixels, the same at any zoom (B11, target picture); shorter only where a leg is. */
@@ -101,13 +101,13 @@ const ARC_TIGHT_PX = 10;
 
 /**
  * The angle's arc on screen as `screenArc` gives it, kept inside the other measures' lines (`others`, B11: a triangle's
- * distance cut it), or null where it would be too small to read.
+ * distance cut it; `squeezed`), or null where it would be too small to read.
  */
 const arcSeen = (vertex: Point2, a: Point2, c: Point2, others: readonly Segment[]) => {
   const arc = screenArc(vertex, a, c, ARC_PX);
   if (!arc || arc.radius < ARC_MIN_PX) return null;
   const radius = arcInside(vertex, arc, others, ARC_GAP);
-  return radius >= ARC_TIGHT_PX ? { ...arc, radius } : null;
+  return radius >= ARC_TIGHT_PX ? { ...arc, radius, squeezed: radius < arc.radius } : null;
 };
 
 /** Points along the arc; its line keeps this many, only their places change each frame. */
@@ -236,19 +236,19 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
     const boxes: LabelBox[] = [];
     // Every measure's lines on screen. Behind the camera, none.
     const lines = measurements.map((measurement) => screenSegments(shapeOf(measurement).lines, point, cam, size));
-    // Each angle's arc on screen as drawn (inside the other measures' lines), 13 points: no label sits on it, and its
-    // leader starts at the point nearest the label.
-    const arcs = new Map<string, { arc: NonNullable<ReturnType<typeof screenArc>>; vertex: Point2; points: Point2[] }>();
+    // Each angle's arc on screen as drawn (inside the other measures' lines), 12 pieces: only its own label sits on
+    // it, and its leader starts at the point nearest the label.
+    const arcs = new Map<string, { arc: NonNullable<ReturnType<typeof arcSeen>>; vertex: Point2; pieces: Segment[] }>();
     for (const [i, measurement] of measurements.entries()) {
       const { angle } = shapeOf(measurement);
       const vertex = angle ? screen(angle[1]) : null;
       const arc = angle && vertex ? arcSeen(vertex, screen(angle[0]), screen(angle[2]), lines.flatMap((own, j) => (j === i ? [] : own))) : null;
       if (!arc || !vertex) continue;
       const at = (k: number) => ({ x: vertex.x + arc.radius * Math.cos(arc.start + (arc.sweep * k) / 12), y: vertex.y + arc.radius * Math.sin(arc.start + (arc.sweep * k) / 12) });
-      arcs.set(keyOf(measurement, i), { arc, vertex, points: Array.from({ length: 13 }, (_, k) => at(k)) });
+      arcs.set(keyOf(measurement, i), { arc, vertex, pieces: Array.from({ length: 12 }, (_, k) => [at(k), at(k + 1)] as const) });
     }
     // Every measure's lines and arcs: a label stands clear of them where it can (B11).
-    const segments: Segment[] = [...lines.flat(), ...[...arcs.values()].flatMap(({ points }) => points.slice(1).map((q, k) => [points[k] ?? q, q] as const))];
+    const segments: Segment[] = [...lines.flat(), ...[...arcs.values()].flatMap(({ pieces }) => pieces)];
     let missing = false;
     for (const [i, measurement] of measurements.entries()) {
       const id = keyOf(measurement, i);
@@ -267,27 +267,35 @@ function useMeasureLabels(measurements: Measurement[]): (key: string) => LabelSl
       // its line under the label, so one pushed aside hangs straight over it (an angle's: on its arc).
       const circles = [...arcs.values()].map((other) => ({ centre: other.vertex, radius: other.arc.radius + LIFT }));
       if (!angle && p && q) for (const { centre, radius } of circles) from = outOfCircle(from, p, q, centre, radius);
-      const own = arcs.get(id)?.points ?? [];
-      const along = !angle && p && q ? outsideCircles(p, q, circles) : own.slice(1).map((end, k) => [own[k] ?? end, end] as const);
+      const own = arcs.get(id)?.pieces ?? [];
+      const along = !angle && p && q ? outsideCircles(p, q, circles) : own;
       let home = { x: from.x, y: from.y - LIFT - height / 2 };
       // A distance's label stands above its line, or beside (W5); under it, it covered a triangle's vertex (B11).
       let toward: Point2 = { x: 0, y: -1 };
+      let onArc = false;
       const arc = arcs.get(id)?.arc;
       if (arc) {
-        // An angle's label stands `LIFT` beyond the arc's middle, along the line from the vertex through it.
+        // An angle's label sits on its arc's middle and breaks it, as an angle dimension in CAD, with no leader (B11);
+        // where it would reach a leg or its arrowhead (a narrow angle), or another line squeezes the arc (a triangle: the
+        // full arc would cross its distance), `LIFT` beyond the arc.
         const middle = arc.start + arc.sweep / 2;
         const dx = Math.cos(middle);
         const dy = Math.sin(middle);
         const edge = Math.min(Math.abs(dx) < 1e-6 ? Infinity : width / 2 / Math.abs(dx), Math.abs(dy) < 1e-6 ? Infinity : height / 2 / Math.abs(dy));
-        from = { x: from.x + dx * arc.radius, y: from.y + dy * arc.radius };
-        home = { x: from.x + dx * (LIFT + edge), y: from.y + dy * (LIFT + edge) };
+        const on = { x: from.x + dx * arc.radius, y: from.y + dy * arc.radius };
+        const clear = STYLE.arrowLength;
+        const reach = { left: on.x - width / 2 - clear, right: on.x + width / 2 + clear, top: on.y - height / 2 - clear, bottom: on.y + height / 2 + clear };
+        onArc = !arc.squeezed && !lines[i]?.some(([v, end]) => crosses(v, end, reach));
+        // On the arc the side is judged from the vertex: from the arc itself the label's own place would be neither.
+        if (!onArc) from = on;
+        home = onArc ? on : { x: on.x + dx * (LIFT + edge), y: on.y + dy * (LIFT + edge) };
         // Into the angle: pushed aside, it stays on that side of its arc (B11, a triangle).
         toward = { x: dx, y: dy };
       }
       origins.set(id, screen(origin));
       // Copy and × show beside the value on hover: their room stays free, so they never cover a neighbour (B11).
       const tools = label.lastElementChild instanceof HTMLElement ? label.lastElementChild.offsetWidth : 0;
-      boxes.push({ id, x: home.x + tools / 2, y: home.y, width: width + tools, height, anchor: from, toward, along, buttons: tools });
+      boxes.push({ id, x: home.x + tools / 2, y: home.y, width: width + tools, height, anchor: from, toward, along, buttons: tools, ...(onArc ? { own } : {}) });
     }
     // Angles first: an angle's label belongs at its small arc, a distance's anywhere over its long line (B11, a triangle:
     // placed after the distance, the angle's label ended far from its vertex).
