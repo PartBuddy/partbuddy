@@ -16,7 +16,7 @@ import { IconButton } from '../ui/Button';
 import { ContextMenu, MenuHead, MenuItem, MenuPopover, useContextMenu, type ContextMenuTool } from '../ui/Menu';
 import { useDockPassThrough } from './DimensionHud';
 import { printFaceOf, setPrintFace } from './PrintFaceButton';
-import { placeBar, selectionPoints, type Rect, type Vec3 } from './selectionBar';
+import { placeBar, rimPoints, selectionPoints, type Rect, type Vec3 } from './selectionBar';
 import { bodiesBox, faceSection } from './section';
 import { platform } from '../platform';
 import { failureNotice } from '../ui/failure';
@@ -34,10 +34,15 @@ const CLICK_SLOP = 4;
 /** The bar at the selection (HTML beside the canvas) and what places it (in the canvas, with the camera). */
 const barLink: { element: HTMLElement | null; invalidate: (() => void) | null } = { element: null, invalidate: null };
 
-function placeElement(element: HTMLElement, points: readonly Vec3[], camera: Camera, view: { width: number; height: number }, canvas: HTMLElement): void {
+function placeElement(element: HTMLElement, points: readonly Vec3[], rims: ReturnType<typeof rimPoints>, camera: Camera, view: { width: number; height: number }, canvas: HTMLElement): void {
   const v = new Vector3();
   const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
-  for (const point of points) {
+  // A rim point counts where it faces the camera: toward the eye, or against the view direction of an orthographic one.
+  const eye = camera.getWorldPosition(new Vector3());
+  const look = camera.getWorldDirection(new Vector3()).negate();
+  const n = new Vector3();
+  const facing = ({ point, normal }: { point: Vec3; normal: Vec3 }) => n.set(...normal).dot('isOrthographicCamera' in camera ? look : v.set(...point).subVectors(eye, v)) > 0;
+  for (const point of [...points, ...rims.filter(facing).map((rim) => rim.point)]) {
     v.set(...point).project(camera);
     if (v.z < -1 || v.z > 1) continue;
     const x = ((v.x + 1) / 2) * view.width;
@@ -80,6 +85,7 @@ export function SelectionBarSync({ bodies }: { bodies: BodyModel[] }) {
   const invalidate = useThree((state) => state.invalidate);
   const canvas = useThree((state) => state.gl.domElement);
   const points = useMemo(() => selectionPoints(bodies, selections), [bodies, selections]);
+  const rims = useMemo(() => rimPoints(bodies, selections), [bodies, selections]);
   const last = useRef<{ key: string; element: HTMLElement | null }>({ key: '', element: null });
   useEffect(() => {
     barLink.invalidate = invalidate;
@@ -95,7 +101,7 @@ export function SelectionBarSync({ bodies }: { bodies: BodyModel[] }) {
     const key = `${camera.matrixWorld.elements.join()}|${camera.projectionMatrix.elements.join()}|${String(size.width)}x${String(size.height)}|${String(element.offsetWidth)}|${String(points.length)}`;
     if (key === last.current.key && element === last.current.element) return;
     last.current = { key, element };
-    placeElement(element, points, camera, size, canvas);
+    placeElement(element, points, rims, camera, size, canvas);
     // Before the drag arrow (0), which keeps off the bar where it stands this frame.
   }, -1);
   return null;
