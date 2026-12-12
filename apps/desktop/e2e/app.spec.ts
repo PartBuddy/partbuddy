@@ -1507,7 +1507,7 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   solidcraft.change();
   await projectTab(page, 'timeline');
   const steps = page.getByTestId('timeline-feature');
-  await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges', 'Plane1'], { timeout: 15_000 });
+  await expect(steps).toHaveText(['Sketch 1', 'Plate', 'Edges', 'Plane1'], { timeout: 15_000 });
   await expect(steps.nth(2)).toHaveAttribute('data-state', 'warning');
   // A kind without its own text is a step, never the English type name (audit SH-493).
   await expect(steps.nth(3)).toHaveAccessibleName('Plane1, Construction plane');
@@ -1571,7 +1571,7 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   await steps.nth(3).click();
   await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
   await menu.getByRole('menuitem', { name: 'Delete' }).click();
-  await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges'], { timeout: 15_000 });
+  await expect(steps).toHaveText(['Sketch 1', 'Plate', 'Edges'], { timeout: 15_000 });
 
   // W4: Delete on a step that later steps build on asks first, with their number and the Undo keys; Cancel keeps all.
   solidcraft.dependents = { 1: { deleted_with_it: ['Plate'], would_fail: ['Edges'] } };
@@ -1579,7 +1579,7 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   await page.keyboard.press('Delete');
   const ask = page.getByTestId('delete-step-dialog');
   await expect(ask).toBeVisible();
-  await expect(ask).toContainText('Delete Sketch1?');
+  await expect(ask).toContainText('Delete Sketch 1?');
   await expect(ask).toContainText('Also deletes 1 step built on it.');
   await expect(ask).toContainText('1 more step fails afterwards.');
   await expect(ask).toContainText('Ctrl+Z undoes the deletion.');
@@ -1587,7 +1587,7 @@ test('the timeline lists the steps as rows, opens a step\'s menu by click, right
   await page.screenshot({ path: test.info().outputPath('timeline-delete-ask.png') });
   await page.getByTestId('delete-step-cancel').click();
   await expect(ask).toHaveCount(0);
-  await expect(steps).toHaveText(['Sketch1', 'Plate', 'Edges']);
+  await expect(steps).toHaveText(['Sketch 1', 'Plate', 'Edges']);
   await expect(steps.nth(0)).toBeFocused();
   // Confirming deletes it.
   await page.keyboard.press('Delete');

@@ -21,6 +21,7 @@ import { Tip } from '../ui/Tooltip';
 import { CadIcon } from '../ui/CadIcon';
 import { failureNotice } from '../ui/failure';
 import { EmptyState } from '../ui/Feedback';
+import { useShownName } from './shownName';
 
 /** Row tools in the tree: as tall as the row, reached by the tree's own keys, not by Tab. */
 const tool = iconButtonClass('sm');
@@ -109,6 +110,7 @@ export function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kin
  */
 export function StructurePanel() {
   const { t } = useTranslation();
+  const shown = useShownName();
   const convertMesh = useConvertMesh();
   const repairBody = useRepairBody();
   const model = useStudio((s) => s.model);
@@ -430,7 +432,7 @@ export function StructurePanel() {
           ) : null}
           {sketches.map((sketch) => {
             // A sketch without a name is "Sketch 12", not "#12" (audit SH-413).
-            const name = sketch.name || t('structure.sketchNumber', { id: sketch.id });
+            const name = sketch.name ? shown(sketch.name) : t('structure.sketchNumber', { id: sketch.id });
             const item = { kind: 'sketch', id: sketch.id } as const;
             return (
               <TreeItem

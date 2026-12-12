@@ -9,6 +9,7 @@ import { TextTip, tipTextClass } from '../ui/Tooltip';
 import { barGroup } from './barGroup';
 import { ConnectionStatus } from './ConnectionStatus';
 import { useShownLayout } from './layout';
+import { useShownName } from './shownName';
 
 const group = `${barGroup} shrink-0 gap-3`;
 
@@ -28,6 +29,7 @@ export function StatusBar() {
   // The part's material in sight, as the target picture shows it; it is chosen in the print check (A17).
   const material = useStudio((s) => s.print?.material.name);
   const navigation = useStudio((s) => s.navigation);
+  const shownName = useShownName();
   // The open assistant shows the same offers above its input: one call to the same step is enough (A17 review).
   const chatOpen = useShownLayout().shown.assistant.open;
   // Another program's navigation (B14) names its own buttons; PartBuddy's keeps the short sentence.
@@ -72,7 +74,7 @@ export function StatusBar() {
               ) : null}
               {sketches.length > 0 ? (
                 <span data-testid="sketch-summary">
-                  {editing ? t('status.sketchesEditing', { count: sketches.length, name: editing.name }) : t('status.sketches', { count: sketches.length })}
+                  {editing ? t('status.sketchesEditing', { count: sketches.length, name: shownName(editing.name) }) : t('status.sketches', { count: sketches.length })}
                 </span>
               ) : null}
             </span>

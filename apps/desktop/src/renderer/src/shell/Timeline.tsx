@@ -20,6 +20,7 @@ import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
 import { NoPart } from './NoPart';
 import { labelOf } from './parameterRange';
 import { RenameField, rowClass, rowTone } from './Tree';
+import { useShownName } from './shownName';
 
 /** "ExtrudeFeature" → "Extrude": the kind of step, as the timeline names it. */
 export function featureKind(type: string): string {
@@ -170,6 +171,7 @@ function RollbackBar({
  */
 function StepValues({ feature, anchor, onClose }: { feature: { id: number; name: string }; anchor: HTMLElement; onClose: () => void }) {
   const { t } = useTranslation();
+  const name = useShownName()(feature.name);
   const revision = useStudio((s) => (s.model.status === 'ready' ? `${s.model.documentId}:${String(s.model.revision)}` : ''));
   const setGhost = useStudio((s) => s.setMarkGhost);
   const [marks, setMarks] = useState<DimensionMark[] | null>(null);
@@ -216,10 +218,10 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
       className={`${popoverClass} w-menu p-2`}
     >
       {/* Many values scroll inside the popover; the scroller reaches into its padding so the focus rings stay whole. */}
-      <Dialog aria-label={t('timeline.valuesOf', { name: feature.name })} className="-m-2 flex min-h-0 flex-col gap-1 overflow-y-auto p-2 outline-none" data-testid="step-values">
+      <Dialog aria-label={t('timeline.valuesOf', { name })} className="-m-2 flex min-h-0 flex-col gap-1 overflow-y-auto p-2 outline-none" data-testid="step-values">
         <div className="flex items-center gap-1 pl-2">
           {/* A heading like a menu group's, above the values (W4 review: small and pale it read below them). */}
-          <p className="flex-1 text-sm font-menu-heading text-text">{t('timeline.valuesOf', { name: feature.name })}</p>
+          <p className="flex-1 text-sm font-menu-heading text-text">{t('timeline.valuesOf', { name })}</p>
           <DialogClose onPress={onClose} />
         </div>
         {failed !== null ? (
@@ -258,6 +260,7 @@ function StepValues({ feature, anchor, onClose }: { feature: { id: number; name:
  */
 export function useDeleteStep(run: (command: TimelineCommand) => void): { remove: (feature: { id: number; name: string }) => void; dialog: ReactNode } {
   const { t } = useTranslation();
+  const shown = useShownName();
   // null counts: SolidCraft could not say; the question then comes anyway, deleting is no step to guess at.
   const [asking, setAsking] = useState<{ id: number; name: string; deleted: number | null; failing: number } | null>(null);
   const remove = (feature: { id: number; name: string }) => {
@@ -278,7 +281,7 @@ export function useDeleteStep(run: (command: TimelineCommand) => void): { remove
       onClose={() => {
         setAsking(null);
       }}
-      title={t('timeline.deleteTitle', { name: asking.name })}
+      title={t('timeline.deleteTitle', { name: shown(asking.name) })}
       body={
         <>
           {asking.deleted === null ? <p>{t('timeline.deleteUnknown')}</p> : asking.deleted > 0 ? <p>{t('timeline.deleteAlong', { count: asking.deleted })}</p> : null}
@@ -351,6 +354,7 @@ function TimelineStep({
   onCurrent: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const name = useShownName()(feature.name);
   const kindName = useKindName();
   const ref = useRef<HTMLButtonElement>(null);
   const menu = useContextMenu(ref);
@@ -380,8 +384,8 @@ function TimelineStep({
         <div className={`${rowClass} ${rowTone(true)} min-w-0 flex-1 pl-2`}>
           <span className="inline-flex shrink-0 text-accent-text">{iconOf(feature)}</span>
           <RenameField
-            name={feature.name}
-            label={t('structure.renameLabel', { name: feature.name })}
+            name={name}
+            label={t('structure.renameLabel', { name })}
             onDone={(name) => {
               setRenaming(false);
               if (name !== null) run({ action: 'rename', feature: feature.id, name });
@@ -395,7 +399,7 @@ function TimelineStep({
   return (
     // The item takes the right click: React Aria's button keeps no context menu handler of its own.
     <li className="flex shrink-0" style={gap ? { marginTop: HANDLE_EXTRA } : undefined} onContextMenu={menu.onContextMenu}>
-      <Tip label={`${feature.name} · ${kind}`} placement="right">
+      <Tip label={`${name} · ${kind}`} placement="right">
         <AriaButton
           ref={ref}
           onPress={() => {
@@ -412,12 +416,12 @@ function TimelineStep({
           aria-haspopup="menu"
           aria-expanded={menu.anchor !== null}
           className={`${rowClass} ${rowTone(chosen)} min-w-0 flex-1 pl-2 text-left ${quiet ? 'text-text-subtle' : 'text-text'}`}
-          aria-label={t('timeline.step', { name: feature.name, kind })}
+          aria-label={t('timeline.step', { name, kind })}
           data-testid="timeline-feature"
           data-state={state}
         >
           <span className={`inline-flex shrink-0 ${quiet ? 'text-text-subtle' : 'text-text-muted group-aria-expanded/row:text-accent-text'}`}>{iconOf(feature)}</span>
-          <span className={`min-w-0 flex-1 truncate ${state === 'suppressed' ? 'line-through' : ''}`}>{feature.name}</span>
+          <span className={`min-w-0 flex-1 truncate ${state === 'suppressed' ? 'line-through' : ''}`}>{name}</span>
           {/* The right column says how the step stands; colour is never the only sign (WCAG 1.4.1). */}
           {state === 'error' ? <IconAlertCircle className="size-icon shrink-0 text-danger" aria-hidden /> : null}
           {state === 'warning' ? <IconAlertTriangle className="size-icon shrink-0 text-warning" aria-hidden /> : null}
@@ -427,7 +431,7 @@ function TimelineStep({
       <ContextMenu
         menu={menu}
         triggerRef={ref}
-        label={feature.name}
+        label={name}
         // The symbol row of every context menu (concept section 7): what a step can do most often.
         // Three fit with their words at the menu's width (W4); rolling back and deleting stay in the groups below.
         tools={[
@@ -437,7 +441,7 @@ function TimelineStep({
         ]}
         head={
           <MenuHead
-            title={`${feature.name} · ${kind}`}
+            title={`${name} · ${kind}`}
             // How long SolidCraft takes to build the step, in words beside it (audit SH-507).
             note={feature.ms < 100 ? t('timeline.rebuildQuick', { seconds: tenths.format(0.1) }) : t('timeline.rebuild', { seconds: tenths.format(feature.ms / 1000) })}
             problem={feature.error ? { tone: 'danger', text: feature.error } : feature.warning ? { tone: 'warning', text: feature.warning } : null}
