@@ -12,7 +12,7 @@ import { badgeClass, ErrorState, Skeleton } from '../ui/Feedback';
 import { rawMessage } from '../ui/failure';
 import { fieldLabelClass, NumberField, TextField } from '../ui/Field';
 import { listItemClass, Select } from '../ui/Choice';
-import { MATERIAL_CATALOG } from '../../../shared/materialCatalog';
+import { MATERIAL_CATALOG, profileOf } from '../../../shared/materialCatalog';
 import { PRINTER_CATALOG } from '../../../shared/printerCatalog';
 import { fitsSource } from '../../../shared/toolFit';
 import { Group, Setting, useHighlight } from '../shell/SettingsParts';
@@ -533,7 +533,7 @@ export function PrintProfilesEditor({ after, inDialog = false }: { after?: React
                     onPick={(id) => {
                       const entry = MATERIAL_CATALOG.find((item) => item.name === id);
                       if (!entry) return;
-                      const added: MaterialProfile = { id: newId('material'), name: entry.name, overhang: entry.overhang, holeShrink: entry.holeShrink, clearance: { ...entry.clearance } };
+                      const added = profileOf(entry, newId('material'));
                       setDraft({ ...draft, materials: [...draft.materials, added] });
                       setMaterialId(added.id);
                     }}

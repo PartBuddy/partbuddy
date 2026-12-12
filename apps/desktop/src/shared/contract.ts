@@ -1333,6 +1333,10 @@ export const materialProfileSchema = z
      * fits read before, where the comb's shrink is in them: the tools would count it twice. Optional, so older files load.
      */
     fitsAfterPrint: z.literal(true).optional(),
+    /** Density in g/cm³, the lowest and highest of the data sheets read (material catalog). Optional, so older files load. */
+    density: z.tuple([range(0.5, 3), range(0.5, 3)]).optional(),
+    /** Heat deflection temperature at 0.45 MPa in °C, lowest and highest of the data sheets read. */
+    hdt: z.tuple([range(20, 300), range(20, 300)]).optional(),
   })
   .strict();
 

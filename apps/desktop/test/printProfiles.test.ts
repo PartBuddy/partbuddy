@@ -13,7 +13,7 @@ import { BLOCK_TOOL } from '../src/main/agents/blockTool';
 import { ASK_TOOL } from '../src/main/agents/questions';
 import { DESIGN_DEFAULTS, printSettingsSchema, type MaterialProfile, type PrintSettings } from '../src/shared/contract';
 import { lineWidth } from '../src/shared/designFit';
-import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
+import { MATERIAL_CATALOG, profileOf } from '../src/shared/materialCatalog';
 import { standardText } from '../src/shared/standards';
 
 let folder: string | null = null;
@@ -206,7 +206,7 @@ describe('every number of the rule text comes from the code (audit BC-05)', () =
     for (const material of DEFAULT_PRINT_SETTINGS.materials) {
       const entry = MATERIAL_CATALOG.find((item) => item.name === material.name);
       expect(entry, material.name).toBeDefined();
-      expect(material).toEqual({ id: material.id, name: material.name, overhang: entry?.overhang, holeShrink: entry?.holeShrink, clearance: entry?.clearance });
+      if (entry) expect(material).toEqual(profileOf(entry, material.id));
     }
     expect(DEFAULT_PRINT_SETTINGS.materials.map((item) => item.id)).toEqual(['pla', 'petg', 'petg-cf', 'asa', 'tpu']);
   });
