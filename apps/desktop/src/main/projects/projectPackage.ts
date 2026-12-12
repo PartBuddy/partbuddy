@@ -9,14 +9,20 @@ import { ProjectStore } from './projectStore';
 /**
  * A project as one file (plan step P3): `<name>.partbuddy` is a zip of the project folder with a
  * manifest, like Fusion's .f3z or Shapr3D's .shapr. Exports are left out (they are made again from
- * the design); versions, chat, sketches and the parts list travel with it. Importing always makes a
+ * the design); versions, sketches and the parts list travel with it. Importing always makes a
  * new project and checks every entry first, because the file may come from anyone.
+ *
+ * The conversations and photos stay home (Manuel, 2026-12-12): they tell the receiver what the sender
+ * said and showed, and a received conversation would reach the receiver's assistant as its own memory.
+ * An import drops them too, so an older or a made-up package brings none.
  */
 
 export const PACKAGE_EXTENSION = 'partbuddy';
 const MANIFEST = 'partbuddy-package.json';
-/** Left out of a package: files PartBuddy makes again, and half-written ones. */
-const SKIPPED_FOLDERS = new Set(['exports']);
+/** Left out of a package: files PartBuddy makes again, the earlier conversations and the photos. */
+const SKIPPED_FOLDERS = new Set(['exports', 'chats', 'photos']);
+/** Whether a file of the project, by its path in it with `/`, stays out of a package: see above, and half-written ones. */
+const leftOut = (path: string) => SKIPPED_FOLDERS.has(path.split('/')[0] ?? '') || path.endsWith('.chat.json') || path.endsWith('.tmp');
 const MAX_ENTRIES = 20_000;
 const MAX_UNPACKED = 2 * 1024 * 1024 * 1024;
 const MAX_PACKAGE_BYTES = 512 * 1024 * 1024;
@@ -30,8 +36,9 @@ function collect(folder: string, root: string, into: Zippable, prefix: string): 
     if (entry.isDirectory()) {
       if (folder === root && SKIPPED_FOLDERS.has(entry.name)) continue;
       collect(path, root, into, prefix);
-    } else if (entry.isFile() && !entry.name.endsWith('.tmp')) {
-      into[`${prefix}/${relative(root, path).split(sep).join('/')}`] = readFileSync(path);
+    } else if (entry.isFile()) {
+      const inProject = relative(root, path).split(sep).join('/');
+      if (!leftOut(inProject)) into[`${prefix}/${inProject}`] = readFileSync(path);
     }
   }
 }
@@ -71,7 +78,7 @@ export function readPackage(bytes: Uint8Array): { name: string; files: Map<strin
     const [top, ...rest] = segments as [string, ...string[]];
     if (name !== null && top !== name) throw new Error('the package holds more than one project');
     name = top;
-    files.set(rest.join('/'), content);
+    if (!leftOut(rest.join('/'))) files.set(rest.join('/'), content);
   }
   if (name === null || safeDesignFileName(name) !== name || !files.has(`${name}.sc`)) throw new Error('the package holds no design');
   return { name, files };

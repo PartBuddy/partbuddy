@@ -31,27 +31,38 @@ function project(root: string, name: string): string {
   writeFileSync(join(folder, 'versions', 'v-1', 'design.sc'), 'old');
   writeFileSync(join(folder, 'exports', 'part.3mf'), 'export');
   writeFileSync(join(folder, 'preview.png.123.tmp'), 'half');
+  mkdirSync(join(folder, 'chats'));
+  writeFileSync(join(folder, 'chats', 'chat-1765500000000.json'), '[]');
+  mkdirSync(join(folder, 'photos'));
+  writeFileSync(join(folder, 'photos', 'photo-1.png'), 'photo');
+  mkdirSync(join(folder, 'sketches'));
+  writeFileSync(join(folder, 'sketches', 's1.json'), '{}');
   return design;
 }
 
 const manifest = { 'partbuddy-package.json': strToU8('{"schema":1}') };
 
 describe('project package (P3)', () => {
-  it('exports without exports and half-written files, and imports as a new project', async () => {
+  it('exports without exports, conversations, photos and half-written files, and imports as a new project', async () => {
     const { root, out, store } = setup();
     const file = join(out, 'Halter.partbuddy');
     exportPackage(project(root, 'Halter'), file, '0.1.0');
     const { name, files } = readPackage(readFileSync(file));
     expect(name).toBe('Halter');
-    expect([...files.keys()].sort()).toEqual(['Halter.chat.json', 'Halter.sc', 'versions/v-1/design.sc']);
+    expect([...files.keys()].sort()).toEqual(['Halter.sc', 'sketches/s1.json', 'versions/v-1/design.sc']);
 
     // The original is still there, so the import gets the next free name.
     const design = await importPackage(file, store);
     expect(design).toBe(join(root, 'Halter 2', 'Halter 2.sc'));
-    expect(readFileSync(join(root, 'Halter 2', 'Halter 2.chat.json'), 'utf8')).toBe('[]');
+    expect(existsSync(join(root, 'Halter 2', 'Halter 2.chat.json'))).toBe(false);
     expect(readFileSync(join(root, 'Halter 2', 'versions', 'v-1', 'design.sc'), 'utf8')).toBe('old');
     expect(store.list().map((entry) => entry.name).sort()).toEqual(['Halter', 'Halter 2']);
     expect(readdirSync(root).filter((entry) => entry.startsWith('.import'))).toEqual([]);
+  });
+
+  it('drops the conversations and photos a package brings (an older or a made-up one)', () => {
+    const { files } = readPackage(zipSync({ ...manifest, 'A/A.sc': strToU8('d'), 'A/A.chat.json': strToU8('[]'), 'A/chats/chat-1.json': strToU8('[]'), 'A/photos/p.png': strToU8('p') }));
+    expect([...files.keys()]).toEqual(['A.sc']);
   });
 
   it('refuses paths that leave the project, several projects, and packages without a design', () => {
