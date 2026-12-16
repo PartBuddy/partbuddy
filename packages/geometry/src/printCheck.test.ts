@@ -576,11 +576,13 @@ describe('loads across the layers (BC-24)', () => {
     expect(skipped([arm()], [hooked('F1:-x')])).toBeUndefined();
     expect(skipped([arm([0, 0, 1], { body: 'Gone' })])).toBeUndefined();
     expect(skipped([{ ...round('shear'), kind: 'plug', axis: [0, 0, 1] }], [rod()])).toBeUndefined();
-    // A hinge on two bodies: once when neither fits, not at all when one side is told.
+    // A hinge on two bodies: once when neither fits, not at all when one side fits.
     const pin = (body: string, faces = ['F1:side']): FeatureLoad => ({ ...round('shear', body), faces });
     const bodies = [rod('F1:-x'), rod('F1:-x', 'Lid')];
     expect(skipped([pin('Rod', ['F7:x']), pin('Lid', ['F7:x'])], bodies)).toHaveLength(1);
     expect(skipped([pin('Rod'), pin('Lid', ['F7:x'])], bodies)).toBeUndefined();
+    // Also when the side that fits lies right and makes no finding.
+    expect(skipped([pin('Rod'), pin('Lid', ['F7:x'])], [rod(), rod(undefined, 'Lid')])).toBeUndefined();
     // The joints are checked after it and keep what it skipped.
     expect(withMotion(withLayerLoads(ready, [pin('Rod', ['F7:x'])], bodies), { joints: [], stops: [] }).loadsSkipped).toHaveLength(1);
     // The body is gone or renamed, or the feature's faces are.
