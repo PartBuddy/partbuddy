@@ -12,9 +12,6 @@ minimumReleaseAge: 10080
 # Security fix younger than the guard (GHSA-ghv9-86vm-4v8m): drop once 7.1.2 is a week old.
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
-  # First node-gyp made for tar 8 (see overrides), published 2026-12-09 by nodejs/node-gyp with provenance:
-  # drop once it is a week old.
-  - node-gyp@13.2.0
 
 # Install scripts run only for reviewed packages.
 allowBuilds:
