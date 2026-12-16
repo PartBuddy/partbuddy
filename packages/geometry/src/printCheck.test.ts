@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 
 import type { FaceTable } from './faceTable';
 import { smallOverhangReach } from './overhang';
-import { checkPrint, laidBodies, minimumFloor, minimumWall, neighbourMedian, thinnestLine, wallThickness, withClearance, withLayerLoads, type FeatureLoad, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
+import { checkPrint, laidBodies, minimumFloor, minimumWall, neighbourMedian, thinnestLine, wallThickness, withClearance, withLayerLoads, withMotion, type FeatureLoad, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
 import { buildRenderMesh } from './renderMesh';
 import { parseTagged3mf, type TaggedMesh } from './tagged3mf';
 import { boxesBody, gridBody, lathe, lyingRod, lyingTube, posed, prismBody, rawBody, revolved } from './testShapes';
@@ -563,10 +563,26 @@ describe('loads across the layers (BC-24)', () => {
     expect(two.findings.map((finding) => finding.kind === 'layerLoad' && [finding.load, finding.count])).toEqual([['tension', 1], ['bend', 2]]);
   });
 
-  it('makes no finding of an entry that no longer fits its body, rather than a wrong one', () => {
+  it('makes no finding of an entry that no longer fits its body, rather than a wrong one, and names it as skipped', () => {
     const none = (entry: FeatureLoad, bodies = [hooked()]) => {
       expect(kinds(withLayerLoads(ready, [entry], bodies))).toEqual([]);
     };
+    const skipped = (loads: FeatureLoad[], bodies = [hooked()]) => withLayerLoads(ready, loads, bodies).loadsSkipped;
+    expect(skipped([arm([0, 0, 1], { at: [30, 10, 3] })])).toEqual([{ kind: 'snapFit', body: 'Case' }]);
+    // Whichever way it was built: its axis is as built.
+    expect(skipped([arm([1, 0, 0], { at: [30, 10, 3] })])).toHaveLength(1);
+    // Not what fits, what lies right, what has no body to hold it against, or a plug peg.
+    expect(skipped([arm()])).toBeUndefined();
+    expect(skipped([arm()], [hooked('F1:-x')])).toBeUndefined();
+    expect(skipped([arm([0, 0, 1], { body: 'Gone' })])).toBeUndefined();
+    expect(skipped([{ ...round('shear'), kind: 'plug', axis: [0, 0, 1] }], [rod()])).toBeUndefined();
+    // A hinge on two bodies: once when neither fits, not at all when one side is told.
+    const pin = (body: string, faces = ['F1:side']): FeatureLoad => ({ ...round('shear', body), faces });
+    const bodies = [rod('F1:-x'), rod('F1:-x', 'Lid')];
+    expect(skipped([pin('Rod', ['F7:x']), pin('Lid', ['F7:x'])], bodies)).toHaveLength(1);
+    expect(skipped([pin('Rod'), pin('Lid', ['F7:x'])], bodies)).toBeUndefined();
+    // The joints are checked after it and keep what it skipped.
+    expect(withMotion(withLayerLoads(ready, [pin('Rod', ['F7:x'])], bodies), { joints: [], stops: [] }).loadsSkipped).toHaveLength(1);
     // The body is gone or renamed, or the feature's faces are.
     none(arm([0, 0, 1], { body: 'Gone' }));
     none(arm([0, 0, 1], { faces: ['F7:arm'] }));

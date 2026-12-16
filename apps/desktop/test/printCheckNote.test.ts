@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { DESIGN_HINTS } from '@partbuddy/geometry';
 
-import { printCheckNote } from '../src/main/print/printCheckNote';
+import { CheckTold, printCheckNote } from '../src/main/print/printCheckNote';
 import { printNote } from '../src/main/print/printProfiles';
 import { asksBeforeExport, checkNow, fitsOf, jointRuns, lateOn, reachOf, reportOf, sweepInBlocks } from '../src/renderer/src/print/report';
 import type { ModelState, StudioPrintCheck } from '../src/renderer/src/state/store';
@@ -144,6 +144,17 @@ describe('the ready-to-print check as the assistant reads it (M7)', () => {
     // A clearance that failed did not bring the loads either.
     expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { unmeasured: ['clearance'] }))).toContain('Not looked for either, as it comes with the clearance: screw bosses, snap arms');
     expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { unmeasured: ['clearance'], off: ['layerLoad'] }))).not.toContain('Not looked for either');
+  });
+
+  it('names the features whose load it could not hold against the layers, and tells them again when that changes', () => {
+    const loadsSkipped = [{ kind: 'snapFit', body: 'Case' }, { kind: 'hinge', body: 'Lid' }];
+    const report = reportOf({ status: 'ready', findings: [], loadsSkipped }, 0.4, 1);
+    expect(printCheckReportSchema.safeParse(report).success).toBe(true);
+    expect(printCheckNote(report)).toContain('NOT checked for the load across the layers: 2 features PartBuddy built (snapFit on "Case", hinge on "Lid"); their place or direction no longer matches the body');
+    expect(printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1))).not.toContain('NOT checked for the load');
+    const told = new CheckTold();
+    told.note(reportOf({ status: 'ready', findings: [] }, 0.4, 1));
+    expect(told.note(report)).toContain('NOT checked for the load across the layers');
   });
 
   it('carries the pockets for bought parts as they lie in the print, for the list of what to put in', () => {

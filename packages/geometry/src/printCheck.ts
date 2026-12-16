@@ -163,6 +163,8 @@ export interface MeasuredMotion {
 export interface PrintCheck {
   status: PrintStatus;
   findings: PrintFinding[];
+  /** Loaded features {@link withLayerLoads} could not match to their body, so did not look at. */
+  loadsSkipped?: { kind: string; body: string }[];
 }
 
 /**
@@ -1566,12 +1568,16 @@ function featureFaces(body: PrintCheckBody, entry: FeatureLoad): { names: string
  *   layer (CNC Kitchen, same article: a wood screw in a hole the layer lines run through "will try to split the part").
  *   A boss standing is not told though the screw then pulls across its layers: it is how every guide prints a boss,
  *   and no measurement was found that says otherwise.
- * One finding per kind of load. Not seen: the pegs of a plug joint, features an entry no longer fits ({@link featureFaces}), anything built
- * without a block or mechanism, loads other than the one a feature is built for, and how much load there is at all.
+ * One finding per kind of load. A feature its entry no longer fits ({@link featureFaces}) is named in `loadsSkipped`, whichever
+ * way it was built: its axis is as built, so it cannot say how the feature lies now. Not seen at all: the pegs of a plug joint, anything
+ * built without a block or mechanism, loads other than the one a feature is built for, and how much load there is at all.
  */
 export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[], bodies: readonly PrintCheckBody[]): PrintCheck {
   const findings: PrintFinding[] = [...check.findings];
   const downs = printDowns(bodies);
+  // By feature, not by entry: a hinge is written down on both of its bodies.
+  const skipped = new Map<string, { kind: string; body: string }>();
+  const told = new Set<string>();
   for (const load of ['tension', 'bend', 'shear'] as const) {
     const features = new Set<string>();
     const places = new Map<string, Set<string>>();
@@ -1583,17 +1589,21 @@ export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[],
       if (entry.load !== load || entry.kind === 'plug') continue;
       const b = bodies.findIndex((body) => body.name === entry.body);
       const body = bodies[b];
-      // An open shell prints nothing, and a body without faces has none to hold the entry against.
-      if (!body || body.model.openEdges > 0) continue;
+      // An open shell prints nothing, and a body without faces has none to hold the entry against: both are findings of their own.
+      if (!body || body.model.openEdges > 0 || body.model.table.faces.length === 0) continue;
+      const feature = `${entry.kind} ${entry.at.join()}`;
+      const own = featureFaces(body, entry);
+      if (!own) {
+        skipped.set(feature, { kind: entry.kind, body: body.name });
+        continue;
+      }
       const along = Math.abs(new Vector3(...entry.axis).normalize().dot(downs[b] ?? new Vector3(0, 0, -1)));
       // The largest share of the pull that leaves the layers: along the axis, or for a boss across it.
       const across = load === 'tension' ? Math.sqrt(Math.max(0, 1 - along * along)) : along;
       const angle = (Math.asin(Math.min(1, across)) * 180) / Math.PI;
       if (angle < LAYER_LOAD_LIMIT - 1e-6) continue;
-      const own = featureFaces(body, entry);
-      if (!own) continue;
-      // A hinge is written down on both of its bodies: one feature.
-      features.add(`${entry.kind} ${entry.at.join()}`);
+      features.add(feature);
+      told.add(feature);
       const named = places.get(body.name) ?? new Set<string>();
       own.names.forEach((name) => named.add(name));
       places.set(body.name, named);
@@ -1613,7 +1623,9 @@ export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[],
     });
   }
   findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-  return { status: statusOf(findings), findings };
+  // Told on one of its bodies is told: not said as skipped for the other.
+  const loadsSkipped = [...skipped].flatMap(([feature, entry]) => (told.has(feature) ? [] : [entry]));
+  return { ...check, status: statusOf(findings), findings, ...(loadsSkipped.length > 0 ? { loadsSkipped } : {}) };
 }
 
 /** A free joint's angle within one turn (-180° to 180°): a run of a whole turn stops at -300°, which is 60°. */
@@ -1641,7 +1653,7 @@ export function withMotion(check: PrintCheck, measured: MeasuredMotion): PrintCh
     }
   }
   findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-  return { status: statusOf(findings), findings };
+  return { ...check, status: statusOf(findings), findings };
 }
 
 /** A body of a `sharpEdge` finding: its longest side, its thinnest wall or plate at those edges, and the radius it wants. */
