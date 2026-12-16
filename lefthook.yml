@@ -1,6 +1,10 @@
 # Local Git hooks. Installed by `pnpm install` (lefthook postinstall).
 # Every check fails closed: a missing scanner blocks the commit.
 
+# A hook without lefthook or without dependencies aborts instead of passing.
+assert_lefthook_installed: true
+rc: ./tools/git-hooks/rc.sh
+
 pre-commit:
   parallel: true
   jobs:
