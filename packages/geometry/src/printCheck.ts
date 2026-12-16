@@ -1577,7 +1577,7 @@ export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[],
   const downs = printDowns(bodies);
   // By feature, not by entry: a hinge is written down on both of its bodies.
   const skipped = new Map<string, { kind: string; body: string }>();
-  const told = new Set<string>();
+  const matched = new Set<string>();
   for (const load of ['tension', 'bend', 'shear'] as const) {
     const features = new Set<string>();
     const places = new Map<string, Set<string>>();
@@ -1597,13 +1597,13 @@ export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[],
         skipped.set(feature, { kind: entry.kind, body: body.name });
         continue;
       }
+      matched.add(feature);
       const along = Math.abs(new Vector3(...entry.axis).normalize().dot(downs[b] ?? new Vector3(0, 0, -1)));
       // The largest share of the pull that leaves the layers: along the axis, or for a boss across it.
       const across = load === 'tension' ? Math.sqrt(Math.max(0, 1 - along * along)) : along;
       const angle = (Math.asin(Math.min(1, across)) * 180) / Math.PI;
       if (angle < LAYER_LOAD_LIMIT - 1e-6) continue;
       features.add(feature);
-      told.add(feature);
       const named = places.get(body.name) ?? new Set<string>();
       own.names.forEach((name) => named.add(name));
       places.set(body.name, named);
@@ -1623,8 +1623,8 @@ export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[],
     });
   }
   findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-  // Told on one of its bodies is told: not said as skipped for the other.
-  const loadsSkipped = [...skipped].flatMap(([feature, entry]) => (told.has(feature) ? [] : [entry]));
+  // Matched on one of its bodies is looked at: not said as skipped for the other.
+  const loadsSkipped = [...skipped].flatMap(([feature, entry]) => (matched.has(feature) ? [] : [entry]));
   return { ...check, status: statusOf(findings), findings, ...(loadsSkipped.length > 0 ? { loadsSkipped } : {}) };
 }
 
