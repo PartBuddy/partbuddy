@@ -192,6 +192,13 @@ const unmeasuredLine = (report: PrintCheckReport, failed: readonly ('clearance' 
   `NOT measured, or not all of it (SolidCraft's measure failed or did not finish every pair in its time, or there were more than 200 joint runs): ${failed.map((what) => MEASURED[what]).join(', ')}. Measure it yourself (${failed.map((what) => (what === 'clearance' ? 'inspect.clearance' : 'joint.sweep')).join(', ')}) before you call the part done.${
     failed.includes('clearance') && !report.off?.includes('layerLoad') ? ` Not looked for either, as it comes with the clearance: ${LAYER_LOAD_NAME}. Judge that yourself.` : ''
   }`;
+/** A feature the loads across the layers could not be held against: named, never read as lying right. */
+const skippedLine = (features: NonNullable<PrintCheckReport['loadsSkipped']>) => {
+  const one = features.length === 1;
+  const named = features.slice(0, 8).map(({ kind, body }) => `${kind} on ${JSON.stringify(body)}`).join(', ');
+  const rest = features.length > 8 ? ` and ${String(features.length - 8)} more` : '';
+  return `NOT checked for the load across the layers: ${String(features.length)} ${one ? 'feature' : 'features'} PartBuddy built (${named}${rest}); ${one ? 'its' : 'their'} place or direction no longer matches the body (moved, turned or changed since the build). Judge yourself how ${one ? 'it lies' : 'they lie'} in the print.`;
+};
 /** Mesh bodies have no faces to measure: `inspect.clearance` leaves them out however it is called, so the way is to convert them. */
 const uncheckedLine = (bodies: readonly string[]) =>
   `NOT measured for overlaps and gaps: ${bodies.map((name) => `"${name}"`).join(', ')}, mesh bod${bodies.length === 1 ? 'y' : 'ies'} SolidCraft does not measure. Convert ${bodies.length === 1 ? 'it' : 'them'} to faces (mesh.convert, closed meshes only) to have ${bodies.length === 1 ? 'it' : 'them'} measured; until then judge ${bodies.length === 1 ? 'its' : 'their'} fit yourself.`;
@@ -259,7 +266,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
   const head =
     '[PartBuddy: ready-to-print check of the part as it is now (each body lying on its print face when it has one, else as designed along +Z on its own lowest point; overhangs by angle only):';
   const failed = report.unmeasured ?? [];
-  const preliminary = [...(report.measuring ? [preliminaryLine(report, view)] : []), ...(failed.length > 0 ? [unmeasuredLine(report, failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : [])];
+  const preliminary = [...(report.measuring ? [preliminaryLine(report, view)] : []), ...(failed.length > 0 ? [unmeasuredLine(report, failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : []), ...(report.loadsSkipped ? [skippedLine(report.loadsSkipped)] : [])];
   const measured = (['clearance', 'joints'] as const).filter((what) => !failed.includes(what)).map((what) => `, ${measuredName(report, what)}`).join('');
   if (report.findings.length === 0)
     return [`${head} nothing found ${report.measuring ? `so far (${checkedMesh(report)})` : `in what it checks (${checkedMesh(report)}${measured})`}.`, ...acceptedLine(report), ...preliminary, ...measureLines(report), `${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
@@ -287,7 +294,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
  */
 /** Every finding with its faces and numbers, not the lines shown: a change in the thirteenth finding is a change. */
 function verdictOf(report: PrintCheckReport): string {
-  return JSON.stringify([report.status, report.measuring === true, report.unmeasured ?? [], report.unchecked ?? [], report.findings, report.omitted ?? 0, report.accepted ?? 0]);
+  return JSON.stringify([report.status, report.measuring === true, report.unmeasured ?? [], report.unchecked ?? [], report.loadsSkipped ?? [], report.findings, report.omitted ?? 0, report.accepted ?? 0]);
 }
 
 export class CheckTold {
