@@ -31,6 +31,11 @@ overrides:
   # node-gyp 12 pipes into tar.extract(), a stream that tar 8 no longer has; node-gyp 13 is made for tar 8.
   # @electron/rebuild 4.2 still asks for ^12.2.0. Drop both once electron-builder depends on tar 8.
   '@electron/rebuild>node-gyp': 13.2.0
+  # GHSA-rfgr-cjwv-66j6 (ReDoS in semver range parsing): app-builder-lib and electron-updater still ask for
+  # ~7.7.3, which has no fixed release. Each major line moves to its patched version.
+  semver@5: 5.7.3
+  semver@6: 6.3.2
+  semver@7: 7.8.6
 
 # GHSA-c6wh-w8c3-cv3g (glob <= 14.0.5) reaches only electron-builder's asar and squirrel tools, which ask
 # for glob 7 and pass no `ignore` pattern; glob 14 has another API, and the app ships neither.
