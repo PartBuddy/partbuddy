@@ -127,6 +127,15 @@ describe('intent.json', () => {
     expect(followDesign(intent, [plate(post(2))]).entries).toEqual([entry(['F2:post'])]);
   });
 
+  it('logs what it drops over the limit of set aside entries, with the bodies', () => {
+    const lines: string[] = [];
+    const keeper = new IntentKeeper({ folder: () => null, documentId: () => 'd', log: (line) => lines.push(line) });
+    keeper.add(Array.from({ length: UNDONE_LIMIT + 2 }, (_, i) => entry([`F${String(i + 2)}:post`], i < UNDONE_LIMIT ? 'Plate' : 'Lid')));
+    keeper.follow([]);
+    expect(keeper.now().undone).toHaveLength(UNDONE_LIMIT);
+    expect(lines).toEqual([`intent: 2 set aside entries over the limit of ${String(UNDONE_LIMIT)} dropped, of bodies "Lid"`]);
+  });
+
   it('keeps what was built before the design had a folder, and takes it out again on undo', () => {
     let at: string | null = null;
     const keeper = new IntentKeeper({ folder: () => at, documentId: () => 'd' });

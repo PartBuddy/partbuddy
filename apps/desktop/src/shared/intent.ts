@@ -109,8 +109,11 @@ export function builtEntries(planned: readonly PlannedEntry[], bodies: readonly 
  */
 export const UNDONE_LIMIT = 200;
 
-/** The entries as the design is now: in `entries` those whose faces are on a body, on that body; the rest in `undone`. */
-export function followDesign(intent: Intent, bodies: readonly IntentBody[]): Intent {
+/**
+ * The entries as the design is now: in `entries` those whose faces are on a body, on that body; the rest in `undone`.
+ * `dropped` gets what no longer fits there: a hidden body that comes back would miss it without a word.
+ */
+export function followDesign(intent: Intent, bodies: readonly IntentBody[], dropped: (entries: readonly IntentEntry[]) => void = () => undefined): Intent {
   const next: Intent = { entries: [], undone: [] };
   const tags = bodies.map((body) => ({ name: body.name, tags: new Set(body.faces.map((face) => faceTag(face.name))) }));
   for (const entry of [...intent.entries, ...intent.undone]) {
@@ -119,7 +122,8 @@ export function followDesign(intent: Intent, bodies: readonly IntentBody[]): Int
     if (body) next.entries.push({ ...entry, body: body.name });
     else next.undone.push(entry);
   }
-  next.undone.splice(UNDONE_LIMIT);
+  const cut = next.undone.splice(UNDONE_LIMIT);
+  if (cut.length > 0) dropped(cut);
   return next;
 }
 

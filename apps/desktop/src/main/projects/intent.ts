@@ -2,7 +2,7 @@ import { copyFileSync, readFileSync, renameSync, statSync, writeFileSync } from 
 import { join } from 'node:path';
 
 import { LAYER_LOADS, type ClearanceResult } from '../../shared/contract';
-import { builtEntries, followDesign, intentEntrySchema, type Intent, type IntentBody, type IntentEntry, type IntentFace, type PlannedEntry } from '../../shared/intent';
+import { UNDONE_LIMIT, builtEntries, followDesign, intentEntrySchema, type Intent, type IntentBody, type IntentEntry, type IntentFace, type PlannedEntry } from '../../shared/intent';
 
 /**
  * `intent.json` next to the design (shared/intent.ts): what each feature PartBuddy built is for. A project without
@@ -101,7 +101,11 @@ export class IntentKeeper {
   follow(bodies: readonly IntentBody[]): void {
     this.keep((now) => {
       if (now.entries.length + now.undone.length === 0) return null;
-      const next = followDesign(now, bodies);
+      const next = followDesign(now, bodies, (cut) => {
+        const names = [...new Set(cut.map((entry) => JSON.stringify(entry.body)))];
+        const more = names.length > 8 ? ` and ${String(names.length - 8)} more` : '';
+        this.options.log?.(`intent: ${String(cut.length)} set aside entries over the limit of ${String(UNDONE_LIMIT)} dropped, of bodies ${names.slice(0, 8).join(', ')}${more}`);
+      });
       const waiting = this.options.folder() !== null && this.held.has(this.options.documentId());
       return waiting || JSON.stringify(next) !== JSON.stringify(now) ? next : null;
     });
