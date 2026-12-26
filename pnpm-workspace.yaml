@@ -30,7 +30,7 @@ overrides:
   cross-spawn: 7.1.2
   # tar 8 fixes every open node-tar advisory (GHSA-9239-v992-p74f and the rest); electron-builder 26.18
   # still asks for ^7.5.7. Its one call, tar.extract({ file, cwd, strip }), is the same in tar 8.
-  tar: 8.1.3
+  tar: 8.1.10
   # node-gyp 12 pipes into tar.extract(), a stream that tar 8 no longer has; node-gyp 13 is made for tar 8.
   # @electron/rebuild 4.2 still asks for ^12.2.0. Drop both once electron-builder depends on tar 8.
   '@electron/rebuild>node-gyp': 13.2.0
