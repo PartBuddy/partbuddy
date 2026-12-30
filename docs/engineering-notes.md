@@ -445,8 +445,10 @@ release candidate on 0.40.1 when a step touches it.
 ## Repository and machine
 
 - Since 2026-11-06 development runs on the home server; the gaming PC only runs the test version,
-  which `tools/test-app/deliver-test-app.ps1` builds and copies there over SSH (target `user@host`
-  in `%USERPROFILE%\.partbuddy\test-pc.txt`). The server reaches the PC, not the other way round.
+  which `tools/test-app/deliver-test-app.ps1` builds and copies there over SSH. Since
+  2026-12-23 only with the product owner's yes for that one run: address and key come from a gate
+  script (its path in `%USERPROFILE%\.partbuddy\pc-gate.txt`) and only while an approved run started
+  through it; otherwise the script delivers to the server alone and says so.
   The same run unpacks it on the server too: shortcut »PartBuddy (Test)« on the server desktop,
   own profile via `--user-data-dir=…\.partbuddy\test-app\profile`. That profile uses the installed
   SolidCraft: the script removes an older choice of a portable rc.3 or rc.4 from its
