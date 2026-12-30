@@ -150,9 +150,13 @@ brought it to the level of Onshape and Fusion:
   lines. Nothing in the view selects text when dragged.
 * View cube: the CubeNavigationAid of Bentley's iTwin.js AppUI (MIT, `viewer/navCube.ts`,
   notice in `navCube.LICENSE`), chosen by Manuel on 2026-11-07 over drei's cube, three-viewport-gizmo
-  and a Codex design. Flat faces with a soft gradient from `surface-raised` to `surface-sunken`, a
-  hairline border, labels in the system font (HTML over the canvas, so always crisp); each face has
-  3 × 3 cells for corners, edges and centre that light up in `accent-subtle` and turn the view.
+  and a Codex design. Its look since 2026-12-12 follows the target picture "Karte" Manuel chose: the
+  cube and the row under it (start view, camera follows, projection) share one card like the view
+  tools' bar; flat faces in `viewer-cube-face` with a fixed light from above, thin bevel bands
+  (`viewer-cube-rim`), darker corner chamfers (`viewer-cube-corner`), a hairline round each face
+  (`viewer-cube-line`), the names in sentence case, semibold (HTML over the canvas, so always
+  crisp); each face has 3 × 3 cells for corners, edges and centre that light up in the accent and
+  turn the view.
 * World axes: red X and green Y through the origin, an axis triad in the lower left, the view cube
   in the upper right. View tools as one horizontal bar at the top left, above the live chips, so
   nothing overlaps at narrow widths; menus open below it.

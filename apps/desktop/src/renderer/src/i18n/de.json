@@ -98,6 +98,8 @@
       "bottom": "Unten",
       "title": "Ansichtswürfel",
       "projection": "Projektion",
+      "perspective": "Persp",
+      "ortho": "Ortho",
       "edge": "Kante {sides}",
       "corner": "Ecke {sides}",
       "turnUp": "Zur Fläche darüber",
