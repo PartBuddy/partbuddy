@@ -101,7 +101,9 @@ release candidate on 0.40.1 when a step touches it.
   v.step`), inserting that on trial and running `inspect.compare {a, b}` per body pair; the failing
   last step takes everything back.
 - `file.insert_step` replaces placeholder solid names such as `Body1` with the product's name (the
-  file name) unless `names: 'solid'` is given; an inserted body whose name exists gets ` (2)`.
+  file name) unless `names: 'solid'` is given; an inserted body whose name exists gets ` (2)`. `created_bodies` leaves out
+  the further copies of a part placed more than once; `document.inspect` names them `<body> (2) (<component>:1/<occurrence> (2))`
+  (0.77.0, checked 2026-12-30).
 
 ### Kernel change to solidcore (0.40, checked 2026-11-05)
 
