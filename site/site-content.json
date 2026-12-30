@@ -11,6 +11,56 @@
     "Bambu Studio",
     "OrcaSlicer"
   ],
+  "highlights": {
+    "lead": {
+      "kicker": "New: 3D scans",
+      "title": "Scan it. Build the part that fits.",
+      "text": "Load a 3D scan beside your design and work from the real thing: measure it, cut a pocket it fits into, rebuild it as clean CAD, or put back a piece that broke off.",
+      "points": [
+        "PLY, STL and OBJ, cleaned, stood on a face and checked for scale with a caliper",
+        "Click a face of the scan for its size",
+        "Sections through the scan become sketches and bodies with clean lines and arcs",
+        "A colour map shows how far your rebuilt part is off, and where",
+        "The assistant reads scans too"
+      ],
+      "shot": "scan-deviation",
+      "alt": "A computer-generated test scan coloured by its distance to the rebuilt body, with a scale and the largest deviations numbered",
+      "beta": {
+        "label": "New, beta",
+        "text": "Scans are new and still in beta. Putting back a broken piece has so far only been tried on scans broken on the computer. Tell us what works with your scanner and what does not."
+      },
+      "more": [
+        {
+          "title": "A pocket for the thing you scanned",
+          "text": "Pick the side it goes in and how snug it sits. PartBuddy shows the hull first, cuts it out of your holder in one step and measures the room the scan really has.",
+          "shot": "scan-pocket",
+          "alt": "A holder with a pocket cut for a computer-generated test scan, and the measured room beside it"
+        },
+        {
+          "title": "Put back what broke off",
+          "text": "Click the break on a scan. PartBuddy looks for the missing form in the rest of the part and offers up to three proposals, as a piece to glue on or as a template for the whole part. What was put back stays green.",
+          "shot": "scan-restore",
+          "alt": "A computer-generated test scan of a bracket with a broken ear, the missing piece proposed in green"
+        }
+      ]
+    },
+    "tiles": [
+      {
+        "title": "Your logo in a second colour",
+        "text": "Set an SVG flush into the face for a multi-colour print, each colour with its own filament slot. A small editor recolours, deletes, moves and simplifies its parts first, and marks what is too fine for your nozzle.",
+        "shot": "svg-editor",
+        "alt": "The editor for an SVG drawing with its colours, tools and places too fine to print"
+      },
+      {
+        "title": "Your slicer project stays",
+        "text": "Save the project in Bambu Studio, change the part, send it again. Your settings, your plate and painted surfaces stay; only the shapes that changed are replaced."
+      },
+      {
+        "title": "Now on Linux, experimental",
+        "text": "A first AppImage for x86_64, contributed by csidirop. SolidCraft is installed separately."
+      }
+    ]
+  },
   "chapters": [
     {
       "kicker": "Ask",
@@ -186,32 +236,6 @@
     ]
   },
   "bento": [
-    {
-      "title": "Rebuild what you scanned",
-      "text": "Load a 3D scan as PLY, STL or OBJ and use it as a template. Sections through it become sketches and bodies with clean lines and arcs, gaps the scanner missed are marked, and a colour map shows how far your rebuilt part is off and where.",
-      "shot": "scan-deviation",
-      "alt": "A scanned part coloured by its distance to the rebuilt body, with a scale and the largest deviations numbered",
-      "size": "wide"
-    },
-    {
-      "title": "A pocket for the thing you scanned",
-      "text": "Pick the side it goes in and how snug it sits. PartBuddy shows the hull first, cuts it out of your holder in one step and measures the room the scan really has.",
-      "shot": "scan-pocket",
-      "alt": "A holder with a pocket cut for a scanned part, and the measured room beside it"
-    },
-    {
-      "title": "Put back what broke off",
-      "text": "Click the break on a scan. PartBuddy looks for the missing form in the rest of the part and offers up to three proposals, as a piece to glue on or as a template for the whole part. What was put back stays green.",
-      "shot": "scan-restore",
-      "alt": "A scanned bracket with a broken ear, the missing piece proposed in green"
-    },
-    {
-      "title": "Your logo in a second colour",
-      "text": "Set an SVG flush into the face for a multi-colour print, each colour with its own filament slot. A small editor recolours, deletes, moves and simplifies its parts first, and marks what is too fine for your nozzle.",
-      "shot": "svg-editor",
-      "alt": "The editor for an SVG drawing with its colours, tools and places too fine to print",
-      "size": "wide"
-    },
     {
       "title": "Try the fit first",
       "text": "Pick a hole and its peg and print only that place, cut from both parts with a rim of 5 mm. The design stays as it is.",

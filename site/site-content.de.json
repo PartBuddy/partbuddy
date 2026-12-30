@@ -11,6 +11,56 @@
     "Bambu Studio",
     "OrcaSlicer"
   ],
+  "highlights": {
+    "lead": {
+      "kicker": "Neu: 3D-Scans",
+      "title": "Scannen. Und das passende Teil bauen.",
+      "text": "Lade einen 3D-Scan neben dein Modell und arbeite am echten Ding: miss es aus, schneide eine Tasche, in die es passt, bau es als sauberes CAD nach oder ergänze ein abgebrochenes Stück.",
+      "points": [
+        "PLY, STL und OBJ, gesäubert, auf eine Fläche gestellt und mit dem Messschieber im Maßstab geprüft",
+        "Klick eine Fläche des Scans für ihr Maß an",
+        "Aus Schnitten durch den Scan werden Skizzen und Körper mit sauberen Linien und Bögen",
+        "Eine Farbkarte zeigt, wie weit dein nachgebautes Teil abweicht und wo",
+        "Auch der Assistent liest Scans"
+      ],
+      "shot": "scan-deviation",
+      "alt": "Ein am Computer erzeugter Testscan, eingefärbt nach dem Abstand zum nachgebauten Körper, mit Skala und nummerierten größten Abweichungen",
+      "beta": {
+        "label": "Neu, Beta",
+        "text": "Scans sind neu und noch Beta. Das Ergänzen abgebrochener Stücke ist bisher nur an Scans erprobt, die am Computer zerbrochen wurden. Sag uns, was mit deinem Scanner klappt und was nicht."
+      },
+      "more": [
+        {
+          "title": "Eine Tasche für das gescannte Ding",
+          "text": "Wähl die Seite, von der es hineingeht, und wie stramm es sitzt. PartBuddy zeigt zuerst die Hülle, schneidet sie in einem Schritt aus deinem Halter und misst, wie viel Platz der Scan wirklich hat.",
+          "shot": "scan-pocket",
+          "alt": "Ein Halter mit einer Tasche für einen am Computer erzeugten Testscan, daneben der gemessene Platz"
+        },
+        {
+          "title": "Ergänzen, was abgebrochen ist",
+          "text": "Klick auf dem Scan die Bruchstelle an. PartBuddy sucht die fehlende Form im Rest des Teils und macht bis zu drei Vorschläge, als Stück zum Ankleben oder als Vorlage für das ganze Teil. Ergänztes bleibt grün.",
+          "shot": "scan-restore",
+          "alt": "Ein am Computer erzeugter Testscan eines Winkels mit abgebrochenem Ohr, das fehlende Stück grün vorgeschlagen"
+        }
+      ]
+    },
+    "tiles": [
+      {
+        "title": "Dein Logo in einer zweiten Farbe",
+        "text": "Setz ein SVG bündig in die Fläche ein, für den Druck in mehreren Farben, jede Farbe mit eigenem Filamentplatz. Ein kleiner Editor färbt, löscht, verschiebt und vereinfacht vorher seine Teile und markiert, was für deine Düse zu fein ist.",
+        "shot": "svg-editor",
+        "alt": "Der Editor für eine SVG-Grafik mit Farben, Werkzeugen und Stellen, die zu fein zum Drucken sind"
+      },
+      {
+        "title": "Dein Slicer-Projekt bleibt",
+        "text": "Speichere das Projekt in Bambu Studio, ändere das Teil und schick es noch einmal. Deine Einstellungen, deine Druckplatte und bemalte Flächen bleiben; nur die geänderten Formen werden ersetzt."
+      },
+      {
+        "title": "Jetzt auch für Linux, experimentell",
+        "text": "Ein erstes AppImage für x86_64, beigetragen von csidirop. SolidCraft wird separat installiert."
+      }
+    ]
+  },
   "chapters": [
     {
       "kicker": "Fragen",
@@ -186,32 +236,6 @@
     ]
   },
   "bento": [
-    {
-      "title": "Nachbauen, was du gescannt hast",
-      "text": "Lade einen 3D-Scan als PLY, STL oder OBJ und nutze ihn als Vorlage. Aus Schnitten werden Skizzen und Körper mit sauberen Linien und Bögen, Lücken des Scanners sind markiert, und eine Farbkarte zeigt, wie weit dein nachgebautes Teil abweicht und wo.",
-      "shot": "scan-deviation",
-      "alt": "Ein gescanntes Teil, eingefärbt nach dem Abstand zum nachgebauten Körper, mit Skala und nummerierten größten Abweichungen",
-      "size": "wide"
-    },
-    {
-      "title": "Eine Tasche für das gescannte Ding",
-      "text": "Wähl die Seite, von der es hineingeht, und wie stramm es sitzt. PartBuddy zeigt zuerst die Hülle, schneidet sie in einem Schritt aus deinem Halter und misst, wie viel Platz der Scan wirklich hat.",
-      "shot": "scan-pocket",
-      "alt": "Ein Halter mit einer Tasche für ein gescanntes Teil, daneben der gemessene Platz"
-    },
-    {
-      "title": "Ergänzen, was abgebrochen ist",
-      "text": "Klick auf dem Scan die Bruchstelle an. PartBuddy sucht die fehlende Form im Rest des Teils und macht bis zu drei Vorschläge, als Stück zum Ankleben oder als Vorlage für das ganze Teil. Ergänztes bleibt grün.",
-      "shot": "scan-restore",
-      "alt": "Ein gescannter Winkel mit abgebrochenem Ohr, das fehlende Stück grün vorgeschlagen"
-    },
-    {
-      "title": "Dein Logo in einer zweiten Farbe",
-      "text": "Setz ein SVG bündig in die Fläche ein, für den Druck in mehreren Farben, jede Farbe mit eigenem Filamentplatz. Ein kleiner Editor färbt, löscht, verschiebt und vereinfacht vorher seine Teile und markiert, was für deine Düse zu fein ist.",
-      "shot": "svg-editor",
-      "alt": "Der Editor für eine SVG-Grafik mit Farben, Werkzeugen und Stellen, die zu fein zum Drucken sind",
-      "size": "wide"
-    },
     {
       "title": "Erst die Passung probieren",
       "text": "Wähl ein Loch und seinen Zapfen und druck nur diese Stelle, aus beiden Teilen mit 5 mm Rand geschnitten. Das Modell bleibt, wie es ist.",
