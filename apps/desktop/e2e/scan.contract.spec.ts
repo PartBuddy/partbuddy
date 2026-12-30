@@ -405,7 +405,9 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
     await ask({ action: 'faces' });
     await expect(page.getByText(/Faces of "Kiste", largest first/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'section', axis: 'z', at: 10 });
-    await expect(page.getByText(/"Kiste" at z 10, points as \[x, y\]/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/"Kiste" at z 10, places as \[x, y\]/)).toBeVisible({ timeout: 30_000 });
+    await ask({ action: 'deviation', body: 'Holder' });
+    await expect(page.getByText(/"Kiste" against "Holder": 95 % within/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'pocket', body: 'Holder', opening: 'top' });
     await expect(page.getByText(/Measured: at least 0\.\d+ mm of room, 0\.\d+ mm or more at 99 %/)).toBeVisible({ timeout: 120_000 });
     await shot('assistant');

@@ -68,31 +68,3 @@ export function sectionOf({ positions, index }: ScanMesh, axis: 0 | 1 | 2, at: n
   for (const key of joined.keys()) if (!seen.has(key)) walk(key);
   return outlines.sort((a, b) => b.length - a.length);
 }
-
-/** An outline with at most `most` points, and how far it then strays from the scan in mm (Douglas and Peucker). */
-export function fewerPoints(points: Point[], most: number): { points: Point[]; stray: number } {
-  for (let stray = 0.05; ; stray *= 1.5) {
-    const kept = new Uint8Array(points.length);
-    kept[0] = kept[points.length - 1] = 1;
-    // A closed outline ends where it starts: split at its furthest point first, or all of it would be one place.
-    const parts: [number, number][] = [[0, points.length - 1]];
-    for (let part = parts.pop(); part; part = parts.pop()) {
-      const [from, to] = part;
-      const [a, b] = [points[from], points[to]];
-      if (!a || !b) continue;
-      const chord = between(a, b);
-      let [far, worst] = [-1, stray];
-      for (let i = from + 1; i < to; i += 1) {
-        const p = points[i] ?? a;
-        const along = chord > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / chord ** 2)) : 0;
-        const off = between(p, [a[0] + (b[0] - a[0]) * along, a[1] + (b[1] - a[1]) * along]);
-        if (off > worst) [far, worst] = [i, off];
-      }
-      if (far < 0) continue;
-      kept[far] = 1;
-      parts.push([from, far], [far, to]);
-    }
-    const left = points.filter((_, i) => kept[i]);
-    if (left.length <= most) return { points: left, stray };
-  }
-}

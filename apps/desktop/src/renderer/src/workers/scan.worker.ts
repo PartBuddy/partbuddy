@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, fewerPoints, findTable, insideLoop, loosePieces, mainFaces, movedScan, parseScan, planeAt, pocketRoom, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, insideLoop, loosePieces, mainFaces, movedScan, parseScan, planeAt, pocketRoom, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
@@ -11,7 +11,7 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
  * the last `cut`, `stand` or `scale` back. `face` measures the face around a clicked place.
  * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
  * `deviation` measures how far it lies from the part rebuilt from it.
- * `sketch` turns a cut through the scan into lines and arcs. `faces` and `section` tell the assistant about the scan.
+ * `sketch` turns a cut through the scan into lines and arcs. `faces` tells the assistant about the scan.
  */
 export type ScanCall =
   | { call: 'read'; scan: string; bytes: Uint8Array; format: ScanFormat }
@@ -25,7 +25,6 @@ export type ScanCall =
   | { call: 'hull'; scan: string; clearance: number; opening: [number, number, number] | null }
   | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
   | { call: 'faces'; scan: string; most: number }
-  | { call: 'section'; scan: string; axis: 0 | 1 | 2; at: number }
   | { call: 'sketch'; scan: string; axis: 0 | 1 | 2; at: number }
   | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array }
   | { call: 'drop'; scan: string };
@@ -60,8 +59,6 @@ export interface ScanAnswers {
   room: { least: number; low: number; tight: Float32Array } | null;
   /** The largest faces, without their triangles. */
   faces: (Omit<ScanFace, 'triangles'> & { area: number })[];
-  /** The longest outlines with few points; `stray`: how far those lie from the scan, in mm. */
-  section: { points: [number, number][]; closed: boolean; length: number; stray: number }[];
   /** The cut as closed loops of lines and arcs. */
   sketch: ScanSketch;
   /** Null where the body lies nowhere near the scan. */
@@ -133,9 +130,6 @@ interface Answer {
   transfer?: ArrayBufferLike[];
 }
 
-/** What of a section the assistant gets: outlines, and points of each. */
-const OUTLINES = 8;
-const POINTS = 40;
 /** Holes up to twice this wide (mm) are closed in a hull. */
 const BRIDGE = 6;
 
@@ -219,12 +213,6 @@ async function answer(request: ScanCall): Promise<Answer> {
       loaded.facets ??= facetsOf(loaded.mesh);
       return { result: mainFaces(loaded.mesh, loaded.facets, request.most) };
     }
-    case 'section':
-      return {
-        result: sectionOf(loadedOf(request.scan).mesh, request.axis, request.at)
-          .slice(0, OUTLINES)
-          .map(({ points, closed, length }) => ({ ...fewerPoints(points, POINTS), closed, length })),
-      };
     case 'sketch':
       return { result: sketchOf(sectionOf(loadedOf(request.scan).mesh, request.axis, request.at)) };
     case 'deviation': {

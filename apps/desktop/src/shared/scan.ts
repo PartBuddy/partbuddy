@@ -49,10 +49,11 @@ export const pocketResultSchema = z.discriminatedUnion('ok', [
 export type PocketResult = z.infer<typeof pocketResultSchema>;
 
 const point2 = z.tuple([z.number(), z.number()]);
+const guess = z.literal(true).optional();
 export const sketchCurveSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('line'), from: point2, to: point2 }).strict(),
-  z.object({ kind: z.literal('arc'), from: point2, through: point2, to: point2 }).strict(),
-  z.object({ kind: z.literal('circle'), centre: point2, radius: z.number().positive() }).strict(),
+  z.object({ kind: z.literal('line'), from: point2, to: point2, guess }).strict(),
+  z.object({ kind: z.literal('arc'), from: point2, through: point2, to: point2, guess }).strict(),
+  z.object({ kind: z.literal('circle'), centre: point2, radius: z.number().positive(), guess }).strict(),
 ]);
 /**
  * A cut through a scan to keep as a sketch of the design: closed loops on the plane at `at` mm across an axis, in the other
@@ -80,6 +81,8 @@ export const scanAskSchema = z.discriminatedUnion('ask', [
   z.object({ ask: z.literal('sizes') }).strict(),
   z.object({ ask: z.literal('faces'), scan: scanIdSchema, point: vec3.optional() }).strict(),
   z.object({ ask: z.literal('section'), scan: scanIdSchema, axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
+  /** `revision`: the design's the body is measured in, which the view may show a moment later. */
+  z.object({ ask: z.literal('deviation'), scan: scanIdSchema, body: z.string().max(200), revision: z.number() }).strict(),
   z.object({ ask: z.literal('hull'), scan: scanIdSchema, clearance: z.number().positive(), opening: vec3 }).strict(),
   /** `revision`: the design's with the pocket in it, which the view may show a moment later. */
   z.object({ ask: z.literal('room'), scan: scanIdSchema, body: z.string().max(200), clearance: z.number().positive(), revision: z.number() }).strict(),
@@ -95,7 +98,14 @@ const surfaceSchema = z.discriminatedUnion('kind', [
 export const scanAnswers = {
   sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number() })).max(MAX_SCANS),
   faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional() })).max(50),
-  section: z.array(z.object({ points: z.array(z.tuple([z.number(), z.number()])).max(200), closed: z.boolean(), length: z.number(), stray: z.number() })).max(50),
+  section: z.object({
+    loops: z.array(z.object({ curves: z.array(sketchCurveSchema).max(1500), gaps: z.array(z.object({ from: point2, to: point2, length: z.number() })).max(500) })).max(50),
+    stray: z.number(),
+    usual: z.number(),
+  }),
+  deviation: z
+    .object({ middle: z.number(), usual: z.number(), within: z.object({ tenth: z.number(), quarter: z.number() }), apart: z.number(), worst: z.array(z.object({ at: vec3, off: z.number(), area: z.number(), facing: vec3 })).max(20) })
+    .nullable(),
   hull: z.object({ stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull'), step: z.number(), filled: z.number() }),
   room: z.object({ least: z.number(), low: z.number(), tight: z.number() }).nullable(),
 } as const;

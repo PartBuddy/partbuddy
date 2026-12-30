@@ -9,6 +9,9 @@ const PLANES = {
   z: { origin: (at: number) => [0, 0, at], x_dir: [1, 0, 0], y_dir: [0, 1, 0], along: 1 },
 } as const;
 
+/** What a cut is called in the design. */
+export const sectionName = ({ axis, at }: Pick<ScanSketchRequest, 'axis' | 'at'>, german: boolean) => `${german ? 'Schnitt' : 'Section'} ${axis.toUpperCase()} ${String(Math.round(at * 100) / 100)}`;
+
 /** The commands that draw a cut through a scan; SolidCraft joins curves that end where the last one did. */
 export function scanSketchSteps({ axis, at, loops, extrude }: ScanSketchRequest, sketch: string, body: string | null): Step[] {
   const { origin, x_dir, y_dir, along } = PLANES[axis];

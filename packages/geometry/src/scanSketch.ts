@@ -7,11 +7,13 @@ import type { ScanOutline } from './scanSection';
  */
 
 type Point = [number, number];
-export type ScanCurve =
+/** `guess`: it follows no scan, or runs over a gap wider than what of it was scanned. */
+export type ScanCurve = { guess?: true } & (
   | { kind: 'line'; from: Point; to: Point }
   /** `through` lies half way along. */
   | { kind: 'arc'; from: Point; through: Point; to: Point }
-  | { kind: 'circle'; centre: Point; radius: number };
+  | { kind: 'circle'; centre: Point; radius: number }
+);
 export interface SketchLoop {
   curves: ScanCurve[];
   /** Where the scan had nothing and the loop was closed: the two ends that were joined. */
@@ -38,6 +40,8 @@ const PLACES = 700;
 const TOLERANCE = 0.1;
 /** What one more line or arc costs: an arc has more freedom, so it must explain more. */
 const PRICE = { line: 2, arc: 2.6, gap: 1 } as const;
+/** What a gap costs a piece that runs over it, for each time it is as wide as what of the piece was scanned. */
+const GUESS = 2;
 /** Arcs outside of this (mm) are noise or straight. */
 const RADIUS = { least: 0.3, most: 400 } as const;
 
@@ -155,6 +159,8 @@ class Sums {
 }
 
 interface Piece {
+  /** How much more of it is gap than scan: 1 for as much. */
+  blank: number;
   from: number;
   to: number;
   shape: Shape;
@@ -173,7 +179,7 @@ function split(points: Point[], gaps: Set<number>, step: number): Piece[] {
   // How much of the way up to each place was not scanned: a piece that is mostly a gap is a guess.
   const blank = new Float64Array(n);
   for (let i = 1; i < n; i += 1) blank[i] = (blank[i - 1] ?? 0) + (gaps.has(i - 1) ? between(points[i - 1] ?? [0, 0], points[i] ?? [0, 0]) : 0);
-  const guessed = (from: number, to: number) => (2 * ((blank[to] ?? 0) - (blank[from] ?? 0))) / ((to - from) * step);
+  const guessed = (from: number, to: number) => (GUESS * ((blank[to] ?? 0) - (blank[from] ?? 0))) / ((to - from) * step);
   for (let to = 1; to < n; to += 1) {
     if (gaps.has(to - 1)) {
       cost[to] = (cost[to - 1] ?? 0) + PRICE.gap;
@@ -205,7 +211,7 @@ function split(points: Point[], gaps: Set<number>, step: number): Piece[] {
     const { shape } = step;
     if (shape) {
       const moved: Shape = shape.kind === 'line' ? { ...shape, at: [shape.at[0] + mean[0], shape.at[1] + mean[1]] } : { ...shape, centre: [shape.centre[0] + mean[0], shape.centre[1] + mean[1]] };
-      pieces.unshift({ from: step.from, to, shape: moved });
+      pieces.unshift({ from: step.from, to, shape: moved, blank: guessed(step.from, to) / GUESS });
     }
     to = step.from;
   }
@@ -222,7 +228,7 @@ function costOf(pieces: Piece[], points: Point[], step: number): number {
     }
     return sum;
   };
-  return pieces.reduce((sum, piece) => sum + PRICE[piece.shape.kind] + (off(piece) * step) / TOLERANCE ** 2, 0);
+  return pieces.reduce((sum, piece) => sum + PRICE[piece.shape.kind] + GUESS * piece.blank + (off(piece) * step) / TOLERANCE ** 2, 0);
 }
 
 /** The place on a shape nearest to `p`. */
@@ -330,7 +336,9 @@ function fit(loop: { points: Point[]; gaps: number[] }): ScanCurve[] {
   const first = round();
   turned((first[Math.floor(first.length / 2)]?.from ?? 0) % n);
   const pieces = round();
-  if (whole && (pieces.length < 2 || whole.off * (step / TOLERANCE ** 2) + PRICE.arc <= costOf(pieces, points, step))) return [{ kind: 'circle', centre: whole.shape.centre, radius: whole.shape.radius }];
+  const blank = loop.gaps.reduce((sum, gap) => sum + between(loop.points[gap] ?? [0, 0], loop.points[(gap + 1) % loop.points.length] ?? [0, 0]), 0) / (n * step);
+  // Two short walls facing each other lie on a circle too: one that is mostly gap is none.
+  if (whole && blank < 1 && (pieces.length < 2 || whole.off * (step / TOLERANCE ** 2) + PRICE.arc + GUESS * blank <= costOf(pieces, points, step))) return [{ kind: 'circle', centre: whole.shape.centre, radius: whole.shape.radius }];
   if (pieces.length < 2) return [];
 
   // The corner between each piece and the next: where they meet, or halfway where they run into each other.
@@ -353,9 +361,9 @@ function fit(loop: { points: Point[]; gaps: number[] }): ScanCurve[] {
     const [to, next] = corners[i] ?? [from, from];
     if (between(from, to) > 1e-3) {
       const through = piece.shape.kind === 'arc' ? half(piece.shape, from, to, points, piece) : null;
-      curves.push(through ? { kind: 'arc', from, through, to } : { kind: 'line', from, to });
+      curves.push({ ...(through ? { kind: 'arc', from, through, to } : { kind: 'line', from, to }), ...(piece.blank > 1 ? { guess: true } : {}) });
     }
-    if (next !== to) curves.push({ kind: 'line', from: to, to: next });
+    if (next !== to) curves.push({ kind: 'line', from: to, to: next, guess: true });
   });
   return curves;
 }

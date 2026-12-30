@@ -20,7 +20,7 @@ export interface ScanDeviation {
   /** The share of the scan's corners too far from the body to belong to it. */
   apart: number;
   /** The places that are off the most, each the worst one round about, worst first; none within the scanner's noise. */
-  worst: { at: Vec3; off: number }[];
+  worst: { at: Vec3; off: number; /** Of what is off round about, to the same side by at least half as much, in mm². */ area: number; /** Where that surface looks to. */ facing: Vec3 }[];
 }
 
 /** Beyond this (mm) a place of the scan belongs to something else, or to what is not rebuilt yet. */
@@ -89,6 +89,41 @@ export function scanDeviation(scan: Pick<ScanMesh, 'positions' | 'index'>, body:
   };
 }
 
+/** The surface round a corner that is off to the same side by at least half as much. */
+function roundAbout(positions: Float32Array, index: Uint32Array, off: Float32Array, from: number): { area: number; facing: Vec3 } {
+  const peak = off[from] ?? 0;
+  const belongs = (v: number) => (off[v] ?? NaN) * Math.sign(peak) >= Math.max(NOISE, Math.abs(peak) / 2);
+  const reached = new Uint8Array(off.length);
+  reached[from] = 1;
+  const taken: number[] = [];
+  const left = new Set<number>();
+  for (let t = 0; t < index.length; t += 3) if (belongs(index[t] ?? 0) && belongs(index[t + 1] ?? 0) && belongs(index[t + 2] ?? 0)) left.add(t);
+  // Over and over the triangles left, each time a ring further.
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const t of left) {
+      const corners = [index[t] ?? 0, index[t + 1] ?? 0, index[t + 2] ?? 0];
+      if (!corners.some((v) => reached[v])) continue;
+      for (const v of corners) reached[v] = 1;
+      taken.push(t);
+      left.delete(t);
+      grown = true;
+    }
+  }
+  const sum = new Vector3();
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  let area = 0;
+  for (const t of taken) {
+    a.fromArray(positions, (index[t] ?? 0) * 3);
+    b.fromArray(positions, (index[t + 1] ?? 0) * 3).sub(a);
+    c.fromArray(positions, (index[t + 2] ?? 0) * 3).sub(a);
+    b.cross(c).divideScalar(2);
+    area += b.length();
+    sum.add(b);
+  }
+  return { area, facing: sum.normalize().toArray() };
+}
+
 function worstPlaces({ positions, index }: Pick<ScanMesh, 'positions' | 'index'>, off: Float32Array, measured: number[], most: number): ScanDeviation['worst'] {
   // Each corner as its neighbours have it at least: the least of them that is off to the same side.
   const steady = Float32Array.from(off, Math.abs);
@@ -110,7 +145,7 @@ function worstPlaces({ positions, index }: Pick<ScanMesh, 'positions' | 'index'>
   for (const v of order) {
     if (worst.length === most || (steady[v] ?? 0) < NOISE) break;
     const at: Vec3 = [positions[v * 3] ?? 0, positions[v * 3 + 1] ?? 0, positions[v * 3 + 2] ?? 0];
-    if (worst.every((other) => Math.hypot(at[0] - other.at[0], at[1] - other.at[1], at[2] - other.at[2]) > apart)) worst.push({ at, off: off[v] ?? 0 });
+    if (worst.every((other) => Math.hypot(at[0] - other.at[0], at[1] - other.at[1], at[2] - other.at[2]) > apart)) worst.push({ at, off: off[v] ?? 0, ...roundAbout(positions, index, off, v) });
   }
   return worst;
 }
