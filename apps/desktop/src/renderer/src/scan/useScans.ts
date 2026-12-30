@@ -5,6 +5,7 @@ import { UNIT_MM, type ScanEntry } from '../../../shared/scan';
 import { platform } from '../platform';
 import { useStudio, type ScanModel } from '../state/store';
 import { failureNotice } from '../ui/failure';
+import { leaveScanTools } from './actions';
 import { scanGeometry } from './prepare';
 import { askScanWorker, ScanFailure } from './worker';
 
@@ -33,10 +34,11 @@ export function useScans(): void {
       try {
         const bytes = await api.read(entry.id);
         if (!wanted()) return;
-        const { size, triangles } = await askScanWorker({ call: 'read', scan: entry.id, bytes, format: entry.format }, [bytes.buffer as ArrayBuffer]);
+        const { size, triangles } = await askScanWorker({ call: 'read', scan: entry.id, bytes, format: entry.edited ? 'ply' : entry.format }, [bytes.buffer as ArrayBuffer]);
         if (!wanted()) return;
         const unit = entry.unit ?? (await api.settleUnit(entry.id, size)).unit ?? 'mm';
-        const prepared = await askScanWorker({ call: 'prepare', scan: entry.id, scale: UNIT_MM[unit] });
+        // An edited scan was written in millimetres.
+        const prepared = await askScanWorker({ call: 'prepare', scan: entry.id, scale: entry.edited ? 1 : UNIT_MM[unit] });
         if (!wanted()) return;
         setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles });
         if (entry.unit === null)
@@ -51,14 +53,18 @@ export function useScans(): void {
 
     const show = (entries: ScanEntry[]) => {
       if (!live) return;
-      const { scans, scanHidden } = useStudio.getState();
+      const { scans: before, scanHidden } = useStudio.getState();
       const ids = new Set(entries.map((entry) => entry.id));
-      for (const scan of scans) if (!ids.has(scan.id)) drop(scan);
+      // One that is back as it was scanned is read anew.
+      const stays = (scan: ScanModel) => entries.some((entry) => entry.id === scan.id && (entry.edited ?? false) >= scan.edited);
+      for (const scan of before) if (!stays(scan)) drop(scan);
+      const scans = before.filter(stays);
       const added = entries.filter((entry) => !scans.some((scan) => scan.id === entry.id));
       useStudio.setState({
         scans: entries.map((entry) => {
           const known = scans.find((scan) => scan.id === entry.id);
-          return known ? { ...known, name: entry.name } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0 };
+          const edited = entry.edited ?? false;
+          return known ? { ...known, name: entry.name, edited } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, edited, undo: false };
         }),
         scanHidden: scanHidden.filter((id) => ids.has(id)),
       });
@@ -73,6 +79,7 @@ export function useScans(): void {
       live = false;
       off();
       for (const scan of useStudio.getState().scans) drop(scan);
+      leaveScanTools();
       useStudio.setState({ scans: [], scanHidden: [], scanHover: null });
     };
   }, [documentId, t, i18n.language]);

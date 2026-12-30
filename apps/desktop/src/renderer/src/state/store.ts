@@ -72,6 +72,20 @@ export interface ScanModel {
   status: 'loading' | 'ready' | 'error';
   geometry: BufferGeometry | null;
   triangles: number;
+  /** Cleaned or turned: differs from the scanner's file. */
+  edited: boolean;
+  /** Whether an edit can be taken back. */
+  undo: boolean;
+}
+
+/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on or to turn to the front. */
+export type ScanTool = 'lasso' | 'down' | 'front';
+/** Triangles of a scan marked to be taken away. */
+export interface ScanMark {
+  scan: string;
+  what: 'table' | 'loose' | 'lasso';
+  geometry: BufferGeometry;
+  pieces: number | null;
 }
 
 /** The scans the view draws: read and not hidden. */
@@ -388,6 +402,10 @@ interface StudioState {
   /** Where the pointer is on a scan while nothing of a body lies before it. */
   scanHover: { scan: string; point: Vec3; normal: Vec3 } | null;
   setScanHover: (hover: StudioState['scanHover']) => void;
+  scanTool: ScanTool | null;
+  scanMark: ScanMark | null;
+  /** A scan is being worked on: its tools wait. */
+  scanBusy: boolean;
   hover: Pick | null;
   /** The latest picked element; the dimension field and the HUD belong to it. */
   selection: Pick | null;
@@ -676,6 +694,9 @@ export const useStudio = create<StudioState>()((set, get) => ({
   setScanHover: (scanHover) => {
     if (scanHover !== useStudio.getState().scanHover) set({ scanHover });
   },
+  scanTool: null,
+  scanMark: null,
+  scanBusy: false,
   hover: null,
   selection: null,
   selections: [],

@@ -1041,7 +1041,38 @@
     "points": "„{name}“ enthält nur Punkte, keine Fläche. Exportiere ihn in der Scanner-Software als Netz (Mesh).",
     "empty": "„{name}“ enthält keine lesbare Fläche.",
     "remove": "Scan entfernen",
-    "removed": "Scan „{name}“ entfernt; die Datei liegt im Papierkorb."
+    "removed": "Scan „{name}“ entfernt; die Datei liegt im Papierkorb.",
+    "panel": "Scan {name} bearbeiten",
+    "clean": "Säubern",
+    "stand": "Hinstellen",
+    "resetHint": "Verwirft Säubern und Hinstellen und zeigt wieder die Datei des Scanners.",
+    "do": {
+      "table": "Tisch entfernen",
+      "loose": "Lose Stücke entfernen",
+      "lasso": "Mit Lasso entfernen",
+      "down": "Fläche nach unten",
+      "front": "Fläche nach vorn",
+      "cut": "Entfernen",
+      "keep": "Behalten",
+      "undo": "Schritt zurück",
+      "reset": "Wie gescannt"
+    },
+    "hint": {
+      "lasso": "Zieh eine Schlinge um das, was weg soll. Es gilt durch den ganzen Scan hindurch.",
+      "down": "Klick auf die Fläche, auf der das Teil stehen soll.",
+      "front": "Klick auf die Fläche, die nach vorn zeigen soll."
+    },
+    "marked": {
+      "table": "Rot markiert: der Tisch und alles darunter ({triangles} Dreiecke).",
+      "loose": "Rot markiert: {count, plural, one {# loses Stück} other {# lose Stücke}} ({triangles} Dreiecke).",
+      "lasso": "Rot markiert: {triangles} Dreiecke in der Schlinge."
+    },
+    "nothing": {
+      "table": "Keine Tischfläche gefunden. Nimm das Lasso für das, was weg soll.",
+      "loose": "Der Scan hat keine losen Stücke.",
+      "lasso": "In der Schlinge liegt nichts vom Scan.",
+      "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche."
+    }
   },
   "structure": {
     "title": "Struktur",

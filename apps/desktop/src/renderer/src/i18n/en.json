@@ -1041,7 +1041,38 @@
     "points": "\"{name}\" holds only points and no surface. Export it as a mesh in the scanner''s software.",
     "empty": "\"{name}\" holds no surface that can be read.",
     "remove": "Remove scan",
-    "removed": "Removed the scan \"{name}\"; its file is in the recycle bin."
+    "removed": "Removed the scan \"{name}\"; its file is in the recycle bin.",
+    "panel": "Edit the scan {name}",
+    "clean": "Clean",
+    "stand": "Stand it up",
+    "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",
+    "do": {
+      "table": "Remove the table",
+      "loose": "Remove loose pieces",
+      "lasso": "Remove with a lasso",
+      "down": "Face to the bed",
+      "front": "Face to the front",
+      "cut": "Remove",
+      "keep": "Keep",
+      "undo": "Step back",
+      "reset": "As scanned"
+    },
+    "hint": {
+      "lasso": "Draw a loop around what should go. It counts through the whole scan.",
+      "down": "Click the face the part should stand on.",
+      "front": "Click the face that should look to the front."
+    },
+    "marked": {
+      "table": "Marked red: the table and everything below it ({triangles} triangles).",
+      "loose": "Marked red: {count, plural, one {# loose piece} other {# loose pieces}} ({triangles} triangles).",
+      "lasso": "Marked red: {triangles} triangles inside the loop."
+    },
+    "nothing": {
+      "table": "No table found. Use the lasso for what should go.",
+      "loose": "The scan has no loose pieces.",
+      "lasso": "Nothing of the scan lies inside the loop.",
+      "front": "This face looks up or down. Click one at the side."
+    }
   },
   "structure": {
     "title": "Structure",

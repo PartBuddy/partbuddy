@@ -1,3 +1,4 @@
+import type { ScanMesh } from './scan';
 import type { FaceTable } from './faceTable';
 import { buildRenderMesh } from './renderMesh';
 import type { TaggedMesh } from './tagged3mf';
@@ -410,4 +411,34 @@ export function rawBody(name: string, mesh: RawMesh) {
     built.triangleFaces.push(flat ? (up ? 2 : 1) : 0);
   }
   return finish(name, built);
+}
+
+/** A box standing on a table, open below as a scanner sees it, with noise of ±0.05 mm; a crumb lies beside it. */
+export function boxOnTable(): ScanMesh {
+  const positions: number[] = [];
+  const index: number[] = [];
+  let seed = 7;
+  const noise = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed / 2147483647 - 0.5) * 0.1;
+  };
+  const sheet = (n: number, m: number, at: (u: number, v: number) => [number, number, number], skip: (u: number, v: number) => boolean = () => false) => {
+    const first = positions.length / 3;
+    for (let j = 0; j <= m; j += 1) for (let i = 0; i <= n; i += 1) positions.push(...at(i / n, j / m).map((value) => value + noise()));
+    for (let j = 0; j < m; j += 1)
+      for (let i = 0; i < n; i += 1) {
+        if (skip((i + 0.5) / n, (j + 0.5) / m)) continue;
+        const a = first + j * (n + 1) + i;
+        index.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1);
+      }
+  };
+  // The table 100 × 100 with the box's 40 × 20 cut out of it; then the box, 30 tall.
+  sheet(100, 100, (u, v) => [u * 100 - 50, v * 100 - 50, 0], (u, v) => Math.abs(u - 0.5) < 0.2 && Math.abs(v - 0.5) < 0.1);
+  sheet(40, 20, (u, v) => [u * 40 - 20, v * 20 - 10, 30]);
+  sheet(40, 30, (u, v) => [u * 40 - 20, -10, v * 30]);
+  sheet(40, 30, (u, v) => [20 - u * 40, 10, v * 30]);
+  sheet(20, 30, (u, v) => [20, u * 20 - 10, v * 30]);
+  sheet(20, 30, (u, v) => [-20, 10 - u * 20, v * 30]);
+  sheet(3, 3, (u, v) => [30 + u, v, 12]);
+  return { positions: Float32Array.from(positions), index: Uint32Array.from(index), colors: null };
 }

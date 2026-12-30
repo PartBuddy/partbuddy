@@ -59,7 +59,7 @@ import { findExecutable, programInBundle, systemEnvironment } from './solidcraft
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
 import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, statesNoUnit, type ImportKind } from './projects/importFile';
-import { addScan, changeScan, findScan, readScanFile, readScans, removeScan } from './projects/scans';
+import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan } from './projects/scans';
 import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
@@ -1695,6 +1695,12 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.scanRename, ({ id, name }) => {
       changeScan(scanFolder(), id, { name });
+      scansChanged();
+      return undefined;
+    });
+    bridge.handle(invokeChannels.scanKeep, async ({ id, ply }) => {
+      await keepEdited(scanFolder(), id, ply);
+      log(ply ? 'kept a cleaned or turned scan' : 'a scan is back as it was scanned');
       scansChanged();
       return undefined;
     });

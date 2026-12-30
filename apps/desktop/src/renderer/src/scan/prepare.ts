@@ -26,14 +26,17 @@ export function scanSize({ positions, index }: ScanMesh): [number, number, numbe
   return [0, 1, 2].map((axis) => (max[axis] ?? 0) - (min[axis] ?? 0)) as [number, number, number];
 }
 
-/** Scales a scan to millimetres and builds what the view needs; `mesh` stays as it is. */
-export function prepareScan(mesh: ScanMesh, scale: number): PreparedScan {
+/**
+ * Builds what the view needs of a scan in millimetres. Building the tree puts the triangles in its order; `mesh` takes that
+ * order too, so a triangle has the same number here and in the view.
+ */
+export function prepareScan(mesh: ScanMesh): PreparedScan {
   const geometry = new BufferGeometry();
-  const positions = scale === 1 ? mesh.positions.slice() : mesh.positions.map((value) => value * scale);
+  const positions = mesh.positions.slice();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setIndex(new BufferAttribute(mesh.index.slice(), 1));
+  geometry.setIndex(new BufferAttribute(mesh.index, 1));
   geometry.computeVertexNormals();
-  const tree = MeshBVH.serialize(new MeshBVH(geometry), { cloneBuffers: false });
+  const tree = MeshBVH.serialize(new MeshBVH(geometry), { cloneBuffers: true });
   return { positions, normals: geometry.getAttribute('normal').array as Float32Array, colors: mesh.colors?.slice() ?? null, tree };
 }
 

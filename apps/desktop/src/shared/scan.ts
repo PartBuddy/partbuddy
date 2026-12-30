@@ -20,6 +20,8 @@ export const scanEntrySchema = z
     format: z.enum(SCAN_EXTENSIONS),
     /** Null until its size was looked at once (`scan:settle-unit`). */
     unit: z.enum(MESH_UNITS).nullable(),
+    /** It was cleaned or turned: `<id>.edited.ply`, in millimetres, is shown in place of the scanner's file. */
+    edited: z.literal(true).optional(),
   })
   .strict();
 export type ScanEntry = z.infer<typeof scanEntrySchema>;

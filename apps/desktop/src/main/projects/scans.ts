@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 
@@ -15,6 +15,8 @@ export const SCANS_FOLDER = 'scans';
 const LIST = 'scans.json';
 
 export const scanFile = (folder: string, scan: ScanEntry) => join(folder, SCANS_FOLDER, `${scan.id}.${scan.format}`);
+/** The scan as the user cleaned and turned it; the scanner's file stays for a fresh start. */
+const editedFile = (folder: string, id: string) => join(folder, SCANS_FOLDER, `${id}.edited.ply`);
 
 /** The scans whose file is there; a project without any, or with a broken list, has none. */
 export function readScans(folder: string): ScanEntry[] {
@@ -68,10 +70,32 @@ export function changeScan(folder: string, id: string, change: { name?: string; 
 /** Takes a scan out of the project; `discard` moves its file to the system's recycle bin. */
 export async function removeScan(folder: string, id: string, discard: (file: string) => Promise<void>): Promise<ScanEntry[]> {
   await discard(scanFile(folder, findScan(folder, id)));
+  await rm(editedFile(folder, id), { force: true });
   writeScans(folder, readScans(folder).filter((entry) => entry.id !== id));
   return readScans(folder);
 }
 
 export async function readScanFile(folder: string, id: string): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await readFile(scanFile(folder, findScan(folder, id))));
+  const scan = findScan(folder, id);
+  return new Uint8Array(await readFile(scan.edited ? editedFile(folder, id) : scanFile(folder, scan)));
+}
+
+/** Keeps the scan as it was cleaned and turned (a PLY in millimetres); null goes back to the scanner's file. */
+export async function keepEdited(folder: string, id: string, ply: Uint8Array | null): Promise<ScanEntry[]> {
+  findScan(folder, id);
+  const file = editedFile(folder, id);
+  if (ply) {
+    await writeFile(`${file}.tmp`, ply);
+    await rename(`${file}.tmp`, file);
+  }
+  writeScans(
+    folder,
+    readScans(folder).map((scan) => {
+      if (scan.id !== id) return scan;
+      const { id: same, name, format, unit } = scan;
+      return { id: same, name, format, unit, ...(ply ? { edited: true as const } : {}) };
+    }),
+  );
+  if (!ply) await rm(file, { force: true });
+  return readScans(folder);
 }

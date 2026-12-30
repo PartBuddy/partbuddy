@@ -359,6 +359,8 @@ export interface PartBuddyApi {
     rename(id: string, name: string): Promise<void>;
     /** Takes a scan out of the project; its file goes to the recycle bin. */
     remove(id: string): Promise<void>;
+    /** Keeps the cleaned or turned scan as a PLY in millimetres, beside the scanner's file; null drops it again. */
+    keep(id: string, ply: Uint8Array | null): Promise<void>;
     onChange(listener: (scans: ScanEntry[]) => void): () => void;
   };
   /** The assembly order of the open project (ADR 0026): set by the assistant, null without one. */
