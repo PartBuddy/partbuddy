@@ -289,7 +289,7 @@
       }
     },
     "notInstalledTitle": "Claude Code ist nicht installiert",
-    "notInstalledBody": "PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere Claude Code von Anthropic und prüfe dann erneut.",
+    "notInstalledBody": "PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere es von code.claude.com und prüfe dann erneut. Die Claude-Desktop-App allein reicht nicht: Das Claude Code darin ist nur für diese App.",
     "signedOutTitle": "Bei Claude Code anmelden",
     "signedOutBody": "Claude Code öffnet Anthropics Anmeldeseite in deinem Browser. PartBuddy sieht deine Kontodaten nie.",
     "signIn": "Mit Claude anmelden",
