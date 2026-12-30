@@ -98,14 +98,15 @@ test('a scan is shown and measured beside an empty design, kept with the project
     await scan.getByRole('button', { name: 'Hide Dom' }).click();
     await expect(scan).toHaveAttribute('data-visible', 'false');
 
-    // It comes back with its project, asks nothing again, and goes to the recycle bin when it is taken out.
+    // It comes back with its project, asks nothing again, and goes to the recycle bin when it is taken out
+    // (the runner's service account has none, so there its file is set aside).
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { project: { duplicate(): Promise<void> } } }).partbuddy.project.duplicate());
     await expect(page.getByTestId('design-name')).toHaveText('Dom copy', { timeout: 30_000 });
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 90_000 });
     await scan.click();
     await page.keyboard.press('Delete');
     await expect(scan).toHaveCount(0);
-    expect(readdirSync(join(projects, 'Dom copy', 'scans'))).toEqual(['scans.json']);
+    expect(readdirSync(join(projects, 'Dom copy', 'scans')).filter((entry) => entry !== 'removed')).toEqual(['scans.json']);
     expect(existsSync(file)).toBe(true);
   } finally {
     await launched.close();
