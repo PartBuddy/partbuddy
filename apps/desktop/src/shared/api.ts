@@ -1,3 +1,4 @@
+import type { ScanEntry } from './scan';
 import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
@@ -346,6 +347,19 @@ export interface PartBuddyApi {
     testPiecesPicture(printer: { nozzle: number; layer: number; holeShrink?: number | undefined }): Promise<{ picture: string | null }>;
     /** The test pieces as a 3MF the user saves (slicer null) or opened in a slicer; null when the save was cancelled. */
     exportTestPieces(request: { nozzle: number; layer: number; holeShrink?: number | undefined; slicer: string | null }): Promise<{ file: string | null; slicer: string | null } | null>;
+  };
+  /** The 3D scans of the open project: files beside the design, never bodies of it. */
+  scans: {
+    list(): Promise<ScanEntry[]>;
+    /** Loads a scan (PLY, STL, OBJ) into the open project; asks with the open dialog without a path. */
+    load(path?: string): Promise<{ loaded: boolean }>;
+    read(id: string): Promise<Uint8Array>;
+    /** Keeps the unit of a new scan: millimetres, or what the user says when `size` in them is an unlikely one. */
+    settleUnit(id: string, size: [number, number, number]): Promise<ScanEntry>;
+    rename(id: string, name: string): Promise<void>;
+    /** Takes a scan out of the project; its file goes to the recycle bin. */
+    remove(id: string): Promise<void>;
+    onChange(listener: (scans: ScanEntry[]) => void): () => void;
   };
   /** The assembly order of the open project (ADR 0026): set by the assistant, null without one. */
   assembly: {

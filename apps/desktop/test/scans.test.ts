@@ -1,0 +1,45 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, it } from 'vitest';
+
+import { addScan, changeScan, readScanFile, readScans, removeScan, scanFile } from '../src/main/projects/scans';
+
+let folder: string;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'partbuddy-scans-'));
+});
+afterEach(() => {
+  rmSync(folder, { recursive: true, force: true });
+});
+
+it('keeps a copy of a scan with its name and unit', async () => {
+  const source = join(folder, 'Stecker roh.PLY');
+  writeFileSync(source, 'ply');
+  const scan = await addScan(folder, source);
+  expect(scan).toMatchObject({ name: 'Stecker roh', format: 'ply', unit: null });
+  expect(changeScan(folder, scan.id, { unit: 'in' })).toEqual([{ ...scan, unit: 'in' }]);
+  expect(Buffer.from(await readScanFile(folder, scan.id)).toString()).toBe('ply');
+  expect(existsSync(source)).toBe(true);
+});
+
+it('takes a scan out and hands its file to the recycle bin', async () => {
+  const source = join(folder, 'a.stl');
+  writeFileSync(source, 'solid');
+  const scan = await addScan(folder, source);
+  const gone: string[] = [];
+  expect(await removeScan(folder, scan.id, (file) => Promise.resolve(void gone.push(file)))).toEqual([]);
+  expect(gone).toEqual([scanFile(folder, scan)]);
+  await expect(readScanFile(folder, scan.id)).rejects.toThrow('no such scan');
+});
+
+it('leaves out entries of a list from elsewhere that name no scan of the project', () => {
+  mkdirSync(join(folder, 'scans'));
+  writeFileSync(join(folder, 'scans', 'scan-1.ply'), '');
+  const entry = { id: 'scan-1', name: 'a', format: 'ply', unit: 'mm' };
+  writeFileSync(join(folder, 'scans', 'scans.json'), JSON.stringify({ scans: [entry, { ...entry, id: '../../secret' }, { ...entry, id: 'scan-2' }, 7] }));
+  expect(readScans(folder)).toEqual([entry]);
+  writeFileSync(join(folder, 'scans', 'scans.json'), 'null');
+  expect(readScans(folder)).toEqual([]);
+});

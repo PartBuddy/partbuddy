@@ -16,6 +16,7 @@ const READ = 'reads state for the interface; the assistant reads the design with
 const PROJECT = 'projects and their versions are files on disk, which the user manages; file commands are refused for the assistant';
 const FILES = 'reads or writes a file the user picks or hands it to another program; the assistant has no file commands (ADR 0010)';
 const ASSISTANT = 'drives the assistant itself';
+const SCANS = 'a scan is the user’s template beside the design; the assistant does not work with scans yet';
 const NOTES = 'notes are the user’s own; the assistant reads them with partbuddy_view and may not write them';
 const PREVIEW = 'a trial for the user before applying; the assistant shows its work live in the view';
 const PRINT = 'the print profile (printer, material) is the user’s setting; the assistant reads its check through partbuddy_view';
@@ -136,6 +137,12 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.chatNew]: { reason: ASSISTANT },
   [invokeChannels.chatEarlier]: { reason: ASSISTANT },
   [invokeChannels.chatReopen]: { reason: ASSISTANT },
+  [invokeChannels.scanList]: { reason: SCANS },
+  [invokeChannels.scanLoad]: { reason: FILES },
+  [invokeChannels.scanRead]: { reason: SCANS },
+  [invokeChannels.scanSettleUnit]: { reason: SCANS },
+  [invokeChannels.scanRename]: { reason: SCANS },
+  [invokeChannels.scanRemove]: { reason: SCANS },
   [invokeChannels.assemblyGet]: { tool: 'partbuddy_assembly' },
   [invokeChannels.designPrintFaces]: { reason: READ },
   [invokeChannels.sketchList]: { reason: ASSISTANT },

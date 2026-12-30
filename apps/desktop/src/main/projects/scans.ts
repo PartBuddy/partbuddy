@@ -1,0 +1,77 @@
+import { randomBytes } from 'node:crypto';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
+
+import { MAX_SCANS, scanEntrySchema, type MeshUnit, type ScanEntry } from '../../shared/scan';
+
+/**
+ * The scans of a project: a copy of each file as the scanner wrote it in the project's `scans` folder, with `scans.json`
+ * beside them for names and units. They stay out of SolidCraft: it refuses open meshes for nearly everything, and the live
+ * view exports every body anew with each change (3.6 s for one scan of 471,000 triangles, measured 2026-12-30).
+ */
+
+export const SCANS_FOLDER = 'scans';
+const LIST = 'scans.json';
+
+export const scanFile = (folder: string, scan: ScanEntry) => join(folder, SCANS_FOLDER, `${scan.id}.${scan.format}`);
+
+/** The scans whose file is there; a project without any, or with a broken list, has none. */
+export function readScans(folder: string): ScanEntry[] {
+  try {
+    const raw = JSON.parse(readFileSync(join(folder, SCANS_FOLDER, LIST), 'utf8')) as { scans?: unknown } | null;
+    return (Array.isArray(raw?.scans) ? (raw.scans as unknown[]) : [])
+      .flatMap((entry) => {
+        const parsed = scanEntrySchema.safeParse(entry);
+        return parsed.success && existsSync(scanFile(folder, parsed.data)) ? [parsed.data] : [];
+      })
+      .slice(0, MAX_SCANS);
+  } catch {
+    return [];
+  }
+}
+
+function writeScans(folder: string, scans: ScanEntry[]): void {
+  const file = join(folder, SCANS_FOLDER, LIST);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ schema: 1, scans }, null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
+}
+
+/** Copies a scan into the project; the original stays where it is. */
+export async function addScan(folder: string, source: string): Promise<ScanEntry> {
+  if (readScans(folder).length >= MAX_SCANS) throw new Error(`a project holds at most ${String(MAX_SCANS)} scans`);
+  const extension = extname(source);
+  const scan = scanEntrySchema.parse({
+    id: `scan-${randomBytes(6).toString('hex')}`,
+    name: basename(source, extension).trim().slice(0, 200) || 'Scan',
+    format: extension.slice(1).toLowerCase(),
+    unit: null,
+  });
+  await mkdir(join(folder, SCANS_FOLDER), { recursive: true });
+  await copyFile(source, scanFile(folder, scan));
+  writeScans(folder, [...readScans(folder), scan]);
+  return scan;
+}
+
+export function findScan(folder: string, id: string): ScanEntry {
+  const scan = readScans(folder).find((entry) => entry.id === id);
+  if (!scan) throw new Error('the project has no such scan');
+  return scan;
+}
+
+export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit }): ScanEntry[] {
+  findScan(folder, id);
+  writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? { ...entry, ...change } : entry)));
+  return readScans(folder);
+}
+
+/** Takes a scan out of the project; `discard` moves its file to the system's recycle bin. */
+export async function removeScan(folder: string, id: string, discard: (file: string) => Promise<void>): Promise<ScanEntry[]> {
+  await discard(scanFile(folder, findScan(folder, id)));
+  writeScans(folder, readScans(folder).filter((entry) => entry.id !== id));
+  return readScans(folder);
+}
+
+export async function readScanFile(folder: string, id: string): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await readFile(scanFile(folder, findScan(folder, id))));
+}

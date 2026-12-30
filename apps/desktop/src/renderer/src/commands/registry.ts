@@ -78,6 +78,7 @@ export const COMMANDS = [
   // Commands without a key: the command search finds and runs them (UI 2027, A8).
   command('project.import', 'app', 'global', []),
   command('project.insert', 'app', 'global', []),
+  command('project.loadScan', 'app', 'global', []),
   command('project.fromTemplate', 'app', 'global', []),
   command('settings.solidcraft', 'settings', 'global', []),
   command('settings.assistant', 'settings', 'global', []),
