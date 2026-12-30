@@ -1,4 +1,4 @@
-import type { PocketResult, ScanControl, ScanEntry } from './scan';
+import type { PocketResult, ScanAsk, ScanControl, ScanEntry } from './scan';
 import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
@@ -368,6 +368,9 @@ export interface PartBuddyApi {
     /** Cuts the fit hull of a scan (an STL in millimetres) out of a body, one undoable step. */
     pocket(body: string, stl: Uint8Array): Promise<PocketResult>;
     onChange(listener: (scans: ScanEntry[]) => void): () => void;
+    /** What the assistant's tool asks of a scan; the view holds the triangles and answers with `answer`. */
+    onAsk(listener: (question: { id: number; ask: ScanAsk }) => void): () => void;
+    answer(id: number, answer: { ok: true; result: unknown } | { ok: false; message: string }): Promise<void>;
   };
   /** The assembly order of the open project (ADR 0026): set by the assistant, null without one. */
   assembly: {

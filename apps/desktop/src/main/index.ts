@@ -77,6 +77,7 @@ import { safeDesignFileName } from './solidcraft/headless';
 import { longPath, SolidCraftSupervisor } from './solidcraft/supervisor';
 import { ChatArchive } from './chat/chatArchive';
 import { withFactsTool } from './agents/factsTool';
+import { ScanDesk, withScanTool } from './agents/scanTool';
 import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templatePrintFaces, templateSteps } from '../shared/templates';
 import { pictureFrame, testPieceSteps } from '../shared/testPieces';
@@ -860,12 +861,27 @@ if (!app.requestSingleInstanceLock()) {
       chats?.keepFacts(facts, use);
       log(`key facts kept: ${String(facts.length)}`);
     };
+    const scanDesk = new ScanDesk((id, ask) => bridge.emit(mainWindow?.webContents ?? null, eventChannels.scanAsk, { id, ask }));
+    bridge.handle(invokeChannels.scanAnswer, ({ id, answer }) => {
+      scanDesk.answer(id, answer);
+      return undefined;
+    });
+    const scanTools = {
+      scans: () => {
+        const folder = assemblyFolder();
+        return folder ? readScans(folder) : [];
+      },
+      desk: scanDesk,
+      printer: () => toolPrinter(),
+      bodies: () => supervisor.bodyNames(),
+      cut: (body: string, stl: Uint8Array) => supervisor.cutPocket(body, stl, german ? 'Scan-Hülle' : 'Scan hull'),
+    };
     const track = (upstream: UpstreamTools) =>
       review.tools(withAcceptTool(questions.tools(
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(upstream, keepFacts), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
+              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(withScanTool(upstream, scanTools), keepFacts), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
               const known = new Set(viewState?.bodies.map((body) => body.name));
               const unknown = bodies.filter((body) => !known.has(body));
               if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}`);
@@ -1689,7 +1705,8 @@ if (!app.requestSingleInstanceLock()) {
     };
     const loadScan = async (file: string) => {
       if (!assemblyFolder()) await supervisor.keepAsProject(importName(file));
-      await addScan(scanFolder(), file);
+      const { name } = await addScan(scanFolder(), file);
+      steps.mention(`loaded the 3D scan "${name}" into the project; partbuddy_scan reads it`);
       log('loaded a scan into the project');
       scansChanged();
     };

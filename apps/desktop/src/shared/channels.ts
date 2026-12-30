@@ -129,6 +129,7 @@ export const invokeChannels = {
   scanKeep: 'scan:keep',
   scanControl: 'scan:control',
   scanPocket: 'scan:pocket',
+  scanAnswer: 'scan:answer',
   designPrintFaces: 'design:print-faces',
   chatSave: 'chat:save',
   notesCurrent: 'notes:current',
@@ -160,6 +161,7 @@ export const eventChannels = {
   printChanged: 'print:changed',
   assemblyChanged: 'assembly:changed',
   scansChanged: 'scan:changed',
+  scanAsk: 'scan:ask',
   printFacesChanged: 'design:print-faces-changed',
   printAcceptedChanged: 'print:accepted-changed',
 } as const;

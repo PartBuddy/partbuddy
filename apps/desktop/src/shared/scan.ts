@@ -48,10 +48,31 @@ export const pocketResultSchema = z.discriminatedUnion('ok', [
 ]);
 export type PocketResult = z.infer<typeof pocketResultSchema>;
 
-/**
- * What a scan adds to the room of a printed fit, per side in mm: a scanner's own error of some 0.1 to 0.2 mm and the hull's
- * steps. Own choice, not printed yet: with PLA's fits it gives 0.3, 0.4 and 0.5 mm.
- */
-export const SCAN_ROOM = 0.25;
-export const POCKET_FITS = { tight: 'clamp', fitting: 'push', loose: 'slide' } as const;
-export type PocketFit = keyof typeof POCKET_FITS;
+const vec3 = z.tuple([z.number(), z.number(), z.number()]);
+/** What the assistant's tool asks of the view, which holds the scans' triangles (main/agents/scanTool.ts). */
+export const scanAskSchema = z.discriminatedUnion('ask', [
+  z.object({ ask: z.literal('sizes') }).strict(),
+  z.object({ ask: z.literal('faces'), scan: scanIdSchema, point: vec3.optional() }).strict(),
+  z.object({ ask: z.literal('section'), scan: scanIdSchema, axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
+  z.object({ ask: z.literal('hull'), scan: scanIdSchema, clearance: z.number().positive(), opening: vec3 }).strict(),
+  /** `revision`: the design's with the pocket in it, which the view may show a moment later. */
+  z.object({ ask: z.literal('room'), scan: scanIdSchema, body: z.string().max(200), clearance: z.number().positive(), revision: z.number() }).strict(),
+]);
+export type ScanAsk = z.infer<typeof scanAskSchema>;
+
+const surfaceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('plane'), origin: vec3, normal: vec3 }),
+  z.object({ kind: z.literal('cylinder'), origin: vec3, axis: vec3, radius: z.number() }),
+  z.object({ kind: z.literal('sphere'), origin: vec3, radius: z.number() }),
+  z.object({ kind: z.literal('cone'), origin: vec3, axis: vec3, half: z.number() }),
+]);
+export const scanAnswers = {
+  sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number() })).max(MAX_SCANS),
+  faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional() })).max(50),
+  section: z.array(z.object({ points: z.array(z.tuple([z.number(), z.number()])).max(200), closed: z.boolean(), length: z.number(), stray: z.number() })).max(50),
+  hull: z.object({ stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull'), step: z.number(), filled: z.number() }),
+  room: z.object({ least: z.number(), low: z.number(), tight: z.number() }).nullable(),
+} as const;
+export type ScanAnswer<K extends ScanAsk['ask']> = z.infer<(typeof scanAnswers)[K]>;
+/** The view's answer; `result` is checked against the question (ScanDesk). */
+export const scanAnswerSchema = z.object({ id: z.number().int(), answer: z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), result: z.unknown() }).strict(), z.object({ ok: z.literal(false), message: z.string().max(1000) }).strict()]) }).strict();

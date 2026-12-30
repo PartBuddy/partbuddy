@@ -396,3 +396,39 @@ export function betweenFaces(a: Measured, b: Measured): { distance?: number; ang
   const axis = da ?? db;
   return { distance: axis ? new Vector3(...from).cross(new Vector3(...axis)).length() : norm(from), ...leaning };
 }
+
+/**
+ * The largest faces of a scan, at most `most`: each from a triangle no face before took, tried at places spread over the
+ * scan by area, so a small face may be missed and a large one is not.
+ */
+export function mainFaces(mesh: ScanMesh, facets: Facets, most: number): (Omit<ScanFace, 'triangles'> & { area: number })[] {
+  const { centre, area } = facets;
+  const taken = new Uint8Array(area.length);
+  const total = area.reduce((sum, value) => sum + value, 0);
+  const found: ReturnType<typeof mainFaces> = [];
+  const tries = most * 3;
+  // The next place lies the golden ratio further along the summed area: never two close together for long.
+  const sums = new Float64Array(area.length);
+  let sum = 0;
+  for (let t = 0; t < area.length; t += 1) sums[t] = sum += area[t] ?? 0;
+  for (let n = 0; n < tries; n += 1) {
+    const wanted = ((n * 0.6180339887 + 0.31) % 1) * total;
+    let t = 0;
+    for (let high = area.length - 1; t < high; ) {
+      const middle = (t + high) >> 1;
+      if ((sums[middle] ?? 0) < wanted) t = middle + 1;
+      else high = middle;
+    }
+    if (taken[t]) continue;
+    taken[t] = 1;
+    const face = faceAt(mesh, facets, [centre[t * 3] ?? 0, centre[t * 3 + 1] ?? 0, centre[t * 3 + 2] ?? 0]);
+    if (!face) continue;
+    const fresh = face.triangles.filter((k) => !taken[k]);
+    for (const k of face.triangles) taken[k] = 1;
+    // Mostly a face that is there already, met again from its rim.
+    if (fresh.length * 2 < face.triangles.length) continue;
+    const { surface, point, spread, hollow, round } = face;
+    found.push({ surface, point, spread, hollow, round, area: face.triangles.reduce((all, k) => all + (area[k] ?? 0), 0) });
+  }
+  return found.sort((a, b) => b.area - a.area).slice(0, most);
+}

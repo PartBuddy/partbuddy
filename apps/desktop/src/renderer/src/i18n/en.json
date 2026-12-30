@@ -343,6 +343,7 @@
         "partbuddy_review": "Final review",
         "partbuddy_ping": "Check the connection",
         "partbuddy_assembly": "Arrange the assembly",
+        "partbuddy_scan": "Read the 3D scan",
         "partbuddy_standard": "Insert a standard part",
         "WebSearch": "Search the web",
         "WebFetch": "Read a page",

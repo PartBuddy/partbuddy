@@ -62,6 +62,8 @@ const ALLOWED = new Set([
   'partbuddy_facts',
   // Marks bodies as placeholders for bought parts (placeholderTool.ts), kept by PartBuddy; it changes no geometry.
   'partbuddy_placeholder',
+  // Reads the project's 3D scans and cuts a pocket for one (scanTool.ts), answered by PartBuddy.
+  'partbuddy_scan',
 ]);
 
 /**

@@ -3,6 +3,7 @@ import { IntlMessageFormat } from 'intl-messageformat';
 import type { AgentEvent, WorkStep, WorkStepState } from '../../shared/contract';
 import { describeToolCall, stepMessages, type StepPhrase } from '../../shared/stepPhrases';
 import type { ToolResult, UpstreamTools } from './gateProxy';
+import { SCAN_TOOL, scanChanges } from './scanTool';
 import { VIEW_TOOL } from './viewContext';
 
 /** Where SolidCraft's undo history stands: its depth is how a step is found again (M2a). */
@@ -27,7 +28,7 @@ export interface WorkLogOptions {
 }
 
 /** Tools that may change the design; every other tool only reads and is not tracked. */
-export const CHANGING_TOOLS = new Set(['execute', 'batch', 'set_parameter', 'undo', 'redo', 'partbuddy_mechanism', 'partbuddy_block', 'partbuddy_place_drawing', 'partbuddy_move_drawing']);
+export const CHANGING_TOOLS = new Set(['execute', 'batch', 'set_parameter', 'undo', 'redo', 'partbuddy_mechanism', 'partbuddy_block', 'partbuddy_place_drawing', 'partbuddy_move_drawing', SCAN_TOOL]);
 /**
  * Engine commands that only read (audit BC-09): `execute` of one of them changes nothing, so it is neither tracked nor
  * held. The gate reads the parameter names with it before every `set_parameter` (policy.ts).
@@ -37,6 +38,7 @@ const READ_COMMANDS = new Set(['parameters.list']);
 /** Whether a call may change the design: a changing tool, unless it is `execute` of a command that only reads. */
 export function changesDesign(name: string, args: Record<string, unknown>): boolean {
   if (!CHANGING_TOOLS.has(name)) return false;
+  if (name === SCAN_TOOL) return scanChanges(args);
   return !(name === 'execute' && typeof args.command === 'string' && READ_COMMANDS.has(args.command.trim().toLowerCase()));
 }
 /** Behind the answer of a changing call whose history could not be read: no check came with it, so it is not checked. */
@@ -92,7 +94,7 @@ export class WorkLog {
           const result: ToolResult = await upstream.callTool(name, args, callId);
           const after = await this.readHistory();
           if (before && after && !HISTORY_TOOLS.has(name) && addedToHistory(before, after)) {
-            this.add({ source: 'assistant', phrases: describeToolCall(name, args), ...(callId ? { toolId: callId } : {}) }, after);
+            this.add({ source: 'assistant', phrases: describeToolCall(name, args), ...(callId ? { toolId: callId } : {}), ...(name === SCAN_TOOL ? { from: before.undo } : {}) }, after);
           } else {
             this.publish();
           }

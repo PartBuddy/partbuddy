@@ -157,7 +157,7 @@ export function hullScan(id: string, clearance: number, opening: [number, number
 /** How long the view may take to show a cut body. */
 const MIRROR_WAIT_MS = 60_000;
 /** The body once the view shows `revision` or a newer one; undefined when it does not come. */
-function mirrored(name: string, revision: number): Promise<BodyModel | undefined> {
+export function mirrored(name: string, revision: number): Promise<BodyModel | undefined> {
   const find = () => {
     const { model } = useStudio.getState();
     return model.status === 'ready' && model.revision >= revision ? model.bodies.find((body) => body.name === name) : undefined;

@@ -318,6 +318,7 @@ export function describeCommands(steps: Step[]): StepPhrase[] {
 export function describeToolCall(tool: string, args: Params): StepPhrase[] {
   // PartBuddy's own tool builds a mechanism from many commands: one line names it.
   // A function block the assistant built from the standard tables: one line names it.
+  if (tool === 'partbuddy_scan') return [{ key: 'scanPocket', values: { name: text(args.body, '?').slice(0, 60) } }];
   if (tool === 'partbuddy_block') {
     // Sizes only as the call gave them: the block assumes none (audit R15), and a call without them is refused.
     if (args.block === 'keyhole' && typeof args.screw === 'number') return [{ key: 'keyhole', values: { screw: args.screw } }];

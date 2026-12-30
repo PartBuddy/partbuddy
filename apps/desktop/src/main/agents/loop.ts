@@ -14,6 +14,7 @@ import { STANDARD_GUIDANCE } from './standardTool';
 import { FACTS_GUIDANCE } from './factsTool';
 import { USE_GUIDANCE } from './useGuidance';
 import { PLACEHOLDER_GUIDANCE } from './placeholderTool';
+import { SCAN_GUIDANCE } from './scanTool';
 import { MECHANISM_GUIDANCE, MECHANISM_TOOL } from './mechanismTool';
 
 /**
@@ -89,6 +90,7 @@ export function rolePrompt(ownLoop: boolean, research: boolean): string {
     FACTS_GUIDANCE,
     USE_GUIDANCE,
     PLACEHOLDER_GUIDANCE,
+    SCAN_GUIDANCE,
     FLEX_GUIDANCE,
     ANSWER_GUIDANCE,
     research ? RESEARCH_GUIDANCE : NO_RESEARCH_GUIDANCE,

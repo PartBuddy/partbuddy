@@ -320,6 +320,15 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "Ask the scan {json}": partbuddy_scan with those arguments, and its answer.
+    if (content.includes('Ask the scan ')) {
+      const input = JSON.parse(content.slice(content.indexOf('Ask the scan ') + 'Ask the scan '.length).trim());
+      const told = await client.callTool({ name: 'partbuddy_scan', arguments: input });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: `Scan: ${(told.content ?? []).map((block) => block.text ?? '').join(' ')}` }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "Measure the bodies": SolidCraft's measure of every body, as it answers.
     if (content.includes('Measure the bodies')) {
       const measured = await client.callTool({ name: 'measure', arguments: {} });

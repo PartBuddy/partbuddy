@@ -269,7 +269,7 @@ ${UNCHECKED_CHANGE}`);
 describe('the drawing tools change the design like any other (review of PR 357)', () => {
   it('lists every tool of PartBuddy that builds, moves or removes geometry', () => {
     // partbuddy_view, _standard, _ask, _plan, _assembly and _design_rules change no geometry.
-    expect([...CHANGING_TOOLS].filter((name) => name.startsWith('partbuddy_')).sort()).toEqual(['partbuddy_block', 'partbuddy_mechanism', 'partbuddy_move_drawing', 'partbuddy_place_drawing']);
+    expect([...CHANGING_TOOLS].filter((name) => name.startsWith('partbuddy_')).sort()).toEqual(['partbuddy_block', 'partbuddy_mechanism', 'partbuddy_move_drawing', 'partbuddy_place_drawing', 'partbuddy_scan']);
   });
 
   it('names them in the work log as the user\'s own logo steps are named', () => {
