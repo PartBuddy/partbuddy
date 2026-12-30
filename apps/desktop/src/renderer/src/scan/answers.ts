@@ -6,6 +6,7 @@ import { askScanWorker } from './worker';
 const AXES = { x: 0, y: 1, z: 2 } as const;
 /** What fits into a tool's answer. */
 const FACES = 12;
+const LOOPS = 12;
 
 /** Works out what the main process asks of a scan for the assistant (scanTool.ts): the triangles are only here. */
 export async function answerScan(ask: ScanAsk): Promise<unknown> {
@@ -22,8 +23,19 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       const { surface, point, spread, hollow, round } = face;
       return [{ surface, point, spread, hollow, round }];
     }
-    case 'section':
-      return askScanWorker({ call: 'section', scan, axis: AXES[ask.axis], at: ask.at });
+    case 'section': {
+      const { loops, ...rest } = await askScanWorker({ call: 'sketch', scan, axis: AXES[ask.axis], at: ask.at });
+      return { loops: loops.slice(0, LOOPS), ...rest };
+    }
+    case 'deviation': {
+      const body = await mirrored(ask.body, ask.revision);
+      const index = body?.model.geometry.index;
+      if (!body || !index) throw new Error('The view did not show the body in time; call again.');
+      const deviation = await askScanWorker({ call: 'deviation', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array) });
+      if (!deviation) return null;
+      const { middle, usual, within, apart, worst } = deviation;
+      return { middle, usual, within, apart, worst };
+    }
     case 'hull': {
       const { near, filled, stl, step } = await askScanWorker({ call: 'hull', scan, clearance: ask.clearance, opening: ask.opening });
       return { stl, step, filled: areaOf(filled) / (areaOf(near) + areaOf(filled)) };

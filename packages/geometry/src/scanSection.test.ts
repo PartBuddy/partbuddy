@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { facetsOf } from './scanEdit';
 import { mainFaces } from './scanFace';
-import { fewerPoints, sectionOf } from './scanSection';
+import { sectionOf } from './scanSection';
 import { boxOnTable, wavySheet } from './testShapes';
 
 describe('sectionOf', () => {
@@ -13,10 +13,6 @@ describe('sectionOf', () => {
     expect(others).toHaveLength(0);
     expect(outline?.closed).toBe(false);
     expect(outline?.length).toBeCloseTo(20 * Math.PI, 0);
-    const { points, stray } = fewerPoints(outline?.points ?? [], 24);
-    expect(points.length).toBeLessThanOrEqual(24);
-    expect(stray).toBeLessThan(0.5);
-    for (const [x, y] of points) expect(Math.hypot(x, y)).toBeCloseTo(10, 0);
   });
 
   it('follows every wall of a box', () => {

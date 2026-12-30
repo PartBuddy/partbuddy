@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 import { OPENINGS, POCKET_FITS, pocketClearance, type Opening, type PocketFit } from '../../shared/pocketFit';
-import { CONTROL_LIMIT, scanAnswers, type ScanAnswer, type ScanAsk, type ScanEntry } from '../../shared/scan';
+import { CONTROL_LIMIT, scanAnswers, type ScanAnswer, type ScanAsk, type ScanEntry, type ScanSketchRequest } from '../../shared/scan';
+import { arcCircle, DEVIATION_FAR } from '@partbuddy/geometry';
 import type { ToolPrinter } from '../../shared/toolFit';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 
@@ -17,6 +18,8 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list') }).strict(),
   z.object({ action: z.literal('faces'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]).optional() }).strict(),
   z.object({ action: z.literal('section'), scan: z.string().max(200).optional(), axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
+  z.object({ action: z.literal('sketch'), scan: z.string().max(200).optional(), axis: z.enum(['x', 'y', 'z']), at: z.number(), outlines: z.array(z.number().int().positive()).min(1).max(50).optional() }).strict(),
+  z.object({ action: z.literal('deviation'), scan: z.string().max(200).optional(), body: z.string().min(1).max(200) }).strict(),
   z
     .object({
       action: z.literal('pocket'),
@@ -35,18 +38,21 @@ const scanTool: UpstreamTool = {
     'Read the 3D scans the user loaded into the project, and cut a pocket the scanned thing fits into. A scan is a template beside the design, not a body, and lies in the same coordinates (mm, Z up). ' +
     'action "list": every scan with its box, and whether its scale was checked. ' +
     '"faces": its largest planes, cylinders, balls and cones with sizes and how far the scan strays from them; with point only the face there. ' +
-    '"section": the outlines where a plane across axis at `at` mm meets it, in the other two coordinates; open where the scan has a hole. ' +
+    '"section": where a plane across axis at `at` mm meets it, as closed outlines of lines, arcs and circles in the other two coordinates, with the gaps that were not scanned and are closed by guess. ' +
+    '"sketch": keeps that section as a sketch of the design to extrude, for an outline too free to draw with nominal sizes; outlines picks some by number. ' +
+    '"deviation": how far the scan lies from the rebuilt `body`: what 95 % lie within, and the places that are off the most. ' +
     '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. ' +
     'Build the body so it encloses the scan where it should hold it and stays open towards `opening`; make it before the pocket, as the pocket makes many small faces.',
   inputSchema: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list', 'faces', 'section', 'pocket'] },
+      action: { type: 'string', enum: ['list', 'faces', 'section', 'sketch', 'deviation', 'pocket'] },
       scan: { type: 'string', maxLength: 200, description: 'The scan by name or id; not needed when there is one.' },
       point: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'faces: a place on the scan.' },
-      axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'section: the axis the plane stands across.' },
-      at: { type: 'number', description: 'section: the place on that axis in mm.' },
-      body: { type: 'string', maxLength: 200, description: 'pocket: the body to cut.' },
+      axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'section, sketch: the axis the plane stands across.' },
+      at: { type: 'number', description: 'section, sketch: the place on that axis in mm.' },
+      outlines: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 50, description: 'sketch: the outlines to take, by their number in the section; all without it.' },
+      body: { type: 'string', maxLength: 200, description: 'pocket: the body to cut. deviation: the body rebuilt from the scan.' },
       opening: { type: 'string', enum: Object.keys(OPENINGS), description: 'pocket: the side the thing goes in from.' },
       fit: { type: 'string', enum: Object.keys(POCKET_FITS), description: "pocket: tight, fitting (default) or loose: the material's clamp, push or slide fit plus an extra for the scan." },
       clearance: { type: 'number', minimum: 0.1, maximum: 3, description: 'pocket: room per side in mm instead of a fit, when the user names one.' },
@@ -57,7 +63,7 @@ const scanTool: UpstreamTool = {
 };
 
 /** Whether a call of the tool changes the design. */
-export const scanChanges = (args: Record<string, unknown>): boolean => args.action === 'pocket';
+export const scanChanges = (args: Record<string, unknown>): boolean => args.action === 'pocket' || args.action === 'sketch';
 
 const WAIT_MS = 3 * 60 * 1000;
 
@@ -102,6 +108,8 @@ export interface ScanToolOptions {
   printer: () => ToolPrinter;
   bodies: () => string[];
   cut: (body: string, stl: Uint8Array) => Promise<number | null>;
+  sketch: (request: ScanSketchRequest) => Promise<{ sketch: string; profiles: number }>;
+  revision: () => Promise<number>;
 }
 
 const mm = (value: number) => String(Math.round(value * 100) / 100);
@@ -128,10 +136,36 @@ function faceLine({ surface, point, spread, round, hollow, area }: Face): string
   return `- ${what}; at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}spread ${mm(spread)} mm${part}`;
 }
 
+type Section = ScanAnswer<'section'>;
+function curveText(curve: Section['loops'][number]['curves'][number]): string {
+  if (curve.kind === 'circle') return `circle Ø ${mm(curve.radius * 2)} round ${at(curve.centre)}`;
+  if (curve.kind === 'line') return `line ${at(curve.from)} to ${at(curve.to)}`;
+  const radius = arcCircle(curve)?.radius;
+  return `arc ${at(curve.from)} over ${at(curve.through)} to ${at(curve.to)}${radius === undefined ? '' : `, R ${mm(radius)}`}`;
+}
+/** More curves than this are a free form: the answer would be long and no size in it a wanted one. */
+const CURVES = 60;
+function outlineLine({ curves, gaps }: Section['loops'][number], i: number): string {
+  const guessed = gaps.length > 0 ? `, ${String(gaps.length)} gap(s) closed by guess: ${gaps.slice(0, 12).map((gap) => `${mm(gap.length)} mm from ${at(gap.from)} to ${at(gap.to)}`).join(', ')}` : '';
+  const shown = curves.slice(0, CURVES).map(curveText).join('; ');
+  return `- outline ${String(i + 1)}, ${String(curves.length)} curve(s)${guessed}: ${shown}${curves.length > CURVES ? `; and ${String(curves.length - CURVES)} more: a free form` : ''}`;
+}
+
 const NOTE = 'Sizes are measured on the scan. Holes, press fits and threads need the caliper or the standard size: ask the user.';
 
+/**
+ * With the first sizes read, not in the role prompt: only a rebuild needs them. The question tool is named here (questions.ts
+ * `ASK_TOOL`), since importing it would close a circle over workLog.ts.
+ */
+const REBUILD =
+  'To rebuild the scanned part: take sizes only from these faces and from a "section" through each feature, never from a guess or a picture. ' +
+  'Before you build, propose the nominal sizes with partbuddy_ask (measured 7.94, so 8 mm?) and ask for the caliper or standard size of threads, holes under 5 mm and press fits: no scan is good enough for them. ' +
+  'Build where the scan lies, from sketches, extrusions and holes with the confirmed sizes as parameters; say what was not scanned (gaps) instead of inventing it. ' +
+  'After building, call "deviation", correct what is off by more than 0.25 mm unless a confirmed size explains it, measure again, and report the last numbers. ' +
+  'A free form (a grip, a figure: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
+
 export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions): UpstreamTools {
-  const { scans, desk, printer, bodies, cut } = options;
+  const { scans, desk, printer, bodies, cut, sketch, revision: revisionNow } = options;
   const find = (wanted: string | undefined): ScanEntry => {
     const all = scans();
     if (all.length === 0) throw new Error('The project has no 3D scan. The user loads one with "Load 3D scan" in the project menu.');
@@ -144,6 +178,13 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     const found = all.filter((scan) => scan.id === wanted || scan.name === wanted);
     if (found.length !== 1 || !found[0]) throw new Error(`${found.length === 0 ? 'No such scan' : 'Several scans have that name; use the id'}: ${names}.`);
     return found[0];
+  };
+
+  const checked = (scan: ScanEntry): void => {
+    if (scan.control === undefined)
+      throw new Error(
+        `The scale of "${scan.name}" was not checked, and no scan is sure of it. Ask the user to select the scan and compare one caliper size with "Measure a face", or to press "Go on without" there; then call again.`,
+      );
   };
 
   const run = async (args: z.infer<typeof input>): Promise<string> => {
@@ -161,24 +202,40 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     const scan = find(args.scan);
     if (args.action === 'faces') {
       const faces = await desk.ask({ ask: 'faces', scan: scan.id, ...(args.point ? { point: args.point } : {}) });
-      if (faces.length === 0) return args.point ? 'No plane, cylinder, ball or cone fits there.' : 'No plane, cylinder, ball or cone fits the scan: it is a free form.';
-      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan)}.`, ...faces.map(faceLine), NOTE].join('\n');
+      if (faces.length === 0) return args.point ? 'No plane, cylinder, ball or cone fits there.' : 'No plane, cylinder, ball or cone fits the scan: it is a free form and cannot be rebuilt from sizes. Offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
+      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan)}.`, ...faces.map(faceLine), NOTE, ...(args.point ? [] : [REBUILD])].join('\n');
     }
-    if (args.action === 'section') {
-      const outlines = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
-      if (outlines.length === 0) return `Nothing of "${scan.name}" lies at ${args.axis} ${mm(args.at)}.`;
+    if (args.action === 'section' || args.action === 'sketch') {
+      const { loops, stray, usual } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
+      if (loops.length === 0) return `No closed outline of "${scan.name}" lies at ${args.axis} ${mm(args.at)}.`;
+      if (args.action === 'sketch') {
+        checked(scan);
+        const wrong = args.outlines?.find((n) => n > loops.length);
+        if (wrong !== undefined) throw new Error(`No outline ${String(wrong)} there: the section has ${String(loops.length)}.`);
+        const taken = loops.filter((_, i) => args.outlines?.includes(i + 1) ?? true);
+        const kept = await sketch({ axis: args.axis, at: args.at, loops: taken.map((loop) => loop.curves), extrude: null });
+        return `Kept as the sketch "${kept.sketch}", ${String(kept.profiles)} closed profile(s) to extrude${kept.profiles === 0 ? ': the outlines do not close; take another place or fewer outlines' : ''}. Its sizes are as scanned, not nominal.`;
+      }
       const plane = ['x', 'y', 'z'].filter((axis) => axis !== args.axis).join(', ');
       return [
-        `"${scan.name}" at ${args.axis} ${mm(args.at)}, points as [${plane}] in mm, longest outline first; ${scaleOf(scan)}.`,
-        ...outlines.map((outline) => `- ${outline.closed ? 'closed' : 'open'}, ${mm(outline.length)} mm long, points within ${mm(outline.stray)} mm: ${outline.points.map(at).join(' ')}`),
+        `"${scan.name}" at ${args.axis} ${mm(args.at)}, places as [${plane}] in mm, largest outline first; 95 % of the scan within ${mm(usual)} mm of it, at most ${mm(stray)} mm off; ${scaleOf(scan)}.`,
+        ...loops.map(outlineLine),
         NOTE,
       ].join('\n');
     }
     if (!bodies().includes(args.body)) throw new Error(`No such body: "${args.body}". Bodies of the design: ${bodies().join(', ') || 'none'}.`);
-    if (scan.control === undefined)
-      throw new Error(
-        `The scale of "${scan.name}" was not checked, and no scan is sure of it. Ask the user to select the scan and compare one caliper size with "Measure a face", or to press "Go on without" there; then call again.`,
-      );
+    if (args.action === 'deviation') {
+      const found = await desk.ask({ ask: 'deviation', scan: scan.id, body: args.body, revision: await revisionNow() });
+      if (!found) return `"${args.body}" lies nowhere near "${scan.name}": build it where the scan lies.`;
+      const { usual, middle, within, apart, worst } = found;
+      const percent = (share: number) => `${String(Math.round(share * 100))} %`;
+      return [
+        `"${scan.name}" against "${args.body}": 95 % within ${mm(usual)} mm, ${percent(within.tenth)} within 0.1 mm, ${percent(within.quarter)} within 0.25 mm, middle ${mm(middle)} mm; ${scaleOf(scan)}.`,
+        ...(apart > 0.005 ? [`${percent(apart)} of the scan lie more than ${String(DEVIATION_FAR)} mm away and are not counted: something not rebuilt, or not of the part.`] : []),
+        ...(worst.length > 0 ? ['Off the most (+ the scan stands out: material is missing there; - the body is too large there):', ...worst.map((place) => `- ${place.off > 0 ? '+' : ''}${mm(place.off)} mm at ${at(place.at)}`)] : ['No place is off by 0.1 mm or more.']),
+      ].join('\n');
+    }
+    checked(scan);
     const clearance = args.clearance ?? pocketClearance(args.fit ?? 'fitting', printer());
     const hull = await desk.ask({ ask: 'hull', scan: scan.id, clearance, opening: [...OPENINGS[args.opening]] });
     const revision = await cut(args.body, hull.stl);
@@ -214,4 +271,5 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
 /** Added to the role prompt of every route. */
 export const SCAN_GUIDANCE =
   `For a holder, a case or anything else that must fit a thing the user scanned, read the scan with ${SCAN_TOOL} instead of asking for its sizes, build the holder round it where it lies, ` +
-  'and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured.';
+  'and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured. ' +
+  `To rebuild a scanned part, begin with "faces": its answer holds the rules for it.`;

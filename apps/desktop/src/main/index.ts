@@ -75,6 +75,7 @@ import { gramsOf } from '../shared/mass';
 import { VersionStore, type VersionReason } from './projects/versionStore';
 import { readVersion } from './solidcraft/engineVersion';
 import { safeDesignFileName } from './solidcraft/headless';
+import { sectionName } from './solidcraft/scanSketch';
 import { longPath, SolidCraftSupervisor } from './solidcraft/supervisor';
 import { ChatArchive } from './chat/chatArchive';
 import { withFactsTool } from './agents/factsTool';
@@ -876,6 +877,8 @@ if (!app.requestSingleInstanceLock()) {
       printer: () => toolPrinter(),
       bodies: () => supervisor.bodyNames(),
       cut: (body: string, stl: Uint8Array) => supervisor.cutPocket(body, stl, german ? 'Scan-Hülle' : 'Scan hull'),
+      sketch: (request: ScanSketchRequest) => supervisor.addScanSketch(request, sectionName(request, german), german ? 'Nachbau' : 'Rebuild'),
+      revision: async () => (await supervisor.history()).revision,
     };
     const track = (upstream: UpstreamTools) =>
       review.tools(withAcceptTool(questions.tools(
@@ -1758,7 +1761,7 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     const keepScanSketch = async (request: ScanSketchRequest) => {
-      const name = `${german ? 'Schnitt' : 'Section'} ${request.axis.toUpperCase()} ${String(Math.round(request.at * 100) / 100)}`;
+      const name = sectionName(request, german);
       const kept: { made: { sketch: string; body: string | null; profiles: number } } = { made: { sketch: name, body: null, profiles: 0 } };
       await steps.recordUser(describeUserAction({ kind: 'scanSketch', name }), async () => {
         kept.made = await supervisor.addScanSketch(request, name, german ? 'Nachbau' : 'Rebuild');
