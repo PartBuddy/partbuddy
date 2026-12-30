@@ -203,8 +203,10 @@ const NOTE = 'Sizes are measured on the scan. Holes, press fits and threads need
  */
 const REBUILD =
   'To rebuild the scanned part: take sizes only from these faces and from a "section" through each feature, never from a guess or a picture. ' +
-  'Before you build, propose the nominal sizes with partbuddy_ask (measured 7.94, so 8 mm?) and ask for the caliper or standard size of threads, holes under 5 mm and press fits: no scan is good enough for them. ' +
-  'Build where the scan lies, from sketches, extrusions and holes with the confirmed sizes as parameters; say what was not scanned (gaps) instead of inventing it. ' +
+  'Before you build, ask with partbuddy_ask only for the sizes a fit depends on: the caliper or standard size of threads, holes under 5 mm and press fits, as no scan is good enough for them, ' +
+  'and the nominal size where the part meets another one (measured 7.94, so 8 mm?), one size to a question; ask what it meets if you cannot tell. Without such a size ask for none. ' +
+  'Settle every other size yourself, the nominal one next to the scan, and never list them in a question: the plan names the main ones as assumptions the user can correct. ' +
+  'Build where the scan lies, from sketches, extrusions and holes with the main sizes as parameters; say what was not scanned (gaps) instead of inventing it. ' +
   'After building, call "deviation", correct what is off by more than 0.25 mm unless a confirmed size explains it, measure again, and report the last numbers. ' +
   'A free form (a grip, a figure: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
 
