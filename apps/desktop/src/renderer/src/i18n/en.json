@@ -1123,6 +1123,7 @@
       "loose": "Remove loose pieces",
       "lasso": "Remove with a lasso",
       "straight": "Straight, on its own",
+      "fill": "Fill holes",
       "down": "Face to the bed",
       "front": "Face to the front",
       "cut": "Remove",
@@ -1145,13 +1146,18 @@
       "loose": "Marked red: {count, plural, one {# loose piece} other {# loose pieces}} ({triangles} triangles).",
       "lasso": "Marked red: {triangles} triangles inside the loop."
     },
+    "fill": {
+      "done": "{count, plural, one {Filled # hole} other {Filled # holes}}, the widest {widest} mm across. What is green was not scanned: compare it with the real part, \"Step back\" takes it away.",
+      "open": "A side that was not scanned stays open: scan the part from there too, and merge the scans."
+    },
     "nothing": {
       "table": "No table found. Use the lasso for what should go.",
       "loose": "The scan has no loose pieces.",
       "lasso": "Nothing of the scan lies inside the loop.",
       "front": "This face looks up or down. Click one at the side.",
       "face": "No plane, cylinder, ball or cone fits here.",
-      "cut": "The plane does not meet the scan here."
+      "cut": "The plane does not meet the scan here.",
+      "holes": "The scan has no holes to fill."
     },
     "measure": "Measure",
     "spread": "Spread {spread} mm",

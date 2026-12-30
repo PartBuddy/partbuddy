@@ -1,10 +1,10 @@
-import { IconArrowBackUp, IconBoxAlignBottom, IconLasso, IconLayersSubtract, IconRotate, IconRulerMeasure, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, IconVectorSpline, type Icon } from '@tabler/icons-react';
+import { IconArrowBackUp, IconBoxAlignBottom, IconCircleDashedCheck, IconLasso, IconLayersSubtract, IconRotate, IconRulerMeasure, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, IconVectorSpline, type Icon } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
-import { cutScan, cutThrough, leaveScanTools, markScan, resetScan, standScan, undoScan } from './actions';
+import { cutScan, cutThrough, fillScan, leaveScanTools, markScan, resetScan, standScan, undoScan } from './actions';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
@@ -68,6 +68,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             {button('table', IconTableMinus, () => void markScan(scan.id, { call: 'table' }, t))}
             {button('loose', IconLayersSubtract, () => void markScan(scan.id, { call: 'loose' }, t))}
             {button('lasso', IconLasso, () => take('lasso'), tool === 'lasso')}
+            {button('fill', IconCircleDashedCheck, () => void fillScan(scan.id, t, (value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)))}
           </section>
           <ScanMerge scan={scan} />
           <section aria-label={t('scan.stand')} className="flex flex-col gap-1">

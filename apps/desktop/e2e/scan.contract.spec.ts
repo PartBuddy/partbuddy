@@ -711,3 +711,38 @@ test('the assistant reads the sizes of a designed model and where the rebuilt pa
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+test('a hole of a scan is filled green, and one step takes it away', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const ball = solidMesh((p) => Math.hypot(...p) - 15, [17, 17, 17], 0.6);
+  // Open round the top, 8 mm wide.
+  const middle = (t: number, axis: number) => [0, 1, 2].reduce((sum, k) => sum + (ball.positions[(ball.index[t * 3 + k] ?? 0) * 3 + axis] ?? 0) / 3, 0);
+  const away = (t: number) => Math.hypot(middle(t, 0), middle(t, 1), middle(t, 2) - 15) > 4;
+  const file = join(work, 'outside', 'Kugel.ply');
+  writeFileSync(file, writePly({ ...ball, index: ball.index.filter((_, i) => away(Math.floor(i / 3))) }));
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7940', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    const scan = page.getByTestId('structure-scan');
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await scan.click();
+    await page.getByTestId('scan-fill').click();
+    await expect(page.getByTestId('notice')).toContainText('Filled 1 hole,', { timeout: 30_000 });
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath('filled.png') });
+    await page.getByTestId('scan-fill').click();
+    await expect(page.getByTestId('notice')).toContainText('no holes');
+    await page.getByTestId('scan-undo').click();
+    await expect(page.getByTestId('scan-undo')).toHaveCount(0);
+    await page.getByTestId('scan-fill').click();
+    await expect(page.getByTestId('notice')).toContainText('Filled 1 hole,', { timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

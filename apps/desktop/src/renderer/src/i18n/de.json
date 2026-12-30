@@ -1123,6 +1123,7 @@
       "loose": "Lose Stücke entfernen",
       "lasso": "Mit Lasso entfernen",
       "straight": "Von selbst gerade",
+      "fill": "Löcher füllen",
       "down": "Fläche nach unten",
       "front": "Fläche nach vorn",
       "cut": "Entfernen",
@@ -1145,13 +1146,18 @@
       "loose": "Rot markiert: {count, plural, one {# loses Stück} other {# lose Stücke}} ({triangles} Dreiecke).",
       "lasso": "Rot markiert: {triangles} Dreiecke in der Schlinge."
     },
+    "fill": {
+      "done": "{count, plural, one {# Loch gefüllt} other {# Löcher gefüllt}}, das breiteste {widest} mm. Das Grüne ist nicht gescannt: Vergleich es mit dem echten Teil, „Schritt zurück“ nimmt es weg.",
+      "open": "Eine nicht gescannte Seite bleibt offen: Scanne das Teil auch von dort und führe die Scans zusammen."
+    },
     "nothing": {
       "table": "Keine Tischfläche gefunden. Nimm das Lasso für das, was weg soll.",
       "loose": "Der Scan hat keine losen Stücke.",
       "lasso": "In der Schlinge liegt nichts vom Scan.",
       "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche.",
       "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel.",
-      "cut": "Hier trifft die Ebene den Scan nicht."
+      "cut": "Hier trifft die Ebene den Scan nicht.",
+      "holes": "Der Scan hat keine Löcher zum Füllen."
     },
     "measure": "Messen",
     "spread": "Streuung {spread} mm",
