@@ -6,6 +6,7 @@ import { platform } from '../platform';
 import { useStudio, type ScanModel } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import { leaveScanTools } from './actions';
+import { answerScan } from './answers';
 import { scanGeometry } from './prepare';
 import { askScanWorker, ScanFailure } from './worker';
 
@@ -72,12 +73,18 @@ export function useScans(): void {
     };
 
     const off = api.onChange(show);
+    const offAsk = api.onAsk(({ id, ask }) => {
+      void answerScan(ask)
+        .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, message: (error instanceof Error ? error.message : String(error)).slice(0, 1000) }))
+        .then((answer) => api.answer(id, answer));
+    });
     void api.list().then(show, (error: unknown) => {
       console.warn('PartBuddy: the scans of the project were not read', error);
     });
     return () => {
       live = false;
       off();
+      offAsk();
       for (const scan of useStudio.getState().scans) drop(scan);
       leaveScanTools();
       useStudio.setState({ scans: [], scanHidden: [], scanHover: null });

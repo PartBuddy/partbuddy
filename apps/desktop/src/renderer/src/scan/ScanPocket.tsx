@@ -2,23 +2,15 @@ import { IconAlertTriangle, IconBoxModel2 } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { POCKET_FITS, SCAN_ROOM, type PocketFit } from '../../../shared/scan';
-import { DEFAULT_PRINTER, fitClearance, type ToolPrinter } from '../../../shared/toolFit';
+import { OPENINGS, POCKET_FITS, pocketClearance, type Opening, type PocketFit } from '../../../shared/pocketFit';
+import { DEFAULT_PRINTER } from '../../../shared/toolFit';
 import { bodyKindOf } from '../shell/bodyKinds';
 import { currentRoom, useStudio, type ScanModel } from '../state/store';
 import { Button } from '../ui/Button';
 import { SegmentedControl, Select } from '../ui/Choice';
 import { cutPocket, dropHull, hullScan } from './actions';
 
-/** Where the thing goes into its pocket: the direction it comes out to. */
-const OPENINGS = { top: [0, 0, 1], bottom: [0, 0, -1], front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0] } as const;
-type Opening = keyof typeof OPENINGS;
 const FITS = Object.keys(POCKET_FITS) as PocketFit[];
-
-/** The room of a pocket per side, in mm: the material's fit and what a scan adds; never none. */
-function roomOf(fit: PocketFit, printer: ToolPrinter): number {
-  return Math.max(0.1, Math.round((fitClearance(POCKET_FITS[fit], printer) + SCAN_ROOM) * 100) / 100);
-}
 
 /** A pocket the scanned thing fits into: the hull first, to look at, then cut out of a body and measured. */
 export function ScanPocket({ scan }: { scan: ScanModel }) {
@@ -32,7 +24,7 @@ export function ScanPocket({ scan }: { scan: ScanModel }) {
   const [fit, setFit] = useState<PocketFit>('fitting');
   const [picked, setPicked] = useState<string | null>(null);
   const number = (value: number) => new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-  const clearance = roomOf(fit, print ? { ...print.printer, material: print.material } : DEFAULT_PRINTER);
+  const clearance = pocketClearance(fit, print ? { ...print.printer, material: print.material } : DEFAULT_PRINTER);
   // SolidCraft cuts solids only: a mesh body is converted first, a bought part is not cut.
   const bodies = model.status === 'ready' ? model.structure.bodies.filter((body) => bodyKindOf(body, model.structure.features) !== 'mesh' && !model.structure.standardParts?.includes(body.name)).map((body) => body.name) : [];
   const body = picked !== null && bodies.includes(picked) ? picked : bodies[0];

@@ -327,6 +327,21 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
     // What was measured held for the pocket.
     await expect(room).toHaveCount(0);
     await expect(page.getByTestId('structure-body')).toHaveCount(1);
+
+    // The assistant reads the same scan by its tool, and cuts the same pocket.
+    const ask = async (args: object) => {
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify(args)}`);
+      await page.keyboard.press('Enter');
+    };
+    await ask({ action: 'list' });
+    await expect(page.getByText(/"Kiste" \(scan-[a-z0-9]+\): from .*scale not checked/)).toBeVisible({ timeout: 30_000 });
+    await ask({ action: 'faces' });
+    await expect(page.getByText(/Faces of "Kiste", largest first/)).toBeVisible({ timeout: 30_000 });
+    await ask({ action: 'section', axis: 'z', at: 10 });
+    await expect(page.getByText(/"Kiste" at z 10, points as \[x, y\]/)).toBeVisible({ timeout: 30_000 });
+    await ask({ action: 'pocket', body: 'Holder', opening: 'top' });
+    await expect(page.getByText(/Measured: at least 0\.\d+ mm of room, 0\.\d+ mm or more at 99 %/)).toBeVisible({ timeout: 120_000 });
+    await shot('assistant');
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

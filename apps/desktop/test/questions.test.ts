@@ -7,6 +7,7 @@ import { DESIGN_TOOL } from '../src/main/agents/designTool';
 import { ASK_TOOL, CANCELLED, fitPlan, NOT_GO, ONE_RECOMMENDED, OPTIONS_OR_MEASURES, PLAN_FIRST, PLAN_TOOL, Questions } from '../src/main/agents/questions';
 import { STANDARD_TOOL } from '../src/main/agents/standardTool';
 import { VIEW_TOOL } from '../src/main/agents/viewContext';
+import { SCAN_TOOL } from '../src/main/agents/scanTool';
 import { CHANGING_TOOLS } from '../src/main/agents/workLog';
 import { STANDARD_TOPICS } from '../src/shared/standards';
 import { agentEventSchema, agentMessageSchema, storedChatItemSchema, type AgentEvent, type AgentQuestion } from '../src/shared/contract';
@@ -256,7 +257,7 @@ describe('the flow is held, not asked for (audit BC-18)', () => {
     const { questions, tools, calls, lastId } = flow();
     await tools.callTool(ASK_TOOL, { questions: [{ question: 'Fillets?', options: [{ label: 'Yes' }, { label: 'No' }] }] });
     for (const name of [ASSEMBLY_TOOL, DESIGN_TOOL, ...CHANGING_TOOLS]) {
-      const result = await tools.callTool(name, {});
+      const result = await tools.callTool(name, name === SCAN_TOOL ? { action: 'pocket' } : {});
       expect(result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('has not answered your question') as unknown }] });
     }
     expect(calls).toEqual([]);
@@ -288,7 +289,7 @@ describe('the flow is held, not asked for (audit BC-18)', () => {
     // Every other changing tool counts too; undo and redo bring back what was there and start no new part.
     const empty = flow({ bodies: 0 });
     for (const name of CHANGING_TOOLS) {
-      const result = await empty.tools.callTool(name, {});
+      const result = await empty.tools.callTool(name, name === SCAN_TOOL ? { action: 'pocket' } : {});
       if (name === 'undo' || name === 'redo') expect(result.isError).toBeUndefined();
       else expect(result).toMatchObject({ isError: true, content: [{ text: PLAN_FIRST }] });
     }
