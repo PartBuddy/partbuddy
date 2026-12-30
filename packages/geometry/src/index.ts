@@ -93,4 +93,5 @@ export {
 export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pockets';
 export { parseScan, SCAN_FORMATS, ScanError, type ScanFormat, type ScanMesh } from './scan';
 export { facetsOf, findTable, fitPlane, insideLoop, loosePieces, movedScan, planeAt, standing, withoutTriangles, writePly, type Facets, type ScanPlane } from './scanEdit';
+export { HULL_TRIANGLES, hullStep, scanHull, type HullOptions, type ScanHull } from './scanHull';
 export { betweenFaces, faceAt, type ScanFace, type ScanSurface } from './scanFace';

@@ -1,0 +1,63 @@
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { describe, expect, it } from 'vitest';
+
+import type { ScanMesh } from './scan';
+import { facetsOf, findTable, withoutTriangles } from './scanEdit';
+import { HULL_TRIANGLES, scanHull } from './scanHull';
+import { boxOnTable } from './testShapes';
+
+/** Edges that do not lie between exactly two triangles which run along them opposite ways. */
+function openEdges({ index, positions }: ScanMesh): number {
+  const seen = new Map<number, number>();
+  const n = positions.length / 3;
+  for (let t = 0; t < index.length; t += 3)
+    for (const [i, j] of [[0, 1], [1, 2], [2, 0]] as const) {
+      const [a, b] = [index[t + i] ?? 0, index[t + j] ?? 0];
+      seen.set(a * n + b, (seen.get(a * n + b) ?? 0) + 1);
+    }
+  return [...seen].filter(([key, count]) => count !== 1 || seen.get((key % n) * n + Math.floor(key / n)) !== 1).length;
+}
+
+function volume({ index, positions }: ScanMesh): number {
+  const p = (v: number) => new Vector3().fromArray(positions, v * 3);
+  let sum = 0;
+  for (let t = 0; t < index.length; t += 3) sum += p(index[t] ?? 0).dot(p(index[t + 1] ?? 0).cross(p(index[t + 2] ?? 0))) / 6;
+  return sum;
+}
+
+/** The distances of the scan's corners from the hull, smallest first. */
+function room(scan: ScanMesh, hull: ScanMesh): number[] {
+  const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(hull.positions, 3)).setIndex(new BufferAttribute(hull.index.slice(), 1));
+  const tree = new MeshBVH(geometry);
+  return [...new Set(scan.index)].map((v) => tree.closestPointToPoint(new Vector3().fromArray(scan.positions, v * 3))?.distance ?? 0).sort((a, b) => a - b);
+}
+
+describe('scanHull', () => {
+  const full = boxOnTable();
+  const table = withoutTriangles(full, findTable(facetsOf(full), 145)?.triangles ?? new Uint32Array());
+  // The box of 40 × 20 × 30 alone, open below; the crumb is its last 18 triangles.
+  const box: ScanMesh = { ...table, index: table.index.slice(0, -54) };
+
+  it('closes an open scan with the clearance around it', async () => {
+    const { mesh, step } = await scanHull(box, { clearance: 0.4, opening: null, bridge: 12 });
+    expect(step).toBeCloseTo(0.4);
+    expect(openEdges(mesh)).toBe(0);
+    expect(mesh.index.length / 3).toBeLessThanOrEqual(HULL_TRIANGLES);
+    const distances = room(box, mesh);
+    expect(distances[Math.floor(distances.length / 100)]).toBeGreaterThan(0.3);
+    expect(distances[Math.floor(distances.length / 2)]).toBeCloseTo(0.4, 1);
+    // 40.8 × 20.8 × 30.8 with rounded edges and nothing hollow inside, but for the dip where the ball closes the bottom.
+    expect(volume(mesh)).toBeGreaterThan(40 * 20 * 29);
+    expect(volume(mesh)).toBeLessThan(40.8 * 20.8 * 31.5 + 200);
+  });
+
+  it('leaves the way to the opening free, whichever way it looks', async () => {
+    const { mesh } = await scanHull(box, { clearance: 0.4, opening: [0, -1, 0], bridge: 12 });
+    expect(openEdges(mesh)).toBe(0);
+    const y = Array.from({ length: mesh.positions.length / 3 }, (_, i) => mesh.positions[i * 3 + 1] ?? 0);
+    // Out of the opening by 20 mm and more, at the back only by the clearance.
+    expect(Math.min(...y)).toBeLessThan(-30);
+    expect(Math.max(...y)).toBeCloseTo(10.45, 0);
+  });
+});
