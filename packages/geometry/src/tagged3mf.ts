@@ -21,7 +21,7 @@ const objectPattern = /<object\b[^>]*\bname="([^"]*)"[^>]*\bft:faces="(\d+)"[^>]
 const attributePattern = /([\w:]+)\s*=\s*"([^"]*)"/g;
 
 /** An element of the mesh: SolidCraft's way of writing it (`usual`, read at once) and any other (`any`, read attribute by attribute). */
-interface Element {
+export interface Element {
   element: string;
   names: readonly string[];
   count: RegExp;
@@ -29,7 +29,7 @@ interface Element {
   any: RegExp;
 }
 
-const VERTEX: Element = { element: 'vertex', names: ['x', 'y', 'z'], count: /<vertex\b/g, usual: /<vertex\s+x="([^"]+)"\s+y="([^"]+)"\s+z="([^"]+)"\s*\/>/g, any: /<vertex\b([^>]*)>/g };
+export const VERTEX: Element = { element: 'vertex', names: ['x', 'y', 'z'], count: /<vertex\b/g, usual: /<vertex\s+x="([^"]+)"\s+y="([^"]+)"\s+z="([^"]+)"\s*\/>/g, any: /<vertex\b([^>]*)>/g };
 const TRIANGLE: Element = {
   element: 'triangle',
   names: ['v1', 'v2', 'v3', 'ft:face'],
@@ -39,7 +39,7 @@ const TRIANGLE: Element = {
 };
 
 /** The attributes of one element, in whatever order they are written. */
-function attributesOf(text: string): Map<string, string> {
+export function attributesOf(text: string): Map<string, string> {
   return new Map([...text.matchAll(attributePattern)].map((match) => [match[1] ?? '', match[2] ?? '']));
 }
 
@@ -56,7 +56,7 @@ function numberOf(attributes: Map<string, string>, name: string, element: string
  * not account for every element is each read by its attributes, which is twice as slow (review of PR #371, K2: 414 ms
  * against 944 ms for 100 000 vertices).
  */
-function valuesOf(xml: string, { element, names, count, usual, any }: Element): number[] {
+export function valuesOf(xml: string, { element, names, count, usual, any }: Element): number[] {
   const elements = xml.match(count)?.length ?? 0;
   const values: number[] = [];
   for (const match of xml.matchAll(usual)) for (let k = 1; k <= names.length; k += 1) values.push(Number(match[k]));

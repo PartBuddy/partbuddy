@@ -143,6 +143,7 @@ const at = (point: readonly number[]) => `[${point.map(mm).join(', ')}]`;
 function scaleOf({ control }: ScanEntry): string {
   if (control === undefined) return 'scale NOT checked against the real part';
   if (control === 'skipped') return 'scale not checked, the user went on without: say that fits may be off';
+  if (control === 'stated') return 'scale stated by the file (a 3MF names its unit)';
   if (control.scaled) return `scale brought to the ${mm(control.real)} mm the user measured`;
   return Math.abs(control.scan / control.real - 1) > CONTROL_LIMIT ? `scale off: ${mm(control.scan)} mm in the scan for ${mm(control.real)} mm on the part, left so by the user` : 'scale checked with a caliper';
 }
@@ -228,7 +229,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
   const { scans, desk, printer, bodies, cut, sketch, revision: revisionNow, pictures } = options;
   const find = (wanted: string | undefined): ScanEntry => {
     const all = scans();
-    if (all.length === 0) throw new Error('The project has no 3D scan. The user loads one with "Load 3D scan" in the project menu.');
+    if (all.length === 0) throw new Error('The project has no 3D scan. The user loads a scan or a downloaded model (PLY, STL, OBJ, 3MF) with "Load scan or model as template" in the project menu.');
     const names = all.map((scan) => `"${scan.name}" (${scan.id})`).join(', ');
     if (wanted === undefined) {
       const [only, second] = all;

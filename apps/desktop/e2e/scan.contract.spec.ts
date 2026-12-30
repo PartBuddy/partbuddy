@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 import { parseScan } from '../../../packages/geometry/src/scan';
 import { writePly } from '../../../packages/geometry/src/scanEdit';
 import { surfaceOf } from '../../../packages/geometry/src/scanHull';
-import { boxOnTable, wavySheet } from '../../../packages/geometry/src/testShapes';
+import { boxOnTable, cube3mf, model3mf, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab, showAssistant } from './launch';
 import { cameraSettled } from './view';
 
@@ -496,6 +496,31 @@ test('what broke off a scan is proposed from its other side, comes in as a piece
     await shot('complete');
     await ask({ action: 'faces' });
     await expect(page.getByText(/PUT BACK, not scanned: the scan within/)).toBeVisible({ timeout: 60_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a downloaded 3MF is loaded as a template in its own unit, without a question for its scale', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  const file = join(work, 'Halter.3mf');
+  writeFileSync(file, model3mf(`<object id="1">${cube3mf(4, 2, 1)}</object>`, '<item objectid="1" transform="1 0 0 0 1 0 0 0 1 3 3 0"/>', 'centimeter'));
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7937', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    }, file);
+    await page.getByTestId('structure-empty-scan').click();
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    await expect(page.getByTestId('notice')).toContainText('40 × 20 × 10 mm');
+    await page.getByTestId('structure-scan').click();
+    await expect(page.getByTestId('scan-control')).toHaveAttribute('data-state', 'stated');
+    await expect(page.getByTestId('scan-pocket-control')).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath('template.png') });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

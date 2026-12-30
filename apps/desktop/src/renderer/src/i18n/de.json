@@ -1066,7 +1066,7 @@
     "title": "3D-Scans",
     "count": "{count, plural, one {# 3D-Scan} other {# 3D-Scans}}",
     "kind": "3D-Scan",
-    "load": "3D-Scan laden …",
+    "load": "Scan oder Modell als Vorlage laden …",
     "loaded": "Scan „{name}“ geladen: {size} mm, {triangles} Dreiecke. Er ist eine Vorlage zum Messen und wird nicht gedruckt.",
     "loading": "wird gelesen …",
     "error": "nicht lesbar",
@@ -1128,6 +1128,7 @@
       "label": "Am Teil gemessen",
       "compare": "Vergleichen",
       "open": "Maßstab nicht geprüft. Miss mit dem Messschieber eine Breite oder einen Durchmesser am Teil und klick mit „Fläche messen“ dieselben Flächen an.",
+      "stated": "Maßstab steht in der Datei.",
       "skip": "Ohne Kontrollmaß weiter",
       "skipped": "Maßstab ungeprüft: Passungen können danebenliegen.",
       "checked": "Kontrollmaß passt: Teil {real} mm, Scan {scan} mm.",
@@ -3150,8 +3151,8 @@
         "keywords": "einfügen, hinzufügen, importieren, Teil, insert, add, import, part"
       },
       "loadScan": {
-        "label": "3D-Scan laden",
-        "keywords": "Scan, Scanner, PLY, STL, OBJ, Netz, nachbauen, Vorlage, 3D scan, mesh, load"
+        "label": "Scan oder Modell als Vorlage laden",
+        "keywords": "Scan, Scanner, PLY, STL, OBJ, 3MF, Netz, Download, nachbauen, Vorlage, 3D scan, mesh, load"
       },
       "fromTemplate": {
         "label": "Mit Vorlage beginnen",

@@ -59,7 +59,7 @@ import { commandOf } from './solidcraft/actions';
 import { findExecutable, programInBundle, systemEnvironment } from './solidcraft/discovery';
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
-import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, statesNoUnit, warningsOf, type ImportKind } from './projects/importFile';
+import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, warningsOf, type ImportKind } from './projects/importFile';
 import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan } from './projects/scans';
 import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit, type ScanSketchRequest } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
@@ -1744,17 +1744,17 @@ if (!app.requestSingleInstanceLock()) {
       let file = path;
       if (!file) {
         const options: Electron.OpenDialogOptions = {
-          title: german ? '3D-Scan laden' : 'Load 3D scan',
+          title: german ? 'Scan oder Modell als Vorlage laden' : 'Load scan or model as template',
           defaultPath: app.getPath('documents'),
           properties: ['openFile'],
-          filters: [{ name: german ? '3D-Scan (PLY, STL, OBJ)' : '3D scan (PLY, STL, OBJ)', extensions: [...SCAN_EXTENSIONS] }],
+          filters: [{ name: german ? '3D-Scan oder Modell (PLY, STL, OBJ, 3MF)' : '3D scan or model (PLY, STL, OBJ, 3MF)', extensions: [...SCAN_EXTENSIONS] }],
         };
         const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
         if (picked.canceled || !picked.filePaths[0]) return { loaded: false };
         file = picked.filePaths[0];
       }
       const kind = checkImportFile(file);
-      if (kind !== 'scan' && !(kind === 'mesh' && statesNoUnit(file))) throw new Error('not a scan: PartBuddy reads PLY, STL and OBJ');
+      if (kind !== 'scan' && kind !== 'mesh') throw new Error('not a scan: PartBuddy reads PLY, STL, OBJ and 3MF');
       await loadScan(file);
       return { loaded: true };
     });
