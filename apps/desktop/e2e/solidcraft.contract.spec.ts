@@ -3921,6 +3921,8 @@ test('a paper template of a body is a PDF at actual size in the exports, and the
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
+    // Its first save names the part, a revision of its own.
+    await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 15_000 });
     // No PDF viewer on the runner's desktop: the opening is only recorded.
     await app.evaluate(({ shell }) => {
       (globalThis as unknown as { opened: string[] }).opened = [];
