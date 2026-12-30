@@ -2416,3 +2416,24 @@ Endstand, der Umriss dort mit 70 %):
   Shader. Der Zieh-Griff bleibt neben einem blassen Umriss kräftig blau (fluxclick von unten).
 - Die Oberkante der Vorderfläche von unten wechselt von Lauf zu Lauf zwischen sichtbar und verdeckt (Toleranz des
   Tiefentests an der Silhouette).
+
+## Nachtrag Paket P2: Auswahl im Studio-Look (12.12.2026)
+
+Reste SL-2 bis SL-6 aus `ui-2027.konzept.md`. Fotos Quadro (`PARTBUDDY_E2E_GPU=high`) unter
+`docs/ui-2027/.lokal/p2-2026-12-12/`: `main` (Ausgang), je Punkt ein Ordner, `gutachten-*` mit Schlüssel. Spec
+`p2-photos.spec.ts` (Grundlage `bohrung-photos.spec.ts`, dazu die Senkung von hinten und die Fläche von unten dreimal je
+Lauf) liegt nur dort und ist nicht eingecheckt.
+
+### SL-5: Auswahl-Leiste über der Senkung
+
+- *Ursache:* Die Leiste mied nur den Kasten der gewählten Fläche. Bei einer Bohrungswand ist das der Zylinder; die Senkung
+  um ihn ist eine eigene Fläche. Von hinten nah lag die Leiste mitten im Kegel.
+- *Lösung* ([selectionBar.ts](../../apps/desktop/src/renderer/src/viewer/selectionBar.ts) `rimPoints`): Zu einer gewählten
+  Zylinderfläche gehören ihre Nachbarn um dieselbe Achse, die höchstens viermal so groß sind (Senkung, Fase, Boden einer
+  Flachsenkung). Die Leiste meidet deren Punkte dort, wo sie der Kamera zugewandt sind. Von vorn liegt die Senkung hinter
+  der Platte; die Leiste bleibt dann an der Bohrung wie bisher. Die Platte selbst ist ein Nachbar auf der Achse nur bei
+  mittiger Bohrung und dann weit größer als die Wand.
+- *Fotos:* Leiste von hinten 16 px, von hinten nah 106 px höher; vorn, Senkung gewählt und alle Vergleichsszenen bildgleich.
+- *Bewertung* (blind A/B, eine Runde, `main` → neu, T/K/D/L): von hinten hell 4/4/3/4 → 4/4/4/4, dunkel 3/4/3/4 →
+  4/4/4/4 (nachgemessen: der erste Befund hatte die helle Szene übertragen); von hinten nah 3/3/3/4 → 4/4/4/4 (beide).
+  Der Abstand der Leiste zum Ring wächst von hinten nah auf etwa 120 px; der Gutachter hält das für vertretbar.
