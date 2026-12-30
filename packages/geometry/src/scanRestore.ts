@@ -2,6 +2,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 
 import type { ScanMesh } from './scan';
 import { surfaceOf, type Grid } from './scanHull';
+import { RESTORED } from './scanPutBack';
 import { ScanSurfaceTree } from './scanSurface';
 import { repeatsOf, type Motion, type Repeat } from './scanSymmetry';
 import { sub, type Vec3 } from './scanVec';
@@ -25,8 +26,6 @@ export interface Restoration {
   complete: () => ScanMesh;
 }
 
-/** Linear RGB of what was put back, so it never passes for scanned. */
-export const RESTORED: Vec3 = [0.05, 0.45, 0.15];
 /** What a scan without colours is painted beside it. */
 const PLAIN = 0.4;
 /** How far (mm) the piece may be simplified. */

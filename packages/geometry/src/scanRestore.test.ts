@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { ScanMesh } from './scan';
 import { surfaceOf } from './scanHull';
-import { RESTORED, restorations, volumeOf } from './scanRestore';
+import { RESTORED } from './scanPutBack';
+import { restorations, volumeOf } from './scanRestore';
 import { ScanSurfaceTree } from './scanSurface';
 import type { Vec3 } from './scanVec';
 
