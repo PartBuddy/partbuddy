@@ -28,6 +28,13 @@ export async function waitForTurn(page: Page, timeout = TURN_TIMEOUT_MS): Promis
  */
 export async function answerRound(card: Locator, answer: string | undefined): Promise<string> {
   const questions = card.getByTestId('round-question');
+  // A sheet of sizes to measure does not go off empty: whoever cannot measure types that instead.
+  if ((await card.getByTestId('measure-field').count()) > 0) {
+    const text = ((await card.textContent()) ?? '').slice(0, 600);
+    await card.page().getByRole('textbox', { name: 'Message to the assistant' }).fill('I cannot measure anything on the real part, I only have what you see. For the rest take what you recommend.');
+    await card.page().getByRole('button', { name: 'Send' }).click();
+    return text;
+  }
   const count = await questions.count();
   let used = false;
   for (let q = 0; q < count; q += 1) {
@@ -47,7 +54,7 @@ export async function answerRound(card: Locator, answer: string | undefined): Pr
   return text;
 }
 
-/** Sends a message and answers question and plan cards like a user would, up to four rounds. */
+/** Sends a message and answers question and plan cards like a user would, up to eight rounds. */
 export async function converse(page: Page, message: string, answer: string | undefined, timeout?: number): Promise<Turn> {
   const started = Date.now();
   const before = await page.getByTestId('step-card').count();
@@ -58,7 +65,7 @@ export async function converse(page: Page, message: string, answer: string | und
   await page.getByRole('button', { name: 'Send' }).click();
   await waitForTurn(page, timeout);
   const cards: Turn['cards'] = [];
-  for (let round = 0; round < 4; round += 1) {
+  for (let round = 0; round < 8; round += 1) {
     const all = page.getByTestId('question-card');
     const count = await all.count();
     let handled = false;
