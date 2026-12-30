@@ -2096,6 +2096,10 @@
     "trashed": "„{name}“ liegt im Papierkorb.",
     "fileWarnings": "SolidCraft hat beim Lesen der Datei etwas ausgelassen oder berichtigt; was, steht in den Details.",
     "openWarnings": "SolidCraft hat beim Öffnen dieses Projekts etwas gemeldet, etwa Teile aus einer neueren Version; was, steht in den Details.",
+    "elsewhere": {
+      "open": "Dieses Projekt ist auch in einem SolidCraft-Fenster offen. Ändere es nur an einer Stelle: PartBuddy und SolidCraft sehen die Änderungen des anderen nicht.",
+      "saved": "Ein anderes Programm, wohl SolidCraft, hat dieses Projekt inzwischen gespeichert. PartBuddy arbeitet mit deinem Stand hier weiter; den anderen findest du unter „Versionen“."
+    },
     "importedMesh": "Neues Projekt aus der Datei, das Original bleibt. Ein Netz hat keine änderbaren Maße: Beschreib dem Assistenten die Änderung oder wandle es in der Struktur in Flächen um.",
     "importedSize": "Größe: {size} mm.",
     "untrashed": "„{name}“ ist wieder da."
@@ -2256,7 +2260,8 @@
       "manual": "Von dir gespeichert",
       "export": "Beim Export",
       "assistant": "Vor dem Assistenten",
-      "restore": "Vor dem Wiederherstellen"
+      "restore": "Vor dem Wiederherstellen",
+      "outside": "Außerhalb von PartBuddy gespeichert"
     },
     "keep": "Als Meilenstein behalten",
     "rename": "Umbenennen",

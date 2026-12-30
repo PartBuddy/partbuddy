@@ -73,6 +73,8 @@ export const connectionStatusSchema = z
     save: z.enum(['saving', 'saved', 'failed']).optional(),
     /** SolidCraft's words on the open design's file, as it opened it. */
     openWarnings: fileWarnings,
+    /** The open design is open in a SolidCraft window too, or another program saved its file and that state became a version. */
+    elsewhere: z.enum(['open', 'saved']).optional(),
     /** Short technical detail for the failed and lost states; never contains a token. */
     detail: z.string().max(500).optional(),
   })
@@ -329,7 +331,7 @@ export const versionEntrySchema = z
   .object({
     id: z.string().regex(/^v-[a-z0-9]{1,20}$/),
     created: z.number().nonnegative(),
-    reason: z.enum(['manual', 'export', 'assistant', 'restore']),
+    reason: z.enum(['manual', 'export', 'assistant', 'restore', 'outside']),
     label: z.string().max(200),
     preview: z.string().max(1_500_000).startsWith('data:image/png;base64,').nullable(),
   })

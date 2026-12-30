@@ -6,9 +6,9 @@ import { MAX_PREVIEW_BYTES, PREVIEW_FILE } from './projectStore';
 
 /**
  * Why a version was saved (B5): by the user with a name, at an export, before a request to the
- * assistant, or as the state before a restore.
+ * assistant, as the state before a restore, or as another program (a SolidCraft window) saved it.
  */
-export type VersionReason = 'manual' | 'export' | 'assistant' | 'restore';
+export type VersionReason = 'manual' | 'export' | 'assistant' | 'restore' | 'outside';
 
 /** A version as the list shows it. */
 export interface VersionEntry {
@@ -40,7 +40,7 @@ const ID = /^v-[a-z0-9]{1,20}$/;
 /** Automatic versions kept per project; the user's named ones are not counted and stay. */
 export const MAX_AUTOMATIC = 30;
 const MAX_LISTED = 300;
-const REASONS: VersionReason[] = ['manual', 'export', 'assistant', 'restore'];
+const REASONS: VersionReason[] = ['manual', 'export', 'assistant', 'restore', 'outside'];
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 

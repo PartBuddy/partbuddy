@@ -548,6 +548,74 @@ describe('SolidCraft supervisor', () => {
     expect((await supervisor.savedPrintFaces())?.faces).toEqual({ [body.name]: top.name });
   });
 
+  it('says that a SolidCraft window has the design open too, and keeps what was saved there before saving over it', async () => {
+    const { supervisor, statuses, revisions, controlDir, cacheDir } = setup();
+    await startFake(controlDir);
+    supervisor.start();
+    await vi.waitFor(() => expect(revisions).toHaveLength(1), { timeout: 5000 });
+    const projects = join(cacheDir, 'projects');
+    const design = join(projects, 'Cable clip', 'Cable clip.sc');
+    mkdirSync(dirname(design), { recursive: true });
+    writeFileSync(design, 'as opened');
+    const lock = join(dirname(design), '.~Cable clip.sc.lock');
+    let status = 'stale';
+    let changedOutside = false;
+    let revision = 1;
+    const engine = {
+      isOpen: true,
+      changes: 0,
+      current: () => ({ documentId: 'doc', revision }),
+      revision: () => Promise.resolve({ documentId: 'doc', revision: (revision += 1) }),
+      // As SolidCraft 0.77.0 answers.
+      requester: { request: () => Promise.resolve({ completed: 1, results: [{ locks: [{ design: 'Cable clip.sc', status }] }] }) },
+      save: (path: string, overwrite = false) => {
+        if (changedOutside && !overwrite) return Promise.reject(new Error(`${path}: the file was changed by another program or computer since it was opened or last saved`));
+        changedOutside = false;
+        writeFileSync(path, 'by PartBuddy');
+        return Promise.resolve();
+      },
+      close: () => Promise.resolve(),
+    };
+    const kept: string[] = [];
+    const listeners = (supervisor as unknown as { listeners: { changedOutside?: (file: string) => void } }).listeners;
+    Object.assign(supervisor as unknown as Record<string, unknown>, { engine, designFile: design, currentFile: design, designs: new ProjectStore(projects, join(cacheDir, 'designs'), 'Part') });
+
+    await supervisor.lookElsewhere();
+    expect(supervisor.status().elsewhere).toBeUndefined();
+    // Left over by a window that crashed.
+    writeFileSync(lock, '{}');
+    await supervisor.lookElsewhere();
+    expect(supervisor.status().elsewhere).toBeUndefined();
+    status = 'live';
+    await supervisor.lookElsewhere();
+    expect(supervisor.status().elsewhere).toBe('open');
+
+    // The window saves. While that state cannot be kept, nothing is saved over it.
+    writeFileSync(design, 'by the window');
+    changedOutside = true;
+    listeners.changedOutside = () => {
+      throw new Error('disk full');
+    };
+    await supervisor.saveNow();
+    expect(readFileSync(design, 'utf8')).toBe('by the window');
+    expect(supervisor.status().save).toBe('failed');
+    listeners.changedOutside = (file) => kept.push(readFileSync(file, 'utf8'));
+    await supervisor.saveNow();
+    expect(kept).toEqual(['by the window']);
+    expect(readFileSync(design, 'utf8')).toBe('by PartBuddy');
+    expect(supervisor.status()).toMatchObject({ save: 'saved', elsewhere: 'saved' });
+
+    // The window is closed; what it saved last is told as well.
+    rmSync(lock);
+    await supervisor.lookElsewhere();
+    expect(supervisor.status().elsewhere).toBeUndefined();
+    changedOutside = true;
+    statuses.length = 0;
+    await supervisor.saveNow();
+    expect(statuses.map((entry) => entry.elsewhere)).toContain('saved');
+    expect(supervisor.status().elsewhere).toBeUndefined();
+  });
+
   it('refuses to export a design without a body', async () => {
     const { supervisor, revisions, controlDir } = setup();
     const fake = await startFake(controlDir);

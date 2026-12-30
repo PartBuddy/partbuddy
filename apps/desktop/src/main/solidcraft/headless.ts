@@ -230,10 +230,13 @@ export class HeadlessEngine {
     },
   };
 
-  /** Saves the design to `path` (PartBuddy's autosave; not offered to the assistant). */
-  async save(path: string): Promise<void> {
+  /**
+   * Saves the design to `path` (PartBuddy's autosave; not offered to the assistant). SolidCraft refuses it when another
+   * program changed the file since it was opened or saved here ({@link CHANGED_OUTSIDE}), unless `overwrite`.
+   */
+  async save(path: string, overwrite = false): Promise<void> {
     mkdirSync(dirname(path), { recursive: true });
-    const result = (await this.client.callTool({ name: 'save', arguments: { path } }, { timeout: LONG_TIMEOUT_MS })) as ToolResult;
+    const result = (await this.client.callTool({ name: 'save', arguments: { path, ...(overwrite ? { overwrite } : {}) } }, { timeout: LONG_TIMEOUT_MS })) as ToolResult;
     if (result.isError) throw new Error(textOf(result).slice(0, 500) || 'save failed');
     // Saving moves the revision; nothing in the design changed, so nobody needs to mirror.
     await this.unchanged();
@@ -274,8 +277,11 @@ export class HeadlessEngine {
   }
 }
 
+/** SolidCraft's refusal to save over a file another program wrote since (0.77.0). */
+export const CHANGED_OUTSIDE = /changed by another program or computer/;
+
 /** Commands that only read the design (the mirror's, the print check's, an export's); any other may change it. */
-const READS = new Set(['document.revision', 'document.inspect', 'model.faces', 'model.edges', 'file.export', 'file.slicers', 'sketch.inspect', 'component.list', 'component.metadata', 'appearance.list', 'joint.list', 'inspect.measure', 'parts.library', 'parameters.list']);
+const READS = new Set(['document.revision', 'document.inspect', 'model.faces', 'model.edges', 'file.export', 'file.slicers', 'file.locks', 'sketch.inspect', 'component.list', 'component.metadata', 'appearance.list', 'joint.list', 'inspect.measure', 'parts.library', 'parameters.list']);
 
 const UNTITLED = 'Untitled';
 

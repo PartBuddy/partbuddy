@@ -35,7 +35,7 @@ import { filamentSlots, readParts } from '../projects/parts';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
 import { ProjectStore, slicerFileOf } from '../projects/projectStore';
-import { HeadlessEngine, safeDesignFileName } from './headless';
+import { CHANGED_OUTSIDE, HeadlessEngine, safeDesignFileName } from './headless';
 import { MINIMUM_VERSION, readVersion, supportOf } from './engineVersion';
 import { supervisorMachine, type DiscoveryResult, type Launched, type SupervisorActor, type SupervisorEvent } from './machine';
 import type { DesignHistory } from '../agents/workLog';
@@ -112,6 +112,8 @@ export interface SupervisorListeners {
   revision(revision: MirrorRevision): void;
   /** After each save of the headless design to its file, when it went through (not with every status). */
   saved?(): void;
+  /** Another program saved the design's file since; keeps that state before PartBuddy saves over it, or throws. */
+  changedOutside?(design: string): void;
 }
 
 type Mirror = ConnectionStatus['mirror'];
@@ -1511,7 +1513,7 @@ export class SolidCraftSupervisor {
     }
     await this.autosaving;
     const file = this.designFile ?? this.designs?.newDesignFile(this.latest?.designName ?? '') ?? join(projects, 'Untitled.sc');
-    await engine.save(file);
+    await this.saveTo(engine, file);
     this.designFile = file;
     this.designs?.remember(file);
     this.currentFile = file;
@@ -1554,6 +1556,7 @@ export class SolidCraftSupervisor {
     if (state === 'connected') status.engine = this.engine?.isOpen ? 'headless' : 'window';
     if (state === 'connected' && this.engine?.isOpen && this.saveState) status.save = this.saveState;
     if (state === 'connected' && this.engine?.isOpen && this.openWarnings.length > 0) status.openWarnings = this.openWarnings;
+    if (state === 'connected' && this.engine?.isOpen && this.elsewhere) status.elsewhere = this.elsewhere;
     if (context.endpoint) status.port = context.endpoint.port;
     if (context.documentId !== null) status.documentId = context.documentId;
     if (context.revision !== null) status.revision = context.revision;
@@ -1783,7 +1786,7 @@ export class SolidCraftSupervisor {
         // A change sent while the save ran moves the revision read after it, and may not be in the file: then the
         // file counts as older than the design (review of BC-04, S1).
         const sent = engine.changes;
-        await engine.save(file);
+        await this.saveTo(engine, file);
         this.savedRevision = engine.changes === sent ? engine.current() : null;
       })
       .then(async () => {
@@ -1791,6 +1794,7 @@ export class SolidCraftSupervisor {
         this.currentFile = file;
         this.setSaveState('saved');
         this.listeners.saved?.();
+        await this.lookElsewhere();
         // Without a window SolidCraft announces nothing, so the new name is mirrored right away.
         if (renamed) this.scheduler.request(await engine.revision());
       })
@@ -1799,6 +1803,53 @@ export class SolidCraftSupervisor {
         this.setSaveState('failed');
       });
     return this.autosaving;
+  }
+
+  /** Saves over what another program wrote to the file since only once that state is kept (`changedOutside`). */
+  private async saveTo(engine: HeadlessEngine, file: string): Promise<void> {
+    try {
+      await engine.save(file);
+    } catch (error) {
+      if (!CHANGED_OUTSIDE.test((error as Error).message) || !this.listeners.changedOutside) throw error;
+      this.listeners.changedOutside(file);
+      await engine.save(file, true);
+      this.options.log('the design file was changed outside PartBuddy; that state is kept as a version');
+      this.setElsewhere('saved');
+    }
+  }
+
+  /** The open design is open in a SolidCraft window as well, or was saved from outside while open here. */
+  private elsewhere: ConnectionStatus['elsewhere'];
+
+  private setElsewhere(next: ConnectionStatus['elsewhere']): void {
+    if (this.elsewhere === next) return;
+    this.elsewhere = next;
+    this.publish();
+  }
+
+  /**
+   * Looks whether a SolidCraft window has the open design too: after opening, after each save and when the user comes back
+   * to PartBuddy. `doc.open` says it (`open_elsewhere`) only when the window was first, and an engine without a window
+   * leaves no lock itself (0.77.0, 2026-12-30), so the window's lock file is what tells; SolidCraft judges whether it is live.
+   */
+  async lookElsewhere(): Promise<void> {
+    const engine = this.engine;
+    const file = this.currentFile;
+    if (!engine?.isOpen) return;
+    let open = false;
+    if (file && existsSync(join(dirname(file), `.~${basename(file)}.lock`))) {
+      try {
+        const batch = await engine.requester.request<BatchResult>('engine.batch', { commands: [{ command: 'file.locks', params: { folder: dirname(file) } }], rollback: false }, 30_000);
+        const locks = (batch.results[0] as { locks?: { design?: unknown; status?: unknown }[] } | undefined)?.locks ?? [];
+        open = locks.some((lock) => lock.design === basename(file) && lock.status === 'live');
+      } catch (error) {
+        this.options.log(`the design's lock was not read: ${(error as Error).message}`);
+      }
+      // Another project was opened meanwhile.
+      if (file !== this.currentFile) return;
+    }
+    // Once told that the other side saved, being open there as well is no news.
+    this.setElsewhere(open ? (this.elsewhere ?? 'open') : undefined);
   }
 
   /** What SolidCraft said about the open design's file as it opened it: saved by a newer version, parts it does not read. */
@@ -1832,6 +1883,7 @@ export class SolidCraftSupervisor {
       this.savedAs = null;
       this.plannedName = null;
       this.openWarnings = [];
+      this.elsewhere = undefined;
       const kept = engine?.isOpen === true && (await this.inEngine(engine, { command: 'file.new', params: {} })) !== null;
       if (!kept) {
         this.engine = null;
@@ -1919,6 +1971,7 @@ export class SolidCraftSupervisor {
       if (!engine?.isOpen) throw new Error('SolidCraft (headless) is not running');
       const { documentId, revision } = await engine.revision();
       this.options.log('connected to SolidCraft headless');
+      void this.lookElsewhere();
       return { documentId, revision };
     }
     this.engine = null;
