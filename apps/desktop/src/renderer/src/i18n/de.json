@@ -1055,12 +1055,14 @@
       "cut": "Entfernen",
       "keep": "Behalten",
       "undo": "Schritt zurück",
-      "reset": "Wie gescannt"
+      "reset": "Wie gescannt",
+      "face": "Fläche messen"
     },
     "hint": {
       "lasso": "Zieh eine Schlinge um das, was weg soll. Es gilt durch den ganzen Scan hindurch.",
       "down": "Klick auf die Fläche, auf der das Teil stehen soll.",
-      "front": "Klick auf die Fläche, die nach vorn zeigen soll."
+      "front": "Klick auf die Fläche, die nach vorn zeigen soll.",
+      "face": "Klick auf eine Fläche. Eine zweite gibt den Abstand dazwischen."
     },
     "marked": {
       "table": "Rot markiert: der Tisch und alles darunter ({triangles} Dreiecke).",
@@ -1071,7 +1073,32 @@
       "table": "Keine Tischfläche gefunden. Nimm das Lasso für das, was weg soll.",
       "loose": "Der Scan hat keine losen Stücke.",
       "lasso": "In der Schlinge liegt nichts vom Scan.",
-      "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche."
+      "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche.",
+      "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel."
+    },
+    "measure": "Messen",
+    "spread": "Streuung {spread} mm",
+    "part": "Nur {degrees}° vom Umfang gescannt: Der Durchmesser ist unsicher.",
+    "distance": "Abstand {size} mm",
+    "angle": "{angle}° zueinander",
+    "face": {
+      "plane": "Ebene",
+      "cylinder": "{side, select, hollow {Bohrung} other {Zylinder}} Ø {size} mm",
+      "sphere": "{side, select, hollow {Hohlkugel} other {Kugel}} Ø {size} mm",
+      "cone": "{side, select, hollow {Innenkegel} other {Kegel}}, {size}° Öffnung"
+    },
+    "control": {
+      "label": "Am Teil gemessen",
+      "compare": "Vergleichen",
+      "open": "Maßstab nicht geprüft. Miss mit dem Messschieber eine Breite oder einen Durchmesser am Teil und klick mit „Fläche messen“ dieselben Flächen an.",
+      "skip": "Ohne Kontrollmaß weiter",
+      "skipped": "Maßstab ungeprüft: Passungen können danebenliegen.",
+      "checked": "Kontrollmaß passt: Teil {real} mm, Scan {scan} mm.",
+      "left": "Kontrollmaß weicht ab: Teil {real} mm, Scan {scan} mm. Der Scan blieb, wie er war.",
+      "scaled": "Scan angepasst: von {scan} auf {real} mm.",
+      "off": "Der Scan ist {percent} % zu {way, select, large {groß} other {klein}}: {scan} statt {real} mm. Sind es dieselben Flächen, bring den ganzen Scan auf das gemessene Maß.",
+      "scale": "Scan anpassen",
+      "leave": "So lassen"
     }
   },
   "structure": {

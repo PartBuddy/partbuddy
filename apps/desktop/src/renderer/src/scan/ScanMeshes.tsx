@@ -18,6 +18,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const hidden = useStudio((s) => s.scanHidden);
   const picked = useStudio((s) => (s.treeSelection?.kind === 'scan' ? s.treeSelection.id : null));
   const mark = useStudio((s) => s.scanMark);
+  const faces = useStudio((s) => s.scanFaces);
   const get = useThree((state) => state.get);
   useEffect(() => {
     viewLink.matrix = () => {
@@ -36,6 +37,11 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
       </mesh>
     ) : null}
+    {faces.map(({ geometry }, i) => (
+      <mesh key={i} geometry={geometry} raycast={noRaycast} name="scan-face">
+        <meshBasicMaterial color={colors.selection} transparent opacity={0.6} side={DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
+      </mesh>
+    ))}
     <group ref={group} name="scans">
       {shown.map(({ id, geometry }) => {
         const coloured = geometry.hasAttribute('color');

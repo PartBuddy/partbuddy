@@ -442,3 +442,22 @@ export function boxOnTable(): ScanMesh {
   sheet(3, 3, (u, v) => [30 + u, v, 12]);
   return { positions: Float32Array.from(positions), index: Uint32Array.from(index), colors: null };
 }
+
+/** A sheet of `n` × `m` squares bent to `at` (u and v from 0 to 1), with a scanner's noise of ±0.04 mm; `turned` looks the other way. */
+export function wavySheet(n: number, m: number, at: (u: number, v: number) => [number, number, number], turned: boolean): ScanMesh {
+  let seed = 11;
+  const noise = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed / 2147483647 - 0.5) * 0.08;
+  };
+  const positions: number[] = [];
+  const index: number[] = [];
+  for (let j = 0; j <= m; j += 1) for (let i = 0; i <= n; i += 1) positions.push(...at(i / n, j / m).map((value) => value + noise()));
+  for (let j = 0; j < m; j += 1)
+    for (let i = 0; i < n; i += 1) {
+      const a = j * (n + 1) + i;
+      const [b, c, d] = [a + 1, a + n + 2, a + n + 1];
+      index.push(...(turned ? [a, c, b, a, d, c] : [a, b, c, a, c, d]));
+    }
+  return { positions: Float32Array.from(positions), index: Uint32Array.from(index), colors: null };
+}

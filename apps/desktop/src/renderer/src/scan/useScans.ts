@@ -64,7 +64,7 @@ export function useScans(): void {
         scans: entries.map((entry) => {
           const known = scans.find((scan) => scan.id === entry.id);
           const edited = entry.edited ?? false;
-          return known ? { ...known, name: entry.name, edited } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, edited, undo: false };
+          return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, edited, undo: false, control: entry.control };
         }),
         scanHidden: scanHidden.filter((id) => ids.has(id)),
       });

@@ -11,13 +11,14 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, PrintCheck, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, PrintCheck, ScanFace, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry } from 'three';
 import { create } from 'zustand';
 
 import type { SnapKind } from '../viewer/measure';
 
 import type { AssemblyPlan } from '../../../shared/assembly';
+import type { ScanControl } from '../../../shared/scan';
 import { apartAccepted, type AcceptedFinding } from '../../../shared/acceptedFindings';
 import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
 
@@ -76,10 +77,12 @@ export interface ScanModel {
   edited: boolean;
   /** Whether an edit can be taken back. */
   undo: boolean;
+  /** Undefined until the user checked the scale or went on without. */
+  control: ScanControl | undefined;
 }
 
-/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on or to turn to the front. */
-export type ScanTool = 'lasso' | 'down' | 'front';
+/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front or to measure. */
+export type ScanTool = 'lasso' | 'down' | 'front' | 'face';
 /** Triangles of a scan marked to be taken away. */
 export interface ScanMark {
   scan: string;
@@ -404,6 +407,8 @@ interface StudioState {
   setScanHover: (hover: StudioState['scanHover']) => void;
   scanTool: ScanTool | null;
   scanMark: ScanMark | null;
+  /** Up to two measured faces of the selected scan. */
+  scanFaces: { face: Omit<ScanFace, 'triangles'>; geometry: BufferGeometry }[];
   /** A scan is being worked on: its tools wait. */
   scanBusy: boolean;
   hover: Pick | null;
@@ -696,6 +701,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   scanTool: null,
   scanMark: null,
+  scanFaces: [],
   scanBusy: false,
   hover: null,
   selection: null,
