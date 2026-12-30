@@ -33,7 +33,7 @@ export function leverScan(worn: boolean): Buffer {
     const along = across * x - slope * y;
     const outline = along < 0 ? Math.hypot(x, y) - large : along > across * reach ? Math.hypot(x - reach, y) - small : slope * x + across * y - large;
     const lever = Math.max(outline, Math.abs(z - 6) - 6, 6 - Math.hypot(x, y), 3.5 - Math.hypot(x - reach, y));
-    return worn ? Math.min(Math.max(lever, -ball(p, [50, -8, 14], 6), -ball(p, [-4, -14, 17], 7)), ball(p, [22, -12, 9.5], 2.5)) : lever;
+    return worn ? Math.min(Math.max(lever, -ball(p, [50, -8, 14], 6), -ball(p, [-4, -14, 17], 7)), Math.hypot((x - 22) / 2.5, p[1] + 12, z - 9.3) - 2.6) : lever;
   });
 }
 

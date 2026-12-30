@@ -335,6 +335,7 @@ test('website pictures', async () => {
       await dialog.getByTestId('version-name').fill('First print');
       await dialog.getByTestId('version-save').click();
       await page.keyboard.press('Escape');
+      await projectTab(page, 'parameters');
       const lengthRow = page.locator('[data-testid="parameter"][data-name="base_length"]');
       await lengthRow.dblclick();
       const length = lengthRow.getByTestId('parameter-field').getByRole('textbox');
@@ -599,10 +600,9 @@ test('website pictures', async () => {
       execFileSync(CLI, ['run', script, '--save', file, '--quiet'], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
       // From a new project: importing leaves neither the start page nor the chat of the project before.
       await fresh();
-      if (await page.getByTestId('chat-new').isEnabled()) {
-        await page.getByTestId('chat-new').click();
-        if ((await page.getByTestId('notice-close').count()) > 0) await page.getByTestId('notice-close').click();
-      }
+      // Imported at once, the new project took the chat of the one before along.
+      await expect(page.getByTestId('assistant-text')).toHaveCount(0, { timeout: 15_000 });
+      await page.waitForTimeout(1000);
       await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.project.import(path), file);
       await expect(name).toHaveText(title, { timeout: 90_000 });
       await expect(page.getByTestId('mesh-summary')).toContainText('bod', { timeout: 60_000 });
@@ -650,7 +650,7 @@ test('website pictures', async () => {
       await page.getByTestId('scan-deviation').click();
       await expect(page.getByTestId('scan-deviation-result')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
-      await besidePanel();
+      await besidePanel(330);
       await clearChanges();
       // The panel is taller than the view: scrolled until its figures stand in the website's crop (above y 688), without the bar.
       await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
@@ -783,7 +783,7 @@ test('website pictures', async () => {
       await page.getByTestId('block-text').getByRole('textbox').fill('Workshop');
       await page.getByTestId('block-mode').getByRole('button').click();
       await page.getByRole('option', { name: 'Embossed' }).click();
-      await page.getByTestId('block-height').getByRole('textbox').fill('8');
+      await page.getByTestId('block-height').getByRole('textbox').fill('6');
       await page.getByTestId('block-font').getByRole('combobox').fill('Segoe UI');
       await page.getByRole('option', { name: 'Segoe UI', exact: true }).click();
       await page.getByTestId('block-centre-both').click();
