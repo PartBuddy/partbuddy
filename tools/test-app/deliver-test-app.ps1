@@ -9,8 +9,11 @@
     2. Am Server wird sie nach %USERPROFILE%\.partbuddy\test-app\app ausgepackt. Die Verknüpfung
        »PartBuddy (Test)« auf dem Server-Desktop startet sie mit eigenem Profil
        (test-app\profile, --user-data-dir) auf dem installierten SolidCraft.
-    3. Ist der Gaming-PC per SSH erreichbar, geht dasselbe tar dorthin, Verknüpfung dort ohne eigenes
-       Profil (Manuels Profil wählt sein SolidCraft selbst).
+    3. An den Gaming-PC geht dasselbe tar nur, wenn Manuel diesen Vorgang freigegeben hat (seit
+       23.12.2026): Das Skript fragt dafür die PC-Sperre, deren Pfad in %USERPROFILE%\.partbuddy\pc-gate.txt
+       steht. Nur sie gibt Adresse und Schlüssel heraus, und nur in einem laufenden Vorgang; dafür das
+       Skript über sie starten (-Vorgang <name> -Datei <dieses Skript>). Sonst endet es nach dem Server mit
+       klarer Meldung. Verknüpfung dort ohne eigenes Profil (Manuels Profil wählt sein SolidCraft selbst).
     Die alte Fassung wird jeweils erst nach dem Auspacken ersetzt. Läuft die Testversion an einem
     Ziel gerade oder ist der PC nicht erreichbar, bleibt dieses Ziel, wie es ist, und der nächste
     Aufruf liefert (Meldung im Protokoll).
@@ -19,11 +22,6 @@
 #>
 [CmdletBinding()]
 param(
-    # user@host des PCs; ohne Angabe aus %USERPROFILE%\.partbuddy\test-pc.txt (Konto und Adresse
-    # gehören nicht ins Repository).
-    [string]$Target,
-    # Der Gaming-PC nimmt jeden Schlüssel nur von einer Adresse an (seit 29.11.2026); der Server hat seinen eigenen.
-    [string]$KeyFile = (Join-Path $env:USERPROFILE '.ssh\gamingpc_server_ed25519'),
     [switch]$SkipBuild
 )
 
@@ -37,9 +35,6 @@ $Unpacked = Join-Path $Desktop 'dist\win-unpacked'
 $StateDir = Join-Path $env:USERPROFILE '.partbuddy'
 $LogFile = Join-Path $StateDir 'deliver-test-app.log'
 $CounterFile = Join-Path $StateDir 'test-app-build-number.txt'
-$SshArgs = @('-i', $KeyFile, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'LogLevel=ERROR')
-if (-not $Target) { $Target = (Get-Content (Join-Path $StateDir 'test-pc.txt') -Raw).Trim() }
-if ($Target -notmatch '^[\w.-]+@[\w.-]+$') { throw "Ungültiges Ziel '$Target' (erwartet user@host)." }
 
 function Write-Log([string]$Message) {
     New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
@@ -140,8 +135,23 @@ try {
     }
 
     # --- Gaming-PC ------------------------------------------------------------------------------
-    & ssh @SshArgs $Target 'exit 0' 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    $gateFile = Join-Path $StateDir 'pc-gate.txt'
+    $gate = if (Test-Path $gateFile) { (Get-Content $gateFile -Raw).Trim() }
+    $open = $false
+    $answer = @("Pfad der PC-Sperre fehlt in $gateFile")
+    if ($gate) {
+        $answer = @(& pwsh -NoProfile -NonInteractive -File $gate 2>&1 | ForEach-Object { "$_" })
+        $open = $LASTEXITCODE -eq 0 -and $answer.Count -eq 2 -and $answer[0] -match '^[\w.-]+@[\w.-]+$'
+    }
+    if ($open) {
+        $Target, $keyFile = $answer
+        $SshArgs = @('-i', $keyFile, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'LogLevel=ERROR')
+        & ssh @SshArgs $Target 'exit 0' 2>$null
+    }
+    if (-not $open) {
+        Write-Log "Nicht an den Gaming-PC geliefert, Manuels Freigabe fehlt: $($answer -join ' ')"
+    }
+    elseif ($LASTEXITCODE -ne 0) {
         Write-Log "Gaming-PC $Target nicht erreichbar, Lieferung dort beim nächsten Mal."
     }
     elseif ([int](Invoke-Pc $RunningCheck | Select-Object -Last 1) -gt 0) {
