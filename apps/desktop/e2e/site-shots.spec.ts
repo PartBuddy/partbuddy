@@ -376,7 +376,7 @@ test('website pictures', async () => {
       // The face picked again beside the pin: its name shows with the selection.
       await pickFace(page, FACE_GRID);
       // The face's panel opens bottom right: the clip goes beside it, and no focus ring round the view.
-      await panBesideDock();
+      await panBesideDock(350);
       await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
       await shot('view');
       await page.keyboard.press('Escape');
@@ -486,6 +486,9 @@ test('website pictures', async () => {
       await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
       await page.keyboard.press('0');
       await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+      // Beside the check's panel.
+      await cameraSettled(page);
+      await pan([0.6, 0.85], [0.7, 0.9], 600);
       await page.getByTestId('print-check').click();
       await expect(page.getByTestId('print-check-panel').locator('[data-kind="tight"], [data-kind="overlap"]')).not.toHaveCount(0, { timeout: 30_000 });
       await shot('printready');
@@ -596,6 +599,10 @@ test('website pictures', async () => {
       execFileSync(CLI, ['run', script, '--save', file, '--quiet'], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
       // From a new project: importing leaves neither the start page nor the chat of the project before.
       await fresh();
+      if (await page.getByTestId('chat-new').isEnabled()) {
+        await page.getByTestId('chat-new').click();
+        if ((await page.getByTestId('notice-close').count()) > 0) await page.getByTestId('notice-close').click();
+      }
       await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.project.import(path), file);
       await expect(name).toHaveText(title, { timeout: 90_000 });
       await expect(page.getByTestId('mesh-summary')).toContainText('bod', { timeout: 60_000 });
@@ -616,7 +623,7 @@ test('website pictures', async () => {
       await cameraSettled(page);
     };
     // The scan's panel stands left in the view; the part goes beside it.
-    const besidePanel = () => pan([0.6, 0.8], [0.76, 0.73], 470);
+    const besidePanel = (out = 470) => pan([0.6, 0.8], [0.76, 0.73], out);
     await step('scan-pocket', async () => {
       await design('Lever holder', [
         { command: 'solid.box', params: { length: 86, width: 46, height: 14, corner: [-24, -23, -4], operation: 'new', body_name: 'Holder' } },
@@ -627,7 +634,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
       await page.getByTestId('scan-pocket-cut').click();
       await expect(page.getByTestId('scan-room')).toHaveAttribute('data-state', 'free', { timeout: 120_000 });
-      await besidePanel();
+      await besidePanel(800);
       await clearChanges();
       await shot('scan-pocket');
     });
@@ -645,7 +652,14 @@ test('website pictures', async () => {
       await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
       await besidePanel();
       await clearChanges();
+      // The panel is taller than the view: scrolled until its figures stand in the website's crop (above y 688), without the bar.
+      await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
+      await page.getByTestId('view-panels').evaluate((panels) => {
+        const column = panels as unknown as { scrollTop: number; querySelector(selector: string): { getBoundingClientRect(): { bottom: number } } | null };
+        column.scrollTop += Math.max(0, (column.querySelector('[data-testid="scan-deviation-result"]')?.getBoundingClientRect().bottom ?? 0) - 680);
+      });
       await shot('scan-deviation');
+      await cdp.send('Emulation.setScrollbarsHidden', { hidden: false });
     });
     await step('scan-restore', async () => {
       await fresh();
@@ -673,6 +687,10 @@ test('website pictures', async () => {
       await page.keyboard.up('Control');
       await page.mouse.click(...peg, { button: 'right' });
       await expect(page.getByTestId('menu-head')).toContainText('2 faces');
+      await page.getByTestId('view-menu-fit-test').hover();
+      // The menu from its top: the highlight stays on the entry.
+      await page.mouse.wheel(0, -500);
+      await page.waitForTimeout(300);
       await page.getByTestId('view-menu-fit-test').hover();
       await shot('fit-test');
       await page.keyboard.press('Escape');
@@ -711,19 +729,6 @@ test('website pictures', async () => {
       await page.keyboard.press('0');
       // The template's own slanted view shows the whole plate beside the dock.
       await page.waitForTimeout(1500);
-    };
-    // A plain click on the built logo or text picks it whole; the camera may still settle.
-    const pickPlaced = async (panel: string, spots: readonly (readonly [number, number])[]) => {
-      const view = await page.getByTestId('viewport').boundingBox();
-      if (!view) throw new Error('viewport not visible');
-      let n = 0;
-      await expect(async () => {
-        const [x, y] = spots[n++ % spots.length] ?? [0.36, 0.5];
-        await page.keyboard.press('Escape');
-        await page.mouse.click(view.x + view.width * x, view.y + view.height * y);
-        await expect(page.getByTestId(panel)).toBeVisible({ timeout: 3000 });
-      }).toPass({ timeout: 60_000, intervals: [500] });
-      await panBesideDock();
     };
     // The fox flush in the plate, `width` mm wide: the form up to its preview.
     const fox = join(work, 'Fox.svg');
@@ -775,19 +780,21 @@ test('website pictures', async () => {
       await wallHolder();
       await pickFace(page, PLATE_FRONT);
       await page.getByTestId('block-tile-text').click();
-      await page.getByTestId('block-text').getByRole('textbox').fill('Werkstatt');
+      await page.getByTestId('block-text').getByRole('textbox').fill('Workshop');
       await page.getByTestId('block-mode').getByRole('button').click();
       await page.getByRole('option', { name: 'Embossed' }).click();
-      await page.getByTestId('block-height').getByRole('textbox').fill('6');
+      await page.getByTestId('block-height').getByRole('textbox').fill('8');
       await page.getByTestId('block-font').getByRole('combobox').fill('Segoe UI');
       await page.getByRole('option', { name: 'Segoe UI', exact: true }).click();
       await page.getByTestId('block-centre-both').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 180_000 });
       await page.getByTestId('block-apply').click();
-      await expect(page.getByText('Text Werkstatt', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('Text Workshop', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(1500);
-      // The letters run slanted below the plate's middle in this view.
-      await pickPlaced('logo-text', [[0.3, 0.56], [0.35, 0.58], [0.4, 0.6], [0.28, 0.55], [0.33, 0.57], [0.38, 0.59]]);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await clearChanges();
+      await cameraSettled(page);
       await shot('text');
       await page.keyboard.press('Escape');
     });
@@ -811,7 +818,7 @@ test('website pictures', async () => {
       await shot('cup');
     });
     // The hinge moved with its slider. Behind every picture that builds: with SolidCraft 0.77.0 the check of the
-    // moved hinge kept the engine busy for minutes (2026-12-30), and the next projects timed out.
+    // moved hinge kept the engine busy for minutes (2026-12-30, stopped after seconds since #904), and the next projects timed out.
     await step('motion', async () => {
       await hingedBox();
       await page.getByTestId('joints').click();

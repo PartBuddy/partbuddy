@@ -18,7 +18,7 @@ const say = (text) => {
 // For the pictures it gets the finish a real answer would add: rounded root, engraved size. Not its upright
 // corners: rounded alone, they leave the edges beside them sharp, and SolidCraft 0.54 warns about that.
 const CABLE_CLIP = [
-  ...JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'tools', 'fixtures', 'cable-clip.script.json'), 'utf8')).commands,
+  ...JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'tools', 'fixtures', 'cable-clip.script.json'), 'utf8')).commands.filter((step) => step.command !== 'solid.hole'),
   {"command":"solid.fillet","params":{"edges":[[0,10,4],[0,-10,4]],"radius":"1.5 mm","name":"ClipRoot"}},
   {"command":"sketch.create","params":{"plane":"XY","offset":3.5,"name":"Label"}},
   // 4 mm high: at 3 mm the gaps inside "Ø" are 0.29 mm, under the nozzle, and the print check says so.
@@ -192,6 +192,8 @@ if (args[0] === '--version') {
       say('I see a 40 mm wide plate with an Ø 8 hole and an M3 hole, bent into an L with an R 3 inner radius. Two measures are missing before I build it.');
     } else if (said === 'Build a cable clip') {
       for (const step of CABLE_CLIP) await client?.callTool({ name: 'execute', arguments: step });
+      // PartBuddy refuses the fixture's own solid.hole to an assistant (agents/policy.ts); its block sizes the holes.
+      await client?.callTool({ name: 'partbuddy_block', arguments: { block: 'screwHole', body: 'CableClip', point: [24, 0, 4], more: [[-24, 0, 4]], normal: [0, 0, 1], size: 'M3', head: 'countersunk' } });
       await client?.close();
       say(
         'The cable clip is built: a **64 × 32 mm** base plate with two countersunk holes for M3 screws and a snap clip for a **12 mm** cable, its size engraved beside it.\n\n' +
