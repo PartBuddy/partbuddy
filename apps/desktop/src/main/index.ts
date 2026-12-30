@@ -1985,10 +1985,10 @@ if (!app.requestSingleInstanceLock()) {
           result = await supervisor.convertMesh(body);
         });
         log('converted a mesh body to faces');
-        return { ok: true, ...(result.change === null ? {} : { change: result.change }), ...(result.reduced ? { reduced: result.reduced } : {}) };
+        return { ok: true, ...(result.change === null ? {} : { change: result.change }), ...(result.closed ? { closed: true as const } : {}), ...(result.reduced ? { reduced: result.reduced } : {}) };
       } catch (error) {
         const detail = (error as Error).message.replace(/^\S+ failed: /, '').slice(0, 500);
-        if (/must be closed/i.test(detail)) return { ok: false, reason: 'openMesh', detail };
+        if (/must be closed|could not close the mesh/i.test(detail)) return { ok: false, reason: 'openMesh', detail };
         return { ok: false, reason: 'other', detail };
       }
     });

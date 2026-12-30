@@ -372,7 +372,7 @@ describe('what the check could not measure', () => {
     const report = reportOf({ status: 'ready', findings: [] }, 0.4, 7, [], { unchecked: ['Scan'] });
     expect(printCheckReportSchema.safeParse(report).success).toBe(true);
     const note = printCheckNote(report);
-    expect(note).toContain('NOT measured for overlaps and gaps: "Scan", mesh body SolidCraft does not measure. Convert it to faces (mesh.convert, closed meshes only) to have it measured; until then judge its fit yourself.');
+    expect(note).toContain('NOT measured for overlaps and gaps: "Scan", mesh body SolidCraft does not measure. Convert it to faces (mesh.convert, for an open mesh with repair: true) to have it measured; until then judge its fit yourself.');
     expect(note).not.toContain('Measure it yourself (inspect.clearance)');
   });
 

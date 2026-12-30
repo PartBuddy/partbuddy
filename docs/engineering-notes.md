@@ -86,7 +86,10 @@ release candidate on 0.40.1 when a step touches it.
   open engine (the target folder must exist).
 - A mesh body mirrors like any body (one face entry). `body.repair` refuses mesh bodies ("convert it
   first") and reports "nothing to repair" for a sound part; `mesh.convert` takes only closed,
-  consistently oriented meshes ("two triangles per edge"). There is no command to repair a mesh.
+  consistently oriented meshes ("two triangles per edge"). Since 0.74 at the latest `repair: true` closes an open one
+  first (measured on 0.77.0, 2026-12-30): right for boxes and spheres with missing, doubled or stray triangles, but two
+  cubes touching along an edge came back 8 % too small and without a warning, a lone sheet is refused, and real open 3D scans
+  (2 of 2) are not closed. Older versions pass over the argument and refuse the mesh as before.
 - After `mesh.convert` the body's `feature` in `document.inspect` points at the conversion, so the
   feature type tells mesh (`MeshFeature`), imported (`BaseFeature`) and modelled bodies apart.
 

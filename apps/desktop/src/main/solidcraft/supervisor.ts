@@ -791,9 +791,10 @@ export class SolidCraftSupervisor {
   /**
    * Turns a mesh body into faces (`mesh.convert`), one undoable feature (B4), within MESH_TOLERANCE of the mesh, which
    * the user reads in the text of the action. What it changed is measured before and after and logged (audit S-28):
-   * a part SolidCraft does not read as planes and cylinders stays a faceted solid.
+   * a part SolidCraft does not read as planes and cylinders stays a faceted solid. `closed`: the mesh was open and SolidCraft
+   * closed it (`repair`), so its shape is a guess where something was missing, and no volume before tells how far off.
    */
-  async convertMesh(body: string): Promise<{ change: number | null; reduced?: { from: number; to: number; body: string } }> {
+  async convertMesh(body: string): Promise<{ change: number | null; closed?: boolean; reduced?: { from: number; to: number; body: string } }> {
     const measure = (name: string) =>
       this.requester()
         .request<BatchResult>('engine.batch', { commands: [{ command: 'inspect.measure', params: { bodies: [name] } }], rollback: false }, 60_000)
@@ -804,49 +805,71 @@ export class SolidCraftSupervisor {
     // A mesh body's faces are its triangles (inspect.measure, 0.49.0).
     const triangles = typeof before?.faces === 'number' ? before.faces : null;
     let reduced: { from: number; to: number; body: string } | undefined;
+    let closed: boolean;
     if (triangles !== null && triangles > MESH_CONVERT_MAX) {
-      reduced = await this.reduceAndConvert(body, triangles, MESH_CONVERT_MAX);
+      ({ closed, ...reduced } = await this.reduceAndConvert(body, triangles, MESH_CONVERT_MAX));
     } else {
       try {
-        await this.run({ command: 'mesh.convert', params: { body, tolerance: MESH_TOLERANCE } });
+        closed = await this.closingMesh((repair) => this.run({ command: 'mesh.convert', params: { body, tolerance: MESH_TOLERANCE, ...repair } }));
       } catch (error) {
         // SolidCraft's own limit, should the measure not have told the triangles: "the mesh has 442898 triangles, more than the 50000 conversion can take" (0.49.0).
         const limit = /the mesh has (\d+) triangles, more than the (\d+) conversion can take/.exec((error as Error).message);
         if (!limit) throw error;
-        reduced = await this.reduceAndConvert(body, Number(limit[1]), Math.min(Number(limit[2]), MESH_CONVERT_MAX));
+        ({ closed, ...reduced } = await this.reduceAndConvert(body, Number(limit[1]), Math.min(Number(limit[2]), MESH_CONVERT_MAX)));
       }
     }
     const after = await measure(reduced?.body ?? body);
     const [v0, v1] = [before?.volume_mm3, after?.volume_mm3];
     const change = typeof v0 === 'number' && typeof v1 === 'number' && v0 > 0 ? `volume ${v0.toFixed(1)} → ${v1.toFixed(1)} mm³ (${(((v1 - v0) / v0) * 100).toFixed(3)} %)` : 'volume not measured';
-    this.options.log(`converted the mesh "${body}"${reduced ? ` as "${reduced.body}"` : ''} within ${MESH_TOLERANCE}: ${change}, faces ${JSON.stringify(after?.face_types ?? null)}`);
-    return { change: typeof v0 === 'number' && typeof v1 === 'number' && v0 > 0 ? ((v1 - v0) / v0) * 100 : null, ...(reduced ? { reduced } : {}) };
+    this.options.log(`converted the mesh "${body}"${reduced ? ` as "${reduced.body}"` : ''} within ${MESH_TOLERANCE}${closed ? ', closing it first' : ''}: ${change}, faces ${JSON.stringify(after?.face_types ?? null)}`);
+    return { change: typeof v0 === 'number' && typeof v1 === 'number' && v0 > 0 ? ((v1 - v0) / v0) * 100 : null, ...(closed ? { closed } : {}), ...(reduced ? { reduced } : {}) };
   }
 
   /**
-   * A mesh with more triangles than {@link MESH_CONVERT_MAX}: a copy reduced to `to` (mesh.reduce, 0.48) is converted and
-   * the original removed. Convert and remove go in one batch that is taken back whole; if it fails the reduce is undone too.
+   * Converts with `convert`, and once more with `repair` when SolidCraft refuses the mesh as open: it then fills the holes and
+   * puts doubled, flipped and stray triangles right (0.77.0: 11 of 13 small test meshes, not the two lone sheets). True when it had to.
+   */
+  private async closingMesh(convert: (repair: { repair?: true }) => Promise<void>): Promise<boolean> {
+    try {
+      await convert({});
+      return false;
+    } catch (error) {
+      if (!(error as Error).message.includes('must be closed')) throw error;
+      await convert({ repair: true });
+      return true;
+    }
+  }
+
+  /**
+   * A mesh with more triangles than {@link MESH_CONVERT_MAX} is reduced to `to` in its place (mesh.reduce `replace_source`,
+   * 0.75) and converted. An older SolidCraft passes over `replace_source` and makes a copy: that is converted and the original
+   * removed, in one batch that is taken back whole. If converting fails the reduce is undone too.
    * Measured on a sphere of 443 000 triangles (0.49.0): 3 s to reduce, 6 s to convert, the volume 0.03 % under the mesh's.
    */
-  private async reduceAndConvert(body: string, from: number, to: number): Promise<{ from: number; to: number; body: string }> {
+  private async reduceAndConvert(body: string, from: number, to: number): Promise<{ from: number; to: number; body: string; closed: boolean }> {
     this.options.log(`the mesh "${body}" has ${String(from)} triangles, more than ${String(to)} PartBuddy converts: reducing it first`);
-    const batch = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'mesh.reduce', params: { body, triangle_count: to } }], rollback: false }, 10 * 60 * 1000);
+    const batch = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'mesh.reduce', params: { body, triangle_count: to, replace_source: true } }], rollback: false }, 10 * 60 * 1000);
+    if (batch.failed) throw new Error(`mesh.reduce failed: ${batch.failed.error}`);
     const copy = (batch.results[0] as { created_bodies?: unknown } | undefined)?.created_bodies;
-    const name = Array.isArray(copy) && typeof copy[0] === 'string' ? copy[0] : null;
-    if (batch.failed || !name) throw new Error(`mesh.reduce failed: ${batch.failed?.error ?? 'it made no body'}`);
-    const rest = await this.requester().request<BatchResult>(
-      'engine.batch',
-      { commands: [{ command: 'mesh.convert', params: { body: name, tolerance: MESH_TOLERANCE } }, { command: 'solid.remove', params: { bodies: [body] } }], rollback: true },
-      10 * 60 * 1000,
-    );
-    if (rest.failed) {
-      // The reduced copy stays out of the user's way: the reduce is taken back as well.
+    const name = Array.isArray(copy) && typeof copy[0] === 'string' ? copy[0] : body;
+    let closed: boolean;
+    try {
+      closed = await this.closingMesh(async (repair) => {
+        const rest = await this.requester().request<BatchResult>(
+          'engine.batch',
+          { commands: [{ command: 'mesh.convert', params: { body: name, tolerance: MESH_TOLERANCE, ...repair } }, ...(name === body ? [] : [{ command: 'solid.remove', params: { bodies: [body] } }])], rollback: true },
+          10 * 60 * 1000,
+        );
+        if (rest.failed) throw new Error(`mesh.convert failed: ${rest.failed.error}`);
+      });
+    } catch (error) {
+      // The reduced mesh stays out of the user's way: the reduce is taken back as well.
       await this.requester().request('engine.batch', { commands: [{ command: 'edit.undo', params: {} }], rollback: false }, 60_000).catch(() => undefined);
       await this.engine?.changed();
-      throw new Error(`mesh.convert failed: ${rest.failed.error}`);
+      throw error;
     }
     await this.engine?.changed();
-    return { from, to, body: name };
+    return { from, to, body: name, closed };
   }
 
 
