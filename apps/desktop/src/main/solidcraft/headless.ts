@@ -280,8 +280,12 @@ export class HeadlessEngine {
 /** SolidCraft's refusal to save over a file another program wrote since (0.77.0). */
 export const CHANGED_OUTSIDE = /changed by another program or computer/;
 
-/** Commands that only read the design (the mirror's, the print check's, an export's); any other may change it. */
-const READS = new Set(['document.revision', 'document.inspect', 'model.faces', 'model.edges', 'file.export', 'file.slicers', 'file.locks', 'sketch.inspect', 'component.list', 'component.metadata', 'appearance.list', 'joint.list', 'inspect.measure', 'parts.library', 'parameters.list']);
+/**
+ * Commands that only read the design (the mirror's, the print check's, an export's); any other may change it. The check's
+ * measures run right after every change and so beside its save: counted as changes, they made the saved file pass for older
+ * than the design, and a print face read from it never came (0.77.0: none of them moves the revision, 2026-12-30).
+ */
+const READS = new Set(['document.revision', 'document.inspect', 'model.faces', 'model.edges', 'file.export', 'file.slicers', 'file.locks', 'sketch.inspect', 'component.list', 'component.metadata', 'appearance.list', 'joint.list', 'inspect.measure', 'parts.library', 'parameters.list', 'inspect.clearance', 'inspect.interference', 'inspect.holes', 'inspect.hole_stacks', 'inspect.socket_reach', 'joint.sweep', 'assembly.intended_contact.list']);
 
 const UNTITLED = 'Untitled';
 

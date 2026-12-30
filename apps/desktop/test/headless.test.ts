@@ -113,6 +113,9 @@ describe('headless engine: counting what may change the design (review of BC-04,
     await engine.requester.request('engine.batch', { commands: [{ command: 'document.revision', params: {} }, { command: 'model.faces', params: { body: 'A' } }, { command: 'file.export', params: {} }], rollback: false });
     await engine.requester.request('engine.batch', { commands: [{ command: 'body.print_face', params: { body: 'A' } }], rollback: true });
     await engine.requester.request('document.inspect');
+    // What the print check measures after every change, beside the save of that change.
+    const measures = ['inspect.clearance', 'inspect.interference', 'inspect.holes', 'inspect.hole_stacks', 'inspect.socket_reach', 'joint.list', 'joint.sweep', 'assembly.intended_contact.list'];
+    await engine.requester.request('engine.batch', { commands: measures.map((command) => ({ command, params: {} })), rollback: false });
     expect(engine.changes).toBe(0);
     await engine.requester.request('engine.batch', { commands: [{ command: 'document.revision', params: {} }, { command: 'body.print_face', params: { body: 'A' } }], rollback: false });
     expect(engine.changes).toBe(1);
