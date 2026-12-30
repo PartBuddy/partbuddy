@@ -563,6 +563,23 @@ describe('function blocks on a body that moves with a joint (ADR 0027)', () => {
     ]);
   });
 
+  it('builds on the very copy that was picked of a part placed more than once', async () => {
+    // component.list of a loaded STEP assembly with one part placed twice, as SolidCraft 0.62.0 and 0.77.0 answer.
+    const child = (component: number, id: number, name: string) => ({ component, id, name });
+    const { actions } = service({
+      components: [
+        { id: 0, parent: null, bodies: [], children: [child(1, 2, 'Regal:1')] },
+        { id: 1, parent: 0, bodies: ['Brett'], children: [child(3, 4, 'Fuss:1'), child(3, 5, 'Fuss:2')] },
+        { id: 3, parent: 1, bodies: ['Fuss (rund)'], children: [] },
+      ],
+    });
+    const first = async (body: string) => (await actions.inComponentOf(body, slot))[0];
+    expect(await first('Fuss (rund)')).toEqual({ command: 'component.activate', params: { component: 3 } });
+    expect(await first('Fuss (rund) (Regal:1/Fuss:2)')).toEqual({ command: 'component.activate', params: { component: 3, occurrence: 5, path: [2, 5] } });
+    // No such placement: the steps stay as they are.
+    expect((await first('Fuss (rund) (Regal:1/Fuss:3)'))?.command).toBe('sketch.create');
+  });
+
   it('leaves the steps as they are for a body in the design itself, and does not ask for steps that pick by a point', async () => {
     const plain = service({ components: [{ id: 0, parent: null, bodies: ['Flap'] }] });
     expect(await plain.actions.inComponentOf('Flap', slot)).toEqual(slot);

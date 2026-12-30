@@ -120,6 +120,43 @@ export function componentOf(listing: unknown, body: string): number {
   return Number.isInteger(found?.id) ? (found?.id as number) : 0;
 }
 
+type Listed = { id?: unknown; parent?: unknown; bodies?: unknown; children?: unknown };
+
+/**
+ * What `component.activate` takes to build on a body, from `component.list`; null while the body is in the design itself.
+ * A part placed more than once (four feet of a loaded assembly) is listed under its first body only; SolidCraft names the
+ * others "<body> (<occurrence>/<occurrence>)", and building on one of them needs that very placement: from the design level
+ * a cut removed nothing and a raised logo became a loose body (0.62.0 and 0.77.0, 2026-12-30). Every copy gets the feature.
+ */
+export function activationOf(listing: unknown, body: string): { component: number; occurrence?: number; path?: number[] } | null {
+  const first = componentOf(listing, body);
+  if (first !== 0) return { component: first };
+  const components = (listing as { components?: unknown } | undefined)?.components;
+  if (!Array.isArray(components) || !body.endsWith(')')) return null;
+  const byId = new Map((components as Listed[]).map((entry) => [entry.id, entry]));
+  const find = (at: Listed | undefined, names: string[], path: number[]): { component: number; occurrence: number; path: number[] } | null => {
+    for (const child of Array.isArray(at?.children) ? (at.children as { component?: unknown; id?: unknown; name?: unknown }[]) : []) {
+      if (typeof child.name !== 'string' || typeof child.id !== 'number' || typeof child.component !== 'number') continue;
+      const to = [...names, child.name];
+      const place = to.join('/');
+      // Only along the way the body's name gives: an assembly can hold thousands of placements.
+      if (!body.includes(`(${place}`)) continue;
+      const part = byId.get(child.component);
+      if (Array.isArray(part?.bodies) && part.bodies.some((name) => `${String(name)} (${place})` === body)) return { component: child.component, occurrence: child.id, path: [...path, child.id] };
+      const deeper = find(part, to, [...path, child.id]);
+      if (deeper) return deeper;
+    }
+    return null;
+  };
+  return find((components as Listed[]).find((entry) => entry.parent === null), [], []);
+}
+
+/** Steps with the component of `body` active around them; as they are while the body is in the design itself. */
+export function activated(listing: unknown, body: string, steps: Step[]): Step[] {
+  const params = activationOf(listing, body);
+  return params ? [{ command: 'component.activate', params }, ...steps, { command: 'component.activate', params: { component: 0 } }] : steps;
+}
+
 /** The occurrence that places a body, from `component.list`; null while the body is still in the design itself. */
 export function occurrenceOf(listing: unknown, body: string): string | null {
   return placed(listing, body)?.name ?? null;
@@ -426,9 +463,7 @@ export class ActionService {
   async inComponentOf(body: string, steps: Step[]): Promise<Step[]> {
     if (body === '' || !steps.some((step) => step.command === 'sketch.create')) return steps;
     const reply = await this.batch([{ command: 'component.list', params: {} }], false);
-    const component = componentOf(reply.results?.[0], body);
-    if (component === 0) return steps;
-    return [{ command: 'component.activate', params: { component } }, ...steps, { command: 'component.activate', params: { component: 0 } }];
+    return activated(reply.results?.[0], body, steps);
   }
 
   /** Engine commands in one batch without rolling back; SolidCraft's refusal throws (reading, moving a logo). */

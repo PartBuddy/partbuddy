@@ -11,7 +11,7 @@ import { MAGNET, MAGNET_HOLDS, MAGNET_MORE, PRESS_INTERFERENCE, PRESS_RANGE, mag
 import { KEYHOLE, WALL, WALL_MORE, WOOD_SCREWS, WOOD_SCREW_UNDER, countersinkDepth, keyholeDepth, keyholeProblem, keyholeRoof, ROOF_LEAN, keyholeSteps, keyholeStock, wallSizes, woodScrewSteps, woodScrewStock, type WoodScrew } from '../../shared/wallMount';
 import { plannedBlock, plannedExtra } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
-import { componentOf } from '../solidcraft/actions';
+import { activated } from '../solidcraft/actions';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 import { FONT_FAMILY } from './policy';
 import { ASK_TOOL } from './questions';
@@ -1102,11 +1102,10 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
         const steps = wall ? wall.steps : block ? named(stepsOf(block, undefined, undefined, fit), name) : [];
         const body = wall ? wall.body : (block?.body ?? '');
         const [listing] = steps.some((step) => step.command === 'sketch.create') ? await run([{ command: 'component.list', params: {} }]) : [undefined];
-        const component = listing === undefined ? 0 : componentOf(listing, body);
         // A new part must not take the name of a body there is: its cuts would go into that one.
         const taken = ((listing as { components?: { bodies?: unknown }[] } | undefined)?.components ?? []).some((entry) => Array.isArray(entry.bodies) && entry.bodies.includes(body));
         if (wall && 'fresh' in wall && taken) return { content: [{ type: 'text', text: `Not built: there is a body named ${body} already; give the knob another name` }], isError: true };
-        const wrap = (inner: Step[]) => (component === 0 ? inner : [{ command: 'component.activate', params: { component } }, ...inner, { command: 'component.activate', params: { component: 0 } }]);
+        const wrap = (inner: Step[]) => activated(listing, body, inner);
         const fresh = wall !== null && 'fresh' in wall;
         const measure = { command: 'inspect.measure', params: {} };
         const [measured, joints] = await run([measure, { command: 'joint.list', params: {} }]);

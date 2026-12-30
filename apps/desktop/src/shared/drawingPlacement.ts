@@ -49,14 +49,15 @@ export const LOGO_DEPTH_MAX = 50;
 export const LOGO_WIDTH_MAX = 1000;
 
 /**
- * A colour piece of a logo built in colours ("<file name> <fill> <n>", a split piece "… (2)"), of a logo the design has:
+ * A colour piece of a logo built in colours ("<file name> <fill> <n>", a split piece "… (2)", on a further copy of a part
+ * placed more than once "… (<occurrence>:2)"), of a logo the design has:
  * `sketches` are its sketch names. By the name pattern alone "Front facade 1" counted as one and fell out of the print
  * check's measures (audit H-27); a logo's colour bodies are named after its sketch (blocks.ts, colourLayers).
  * shortcut: a body named "<logo> <6 hex letters> <n>" beside a logo of that name still counts as a colour piece; check its
  * colour against the fill too if such names turn up.
  */
 export function isLogoColourBody(name: string, sketches: readonly string[]): boolean {
-  const match = /^(.+) [0-9a-f]{6} \d+( \(\d+\))?$/.exec(name);
+  const match = /^(.+?) [0-9a-f]{6} \d+( \(\d+\))?( \([^()]+:\d+\))?$/.exec(name);
   if (!match) return false;
   const base = match[1] as string;
   // A second logo of a file is "SVG-Logo Badge 2" and names its bodies "Badge …" as the first does.
@@ -65,7 +66,7 @@ export function isLogoColourBody(name: string, sketches: readonly string[]): boo
 
 /** The fill in a colour piece's name ("Badge 1d71b8 1" is #1d71b8), which stands for its filament; null for any other body. */
 export function logoFill(name: string, sketches: readonly string[]): string | null {
-  return isLogoColourBody(name, sketches) ? `#${/ ([0-9a-f]{6}) \d+(?: \(\d+\))?$/.exec(name)?.[1] ?? ''}` : null;
+  return isLogoColourBody(name, sketches) ? `#${/ ([0-9a-f]{6}) \d+(?: \(\d+\))?(?: \([^()]+:\d+\))?$/.exec(name)?.[1] ?? ''}` : null;
 }
 
 /**
