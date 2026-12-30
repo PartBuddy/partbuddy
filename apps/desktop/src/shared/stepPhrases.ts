@@ -52,6 +52,7 @@ export const STEP_PHRASE_KEYS = [
   'insertFile',
   'repairBody',
   'convertMesh',
+  'scanPocket',
   // A standard part seated in a hole (B7).
   'standardPart',
   // The face a body lies on in the slicer (B8).
@@ -349,7 +350,7 @@ export function describeUserAction(
     | { kind: 'deleteFeature' }
     | { kind: 'removeBody'; body: string }
     | { kind: 'insertFile'; name: string }
-    | { kind: 'repairBody' | 'convertMesh'; body: string }
+    | { kind: 'repairBody' | 'convertMesh' | 'scanPocket'; body: string }
     | { kind: 'standardPart'; name: string }
     | { kind: 'printFace'; cleared: boolean }
     | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
@@ -378,6 +379,7 @@ export function describeUserAction(
       return { key: 'insertFile', values: { name: action.name.slice(0, 60) } };
     case 'repairBody':
     case 'convertMesh':
+    case 'scanPocket':
       return { key: action.kind, values: { name: action.body.slice(0, 60) } };
     case 'standardPart':
       return { key: 'standardPart', values: { name: action.name.slice(0, 60) } };
@@ -471,6 +473,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     insertFile: 'Inserted {name}',
     repairBody: 'Repaired {name}',
     convertMesh: 'Converted {name} to faces',
+    scanPocket: 'Cut a pocket for the scan out of {name}',
     standardPart: 'Standard part {name} seated',
     printFace: 'Print face set',
     printFaceCleared: 'Print face cleared',
@@ -547,6 +550,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     insertFile: '{name} eingefügt',
     repairBody: '{name} repariert',
     convertMesh: '{name} in Flächen umgewandelt',
+    scanPocket: 'Tasche für den Scan aus {name} geschnitten',
     standardPart: 'Normteil {name} eingesetzt',
     printFace: 'Druckfläche festgelegt',
     printFaceCleared: 'Druckfläche zurückgesetzt',

@@ -4,15 +4,25 @@ import type { TFunction } from 'i18next';
 
 import type { ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type ScanMark } from '../state/store';
+import { useStudio, type BodyModel, type ScanMark } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import type { ScanEdited } from '../workers/scan.worker';
 import { scanGeometry } from './prepare';
 import { askScanWorker } from './worker';
 
+/** Takes the fit hull and the measured room off the view. */
+export function dropHull(): void {
+  const { scanHull, scanRoom } = useStudio.getState();
+  scanHull?.near.dispose();
+  scanHull?.filled?.dispose();
+  scanRoom?.tight?.dispose();
+  useStudio.setState({ scanHull: null, scanRoom: null });
+}
+
 /** Takes the marks and measured faces off a scan and puts its tool away. */
 export function leaveScanTools(): void {
   const { scanMark, scanFaces } = useStudio.getState();
+  dropHull();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
   useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [] });
@@ -129,5 +139,67 @@ export function resetScan(id: string, t: TFunction): Promise<void> {
   return work(t, async () => {
     leaveScanTools();
     await platform().scans.keep(id, null);
+  });
+}
+
+/** Works out the fit hull of a scan and shows it; nothing is cut yet. */
+export function hullScan(id: string, clearance: number, opening: [number, number, number], t: TFunction): Promise<void> {
+  return work(t, async () => {
+    leaveScanTools();
+    const { near, filled, stl, step } = await askScanWorker({ call: 'hull', scan: id, clearance, opening });
+    // Another scan picked, or none, while the worker was at it.
+    const { treeSelection } = useStudio.getState();
+    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
+    useStudio.setState({ scanHull: { clearance, step, triangles: (near.length + filled.length) / 9, stl, near: lit(near), filled: filled.length > 0 ? lit(filled) : null } });
+  });
+}
+
+/** How long the view may take to show a cut body. */
+const MIRROR_WAIT_MS = 60_000;
+/** The body once the view shows `revision` or a newer one; undefined when it does not come. */
+function mirrored(name: string, revision: number): Promise<BodyModel | undefined> {
+  const find = () => {
+    const { model } = useStudio.getState();
+    return model.status === 'ready' && model.revision >= revision ? model.bodies.find((body) => body.name === name) : undefined;
+  };
+  return new Promise((done) => {
+    const finish = (body: BodyModel | undefined) => {
+      clearTimeout(timer);
+      off();
+      done(body);
+    };
+    const timer = setTimeout(() => finish(undefined), MIRROR_WAIT_MS);
+    const off = useStudio.subscribe(() => {
+      const body = find();
+      if (body) finish(body);
+    });
+    const body = find();
+    if (body) finish(body);
+  });
+}
+
+/** Cuts the hull shown out of a body, then measures the room the scan really has in it. */
+export function cutPocket(id: string, body: string, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const { scanHull: hull } = useStudio.getState();
+    if (!hull) return;
+    const { clearance } = hull;
+    const cut = await platform().scans.pocket(body, hull.stl);
+    if (!cut.ok) {
+      useStudio.getState().setNotice(cut.reason === 'timeout' ? { tone: 'warning', text: t('scan.pocket.timeout') } : { tone: 'danger', text: t('scan.pocket.refused', { body }), detail: cut.detail });
+      return;
+    }
+    dropHull();
+    const now = await mirrored(body, cut.revision);
+    const index = now?.model.geometry.index;
+    if (!now || !index) return;
+    const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
+    const { treeSelection, model: after } = useStudio.getState();
+    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready') return;
+    if (!room) {
+      useStudio.getState().setNotice({ tone: 'info', text: t('scan.pocket.apart', { body }) });
+      return;
+    }
+    useStudio.setState({ scanRoom: { revision: after.revision, least: room.least, low: room.low, clearance, tight: room.tight.length > 0 ? lit(room.tight) : null } });
   });
 }

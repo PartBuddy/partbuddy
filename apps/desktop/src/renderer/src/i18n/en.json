@@ -1099,6 +1099,41 @@
       "off": "The scan is {percent} % too {way, select, large {large} other {small}}: {scan} instead of {real} mm. If these are the same faces, bring the whole scan to the measured size.",
       "scale": "Adjust the scan",
       "leave": "Leave it"
+    },
+    "pocket": {
+      "title": "Pocket",
+      "control": "Check the scale with a control measure first, or go on without above.",
+      "opening": "Goes in",
+      "from": {
+        "top": "From the top",
+        "bottom": "From below",
+        "front": "From the front",
+        "back": "From the back",
+        "left": "From the left",
+        "right": "From the right"
+      },
+      "fit": "Room",
+      "fits": {
+        "tight": "Snug",
+        "fitting": "Fitting",
+        "loose": "Loose"
+      },
+      "room": "{room} mm of room per side: the material''s fit and an extra for the scan.",
+      "make": "Show the hull",
+      "working": "Working it out, this can take a moment …",
+      "hull": "The hull encloses the scan. Exactly this shape is cut out.",
+      "hullFilled": "Exactly this shape is cut out. Orange places were not scanned: they are closed over, or filled so the thing goes in.",
+      "coarse": "The scan is large: the hull is only good to {step} mm, coarser than the room of {room} mm. Take more room or trim the scan.",
+      "body": "Cut out of",
+      "noBody": "First build a body around the scan, a block for example. The pocket is cut out of it.",
+      "drop": "Drop",
+      "cut": "Cut the pocket",
+      "free": "Measured: at least {least} mm of room everywhere, {wanted} mm were wanted.",
+      "tight": "Marked red: only {least} mm of room are left there instead of {wanted} mm; 99 % of the places have {low} mm or more. Undo the step and take more room if it would jam there.",
+      "collides": "Marked red: there the scan runs up to {least} mm into the body. Undo the step and take more room or another direction.",
+      "apart": "\"{body}\" does not lie at the scan, so there is no room to measure.",
+      "timeout": "SolidCraft did not cut the pocket in time and was started again. Your design is as it was. Trim what the scan does not need or take more room.",
+      "refused": "The pocket could not be cut out of \"{body}\"."
     }
   },
   "structure": {

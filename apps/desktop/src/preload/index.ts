@@ -190,6 +190,7 @@ const api: PartBuddyApi = {
     remove: (id) => invoke(invokeChannels.scanRemove, { id }),
     control: (id, control) => invoke(invokeChannels.scanControl, { id, control }),
     keep: (id, ply) => invoke(invokeChannels.scanKeep, { id, ply }),
+    pocket: (body, stl) => invoke(invokeChannels.scanPocket, { body, stl }),
     onChange: (listener) => subscribe(eventChannels.scansChanged, listener),
   },
   sketches: {

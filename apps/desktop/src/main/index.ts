@@ -1709,6 +1709,21 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
+    bridge.handle(invokeChannels.scanPocket, async ({ body, stl }) => {
+      assistantIdle();
+      try {
+        const cut: { revision: number | null } = { revision: null };
+        await steps.recordUser(describeUserAction({ kind: 'scanPocket', body }), async () => {
+          cut.revision = await supervisor.cutPocket(body, stl, german ? 'Scan-Hülle' : 'Scan hull');
+        }, true);
+        log(`cut a pocket for a scan${cut.revision === null ? ': not in time' : ''}`);
+        return cut.revision !== null ? { ok: true, revision: cut.revision } : { ok: false, reason: 'timeout', detail: '' };
+      } catch (error) {
+        const detail = (error as Error).message.slice(0, 500);
+        log(`the pocket for a scan was refused: ${detail}`);
+        return { ok: false, reason: 'refused', detail };
+      }
+    });
     bridge.handle(invokeChannels.scanRemove, async ({ id }) => {
       await removeScan(scanFolder(), id, (file) => shell.trashItem(file));
       log('took a scan out of the project');

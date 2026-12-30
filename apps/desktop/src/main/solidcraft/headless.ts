@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
@@ -75,6 +76,7 @@ export class HeadlessEngine {
   private constructor(
     private readonly client: Client,
     private readonly log: (message: string) => void = () => undefined,
+    private readonly pid: () => number | null = () => null,
   ) {}
 
   /** Starts the engine and waits for the MCP handshake; rejects when the process exits first. */
@@ -97,7 +99,7 @@ export class HeadlessEngine {
     });
     const client = new Client({ name: 'partbuddy', version: '0.1.0' });
     await client.connect(transport);
-    const engine = new HeadlessEngine(client, options.log);
+    const engine = new HeadlessEngine(client, options.log, () => transport.pid);
     client.onclose = () => {
       engine.shutdown('SolidCraft (headless) ended');
     };
@@ -239,6 +241,15 @@ export class HeadlessEngine {
     if (this.closed) return;
     this.closed = true;
     for (const listener of this.closeListeners) listener(reason);
+  }
+
+  /** Ends the engine at once, whatever it is at: `solidcraft-cli` is a launcher, and the engine it started outlives it. */
+  async kill(): Promise<void> {
+    const pid = this.pid();
+    if (pid !== null && process.platform === 'win32') await new Promise<void>((done) => execFile('taskkill', ['/F', '/T', '/PID', String(pid)], { windowsHide: true }, () => done()));
+    // Closed by the kill itself, or here; either way a reason other than `closed`, so it is started again.
+    this.shutdown('SolidCraft (headless) was stopped');
+    await this.client.close().catch(() => undefined);
   }
 
   private async batch(

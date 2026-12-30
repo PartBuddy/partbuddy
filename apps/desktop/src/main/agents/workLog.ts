@@ -50,6 +50,8 @@ const HISTORY_TOOLS = new Set(['undo', 'redo']);
 const MAX_STEPS = 500;
 
 interface Entry extends WorkStep {
+  /** The undo depth before a step Undo takes back as a whole. */
+  from?: number;
   discarded: boolean;
 }
 
@@ -107,14 +109,17 @@ export class WorkLog {
     };
   }
 
-  /** One change of the user's own (dimension field, actions, timeline), recorded as a step. */
-  recordUser(phrase: StepPhrase, work: () => Promise<void>): Promise<void> {
+  /**
+   * One change of the user's own (dimension field, actions, timeline), recorded as a step. `whole`: Undo and Redo take all
+   * its engine steps at once, for one whose halves make no sense alone (a pocket's tool left standing in the design).
+   */
+  recordUser(phrase: StepPhrase, work: () => Promise<void>, whole = false): Promise<void> {
     return this.serial(async () => {
       const before = await this.readHistory();
       await work();
       const after = await this.readHistory();
       if (before && after && addedToHistory(before, after)) {
-        this.add({ source: 'user', phrases: [phrase] }, after);
+        this.add({ source: 'user', phrases: [phrase], ...(whole ? { from: before.undo } : {}) }, after);
         this.notes.push(`the user changed the design: ${phrasesText([phrase])}`);
       } else {
         this.publish();
@@ -130,11 +135,19 @@ export class WorkLog {
   /** The user's Undo or Redo; the model learns about it with the next message. */
   userHistory(command: 'undo' | 'redo', work: () => Promise<void>): Promise<void> {
     return this.serial(async () => {
-      await work();
+      const count = await this.wholeStep(command);
+      await (count > 1 ? this.options.travel(command === 'undo' ? 'edit.undo' : 'edit.redo', count) : work());
       await this.readHistory();
       this.notes.push(command === 'undo' ? 'the user undid the last change' : 'the user redid the last undone change');
       this.publish();
     });
+  }
+
+  /** The engine steps of the whole step Undo or Redo would go into next; 1 where there is none. */
+  private async wholeStep(command: 'undo' | 'redo'): Promise<number> {
+    const now = await this.readHistory();
+    const step = now && this.entries.find((entry) => !entry.discarded && entry.from !== undefined && entry.documentId === now.documentId && (command === 'undo' ? entry.depth : entry.from) === now.undo);
+    return step?.from === undefined ? 1 : step.depth - step.from;
   }
 
   /** The history of each mirrored revision, so the cards follow undo and redo from anywhere. */
@@ -175,7 +188,7 @@ export class WorkLog {
     return note;
   }
 
-  private add(step: Pick<WorkStep, 'source' | 'phrases' | 'toolId'>, after: DesignHistory): void {
+  private add(step: Pick<WorkStep, 'source' | 'phrases' | 'toolId'> & { from?: number }, after: DesignHistory): void {
     // A new change after Undo replaces everything that Redo could have brought back.
     for (const entry of this.entries) {
       if (entry.documentId === after.documentId && entry.depth >= after.undo) entry.discarded = true;
@@ -190,6 +203,7 @@ export class WorkLog {
       revision: after.revision,
       depth: after.undo,
       discarded: false,
+      ...(step.from === undefined ? {} : { from: step.from }),
     };
     this.entries.push(entry);
     if (this.entries.length > MAX_STEPS) this.entries.shift();

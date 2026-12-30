@@ -143,6 +143,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.scanSettleUnit]: { reason: SCANS },
   [invokeChannels.scanRename]: { reason: SCANS },
   [invokeChannels.scanRemove]: { reason: SCANS },
+  [invokeChannels.scanPocket]: { reason: SCANS },
   [invokeChannels.scanKeep]: { reason: SCANS },
   [invokeChannels.scanControl]: { reason: 'the control measure is what the user took on the real part' },
   [invokeChannels.assemblyGet]: { tool: 'partbuddy_assembly' },

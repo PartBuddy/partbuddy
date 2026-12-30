@@ -91,6 +91,9 @@ export interface ScanMark {
   pieces: number | null;
 }
 
+/** The measured room while the design is the one it was measured in. */
+export const currentRoom = ({ scanRoom, model }: StudioState) => (model.status === 'ready' && scanRoom?.revision === model.revision ? scanRoom : null);
+
 /** The scans the view draws: read and not hidden. */
 export function shownScans({ scans, scanHidden }: { scans: ScanModel[]; scanHidden: string[] }): (ScanModel & { geometry: BufferGeometry })[] {
   return scans.filter((scan): scan is ScanModel & { geometry: BufferGeometry } => scan.geometry !== null && !scanHidden.includes(scan.id));
@@ -409,6 +412,10 @@ interface StudioState {
   scanMark: ScanMark | null;
   /** Up to two measured faces of the selected scan. */
   scanFaces: { face: Omit<ScanFace, 'triangles'>; geometry: BufferGeometry }[];
+  /** The fit hull of the selected scan, to look at before it is cut: what follows the scan, and what was closed or filled. */
+  scanHull: { clearance: number; step: number; triangles: number; stl: Uint8Array; near: BufferGeometry; filled: BufferGeometry | null } | null;
+  /** The room the scan has in the pocket cut last; `tight` marks where there is too little. Holds for the design of that `revision` only. */
+  scanRoom: { revision: number; least: number; low: number; clearance: number; tight: BufferGeometry | null } | null;
   /** A scan is being worked on: its tools wait. */
   scanBusy: boolean;
   hover: Pick | null;
@@ -702,6 +709,8 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanTool: null,
   scanMark: null,
   scanFaces: [],
+  scanHull: null,
+  scanRoom: null,
   scanBusy: false,
   hover: null,
   selection: null,

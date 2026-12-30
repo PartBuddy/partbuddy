@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, insideLoop, loosePieces, movedScan, parseScan, planeAt, ScanError, standing, withoutTriangles, writePly, type Facets, type ScanFace, type ScanFormat, type ScanMesh } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, insideLoop, loosePieces, movedScan, parseScan, planeAt, pocketRoom, ScanError, scanHull, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanFace, type ScanFormat, type ScanMesh } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
@@ -9,6 +9,7 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
  * mesh here until it is dropped; `prepare` gives the view what it draws, once the unit is known. `table`, `loose` and
  * `lasso` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `undo` takes
  * the last `cut`, `stand` or `scale` back. `face` measures the face around a clicked place.
+ * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
  */
 export type ScanCall =
   | { call: 'read'; scan: string; bytes: Uint8Array; format: ScanFormat }
@@ -19,6 +20,8 @@ export type ScanCall =
   | { call: 'stand'; scan: string; point: [number, number, number]; way: 'down' | 'front' }
   | { call: 'face'; scan: string; point: [number, number, number] }
   | { call: 'scale'; scan: string; by: number }
+  | { call: 'hull'; scan: string; clearance: number; opening: [number, number, number] | null }
+  | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
@@ -45,6 +48,10 @@ export interface ScanAnswers {
   /** Null where no plane, cylinder, sphere or cone fits. */
   face: MeasuredFace | null;
   scale: ScanEdited;
+  /** The corners of the triangles that follow the scan and of those closed over or filled, and the whole as an STL. */
+  hull: { near: Float32Array; filled: Float32Array; stl: Uint8Array; step: number };
+  /** `tight`: the corners of the scan's triangles with too little room. Null where the body lies nowhere near the scan. */
+  room: { least: number; low: number; tight: Float32Array } | null;
   drop: null;
 }
 export type ScanRequest = ScanCall & { id: number };
@@ -112,7 +119,10 @@ interface Answer {
   transfer?: ArrayBufferLike[];
 }
 
-function answer(request: ScanCall): Answer {
+/** Holes up to twice this wide (mm) are closed in a hull. */
+const BRIDGE = 6;
+
+async function answer(request: ScanCall): Promise<Answer> {
   switch (request.call) {
     case 'read': {
       const mesh = parseScan(request.bytes, request.format);
@@ -172,6 +182,21 @@ function answer(request: ScanCall): Answer {
       const loaded = loadedOf(request.scan);
       return edit(loaded, movedScan(loaded.mesh, new Matrix4().makeScale(request.by, request.by, request.by)), true);
     }
+    case 'hull': {
+      const { mesh, step, filled: closed } = await scanHull(loadedOf(request.scan).mesh, { clearance: request.clearance, opening: request.opening, bridge: BRIDGE });
+      const apart = new Set(closed);
+      const near = cornersOf(mesh, Uint32Array.from({ length: mesh.index.length / 3 }, (_, i) => i).filter((i) => !apart.has(i)));
+      const filled = cornersOf(mesh, closed);
+      const stl = writeStl(mesh);
+      return { result: { near, filled, stl, step }, transfer: [near.buffer, filled.buffer, stl.buffer] };
+    }
+    case 'room': {
+      const { mesh } = loadedOf(request.scan);
+      const room = pocketRoom(mesh, request, request.clearance);
+      if (!room) return { result: null };
+      const tight = cornersOf(mesh, room.tight);
+      return { result: { ...room, tight }, transfer: [tight.buffer] };
+    }
     case 'write': {
       const bytes = writePly(loadedOf(request.scan).mesh);
       return { result: bytes, transfer: [bytes.buffer] };
@@ -182,14 +207,20 @@ function answer(request: ScanCall): Answer {
   }
 }
 
-scope.onmessage = (event: MessageEvent<ScanRequest>) => {
+async function handle(event: MessageEvent<ScanRequest>): Promise<void> {
   const { id } = event.data;
   try {
-    const { result, transfer = [] } = answer(event.data);
+    const { result, transfer = [] } = await answer(event.data);
     const response: ScanResponse = { id, ok: true, result };
     scope.postMessage(response, transfer as Transferable[]);
   } catch (error) {
     const response: ScanResponse = { id, ok: false, message: error instanceof Error ? error.message : String(error), reason: error instanceof ScanError ? error.reason : null };
     scope.postMessage(response);
   }
+}
+
+// One call after the other: a hull waits for its WebAssembly, and nothing may change the scan meanwhile.
+let last = Promise.resolve();
+scope.onmessage = (event: MessageEvent<ScanRequest>) => {
+  last = last.then(() => handle(event));
 };

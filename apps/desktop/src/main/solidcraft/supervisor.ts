@@ -874,6 +874,52 @@ export class SolidCraftSupervisor {
 
 
   /**
+   * Cuts a closed mesh (the fit hull of a scan, an STL in millimetres) out of a body: inserted, turned into faces, taken
+   * off, all in one step of the work log; refused, the design stays as it was. SolidCraft can hang on such a cut (a hull of
+   * 46,000 triangles had no answer after 100 s, 0.77.0), and a request it no longer waits for goes on in the engine: past
+   * `limit` the engine is ended and starts again with the design as saved before the cut. Answers the revision with the
+   * pocket in it, null when it was not cut in time.
+   */
+  async cutPocket(body: string, stl: Uint8Array, name: string, limit = 4 * 60 * 1000): Promise<number | null> {
+    await this.probing;
+    await this.saveNow();
+    const engine = this.engine;
+    const folder = join(this.options.cacheDir, `pocket-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+    await mkdir(folder, { recursive: true });
+    const file = join(folder, `${name}.stl`);
+    const until = Date.now() + limit;
+    const batch = (commands: { command: string; params: Record<string, unknown> }[], rollback: boolean) =>
+      this.requester().request<BatchResult>('engine.batch', { commands, rollback, allow_paths: [this.options.cacheDir] }, Math.max(1000, until - Date.now()));
+    try {
+      await writeFile(file, stl);
+      const inserted = await batch([insertCommand('mesh', file)], false);
+      const [tool] = createdBodies(inserted.results[0]);
+      if (inserted.failed || !tool) throw new Error(inserted.failed?.error ?? 'the hull made no body');
+      const cut = await batch(
+        [
+          { command: 'mesh.convert', params: { body: tool, tolerance: MESH_TOLERANCE } },
+          { command: 'solid.combine', params: { target: body, tools: [tool], operation: 'cut', keep_tools: false } },
+        ],
+        true,
+      );
+      if (cut.failed) {
+        await this.requester().request('engine.batch', { commands: [{ command: 'edit.undo', params: {} }], rollback: false }, 60_000).catch(() => undefined);
+        await this.engine?.changed();
+        throw new Error(cut.failed.error);
+      }
+      await this.engine?.changed();
+      return (await this.history()).revision;
+    } catch (error) {
+      if (Date.now() < until) throw error;
+      this.options.log(`a pocket was not cut within ${String(limit / 1000)} s${engine ? ': SolidCraft is ended and started again' : ''}`);
+      await engine?.kill();
+      return null;
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
+  /**
    * Repairs an imported part (`body.repair`, audit S-25): sews free edges within SolidCraft's 0.2 mm and patches the holes
    * left, one undoable feature. True when the part is closed afterwards. SolidCraft refuses, with why, when nothing applies.
    * SolidCraft 0.45 to 0.49.0 refuses `patch_holes` when nothing was sewn first ("nothing sewn: the free edges bound holes …;

@@ -133,6 +133,24 @@ describe('work log', () => {
     expect(log.takeNote()).toContain('the user changed the design: Fillet 2 mm on 4 edges');
   });
 
+  it('takes a step that is only whole back and forth in one go, others by one engine step', async () => {
+    const { design, log } = setup();
+    design.change();
+    const three = () => {
+      design.change(3);
+      return Promise.resolve();
+    };
+    const undo = () => log.userHistory('undo', () => design.travel('edit.undo', 1));
+    await log.recordUser(describeUserAction({ kind: 'scanPocket', body: 'Holder' }), three, true);
+    await undo();
+    expect(design.undo).toBe(1);
+    await log.userHistory('redo', () => design.travel('edit.redo', 1));
+    expect(design.undo).toBe(4);
+    await log.recordUser(describeUserAction({ kind: 'convertMesh', body: 'Holder' }), three);
+    await undo();
+    expect(design.undo).toBe(6);
+  });
+
   it('follows undo from elsewhere and forgets steps of another design', async () => {
     const { design, events, tools, log } = setup();
     await tools.callTool('execute', { command: 'solid.box', params: {} }, 'c1');
