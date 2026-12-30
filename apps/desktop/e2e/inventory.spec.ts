@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
-import { launchApp, lookAgain } from './launch';
+import { launchApp, lookAgain, projectTab } from './launch';
 import { answerRound } from './practice';
 
 // UI inventory (decided 2026-11-04): pictures of every area and state, light and dark, as the
@@ -87,7 +87,7 @@ test('inventory: real part, every state, light and dark', async () => {
   const report: Record<string, string> = {};
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-    await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
     await step(report, '01-start', () => shot(page, '01-start'));
 
     await step(report, '02-working', async () => {
@@ -165,13 +165,13 @@ test('inventory: real part, every state, light and dark', async () => {
       await page.getByTestId('dimensions').click();
     });
     await step(report, '16-export', async () => {
-      await page.getByRole('button', { name: 'Export' }).click();
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
       await page.waitForTimeout(400);
       await shot(page, '16-export');
       await page.keyboard.press('Escape');
     });
     await step(report, '17-ortho', async () => {
-      await page.getByTestId('viewport').click({ position: { x: 5, y: 5 } });
+      await page.getByTestId('viewport').click({ position: { x: 40, y: 200 } });
       await page.keyboard.press('5');
       await page.keyboard.press('1');
       await page.waitForTimeout(1000);
@@ -180,6 +180,7 @@ test('inventory: real part, every state, light and dark', async () => {
       await page.keyboard.press('0');
     });
     await step(report, '18-timeline', async () => {
+      await projectTab(page, 'timeline');
       await page.getByTestId('timeline-feature').nth(1).click();
       await page.waitForTimeout(500);
       await shot(page, '18-timeline');

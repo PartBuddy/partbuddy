@@ -47,6 +47,31 @@ export function relativeTime(modified: number, now: number, language: string): s
   return new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(modified);
 }
 
+/**
+ * The tile an arrow key moves to among tiles at these places (A12): Left and Right in reading order, Up and Down to the
+ * nearest tile of the row above or below, Home and End to the first and last; null at an edge or for another key.
+ */
+export function tileStep(boxes: readonly { left: number; top: number }[], from: number, key: string): number | null {
+  const here = boxes[from];
+  if (!here) return null;
+  if (key === 'Home') return 0;
+  if (key === 'End') return boxes.length - 1;
+  if (key === 'ArrowLeft') return from > 0 ? from - 1 : null;
+  if (key === 'ArrowRight') return from < boxes.length - 1 ? from + 1 : null;
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
+  const up = key === 'ArrowUp';
+  // The row next to this one: the nearest top above or below.
+  const tops = boxes.map((box) => box.top).filter((top) => (up ? top < here.top : top > here.top));
+  if (tops.length === 0) return null;
+  const row = up ? Math.max(...tops) : Math.min(...tops);
+  let best: number | null = null;
+  boxes.forEach((box, index) => {
+    if (box.top !== row) return;
+    if (best === null || Math.abs(box.left - here.left) < Math.abs((boxes[best]?.left ?? 0) - here.left)) best = index;
+  });
+  return best;
+}
+
 export const PROJECT_SORTS = ['modified', 'name', 'created'] as const;
 export type ProjectSort = (typeof PROJECT_SORTS)[number];
 

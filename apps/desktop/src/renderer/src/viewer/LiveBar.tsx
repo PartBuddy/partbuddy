@@ -1,14 +1,12 @@
-import { IconFocus2, IconX } from '@tabler/icons-react';
+import { IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SwitchButton, SwitchField } from 'react-aria-components';
 
 import { useStudio } from '../state/store';
 import { BuildLine } from './BuildStatus';
 import { IconButton } from '../ui/Button';
-import { choiceInlineClass, SwitchMark } from '../ui/Choice';
+import { TextTip, tipTextClass } from '../ui/Tooltip';
 
-/** How many faces and sketch curves the latest step changed, with the camera follow switch. */
 /** Glow after a change: held, then faded out in small steps (none under reduced motion). */
 const GLOW = { holdMs: 900, fadeMs: 700, stepMs: 70 };
 
@@ -43,48 +41,51 @@ function useChangeGlow(serial: number | null, hovered: boolean): void {
   }, [serial, hovered]);
 }
 
+/** How many faces and sketch curves the latest step changed (the camera follow switch sits under the view cube). */
 function Changes() {
   const { t } = useTranslation();
   const changes = useStudio((s) => s.changes);
   const [hovered, setHovered] = useState(false);
   useChangeGlow(changes?.serial ?? null, hovered);
-  const follow = useStudio((s) => s.followChanges);
-  const setFollow = useStudio((s) => s.setFollowChanges);
   const clear = useStudio((s) => s.clearChanges);
+  if (!changes) return null;
   return (
     <div className="pointer-events-auto flex items-center gap-3 rounded-md bg-surface-raised px-2 py-1 text-sm text-text shadow-2">
-      {changes ? (
-        <span
-          role="status"
-          className="flex items-center gap-1"
-          data-testid="live-changes"
-          title={t('live.showChanged')}
-          onPointerEnter={() => {
-            setHovered(true);
-          }}
-          onPointerLeave={() => {
-            setHovered(false);
-          }}
-        >
-          <span aria-hidden className="size-dot rounded-full bg-changed" />
-          {[
-            changes.count > 0 ? t('live.changed', { count: changes.count }) : null,
-            changes.sketchCurves > 0 ? t('live.sketchChanged', { count: changes.sketchCurves }) : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-          <IconButton label={t('live.clear')} onPress={clear} className="-my-1">
-            <IconX className="size-icon-sm" aria-hidden />
-          </IconButton>
-        </span>
-      ) : null}
-      <SwitchField isSelected={follow} onChange={setFollow}>
-        <SwitchButton className={choiceInlineClass}>
-        <SwitchMark />
-        <IconFocus2 className="size-icon-sm text-text-subtle" aria-hidden />
-        {t('live.follow')}
-        </SwitchButton>
-      </SwitchField>
+      <span
+        role="status"
+        className="flex items-center gap-1"
+        data-testid="live-changes"
+        onPointerEnter={() => {
+          setHovered(true);
+        }}
+        onPointerLeave={() => {
+          setHovered(false);
+        }}
+      >
+        {/* The keyboard lights the changed faces too: focus on the count does what pointing at it does (audit VW-466). */}
+        <TextTip label={t('live.showChanged')}>
+          <span
+            className={`flex items-center gap-1 ${tipTextClass}`}
+            onFocus={() => {
+              setHovered(true);
+            }}
+            onBlur={() => {
+              setHovered(false);
+            }}
+          >
+            <span aria-hidden className="size-dot rounded-full bg-changed" />
+            {[
+              changes.count > 0 ? t('live.changed', { count: changes.count }) : null,
+              changes.sketchCurves > 0 ? t('live.sketchChanged', { count: changes.sketchCurves }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </TextTip>
+        <IconButton label={t('live.clear')} onPress={clear} className="-my-1">
+          <IconX className="size-icon-sm" aria-hidden />
+        </IconButton>
+      </span>
     </div>
   );
 }

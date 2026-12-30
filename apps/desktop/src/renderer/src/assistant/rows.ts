@@ -97,8 +97,9 @@ export const ROUNDS = 'rounds';
 
 /**
  * What "send again" sends after a failed turn: the last request once more, but after the round limit (audit R57)
- * `onward` ("continue"), since the request again would build the half-built part a second time.
+ * `onward` ("continue"), since the request again would build the half-built part a second time; the same after too many
+ * steps (AS-080).
  */
 export function retryMessage(failed: ConversationItem | undefined, request: string, onward: string): string {
-  return failed?.kind === 'stopped' && failed.detail === ROUNDS ? onward : request;
+  return failed?.kind === 'stopped' && (failed.detail === ROUNDS || failed.detail === 'error_max_turns') ? onward : request;
 }

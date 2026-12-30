@@ -1,10 +1,11 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
 
 import type { FaceTable } from './faceTable';
 import { smallOverhangReach } from './overhang';
-import { checkPrint, laidBodies, minimumFloor, minimumWall, thinnestLine, withClearance, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
+import { checkPrint, laidBodies, minimumFloor, minimumWall, neighbourMedian, thinnestLine, wallThickness, withClearance, withLayerLoads, type FeatureLoad, type PrintCheckBody, type PrintCheckProfile } from './printCheck';
 import { buildRenderMesh } from './renderMesh';
 import { parseTagged3mf, type TaggedMesh } from './tagged3mf';
 import { boxesBody, gridBody, lathe, lyingRod, lyingTube, posed, prismBody, rawBody, revolved } from './testShapes';
@@ -437,6 +438,12 @@ describe('clearance between parts (F2)', () => {
     expect(check.findings).toEqual([{ kind: 'overlap', severity: 'warn', bodies: ['Housing', 'Lid'], volume: 100, places: [], box }]);
   });
 
+  it('warns about a screw hole a driver cannot reach for its own body', () => {
+    const check = withClearance(ready, { overlaps: [], near: [], screwBlocked: [{ body: 'Kasten', diameter: 3.4, from: 9.04, at: [58, 20, 3] }] }, 0.15);
+    expect(check.status).toBe('warn');
+    expect(check.findings).toEqual([{ kind: 'screwBlocked', severity: 'warn', body: 'Kasten', diameter: 3.4, from: 9, places: [], box: { min: [52.6, 14.6, -2.4], max: [63.4, 25.4, 8.4] } }]);
+  });
+
   it('warns about gaps under the push fit, but not about touching or roomy ones', () => {
     const near = (distance: number) => ({ a: 'A', b: 'C', distance, from: [0, 10, 10] as [number, number, number], to: [0, 10 + distance, 10] as [number, number, number] });
     const check = withClearance(ready, { overlaps: [], near: [near(0.1), near(0), near(0.2)] }, 0.15);
@@ -493,6 +500,95 @@ describe('clearance between parts (F2)', () => {
     const check = withClearance(blocked, { overlaps: [{ a: 'A', b: 'B', volume: 5, box }], near: [] }, 0.15);
     expect(check.status).toBe('block');
     expect(check.findings.map((finding) => finding.kind)).toEqual(['feature', 'overlap']);
+  });
+});
+
+describe('loads across the layers (BC-24)', () => {
+  const ready = { status: 'ready' as const, findings: [] };
+  type Load = FeatureLoad['load'];
+  // A rod along X, as a boss or a pin is on its body: lying as designed, standing on its end face.
+  const rod = (printFace?: string, name = 'Rod') => ({ ...lyingRod(name, 4, 20), printFace });
+  const round = (load: Load, body = 'Rod'): FeatureLoad => ({ kind: load === 'tension' ? 'boss' : 'hinge', body, load, at: [0, 0, 4], axis: [1, 0, 0], faces: ['F1:side'] });
+  // A plate with an arm standing on it, 1.5 mm thick the way it bends (y).
+  const hooked = (printFace?: string) => ({ ...boxesBody('Case', [[[0, 0, 0], [40, 30, 3]], [[10, 10, 3], [15, 11.5, 18]]]), printFace });
+  const arm = (axis: [number, number, number] = [0, 0, 1], more: Partial<FeatureLoad> = {}): FeatureLoad => ({ kind: 'snapFit', body: 'Case', load: 'bend', at: [12.5, 10, 3], axis, direction: [0, 1, 0], faces: ['F2:-z', 'F2:+z', 'F2:-y', 'F2:+x', 'F2:+y', 'F2:-x'], ...more });
+  const kinds = (check: { findings: { kind: string }[] }) => check.findings.map((finding) => finding.kind);
+
+  it('tells a snap arm that stands across the layers, with its faces and the box round them, and none that lies in them', () => {
+    const standing = withLayerLoads(ready, [arm()], [hooked()]);
+    expect(standing.status).toBe('warn');
+    expect(standing.findings).toEqual([
+      { kind: 'layerLoad', severity: 'warn', load: 'bend', count: 1, angle: 90, limit: 30, places: [{ body: 'Case', faces: ['F2:-z', 'F2:+z', 'F2:-y', 'F2:+x', 'F2:+y', 'F2:-x'] }], box: { min: [10, 10, 3], max: [15, 11.5, 18] } },
+    ]);
+    // Laid on a side of the plate, the arm runs in the layers.
+    expect(withLayerLoads(ready, [arm()], [hooked('F1:-x')]).findings).toEqual([]);
+    expect(withLayerLoads(ready, [arm()], [hooked('F1:-z')]).findings).toHaveLength(1);
+  });
+
+  it('tells a screw boss that lies in the layers, and none that stands', () => {
+    expect(withLayerLoads(ready, [round('tension')], [rod()]).findings).toMatchObject([{ kind: 'layerLoad', load: 'tension', count: 1, angle: 90 }]);
+    expect(withLayerLoads(ready, [round('tension')], [rod('F1:-x')]).findings).toEqual([]);
+  });
+
+  it('tells a pin that stands across the layers, and none that lies; a hinge written down on both bodies is one', () => {
+    expect(withLayerLoads(ready, [round('shear')], [rod()]).findings).toEqual([]);
+    expect(withLayerLoads(ready, [round('shear')], [rod('F1:-x')]).findings).toMatchObject([{ load: 'shear', count: 1, places: [{ body: 'Rod', faces: ['F1:side'] }] }]);
+    const both = withLayerLoads(ready, [round('shear', 'Rod'), round('shear', 'Lid')], [rod('F1:-x'), rod('F1:-x', 'Lid')]);
+    expect(both.findings).toMatchObject([{ load: 'shear', count: 1, places: [{ body: 'Rod' }, { body: 'Lid' }] }]);
+  });
+
+  it('tells no peg of a plug joint, which stands as PartBuddy lays it itself, but the hinge pin beside it', () => {
+    const peg = { ...round('shear'), kind: 'plug' };
+    expect(withLayerLoads(ready, [peg], [rod('F1:-x')]).findings).toEqual([]);
+    expect(withLayerLoads(ready, [peg, round('shear')], [rod('F1:-x')]).findings).toMatchObject([{ load: 'shear', count: 1 }]);
+  });
+
+  it('tells from 30° out of the layers on, where the first loss was measured, and counts each kind of load by itself', () => {
+    const tilted = (degrees: number) => arm([Math.cos((degrees * Math.PI) / 180), 0, Math.sin((degrees * Math.PI) / 180)]);
+    const found = (degrees: number) => withLayerLoads(ready, [tilted(degrees)], [hooked()]).findings.map((finding) => finding.kind === 'layerLoad' && finding.angle);
+    expect(found(0)).toEqual([]);
+    expect(found(29)).toEqual([]);
+    expect(found(30)).toEqual([30]);
+    expect(found(45)).toEqual([45]);
+    expect(found(90)).toEqual([90]);
+    // A boss counts the other way: 60° from upright, its wall is pulled 60° out of the layers.
+    const leaning = (degrees: number): [number, number, number] => [Math.sin((degrees * Math.PI) / 180), 0, Math.cos((degrees * Math.PI) / 180)];
+    const boss = (degrees: number) => {
+      const body = rod();
+      const faces = body.model.table.faces.map((face) => (face.cylinder ? { ...face, cylinder: { ...face.cylinder, axis: leaning(degrees) } } : face));
+      return withLayerLoads(ready, [{ ...round('tension'), axis: leaning(degrees) }], [{ ...body, model: { ...body.model, table: { ...body.model.table, faces } } }]).findings.length;
+    };
+    expect([0, 29, 31, 90].map(boss)).toEqual([0, 0, 1, 1]);
+    const two = withLayerLoads(ready, [arm(), arm([0, 0, 1], { at: [12.5, 10, 4] }), round('tension')], [hooked(), rod()]);
+    expect(two.findings.map((finding) => finding.kind === 'layerLoad' && [finding.load, finding.count])).toEqual([['tension', 1], ['bend', 2]]);
+  });
+
+  it('makes no finding of an entry that no longer fits its body, rather than a wrong one', () => {
+    const none = (entry: FeatureLoad, bodies = [hooked()]) => {
+      expect(kinds(withLayerLoads(ready, [entry], bodies))).toEqual([]);
+    };
+    // The body is gone or renamed, or the feature's faces are.
+    none(arm([0, 0, 1], { body: 'Gone' }));
+    none(arm([0, 0, 1], { faces: ['F7:arm'] }));
+    // The feature was moved: its place as built lies outside the box round its faces (1 mm of slack).
+    none(arm([0, 0, 1], { at: [30, 10, 3] }));
+    none(arm([0, 0, 1], { at: [12.5, 10, 1.9] }));
+    expect(kinds(withLayerLoads(ready, [arm([0, 0, 1], { at: [12.5, 10, 2.1] })], [hooked()]))).toEqual(['layerLoad']);
+    // The feature was turned: no flat face of the arm faces the way it was built to bend, no cylinder runs along the axis.
+    none(arm([0, 0, 1], { direction: [Math.SQRT1_2, Math.SQRT1_2, 0] }));
+    none({ ...round('shear'), axis: [0, 0, 1] }, [rod()]);
+    // A body that is no closed solid prints nothing.
+    const open = hooked();
+    none(arm(), [{ ...open, model: { ...open.model, openEdges: 4 } }]);
+  });
+
+  it('takes the print face of the group for a body printed in one piece with it, and keeps what blocks first', () => {
+    const lid = { ...rod(undefined, 'Lid'), group: 'Rod' };
+    expect(withLayerLoads(ready, [round('shear', 'Lid')], [{ ...rod('F1:-x'), group: 'Rod' }, lid]).findings).toHaveLength(1);
+    const blocked = { status: 'block' as const, findings: [{ kind: 'feature' as const, severity: 'block' as const, feature: 'Fillet1', message: 'failed' }] };
+    const check = withLayerLoads(blocked, [arm()], [hooked()]);
+    expect(check.status).toBe('block');
+    expect(kinds(check)).toEqual(['feature', 'layerLoad']);
   });
 });
 
@@ -756,4 +852,98 @@ describe('the check on large meshes', () => {
     // Held by its growth, not in seconds: four times the mesh may take twelve times as long; quadratic would be sixteen.
     expect(full.ms / quarter.ms).toBeLessThan(12);
   }, PATIENCE);
+});
+
+describe('the wall under each vertex, for the thickness map (UI 2027 B12)', () => {
+  const finished = <T>(run: Generator<undefined, T>): T => {
+    let step = run.next();
+    while (!step.done) step = run.next();
+    return step.value;
+  };
+  /** A 0.4 mm nozzle and 0.2 mm layers: walls looked at up to 1.8 mm, floors up to 1.6 mm. */
+  const measured = (model: PrintCheckBody['model']) => finished(wallThickness(model, { nozzle: 0.4, layer: 0.2 }, 2));
+  /** The values at the vertices of the faces whose names end so. */
+  const on = (body: PrintCheckBody, values: Float32Array | Uint8Array, ...ends: string[]) =>
+    [...values].filter((_, v) => ends.some((end) => body.model.table.faces[body.model.vertexFaces[v] ?? 0]?.name.endsWith(end)));
+
+  it('reads a plate across its thickness, and nothing past the reach', () => {
+    const plate = boxesBody('Plate', [[[0, 0, 0], [20, 1.2, 15]]]);
+    const { thickness } = measured(plate.model);
+    expect(on(plate, thickness, ':-y', ':+y').length).toBeGreaterThan(0);
+    for (const value of on(plate, thickness, ':-y', ':+y')) expect(value).toBeCloseTo(1.2, 4);
+    // Across the plate's width and height it is 15 and 20 mm: further than the map looks.
+    for (const value of on(plate, thickness, ':-x', ':+x', ':-z', ':+z')) expect(value).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it('reads a tube by the difference of its radii, from outside and from the hole, however coarse its mesh', () => {
+    const tube = lyingTube('Tube', 3, 2.5, 20, 24, 48);
+    const { thickness } = measured(tube.model);
+    const round = on(tube, thickness, ':outer', ':hole');
+    expect(round.length).toBe(thickness.length - on(tube, thickness, ':-x', ':+x').length);
+    for (const value of round) expect(value).toBeCloseTo(0.5, 6);
+  });
+
+  it('marks what lies flat as a floor, as the body lies, to be held to the floor minimum', () => {
+    const sheet = boxesBody('Sheet', [[[0, 0, 0], [20, 15, 0.85]]]);
+    const { thickness, floor } = measured(sheet.model);
+    for (const value of on(sheet, thickness, ':-z', ':+z')) expect(value).toBeCloseTo(0.85, 4);
+    expect(new Set(on(sheet, floor, ':-z', ':+z'))).toEqual(new Set([1]));
+    expect(new Set(on(sheet, floor, ':-x', ':+x', ':-y', ':+y'))).toEqual(new Set([0]));
+    // Stood on its long side, the same sheet is a wall.
+    const standing = finished(wallThickness(sheet.model, { nozzle: 0.4, layer: 0.2 }, 2, new Vector3(0, -1, 0)));
+    expect(new Set(on(sheet, standing.floor, ':-z', ':+z'))).toEqual(new Set([0]));
+  });
+
+  it('reads a wall up to its edge where the far side is rounded off there', () => {
+    // A wall 1.2 mm thick and 10 high, chamfered outside at the top: from the inside face's top corners the ray meets the
+    // chamfer at 45°, no wall; they take the reading of the face's other corners.
+    const wall = prismBody('Lip', [[0, 0], [1.2, 0], [1.2, 9.5], [0.7, 10], [0, 10]], 20);
+    const { thickness } = measured(wall.model);
+    const inside = on(wall, thickness, ':s4');
+    expect(inside.length).toBeGreaterThan(0);
+    for (const value of inside) expect(value).toBeCloseTo(1.2, 4);
+  });
+
+  it('leaves out the tip of a sharp wedge, as the check does', () => {
+    // 11° at x = 20: under one line there, which the slicer does not print.
+    const wedge = prismBody('Wedge', [[0, 0], [20, 0], [0, 4]], 10);
+    const { thickness } = measured(wedge.model);
+    const positions = wedge.model.geometry.getAttribute('position');
+    const tips = [...thickness].filter((_, v) => positions.getX(v) > 19.9);
+    expect(tips.length).toBeGreaterThan(0);
+    for (const value of tips) expect(value).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  describe('the median over the neighbours', () => {
+    // A grid of 6 × 5 vertices, each square cut along its diagonal, as a tessellation runs.
+    const [columns, rows] = [6, 5];
+    const index: number[] = [];
+    for (let j = 0; j < rows - 1; j += 1) {
+      for (let i = 0; i < columns - 1; i += 1) {
+        const at = j * columns + i;
+        index.push(at, at + 1, at + columns + 1, at, at + columns + 1, at + columns);
+      }
+    }
+    const grid = (value: (i: number, j: number) => number) => Float32Array.from({ length: columns * rows }, (_, v) => value(v % columns, Math.floor(v / columns)));
+    const smoothed = (values: Float32Array) => [...finished(neighbourMedian(values, index))];
+
+    it('keeps a step that a row of vertices shares sharp', () => {
+      const step = grid((i) => (i < 3 ? 1 : 3));
+      expect(smoothed(step)).toEqual([...step]);
+    });
+
+    it('drops a vertex that reads otherwise than all round it', () => {
+      expect(smoothed(grid((i, j) => (i === 2 && j === 2 ? 0.5 : 3)))).toEqual([...grid(() => 3)]);
+      // A ray that missed the wall amid a thin one.
+      expect(smoothed(grid((i, j) => (i === 3 && j === 1 ? Number.POSITIVE_INFINITY : 1.2)))).toEqual([...grid(() => 1.2)].map((value) => Math.fround(value)));
+    });
+
+    it('gives a vertex without a reading its neighbours\', and nothing where none has one', () => {
+      // The top row met a rounding at a slant (NaN): it reads as the row under it, a step further down stays.
+      const edge = smoothed(grid((i, j) => (j === rows - 1 ? Number.NaN : j >= 2 ? 1.4 : 2.5)));
+      expect(edge.slice((rows - 1) * columns)).toEqual(new Array<number>(columns).fill(Math.fround(1.4)));
+      expect(edge.slice(0, 2 * columns)).toEqual(new Array<number>(2 * columns).fill(2.5));
+      expect(smoothed(grid(() => Number.NaN))).toEqual(new Array<number>(columns * rows).fill(Number.POSITIVE_INFINITY));
+    });
+  });
 });

@@ -1,26 +1,37 @@
-import { IconArrowLeft } from '@tabler/icons-react';
+import { IconArrowLeft, IconZoomIn } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Heading, Label, NumberField } from 'react-aria-components';
+import { Button as AriaButton, Heading } from 'react-aria-components';
 
 import { FIT_KINDS, layerFitsNozzle, type FitKind, type MaterialProfile, type PrinterProfile, type Slicer } from '../../../shared/contract';
 import { testPieceSizes } from '../../../shared/testPieces';
 import { applyReadings, FIT_STEPS, HOLE_SIZES, OVERHANG_STEPS, type ToleranceReadings } from '../../../shared/tolerances';
 import { platform } from '../platform';
-import { Button } from '../ui/Button';
-import { SelectField } from '../ui/Choice';
-import { fieldLabelClass, UnitInput } from '../ui/Field';
+import { Button, pressable } from '../ui/Button';
+import { Select } from '../ui/Choice';
+import { AlertDialog, Dialog } from '../ui/Dialog';
+import { badgeClass, Busy } from '../ui/Feedback';
+import { NumberField } from '../ui/Field';
+import { StepMark } from '../ui/Navigation';
+import { Tip } from '../ui/Tooltip';
 
 const STEPS = ['material', 'pieces', 'results', 'preview'] as const;
 type Step = (typeof STEPS)[number];
 const NONE = 'none';
 
+/** Stands in for the picture when it could not be made. */
+const PICTURE_FAILED = 'failed';
+
+/** Where an export of the test pieces stands: under way, done (in words) or failed. */
+type ExportState = { state: 'working' } | { state: 'done'; text: string } | { state: 'failed' };
+
 /**
- * »Measure tolerances« (decided 2026-11-08): test pieces from SolidCraft for the printer in use, a
+ * "Measure tolerances" (decided 2026-11-08): test pieces from SolidCraft for the printer in use, a
  * short print guide, the readings and a before/after preview. Applying writes the material into
  * the material like any change. Only the material's design values change, never slicer settings.
  * It takes the place of the profiles in the settings instead of a second dialog above them (audit
- * N-05); Escape and "Back to materials" return there.
+ * N-05); Escape and "Back to the profiles" return there, after asking once when readings would be lost (audit DR-129).
+ * UI 2027, A17: the steps as a stepper like the first start's, the export's progress and failure in their own tones.
  */
 export function ToleranceAssistant({
   materials,
@@ -40,8 +51,19 @@ export function ToleranceAssistant({
   const [materialId, setMaterialId] = useState(initial);
   const [readings, setReadings] = useState<ToleranceReadings>({ fits: {}, holes: HOLE_SIZES.map(() => null), overhang: null });
   const [picture, setPicture] = useState<string | null>(null);
+  // The picture large: at 1024 × 640 its digits are about 8 px high in the step (A17 rests).
+  const [large, setLarge] = useState(false);
   const [slicers, setSlicers] = useState<Slicer[]>([]);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<ExportState | null>(null);
+  // Leaving with readings asks first: they are typed off a caliper and lost with the assistant.
+  const [asking, setAsking] = useState(false);
+  const read = Object.keys(readings.fits).length > 0 || readings.holes.some((hole) => hole !== null) || readings.overhang !== null;
+  const leave = () => {
+    if (read) setAsking(true);
+    else onClose();
+  };
+  /** The export that runs: `''` to a file, else the slicer's id; its button spins, the others wait. */
+  const [exporting, setExporting] = useState<string | null>(null);
   const number = useMemo(() => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }), [i18n.language]);
   const step: Step = STEPS[index] ?? 'material';
   const material = materials.find((item) => item.id === materialId) ?? materials[0];
@@ -68,6 +90,8 @@ export function ToleranceAssistant({
         })
         .catch((reason: unknown) => {
           console.warn('PartBuddy: the test pieces could not be pictured', reason);
+          // The step works without it; it says the picture is missing instead of leaving a gap (audit DR-139).
+          if (live) setPicture(PICTURE_FAILED);
         });
     void platform()
       .design.slicers()
@@ -86,14 +110,19 @@ export function ToleranceAssistant({
   const result = applyReadings(material, readings, printer.nozzle);
 
   const exportPieces = (slicer: string | null) => {
-    setStatus(t('print.tolerance.working'));
+    setStatus({ state: 'working' });
+    setExporting(slicer ?? '');
     platform()
       .print.exportTestPieces({ nozzle: printer.nozzle, layer: printer.layer, holeShrink: material.holeShrink, slicer })
       .then((done) => {
-        setStatus(done ? (done.slicer ? t('print.tolerance.opened', { name: done.slicer }) : t('print.tolerance.saved', { file: done.file ?? '' })) : null);
+        setStatus(done ? { state: 'done', text: done.slicer ? t('print.tolerance.opened', { name: done.slicer }) : t('print.tolerance.saved', { file: done.file ?? '' }) } : null);
       })
-      .catch(() => {
-        setStatus(t('print.tolerance.exportFailed'));
+      .catch((reason: unknown) => {
+        console.warn('PartBuddy: exporting the test pieces failed', reason);
+        setStatus({ state: 'failed' });
+      })
+      .finally(() => {
+        setExporting(null);
       });
   };
 
@@ -121,79 +150,157 @@ export function ToleranceAssistant({
           : [t(`print.tolerance.problem.${problem.field}`)],
   );
   const last = index === STEPS.length - 1;
+  const progress = t('print.tolerance.progress', { step: index + 1, count: STEPS.length, name: t(`print.tolerance.step.${step}`) });
 
   return (
           <section
             aria-labelledby="tolerance-title"
-            className="flex flex-col gap-4"
+            className="flex flex-1 flex-col gap-3"
             data-testid="tolerance-assistant"
             data-step={step}
+            data-section-takeover
             onKeyDown={(event) => {
-              // Escape goes back to the materials, not out of the settings.
-              if (event.key !== 'Escape' || event.defaultPrevented) return;
+              // Escape goes back to the profiles, not out of the settings; the question above it handles its own.
+              if (event.key !== 'Escape' || event.defaultPrevented || asking || large) return;
               event.stopPropagation();
-              onClose();
+              leave();
             }}
           >
-            <Button onPress={onClose} className="self-start" data-testid="tolerance-cancel">
-              <IconArrowLeft className="size-icon-sm" aria-hidden />
-              {t('print.tolerance.backToMaterials')}
-            </Button>
-            <div className="flex flex-col gap-1">
-              <Heading ref={heading} id="tolerance-title" level={3} tabIndex={-1} className="text-lg font-semibold text-text outline-none">
-                {t('print.tolerance.title')}
-              </Heading>
-              <p className="text-sm text-text-muted tabular-nums">{t('print.tolerance.progress', { step: index + 1, count: STEPS.length, name: t(`print.tolerance.step.${step}`) })}</p>
+            <AlertDialog
+              isOpen={asking}
+              onClose={() => setAsking(false)}
+              title={t('print.tolerance.discardTitle')}
+              body={<p>{t('print.tolerance.discardBody')}</p>}
+              confirmLabel={t('print.tolerance.discard')}
+              onConfirm={onClose}
+              testId="tolerance-discard"
+              confirmTestId="tolerance-discard-confirm"
+            />
+            {large && picture && picture !== PICTURE_FAILED ? (
+              <Dialog onClose={() => setLarge(false)} size="xl" centered className="" title={t('print.tolerance.pictureAlt')} testId="tolerance-picture-dialog" bodyClassName="flex justify-center bg-surface">
+                <img src={picture} alt="" className="block max-h-dialog-max max-w-full object-contain" draggable={false} />
+              </Dialog>
+            ) : null}
+            <div className="flex flex-col gap-3">
+              {/* Title and the way back in one row: at 1024 × 640 the steps need the height (A17 review). */}
+              <div className="flex items-center gap-2">
+                <Heading ref={heading} id="tolerance-title" level={3} tabIndex={-1} className="flex-1 text-xl font-semibold text-text outline-none">
+                  {t('print.tolerance.title')}
+                </Heading>
+                <Button variant="quiet" onPress={leave} className="-mr-2" data-testid="tolerance-cancel">
+                  <IconArrowLeft className="size-icon-sm" aria-hidden />
+                  {t('print.tolerance.backToMaterials')}
+                </Button>
+              </div>
+              {/* The steps as the first start shows them (A13): done ones ticked, the current one filled. */}
+              <ol aria-label={progress} className="flex items-center gap-2 rounded-lg bg-surface-sunken p-2" data-testid="tolerance-steps">
+                {STEPS.map((name, n) => (
+                  <li key={name} aria-current={n === index ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
+                    <StepMark n={n + 1} state={n < index ? 'done' : 'open'} current={n === index} />
+                    <span className={`truncate text-sm ${n === index ? 'font-semibold text-text' : 'text-text-muted'}`}>{t(`print.tolerance.step.${name}`)}</span>
+                    {n < STEPS.length - 1 ? <span aria-hidden className="h-hairline min-w-2 flex-1 bg-border-strong" /> : null}
+                  </li>
+                ))}
+              </ol>
             </div>
             {step === 'material' ? (
               <div className="flex flex-col gap-3">
                 <p className="text-sm text-text">{t('print.tolerance.intro')}</p>
-                <SelectField label={t('print.tolerance.material')} value={material.id} items={materials.map((item) => ({ id: item.id, label: item.name }))} onChange={setMaterialId} testId="tolerance-material" />
+                <Select label={t('print.tolerance.material')} value={material.id} items={materials.map((item) => ({ id: item.id, label: item.name }))} onChange={setMaterialId} testId="tolerance-material" />
                 <p className="text-xs text-text-subtle">{t('print.tolerance.printer', { name: printer.name, nozzle: number.format(printer.nozzle), layer: number.format(printer.layer) })}</p>
               </div>
             ) : step === 'pieces' ? (
               <div className="flex flex-col gap-3">
-                {picture ? <img src={picture} alt={t('print.tolerance.pictureAlt')} className="h-tile w-full rounded-md border border-border bg-surface object-cover" data-testid="tolerance-picture" /> : null}
-                <p className="text-sm text-text">{t('print.tolerance.pieces')}</p>
-                <ul className="list-disc pl-5 text-sm text-text">
-                  {(['print', 'noCompensation', 'cool'] as const).map((key) => (
-                    <li key={key}>{t(`print.tolerance.guide.${key}`, { material: material.name })}</li>
-                  ))}
-                </ul>
-                {layerFits ? null : (
-                  <p role="alert" className="text-sm text-danger" data-testid="tolerance-layer">
-                    {t('print.tolerance.layerOverNozzle', { nozzle: number.format(printer.nozzle), layer: number.format(printer.layer) })}
-                  </p>
-                )}
-                {tooLarge ? (
-                  <p className="text-sm text-warning" data-testid="tolerance-too-large">
-                    {t('print.tolerance.piecesTooLarge', { length: number.format(tooLarge[0]), width: number.format(tooLarge[1]), x: number.format(bedX), y: number.format(bedY) })}
-                  </p>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button isDisabled={!layerFits} onPress={() => exportPieces(null)} data-testid="tolerance-save">
-                    {t('print.tolerance.save3mf')}
-                  </Button>
-                  {slicers.map((slicer) => (
-                    <Button key={slicer.id} isDisabled={!layerFits} onPress={() => exportPieces(slicer.id)} data-testid="tolerance-slicer">
-                      {t('print.tolerance.openIn', { name: slicer.name })}
-                    </Button>
-                  ))}
+                {/* Picture and words side by side (Feinschliff 1 review): the picture gets the wider column instead of half
+                    of one full-width row. A wide picture is about 1.7:1. The export sits under the words, before the slicer
+                    hints, so it shows without scrolling at 1024 × 640 too. */}
+                <div className={layerFits ? 'grid grid-cols-[3fr_2fr] items-start gap-4' : 'flex flex-col gap-3'}>
+                  {picture === PICTURE_FAILED ? (
+                    <p className="flex aspect-[7/4] w-full items-center justify-center rounded-md border border-dashed border-border bg-surface-sunken px-4 text-center text-sm text-text-muted" data-testid="tolerance-picture-failed">
+                      {t('print.tolerance.pictureFailed')}
+                    </p>
+                  ) : picture ? (
+                    // Framed round the pieces in the main process, so all of it shows, pin included; a click shows it large.
+                    // The tooltip goes below: above the picture it covered the steps.
+                    <Tip label={t('print.tolerance.pictureLarge')} placement="bottom">
+                      <AriaButton onPress={() => setLarge(true)} aria-label={t('print.tolerance.pictureLarge')} className={`relative block w-full cursor-zoom-in overflow-hidden rounded-md border border-border hover:border-border-strong pressed:border-accent ${pressable}`} data-testid="tolerance-picture-large">
+                        <img src={picture} alt={t('print.tolerance.pictureAlt')} className="block aspect-[7/4] w-full bg-surface object-contain" draggable={false} data-testid="tolerance-picture" />
+                        {/* The magnifier says the picture opens large; the tooltip names it. */}
+                        <span aria-hidden className="absolute right-2 bottom-2 inline-flex rounded-md border border-border bg-surface-raised p-1 text-text-muted shadow-1">
+                          <IconZoomIn className="size-icon-sm" />
+                        </span>
+                      </AriaButton>
+                    </Tip>
+                  ) : layerFits ? (
+                    <div role="status" aria-label={t('print.tolerance.pictureLoading')} className="aspect-[7/4] w-full rounded-md bg-surface-sunken motion-safe:animate-skeleton" data-testid="tolerance-picture-loading" />
+                  ) : null}
+                  <div className="flex flex-col gap-2">
+                    <p className="text-sm text-text">
+                      {t('print.tolerance.pieces', { from: number.format(Math.min(...FIT_STEPS)), to: number.format(Math.max(...FIT_STEPS)) })}
+                    </p>
+                    {layerFits ? null : (
+                      <p role="alert" className="text-sm text-danger" data-testid="tolerance-layer">
+                        {t('print.tolerance.layerOverNozzle', { nozzle: number.format(printer.nozzle), layer: number.format(printer.layer) })}
+                      </p>
+                    )}
+                    {tooLarge ? (
+                      <p className="text-sm text-warning" data-testid="tolerance-too-large">
+                        {t('print.tolerance.piecesTooLarge', { length: number.format(tooLarge[0]), width: number.format(tooLarge[1]), x: number.format(bedX), y: number.format(bedY) })}
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        isPending={exporting === ''}
+                        isDisabled={!layerFits || (exporting !== null && exporting !== '')}
+                        disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
+                        onPress={() => exportPieces(null)}
+                        data-testid="tolerance-save"
+                      >
+                        {t('print.tolerance.save3mf')}
+                      </Button>
+                      {slicers.map((slicer) => (
+                        <Button
+                          key={slicer.id}
+                          isPending={exporting === slicer.id}
+                          isDisabled={!layerFits || (exporting !== null && exporting !== slicer.id)}
+                          disabledReason={layerFits ? t('reasons.waitForAction') : t('reasons.layerOverNozzle')}
+                          onPress={() => exportPieces(slicer.id)}
+                          data-testid="tolerance-slicer"
+                        >
+                          {t('print.tolerance.openIn', { name: slicer.name })}
+                        </Button>
+                      ))}
+                    </div>
+                    {status?.state === 'working' ? (
+                      <div data-testid="tolerance-status">
+                        <Busy label={t('print.tolerance.working')} />
+                      </div>
+                    ) : status?.state === 'failed' ? (
+                      <p role="alert" className="text-sm text-danger" data-testid="tolerance-status">
+                        {t('print.tolerance.exportFailed')}
+                      </p>
+                    ) : status ? (
+                      <p role="status" className="text-sm text-text-muted" data-testid="tolerance-status">
+                        {status.text}
+                      </p>
+                    ) : null}
+                    <ul className="list-disc pl-5 text-sm text-text">
+                      {(['print', 'noCompensation', 'cool'] as const).map((key) => (
+                        <li key={key}>{t(`print.tolerance.guide.${key}`, { material: material.name })}</li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
-                {status ? (
-                  <p role="status" className="text-sm text-text-muted" data-testid="tolerance-status">
-                    {status}
-                  </p>
-                ) : null}
               </div>
             ) : step === 'results' ? (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 <fieldset className="flex flex-col gap-2">
                   <legend className="text-sm font-medium text-text">{t('print.tolerance.combTitle')}</legend>
                   <p className="text-xs text-text-subtle">{t('print.tolerance.comb')}</p>
-                  <div className="grid grid-cols-2 gap-2">
+                  {/* Four in a row, bottom-aligned should a label wrap (A17 rests). */}
+                  <div className="grid grid-cols-4 items-end gap-2">
                     {FIT_KINDS.map((fit) => (
-                      <SelectField
+                      <Select
                         key={fit}
                         label={t(`print.tolerance.fitRule.${fit}`)}
                         value={readings.fits[fit] === undefined ? NONE : String(readings.fits[fit])}
@@ -206,12 +313,14 @@ export function ToleranceAssistant({
                 </fieldset>
                 <fieldset className="flex flex-col gap-2">
                   <legend className="text-sm font-medium text-text">{t('print.tolerance.holesTitle')}</legend>
-                  <p className="text-xs text-text-subtle">{t('print.tolerance.holes')}</p>
-                  <p className="text-xs text-text-subtle">{t('print.tolerance.holesSmall', { size: number.format(HOLE_SIZES[0]) })}</p>
+                  <p className="text-xs text-text-subtle">{t('print.tolerance.holes', { size: number.format(HOLE_SIZES[0]) })}</p>
                   <div className="grid grid-cols-4 gap-2">
                     {HOLE_SIZES.map((size, i) => (
                       <NumberField
                         key={size}
+                        label={t('print.tolerance.hole', { size })}
+                        unit="mm"
+                        size="sm"
                         value={readings.holes[i] ?? Number.NaN}
                         minValue={0}
                         maxValue={20}
@@ -220,28 +329,29 @@ export function ToleranceAssistant({
                         onChange={(value) => {
                           setReadings({ ...readings, holes: readings.holes.map((old, j) => (j === i ? (Number.isFinite(value) ? value : null) : old)) });
                         }}
-                        className="flex flex-col gap-1"
-                        data-testid={`tolerance-hole-${String(size)}`}
-                      >
-                        <Label className={fieldLabelClass}>{t('print.tolerance.hole', { size })}</Label>
-                        <UnitInput unit="mm" />
-                      </NumberField>
+                        testId={`tolerance-hole-${String(size)}`}
+                      />
                     ))}
                   </div>
                 </fieldset>
-                <fieldset className="flex flex-col gap-2">
-                  <legend className="text-sm font-medium text-text">{t('print.tolerance.overhangTitle')}</legend>
-                  {/* Audit T57: the staircase leans one way; a fan on one side prints the other way worse. */}
-                  <p className="text-xs text-text-subtle">{t('print.tolerance.overhangHint')}</p>
-                  <SelectField
+                {/* Title and hint beside the one select, in the fourth column of the rows above: at 1024 × 640 the
+                    step shows whole before the foot (A17 rests). A group, since a legend cannot sit in a grid cell. */}
+                <div role="group" aria-labelledby="tolerance-overhang-title" className="grid grid-cols-4 items-end gap-2">
+                  <div className="col-span-3 flex flex-col">
+                    <span id="tolerance-overhang-title" className="text-sm font-medium text-text">
+                      {t('print.tolerance.overhangTitle')}
+                    </span>
+                    {/* Audit T57: the staircase leans one way; a fan on one side prints the other way worse. */}
+                    <p className="text-xs text-text-subtle">{t('print.tolerance.overhangHint')}</p>
+                  </div>
+                  <Select
                     label={t('print.tolerance.overhang')}
                     value={readings.overhang === null ? NONE : String(readings.overhang)}
                     items={overhangItems}
                     onChange={(id) => setReadings({ ...readings, overhang: id === NONE ? null : Number(id) })}
-                    className="max-w-xs"
                     testId="tolerance-overhang"
                   />
-                </fieldset>
+                </div>
               </div>
             ) : (
               <div className="flex flex-col gap-3">
@@ -259,7 +369,13 @@ export function ToleranceAssistant({
                       <tr key={row.key} className="border-t border-border" data-testid={`tolerance-row-${row.key}`} data-changed={row.before !== row.after}>
                         <td className="py-1 text-text">{row.label}</td>
                         <td className="py-1 text-text-muted">{row.before}</td>
-                        <td className={`py-1 ${row.before === row.after ? 'text-text-muted' : 'font-semibold text-text'}`}>{row.after}</td>
+                        <td className={`py-1 ${row.before === row.after ? 'text-text-muted' : 'font-semibold text-text'}`}>
+                          <span className="inline-flex items-center gap-2">
+                            {row.after}
+                            {/* Changed is said in words, not by the weight alone (audit DR-170). */}
+                            {row.before === row.after ? null : <span className={badgeClass('neutral')}>{t('print.tolerance.changed')}</span>}
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -280,11 +396,12 @@ export function ToleranceAssistant({
                 )}
               </div>
             )}
-            <div className="flex items-center gap-2 border-t border-border pt-3">
+            {/* The step's buttons stay at the foot of the settings, also under a short step, while a long one scrolls (A17 review). */}
+            <div className="sticky -bottom-5 -mb-5 mt-auto flex items-center gap-2 border-t border-border bg-surface-raised pt-3 pb-5">
               <span className="flex-1" />
               {index > 0 ? (
                 <Button onPress={() => setIndex(index - 1)} data-testid="tolerance-back">
-                  {t('firstStart.back')}
+                  {t('print.tolerance.back')}
                 </Button>
               ) : null}
               <Button
@@ -300,7 +417,7 @@ export function ToleranceAssistant({
                 }}
                 data-testid="tolerance-next"
               >
-                {last ? t('print.tolerance.apply') : t('firstStart.next')}
+                {last ? t('print.tolerance.apply') : t('print.tolerance.next')}
               </Button>
             </div>
           </section>

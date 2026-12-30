@@ -1,10 +1,10 @@
-import { IconAlertCircle, IconSparkles, IconStarFilled, IconVariable } from '@tabler/icons-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { IconAlertCircle, IconMathFunction, IconSparkles, IconStarFilled, IconVariable } from '@tabler/icons-react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Input, Slider, TextField } from 'react-aria-components';
 
 import type { DesignParameter } from '../../../shared/contract';
+import { fieldKeysText } from '../commands/registry';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
@@ -13,25 +13,28 @@ import { LooseDimensions } from '../viewer/Dimensions';
 import { fitMarkOf } from '../../../shared/designFit';
 import { commentText, groupParameters, labelOf, rangeOf } from './parameterRange';
 import { TreeEmpty, TreeExtra, TreeFolder, TreeItem, TreeSection } from './Tree';
-import { fieldBox } from '../ui/Field';
-import { SliderBar } from '../ui/Choice';
+import { TextField } from '../ui/Field';
+import { Slider } from '../ui/Choice';
+import { failureNotice, rawMessage } from '../ui/failure';
+import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
+import { Button } from '../ui/Button';
 
 const PREVIEW_DELAY_MS = 250;
 
 // Values in the interface's own decimal mark (audit B-09); parseLength takes comma and point alike.
 const format = (value: number) => new Intl.NumberFormat(i18next.language, { maximumFractionDigits: 4, useGrouping: false }).format(value);
 
-/** The design's length unit: named once in the head, so the rows leave it out and the label gets the room. */
-const LENGTH_UNIT = 'mm';
-/** What a row shows after its value: nothing for a length or a text, ° for an angle, the unit otherwise. */
-const suffixOf = (parameter: DesignParameter) => (parameter.unit === LENGTH_UNIT || parameter.unit === 'text' ? '' : parameter.unit === 'deg' ? '°' : ` ${parameter.unit}`);
+/** The unit a row shows after its value, as in the target picture ("80 mm"): ° for an angle, nothing for a text. */
+const unitOf = (parameter: DesignParameter) => (parameter.unit === 'text' ? '' : parameter.unit === 'deg' ? '°' : parameter.unit);
+/** The unit with the room before it that a row shows; an angle's ° sits on the number. */
+const suffixOf = (parameter: DesignParameter) => (parameter.unit === 'deg' ? '°' : unitOf(parameter) ? ` ${unitOf(parameter)}` : '');
 /**
- * As wide as the widest value to set (tabular figures are 1ch each), so the labels get the rest (decided 2026-11-14):
- * at least four figures, so the field typed into fits too and the row does not jump, at most eight; a longer computed
- * value is cut and shows in full on hover. The field's frame and padding are the extra half rem.
+ * As wide as the widest value with its unit (tabular figures are 1ch each), so the labels get the rest (decided
+ * 2026-11-14): at least room for four figures and "mm", so the field typed into fits too and the row does not jump,
+ * at most eleven; a longer computed value is cut and shows in full on hover. Frame and padding are the extra rem.
  */
 const valueWidth = (values: readonly DesignParameter[]) =>
-  `calc(${String(Math.min(8, Math.max(4, ...values.map((parameter) => format(parameter.value).length + suffixOf(parameter).length + (parameter.editable ? 0 : 1.5)))))}ch + 0.5rem)`;
+  `calc(${String(Math.min(11, Math.max(7, ...values.map((parameter) => format(parameter.value).length + suffixOf(parameter).length))))}ch + 1rem)`;
 
 /** One parameter: a field for a plain length, the formula as text otherwise. */
 function ParameterRow({ parameter, body, busy, level, width }: { parameter: DesignParameter; body: string | null; busy: boolean; level: number; width: string }) {
@@ -65,6 +68,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
         .then((result) => {
           if (latest.current !== id) return;
           setGhost(result.ok ? result.preview : null);
+          if (!result.ok) console.warn('PartBuddy: SolidCraft refused the value', result.error);
           setTrial({ text: tried, error: result.ok ? null : result.error });
         })
         .catch((error: unknown) => {
@@ -88,7 +92,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
     void platform()
       .design.applyDimension({ parameter: parameter.name, value: next, factor: 1, label: labelOf(parameter.comment) || parameter.name })
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
   };
   const apply = () => {
@@ -99,16 +103,18 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
   // The plain label ("Ultrawide-Höhe"); the name formulas use shows on hover (decided 2026-11-14).
   const label = labelOf(parameter.comment) || parameter.name;
   const invalid = editing && !valid ? t('parameters.invalid') : null;
-  const hint = problem ?? invalid ?? (outside ? t('parameters.outside', { min: format(outside.min), max: format(outside.max) }) : null);
+  // SolidCraft's refusal is English and technical: the row says what it means, the console keeps the text (audit SH-460).
+  const hint = (problem === null ? null : t('parameters.refused')) ?? invalid ?? (outside ? t('parameters.outside', { min: format(outside.min), max: format(outside.max) }) : null);
   const box = useRef<HTMLDivElement>(null);
+  const hintId = useId();
   const start = () => {
     if (parameter.editable && !busy && !editing) setDraft(format(parameter.value));
   };
   const back = () => {
     box.current?.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
   };
-  // Comment, name, range and formula show on hover; the row stays one line (Label · Value · Unit).
-  const title = [note, label === parameter.name ? null : t('parameters.formulaName', { name: parameter.name }), fitMarkOf(parameter.comment) ? t('parameters.fitted') : null, range ? t('parameters.range', { min: format(range.min), max: format(range.max), unit: parameter.unit }) : null, parameter.editable ? null : `= ${parameter.expression}`, parameter.editable ? null : t('parameters.formulaHint')]
+  // Comment, name, range and formula show in the row's tooltip, on hover and on focus; the row stays one line (Label · Value · Unit).
+  const tip = [note, label === parameter.name ? null : t('parameters.formulaName', { name: parameter.name }), fitMarkOf(parameter.comment) ? t('parameters.fitted') : null, range ? t('parameters.range', { min: format(range.min), max: format(range.max), unit: parameter.unit }) : null, parameter.editable ? null : `= ${parameter.expression}`, parameter.editable ? null : t('parameters.formulaHint')]
     .filter(Boolean)
     .join('\n');
 
@@ -123,12 +129,16 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
         testId="parameter"
         data={{ name: parameter.name }}
         level={level}
-        className="tabular-nums"
+        tip={editing ? null : tip}
       >
-        <span className="min-w-0 flex-1 truncate" title={title || undefined}>
-          {parameter.favorite ? <IconStarFilled className="absolute top-1 left-1 size-icon-sm text-warning" aria-label={t('parameters.favorite')} /> : null}
+        {/* Name left, value right, as in the target picture and the click dummy: the name gets the room. */}
+        <span className="min-w-0 flex-1 truncate">
+          {parameter.favorite ? <span className="sr-only">{`${t('parameters.favorite')} `}</span> : null}
           {label}
         </span>
+        {/* Marks in the right column, before the value: a favourite, a formula (audit SH-450, SH-451). */}
+        {parameter.favorite ? <IconStarFilled className="size-icon-sm shrink-0 text-warning" aria-hidden /> : null}
+        {parameter.editable ? null : <IconMathFunction className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />}
         {editing ? (
           <TextField
             aria-label={t('parameters.changeIn', { name: label, unit: parameter.unit })}
@@ -137,18 +147,19 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
             inputMode="decimal"
             isDisabled={busy}
             isInvalid={!valid || problem !== null}
-            className="shrink-0"
+            {...(parameter.error || hint ? { 'aria-describedby': hintId } : {})}
+            size="sm"
+            {...(unitOf(parameter) ? { unit: unitOf(parameter) } : { numeric: true })}
+            inputClassName="pl-1!"
+            className="shrink-0 font-normal"
             style={{ width }}
-            data-testid="parameter-field"
-          >
-            <Input
-              // a double click or F2 opens the value to type into, as in a CAD parameter table
-              autoFocus
-              onFocus={(event) => {
-                event.currentTarget.select();
-              }}
-              className={`h-control-sm w-full min-w-0 px-px text-right text-sm tabular-nums ${fieldBox}`}
-              onKeyDown={(event) => {
+            testId="parameter-field"
+            // a double click or F2 opens the value to type into, as in a CAD parameter table
+            autoFocus
+            onFocus={(event) => {
+              event.target.select();
+            }}
+            onKeyDown={(event) => {
                 event.stopPropagation();
                 if (event.key === 'Enter') {
                   event.preventDefault();
@@ -170,20 +181,24 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
                 if (!valid || problem !== null) setNotice({ tone: 'danger', text: t('parameters.discarded', { value: text, kept: format(parameter.value) }) });
                 reset();
               }}
-            />
-          </TextField>
+          />
         ) : (
-          <span className={`shrink-0 truncate text-right ${parameter.error ? 'text-danger' : ''}`} style={{ width }} title={title || undefined}>
-            {parameter.editable ? null : <span className="mr-px text-xs text-text-subtle" aria-hidden>ƒ</span>}
+          // A value to set looks like a quiet field on hover (audit SH-449) and opens with a click; a formula is text.
+          <span
+            // As wide as its value at rest, so the name keeps the room; the field typed into gets the column's width.
+            // Tabular digits on the value only: in a label Inter's tabular hyphen opens gaps ("Schraubdom - Durchmesser", B8).
+            className={`-mr-1 max-w-1/2 shrink-0 truncate rounded-md border border-transparent px-1 text-right whitespace-nowrap tabular-nums ${parameter.error ? 'text-danger' : ''} ${
+              parameter.editable && !busy ? 'cursor-text group-hover/row:border-border-strong group-hover/row:bg-surface' : parameter.editable ? '' : 'text-text-muted'
+            }`}
+            onClick={parameter.editable ? start : undefined}
+          >
             {format(parameter.value)}
             {suffixOf(parameter)}
-            {/* The head names the unit once; a screen reader hears it with each value. */}
-            {parameter.unit === LENGTH_UNIT ? <span className="sr-only"> {LENGTH_UNIT}</span> : null}
           </span>
         )}
       </TreeItem>
       {editing && parameter.favorite && range ? (
-        <TreeExtra level={level + 1}>
+        <TreeExtra level={level + 1} indent="text" className="mr-3">
         <Slider
           aria-label={t('parameters.slider', { name: label })}
           value={Math.min(range.max, Math.max(range.min, valid ? value : parameter.value))}
@@ -198,22 +213,21 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
             if (Math.abs(next - parameter.value) > 1e-9) applyValue(next);
             else reset();
           }}
-          className="mr-2 ml-5 w-auto"
-          data-testid="parameter-slider"
-        >
-          <SliderBar />
-        </Slider>
+          testId="parameter-slider"
+        />
         </TreeExtra>
       ) : null}
       {parameter.error || hint ? (
-        <TreeExtra level={level + 1} className={`mr-1 flex items-start gap-1 px-1 py-hairline pl-5 text-xs ${parameter.error || problem || invalid ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning'}`}>
+        <TreeExtra level={level + 1} indent="text" className={`mr-2 mb-1 flex items-start gap-1 rounded-md px-2 py-1 text-sm ${parameter.error || problem || invalid ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning'}`}>
           <IconAlertCircle className="mt-hairline size-icon-sm shrink-0" aria-hidden />
-          <span role="status">{hint ?? parameter.error}</span>
+          <span id={hintId} role="status">
+            {hint ?? parameter.error}
+          </span>
         </TreeExtra>
       ) : null}
       {changed && !hint ? (
-        <TreeExtra level={level + 1} className="pl-5 text-xs text-text-subtle">
-          {t('parameters.enter')}
+        <TreeExtra level={level + 1} indent="text" className="mr-2 mb-1 text-sm text-text-muted">
+          {t('parameters.enter', fieldKeysText((key, options) => t(key, options)))}
         </TreeExtra>
       ) : null}
     </div>
@@ -226,7 +240,8 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
  * with its computed values folded away; a design without groups lists them in one, its formulas folded too. A plain length changes in place with a
  * ghost preview like a dimension in the view; a formula stays the designer's intent (ADR 0017).
  */
-export function ParametersSection() {
+/** `bare`: the parameters fill a tab of the project panel (UI 2027, A10). */
+export function ParametersSection({ bare = false }: { bare?: boolean }) {
   const { t } = useTranslation();
   const model = useStudio((s) => s.model);
   const setGhost = useStudio((s) => s.setParameterGhost);
@@ -245,21 +260,31 @@ export function ParametersSection() {
   const width = valueWidth([...favorites, ...groups.flatMap((group) => group.values)]);
   const body = model.status === 'ready' ? (model.structure.bodies.find((entry) => entry.visible)?.name ?? null) : null;
 
+  // A design's first list is still on its way: neither "no parameters" nor rows yet (audit SH-445, it flashed).
+  const loading = documentId !== null && loaded?.documentId !== documentId;
+  // Why the list could not be read (raw, for "Details"); "Try again" reads it once more.
+  const [failed, setFailed] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     if (revision === null || documentId === null) return;
     let current = true;
     void platform()
       .design.parameters()
       .then((list) => {
-        if (current) setLoaded({ documentId, list });
+        if (!current) return;
+        setLoaded({ documentId, list });
+        setFailed(null);
       })
-      .catch(() => {
-        if (current) setLoaded({ documentId, list: [] });
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the parameters failed', error);
+        if (!current) return;
+        setLoaded({ documentId, list: [] });
+        setFailed(rawMessage(error));
       });
     return () => {
       current = false;
     };
-  }, [revision, documentId]);
+  }, [revision, documentId, reads]);
 
   // No ghost outlives the panel or a new revision.
   useEffect(
@@ -273,25 +298,52 @@ export function ParametersSection() {
   return (
     <TreeSection
       id="section:parameters"
-      icon={<IconVariable className="size-icon-sm" aria-hidden />}
+      icon={<IconVariable className="size-icon" aria-hidden />}
       title={t('parameters.titleShort')}
       label={t('parameters.title', { count: parameters.length })}
       count={parameters.length}
-      empty={parameters.length === 0 && !loose}
+      empty={parameters.length === 0 && !loose && !loading && failed === null}
+      bare={bare}
       testId="parameters"
     >
-      {parameters.length === 0 ? (
+      {loading ? (
+        <TreeExtra className="mx-3 my-2">
+          <Skeleton label={t('parameters.loading')} rows={2} testId="parameters-loading" />
+        </TreeExtra>
+      ) : failed !== null ? (
+        <TreeExtra className="mx-3 my-2">
+          <ErrorState
+            compact
+            text={t('parameters.loadFailed')}
+            detail={failed}
+            onRetry={() => {
+              setReads((count) => count + 1);
+            }}
+            testId="parameters-load-failed"
+          />
+        </TreeExtra>
+      ) : parameters.length === 0 && bare && !loose ? (
+        // The whole tab is empty: the empty state of every tab (A7), with its next step.
+        <TreeExtra className="flex flex-1 flex-col justify-center">
+          <EmptyState
+            icon={<IconVariable className="size-control-md" stroke={1.5} aria-hidden />}
+            title={t('parameters.noneShort')}
+            body={t('parameters.emptyBody')}
+            action={
+              <Button size="sm" variant="primary" onPress={() => requestAssistant('parameters')} data-testid="parameters-ask">
+                <IconSparkles className="size-icon-sm" aria-hidden />
+                {t('parameters.ask')}
+              </Button>
+            }
+          />
+        </TreeExtra>
+      ) : parameters.length === 0 ? (
         <TreeEmpty
           icon={<IconVariable className="size-icon" aria-hidden />}
           text={t('parameters.noneShort')}
           action={{ label: t('parameters.ask'), icon: <IconSparkles className="size-icon-sm" aria-hidden />, onPress: () => requestAssistant('parameters'), testId: 'parameters-ask' }}
         />
-      ) : (
-        <div className="mr-1 flex h-control-sm items-center gap-2 pr-1 pl-5 text-xs font-medium text-text-subtle" aria-hidden="true">
-          <span className="flex-1">{t('parameters.name')}</span>
-          <span className="shrink-0 text-right whitespace-nowrap">{t('parameters.valueIn', { unit: LENGTH_UNIT })}</span>
-        </div>
-      )}
+      ) : null}
       {favorites.map((parameter) => (
         <ParameterRow key={parameter.name} parameter={parameter} body={body} busy={busy} width={width} level={2} />
       ))}

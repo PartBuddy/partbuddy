@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { circleOf, edgePoints, lineDirection, localMeasure, type Vec3 } from '../src/renderer/src/viewer/measure';
+import { angleOf, arcInside, circleOf, edgePoints, lineDirection, localMeasure, snapOf, outOfCircle, outsideCircles, screenArc, spanOf, type Vec3 } from '../src/renderer/src/viewer/measure';
 
 /** Points of an arc of radius r around (cx, cy) at height z, from a0 to a1 (radians). */
 const arc = (r: number, cx: number, cy: number, z: number, a0: number, a1: number, n = 12): Vec3[] =>
@@ -54,5 +54,84 @@ describe('localMeasure', () => {
 
   it('measures point to point without an angle for vertices', () => {
     expect(localMeasure({ point: [0, 0, 0] }, { point: [3, 4, 0] })).toEqual({ distance: 5, angle: null });
+  });
+});
+
+describe('measure snapping (UI 2027, B11)', () => {
+  const line: Vec3[] = [[0, 0, 0], [5, 0, 0], [10, 0, 0]];
+  it('keeps corners and face points as picked', () => {
+    expect(snapOf('vertex', [1, 2, 3])).toEqual({ point: [1, 2, 3], kind: 'vertex' });
+    expect(snapOf('face', [4, 5, 6])).toEqual({ point: [4, 5, 6], kind: 'face' });
+  });
+  it('snaps a round edge to its centre', () => {
+    const snap = snapOf('edge', [13, 5, 2], arc(3, 10, 5, 2, 0, Math.PI * 2, 24));
+    expect(snap.kind).toBe('center');
+    expect(snap.point[0]).toBeCloseTo(10, 6);
+    expect(snap.point[1]).toBeCloseTo(5, 6);
+  });
+  it('snaps a straight edge to its middle when picked near it, else keeps the point', () => {
+    expect(snapOf('edge', [5.9, 0, 0], line)).toEqual({ point: [5, 0, 0], kind: 'middle' });
+    expect(snapOf('edge', [8, 0, 0], line)).toEqual({ point: [8, 0, 0], kind: 'edge' });
+  });
+  it('gives the distance and its parts along the axes', () => {
+    expect(spanOf([0, 0, 0], [3, -4, 12])).toEqual({ distance: 13, dx: 3, dy: -4, dz: 12 });
+  });
+});
+
+describe('angle measure (UI 2027, W5)', () => {
+  it('measures the angle at the middle point', () => {
+    expect(angleOf([10, 0, 0], [0, 0, 0], [0, 5, 0])).toBeCloseTo(90, 9);
+    expect(angleOf([1, 0, 0], [0, 0, 0], [1, 1, 0])).toBeCloseTo(45, 9);
+    expect(angleOf([1, 0, 0], [0, 0, 0], [-1, 0, 0])).toBeCloseTo(180, 9);
+    expect(angleOf([0, 0, 0], [0, 0, 0], [1, 0, 0])).toBe(0);
+  });
+
+  it('moves a point along its segment out of a circle, to the nearer side (B11)', () => {
+    const p = { x: 0, y: 0 };
+    const q = { x: 100, y: 0 };
+    expect(outOfCircle({ x: 55, y: 0 }, p, q, { x: 50, y: 0 }, 20)).toEqual({ x: 70, y: 0 });
+    expect(outOfCircle({ x: 10, y: 0 }, p, q, { x: 50, y: 0 }, 20)).toEqual({ x: 10, y: 0 });
+    // The nearer crossing lies past the segment's end: the other one.
+    expect(outOfCircle({ x: 95, y: 0 }, p, q, { x: 90, y: 0 }, 20)).toEqual({ x: 70, y: 0 });
+  });
+
+  it('draws the arc on screen from one leg to the other the short way, at most 0.4 of the shorter leg (B11)', () => {
+    const v = { x: 100, y: 100 };
+    // Right, then up (y down on screen): a quarter turn the negative way.
+    expect(screenArc(v, { x: 200, y: 100 }, { x: 100, y: 0 }, 40)).toEqual({ start: 0, sweep: -Math.PI / 2, radius: 40 });
+    // Across ±180°: still the short way, 90°, not 270°.
+    const back = screenArc(v, { x: 0, y: 90 }, { x: 0, y: 110 }, 40);
+    expect(back?.sweep).toBeCloseTo(-2 * Math.atan2(10, 100), 9);
+    // A short leg on screen shortens the arc.
+    expect(screenArc(v, { x: 120, y: 100 }, { x: 100, y: 0 }, 40)?.radius).toBeCloseTo(8, 9);
+    expect(screenArc(v, { x: 100.5, y: 100 }, { x: 100, y: 0 }, 40)).toBeNull();
+  });
+
+  it('cuts a line where it runs through circles, keeping the pieces outside (B11)', () => {
+    const p = { x: 0, y: 0 };
+    const q = { x: 100, y: 0 };
+    expect(outsideCircles(p, q, [{ centre: { x: 50, y: 0 }, radius: 10 }])).toEqual([
+      [p, { x: 40, y: 0 }],
+      [{ x: 60, y: 0 }, q],
+    ]);
+    // A circle round one end, and one away from the line.
+    expect(outsideCircles(p, q, [{ centre: q, radius: 20 }, { centre: { x: 50, y: 50 }, radius: 10 }])).toEqual([[p, { x: 80, y: 0 }]]);
+    expect(outsideCircles(p, q, [{ centre: { x: 50, y: 0 }, radius: 80 }])).toEqual([]);
+  });
+
+  it('shrinks the arc inside a triangle so the distance across the angle does not cut it (B11)', () => {
+    // The start view's triangle: the angle at v opens upwards, the distance a–c passes 17 px above it.
+    const v = { x: 0, y: 0 };
+    const a = { x: -150, y: -17 };
+    const c = { x: 150, y: -17 };
+    const arc = screenArc(v, a, c, 40);
+    if (!arc) throw new Error('no arc');
+    expect(arcInside(v, arc, [[a, c]], 3)).toBeCloseTo(14, 9);
+    // The legs themselves, a distance from the vertex and a line on the far side of it leave the arc as it is.
+    expect(arcInside(v, arc, [[v, a], [c, v], [{ x: -100, y: 30 }, { x: 100, y: 30 }]], 3)).toBe(40);
+    // A line ending inside the angle: its end is the nearest point there.
+    expect(arcInside(v, arc, [[{ x: -200, y: -10 }, { x: -20, y: -10 }]], 3)).toBeCloseTo(Math.hypot(20, 10) - 3, 9);
+    // One crossing a leg, nearest the vertex outside the angle: where it meets the leg counts.
+    expect(arcInside(v, arc, [[{ x: -30, y: 10 }, { x: -30, y: -40 }]], 3)).toBeCloseTo(Math.hypot(30, 3.4) - 3, 9);
   });
 });

@@ -130,7 +130,7 @@ export function asksBeforeExport(check: StudioPrintCheck | null, model: ModelSta
 }
 
 /** The check without the camera boxes, as the main process words it for the assistant; `bodies`: what each body costs to print. */
-export function reportOf(result: PrintCheck, nozzle: number, revision: number, bodies: NonNullable<PrintCheckReport['bodies']> = [], more: Pick<PrintCheckReport, 'measuring' | 'problem' | 'unmeasured' | 'unchecked' | 'off'> = {}): PrintCheckReport {
+export function reportOf(result: PrintCheck, nozzle: number, revision: number, bodies: NonNullable<PrintCheckReport['bodies']> = [], more: Pick<PrintCheckReport, 'measuring' | 'problem' | 'unmeasured' | 'unchecked' | 'off' | 'inserts'> = {}): PrintCheckReport {
   return {
     status: result.status,
     nozzle,
@@ -140,6 +140,7 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
     ...(more.unchecked && more.unchecked.length > 0 ? { unchecked: more.unchecked.slice(0, 40) } : {}),
     ...(more.off && more.off.length > 0 ? { off: more.off } : {}),
     ...(more.problem ? { problem: more.problem.slice(0, 300) } : {}),
+    ...(more.inserts && more.inserts.length > 0 ? { inserts: more.inserts.slice(0, 200) } : {}),
     ...(bodies.length > 0 ? { bodies: bodies.slice(0, 40) } : {}),
     ...(bodies.length > 40 ? { bodiesOmitted: bodies.length - 40 } : {}),
     ...(result.findings.length > 40 ? { omitted: result.findings.length - 40 } : {}),
@@ -150,6 +151,7 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
       if (finding.kind === 'overlap') return { kind: finding.kind, severity: finding.severity, bodies: finding.bodies, volume: finding.volume, places: [] };
       if (finding.kind === 'tight') return { kind: finding.kind, severity: finding.severity, bodies: finding.bodies, gap: finding.gap, minimum: finding.minimum, ...(finding.inPlace ? { inPlace: true } : {}), places: [] };
       if (finding.kind === 'holesOffset') return { kind: finding.kind, severity: finding.severity, bodies: finding.bodies, offset: finding.offset, diameter: finding.diameter, places: [] };
+      if (finding.kind === 'screwBlocked') return { kind: finding.kind, severity: finding.severity, body: finding.body, diameter: finding.diameter, from: finding.from, places: [] };
       if (finding.kind === 'separate' || finding.kind === 'fused' || finding.kind === 'open' || finding.kind === 'noFaces' || finding.kind === 'faceLost') return { ...finding, bodies: finding.bodies.slice(0, 20) };
       if (finding.kind === 'leftOut') return { ...finding, features: finding.features.slice(0, 40) };
       const places = finding.places.slice(0, 20).map((place) => ({ body: place.body, faces: place.faces.slice(0, 40) }));
@@ -165,6 +167,8 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
           return { kind: finding.kind, severity: finding.severity, holes: finding.holes, diameter: finding.diameter, minimum: finding.minimum, places };
         case 'thinPin':
           return { kind: finding.kind, severity: finding.severity, pins: finding.pins, diameter: finding.diameter, minimum: finding.minimum, places };
+        case 'layerLoad':
+          return { kind: finding.kind, severity: finding.severity, load: finding.load, count: finding.count, angle: finding.angle, limit: finding.limit, places };
         case 'sharpEdge':
           return { kind: finding.kind, severity: finding.severity, edges: finding.edges, length: finding.length, bodies: finding.bodies, places };
         case 'edgeRadii':

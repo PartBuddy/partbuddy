@@ -36,6 +36,43 @@ body,
 }
 
 /*
+ * One scrollbar everywhere: thin, without arrows (B6 review: the classic bar looked heavy in a menu), a rounded thumb
+ * 3:1 against every surface it lies on (WCAG 1.4.11), stronger under the pointer. Webkit rules, not
+ * `scrollbar-width`/`scrollbar-color`: Chromium still draws arrows on the thin standard bar, and once an element has
+ * either standard property it ignores these rules – so neither may be set anywhere. The transparent border keeps the
+ * thumb clear of the edge. Base layer: a utility still overrides it.
+ */
+@layer base {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  /* Clear of the area's ends and a popover's rounded corners. */
+  ::-webkit-scrollbar-track {
+    margin: 4px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: var(--cs-color-scrollbar) padding-box;
+    /* Still graspable over a very long list (round 2 review: it shrank to a dot). */
+    min-height: 24px;
+    min-width: 24px;
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--cs-color-scrollbar-hover);
+  }
+}
+
+/*
  * Integrated title bar: the bar drags the window; the system's window buttons sit in the
  * window-controls overlay, so the content keeps clear of it (right on Windows, left on macOS).
  */
@@ -45,7 +82,7 @@ body,
   padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--cs-space-3));
 }
 
-.title-bar :is(button, a, input, [role="button"]) {
+.title-bar :is(button, a, input, [role="button"], [tabindex]) {
   app-region: no-drag;
 }
 

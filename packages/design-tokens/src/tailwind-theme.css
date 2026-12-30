@@ -26,6 +26,13 @@
   --color-surface-pressed: var(--cs-color-surface-pressed);
   --color-border: var(--cs-color-border);
   --color-border-strong: var(--cs-color-border-strong);
+  --color-border-hover: var(--cs-color-border-hover);
+  --color-text-disabled: var(--cs-color-text-disabled);
+  --color-accent-border: var(--cs-color-accent-border);
+  --color-success-border: var(--cs-color-success-border);
+  --color-warning-border: var(--cs-color-warning-border);
+  --color-danger-border: var(--cs-color-danger-border);
+  --color-info-border: var(--cs-color-info-border);
   --color-text: var(--cs-color-text);
   --color-text-muted: var(--cs-color-text-muted);
   --color-text-subtle: var(--cs-color-text-subtle);
@@ -48,6 +55,7 @@
   --color-info: var(--cs-color-info);
   --color-info-subtle: var(--cs-color-info-subtle);
   --color-note: var(--cs-viewer-note);
+  --color-on-note: var(--cs-viewer-on-note);
   --color-changed: var(--cs-viewer-changed);
   --color-dimension: var(--cs-viewer-dimension);
   --color-overlay: var(--cs-overlay);
@@ -64,19 +72,27 @@
   --spacing-control-sm: var(--cs-control-sm);
   --spacing-control-md: var(--cs-control-md);
   --spacing-control-lg: var(--cs-control-lg);
+  --spacing-control-xl: var(--cs-control-xl);
   --spacing-row: var(--cs-row-height);
   --spacing-titlebar: var(--cs-titlebar-height);
   --spacing-statusbar: var(--cs-statusbar-height);
+  --spacing-rail: var(--cs-layout-rail-width);
+  --spacing-splitter: var(--cs-layout-splitter);
   --spacing-hairline: var(--cs-size-hairline);
   --spacing-dot: var(--cs-size-dot);
   --spacing-icon: var(--cs-size-icon);
   --spacing-icon-sm: var(--cs-size-icon-sm);
+  --spacing-icon-lg: var(--cs-size-icon-lg);
+  --spacing-icon-xl: var(--cs-size-icon-xl);
+  --spacing-thumb: var(--cs-size-thumb);
   --spacing-pin: var(--cs-size-pin);
   --spacing-progress: var(--cs-size-progress);
   --spacing-field-number: var(--cs-size-field-number);
   --spacing-field-value: var(--cs-size-field-value);
   --spacing-index-column: var(--cs-size-index-column);
   --spacing-menu: var(--cs-size-menu);
+  --spacing-menu-min: var(--cs-size-menu-min);
+  --spacing-menu-wide: var(--cs-size-menu-wide);
   --spacing-menu-max: var(--cs-size-menu-max-height);
   --spacing-text-max: var(--cs-size-text-max);
   --spacing-chat-max: var(--cs-size-chat-max);
@@ -84,6 +100,8 @@
   --spacing-step-preview: var(--cs-size-step-preview);
   --spacing-dock: var(--cs-size-dock);
   --spacing-field-dock: var(--cs-size-field-dock);
+  --spacing-field-select: var(--cs-size-field-select);
+  --spacing-textarea-max: var(--cs-size-textarea-max);
   --spacing-dialog-lg: var(--cs-size-dialog-lg);
   --spacing-dialog-xl: var(--cs-size-dialog-xl);
   --spacing-settings-nav: var(--cs-size-settings-nav);
@@ -94,6 +112,8 @@
   --spacing-tile: var(--cs-size-tile);
   --spacing-page-max: var(--cs-size-page-max);
   --spacing-search: var(--cs-size-search);
+  --spacing-toast: var(--cs-size-toast);
+  --spacing-toast-detail: var(--cs-size-toast-detail);
 
   --animate-progress: cs-progress var(--cs-duration-slow) var(--cs-easing-standard) infinite;
   /* Overlays: popovers, menus and tooltips rise in from their trigger; dialogs scale in slightly. */
@@ -104,10 +124,15 @@
   --animate-dialog-in: cs-dialog-in var(--cs-duration-normal) var(--cs-easing-enter);
   /* Panels and cards that open in place rise a little and land on a spring. */
   --animate-panel-in: cs-pop-in var(--cs-duration-panel) var(--cs-easing-spring);
+  /* Notices rise in from below (UI 2027 concept, section 8). */
+  --animate-toast-in: cs-pop-in var(--cs-duration-panel) var(--cs-easing-enter);
+  /* Placeholders breathe while their content loads. */
+  --animate-skeleton: cs-skeleton var(--cs-duration-slow) var(--cs-easing-standard) infinite alternate;
 
   --radius-sm: var(--cs-radius-sm);
   --radius-md: var(--cs-radius-md);
   --radius-lg: var(--cs-radius-lg);
+  --radius-xl: var(--cs-radius-xl);
   --radius-full: var(--cs-radius-full);
 
   --font-sans: var(--cs-font-sans);
@@ -117,6 +142,8 @@
   --font-weight-normal: var(--cs-weight-regular);
   --font-weight-medium: var(--cs-weight-medium);
   --font-weight-semibold: var(--cs-weight-semibold);
+  --font-weight-menu: var(--cs-weight-menu);
+  --font-weight-menu-heading: var(--cs-weight-menu-heading);
   --tracking-wide: var(--cs-tracking-label);
   --ease-standard: var(--cs-easing-standard);
   --ease-enter: var(--cs-easing-enter);
@@ -153,6 +180,11 @@
   from {
     opacity: 0;
     translate: var(--cs-pop-x, 0) var(--cs-pop-y, calc(var(--cs-motion-offset) * -1));
+  }
+}
+@keyframes cs-skeleton {
+  to {
+    opacity: 0.5;
   }
 }
 @keyframes cs-fade-in {

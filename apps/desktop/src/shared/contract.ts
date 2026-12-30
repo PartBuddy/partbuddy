@@ -4,6 +4,7 @@ import { eventChannels, invokeChannels, type EventChannel, type InvokeChannel } 
 import { keptSketchSchema, sketchStateSchema } from './sketch';
 import { drawingSvg, naturalWidth, parseDrawing } from './svgDrawing';
 import { assemblyPlanSchema } from './assembly';
+import { acceptedFindingSchema, acceptedFindingsSchema } from './acceptedFindings';
 import { LOGO_DEPTH_MAX, LOGO_WIDTH_MAX } from './drawingPlacement';
 import { BLOCK_SIZES } from './screwSizes';
 import { MAX_PHRASES_PER_STEP, STEP_PHRASE_KEYS } from './stepPhrases';
@@ -167,6 +168,8 @@ export const structureSchema = z
     sketches: z.array(z.object({ id: z.number().int().nonnegative(), name: z.string().max(200), visible: z.boolean() }).strict()).max(2000),
     /** Bodies that are standard parts (B7): counterparts, neither exported nor checked for printing. */
     standardParts: z.array(z.string().max(200)).max(500).optional(),
+    /** Of the standard parts, those marked as bought-part placeholders (`placeholders.json`): modelled to look at, not printed; the user can take the mark back. */
+    placeholders: z.array(z.string().max(200)).max(500).optional(),
     /** Bodies whose standard part SolidCraft is still building: neither printed nor bought until the mirror that follows, so the print check leaves them out for that moment. */
     pendingParts: z.array(z.string().max(200)).max(500).optional(),
     /** The joints of parts that move against each other (ADR 0027); left out when there are none. */
@@ -360,6 +363,7 @@ export const trashIdSchema = z.object({ id: z.string().regex(/^t-[a-z0-9]{1,20}$
 /** The colour theme: follow the system (Windows), or always light or dark. */
 export const themeSchema = z.enum(['system', 'light', 'dark']);
 export const themeRequestSchema = z.object({ theme: themeSchema }).strict();
+export const fullScreenRequestSchema = z.object({ on: z.boolean() }).strict();
 /**
  * The update state of the installed app (B10): not available in a development build, checking,
  * up to date, a newer version available, downloading, ready to install, or the check failed.
@@ -382,9 +386,65 @@ export const ZOOM_STEPS = [0.9, 1, 1.1, 1.25, 1.5] as const;
 export const zoomSchema = z.number().min(Math.min(...ZOOM_STEPS)).max(Math.max(...ZOOM_STEPS));
 /** What PartBuddy shows when it starts: the start page or the last project. */
 export const startPageSchema = z.enum(['home', 'last']);
-/** How the 3D view trades picture for speed (issue #484); balanced is how it drew before. */
-export const viewportQualitySchema = z.enum(['performance', 'balanced', 'quality']);
+/** How the 3D view trades picture for speed (issue #484); auto picks a level from the graphics adapter (UI 2027 B1). */
+export const viewportQualitySchema = z.enum(['auto', 'performance', 'balanced', 'quality']);
 export type ViewportQuality = z.infer<typeof viewportQualitySchema>;
+/** A level the view draws with: the choice once "auto" is resolved. */
+export type QualityLevel = Exclude<ViewportQuality, 'auto'>;
+/** How the 3D view projects: with depth, or true to scale (key 5); the settings choose the one it starts with (A14). */
+export const projectionSchema = z.enum(['perspective', 'orthographic']);
+export type Projection = z.infer<typeof projectionSchema>;
+/** How bodies are drawn (keys Shift+1 to Shift+5); the settings choose the one the 3D view starts with (A14). */
+export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe']);
+/** Mouse navigation in the 3D view like another program (UI 2027, B14); `partbuddy` is the one before. */
+export const navigationSchema = z.enum(['partbuddy', 'fusion', 'solidworks', 'onshape', 'blender', 'slicer']);
+export type Navigation = z.infer<typeof navigationSchema>;
+/** How far the 3D mouse moves the view per second at full deflection (UI 2027, B15). */
+export const spaceMouseSpeedSchema = z.enum(['slow', 'normal', 'fast']);
+export type SpaceMouseSpeed = z.infer<typeof spaceMouseSpeedSchema>;
+const viewPointSchema = z.tuple([z.number(), z.number(), z.number()]);
+const viewSectionSchema = z
+  .object({
+    axis: z.enum(['x', 'y', 'z']),
+    position: z.number(),
+    flip: z.boolean(),
+    face: z.object({ origin: viewPointSchema, normal: viewPointSchema }).strict().optional(),
+  })
+  .strict();
+/** A named view of a project (UI 2027 B9): where the camera stands and looks, how it draws, the section, what is hidden. */
+export const savedViewSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    position: viewPointSchema,
+    target: viewPointSchema,
+    projection: projectionSchema,
+    displayMode: displayModeSchema,
+    section: viewSectionSchema.nullable(),
+    /** The second and third plane of the section (B10b); views saved before have none. */
+    extraSections: z.array(viewSectionSchema).max(2).optional(),
+    hidden: z.array(z.string().max(200)).max(500),
+    /** A small picture of the view (W5), a WebP or PNG data URL; views saved before have none. */
+    thumbnail: z
+      .string()
+      .max(60_000)
+      .regex(/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/)
+      .optional(),
+    /** The measures standing in the view (W5); views saved before have none and leave the measures on screen alone. */
+    measurements: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['distance', 'angle']),
+            points: z.array(z.object({ point: viewPointSchema, kind: z.enum(['vertex', 'center', 'middle', 'edge', 'face']) }).strict()).min(2).max(3),
+          })
+          .strict(),
+      )
+      .max(50)
+      .optional(),
+  })
+  .strict();
+export const savedViewsSchema = z.array(savedViewSchema).max(9);
+export type DisplayMode = z.infer<typeof displayModeSchema>;
 /** One graphics card as Windows' graphics settings name it: vendor, device and subsystem in hex. */
 export const gpuAdapterIdSchema = z.string().regex(/^[0-9A-F]{4}&[0-9A-F]{4}&[0-9A-F]{8}$/);
 /**
@@ -401,6 +461,15 @@ export const appSettingsSchema = z
     checkUpdates: z.boolean(),
     viewportStats: z.boolean(),
     viewportQuality: viewportQualitySchema,
+    projection: projectionSchema,
+    displayMode: displayModeSchema,
+    navigation: navigationSchema,
+    /** A touchpad's swipe pans and its pinch zooms; off, every wheel event zooms (B14). */
+    touchpadGestures: z.boolean(),
+    /** The 3D mouse (B15): speed, and turning or moving the other way. */
+    spaceMouseSpeed: spaceMouseSpeedSchema,
+    spaceMouseInvertRotate: z.boolean(),
+    spaceMouseInvertPan: z.boolean(),
     gpuPreference: gpuPreferenceSchema,
     softwareRendering: z.boolean(),
     /** The graphics cards of this computer to choose one by one (Windows, empty elsewhere). */
@@ -415,11 +484,18 @@ export const appSettingRequestSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('checkUpdates'), value: z.boolean() }).strict(),
   z.object({ key: z.literal('viewportStats'), value: z.boolean() }).strict(),
   z.object({ key: z.literal('viewportQuality'), value: viewportQualitySchema }).strict(),
+  z.object({ key: z.literal('projection'), value: projectionSchema }).strict(),
+  z.object({ key: z.literal('displayMode'), value: displayModeSchema }).strict(),
+  z.object({ key: z.literal('navigation'), value: navigationSchema }).strict(),
+  z.object({ key: z.literal('touchpadGestures'), value: z.boolean() }).strict(),
+  z.object({ key: z.literal('spaceMouseSpeed'), value: spaceMouseSpeedSchema }).strict(),
+  z.object({ key: z.literal('spaceMouseInvertRotate'), value: z.boolean() }).strict(),
+  z.object({ key: z.literal('spaceMouseInvertPan'), value: z.boolean() }).strict(),
   z.object({ key: z.literal('gpuPreference'), value: gpuPreferenceSchema }).strict(),
   z.object({ key: z.literal('softwareRendering'), value: z.boolean() }).strict(),
 ]);
 /** A section of the settings to put back to its defaults, or all of them. */
-export const settingsResetSchema = z.enum(['general', 'solidcraft', 'assistant', 'print', 'all']);
+export const settingsResetSchema = z.enum(['general', 'viewport', 'solidcraft', 'assistant', 'print', 'all']);
 export const languageRequestSchema = z.object({ language: languageSchema }).strict();
 /**
  * General settings (B6): the language, Windows' own language (for "follow Windows") and the project
@@ -466,6 +542,8 @@ export const versionComparisonSchema = z
             addedMm3: finite,
             removedMm3: finite,
             movedMm: finite,
+            /** The estimated change of the printed mass in g, lower figure first; null without a density or a measure. */
+            grams: z.tuple([finite, finite]).nullable(),
             regions: z.array(z.object({ side: z.enum(['added', 'removed']), volume: finite.nullable(), center: point3.nullable() }).strict()).max(20),
           })
           .strict(),
@@ -715,7 +793,8 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   z
     .object({
       type: z.literal('review'),
-      outcome: z.enum(['reviewed', 'sentBack', 'skipped']),
+      // `findings`: sent back to fix the check's open findings or mark them as not applicable (Manuel, 2026-12-10).
+      outcome: z.enum(['reviewed', 'sentBack', 'skipped', 'findings']),
       pictures: z.array(z.object({ view: z.enum(['front', 'top', 'iso']), src: z.string().startsWith('data:image/').max(3_000_000) }).strict()).max(3),
       /** The route shows pictures, but none could be rendered. */
       picturesFailed: z.literal(true).optional(),
@@ -740,8 +819,24 @@ export const exportRequestSchema = z.object({ format: exportFormatSchema }).stri
 /** The saved file's name only, never the folder (no paths outside the app's own folders here). */
 /** A recording of the view (the playback of the joints): the browser's own MP4 or WebM, saved where the user says. */
 export const videoSaveSchema = z
-  .object({ bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 0 && bytes.length <= 64 * 1024 * 1024, 'no video, or one over 64 MB'), format: z.enum(['mp4', 'webm']) })
+  .object({
+    bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 0 && bytes.length <= 64 * 1024 * 1024, 'no video, or one over 64 MB'),
+    format: z.enum(['mp4', 'webm']),
+    /** The same playback as a SolidCraft motion study, offered as a GIF in the save dialog (2026-12-12): at most 24 turns of 40 steps. */
+    gif: z
+      .object({
+        steps: z.number().int().min(2).max(960),
+        keys: z.array(z.object({ joint: z.number().int().nonnegative(), index: z.number().int().min(0).max(5), points: z.array(z.tuple([z.number().int().min(0).max(960), finite])).min(2).max(8) }).strict()).min(1).max(24),
+      })
+      .strict()
+      .optional(),
+  })
   .strict();
+/**
+ * A picture of the view (UI 2027 B13), a PNG the renderer drew: the signature, and at most 256 MB (four times a 4K view,
+ * 15360 × 8640, packs to well under that).
+ */
+export const viewImageSchema = z.object({ png: z.instanceof(Uint8Array).refine((bytes) => isPng(bytes, 256 * 1024 * 1024), 'not a PNG picture, or one over 256 MB') }).strict();
 /** Bodies described as standard parts that went along as printed ones because none could be checked (`solidcraft-cli` is missing): the user is told. */
 const unverifiedPartsSchema = z.array(z.string().max(200)).max(500).optional();
 export const exportResultSchema = z.object({ file: z.string().min(1).max(260), unverified: unverifiedPartsSchema }).strict().nullable();
@@ -849,14 +944,17 @@ export const designActionSchema = z.discriminatedUnion('action', [
     .strict(),
   z.object({ action: z.literal('hole'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length.optional() }).strict(),
   z.object({ action: z.literal('shell'), body: bodyName, points: actionPoints, size: length }).strict(),
+  // Openings in a pattern cut into the picked flat face: cells `size` across, `depth` deep (the wall behind the face).
+  z.object({ action: z.literal('honeycomb'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length }).strict(),
+  z.object({ action: z.literal('voronoi'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length }).strict(),
   // The body mirrored about the plane of the picked flat face and joined with its mirror image: one half becomes the whole.
   z.object({ action: z.literal('mirror'), body: bodyName, points: z.array(point3).length(1) }).strict(),
+  // The opposite-hand part (2026-12-12): the body's mirror image as a body of its own, beside the picked face (`direction` out of it).
+  z.object({ action: z.literal('mirrorCopy'), body: bodyName, points: z.array(point3).length(1), direction: point3 }).strict(),
   // Copies of the body in a row along the picked flat face's normal (`direction`), `size` apart, the body counted.
   z.object({ action: z.literal('patternLinear'), body: bodyName, points: z.array(point3).length(1), direction: point3, size: length, count: z.number().int().min(2).max(50) }).strict(),
   // Copies of the body round the axis of the picked round face (a hub's hole), evenly on the full turn, the body counted.
   z.object({ action: z.literal('patternCircular'), body: bodyName, points: z.array(point3).length(1), count: z.number().int().min(2).max(50) }).strict(),
-  // A primitive standing on the bed (`points` the origin, `normal` up), or on the picked flat face (its point and outward
-  // normal) and joined with `body`, that face's body. Its name and its parameters' ("Box 2") come from the main process.
   // The body turned and moved so the picked flat face lies on the bed (SolidCraft's align, face onto XY).
   z.object({ action: z.literal('layFlat'), body: bodyName, points: z.array(point3).length(1) }).strict(),
   // Two bodies picked: the second (`tool`) joined into, cut from or intersected with the first, kept only when asked.
@@ -869,7 +967,6 @@ export const designActionSchema = z.discriminatedUnion('action', [
   // The body moved by `translate` (mm), after turning it `angle` degrees about `axis` through `points[0]` when given:
   // what one pull of the move handle does.
   z.object({ action: z.literal('move'), body: bodyName, points: z.array(point3).length(1), translate: point3, axis: point3.optional(), angle: finite.min(-360).max(360).optional() }).strict(),
-  z.object({ action: z.literal('primitive'), shape: z.enum(['box', 'cylinder', 'sphere', 'cone']), body: bodyName.optional(), points: z.array(point3).length(1), normal: point3 }).strict(),
 ]);
 /** The standard part families PartBuddy offers (B7), metric, from SolidCraft's library, in the order of the menu; the countersunk screw since audit S-30. */
 export const partFamilySchema = z.enum(['socket_head_cap_screw', 'button_head_cap_screw', 'countersunk_socket_screw', 'hex_bolt', 'set_screw', 'hex_nut', 'washer', 'dowel_pin', 'bearing']);
@@ -892,7 +989,7 @@ export const partInsertSchema = z
 export const partInsertResultSchema = z.object({ body: z.string().max(200).nullable() }).strict();
 /** A slicer SolidCraft found on this computer (B8): its id and name, never its path. */
 export const slicersSchema = z.array(z.object({ id: z.string().min(1).max(80), name: z.string().max(120) }).strict()).max(20);
-export const sendToSlicerSchema = z.object({ slicer: z.string().min(1).max(80) }).strict();
+export const sendToSlicerSchema = z.object({ slicer: z.string().min(1).max(80), discard: z.boolean().optional() }).strict();
 /** The flat face at `point` of `body` becomes the face it lies on in the slicer (B8); null clears it. */
 /** `face`: the face's name, which PartBuddy keeps for the plate view (the engine does not report print faces back). */
 export const printFaceSchema = z.object({ body: bodyName, point: point3.nullable(), face: faceName.optional() }).strict();
@@ -1024,7 +1121,8 @@ export const measureItemSchema = z.object({ type: z.enum(['face', 'edge', 'verte
 export const measureRequestSchema = z.object({ items: z.array(measureItemSchema).min(1).max(2) }).strict();
 export const measureResultSchema = z.object({ distance: finite.nullable(), angle: finite.nullable() }).strict();
 /** The printed bodies whose clearance SolidCraft measures (F2); standard parts stay out. */
-export const clearanceRequestSchema = z.object({ bodies: z.array(bodyName).min(2).max(200), gap: finite.min(0).max(5) }).strict();
+/** One part too: its screw holes are checked for a driver's way (2026-12-12); a pair is measured from two. */
+export const clearanceRequestSchema = z.object({ bodies: z.array(bodyName).min(1).max(200), gap: finite.min(0).max(5) }).strict();
 /** One value of a joint driven to where the user set its slider (ADR 0027); the name is for the work log. */
 export const jointDriveSchema = z
   .object({ joint: z.number().int().nonnegative(), index: z.number().int().min(0).max(5), value: finite.min(-100_000).max(100_000), unit: z.enum(['deg', 'mm']), name: z.string().max(200) })
@@ -1036,12 +1134,22 @@ export const jointSweepRequestSchema = z
 /** Per sweep, in the same order: where two parts stopped it, or null when it ran through. */
 export const jointSweepResultSchema = z.array(z.object({ stoppedAt: finite, a: z.string().max(200), b: z.string().max(200), at: point3 }).strict().nullable()).max(40);
 const boxSchema = z.object({ min: point3, max: point3 }).strict();
+/** The loads the print check holds against the layers: `LayerLoad` of the geometry package, three of the loads of shared/intent.ts. */
+export const LAYER_LOADS = ['tension', 'bend', 'shear'] as const;
+/** The sizes a pocket for a bought part was built with (shared/intent.ts). */
+const pocketSizes = z.record(z.string().max(40), z.union([finite, z.string().max(40)]));
 export const clearanceResultSchema = z
   .object({
     overlaps: z.array(z.object({ a: bodyName, b: bodyName, volume: finite.nonnegative(), box: boxSchema }).strict()).max(100),
     near: z.array(z.object({ a: bodyName, b: bodyName, distance: finite.nonnegative(), from: point3, to: point3 }).strict()).max(100),
     /** Holes of two touching bodies that nearly line up (`inspect.hole_stacks`, SolidCraft 0.49 and later). */
     offsetHoles: z.array(z.object({ a: bodyName, b: bodyName, offset: finite.nonnegative(), diameter: finite.nonnegative(), at: point3 }).strict()).max(100).optional(),
+    /** Screw holes whose own body blocks a driver (`inspect.socket_reach`). */
+    screwBlocked: z.array(z.object({ body: bodyName, diameter: finite.nonnegative(), from: finite.nonnegative(), at: point3 }).strict()).max(100).optional(),
+    /** Not measured: the loaded features PartBuddy built on these bodies (intent.json), for the check of loads across the layers. */
+    loads: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, load: z.enum(LAYER_LOADS), at: point3, axis: point3, direction: point3.optional(), faces: z.array(z.string().min(1).max(100)).min(1).max(2000) }).strict()).max(200).optional(),
+    /** Not measured: the pockets PartBuddy built for bought parts on these bodies (intent.json), for the list of parts to put in. */
+    inserts: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, sizes: pocketSizes, top: point3, axis: point3, faces: z.array(z.string().min(1).max(100)).min(1).max(2000) }).strict()).max(200).optional(),
     /** Bodies SolidCraft left out of the measure (a mesh body): nothing is known of their clearance. */
     unchecked: z.array(bodyName).max(200).optional(),
     /** Pairs SolidCraft did not finish measuring (its time budget ran out): the measure is not whole. */
@@ -1049,11 +1157,20 @@ export const clearanceResultSchema = z
   })
   .strict();
 
-/** Timeline commands of the user (M1c): roll back to a position or to the end, suppress a feature. */
+/**
+ * Timeline commands of the user (M1c): roll back to a position or to the end, suppress a feature; rename or delete a
+ * feature or sketch (a sketch is a feature of the timeline); take a body out from the marker on, a Remove step (A16).
+ */
 export const timelineCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rollTo'), position: z.union([z.number().int().nonnegative().max(5000), z.literal('end')]) }).strict(),
   z.object({ action: z.literal('suppress'), feature: z.number().int().nonnegative(), suppressed: z.boolean() }).strict(),
+  z.object({ action: z.literal('rename'), feature: z.number().int().nonnegative(), name: bodyName }).strict(),
+  z.object({ action: z.literal('delete'), feature: z.number().int().nonnegative() }).strict(),
+  z.object({ action: z.literal('removeBody'), body: bodyName }).strict(),
 ]);
+/** What deleting a feature or sketch takes along (SolidCraft's `timeline.dependents`, W4): names of later steps. */
+export const dependentsRequestSchema = z.object({ feature: z.number().int().nonnegative() }).strict();
+export const dependentsSchema = z.object({ deletedWithIt: z.array(z.string().max(200)).max(5000), wouldFail: z.array(z.string().max(200)).max(5000) }).strict();
 /** Shows or hides bodies (by name) and sketches (by id). */
 export const visibilityCommandSchema = z
   .object({ bodies: z.array(bodyName).max(500), sketches: z.array(z.number().int().nonnegative()).max(2000), visible: z.boolean() })
@@ -1064,9 +1181,11 @@ export const visibilityCommandSchema = z
 export const MAX_PHOTOS = 4;
 /** The PNG signature, and at most 4 MB: the sketch pad writes about 50 KB, a photo scaled to 1568 px about 3 MB. */
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-export const sketchPngSchema = z
-  .instanceof(Uint8Array)
-  .refine((bytes) => bytes.length > PNG_SIGNATURE.length && bytes.length <= 4 * 1024 * 1024 && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte), 'not a PNG picture');
+/** Starts with the PNG signature and holds more than it, at most `max` bytes. */
+function isPng(bytes: Uint8Array, max: number): boolean {
+  return bytes.length > PNG_SIGNATURE.length && bytes.length <= max && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte);
+}
+export const sketchPngSchema = z.instanceof(Uint8Array).refine((bytes) => isPng(bytes, 4 * 1024 * 1024), 'not a PNG picture');
 export const agentMessageSchema = z
   .object({
     text: z.string().min(1).max(20_000),
@@ -1146,9 +1265,27 @@ export const storedChatItemSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('source'), source: researchSourceSchema }).strict(),
 ]);
 export const storedChatSchema = z
-  .object({ version: z.literal(1), savedAt: z.string().max(40), items: z.array(storedChatItemSchema).max(400) })
+  .object({
+    version: z.literal(1),
+    savedAt: z.string().max(40),
+    items: z.array(storedChatItemSchema).max(400),
+    /** The Claude Code conversation of this chat, which goes on after a restart (2026-12-06). */
+    claude: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).optional(),
+    /** The key facts the assistant kept with `partbuddy_facts` (2026-12-06). */
+    facts: z.array(z.string().max(200)).max(20).optional(),
+    /** What the part is for, kept with `partbuddy_facts`; the sharing package's description says it. */
+    use: z.string().max(200).optional(),
+  })
   .strict();
 export const chatSaveSchema = z.object({ items: z.array(storedChatItemSchema).max(400) }).strict();
+/** An earlier conversation of the project (A15a), put away by "New conversation": when, and what it began with. */
+export const earlierChatSchema = z
+  .object({
+    id: z.string().regex(/^chat-\d{13}$/),
+    savedAt: z.string().max(40),
+    title: z.string().max(200),
+  })
+  .strict();
 
 /**
  * Printer and material profiles (M7, decided 2026-11-05): printers are kept for the whole
@@ -1208,6 +1345,10 @@ export const materialProfileSchema = z
      * fits read before, where the comb's shrink is in them: the tools would count it twice. Optional, so older files load.
      */
     fitsAfterPrint: z.literal(true).optional(),
+    /** Density in g/cm³, the lowest and highest of the data sheets read (material catalog). Optional, so older files load. */
+    density: z.tuple([range(0.5, 3), range(0.5, 3)]).optional(),
+    /** Heat deflection temperature at 0.45 MPa in °C, lowest and highest of the data sheets read. */
+    hdt: z.tuple([range(20, 300), range(20, 300)]).optional(),
   })
   .strict();
 
@@ -1232,12 +1373,12 @@ export const DESIGN_DEFAULTS: DesignRules = { rounding: true, printInPlace: true
  * on unless turned off. The names are `PrintHint` of the geometry package. After them the design hints (Manuel, 2026-11-14):
  * how the part looks and holds, each also off while the design rule it belongs to is off (`HINT_RULE`).
  */
-export const PRINT_HINTS = ['smallHole', 'thinPin', 'narrowGap', 'sharpEdge', 'edgeRadii', 'rootCorner', 'shallowSlope', 'shellCorner'] as const;
+export const PRINT_HINTS = ['smallHole', 'thinPin', 'narrowGap', 'layerLoad', 'sharpEdge', 'edgeRadii', 'rootCorner', 'shallowSlope', 'shellCorner'] as const;
 export type PrintHintName = (typeof PRINT_HINTS)[number];
-const HINTS_ON = { smallHole: true, thinPin: true, narrowGap: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true };
+const HINTS_ON = { smallHole: true, thinPin: true, narrowGap: true, layerLoad: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true };
 const on = () => z.boolean().catch(true).default(true);
 // Not strict, and each value falls back to on: a hint of a newer or older PartBuddy must not lose the printers and materials (BC-24 review).
-export const printHintsSchema = z.object({ smallHole: on(), thinPin: on(), narrowGap: on(), sharpEdge: on(), edgeRadii: on(), rootCorner: on(), shallowSlope: on(), shellCorner: on() }).catch(HINTS_ON);
+export const printHintsSchema = z.object({ smallHole: on(), thinPin: on(), narrowGap: on(), layerLoad: on(), sharpEdge: on(), edgeRadii: on(), rootCorner: on(), shallowSlope: on(), shellCorner: on() }).catch(HINTS_ON);
 export type PrintHints = z.infer<typeof printHintsSchema>;
 export const HINT_DEFAULTS: PrintHints = HINTS_ON;
 /** The design rule a design hint checks: turned off for the part, the hint is not looked for either (the assistant was told not to). */
@@ -1330,6 +1471,8 @@ export const printFindingSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('overlap'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), volume: finite.nonnegative(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('tight'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), gap: mmValue, minimum: mmValue, inPlace: z.literal(true).optional(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('holesOffset'), severity: findingSeveritySchema, bodies: z.tuple([bodyName, bodyName]), offset: mmValue, diameter: mmValue, places: findingPlacesSchema }).strict(),
+  z.object({ kind: z.literal('screwBlocked'), severity: findingSeveritySchema, body: bodyName, diameter: mmValue, from: mmValue, places: findingPlacesSchema }).strict(),
+  z.object({ kind: z.literal('layerLoad'), severity: findingSeveritySchema, load: z.enum(LAYER_LOADS), count: z.number().int().positive().max(100_000), angle: range(0, 90), limit: range(0, 90), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('blocked'), severity: findingSeveritySchema, joint: z.string().max(200), bodies: z.tuple([bodyName, bodyName]), at: finite, limit: finite, unit: z.enum(['deg', 'mm']), free: z.literal(true).optional(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('posed'), severity: findingSeveritySchema, joint: z.string().max(200), value: finite, unit: z.enum(['deg', 'mm']) }).strict(),
   z.object({ kind: z.literal('leftOut'), severity: findingSeveritySchema, rolledBack: z.boolean(), features: z.array(z.string().max(200)).min(1).max(40) }).strict(),
@@ -1340,6 +1483,8 @@ export const printCheckReportSchema = z
     findings: z.array(printFindingSchema).max(40),
     /** How many more findings the check has than the report carries. */
     omitted: z.number().int().positive().max(100_000).optional(),
+    /** Set by the main process: findings marked as not applicable (shared/acceptedFindings.ts), left out of `findings` and `status`. */
+    accepted: z.number().int().positive().max(100_000).optional(),
     /** The printer's nozzle the check used, for the wording of walls under it. */
     nozzle: range(0.1, 2),
     /** The mirrored revision the check belongs to, so a check of an older revision reads as pending. */
@@ -1367,6 +1512,13 @@ export const printCheckReportSchema = z
       .optional(),
     /** What the renderer could not measure or report, for the log. */
     problem: z.string().max(300).optional(),
+    /**
+     * The pockets for bought parts as their bodies print (`pocketsAsPrinted` of the geometry package): open, closed over
+     * with the rim `height` mm over the bed, or closed some other way. For the list of parts to put in (main/print/insertList.ts).
+     */
+    inserts: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, sizes: pocketSizes, lies: z.enum(['open', 'covered', 'enclosed']), height: finite.optional() }).strict()).max(200).optional(),
+    /** Set by the main process: the density in g/cm³ of the part's material, from the makers' data sheets; grams are a span of it. */
+    density: z.tuple([range(0.5, 3), range(0.5, 3)]).optional(),
     /** How many more bodies the design has than `bodies` carries. */
     bodiesOmitted: z.number().int().positive().max(100_000).optional(),
   })
@@ -1391,6 +1543,7 @@ export const invokeContract = {
   [invokeChannels.projectOpenFolder]: { request: projectOpenFolderSchema, response: projectOpenResultSchema },
   [invokeChannels.projectImport]: { request: importRequestSchema, response: projectOpenResultSchema },
   [invokeChannels.projectFromTemplate]: { request: templateRequestSchema, response: projectOpenResultSchema },
+  [invokeChannels.projectCancelTemplate]: { request: none, response: none },
   [invokeChannels.projectSavePreview]: { request: projectPreviewSchema, response: none },
   [invokeChannels.projectVersions]: { request: none, response: versionListSchema },
   [invokeChannels.projectSaveVersion]: { request: versionSaveSchema, response: none },
@@ -1401,6 +1554,8 @@ export const invokeContract = {
   [invokeChannels.projectTrashList]: { request: none, response: trashListSchema },
   [invokeChannels.projectParts]: { request: none, response: partsStateSchema },
   [invokeChannels.projectSetPart]: { request: partSetSchema, response: partsStateSchema },
+  [invokeChannels.projectViews]: { request: none, response: savedViewsSchema },
+  [invokeChannels.projectSetViews]: { request: savedViewsSchema, response: savedViewsSchema },
   [invokeChannels.projectSetMeta]: { request: projectMetaSchema, response: none },
   [invokeChannels.projectExportPackage]: { request: projectTargetSchema, response: packageExportResultSchema },
   [invokeChannels.projectTrashRestore]: { request: trashIdSchema, response: none },
@@ -1423,8 +1578,10 @@ export const invokeContract = {
   [invokeChannels.windowTitleBar]: { request: titleBarColorsSchema, response: none },
   [invokeChannels.windowTheme]: { request: none, response: themeSchema },
   [invokeChannels.windowSetTheme]: { request: themeRequestSchema, response: themeSchema },
+  [invokeChannels.windowFullScreen]: { request: fullScreenRequestSchema, response: z.boolean() },
   [invokeChannels.settingsGeneral]: { request: none, response: generalSettingsSchema },
   [invokeChannels.settingsRevealLog]: { request: none, response: none },
+  [invokeChannels.settingsRevealProjects]: { request: none, response: none },
   [invokeChannels.settingsSetLanguage]: { request: languageRequestSchema, response: generalSettingsSchema },
   [invokeChannels.settingsChooseProjectsFolder]: { request: none, response: generalSettingsSchema },
   [invokeChannels.settingsResetProjectsFolder]: { request: none, response: generalSettingsSchema },
@@ -1441,12 +1598,21 @@ export const invokeContract = {
   [invokeChannels.designExport]: { request: exportRequestSchema, response: exportResultSchema },
   [invokeChannels.designRevealExport]: { request: none, response: none },
   [invokeChannels.designSaveVideo]: { request: videoSaveSchema, response: exportResultSchema },
+  [invokeChannels.designSaveImage]: { request: viewImageSchema, response: exportResultSchema },
+  [invokeChannels.designCopyImage]: { request: viewImageSchema, response: none },
   [invokeChannels.designShare]: { request: none, response: shareResultSchema },
   [invokeChannels.designOpenInSolidCraft]: { request: none, response: none },
   [invokeChannels.designProbeDimension]: { request: dimensionProbeSchema, response: dimensionProbeResultSchema },
   [invokeChannels.designApplyDimension]: { request: dimensionApplySchema, response: none },
   [invokeChannels.designPreviewAction]: { request: designActionSchema, response: actionPreviewSchema },
   [invokeChannels.designApplyAction]: { request: designActionSchema, response: none },
+  // A paper template 1:1 of the picked flat face's body, seen onto that face; the PDF's file name once it opened.
+  [invokeChannels.designPaperTemplate]: { request: z.object({ body: bodyName, others: z.array(bodyName).max(500), normal: point3 }).strict(), response: z.object({ file: z.string().max(400) }).strict() },
+  // An assembly sheet: each part's place in the exploded view; the PDF's file name once it opened.
+  [invokeChannels.designAssemblySheet]: {
+    request: z.object({ moves: z.array(z.object({ body: bodyName, offset: point3 }).strict()).min(2).max(500) }).strict(),
+    response: z.object({ file: z.string().max(400) }).strict(),
+  },
   [invokeChannels.designMeasure]: { request: measureRequestSchema, response: measureResultSchema },
   [invokeChannels.designClearance]: { request: clearanceRequestSchema, response: clearanceResultSchema },
   [invokeChannels.designDriveJoint]: { request: jointDriveSchema, response: none },
@@ -1459,16 +1625,22 @@ export const invokeContract = {
   [invokeChannels.designPreviewLogoMove]: { request: logoMoveSchema, response: actionPreviewSchema },
   [invokeChannels.designMoveLogo]: { request: logoMoveSchema, response: none },
   [invokeChannels.designSlicers]: { request: none, response: slicersSchema },
-  [invokeChannels.designSendToSlicer]: { request: sendToSlicerSchema, response: z.object({ name: z.string().max(120), unverified: unverifiedPartsSchema }).strict() },
+  [invokeChannels.designSendToSlicer]: { request: sendToSlicerSchema, response: z.object({ name: z.string().max(120), unverified: unverifiedPartsSchema, lost: z.object({ painted: z.array(z.string().max(200)).max(500), dropped: z.array(z.string().max(200)).max(500) }).strict().optional(), filaments: z.number().int().positive().optional() }).strict() },
   [invokeChannels.designPrintFace]: { request: printFaceSchema, response: none },
+  [invokeChannels.designPlaceholder]: { request: z.object({ body: bodyName, placeholder: z.boolean() }).strict(), response: none },
   [invokeChannels.designPrintFaces]: { request: none, response: printFacesSchema },
   [invokeChannels.designInsertPart]: { request: partInsertSchema, response: partInsertResultSchema },
   [invokeChannels.designTimeline]: { request: timelineCommandSchema, response: none },
   [invokeChannels.designGoToStep]: { request: goToStepSchema, response: none },
   [invokeChannels.designDimensions]: { request: dimensionMarksRequestSchema, response: dimensionMarksSchema },
+  [invokeChannels.designDependents]: { request: dependentsRequestSchema, response: dependentsSchema },
   [invokeChannels.designProbeParameter]: { request: parameterProbeSchema, response: actionPreviewSchema },
   [invokeChannels.designParameters]: { request: none, response: designParametersSchema },
   [invokeChannels.chatLoad]: { request: none, response: storedChatSchema.nullable() },
+  // A new conversation puts the open one away and says which, for its undo; an earlier one comes back in its place (A15a).
+  [invokeChannels.chatNew]: { request: none, response: earlierChatSchema.shape.id.nullable() },
+  [invokeChannels.chatEarlier]: { request: none, response: z.array(earlierChatSchema).max(50) },
+  [invokeChannels.chatReopen]: { request: z.object({ id: earlierChatSchema.shape.id }).strict(), response: storedChatSchema.nullable() },
   // The project's assembly order (ADR 0026); null when the assistant has not set one.
   [invokeChannels.assemblyGet]: { request: none, response: assemblyPlanSchema.nullable() },
   [invokeChannels.sketchList]: { request: none, response: z.array(keptSketchSchema).max(50) },
@@ -1492,6 +1664,8 @@ export const invokeContract = {
   [invokeChannels.printPart]: { request: none, response: partPrintSchema },
   [invokeChannels.printSetMaterial]: { request: partMaterialRequestSchema, response: partPrintSchema },
   [invokeChannels.printReportCheck]: { request: printCheckReportSchema, response: none },
+  [invokeChannels.printAccepted]: { request: none, response: acceptedFindingsSchema },
+  [invokeChannels.printUnaccept]: { request: acceptedFindingSchema.omit({ reason: true }), response: acceptedFindingsSchema },
   [invokeChannels.printTestPiecesPicture]: { request: testPiecesForSchema, response: z.object({ picture: z.string().startsWith('data:image/png;base64,').max(8_000_000).nullable() }).strict() },
   [invokeChannels.printTestPiecesExport]: { request: testPiecesExportSchema, response: z.object({ file: z.string().max(260).nullable(), slicer: z.string().max(120).nullable() }).strict().nullable() },
 } as const satisfies Record<InvokeChannel, { request: z.ZodType; response: z.ZodType }>;
@@ -1506,6 +1680,7 @@ export const eventContract = {
   [eventChannels.printChanged]: partPrintSchema,
   [eventChannels.assemblyChanged]: assemblyPlanSchema.nullable(),
   [eventChannels.printFacesChanged]: printFacesSchema,
+  [eventChannels.printAcceptedChanged]: acceptedFindingsSchema,
 } as const satisfies Record<EventChannel, z.ZodType>;
 
 export type FaceTableMessage = z.infer<typeof faceTableSchema>;
@@ -1539,6 +1714,7 @@ export type ProjectEntry = z.infer<typeof projectEntrySchema>;
 export type TrashEntry = z.infer<typeof trashEntrySchema>;
 export type PartNote = z.infer<typeof partNoteSchema>;
 export type PartsState = z.infer<typeof partsStateSchema>;
+export type SavedView = z.infer<typeof savedViewSchema>;
 export type ProjectPreview = z.infer<typeof projectPreviewSchema>;
 export type EngineChoiceError = z.infer<typeof engineChoiceErrorSchema>;
 export type EngineChoiceResult = z.infer<typeof engineChoiceResultSchema>;
@@ -1556,6 +1732,7 @@ export type EdgeSelection = z.infer<typeof edgeSelectionSchema>;
 export type Selection = z.infer<typeof selectionSchema>;
 export type StoredChatItem = z.infer<typeof storedChatItemSchema>;
 export type StoredChat = z.infer<typeof storedChatSchema>;
+export type EarlierChat = z.infer<typeof earlierChatSchema>;
 export type WorkStep = z.infer<typeof workStepSchema>;
 export type AgentQuestion = z.infer<typeof agentQuestionSchema>;
 export type MessageAnswer = z.infer<typeof messageAnswerSchema>;
@@ -1592,6 +1769,7 @@ export type JointDrive = z.infer<typeof jointDriveSchema>;
 export type JointSweep = z.infer<typeof jointSweepRequestSchema>['sweeps'][number];
 export type JointSweepResult = z.infer<typeof jointSweepResultSchema>;
 export type TimelineCommand = z.infer<typeof timelineCommandSchema>;
+export type Dependents = z.infer<typeof dependentsSchema>;
 export type VisibilityCommand = z.infer<typeof visibilityCommandSchema>;
 export type NoteView = z.infer<typeof noteViewSchema>;
 export type DimensionMark = z.infer<typeof dimensionMarkSchema>;

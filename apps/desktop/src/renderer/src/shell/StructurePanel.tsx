@@ -1,100 +1,84 @@
-import { IconBox, IconEye, IconEyeOff, IconFileImport, IconFocusCentered, IconLayersSubtract, IconPencil, IconPencilPlus, IconNut, IconTransform, IconTool } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconShoppingCart, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
 import { Box3, Vector3 } from 'three';
 
-import { NotesSection } from '../notes/NotesSection';
 import { bodyKindOf } from './bodyKinds';
+import { useConvertMesh, useRepairBody } from './bodyFixes';
 import { useFileImport } from './fileImport';
-import { ParametersSection } from './ParametersSection';
-import { ChatResizer, DEFAULT_SIDE_WIDTH, MAX_SIDE_WIDTH, MIN_SIDE_WIDTH, useSideWidth } from './ChatResizer';
 import { ExpandToggle, NEW_PART, PartDetails, PrintedToggle, useParts } from './PartDetails';
-import { RenameField, Tree, TreeEmpty, TreeExtra, TreeItem, TreeSection, type TreeAction } from './Tree';
+import { useBodyVisibility } from './visibility';
+import { hideInView, isolateInView, showInView } from '../viewer/viewHidden';
+import { NoChevron, RenameField, Tree, TreeEmpty, TreeExtra, TreeItem, TreeSection, rowIcon, rowTool, type TreeAction } from './Tree';
+import { NoPart } from './NoPart';
+import { useDeleteStep } from './Timeline';
+import type { TimelineCommand } from '../../../shared/contract';
 import { platform } from '../platform';
-import { useStudio, type ModelState } from '../state/store';
-import { IconButton, iconButtonClass } from '../ui/Button';
+import { treeBodies, useStudio, type ModelState } from '../state/store';
+import { Button, IconButton, iconButtonClass } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 import { CadIcon } from '../ui/CadIcon';
+import { failureNotice } from '../ui/failure';
+import { EmptyState } from '../ui/Feedback';
+import { useShownName } from './shownName';
 
 /** Row tools in the tree: as tall as the row, reached by the tree's own keys, not by Tab. */
 const tool = iconButtonClass('sm');
 
-function EyeToggle({ name, visible, onToggle }: { name: string; visible: boolean; onToggle: (visible: boolean) => void }) {
+/** The eye; on a body that is not printed (SolidCraft hides it, so the view has nothing to show) it prints it again. */
+function EyeToggle({ name, visible, onToggle, printed = true }: { name: string; visible: boolean; onToggle: (visible: boolean) => void; printed?: boolean }) {
   const { t } = useTranslation();
+  const label = printed ? t(visible ? 'structure.hide' : 'structure.show', { name }) : t('structure.showPrinted', { name });
   return (
-    <ToggleButton
-      aria-label={t(visible ? 'structure.hide' : 'structure.show', { name })}
-      isSelected={visible}
-      onChange={onToggle}
-      excludeFromTabOrder
-      // Shown on hover, focus and selection, always for a hidden item, like a CAD browser; otherwise it takes no room, so the name keeps it.
-      className={`${tool} ${visible ? 'hidden! group-hover/row:inline-flex! group-focus-visible/row:inline-flex! group-aria-selected/row:inline-flex!' : ''}`}
-    >
-      {visible ? <IconEye className="size-icon-sm" aria-hidden /> : <IconEyeOff className="size-icon-sm" aria-hidden />}
-    </ToggleButton>
+    <Tip label={label} command="tree.toggle">
+      <ToggleButton
+        aria-label={label}
+        isSelected={visible}
+        onChange={onToggle}
+        excludeFromTabOrder
+        // Shown on hover, focus and selection, always for a hidden item (a state), like a CAD browser.
+        className={`${tool} ${visible ? rowTool : ''}`}
+      >
+        {!printed ? <IconPrinterOff className="size-icon" aria-hidden /> : visible ? <IconEye className="size-icon" aria-hidden /> : <IconEyeOff className="size-icon" aria-hidden />}
+      </ToggleButton>
+    </Tip>
   );
 }
 
-/**
- * "Repair" at an imported part the print check finds open (audit S-25, `body.repair`): SolidCraft sews its gaps and
- * patches its holes, one undoable step. Parts that are closed, mesh bodies (converted first) and modelled ones get nothing.
- */
+/** "Repair" at an imported part the print check finds open; parts that are closed, mesh bodies (converted first) and modelled ones get nothing. */
 function RepairButton({ body }: { body: string }) {
   const { t } = useTranslation();
-  const setNotice = useStudio((s) => s.setNotice);
+  const repair = useRepairBody();
   const [busy, setBusy] = useState(false);
   const run = () => {
     setBusy(true);
-    void platform()
-      .design.repairBody(body)
-      .then((result) => {
-        if (!result.ok) setNotice({ tone: 'danger', text: t('structure.repairRefused', { name: body, detail: result.detail.slice(0, 200) }) });
-        else setNotice(result.closed ? { tone: 'success', text: t('structure.repairDone', { name: body }) } : { tone: 'info', text: t('structure.repairOpen', { name: body }) });
-      })
-      .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    void repair(body).finally(() => {
+      setBusy(false);
+    });
   };
   return (
-    <IconButton label={t('structure.repair', { name: body })} tooltip={t('structure.repairHint')} isDisabled={busy} onPress={run} excludeFromTabOrder data-testid="structure-repair">
-      <IconTool className="size-icon-sm" aria-hidden />
+    <IconButton label={t('structure.repair', { name: body })} tooltip={t('structure.repairHint')} isPending={busy} onPress={run} excludeFromTabOrder data-testid="structure-repair">
+      <IconTool className="size-icon" aria-hidden />
     </IconButton>
   );
 }
 
 /** "Convert to faces" at a mesh body (B4, `mesh.convert`, closed meshes only). */
 function ConvertButton({ body }: { body: string }) {
-  const { t, i18n } = useTranslation();
-  const setNotice = useStudio((s) => s.setNotice);
+  const { t } = useTranslation();
+  const convert = useConvertMesh();
   const [busy, setBusy] = useState(false);
   const label = t('structure.convert', { name: body });
   const run = () => {
     setBusy(true);
-    void platform()
-      .design.convertMesh(body)
-      .then((result) => {
-        // The volume's change, so a conversion that lost or added material shows (audit S-28).
-        if (result.ok) {
-          const count = new Intl.NumberFormat(i18n.language);
-          const reduced = result.reduced ? ` ${t('structure.convertReduced', { from: count.format(result.reduced.from), to: count.format(result.reduced.to), name: result.reduced.body })}` : '';
-          setNotice({ tone: 'success', text: t('structure.convertDone', { name: result.reduced?.body ?? body }) + reduced + (result.change === undefined ? '' : ` ${t('structure.convertChange', { change: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(result.change) })}`) });
-        }
-        else if (result.reason === 'openMesh') setNotice({ tone: 'danger', text: t('structure.openMesh', { name: body }) });
-        else setNotice({ tone: 'danger', text: t('actions.failed', { detail: result.detail.slice(0, 200) }) });
-      })
-      .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    void convert(body).finally(() => {
+      setBusy(false);
+    });
   };
   return (
-    <IconButton label={label} tooltip={t('structure.convertHint')} isDisabled={busy} onPress={run} excludeFromTabOrder data-testid="structure-convert">
-      <IconTransform className="size-icon-sm" aria-hidden />
+    <IconButton label={label} tooltip={t('structure.convertHint')} isPending={busy} onPress={run} excludeFromTabOrder data-testid="structure-convert">
+      <IconTransform className="size-icon" aria-hidden />
     </IconButton>
   );
 }
@@ -102,7 +86,7 @@ function ConvertButton({ body }: { body: string }) {
 type Ready = Extract<ModelState, { status: 'ready' }>;
 
 /** Where the camera goes on a double click: the body's or the sketch's box; null when it is not on screen. */
-function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kind: 'sketch'; id: number }): { min: [number, number, number]; max: [number, number, number] } | null {
+export function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kind: 'sketch'; id: number }): { min: [number, number, number]; max: [number, number, number] } | null {
   const box = new Box3();
   if (item.kind === 'body') {
     const geometry = model.bodies.find((body) => body.name === item.name)?.model.geometry;
@@ -119,13 +103,16 @@ function boxOf(model: Ready, item: { kind: 'body'; name: string } | { kind: 'ske
 }
 
 /**
- * The structure tree on the left (M1c, CAD-style browser): bodies, parameters, notes and sketches
- * in folding sections. A row selects its body or sketch in the view and the view's selection marks
+ * The structure tab of the project panel (M1c, CAD-style browser; UI 2027, A10): bodies and sketches
+ * in folding sections; parameters and notes have tabs of their own. A row selects its body or sketch in the view and the view's selection marks
  * its body's row; a double click frames it. The eye shows or hides it; SolidCraft hides a sketch
  * once a feature uses it.
  */
 export function StructurePanel() {
   const { t } = useTranslation();
+  const shown = useShownName();
+  const convertMesh = useConvertMesh();
+  const repairBody = useRepairBody();
   const model = useStudio((s) => s.model);
   const setNotice = useStudio((s) => s.setNotice);
   const treeSelection = useStudio((s) => s.treeSelection);
@@ -140,11 +127,45 @@ export function StructurePanel() {
   const { parts, save } = useParts(ready?.documentId ?? null, printable);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  // As wide as the user drags it (audit N-09), kept for the next start.
-  const [width, setWidth] = useSideWidth();
+  const [renamingSketch, setRenamingSketch] = useState<number | null>(null);
   const findings = useStudio((s) => s.printCheck?.result.findings);
-  if (model.status !== 'ready') return null;
+  // Hiding is a view action (B8); SolidCraft's visibility decides what is printed ("Don't print").
+  const { set: toggle } = useBodyVisibility();
+  const viewHidden = useStudio((s) => s.viewHidden);
+  // A sketch goes with the steps built on it, after a question (W4).
+  const deleting = useDeleteStep((command) => {
+    void platform()
+      .design.timeline(command)
+      .catch((error: unknown) => {
+        setNotice(failureNotice(error, t));
+      });
+  });
+  // The panel stays and says why it is empty (UI 2027 concept, section 3).
+  if (model.status !== 'ready') return <NoPart body={t('layout.empty.structure')} testId="structure" />;
   const { bodies, sketches } = model.structure;
+  // A part with nothing in it yet: the tab's empty state with the next steps (A7), not two folded heads with a 0.
+  if (bodies.length === 0 && sketches.length === 0) {
+    return (
+      <EmptyState
+        icon={<IconBox className="size-control-md" stroke={1.5} aria-hidden />}
+        title={t('structure.noBodies')}
+        body={t('structure.emptyBody')}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="sm" variant="primary" onPress={() => requestAssistant('describe')} data-testid="structure-empty-describe">
+              <IconSparkles className="size-icon-sm" aria-hidden />
+              {t('layout.empty.describe')}
+            </Button>
+            <Button size="sm" onPress={() => intoDesign()} data-testid="structure-empty-insert">
+              <IconFileImport className="size-icon-sm" aria-hidden />
+              {t('structure.insertFile')}
+            </Button>
+          </div>
+        }
+        testId="structure-empty"
+      />
+    );
+  }
   // Imported parts the print check found open get a repair (audit S-25).
   const openBodies = new Set(findings?.flatMap((finding) => (finding.kind === 'open' ? finding.bodies : [])));
   const editing = new Set(model.sketches.filter((sketch) => sketch.active).map((sketch) => sketch.id));
@@ -152,10 +173,7 @@ export function StructurePanel() {
   const pickedInView = new Set(picks.map((pick) => model.bodies[pick.body]?.name));
 
   const fail = (error: unknown) => {
-    setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
-  };
-  const toggle = (command: { bodies: string[]; sketches: number[]; visible: boolean }) => {
-    void platform().design.visibility(command).catch(fail);
+    setNotice(failureNotice(error, t));
   };
   const focus = (item: { kind: 'body'; name: string } | { kind: 'sketch'; id: number }) => {
     selectInTree(item);
@@ -172,8 +190,18 @@ export function StructurePanel() {
         const note = parts[body];
         if (note) save(name, note, printable.map((entry) => (entry === body ? name : entry)));
         if (treeSelection?.kind === 'body' && treeSelection.name === body) selectInTree({ kind: 'body', name });
+        // Open details stay open under the new name.
+        setExpanded((open) => (open === body ? name : open));
       })
       .catch(fail);
+  };
+  // Renaming and deleting a sketch, taking a body out: steps of the timeline, undone with the work log's Undo (A16).
+  const timeline = (command: TimelineCommand) => {
+    void platform().design.timeline(command).catch(fail);
+  };
+  const renameSketch = (id: number, name: string | null) => {
+    setRenamingSketch(null);
+    if (name !== null) timeline({ action: 'rename', feature: id, name });
   };
   const progress = {
     printed: printable.reduce((sum, name) => sum + (parts[name]?.printed ?? 0), 0),
@@ -181,166 +209,285 @@ export function StructurePanel() {
   };
 
   return (
-    <div className="relative flex min-h-0 shrink-0" style={{ width }}>
-    {/* Bodies, parameters, notes, sketches (decided 2026-11-14): what the part is made of first, sketches last. */}
-    <Tree label={t('structure.title')} first="section:bodies" testId="structure">
-      <TreeSection
-        id="section:bodies"
-        icon={<IconBox className="size-icon-sm" aria-hidden />}
-        title={t('structure.bodiesTitle')}
-        label={t('structure.bodies', { count: bodies.length })}
-        count={bodies.length}
-        meta={
-          printable.length > 0 ? (
-            <span className="shrink-0 text-xs font-normal text-text-subtle tabular-nums" data-testid="parts-progress">
-              {t('parts.progress', progress)}
-            </span>
-          ) : null
-        }
-      >
-        {bodies.length === 0 ? (
-          <TreeEmpty
-            icon={<IconBox className="size-icon" aria-hidden />}
-            text={t('structure.noBodies')}
-            action={{ label: t('structure.insertFile'), icon: <IconFileImport className="size-icon-sm" aria-hidden />, onPress: () => intoDesign(), testId: 'structure-empty-insert' }}
-          />
-        ) : null}
-        {bodies.map((body) => {
-          const kind = bodyKindOf(body, model.structure.features);
-          const standard = model.structure.standardParts?.includes(body.name) === true;
-          const note = parts[body.name] ?? NEW_PART;
-          const keep = (next: typeof note) => {
-            save(body.name, next);
-          };
-          const open = expanded === body.name;
-          const item = { kind: 'body', name: body.name } as const;
-          const actions: TreeAction[] = [
-            { id: 'rename', label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, shortcut: 'F2', onAction: () => setRenaming(body.name) },
-            {
-              id: 'visibility',
-              label: t(body.visible ? 'structure.hideShort' : 'structure.showShort'),
-              icon: body.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
-              shortcut: 'Space',
-              onAction: () => toggle({ bodies: [body.name], sketches: [], visible: !body.visible }),
-            },
-            {
-              id: 'isolate',
-              label: t('structure.isolate'),
-              icon: <IconLayersSubtract className="size-icon-sm" aria-hidden />,
-              onAction: () => {
-                const others = bodies.filter((other) => other.name !== body.name && other.visible).map((other) => other.name);
-                if (others.length > 0) toggle({ bodies: others, sketches: [], visible: false });
-                if (!body.visible) toggle({ bodies: [body.name], sketches: [], visible: true });
+    // What the part is made of first, sketches last (decided 2026-11-14).
+    <>
+      <Tree label={t('structure.title')} first="section:bodies" testId="structure">
+        <TreeSection
+          id="section:bodies"
+          testId="bodies"
+          icon={<IconBox className="size-icon" aria-hidden />}
+          title={t('structure.bodiesTitle')}
+          label={t('structure.bodies', { count: bodies.length })}
+          count={bodies.length}
+          meta={
+            // Once something is printed: "0 of 6 printed" on a list nobody uses is noise (audit SH-390).
+            progress.printed > 0 ? (
+              <span className="shrink-0 text-sm font-normal text-text-subtle tabular-nums" data-testid="parts-progress">
+                {t('parts.progress', progress)}
+              </span>
+            ) : null
+          }
+        >
+          {bodies.length === 0 ? (
+            <TreeEmpty
+              icon={<IconBox className="size-icon" aria-hidden />}
+              text={t('structure.noBodies')}
+              action={{ label: t('structure.insertFile'), icon: <IconFileImport className="size-icon-sm" aria-hidden />, onPress: () => intoDesign(), testId: 'structure-empty-insert' }}
+            />
+          ) : null}
+          {bodies.map((body) => {
+            const kind = bodyKindOf(body, model.structure.features);
+            const standard = model.structure.standardParts?.includes(body.name) === true;
+            const placeholder = model.structure.placeholders?.includes(body.name) === true;
+            const note = parts[body.name] ?? NEW_PART;
+            const keep = (next: typeof note) => {
+              save(body.name, next);
+            };
+            const open = expanded === body.name;
+            // One symbol per kind (audit SH-396): modelled, imported, mesh, standard part.
+            const icon = placeholder ? <IconShoppingCart className={rowIcon} aria-hidden /> : standard ? <IconNut className={rowIcon} aria-hidden /> : kind === 'mesh' ? <IconPolygon className={rowIcon} aria-hidden /> : kind === 'imported' ? <IconFileImport className={rowIcon} aria-hidden /> : <IconBox className={rowIcon} aria-hidden />;
+            const item = { kind: 'body', name: body.name } as const;
+            const done = note.printed >= note.quantity;
+            const shown = body.visible && !viewHidden.includes(body.name);
+            // The eye and Space hide in the view; a body that is not printed they print again, the only way to see it.
+            const flip = () => {
+              if (!body.visible) toggle({ bodies: [body.name], sketches: [], visible: true });
+              else if (shown) hideInView([body.name]);
+              else showInView([body.name]);
+            };
+            // UI 2027 concept, section 7: symbol row, then edit, view, structure; a row that does not fit says why.
+            const actions: TreeAction[] = [
+              { id: 'rename', group: 'edit', tool: true, label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'tree.rename', onAction: () => setRenaming(body.name) },
+              // Only what fits the body (concept section 7): a standard part is bought, not printed.
+              ...(standard
+                ? []
+                : [
+                    {
+                      id: 'printed',
+                      group: 'structure',
+                      label: t(done ? 'structure.markOpen' : 'structure.markPrinted'),
+                      icon: done ? <IconCircleDashed className="size-icon-sm" aria-hidden /> : <IconCircleCheck className="size-icon-sm" aria-hidden />,
+                      onAction: () => keep({ ...note, printed: done ? 0 : note.quantity }),
+                    } satisfies TreeAction,
+                  ]),
+              {
+                id: 'visibility',
+                group: 'view',
+                tool: true,
+                label: t(shown ? 'structure.hideShort' : 'structure.showShort'),
+                icon: shown ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
+                command: 'tree.toggle',
+                reason: body.visible ? undefined : t('structure.notPrinted'),
+                onAction: flip,
               },
-            },
-            ...(bodies.some((other) => !other.visible)
-              ? [
-                  {
-                    id: 'showAll',
-                    label: t('structure.showAll'),
-                    icon: <IconEye className="size-icon-sm" aria-hidden />,
-                    onAction: () => toggle({ bodies: bodies.filter((other) => !other.visible).map((other) => other.name), sketches: [], visible: true }),
-                  },
-                ]
-              : []),
-            { id: 'focus', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
-          ];
-          return (
-            <Fragment key={body.name}>
+              {
+                id: 'isolate',
+                group: 'view',
+                tool: true,
+                label: t('structure.isolate'),
+                icon: <IconFocus2 className="size-icon-sm" aria-hidden />,
+                command: 'view.isolate',
+                reason: body.visible ? undefined : t('structure.notPrinted'),
+                onAction: () => {
+                  isolateInView([body.name]);
+                },
+              },
+              {
+                id: 'showAll',
+                group: 'view',
+                label: t('structure.showAll'),
+                icon: <IconEyeCheck className="size-icon-sm" aria-hidden />,
+                reason: viewHidden.length === 0 ? t('structure.reason.allShown') : undefined,
+                onAction: () => {
+                  showInView();
+                },
+              },
+              { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconZoomScan className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+              // Not printing is a change of the design (a revision): checked, exported and sent to the slicer without it.
+              ...(standard
+                ? []
+                : [
+                    {
+                      id: 'print',
+                      group: 'structure',
+                      label: t(body.visible ? 'structure.printOff' : 'structure.printOn'),
+                      icon: body.visible ? <IconPrinterOff className="size-icon-sm" aria-hidden /> : <IconPrinter className="size-icon-sm" aria-hidden />,
+                      onAction: () => toggle({ bodies: [body.name], sketches: [], visible: !body.visible }),
+                    } satisfies TreeAction,
+                  ]),
+              // A library part is bought by itself; any other body can be marked as a placeholder for a bought part (placeholders.json).
+              ...(standard && !placeholder
+                ? []
+                : [
+                    {
+                      id: 'placeholder',
+                      group: 'structure',
+                      label: t(placeholder ? 'structure.placeholderOff' : 'structure.placeholderOn'),
+                      icon: placeholder ? <IconPrinter className="size-icon-sm" aria-hidden /> : <IconShoppingCart className="size-icon-sm" aria-hidden />,
+                      onAction: () => {
+                        void platform().design.setPlaceholder(body.name, !placeholder).catch(fail);
+                      },
+                    } satisfies TreeAction,
+                  ]),
+              // Converting fits a mesh, repairing an imported part; a part that is closed says why it needs none.
+              ...(kind === 'mesh' && !standard
+                ? [{ id: 'convert', group: 'structure', label: t('structure.convertShort'), icon: <IconTransform className="size-icon-sm" aria-hidden />, onAction: () => void convertMesh(body.name) } satisfies TreeAction]
+                : []),
+              ...(kind === 'imported' && !standard
+                ? [
+                    {
+                      id: 'repair',
+                      group: 'structure',
+                      label: t('structure.repairShort'),
+                      icon: <IconTool className="size-icon-sm" aria-hidden />,
+                      reason: openBodies.has(body.name) ? undefined : t('structure.reason.notOpen'),
+                      onAction: () => void repairBody(body.name),
+                    } satisfies TreeAction,
+                  ]
+                : []),
+              // Concept section 7: dangerous last, not in the symbol row (three fit). A Remove step from the marker on; Undo brings the body back.
+              { id: 'delete', group: 'danger', label: t('structure.delete'), icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'tree.delete', onAction: () => timeline({ action: 'removeBody', body: body.name }) },
+            ];
+            return (
+              <Fragment key={body.name}>
+                <TreeItem
+                  id={`body:${body.name}`}
+                  // The name says what the row shows, its kind too (WCAG 2.5.3 label in name, usability U-27).
+                  label={`${standard ? `${body.name} ${t('structure.standardPart')}` : kind === 'mesh' ? `${body.name} ${t('structure.mesh')}` : body.name}${body.visible || standard ? '' : ` ${t('structure.notPrinted')}`}`}
+                  selected={treeBodies(treeSelection).includes(body.name) || pickedInView.has(body.name)}
+                  dimmed={!shown}
+                  expanded={open}
+                  onExpand={(next) => setExpanded(next ? body.name : null)}
+                  onSelect={() => selectInTree(item)}
+                  onOpen={() => focus(item)}
+                  onSpace={flip}
+                  onRename={() => setRenaming(body.name)}
+                  // H and I act on this row, as in the view on what is picked (B8); the eye's own rules for an unprinted body.
+                  commands={{
+                    'view.hide': () => {
+                      if (shown) hideInView([body.name]);
+                    },
+                    'view.isolate': () => {
+                      if (body.visible) isolateInView([body.name]);
+                    },
+                  }}
+                  // The field takes the name's place; the symbol stays, as in the explorer.
+                  rename={
+                    renaming === body.name ? (
+                      <>
+                        {icon}
+                        <RenameField name={body.name} label={t('structure.renameLabel', { name: body.name })} onDone={(name) => rename(body.name, name)} />
+                      </>
+                    ) : undefined
+                  }
+                  actions={actions}
+                  menuHead={`${body.name} · ${t(`structure.kind.${standard ? 'standard' : kind}`)}`}
+                  testId="structure-body"
+                  data={{ visible: shown, printed: body.visible }}
+                  lead={<ExpandToggle body={body.name} open={open} onToggle={() => setExpanded(open ? null : body.name)} />}
+                >
+                  {icon}
+                  <span className="min-w-0 flex-1 truncate">{body.name}</span>
+                  {/* A space between name and kind, so the row's text reads as its name does ("CableClip mesh", U-27); a flex row shows none. */}
+                  {standard || kind === 'mesh' ? ' ' : null}
+                  {/* The kind fades with a hidden body's name (re-review B8). */}
+                  {standard || kind === 'mesh' ? <span className={`shrink-0 text-sm font-normal ${shown ? 'text-text-muted' : 'text-text-subtle'}`}>{t(standard ? 'structure.standardPart' : 'structure.mesh')}</span> : null}
+                  {/* A body's own colour (a colour of a logo for a multi-colour print), as the slicer gets its filament. */}
+                  {body.visible || standard ? null : (
+                    <>
+                      {' '}
+                      <span className="shrink-0 text-sm font-normal text-text-muted">{t('structure.notPrinted')}</span>
+                    </>
+                  )}
+                  {body.colour ? <span className="size-dot shrink-0 rounded-full border border-border-strong" style={{ background: body.colour }} title={body.colour} data-testid="structure-body-colour" /> : null}
+                  {kind === 'mesh' && !standard ? <ConvertButton body={body.name} /> : null}
+                  {kind === 'imported' && !standard && openBodies.has(body.name) ? <RepairButton body={body.name} /> : null}
+                  {standard ? null : <PrintedToggle body={body.name} note={note} onChange={keep} />}
+                  <EyeToggle name={body.name} visible={shown} printed={body.visible || standard} onToggle={flip} />
+                </TreeItem>
+                {open ? (
+                  <TreeExtra level={3} indent className="mr-2 mt-hairline mb-2">
+                    <PartDetails key={`${body.name}:${model.documentId}`} body={body.name} note={note} standard={standard} onChange={keep} />
+                  </TreeExtra>
+                ) : null}
+              </Fragment>
+            );
+          })}
+        </TreeSection>
+        <TreeSection
+          id="section:sketches"
+          icon={<CadIcon name="sketch" className="size-icon" />}
+          title={t('structure.sketchesTitle')}
+          label={t('structure.sketches', { count: sketches.length })}
+          count={sketches.length}
+          // A template's many hidden helper sketches start folded: a newcomer never needs them (usability U-22).
+          empty={sketches.length === 0 || (sketches.length > 5 && sketches.every((sketch) => !sketch.visible))}
+        >
+          {sketches.length === 0 ? (
+            <TreeEmpty
+              icon={<IconPencil className="size-icon" aria-hidden />}
+              text={t('structure.noSketches')}
+              action={{ label: t('structure.drawSketch'), icon: <IconPencilPlus className="size-icon-sm" aria-hidden />, onPress: () => requestAssistant('sketch'), testId: 'structure-empty-sketch' }}
+            />
+          ) : null}
+          {sketches.map((sketch) => {
+            // A sketch without a name is "Sketch 12", not "#12" (audit SH-413).
+            const name = sketch.name ? shown(sketch.name) : t('structure.sketchNumber', { id: sketch.id });
+            const item = { kind: 'sketch', id: sketch.id } as const;
+            return (
               <TreeItem
-                id={`body:${body.name}`}
-                // The name says what the row shows, its kind too (WCAG 2.5.3 label in name, usability U-27).
-                label={standard ? `${body.name} ${t('structure.standardPart')}` : kind === 'mesh' ? `${body.name} ${t('structure.mesh')}` : body.name}
-                selected={(treeSelection?.kind === 'body' && treeSelection.name === body.name) || pickedInView.has(body.name)}
-                dimmed={!body.visible}
-                expanded={open}
-                onExpand={(next) => setExpanded(next ? body.name : null)}
+                key={sketch.id}
+                id={`sketch:${String(sketch.id)}`}
+                label={name}
+                selected={treeSelection?.kind === 'sketch' && treeSelection.id === sketch.id}
+                dimmed={!sketch.visible}
                 onSelect={() => selectInTree(item)}
                 onOpen={() => focus(item)}
-                onSpace={() => toggle({ bodies: [body.name], sketches: [], visible: !body.visible })}
-                onRename={() => setRenaming(body.name)}
-                rename={renaming === body.name ? <RenameField name={body.name} label={t('structure.renameLabel', { name: body.name })} onDone={(name) => rename(body.name, name)} /> : undefined}
-                actions={actions}
-                testId="structure-body"
-                data={{ visible: body.visible }}
-                className="group/row"
+                onSpace={() => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible })}
+                onRename={() => setRenamingSketch(sketch.id)}
+                rename={
+                  renamingSketch === sketch.id ? (
+                    <>
+                      <CadIcon name="sketch" className={rowIcon} />
+                      <RenameField name={name} label={t('structure.renameLabel', { name })} onDone={(next) => renameSketch(sketch.id, next)} />
+                    </>
+                  ) : undefined
+                }
+                commands={{
+                  'view.hide': () => {
+                    if (sketch.visible) toggle({ bodies: [], sketches: [sketch.id], visible: false });
+                  },
+                }}
+                actions={[
+                  { id: 'rename', group: 'edit', tool: true, label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'tree.rename', onAction: () => setRenamingSketch(sketch.id) },
+                  {
+                    id: 'visibility',
+                    group: 'view',
+                    tool: true,
+                    label: t(sketch.visible ? 'structure.hideShort' : 'structure.showShort'),
+                    icon: sketch.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
+                    command: 'tree.toggle',
+                    onAction: () => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible }),
+                  },
+                  { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconZoomScan className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
+                  // SolidCraft takes the steps built on the sketch along, after a question (W4); Undo brings them back in one step.
+                  { id: 'delete', group: 'danger', label: t('structure.delete'), icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'tree.delete', onAction: () => deleting.remove({ id: sketch.id, name }) },
+                ]}
+                menuHead={`${name} · ${t('structure.kind.sketch')}`}
+                testId="structure-sketch"
+                data={{ visible: sketch.visible }}
+                lead={<NoChevron />}
               >
-                {standard ? <IconNut className="size-icon-sm shrink-0 text-text-muted" aria-hidden /> : <IconBox className="size-icon-sm shrink-0 text-text-muted" aria-hidden />}
-                <span className="min-w-0 flex-1 truncate">{body.name}</span>
-                {/* A body's own colour (a colour of a logo for a multi-colour print), as the slicer gets its filament. */}
-                {body.colour ? <span className="size-3 shrink-0 rounded-full border border-border-strong" style={{ background: body.colour }} title={body.colour} data-testid="structure-body-colour" /> : null}
-                {/* A space between name and kind, so the row's text reads as its name does ("CableClip mesh", U-27); a flex row shows none. */}
-                {standard || kind === 'mesh' ? ' ' : null}
-                {standard ? <span className="shrink-0 text-xs text-accent-text">{t('structure.standardPart')}</span> : kind === 'mesh' ? <span className="shrink-0 text-xs text-accent-text">{t('structure.mesh')}</span> : null}
-                {kind === 'mesh' && !standard ? <ConvertButton body={body.name} /> : null}
-                {kind === 'imported' && !standard && openBodies.has(body.name) ? <RepairButton body={body.name} /> : null}
-                {standard ? null : <PrintedToggle body={body.name} note={note} onChange={keep} />}
-                <ExpandToggle body={body.name} open={open} onToggle={() => setExpanded(open ? null : body.name)} />
-                <EyeToggle name={body.name} visible={body.visible} onToggle={(visible) => toggle({ bodies: [body.name], sketches: [], visible })} />
+                <CadIcon name="sketch" className={rowIcon} />
+                <span className="min-w-0 flex-1 truncate">{name}</span>
+                {editing.has(sketch.id) ? <span className="shrink-0 text-sm font-normal text-accent-text">{t('structure.editing')}</span> : null}
+                <EyeToggle name={name} visible={sketch.visible} onToggle={(visible) => toggle({ bodies: [], sketches: [sketch.id], visible })} />
               </TreeItem>
-              {open ? (
-                <TreeExtra level={3} className="mr-1 mb-1 ml-5">
-                  <PartDetails key={`${body.name}:${model.documentId}`} body={body.name} note={note} standard={standard} onChange={keep} />
-                </TreeExtra>
-              ) : null}
-            </Fragment>
-          );
-        })}
-      </TreeSection>
-      <ParametersSection />
-      <NotesSection />
-      <TreeSection
-        id="section:sketches"
-        icon={<CadIcon name="sketch" className="size-icon-sm" />}
-        title={t('structure.sketchesTitle')}
-        label={t('structure.sketches', { count: sketches.length })}
-        count={sketches.length}
-        // A template's many hidden helper sketches start folded: a newcomer never needs them (usability U-22).
-        empty={sketches.length === 0 || (sketches.length > 5 && sketches.every((sketch) => !sketch.visible))}
-      >
-        {sketches.length === 0 ? (
-          <TreeEmpty
-            icon={<IconPencil className="size-icon" aria-hidden />}
-            text={t('structure.noSketches')}
-            action={{ label: t('structure.drawSketch'), icon: <IconPencilPlus className="size-icon-sm" aria-hidden />, onPress: () => requestAssistant('sketch'), testId: 'structure-empty-sketch' }}
-          />
-        ) : null}
-        {sketches.map((sketch) => {
-          const name = sketch.name || `#${String(sketch.id)}`;
-          const item = { kind: 'sketch', id: sketch.id } as const;
-          return (
-            <TreeItem
-              key={sketch.id}
-              id={`sketch:${String(sketch.id)}`}
-              label={name}
-              selected={treeSelection?.kind === 'sketch' && treeSelection.id === sketch.id}
-              dimmed={!sketch.visible}
-              onSelect={() => selectInTree(item)}
-              onOpen={() => focus(item)}
-              onSpace={() => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible })}
-              actions={[
-                {
-                  id: 'visibility',
-                  label: t(sketch.visible ? 'structure.hideShort' : 'structure.showShort'),
-                  icon: sketch.visible ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
-                  onAction: () => toggle({ bodies: [], sketches: [sketch.id], visible: !sketch.visible }),
-                },
-                { id: 'focus', label: t('structure.focus'), icon: <IconFocusCentered className="size-icon-sm" aria-hidden />, onAction: () => focus(item) },
-              ]}
-              testId="structure-sketch"
-              data={{ visible: sketch.visible }}
-              className="group/row"
-            >
-              <CadIcon name="sketch" className="size-icon-sm shrink-0 text-text-muted" />
-              <span className="min-w-0 flex-1 truncate">{name}</span>
-              {editing.has(sketch.id) ? <span className="shrink-0 text-xs text-accent-text">{t('structure.editing')}</span> : null}
-              <EyeToggle name={name} visible={sketch.visible} onToggle={(visible) => toggle({ bodies: [], sketches: [sketch.id], visible })} />
-            </TreeItem>
-          );
-        })}
-      </TreeSection>
-    </Tree>
-    <ChatResizer edge="right" width={width} min={MIN_SIDE_WIDTH} max={MAX_SIDE_WIDTH} standard={DEFAULT_SIDE_WIDTH} onChange={setWidth} label={t('structure.resize')} testId="structure-resizer" />
-    </div>
+            );
+          })}
+        </TreeSection>
+      </Tree>
+      {deleting.dialog}
+    </>
   );
 }

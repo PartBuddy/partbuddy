@@ -13,7 +13,7 @@ import { BLOCK_TOOL } from '../src/main/agents/blockTool';
 import { ASK_TOOL } from '../src/main/agents/questions';
 import { DESIGN_DEFAULTS, printSettingsSchema, type MaterialProfile, type PrintSettings } from '../src/shared/contract';
 import { lineWidth } from '../src/shared/designFit';
-import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
+import { MATERIAL_CATALOG, profileOf } from '../src/shared/materialCatalog';
 import { standardText } from '../src/shared/standards';
 
 let folder: string | null = null;
@@ -84,20 +84,20 @@ describe('printer and material profiles (M7)', () => {
 
   it("keeps the print check's hints, every one on in a file saved before them (BC-24)", () => {
     const { profiles, root } = setup();
-    expect(profiles.part().hints).toEqual({ smallHole: true, thinPin: true, narrowGap: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
+    expect(profiles.part().hints).toEqual({ smallHole: true, thinPin: true, narrowGap: true, layerLoad: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
     // A file from before BC-24 has no hints, a later one may lack a newer hint: both read as on.
     const before: Partial<PrintSettings> = { ...DEFAULT_PRINT_SETTINGS };
     delete before.hints;
     writeFileSync(join(root, 'print-profiles.json'), JSON.stringify(before));
-    expect(profiles.settings().hints).toEqual({ smallHole: true, thinPin: true, narrowGap: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
+    expect(profiles.settings().hints).toEqual({ smallHole: true, thinPin: true, narrowGap: true, layerLoad: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
     writeFileSync(join(root, 'print-profiles.json'), JSON.stringify({ ...before, hints: { smallHole: false } }));
-    expect(profiles.part().hints).toEqual({ smallHole: false, thinPin: true, narrowGap: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
+    expect(profiles.part().hints).toEqual({ smallHole: false, thinPin: true, narrowGap: true, layerLoad: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
     // A hint of another PartBuddy version, or a broken value, loses neither the profiles nor the other hints (BC-24 review).
     writeFileSync(join(root, 'print-profiles.json'), JSON.stringify({ ...before, printer: 'p1s', printers: [{ id: 'p1s', name: 'P1S', bed: [256, 256, 256], nozzle: 0.6, layer: 0.3 }], hints: { smallHole: false, knifeEdge: true, narrowGap: 'yes' } }));
     expect(profiles.settings().printers.map((printer) => printer.name)).toEqual(['P1S']);
-    expect(profiles.settings().hints).toEqual({ smallHole: false, thinPin: true, narrowGap: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
+    expect(profiles.settings().hints).toEqual({ smallHole: false, thinPin: true, narrowGap: true, layerLoad: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
     // Back to the starting profiles turns them on again: they belong to the print section.
-    expect(profiles.startingProfiles().hints).toEqual({ smallHole: true, thinPin: true, narrowGap: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
+    expect(profiles.startingProfiles().hints).toEqual({ smallHole: true, thinPin: true, narrowGap: true, layerLoad: true, sharpEdge: true, edgeRadii: true, rootCorner: true, shallowSlope: true, shellCorner: true });
   });
 
   it('holds the part material until the design has a file, then writes it next to the design', () => {
@@ -206,7 +206,7 @@ describe('every number of the rule text comes from the code (audit BC-05)', () =
     for (const material of DEFAULT_PRINT_SETTINGS.materials) {
       const entry = MATERIAL_CATALOG.find((item) => item.name === material.name);
       expect(entry, material.name).toBeDefined();
-      expect(material).toEqual({ id: material.id, name: material.name, overhang: entry?.overhang, holeShrink: entry?.holeShrink, clearance: entry?.clearance });
+      if (entry) expect(material).toEqual(profileOf(entry, material.id));
     }
     expect(DEFAULT_PRINT_SETTINGS.materials.map((item) => item.id)).toEqual(['pla', 'petg', 'petg-cf', 'asa', 'tpu']);
   });

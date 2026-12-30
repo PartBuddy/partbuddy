@@ -2,7 +2,10 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { rootOutcome, rootSteps, cutsThrough, roundLogo, roundText, splitPieceSteps, stepsOf, throughReach, throughTrial, type FeatureBlock } from '../../shared/blocks';
-import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult } from '../../shared/contract';
+import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, VideoSave } from '../../shared/contract';
+
+/** A motion study for a GIF, as the joint panel builds it (jointPose.ts gifStudy). */
+export type GifStudy = NonNullable<VideoSave['gif']>;
 import type { ToolPrinter } from '../../shared/toolFit';
 import { LIP, snapHold } from '../../shared/mechanisms';
 import type { ControlRequester } from './mirror';
@@ -17,55 +20,10 @@ import type { ControlRequester } from './mirror';
 
 type Step = { command: string; params: Record<string, unknown> };
 
+/** How far the opposite-hand copy stands beside its body, in mm: apart on the bed, so the print check sees two parts. */
+export const MIRROR_GAP = 5;
 const UNDO_ALL: Step = { command: 'sketch.inspect', params: { sketch: 2147483647 } };
 const mm = (value: number) => `${Number(value.toFixed(6))} mm`;
-
-/** A primitive's size at first (mm, own choice): a 20 mm cube, cylinder, ball or cone, big enough to grab and change. */
-const PRIMITIVE_SIZE = 20;
-/** The range its parameters' sliders cover (mm). */
-const PRIMITIVE_RANGE = '[1..500]';
-
-/**
- * A primitive's steps: its named parameters ("box2_length", "[Box 2] Length [1..500]"), so the table, the sliders and the
- * dimension field take it at once, then the solid, placed by expressions over them so it stays standing where it was put
- * when they change: on the face's point, out along its normal (the bed's: up from the origin). A box takes no turn in
- * SolidCraft, so its height goes along the normal, which must lie along an axis (the renderer offers it only there).
- */
-export function primitiveSteps(action: Extract<DesignAction, { action: 'primitive' }>, label: string): Step[] {
-  const stem = label.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const group = label;
-  const parameter = (key: string, label: string): Step => ({ command: 'parameters.add', params: { name: `${stem}_${key}`, expression: mm(PRIMITIVE_SIZE), comment: `[${group}] ${label} ${PRIMITIVE_RANGE}` } });
-  const name = (key: string) => `${stem}_${key}`;
-  const [p, n] = [action.points[0] as [number, number, number], action.normal];
-  // A coordinate out along the normal by half of `size` (a parameter's name): the middle of a box or ball standing there.
-  const out = (i: number, half: string) => (Math.abs(n[i] ?? 0) < 1e-9 ? (p[i] ?? 0) : `${String(p[i] ?? 0)} mm ${(n[i] ?? 0) < 0 ? '-' : '+'} ${half} / 2`);
-  // shortcut: the place is numbers, so a primitive put on a face stays where the face was when that face moves; make it an
-  // expression over the face's parameters when that turns up.
-  const into = action.body ? { operation: 'join', targets: [action.body] } : { operation: 'new', body_name: label };
-  switch (action.shape) {
-    case 'box': {
-      const along = [0, 1, 2].find((i) => Math.abs(n[i] ?? 0) > 0.5) ?? 2;
-      // Length and width across the normal, height along it, in the order of the world's axes.
-      const across = [0, 1, 2].filter((i) => i !== along);
-      const size = (i: number) => (i === along ? name('height') : i === across[0] ? name('length') : name('width'));
-      return [parameter('length', 'Length'), parameter('width', 'Width'), parameter('height', 'Height'), { command: 'solid.box', params: { length: size(0), width: size(1), height: size(2), center: [0, 1, 2].map((i) => (i === along ? out(i, name('height')) : (p[i] ?? 0))), ...into, name: label } }];
-    }
-    case 'cylinder':
-      return [parameter('diameter', 'Diameter'), parameter('height', 'Height'), { command: 'solid.cylinder', params: { diameter: name('diameter'), height: name('height'), base: p, axis: n, ...into, name: label } }];
-    case 'cone':
-      return [parameter('diameter', 'Diameter'), parameter('height', 'Height'), { command: 'solid.cone', params: { diameter: name('diameter'), height: name('height'), base: p, axis: n, ...into, name: label } }];
-    case 'sphere':
-      return [parameter('diameter', 'Diameter'), { command: 'solid.sphere', params: { diameter: name('diameter'), center: [0, 1, 2].map((i) => out(i, name('diameter'))), ...into, name: label } }];
-  }
-}
-
-/** The first free label of a shape ("Box 2"): no parameter of the design is named after it yet. */
-export function primitiveLabel(shape: Extract<DesignAction, { action: 'primitive' }>['shape'], parameters: readonly string[]): string {
-  const word = shape.charAt(0).toUpperCase() + shape.slice(1);
-  let n = 1;
-  while (parameters.some((name) => name.startsWith(`${shape}${String(n)}_`))) n += 1;
-  return `${word} ${String(n)}`;
-}
 
 /**
  * The SolidCraft command of an action (checked with SolidCraft 0.30.1 on 2026-11-04), on the picked body alone (audit G6).
@@ -76,8 +34,15 @@ export function primitiveLabel(shape: Extract<DesignAction, { action: 'primitive
  * body (`face_body`) into it alone (`targets`), which on a free face takes and adds what press-pull did (7200 / 8800 mm³).
  */
 const COMBINE = { combineJoin: 'join', combineCut: 'cut', combineIntersect: 'intersect' } as const;
+/**
+ * A pattern of openings (run headless with SolidCraft 0.58.0 on 2026-12-12, a shelled box's 2 mm wall stayed closed): whole
+ * cells only, a rim of 3 mm round the face and the walls between cells a fifth of a cell, at least 1.2 mm (own choice:
+ * a rim and webs of three lines and more print firm).
+ */
+const GRID_RIM = 3;
+const gridWeb = (size: number) => Math.max(1.2, size / 5);
 
-export function commandOf(action: Exclude<DesignAction, { action: 'primitive' }>): Step {
+export function commandOf(action: DesignAction): Step {
   const body = action.body;
   switch (action.action) {
     case 'fillet':
@@ -100,6 +65,13 @@ export function commandOf(action: Exclude<DesignAction, { action: 'primitive' }>
     case 'mirror':
       // The plane by the face's point alone: with `body` SolidCraft 0.54.1 also wants the face's index, and the plane is the same.
       return { command: 'solid.mirror', params: { bodies: [body], plane: { face: action.points[0] }, combine: true } };
+    case 'mirrorCopy': {
+      // The plane half the gap out of the face, so the copy stands MIRROR_GAP beside it as a body of its own (0.62.0: "<body> (2)").
+      const length = Math.hypot(...action.direction) || 1;
+      const normal = action.direction.map((value) => value / length) as [number, number, number];
+      const [x, y, z] = action.points[0] ?? [0, 0, 0];
+      return { command: 'solid.mirror', params: { bodies: [body], plane: { origin: [x + (normal[0] * MIRROR_GAP) / 2, y + (normal[1] * MIRROR_GAP) / 2, z + (normal[2] * MIRROR_GAP) / 2], normal } } };
+    }
     // Copies that touch or overlap the body are joined to it; the others stay bodies of their own (SolidCraft's `join`).
     case 'patternLinear':
       return { command: 'solid.pattern.rectangular', params: { bodies: [body], dir1: action.direction, count1: action.count, spacing1: mm(action.size), join: true } };
@@ -121,6 +93,22 @@ export function commandOf(action: Exclude<DesignAction, { action: 'primitive' }>
       return { command: 'solid.combine', params: { target: body, tools: [action.tool], operation: COMBINE[action.action], keep_tools: action.keep } };
     case 'patternCircular':
       return { command: 'solid.pattern.circular', params: { bodies: [body], axis: { face: action.points[0] }, count: action.count, join: true } };
+    case 'honeycomb':
+    case 'voronoi':
+      // On the sketch alternativesOf makes on the face first: the last one, which cell_grid takes without `sketch`.
+      return {
+        command: 'solid.cell_grid',
+        params: {
+          shape: action.action === 'honeycomb' ? 'hexagon' : 'voronoi',
+          size: mm(action.size),
+          web: mm(gridWeb(action.size)),
+          depth: mm(action.depth),
+          direction: 'negative',
+          clip: 'whole',
+          margin: mm(GRID_RIM),
+          targets: [body],
+        },
+      };
   }
 }
 
@@ -130,6 +118,23 @@ export function componentOf(listing: unknown, body: string): number {
   if (!Array.isArray(components)) return 0;
   const found = (components as { id?: unknown; parent?: unknown; bodies?: unknown }[]).find((entry) => entry.parent !== null && Array.isArray(entry.bodies) && entry.bodies.includes(body));
   return Number.isInteger(found?.id) ? (found?.id as number) : 0;
+}
+
+/** The occurrence that places a body, from `component.list`; null while the body is still in the design itself. */
+export function occurrenceOf(listing: unknown, body: string): string | null {
+  return placed(listing, body)?.name ?? null;
+}
+
+/** That occurrence with its id, which is what `joint.list` names a joint's two sides by. */
+export function placed(listing: unknown, body: string): { id?: unknown; name: string } | null {
+  const components = (listing as { components?: unknown } | undefined)?.components;
+  if (!Array.isArray(components)) return null;
+  for (const entry of components as { parent?: unknown; bodies?: unknown; occurrences?: unknown }[]) {
+    if (entry.parent === null || !Array.isArray(entry.bodies) || !entry.bodies.includes(body)) continue;
+    const occurrence = Array.isArray(entry.occurrences) ? (entry.occurrences[0] as { id?: unknown; name?: unknown } | undefined) : undefined;
+    if (typeof occurrence?.name === 'string') return { id: occurrence.id, name: occurrence.name };
+  }
+  return null;
 }
 
 interface BatchReply {
@@ -143,13 +148,114 @@ interface BatchReply {
  * housing and lid: 4 of 12 flat faces out, 2 in; none on a box rounded all round), so then it is extruded from the face,
  * which was built on all 12 either way.
  */
-export function alternativesOf(action: Exclude<DesignAction, { action: 'primitive' }>): Step[][] {
+export function alternativesOf(action: DesignAction): Step[][] {
+  // The sketch on the face takes its outline, holes as keep-outs; a second sketch.project of it is refused.
+  if (action.action === 'honeycomb' || action.action === 'voronoi') {
+    return [[{ command: 'sketch.create', params: { plane: { face: action.points[0] } } }, { command: 'sketch.finish', params: {} }, commandOf(action)]];
+  }
   if (action.action !== 'extrude') return [[commandOf(action)]];
   return [[{ command: 'solid.offset_face', params: { faces: action.points, distance: mm(action.size), body: action.body } }], [commandOf(action)]];
 }
 
 /** `unmeasured`: a function block's cut goes through all of its body, as its reach could not be measured (audit W2). */
 export type ActionPreview = { ok: true; preview: Uint8Array<ArrayBuffer> | null; unmeasured?: true; root?: { applied: number | null; wanted: number } } | { ok: false; error: string };
+
+/**
+ * A paper template (2026-12-12): the body alone, seen onto the flat face from outside, at 1:1 on a sheet without a title
+ * block, printed as a PDF that asks the viewer for actual size. A4 landscape first, A3 when the view leaves it.
+ * Checked headless with SolidCraft 0.62.0: a 100 × 60 mm plate measured 100 × 60 mm on the sheet.
+ * A note in the corner gives the frame's size to measure, so a print dialog set to "fit to page" shows: the frame lies
+ * 10 mm inside the sheet (measured in the PDF, 0.62.0: 277 × 190 mm on A4, 400 × 277 mm on A3).
+ */
+export function paperTemplateSteps(body: string, others: readonly string[], normal: readonly number[], paper: 'a4' | 'a3', german: boolean, file: string): Step[] {
+  const [width, height] = paper === 'a4' ? [277, 190] : [400, 277];
+  const check = german
+    ? `In Originalgröße (100 %) drucken. Prüfen: Der Rahmen misst ${String(width)} × ${String(height)} mm.`
+    : `Print at actual size (100 %). Check: the frame measures ${String(width)} × ${String(height)} mm.`;
+  const length = Math.hypot(normal[0] ?? 0, normal[1] ?? 0, normal[2] ?? 0) || 1;
+  const look = normal.map((value) => -value / length) as [number, number, number];
+  // Up on the paper: the world's Z, or Y when looking along Z.
+  const up: [number, number, number] = Math.abs(look[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1];
+  return [
+    { command: 'drawing.create', params: { name: 'PartBuddy paper template', template: 'iso-a4-part', omit_first_sheet_title_block: true, first_sheet_paper: { size: { standard: paper }, orientation: 'landscape' } } },
+    {
+      command: 'drawing.view.base',
+      params: { sheet: 'Sheet 1', view: { direction: look, up }, scale: '1:1', ...(others.length > 0 ? { hide_bodies: others.map((name) => ({ path: [], body: name })) } : {}) },
+    },
+    // Top left inside the frame: the bottom edge carries SolidCraft's own document line.
+    { command: 'drawing.note.add', params: { anchor: { sheet: 'Sheet 1' }, at: [15, height + 3], content: check, cap_mm: 3.5 } },
+    { command: 'drawing.print', params: { path: file } },
+  ];
+}
+
+/** Where each body stands in the exploded view (its move from where it was built), as the view's slider shows it fully apart. */
+export type ExplodedBody = { body: string; offset: [number, number, number] };
+
+/**
+ * An assembly sheet (2026-12-12): the parts pulled apart as the exploded view shows them, an isometric view of that on A4
+ * landscape and a parts list beside it, printed as a PDF. Explosion and parts list need components: a body still in the
+ * design itself becomes one first (`<body>:1`); a component's bodies move with its first body. Checked headless with
+ * SolidCraft 0.62.0. No item balloons: they need the view's id from the same batch (auto-balloon is SolidCraft #13067).
+ */
+export function assemblySheetSteps(listing: unknown, moves: readonly ExplodedBody[], german: boolean, file: string, notes: readonly string[] = []): Step[] {
+  const loose = moves.map((move) => move.body).filter((body) => occurrenceOf(listing, body) === null);
+  const seen = new Map<string, [number, number, number]>();
+  for (const move of moves) {
+    const occurrence = occurrenceOf(listing, move.body) ?? `${move.body}:1`;
+    if (!seen.has(occurrence)) seen.set(occurrence, move.offset);
+  }
+  const column = (key: string, heading: string, align: string) => ({ name: key, heading, align, content: [{ field: { key, source: 'row', format: { decimals: null, unit: null } } }], width_mm: null });
+  return [
+    ...(loose.length > 0 ? [{ command: 'component.from_bodies', params: { bodies: loose } }] : []),
+    { command: 'explode.create', params: { name: 'PartBuddy assembly', moves: [...seen].map(([occurrence, translate]) => ({ occurrence, translate })) } },
+    { command: 'drawing.create', params: { name: 'PartBuddy assembly', template: 'iso-a4-part', omit_first_sheet_title_block: true, first_sheet_paper: { size: { standard: 'a4' }, orientation: 'landscape' }, language: german ? 'de' : 'en' } },
+    { command: 'drawing.view.base', params: { sheet: 'Sheet 1', view: 'iso', exploded: 'PartBuddy assembly' } },
+    {
+      command: 'drawing.table.add',
+      params: {
+        sheet: 'Sheet 1',
+        kind: 'parts_list',
+        // Item, quantity and name only: material and mass would be SolidCraft's defaults, not the print's.
+        set: { columns: [column('item', german ? 'Pos.' : 'Item', 'centre'), column('quantity', german ? 'Anzahl' : 'Qty', 'centre'), column('name', german ? 'Teil' : 'Part', 'left')] },
+      },
+    },
+    // What goes into pockets and when (insertList.ts): top left inside the frame, a line each, as many as fit over the view.
+    ...sheetNotes(notes, german).map((content, i) => ({ command: 'drawing.note.add', params: { anchor: { sheet: 'Sheet 1' }, at: [15, 193 - i * NOTE_STEP], content, cap_mm: 3 } })),
+    { command: 'drawing.print', params: { path: file } },
+  ];
+}
+
+/** The height (mm) from one note line to the next, and how many lines an assembly sheet takes before it says how many more there are. */
+const NOTE_STEP = 5;
+const NOTE_LINES = 9;
+/**
+ * How many characters a note line takes: at 3 mm caps a line of 95 ends 190 mm from the left edge (measured in the PDF,
+ * 0.62.0), and the parts list stands in the last 40 mm of the 277 mm frame. Longer lines go on in the next, indented.
+ * shortcut: a view that reaches higher than usual, or a parts list of long names, still meets the notes; ask SolidCraft
+ * for the view's and the table's boxes if a sheet shows it.
+ */
+const NOTE_WIDTH = 100;
+export function sheetNotes(lines: readonly string[], german: boolean): string[] {
+  const notes = lines.flatMap((line) => {
+    const rows: string[] = [];
+    let row = '';
+    for (const word of line.split(' ')) {
+      if (row !== '' && `${row} ${word}`.length > NOTE_WIDTH) {
+        rows.push(row);
+        row = `   ${word}`;
+      } else row = row === '' ? word : `${row} ${word}`;
+    }
+    return [...rows, row];
+  });
+  if (notes.length <= NOTE_LINES) return notes;
+  const rest = notes.length - (NOTE_LINES - 1);
+  return [...notes.slice(0, NOTE_LINES - 1), german ? `… und ${String(rest)} weitere Zeilen (siehe Beschreibung im Teilen-Paket)` : `… and ${String(rest)} more lines (see the description in the sharing package)`];
+}
+
+/** The name SolidCraft gives a body's copy (0.62.0, as body.rename names): the first of "<name> (2)", "<name> (3)"… no body has. */
+export function copyName(body: string, names: readonly unknown[]): string {
+  for (let n = 2; ; n += 1) if (!names.includes(`${body} (${String(n)})`)) return `${body} (${String(n)})`;
+}
 
 export class ActionService {
   constructor(
@@ -162,14 +268,16 @@ export class ActionService {
   }
 
   /** Builds the action on trial and exports the body for the ghost; SolidCraft's refusal comes back as text. */
-  preview(action: DesignAction): Promise<ActionPreview> {
-    // A primitive is built at once and taken back with undo; it has no ghost.
-    if (action.action === 'primitive') return Promise.resolve({ ok: false, error: 'a primitive has no preview' });
-    return this.previewFirst(alternativesOf(action), action.body);
+  async preview(action: DesignAction): Promise<ActionPreview> {
+    if (action.action !== 'mirrorCopy') return this.previewFirst(alternativesOf(action), action.body);
+    // The copy is a body of its own: the ghost shows it by the name SolidCraft will give it.
+    const [inspect] = await this.run([{ command: 'document.inspect', params: {} }]);
+    const names = ((inspect as { bodies?: { name?: unknown }[] } | undefined)?.bodies ?? []).map((body) => body.name);
+    return this.previewFirst(alternativesOf(action), [action.body, copyName(action.body, names)]);
   }
 
   /** The first of the alternatives SolidCraft builds, on trial; the last one's refusal when none is. */
-  private async previewFirst(alternatives: Step[][], body: string): Promise<ActionPreview> {
+  private async previewFirst(alternatives: Step[][], body: string | string[]): Promise<ActionPreview> {
     let result: ActionPreview = { ok: false, error: 'SolidCraft did not build it' };
     for (const steps of alternatives) {
       result = await this.previewSteps(steps, body);
@@ -191,6 +299,42 @@ export class ActionService {
     } finally {
       await rm(file, { force: true });
     }
+  }
+
+  /**
+   * Writes the paper template to `file` (in the cache, the folder SolidCraft may write to); the drawing goes again, the
+   * design stays as it was. Throws with SolidCraft's reason, or when the body does not fit on A3 at 1:1.
+   */
+  async paperTemplate(body: string, others: readonly string[], normal: readonly number[], german: boolean, file: string): Promise<void> {
+    for (const paper of ['a4', 'a3'] as const) {
+      const steps = paperTemplateSteps(body, others, normal, paper, german, file);
+      const reply = await this.batch([...steps, UNDO_ALL], true);
+      if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not draw it').slice(0, 300));
+      // The view says when it leaves the sheet: then the next paper, and past A3 a reason instead of a cut template.
+      if (!(reply.results?.[1] as { outside?: unknown } | undefined)?.outside) return;
+    }
+    throw new Error('the part is larger than an A3 sheet at 1:1');
+  }
+
+  /** Writes the assembly sheet to `file` (in the cache); the components, explosion and drawing go again, the design stays as it was. */
+  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, file: string, notes: readonly string[] = []): Promise<void> {
+    const [listing] = await this.run([{ command: 'component.list', params: {} }]);
+    const steps = assemblySheetSteps(listing, moves, german, file, notes);
+    const reply = await this.batch([...steps, UNDO_ALL], true);
+    if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not draw it').slice(0, 300));
+  }
+
+  /**
+   * Writes a GIF of the joints playing to `file` (in the cache): the study is made, rendered headless and goes again, the
+   * design stays as it was. Checked with SolidCraft 0.62.0: a hinge's 61 frames in under 2 s.
+   */
+  async motionGif(study: GifStudy, file: string): Promise<void> {
+    const steps: Step[] = [
+      { command: 'motion.study', params: { name: 'PartBuddy GIF', steps: study.steps, keys: study.keys } },
+      { command: 'motion.export_animation', params: { study: 'PartBuddy GIF', path: file, samples: study.steps + 1, axes: false } },
+    ];
+    const reply = await this.batch([...steps, UNDO_ALL], true);
+    if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not render it').slice(0, 300));
   }
 
   /** Steps on trial: SolidCraft takes them back and gives what they answered; null when one of them failed. */
@@ -224,23 +368,17 @@ export class ActionService {
   }
 
   async apply(action: DesignAction): Promise<void> {
-    if (action.action !== 'primitive') {
-      // The first alternative SolidCraft builds; a refused one is rolled back (applySteps), the last refusal is thrown.
-      const [last, ...earlier] = alternativesOf(action).reverse();
-      for (const steps of earlier.reverse()) {
-        try {
-          await this.applySteps(steps);
-          return;
-        } catch {
-          // Refused: the next alternative.
-        }
+    // The first alternative SolidCraft builds; a refused one is rolled back (applySteps), the last refusal is thrown.
+    const [last, ...earlier] = alternativesOf(action).reverse();
+    for (const steps of earlier.reverse()) {
+      try {
+        await this.applySteps(steps);
+        return;
+      } catch {
+        // Refused: the next alternative.
       }
-      await this.applySteps(last ?? []);
-      return;
     }
-    const listed = await this.batch([{ command: 'parameters.list', params: {} }], false);
-    const names = ((listed.results?.[0] as { parameters?: { name?: unknown }[] } | undefined)?.parameters ?? []).map((entry) => String(entry.name));
-    await this.applySteps(primitiveSteps(action, primitiveLabel(action.shape, names)));
+    await this.applySteps(last ?? []);
   }
 
   /** Builds the steps for real; SolidCraft's warnings come back, for the caller to log (review of BC-17 S4: they were dropped). */
@@ -372,9 +510,15 @@ export class ActionService {
    * bodies are not measured; SolidCraft lists them as unchecked, and the check says so.
    */
   async clearance(bodies: string[], gap: number): Promise<ClearanceResult> {
-    const reply = await this.batch([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], false);
+    // One part has no pair to measure; its screw holes are still checked below.
+    const reply = bodies.length >= 2 ? await this.batch([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], false) : { results: [{}] };
     if (reply.failed) throw new Error(reply.failed.error);
-    const measured = clearanceOf(reply.results?.[0]);
+    const found = clearanceOf(reply.results?.[0]);
+    const screwBlocked = await this.screwReach(bodies).catch((error: unknown) => {
+      console.warn('PartBuddy: checking that a driver reaches the screws failed', error);
+      return [];
+    });
+    const measured = screwBlocked.length > 0 ? { ...found, screwBlocked } : found;
     // Screw holes only (up to an M12's clearance); a SolidCraft before 0.49 has no hole_stacks, and the clearance stands without it.
     const stacks = await this.batch([{ command: 'inspect.hole_stacks', params: { bodies, diameters: [[1, SCREW_HOLE_MAX]] } }], false).catch((error: unknown) => {
       console.warn('PartBuddy: finding holes that line up failed', error);
@@ -384,6 +528,80 @@ export class ActionService {
     const offsetHoles = stacks && !stacks.failed ? offsetHolesOf(stacks.results?.[0]) : [];
     return offsetHoles.length > 0 ? { ...measured, offsetHoles } : measured;
   }
+
+  /** The screw holes of the bodies a driver cannot reach for the body itself (screwReachSteps); a failed check names none. */
+  private async screwReach(bodies: string[]): Promise<NonNullable<ClearanceResult['screwBlocked']>> {
+    const listed = await this.batch([{ command: 'inspect.holes', params: {} }, { command: 'joint.list', params: {} }], false);
+    if (listed.failed) throw new Error(listed.failed.error);
+    const holes = screwReachSteps(listed.results?.[0], bodies, listed.results?.[1]);
+    if (holes.length === 0) return [];
+    const reply = await this.batch(holes.map((hole) => hole.step), false);
+    if (reply.failed) throw new Error(reply.failed.error);
+    return screwBlockedOf(holes, reply.results ?? []);
+  }
+}
+
+/**
+ * Screw holes a driver cannot reach (2026-12-12): from the side each hole was drilled from, a cylinder 1.7 times the hole
+ * across (an M3's 3.4 mm hole, a 5.8 mm head and driver) and `SCREW_REACH` long must stay clear of the hole's own body.
+ * Other bodies do not count: a lid over an insert seat is where the screw comes through. Checked headless with
+ * SolidCraft 0.62.0: a hole 3.5 mm from a wall clear, one under an overhang blocked 9 mm above its rim.
+ */
+const SCREW_REACH = 30;
+const SCREW_TOOL = 1.7;
+/** At most this many holes a check, the first ones SolidCraft lists (each a measure of about half a second). */
+const SCREW_HOLES = 30;
+
+/**
+ * The socket checks of the screw holes in an `inspect.holes` answer, with each hole's body and size. A bore on the line a
+ * hinge turns about (`joint.list`) holds its pin, not a screw: the knuckles of a print-in-place hinge read as blocked
+ * holes otherwise (website hinged box, 0.3.18: "A screw in the 3.8 mm hole of Lid cannot be reached", three times).
+ */
+export function screwReachSteps(result: unknown, bodies: readonly string[], joints?: unknown): { body: string; diameter: number; at: [number, number, number]; step: Step }[] {
+  const holes = (result as { holes?: unknown } | null | undefined)?.holes;
+  const axes = hingeAxes(joints);
+  const out: { body: string; diameter: number; at: [number, number, number]; step: Step }[] = [];
+  for (const hole of Array.isArray(holes) ? (holes as { body?: unknown; center?: unknown; axis?: unknown; diameter?: unknown }[]) : []) {
+    const body = name(hole.body);
+    const { center, axis, diameter } = hole;
+    if (!body || !bodies.includes(body) || !isVec(center) || !isVec(axis) || typeof diameter !== 'number' || !(diameter > 0) || diameter > SCREW_HOLE_MAX) continue;
+    if (axes.some((line) => onLine(center, axis, line))) continue;
+    // A point on the rim: the centre moved half the hole across, square to the axis.
+    const side = Math.abs(axis[2]) < 0.9 ? [-axis[1], axis[0], 0] : [1, 0, 0];
+    const length = Math.hypot(side[0] ?? 0, side[1] ?? 0, side[2] ?? 0);
+    const edge = center.map((value, i) => Number((value + ((side[i] ?? 0) / length) * (diameter / 2)).toFixed(6)));
+    out.push({ body, diameter, at: center, step: { command: 'inspect.socket_reach', params: { edge, diameter: Number((diameter * SCREW_TOOL).toFixed(3)), length: SCREW_REACH } } });
+    if (out.length >= SCREW_HOLES) break;
+  }
+  return out;
+}
+
+/** The lines the revolute joints of a `joint.list` answer turn about, at rest (frame_a: origin and z). */
+function hingeAxes(result: unknown): { origin: Vec3; z: Vec3 }[] {
+  const joints = (result as { joints?: unknown } | null | undefined)?.joints;
+  return (Array.isArray(joints) ? (joints as { type?: unknown; frame_a?: { origin?: unknown; z?: unknown } }[]) : []).flatMap((joint) => {
+    const { origin, z } = joint.frame_a ?? {};
+    return joint.type === 'revolute' && isVec(origin) && isVec(z) ? [{ origin, z }] : [];
+  });
+}
+
+/** Whether a hole's axis runs along a joint's line: parallel, and its centre within 0.1 mm of the line. */
+function onLine(center: Vec3, axis: Vec3, line: { origin: Vec3; z: Vec3 }): boolean {
+  const cross = (a: Vec3, b: Vec3) => Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+  const length = Math.hypot(...line.z);
+  if (!(length > 0) || cross(axis, line.z) > 1e-3 * Math.hypot(...axis) * length) return false;
+  const off: Vec3 = [center[0] - line.origin[0], center[1] - line.origin[1], center[2] - line.origin[2]];
+  return cross(off, line.z) / length < 0.1;
+}
+
+/** The holes whose own body blocks the driver, from the socket checks' answers in the same order. */
+export function screwBlockedOf(holes: readonly { body: string; diameter: number; at: [number, number, number] }[], results: readonly unknown[]): NonNullable<ClearanceResult['screwBlocked']> {
+  return holes.flatMap((hole, i) => {
+    const blocked = (results[i] as { blocked?: unknown } | undefined)?.blocked;
+    const own = Array.isArray(blocked) ? (blocked as { body?: unknown; from_mm?: unknown }[]).filter((item) => item.body === hole.body && typeof item.from_mm === 'number') : [];
+    if (own.length === 0) return [];
+    return [{ body: hole.body, diameter: hole.diameter, at: hole.at, from: Math.max(0, Math.min(...own.map((item) => item.from_mm as number))) }];
+  });
 }
 
 /**

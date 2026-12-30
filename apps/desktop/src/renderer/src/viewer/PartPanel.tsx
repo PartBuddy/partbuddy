@@ -6,18 +6,15 @@ import { ToggleButton } from 'react-aria-components';
 import type { PartFamily, PartsLibrary } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
+import { holeDiameter } from './holeWall';
 import { Button } from '../ui/Button';
+import { Tip } from '../ui/Tooltip';
 import { hasLength, suggestLength, suggestSize } from './partChoice';
 import { useOneEditor } from './dockEditor';
-import { chipToggleClass, SelectField as Choice } from '../ui/Choice';
+import { chipToggleClass, Select as Choice } from '../ui/Choice';
+import { failureNotice, rawMessage } from '../ui/failure';
+import { ErrorState, Skeleton } from '../ui/Feedback';
 
-/** The diameter of the hole whose wall is picked, or null when the pick is no cylinder. */
-function holeDiameter(bodies: BodyModel[], picks: Pick[]): number | null {
-  const [pick] = picks;
-  if (picks.length !== 1 || pick?.kind !== 'face') return null;
-  const radius = bodies[pick.body]?.model.table.faces[pick.face]?.cylinder?.radius;
-  return radius ? radius * 2 : null;
-}
 
 /**
  * A standard part in the picked hole (plan step B7): screw, nut, washer, pin or bearing from
@@ -32,9 +29,11 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
   const [family, setFamily] = useState<PartFamily>('socket_head_cap_screw');
   const [size, setSize] = useState<string | null>(null);
   const [length, setLength] = useState<number | null>(null);
+  // Why the library could not be read (raw, for "Details"): a click did nothing visible before (audit VW-382).
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || library) return;
+    if (!open || library || failed !== null) return;
     let live = true;
     void platform()
       .design.partsLibrary()
@@ -48,11 +47,14 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
           setLength(suggested ? suggestLength(loaded, family, suggested) : null);
         }
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        console.warn('PartBuddy: reading the parts library failed', error);
+        if (live) setFailed(rawMessage(error));
+      });
     return () => {
       live = false;
     };
-  }, [open, library, hole, family]);
+  }, [open, library, failed, hole, family]);
 
   const choose = (next: PartFamily) => {
     setFamily(next);
@@ -77,22 +79,35 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
         useStudio.getState().setNotice({ tone: 'success', text: t('parts.inserted', { name: result.body ?? size }) });
       })
       .catch((error: unknown) => {
-        useStudio.getState().setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        useStudio.getState().setNotice(failureNotice(error, t));
       });
   };
 
   return (
     <div className="flex flex-col gap-2" data-testid="part-panel">
-      <ToggleButton
-        isSelected={open}
-        onChange={setOpen}
-        isDisabled={busy}
-        className={`${chipToggleClass} self-start`}
-        data-testid="action-part"
-      >
-        <IconNut className="size-icon-sm" aria-hidden />
-        {t('parts.action')}
-      </ToggleButton>
+      <Tip label={t('parts.hint')}>
+        <ToggleButton
+          isSelected={open}
+          onChange={setOpen}
+          isDisabled={busy}
+          className={`${chipToggleClass} self-start`}
+          data-testid="action-part"
+        >
+          <IconNut className="size-icon-sm" aria-hidden />
+          {t('parts.action')}
+          {/* Why it is offered here: it fits the picked hole (UI 2027, A0c). */}
+          <span className="text-text-muted tabular-nums">· {t('parts.fits', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</span>
+        </ToggleButton>
+      </Tip>
+      {open && !library ? (
+        <div className="rounded-md border border-border bg-surface p-2">
+          {failed === null ? (
+            <Skeleton label={t('parts.loading')} rows={2} testId="part-loading" />
+          ) : (
+            <ErrorState compact text={t('parts.loadFailed')} detail={failed} onRetry={() => setFailed(null)} testId="part-load-failed" />
+          )}
+        </div>
+      ) : null}
       {open && library && entry ? (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2" data-testid="part-form">
           <p className="text-xs text-text-muted tabular-nums">{t('parts.hole', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</p>

@@ -95,6 +95,9 @@ describe('tool policy: command groups are an allow list', () => {
     // H-03 (Manuel 2026-11-22): suppressing is the user's choice; going back in the history stays for edits.
     expect(reasonOf('execute', { command: 'timeline.suppress', params: { feature: 'Extrude1', suppressed: true } })).toContain("the user's choice in the timeline");
     expect(reasonOf('execute', { command: 'body.remove_history', params: { body: 'Body1' } })).toContain("the user's choice");
+    // 0.58.0: these write part files even without a path.
+    expect(reasonOf('execute', { command: 'component.save_part', params: { component: 'Lid' } })).toContain('reads or writes files');
+    expect(reasonOf('execute', { command: 'component.split_all', params: {} })).toContain('reads or writes files');
     for (const command of ['timeline.rollback', 'timeline.step_back', 'timeline.roll_to_end', 'timeline.move_to_group', 'occurrence.copy', 'occurrence.ground', 'parameters.list']) {
       expect(execute(command, { feature: 'Extrude1' }), command).toEqual({ allow: true });
     }
@@ -520,7 +523,7 @@ describe('tool policy: raw commands PartBuddy builds itself are refused with the
   });
 
   it('keeps the other modelling commands, which the check after each change covers (audit S-03, S-17)', () => {
-    for (const command of ['solid.fillet', 'solid.chamfer', 'solid.shell', 'solid.extrude', 'solid.sphere', 'solid.revolve', 'solid.loft', 'solid.combine', 'solid.emboss', 'face.delete', 'surface.thicken', 'sheet.flange', 'joint.as_built', 'joint.gear', 'parts.insert', 'parts.resize']) {
+    for (const command of ['solid.fillet', 'solid.chamfer', 'solid.shell', 'solid.extrude', 'solid.sphere', 'solid.revolve', 'solid.loft', 'solid.combine', 'solid.emboss', 'face.delete', 'surface.thicken', 'sheet.flange', 'joint.as_built', 'joint.gear', 'gear.insert', 'gear.edit', 'pulley.insert', 'parts.insert', 'parts.resize']) {
       expect(execute(command), command).toEqual({ allow: true });
       expect(changesDesign('execute', { command, params: {} }), command).toBe(true);
     }

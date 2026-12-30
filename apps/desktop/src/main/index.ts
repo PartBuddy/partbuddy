@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { copyFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, nativeTheme, net, protocol, screen, session, shell } from 'electron';
 
 import { invokeChannels, eventChannels } from '../shared/channels';
 import type { AssemblyPlan } from '../shared/assembly';
@@ -17,6 +17,7 @@ import { AppearanceSettings } from './appearance';
 import { GeneralSettings } from './generalSettings';
 import { SettingsStore } from './settingsStore';
 import { RESET_KEYS } from '../shared/settings';
+import { spaceMouseOf } from '../shared/spaceMouse';
 import { Updates } from './updates';
 import { applyWindowsGpuPreference, gpuAdapters, macGpuSwitch, type GpuDevice } from './gpuPreference';
 import { Assistant } from './agents/assistant';
@@ -25,12 +26,17 @@ import { SolidCraftTools } from './agents/solidcraftTools';
 import type { UpstreamTools } from './agents/gateProxy';
 import { guardNotes } from './agents/noteGuard';
 import { withViewTool } from './agents/viewContext';
+import { releaseHoverOverDragRegion } from './titleBarHover';
 import { withAssemblyTool } from './agents/assemblyTool';
 import { withDesignTool } from './agents/designTool';
-import { PrintFaceKeeper, readAssembly, writeAssembly } from './projects/assembly';
+import { PrintFaceKeeper, readAssembly, readPlaceholders, resolvePrintFaces, withPlaceholders, writeAssembly, writePlaceholders } from './projects/assembly';
+import { IntentKeeper, insertPocketsOf, layerLoadsOf, type KeepIntent } from './projects/intent';
+import { withPlaceholderTool } from './agents/placeholderTool';
 import { withPrintFaces } from './agents/printFaceWatch';
 import { Questions } from './agents/questions';
 import { Review } from './agents/review';
+import { AcceptedKeeper, withAcceptTool } from './print/acceptedFindings';
+import { apartAccepted, findingId, type AcceptedFinding } from '../shared/acceptedFindings';
 import { WorkLog } from './agents/workLog';
 import { withBlockTool } from './agents/blockTool';
 import { DEFAULT_PRINTER, blockLimit, limitRefusal, limitSaid } from './../shared/blocks';
@@ -52,29 +58,35 @@ import { commandOf } from './solidcraft/actions';
 import { findExecutable, programInBundle, systemEnvironment } from './solidcraft/discovery';
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
-import { asksForUnit, checkImportFile, insertIsLast, IMPORT_EXTENSIONS, importName, MESH_UNITS, type ImportKind, type MeshUnit } from './projects/importFile';
+import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, MESH_UNITS, type ImportKind, type MeshUnit } from './projects/importFile';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
+import { readViews, writeViews } from './projects/views';
 import { writeMeta } from './projects/projectMeta';
 import { exportPackage, importPackage, PACKAGE_EXTENSION } from './projects/projectPackage';
 import { ProjectTrash } from './projects/trash';
 import { LogFile } from './logFile';
 import { keepSketch, listSketches, loadSketch } from './projects/sketches';
 import { summarizeComparison } from './projects/versionCompare';
+import { gramsOf } from '../shared/mass';
 import { VersionStore, type VersionReason } from './projects/versionStore';
 import { readVersion } from './solidcraft/engineVersion';
 import { safeDesignFileName } from './solidcraft/headless';
 import { longPath, SolidCraftSupervisor } from './solidcraft/supervisor';
 import { ChatArchive } from './chat/chatArchive';
-import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
+import { withFactsTool } from './agents/factsTool';
+import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templatePrintFaces, templateSteps } from '../shared/templates';
-import { testPieceSteps } from '../shared/testPieces';
+import { pictureFrame, testPieceSteps } from '../shared/testPieces';
 import { sketchNote } from './agents/sketchNote';
 import { photoFile, photoNote } from './agents/photoNote';
 import { drawingNote, Drawings, withDrawings } from './agents/drawingTool';
+import { playbackOrder } from '../shared/assembly';
 import { parseDrawing } from '../shared/svgDrawing';
-import { shareDescription } from './share/description';
+import { insertLines, insertSteps } from './print/insertList';
+import { partsListCsv, partsListMarkdown, shareDescription, type ShareFacts } from './share/description';
 import { freeFolder } from './share/freeFolder';
+import { modelPage } from './share/modelPage';
 import { PrintProfiles, ProfileNote, printNote } from './print/printProfiles';
 import { logoTitle } from '../shared/drawingPlacement';
 import type { FeatureBlock } from '../shared/blocks';
@@ -167,6 +179,8 @@ const titleBarHeight = (zoom: number) => Math.round(TITLE_BAR_HEIGHT * zoom);
 
 const WINDOW_WIDTH = 1440;
 const WINDOW_HEIGHT = 900;
+/** How far left of all displays a test window opens: wider than any size a spec gives it (2600 px) plus a margin. */
+const OFFSCREEN_ROOM = 4000;
 
 /**
  * Test runs must not disturb the developer (rule of 2026-11-04): PARTBUDDY_WINDOW_DISPLAY=offscreen
@@ -182,7 +196,9 @@ function testPlacement(): TestPlacement | null {
   if (!leftmost) return null;
   if (mode === 'offscreen') {
     const top = Math.min(...displays.map((display) => display.bounds.y));
-    return { x: leftmost.bounds.x - WINDOW_WIDTH - 400, y: top, hidden: true };
+    // Room for the widest photo size (setSize grows to the right before the resize handler below can move it back:
+    // 2400 px from 1840 px left of the display reached 560 px into it, window guard 2026-12-06).
+    return { x: leftmost.bounds.x - OFFSCREEN_ROOM, y: top, hidden: true };
   }
   if (mode === 'leftmost') return { x: leftmost.workArea.x + 24, y: leftmost.workArea.y + 24, hidden: false };
   return null;
@@ -194,8 +210,9 @@ function createWindow(): BrowserWindow {
     ...(placement ? { x: placement.x, y: placement.y, skipTaskbar: placement.hidden } : {}),
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
-    minWidth: 960,
-    minHeight: 600,
+    // UI 2027 concept, section 9: below this the view would lose its 480 px beside a panel.
+    minWidth: 1024,
+    minHeight: 640,
     show: false,
     title: 'PartBuddy',
     autoHideMenuBar: true,
@@ -222,6 +239,15 @@ function createWindow(): BrowserWindow {
     if (placement) window.showInactive();
     else window.show();
   });
+  if (placement?.hidden) {
+    // A test may make the window larger (photos at 1920 px): it stays beside all displays and never reaches into one.
+    window.on('resize', () => {
+      const { x, y, width } = window.getBounds();
+      const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x));
+      // Back with the full room, so the next growth cannot reach a display either.
+      if (x + width > left - 400) window.setPosition(left - width - OFFSCREEN_ROOM, y);
+    });
+  }
   // No remote content and no new windows in the privileged window (architecture: security).
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url);
@@ -237,6 +263,7 @@ function createWindow(): BrowserWindow {
   window.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(rendererOrigin)) event.preventDefault();
   });
+  releaseHoverOverDragRegion(window);
   if (devServerUrl) void window.loadURL(devServerUrl);
   else void window.loadURL(`${rendererOrigin}/index.html`);
   return window;
@@ -284,6 +311,19 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
       callback(permission === 'local-fonts' && contents.id === mainWindow?.webContents.id);
     });
+    // WebHID (UI 2027, B15) only for the app's own page and only for 3Dconnexion's 3D mice; every other device stays
+    // closed. Every other check keeps Electron's answer without a handler (electron_permission_manager.cc).
+    const ownPage = (url: string) => url === rendererOrigin || url.startsWith(`${rendererOrigin}/`);
+    session.defaultSession.setPermissionCheckHandler((contents, permission, origin) =>
+      permission === 'hid' ? contents !== null && contents.id === mainWindow?.webContents.id && ownPage(origin) : permission !== 'deprecated-sync-clipboard-read',
+    );
+    session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === 'hid' && ownPage(details.origin) && spaceMouseOf(details.device as Electron.HIDDevice) !== undefined);
+    session.defaultSession.on('select-hid-device', (event, details, callback) => {
+      event.preventDefault();
+      const device = details.frame && ownPage(details.frame.url) ? details.deviceList.find((entry) => spaceMouseOf(entry)) : undefined;
+      log(device ? `3D mouse chosen: ${device.name}` : `no 3D mouse among ${String(details.deviceList.length)} HID devices offered`);
+      callback(device?.deviceId ?? null);
+    });
 
     const appearance = new AppearanceSettings(settingsStore);
     nativeTheme.themeSource = appearance.theme();
@@ -320,6 +360,16 @@ if (!app.requestSingleInstanceLock()) {
     let prints: PrintProfiles | null = null;
     // Reads the print faces SolidCraft saved with the design after each save (audit D20); set once the supervisor exists.
     let syncPrintFaces: (() => void) | null = null;
+    // What each built feature is for (intent.json); set once the supervisor exists.
+    let intent: IntentKeeper | null = null;
+    // Bodies marked as placeholders for bought parts (placeholders.json); kept in memory while the design has no folder.
+    let placeholderFolder: () => string | null = () => null;
+    let loosePlaceholders: { documentId: string | null; names: string[] } = { documentId: null, names: [] };
+    const placeholdersNow = (): string[] => {
+      const folder = placeholderFolder();
+      if (folder) return readPlaceholders(folder);
+      return loosePlaceholders.documentId === (supervisor.currentRevision()?.documentId ?? null) ? loosePlaceholders.names : [];
+    };
     // Which SolidCraft runs (R0, ADR 0024): the automatic search or the program the user chose.
     const engineChoice = new EngineChoice({
       file: join(app.getPath('userData'), 'solidcraft-settings.json'),
@@ -346,6 +396,8 @@ if (!app.requestSingleInstanceLock()) {
         projectsDir: projects,
         // PartBuddy starts on the start page and opens no project on its own (B3, Manuel 2026-11-05).
         openLastOnStart: !startOnHome,
+        placeholders: () => placeholdersNow(),
+        intent: (entries) => intent?.add(entries),
         log,
       },
       {
@@ -363,6 +415,7 @@ if (!app.requestSingleInstanceLock()) {
         revision: (revision) => {
           bridge.emit(mainWindow?.webContents ?? null, eventChannels.mirrorRevision, revision);
           workLog?.observe({ documentId: revision.documentId, revision: revision.revision, ...revision.history });
+          intent?.follow(revision.bodies.map((body) => ({ name: body.name, faces: body.faces.faces })));
           notes?.refresh().catch((error: unknown) => {
             log(`notes could not be read: ${(error as Error).message}`);
           });
@@ -409,13 +462,28 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.mirrorCurrent, () => supervisor.currentRevision());
 
+    // The language the interface shows, as the renderer picks it: the choice, else the window's own (navigator.language).
+    // The starting printer read "My printer" in an interface switched to German (target picture review, A11).
+    const interfaceGerman = () => {
+      const language = general.language();
+      return (language === 'system' ? app.getLocale() : language).toLowerCase().startsWith('de');
+    };
     // Printer and material profiles (M7); the part's material lives next to its design file.
-    const printProfiles = new PrintProfiles({ file: join(app.getPath('userData'), 'print-profiles.json'), designFile: () => supervisor.designPath(), log, printerName: () => (german ? 'Mein Drucker' : 'My printer') });
+    const printProfiles = new PrintProfiles({ file: join(app.getPath('userData'), 'print-profiles.json'), designFile: () => supervisor.designPath(), log, printerName: () => (interfaceGerman() ? 'Mein Drucker' : 'My printer') });
     prints = printProfiles;
     const profileNote = new ProfileNote();
     // The ready-to-print check (M7), as the renderer last reported it.
     const checkNote = new ProfileNote();
     let printCheck: PrintCheckReport | null = null;
+    // The check as the renderer reported it, before the findings marked as not applicable are left out (Manuel, 2026-12-10).
+    let reportedCheck: PrintCheckReport | null = null;
+    let acceptedNow: () => AcceptedFinding[] = () => [];
+    const withoutAccepted = (report: PrintCheckReport): PrintCheckReport => {
+      const { open, status, accepted } = apartAccepted(report.findings, acceptedNow());
+      const { density } = printProfiles.part().material;
+      const weighed = density ? { ...report, density } : report;
+      return accepted.length === 0 ? weighed : { ...weighed, findings: open, status, accepted: accepted.length };
+    };
     // Hidden bodies are not mirrored, so neither checked nor exported: the check says so (audit D24, N-normteile-policy-6).
     const withHidden = (note: string) => {
       const structure = supervisor.currentRevision()?.structure;
@@ -435,7 +503,8 @@ if (!app.requestSingleInstanceLock()) {
     const checkTold = new CheckTold();
     bridge.handle(invokeChannels.printReportCheck, (report) => {
       if (report.problem) log(`print check of revision ${String(report.revision)}: ${report.problem}`);
-      printCheck = report;
+      reportedCheck = report;
+      printCheck = withoutAccepted(report);
       return undefined;
     });
     const printChanged = () => {
@@ -507,6 +576,18 @@ if (!app.requestSingleInstanceLock()) {
       if (process.platform !== 'darwin') mainWindow?.setTitleBarOverlay({ ...colors, height: titleBarHeight(settingsStore.get('zoom')) });
       return undefined;
     });
+    // The presentation fills the screen and gives back the window as it was (W5). A test window beside all displays
+    // stays there: full screen would move it onto one (rule of 2026-11-04); it only answers as if.
+    let fullBefore = false;
+    bridge.handle(invokeChannels.windowFullScreen, ({ on }) => {
+      if (!mainWindow) return false;
+      if (process.env.PARTBUDDY_WINDOW_DISPLAY === 'offscreen') return on;
+      if (on) {
+        fullBefore = mainWindow.isFullScreen();
+        mainWindow.setFullScreen(true);
+      } else if (!fullBefore) mainWindow.setFullScreen(false);
+      return mainWindow.isFullScreen();
+    });
     // The chosen theme drives Chromium's colour scheme, so the tokens and the window buttons follow.
     bridge.handle(invokeChannels.windowTheme, () => appearance.theme());
     bridge.handle(invokeChannels.windowSetTheme, ({ theme }) => {
@@ -536,10 +617,26 @@ if (!app.requestSingleInstanceLock()) {
       if (!testRun) shell.showItemInFolder(logFile.file);
       return undefined;
     });
+    // The folder the settings show: the chosen one, also while it waits for a restart.
+    bridge.handle(invokeChannels.settingsRevealProjects, async () => {
+      const folder = generalInfo().projectsFolder;
+      log('project folder shown in Explorer');
+      if (testRun) return undefined;
+      mkdirSync(folder, { recursive: true });
+      const failed = await shell.openPath(folder);
+      if (failed) throw new Error(failed);
+      return undefined;
+    });
     bridge.handle(invokeChannels.settingsSetLanguage, ({ language }) => {
       general.setLanguage(language);
       german = (language === 'system' ? app.getSystemLocale() : language).toLowerCase().startsWith('de');
       log(`the interface language is now ${language}`);
+      // The starting printer's name follows the language: the part's print profile is sent again.
+      try {
+        printChanged();
+      } catch (error) {
+        log(`the print profile was not sent again after the language change: ${(error as Error).message}`);
+      }
       return generalInfo();
     });
     bridge.handle(invokeChannels.settingsChooseProjectsFolder, async () => {
@@ -590,6 +687,13 @@ if (!app.requestSingleInstanceLock()) {
       checkUpdates: settingsStore.get('checkUpdates'),
       viewportStats: settingsStore.get('viewportStats'),
       viewportQuality: settingsStore.get('viewportQuality'),
+      projection: settingsStore.get('projection'),
+      displayMode: settingsStore.get('displayMode'),
+      navigation: settingsStore.get('navigation'),
+      touchpadGestures: settingsStore.get('touchpadGestures'),
+      spaceMouseSpeed: settingsStore.get('spaceMouseSpeed'),
+      spaceMouseInvertRotate: settingsStore.get('spaceMouseInvertRotate'),
+      spaceMouseInvertPan: settingsStore.get('spaceMouseInvertPan'),
       gpuPreference: settingsStore.get('gpuPreference'),
       softwareRendering: settingsStore.get('softwareRendering'),
       gpuAdapters: await gpuCards,
@@ -631,7 +735,13 @@ if (!app.requestSingleInstanceLock()) {
     // headless, since `screenshot {view}` would turn the camera of a connected SolidCraft window.
     // The send-back only when the check of the current design has findings or has not caught up yet (issue #446).
     const checkHasFindings = () => printCheck === null || printCheck.revision !== supervisor.currentRevision()?.revision || printCheck.status !== 'ready' || printCheck.findings.length > 0;
-    const review = new Review(log, () => assistant?.conversation().route === 'claude-code' && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings);
+    // The open findings of the settled check of the design as it is now, for the turn to work off (review.ts).
+    const openFindings = () => {
+      const current = printCheck;
+      if (!current || current.revision !== supervisor.currentRevision()?.revision || current.measuring) return null;
+      return current.findings.map((finding) => ({ id: findingId(finding), text: findingLine(finding, current.nozzle) }));
+    };
+    const review = new Review(log, () => assistant?.conversation().route === 'claude-code' && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings);
     const steps = new WorkLog({
       history: () => supervisor.history(),
       travel: (command, count) => supervisor.travel(command, count),
@@ -683,9 +793,49 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     const printFacesNow = () => printFaces.now();
+    const keeper = new IntentKeeper({ folder: assemblyFolder, documentId: () => supervisor.currentRevision()?.documentId ?? null, log });
+    intent = keeper;
+    const keepIntent: KeepIntent = (entries) => {
+      keeper.add(entries);
+      log(`intent recorded: ${entries.map((entry) => `${entry.kind} on ${entry.body} (${entry.role.load})`).join(', ') || 'none'}`);
+    };
+    placeholderFolder = assemblyFolder;
+    // Marks or unmarks bodies, then mirrors again so the structure, check and plate follow.
+    const setPlaceholders = (bodies: string[], on: boolean): string => {
+      const names = withPlaceholders(placeholdersNow(), bodies, on);
+      const folder = placeholderFolder();
+      if (folder) writePlaceholders(folder, names);
+      else loosePlaceholders = { documentId: supervisor.currentRevision()?.documentId ?? null, names };
+      supervisor.remirror();
+      log(`${on ? 'marked' : 'unmarked'} ${String(bodies.length)} placeholder(s) for bought parts`);
+      return `${on ? 'Marked as placeholders for bought parts' : 'Printed again'}: ${bodies.join(', ')}.`;
+    };
+    // Findings marked as not applicable, kept with the project: the check leaves them out for the light and the assistant.
+    const acceptedFindings = new AcceptedKeeper({
+      folder: assemblyFolder,
+      documentId: () => supervisor.currentRevision()?.documentId ?? null,
+      changed: (list) => {
+        if (reportedCheck) printCheck = withoutAccepted(reportedCheck);
+        bridge.emit(mainWindow?.webContents ?? null, eventChannels.printAcceptedChanged, list);
+      },
+      log,
+    });
+    acceptedNow = () => acceptedFindings.now();
+    bridge.handle(invokeChannels.printAccepted, () => acceptedFindings.now());
+    bridge.handle(invokeChannels.printUnaccept, (entry) => {
+      log(`the user took back a finding marked as not applicable: ${entry.kind}/${entry.severity}: ${entry.subjects.join(', ')}`);
+      return acceptedFindings.take(entry);
+    });
+    const openOfSettled = async () => {
+      await settledCheck(() => ({ report: printCheck, revision: supervisor.currentRevision()?.revision }));
+      return printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? printCheck.findings : null;
+    };
     // A mechanism that lays its part down (a screw lid on its top) says so here, so the plate view turns it as the slicer will.
-    const keepMechanismFace = (body: string, face: string | null) => {
-      printFaces.keep(body, face);
+    const keepMechanismFace = (body: string, face: string | null, point?: [number, number, number]) => {
+      // SolidCraft may answer with a name its face list does not use (a shell's top: "F3:shell:outer:box:+z" for "F1:+z",
+      // 0.54): the face of the mirrored body under the point set is the one the check and the export find (Rollwagen, 11.12.2026).
+      const listed = face && point ? resolvePrintFaces({ [body]: { name: face, point } }, supervisor.currentRevision()?.bodies ?? []).faces[body] : undefined;
+      printFaces.keep(body, listed ?? face);
     };
     // After a save the kept faces follow SolidCraft's: an undone, renamed or split print face reads as SolidCraft holds it.
     // A face that is on no flat face of its body any more is logged and told to the assistant once.
@@ -703,12 +853,22 @@ if (!app.requestSingleInstanceLock()) {
     // SVG drawings sent along; the model names them and PartBuddy puts the exact contours in (drawingTool.ts).
     const drawings = new Drawings();
     // The model reads notes only through PartBuddy; results lose the note data, undo may not take a note (ADR 0020).
+    // The key facts the assistant keeps go with the project's chat and along to every fresh conversation.
+    const keepFacts = (facts: string[], use?: string) => {
+      chats?.keepFacts(facts, use);
+      log(`key facts kept: ${String(facts.length)}`);
+    };
     const track = (upstream: UpstreamTools) =>
-      review.tools(questions.tools(
+      review.tools(withAcceptTool(questions.tools(
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(upstream, log), drawings, () => printProfiles.part().printer, log), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log), keepMechanismFace, log, toolPrinter), keepMechanismFace)), (trial) => supervisor.trialSteps(trial)), () => viewState, () => notesService.forView(), checkForView),
+              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(upstream, keepFacts), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
+              const known = new Set(viewState?.bodies.map((body) => body.name));
+              const unknown = bodies.filter((body) => !known.has(body));
+              if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}`);
+              return setPlaceholders(bodies, on);
+            })), (trial) => supervisor.trialSteps(trial)), () => viewState, () => notesService.forView(), checkForView),
               () => viewState?.bodies.map((body) => body.name) ?? [],
               saveAssembly,
             ),
@@ -720,7 +880,7 @@ if (!app.requestSingleInstanceLock()) {
             },
           ),
         ),
-      ));
+      ), openOfSettled, acceptedFindings, log));
     let toolsCache: { port: number; tools: UpstreamTools; close(): Promise<void> } | null = null;
     const tools = async () => {
       const headless = supervisor.headlessTools();
@@ -874,7 +1034,7 @@ if (!app.requestSingleInstanceLock()) {
         // A fresh conversation (after a restart, another route, a compacted one) goes on from a summary of this chat (issue #446).
         conversation.fresh ? (chats?.handover() ?? null) : (chats?.takeDigest() ?? null),
         // The printer and material (M7), once per conversation and again after a change.
-        profileNote.take(conversation.route, conversation.fresh, printNote(printProfiles.part())),
+        profileNote.take(conversation.route, conversation.fresh, printNote(printProfiles.part(), printProfiles.settings().materials)),
         checkKnown ? null : checkLine,
         questions.answer(answer),
         steps.takeNote(),
@@ -913,6 +1073,9 @@ if (!app.requestSingleInstanceLock()) {
         applyZoom();
         german = app.getSystemLocale().toLowerCase().startsWith('de');
       }
+      if (section === 'viewport' || section === 'all') settingsStore.reset(RESET_KEYS.viewport);
+      // The update check stands under About: only "reset everything" puts it back.
+      if (section === 'all') settingsStore.reset(['checkUpdates']);
       if (section === 'assistant' || section === 'all') {
         settingsStore.reset(RESET_KEYS.assistant);
         printProfiles.save({ ...printProfiles.settings(), design: DESIGN_DEFAULTS });
@@ -964,7 +1127,7 @@ if (!app.requestSingleInstanceLock()) {
       const project = supervisor.projectFile();
       const folder = project ? join(dirname(project), 'exports') : projects;
       mkdirSync(folder, { recursive: true });
-      const options = { title: 'Export', defaultPath: join(folder, `${name}.${format}`), filters: [EXPORT_FILTERS[format]] };
+      const options = { title: german ? 'Exportieren' : 'Export', defaultPath: join(folder, `${name}.${format}`), filters: [EXPORT_FILTERS[format]] };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
       // Saved first when the design moved since its last save, so the faces read are the design's as it is now.
@@ -981,17 +1144,44 @@ if (!app.requestSingleInstanceLock()) {
       return { file: basename(choice.filePath), ...(unverified.length > 0 ? { unverified } : {}) };
     });
     // A recording of the joints playing: the bytes come from the view, the user says where they go.
-    bridge.handle(invokeChannels.designSaveVideo, async ({ bytes, format }) => {
+    // A GIF as the other choice (2026-12-12): SolidCraft renders the same playback as a motion study.
+    bridge.handle(invokeChannels.designSaveVideo, async ({ bytes, format, gif }) => {
       const name = safeDesignFileName(supervisor.currentRevision()?.designName ?? '');
       const project = supervisor.projectFile();
       const folder = project ? join(dirname(project), 'exports') : projects;
       mkdirSync(folder, { recursive: true });
-      const options = { title: 'Video', defaultPath: join(folder, `${name}.${format}`), filters: [{ name: format.toUpperCase(), extensions: [format] }] };
+      const filters = [{ name: format.toUpperCase(), extensions: [format] }, ...(gif ? [{ name: 'GIF', extensions: ['gif'] }] : [])];
+      const options = { title: 'Video', defaultPath: join(folder, `${name}.${format}`), filters };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
+      if (gif && choice.filePath.toLowerCase().endsWith('.gif')) {
+        await supervisor.motionGif(gif, choice.filePath);
+        log(`saved the joints' playback as a GIF of ${String(gif.steps + 1)} frames`);
+        return { file: basename(choice.filePath) };
+      }
       writeFileSync(choice.filePath, bytes);
       log(`saved a recording of the view as ${format}, ${String(bytes.length)} bytes`);
       return { file: basename(choice.filePath) };
+    });
+    // A picture of the view (UI 2027 B13): the PNG comes from the view, checked by the contract (signature, size).
+    bridge.handle(invokeChannels.designSaveImage, async ({ png }) => {
+      const name = safeDesignFileName(supervisor.currentRevision()?.designName ?? '');
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const options = { title: german ? 'Bildschirmfoto speichern' : 'Save picture', defaultPath: join(folder, `${name}.png`), filters: [{ name: 'PNG', extensions: ['png'] }] };
+      const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
+      if (choice.canceled || !choice.filePath) return null;
+      writeFileSync(choice.filePath, png);
+      log(`saved a picture of the view, ${String(png.length)} bytes`);
+      return { file: basename(choice.filePath) };
+    });
+    // In the main process, not the page's clipboard: that one refuses while the window is not focused, and a 4× picture
+    // takes long enough to switch windows meanwhile.
+    bridge.handle(invokeChannels.designCopyImage, async ({ png }) => {
+      await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+      log(`copied a picture of the view, ${String(png.length)} bytes`);
+      return undefined;
     });
     // The sharing package (F5): everything Printables or MakerWorld asks for, in one new folder.
     bridge.handle(invokeChannels.designShare, async () => {
@@ -1009,7 +1199,7 @@ if (!app.requestSingleInstanceLock()) {
         await readSavedFaces().catch((error: unknown) => {
           log(`print faces not read from the saved design before sharing: ${(error as Error).message}`);
         });
-        const { unverified } = await supervisor.exportDesign('3mf', join(folder, model), printFacesNow());
+        const { unverified, downs } = await supervisor.exportDesign('3mf', join(folder, model), printFacesNow());
         shared = unverified;
         await supervisor.exportDesign('step', join(folder, step));
         log('sharing package: 3MF and STEP written');
@@ -1025,30 +1215,51 @@ if (!app.requestSingleInstanceLock()) {
         log('sharing package: pictures written');
         const print = printProfiles.part();
         const parameters = (await supervisor.parameters().catch(() => [])).filter((parameter) => parameter.editable);
-        const description = shareDescription({
+        // Copies and filament from the parts list (P6), where the user noted them.
+        const { parts } = readParts(dirname(design));
+        const listName = german ? 'Stückliste' : 'parts list';
+        const lists: [string, string] = [`${listName}.md`, `${listName}.csv`];
+        const facts: ShareFacts = {
           name: supervisor.currentRevision()?.designName ?? name,
           language: german ? 'de' : 'en',
-          // Copies and filament from the parts list (P6), where the user noted them.
           bodies: await supervisor
             .bodySizes()
-            .then((sizes) => {
-              const { parts } = readParts(dirname(design));
-              return sizes.map((body) => ({ ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '' }));
-            })
+            .then((sizes) =>
+              sizes.map((body) => {
+                // The mass from the ready-to-print check's shell estimate, when the check is of this revision.
+                const measured = printCheck?.revision === supervisor.currentRevision()?.revision ? printCheck?.bodies?.find((entry) => entry.name === body.name) : undefined;
+                const grams = measured && print.material.density ? gramsOf(measured.shell, print.material.density) : undefined;
+                return { ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '', down: downs[body.name], grams };
+              }),
+            )
             .catch(() => []),
-          hardware: await supervisor.hardware().catch((error: unknown) => {
-            log(`no parts list in the sharing package: ${(error as Error).message}`);
-            return [];
-          }),
+          hardware: await supervisor
+            .hardware()
+            // A placeholder is one body; how many of it the build needs is in the parts list.
+            .then((rows) => rows.map((row) => (row.placeholder ? { ...row, count: parts[row.name]?.quantity ?? 1 } : row)))
+            .catch((error: unknown) => {
+              log(`no bought parts in the sharing package: ${(error as Error).message}`);
+              return [];
+            }),
           parameters: parameters.map((parameter) => ({ name: parameter.name, value: parameter.value, unit: parameter.unit, comment: withoutFitMark(withoutGroup(parameter.comment).replace(/\s*\[[^\]]*\.\.[^\]]*\]\s*/, ' ')) || null })),
+          use: chats?.partUse() ?? '',
           material: print.material.name,
           layer: print.printer.layer,
           nozzle: print.printer.nozzle,
           // A check of an older revision says nothing about the design that is shared.
           check: printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? { status: printCheck.status, overhang: printCheck.findings.some((finding) => finding.kind === 'overhang') } : null,
-          files: { model, step, pictures },
-        });
-        writeFileSync(join(folder, german ? 'Beschreibung.md' : 'description.md'), description, 'utf8');
+          // The pockets as the check of this revision saw them lie; without that check the list is left out.
+          inserts: printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? printCheck.inserts : undefined,
+          files: { model, step, pictures, lists },
+        };
+        writeFileSync(join(folder, german ? 'Beschreibung.md' : 'description.md'), shareDescription(facts), 'utf8');
+        writeFileSync(join(folder, lists[0]), partsListMarkdown(facts), 'utf8');
+        writeFileSync(join(folder, lists[1]), partsListCsv(facts), 'utf8');
+        // An order that names a body the design no longer has is left out whole: the page then asks for it.
+        const order = readAssembly(dirname(design), log);
+        const known = new Set(supervisor.bodyNames());
+        const fits = order && playbackOrder(order).every((step) => step.bodies.every((body) => known.has(body)));
+        writeFileSync(join(folder, german ? 'Modellseite.md' : 'model page.md'), modelPage(facts, fits ? order : null), 'utf8');
       } catch (error) {
         rmSync(folder, { recursive: true, force: true });
         log(`no sharing package: ${(error as Error).message}`);
@@ -1069,18 +1280,48 @@ if (!app.requestSingleInstanceLock()) {
       log('changed a dimension directly');
       return undefined;
     });
-    bridge.handle(invokeChannels.designPreviewAction, (action) => {
+    bridge.handle(invokeChannels.designPreviewAction, async (action) => {
       assistantIdle();
-      return supervisor.previewAction(action);
+      const result = await supervisor.previewAction(action);
+      // The user sees only the kind of refusal; SolidCraft's own words go to the log.
+      if (!result.ok) log(`preview of ${action.action} refused: ${result.error}`);
+      return result;
+    });
+    // A paper template 1:1 (2026-12-12): into the project's exports, then opened in the system's PDF viewer to print.
+    bridge.handle(invokeChannels.designPaperTemplate, async ({ body, others, normal }) => {
+      assistantIdle();
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const target = join(folder, `${safeDesignFileName(body)} ${german ? 'Papierprobe' : 'paper template'}.pdf`);
+      await supervisor.paperTemplate(body, others, normal, german, target);
+      log(`made a paper template of ${body}`);
+      const failed = await shell.openPath(target);
+      if (failed) log(`the paper template did not open: ${failed}`);
+      return { file: basename(target) };
+    });
+    // An assembly sheet of the exploded parts with a parts list (2026-12-12): into the exports, then opened to print.
+    bridge.handle(invokeChannels.designAssemblySheet, async ({ moves }) => {
+      assistantIdle();
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const target = join(folder, `${safeDesignFileName(supervisor.currentRevision()?.designName ?? '')} ${german ? 'Montageblatt' : 'assembly sheet'}.pdf`);
+      // What goes into pockets and when, as the check of this revision saw them lie.
+      const { printer } = printProfiles.part();
+      const inserts = insertLines(insertSteps(printCheck && printCheck.revision === supervisor.currentRevision()?.revision ? (printCheck.inserts ?? []) : [], printer), printer, german ? 'de' : 'en');
+      await supervisor.assemblySheet(moves, german, target, inserts ? [`${inserts.heading}:`, ...inserts.lines] : []);
+      log(`made an assembly sheet of ${String(moves.length)} parts`);
+      const failed = await shell.openPath(target);
+      if (failed) log(`the assembly sheet did not open: ${failed}`);
+      return { file: basename(target) };
     });
     bridge.handle(invokeChannels.designApplyAction, async (action) => {
       assistantIdle();
       const phrase =
-        action.action === 'primitive'
-          ? describeUserAction({ kind: 'primitive', shape: action.shape })
-          : action.action === 'move' || action.action === 'layFlat' || action.action === 'alignFace' || action.action === 'combineJoin' || action.action === 'combineCut' || action.action === 'combineIntersect'
+        action.action === 'move' || action.action === 'layFlat' || action.action === 'alignFace' || action.action === 'combineJoin' || action.action === 'combineCut' || action.action === 'combineIntersect' || action.action === 'honeycomb' || action.action === 'voronoi'
           ? (describeCommands([commandOf(action)])[0] ?? describeUserAction({ kind: 'mirror' }))
-          : action.action === 'mirror'
+          : action.action === 'mirror' || action.action === 'mirrorCopy'
           ? describeUserAction({ kind: 'mirror' })
           : action.action === 'patternLinear' || action.action === 'patternCircular'
             ? describeUserAction({ kind: 'pattern', count: action.count })
@@ -1096,7 +1337,15 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     bridge.handle(invokeChannels.designMeasure, ({ items }) => supervisor.measure(items));
-    bridge.handle(invokeChannels.designClearance, ({ bodies, gap }) => supervisor.clearance(bodies, gap));
+    bridge.handle(invokeChannels.designClearance, async ({ bodies, gap }) => {
+      const measured = await supervisor.clearance(bodies, gap);
+      // With the measures go the loads PartBuddy wrote down as it built, for the check of loads across the layers.
+      const { entries } = keeper.now();
+      const loads = layerLoadsOf(entries, bodies);
+      // And the pockets for bought parts, for the list of what to put in and when.
+      const inserts = insertPocketsOf(entries, bodies);
+      return { ...measured, ...(loads.length > 0 ? { loads } : {}), ...(inserts.length > 0 ? { inserts } : {}) };
+    });
     bridge.handle(invokeChannels.designSweepJoints, ({ sweeps }) => supervisor.sweepJoints(sweeps));
     bridge.handle(invokeChannels.designDriveJoint, async ({ joint, index, value, unit, name }) => {
       assistantIdle();
@@ -1106,10 +1355,20 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.designTimeline, async (command) => {
       assistantIdle();
+      // A new name is no step of the work log, as a body's is not.
+      if (command.action === 'rename') {
+        await supervisor.timeline(command);
+        log('renamed a step');
+        return undefined;
+      }
       const phrase =
         command.action === 'rollTo'
           ? describeUserAction({ kind: 'rollTo', position: command.position })
-          : describeUserAction({ kind: 'suppress', suppressed: command.suppressed });
+          : command.action === 'suppress'
+            ? describeUserAction({ kind: 'suppress', suppressed: command.suppressed })
+            : command.action === 'delete'
+              ? describeUserAction({ kind: 'deleteFeature' })
+              : describeUserAction({ kind: 'removeBody', body: command.body });
       await steps.recordUser(phrase, () => supervisor.timeline(command));
       return undefined;
     });
@@ -1120,20 +1379,42 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     bridge.handle(invokeChannels.designDimensions, ({ features }) => supervisor.dimensionMarks(features));
+    bridge.handle(invokeChannels.designDependents, ({ feature }) => supervisor.dependents(feature));
     bridge.handle(invokeChannels.designParameters, () => supervisor.parameters());
-    const chatArchive = new ChatArchive({ designFile: () => supervisor.designPath(), log });
+    const chatArchive = new ChatArchive({ designFile: () => supervisor.designPath(), conversationId: () => agent.keptConversation(), log });
     chats = chatArchive;
-    bridge.handle(invokeChannels.chatLoad, () => chatArchive.load());
-
-    // Projects (B2): switching saves the design, the conversation and the print settings first;
-    // the next project starts a new conversation with the assistant.
-    const switchProject = async (prepare: (current: string | null) => Promise<string | null>) => {
+    bridge.handle(invokeChannels.chatLoad, () => {
+      const chat = chatArchive.load();
+      // Claude Code goes on with the chat's own conversation: the summary for a fresh one is not needed then.
+      if (agent.resumeKept(chat?.claude ?? null)) chatArchive.takeDigest();
+      return chat;
+    });
+    // "New conversation" and the history (A15a): the Claude Code conversation ends (it is kept with the chat put away),
+    // the notes go again with the next message.
+    const endConversation = async () => {
       chatArchive.flush();
-      printProfiles.flush();
       await agent.newConversation();
       questions.clear();
       profileNote.forget();
       checkNote.forget();
+    };
+    bridge.handle(invokeChannels.chatNew, async () => {
+      await endConversation();
+      return chatArchive.startNew();
+    });
+    bridge.handle(invokeChannels.chatEarlier, () => chatArchive.earlier());
+    bridge.handle(invokeChannels.chatReopen, async ({ id }) => {
+      await endConversation();
+      const chat = chatArchive.reopen(id);
+      if (agent.resumeKept(chat?.claude ?? null)) chatArchive.takeDigest();
+      return chat;
+    });
+
+    // Projects (B2): switching saves the design, the conversation and the print settings first;
+    // the next project starts a new conversation with the assistant.
+    const switchProject = async (prepare: (current: string | null) => Promise<string | null>) => {
+      printProfiles.flush();
+      await endConversation();
       await supervisor.switchProject(prepare);
     };
     const openProject = () => {
@@ -1262,6 +1543,15 @@ if (!app.requestSingleInstanceLock()) {
       if (!file) throw new Error('the design has no project yet');
       return writePart(dirname(file), body, note, bodies);
     });
+    bridge.handle(invokeChannels.projectViews, () => {
+      const file = openProject();
+      return file ? readViews(dirname(file)) : [];
+    });
+    bridge.handle(invokeChannels.projectSetViews, (views) => {
+      const file = openProject();
+      // A design outside a project keeps its views while it is open: there is no folder to write them to.
+      return file ? writeViews(dirname(file), views) : views;
+    });
     bridge.handle(invokeChannels.projectTrashList, () => projectTrash.list());
     bridge.handle(invokeChannels.projectTrashRestore, async ({ id }) => {
       await projectTrash.restore(id);
@@ -1284,8 +1574,14 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Import (B4): the open dialog offers every kind PartBuddy reads, or only files to insert.
     const pickImport = async (insert: boolean): Promise<string | null> => {
-      const kinds: ImportKind[] = insert ? ['step', 'mesh'] : ['package', 'design', 'step', 'mesh'];
-      const names: Record<ImportKind, string> = { package: german ? 'PartBuddy-Projekt' : 'PartBuddy project', design: 'SolidCraft', step: 'STEP, IGES', mesh: 'STL, 3MF, OBJ' };
+      const kinds: ImportKind[] = insert ? ['step', 'mesh', 'board'] : ['package', 'design', 'step', 'mesh', 'board'];
+      const names: Record<ImportKind, string> = {
+        package: german ? 'PartBuddy-Projekt' : 'PartBuddy project',
+        design: 'SolidCraft',
+        step: 'STEP, IGES',
+        mesh: 'STL, 3MF, OBJ',
+        board: german ? 'Platine (KiCad, Gerber-Zip)' : 'Circuit board (KiCad, Gerber zip)',
+      };
       const options: Electron.OpenDialogOptions = {
         title: insert ? (german ? 'Datei einfügen' : 'Insert file') : german ? 'Importieren' : 'Import',
         defaultPath: app.getPath('documents'),
@@ -1339,7 +1635,11 @@ if (!app.requestSingleInstanceLock()) {
         // The new design is made before the switch, so a file SolidCraft cannot read leaves the open project as it is.
         target = projectStore.newDesignFile(importName(file));
         try {
-          size = await supervisor.designFromFile(file, kind, target);
+          if (kind === 'board') {
+            // A board is bought, not printed: its bodies are placeholders from the start.
+            const [inserted] = await supervisor.designFromSteps([insertCommand(kind, file)], target, true);
+            writePlaceholders(dirname(target), createdBodies(inserted));
+          } else size = await supervisor.designFromFile(file, kind, target);
           const unit = kind === 'mesh' ? await askUnit(file, size) : null;
           if (unit) size = await supervisor.designFromFile(file, kind, target, unit);
         } catch (error) {
@@ -1362,7 +1662,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!existsSync(design)) {
         // The pieces of earlier steps for this printer go: they are not shown again.
         for (const old of existsSync(folder) ? readdirSync(folder) : []) {
-          if (old.startsWith(name) && /^(-[0-9a-f]{12})?\.(sc|png)$/.test(old.slice(name.length)) && !old.startsWith(`${name}-${made}.`)) rmSync(join(folder, old), { force: true });
+          if (old.startsWith(name) && /^(-[0-9a-f]{12})?(-clear)?\.(sc|png)$/.test(old.slice(name.length)) && !old.startsWith(`${name}-${made}.`) && !old.startsWith(`${name}-${made}-`)) rmSync(join(folder, old), { force: true });
         }
         await supervisor.designFromSteps(steps, design);
       }
@@ -1371,9 +1671,17 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.printTestPiecesPicture, async (printer) => {
       try {
         const design = await testPiecesDesign(printer);
-        const picture = design.replace(/\.sc$/, '.png');
-        if (!existsSync(picture)) await supervisor.snapshot(design, 'iso', picture);
-        return { picture: `data:image/png;base64,${readFileSync(picture).toString('base64')}` };
+        // Without a background, so the pieces stand on the dialog's surface in the dark theme too (A17); a new name, so a
+        // picture cached with SolidCraft's light background is not shown again.
+        const picture = design.replace(/\.sc$/, '-clear.png');
+        if (!existsSync(picture)) await supervisor.snapshot(design, 'iso', picture, true);
+        // Cut to the pieces with a little room (re-review A17): the iso view leaves most of the picture empty. One drawn
+        // with SolidCraft's background (before 0.48) has nothing see-through and stays whole.
+        const image = nativeImage.createFromPath(picture);
+        const { width, height } = image.getSize();
+        const frame = pictureFrame(image.toBitmap(), width, height);
+        if (!frame) log('the picture of the test pieces is empty');
+        return { picture: (frame ? image.crop(frame) : image).toDataURL() };
       } catch (error) {
         log(`no picture of the test pieces: ${(error as Error).message}`);
         return { picture: null };
@@ -1396,14 +1704,27 @@ if (!app.requestSingleInstanceLock()) {
       log('saved the test pieces as 3MF');
       return { file: basename(choice.filePath), slicer: null };
     });
-    // Templates (F3): the template's script becomes the design of a new project, then it opens.
+    // Templates (F3): the template's script becomes the design of a new project, then it opens. The build (some 18 s on
+    // a slow machine) can be cancelled from the start page until the design is written (HO-060).
+    let templateBuild: AbortController | null = null;
+    bridge.handle(invokeChannels.projectCancelTemplate, () => {
+      if (templateBuild) log('the template build was cancelled');
+      templateBuild?.abort();
+      return undefined;
+    });
     bridge.handle(invokeChannels.projectFromTemplate, async ({ template, name }) => {
       const target = projectStore.newDesignFile(name);
+      const build = new AbortController();
+      templateBuild = build;
       try {
-        await supervisor.designFromSteps(templateSteps(template, german, toolPrinter()), target);
+        await supervisor.designFromSteps(templateSteps(template, german, toolPrinter()), target, false, undefined, build.signal);
       } catch (error) {
-        rmSync(dirname(target), { recursive: true, force: true });
+        // A killed run may hold the file a moment longer on Windows: removing it retries.
+        rmSync(dirname(target), { recursive: true, force: true, maxRetries: 5 });
+        if (build.signal.aborted) return { opened: false, imported: false };
         throw error;
+      } finally {
+        if (templateBuild === build) templateBuild = null;
       }
       await switchProject(() => Promise.resolve(target));
       // A part the template lays down for printing (the stop on its top) lies so on the plate as well.
@@ -1412,7 +1733,7 @@ if (!app.requestSingleInstanceLock()) {
           log(`print face of ${body} not read: ${(error as Error).message}`);
           return null;
         });
-        if (face) keepMechanismFace(body, face);
+        if (face) keepMechanismFace(body, face, point);
         else log(`the template's print face of ${body} is not kept for the plate view`);
       }
       log(`made a new project from the template ${template}`);
@@ -1447,6 +1768,8 @@ if (!app.requestSingleInstanceLock()) {
         }
         bodies = inserted.bodies;
       });
+      // A board is bought, not printed: the check, plate and export leave it out, and the case is built round it.
+      if (kind === 'board' && bodies.length > 0) setPlaceholders(bodies, true);
       log(`inserted a ${kind} file into the design`);
       return { inserted: true, name, bodies: bodies.slice(0, 500) };
     });
@@ -1497,18 +1820,23 @@ if (!app.requestSingleInstanceLock()) {
     // To the slicer (B8): through SolidCraft's slicer detection. Bodies lie on their print faces, which PartBuddy keeps
     // too: with parts printed as one piece PartBuddy writes the file and lays them itself (audit G1).
     bridge.handle(invokeChannels.designSlicers, () => supervisor.slicers());
-    bridge.handle(invokeChannels.designSendToSlicer, async ({ slicer }) => {
+    bridge.handle(invokeChannels.designSendToSlicer, async ({ slicer, discard }) => {
       assistantIdle();
       // As the export: the faces read from the design as it is now (review of BC-04, K1).
       await supervisor.saveNow();
       await readSavedFaces().catch((error: unknown) => {
         log(`print faces not read from the saved design before the slicer: ${(error as Error).message}`);
       });
-      const { name, unverified } = await supervisor.sendToSlicer(slicer, printFacesNow());
-      log(`opened the design in ${name}`);
-      return { name, ...(unverified.length > 0 ? { unverified } : {}) };
+      const { name, unverified, lost, filaments } = await supervisor.sendToSlicer(slicer, printFacesNow(), discard);
+      log(lost ? `asked before parts or painted surfaces are lost in ${name}` : `opened the design in ${name}`);
+      return { name, ...(unverified.length > 0 ? { unverified } : {}), ...(lost ? { lost } : {}), ...(filaments ? { filaments } : {}) };
     });
     bridge.handle(invokeChannels.designPrintFaces, () => printFacesNow());
+    bridge.handle(invokeChannels.designPlaceholder, ({ body, placeholder }) => {
+      assistantIdle();
+      setPlaceholders([body], placeholder);
+      return undefined;
+    });
     bridge.handle(invokeChannels.designPrintFace, async ({ body, point, face }) => {
       assistantIdle();
       await steps.recordUser(describeUserAction({ kind: 'printFace', cleared: point === null }), () => supervisor.setPrintFace(body, point));
@@ -1607,7 +1935,8 @@ if (!app.requestSingleInstanceLock()) {
       const design = openProject();
       const file = design ? versions.fileOf(design, id) : null;
       if (!design || !file) throw new Error('not a version of the open project');
-      return summarizeComparison(await supervisor.compareWith(file));
+      const { material, printer } = printProfiles.part();
+      return summarizeComparison(await supervisor.compareWith(file), material.density ? { density: material.density, nozzle: printer.nozzle } : undefined);
     });
     bridge.handle(invokeChannels.projectSavePreview, ({ documentId, revision, png, check }) => {
       // Only a picture of the design that is open now goes into its project, never one that

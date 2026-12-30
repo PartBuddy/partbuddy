@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { agentKindSchema, gpuPreferenceSchema,languageSchema, modelChoiceSchema, phaseChoicesSchema, startPageSchema, themeSchema, viewportQualitySchema, zoomSchema, type SettingsReset } from './contract';
+import { agentKindSchema, displayModeSchema, gpuPreferenceSchema, languageSchema, modelChoiceSchema, navigationSchema, phaseChoicesSchema, projectionSchema, spaceMouseSpeedSchema, startPageSchema, themeSchema, viewportQualitySchema, zoomSchema, type SettingsReset } from './contract';
 
 /**
  * Every stored setting of the installation with its type, default and validation, in one place.
@@ -21,7 +21,19 @@ export const settingsSchema = z.object({
   /** Frame rate, frame time, triangles and draw calls over the 3D view (issue #484). */
   viewportStats: z.boolean().catch(false),
   /** Resolution, anti-aliasing and shadows of the 3D view (issue #484). */
-  viewportQuality: viewportQualitySchema.catch('balanced'),
+  viewportQuality: viewportQualitySchema.catch('auto'),
+  /** The projection the 3D view starts with (A14). */
+  projection: projectionSchema.catch('perspective'),
+  /** The display mode the 3D view starts with (A14). */
+  displayMode: displayModeSchema.catch('shadedEdges'),
+  /** Mouse navigation like another program (B14). */
+  navigation: navigationSchema.catch('partbuddy'),
+  /** Touchpad swipe pans, pinch zooms, Shift+swipe turns (B14). */
+  touchpadGestures: z.boolean().catch(true),
+  /** The 3D mouse's speed and directions (B15). */
+  spaceMouseSpeed: spaceMouseSpeedSchema.catch('normal'),
+  spaceMouseInvertRotate: z.boolean().catch(false),
+  spaceMouseInvertPan: z.boolean().catch(false),
   /** The graphics card PartBuddy asks for; applies at the next start (issue #484). */
   gpuPreference: gpuPreferenceSchema.catch('auto'),
   /** Draws with the CPU instead of the graphics card, for drivers that fail; applies at the next start. */
@@ -65,7 +77,8 @@ export type SettingKey = keyof Settings;
 
 /** What "reset" puts back per section of the settings dialog; the first-start flag is never reset. */
 export const RESET_KEYS: Record<Exclude<SettingsReset, 'solidcraft' | 'print' | 'all'>, readonly SettingKey[]> = {
-  general: ['language', 'theme', 'projectsFolder', 'zoom', 'startPage', 'checkUpdates', 'viewportStats', 'viewportQuality', 'gpuPreference', 'softwareRendering'],
+  general: ['language', 'theme', 'projectsFolder', 'zoom', 'startPage'],
+  viewport: ['viewportQuality', 'projection', 'displayMode', 'navigation', 'touchpadGestures', 'spaceMouseSpeed', 'spaceMouseInvertRotate', 'spaceMouseInvertPan', 'viewportStats', 'gpuPreference', 'softwareRendering'],
   assistant: ['webResearch', 'claudeApiBilling', 'models', 'phaseModels'],
 };
 

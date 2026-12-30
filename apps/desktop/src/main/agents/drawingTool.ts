@@ -2,6 +2,8 @@ import { drawingColours, drawingFacts, drawingSvg, mergedColours, withFills, typ
 import { detailCoarse, drawingDetail, type DetailBuild } from '../../shared/drawingDetail';
 import { centring, hostFace, LOGO_DEPTH_MAX, LOGO_PREFIX, LOGO_WIDTH_MAX, logoBase, movedPlane, uniqueLogoName } from '../../shared/drawingPlacement';
 import { blockLimit, colourLayers, DEFAULT_PRINTER, limitSaid, planeAt, roundLogo, splitPieceSteps, stepsOf, type FeatureBlock } from '../../shared/blocks';
+import { plannedBlock } from '../../shared/intent';
+import { watchBuild, type KeepIntent } from '../projects/intent';
 import type { FitPrinter } from '../../shared/designFit';
 import { planLogoMove, type Run } from '../solidcraft/logoMove';
 import { leastFloor, misplaced, reachOf, volumesOf, wallTrial } from './blockTool';
@@ -33,7 +35,7 @@ const placeTool: UpstreamTool = {
       depth: { type: 'number', exclusiveMinimum: 0, maximum: LOGO_DEPTH_MAX, description: 'How deep or high (for part: how thick), in mm. Engraved or inlaid it must leave plastic under it: PartBuddy measures the wall there and refuses a depth that does not.' },
       fills: { type: 'array', items: { type: 'string', pattern: '^#[0-9a-f]{6}$' }, minItems: 1, description: 'Only these fills, e.g. leave out a white background square; default all.' },
       width: { type: 'number', exclusiveMinimum: 0, maximum: LOGO_WIDTH_MAX, description: 'Width in mm, aspect kept; default the width the user chose.' },
-      colours: { type: 'boolean', description: 'A body per colour, each coloured like its fill (only for a drawing with several fills).' },
+      colours: { type: 'boolean', description: 'A body per colour, each coloured like its fill, for a multi-colour print; also for a drawing of one fill in another colour than the part. With deboss a flush inlay: the slicer gets it as one object with the part and a filament per fill. 0.6 mm deep hides most colours, about 1 mm for a light one on a dark part; its edges are sharpest with that face down on the bed.' },
       colours_max: { type: 'integer', minimum: 2, maximum: 16, description: "With colours: at most this many (the printer's filaments); the nearest colours merge, the larger area keeping its colour." },
       centre: { type: 'string', enum: ['x', 'y', 'both'], description: 'Then centre it on the face along its x, y or both.' },
     },
@@ -131,7 +133,7 @@ export function drawingNote(id: string, kept: KeptDrawing, skipped: Drawing['ski
     (skipped.backgrounds ? ' Left out as no part of the drawing: a light sheet or a frame around it.' : '') +
     (otherwise.length > 0 ? ` Read otherwise than it looks: ${otherwise.join('; ')}. Tell the user before building it.` : '') +
     ` As a logo on a face (engraved, built up, in colours, centred), place it with \`${PLACE_DRAWING_TOOL}\` {drawing: "${id}", body, point, normal, mode, depth` +
-    (facts.colours.length > 1 ? ', colours: true for a body per fill' + (facts.colours.length > 2 ? ', colours_max for fewer filaments' : '') : '') +
+    ', colours: true for a body per fill (multi-colour print; with deboss flush)' + (facts.colours.length > 2 ? ', colours_max for fewer filaments' : '') +
     `, centre}: PartBuddy builds it exactly; \`${MOVE_DRAWING_TOOL}\` moves it afterwards. ` +
     `As a part of its own (a pendant, a sign, the drawing extruded) use mode "part" {drawing: "${id}", mode: "part", depth}, never a sketch of your own, so the user can move, turn and resize it; in a design without bodies that is a new part, so show a plan with ${PLAN_TOOL} first. ` +
     'fills: [...] builds only some fills; a white or light fill behind the whole drawing is usually background to leave out. ' +
@@ -193,7 +195,7 @@ const vec3 = (value: unknown): [number, number, number] | null =>
  * block's is; and what fails after the first step (SolidCraft refusing a step, the wrong body) is taken back, so a logo is
  * either placed as said or not there (audit W38, W39).
  */
-async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: Record<string, unknown>, callId: string | undefined, fit: FitPrinter, log: (line: string) => void): Promise<string> {
+async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: Record<string, unknown>, callId: string | undefined, fit: FitPrinter, log: (line: string) => void, keepIntent?: KeepIntent): Promise<string> {
   const id = typeof args.drawing === 'string' ? args.drawing.trim().replace(/^drawing:/, '') : '';
   const kept = drawings.get(id);
   if (!kept) throw new Error(`"${id}" is not a drawing of this session; ask the user to attach the SVG again`);
@@ -276,6 +278,7 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   const detail = detailSaid(shown, width, fit.nozzle, part || mode === 'emboss' ? 'raised' : layers.length > 0 ? 'inlaid' : 'engraved');
   // The design before the logo, to take it back to.
   const mark = await markOf(run);
+  const record = await watchBuild(run, keepIntent, log);
   try {
     const results = await run(before ? [...steps, measure] : steps);
     if (before) {
@@ -302,6 +305,8 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
     if (taken !== 'back') log(`partbuddy_place_drawing ${sketch} could not be taken back (${taken}) after: ${(cause as Error).message.slice(0, 200)}`);
     throw new Error(`${(cause as Error).message.replace(/\.$/, '')}. ${TAKEN_BACK_SAID[taken]}`, { cause });
   }
+  // Built as a part of its own, the drawing is that body.
+  await record(plannedBlock(block).map((entry) => (part ? { ...entry, body: logoBase(kept.name) } : entry)));
   const said = `${how} ${String(depth)} mm, ${String(width)} mm wide` + (layers.length > 0 ? `, ${String(layers.length)} colour bodies` : '');
   const placed = part ? `Built "${sketch}" (${said}).` : `Placed "${sketch}" on ${body} (${said}).`;
   return placed + centred + wallSaid + detail;
@@ -324,7 +329,7 @@ function detailSaid(drawing: Drawing, width: number, nozzle: number, build: Deta
  * The upstream tools with `drawing:` references in `sketch.insert_svg` replaced, also in batch
  * steps, plus `partbuddy_move_drawing`.
  */
-export function withDrawings(upstream: UpstreamTools, drawings: Drawings, printer: () => FitPrinter = () => DEFAULT_PRINTER, log: (line: string) => void = () => undefined): UpstreamTools {
+export function withDrawings(upstream: UpstreamTools, drawings: Drawings, printer: () => FitPrinter = () => DEFAULT_PRINTER, log: (line: string) => void = () => undefined, keepIntent?: KeepIntent): UpstreamTools {
   const error = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
   const object = (value: unknown) => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
   return {
@@ -339,7 +344,7 @@ export function withDrawings(upstream: UpstreamTools, drawings: Drawings, printe
           } catch (cause) {
             log(`partbuddy_place_drawing: no printer profile, checked for a ${String(DEFAULT_PRINTER.nozzle)} mm nozzle (${(cause as Error).message.slice(0, 200)})`);
           }
-          return { content: [{ type: 'text', text: await placeDrawing(upstream, drawings, args, callId, fit, log) }] };
+          return { content: [{ type: 'text', text: await placeDrawing(upstream, drawings, args, callId, fit, log, keepIntent) }] };
         } catch (cause) {
           return error(`Not placed: ${(cause as Error).message}`);
         }

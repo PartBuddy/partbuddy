@@ -10,14 +10,16 @@ export function SettingsMenu() {
   const setSection = useStudio((s) => s.setSettingsSection);
   return (
     <IconButton
+      size="md"
+      tooltipPlacement="bottom"
       label={t('settings.title')}
-      shortcut="Ctrl+,"
+      command="app.settings"
       onPress={() => {
         setSection('general');
       }}
       data-testid="settings"
     >
-      <IconSettings className="size-icon-sm" aria-hidden />
+      <IconSettings className="size-icon" aria-hidden />
     </IconButton>
   );
 }

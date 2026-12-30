@@ -56,6 +56,12 @@ const ALLOWED = new Set([
   'partbuddy_standard',
   // The review before "done": view, check, pictures and checklist (review.ts), answered by PartBuddy; it changes nothing.
   'partbuddy_review',
+  // Marks findings of the check as not applicable (print/acceptedFindings.ts), kept by PartBuddy; it changes nothing in the design.
+  'partbuddy_accept_findings',
+  // The key facts of the part, kept with the project's chat (factsTool.ts), answered by PartBuddy; it changes nothing.
+  'partbuddy_facts',
+  // Marks bodies as placeholders for bought parts (placeholderTool.ts), kept by PartBuddy; it changes no geometry.
+  'partbuddy_placeholder',
 ]);
 
 /**
@@ -150,6 +156,9 @@ export const REFUSED_COMMANDS: Record<string, string> = {
   // 0.49.0: the body keeps its shape, but its parameters and the blocks PartBuddy built on it no longer change it.
   'body.remove_history':
     "turns the body's features into one fixed shape: its parameters and PartBuddy's blocks no longer change it. Whether to drop a body's history is the user's choice; keep the features and ask the user.",
+  // 0.58.0: both write part files (by default into the design's folder) and turn components into links to them.
+  'component.save_part': FILES_REASON,
+  'component.split_all': FILES_REASON,
   'timeline.reorder': REORDER_REASON,
   'timeline.reorder_many': REORDER_REASON,
   // Measured with 0.40.1: {features: ["Base"], position: 4, active: false} put Base behind the marker, 2 bodies became 1.
@@ -448,8 +457,9 @@ function decideTool(name: string, args: Record<string, unknown>, depth: number):
 export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   list_commands: ['compact', 'fields', 'filter', 'limit', 'offset', 'panel', 'prefix'],
   describe_command: ['id'],
-  execute: ['command', 'expect', 'params', 'verbose'],
-  batch: ['coalesce_parameters', 'commands', 'expect', 'profile', 'rollback', 'timings', 'verbose'],
+  // `delta` (SolidCraft 0.62.0): what each step did to the bodies, read-only; opt-in, it makes a reply about four times as long.
+  execute: ['command', 'delta', 'expect', 'params', 'verbose'],
+  batch: ['coalesce_parameters', 'commands', 'delta', 'expect', 'profile', 'rollback', 'timings', 'verbose'],
   inspect_design: ['bodies', 'joints', 'measure', 'sketches', 'timeline'],
   measure: ['body', 'items', 'names_only', 'summary'],
   body_topology: ['body', 'faces'],

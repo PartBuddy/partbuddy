@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSION } from '../src/main/agents/knownCommands';
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
-import { launchApp } from './launch';
+import { launchApp, projectTab, showAssistant } from './launch';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -14,6 +14,13 @@ import { launchApp } from './launch';
  */
 async function turnEnded(page: Page): Promise<void> {
   await expect(page.getByTestId('composer-stop')).toBeHidden({ timeout: 30_000 });
+}
+
+/** No step of the design failed: the timeline, a tab of the project panel since A10, lists its steps and none in error. */
+async function noFailedSteps(page: Page): Promise<void> {
+  await projectTab(page, 'timeline');
+  await expect(page.getByTestId('timeline-feature').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
 }
 
 /** A renderer element in evaluate callbacks, typed loosely because this file is compiled for Node. */
@@ -76,7 +83,7 @@ test('connects to a SolidCraft window the user opened and shows its design', asy
   const launched = await launchApp({ isolated: false });
   try {
     const { page } = launched;
-    await expect(page.getByTestId('connection-status')).toHaveText(/^SolidCraft( \S+)?$/, { timeout: 90_000 });
+    await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected', { timeout: 90_000 });
     await expect(page.getByTestId('mesh-summary')).toContainText('face', { timeout: 60_000 });
     // Give WebGL a moment to draw the first frames before the evidence screenshot.
     await page.waitForTimeout(2000);
@@ -134,7 +141,7 @@ test('starts SolidCraft without a window when none runs, and ends it on quit (AD
   const launched = await launchApp({ isolated: false, env: { SOLIDCRAFT_CONTROL_DIR: controlDir, PARTBUDDY_SOLIDCRAFT_PORT: '7881' } });
   try {
     const { page, app } = launched;
-    await expect(page.getByTestId('connection-status')).toHaveText(/^SolidCraft( \S+)?$/, { timeout: 30_000 });
+    await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected', { timeout: 30_000 });
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless');
     await expect(page.getByText('Tell the assistant what you need.')).toBeVisible();
     // No SolidCraft window was opened; the engine runs as solidcraft-cli, started by the app.
@@ -194,12 +201,13 @@ test('an assistant step changes the headless design, and it is back after a rest
       await expect(second.page.getByTestId('step-card').getByRole('button', { name: 'Go back to this state' })).toHaveCount(0);
       await second.page.screenshot({ path: test.info().outputPath('chat-restored.png') });
       // A reopened design shows the rollback bar right after its last step from the first frame.
+      await projectTab(second.page, 'timeline');
       const handle = second.page.getByTestId('timeline-handle');
       await expect(handle).toBeVisible();
       const last = await second.page.getByTestId('timeline-feature').last().boundingBox();
       const bar = await handle.boundingBox();
-      // Its 24 px target starts where the last step ends (audit AX-02), so its middle is 12 px on.
-      expect(bar && last ? Math.abs(bar.x + bar.width / 2 - (last.x + last.width + 12)) : 99).toBeLessThan(1.5);
+      // Its 24 px target starts where the last step ends (audit AX-02), so its middle is 12 px below (a list since UI 2027, A10).
+      expect(bar && last ? Math.abs(bar.y + bar.height / 2 - (last.y + last.height + 12)) : 99).toBeLessThan(1.5);
     } finally {
       await second.close();
     }
@@ -233,9 +241,10 @@ test('the review before "done" shows in the chat with its three pictures, after 
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
     await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByTestId('assistant-text').last()).toHaveText('Reviewed with 3 pictures and the checklist: nothing to fix.', { timeout: 60_000 });
+    // The open findings of the box may send it back once more after the review (review.ts): the review is one of the answers.
+    await expect(page.getByTestId('assistant-text').filter({ hasText: 'Reviewed with 3 pictures and the checklist: nothing to fix.' })).toBeVisible({ timeout: 60_000 });
     await turnEnded(page);
-    await expect(page.getByTestId('review-note')).toHaveText('Sent back once for the final review');
+    await expect(page.locator('[data-testid="review-note"][data-outcome="sentBack"]')).toHaveText('Sent back once for the final review');
     const review = page.getByTestId('review-line');
     await expect(review).toContainText('Checked: front, top, angled');
     // Its tool call is the line, not one more query.
@@ -256,6 +265,56 @@ test('the review before "done" shows in the chat with its three pictures, after 
     await expect(page.getByTestId('photo-large')).toHaveCount(0);
   } catch (error) {
     await launched.page.screenshot({ path: test.info().outputPath('review-failed.png') }).catch(() => undefined);
+    throw error;
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the assistant works off the open findings by itself and marks what stays, which the user can take back (Manuel, 2026-12-10)', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-findings-'));
+  const launched = await launchApp({
+    isolated: false,
+    work,
+    env: {
+      SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+      PARTBUDDY_SOLIDCRAFT_PORT: '7964',
+      PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+      PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+      // The fake builds a box with sharp edges and ends; sent back with the open findings, it marks them (test/fakeClaude.mjs).
+      PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      PARTBUDDY_FINAL_REVIEW: '1',
+      FAKE_CLAUDE_ACCEPT: '1',
+    },
+  });
+  try {
+    const { page } = launched;
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    // No message of the user in between: the findings came with the send-back and were marked in that round.
+    await expect(page.getByTestId('assistant-text').last()).toContainText('as not applicable', { timeout: 60_000 });
+    await turnEnded(page);
+    const chip = page.getByTestId('print-check');
+    await expect(chip).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await chip.click();
+    await expect(page.getByTestId('print-check-banner')).toContainText('nothing open');
+    const accepted = page.getByTestId('check-accepted');
+    await expect(accepted.first()).toContainText('Reason: Bewusst so gebaut');
+    await page.getByTestId('print-check-panel').screenshot({ path: test.info().outputPath('accepted-findings.png') });
+    // Taken back, the finding counts again.
+    const count = await accepted.count();
+    for (let i = 0; i < count; i += 1) await accepted.first().getByTestId('check-accepted-undo').click();
+    await expect(page.getByTestId('print-check-accepted')).toHaveCount(0);
+    await expect(chip).toHaveAttribute('data-status', 'warn');
+    await expect(page.getByTestId('check-finding')).not.toHaveCount(0);
+  } catch (error) {
+    await launched.page.screenshot({ path: test.info().outputPath('findings-failed.png') }).catch(() => undefined);
     throw error;
   } finally {
     await launched.close();
@@ -305,7 +364,7 @@ test('the user undoes, exports and opens the headless design in the SolidCraft w
     }, target);
     // Checked first: until then the export asks (audit X-1).
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 30_000 });
-    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     await page.getByRole('menuitem', { name: /STL/ }).click();
     await expect(page.getByTestId('notice')).toHaveText('Saved as box.stl', { timeout: 30_000 });
     // The notice leads to the file (usability U-07).
@@ -438,8 +497,11 @@ test('the dimension field changes the driving parameter directly, with a preview
     await expect(cards.nth(1).getByTestId('step-text')).toHaveText(/Box1 · (Length|Width) set to 32 mm/);
     await expect(cards.nth(2).getByTestId('step-text')).toHaveText(new RegExp(`Box1 · (Length|Width) set to ${longer} mm`));
     await expect(cards.nth(2)).toHaveAttribute('data-current', 'true');
-    await expect(cards.nth(0).getByTestId('step-preview')).toHaveAttribute('src', /^data:image\//, { timeout: 10_000 });
     await expect(page.getByTestId('tool-call')).toBeHidden();
+    // Since A15a a card is folded and draws its picture only when opened.
+    await cards.nth(0).getByRole('button', { expanded: false }).click();
+    await expect(cards.nth(0).getByTestId('step-preview')).toHaveAttribute('src', /^data:image\//, { timeout: 10_000 });
+    await cards.nth(0).getByRole('button', { expanded: true }).click();
     const axe = await new AxeBuilder({ page })
       .setLegacyMode(true)
       .include('aside')
@@ -559,6 +621,7 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     await page.getByRole('button', { name: 'Send' }).click();
     const summary = page.getByTestId('mesh-summary');
     await expect(summary).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveText(['Box1']);
     // The first save names the new part after its project (B2) and mirrors it once more; picks wait for that.
     await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 15_000 });
@@ -593,15 +656,16 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
     await expect(handle).toHaveAttribute('data-position', '2');
 
-    // The rollback bar: dragged left of the fillet it rolls the fillet back; the keyboard brings it to the end again.
+    // The rollback bar: dragged above the fillet it rolls the fillet back; the keyboard brings it to the end again.
     const fillet = await page.getByTestId('timeline-feature').last().boundingBox();
     const bar = await handle.boundingBox();
     if (!fillet || !bar) throw new Error('timeline not visible');
     await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
     await page.mouse.down();
-    await page.mouse.move(fillet.x - 2, bar.y + bar.height / 2, { steps: 6 });
+    await page.mouse.move(bar.x + bar.width / 2, fillet.y - 2, { steps: 6 });
     // While held, the bar follows the pointer and nothing is rolled back yet.
-    await expect.poll(async () => (await handle.boundingBox())?.x ?? 0).toBeLessThan(fillet.x);
+    // It moves up into the slot between box and fillet; its top then meets where the fillet's row began, so compare with its own start.
+    await expect.poll(async () => (await handle.boundingBox())?.y ?? Infinity).toBeLessThan(bar.y);
     await expect(handle).toHaveAttribute('data-position', '1');
     await expect(summary).toContainText('1 body · 7 faces');
     await page.mouse.up();
@@ -615,21 +679,23 @@ test('the structure tree hides a body, and the timeline suppresses, rolls back a
 
     // Suppress the fillet and activate it again.
     await page.getByTestId('timeline-feature').last().click();
-    await page.getByRole('menuitem', { name: 'Suppress' }).click();
+    await page.getByTestId('timeline-tool-suppress').click();
     await expect(page.getByTestId('timeline-feature').last()).toHaveAttribute('data-state', 'suppressed', { timeout: 15_000 });
     await expect(summary).toContainText('1 body · 6 faces');
     await page.getByTestId('timeline-feature').last().click();
-    await page.getByRole('menuitem', { name: 'Activate again' }).click();
+    await page.getByTestId('timeline-tool-suppress').click();
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
 
-    // Hide the body in the structure tree, then show it again.
+    // Take the body out of the print in the structure tree (SolidCraft hides it, UI 2027 B8), then print it again.
+    await projectTab(page, 'structure');
     const body = page.getByTestId('structure-body');
-    await expect(body).toHaveAttribute('data-visible', 'true');
-    await body.hover();
-    await page.getByRole('button', { name: 'Hide Body1' }).click();
-    await expect(body).toHaveAttribute('data-visible', 'false', { timeout: 15_000 });
+    await expect(body).toHaveAttribute('data-printed', 'true');
+    await body.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: "Don't print", exact: true }).click();
+    await expect(body).toHaveAttribute('data-printed', 'false', { timeout: 15_000 });
     await expect(summary).toBeHidden();
-    await page.getByRole('button', { name: 'Show Body1' }).click();
+    await body.hover();
+    await page.getByRole('button', { name: 'Print Body1 again' }).click();
     await expect(summary).toContainText('1 body · 7 faces', { timeout: 15_000 });
     // F2 renames the body in SolidCraft (body.rename).
     await body.focus();
@@ -684,8 +750,8 @@ test('a plan waits for Go: PartBuddy refuses building before the answer (M2a)', 
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Plan shown; building waits for the answer.');
     // The plan's limits from the answer show in the assistant menu.
     await page.getByTestId('agent-status').click();
-    await expect(page.getByTestId('agent-usage')).toHaveText(/^Plan usage: 5 hours 23% \(resets .+\) · week 69% \(resets .+\)$/);
-    await expect(page.getByTestId('agent-context')).toHaveText('Context: 22% of 200,000 tokens');
+    await expect(page.getByTestId('agent-usage-row')).toHaveText([/^5 hours\s*23% · resets .+$/, /^Week\s*69% · resets .+$/]);
+    await expect(page.getByTestId('agent-context')).toHaveText('Conversation memory: 22% used');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('step-card')).toHaveCount(0);
     const axe = await new AxeBuilder({ page }).setLegacyMode(true).include('aside').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -697,6 +763,8 @@ test('a plan waits for Go: PartBuddy refuses building before the answer (M2a)', 
     // The first save names the new part after its project (B2) and mirrors it once more; picks wait for that.
     await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 15_000 });
     await expect(page.getByTestId('step-card').getByTestId('step-text')).toHaveText('Box 20 × 20 × 10 mm');
+    // Folded since A15a: the picture shows once the card is opened.
+    await page.getByTestId('step-card').getByRole('button', { expanded: false }).click();
     await expect(page.getByTestId('step-card').getByTestId('step-preview')).toHaveAttribute('src', /^data:image\//, { timeout: 10_000 });
     await expect(card.getByTestId('question-answered')).toHaveText(/^(Approved, the assistant builds it|Built)$/);
     await expect(card.getByRole('button', { name: 'Build' })).toHaveCount(0);
@@ -812,7 +880,7 @@ test('a round of questions comes with the recommendation picked and answers in o
 
     await card.getByRole('button', { name: 'Answer' }).click();
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Got the card answers: Mounting: Screws | Openings: USB-C, Camera, the speaker', { timeout: 30_000 });
-    await expect(card.getByTestId('question-answered')).toHaveText('Answered in the chat');
+    await expect(card.getByTestId('question-answered')).toHaveText('Answered');
     await expect(card.getByRole('button', { name: 'Answer' })).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('round-answered.png') });
   } catch (error) {
@@ -840,8 +908,8 @@ test('the user\'s Claude Code builds a part in SolidCraft through the gate proxy
   const launched = await launchApp({ isolated: false, env: { SOLIDCRAFT_CONTROL_DIR: controlDir, PARTBUDDY_SOLIDCRAFT_PORT: port, PARTBUDDY_PLAN_FIRST: '0' } });
   try {
     const { page } = launched;
-    await expect(page.getByTestId('connection-status')).toHaveText(/^SolidCraft( \S+)?$/, { timeout: 90_000 });
-    await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected', { timeout: 90_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
     await page
       .getByRole('textbox', { name: 'Message to the assistant' })
       .fill('Build a 20 x 20 x 10 mm box as a new body (sketch a square on the XY plane, extrude it 10 mm). Then report its volume in mm³.');
@@ -883,9 +951,9 @@ test('ChatGPT builds a part in SolidCraft with the user\'s plan', async () => {
   const launched = await launchApp({ isolated: false, env: { SOLIDCRAFT_CONTROL_DIR: controlDir, PARTBUDDY_SOLIDCRAFT_PORT: port, PARTBUDDY_PLAN_FIRST: '0' } });
   try {
     const { page } = launched;
-    await expect(page.getByTestId('connection-status')).toHaveText(/^SolidCraft( \S+)?$/, { timeout: 90_000 });
+    await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected', { timeout: 90_000 });
     await page.getByRole('radio', { name: 'ChatGPT' }).or(page.getByRole('button', { name: 'ChatGPT' })).click();
-    await expect(page.getByTestId('agent-status')).toContainText('ChatGPT ·', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-label', /^ChatGPT · /, { timeout: 30_000 });
     await page
       .getByRole('textbox', { name: 'Message to the assistant' })
       .fill('Build a 20 x 20 x 10 mm box as a new body (sketch a square on the XY plane, extrude it 10 mm). Then report its volume in mm³.');
@@ -954,21 +1022,25 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     await page.getByTestId('hud-note').click();
     const pin = page.getByTestId('note-pin');
     await expect(pin).toHaveCount(1, { timeout: 15_000 });
+    await projectTab(page, 'notes');
     const row = page.getByTestId('note-row');
     await expect(row).toContainText('Wall 2 mm here');
-    await expect(row.getByTestId('note-status')).toHaveAttribute('data-status', 'attached');
-    await expect(row.getByTestId('note-status')).toHaveAttribute('data-own', 'true');
+    // Since A18 a note that is the user's own and sits where it was pinned is one plain line: no status, nothing to accept.
+    await expect(row).toHaveAttribute('data-status', 'attached');
+    await expect(page.getByTestId('note-status')).toHaveCount(0);
+    await expect(page.getByTestId('note-row-accept')).toHaveCount(0);
     // The row names the place readably (surface kind and body), not SolidCraft's face name.
     await expect(row).toContainText('Plane · Body1');
     await pin.click();
     await expect(page.getByTestId('note-card').getByTestId('note-text')).toHaveText('Wall 2 mm here');
     await page.screenshot({ path: test.info().outputPath('note-card.png') });
-    const axe = await new AxeBuilder({ page }).setLegacyMode(true).include('[data-testid="structure"]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    const axe = await new AxeBuilder({ page }).setLegacyMode(true).include('[data-testid="panel-project"]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
     await page.keyboard.press('Escape');
 
     // The assistant hears about the note with its next message, but inspect_design hides the
     // text, and its undo may not take the user's note away.
+    await showAssistant(page);
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Check the notes');
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('assistant-text').last()).toHaveText('inspect hides the note; undo refused; the message quotes the note', { timeout: 30_000 });
@@ -977,6 +1049,7 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     // The user's own Undo removes the note; PartBuddy offers it for restoring.
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(pin).toHaveCount(0, { timeout: 15_000 });
+    await projectTab(page, 'notes');
     const restorable = page.getByTestId('notes-restorable');
     await expect(restorable).toContainText('1 note removed by undo or going back');
     await page.screenshot({ path: test.info().outputPath('note-restorable.png') });
@@ -990,8 +1063,10 @@ test('a note on a face stays with the design, out of the assistant\'s reach, and
     launched = await launchApp({ isolated: false, work, env });
     page = launched.page;
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await projectTab(page, 'notes');
     await expect(page.getByTestId('note-row')).toContainText('Wall 2 mm here', { timeout: 15_000 });
-    await expect(page.getByTestId('note-row').getByTestId('note-status')).toHaveAttribute('data-own', 'true');
+    await expect(page.getByTestId('note-row')).toHaveAttribute('data-status', 'attached');
+    await expect(page.getByTestId('note-row-accept')).toHaveCount(0);
     await expect(page.getByTestId('note-pin')).toHaveCount(1);
   } catch (error) {
     await page.screenshot({ path: test.info().outputPath('notes-failed.png') }).catch(() => undefined);
@@ -1231,11 +1306,11 @@ test('a part becomes a project folder that is renamed, duplicated, opened, start
     expect(existsSync(join(projects, 'Bracket', 'Bracket.sc'))).toBe(true);
     expect(existsSync(join(outside, 'Bracket.sc'))).toBe(true);
 
-    // Trash: after a confirmation the folder goes whole into PartBuddy's recycle bin (P2).
+    // Trash: the folder goes whole into PartBuddy's recycle bin (P2), the notice offers Undo (UI 2027, A5).
     await menu.click();
     await page.getByTestId('project-trash').click();
-    await expect(page.getByTestId('project-trash-dialog')).toContainText('Move "Bracket" to the recycle bin?');
-    await page.getByTestId('project-trash-confirm').click();
+    await expect(page.getByTestId('notice')).toHaveText('“Bracket” is in the recycle bin.', { timeout: 30_000 });
+    await expect(page.getByTestId('notice-undo')).toBeVisible();
     // The start page names no project (usability U-11).
     await expect(name).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => existsSync(join(projects, 'Bracket')), { timeout: 15_000 }).toBe(false);
@@ -1254,7 +1329,7 @@ test('a part becomes a project folder that is renamed, duplicated, opened, start
   }
 });
 
-test('a failed turn says why: the plan used up until a time, no connection, or the words to copy (usability U-04, U-05, U-13)', async () => {
+test('a failed turn says why: the usage limit reached until a time, no connection, or the words to copy (usability U-04, U-05, U-13)', async () => {
   test.setTimeout(180_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -1282,7 +1357,7 @@ test('a failed turn says why: the plan used up until a time, no connection, or t
     await composer.fill('Hit my limit');
     await composer.press('Enter');
     await expect(card).toHaveAttribute('data-detail', 'limit', { timeout: 30_000 });
-    await expect(card).toContainText(/plan is used up – it continues at \d/);
+    await expect(card).toContainText(/usage limit is reached. It continues at .*\d/);
     // Sending again before that time fails the same way.
     await expect(card.getByTestId('turn-retry')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('limit.png') });
@@ -1298,7 +1373,7 @@ test('a failed turn says why: the plan used up until a time, no connection, or t
   }
 });
 
-test('on an empty start page "Describe a part" opens a new project with the chat ready to type (usability U-06, U-11)', async () => {
+test('on an empty start page "Describe a part" leads to the question, which starts a new project with it as the first message (usability U-06, U-11, UI 2027 A12)', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -1321,13 +1396,19 @@ test('on an empty start page "Describe a part" opens a new project with the chat
     const home = page.getByTestId('home-page');
     // The start page is no project: no name, no printer or print light in the bars.
     await expect(page.getByTestId('project-menu')).toHaveCount(0);
-    await expect(page.getByTestId('material-chip')).toHaveCount(0);
+    await expect(page.getByTestId('print-check')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('home-empty.png') });
     await home.getByTestId('home-describe').click();
+    await expect(home.getByTestId('home-ask')).toBeFocused();
+    await page.keyboard.type('Build a box');
+    await page.keyboard.press('Enter');
     await expect(home).toHaveCount(0);
     await expect(page.getByTestId('design-name')).toHaveText('New part', { timeout: 30_000 });
-    await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeFocused();
-    await expect(page.getByTestId('material-chip')).toBeVisible();
+    // The question went to the assistant in the new project, and it built from it.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 60_000 });
+    await turnEnded(page);
+    await expect(page.getByTestId('assistant-panel').getByText('Build a box', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('print-check')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -1429,6 +1510,50 @@ test('PartBuddy starts on the start page with no project open; a saved part gets
   }
 });
 
+test('a circuit board\'s Gerber zip becomes a project: the board a bought part, and the chat offers the case round it', async () => {
+  test.setTimeout(180_000);
+  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { strToU8, zipSync } = await import('fflate');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-board-'));
+  const outside = join(work, 'outside');
+  mkdirSync(outside);
+  // A board of 60 × 40 mm with four 3.2 mm mounting holes, its outline far from the origin as CAD programs write it.
+  const outline = ['%TF.FileFunction,Profile,NP*%', '%FSLAX46Y46*%', '%MOMM*%', '%ADD10C,0.100000*%', 'G01*', 'D10*', 'X10000000Y20000000D02*', 'X70000000Y20000000D01*', 'X70000000Y60000000D01*', 'X10000000Y60000000D01*', 'X10000000Y20000000D01*', 'M02*', ''].join('\n');
+  const drills = ['M48', 'METRIC', 'T1C3.200', '%', 'G90', 'G05', 'T1', 'X13.5Y23.5', 'X66.5Y23.5', 'X66.5Y56.5', 'X13.5Y56.5', 'M30', ''].join('\n');
+  writeFileSync(join(outside, 'Sensor.zip'), zipSync({ 'Sensor-Edge_Cuts.gbr': strToU8(outline), 'Sensor.drl': strToU8(drills) }));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7969',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_START_PAGE: '1',
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    }, join(outside, 'Sensor.zip'));
+    await page.getByTestId('home-page').getByTestId('home-import').click();
+    await expect(page.getByTestId('design-name')).toHaveText('Sensor', { timeout: 60_000 });
+    // The board stands at the origin, 60 × 40 × 1.6 mm, and is not printed: the check has nothing to print yet.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
+    // Bought part, nothing printed yet: the chat offers the case round it and writes the request into the input.
+    await showAssistant(page);
+    await expect(page.getByTestId('context-caseAround')).toContainText('Build a case round it', { timeout: 30_000 });
+    await page.getByTestId('context-caseAround').click();
+    await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toHaveValue(/^Build a printable case round the bought part/);
+    await page.screenshot({ path: test.info().outputPath('board-imported.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a STEP file becomes a project, meshes are inserted into it, converted to faces, and an open mesh is refused with its reason (B4)', async () => {
   test.setTimeout(240_000);
   const { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
@@ -1488,6 +1613,7 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     expect(existsSync(join(projects, 'Platine', 'Platine.sc'))).toBe(true);
     // The export names the part after the file the user chose, so the import does as well.
+    await projectTab(page, 'structure');
     await expect(bodies).toHaveCount(1);
     await expect(bodies.first()).toContainText('Platine');
     // Converting is for meshes: the imported STEP part offers none.
@@ -1503,7 +1629,7 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await page.getByTestId('home-button').click();
     await home.getByTestId('home-import').click();
     await expect(name).toHaveText('Deckel', { timeout: 30_000 });
-    await expect(notice).toContainText('has no sizes to change');
+    await expect(notice).toContainText('has no dimensions to change');
     // Its size as it came in, so a file in the wrong unit shows at once (audit D44).
     await expect(notice).toContainText(/Size: [\d.,]+ × [\d.,]+ × [\d.,]+ mm\./);
     await page.getByTestId('notice-close').click();
@@ -1519,10 +1645,14 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(bodies).toHaveCount(2, { timeout: 30_000 });
     const lid = bodies.filter({ hasText: 'Deckel' });
     await expect(lid).toContainText('mesh');
-    await lid.getByTestId('structure-convert').click();
-    await expect(notice).toContainText('now has faces', { timeout: 30_000 });
+    // The chat offers the same above its input (context buttons): the mesh, by its name.
+    await showAssistant(page);
+    await expect(page.getByTestId('context-convert')).toContainText('Deckel', { timeout: 30_000 });
+    await page.getByTestId('context-convert').click();
+    await expect(notice).toContainText('can now be edited', { timeout: 30_000 });
     // How much the volume changed (audit S-28).
     await expect(notice).toContainText(/Volume: [-+−]?[\d.]+ %\./);
+    await projectTab(page, 'structure');
     await expect(lid).not.toContainText('mesh', { timeout: 15_000 });
     await expect(lid.getByTestId('structure-convert')).toHaveCount(0);
 
@@ -1533,6 +1663,12 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await bodies.filter({ hasText: 'Kaputt' }).getByTestId('structure-convert').click();
     await expect(notice).toContainText('is not closed', { timeout: 30_000 });
     await expect(bodies.filter({ hasText: 'Kaputt' })).toContainText('mesh');
+    // Its findings measured, the chat offers to have them fixed.
+    await showAssistant(page);
+    await expect(page.getByTestId('context-fixFindings')).toContainText(/Have \d+ findings? fixed/, { timeout: 30_000 });
+    // Pressed, the findings go into the input in words, so it is plain what is to be fixed.
+    await page.getByTestId('context-fixFindings').click();
+    await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toHaveValue(/^Fix these findings of the print check:\n- /);
     await page.screenshot({ path: test.info().outputPath('import-three-bodies.png') });
 
     // A file of another kind is refused before SolidCraft sees it.
@@ -1596,16 +1732,18 @@ test('a mesh over the 20 000 triangles PartBuddy converts is reduced first, conv
     await page.getByTestId('home-page').getByTestId('home-import').click();
     await expect(page.getByTestId('design-name')).toHaveText('Kugel', { timeout: 60_000 });
     await page.getByTestId('notice-close').click();
+    // The project panel is inert behind the start page: its tab is chosen once the project is open.
+    await projectTab(page, 'structure');
     await expect(bodies).toHaveCount(1, { timeout: 30_000 });
     await expect(bodies.first()).toContainText('mesh');
     await bodies.first().getByTestId('structure-convert').click();
     // Over 20 000 triangles PartBuddy reduces a copy first (the faces of more do not come through the mirror) and removes the original.
-    await expect(notice).toContainText('now has faces', { timeout: 180_000 });
-    await expect(notice).toContainText(/had 79,600 triangles; PartBuddy converts at most 20,000/);
+    await expect(notice).toContainText('can now be edited', { timeout: 180_000 });
+    await expect(notice).toContainText(/had 79,600 triangles, more than PartBuddy converts \(20,000\)/);
     await expect(notice).toContainText(/Volume: [-+−]?0(\.\d+)? %\./);
     await expect(bodies).toHaveCount(1, { timeout: 30_000 });
     await expect(bodies.first()).not.toContainText('mesh', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('big-mesh-converted.png') });
   } finally {
     await launched.close();
@@ -1642,6 +1780,8 @@ test('Repair closes an imported part with a whole face missing: the hole is patc
     }, join(outside, 'Halter.step'));
     await page.getByTestId('home-page').getByTestId('home-import').click();
     await expect(page.getByTestId('design-name')).toHaveText('Halter', { timeout: 60_000 });
+    // Inert behind the start page until a project is open.
+    await projectTab(page, 'structure');
     await expect(bodies).toHaveCount(1, { timeout: 30_000 });
     // The print check finds it open, and the part offers Repair.
     await bodies.first().getByTestId('structure-repair').click({ timeout: 60_000 });
@@ -1653,7 +1793,7 @@ test('Repair closes an imported part with a whole face missing: the hole is patc
     await expect(page.getByTestId('print-check-panel')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('print-check-panel')).not.toContainText('not closed', { timeout: 30_000 });
     await page.keyboard.press('Escape');
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('repair-closed.png') });
   } finally {
     await launched.close();
@@ -1698,7 +1838,10 @@ test('versions are saved by name, before requests and at exports, compared with 
     await dialog.getByTestId('version-name').fill('First box');
     await dialog.getByTestId('version-save').click();
     await expect(versions).toHaveCount(1);
-    await expect(versions.first().getByTestId('version-label')).toHaveText('First box');
+    // Since A18 the list names the versions; the chosen one (the newest at first) shows beside it with its actions.
+    const detail = dialog.getByTestId('version-detail');
+    await expect(versions.first()).toContainText('First box');
+    await expect(detail.getByTestId('version-label')).toHaveText('First box');
     await page.keyboard.press('Escape');
 
     // Before a request: none while the design is as the newest version, one after a change.
@@ -1707,20 +1850,22 @@ test('versions are saved by name, before requests and at exports, compared with 
     await page.getByTestId('versions-button').click();
     await expect(versions).toHaveCount(2);
     await expect(versions.first()).toHaveAttribute('data-reason', 'assistant');
-    await expect(versions.first().getByTestId('version-label')).toHaveText('Build one more box');
+    await expect(versions.first()).toContainText('Build one more box');
 
     // Compared with now: the first box is as it was, two boxes are new.
-    const first = versions.filter({ hasText: 'First box' });
-    await first.getByTestId('version-compare').click();
-    const changes = first.getByTestId('version-change');
-    await expect(changes).toHaveCount(3, { timeout: 60_000 });
-    await expect(first.locator('[data-status="same"]')).toHaveCount(1);
-    await expect(first.locator('[data-status="added"]')).toHaveCount(2);
+    await versions.filter({ hasText: 'First box' }).click();
+    await expect(detail.getByTestId('version-label')).toHaveText('First box');
+    await detail.getByTestId('version-compare').click();
+    await expect(detail.getByTestId('version-change')).toHaveCount(2, { timeout: 60_000 });
+    await expect(detail.locator('[data-testid="version-change"][data-status="added"]')).toHaveCount(2);
+    await expect(detail.getByTestId('version-same')).toHaveText('1 more body unchanged');
+    // What the new boxes add, as an estimated span.
+    await expect(detail.locator('[data-testid="version-change"][data-status="added"]').first()).toContainText(/printed mass about \+[\d.]+ … \+[\d.]+ g \(estimate/);
     await page.screenshot({ path: test.info().outputPath('versions-compare.png') });
 
     // Restoring keeps the state before as a version and opens the first box again.
-    await first.getByTestId('version-restore').click();
-    await first.getByTestId('version-restore-confirm').click();
+    await detail.getByTestId('version-restore').click();
+    await page.getByTestId('version-restore-confirm').click();
     await expect(dialog).toHaveCount(0);
     await expect(summary).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await page.getByTestId('versions-button').click();
@@ -1736,26 +1881,33 @@ test('versions are saved by name, before requests and at exports, compared with 
     await page.getByTestId('versions-button').click();
     await expect(versions).toHaveCount(4);
     await expect(versions.first()).toHaveAttribute('data-reason', 'export');
-    await expect(versions.first().getByTestId('version-label')).toHaveText('Box.3mf');
+    // Opened again, the dialog chooses the newest version, not the one chosen before.
+    await expect(versions.first()).toHaveAttribute('aria-selected', 'true');
+    await expect(detail.getByTestId('version-label')).toHaveText('Box.3mf');
 
-    // An automatic version kept as a milestone (P4); the filter shows only the named ones.
-    await versions.first().getByTestId('version-rename').click();
+    // An automatic version kept as a milestone (P4) from its "more" menu; the filter shows only the named ones.
+    await detail.getByTestId('version-more').click();
+    await page.getByTestId('version-rename').click();
     await dialog.getByTestId('version-rename-input').fill('Printed box');
     await dialog.getByTestId('version-rename-save').click();
-    await expect(versions.first().getByTestId('version-label')).toHaveText('Printed box');
+    await expect(detail.getByTestId('version-label')).toHaveText('Printed box');
     await expect(versions.first()).toHaveAttribute('data-reason', 'manual');
     await dialog.getByTestId('versions-milestones').click();
     await expect(versions).toHaveCount(2);
     await expect(dialog.getByTestId('versions-day')).toHaveCount(1);
 
     // A version opens as a project of its own; the original stays.
-    await versions.filter({ hasText: 'First box' }).getByTestId('version-as-project').click();
+    await versions.filter({ hasText: 'First box' }).click();
+    await expect(detail.getByTestId('version-label')).toHaveText('First box');
+    await detail.getByTestId('version-more').click();
+    await page.getByTestId('version-as-project').click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId('design-name')).toHaveText('Part First box', { timeout: 30_000 });
     await expect(summary).toContainText('1 body · 6 faces', { timeout: 30_000 });
     expect(existsSync(join(work, 'projects', 'Part', 'Part.sc'))).toBe(true);
 
     // The parts list in the structure tree (P6): two copies, one printed, kept in parts.json and counted on the start page.
+    await projectTab(page, 'structure');
     const body = page.getByTestId('structure-body').first();
     await body.getByTestId('part-expand').click();
     const details = page.getByTestId('part-details');
@@ -1884,6 +2036,7 @@ test('a standard screw is seated in a hole as a counterpart that is neither expo
       (globalThis as unknown as Bridge).partbuddy.design.insertPart({ family: 'socket_head_cap_screw', size: 'M3', length: 12, point: [11.7, 10, 5] }),
     );
     expect(inserted.body).toBe('SHCS M3x12');
+    await projectTab(page, 'structure');
     const screw = page.getByTestId('structure-body').filter({ hasText: 'SHCS M3x12' });
     await expect(screw).toContainText('standard part', { timeout: 30_000 });
     // Only the sharpEdge hint of the raw box (#413): the screw itself is not checked.
@@ -1945,6 +2098,52 @@ test('the export menu offers the slicers SolidCraft finds, and a print face is s
   }
 });
 
+test('a snap arm that stands and a screw boss that lies are told as loads across the layers, and neither the right way up (BC-24)', async () => {
+  test.setTimeout(240_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-layers-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7977',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; setPrintFace(body: string, point: number[] | null): Promise<void> } } };
+  const apply = (block: unknown) => page.evaluate((b) => (globalThis as unknown as Bridge).partbuddy.design.applyBlock(b), block);
+  const lieOn = (point: number[] | null) => page.evaluate((p) => (globalThis as unknown as Bridge).partbuddy.design.setPrintFace('Body1', p), point);
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // Both on the top face: as designed the arm stands across the layers and the boss stands on them.
+    await apply({ block: 'snapFit', body: 'Body1', size: 'M3', length: 15, thickness: 1.5, width: 5, catchDepth: 0.8, catchLength: 1.5, point: [14, 10, 10], normal: [0, 0, 1], hook: 'y+' });
+    await apply({ block: 'boss', body: 'Body1', point: [5, 5, 10], size: 'M3', diameter: 8, height: 6 });
+    await expect(page.getByText('Snap fit 15 mm')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('print-check').click();
+    const loads = page.getByTestId('print-check-panel').locator('[data-kind="layerLoad"]');
+    await expect(loads).toHaveCount(1, { timeout: 60_000 });
+    await expect(loads).toContainText('A snap arm stands across the layers: there PLA holds about half (CNC Kitchen) – change print face, tilt or lay the arm flat');
+    await page.getByTestId('print-check-panel').screenshot({ path: test.info().outputPath('layer-load.png') });
+    // Laid on a side of the box, the arm lies in the layers and the boss does: the finding changes sides.
+    await lieOn([20, 10, 5]);
+    await expect(loads).toContainText('A screw boss lies in the layers; a screw splits them', { timeout: 60_000 });
+    await expect(loads).toHaveCount(1);
+    await lieOn(null);
+    await expect(loads).toContainText('A snap arm stands across the layers', { timeout: 60_000 });
+    await expect(loads).toHaveCount(1);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('function blocks are previewed and built at a face: tapped hole, screw hole, insert seat and boss (F1)', async () => {
   test.setTimeout(240_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
@@ -1987,6 +2186,7 @@ test('function blocks are previewed and built at a face: tapped hole, screw hole
     // The design changed only through the four blocks, the tapped hole twice (`more`): previews leave nothing
     // behind. All six by name: a count alone passed while the timeline was still one step behind.
     // Blocks from the interface name their features (usability U-22).
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveText(['Box1', 'Tapped hole M4 1', 'Tapped hole M4 2', 'Screw hole M3', 'Heat-set insert M3', 'Boss1'], { timeout: 30_000 });
     expect((await preview({ block: 'boss', body: 'Body1', point: [10, 10, 5], size: 'M3', diameter: 8, height: 5 })).ok).toBe(false);
     await page.screenshot({ path: test.info().outputPath('blocks.png') });
@@ -2030,6 +2230,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     await turnEnded(page);
     // An open case with 3 mm walls: the 20 × 20 × 10 mm box without its top face.
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'shell', body: 'Body1', points: [[10, 10, 10]], size: 3 }));
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(2, { timeout: 30_000 });
     const blocks = [
       // On the back: the front stays free for the text through the form (SolidCraft 0.48 refuses a text over another one's pocket).
@@ -2042,6 +2243,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
       expect({ block: block.block, ...(await preview(block)) }).toEqual({ block: block.block, ok: true, error: null });
       await apply(block);
     }
+    await showAssistant(page);
     for (const line of ['Text “PB”', 'Nut trap M2', 'Slot 6 mm', 'Lip 1.2 mm']) {
       await expect(page.getByTestId('step-text').and(page.getByText(line, { exact: true }))).toBeVisible({ timeout: 30_000 });
     }
@@ -2053,6 +2255,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     // Every new revision drops the selection (face indices change), so the model settles first:
     // all eleven features mirrored (the nut trap opens downwards and keeps a layer over its hole, audit T30) and the
     // design saved. Then pick until the form stays open.
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(11, { timeout: 30_000 });
     await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
     await page.waitForTimeout(1000);
@@ -2084,6 +2287,7 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-text.png') });
     await page.getByTestId('block-apply').click();
+    await showAssistant(page);
     await expect(page.getByText('Text “UI”')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
@@ -2127,6 +2331,7 @@ test('a snap fit stands out of a face, its catch across the arm, with its strain
     }
     for (const line of ['Snap fit 15 mm', 'Snap fit 14.2 mm']) await expect(page.getByText(line)).toBeVisible({ timeout: 30_000 });
     // The box and each hook with the fillets at its two root edges, one a step (audit MV-10, second review of BC-17).
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(7, { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('blocks-snap-fit.png') });
 
@@ -2166,6 +2371,18 @@ test('a snap fit stands out of a face, its catch across the arm, with its strain
     await page.screenshot({ path: test.info().outputPath('block-form-snap-fit.png') });
     await page.getByTestId('block-apply').click();
     await expect(page.getByText('Snap fit 12 mm')).toHaveCount(1, { timeout: 30_000 });
+
+    // What each block is for is kept with the project (intent.json), and goes with the undo of its feature.
+    await apply({ block: 'screwHole', body: 'Body1', point: [4, 4, 0], size: 'M2', head: 'none', fit: 'normal' });
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const intent = () => {
+      const file = readdirSync(join(work, 'projects'), { recursive: true, encoding: 'utf8' }).find((name) => name.endsWith('intent.json'));
+      if (!file) return [];
+      return (JSON.parse(readFileSync(join(work, 'projects', file), 'utf8')) as { entries: { kind: string; body: string; axis: number[]; role: { load: string } }[] }).entries.map((entry) => `${entry.kind} ${entry.body} ${entry.axis.join()} ${entry.role.load}`);
+    };
+    await expect.poll(intent, { timeout: 30_000 }).toEqual(['snapFit Body1 0,0,1 bend', 'snapFit Body1 1,0,0 bend', expect.stringMatching(/^snapFit Body1 \S+ bend$/), 'screwHole Body1 0,0,-1 clamp']);
+    await page.getByTestId('undo').click();
+    await expect.poll(intent, { timeout: 30_000 }).toHaveLength(3);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -2218,12 +2435,14 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     const bare = { ...logo, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="10"/></svg>', point: [10, 10, 10], normal: [0, 0, 1], depth: 0.6, mode: 'deboss' };
     expect(await preview(bare).catch(() => ({ ok: false }))).toMatchObject({ ok: false });
     // Once the rocket's sketch is listed, the view has it too.
+    await projectTab(page, 'structure');
     await expect(page.getByText('SVG-Logo rocket', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('blocks-logo.png') });
 
     // Through the form: no build before a file is chosen; a page that is no SVG is turned away.
     const box = await page.getByTestId('viewport').boundingBox();
     if (!box) throw new Error('viewport not visible');
+    await projectTab(page, 'timeline');
     await expect(page.getByTestId('timeline-feature')).toHaveCount(7, { timeout: 30_000 });
     await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
     await page.waitForTimeout(1000);
@@ -2261,11 +2480,13 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
       await page.mouse.up();
       await expect(field).toHaveValue(start);
     }
-    await page.getByTestId('block-count-x').getByRole('textbox').fill('3');
+    // Two holes either side of the middle: SolidCraft 0.58 refuses a hole whose point lies under the ring built up there
+    // (on no face); 10 mm apart, each point is on the face and its head's room still cuts into the ring.
+    await page.getByTestId('block-count-x').getByRole('textbox').fill('2');
     await page.getByTestId('block-count-x').getByRole('textbox').press('Tab');
-    await page.getByTestId('block-pitch-x').getByRole('textbox').fill('5');
+    await page.getByTestId('block-pitch-x').getByRole('textbox').fill('10');
     await page.getByTestId('block-pitch-x').getByRole('textbox').press('Tab');
-    // The middle holds the ring built before: a preview through it takes SolidCraft up to half a minute, twice when the count and spacing come one after the other.
+    // Through the ring's edge a preview takes SolidCraft up to half a minute, twice when the count and spacing come one after the other.
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 90_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-row.png') });
     await page.getByTestId('block-x').getByRole('textbox').fill(picked[0] ?? '0');
@@ -2310,7 +2531,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await expect(page.getByTestId('block-apply')).toBeDisabled();
     const input = page.getByTestId('block-logo').locator('input[type=file]');
     await input.setInputFiles({ name: 'page.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<html><body>no</body></html>') });
-    await expect(page.getByTestId('block-logo-problem')).toHaveText('This is no SVG drawing.');
+    await expect(page.getByTestId('block-logo-problem')).toHaveText('This is not an SVG drawing.');
     await input.setInputFiles({ name: 'badge.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
     await expect(page.getByTestId('block-logo-name')).toHaveText('badge');
     await expect(page.getByTestId('block-logo-problem')).toHaveCount(0);
@@ -2332,6 +2553,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('block-form-logo.png') });
     await page.getByTestId('block-apply').click();
+    await showAssistant(page);
     await expect(page.getByText('Logo “badge” engraved')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
@@ -2428,6 +2650,7 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     expect(smaller.bodies.find((entry) => entry.name === 'Body1')?.volume_mm3).toBeCloseTo(4000 - 32 * 0.6, 1);
 
     // Through the form: a free multi-colour SVG (Twemoji fox, CC-BY 4.0) on the box's front face.
+    await projectTab(page, 'timeline');
     await page.getByTestId('timeline-feature').first().waitFor();
     const box = await page.getByTestId('viewport').boundingBox();
     if (!box) throw new Error('viewport not visible');
@@ -2443,8 +2666,9 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(join(__dirname, '..', 'test', 'fixtures', 'svg', 'twemoji-fox.svg'));
     await expect(page.getByTestId('block-logo-name')).toHaveText('twemoji-fox');
     await page.getByTestId('block-width').getByRole('textbox').fill('9');
+    await page.getByTestId('block-mode').getByRole('button').click();
+    await page.getByRole('option', { name: 'Flush in colour' }).click();
     await expect(page.getByTestId('block-logo-colours')).toContainText('5 colours');
-    await page.getByTestId('block-colours').click();
     // A printer with three filaments: the nearest colours merge, the fox keeps its three biggest.
     await page.getByTestId('block-colours-most').getByRole('button').click();
     await page.getByRole('option', { name: '3', exact: true }).click();
@@ -2456,6 +2680,7 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.getByTestId('block-apply').click();
     await expect(page.getByTestId('mesh-summary')).not.toContainText('3 bodies', { timeout: 30_000 });
     // Every body but the box has its colour in the tree, also a piece a cut split in two.
+    await projectTab(page, 'structure');
     const count = await page.getByTestId('structure-body').count();
     await expect(page.getByTestId('structure-body-colour')).toHaveCount(count - 1);
     // Only the fox's bodies: the badge from before keeps its own two colours.
@@ -2468,6 +2693,59 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.1);
     await page.waitForTimeout(1000);
     await page.screenshot({ path: test.info().outputPath('logo-colours-fox.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a logo of one colour goes in flush and to the slicer as one object with its own filament', async () => {
+  test.setTimeout(120_000);
+  const { copyFileSync, mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { strFromU8, unzipSync } = await import('fflate');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-inlay-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7900',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { app, page } = launched;
+  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    const block = { block: 'logo', body: 'Body1', size: 'M3', name: 'Ring', svg: '<svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M0 0h16v16H0zM4 4h8v8H4z"/></svg>', width: 12, point: [10, 10, 10], normal: [0, 0, 1], depth: 0.6, mode: 'deboss', colours: true };
+    await page.evaluate((b) => (globalThis as unknown as Bridge).partbuddy.design.applyBlock(b), block);
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    const slicer = (await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.slicers())).find((entry) => /bambu|orca/i.test(entry.id));
+    test.skip(!slicer, 'neither Bambu Studio nor OrcaSlicer is installed');
+    // The slicer's window stays shut: only the file it would open is taken.
+    await app.evaluate(() => {
+      const processes = process.getBuiltinModule('node:child_process');
+      const { EventEmitter } = process.getBuiltinModule('node:events');
+      processes.spawn = ((_program: string, args: string[]) => {
+        (globalThis as { sentFile?: string | undefined }).sentFile = args[0];
+        const child = Object.assign(new EventEmitter(), { unref: () => undefined });
+        setImmediate(() => child.emit('spawn'));
+        return child;
+      }) as unknown as typeof processes.spawn;
+      process.getBuiltinModule('node:module').syncBuiltinESMExports();
+    });
+    await page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '');
+    const sent = (await app.evaluate(() => (globalThis as { sentFile?: string }).sentFile)) ?? '';
+    copyFileSync(sent, test.info().outputPath('inlay.3mf'));
+    const files = unzipSync(readFileSync(sent));
+    const settings = strFromU8(files['Metadata/model_settings.config'] ?? new Uint8Array());
+    expect(settings).toMatch(/<part id="\d+" subtype="normal_part"><metadata key="name" value="Body1"\/><metadata key="extruder" value="1"\/><\/part><part id="\d+" subtype="normal_part"><metadata key="name" value="Ring 000000 1"\/><metadata key="extruder" value="2"\/>/);
+    expect(strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array()).match(/<item\b/g)).toHaveLength(1);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -2513,7 +2791,8 @@ test('the light measures parts against each other: an overlap and a gap under th
     await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'warn');
     await page.screenshot({ path: test.info().outputPath('clearance.png') });
     // The finding points at the place: the camera goes to the gap.
-    await panel.locator('[data-kind="tight"]', { hasText: 'Case and Clip' }).getByRole('button').click();
+    // Beside "Show on the part" a finding now offers "Have it fixed" as well.
+    await panel.locator('[data-kind="tight"]', { hasText: 'Case and Clip' }).getByTestId('check-show').click();
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -2542,6 +2821,14 @@ test('a template from the start page becomes a project whose sizes are its param
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await expect(home.getByTestId('home-template')).toHaveCount(5);
     await page.screenshot({ path: test.info().outputPath('home-templates.png') });
+    // Cancelled while SolidCraft builds it (HO-060): the start page stays and the half-made project goes.
+    await home.locator('[data-template="hingedBox"]').click();
+    await expect(home.getByTestId('home-template-building')).toContainText(/\d+ s/);
+    await page.screenshot({ path: test.info().outputPath('home-template-cancel.png') });
+    await home.getByTestId('home-template-cancel').click();
+    await expect(home.getByTestId('home-template-building')).toHaveCount(0, { timeout: 15_000 });
+    await expect(home).toBeVisible();
+    await expect.poll(() => existsSync(join(projects, 'Hinged box'))).toBe(false);
     await home.locator('[data-template="housing"]').click();
     // While SolidCraft builds it, its tile says so and the other templates wait (audit P-02).
     await expect(home.locator('[data-template="housing"]')).toHaveAttribute('data-building', 'true');
@@ -2553,6 +2840,7 @@ test('a template from the start page becomes a project whose sizes are its param
     await expect(page.getByTestId('mesh-summary')).toContainText('6 bodies', { timeout: 30_000 });
     expect(existsSync(join(projects, 'Housing', 'Housing.sc'))).toBe(true);
     // Its sizes are parameters, each with what it means, and the light finds nothing to block.
+    await projectTab(page, 'parameters');
     const parameters = page.getByTestId('parameter');
     await expect(parameters).toHaveCount(10, { timeout: 30_000 });
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
@@ -2563,12 +2851,14 @@ test('a template from the start page becomes a project whose sizes are its param
     await length.fill('100');
     await length.press('Enter');
     await expect(lengthRow).toHaveAccessibleName(/length.* 100 mm$/, { timeout: 30_000 });
+    // The model built again: its steps show in the timeline, which is a tab of its own since A10 (and stays chosen).
+    await projectTab(page, 'timeline');
     await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="timeline-feature"][data-state="ok"]').first()).toBeVisible();
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
     await page.getByTestId('print-check').click();
     // Assembled, the lid lies on the housing: the light says so, and nothing else.
-    await expect(page.getByTestId('print-check-panel')).toContainText('Housing and Lid touch but are separate bodies');
+    await expect(page.getByTestId('print-check-panel')).toContainText('Housing and Lid are separate bodies');
     await page.screenshot({ path: test.info().outputPath('template-housing.png') });
     await page.keyboard.press('Escape');
 
@@ -2584,6 +2874,7 @@ test('a template from the start page becomes a project whose sizes are its param
       await expect(page.getByTestId('design-name')).toHaveText(name, { timeout: 30_000 });
       await expect(page.getByTestId('mesh-summary')).toContainText(bodies, { timeout: 30_000 });
       await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
+      await expect(page.locator('[data-testid="timeline-feature"][data-state="ok"]').first()).toBeVisible();
       await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath(`template-${id}.png`) });
       if (id === 'slideStop') {
@@ -2598,10 +2889,13 @@ test('a template from the start page becomes a project whose sizes are its param
         await page.screenshot({ path: test.info().outputPath('template-slideStop-check.png') });
         await page.keyboard.press('Escape');
         // On the plate the stop lies on its top, as its print face says: taller than wide it would stand otherwise.
-        await page.getByRole('radio', { name: 'Plate' }).click();
+        // The plate is a switch in the view's tools, no longer a choice beside "Assembled".
+        await page.getByTestId('view-plate').click();
+        await expect(page.getByTestId('plate-label')).toBeVisible({ timeout: 20_000 });
         await page.waitForTimeout(1500);
         await page.screenshot({ path: test.info().outputPath('template-slideStop-plate.png') });
-        await page.getByRole('radio', { name: 'Assembled' }).click();
+        await page.getByTestId('view-plate').click();
+        await expect(page.getByTestId('plate-bar')).toHaveCount(0);
       }
       if (id !== 'hingedBox') continue;
       // The hinge came joined and closes all the way: the bead of the closure pressing past the box's rim is a snap fit, no stop.
@@ -2765,14 +3059,21 @@ test('a sharing package holds 3MF, STEP, four pictures and a description of the 
     const [folder] = readdirSync(exports);
     if (!folder) throw new Error('no package folder');
     const files = readdirSync(join(exports, folder)).sort();
-    expect(files).toEqual(['Housing-front.png', 'Housing-iso.png', 'Housing-right.png', 'Housing-top.png', 'Housing.3mf', 'Housing.step', 'description.md']);
+    expect(files).toEqual(['Housing-front.png', 'Housing-iso.png', 'Housing-right.png', 'Housing-top.png', 'Housing.3mf', 'Housing.step', 'description.md', 'model page.md', 'parts list.csv', 'parts list.md']);
+    expect(readFileSync(join(exports, folder, 'model page.md'), 'utf8')).toContain('## Recommended print settings');
     expect(readFileSync(join(exports, folder, 'Housing-iso.png')).subarray(1, 4).toString()).toBe('PNG');
     expect(readFileSync(join(exports, folder, 'Housing.step'), 'utf8').startsWith('ISO-10303-21')).toBe(true);
     const description = readFileSync(join(exports, folder, 'description.md'), 'utf8');
     expect(description).toContain('# Housing');
     expect(description).toContain("- Supports: the print check found no face that needs them; the slicer decides");
     expect(description).toContain('- Housing: 104 × 60 × 30 mm');
-    expect(description).toContain('- `insert_hole` = 4 mm – Hole for an M3 heat-set insert (ruthex: 4 mm)');
+    expect(description).toContain('- `insert_hole` = 4 mm – Insert hole; for an M3 heat-set insert (ruthex: 4 mm)');
+    // What to print with its estimated mass, and the four screws to buy.
+    const list = readFileSync(join(exports, folder, 'parts list.md'), 'utf8');
+    expect(list).toContain('| Part | Count | Filament | On the bed | Mass each, estimated (g) |');
+    expect(list).toMatch(/\| Housing \| 1 \| [^|]+ \| [^|]+ \| \d[\d.]*–\d[\d.]* \|/);
+    expect(list).toContain('## Standard parts');
+    expect(readFileSync(join(exports, folder, 'parts list.csv'), 'utf8')).toMatch(/\r\nstandard part,[^\r]+,4,/);
     // A second package goes beside the first, never over it.
     await page.getByTestId('export').click();
     await page.getByTestId('export-share').click();
@@ -3093,7 +3394,10 @@ test('an SVG dropped on the chat goes along exactly: an "O" at 40 mm, 2 mm high,
     // A bar 0.2 mm high at 20 mm wide is under the 0.9 mm of two lines on the 0.4 mm nozzle: shown, marked, and widened on a click.
     await drop('thin-bar.svg', fixture('thin-bar.svg'));
     const detail = page.getByTestId('drawing-detail');
-    await expect(detail).toContainText('One place is too fine for the 0.4 mm nozzle, the narrowest 0.2 mm: a stroke under 0.9 mm (two lines)');
+    // The core first; the narrowest and why under "Details" (A15b).
+    await expect(detail).toContainText('One place is too fine for the 0.4 mm nozzle.');
+    await detail.getByTestId('drawing-detail-details').click();
+    await expect(detail.getByTestId('drawing-detail-why')).toContainText('The narrowest is 0.2 mm wide: a stroke under 0.9 mm (two lines)');
     await page.getByTestId('drawing-detail-show').click();
     await expect(page.getByTestId('photo-large')).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('svg-detail-marked.png') });
@@ -3323,7 +3627,7 @@ test('a local model builds a part in SolidCraft through the policy (F8)', async 
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByTestId('agent-status').click();
     await page.getByTestId('agent-menu').getByText('Local model', { exact: true }).click();
-    await expect(page.getByTestId('agent-status')).toContainText(/Local model · \S+/, { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-label', /Local model · \S+/, { timeout: 30_000 });
     const pick = process.env.PARTBUDDY_E2E_LOCAL_PICK;
     if (pick) {
       await page.getByTestId('agent-menu').getByTestId('model-option').filter({ hasText: pick }).first().click();
@@ -3401,6 +3705,7 @@ test('a built text is picked as a whole and changed afterwards: words, height an
     // Raised 0.6 mm on the top face's middle, the sketch named after its words.
     const text = { block: 'text', body: 'Body1', point: [10, 10, 10], normal: [0, 0, 1], size: 'M3', text: 'PB', height: 6, depth: 0.6, mode: 'emboss', bold: false };
     await page.evaluate((b) => (globalThis as unknown as Bridge).partbuddy.design.applyBlock(b), text);
+    await projectTab(page, 'structure');
     await expect(page.getByText('Text PB', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     // Seen from the top (key 7), the letters lie flat in the middle.
     await page.getByTestId('viewport').hover();
@@ -3512,6 +3817,249 @@ test('a hole is placed on its face before it is drilled: across and up from the 
   }
 });
 
+test('a flat face takes honeycomb openings through the wall behind it, previewed first', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-honeycomb-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7968',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('7');
+    await page.waitForTimeout(1000);
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
+      await page.getByTestId('action-honeycomb').click({ timeout: 1500 });
+    }, 'the top face and its honeycomb button').toPass({ timeout: 30_000, intervals: [500] });
+    await expect(page.getByTestId('action-field').getByRole('textbox')).toHaveValue('8');
+    // The box's top is too small for 8 mm cells inside a 3 mm rim (SolidCraft: no cell fits); 4 mm fit.
+    await page.getByTestId('action-field').getByRole('textbox').fill('4');
+    await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.getByTestId('action-apply').click();
+    await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision ?? '', { timeout: 60_000 });
+    // Still one body, with the cells' walls as new faces.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
+    await expect(page.getByTestId('mesh-summary')).not.toContainText('· 6 faces', { timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a paper template of a body is a PDF at actual size in the exports, and the design stays as it was', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-paper-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7970',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  type Bridge = { partbuddy: { design: { paperTemplate(request: { body: string; others: string[]; normal: number[] }): Promise<{ file: string }> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // No PDF viewer on the runner's desktop: the opening is only recorded.
+    await app.evaluate(({ shell }) => {
+      (globalThis as unknown as { opened: string[] }).opened = [];
+      shell.openPath = (path: string) => {
+        (globalThis as unknown as { opened: string[] }).opened.push(path);
+        return Promise.resolve('');
+      };
+    });
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    const made = await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.paperTemplate({ body: 'Body1', others: [], normal: [0, 0, 1] }));
+    expect(made.file).toMatch(/paper template\.pdf$/);
+    const opened = await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+    expect(opened).toHaveLength(1);
+    const pdf = opened[0] ?? '';
+    expect(statSync(pdf).size).toBeGreaterThan(1000);
+    expect(readFileSync(pdf).subarray(0, 5).toString()).toBe('%PDF-');
+    // The drawing went again: the design, its revision and the cache are as they were.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces');
+    expect(await page.getByTestId('viewer').getAttribute('data-revision')).toBe(revision);
+    expect(readdirSync(join(work), { recursive: true }).filter((entry) => /paper-[a-z0-9]+\.pdf$/.test(String(entry)))).toEqual([]);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the check names a screw hole its own part keeps a driver from, and not one beside a wall', async () => {
+  test.setTimeout(180_000);
+  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-screw-'));
+  const outside = join(work, 'outside');
+  mkdirSync(outside);
+  // A floor with a wall and an overhang on a post; three 3.4 mm holes: free, 3.5 mm from the wall, under the overhang.
+  const box = (length: number, width: number, height: number, corner: number[], name: string, first = false) => ({ command: 'solid.box', params: { length, width, height, corner, ...(first ? { body_name: 'Kasten' } : { operation: 'join', targets: ['Kasten'] }), name } });
+  const hole = (x: number, name: string) => ({ command: 'solid.hole', params: { position: [x, 20, 3], diameter: 3.4, depth: 3, direction: [0, 0, -1], name } });
+  writeFileSync(join(outside, 'script.json'), JSON.stringify({ commands: [box(70, 40, 3, [0, 0, 0], 'Boden', true), box(3, 40, 30, [0, 0, 0], 'Wand'), box(20, 40, 3, [50, 0, 12], 'Ueberstand'), box(3, 40, 12, [67, 0, 3], 'Stuetze'), hole(30, 'LochA'), hole(6.5, 'LochB'), hole(58, 'LochC')] }));
+  const cli = cliBeside(findExecutable(systemEnvironment) ?? '');
+  execFileSync(cli, ['run', join(outside, 'script.json'), '--save', join(outside, 'Kasten.sc'), '--quiet'], { windowsHide: true });
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7971',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Bridge = { partbuddy: { project: { import(path?: string): Promise<unknown> }; design: { clearance(bodies: string[], gap: number): Promise<{ screwBlocked?: { body: string; from: number; at: number[] }[] }> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((file) => (globalThis as unknown as Bridge).partbuddy.project.import(file), join(outside, 'Kasten.sc'));
+    await expect(page.getByTestId('design-name')).toHaveText('Kasten', { timeout: 60_000 });
+    const measured = await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.clearance(['Kasten'], 0.2));
+    // Only the hole under the overhang: blocked about 9 mm above its rim. The one beside the wall leaves room for an M3 head.
+    expect(measured.screwBlocked?.map((hole) => [hole.body, hole.at[0], Math.round(hole.from)])).toEqual([['Kasten', 58, 9]]);
+    // The light says so, for one part alone too.
+    await page.getByTestId('print-check').click();
+    await expect(page.getByTestId('print-check-panel').locator('[data-kind="screwBlocked"]')).toContainText('cannot be reached', { timeout: 60_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the parts to put in are listed in the sharing package and on the assembly sheet: with the layer where the print closes a pocket', async () => {
+  test.setTimeout(300_000);
+  const { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-inserts-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7978',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a buried nut');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
+    await turnEnded(page);
+    await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 60_000 });
+    await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
+    await page.getByTestId('export').click();
+    await page.getByTestId('export-share').click();
+    await expect(page.getByText(/Sharing package saved in exports/)).toBeVisible({ timeout: 120_000 });
+    const descriptions = readdirSync(join(work, 'projects'), { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('description.md'));
+    expect(descriptions).toHaveLength(1);
+    const description = readFileSync(join(work, 'projects', descriptions[0] ?? ''), 'utf8');
+    // The trap's rim lies 10 mm over the bed, where the 50th layer ends: the cover begins with the 51st.
+    expect(description).toContain('## Parts to put in');
+    expect(description).toContain('- Pause before layer 51 (Z = 10.2 mm): put in 1 × nut M3 in Case; the pocket is open up to 10 mm');
+    expect(description).toContain('- After printing: put in 1 × heat-set insert M3 in Case');
+    expect(description).toContain('- Layers as the slicer counts them, with a first layer of 0.2 mm and 0.2 mm layers;');
+    // The same lines stand on the assembly sheet.
+    await app.evaluate(({ shell }) => {
+      (globalThis as unknown as { opened: string[] }).opened = [];
+      shell.openPath = (path: string) => {
+        (globalThis as unknown as { opened: string[] }).opened.push(path);
+        return Promise.resolve('');
+      };
+    });
+    await page.getByTestId('explode').click();
+    await page.getByTestId('explode-sheet').click();
+    await expect(page.getByTestId('notice')).toContainText('Assembly sheet saved', { timeout: 60_000 });
+    const [pdf] = await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+    expect(existsSync(pdf ?? '')).toBe(true);
+    copyFileSync(pdf ?? '', test.info().outputPath('assembly-sheet-inserts.pdf'));
+    if (process.env.PARTBUDDY_KEEP_SHEET) copyFileSync(pdf ?? '', process.env.PARTBUDDY_KEEP_SHEET);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the exploded view makes an assembly sheet with a parts list as a PDF, and the design stays as it was', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-assembly-sheet-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7973',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Add a cube beside it');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
+    // No PDF viewer on the runner's desktop: the opening is only recorded.
+    await app.evaluate(({ shell }) => {
+      (globalThis as unknown as { opened: string[] }).opened = [];
+      shell.openPath = (path: string) => {
+        (globalThis as unknown as { opened: string[] }).opened.push(path);
+        return Promise.resolve('');
+      };
+    });
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.getByTestId('explode').click();
+    await page.getByTestId('explode-sheet').click();
+    await expect(page.getByTestId('notice')).toContainText('Assembly sheet saved', { timeout: 60_000 });
+    const opened = await app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+    expect(opened).toHaveLength(1);
+    const pdf = opened[0] ?? '';
+    expect(pdf).toMatch(/assembly sheet\.pdf$/);
+    expect(statSync(pdf).size).toBeGreaterThan(1000);
+    expect(readFileSync(pdf).subarray(0, 5).toString()).toBe('%PDF-');
+    // Components, explosion and drawing went again: the design, its revision and the cache are as they were.
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+    expect(await page.getByTestId('viewer').getAttribute('data-revision')).toBe(revision);
+    expect(readdirSync(join(work), { recursive: true }).filter((entry) => /assembly-[a-z0-9]+\.pdf$/.test(String(entry)))).toEqual([]);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a flat face mirrors its body about its plane: one half becomes the whole, previewed first', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -3549,6 +4097,50 @@ test('a flat face mirrors its body about its plane: one half becomes the whole, 
     await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision ?? '', { timeout: 30_000 });
     // Mirrored about its top and joined: still one body of six faces, now twice as high.
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces');
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a flat face adds the mirror image of its body as a part of its own beside it, previewed first', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-mirror-copy-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7976',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('7');
+    await page.waitForTimeout(1000);
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
+      await page.getByTestId('action-mirrorCopy').click({ timeout: 1500 });
+    }, 'the top face and its mirrored copy button').toPass({ timeout: 30_000, intervals: [500] });
+    // The ghost holds the copy too: exported by the name SolidCraft gives it.
+    await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    await page.getByTestId('action-apply').click();
+    await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision ?? '', { timeout: 30_000 });
+    // A second body beside the first, apart from it.
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
     await expect(page.getByTestId('notice')).toHaveCount(0);
   } finally {
     await launched.close();
@@ -3601,54 +4193,6 @@ test('a flat face lines its body up in a row: three copies apart by its thicknes
   }
 });
 
-test('a primitive stands on the picked face joined with its body, or on the bed as a body of its own, with its parameters', async () => {
-  const { mkdtempSync, rmSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
-  const work = mkdtempSync(join(tmpdir(), 'partbuddy-primitive-'));
-  const env = {
-    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
-    PARTBUDDY_SOLIDCRAFT_PORT: '7922',
-    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
-    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
-    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
-  };
-  const launched = await launchApp({ isolated: false, work, env });
-  const { page } = launched;
-  try {
-    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
-    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
-    await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
-    await turnEnded(page);
-    await page.getByTestId('viewport').hover();
-    await page.keyboard.press('7');
-    await page.waitForTimeout(1000);
-    const box = await page.getByTestId('viewport').boundingBox();
-    if (!box) throw new Error('viewport not visible');
-    // The top face picked: a cylinder stands on it and becomes part of the box.
-    await expect(async () => {
-      await page.keyboard.press('Escape');
-      await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
-      await expect(page.getByTestId('action-extrude')).toBeVisible({ timeout: 1500 });
-    }, 'the top face').toPass({ timeout: 30_000, intervals: [500] });
-    await page.getByTestId('primitive').click();
-    await page.getByTestId('primitive-cylinder').click();
-    await expect(page.getByTestId('mesh-summary')).not.toContainText('· 6 faces', { timeout: 30_000 });
-    await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
-    // Nothing picked: a ball on the bed, a body of its own, with a parameter of its own.
-    await page.keyboard.press('Escape');
-    await page.getByTestId('primitive').click();
-    await page.getByTestId('primitive-sphere').click();
-    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
-    await expect(page.getByTestId('parameters')).toContainText('Diameter', { timeout: 30_000 });
-    await expect(page.getByTestId('notice')).toHaveCount(0);
-  } finally {
-    await launched.close();
-    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
-  }
-});
-
 test('a body is put against another by picking a face on each in the view', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -3663,7 +4207,6 @@ test('a body is put against another by picking a face on each in the view', asyn
   };
   const launched = await launchApp({ isolated: false, work, env });
   const { page } = launched;
-  type Bridge = { partbuddy: { design: { applyAction(action: unknown): Promise<void> } } };
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
@@ -3671,8 +4214,10 @@ test('a body is put against another by picking a face on each in the view', asyn
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
     // A 20 mm cube on the bed beside the 20 × 20 × 10 mm box (x 50 to 70).
-    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'primitive', shape: 'box', points: [[60, 10, 0]], normal: [0, 0, 1] }));
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Add a cube beside it');
+    await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
     await page.getByTestId('viewport').hover();
     await page.keyboard.press('7');
     await page.keyboard.press('f');
@@ -3718,6 +4263,39 @@ test('a body is put against another by picking a face on each in the view', asyn
   }
 });
 
+test("the assistant's next step shows as a button above the input and goes into it", async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-next-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7929',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    const input = page.getByRole('textbox', { name: 'Message to the assistant' });
+    await input.fill('Build a box and suggest a next step');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // The answer without its "Next:" line; the line a button.
+    await expect(page.getByTestId('chat-list')).toContainText('The design has one body.');
+    await expect(page.getByTestId('chat-list')).not.toContainText('Next:');
+    await page.screenshot({ path: test.info().outputPath('next-step.png') });
+    await page.getByTestId('context-suggest').click();
+    await expect(input).toHaveValue('Make the box 5 mm taller');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test("a step's values change afterwards from the timeline", async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -3739,8 +4317,9 @@ test("a step's values change afterwards from the timeline", async () => {
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
     // The last step's menu opens its values; each is a row that opens its field.
+    await projectTab(page, 'timeline');
     await page.getByTestId('timeline-feature').last().click();
-    await page.getByRole('menuitem', { name: 'Change values' }).click();
+    await page.getByTestId('timeline-tool-values').click();
     const card = page.getByTestId('step-values');
     await expect(card).toBeVisible();
     const rows = card.getByTestId('loose-mark');
@@ -3787,8 +4366,10 @@ test('a cube put against the box joins it, a ball cut out of it takes its materi
     await turnEnded(page);
     // A 20 mm cube on the bed beside the box (x 50 to 70), its side at x = 50 put against the box's top: it turns onto it,
     // picked spot on picked spot, and joined it makes a 20 × 20 × 30 mm column, so the steps below find the box as before.
-    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'primitive', shape: 'box', points: [[60, 10, 0]], normal: [0, 0, 1] }));
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Add a cube beside it');
+    await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
     const beside = await page.getByTestId('viewer').getAttribute('data-revision');
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'alignFace', body: 'Body1', tool: 'Box 1', points: [[10, 10, 10], [50, 10, 10]] }));
     await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', beside ?? '', { timeout: 30_000 });
@@ -3803,8 +4384,10 @@ test('a cube put against the box joins it, a ball cut out of it takes its materi
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces');
     await expect(page.getByTestId('notice')).toHaveCount(0);
     // A 20 mm ball on the bed in the middle of the 20 × 20 × 10 mm box: a body of its own, overlapping it.
-    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'primitive', shape: 'sphere', points: [[10, 10, 0]], normal: [0, 0, 1] }));
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Add a ball in the middle');
+    await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
     // Cut out of the box, not kept: one body again, with a round hollow.
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'combineCut', body: 'Body1', tool: 'Sphere 1', keep: false, points: [[10, 10, 10]] }));
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
@@ -3821,6 +4404,70 @@ test('a cube put against the box joins it, a ball cut out of it takes its materi
     await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision ?? '', { timeout: 30_000 });
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
     await expect(page.getByTestId('notice')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a recording of a hinge can be saved as a GIF that SolidCraft renders, and the design stays as it was', async () => {
+  test.setTimeout(240_000);
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-gif-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7975',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a hinge');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
+    // The save dialog offers the GIF second; the test picks it.
+    const target = join(work, 'hinge.gif');
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showSaveDialog = (...args: unknown[]) => {
+        const options = args[args.length - 1] as { filters?: { extensions: string[] }[] };
+        return Promise.resolve(options.filters?.[1]?.extensions[0] === 'gif' ? { canceled: false, filePath: file } : { canceled: true, filePath: '' });
+      };
+    }, target);
+    // The mirror catches up with the hinge after the turn: the revision to keep is the one that holds still.
+    const viewer = page.getByTestId('viewer');
+    let seen: string | null = null;
+    const settled = async () => {
+      await expect
+        .poll(
+          async () => {
+            const now = await viewer.getAttribute('data-revision');
+            const same = now === seen;
+            seen = now;
+            return same;
+          },
+          { intervals: [1500], timeout: 60_000 },
+        )
+        .toBe(true);
+      return seen;
+    };
+    const revision = await settled();
+    await page.getByTestId('joints').click({ timeout: 30_000 });
+    const panel = page.getByTestId('joint-panel');
+    await panel.getByRole('radio', { name: '2×' }).click();
+    await panel.getByTestId('joint-record').click();
+    await expect(panel.getByTestId('joint-video')).toHaveText('Saved as hinge.gif', { timeout: 60_000 });
+    const gif = readFileSync(target);
+    expect(gif.subarray(0, 6).toString('latin1')).toMatch(/^GIF8[79]a$/);
+    expect(gif.length).toBeGreaterThan(10_000);
+    // The study went again: the design and its revision are as they were.
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+    expect(await settled()).toBe(revision);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -3951,7 +4598,7 @@ test('in the SolidCraft window the light measures a hinge once and then stays qu
    */
   const staysQuiet = async (what: string) => {
     await expect(light, what).not.toHaveAttribute('data-measuring', 'true', { timeout: 60_000 });
-    await expect(status, what).toHaveText(/^SolidCraft( \S+)?$/, { timeout: 30_000 });
+    await expect(status, what).toHaveText('SolidCraft connected', { timeout: 30_000 });
     const seen = await page.evaluate(async () => {
       const doc = (globalThis as unknown as { document: { querySelector(selector: string): { getAttribute(name: string): string | null; textContent: string | null } | null } }).document;
       const states = new Set<string>();
@@ -4117,7 +4764,7 @@ test('a hinge whose knuckles start above the bed carries them on webs at 45°: o
     await expect(page.getByText(/It turns from -179° to/)).toBeVisible();
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4174,6 +4821,13 @@ test('the assistant builds a print-in-place hinge with one call: one piece per b
     // The standard barrel keeps two lines over the roof of its bore: no thin wall.
     await expect(findings.locator('[data-kind="overhang"]')).toHaveCount(1);
     await expect(findings.locator('[data-kind="thinWall"]')).toHaveCount(0);
+    // The pin lies in the layers as designed; stood on an end face of the base it would shear along a layer (BC-24).
+    type Faces = { partbuddy: { design: { setPrintFace(body: string, point: number[] | null): Promise<void> } } };
+    await expect(findings.locator('[data-kind="layerLoad"]')).toHaveCount(0);
+    await page.evaluate(() => (globalThis as unknown as Faces).partbuddy.design.setPrintFace('Base', [10, 0, 2]));
+    await expect(findings.locator('[data-kind="layerLoad"]')).toContainText('A hinge pin stands across the layers', { timeout: 60_000 });
+    await page.evaluate(() => (globalThis as unknown as Faces).partbuddy.design.setPrintFace('Base', null));
+    await expect(findings.locator('[data-kind="layerLoad"]')).toHaveCount(0, { timeout: 60_000 });
     // Escape reaches the findings only once they have the focus: again until they are gone.
     await expect(async () => {
       await page.keyboard.press('Escape');
@@ -4302,7 +4956,7 @@ test('the assistant hangs a part on the wall with its blocks: keyhole slots on t
     await expect(page.getByText(/Built 2 pockets for 6 × 2 mm disc magnets in Plate: 6\.3 mm wide as printed \(drawn 6\.45 mm, the material's hole allowance wider\) and 2\.2 mm deep.* PartBuddy measured that plastic before building, from 0\.5 mm under the face on: it is there\./)).toBeVisible();
     await expect(page.getByText('Pocket for a 6 × 2 mm magnet')).toHaveCount(1);
     await expect(page.getByText(/SolidCraft warns:/)).toHaveCount(0);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('wall-plate-built.png') });
   } finally {
@@ -4335,7 +4989,7 @@ test('the assistant writes a name into a round cup and raises one on a mug: the 
     await expect(page.getByTestId('assistant-text').last()).not.toContainText('Not built');
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText(/SolidCraft warns:/)).toHaveCount(0);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('named-cup.png') });
   } finally {
     await launched.close();
@@ -4393,7 +5047,7 @@ test('the form puts text and a logo on a round wall: only those two are offered,
     await page.getByTestId('block-apply').click();
     await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “ring”/))).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.screenshot({ path: test.info().outputPath('round-wall-logo.png') });
   } finally {
     await launched.close();
@@ -4424,7 +5078,7 @@ test('the assistant makes a knob for a D shaft with one call: a part of its own 
     await expect(page.getByText(/SolidCraft warns:/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
     await expect(page.getByText('Knob “Volume” for a shaft')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('knob-built.png') });
   } finally {
@@ -4457,7 +5111,7 @@ test('the assistant latches a lid onto its box: the arm grows out of the lid and
     await expect(page.getByText(/stand apart/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Snap latch “Front latch” outside, between lid and box')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4497,7 +5151,7 @@ test('the assistant plugs the halves of a split block together: pegs in their po
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Plugged connection “Alignment” between two parts')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4539,7 +5193,7 @@ test('the assistant clips a cover onto its base with snap hooks: each hook catch
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Snap hooks “Back clip” with their windows')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // Hooks and cover share no volume: each catch lies in its window.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
@@ -4576,7 +5230,7 @@ test('the assistant makes a screw lid for a jar with one call: the threads mesh 
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await expect(page.getByText('Screw lid “Jar lid” with its thread on the container')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // The two threads share no volume: they were built to mesh.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
@@ -4589,7 +5243,8 @@ test('the assistant makes a screw lid for a jar with one call: the threads mesh 
       await expect(findings).toBeHidden({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
     // On the plate the lid lies on its top, the jar stands: two parts side by side.
-    await page.getByRole('radio', { name: 'Plate' }).click();
+    await page.getByTestId('view-plate').click();
+    await expect(page.getByTestId('plate-label')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: test.info().outputPath('screw-lid-plate.png') });
   } finally {
@@ -4624,7 +5279,7 @@ test('the assistant builds a screw joint with one call: holes on one line in bot
     // The screws count once SolidCraft has built one to hold them against, a mirror after the bodies show.
     await expect(page.getByText('standard part', { exact: true })).toHaveCount(2, { timeout: 30_000 });
     await expect(page.getByText('Screw joint “Plate screws” between two parts')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // The screws overlap nothing: every hole is where its screw is.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
@@ -4661,7 +5316,7 @@ test('a flat plate as the lid gets the lip alone: one piece, nothing through its
     await expect(page.getByText(/Warning:|SolidCraft warns/)).toHaveCount(0);
     // The lip grew onto the plate: a loose piece would have been taken back, with a message instead of "Built".
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
     await expect(findings).toBeVisible();
@@ -4698,7 +5353,7 @@ test('the assistant builds a snap closure with one call: a lip in the lid, its b
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     // The closure is one step of the work log, and no feature of it failed.
     await expect(page.getByText('Snap closure “Lid closure” between lid and box')).toHaveCount(1);
-    await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
+    await noFailedSteps(page);
     // Lip and box neither overlap nor stop anything: there is no joint.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
@@ -4706,7 +5361,7 @@ test('the assistant builds a snap closure with one call: a lip in the lid, its b
     await page.waitForTimeout(1500);
     await expect(findings.locator('[data-kind="blocked"], [data-kind="overlap"]')).toHaveCount(0);
     // What the light does say: the lid lies on the box, as it is built.
-    await expect(findings).toContainText('Box and Lid touch but are separate bodies');
+    await expect(findings).toContainText('Box and Lid are separate bodies');
     await page.screenshot({ path: test.info().outputPath('closure-built.png') });
   } finally {
     await launched.close();

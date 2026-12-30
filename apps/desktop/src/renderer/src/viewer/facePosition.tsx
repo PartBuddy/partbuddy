@@ -1,12 +1,12 @@
 import { IconFocusCentered, IconLayoutAlignCenter, IconLayoutAlignMiddle } from '@tabler/icons-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Label, NumberField } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 
 import { planeAt } from '../../../shared/blocks';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { buttonClass } from '../ui/Button';
-import { fieldLabelClass, UnitInput } from '../ui/Field';
+import { fieldLabelClass, NumberField } from '../ui/Field';
 
 type Vec = [number, number, number];
 
@@ -102,6 +102,9 @@ export function useFacePosition({ bodies, picks, active, busy, testId }: { bodie
         {([0, 1] as const).map((axis) => (
           <NumberField
             key={axis}
+            label={t(axis === 0 ? 'logoMove.across' : 'logoMove.up')}
+            unit={t('units.mmShort')}
+            size="sm"
             value={offset[axis]}
             step={0.1}
             isDisabled={busy}
@@ -109,12 +112,9 @@ export function useFacePosition({ bodies, picks, active, busy, testId }: { bodie
             onChange={(next) => {
               if (Number.isFinite(next)) setOffset(axis === 0 ? [next, offset[1]] : [offset[0], next]);
             }}
-            className="flex w-field-dock flex-col gap-1"
-            data-testid={`${testId}-${axis === 0 ? 'x' : 'y'}`}
-          >
-            <Label className={fieldLabelClass}>{t(axis === 0 ? 'logoMove.across' : 'logoMove.up')}</Label>
-            <UnitInput unit={t('units.mmShort')} />
-          </NumberField>
+            className="w-field-dock"
+            testId={`${testId}-${axis === 0 ? 'x' : 'y'}`}
+          />
         ))}
       </div>
       <div className="flex flex-wrap gap-1">

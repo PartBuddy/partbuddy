@@ -2,16 +2,15 @@ import { IconArrowsLeftRight, IconArrowsRight, IconListNumbers, IconPlayerPause,
 import type { PrintFinding } from '@partbuddy/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Label, Slider, SliderOutput, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Label, Slider, SliderOutput } from 'react-aria-components';
 
 import type { Joint } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
-import { segmentClass, segmentGroupClass, SliderBar } from '../ui/Choice';
-import { Tip } from '../ui/Tooltip';
+import { SegmentedControl, SliderBar } from '../ui/Choice';
 import { canRecord, recordView, type Recording, type RecordingFault } from './recording';
-import { playRange, playStep, TRAVEL_SECONDS, withFollowers, type JointPreview } from './jointPose';
+import { gifStudy, playRange, playStep, TRAVEL_SECONDS, withFollowers, type JointPreview } from './jointPose';
 
 type JointValue = Joint['values'][number];
 type PlayMode = 'bounce' | 'loop';
@@ -22,11 +21,12 @@ const SPEEDS = [0.5, 1, 2];
 /** A recording never runs longer than this (seconds): many joints one after the other at half speed would. */
 const MAX_RECORDING = 30;
 const FAULTS: RecordingFault[] = ['unsupported', 'empty', 'failed'];
-const segment = segmentClass('sm');
 const keyOf = (joint: number, index: number) => `${String(joint)}-${String(index)}`;
 const stepOf = (value: JointValue) => (value.unit === 'deg' ? 1 : 0.5);
 const formatOf = (unit: JointValue['unit']): Intl.NumberFormatOptions =>
   unit === 'deg' ? { style: 'unit', unit: 'degree', unitDisplay: 'narrow', maximumFractionDigits: 1 } : { style: 'unit', unit: 'millimeter', maximumFractionDigits: 1 };
+/** A shown value with a true minus (U+2212): Intl writes a hyphen, which tabular figures set apart from the number. */
+const withMinus = (text: string) => text.replace('-', '\u2212');
 
 /** The slider's ends: the joint's limits, and where a side has none a half turn or 100 mm, widened to hold the value. */
 export function jointRange(value: JointValue): [number, number] {
@@ -226,6 +226,12 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     const once = ((mode === 'bounce' ? 2 : 1) * TRAVEL_SECONDS) / speed;
     if (!play) setPlay(keys);
     setVideo({ state: 'recording' });
+    // The same ways as the playback, stops included, for the GIF the save dialog offers too.
+    const alone = keys.length === 1 || order === 'inTurn';
+    const ways = playable
+      .filter((entry) => keys.includes(entry.key))
+      .map((entry) => ({ joint: entry.joint.id, index: entry.index, value: entry.value.value, range: playRange(entry.range, entry.value.value, alone ? stops.filter((stop) => stop.joint === entry.joint.name && stop.unit === entry.value.unit) : []).range }));
+    const gif = ways.length > 0 ? gifStudy(ways, order === 'together') : undefined;
     const take = recordView(canvas, Math.min(MAX_RECORDING, once * (order === 'inTurn' ? keys.length : 1)) * 1000);
     recording.current = take;
     void take.done
@@ -233,7 +239,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
         recording.current = null;
         if (!taken) return undefined;
         setVideo({ state: 'saving' });
-        return platform().design.saveVideo(taken);
+        return platform().design.saveVideo({ ...taken, ...(gif ? { gif } : {}) });
       })
       .then(
         (result) => {
@@ -303,7 +309,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
               <div className="flex justify-between gap-2 text-xs text-text-muted">
                 <Label className="truncate">{name}</Label>
                 {/* Standing still in the view it reads to a tenth, as the touch is named; running, in the slider's steps. */}
-                <SliderOutput className="tabular-nums">{({ state }) => (plays ? state.getThumbValueLabel(0) : new Intl.NumberFormat(i18n.language, formatOf(value.unit)).format(Math.round(shown * 10) / 10))}</SliderOutput>
+                <SliderOutput className="tabular-nums">{({ state }) => withMinus(plays ? state.getThumbValueLabel(0) : new Intl.NumberFormat(i18n.language, formatOf(value.unit)).format(Math.round(shown * 10) / 10))}</SliderOutput>
               </div>
               <div className="flex items-center gap-1">
                 {/* Without an axis from the mirror nothing would move in the view: no playback then. */}
@@ -311,6 +317,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
                   <IconButton
                     label={t(plays ? 'viewer.joints.pause' : 'viewer.joints.play', { name })}
                     isDisabled={busy || (play !== null && !plays)}
+                    disabledReason={busy ? t('reasons.waitForAction') : t('reasons.otherPlaying')}
                     onPress={() => {
                       setPlay(plays ? null : [key]);
                     }}
@@ -343,69 +350,40 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
             {allPlaying ? <IconPlayerPause className="size-icon-sm shrink-0" aria-hidden /> : <IconPlayerPlay className="size-icon-sm shrink-0" aria-hidden />}
             <span className="truncate">{t(allPlaying ? 'viewer.joints.pauseAll' : 'viewer.joints.playAll')}</span>
           </Button>
-          <ToggleButtonGroup
+          <SegmentedControl
             aria-label={t('viewer.joints.order')}
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[order]}
-            onSelectionChange={(keys) => {
+            value={order}
+            options={[
+              { id: 'inTurn', label: t('viewer.joints.inTurn'), icon: IconListNumbers, iconOnly: true, testId: 'joint-order-in-turn' },
+              { id: 'together', label: t('viewer.joints.together'), icon: IconArrowsRight, iconOnly: true, testId: 'joint-order-together' },
+            ]}
+            onChange={(next) => {
               turn.current = { at: 0, ends: 0 };
-              setOrder([...keys][0] === 'together' ? 'together' : 'inTurn');
+              setOrder(next);
             }}
-            className={segmentGroupClass}
-          >
-            <Tip label={t('viewer.joints.inTurn')}>
-              <ToggleButton id="inTurn" aria-label={t('viewer.joints.inTurn')} className={segment} data-testid="joint-order-in-turn">
-                <IconListNumbers className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-            <Tip label={t('viewer.joints.together')}>
-              <ToggleButton id="together" aria-label={t('viewer.joints.together')} className={segment} data-testid="joint-order-together">
-                <IconArrowsRight className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-          </ToggleButtonGroup>
+          />
         </div>
       ) : null}
       {all.length > 0 ? (
         <div className="flex items-center justify-between gap-2">
-          <ToggleButtonGroup
+          <SegmentedControl
             aria-label={t('viewer.joints.speed')}
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[String(speed)]}
-            onSelectionChange={(keys) => {
-              setSpeed(Number([...keys][0] ?? 1));
+            value={String(speed)}
+            options={SPEEDS.map((factor) => ({ id: String(factor), label: `${number.format(factor)}×`, testId: 'joint-speed' }))}
+            onChange={(next) => {
+              setSpeed(Number(next));
             }}
-            className={segmentGroupClass}
-          >
-            {SPEEDS.map((factor) => (
-              <ToggleButton key={factor} id={String(factor)} className={`${segment} tabular-nums`} data-testid="joint-speed">
-                {`${number.format(factor)}×`}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-          <ToggleButtonGroup
+            className="tabular-nums"
+          />
+          <SegmentedControl
             aria-label={t('viewer.joints.mode')}
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[mode]}
-            onSelectionChange={(keys) => {
-              setMode([...keys][0] === 'loop' ? 'loop' : 'bounce');
-            }}
-            className={segmentGroupClass}
-          >
-            <Tip label={t('viewer.joints.bounce')}>
-              <ToggleButton id="bounce" aria-label={t('viewer.joints.bounce')} className={segment} data-testid="joint-mode-bounce">
-                <IconArrowsLeftRight className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-            <Tip label={t('viewer.joints.loop')}>
-              <ToggleButton id="loop" aria-label={t('viewer.joints.loop')} className={segment} data-testid="joint-mode-loop">
-                <IconRepeat className="size-icon-sm" aria-hidden />
-              </ToggleButton>
-            </Tip>
-          </ToggleButtonGroup>
+            value={mode}
+            options={[
+              { id: 'bounce', label: t('viewer.joints.bounce'), icon: IconArrowsLeftRight, iconOnly: true, testId: 'joint-mode-bounce' },
+              { id: 'loop', label: t('viewer.joints.loop'), icon: IconRepeat, iconOnly: true, testId: 'joint-mode-loop' },
+            ]}
+            onChange={setMode}
+          />
           <IconButton
             label={t('viewer.joints.record')}
             isDisabled={busy || recordingNow}
@@ -450,7 +428,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
       <div role="status" className="flex flex-col items-start gap-1 text-xs text-text-muted empty:hidden" data-testid="joint-status">
         {stopped ? (
           <p className="text-warning" data-testid="joint-stopped">
-            {t('viewer.joints.stopped', { a: stopped.bodies[0], b: stopped.bodies[1], at: new Intl.NumberFormat(i18n.language, formatOf(stopped.unit)).format(stopped.at) })}
+            {t('viewer.joints.stopped', { a: stopped.bodies[0], b: stopped.bodies[1], at: withMinus(new Intl.NumberFormat(i18n.language, formatOf(stopped.unit)).format(stopped.at)) })}
           </p>
         ) : null}
         {stopped?.box ? (

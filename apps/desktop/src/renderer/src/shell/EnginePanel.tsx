@@ -1,10 +1,16 @@
+import { IconChevronRight } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button as AriaButton, Disclosure, DisclosurePanel } from 'react-aria-components';
 
 import type { EngineChoiceError, EngineInfo } from '../../../shared/contract';
 import { platform } from '../platform';
-import { Button } from '../ui/Button';
-import { badgeClass, type Tone } from '../ui/Feedback';
+import { Button, pressable } from '../ui/Button';
+import { badgeClass, Busy, ErrorState, type Tone } from '../ui/Feedback';
+import { rawMessage, showFailure } from '../ui/failure';
+
+/** Where a SolidCraft release is downloaded; the version follows (the first start and the settings link there). */
+export const SOLIDCRAFT_RELEASE = 'https://github.com/tangency-labs/solidcraft/releases/tag/v';
 
 const supportTone: Record<EngineInfo['support'], Tone> = {
   recommended: 'success',
@@ -19,12 +25,22 @@ const supportTone: Record<EngineInfo['support'], Tone> = {
  * supports it, with a way to choose another program (such as a portable copy beside an installed
  * one). A new choice takes effect after a restart, so the open design never changes kernel. In
  * the first start and in the settings (B6); no Close of its own, the settings close as a whole (audit A-23).
+ * `onInfo` hears every state it reads or chooses (the first start shows its step state from it).
  */
-export function EnginePanel() {
+export function EnginePanel({ onInfo }: { onInfo?: (info: EngineInfo) => void } = {}) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<EngineInfo | null>(null);
   const [error, setError] = useState<EngineChoiceError | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** The choice that runs (`auto` or `choose`): its button spins, the other waits. */
+  const [busy, setBusy] = useState<'auto' | 'choose' | null>(null);
+
+  // Why the check failed (raw, for "Details"): without it "Checking …" stood for ever (audit SH-274).
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reads, setReads] = useState(0);
+
+  useEffect(() => {
+    if (info) onInfo?.(info);
+  }, [info, onInfo]);
 
   useEffect(() => {
     let current = true;
@@ -34,20 +50,26 @@ export function EnginePanel() {
         if (!current) return;
         setInfo(next);
         setError(null);
+      })
+      .catch((failure: unknown) => {
+        console.warn('PartBuddy: checking SolidCraft failed', failure);
+        if (current) setReadError(rawMessage(failure));
       });
     return () => {
       current = false;
     };
-  }, []);
+  }, [reads]);
 
   const choose = async (automatic: boolean) => {
-    setBusy(true);
+    setBusy(automatic ? 'auto' : 'choose');
     try {
       const result = await platform().solidcraft.chooseEngine(automatic);
       setInfo(result.info);
       if (!result.cancelled) setError(result.error);
+    } catch (failure) {
+      showFailure(failure, t);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -56,12 +78,14 @@ export function EnginePanel() {
     {info ? (
       <div className="flex flex-col gap-3 text-sm text-text">
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-text-muted">{t('engine.program')}</span>
+          <span className="text-xs text-text-muted">{t('engine.path')}</span>
           <span className="break-all" data-testid="engine-path">
             {info.path ? info.path.replace(/\//g, '\\') : t('engine.none')}
           </span>
-          <span className="text-xs text-text-subtle" title={info.source === 'override' ? 'PARTBUDDY_SOLIDCRAFT_EXE' : undefined}>
+          <span className="text-xs text-text-subtle">
             {t(`engine.source.${info.source}`)}
+            {/* The variable that sets it, written out instead of a hover-only title (audit SH-223). */}
+            {info.source === 'override' ? <span className="ml-1">(PARTBUDDY_SOLIDCRAFT_EXE)</span> : null}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -77,10 +101,16 @@ export function EnginePanel() {
         </div>
         {info.support === 'recommended' || info.support === 'supported' ? <p className="text-text-muted">{t('engine.works')}</p> : null}
         {/* The versions in detail, for those who want to know; folded so the first start stays short. */}
-        <details className="text-text-muted" data-testid="engine-details">
-          <summary className="cursor-pointer text-xs outline-none focus-visible:focus-ring">{t('engine.detailsTitle')}</summary>
-          <p className="mt-1">{t('engine.hint', { recommended: info.recommended, minimum: info.minimum })}</p>
-        </details>
+        {/* A React Aria disclosure: a 24 px target with the app's chevron instead of the native summary (audit SH-267). */}
+        <Disclosure className="group text-text-muted" data-testid="engine-details">
+          <AriaButton slot="trigger" className={`-ml-1 inline-flex h-control-sm items-center gap-1 rounded-sm px-1 text-sm hover:text-text ${pressable}`}>
+            <IconChevronRight className="size-icon-sm shrink-0 transition-transform group-data-[expanded]:rotate-90 motion-reduce:transition-none" aria-hidden />
+            {t('engine.detailsTitle')}
+          </AriaButton>
+          <DisclosurePanel>
+            <p className="mt-1 max-w-chat-max">{t('engine.hint', { recommended: info.recommended, minimum: info.minimum })}</p>
+          </DisclosurePanel>
+        </Disclosure>
         {error ? (
           <p role="alert" className="rounded-md bg-danger-subtle px-3 py-2 text-danger" data-testid="engine-error">
             {t(`engine.error.${error}`, { minimum: info.minimum })}
@@ -92,16 +122,32 @@ export function EnginePanel() {
           </p>
         ) : null}
       </div>
+    ) : readError !== null ? (
+      <ErrorState
+        text={t('engine.readFailed')}
+        detail={readError}
+        onRetry={() => {
+          setReadError(null);
+          setReads((count) => count + 1);
+        }}
+        testId="engine-read-failed"
+      />
     ) : (
-      <p className="text-sm text-text-muted">{t('engine.reading')}</p>
+      <Busy label={t('engine.reading')} />
     )}
     <div className="flex flex-wrap justify-end gap-2">
       {info?.source === 'setting' ? (
-        <Button isDisabled={busy} onPress={() => void choose(true)} data-testid="engine-automatic">
+        <Button isPending={busy === 'auto'} isDisabled={busy === 'choose'} disabledReason={t('reasons.waitForAction')} onPress={() => void choose(true)} data-testid="engine-automatic">
           {t('engine.automatic')}
         </Button>
       ) : null}
-      <Button isDisabled={busy || info?.source === 'override'} onPress={() => void choose(false)} data-testid="engine-choose">
+      <Button
+        isPending={busy === 'choose'}
+        isDisabled={busy === 'auto' || info?.source === 'override'}
+        disabledReason={info?.source === 'override' ? t('engine.source.override') : t('reasons.waitForAction')}
+        onPress={() => void choose(false)}
+        data-testid="engine-choose"
+      >
         {t('engine.choose')}
       </Button>
       {info?.restartNeeded ? (

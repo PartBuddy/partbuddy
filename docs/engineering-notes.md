@@ -289,12 +289,34 @@ release candidate on 0.40.1 when a step touches it.
 - The `solidcraft-cli` on the PATH of the home server is the installed version (0.40.1 since 2026-11-12);
   `solidcraft-cli commands` lists every command with its parameters.
 
+## Slicer projects (Bambu Studio 02.09.02, checked 2026-12-12 on the command line, no window)
+
+- A project holds each mesh in `3D/Objects/object_N.model` (production extension), names, part types and
+  `extruder` in `Metadata/model_settings.config`, the rest in `project_settings.config`.
+- On load an off-centre mesh is centred and the shift goes into the build item; the part's `source_offset`
+  stays as it was. PartBuddy therefore keeps the middle of each body it sent (`<name>.sent.json`).
+- A 3MF of another program keeps `extruder` per object and part, unless it carries colours: then the colour
+  dialog drops them (`standard_3mf_to_textured_meshes`).
+- Variable layer height, height ranges, brim ears and cuts are keyed by the object's 1-based number in
+  the model's order; objects are assigned to plates by where they lie (`reload_all_objects`).
+- A logo's colour pieces and their part go as one object, the pieces after the part (2026-12-30): where parts overlap the
+  later one wins, and elephant foot compensation shrinks the outline of the object, not of each colour. Sliced with two
+  filaments, a 0.6 mm inlay gave exactly three layers in two colours, face up and face down.
+- For a multi-filament slice on the command line, flatten the profiles' `inherits` and `include` first and give
+  `--load-filaments "f.json;f.json" --filament-colour "#FFFFFF;#000000"`; else it slices with one filament without a word.
+- The command line crashes (0xC0000005) on a project saved without real profiles (`--load-settings`,
+  `--load-filaments`).
+
 ## Slicer (0.40, checked 2026-11-05)
 
 - `file.slicers` lists `{id, name, program}` (here `bambu`, `orca`). `file.send_to_slicer {slicer,
   bodies, wait: "return"}` also works without a window: it writes the 3MF to
   `%LOCALAPPDATA%\SolidCraft\slicer` (outside `--allow-path`), lays bodies on their print face and
   answers in about 50 ms without waiting for the slicer.
+- Its file name ends in a hash of the design file and the body names (checked in 0.62.0,
+  `slicer_files.rs`), so a new or renamed body means a new file. Bambu Studio and OrcaSlicer therefore get
+  PartBuddy's own 3MF at `<project>/slicer/<name>.3mf` (2026-12-12), started with the program
+  `file.slicers` names.
 - The started slicer inherits the pipes of `solidcraft-cli`, so closing the MCP client waits until
   the slicer ends; PartBuddy waits at most 3 s when it closes the engine.
 - `body.print_face {body, point}` takes a point on a flat face of a solid body and refuses others;

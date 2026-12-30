@@ -22,6 +22,7 @@
   --cs-control-sm: 24px;
   --cs-control-md: 28px;
   --cs-control-lg: 32px;
+  --cs-control-xl: 40px;
   --cs-row-height: 28px;
   --cs-titlebar-height: 40px;
   --cs-statusbar-height: 24px;
@@ -31,6 +32,11 @@
   --cs-size-dot: 8px;
   --cs-size-icon: 16px;
   --cs-size-icon-sm: 14px;
+  /* The symbols of a context menu's symbol row and a question's warning sign (UI 2027 concept, section 8: 16/20/24). */
+  --cs-size-icon-lg: 20px;
+  --cs-size-icon-xl: 24px;
+  /* The thumb of a slider (A6: was 12 px, hard to grab). */
+  --cs-size-thumb: 20px;
   --cs-size-pin: 24px;
   --cs-size-progress: 64px;
   --cs-size-field-number: 96px;
@@ -38,6 +44,9 @@
   --cs-size-field-value: 64px;
   --cs-size-index-column: 24px;
   --cs-size-menu: 240px;
+  /* Menus and context menus: never narrower or wider (UI 2027 concept, section 7). */
+  --cs-size-menu-min: 200px;
+  --cs-size-menu-wide: 300px;
   --cs-size-menu-max-height: 70vh;
   --cs-size-text-max: 320px;
   --cs-size-chat-max: 560px;
@@ -47,6 +56,10 @@
   /* The selection dock at the bottom of the 3D view and its dimension field (UI upgrade step 11). */
   --cs-size-dock: 640px;
   --cs-size-field-dock: 136px;
+  /* A select whose entries are long names (graphics adapters). */
+  --cs-size-field-select: 256px;
+  /* A text area that grows with its text stops here and scrolls (about five lines). */
+  --cs-size-textarea-max: 96px;
   --cs-size-dialog-lg: 640px;
   /* Settings (B6): sections on the left, the chosen one beside them. */
   --cs-size-dialog-xl: 880px;
@@ -57,22 +70,40 @@
   --cs-size-dialog-offset: 12vh;
   /* The tallest a dialog grows before its body scrolls. */
   --cs-size-dialog-max-height: 76vh;
+  /* A dialog in steps (first start) keeps one height, so its buttons stay put from step to step. */
+  --cs-size-dialog-steps: 544px;
   /* Start page (B3): the narrowest project tile, the page's width and the search field. */
   --cs-size-tile: 220px;
   --cs-size-page-max: 1200px;
   --cs-size-search: 280px;
+  /* Notices at the bottom right of the view (A5) and the raw message they fold away. */
+  --cs-size-toast: 400px;
+  --cs-size-toast-detail: 160px;
 
-  /* Default panel layout (dockview reads these in pixels) */
-  --cs-layout-navigation-width: 280px;
+  /* Work area layout (UI 2027 concept, section 9; the desktop's shell/layout.ts computes with the same values) */
+  --cs-layout-min-width: 1024px;
+  --cs-layout-min-height: 640px;
+  --cs-layout-navigation-width: 320px;
+  --cs-layout-navigation-min: 280px;
+  --cs-layout-navigation-max: 420px;
   --cs-layout-assistant-width: 400px;
+  --cs-layout-assistant-min: 320px;
+  --cs-layout-assistant-max: 640px;
+  /* A folded panel */
+  --cs-layout-rail-width: 48px;
+  --cs-layout-viewport-min: 480px;
+  /* The panel divider's target (WCAG 2.5.8) */
+  --cs-layout-splitter: 24px;
+  /* Click dummy's dockview layout */
   --cs-layout-viewer-height: 560px;
   --cs-layout-projects-height: 260px;
   --cs-overlay-offset: 4px;
 
   /* Typography: native Windows UI fonts, no bundled webfonts */
-  --cs-font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --cs-font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --cs-font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --cs-font-sans: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --cs-font-display: "Inter Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  /* No monospace face anywhere (Manuel): code and numbers use the UI face with tabular figures. */
+  --cs-font-mono: var(--cs-font-sans);
   --cs-text-xs: 11px;
   --cs-text-sm: 12px;
   --cs-text-md: 13px;
@@ -84,27 +115,37 @@
   --cs-weight-regular: 400;
   --cs-weight-medium: 500;
   --cs-weight-semibold: 600;
+  /* Menu text: light text on a dark surface looks heavier, so the dark themes step it down to read the same. */
+  --cs-weight-menu: 400;
+  --cs-weight-menu-heading: 700;
   --cs-tracking-label: 0.04em;
 
   /* Radii */
-  --cs-radius-sm: 3px;
-  --cs-radius-md: 5px;
+  --cs-radius-sm: 2px;
+  --cs-radius-md: 4px;
   --cs-radius-lg: 8px;
+  /* Floating layers: popovers, menus, dialogs. */
+  --cs-radius-xl: 12px;
   --cs-radius-full: 999px;
+
+  /* Layers (z): a dialog, and one that stays above the others (the first start over the settings and their dialogs). */
+  --cs-z-dialog: 10;
+  --cs-z-dialog-raised: 20;
 
   /* Borders and focus */
   --cs-border-width: 1px;
   --cs-focus-width: 2px;
-  --cs-focus-offset: 1px;
+  --cs-focus-offset: 2px;
 
   /* Motion */
-  --cs-duration-fast: 90ms;
-  --cs-duration-normal: 160ms;
+  --cs-duration-instant: 70ms;
+  --cs-duration-fast: 120ms;
+  --cs-duration-normal: 180ms;
   --cs-duration-slow: 1200ms; /* progress only */
   /* Panels, cards and docks that open in place (Fluent 2 150–250 ms, Carbon productive 110–240 ms). */
-  --cs-duration-panel: 220ms;
+  --cs-duration-panel: 240ms;
   /* Camera moves between views, fits and zooms. */
-  --cs-duration-camera: 250ms;
+  --cs-duration-camera: 320ms;
   --cs-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   /* Overlays enter decelerating and leave accelerating (Fluent 2, Material 3): quick to see, quick to go. */
   --cs-easing-enter: cubic-bezier(0, 0, 0, 1);
@@ -129,41 +170,54 @@
 
   /* Light theme colours */
   color-scheme: light;
-  --cs-color-canvas: #f3f4f6;
+  --cs-color-canvas: #f9f9f8;
   --cs-color-surface: #ffffff;
-  --cs-color-surface-sunken: #eceef1;
+  --cs-color-surface-sunken: #f1f0ef;
   --cs-color-surface-raised: #ffffff;
-  --cs-color-surface-hover: #e8ebef;
-  --cs-color-surface-selected: #dde8fb;
-  --cs-color-surface-pressed: #dce0e6;
-  --cs-color-border: #d5d9df;
-  --cs-color-border-strong: #828a94;
-  --cs-color-text: #1b1f24;
-  --cs-color-text-muted: #545c66;
-  --cs-color-text-subtle: #5f6670;
+  --cs-color-surface-hover: #e9e8e6;
+  --cs-color-surface-selected: #deeaff;
+  --cs-color-surface-pressed: #e2e1de;
+  --cs-color-border: #dad9d6;
+  --cs-color-border-strong: #898883;
+  --cs-color-text: #21201c;
+  --cs-color-text-muted: #63635e;
+  --cs-color-text-subtle: #64645e;
   --cs-color-text-on-accent: #ffffff;
   --cs-color-accent: #1f5fd1;
-  --cs-color-accent-hover: #1a52b6;
-  --cs-color-accent-pressed: #16469c;
-  --cs-color-accent-text: #1f5fd1;
-  --cs-color-accent-subtle: #e6efff;
+  --cs-color-accent-hover: #1152c3;
+  --cs-color-accent-pressed: #0146b6;
+  --cs-color-accent-text: #255fc6;
+  --cs-color-accent-subtle: #ecf2fe;
   --cs-color-focus: #1f5fd1;
-  --cs-color-success: #1d7a46;
-  --cs-color-success-subtle: #e3f3ea;
-  --cs-color-warning: #8a5a00;
-  --cs-color-warning-subtle: #fbf0d9;
-  --cs-color-danger: #b42318;
-  --cs-color-danger-subtle: #fbe7e5;
+  --cs-color-success: #277c39;
+  --cs-color-success-subtle: #e9f6e9;
+  --cs-color-warning: #a15a00;
+  --cs-color-warning-subtle: #fff7c2;
+  --cs-color-danger: #cd2f0f;
+  --cs-color-danger-subtle: #feebe7;
   /* Filled destructive buttons carry white text. */
-  --cs-color-danger-solid: #b42318;
-  --cs-color-danger-solid-hover: #9c1e14;
-  --cs-color-danger-solid-pressed: #841910;
-  --cs-color-info: #355f8c;
-  --cs-color-info-subtle: #e7eef6;
+  --cs-color-danger-solid: #d53d1e;
+  --cs-color-danger-solid-hover: #c72e0a;
+  --cs-color-danger-solid-pressed: #b91c00;
+  --cs-color-info: #007792;
+  --cs-color-info-subtle: #def7f9;
+  --cs-color-info-border: #7dcedc;
+  --cs-color-danger-border: #f5a898;
+  --cs-color-warning-border: #e9c162;
+  --cs-color-success-border: #94ce9a;
+  --cs-color-text-disabled: #8d8d86;
+  --cs-color-accent-border: #a0c1f9;
+  --cs-color-border-hover: #bcbbb5;
+  /* Scrollbar thumb, 3:1 on every surface; under the pointer a step stronger. */
+  --cs-color-scrollbar: #898883;
+  --cs-color-scrollbar-hover: #6f6e69;
 
   /* Viewer colours */
-  /* One flat, neutral background (viewport CAD round 2026-11-07: no gradient, no floor shadow). */
-  --cs-viewer-background: #f2f3f5;
+  /* Studio look (UI 2027 B3): a quiet gradient from top to bottom; the plain background is its middle,
+     for what has one colour only (dimmed parts, step pictures). */
+  --cs-viewer-background-top: #f6f6f5;
+  --cs-viewer-background-bottom: #e4e3e0;
+  --cs-viewer-background: #edecea;
   /* Sky light from above and its bounce from below: tops read lighter than undersides. */
   --cs-viewer-sky: #ffffff;
   --cs-viewer-ground: #959aa1;
@@ -171,22 +225,42 @@
   --cs-viewer-shadow: #1b2430;
   /* Cut faces of a section (drawn flat, so they read as filled). */
   --cs-viewer-section: #e0915f;
+  /* The section plane and its handle, blue as the target picture, set apart from the cap and the model's edges (W6b). */
+  --cs-viewer-section-plane: var(--cs-color-accent);
   /* The CAD grid on the ground: fine cells and stronger lines every few cells, kept quiet. */
-  --cs-viewer-grid: #e0e3e7;
-  --cs-viewer-grid-section: #c9ced5;
+  --cs-viewer-grid: #e1e0dd;
+  --cs-viewer-grid-section: #d7d6d3;
   /* Neutral cool grey part, set apart from the background; silhouette and feature edges in near black. */
-  --cs-viewer-body: #c3c8cf;
-  --cs-viewer-edge: #1f2328;
+  --cs-viewer-body: #c9ccd1;
+  --cs-viewer-edge: #202124;
+  /* Feature edges of the shaded look in a fine grey of the palette; the silhouette above keeps near black (UI 2027 B3, target picture). */
+  --cs-viewer-feature-edge: var(--cs-color-text-muted);
   /* Hidden edges in the "hidden edges" display mode, dashed behind the faces. */
-  --cs-viewer-hidden-edge: #7d858f;
+  --cs-viewer-hidden-edge: #8d8d86;
+  /* Lines of the wireframe, alone on the background (W6: the edge colour vanished on a dark one). */
+  --cs-viewer-wire: #202124;
+  /* Faces of the "hidden edges" line drawing: flat, nearly white paper (W6). */
+  --cs-viewer-paper: #fbfbfa;
   /* The print bed of the plate view, its outline and a part that does not fit. */
   --cs-viewer-bed: #e6e9ed;
   --cs-viewer-bed-edge: #8a929c;
   --cs-viewer-misfit: #c93b3b;
+  /* Printability on the model (UI 2027 B12): overhang near and past the material's limit, walls thinner than printable. */
+  --cs-viewer-overhang-borderline: #e0a21b;
+  --cs-viewer-overhang-support: #d4513f;
+  --cs-viewer-thin-wall: #8a5cd6;
+  /* Faces that lie on the bed as printed (B12, W6). */
+  --cs-viewer-bed-contact: #3d9a58;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #1f5fd1;
+  /* The outline of a selected face, set apart from its tinted fill (dark: a vivid blue, which the view's tone curve sets
+     back to the line of the target picture; the accent #2f6ad6 read dull there, B3 review). */
+  --cs-viewer-selection-outline: var(--cs-viewer-selection);
   --cs-viewer-note: #c2410c;
+  --cs-viewer-on-note: #ffffff;
   --cs-viewer-changed: #3f7fd0;
+  /* Material taken away since a version, shown on the model beside the change colour (W6b). */
+  --cs-viewer-removed: var(--cs-viewer-misfit);
   /* Overhang view (UI upgrade step 12): borderline, needs support, lies on the bed. */
   /* Sketch curves (#21): free, fully constrained and construction geometry. */
   /* World axes in the usual CAD colours: X red, Y green, Z blue (origin axes, axis triad). */
@@ -199,130 +273,193 @@
   --cs-viewer-sketch: #4338ca;
   --cs-viewer-sketch-constrained: #2a3038;
   --cs-viewer-sketch-construction: #b45309;
+  /* The view cube (target picture "Karte", 12.12.2026): flat faces a tone under the card, bevel bands a shade darker,
+     corners darker still, a hairline round each face (B6). */
+  --cs-viewer-cube-face: var(--cs-color-surface-sunken);
+  --cs-viewer-cube-rim: color-mix(in oklab, var(--cs-color-surface-sunken), var(--cs-color-text) 8%);
+  --cs-viewer-cube-corner: color-mix(in oklab, var(--cs-color-border), var(--cs-color-border-strong) 25%);
+  --cs-viewer-cube-line: color-mix(in oklab, var(--cs-color-border), var(--cs-color-border-strong) 35%);
 
   /* Elevation */
-  --cs-shadow-1: 0 1px 2px rgb(15 20 25 / 0.08);
-  --cs-shadow-2: 0 4px 12px rgb(15 20 25 / 0.12), 0 1px 3px rgb(15 20 25 / 0.08);
-  --cs-shadow-3: 0 12px 32px rgb(15 20 25 / 0.18), 0 2px 6px rgb(15 20 25 / 0.1);
-  --cs-overlay: rgb(15 20 25 / 0.32);
+  --cs-shadow-1: 0 1px 2px rgb(20 20 18 / 0.08), 0 2px 8px rgb(20 20 18 / 0.1);
+  --cs-shadow-2: 0 2px 4px rgb(20 20 18 / 0.06), 0 8px 24px rgb(20 20 18 / 0.12);
+  --cs-shadow-3: 0 4px 8px rgb(20 20 18 / 0.06), 0 24px 64px rgb(20 20 18 / 0.2);
+  /* Behind a dialog: clearly dimmed, the dialog stands out (target picture review `einstellungen`, `dialog`; A19a). */
+  --cs-overlay: rgb(20 20 18 / 0.4);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --cs-color-canvas: #15181c;
-    --cs-color-surface: #1c2025;
-    --cs-color-surface-sunken: #121417;
-    --cs-color-surface-raised: #242930;
-    --cs-color-surface-hover: #2a3037;
-    --cs-color-surface-selected: #1d3354;
-    --cs-color-surface-pressed: #333a43;
-    --cs-color-border: #2f353d;
-    --cs-color-border-strong: #6a727d;
-    --cs-color-text: #e7eaee;
-    --cs-color-text-muted: #a9b0b9;
-    --cs-color-text-subtle: #939ba5;
+    --cs-weight-menu: 360;
+    --cs-weight-menu-heading: 640;
+    --cs-color-canvas: #111110;
+    --cs-color-surface: #191918;
+    --cs-color-surface-sunken: #111110;
+    --cs-color-surface-raised: #222221;
+    --cs-color-surface-hover: #2a2a28;
+    --cs-color-surface-selected: #20304d;
+    --cs-color-surface-pressed: #31312e;
+    --cs-color-border: #3b3a37;
+    --cs-color-border-strong: #6f6d67;
+    --cs-color-text: #eeeeec;
+    --cs-color-text-muted: #b5b3ad;
+    --cs-color-text-subtle: #9a9992;
     --cs-color-text-on-accent: #ffffff;
     --cs-color-accent: #2f6ad6;
-    --cs-color-accent-hover: #265cbf;
-    --cs-color-accent-pressed: #2050a8;
-    --cs-color-accent-text: #7aa7f6;
-    --cs-color-accent-subtle: #1b2c47;
-    --cs-color-focus: #6e9ff5;
-    --cs-color-success: #4cc283;
-    --cs-color-success-subtle: #15301f;
-    --cs-color-warning: #e3a33a;
-    --cs-color-warning-subtle: #33270f;
-    --cs-color-danger: #f0776c;
-    --cs-color-danger-subtle: #3a1a17;
-    --cs-color-danger-solid: #b8352b;
-    --cs-color-danger-solid-hover: #a02d24;
-    --cs-color-danger-solid-pressed: #88261e;
-    --cs-color-info: #8fb4dd;
-    --cs-color-info-subtle: #1a2633;
-    --cs-viewer-background: #1e2125;
+    --cs-color-accent-hover: #3670dd;
+    --cs-color-accent-pressed: #2661cc;
+    --cs-color-accent-text: #8db6ff;
+    --cs-color-accent-subtle: #122549;
+    --cs-color-focus: #2f6ad6;
+    --cs-color-success: #71d083;
+    --cs-color-success-subtle: #1b2a1e;
+    --cs-color-warning: #ffca16;
+    --cs-color-warning-subtle: #302008;
+    --cs-color-danger: #ff977d;
+    --cs-color-danger-subtle: #391714;
+    --cs-color-danger-solid: #d53d1e;
+    --cs-color-danger-solid-hover: #c72e0a;
+    --cs-color-danger-solid-pressed: #b91c00;
+    --cs-color-info: #4ccce6;
+    --cs-color-info-subtle: #082c36;
+    --cs-color-info-border: #12677e;
+    --cs-color-danger-border: #853a2d;
+    --cs-color-warning-border: #714f19;
+    --cs-color-success-border: #366740;
+    --cs-color-text-disabled: #6f6d66;
+    --cs-color-accent-border: #2d5297;
+    --cs-color-border-hover: #62605b;
+    /* A step above border-strong: that reached only 3.08:1 on the raised surface. */
+    --cs-color-scrollbar: #82807a;
+    --cs-color-scrollbar-hover: #a8a7a0;
+    --cs-viewer-background-top: #232321;
+    --cs-viewer-background-bottom: #161615;
+    --cs-viewer-background: #1c1c1b;
     --cs-viewer-sky: #d6dde6;
     --cs-viewer-ground: #202327;
     --cs-viewer-shadow: #000000;
     --cs-viewer-section: #c97a4a;
-    --cs-viewer-grid: #2c3036;
-    --cs-viewer-grid-section: #3d434b;
-    --cs-viewer-body: #8d939b;
-    --cs-viewer-edge: #0c0e10;
-    --cs-viewer-hidden-edge: #6b737d;
+    --cs-viewer-grid: #383835;
+    --cs-viewer-grid-section: #4a4a46;
+    --cs-viewer-body: #9ea3aa;
+    --cs-viewer-edge: #0b0b0c;
+    --cs-viewer-feature-edge: var(--cs-color-border);
+    --cs-viewer-hidden-edge: #6f6d68;
+    --cs-viewer-wire: #c6c9ce;
+    --cs-viewer-paper: #c6c9ce;
     --cs-viewer-bed: #262a2f;
     --cs-viewer-bed-edge: #6a727c;
     --cs-viewer-misfit: #e05555;
+    --cs-viewer-overhang-borderline: #f0b43a;
+    --cs-viewer-overhang-support: #e8705f;
+    --cs-viewer-thin-wall: #a382ea;
+    --cs-viewer-bed-contact: #5fbf7a;
     --cs-viewer-hover: #6f9ce8;
     --cs-viewer-selection: #4d86ec;
+    --cs-viewer-selection-outline: #0068ff;
     --cs-viewer-note: #f28b4b;
+    --cs-viewer-on-note: #111110;
     --cs-viewer-changed: #6ea4ee;
     --cs-viewer-dimension: #7fa9f4;
     --cs-viewer-sketch: #8b9cf7;
     --cs-viewer-sketch-constrained: #e3e6ea;
     --cs-viewer-sketch-construction: #f0a85a;
-    --cs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-    --cs-shadow-2: 0 4px 12px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
-    --cs-shadow-3: 0 12px 32px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
-    --cs-overlay: rgb(0 0 0 / 0.5);
+    /* Dark: faces lifted off the card, bands and lines lighter than the face, as in the target picture "Karte" (B6). */
+    --cs-viewer-cube-face: color-mix(in oklab, var(--cs-color-surface-raised), white 7%);
+    --cs-viewer-cube-rim: #3f3f3d;
+    --cs-viewer-cube-corner: #5f5e5a;
+    --cs-viewer-cube-line: #5b5a57;
+    --cs-shadow-1: 0 0 0 1px var(--cs-color-border), 0 4px 12px rgb(0 0 0 / 0.4);
+    --cs-shadow-2: 0 0 0 1px var(--cs-color-border), 0 8px 24px rgb(0 0 0 / 0.45);
+    --cs-shadow-3: 0 0 0 1px var(--cs-color-border), 0 24px 64px rgb(0 0 0 / 0.55);
+    --cs-overlay: rgb(0 0 0 / 0.55);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --cs-color-canvas: #15181c;
-  --cs-color-surface: #1c2025;
-  --cs-color-surface-sunken: #121417;
-  --cs-color-surface-raised: #242930;
-  --cs-color-surface-hover: #2a3037;
-  --cs-color-surface-selected: #1d3354;
-  --cs-color-surface-pressed: #333a43;
-  --cs-color-border: #2f353d;
-  --cs-color-border-strong: #6a727d;
-  --cs-color-text: #e7eaee;
-  --cs-color-text-muted: #a9b0b9;
-  --cs-color-text-subtle: #939ba5;
+  --cs-weight-menu: 360;
+  --cs-weight-menu-heading: 640;
+  --cs-color-canvas: #111110;
+  --cs-color-surface: #191918;
+  --cs-color-surface-sunken: #111110;
+  --cs-color-surface-raised: #222221;
+  --cs-color-surface-hover: #2a2a28;
+  --cs-color-surface-selected: #20304d;
+  --cs-color-surface-pressed: #31312e;
+  --cs-color-border: #3b3a37;
+  --cs-color-border-strong: #6f6d67;
+  --cs-color-text: #eeeeec;
+  --cs-color-text-muted: #b5b3ad;
+  --cs-color-text-subtle: #9a9992;
   --cs-color-text-on-accent: #ffffff;
   --cs-color-accent: #2f6ad6;
-  --cs-color-accent-hover: #265cbf;
-  --cs-color-accent-pressed: #2050a8;
-  --cs-color-accent-text: #7aa7f6;
-  --cs-color-accent-subtle: #1b2c47;
-  --cs-color-focus: #6e9ff5;
-  --cs-color-success: #4cc283;
-  --cs-color-success-subtle: #15301f;
-  --cs-color-warning: #e3a33a;
-  --cs-color-warning-subtle: #33270f;
-  --cs-color-danger: #f0776c;
-  --cs-color-danger-subtle: #3a1a17;
-  --cs-color-danger-solid: #b8352b;
-  --cs-color-danger-solid-hover: #a02d24;
-  --cs-color-danger-solid-pressed: #88261e;
-  --cs-color-info: #8fb4dd;
-  --cs-color-info-subtle: #1a2633;
-  --cs-viewer-background: #1e2125;
+  --cs-color-accent-hover: #3670dd;
+  --cs-color-accent-pressed: #2661cc;
+  --cs-color-accent-text: #8db6ff;
+  --cs-color-accent-subtle: #122549;
+  --cs-color-focus: #2f6ad6;
+  --cs-color-success: #71d083;
+  --cs-color-success-subtle: #1b2a1e;
+  --cs-color-warning: #ffca16;
+  --cs-color-warning-subtle: #302008;
+  --cs-color-danger: #ff977d;
+  --cs-color-danger-subtle: #391714;
+  --cs-color-danger-solid: #d53d1e;
+  --cs-color-danger-solid-hover: #c72e0a;
+  --cs-color-danger-solid-pressed: #b91c00;
+  --cs-color-info: #4ccce6;
+  --cs-color-info-subtle: #082c36;
+  --cs-color-info-border: #12677e;
+  --cs-color-danger-border: #853a2d;
+  --cs-color-warning-border: #714f19;
+  --cs-color-success-border: #366740;
+  --cs-color-text-disabled: #6f6d66;
+  --cs-color-accent-border: #2d5297;
+  --cs-color-border-hover: #62605b;
+  /* A step above border-strong: that reached only 3.08:1 on the raised surface. */
+  --cs-color-scrollbar: #82807a;
+  --cs-color-scrollbar-hover: #a8a7a0;
+  --cs-viewer-background-top: #232321;
+  --cs-viewer-background-bottom: #161615;
+  --cs-viewer-background: #1c1c1b;
   --cs-viewer-sky: #d6dde6;
   --cs-viewer-ground: #202327;
   --cs-viewer-shadow: #000000;
   --cs-viewer-section: #c97a4a;
-  --cs-viewer-grid: #2c3036;
-  --cs-viewer-grid-section: #3d434b;
-  --cs-viewer-body: #8d939b;
-  --cs-viewer-edge: #0c0e10;
-  --cs-viewer-hidden-edge: #6b737d;
+  --cs-viewer-grid: #383835;
+  --cs-viewer-grid-section: #4a4a46;
+  --cs-viewer-body: #9ea3aa;
+  --cs-viewer-edge: #0b0b0c;
+  --cs-viewer-feature-edge: var(--cs-color-border);
+  --cs-viewer-hidden-edge: #6f6d68;
+  --cs-viewer-wire: #c6c9ce;
+  --cs-viewer-paper: #c6c9ce;
   --cs-viewer-bed: #262a2f;
   --cs-viewer-bed-edge: #6a727c;
   --cs-viewer-misfit: #e05555;
+  --cs-viewer-overhang-borderline: #f0b43a;
+  --cs-viewer-overhang-support: #e8705f;
+  --cs-viewer-thin-wall: #a382ea;
+  --cs-viewer-bed-contact: #5fbf7a;
   --cs-viewer-hover: #6f9ce8;
   --cs-viewer-selection: #4d86ec;
+  --cs-viewer-selection-outline: #0068ff;
   --cs-viewer-note: #f28b4b;
+  --cs-viewer-on-note: #111110;
   --cs-viewer-changed: #6ea4ee;
   --cs-viewer-dimension: #7fa9f4;
   --cs-viewer-sketch: #8b9cf7;
   --cs-viewer-sketch-constrained: #e3e6ea;
   --cs-viewer-sketch-construction: #f0a85a;
-  --cs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --cs-shadow-2: 0 4px 12px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
-  --cs-shadow-3: 0 12px 32px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
-  --cs-overlay: rgb(0 0 0 / 0.5);
+  /* Dark: faces lifted off the card, bands and lines lighter than the face, as in the target picture "Karte" (B6). */
+  --cs-viewer-cube-face: color-mix(in oklab, var(--cs-color-surface-raised), white 7%);
+  --cs-viewer-cube-rim: #3f3f3d;
+  --cs-viewer-cube-corner: #5f5e5a;
+  --cs-viewer-cube-line: #5b5a57;
+  --cs-shadow-1: 0 0 0 1px var(--cs-color-border), 0 4px 12px rgb(0 0 0 / 0.4);
+  --cs-shadow-2: 0 0 0 1px var(--cs-color-border), 0 8px 24px rgb(0 0 0 / 0.45);
+  --cs-shadow-3: 0 0 0 1px var(--cs-color-border), 0 24px 64px rgb(0 0 0 / 0.55);
+  --cs-overlay: rgb(0 0 0 / 0.55);
 }

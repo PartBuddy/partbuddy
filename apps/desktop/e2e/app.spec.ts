@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { RECOMMENDED_VERSION } from '../src/main/solidcraft/engineVersion';
+import { MAX_MATERIALS } from '../src/shared/contract';
 import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
+import { forceRenderError } from './crash';
 import { countViewportPixels } from './pixels';
 import { cameraOf, cameraSettled, watchWebGl } from './view';
-import { launchApp, lookAgain, type LaunchedApp } from './launch';
+import { launchApp, lookAgain, projectTab, showAssistant, type LaunchedApp } from './launch';
 
 /**
  * What axe finds against WCAG 2.2 AA, in `include` or the whole window. Dialogs, menus and the chat
@@ -18,10 +21,27 @@ import { launchApp, lookAgain, type LaunchedApp } from './launch';
  */
 async function axeAtRest(page: Page, include?: string): Promise<string[]> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // At rest also means no colour still fading: Export, enabled as the model came, read 3.34:1 in its 120 ms fade when
+  // nothing held the renderer any more (PR #755). Reduced motion does not stop a transition already running.
+  await page.evaluate(async () => {
+    type Running = { effect: { getComputedTiming(): { endTime?: number | string } } | null; finished: Promise<unknown> };
+    const { document } = globalThis as unknown as { document: { getAnimations(): Running[] } };
+    await Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity).map((animation) => animation.finished.catch(() => undefined)));
+  });
   const builder = new AxeBuilder({ page }).setLegacyMode(true).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
   const results = await (include ? builder.include(include) : builder).analyze();
   await page.emulateMedia({ reducedMotion: null });
   return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+}
+
+/**
+ * Hovers a control and waits for its tooltip. React Aria opens tooltips on hover only after a pointer was pressed
+ * (interaction modality "pointer"); a press on the empty status bar gives it one without changing anything.
+ */
+async function hoverTip(page: Page, target: ReturnType<Page['getByTestId']>) {
+  await page.locator('footer').click({ position: { x: 2, y: 2 } });
+  await target.hover();
+  return page.getByRole('tooltip');
 }
 
 let launched: LaunchedApp | null = null;
@@ -47,9 +67,11 @@ test('the mirrored model appears and follows design changes', async () => {
   const { page } = app;
   const webGl = await watchWebGl(page);
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '1');
-  // SolidCraft's version where the program tells one (the test's stand-in does not); the model's revision on hover.
-  await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft');
-  await expect(page.getByTestId('connection-status')).toHaveAttribute('title', 'Model revision 1');
+  // The state in words, not only the dot's colour (UI 2027, A11); SolidCraft's version where the program tells one
+  // (the test's stand-in does not) and the model's revision on hover.
+  await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft connected');
+  await expect(await hoverTip(page, page.getByTestId('connection-status'))).toHaveText('Revision 1');
+  await page.mouse.move(0, 0);
   await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
   await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 41 faces');
 
@@ -119,10 +141,17 @@ test('the settings say what the view draws with, and the frame counters show ove
   await expect(page.getByTestId('viewport-stats')).toHaveCount(0);
   await page.getByTestId('settings').click();
   const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
   // The tests draw with SwiftShader (launch.ts): the CPU, said as such.
   const graphics = dialog.getByTestId('settings-graphics');
   await expect(graphics).toContainText('WebGL 2');
   await expect(graphics).toContainText('CPU (software)');
+  expect(await axeAtRest(page, '[data-testid="settings-dialog"]')).toEqual([]);
+  // The search results, with no section marked beside them (audit N-04), pass as well.
+  await dialog.getByTestId('settings-search').fill('graphics');
+  await expect(dialog.getByTestId('settings-search-results')).toBeVisible();
+  expect(await axeAtRest(page, '[data-testid="settings-dialog"]')).toEqual([]);
+  await dialog.getByTestId('settings-search').fill('');
   await dialog.getByTestId('settings-viewport-stats').click();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -144,27 +173,43 @@ test('the settings say what the view draws with, and the frame counters show ove
   await expect(stats).toHaveAttribute('data-fps', '0', { timeout: 10_000 });
 });
 
-test('the display quality changes resolution, smoothed edges and shadow of the view at once (issue 484)', async () => {
+test('the display quality picks a level from the graphics and changes resolution, smoothed edges and shadow of the view at once (issue 484)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   const look = () =>
     page.evaluate(() => {
-      type Gl = { getContextAttributes(): { antialias: boolean } | null; shadowMap: { enabled: boolean } };
-      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { __r3f?: () => { gl: Gl & { getContext(): Gl } } } | null } }).document.querySelector('[data-testid="viewport"] canvas');
-      const gl = canvas?.__r3f?.().gl;
-      return gl ? { antialias: gl.getContext().getContextAttributes()?.antialias ?? null, shadows: gl.shadowMap.enabled } : null;
+      type Gl = { getContextAttributes(): { antialias: boolean } | null };
+      type State = { gl: Gl & { getContext(): Gl }; scene: { getObjectByName(name: string): unknown } };
+      const canvas = (globalThis as unknown as { document: { querySelector(s: string): { dataset: { smoothing?: string }; __r3f?: () => State } | null } }).document.querySelector('[data-testid="viewport"] canvas');
+      const state = canvas?.__r3f?.();
+      // Balanced and quality smooth in the composer (UI 2027 B2): the context itself draws without MSAA. Their soft contact shadow (B3) is a mesh of its own.
+      return state && canvas ? { antialias: state.gl.getContext().getContextAttributes()?.antialias ?? null, smoothing: canvas.dataset.smoothing, shadows: state.scene.getObjectByName('contact shadow') !== undefined } : null;
     });
-  await expect.poll(look).toEqual({ antialias: true, shadows: true });
-  const choose = async (label: string) => {
+  // Automatic by default; the tests draw with SwiftShader (launch.ts), so it picks performance and says why.
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'none', shadows: false });
+  const dialog = page.getByTestId('settings-dialog');
+  const note = dialog.getByTestId('settings-viewport-quality-auto');
+  const open = async () => {
     await page.getByTestId('settings').click();
-    const dialog = page.getByTestId('settings-dialog');
-    await dialog.getByTestId('settings-viewport-quality').getByText(label).click();
+    await page.getByTestId('settings-viewport').click();
+  };
+  const choose = async (label: string) => {
+    await open();
+    await dialog.getByTestId('settings-viewport-quality').getByText(label, { exact: true }).click();
+    if (label !== 'Automatic') await expect(note).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   };
+  await open();
+  await expect(note).toHaveText('Automatic – Performance, CPU (software)');
+  await page.keyboard.press('Escape');
+  await choose('Balanced');
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'composer-msaa', shadows: true });
+  await choose('Automatic');
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'none', shadows: false });
   await choose('Performance');
-  await expect.poll(look).toEqual({ antialias: false, shadows: false });
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'none', shadows: false });
   // The new canvas still shows the part and can be picked.
   const box = await page.getByTestId('viewport').boundingBox();
   if (!box) throw new Error('viewport not visible');
@@ -173,20 +218,35 @@ test('the display quality changes resolution, smoothed edges and shadow of the v
     await expect(page.getByTestId('selected-face')).toHaveAttribute('data-name', /^F\d+:/, { timeout: 1000 });
   }).toPass({ timeout: 30_000 });
   await choose('Quality');
-  await expect.poll(look).toEqual({ antialias: true, shadows: true });
+  await expect.poll(look).toEqual({ antialias: false, smoothing: 'composer-msaa', shadows: true });
+
+  // The projection and display mode the view starts with (A14) show at once in the view.
+  await open();
+  await dialog.getByTestId('settings-projection').getByText('Orthographic', { exact: true }).click();
+  const mode = dialog.getByTestId('settings-display-mode').getByRole('button');
+  await mode.click();
+  await page.getByRole('option', { name: 'Wireframe' }).click();
+  await expect(mode).toContainText('Wireframe');
+  await expect(mode).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('display-mode').click();
+  await expect(page.getByRole('menuitemradio', { name: /Wireframe/ })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('the graphics card and drawing without it are chosen in the settings and apply after a restart (issue 484)', async () => {
   launched = await launchApp();
   const { page } = launched;
   await page.getByTestId('settings').click();
+  await page.getByTestId('settings-viewport').click();
   const dialog = page.getByTestId('settings-dialog');
   const hint = dialog.getByTestId('settings-graphics-restart');
   await expect(dialog.getByTestId('setting-gpuPreference-restart')).toBeVisible();
   await expect(hint).toHaveCount(0);
   const gpu = dialog.getByTestId('settings-gpu-preference');
   await gpu.getByRole('button').click();
-  await page.getByRole('option', { name: 'Fast' }).click();
+  await page.getByRole('option', { name: 'High performance' }).click();
   await expect(hint).toBeVisible();
   // Back to what PartBuddy started with: nothing waits for a restart.
   await gpu.getByRole('button').click();
@@ -197,6 +257,7 @@ test('the graphics card and drawing without it are chosen in the settings and ap
   await page.keyboard.press('Escape');
   // Kept: the settings open with it again.
   await page.getByTestId('settings').click();
+  await page.getByTestId('settings-viewport').click();
   await expect(dialog.getByTestId('settings-graphics-restart')).toBeVisible();
 });
 
@@ -213,12 +274,33 @@ test('the user undoes, redoes and exports without the assistant (ADR 0016)', asy
   const redo = page.getByRole('button', { name: 'Redo' });
   await expect(undo).toBeEnabled();
   await expect(redo).toBeDisabled();
+  // Nothing is grey without a reason (UI 2027, A3): the locked button names it on hover and on keyboard focus,
+  // with its keys, and stays out of reach of a click.
+  const tooltip = page.getByRole('tooltip');
+  const saysWhy = async () => {
+    await expect(tooltip).toContainText('Redo');
+    await expect(tooltip.getByTestId('tooltip-reason')).toHaveText('Nothing to redo');
+    await expect(tooltip.locator('kbd kbd')).toHaveText(['Ctrl', 'Y']);
+  };
+  await hoverTip(page, redo);
+  await saysWhy();
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+  await undo.focus();
+  await page.keyboard.press('Tab');
+  await expect(redo).toBeFocused();
+  await saysWhy();
+  await expect(redo).toHaveAttribute('aria-describedby', /.+/);
+  expect(await axeAtRest(page, '[data-testid="design-actions"]')).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '1');
   await undo.click();
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '2', { timeout: 15_000 });
   await expect(undo).toBeDisabled();
   await expect(redo).toBeEnabled();
   // Ctrl+Y redoes, also from the keyboard.
-  await page.getByTestId('viewport').click({ position: { x: 5, y: 5 } });
+  // Clear of the project panel's divider, which reaches 20 px into the view (UI 2027, A10).
+  await page.getByTestId('viewport').click({ position: { x: 40, y: 200 } });
   await page.keyboard.press('Control+y');
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', '3', { timeout: 15_000 });
   await expect(undo).toBeEnabled();
@@ -231,7 +313,7 @@ test('the user undoes, redoes and exports without the assistant (ADR 0016)', asy
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
   }, target);
-  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   await page.getByTestId('export-3mf').click();
   await expect(page.getByTestId('notice')).toHaveText('Saved as clip.3mf');
   // The notice leads to the file (usability U-07; Explorer stays shut in tests).
@@ -323,14 +405,14 @@ test('edges and vertices can be picked, and the view switches projection and sta
   await page.waitForTimeout(800);
   expect(await countViewportPixels(page, '--cs-viewer-edge')).toBeGreaterThan(200);
   await page.screenshot({ path: test.info().outputPath('ortho-front.png') });
-  await page.getByRole('button', { name: 'Isometric' }).click();
+  await page.getByTestId('view-home').click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: test.info().outputPath('ortho-iso.png') });
   // The view cube: a click on its front face turns the camera to look from -Y, straight on.
   const cube = await page.locator('#view-cube').boundingBox();
   expect(cube).not.toBeNull();
   if (cube) {
-    await page.getByRole('button', { name: 'Isometric' }).click();
+    await page.getByTestId('view-home').click();
     await page.waitForTimeout(1200);
     await page.locator('#view-cube [data-face="front"] button').nth(4).click();
     await page.waitForTimeout(1500);
@@ -358,16 +440,18 @@ test('the view highlights the faces a step changed and can follow them', async (
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   // Triangles and mirror time are details for the curious, in the tooltip of the summary.
-  await expect(page.getByTestId('mesh-summary')).toHaveAttribute('title', /triangles · mirrored in [\d,]+ ms$/);
+  await expect(await hoverTip(page, page.getByTestId('mesh-summary'))).toHaveText(/triangles · transferred in [\d,]+ ms$/);
+  await page.mouse.move(0, 0);
   await expect(page.getByTestId('live-changes')).toBeHidden();
 
   // Each revision is mirrored in turn; under a busy CI runner that takes more than the default 5 s.
   solidcraft.change({ moveFaces: ['F1:+z', 'F1:-z'] });
   await expect(page.getByTestId('viewer')).toHaveAttribute('data-revision', '2', { timeout: 15_000 });
   await expect(page.getByTestId('live-changes')).toHaveText('2 faces changed');
-  const follow = page.getByRole('switch', { name: 'Camera follows changes' });
-  await page.getByText('Camera follows changes').click();
-  await expect(follow).toBeChecked();
+  // The camera's follow toggle sits under the view cube.
+  const follow = page.getByRole('button', { name: 'Camera follows changes' });
+  await follow.click();
+  await expect(follow).toHaveAttribute('aria-pressed', 'true');
 
   // Moving the faces back is a change again; a revision without geometry changes clears it.
   solidcraft.change();
@@ -392,7 +476,7 @@ test('a sketch without a body is drawn in the view (#21)', async () => {
   await expect(page.getByTestId('viewer')).toHaveAttribute('data-sketches', '1');
   await expect(page.getByTestId('viewport')).toBeVisible();
   await expect(page.getByTestId('mesh-summary')).toBeHidden();
-  await expect(page.getByText('No body in the design')).toBeHidden();
+  await expect(page.getByText('No body in the part')).toBeHidden();
   // The sketch is drawn: the canvas shows sketch-coloured pixels (software WebGL, so wait for frames).
   await expect(async () => {
     expect(await countViewportPixels(page, '--cs-viewer-sketch')).toBeGreaterThan(200);
@@ -407,6 +491,529 @@ test('a sketch without a body is drawn in the view (#21)', async () => {
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
   await expect(page.getByTestId('viewer')).toHaveAttribute('data-sketches', '0');
   await expect(page.getByTestId('sketch-summary')).toBeHidden();
+});
+
+test('a crashed interface says so and offers a reload instead of a blank window (UI 2027, A0c)', async () => {
+  launched = await launchApp();
+  const { page } = launched;
+  await expect(page.getByTestId('connection-status')).toBeVisible();
+  await forceRenderError(page);
+  const screen = page.getByTestId('crash-screen');
+  await expect(screen).toBeVisible();
+  await expect(screen.getByRole('heading', { name: 'The interface crashed' })).toBeVisible();
+  await expect(screen.getByRole('button', { name: 'Reload' })).toBeFocused();
+  await expect(screen.getByRole('button', { name: 'Show log file' })).toBeVisible();
+  // React empties its container afterwards; the screen lives outside it and stays.
+  await page.waitForTimeout(500);
+  await expect(screen).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`crash-screen-${scheme}.png`) });
+  }
+});
+
+test('a picked hole wall offers a standard part (UI 2027, A0c)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  const found = async () => (await page.getByTestId('action-part').count()) > 0;
+  // The cable clip's mount holes: click across the view until a hole wall is picked.
+  for (let y = 0.3; y <= 0.75 && !(await found()); y += 0.03) {
+    for (let x = 0.2; x <= 0.8 && !(await found()); x += 0.015) {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      await page.waitForTimeout(40);
+    }
+  }
+  // The panel is reachable again; its form needs SolidCraft's parts library, which the stand-in does not have.
+  await expect(page.getByTestId('part-panel')).toBeVisible();
+  await expect(page.getByTestId('action-part')).toBeEnabled();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`part-panel-${scheme}.png`) });
+  }
+});
+
+test('the drag arrow of a small hole sits beside it and still changes the diameter when pulled (Nachtrag Zieh-Griff-Reste)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  const arrow = page.getByTestId('dimension-arrow');
+  // Moved off its foot by the hole's outline (gripShift): a translate other than 0 0.
+  const moved = async () => (await arrow.count()) > 0 && /translate\((?!0px, 0px)/.test((await arrow.getAttribute('style')) ?? '');
+  // The cable clip's mount holes: click across the view until a hole wall with a moved arrow is picked.
+  for (let y = 0.3; y <= 0.75 && !(await moved()); y += 0.03) {
+    for (let x = 0.2; x <= 0.8 && !(await moved()); x += 0.015) {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      await page.waitForTimeout(40);
+    }
+  }
+  expect(await moved(), 'a hole wall with its arrow beside the hole').toBe(true);
+  const field = page.getByTestId('dimension-field').getByRole('textbox');
+  const before = Number(await field.inputValue());
+  const turn = Number(/rotate\((-?[\d.e-]+)rad\)/.exec((await arrow.locator('div').first().getAttribute('style')) ?? '')?.[1] ?? Number.NaN);
+  expect(Number.isFinite(turn), 'the arrow faces out of the hole').toBe(true);
+  const grip = await arrow.boundingBox();
+  if (!grip) throw new Error('arrow not visible');
+  const [gx, gy] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+  await page.screenshot({ path: test.info().outputPath('moved-arrow.png') });
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i += 1) await page.mouse.move(gx + Math.cos(turn) * 6 * i, gy + Math.sin(turn) * 6 * i);
+  await page.screenshot({ path: test.info().outputPath('dragged-arrow.png') });
+  // Out of the hole makes it wider, in whole mm (a diameter: 2 mm for each mm the wall moves).
+  await expect.poll(async () => Number(await field.inputValue())).toBeGreaterThan(before);
+  expect(Number.isInteger(Number(await field.inputValue()))).toBe(true);
+  await page.mouse.up();
+});
+
+test('the start page says when the project list cannot be read and loads it again (UI 2027, A0)', async () => {
+  launched = await launchApp({ env: { PARTBUDDY_START_PAGE: '1' } });
+  const { app, page } = launched;
+  await expect(page.getByTestId('home-page')).toBeVisible();
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('project:list');
+    ipcMain.handle('project:list', () => {
+      throw new Error('projects folder not readable');
+    });
+  });
+  await page.reload();
+  await expect(page.getByTestId('home-load-failed')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('home-empty')).toHaveCount(0);
+  // The keyboard reaches "Try again" from the folder button, with its focus ring in the pictures.
+  await page.getByTestId('home-load-failed-retry').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('home-load-folder')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId('home-load-failed-retry')).toBeFocused();
+  // The folder is named; the raw message only under "Details" (A7). The templates stay: they need no folder.
+  await expect(page.getByTestId('home-load-failed')).toContainText(/project folder .+ cannot be read/);
+  await expect(page.getByTestId('home-load-failed')).not.toContainText('projects folder not readable');
+  await expect(page.getByTestId('home-templates')).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`home-load-failed-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  // "Change folder" opens the setting where the projects folder is chosen.
+  await page.getByTestId('home-load-folder').click();
+  await expect(page.getByTestId('settings-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-dialog')).toBeHidden();
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('project:list');
+    ipcMain.handle('project:list', () => []);
+  });
+  await page.getByTestId('home-load-failed-retry').click();
+  await expect(page.getByTestId('home-load-failed')).toHaveCount(0);
+});
+
+test('a drawn sketch asks before it is discarded, an untouched one closes at once (UI 2027, A0)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  const pad = page.getByTestId('sketch-pad');
+  await page.getByTestId('composer-sketch-open').click();
+  await pad.getByTestId('sketch-sheet-free').click();
+  await pad.getByTestId('sketch-tool-line').click();
+  const box = await pad.getByTestId('sketch-canvas').boundingBox();
+  if (!box) throw new Error('sketch canvas not visible');
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 8 });
+  await page.mouse.up();
+  // Seen, not only heard: the scale is optional (AS-299).
+  await expect(pad.getByTestId('sketch-scale')).toHaveAccessibleName(/^1 square \(optional\) =/);
+  // Without a mouse (AS-342): an arrow picks the last element, the next ones move it.
+  await pad.getByTestId('sketch-tool-select').click();
+  const canvas = pad.getByTestId('sketch-canvas');
+  await canvas.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(canvas).toHaveAttribute('data-selected', '0');
+  await page.keyboard.press('ArrowDown');
+  await expect(pad.getByTestId('sketch-undo')).not.toHaveAttribute('aria-disabled', 'true');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`sketch-keys-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  // The first Escape may only drop a picked line; the next one asks.
+  const ask = page.getByTestId('sketch-discard');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`sketch-discard-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  await ask.getByRole('button', { name: 'Keep drawing' }).click();
+  await expect(ask).toBeHidden();
+  await expect(pad).toBeVisible();
+  await pad.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByTestId('sketch-discard-confirm').click();
+  await expect(pad).toBeHidden();
+
+  await page.getByTestId('composer-sketch-open').click();
+  await expect(pad).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pad).toBeHidden();
+  await expect(ask).toHaveCount(0);
+});
+
+test('a new chat puts the conversation away with an undo, earlier chats bring one back, a discarded waiting message comes back (A15a)', async () => {
+  launched = await launchApp();
+  const { app, page } = launched;
+  // The project's chats as the main process keeps them (chatArchive.test); here its answers, recorded.
+  const open = { version: 1, savedAt: '2026-12-01T09:30:00.000Z', items: [{ kind: 'user', text: 'A hook for the wall' }, { kind: 'assistant', text: 'Here is the hook.' }] };
+  await app.evaluate(({ ipcMain }, chat) => {
+    const calls: string[] = [];
+    Object.assign(globalThis, { chatCalls: calls });
+    const id = 'chat-1764581400000';
+    const handlers: Record<string, (event: unknown, request: { id?: string }) => unknown> = {
+      'chat:load': () => chat,
+      'chat:save': () => undefined,
+      'chat:new': () => {
+        calls.push('new');
+        return id;
+      },
+      'chat:earlier': () => [{ id, savedAt: chat.savedAt, title: 'A hook for the wall' }],
+      'chat:reopen': (_event, request) => {
+        calls.push(`reopen ${request.id ?? ''}`);
+        return chat;
+      },
+    };
+    for (const [channel, handle] of Object.entries(handlers)) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, handle);
+    }
+  }, open);
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  await fake.start();
+  await lookAgain(page);
+  const earlier = page.getByTestId('earlier-session');
+  await expect(earlier).toBeVisible({ timeout: 15_000 });
+  const shots = async (name: string) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: test.info().outputPath(`${name}-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  };
+  await shots('chat-head');
+
+  // A new chat: the conversation goes, the notice brings it back.
+  await page.getByTestId('chat-new').click();
+  await expect(earlier).toHaveCount(0);
+  await expect(page.getByTestId('notice')).toHaveText('New chat started');
+  await expect(page.getByTestId('chat-new')).toHaveAttribute('aria-disabled', 'true');
+  await shots('chat-new-notice');
+  await page.getByTestId('notice-undo').click();
+  await expect(earlier).toBeVisible();
+
+  // The earlier chats, newest first, by their first request.
+  await page.getByTestId('chat-history').click();
+  const entry = page.getByTestId('chat-history-entry');
+  await expect(entry).toContainText('A hook for the wall');
+  await shots('chat-history');
+  await entry.click();
+  await expect(entry).toHaveCount(0);
+  expect(await app.evaluate(() => (globalThis as unknown as { chatCalls: string[] }).chatCalls)).toEqual(['new', 'reopen chat-1764581400000', 'reopen chat-1764581400000']);
+
+  // While the assistant works a new chat waits, and a message written meanwhile waits too; discarded, Undo brings it back.
+  const state = await page.evaluate(() => (globalThis as unknown as { partbuddy: { agent: { status: () => Promise<{ selected: string; agents: { agent: string; state: string }[] }> } } }).partbuddy.agent.status());
+  const busy = { ...state, agents: state.agents.map((agent) => (agent.agent === state.selected ? { ...agent, state: 'busy' } : agent)) };
+  await app.evaluate(({ BrowserWindow }, next) => BrowserWindow.getAllWindows()[0]?.webContents.send('agent:status-changed', next), busy);
+  await expect(page.getByTestId('chat-new')).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Make it 2 mm thicker');
+  await page.getByTestId('composer-queue').click();
+  const queued = page.getByTestId('chat-queued');
+  await expect(queued).toContainText('Make it 2 mm thicker');
+  await page.getByTestId('chat-queued-drop').click();
+  await expect(queued).toHaveCount(0);
+  await expect(page.getByTestId('notice')).toHaveText('Waiting message discarded');
+  await shots('chat-queued-dropped');
+  await page.getByTestId('notice-undo').click();
+  await expect(queued).toContainText('Make it 2 mm thicker');
+});
+
+/**
+ * Versions need the engine PartBuddy runs without a window (ADR 0016); the test's stand-in is the window. The
+ * window is told it runs headless, with the state it has otherwise.
+ */
+async function asHeadless(app: LaunchedApp): Promise<void> {
+  const status = await app.page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { status: () => Promise<object> } } }).partbuddy.solidcraft.status());
+  await app.app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('solidcraft:status-changed', state), { ...status, engine: 'headless' });
+  await expect(app.page.getByTestId('versions-button')).not.toHaveAttribute('aria-disabled', 'true');
+}
+
+test('notes: the card edits and deletes, the notice undoes it, the list changes a note without a place, pins hide (UI 2027, A18)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  // The calls the notes lead to, recorded in place of the notes service.
+  await app.app.evaluate(({ ipcMain }) => {
+    const calls: string[] = [];
+    Object.assign(globalThis, { noteCalls: calls });
+    for (const channel of ['notes:delete', 'notes:dismiss', 'notes:restore', 'notes:edit']) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (_event, request: { id: string; text?: string }) => {
+        calls.push(`${channel} ${request.id}${request.text ? ` ${request.text}` : ''}`);
+      });
+    }
+  });
+  const calls = () => app.app.evaluate(() => (globalThis as unknown as { noteCalls: string[] }).noteCalls);
+  const base = { kind: 'face', body: 'CableClip', target: 'F1', world: [0, 0, 0], normal: [0, 0, 1], created: '2026-12-05T10:00:00Z' };
+  await app.app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('notes:changed', state), {
+    documentId: null,
+    notes: [
+      { ...base, id: 'note01', text: 'Wall 2 mm here', status: 'attached', own: true },
+      { ...base, id: 'note03', text: 'Hole lost its face', status: 'orphaned', own: true },
+    ],
+    restorable: [{ id: 'note02', text: 'Old hint', target: null }],
+    unreadable: 0,
+  });
+  await projectTab(page, 'notes');
+  const rows = page.getByTestId('note-row');
+  await expect(rows).toHaveCount(2);
+  // Only the note that needs something has a second line: where it stands.
+  await expect(page.getByTestId('note-status')).toHaveCount(1);
+  await expect(page.getByTestId('note-status')).toHaveText(/Lost its place/);
+
+  // A click opens the card at the pin and marks the row; the focus stays in the list.
+  await rows.first().click();
+  const card = page.getByTestId('note-card');
+  await expect(card).toBeVisible();
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(rows.first()).toBeFocused();
+  // Deleting asks nothing: the notice offers to undo it.
+  await card.getByTestId('note-delete').click();
+  await expect.poll(calls).toEqual(['notes:delete note01']);
+  await expect(page.getByTestId('notice')).toHaveText('“Wall 2 mm here” deleted.');
+  await page.getByTestId('notice-undo').click();
+  await expect.poll(calls).toEqual(['notes:delete note01', 'notes:restore note01']);
+
+  // A note without a place has no pin, but F2 changes it in the list (audit NO-032); Escape leaves it as it was.
+  await rows.nth(1).focus();
+  await page.keyboard.press('F2');
+  const field = page.getByTestId('note-row-edit-text');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  // The focus is back on the row, so F2 goes on from there.
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press('F2');
+  await field.fill('Hole moved to the lid');
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(calls).toEqual(['notes:delete note01', 'notes:restore note01', 'notes:edit note03 Hole moved to the lid']);
+
+  // The pins go and come back with the toggle; hidden, no card stays open.
+  await rows.first().click();
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId('note-pin')).toHaveCount(1);
+  await page.getByTestId('note-pins-toggle').click();
+  await expect(page.getByTestId('note-pin')).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+  await page.getByTestId('note-pins-toggle').click();
+  await expect(page.getByTestId('note-pin')).toHaveCount(1);
+  // A pin's card takes the focus (audit NO-002).
+  await page.getByTestId('note-pin').click();
+  await expect(card).toBeFocused();
+  expect(await axeAtRest(page, '[data-testid="notes-tree"]')).toEqual([]);
+
+  // Discarding a note undo removed takes it out of the restore list for good: asked first.
+  await page.getByTestId('note-dismiss').click();
+  const discard = page.getByTestId('note-dismiss-dialog');
+  await expect(discard).toContainText('“Old hint” leaves the list to restore.');
+  await expect(discard.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.getByTestId('note-dismiss-confirm').click();
+  await expect.poll(calls).toContain('notes:dismiss note02');
+});
+
+test('versions: a list by day beside the chosen one, compare, name in place, restore after a question (UI 2027, A18)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  const now = Date.now();
+  await app.app.evaluate(({ ipcMain }, created) => {
+    const calls: string[] = [];
+    const list = [
+      { id: 'v-lid', created: created - 1000, reason: 'manual', label: 'Before the lid', preview: null },
+      { id: 'v-export', created: created - 2000, reason: 'export', label: '', preview: null },
+      { id: 'v-old', created: created - 2 * 86_400_000, reason: 'assistant', label: '', preview: null },
+    ];
+    Object.assign(globalThis, { versionCalls: calls, versionList: list });
+    // A call without a request (the list) arrives without one.
+    const handle = (channel: string, answer: () => unknown) => {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (_event, request: { id?: string; label?: string } | undefined) => {
+        calls.push(`${channel} ${request?.id ?? ''}${request?.label ? ` ${request.label}` : ''}`.trim());
+        return answer();
+      });
+    };
+    handle('project:versions', () => list);
+    handle('project:compare-version', () => ({
+      bodies: [{ body: 'CableClip', status: 'changed', volumeBefore: 100, volumeAfter: 120, addedMm3: 20, removedMm3: 0, movedMm: 0, regions: [{ side: 'added', volume: 20, center: [0, 0, 0] }] }],
+    }));
+    handle('project:name-version', () => undefined);
+    handle('project:restore-version', () => undefined);
+  }, now);
+  const calls = () => app.app.evaluate(() => (globalThis as unknown as { versionCalls: string[] }).versionCalls);
+  await asHeadless(app);
+  await page.getByTestId('versions-button').click();
+  const dialog = page.getByTestId('versions-dialog');
+  await expect(dialog).toBeVisible();
+  const rows = dialog.getByTestId('version');
+  await expect(rows).toHaveCount(3);
+  // Two days, newest first; the newest is chosen and shown beside the list.
+  await expect(dialog.getByTestId('versions-day')).toHaveCount(2);
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByTestId('version-label')).toHaveText('Before the lid');
+  expect(await axeAtRest(page, '[data-testid="versions-dialog"]')).toEqual([]);
+
+  // The arrow keys choose; the detail follows.
+  await rows.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByTestId('version-label')).toHaveText('At export');
+
+  // Milestones only: the named one; then all again.
+  await dialog.getByTestId('versions-milestones').click();
+  await expect(rows).toHaveCount(1);
+  await dialog.getByTestId('versions-milestones').click();
+  await expect(rows).toHaveCount(3);
+
+  // Compare shows the difference below and hides it again (audit SH-138).
+  await rows.nth(1).click();
+  await dialog.getByTestId('version-compare').click();
+  await expect(dialog.getByTestId('version-change')).toHaveText(/CableClip.*20 mm³ added/);
+  await expect(dialog.getByTestId('version-compare')).toHaveText('Hide comparison');
+  await dialog.getByTestId('version-compare').click();
+  await expect(dialog.getByTestId('version-change')).toHaveCount(0);
+
+  // "More": an automatic version is kept as a milestone; Escape ends the form, not the dialog (audit SH-151).
+  const more = async () => {
+    await dialog.getByTestId('version-more').click();
+    await page.getByTestId('version-rename').click();
+    await expect(dialog.getByTestId('version-rename-input')).toBeFocused();
+  };
+  await more();
+  await page.keyboard.press('Escape');
+  await expect(dialog.getByTestId('version-rename-input')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await more();
+  await dialog.getByTestId('version-rename-input').fill('First print');
+  await page.keyboard.press('Enter');
+  await expect.poll(calls).toContain('project:name-version v-export First print');
+
+  // Restore asks first, the safe choice focused; then the dialog closes with a notice.
+  await dialog.getByTestId('version-restore').click();
+  const ask = page.getByTestId('version-restore-dialog');
+  await expect(ask).toHaveAttribute('role', 'alertdialog');
+  await expect(ask).toContainText('keeps the current state as a version first');
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.getByTestId('version-restore-confirm').click();
+  await expect.poll(calls).toContain('project:restore-version v-export');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('notice')).toContainText('The version is open again');
+
+  // Ctrl+H opens the versions again with the newest chosen, not the one chosen before (as Fusion's or Onshape's history).
+  await app.app.evaluate(() => {
+    (globalThis as unknown as { versionList: unknown[] }).versionList.unshift({ id: 'v-restore', created: Date.now(), reason: 'restore', label: '', preview: null });
+  });
+  await page.keyboard.press('Control+h');
+  await expect(dialog).toBeVisible();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByTestId('version-label')).toHaveText('Before restoring');
+  // "Show on the model" closes them and lights up the changed faces (W6, SH-143).
+  await dialog.getByTestId('version-compare').click();
+  await dialog.getByTestId('version-change-show').click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => countViewportPixels(page, '--cs-viewer-changed', 30)).toBeGreaterThan(100);
+  // The view says what the colour means, here only material added (W6b).
+  await expect(page.getByTestId('version-shown-legend')).toContainText('added or changed');
+  await expect(page.getByTestId('version-shown-removed')).toHaveCount(0);
+});
+
+test('versions: a failed read says so and reads again, an empty list says what to do (UI 2027, A18)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  await app.app.evaluate(({ ipcMain }) => {
+    let tries = 0;
+    ipcMain.removeHandler('project:versions');
+    ipcMain.handle('project:versions', () => {
+      tries += 1;
+      if (tries === 1) throw new Error('EBUSY: resource busy or locked');
+      return [];
+    });
+  });
+  await asHeadless(app);
+  await page.getByTestId('versions-button').click();
+  const dialog = page.getByTestId('versions-dialog');
+  await expect(dialog.getByTestId('versions-load-failed')).toContainText('The versions could not be read.');
+  await dialog.getByTestId('versions-load-failed-retry').click();
+  await expect(dialog.getByTestId('versions-empty')).toContainText('Type a name above');
+  // The save button says why it waits for a name.
+  await expect(dialog.getByTestId('version-save')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('a failure says what happened and what to do, the raw message only under Details (UI 2027, A5)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('design-name')).toHaveText('Cable clip');
+  await app.app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('design:export');
+    ipcMain.handle('design:export', () => {
+      throw new Error("EBUSY: resource busy or locked, open 'Cable clip.3mf'");
+    });
+  });
+  await page.getByTestId('export').click();
+  await page.getByTestId('export-3mf').click();
+  // A red print check asks first; the export goes on.
+  const go = page.getByTestId('export-confirm-go');
+  if (await go.isVisible().catch(() => false)) await go.click();
+  const notice = page.getByTestId('notice');
+  await expect(notice).toHaveText('Export failed. The file is locked or read-only. Close it in other programs or choose another place.');
+  // The way on: the save dialog again, for another place.
+  await expect(page.getByTestId('notice-retry')).toHaveText('Choose another place');
+  await expect(page.getByRole('alert').filter({ has: notice })).toBeVisible();
+  await expect(page.getByTestId('notice-detail')).toHaveCount(0);
+  // Bottom right of the view, left of the chat (UI 2027 concept, section 10).
+  const card = await page.getByTestId('notice-card').boundingBox();
+  const chat = await page.getByTestId('assistant-panel').boundingBox();
+  if (!card || !chat) throw new Error('notice or chat not visible');
+  expect(card.x + card.width).toBeLessThanOrEqual(chat.x);
+  expect(card.x + card.width).toBeGreaterThan(chat.x - 40);
+  // The keyboard reaches "Details" and the close button.
+  await page.getByTestId('notice-details').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('notice-detail')).toContainText('EBUSY: resource busy or locked');
+  await expect(page.getByTestId('notice-details')).toHaveAttribute('aria-expanded', 'true');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`notice-error-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  // A failure stays until it is closed.
+  await page.waitForTimeout(7500);
+  await expect(notice).toBeVisible();
+  await page.getByTestId('notice-close').focus();
+  await page.keyboard.press('Enter');
+  await expect(notice).toHaveCount(0);
 });
 
 test('the camera keeps a growing design in view until the user moves it', async () => {
@@ -464,6 +1071,18 @@ test('the camera keeps a growing design in view until the user moves it', async 
   expect((await sketchPixels()).edge).toBeGreaterThan(0);
 });
 
+/** The house tooltip of a tree row (A16: no native title), its lines as shown: focus and pointer leave first, then it hovers the row. */
+async function rowTip(page: Page, row: Locator): Promise<string> {
+  // A string: the e2e project has no DOM types.
+  await page.evaluate('document.activeElement?.blur()');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await row.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  return (await tip.innerText()).trim();
+}
+
 test('the parameter panel lists the design parameters and changes a length with a preview first', async () => {
   const { app, fake: solidcraft } = await connectedApp();
   const { page } = app;
@@ -477,20 +1096,23 @@ test('the parameter panel lists the design parameters and changes a length with 
   ];
   solidcraft.change();
 
+  // The parameters are a tab of the project panel (UI 2027, A10), one list without a head.
+  await projectTab(page, 'parameters');
   const panel = page.getByTestId('parameters');
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (3)' })).toBeVisible();
-  // Favourites first, one row each (label, value, unit); comment, name, range and formula show on hover.
+  await expect(panel).toHaveAccessibleName('Parameters (3)');
+  // Favourites first, one row each (label, value, unit); comment, name, range and formula show in the row's tooltip.
   const rows = panel.getByTestId('parameter');
   await expect(rows.first()).toHaveAttribute('data-name', 'breite');
   await expect(rows.first()).toHaveAccessibleName('Favourite Plate width 40 mm');
-  await expect(rows.first().locator('[title]').first()).toHaveAttribute('title', 'Plate width\nIn formulas: breite\nRange 30 to 60 mm');
+  expect(await rowTip(page, rows.first())).toBe('Plate width\nIn formulas: breite\nRange 30 to 60 mm');
   // A formula waits folded under "Computed" (decided 2026-11-14).
   const wandRow = panel.locator('[data-testid="parameter"][data-name="wand"]');
   await expect(wandRow).toHaveCount(0);
   await panel.getByRole('treeitem', { name: 'Computed (1)' }).click();
-  await expect(wandRow.locator('[title]').first()).toHaveAttribute('title', /^= breite \/ 10\n/);
+  expect(await rowTip(page, wandRow)).toMatch(/^= breite \/ 10\n/);
   const floorRow = panel.locator('[data-testid="parameter"][data-name="boden"]');
-  await expect(floorRow.locator('[title]').first()).toHaveAttribute('title', "Floor\nIn formulas: boden\nChosen by the assistant, follows the printer's nozzle and layer height");
+  expect(await rowTip(page, floorRow)).toBe("Floor\nIn formulas: boden\nChosen by the assistant, follows the printer's nozzle and layer height");
+  await page.mouse.move(0, 0);
   await expect(panel.getByRole('textbox')).toHaveCount(0);
   // A formula stays as it is: a double click opens no field.
   await wandRow.dblclick();
@@ -508,7 +1130,7 @@ test('the parameter panel lists the design parameters and changes a length with 
   // Typing tries the value in SolidCraft for the ghost; the design stays as it is.
   const ghosts = solidcraft.exports.length;
   await field.fill('50');
-  await expect(panel.getByText('Preview in the view – Enter changes it, Escape cancels')).toBeVisible();
+  await expect(panel.getByText('Preview in the view – Enter changes it, Esc cancels')).toBeVisible();
   await expect.poll(() => solidcraft.exports.length).toBeGreaterThan(ghosts);
   await page.screenshot({ path: test.info().outputPath('parameters-preview.png') });
   expect(solidcraft.parameters.find((entry) => entry.name === 'breite')?.value).toBe(40);
@@ -521,7 +1143,7 @@ test('the parameter panel lists the design parameters and changes a length with 
   // F2 opens it again; a value SolidCraft cannot build is refused before Enter; Escape keeps the current value.
   await page.keyboard.press('F2');
   await field.fill('2000');
-  await expect(panel.getByText('SolidCraft cannot build the part with this value')).toBeVisible();
+  await expect(panel.getByText('SolidCraft cannot build this value. Try another one.')).toBeVisible();
   await field.press('Escape');
   await expect(field).toHaveCount(0);
   await expect(rows.first()).toHaveAccessibleName('Favourite Plate width 50 mm');
@@ -530,10 +1152,15 @@ test('the parameter panel lists the design parameters and changes a length with 
   await floorRow.dblclick();
   const floor = panel.getByRole('textbox', { name: 'Change Floor in mm' });
   await floor.fill('2');
-  await expect(panel.getByText('Preview in the view – Enter changes it, Escape cancels')).toBeVisible();
+  await expect(panel.getByText('Preview in the view – Enter changes it, Esc cancels')).toBeVisible();
   await floor.press('Enter');
   await expect.poll(() => solidcraft.parameters.find((entry) => entry.name === 'boden')?.comment).toBe('Floor');
-  await expect(floorRow.locator('[title]').first()).toHaveAttribute('title', 'Floor\nIn formulas: boden');
+  // After typing, React Aria waits for the pointer before a hover shows a tooltip; keyboard focus shows it at once.
+  await expect(floorRow).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
+  // The tooltip of the row above may still be fading out (data-exiting); only the one that stays counts.
+  await expect.poll(() => page.locator('[role="tooltip"]:not([data-exiting])').innerText()).toBe('Floor\nIn formulas: boden');
 });
 
 /** A stand like Manuel's "Monitor Halter Sim-Lab" (14 November 2026): many sizes, many formulas. */
@@ -565,22 +1192,16 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   // A design from before: no groups, the 59 values in one list, the 29 formulas folded at its end.
   solidcraft.parameters = manyParameters(false);
   solidcraft.change();
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (88)' })).toBeVisible();
+  await projectTab(page, 'parameters');
+  await expect(panel).toHaveAccessibleName('Parameters (88)');
   await expect(panel.getByTestId('parameters-group')).toHaveCount(0);
   await expect(panel.getByTestId('parameter')).toHaveCount(59);
   await expect(panel.getByRole('treeitem', { name: 'Computed (29)' })).toHaveAttribute('aria-expanded', 'false');
   // The label in place of the name, which shows on hover.
   await expect(panel.getByTestId('parameter').first()).toHaveAccessibleName('Monitor-Maß 1 10 mm');
-  // Bodies, parameters, notes, sketches; the empty ones show their head and 0 only.
-  await expect(tree.locator('[role="treeitem"][aria-level="1"]')).toHaveText([/^Bodies/, /^Parameters/, /^Notes/, /^Sketches/]);
-  await expect(tree.getByRole('treeitem', { name: 'Notes (0)' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(tree.getByTestId('structure-empty-sketch')).toHaveCount(0);
-  // The other sections stay in sight beside the list, which scrolls on its own.
-  await expect(tree.getByRole('treeitem', { name: 'Bodies (1)' })).toBeInViewport();
-  await expect(tree.getByRole('treeitem', { name: /^Notes/ })).toBeInViewport();
-  const body = page.getByTestId('parameters-body');
-  expect(await body.evaluate((element: { scrollHeight: number; clientHeight: number; scrollWidth: number; clientWidth: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
+  // Structure, timeline, parameters and notes are the tabs of the project panel; the list scrolls in its tab.
+  await expect(page.getByRole('tablist', { name: 'Project views' }).getByRole('tab')).toHaveText(['Structure', 'Timeline', 'Parameters', 'Notes']);
+  expect(await panel.evaluate((element: { scrollHeight: number; clientHeight: number; scrollWidth: number; clientWidth: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('sidebar-88-ungrouped.png') });
 
   // Grouped by the assistant's comments: one folder each, their formulas folded inside.
@@ -612,32 +1233,29 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   await expect(panel.getByTestId('parameter')).toHaveCount(22);
   await page.screenshot({ path: test.info().outputPath('sidebar-groups-folded.png') });
 
-  // An empty section opened by the user shows its hint, a section's divider sets its height, both kept for the next start.
+  // In the structure tab an empty section opened by the user shows its hint, kept for the next start, as the folded
+  // parameter groups are. The tree scrolls as one, its section heads stick on top (decided 2026-12-08).
+  await projectTab(page, 'structure');
+  await expect(tree.locator('[role="treeitem"][aria-level="1"]')).toHaveText([/^Bodies/, /^Sketches/]);
   await tree.getByRole('treeitem', { name: 'Sketches (0)' }).click();
   await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'true');
   await expect(tree.getByTestId('structure-empty-sketch')).toBeVisible();
-  const resizer = page.getByTestId('parameters-resizer');
-  await resizer.focus();
-  await page.keyboard.press('Home');
-  const before = (await panel.boundingBox())?.height ?? 0;
-  await page.keyboard.press('Shift+ArrowUp');
-  await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeLessThan(before - 40);
-  const kept = Math.round((await panel.boundingBox())?.height ?? 0);
   await page.reload();
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', /^\d+$/);
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (88)' })).toBeVisible();
+  await projectTab(page, 'structure');
   await expect(tree.getByRole('treeitem', { name: 'Sketches (0)' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(tree.getByRole('treeitem', { name: 'Notes (0)' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(tree).toHaveCSS('overflow-y', 'auto');
+  await expect(page.getByTestId('bodies-body')).toHaveCSS('overflow-y', 'visible');
+  await expect(tree.getByRole('treeitem', { name: /^Bodies/ })).toHaveCSS('position', 'sticky');
+  await expect(page.getByTestId('bodies-resizer')).toHaveCount(0);
+  expect(await axeAtRest(page, '[data-testid="structure"]')).toEqual([]);
+  await projectTab(page, 'parameters');
+  await expect(panel).toHaveAccessibleName('Parameters (88)');
   await expect(panel.getByRole('treeitem', { name: 'Kopf (22)' })).toHaveAttribute('aria-expanded', 'false');
   await expect(panel.getByRole('treeitem', { name: 'Monitor (22)' })).toHaveAttribute('aria-expanded', 'true');
-  await expect.poll(async () => Math.round((await panel.boundingBox())?.height ?? 0)).toBe(kept);
-  await expect(resizer).toHaveAttribute('aria-valuenow', String(kept));
-  // A double click on the divider goes back to as high as its rows.
-  await resizer.dblclick();
-  await expect.poll(async () => Math.round((await panel.boundingBox())?.height ?? 0)).not.toBe(kept);
-  expect(await axeAtRest(page, '[data-testid="structure"]')).toEqual([]);
+  expect(await axeAtRest(page, '[data-testid="parameters-tree"]')).toEqual([]);
 
-  // Real labels: a 20-character label fits beside a value of four digits and a decimal at the standard width (240 px).
+  // Real labels: a 20-character label fits beside a value of four digits and a decimal at the standard width (320 px).
   const user = { source: 'user' as const, error: null, favorite: false, used_by: [], unit: 'mm' };
   solidcraft.parameters = [
     { ...user, name: 'uw_h', expression: '370 mm', value: 370, comment: '[Monitor] Ultrawide-Höhe [300..400]' },
@@ -651,13 +1269,13 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
     { ...user, name: 'screw', expression: '3.4 mm', value: 3.4, comment: '[M3] Schraubenloch' },
   ];
   solidcraft.change();
-  await expect(panel.getByRole('treeitem', { name: 'Parameters (9)' })).toBeVisible();
+  await expect(panel).toHaveAccessibleName('Parameters (9)');
   // The printer's fitted sizes come last, after those without a group; "[M3]" is a size, not a group.
   const order = ['Monitor', 'Gelenk', 'Basis', 'Other', 'druck'];
   await expect(groups).toHaveCount(order.length);
   for (const [i, name] of order.entries()) await expect(groups.nth(i)).toHaveAttribute('data-group', name);
-  // The head names the length unit once; an angle keeps its own.
-  await expect(panel.getByText('Value (mm)')).toBeVisible();
+  // Each value shows its unit, as in the target picture ("80 mm"); an angle its °.
+  await expect(panel.locator('[data-testid="parameter"][data-name="uw_h"]')).toContainText('370 mm');
   await expect(panel.locator('[data-testid="parameter"][data-name="tilt"]')).toHaveAccessibleName('Neigung 12°');
   await expect(panel.locator('[data-testid="parameter"][data-name="uw_w"]')).toHaveAccessibleName('Ultrawide-Breite 1229.5 mm');
   const label = panel.locator('[data-testid="parameter"][data-name="pin_gap"] span').first();
@@ -676,6 +1294,7 @@ test('a body picked in the tree moves and turns by numbers typed', async () => {
   };
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
   await expect(page.getByTestId('move-fields')).toHaveCount(0);
+  await projectTab(page, 'structure');
   await page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').first().click();
   const fields = page.getByTestId('move-fields');
   await expect(fields).toBeVisible();
@@ -693,29 +1312,59 @@ test('a body picked in the tree moves and turns by numbers typed', async () => {
   delete solidcraft.answers['solid.move'];
 });
 
+test('view keys wait while a dialog is open, and Esc closes a menu before it clears the selection (UI 2027, A2)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
+  const projection = page.getByTestId('projection');
+  await expect(projection).not.toHaveAttribute('data-selected', 'true');
+  // With the settings open, 5 leaves the view under them as it is.
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('settings-general').focus();
+  await page.keyboard.press('5');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(projection).not.toHaveAttribute('data-selected', 'true');
+  await page.keyboard.press('5');
+  await expect(projection).toHaveAttribute('data-selected', 'true');
+
+  // A body picked in the tree: the first Esc closes the open menu only, the second clears the selection.
+  await projectTab(page, 'structure');
+  await page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').first().click();
+  const fields = page.getByTestId('move-fields');
+  await expect(fields).toBeVisible();
+  await page.getByTestId('display-mode').click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(fields).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(fields).toHaveCount(0);
+});
+
 test('the structure tree folds, selects, frames, renames and hides by mouse and keyboard', async () => {
   const { app, fake: solidcraft } = await connectedApp();
   const { page } = app;
   solidcraft.sketches = [{ id: 1, name: 'Curves', visible: true }];
   solidcraft.change();
+  await projectTab(page, 'structure');
   const tree = page.getByRole('tree', { name: 'Structure' });
   const body = tree.getByTestId('structure-body');
   const sketch = tree.getByTestId('structure-sketch');
   // The change is mirrored first (exports and all), which takes longer on a busy runner.
   await expect(sketch).toHaveCount(1, { timeout: 15_000 });
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
-  // Empty sections start folded, their head and 0 only; opened, they say so in a line and offer one action.
-  const parameters = tree.getByRole('treeitem', { name: 'Parameters (0)' });
-  await expect(parameters).toHaveAttribute('aria-expanded', 'false');
-  await expect(tree.getByTestId('parameters-ask')).toHaveCount(0);
   await expect(tree.getByRole('treeitem', { name: 'Bodies (1)' })).toHaveAttribute('aria-expanded', 'true');
   // A section that gets its first row opens.
   await expect(tree.getByRole('treeitem', { name: 'Sketches (1)' })).toHaveAttribute('aria-expanded', 'true');
   await page.screenshot({ path: test.info().outputPath('structure-tree.png') });
-  await parameters.click();
-  await expect(tree.getByTestId('parameters-ask')).toBeVisible();
-  await parameters.click();
-  await expect(tree.getByTestId('parameters-ask')).toHaveCount(0);
+  // An empty tab says so in a line and offers one action (UI 2027, A10: the parameters have a tab of their own).
+  await projectTab(page, 'parameters');
+  await expect(page.getByTestId('parameters-ask')).toBeVisible();
+  await projectTab(page, 'structure');
 
   // A click selects the body, a face picked in the view marks its row; a double click frames it.
   const before = await cameraOf(page);
@@ -724,12 +1373,8 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await body.dblclick();
   await expect.poll(async () => JSON.stringify(await cameraOf(page))).not.toBe(JSON.stringify(before));
 
-  // Arrows move between rows (bodies, parameters, notes, sketches), Left and Right fold a section, Space hides.
+  // Arrows move between rows (bodies, sketches), Left and Right fold a section, Space hides.
   await body.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(parameters).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(tree.getByRole('treeitem', { name: 'Notes (0)' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   const sketches = tree.getByRole('treeitem', { name: 'Sketches (1)' });
   await expect(sketches).toBeFocused();
@@ -751,11 +1396,521 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(body).toHaveAttribute('aria-label', 'Clip', { timeout: 15_000 });
   expect(solidcraft.bodies).toEqual(['Clip']);
 
-  // The context menu hides it.
+  // The context menu's symbol row hides it in the view only (B8): no revision, still mirrored and printed. Shift+F10
+  // opens the menu from the keyboard, grouped (A4), with the keys of the register; the list does not repeat the symbol row.
   await body.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Hide' }).click();
-  await expect(body).toHaveAttribute('data-visible', 'false', { timeout: 15_000 });
+  await page.getByTestId('tree-tool-visibility').click();
+  await expect(body).toHaveAttribute('data-visible', 'false');
+  await expect(body).toHaveAttribute('data-printed', 'true');
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  // The menu closed and gave the focus back before the keys open it again (a late focus return took it, 1 in 4 runs).
+  const treeMenu = page.getByTestId('tree-menu');
+  await expect(treeMenu).toHaveCount(0);
+  await body.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(treeMenu).toBeVisible();
+  await expect(treeMenu.getByText('View', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('tree-tool-rename')).toBeVisible();
+  await expect(page.getByTestId('tree-tool-isolate')).toBeVisible();
+  await expect(treeMenu.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0);
+  await expect(treeMenu.getByRole('menuitem', { name: 'Zoom to fit' })).toBeVisible();
+  await expect(treeMenu.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-keyshortcuts', 'Delete');
+  await expect(treeMenu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(treeMenu).toHaveCount(0);
+  await expect(body).toBeFocused();
+
+  // In the view: Alt+H shows every body again, H hides the picked one, I brings it back as the only one.
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('F6');
+  await page.keyboard.press('Alt+H');
+  await expect(body).toHaveAttribute('data-visible', 'true');
+  await page.keyboard.press('h');
+  await expect(body).toHaveAttribute('data-visible', 'false');
+  await page.keyboard.press('i');
+  await expect(body).toHaveAttribute('data-visible', 'true');
+
+  // "Don't print" is the design's: SolidCraft hides it, so it is neither mirrored nor printed; the eye prints it again.
+  await body.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: "Don't print", exact: true }).click();
+  await expect(body).toHaveAttribute('data-printed', 'false', { timeout: 15_000 });
+  await expect(body).toContainText('not printed');
+  await page.getByTestId('structure').screenshot({ path: test.info().outputPath('structure-not-printed.png') });
   await expect(page.getByTestId('mesh-summary')).toBeHidden();
+  await body.hover();
+  await page.getByRole('button', { name: 'Print Clip again' }).click();
+  await expect(body).toHaveAttribute('data-printed', 'true', { timeout: 15_000 });
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
+  await body.focus();
+
+  // UI 2027, A16: a letter jumps to the next row whose name starts with it; leaving the name field keeps the name,
+  // as in the explorer; the chevron at the start of a body opens its parts details.
+  await page.keyboard.press('c');
+  await expect(sketch).toBeFocused();
+  await body.focus();
+  await page.keyboard.press('F2');
+  await tree.getByTestId('tree-rename').fill('Clamp');
+  await page.locator('footer').click({ position: { x: 2, y: 2 } });
+  await expect(body).toHaveAttribute('aria-label', 'Clamp', { timeout: 15_000 });
+  await body.getByTestId('part-expand').click();
+  await expect(page.getByTestId('part-details')).toBeVisible();
+  expect(await axeAtRest(page, '[data-testid="structure"]')).toEqual([]);
+
+  // B8: on a focused row H hides and I isolates that body, before the typeahead; picked in the tree while hidden, it
+  // shows as a faint ghost in the view.
+  await body.click();
+  await page.keyboard.press('h');
+  await expect(body).toHaveAttribute('data-visible', 'false');
+  await expect(body).toBeFocused();
+  const ghost = () => page.evaluate(`document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().scene.getObjectByName('hidden pick') !== undefined`);
+  await expect.poll(ghost).toBe(true);
+  await page.keyboard.press('i');
+  await expect(body).toHaveAttribute('data-visible', 'true');
+  await expect.poll(ghost).toBe(false);
+
+  // A16: a sketch is renamed in place and deleted from its menu (SolidCraft's timeline.rename and timeline.delete).
+  await sketch.focus();
+  await page.keyboard.press('F2');
+  await tree.getByTestId('tree-rename').fill('Outline');
+  await page.keyboard.press('Enter');
+  await expect(sketch).toHaveAttribute('aria-label', 'Outline', { timeout: 15_000 });
+  // Deleting is the menu's last row, red, not in its symbol row.
+  await sketch.click({ button: 'right' });
+  const remove = page.getByTestId('tree-menu').getByRole('menuitem', { name: 'Delete' });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(sketch).toHaveCount(0, { timeout: 15_000 });
+  // A body goes as a Remove step; the work log can bring it back. Delete on its row does what the menu row does (W4).
+  await body.click({ button: 'right' });
+  await expect(remove).toBeVisible();
+  await expect(remove).toHaveAttribute('aria-keyshortcuts', 'Delete');
+  // Esc again until the menu has the focus and closes (CI flake, #655).
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('tree-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await body.focus();
+  await page.keyboard.press('Delete');
+  await expect(body).toHaveCount(0, { timeout: 15_000 });
+  expect(solidcraft.bodies).toEqual([]);
+});
+
+test('the timeline lists the steps as rows, opens a step\'s menu by click, right click and keys, and rolls back (UI 2027, A16)', async () => {
+  const { app, fake: solidcraft } = await connectedApp();
+  const { page } = app;
+  solidcraft.timeline = [
+    { id: 1, name: 'Sketch1', type: 'Sketch', ms: 3 },
+    { id: 2, name: 'Plate', type: 'ExtrudeFeature', ms: 12 },
+    { id: 3, name: 'Edges', type: 'FilletFeature', warning: 'Radius larger than the edge allows', ms: 40 },
+    { id: 4, name: 'Plane1', type: 'ConstructionPlane', ms: 1 },
+  ];
+  solidcraft.change();
+  await projectTab(page, 'timeline');
+  const steps = page.getByTestId('timeline-feature');
+  await expect(steps).toHaveText(['Sketch 1', 'Plate', 'Edges', 'Plane1'], { timeout: 15_000 });
+  await expect(steps.nth(2)).toHaveAttribute('data-state', 'warning');
+  // A kind without its own text is a step, never the English type name (audit SH-493).
+  await expect(steps.nth(3)).toHaveAccessibleName('Plane1, Construction plane');
+
+  // A click opens the step's menu with its kind, the rebuild time and the problem; Esc closes it.
+  await steps.nth(2).click();
+  const menu = page.getByTestId('timeline-menu');
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('menu-problem')).toHaveText('Radius larger than the edge allows');
+  await expect(page.getByText('Rebuild < 0.1 s')).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(steps.nth(2)).toBeFocused();
+  // One tab stop: the arrow keys move between the steps, a letter jumps to the next step starting with it.
+  await page.keyboard.press('ArrowDown');
+  await expect(steps.nth(3)).toBeFocused();
+  await page.keyboard.press('s');
+  await expect(steps.nth(0)).toBeFocused();
+  await expect(steps.nth(1)).toHaveAttribute('tabindex', '-1');
+
+  // Shift+F10 opens it from the keyboard; its values say there are none to change here.
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.getByTestId('timeline-tool-values').click();
+  await expect(page.getByTestId('step-values-none')).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: test.info().outputPath('timeline-values.png') });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('step-values')).toHaveCount(0);
+
+  // A right click opens the same menu: rolling back to a step quiets the steps after it and offers "To the end".
+  await steps.nth(1).click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Roll back to here' }).click();
+  await expect(steps.nth(2)).toHaveAttribute('data-state', 'warning', { timeout: 15_000 });
+  await expect(steps.nth(3)).toHaveAttribute('data-state', 'rolledBack');
+  await expect(page.getByTestId('timeline')).toHaveAttribute('data-marker', '2');
+  await page.screenshot({ path: test.info().outputPath('timeline-rolled-back.png') });
+  await page.getByTestId('timeline-end').click();
+  await expect(page.getByTestId('timeline')).toHaveAttribute('data-marker', 'end', { timeout: 15_000 });
+  await expect(page.getByTestId('timeline-end')).toHaveCount(0);
+
+  // Suppressing marks the step in its right column and strikes its name.
+  await steps.nth(1).click();
+  await page.getByTestId('timeline-tool-suppress').click();
+  await expect(steps.nth(1)).toHaveAttribute('data-state', 'suppressed', { timeout: 15_000 });
+  await steps.nth(1).click();
+  await expect(page.getByTestId('timeline-tool-suppress')).toHaveAccessibleName('Unsuppress');
+  // Esc once the focus is in the menu, so it closes the menu and nothing else.
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  expect(await axeAtRest(page, '[data-testid="timeline"]')).toEqual([]);
+
+  // A16: F2 renames a step in place, the last row of its menu deletes it (timeline.rename, timeline.delete).
+  await steps.nth(3).focus();
+  await page.keyboard.press('F2');
+  await page.getByTestId('tree-rename').fill('Mid plane');
+  await page.keyboard.press('Enter');
+  await expect(steps.nth(3)).toHaveText('Mid plane', { timeout: 15_000 });
+  await expect(steps.nth(3)).toBeFocused();
+  await steps.nth(3).click();
+  await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(steps).toHaveText(['Sketch 1', 'Plate', 'Edges'], { timeout: 15_000 });
+
+  // W4: Delete on a step that later steps build on asks first, with their number and the Undo keys; Cancel keeps all.
+  solidcraft.dependents = { 1: { deleted_with_it: ['Plate'], would_fail: ['Edges'] } };
+  await steps.nth(0).focus();
+  await page.keyboard.press('Delete');
+  const ask = page.getByTestId('delete-step-dialog');
+  await expect(ask).toBeVisible();
+  await expect(ask).toContainText('Delete Sketch 1?');
+  await expect(ask).toContainText('Also deletes 1 step built on it.');
+  await expect(ask).toContainText('1 more step fails afterwards.');
+  await expect(ask).toContainText('Ctrl+Z undoes the deletion.');
+  await expect(page.getByTestId('delete-step-cancel')).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath('timeline-delete-ask.png') });
+  await page.getByTestId('delete-step-cancel').click();
+  await expect(ask).toHaveCount(0);
+  await expect(steps).toHaveText(['Sketch 1', 'Plate', 'Edges']);
+  await expect(steps.nth(0)).toBeFocused();
+  // Confirming deletes it.
+  await page.keyboard.press('Delete');
+  await page.getByTestId('delete-step-confirm').click();
+  await expect(steps).toHaveText(['Plate', 'Edges'], { timeout: 15_000 });
+});
+
+test('a named view asks for its name, keeps camera, display mode and a picture, is checked while on screen, Alt+1 brings it back, the dialog renames it (UI 2027, B9)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page);
+  const before = await cameraOf(page);
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view-edit')).toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId('saved-view-save').click();
+  // Saving asks for the name, "View 1" to type over (W5).
+  const name = page.getByTestId('saved-view-new-name');
+  await expect(name).toHaveValue('View 1');
+  await expect(name).toBeFocused();
+  await name.fill('Corner');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('saved-view-name-dialog')).toHaveCount(0);
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view')).toHaveText(/Corner/);
+  await expect(page.getByTestId('saved-view')).toHaveAttribute('aria-keyshortcuts', 'Alt+1');
+  // With its picture, and checked: the camera still stands there.
+  await expect(page.getByTestId('saved-view').getByTestId('menu-preview')).toBeVisible();
+  await expect(page.getByTestId('saved-view')).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: test.info().outputPath('saved-views-current.png') });
+  // Esc only once the focus is in the menu (CI flake, #655).
+  await expect(page.getByTestId('saved-views-menu').locator(':focus')).toHaveCount(1);
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('saved-views-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
+  // Another look: X-ray, from the top.
+  await page.keyboard.press('Shift+4');
+  await page.keyboard.press('7');
+  await expect.poll(async () => JSON.stringify(await cameraOf(page))).not.toBe(JSON.stringify(before));
+  await cameraSettled(page);
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('saved-views-menu').locator(':focus')).toHaveCount(1);
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('saved-views-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await page.keyboard.press('Alt+1');
+  await expect.poll(async () => {
+    const now = await cameraOf(page);
+    return now && before ? Math.hypot(...now.position.map((v, i) => v - (before.position[i] ?? 0))) : 999;
+  }).toBeLessThan(0.5);
+  await page.getByTestId('display-mode').click();
+  await expect(page.getByRole('menuitemradio', { name: 'Shaded with edges' })).toHaveAttribute('aria-checked', 'true');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
+  // The dialog renames it; the menu shows the new name.
+  await page.getByTestId('saved-views').click();
+  await page.getByTestId('saved-view-edit').click();
+  const dialog = page.getByTestId('saved-views-dialog');
+  // The field names its key from the register, not a key written into the text (A19b).
+  await expect(dialog.getByTestId('saved-view-name')).toHaveAccessibleName('View 1 (Alt+1)');
+  await dialog.getByTestId('saved-view-name').fill('Front');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await page.getByTestId('saved-views').click();
+  await expect(page.getByTestId('saved-view')).toHaveText(/Front/);
+  await page.screenshot({ path: test.info().outputPath('saved-views.png') });
+});
+
+test('the measure tool snaps, draws a line with distance and axis parts, copies it, measures an angle, its labels stack with leaders, a named view keeps them, and they stay after Esc until removed (UI 2027, B11)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page);
+  await page.keyboard.press('d');
+  await expect(page.getByTestId('measure-panel')).toBeVisible();
+  await expect(page.getByTestId('measure')).toHaveAttribute('aria-pressed', 'true');
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  // Two points on the part: every click on it sets one, the second closes a measurement with its label.
+  const at = async (x: number, y: number) => {
+    await page.mouse.move(view.x + view.width * x, view.y + view.height * y);
+    await expect(page.getByTestId('measure-snap')).toBeVisible();
+    await page.mouse.click(view.x + view.width * x, view.y + view.height * y);
+  };
+  await at(0.3, 0.55);
+  await expect(page.getByTestId('measure-start')).toBeVisible();
+  await at(0.72, 0.6);
+  const label = page.getByTestId('measure-label');
+  await expect(label).toHaveText(/\d+[.,]\d mm/);
+  await expect(page.getByTestId('measure-end')).toHaveCount(2);
+  // A finished measure's ends are plain points; the snap's symbol only while placing or lit (B11, end marks).
+  await expect(page.locator('[data-testid="measure-end"] svg')).toHaveCount(0);
+  // A click while measuring picks nothing.
+  await expect(page.getByTestId('selection-bar')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('measure.png') });
+  // Copied as it reads; caught in the page, so the test never touches the clipboard of the machine it runs on.
+  await page.evaluate(() => {
+    const w = globalThis as unknown as { copied?: string; navigator: { clipboard: { writeText: (text: string) => Promise<void> } } };
+    w.navigator.clipboard.writeText = (text: string) => {
+      w.copied = text;
+      return Promise.resolve();
+    };
+  });
+  // Copy and remove only take clicks while the label is hovered or focused (they stay clear of the view otherwise).
+  await label.hover();
+  // The hovered label's measure shows which it is: its two end marks filled (B11, a callout stack of measures alike).
+  await expect(page.locator('[data-testid="measure-end"][data-hot]')).toHaveCount(2);
+  await expect(page.locator('[data-testid="measure-end"][data-hot] svg')).toHaveCount(2);
+  await label.getByTestId('measure-copy').click();
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toBe(await label.innerText());
+  // An angle (W5): three points, the angle at the middle one, with its arc and label.
+  await page.getByTestId('measure-mode-angle').click();
+  await at(0.3, 0.55);
+  await at(0.5, 0.6);
+  await expect(page.getByTestId('measure-start')).toHaveCount(2);
+  await at(0.72, 0.6);
+  const angle = page.locator('[data-testid="measure-label"][data-kind="angle"]');
+  await expect(angle).toHaveText(/^\d+[.,]\d°/);
+  await page.screenshot({ path: test.info().outputPath('measure-angle.png') });
+  // Esc drops a started point first, then ends the tool: the measures stay in the view.
+  await at(0.5, 0.6);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-start')).toHaveCount(0);
+  await expect(page.getByTestId('measure-label')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-panel')).toHaveCount(0);
+  await expect(page.getByTestId('measure-label')).toHaveCount(2);
+  // W5: the two labels stand apart (stacked), the distance's with a leader down to its line.
+  const apart = async () => {
+    const labels = page.getByTestId('measure-label');
+    const [a, b] = await Promise.all([labels.nth(0).boundingBox(), labels.nth(1).boundingBox()]);
+    return a && b ? a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y : false;
+  };
+  await expect.poll(apart).toBe(true);
+  await expect(page.getByTestId('measure-leader').first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('measure-stacked.png') });
+  // A named view keeps the measures standing in it (B9, W5): gone from the view, Alt+1 brings them back.
+  await page.getByTestId('saved-views').click();
+  await page.getByTestId('saved-view-save').click();
+  await expect(page.getByTestId('saved-view-new-name')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('saved-view-name-dialog')).toHaveCount(0);
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-label')).toHaveCount(0);
+  await page.keyboard.press('Alt+1');
+  await expect(page.getByTestId('measure-label')).toHaveCount(2);
+  await expect.poll(apart).toBe(true);
+  // A click picks again; each measure has its own ×, and a later Esc with nothing picked removes the rest.
+  await page.getByTestId('measure-label').first().hover();
+  await page.getByTestId('measure-label').first().getByTestId('measure-remove').click();
+  await expect(page.getByTestId('measure-label')).toHaveCount(1);
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('measure-label')).toHaveCount(0);
+});
+
+test('the printability colours show overhang by angle and thin walls with a legend, O turns them on and off (UI 2027, B12)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('o');
+  const legend = page.getByTestId('printability-legend');
+  await expect(legend).toBeVisible();
+  await expect(page.getByTestId('printability')).toHaveAttribute('aria-pressed', 'true');
+  await expect(legend.getByTestId('printability-support')).toHaveText(/over \d+° support/);
+  await expect(legend.getByTestId('printability-thin')).toHaveText(/Wall under [\d.]+ mm/);
+  // The thickness map fades out above the minimum, measured while the view is idle (B12).
+  await expect(legend.getByTestId('printability-wall')).toHaveText(/^Wall [\d.]+–[\d.]+ mm$/);
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByName('wall-thickness').length)).toBeGreaterThan(0);
+  // What it stands on is marked too (W6).
+  await expect(legend.getByTestId('printability-bed')).toHaveText('Lies on the bed');
+  await page.getByTestId('viewport').screenshot({ path: test.info().outputPath('printability.png') });
+  // The clip's jaws hang over: they show in the support and borderline colours.
+  expect(await countViewportPixels(page, ['--cs-viewer-overhang-support', '--cs-viewer-overhang-borderline'], 30)).toBeGreaterThan(100);
+  await page.keyboard.press('o');
+  await expect(legend).toHaveCount(0);
+});
+
+/** What a PNG of the view holds, read in the main process: its size, the top left pixel's alpha, how many pixels show something. */
+async function lookAtPng(app: LaunchedApp, png: Buffer): Promise<{ width: number; height: number; corner: number; drawn: number }> {
+  return app.app.evaluate(({ nativeImage }, base64) => {
+    const image = nativeImage.createFromBuffer(Buffer.from(base64, 'base64'));
+    const { width, height } = image.getSize();
+    // BGRA, one byte each: alpha is the fourth.
+    const bitmap = image.toBitmap();
+    let drawn = 0;
+    for (let i = 3; i < bitmap.length; i += 4) if ((bitmap[i] ?? 0) > 0) drawn += 1;
+    return { width, height, corner: bitmap[3] ?? -1, drawn };
+  }, png.toString('base64'));
+}
+
+test('a screenshot of the view is copied and saved at 1× and 2×, transparent on request, and the choice is kept (UI 2027, B13)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  // The clipboard is caught in the main process before anything is copied: the test never touches the machine's.
+  await app.app.evaluate(({ clipboard }) => {
+    const store = globalThis as unknown as { copied?: string };
+    clipboard.write = async function caught(items) {
+      const blob = await items[0]?.getType('image/png');
+      store.copied = blob ? Buffer.from(await blob.arrayBuffer()).toString('base64') : '';
+    };
+  });
+  expect(await app.app.evaluate(({ clipboard }) => clipboard.write.name)).toBe('caught');
+  // The view at rest at its full resolution: a framing still running could change both.
+  await cameraSettled(page);
+  const copied = async () => {
+    const base64 = await app.app.evaluate(() => (globalThis as unknown as { copied?: string }).copied ?? '');
+    return Buffer.from(base64, 'base64');
+  };
+  const view = await page.locator('[data-testid="viewport"] canvas').evaluate((canvas) => ({ width: (canvas as unknown as { width: number }).width, height: (canvas as unknown as { height: number }).height }));
+  const panel = page.getByTestId('screenshot-panel');
+  // 1×, opaque, to the clipboard: the view's own pixels, the studio background behind the part.
+  await page.getByTestId('screenshot').click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('screenshot-size-1')).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: test.info().outputPath('screenshot-panel.png') });
+  await panel.getByTestId('screenshot-copy').click();
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.', { timeout: 30_000 });
+  const opaque = await copied();
+  writeFileSync(test.info().outputPath('screenshot-1x.png'), opaque);
+  const one = await lookAtPng(app, opaque);
+  expect(one).toMatchObject({ width: view.width, height: view.height, corner: 255, drawn: view.width * view.height });
+  // 2×, transparent, saved: the save dialog is the system's; the test answers it with a file in its own folder.
+  const folder = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-shot-'));
+  await app.app.evaluate(({ dialog }, target) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: target });
+  }, join(folder, 'clip.png'));
+  await page.getByTestId('screenshot').click();
+  await expect(panel).toBeVisible();
+  await panel.getByTestId('screenshot-size-2').click();
+  await panel.getByText('Transparent background').click();
+  await expect(panel.getByRole('switch', { name: 'Transparent background' })).toBeChecked();
+  await panel.getByTestId('screenshot-save').click();
+  await expect(page.getByTestId('notice')).toHaveText('Saved as clip.png', { timeout: 60_000 });
+  const saved = readFileSync(join(folder, 'clip.png'));
+  copyFileSync(join(folder, 'clip.png'), test.info().outputPath('screenshot-2x-transparent.png'));
+  // The PNG header's size, then the picture: no background in the corner, the part drawn.
+  expect([saved.readUInt32BE(16), saved.readUInt32BE(20)]).toEqual([view.width * 2, view.height * 2]);
+  const two = await lookAtPng(app, saved);
+  expect(two.corner).toBe(0);
+  expect(two.drawn).toBeGreaterThan(1000);
+  expect(two.drawn).toBeLessThan(two.width * two.height);
+  // S copies with the choice kept: 2× and transparent.
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.', { timeout: 60_000 });
+  expect(await lookAtPng(app, await copied())).toMatchObject({ width: view.width * 2, height: view.height * 2, corner: 0 });
+  await page.getByTestId('screenshot').click();
+  await expect(panel.getByTestId('screenshot-size-2')).toHaveAttribute('aria-checked', 'true');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+});
+
+test('the presentation hides panels and tools, turns the model until Space or a drag, and Esc brings everything back (UI 2027, B13)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page);
+  // A notice open when the presentation starts (a picture copied; the clipboard caught in the main process).
+  await app.app.evaluate(({ clipboard }) => {
+    clipboard.write = async function caught() {
+      await Promise.resolve();
+    };
+  });
+  expect(await app.app.evaluate(({ clipboard }) => clipboard.write.name)).toBe('caught');
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.', { timeout: 30_000 });
+  await page.getByTestId('present').click();
+  // The view alone, as wide as the window; a hint says how to leave. The notice waits hidden.
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  await expect(page.getByTestId('view-tools')).toBeHidden();
+  await expect(page.locator('#view-cube')).toBeHidden();
+  await expect(page.getByTestId('panel-project')).toBeHidden();
+  await expect(page.getByTestId('mesh-summary')).toHaveCount(0);
+  await expect(page.getByTestId('present-hint')).toHaveText('Esc ends · Space pauses · S copies a picture');
+  // Full screen (W5): the title bar steps aside. The test window beside the displays only answers as if, so it stays unseen.
+  await expect(page.getByTestId('title-bar')).toBeHidden();
+  const width = await page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth);
+  await expect.poll(async () => (await page.getByTestId('viewport').boundingBox())?.width).toBe(width);
+  // The turntable turns around the upright axis: the camera moves, its height stays.
+  const before = await cameraOf(page);
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(before?.position));
+  const turning = await cameraOf(page);
+  expect(turning?.position[2]).toBeCloseTo(before?.position[2] ?? 0, 3);
+  await page.screenshot({ path: test.info().outputPath('presentation.png') });
+  // Space pauses: the camera stands still.
+  await page.keyboard.press('Space');
+  await cameraSettled(page);
+  const paused = await cameraOf(page);
+  await page.waitForTimeout(500);
+  expect(await cameraOf(page)).toEqual(paused);
+  // Esc ends it: tools, cube, title bar, status bar and the notice (its time stood still meanwhile) are back.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('view-tools')).toBeVisible();
+  await expect(page.getByTestId('notice')).toHaveText('Screenshot copied to the clipboard.');
+  await expect(page.getByTestId('title-bar')).toBeVisible();
+  await expect(page.locator('#view-cube')).toBeVisible();
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await expect(page.getByTestId('present-hint')).toHaveCount(0);
+  // P presents again from the keyboard.
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('p');
+  await expect(page.getByTestId('view-tools')).toBeHidden();
+  // S takes a picture while presenting (B13): the turntable holds still for it, the hint says it, then it turns on.
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('present-hint')).toHaveText('Screenshot copied to the clipboard.', { timeout: 30_000 });
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  const shot = await cameraOf(page);
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(shot?.position));
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('view-tools')).toBeVisible();
 });
 
 test('the view switches display modes and opens a section with its own controls', async () => {
@@ -767,16 +1922,25 @@ test('the view switches display modes and opens a section with its own controls'
   await page.getByTestId('display-mode').click();
   await expect(page.getByRole('menuitemradio', { name: 'Shaded with edges' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('menuitemradio', { name: 'X-ray' }).click();
+  // Reopened only once it closed: a click during its closing loses the focus to the page.
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await page.getByTestId('display-mode').click();
   await expect(page.getByRole('menuitemradio', { name: 'X-ray' })).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('Escape');
+  // Esc right after the menu opened can come before React Aria moved the focus into it and then closes nothing;
+  // a mode key under the still open menu is ignored on purpose (CI flake, #655).
+  const closeMenu = () =>
+    expect(async () => {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+  await closeMenu();
   await shot('xray');
   // Every mode has a key: Shift+3 shows the hidden edges, Shift+5 the wireframe (viewport CAD round).
   for (const [key, name] of [['Shift+3', 'Hidden edges'], ['Shift+5', 'Wireframe'], ['Shift+2', 'Shaded']] as const) {
     await page.keyboard.press(key);
     await page.getByTestId('display-mode').click();
     await expect(page.getByRole('menuitemradio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.keyboard.press('Escape');
+    await closeMenu();
     await shot(name.toLowerCase().replace(' ', '-'));
   }
   expect(await countViewportPixels(page, '--cs-viewer-body', 30)).toBeGreaterThan(500);
@@ -789,6 +1953,45 @@ test('the view switches display modes and opens a section with its own controls'
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('radio', { name: 'Cut across Z' })).toBeChecked();
   await shot('section-z');
+
+  // B10b: the arrow at the middle of the cut pulls the plane along its normal (here down, to the kept side); the field follows.
+  const at = panel.getByTestId('section-at').locator('input');
+  const before = await at.inputValue();
+  await expect(async () => {
+    // The arrow stands on its foot (B10 fidelity).
+    const box = await page.getByTestId('section-handle').boundingBox();
+    if (!box) throw new Error('section handle not visible');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y + 35);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 75, { steps: 8 });
+    await page.mouse.up();
+    expect(await at.inputValue()).not.toBe(before);
+  }).toPass({ timeout: 10_000 });
+  // Over the arrow its row in the panel lights up with the plane (B10 fidelity).
+  await expect(async () => {
+    const foot = await page.getByTestId('section-handle').boundingBox();
+    if (!foot) throw new Error('section handle not visible');
+    await page.mouse.move(foot.x + foot.width / 2, foot.y + foot.height / 2 + 35);
+    await expect(panel.getByTestId('section-row')).toHaveAttribute('data-lit', 'true', { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await shot('section-pulled');
+
+  // Two more planes at most; together they take away the corner on their cut sides.
+  await panel.getByTestId('section-add').click();
+  await expect(panel.getByTestId('section-row-2')).toBeVisible();
+  await panel.getByTestId('section-add').click();
+  await expect(panel.getByTestId('section-row-3')).toBeVisible();
+  await expect(panel.getByTestId('section-add')).toHaveCount(0);
+  await shot('section-three-planes');
+  await panel.getByTestId('section-remove-3').click();
+  await panel.getByTestId('section-remove-2').click();
+  await expect(panel.getByTestId('section-row-2')).toHaveCount(0);
+  // Off and on again starts in the middle once more.
+  await page.getByTestId('section').click();
+  await expect(panel).toHaveCount(0);
+  await page.getByTestId('section').click();
+  await expect(panel).toBeVisible();
   await panel.getByRole('radio', { name: 'Cut across X' }).click();
   await panel.getByTestId('section-flip').click();
   await expect(panel.getByRole('slider', { name: 'Where the section cuts' })).toHaveValue('50');
@@ -812,6 +2015,536 @@ test('the view switches display modes and opens a section with its own controls'
   // Off again: the panel goes.
   await page.getByTestId('section').click();
   await expect(panel).toHaveCount(0);
+});
+
+/** Clicks spots on the part until a flat face is picked (CableClip: its large faces), for the flows below. */
+async function pickFlatFace(page: Page): Promise<{ x: number; y: number }> {
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  const found: { at?: { x: number; y: number } } = {};
+  await expect(async () => {
+    for (const [x, y] of [[0.5, 0.6], [0.45, 0.65], [0.6, 0.6], [0.55, 0.7], [0.4, 0.6], [0.5, 0.5]] as const) {
+      const at = { x: view.x + view.width * x, y: view.y + view.height * y };
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(200);
+      if ((await page.getByTestId('selected-face').count()) > 0 && /^(Plane|Flat face)/.test((await page.getByTestId('selected-face').textContent()) ?? '')) {
+        found.at = at;
+        return;
+      }
+    }
+    throw new Error('no flat face hit yet');
+  }).toPass({ timeout: 45_000 });
+  if (!found.at) throw new Error('no flat face');
+  return found.at;
+}
+
+test('a right click opens the menu of what it hits, a right drag still pans, the keys open it too (UI 2027, B6)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  const menu = page.getByTestId('view-menu');
+  const at = await pickFlatFace(page);
+  await page.keyboard.press('Escape');
+
+  // A right click on a face picks it and opens its menu: the head names it, the symbol row and the groups follow.
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('selected-face')).toBeVisible();
+  await expect(page.getByTestId('menu-head')).toContainText('1 face');
+  await expect(page.getByTestId('context-menu-tools')).toBeVisible();
+  // The symbol row leads with the dock's first changes; the list below does not repeat them.
+  await expect(page.getByTestId('view-tool-action.extrude')).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /^Extrude/ })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: /^Shell/ })).toBeVisible();
+  await expect(page.getByTestId('view-menu-paper-template')).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /^Fit the selection/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('menu-face.png') });
+  // "Section here" cuts at the face: the section panel opens, aligned to it.
+  await page.getByTestId('view-tool-view.sectionHere').click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByTestId('section-face')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('section').click();
+  await expect(page.getByTestId('section-panel')).toHaveCount(0);
+
+  // A change from the menu opens in the dock. (Esc first: the dock of the pick may lie over the spot.)
+  await page.keyboard.press('Escape');
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await page.getByTestId('view-tool-action.extrude').click();
+  await expect(page.getByTestId('action-extrude')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('action-cancel').click();
+  // A pattern of openings starts at a cell size that bridges in a standing wall (built for real in the contract test).
+  await page.getByTestId('action-honeycomb').click();
+  await expect(page.getByTestId('action-field').getByRole('textbox')).toHaveValue('8');
+  await page.getByTestId('action-cancel').click();
+  await page.keyboard.press('Escape');
+
+  // A right drag pans the view and opens nothing.
+  const before = await cameraOf(page);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(at.x + 60, at.y + 20, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(400);
+  await expect(menu).toHaveCount(0);
+  const after = await cameraOf(page);
+  expect(before && after && Math.hypot(...after.target.map((v, i) => v - (before.target[i] ?? 0)))).toBeGreaterThan(0.1);
+
+  // In the empty view: the view's own rows, a locked one with its reason; Esc closes the menu, not the selection.
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId('selection-bar-actions')).toBeVisible();
+  // Top left under the tools: in a narrow view the dock lies along the bottom.
+  await page.mouse.click(view.x + 24, view.y + 120, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /^Fit all/ })).toBeVisible();
+  await expect(menu.getByRole('menuitemcheckbox', { name: /^Exploded view/ })).toHaveAttribute('aria-disabled', 'true');
+  await expect(menu.getByRole('menuitemcheckbox', { name: /^Exploded view/ })).toContainText('Needs at least two bodies');
+  await page.screenshot({ path: test.info().outputPath('menu-empty.png') });
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await expect(page.getByTestId('selection-bar-actions')).toBeVisible();
+
+  // Shift+F10 on the focused view opens the menu with its first row reached; the section switch runs from it.
+  await page.getByTestId('viewer').focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});
+
+test('the navigation of another program moves the view with its buttons, and the shortcuts show them (UI 2027, B14)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page, 15_000);
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+
+  // Blender in the settings: the shortcut overview names its buttons at once.
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
+  await dialog.getByTestId('settings-navigation').getByRole('button').click();
+  await page.getByRole('option', { name: 'Blender' }).click();
+  await expect(dialog.getByTestId('settings-navigation')).toContainText('Blender');
+  await dialog.getByTestId('settings-touchpad-gestures').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('settings-navigation.png') });
+  await page.getByTestId('settings-shortcuts').click();
+  await expect(dialog.getByTestId('shortcut-view.rotate')).toHaveText('Middle-drag');
+  await expect(dialog.getByTestId('shortcut-view.pan')).toContainText('Shift');
+  await expect(dialog.getByTestId('shortcut-view.pan')).toContainText('Middle-drag');
+  await expect(dialog.getByTestId('shortcut-view.zoom')).toContainText('Ctrl');
+  await page.screenshot({ path: test.info().outputPath('shortcuts-blender.png') });
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  // The status bar's hint names the buttons too (it may be hidden in a narrow window; its text is there).
+  await expect(page.getByTestId('view-hint')).toHaveText('Click: select · Left-drag: box select · Middle-drag: orbit · Shift+Middle-drag: pan · Mouse wheel: zoom');
+
+  const centre = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+  const drag = async (button: 'left' | 'middle', shift = false) => {
+    const before = await cameraOf(page);
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(centre.x, centre.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(centre.x + 80, centre.y + 30, { steps: 8 });
+    await page.mouse.up({ button });
+    if (shift) await page.keyboard.up('Shift');
+    await cameraSettled(page);
+    const after = await cameraOf(page);
+    if (!before || !after) throw new Error('no camera');
+    const apart = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - (b[i] ?? 0)));
+    return { position: apart(after.position, before.position), target: apart(after.target, before.target) };
+  };
+  // The left button only picks in Blender; the middle one turns, with Shift it pans.
+  expect((await drag('left')).position).toBeLessThan(0.01);
+  expect((await drag('middle')).position).toBeGreaterThan(1);
+  expect((await drag('middle', true)).target).toBeGreaterThan(0.1);
+});
+
+test('a left drag in the Fusion navigation frames whole bodies: rightwards what lies inside, leftwards what it touches (UI 2027, B14)', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  fake.bodies = ['CableClip', 'Second clip'];
+  await fake.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
+  await dialog.getByTestId('settings-navigation').getByRole('button').click();
+  await page.getByRole('option', { name: 'Fusion' }).click();
+  await expect(dialog.getByTestId('settings-navigation')).toContainText('Fusion');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await projectTab(page, 'structure');
+  const rows = page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body');
+  await expect(rows).toHaveCount(2);
+  await cameraSettled(page, 15_000);
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  const selected = () => page.getByRole('tree', { name: 'Structure' }).locator('[data-testid="structure-body"][aria-selected="true"]').count();
+  const frame = page.getByTestId('selection-frame');
+  const at = (x: number, y: number) => ({ x: view.x + view.width * x, y: view.y + view.height * y });
+  // The frame shows while the button is held (photographed then) and goes on release; the camera stays.
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, name: string, crossing: boolean) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await expect(frame).toHaveAttribute('data-crossing', String(crossing));
+    await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+    await page.mouse.up();
+    await expect(frame).toHaveCount(0);
+  };
+  const before = JSON.stringify(await cameraOf(page));
+
+  // A window round both parts takes both as whole bodies: both rows marked, the offers for several bodies.
+  await drag(at(0.06, 0.95), at(0.985, 0.16), 'frame-window', false);
+  await expect.poll(selected).toBe(2);
+  // A thin window through the middle holds no part wholly: nothing is selected.
+  await drag(at(0.06, 0.48), at(0.94, 0.52), 'frame-window-thin', false);
+  await expect.poll(selected).toBe(0);
+  // The same band leftwards crosses: it takes what it touches.
+  await drag(at(0.94, 0.48), at(0.06, 0.52), 'frame-crossing', true);
+  await expect.poll(selected).toBeGreaterThan(0);
+  // Dark, for the review photos (before the Esc below gives the view a keyboard focus ring).
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await drag(at(0.06, 0.95), at(0.985, 0.16), 'frame-window-dark', false);
+  await drag(at(0.94, 0.48), at(0.06, 0.52), 'frame-crossing-dark', true);
+  await page.emulateMedia({ colorScheme: null });
+  // Esc drops a frame being drawn and keeps the selection.
+  const kept = await selected();
+  await page.mouse.move(at(0.06, 0.48).x, at(0.06, 0.48).y);
+  await page.mouse.down();
+  await page.mouse.move(at(0.94, 0.52).x, at(0.94, 0.52).y, { steps: 8 });
+  await expect(frame).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(frame).toHaveCount(0);
+  await page.mouse.up();
+  expect(await selected()).toBe(kept);
+  expect(JSON.stringify(await cameraOf(page))).toBe(before);
+
+  // The same frames in another navigation that leaves the left button free (SOLIDWORKS).
+  await page.keyboard.press('Escape');
+  await expect.poll(selected).toBe(0);
+  await page.keyboard.press('Control+Comma');
+  await page.getByTestId('settings-viewport').click();
+  await dialog.getByTestId('settings-navigation').getByRole('button').click();
+  await page.getByRole('option', { name: 'SOLIDWORKS' }).click();
+  await expect(dialog.getByTestId('settings-navigation')).toContainText('SOLIDWORKS');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await drag(at(0.06, 0.95), at(0.985, 0.16), 'frame-window-solidworks', false);
+  await expect.poll(selected).toBe(2);
+  await drag(at(0.94, 0.48), at(0.06, 0.52), 'frame-crossing-solidworks', true);
+  await expect.poll(selected).toBeGreaterThan(0);
+});
+
+test('a 3D mouse turns the view and shows as connected in the settings (UI 2027, B15)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page, 15_000);
+  // No device in the test: a SpaceMouse Compact made up in the page, plugged in through WebHID's own connect event.
+  await page.evaluate(() => {
+    const hid = (globalThis as unknown as { navigator: { hid?: EventTarget } }).navigator.hid;
+    if (!hid) throw new Error('no WebHID in this build');
+    const device = Object.assign(new EventTarget(), {
+      opened: false,
+      vendorId: 0x256f,
+      productId: 0xc635,
+      productName: 'SpaceMouse Compact',
+      collections: [],
+      open: () => Promise.resolve(),
+      close: () => Promise.resolve(),
+    });
+    (globalThis as unknown as { fakeSpaceMouse: EventTarget }).fakeSpaceMouse = device;
+    hid.dispatchEvent(Object.assign(new Event('connect'), { device }));
+  });
+  const report = (reportId: number, values: number[]) =>
+    page.evaluate(
+      ([id, counts]) => {
+        const device = (globalThis as unknown as { fakeSpaceMouse: EventTarget }).fakeSpaceMouse;
+        device.dispatchEvent(Object.assign(new Event('inputreport'), { device, reportId: id, data: new DataView(new Int16Array(counts).buffer) }));
+      },
+      [reportId, values] as [number, number[]],
+    );
+  // Twisting the cap (report 2: rx, ry, rz) turns the camera about the pivot while it is held, and stops at rest.
+  const before = await cameraOf(page);
+  if (!before) throw new Error('no camera');
+  const moved = async () => {
+    const now = await cameraOf(page);
+    return now ? Math.hypot(...now.position.map((v, i) => v - (before.position[i] ?? 0))) : 0;
+  };
+  await report(2, [0, 0, 300]);
+  // The test window may draw only a few frames a second: held until the camera has turned.
+  await expect.poll(moved).toBeGreaterThan(1);
+  await report(2, [0, 0, 0]);
+  await cameraSettled(page);
+  const after = await cameraOf(page);
+  await page.waitForTimeout(300);
+  expect(await cameraOf(page)).toEqual(after);
+
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByTestId('settings-dialog');
+  await page.getByTestId('settings-viewport').click();
+  await expect(dialog.getByTestId('settings-space-mouse-state')).toHaveText('Connected: SpaceMouse Compact');
+  await dialog.getByTestId('settings-space-mouse-invert-pan').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('settings-space-mouse.png') });
+});
+
+test('the bar at the selection floats beside the pick with what can run, and "More" opens the menu (UI 2027, B6)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  const at = await pickFlatFace(page);
+  const bar = page.getByTestId('selection-bar-actions');
+  await expect(bar).toBeVisible();
+  await expect(page.getByTestId('selection-bar-title')).toHaveText('1 face');
+  // Not over the pick, inside the view.
+  const box = await bar.boundingBox();
+  const view = await page.getByTestId('viewport').boundingBox();
+  expect(box && view).toBeTruthy();
+  if (box && view) {
+    expect(at.x >= box.x && at.x <= box.x + box.width && at.y >= box.y && at.y <= box.y + box.height).toBe(false);
+    expect(box.x).toBeGreaterThanOrEqual(view.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(view.y + view.height);
+  }
+  // Its offers run as everywhere: the first change opens in the dock.
+  await bar.getByTestId('bar-action.extrude').click();
+  await expect(page.getByTestId('action-extrude')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('action-cancel').click();
+  // "Section here" from the bar, then off.
+  await bar.getByTestId('bar-view.sectionHere').click();
+  await expect(page.getByTestId('section-face')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('section').click();
+  await page.getByTestId('selection-bar-more').click();
+  await expect(page.getByTestId('view-menu')).toBeVisible();
+  await expect(page.getByTestId('view-menu').getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('view-menu')).toHaveCount(0);
+  // Esc clears the selection and the bar goes.
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+});
+
+test('the view cube has 24 px zones, a home view and the projection beside it (UI 2027, B6)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  // Every zone at least 24 px (WCAG 2.5.8) before it is turned.
+  const sizes = await page.locator('#view-cube [data-face="top"] button').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const box = cell as unknown as { offsetWidth: number; offsetHeight: number };
+      return [box.offsetWidth, box.offsetHeight];
+    }),
+  );
+  expect(sizes).toHaveLength(9);
+  expect(Math.min(...sizes.flat())).toBeGreaterThanOrEqual(24);
+  // One card with the start view and the projection (target picture "Karte", 12.12.2026): the row lies inside the cube's card.
+  const card = await page.locator('#view-cube').boundingBox();
+  const row = await page.getByTestId('view-cube-tools').boundingBox();
+  expect(card && row && row.x >= card.x && row.x + row.width <= card.x + card.width && row.y + row.height <= card.y + card.height).toBe(true);
+  // The start view looks at a corner: no triangles to neighbouring faces, no quarter turns.
+  await expect(page.getByTestId('cube-turnUp')).toBeHidden();
+  // A face names itself and its key.
+  await expect(await hoverTip(page, page.locator('#view-cube [data-face="front"] button').nth(4))).toContainText('Front');
+  // The front face, then home: back to the start view.
+  const start = await cameraOf(page);
+  await page.locator('#view-cube [data-face="front"] button').nth(4).click();
+  await page.waitForTimeout(1200);
+  await page.getByTestId('view-home').click();
+  await page.waitForTimeout(1200);
+  const home = await cameraOf(page);
+  expect(start && home).toBeTruthy();
+  if (start && home) {
+    const dir = (c: { position: number[]; target: number[] }) => {
+      const d = c.position.map((v, i) => v - (c.target[i] ?? 0));
+      const n = Math.hypot(...d);
+      return d.map((v) => v / n);
+    };
+    const [a, b] = [dir(start), dir(home)];
+    expect(a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0)).toBeGreaterThan(0.99);
+  }
+  await expect(await hoverTip(page, page.getByTestId('view-home'))).toContainText('Home view');
+  // The arrow keys reach a face's edges and corners (W5); Enter turns the view there.
+  const front = page.locator('#view-cube [data-face="front"] button').nth(4);
+  await front.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#view-cube [data-face="front"] [data-cell="-1,0"]')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const corner = page.locator('#view-cube [data-face="front"] [data-cell="-1,1"]');
+  await expect(corner).toBeFocused();
+  await expect(corner).toHaveAccessibleName(/^Corner /);
+  const beforeCorner = await cameraOf(page);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(beforeCorner?.position));
+  await page.waitForTimeout(1200);
+  // Dragging the cube turns the view.
+  const dragFrom = await cameraOf(page);
+  const cubeBox = await page.locator('#view-cube [data-face="front"]').boundingBox();
+  if (cubeBox) {
+    await page.mouse.move(cubeBox.x + cubeBox.width / 2, cubeBox.y + cubeBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(cubeBox.x + cubeBox.width / 2 + 30, cubeBox.y + cubeBox.height / 2, { steps: 5 });
+    await page.mouse.up();
+  }
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position)).not.toBe(JSON.stringify(dragFrom?.position));
+  // Looking straight at a face, the pointer on the cube shows triangles to the neighbouring faces and two quarter turns
+  // (B6, as Fusion 360); they turn the view.
+  const frontCentre = page.locator('#view-cube [data-face="front"] [data-centre]');
+  await frontCentre.click();
+  await cameraSettled(page);
+  await frontCentre.hover();
+  const turnUp = page.getByTestId('cube-turnUp');
+  await expect(turnUp).toHaveCSS('opacity', '1');
+  await expect(turnUp).toHaveAccessibleName('To the face above');
+  const look = async () => {
+    const c = await cameraOf(page);
+    const d = (c?.position ?? [0, 0, 0]).map((v, i) => v - (c?.target[i] ?? 0));
+    const n = Math.hypot(...d) || 1;
+    return d.map((v) => v / n);
+  };
+  const up = () =>
+    page.evaluate(() => {
+      type Canvas = { __r3f?: () => { camera: { up: { toArray(): number[] } } } };
+      const browser = globalThis as unknown as { document: { querySelector(selector: string): Canvas | null } };
+      return browser.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().camera.up.toArray() ?? [];
+    });
+  await turnUp.click();
+  // The top: the camera above the part.
+  await expect.poll(async () => (await look())[2] ?? 0).toBeGreaterThan(0.999);
+  await cameraSettled(page);
+  // A quarter turn clockwise about the line of sight: the part turns clockwise, so the left (-X) becomes the screen's top.
+  await page.getByTestId('cube-rollRight').click();
+  await expect.poll(async () => (await up())[0] ?? 0).toBeLessThan(-0.999);
+  expect((await look())[2]).toBeGreaterThan(0.999);
+  // Home stands the view upright again.
+  await page.getByTestId('view-home').click();
+  await expect.poll(async () => (await up())[2] ?? 0).toBeGreaterThan(0.999);
+  await cameraSettled(page);
+  // By keyboard (B6 rests): past the front face's rim the arrow keys go on to the triangle there; Enter turns the view and
+  // the triangle keeps the focus through the turn.
+  await frontCentre.click();
+  await cameraSettled(page);
+  await page.mouse.move(5, 5);
+  // Settled is not yet drawn under software rendering (a slow frame looks like a still camera): the cube marks the face.
+  const aligned = page.locator('#view-cube [data-aligned]');
+  await expect(aligned).toHaveCount(1);
+  await frontCentre.focus();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(turnUp).toBeFocused();
+  await expect(turnUp).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await look())[2] ?? 0).toBeGreaterThan(0.999);
+  await cameraSettled(page);
+  await expect(aligned).toHaveCount(1);
+  await expect(turnUp).toBeFocused();
+  // Round to the quarter turn: Space turns the part counter-clockwise, so the right (+X) becomes the screen's top.
+  await page.keyboard.press('ArrowLeft');
+  const rollLeft = page.getByTestId('cube-rollLeft');
+  await expect(rollLeft).toBeFocused();
+  await expect(rollLeft).toHaveAccessibleName('Turn 90° counter-clockwise');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
+  // And back to the face looked at.
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('cube-turnLeft')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#view-cube [data-face="top"] [data-centre]')).toBeFocused();
+  // The projection is a choice of two beside it; the new camera keeps the quarter turn.
+  await page.getByTestId('projection').click();
+  await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
+  await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
+  expect((await look())[2]).toBeGreaterThan(0.999);
+  await page.getByTestId('projection-perspective').click();
+  await expect(page.getByTestId('projection')).not.toHaveAttribute('data-selected', 'true');
+  await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
+});
+
+test('the view tools keep one row at 1024 px and put what does not fit under "More" (UI 2027, B6)', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  fake.bodies = ['CableClip', 'Second clip'];
+  fake.joints = [{ id: 9, name: 'Hinge', type: 'revolute', values: [{ name: 'angle', unit: 'deg', value: 0, limits: [-180, 0] }] }];
+  await fake.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+  await windowSize(launched, 1024, 640);
+  // The chat as wide as it gets: the view at its narrowest.
+  await showAssistant(page);
+  await page.getByRole('separator', { name: 'Chat width' }).focus();
+  await page.keyboard.press('End');
+  const tools = page.getByTestId('view-tools');
+  await expect(page.getByTestId('view-tools-more')).toBeVisible();
+  // One row, clear of the view cube: the bar gives up one tool per frame until it fits (B9 added one), so wait for it.
+  const cube = await page.locator('#view-cube').boundingBox();
+  expect(cube).toBeTruthy();
+  await expect.poll(async () => {
+    const bar = await tools.boundingBox();
+    return bar && cube ? bar.x + bar.width - cube.x : 999;
+  }).toBeLessThanOrEqual(0);
+  expect((await tools.boundingBox())?.height).toBeLessThan(44);
+  await page.getByTestId('view-tools-more').click();
+  const more = page.getByTestId('view-tools-more-menu');
+  await expect(more).toBeVisible();
+  await expect(more.getByTestId('more-plate')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('tools-more-1024.png') });
+  // A switch from "More" works as in the bar.
+  await more.getByTestId('more-plate').click();
+  await expect(page.getByTestId('plate-bar')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('view-tools-more').click();
+  await expect(page.getByTestId('view-tools-more-menu').getByTestId('more-plate')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('view-tools-more-menu').getByTestId('more-plate').click();
+  await expect(page.getByTestId('plate-bar')).toHaveCount(0);
+  // Wider again, everything is back in the bar; with the chat at its widest that takes more than 1440 px since the
+  // output tools came (B13).
+  await windowSize(launched, 1680, 900);
+  await expect(page.getByTestId('view-tools-more')).toHaveCount(0);
+  await expect(page.getByTestId('view-plate')).toBeVisible();
+});
+
+test('the view\'s panels scroll at 1024 × 640 and their scrollbar can be dragged', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await windowSize(app, 1024, 640);
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('o');
+  await page.keyboard.press('d');
+  await page.getByTestId('section').click();
+  const panels = page.getByTestId('view-panels');
+  await expect(page.getByTestId('measure-panel')).toBeVisible();
+  // Only a scrolling area takes the pointer: at rest the room around the panels stays part of the view.
+  await expect(panels).toHaveAttribute('data-scrolls', '');
+  const box = await panels.boundingBox();
+  if (!box) throw new Error('panels not visible');
+  // The bar lies at the area's right edge; under it the view's canvas took the press and turned the view (#769).
+  const edge = box.x + box.width - 4;
+  expect(await page.evaluate(([x, y]) => (globalThis as unknown as { document: { elementFromPoint(x: number, y: number): { closest(s: string): unknown } | null } }).document.elementFromPoint(x ?? 0, y ?? 0)?.closest('[data-testid="view-panels"]') != null, [edge, box.y + 40])).toBe(true);
+  expect(await panels.evaluate((element: { scrollTop: number }) => element.scrollTop)).toBe(0);
+  await page.mouse.move(edge, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(edge, box.y + 120, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => panels.evaluate((element: { scrollTop: number }) => element.scrollTop)).toBeGreaterThan(0);
+  // With room again it scrolls no more and lets the pointer through.
+  await windowSize(app, 1440, 900);
+  await expect(panels).not.toHaveAttribute('data-scrolls');
 });
 
 test('a joint moves with its slider and goes back to as designed (ADR 0027)', async () => {
@@ -917,11 +2650,12 @@ test('a joint plays in the view only, keeps its position when asked and stays as
   await page.getByTestId('viewer').screenshot({ path: test.info().outputPath('joint-paused.png') });
   // Keeping the position drives SolidCraft to what the panel reads (a tenth of a degree), and the light says it is not as designed.
   // What the panel reads is its own rounding of the value: `data-shown` has two decimals of it, and a value ending in 5 there rounds either way.
-  const reads = Number.parseFloat((await panel.getByTestId('joint-value').locator('output').textContent()) ?? '');
+  // The panel writes a true minus (U+2212).
+  const reads = Number.parseFloat((await panel.getByTestId('joint-value').locator('output').textContent())?.replace('−', '-') ?? '');
   expect(Math.abs(reads - paused)).toBeLessThanOrEqual(0.06);
   await panel.getByTestId('joint-keep').click();
   await expect.poll(() => fake?.joints[0]?.values[0]?.value).toBe(reads);
-  await expect(panel.getByTestId('joint-value').locator('output')).toHaveText(`${String(reads)}°`);
+  await expect(panel.getByTestId('joint-value').locator('output')).toHaveText(`${String(reads).replace('-', '−')}°`);
   await expect(panel.getByTestId('joint-keep')).toHaveCount(0);
   await expect(panel.getByTestId('joint-view-only')).toHaveCount(0);
   await page.getByTestId('print-check').click();
@@ -981,7 +2715,7 @@ test('the playback stops where the check found parts in the joint\'s way, and go
   const shown = async () => Number(await panel.getByTestId('joint-value').getAttribute('data-shown'));
   // It stops at the touch by itself, says which parts meet, and drives nothing. A runner that draws a few frames a second takes its time to get there.
   const stopped = panel.getByTestId('joint-stopped');
-  await expect(stopped).toHaveText('Second clip and CableClip touch here: at -28.1°. Playing goes back from there.', { timeout: 30_000 });
+  await expect(stopped).toHaveText('Second clip and CableClip touch here: at −28.1°. Playing goes back from there.', { timeout: 30_000 });
   await expect(play).toHaveAttribute('data-playing', 'false');
   await expect(page.getByTestId('joints-play')).toHaveAttribute('data-playing', 'false');
   expect(await shown()).toBeCloseTo(-28.1);
@@ -1179,7 +2913,7 @@ test('a print of two parts switches to the plate, explodes along its assembly an
   await page.waitForTimeout(800);
   await shot('plate');
   // Back to assembled: the bar goes, the selection works again.
-  await page.getByTestId('view-assembled').click();
+  await page.getByTestId('view-plate').click();
   await expect(page.getByTestId('plate-bar')).toHaveCount(0);
 
   // Exploded along the joining directions; closing it glides the parts back.
@@ -1216,7 +2950,7 @@ test('the colour theme can be chosen in the settings and is kept', async () => {
     let { page } = launched;
     await page.getByTestId('settings').click();
     let themes = page.getByTestId('settings-theme');
-    await expect(themes.getByRole('radio', { name: 'Like the system' })).toBeChecked();
+    await expect(themes.getByRole('radio', { name: 'System' })).toBeChecked();
     await themes.getByText('Dark').click();
     await expect.poll(() => dark(page)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('theme-dark.png') });
@@ -1250,20 +2984,75 @@ test('the settings switch the language at once and show the project folder and t
     // Tests set the project folder themselves, so it cannot be changed here.
     await expect(dialog.getByTestId('settings-projects-folder')).toHaveText(join(work, 'projects'));
     await expect(dialog.getByTestId('settings-projects-choose')).toBeDisabled();
-    await dialog.getByTestId('settings-language').getByText('Deutsch').click();
+    // "Show in Explorer" opens the folder (a test run opens nothing) and reports no failure.
+    await dialog.getByTestId('settings-projects-reveal').click();
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+    await dialog.getByTestId('settings-language').getByRole('button').click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
     await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
     await expect(page.getByTestId('settings-about')).toHaveText('Über');
+    // A reload (the crash screen's "Reload") keeps the language chosen in this session.
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await page.getByTestId('settings').click();
+    await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
     await page.getByTestId('settings-about').click();
     await expect(dialog.getByTestId('settings-version')).toHaveText(/^Version \d/);
     await expect(dialog.getByTestId('settings-sponsor')).toHaveAttribute('href', 'https://ko-fi.com/partbuddy');
     // A development build does not update itself (B10).
     await expect(dialog.getByTestId('updates')).toHaveAttribute('data-state', 'unavailable');
+    // So it has no update switch either (SH-347), and the search does not offer one.
+    await expect(dialog.getByTestId('settings-check-updates')).toHaveCount(0);
+    // The version is copied for a problem report; caught in the page, the machine's clipboard stays untouched.
+    await page.evaluate(() => {
+      const w = globalThis as unknown as { copied?: string; navigator: { clipboard: { writeText: (text: string) => Promise<void> } } };
+      w.navigator.clipboard.writeText = (text: string) => {
+        w.copied = text;
+        return Promise.resolve();
+      };
+    });
+    await dialog.getByTestId('settings-version-copy').click();
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { copied?: string }).copied)).toMatch(/^PartBuddy \d+\.\d+\.\d+.* \((win32|darwin|linux)\)$/);
     await page.screenshot({ path: test.info().outputPath('settings-about.png') });
     await page.getByTestId('settings-general').click();
-    await dialog.getByTestId('settings-language').getByText('English').click();
+    await dialog.getByTestId('settings-language').getByRole('button').click();
+    await page.getByRole('option', { name: 'English' }).click();
     await expect(dialog.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(dialog.getByTestId('settings-language').getByRole('button')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('the settings sit in the middle of the window, and the update notice goes once the download runs', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-update-notice-'));
+  try {
+    launched = await launchApp({ work });
+    const { app, page } = launched;
+    // What the updater of an installed app reports; a development build never looks itself.
+    const report = (state: { state: string; version?: string; percent?: number }) =>
+      app.evaluate(({ BrowserWindow }, next) => {
+        for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:state-changed', next);
+      }, state);
+    // Sent again until the page listens: right after the start its subscription may not stand yet.
+    await expect(async () => {
+      await report({ state: 'available', version: '9.9.9' });
+      await expect(page.getByTestId('notice-update')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    // The download started from the settings: the notice would offer it again and do nothing (Manuel, 12.12.2026).
+    await page.getByTestId('settings').click();
+    const dialog = page.getByTestId('settings-dialog');
+    await expect(dialog).toBeVisible();
+    await report({ state: 'downloading', percent: 10 });
+    await expect(page.getByTestId('notice-update')).toHaveCount(0);
+    const box = await dialog.boundingBox();
+    const height = await page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight);
+    expect(box).not.toBeNull();
+    if (box) expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(4);
   } finally {
     await launched?.close();
     launched = null;
@@ -1278,7 +3067,9 @@ test('the first start walks through SolidCraft, assistant, printer and project f
     let { page } = launched;
     const setup = page.getByTestId('first-start');
     await expect(setup).toHaveAttribute('data-step', 'solidcraft');
-    await expect(setup.getByTestId('first-start-download')).toHaveAttribute('href', 'https://github.com/tangency-labs/solidcraft/releases/tag/v0.54.1');
+    // SolidCraft found: the step says done, no download offered (A13).
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'done');
+    await expect(setup.getByTestId('first-start-download')).toHaveCount(0);
     expect(await axeAtRest(page, '[data-testid="first-start"]')).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('first-start.png') });
     await setup.getByTestId('first-start-next').click();
@@ -1287,22 +3078,107 @@ test('the first start walks through SolidCraft, assistant, printer and project f
     // Signed in, the step says so; the model per step waits folded under "Advanced" (usability U-01).
     await expect(setup.getByTestId('agent-detail')).toContainText('Signed in');
     await expect(setup.getByTestId('first-start-models')).not.toHaveAttribute('open');
-    await setup.getByTestId('first-start-next').click();
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'done');
+    // Every step opens from the stepper; one jumped over says it was skipped (A13).
+    await setup.getByTestId('first-start-step-projects').click();
+    await expect(setup).toHaveAttribute('data-step', 'projects');
+    await expect(setup.getByTestId('first-start-step-print')).toHaveAttribute('data-state', 'skipped');
+    await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'done');
+    await setup.getByTestId('first-start-step-print').click();
     await expect(setup).toHaveAttribute('data-step', 'print');
+    // No tolerance assistant inside the setup's own steps; it waits in the settings (A13).
+    await setup.getByTestId('print-tab-material').click();
+    await expect(setup.getByTestId('materials-list')).toBeVisible();
+    await expect(setup.getByTestId('tolerance-start')).toHaveCount(0);
+    await setup.getByTestId('print-tab-printer').click();
+    // A question asked inside the first start sits above it, not hidden beneath (the click checks what is on top).
+    await setup.getByTestId('printers-copy').click();
+    await expect(setup.getByTestId('printers-list').getByRole('option')).toHaveCount(2);
+    await setup.getByTestId('printers-delete').click();
+    await page.getByTestId('printers-delete-confirm').click();
+    await expect(setup.getByTestId('printers-list').getByRole('option')).toHaveCount(1);
     await setup.getByTestId('printer-name').getByRole('textbox').fill('Werkstatt');
     await setup.getByTestId('first-start-next').click();
     await expect(setup).toHaveAttribute('data-step', 'projects');
+    await expect(setup.getByTestId('first-start-step-print')).toHaveAttribute('data-state', 'done');
     await expect(setup.getByTestId('settings-projects-folder')).toHaveText(join(work, 'projects'));
     await setup.getByTestId('first-start-back').click();
     await expect(setup).toHaveAttribute('data-step', 'print');
     await setup.getByTestId('first-start-next').click();
     await setup.getByTestId('first-start-next').click();
     await expect(setup).toHaveCount(0);
-    await expect(page.getByTestId('material-chip')).toContainText('Werkstatt');
+    await expect
+      .poll(() => page.evaluate(() => (globalThis as unknown as { partbuddy: { print: { part: () => Promise<{ printer: { name: string } }> } } }).partbuddy.print.part().then((part) => part.printer.name)))
+      .toBe('Werkstatt');
 
     // Once done, it does not come back.
     await launched.close();
     launched = await launchApp({ work, env: { PARTBUDDY_FIRST_START: '1' } });
+    ({ page } = launched);
+    await expect(page.getByTestId('connection-status')).toBeVisible();
+    await expect(page.getByTestId('first-start')).toHaveCount(0);
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('the first start without SolidCraft offers the download, and Escape asks before it skips the setup (A13)', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-first-esc-'));
+  // A program that is not there: the search finds no SolidCraft.
+  const env = { PARTBUDDY_FIRST_START: '1', PARTBUDDY_SOLIDCRAFT_EXE: join(work, 'missing', 'solidcraft.exe') };
+  try {
+    launched = await launchApp({ work, env });
+    let { page } = launched;
+    await windowSize(launched, 1024, 640);
+    const setup = page.getByTestId('first-start');
+    await expect(setup).toHaveAttribute('data-step', 'solidcraft');
+    await expect(setup.getByTestId('first-start-engine-missing')).toBeVisible();
+    await expect(setup.getByTestId('first-start-download')).toHaveAttribute('href', `https://github.com/tangency-labs/solidcraft/releases/tag/v${RECOMMENDED_VERSION}`);
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-state', 'open');
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-engine', 'missing');
+    // The buttons stay in sight in the smallest window; the body scrolls.
+    await expect(setup.getByTestId('first-start-next')).toBeInViewport();
+    expect(await axeAtRest(page, '[data-testid="first-start"]')).toEqual([]);
+
+    // Escape asks; Escape again (or "Continue setup") keeps the setup where it was.
+    await setup.getByTestId('first-start-next').focus();
+    await page.keyboard.press('Escape');
+    const question = page.getByTestId('first-start-skip-question');
+    await expect(question).toBeVisible();
+    await expect(question.getByTestId('first-start-skip-cancel')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(setup).toHaveAttribute('data-step', 'solidcraft');
+
+    // Left without SolidCraft, its step counts as skipped.
+    await setup.getByTestId('first-start-next').click();
+    await expect(setup).toHaveAttribute('data-step', 'assistant');
+    await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'skipped');
+
+    // Installed while the setup is open, SolidCraft runs only after a restart: "Look again" finds it, the step says so
+    // and offers the restart (A13). The test points the main process at an existing program instead of installing one.
+    await setup.getByTestId('first-start-step-solidcraft').click();
+    await launched.app.evaluate((_electron, exe) => {
+      process.env.PARTBUDDY_SOLIDCRAFT_EXE = exe;
+    }, process.execPath);
+    await setup.getByTestId('first-start-search').click();
+    await expect(setup.getByTestId('first-start-state')).toHaveAttribute('data-engine', 'restart');
+    await expect(setup.getByTestId('first-start-state')).toContainText('Restart needed');
+    await expect(setup.getByTestId('first-start-engine-missing')).toHaveCount(0);
+    await expect(setup.getByTestId('engine-restart-hint')).toBeVisible();
+    await expect(setup.getByTestId('engine-restart')).toBeVisible();
+    await expect(setup.getByTestId('first-start-step-solidcraft')).toHaveAttribute('data-state', 'skipped');
+
+    await setup.getByTestId('first-start-next').focus();
+    await page.keyboard.press('Escape');
+    await question.getByTestId('first-start-skip-confirm').click();
+    await expect(setup).toHaveCount(0);
+
+    // Skipped is skipped for good.
+    await launched.close();
+    launched = await launchApp({ work, env });
     ({ page } = launched);
     await expect(page.getByTestId('connection-status')).toBeVisible();
     await expect(page.getByTestId('first-start')).toHaveCount(0);
@@ -1326,27 +3202,48 @@ test('the settings open with Ctrl+comma, find every option by search and open on
     // The arrow keys move through the sections.
     await page.getByTestId('settings-general').focus();
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByTestId('settings-solidcraft')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('settings-assistant')).toHaveAttribute('aria-selected', 'true');
 
-    // Search across sections; Enter opens the first hit and highlights it.
+    // Search across sections; Ctrl+F goes there from anywhere in the settings, Enter opens the first hit and highlights it.
     const search = dialog.getByTestId('settings-search');
+    await expect(page.getByTestId('settings-assistant')).toBeFocused();
+    await page.keyboard.press('Control+f');
+    await expect(search).toBeFocused();
     await search.fill('dark');
     const results = dialog.getByTestId('settings-search-results');
-    await expect(results.getByRole('option')).toHaveCount(1);
-    await expect(results.getByRole('option')).toContainText('Appearance');
+    await expect(results.locator('[data-setting]')).toHaveCount(1);
+    // The row itself, with its control and the match in bold, named with its section and group.
+    await expect(results.locator('[data-setting="theme"]')).toContainText('Theme');
+    await expect(results.getByTestId('settings-theme')).toBeVisible();
+    await expect(results.getByRole('heading', { name: 'General › Language and appearance' })).toBeVisible();
+    // No section is marked while the results from all of them show (audit N-04).
+    await expect(page.getByTestId('settings-general')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await search.press('Enter');
     await expect(page.getByTestId('settings-general')).toHaveAttribute('aria-selected', 'true');
     await expect(dialog.locator('[data-setting="theme"]')).toHaveAttribute('data-highlighted', 'true');
     await expect(dialog.locator('[data-setting="theme"]')).not.toHaveAttribute('data-highlighted', 'true', { timeout: 5000 });
 
-    // Down from the field into the results, Enter on one opens its section.
+    // Down from the field reaches the first control among the results; a hit changes right there.
     await search.fill('web');
+    await expect(results.locator('[data-setting="research"]').getByTestId('setting-match').first()).toHaveText(/^web$/i);
     await search.press('ArrowDown');
-    await page.keyboard.press('Enter');
+    const research = results.getByTestId('research').getByRole('switch');
+    await expect(research).toBeFocused();
+    await expect(research).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(research).not.toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(research).toBeChecked();
+    // Enter in the field opens the first hit in its section.
+    await search.press('Enter');
     await expect(page.getByTestId('settings-assistant')).toHaveAttribute('aria-selected', 'true');
     await expect(dialog.locator('[data-setting="research"]')).toBeInViewport();
     await search.fill('nothing like this');
     await expect(dialog.getByTestId('settings-search-empty')).toBeVisible();
+    // The empty result offers to clear the search.
+    await dialog.getByTestId('settings-search-empty').getByRole('button', { name: 'Clear search' }).click();
+    await expect(search).toHaveValue('');
+    await search.fill('nothing like this');
     // Esc clears the search first, then closes the settings.
     await search.press('Escape');
     await expect(search).toHaveValue('');
@@ -1356,8 +3253,11 @@ test('the settings open with Ctrl+comma, find every option by search and open on
 
     // Every option opens directly from anywhere in the app (deep link).
     await page.keyboard.press('Control+Comma');
+    // The section of the best hit comes first, the one Enter opens.
+    await search.fill('printer');
+    await expect(results.locator('[data-section]').first()).toHaveAttribute('data-section', 'print');
     await search.fill('materials');
-    await results.getByRole('option').first().click();
+    await search.press('Enter');
     await expect(page.getByTestId('settings-print')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('print-tab-material')).toHaveAttribute('aria-selected', 'true');
     await dialog.getByTestId('dialog-close').click();
@@ -1384,6 +3284,75 @@ test('the settings open with Ctrl+comma, find every option by search and open on
   }
 });
 
+test('the command search finds and runs commands, explains locked ones and opens a setting (UI 2027, A8)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  const search = page.getByTestId('command-search');
+  const input = page.getByTestId('command-search-input');
+  const rows = search.getByTestId('command-search-row');
+
+  // The field in the title bar opens it; Esc closes it and the focus goes back to the field.
+  const field = page.getByTestId('command-search-field');
+  await field.click();
+  await expect(search).toBeVisible();
+  await expect(input).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await expect(field).toBeFocused();
+
+  // Ctrl+K: "schn" finds the section (German search words in the English interface); Enter runs it.
+  await page.keyboard.press('Control+k');
+  await expect(input).toBeFocused();
+  await input.fill('schn');
+  await expect(rows.first()).toContainText('Section view');
+  await expect(rows.first()).toHaveAttribute('data-entry', 'command:view.section');
+  await page.keyboard.press('Enter');
+  await expect(search).toHaveCount(0);
+  await expect(page.getByTestId('section-panel')).toBeVisible();
+
+  // Ctrl+Shift+P too; a command that cannot run now shows why and runs nothing.
+  await page.keyboard.press('Control+Shift+P');
+  await input.fill('undo');
+  const undo = search.locator('[data-entry="command:design.undo"]').first();
+  await expect(undo).toContainText('Nothing to undo');
+  await expect(undo).toHaveAttribute('aria-disabled', 'true');
+  // ">" lists commands only: no settings.
+  await input.fill('>appearance');
+  await expect(search.locator('[data-section="settings"]')).toHaveCount(0);
+  // "?" explains the check levels.
+  await input.fill('?tg');
+  await expect(rows.first()).toContainText('What does TG mean?');
+  // With a section open, ending it fits the moment.
+  await input.fill('');
+  await expect(rows.first()).toHaveAttribute('data-entry', 'command:view.section');
+  await expect(rows.first()).toHaveAttribute('data-section', 'fits');
+
+  // A setting opens at its place in the settings.
+  await input.fill('appearance');
+  const theme = search.locator('[data-entry="setting:theme"]');
+  await expect(theme).toBeVisible();
+  await theme.click();
+  const dialog = page.getByTestId('settings-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('settings-general')).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator('[data-setting="theme"]')).toHaveAttribute('data-highlighted', 'true');
+
+  // What ran is under "Recent", and Delete takes it out again.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+  await page.keyboard.press('Control+k');
+  const recent = search.locator('[data-section="recent"][data-entry="setting:theme"]');
+  await expect(recent).toBeVisible();
+  // Keys only: a pointer resting on another row would move the focus there.
+  await page.mouse.move(0, 0);
+  while ((await recent.getAttribute('data-focused')) !== 'true') await input.press('ArrowDown');
+  await input.press('Delete');
+  await expect(recent).toHaveCount(0);
+});
+
 test('an old profile opens with its settings, and reset puts a section back to the defaults', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-settings-old-'));
   const profile = join(work, 'profile');
@@ -1398,7 +3367,7 @@ test('an old profile opens with its settings, and reset puts a section back to t
     const dialog = page.getByTestId('settings-dialog');
     await page.getByTestId('settings').click();
     // The test launcher fixes the window language with --lang; the choice itself is what was stored.
-    await expect(dialog.getByTestId('settings-language').getByRole('radio', { name: 'Deutsch' })).toBeChecked();
+    await expect(dialog.getByTestId('settings-language').getByRole('button')).toContainText('Deutsch');
     await expect(dialog.getByTestId('settings-theme').getByRole('radio', { name: 'Dark' })).toBeChecked();
     await page.getByTestId('settings-assistant').click();
     await expect(dialog.getByTestId('research').getByRole('switch')).not.toBeChecked();
@@ -1411,9 +3380,9 @@ test('an old profile opens with its settings, and reset puts a section back to t
     await dialog.getByTestId('settings-reset-general').click();
     await expect(page.getByTestId('settings-reset-confirm')).toContainText('project folder');
     await page.getByTestId('settings-reset-go').click();
-    // "Like the system" may now show in German, as the system's own language.
-    await expect(dialog.getByTestId('settings-language').getByRole('radio').first()).toBeChecked();
-    await expect(dialog.getByTestId('settings-theme').getByRole('radio').first()).toBeChecked();
+    // "System language" may now show in German, as the system's own language.
+    await expect(dialog.getByTestId('settings-language').getByRole('button')).toContainText(/System language|Systemsprache/);
+    await expect(dialog.getByTestId('settings-theme').getByRole('radio').last()).toBeChecked();
 
     // Survives a restart.
     await launched.close();
@@ -1421,7 +3390,7 @@ test('an old profile opens with its settings, and reset puts a section back to t
     ({ page } = launched);
     const again = page.getByTestId('settings-dialog');
     await page.getByTestId('settings').click();
-    await expect(again.getByTestId('settings-theme').getByRole('radio').first()).toBeChecked();
+    await expect(again.getByTestId('settings-theme').getByRole('radio').last()).toBeChecked();
     await page.getByTestId('settings-assistant').click();
     await expect(again.getByTestId('research').getByRole('switch')).not.toBeChecked();
     await again.getByTestId('settings-reset-assistant').click();
@@ -1444,31 +3413,33 @@ test('interface size, start behaviour and update check are kept, and the shortcu
     await expect(page.getByTestId('settings')).toBeVisible();
     await page.keyboard.press('Control+Comma');
     let dialog = page.getByTestId('settings-dialog');
-    await dialog.getByTestId('settings-zoom').getByText('125 %').click();
-    await expect.poll(() => zoom(app)).toBe(1.25);
+    // A number in 10 % steps, as in the target picture: typed, or one step up.
+    const size = dialog.getByTestId('settings-zoom').getByRole('textbox');
+    await size.fill('110');
+    await size.press('Enter');
+    await expect.poll(() => zoom(app)).toBe(1.1);
+    // The stored value is back in the field before the next step counts from it.
+    await expect(size).toHaveValue('110');
+    await size.press('ArrowUp');
+    await expect.poll(() => zoom(app)).toBe(1.2);
     await dialog.getByTestId('settings-start-page').getByText('Last project').click();
-    await page.getByTestId('settings-about').click();
-    const check = dialog.getByTestId('settings-check-updates').getByRole('switch', { name: 'Check for updates automatically' });
-    await expect(check).toBeChecked();
-    await check.press('Space');
-    await expect(check).not.toBeChecked();
 
     // The shortcuts, found by what they do.
     await dialog.getByTestId('settings-search').fill('undo');
-    await dialog.getByTestId('settings-search-results').getByRole('option', { name: /Undo/ }).click();
+    await expect(dialog.getByTestId('settings-search-results').getByTestId('shortcut-design.undo')).toContainText('Ctrl');
+    await dialog.getByTestId('settings-search').press('Enter');
     await expect(page.getByTestId('settings-shortcuts')).toHaveAttribute('aria-selected', 'true');
-    await expect(dialog.getByTestId('shortcut-redo')).toContainText('Ctrl');
+    await expect(dialog.getByTestId('shortcut-design.redo')).toContainText('Ctrl');
     await page.screenshot({ path: test.info().outputPath('settings-shortcuts.png') });
 
     await launched.close();
     launched = await launchApp({ work });
     ({ app, page } = launched);
-    await expect.poll(() => zoom(app)).toBe(1.25);
+    await expect.poll(() => zoom(app)).toBe(1.2);
     await page.getByTestId('settings').click();
     dialog = page.getByTestId('settings-dialog');
+    await expect(dialog.getByTestId('settings-zoom').getByRole('textbox')).toHaveValue('120');
     await expect(dialog.getByTestId('settings-start-page').getByRole('radio', { name: 'Last project' })).toBeChecked();
-    await page.getByTestId('settings-about').click();
-    await expect(dialog.getByTestId('settings-check-updates').getByRole('switch')).not.toBeChecked();
     // Reset of the general section brings the size back at once.
     await page.getByTestId('settings-general').click();
     await dialog.getByTestId('settings-reset-general').click();
@@ -1490,7 +3461,7 @@ test('the settings show which SolidCraft runs and its version (R0)', async () =>
   await expect(dialog).toBeVisible();
   // The test environment names the program; it is no SolidCraft, so its version stays unknown.
   await expect(dialog.getByText('Set from outside – cannot be changed here')).toBeVisible();
-  await expect(page.getByTestId('engine-version')).toHaveText('unknown');
+  await expect(page.getByTestId('engine-version')).toHaveText('Unknown');
   await expect(page.getByTestId('engine-support')).toHaveCount(0);
   await expect(page.getByTestId('engine-choose')).toBeDisabled();
   await expect(page.getByTestId('engine-restart')).toHaveCount(0);
@@ -1502,12 +3473,15 @@ test('the settings show which SolidCraft runs and its version (R0)', async () =>
 test('the chat is as wide as the user drags it, by mouse or keyboard, and stays so', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-chat-width-'));
   // Rounded: with display scaling the box measures a fraction of a pixel off (580.00006).
-  const width = async (page: LaunchedApp['page']) => Math.round((await page.getByTestId('assistant-panel').boundingBox())?.width ?? 0);
+  const width = async (page: LaunchedApp['page']) => Math.round((await page.getByTestId('panel-assistant').boundingBox())?.width ?? 0);
   try {
     launched = await launchApp({ work });
     let { page } = launched;
+    // Wide enough for both panels: below 1280 px one folds to a rail and the chat may not grow past 480 (A10; the CI runner's window is 1024).
+    await windowSize(launched, 1440, 900);
+    await showAssistant(page);
     const handle = page.getByRole('separator', { name: 'Chat width' });
-    await expect(handle).toHaveAttribute('aria-valuenow', '420');
+    await expect(handle).toHaveAttribute('aria-valuenow', '400');
     const box = await handle.boundingBox();
     if (!box) throw new Error('no handle');
     // Dragging left widens the chat, as far as the window leaves the view its room.
@@ -1517,7 +3491,7 @@ test('the chat is as wide as the user drags it, by mouse or keyboard, and stays 
     await page.mouse.up();
     const max = Number(await handle.getAttribute('aria-valuemax'));
     expect(max).toBeGreaterThan(500);
-    await expect.poll(() => width(page)).toBe(Math.min(580, max));
+    await expect.poll(() => width(page)).toBe(Math.min(560, max));
     await page.screenshot({ path: test.info().outputPath('chat-wide.png') });
     // The keyboard narrows it; it never gets narrower than the minimum.
     await handle.focus();
@@ -1532,14 +3506,257 @@ test('the chat is as wide as the user drags it, by mouse or keyboard, and stays 
     await launched.close();
     launched = await launchApp({ work });
     ({ page } = launched);
+    await showAssistant(page);
     await expect(page.getByRole('separator', { name: 'Chat width' })).toHaveAttribute('aria-valuenow', '336');
     await page.getByRole('separator', { name: 'Chat width' }).dblclick();
-    await expect(page.getByRole('separator', { name: 'Chat width' })).toHaveAttribute('aria-valuenow', '420');
+    await expect(page.getByRole('separator', { name: 'Chat width' })).toHaveAttribute('aria-valuenow', '400');
   } finally {
     await launched?.close();
     launched = null;
     rmSync(work, { recursive: true, force: true });
   }
+});
+
+/**
+ * The window's inner size in CSS px, set and waited for (UI 2027, A10). A test window off screen counts its hidden
+ * frame into the page (8 px each side), so the size is corrected by what the page got, below the minimum if need be.
+ */
+async function windowSize(app: LaunchedApp, width: number, height: number) {
+  await app.app.evaluate(
+    ({ BrowserWindow }, [w = 0, h = 0]) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      if (!window) return;
+      window.setSize(w, h);
+      const [cw = w, ch = h] = window.getContentSize();
+      if (cw === w && ch === h) return;
+      window.setMinimumSize(Math.min(1024, w - (cw - w)), Math.min(640, h - (ch - h)));
+      window.setSize(w - (cw - w), h - (ch - h));
+    },
+    [width, height],
+  );
+  await expect.poll(() => app.page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth)).toBe(width);
+}
+
+const viewWidth = async (page: Page) => Math.round((await page.getByTestId('viewer').boundingBox())?.width ?? 0);
+
+test('the panels fold to rails and back by button and key, are dragged, kept and reset (UI 2027, A10)', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-layout-'));
+  try {
+    launched = await launchApp({ work });
+    await windowSize(launched, 1280, 800);
+    let { page } = launched;
+    const project = page.getByTestId('panel-project');
+    const chat = page.getByTestId('panel-assistant');
+    await expect(project).toHaveAttribute('data-width', '320');
+    await expect(chat).toHaveAttribute('data-width', '400');
+    // Without a part the tabs stay and say why they are empty.
+    await expect(project.getByText('No part open yet')).toBeVisible();
+
+    // Folded, the project is a 48 px rail with its tabs as icons; an icon opens the panel at that tab.
+    await page.getByTestId('project-collapse').click();
+    const rail = page.getByTestId('project-rail');
+    await expect(rail).toBeVisible();
+    expect(Math.round((await rail.boundingBox())?.width ?? 0)).toBe(48);
+    await page.screenshot({ path: test.info().outputPath('layout-project-folded.png') });
+    await rail.getByTestId('project-rail-timeline').click();
+    await expect(project).toBeVisible();
+    await expect(page.getByTestId('project-tab-timeline')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('project-tab-structure').click();
+
+    // The keys of the register fold and open them: Ctrl+B the project, Ctrl+J the assistant.
+    await page.keyboard.press('Control+b');
+    await expect(rail).toBeVisible();
+    await page.keyboard.press('Control+j');
+    await expect(page.getByTestId('assistant-rail')).toBeVisible();
+    expect(await viewWidth(page)).toBe(1280 - 2 * 48);
+    await page.keyboard.press('Control+b');
+    await page.keyboard.press('Control+j');
+    await expect(project).toBeVisible();
+    await expect(chat).toBeVisible();
+
+    // The divider is dragged and goes back to the standard width on a double click; it is 24 px wide to grab.
+    const handle = page.getByTestId('project-resizer');
+    const box = await handle.boundingBox();
+    if (!box) throw new Error('no divider');
+    expect(Math.round(box.width)).toBe(24);
+    await page.mouse.move(box.x + box.width / 2, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 60, box.y + 300, { steps: 6 });
+    await page.mouse.up();
+    await expect(project).toHaveAttribute('data-width', '380');
+    // The chat's widest leaves the view 480 px beside the project as wide as it is now.
+    const chatHandle = page.getByTestId('chat-resizer');
+    await chatHandle.focus();
+    await page.keyboard.press('End');
+    await expect(chatHandle).toHaveAttribute('aria-valuenow', String(1280 - 380 - 480));
+    expect(await viewWidth(page)).toBe(480);
+    await page.screenshot({ path: test.info().outputPath('layout-widest.png') });
+    await handle.dblclick();
+    await expect(project).toHaveAttribute('data-width', '320');
+
+    // Widths and folding are kept for the next start.
+    await page.keyboard.press('Control+b');
+    await expect(rail).toBeVisible();
+    await launched.close();
+    launched = await launchApp({ work });
+    await windowSize(launched, 1280, 800);
+    ({ page } = launched);
+    await expect(page.getByTestId('project-rail')).toBeVisible();
+    await expect(page.getByTestId('panel-assistant')).toHaveAttribute('data-width', String(1280 - 380 - 480));
+
+    // Settings › Panels puts the standard layout back.
+    await page.keyboard.press('Control+Comma');
+    await page.getByTestId('settings-layout-reset').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('panel-project')).toHaveAttribute('data-width', '320');
+    await expect(page.getByTestId('panel-assistant')).toHaveAttribute('data-width', '400');
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('F6 and Shift+F6 go round project, view, assistant and status bar with a visible focus (UI 2027, A10)', async () => {
+  const { app } = await connectedApp();
+  await windowSize(app, 1280, 800);
+  const { page } = app;
+  const focused = () =>
+    page.evaluate(() => {
+      // Runs in the renderer; typed loosely because this file is compiled for Node.
+      interface Focused {
+        getAttribute(name: string): string | null;
+      }
+      const view = globalThis as unknown as { document: { activeElement: Focused | null }; getComputedStyle(element: Focused, pseudo?: string): { outlineStyle: string } };
+      const element = view.document.activeElement;
+      // The view draws its ring on a layer over the canvas (::after).
+      const ring = element ? [view.getComputedStyle(element).outlineStyle, view.getComputedStyle(element, '::after').outlineStyle].find((style) => style !== 'none') : undefined;
+      return { region: element?.getAttribute('data-region') ?? null, ring: ring ?? 'none' };
+    });
+  await page.getByTestId('viewer').click({ position: { x: 300, y: 300 } });
+  for (const region of ['assistant', 'status', 'project', 'viewport']) {
+    await page.keyboard.press('F6');
+    await expect.poll(focused).toEqual({ region, ring: 'solid' });
+  }
+  await page.keyboard.press('Shift+F6');
+  await expect.poll(focused).toEqual({ region: 'project', ring: 'solid' });
+  await page.screenshot({ path: test.info().outputPath('layout-f6-project.png') });
+  // From the message field F6 goes on too: it is no text key.
+  const composer = page.getByRole('textbox', { name: 'Message to the assistant' });
+  await expect(composer).toBeEnabled({ timeout: 15_000 });
+  await composer.focus();
+  await page.keyboard.press('F6');
+  await expect.poll(focused).toEqual({ region: 'status', ring: 'solid' });
+});
+
+test('a window of 1024 × 640 keeps one panel open and the view at least 480 px wide (UI 2027, A10)', async () => {
+  launched = await launchApp();
+  const { app, page } = launched;
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getMinimumSize())).toEqual([1024, 640]);
+  await windowSize(launched, 1024, 640);
+  // The assistant was used last: it stays open, the project is a rail.
+  await expect(page.getByTestId('project-rail')).toBeVisible();
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
+  expect(await viewWidth(page)).toBeGreaterThanOrEqual(480);
+  await page.screenshot({ path: test.info().outputPath('layout-1024.png') });
+  // Opening the project folds the assistant to its rail; wider again, both are open.
+  await page.getByTestId('project-expand').click();
+  await expect(page.getByTestId('assistant-rail')).toBeVisible();
+  await expect(page.getByTestId('panel-project')).toBeVisible();
+  expect(await viewWidth(page)).toBeGreaterThanOrEqual(480);
+  await windowSize(launched, 1280, 800);
+  await expect(page.getByTestId('panel-project')).toBeVisible();
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
+});
+
+test('title bar and status bar keep the order of the target picture and fit a window of 1024 × 640 (UI 2027, A11)', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await windowSize(app, 1440, 900);
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await expect(page.getByTestId('print-check')).toBeVisible({ timeout: 15_000 });
+  const left = async (testId: string) => (await page.getByTestId(testId).boundingBox())?.x ?? Number.NaN;
+  const inOrder = async (ids: string[]) => {
+    const xs = await Promise.all(ids.map(left));
+    expect(xs.every((x, i) => i === 0 || x > (xs[i - 1] ?? Number.POSITIVE_INFINITY)), `${ids.join(' < ')}: ${xs.join(', ')}`).toBe(true);
+  };
+  // Logo | project, versions | undo, redo … print check, export, search, the assistant (A15b), settings.
+  await inOrder(['home-button', 'project-menu', 'versions-button', 'undo', 'redo', 'print-check', 'export', 'command-search-field', 'agent-status', 'settings']);
+  // The search's words, long or short, show whole inside the field or not at all, never cut to "S…".
+  const field = await page.getByTestId('command-search-field').boundingBox();
+  if (!field) throw new Error('search field not measured');
+  for (const id of ['command-search-words', 'command-search-short']) {
+    const words = await page.getByTestId(id).boundingBox();
+    if (words) expect(words.y >= field.y + field.height || words.x + words.width <= field.x + field.width).toBe(true);
+  }
+  // So are its keys, and its icon always shows whole (A17 review: a long print chip cut "Strg K" and the icon).
+  const searchWhole = async () => {
+    const width = (await page.getByTestId('command-search-field').boundingBox())?.width ?? 0;
+    expect(width).toBeGreaterThanOrEqual(34);
+    // Inside the clipping row whole, or wrapped onto its hidden second line.
+    type Rect = { top: number; bottom: number; left: number; right: number };
+    const keys = await page.getByTestId('command-search-keys').evaluate((element: { getBoundingClientRect(): Rect; parentElement: { getBoundingClientRect(): Rect } | null }) => {
+      const own = element.getBoundingClientRect();
+      const row = element.parentElement?.getBoundingClientRect() ?? own;
+      return own.top >= row.bottom ? 'hidden' : own.left >= row.left - 0.5 && own.right <= row.right + 0.5 ? 'whole' : 'cut';
+    });
+    expect(keys).not.toBe('cut');
+    // Without its keys the field is the icon's square, not an empty field (A17 rests: 75 px at 1024).
+    if (keys === 'hidden') expect(width).toBeLessThan(35);
+  };
+  await searchWhole();
+  // Connection | bodies and faces | how to pick … unit; material and printer moved into the print check (A17).
+  const status = page.locator('footer');
+  await expect(status.getByTestId('connection-status')).toHaveText('SolidCraft connected');
+  await expect(status.getByTestId('view-hint')).toBeVisible();
+  await inOrder(['connection-status', 'mesh-summary', 'view-hint', 'status-material']);
+  await expect(status).toHaveCSS('font-size', '12px');
+  await page.screenshot({ path: test.info().outputPath('bars-1440.png') });
+
+  const fits = () =>
+    page.evaluate(() => {
+      // Runs in the renderer; typed loosely because this file is compiled for Node.
+      const view = globalThis as unknown as { document: { querySelectorAll(selector: string): ArrayLike<{ scrollWidth: number; clientWidth: number; outerHTML: string }> } };
+      return Array.from(view.document.querySelectorAll('header[data-testid="title-bar"], footer, header[data-testid="title-bar"] > :not(.sr-only), footer > :not(.sr-only)'))
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
+        .map((element) => `${element.outerHTML.slice(0, 120)} (${String(element.scrollWidth)} > ${String(element.clientWidth)})`);
+    });
+  expect(await fits()).toEqual([]);
+  // At the smallest window the hint goes first; nothing is cut or scrolls, the search gives way to its icon and keys.
+  await windowSize(app, 1024, 640);
+  await expect(status.getByTestId('view-hint')).toBeHidden();
+  await expect(page.getByTestId('print-check')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
+  // The versions give their word first; the save state keeps its own (A11 review).
+  expect((await page.getByTestId('versions-button').boundingBox())?.width).toBeLessThanOrEqual(28);
+  // Without its word the button keeps its name as tooltip (A11 review, round 2).
+  await expect(await hoverTip(page, page.getByTestId('versions-button'))).toContainText('Versions');
+  await page.mouse.move(500, 300);
+  // The assistant keeps its dot and its model whole; the provider gives way (A15b).
+  await expect(page.getByTestId('agent-status')).toBeVisible();
+  expect(await page.getByTestId('agent-status').locator('.truncate').evaluate((model: { scrollWidth: number; clientWidth: number }) => model.scrollWidth - model.clientWidth)).toBeLessThanOrEqual(0);
+  // A short project name stays whole.
+  expect(await page.getByTestId('design-name').evaluate((name: { scrollWidth: number; clientWidth: number }) => name.scrollWidth - name.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await fits()).toEqual([]);
+  await searchWhole();
+  const titleRight = await page.getByTestId('settings').boundingBox();
+  const overlay = await page.evaluate(() => (globalThis as unknown as { navigator: { windowControlsOverlay?: { getTitlebarAreaRect(): { x: number; width: number } } } }).navigator.windowControlsOverlay?.getTitlebarAreaRect());
+  if (titleRight && overlay && overlay.width > 0) expect(titleRight.x + titleRight.width).toBeLessThanOrEqual(overlay.x + overlay.width);
+  await page.screenshot({ path: test.info().outputPath('bars-1024.png') });
+});
+
+test('a test window made wider than the screen stays beside all displays', async () => {
+  launched = await launchApp();
+  // A photo spec set 1920 px with the window's left edge still at −1848: it reached 88 px into the screen (2026-12-05).
+  const outside = () =>
+    launched?.app.evaluate(({ BrowserWindow, screen }) => {
+      const bounds = BrowserWindow.getAllWindows()[0]?.getBounds();
+      const left = Math.min(...screen.getAllDisplays().map((display) => display.bounds.x));
+      return bounds ? bounds.x + bounds.width <= left : false;
+    });
+  await expect.poll(outside).toBe(true);
+  await launched.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(2600, 1100));
+  await expect.poll(outside).toBe(true);
 });
 
 test('the title bar is part of the window, with the system window buttons beside it', async () => {
@@ -1577,7 +3794,11 @@ test('every connection state explains itself', async () => {
   const { page } = launched;
   await expect(page.getByTestId('connection-status')).toHaveText('SolidCraft not running');
   await expect(page.getByText('SolidCraft is not running')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start SolidCraft' })).toBeVisible();
+  await expect(page.getByTestId('viewer').getByRole('button', { name: 'Start SolidCraft' })).toBeVisible();
+  // The status bar names the next step beside the state, and says it to a screen reader (UI 2027, A11).
+  await expect(page.getByTestId('connection-action')).toHaveText('Start');
+  await expect(page.getByTestId('connection-action')).toHaveAccessibleName('Start SolidCraft');
+  await expect(page.locator('footer [role="status"]').first()).toHaveText('SolidCraft not running');
 
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
   await fake.start();
@@ -1586,8 +3807,16 @@ test('every connection state explains itself', async () => {
   // The mesh comes after the revision: stopped before it arrived, there was no model to keep (CI under load, PR #543).
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces', { timeout: 15_000 });
 
+  await expect(page.getByTestId('connection-action')).toHaveCount(0);
+
   await fake.stop();
-  await expect(page.getByText('The connection to SolidCraft was lost')).toBeVisible();
+  // The lost state stands about 2 s before the look again reads "not running": under CI load the check came after it
+  // (red at #734 and #745), so either of the two may show here.
+  await expect(page.getByText(/^(The connection to SolidCraft was lost|SolidCraft is not running)$/).first()).toBeVisible();
+  // A lost connection is looked for again after 2 s and then reads "not running": either step names its own next step.
+  await expect
+    .poll(async () => `${await page.getByTestId('connection-status').textContent()}: ${await page.getByTestId('connection-action').textContent()}`)
+    .toMatch(/^(Connection to SolidCraft lost: Look again|SolidCraft not running: Start)$/);
   // The last model stays visible while SolidCraft is away.
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
 });
@@ -1631,17 +3860,38 @@ test('OpenCode is a route of its own, with its models and the way to connect a p
 test('the assistant shows the signed-in plan and needs SolidCraft', async () => {
   launched = await launchApp();
   const { page } = launched;
-  // The route sits as a small chip beside the composer; its menu holds the full status.
+  await windowSize(launched, 1440, 900);
+  // The assistant sits in the title bar (A15b): provider and model; the effort in its tooltip, the plan in its menu.
   const chip = page.getByTestId('agent-status');
-  // The plan's default model with a named effort; the plan itself is in the menu.
-  await expect(chip).toHaveText('Claude Code · Opus 9 · Medium');
+  await expect(chip).toHaveText('Claude · Opus 9');
+  await expect(chip).toHaveAttribute('data-label', 'Claude Code · Opus 9 · Medium');
+  await expect(page.getByTestId('title-bar').getByTestId('agent-status')).toBeVisible();
   await chip.click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Signed in · Claude Code 9.9.9 · Claude subscription');
   await expect(page.getByRole('radio', { name: /^Claude Code/ })).toBeChecked();
-  await page.screenshot({ path: test.info().outputPath('agent-menu.png') });
+  // At 900 px the menu fits without scrolling: the models per step are folded (A15b).
+  const overflow = await page.getByTestId('agent-menu').evaluate((menu) => {
+    const box = menu as unknown as { scrollHeight: number; clientHeight: number };
+    return box.scrollHeight - box.clientHeight;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`agent-menu-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('agent-menu')).toBeHidden();
-  await expect(page.getByText('Connect SolidCraft first; the assistant works on the open design.')).toBeVisible();
+  await expect(page.getByText('Connect SolidCraft first; the assistant works on the open part.')).toBeVisible();
+  // The way to SolidCraft where it is missing (AS-163).
+  await expect(page.getByTestId('composer-connection-action')).toBeVisible();
+  await page.mouse.move(700, 500);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`composer-locked-${scheme}.png`) });
+  }
   await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled();
 });
 
@@ -1655,7 +3905,9 @@ test('model and effort are chosen at the chip and kept for new chats (B1)', asyn
     const menu = page.getByTestId('agent-menu');
     // Only what the plan offers: the aliases, without pinned older versions.
     await expect(menu.getByTestId('model-option')).toHaveText([/^Opus 9/, /^Sonnet 9/, /^Haiku 9/]);
-    // Automatic per step (issue #446): Opus plans and builds, Haiku reviews, until a model pins the chat.
+    // Automatic per step (issue #446): Opus plans and builds, Haiku reviews, until a model pins the chat. Folded (A15b).
+    await expect(menu.getByTestId('agent-phases-models')).toHaveText('Opus 9 · Haiku 9');
+    await menu.getByTestId('agent-phases-toggle').click();
     await expect(menu.getByTestId('phase-plan')).toContainText('Opus 9 · Medium');
     await expect(menu.getByTestId('phase-build')).toContainText('Opus 9 · Medium');
     await expect(menu.getByTestId('phase-review')).toContainText('Haiku 9 · Medium');
@@ -1664,7 +3916,8 @@ test('model and effort are chosen at the chip and kept for new chats (B1)', asyn
     await expect(menu.getByTestId('agent-pinned')).toBeVisible();
     await menu.getByTestId('effort-option').filter({ hasText: /^Low$/ }).click();
     await expect(menu.getByRole('radio', { name: 'Low' })).toBeChecked();
-    await expect(chip).toHaveText('Claude Code · Sonnet 9 · Low');
+    await expect(chip).toHaveText('Claude · Sonnet 9');
+    await expect(chip).toHaveAttribute('data-label', 'Claude Code · Sonnet 9 · Low');
     // The chip stays on one line.
     expect((await chip.boundingBox())?.height ?? 99).toBeLessThan(40);
     await menu.getByTestId('model-keep').click();
@@ -1680,14 +3933,14 @@ test('model and effort are chosen at the chip and kept for new chats (B1)', asyn
     await menu.getByTestId('agent-automatic').click();
     await expect(menu.getByTestId('agent-phases')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(chip).toHaveText('Claude Code · Haiku 9 · Low');
+    await expect(chip).toHaveAttribute('data-label', 'Claude Code · Haiku 9 · Low');
 
     // A new start begins with the choice kept for new chats.
     await launched.close();
     launched = await launchApp({ work });
     ({ page } = launched);
     chip = page.getByTestId('agent-status');
-    await expect(chip).toHaveText('Claude Code · Sonnet 9 · Low', { timeout: 15_000 });
+    await expect(chip).toHaveAttribute('data-label', 'Claude Code · Sonnet 9 · Low', { timeout: 15_000 });
   } finally {
     await launched?.close();
     launched = null;
@@ -1699,18 +3952,18 @@ test('Claude Code with an API key runs only when the user allows it', async () =
   launched = await launchApp({ env: { FAKE_CLAUDE_API_KEY: '1' } });
   const { page } = launched;
   const chip = page.getByTestId('agent-status');
-  await expect(chip).toHaveText('Claude Code · no subscription');
+  await expect(chip).toHaveText('Claude · no subscription');
   await expect(page.getByText('Sign in to Claude Code with your Claude subscription')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled();
 
   // Allowed on purpose, the API key is used and clearly labelled; it can be taken back in the menu.
   await page.getByRole('button', { name: 'Use the API key anyway (billed separately)' }).click();
-  await expect(chip).toHaveText('Claude Code · API key · Opus 9 · Medium');
+  await expect(chip).toHaveText('Claude · API key · Opus 9');
   await chip.click();
   await expect(page.getByTestId('agent-detail')).toContainText('API key, billed separately');
   await page.getByRole('button', { name: 'Use the subscription only' }).click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Claude Code is not using a Claude subscription');
-  await expect(chip).toHaveText('Claude Code · no subscription');
+  await expect(chip).toHaveText('Claude · no subscription');
 });
 
 test('the ChatGPT route offers the sign-in when no account is stored', async () => {
@@ -1719,9 +3972,13 @@ test('the ChatGPT route offers the sign-in when no account is stored', async () 
   await page.getByTestId('agent-status').click();
   await page.getByTestId('agent-menu').getByText('ChatGPT', { exact: true }).click();
   await expect(page.getByTestId('agent-detail')).toHaveText('Not signed in to ChatGPT');
-  await page.keyboard.press('Escape');
+  // The menu shows the sign-in too (A15b); Esc can come before the focus is inside it, so it is pressed until it closed.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('agent-menu')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await expect(page.getByTestId('agent-status')).toHaveText('ChatGPT · not signed in');
-  await expect(page.getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
+  await expect(page.getByTestId('chat-setup').getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
 });
 
 test('the main view has no WCAG 2.2 AA violations that axe can detect', async () => {
@@ -1730,24 +3987,38 @@ test('the main view has no WCAG 2.2 AA violations that axe can detect', async ()
   expect(await axeAtRest(app.page)).toEqual([]);
 });
 
-test('the part material is chosen in the status bar and the profiles are edited in a dialog (M7)', async () => {
+test('the part material is chosen in the print check and the profiles are edited in the settings (M7, A17)', async () => {
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
-  const chip = page.getByTestId('material-chip');
-  await expect(chip).toHaveAttribute('data-material', 'pla');
-  await expect(page.getByTestId('print-check')).toBeVisible();
-  // The chips fit the status bar: the window never scrolls.
+  const chip = page.getByTestId('print-check');
+  await expect(chip).toHaveAttribute('data-material', 'pla', { timeout: 15_000 });
+  await expect(page.getByTestId('material-chip')).toHaveCount(0);
+  const panel = page.getByTestId('print-check-panel');
+  const closePanel = async () => {
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+  };
+  // The window never scrolls.
   const overflow = await page.evaluate(() => {
     const root = (globalThis as unknown as { document: { documentElement: { scrollHeight: number; clientHeight: number } } }).document.documentElement;
     return root.scrollHeight - root.clientHeight;
   });
   expect(overflow).toBe(0);
 
-  // The part's material from the status bar.
+  // The part's material from the print check's popover (A17); the list says each one's overhang.
   await chip.click();
-  await page.getByTestId('material-option').filter({ hasText: /^PETG(?!-)/ }).click();
+  await panel.getByTestId('check-material').getByRole('button').click();
+  await expect(page.getByTestId('check-material-option').first()).toContainText('Overhang up to');
+  await page.getByTestId('check-material-option').filter({ hasText: /^PETG(?!-)/ }).click();
   await expect(chip).toHaveAttribute('data-material', 'petg');
+  // The status bar shows it, without a way to change it there (A17).
+  await expect(page.getByTestId('status-material')).toHaveText('PETG');
+  await expect(panel.getByTestId('check-printer').getByRole('button')).toContainText('My printer');
+  expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);
+  await closePanel();
 
   // The profiles in their dialog, opened from the settings; changes apply on save.
   await page.getByTestId('settings').click();
@@ -1765,7 +4036,9 @@ test('the part material is chosen in the status bar and the profiles are edited 
   // Every change applies at once (audit A-23); closing the settings writes what still waits.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(chip).toContainText('Werkstatt');
+  await chip.click();
+  await expect(panel.getByTestId('check-printer').getByRole('button')).toContainText('Werkstatt');
+  await closePanel();
 
   // The design rule groups sit with the assistant (B6).
   await page.getByTestId('settings').click();
@@ -1784,12 +4057,46 @@ test('the part material is chosen in the status bar and the profiles are edited 
   await expect(dialog.getByTestId('print-unsaved')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(chip).toContainText('Werkstatt');
+  await chip.click();
+  await expect(panel.getByTestId('check-printer').getByRole('button')).toContainText('Werkstatt');
+  await closePanel();
   await page.getByTestId('settings').click();
   await page.getByTestId('settings-assistant').click();
   await expect(page.getByTestId('settings-assistant-panel').getByTestId('design-rounding').getByRole('switch')).not.toBeChecked();
   await expect(page.getByTestId('settings-assistant-panel').getByTestId('design-details').getByRole('switch')).toBeChecked();
   await page.keyboard.press('Escape');
+});
+
+test('a full menu and a full list scroll inside their popover in the smallest window', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await app.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1024, 640));
+  // As many materials as the profiles hold: the select's list is taller than the room below it.
+  await page.evaluate(async (max) => {
+    type Settings = { materials: { id: string; name: string }[] };
+    const print = (globalThis as unknown as { partbuddy: { print: { settings(): Promise<Settings>; saveSettings(settings: Settings): Promise<unknown> } } }).partbuddy.print;
+    const stored = await print.settings();
+    const first = stored.materials[0];
+    if (!first) throw new Error('no material');
+    const materials = Array.from({ length: max }, (_, i) => stored.materials[i] ?? { ...first, id: `extra-${String(i)}`, name: `Extra ${String(i)}` });
+    await print.saveSettings({ ...stored, materials });
+  }, MAX_MATERIALS);
+  // The content scrolls and ends inside the popover React Aria fitted into the window: a list with its own
+  // max-h-menu-max ran 11 px past it, the assistant's menu 1 px past its border (popover measures, 09.12.2026).
+  const scrollsInside = async (content: Locator) => {
+    const popover = page.locator('[data-placement]', { has: content });
+    await expect(popover).not.toHaveAttribute('style', /opacity: 0/);
+    expect(await content.evaluate((element: { scrollHeight: number; clientHeight: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
+    const [inner, outer] = [await content.boundingBox(), await popover.boundingBox()];
+    expect((inner?.y ?? 0) + (inner?.height ?? Infinity)).toBeLessThanOrEqual((outer?.y ?? 0) + (outer?.height ?? 0));
+  };
+  await page.getByTestId('agent-status').click();
+  await scrollsInside(page.getByTestId('agent-menu'));
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('agent-menu')).toBeHidden();
+  await page.getByTestId('print-check').click();
+  await page.getByTestId('print-check-panel').getByTestId('check-material').getByRole('button').click();
+  await scrollsInside(page.getByRole('listbox'));
 });
 
 test('a printer from the catalog becomes an ordinary profile that can be changed', async () => {
@@ -1802,6 +4109,19 @@ test('a printer from the catalog becomes an ordinary profile that can be changed
   const catalog = page.getByTestId('printer-catalog');
   // The search has the focus as the list comes in.
   await expect(catalog.getByTestId('printer-catalog-search')).toBeFocused();
+  // The full list scrolls; the keyboard reaches its region too (axe scrollable-region-focusable, usability run).
+  await expect(page.locator('[data-placement]', { has: catalog })).not.toHaveAttribute('style', /opacity: 0/);
+  expect(await axeAtRest(page, '[data-testid="printer-catalog"]')).toEqual([]);
+  // The full list ends inside the popover and scrolls there: it ran out past its bottom into the settings (usability run t6).
+  const region = catalog.getByRole('region');
+  expect(await region.evaluate((element: { scrollHeight: number; clientHeight: number }) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const bottom = async (locator: typeof catalog) => {
+    const box = await locator.boundingBox();
+    return box ? box.y + box.height : Infinity;
+  };
+  const popoverBottom = await bottom(page.locator('[data-placement]', { has: catalog }));
+  expect(await bottom(region)).toBeLessThanOrEqual(popoverBottom);
+  expect(await bottom(catalog.locator(':scope > p'))).toBeLessThanOrEqual(popoverBottom);
   await page.keyboard.type('prusa');
   await expect(catalog.getByTestId('printer-catalog-option')).toHaveCount(6);
   // React Aria hides a popover while placing it; focusing too early used to leave it hidden.
@@ -1814,6 +4134,13 @@ test('a printer from the catalog becomes an ordinary profile that can be changed
   await expect(catalog).toHaveCount(0);
 
   await expect(dialog.getByTestId('printers-list').getByRole('option', { selected: true })).toContainText('Prusa MK4S');
+  // Added from the list, it is one more profile; which printer is in use is chosen above it (A17, audit DR-093).
+  // The select's own button: the list beside it holds every printer's name.
+  const inUse = dialog.getByTestId('printer-in-use').getByRole('button');
+  await expect(inUse).toHaveText('My printer');
+  await inUse.click();
+  await page.getByTestId('printer-in-use-option').filter({ hasText: 'Prusa MK4S' }).click();
+  await expect(inUse).toHaveText('Prusa MK4S');
   await expect(dialog.getByTestId('printer-name').getByRole('textbox')).toHaveValue('Prusa MK4S');
   await expect(dialog.getByTestId('printer-bed-x').getByRole('textbox')).toHaveValue('250');
   await expect(dialog.getByTestId('printer-bed-y').getByRole('textbox')).toHaveValue('210');
@@ -1834,6 +4161,13 @@ test('a printer from the catalog becomes an ordinary profile that can be changed
   await expect(dialog.getByTestId('print-unsaved')).toHaveCount(0);
   await layer.fill('0.2');
   await layer.press('Tab');
+  // A nozzle outside its range stays in the field, red, with the range below it, and is not taken (UI 2027, A6).
+  await nozzle.fill('5');
+  await nozzle.press('Tab');
+  await expect(dialog.getByTestId('printer-nozzle-error')).toHaveText('Value must be between 0.1 mm and 2 mm');
+  await expect(nozzle).toHaveValue('5');
+  await expect(nozzle).toHaveAttribute('aria-invalid', 'true');
+  await expect(nozzle).toHaveAttribute('aria-describedby', /\S/);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 
@@ -1945,7 +4279,7 @@ test('a printer saved before with a layer over its nozzle gets no test pieces an
   const assistant = page.getByTestId('tolerance-assistant');
   await assistant.getByTestId('tolerance-next').click();
   await expect(assistant).toHaveAttribute('data-step', 'pieces');
-  await expect(assistant.getByTestId('tolerance-layer')).toContainText('0.8 mm, is thicker than its nozzle, 0.4 mm');
+  await expect(assistant.getByTestId('tolerance-layer')).toContainText('(0.8 mm) is thicker than the nozzle (0.4 mm)');
   await expect(assistant.getByTestId('tolerance-save')).toBeDisabled();
   await expect(assistant.getByTestId('tolerance-picture')).toHaveCount(0);
   await expect(assistant.getByTestId('tolerance-status')).toHaveCount(0);
@@ -2009,17 +4343,31 @@ test('the ready-to-print light follows the printer, points at its findings and a
   // Green, the panel offers the next step: the export for the slicer (usability U-15).
   await light.click();
   await expect(page.getByTestId('print-check-export')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('print-check-panel')).toBeHidden();
+  await expect(page.getByTestId('print-check-banner')).toHaveText('Ready to print – nothing found');
+  await expect(page.getByTestId('print-check-passed')).toContainText('Fits the build volume');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('print-check-panel')).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 
   // A hidden body is neither checked nor exported: the light says so, the panel names it (audit D24).
   solidcraft.bodies = ['CableClip', 'Spacer'];
   solidcraft.hidden.add('Spacer');
   solidcraft.change();
-  await expect(light).toHaveText('Ready to print, 1 hidden', { timeout: 15_000 });
+  await expect(light).toHaveText('Ready to print, 1 body hidden', { timeout: 15_000 });
   await light.click();
   await expect(page.getByTestId('print-check-hidden')).toHaveText('Hidden, so neither checked nor exported: Spacer');
-  await page.keyboard.press('Escape');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('print-check-panel')).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  // The export menu says so before an export too (audit SH-112).
+  await page.getByTestId('export').click();
+  await expect(page.getByTestId('export-hidden')).toContainText('1 hidden body stays out');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('export-hidden')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   solidcraft.hidden.delete('Spacer');
   solidcraft.bodies = ['CableClip'];
   solidcraft.change();
@@ -2036,19 +4384,57 @@ test('the ready-to-print light follows the printer, points at its findings and a
   }
   await page.keyboard.press('Escape');
   await expect(light).toHaveAttribute('data-status', 'block');
-  await expect(light).toHaveText('Not ready to print');
+  await expect(light).toHaveText('Not ready to print · 1 finding');
+  // With the assistant folded the status bar offers the fix, a text action in the accent like every action of a note
+  // (target picture toast-status: blue on a red toast too; the red chip carries the state; A17 rests).
+  await page.keyboard.press('Control+J');
+  await expect(page.getByTestId('status-offer')).toHaveAttribute('data-offer', 'fixFindings');
+  await page.keyboard.press('Control+J');
+  // The tree in sight and the view scrolled away, for "Show on the part" below.
+  await projectTab(page, 'structure');
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  await page.mouse.move(view.x + view.width * 0.5, view.y + view.height * 0.5);
+  await page.mouse.wheel(0, 1200);
+  await cameraSettled(page);
   await light.click();
   const panel = page.getByTestId('print-check-panel');
+  await expect(panel.getByTestId('print-check-banner')).toHaveText('Not ready to print: 1 finding stops the print');
   await expect(panel.getByTestId('check-finding').first()).toHaveAttribute('data-kind', 'size');
-  await expect(panel).toContainText('Too large for the build volume: CableClip, 64 × 32 × 20 mm, the printer takes 50 × 50 × 256 mm');
+  // No export while red; the finding's own way out goes to the assistant's input (Manuel, 2026-12-04).
+  await expect(page.getByTestId('print-check-export')).toHaveCount(0);
+  await expect(panel.getByTestId('check-fix')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('check-placeless.png') });
+  // No place on the model, but a body: "Show on the part" picks it whole and frames it as "Fit selection" does (Manuel 2026-12-07).
+  const show = panel.getByTestId('check-show');
+  await expect(show).toHaveAccessibleName('Show on the part: CableClip is too large for the build volume');
+  const away = await cameraOf(page);
+  await show.click();
+  await expect(page.getByRole('tree', { name: 'Structure' }).getByTestId('structure-body').filter({ hasText: 'CableClip' })).toHaveAttribute('aria-selected', 'true');
+  await cameraSettled(page);
+  const framed = await cameraOf(page);
+  if (!away || !framed) throw new Error('no camera');
+  const distance = (c: { position: number[]; target: number[] }) => Math.hypot(...c.position.map((v, i) => v - (c.target[i] ?? 0)));
+  expect(distance(framed)).toBeLessThan(distance(away));
+  // Like the button of a finding with a place, it leaves the popover open; showing opens nothing to edit.
+  await expect(panel).toBeVisible();
+  await expect(page.getByTestId('move-fields')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('check-placeless-shown.png') });
+  // The body leads the head, so two bodies too large read apart (A17 review).
+  await expect(panel).toContainText('CableClip is too large for the build volume: 64 × 32 × 20 mm, the printer takes 50 × 50 × 256 mm');
   expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);
-  await page.keyboard.press('Escape');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
 
-  // Exporting while red asks once; cancelling exports nothing.
+  // Exporting while red asks once; cancelling exports nothing. The menu says when no slicer is found (audit SH-105).
   await page.getByTestId('export').click();
+  await expect(page.getByTestId('export-slicer-none')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('export-3mf').click();
   const confirm = page.getByTestId('export-confirm');
-  await expect(confirm).toContainText('Too large for the build volume');
+  await expect(confirm).toContainText('is too large for the build volume');
+  await expect(confirm).toContainText('The print check reports findings');
   await page.screenshot({ path: test.info().outputPath('export-confirm.png') });
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);
@@ -2087,7 +4473,7 @@ test('the light says when it still measures or a measure failed, and an export a
   await expect(confirm).toContainText('The print check has not finished yet.');
   // The dialog follows the light: the measure comes in while it stands open.
   measured();
-  await expect(confirm).toContainText('The measuring has finished in the meantime.');
+  await expect(confirm).toContainText('The check has finished in the meantime');
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);
   await expect(light).toHaveText('Ready to print');
@@ -2103,8 +4489,9 @@ test('the light says when it still measures or a measure failed, and an export a
   await page.getByTestId('export-3mf').click();
   await expect(confirm).toContainText('The print check has not finished yet.');
   measured();
-  await expect(light).toHaveText('1 warning');
-  await expect(confirm).toContainText('The measuring has finished in the meantime.');
+  // Hints still print: the chip says so first (UI 2027, A11).
+  await expect(light).toHaveText('Ready to print · 1 finding');
+  await expect(confirm).toContainText('The check has finished in the meantime');
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);
   solidcraft.sweepStops.clear();
@@ -2118,14 +4505,16 @@ test('the light says when it still measures or a measure failed, and an export a
   await expect(light).toHaveText('Not fully checked');
   await light.click();
   await expect(page.getByTestId('print-check-unmeasured')).toHaveText('Not measured, or not all of it: the travel of the joints. Findings there may be missing.');
-  await expect(page.getByTestId('print-check-panel')).toContainText('No problems found so far.');
+  await expect(page.getByTestId('print-check-banner')).toContainText('Not fully checked – no findings so far');
+  // A measure that failed can be run again from here (audit DR-062).
+  await expect(page.getByTestId('print-check-retry')).toBeVisible();
   await expect(async () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('print-check-panel')).toBeHidden({ timeout: 1000 });
   }).toPass({ timeout: 45_000 });
   await page.getByTestId('export').click();
   await page.getByTestId('export-share').click();
-  await expect(confirm).toContainText('The print check did not run in full. Not measured, or not all of it: the travel of the joints.');
+  await expect(confirm).toContainText('Not measured, or not all of it: the travel of the joints. Findings there may be missing.');
   await expect(confirm).not.toContainText('finished in the meantime');
   await confirm.getByTestId('export-confirm-cancel').click();
   await expect(confirm).toHaveCount(0);
@@ -2235,9 +4624,15 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     const { page } = launched;
     // The window opens on the start page, without the logo.
     const home = page.getByTestId('home-page');
-    await expect(home.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+    await expect(home.getByRole('heading', { name: 'Start page', level: 1 })).toBeAttached();
     const tiles = home.getByTestId('home-tile');
     await expect(tiles).toHaveCount(3);
+    // Without SolidCraft the question to the assistant waits, and says why (UI 2027, A12).
+    await expect(page.getByTestId('home-ask')).toBeDisabled();
+    await expect(await hoverTip(page, page.getByTestId('home-ask'))).toContainText('SolidCraft is not connected');
+    await expect(page.getByTestId('home-ask-send')).toHaveAttribute('aria-disabled', 'true');
+    // Every tile has the same build: a tile without a print check says so.
+    await expect(tiles.nth(2)).toContainText('Not checked');
     // Newest first, with the last change and the light at the last preview.
     await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Wall holder');
     await expect(tiles.nth(0)).toContainText('5 minutes ago');
@@ -2258,9 +4653,17 @@ test('PartBuddy starts on the start page with the projects, which searches and c
 
     // Sorting by name (P1), and a tile renamed and duplicated without opening it.
     await page.getByTestId('home-sort').getByRole('button').click();
-    await page.locator('[data-testid="home-sort-option"][data-sort="name"]').click();
+    await page.locator('[data-testid="home-sort-option"][data-id="name"]').click();
     await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Cable clip');
     await expect(tiles.nth(2)).toHaveAttribute('data-name', 'Wall holder');
+    // The order in force is named, and a press turns it round (HO-009).
+    const order = page.getByTestId('home-sort-reverse');
+    await expect(order).toHaveAccessibleName('Order: A to Z');
+    await order.click();
+    await expect(order).toHaveAccessibleName('Order: Z to A');
+    await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Wall holder');
+    await order.click();
+    await expect(tiles.nth(0)).toHaveAttribute('data-name', 'Cable clip');
     const menuOf = async (name: string) => {
       const tile = home.locator('li', { has: page.locator(`[data-testid="home-tile"][data-name="${name}"]`) });
       await tile.hover();
@@ -2282,9 +4685,24 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     writeFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), '[]');
     await menuOf('Cable holder copy');
     await page.getByTestId('home-tile-trash').click();
-    await page.getByTestId('project-trash-confirm').click();
+    await expect(tiles).toHaveCount(3);
+    // No question before the bin: the notice offers Undo for 10 s (UI 2027, A5).
+    await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is in the recycle bin.');
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: test.info().outputPath(`notice-undo-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.getByTestId('notice-undo').click();
+    await expect(tiles).toHaveCount(4);
+    await expect(page.getByTestId('notice')).toHaveText('“Cable holder copy” is back.');
+    expect(readFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), 'utf8')).toBe('[]');
+    await menuOf('Cable holder copy');
+    await page.getByTestId('home-tile-trash').click();
     await expect(tiles).toHaveCount(3);
     expect(existsSync(join(projects, 'Cable holder copy'))).toBe(false);
+    await page.getByTestId('notice-close').click();
     await page.getByTestId('home-trash-toggle').click();
     const deleted = page.getByTestId('home-trash-entry');
     await expect(deleted).toHaveCount(1);
@@ -2292,6 +4710,8 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await deleted.getByTestId('home-trash-restore').click();
     await expect(tiles).toHaveCount(4);
     await expect(page.getByTestId('home-trash')).toHaveCount(0);
+    // React Aria announced the busy Restore by its id; the entry goes with the button, so no nameless image stays (axe role-img-alt).
+    expect(await axeAtRest(page, '[role="log"]')).toEqual([]);
     expect(readFileSync(join(projects, 'Cable holder copy', 'Cable holder copy.chat.json'), 'utf8')).toBe('[]');
 
     // A favourite stays on top in every order; tags are kept in project.json and filter (P5).
@@ -2305,17 +4725,117 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await page.getByTestId('project-tags-save').click();
     await expect(tileOf('Übersicht').getByTestId('home-tile-tags')).toHaveText('Garage · Küche');
     expect(JSON.parse(readFileSync(join(projects, 'Übersicht', 'project.json'), 'utf8'))).toMatchObject({ tags: ['Garage', 'Küche'] });
-    await page.locator('[data-testid="home-tag"][data-tag="Küche"]').click();
+    await page.getByTestId('home-tag-filter').getByRole('button').click();
+    await page.locator('[data-testid="home-tag"][data-id="Küche"]').click();
     await expect(tiles).toHaveCount(1);
-    await page.locator('[data-testid="home-tag"][data-tag="Küche"]').click();
+    await page.getByTestId('home-tag-filter').getByRole('button').click();
+    await page.locator('[data-testid="home-tag"][data-id="*"]').click();
     await expect(tiles).toHaveCount(4);
     await page.getByTestId('home-search').fill('garage');
     await expect(tiles).toHaveCount(1);
     await page.getByTestId('home-search').fill('');
+    // The favourites alone (A12).
+    await page.getByTestId('home-filter-favorites').click();
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles.first()).toHaveAttribute('data-name', 'Wall holder');
+    await page.getByTestId('home-filter-all').click();
+    await expect(tiles).toHaveCount(4);
 
     expect(await axeAtRest(page, '[data-testid="home-page"]')).toEqual([]);
 
+    // The context menu of a tile (A4): a right click opens it at the pointer.
+    const context = page.getByTestId('home-tile-context');
+    const wall = home.locator('[data-testid="home-tile"][data-name="Wall holder"]');
+    const tileBox = await wall.boundingBox();
+    if (!tileBox) throw new Error('tile not visible');
+    await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
+    await expect(context).toBeVisible();
+    const contextBox = await context.boundingBox();
+    expect(Math.abs((contextBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
+    expect(Math.abs((contextBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
+    // Rows with their keys beside them, as in the target picture (A12), the bin last.
+    await expect(context.getByTestId('home-tile-rename')).toContainText('F2');
+    await expect(context.getByTestId('home-tile-duplicate')).toContainText('Ctrl');
+    await expect(context.getByTestId('home-tile-trash')).toContainText('Del');
+    await expect(context.getByRole('menuitem').last()).toHaveAttribute('data-testid', 'home-tile-trash');
+    // Pointed at, the red row keeps 4.5:1 (axe color-contrast, usability run).
+    await context.getByTestId('home-tile-trash').hover();
+    expect(await axeAtRest(page, '[data-testid="home-tile-context"]')).toEqual([]);
+    // Without SolidCraft, opening is locked: the row stays, says why in its second line, and a press does nothing.
+    const openRow = context.getByTestId('home-tile-open');
+    await expect(openRow).toHaveAttribute('aria-disabled', 'true');
+    await expect(openRow.getByTestId('menu-reason')).toHaveText(/SolidCraft/);
+    await openRow.hover();
+    await openRow.click({ force: true });
+    await expect(context).toBeVisible();
+    // Typing a letter jumps to the row; Escape closes and gives the focus back to the tile.
+    await page.keyboard.press('t');
+    await expect(context.getByTestId('home-tile-tags')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(context).toHaveCount(0);
+    await expect(wall).toBeFocused();
+    // Shift+F10 and the menu key open it at the focused tile, F2 renames.
+    await page.keyboard.press('Shift+F10');
+    await expect(context).toBeVisible();
+    await expect(context.getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(context).toHaveCount(0);
+    await expect(wall).toBeFocused();
+    // Chromium sends a contextmenu event after the key too; the open menu stays at the tile.
+    await page.keyboard.press('ContextMenu');
+    await expect(context).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(wall).toBeFocused();
+    await page.keyboard.press('F2');
+    await expect(page.getByTestId('project-rename-dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('project-rename-dialog')).toHaveCount(0);
+    // The menu duplicates, and says so.
+    await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
+    await context.getByTestId('home-tile-duplicate').click();
+    await expect(context).toHaveCount(0);
+    await expect(home.locator('[data-testid="home-tile"][data-name="Wall holder copy"]')).toBeVisible();
+    await expect(page.getByTestId('notice')).toHaveText(/Copy of “Wall holder” created/);
+
+    // Grid or list, kept over a reload (A12).
+    await page.getByTestId('home-layout-list').click();
+    await expect(page.getByTestId('home-projects')).toHaveAttribute('data-layout', 'list');
+    await expect(tiles).toHaveCount(5);
+    await page.reload();
+    await expect(page.getByTestId('home-projects')).toHaveAttribute('data-layout', 'list');
+    await expect(tiles).toHaveCount(5);
+    await page.getByTestId('home-layout-grid').click();
+    await expect(page.getByTestId('home-projects')).toHaveAttribute('data-layout', 'grid');
+
+    // Ctrl+D duplicates and Delete moves to the recycle bin from the focused tile, as the menu's keys say (A12).
+    const copy = home.locator('[data-testid="home-tile"][data-name="Wall holder copy"]');
+    await copy.focus();
+    await page.keyboard.press('Delete');
+    await expect(copy).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toHaveText('“Wall holder copy” is in the recycle bin.');
+    await page.getByTestId('notice-undo').click();
+    await expect(copy).toBeVisible();
+    await copy.focus();
+    await page.keyboard.press('Control+d');
+    await expect(tiles).toHaveCount(6);
+    // The arrow keys move between the tiles (A12); Ctrl+F goes to the search (HO-002).
+    await tiles.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(tiles.nth(1)).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tiles.nth(0)).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(tiles.last()).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    const above = await home.locator('[data-testid="home-tile"]:focus').boundingBox();
+    expect(above?.y ?? Infinity).toBeLessThan((await tiles.last().boundingBox())?.y ?? 0);
+    await page.keyboard.press('Home');
+    await expect(tiles.nth(0)).toBeFocused();
+    await page.keyboard.press('Control+f');
+    await expect(page.getByTestId('home-search')).toBeFocused();
+
     // Escape and the logo both go back to the work area.
+    await page.mouse.move(0, 0);
     await page.keyboard.press('Escape');
     await expect(home).toHaveCount(0);
     await page.getByTestId('home-button').click();

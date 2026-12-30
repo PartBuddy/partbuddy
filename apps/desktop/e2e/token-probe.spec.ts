@@ -110,7 +110,7 @@ test('token probe: a real Claude Code build and change', async () => {
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
     if (chatgpt) await pickChatGpt(page);
-    await expect(page.getByTestId('agent-status')).toContainText(chatgpt ? 'ChatGPT' : 'Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', chatgpt ? 'chatgpt' : 'claude-code', { timeout: 30_000 });
     await expect(page.getByTestId('agent-status')).not.toContainText('not signed in');
     // PROBE_PIN=<model name>: one model for every step, as the comparison with the models per step (issue #446).
     if (process.env.PROBE_PIN) {
@@ -122,6 +122,7 @@ test('token probe: a real Claude Code build and change', async () => {
     // PROBE_BUILD=<entry>: the model of the build step, as its list names it ("Opus 5.5 · Low").
     if (process.env.PROBE_BUILD) {
       await page.getByTestId('agent-status').click();
+      await page.getByTestId('agent-phases-toggle').click();
       await page.getByTestId('phase-build').getByRole('button').click();
       await page.getByRole('option', { name: process.env.PROBE_BUILD, exact: true }).click();
       await expect(page.getByTestId('phase-build')).toContainText(process.env.PROBE_BUILD);

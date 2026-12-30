@@ -2,12 +2,13 @@ import { Html } from '@react-three/drei';
 import { IconBolt, IconSparkles, IconVariable } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Input, Label, TextField } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import { Raycaster, Vector2, Vector3, type Color, type Group, type Mesh, type Plane } from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 
 import type { DimensionMark } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
+import { commandKeys, fieldKeysText, keyLabel, type CommandId } from '../commands/registry';
 import { sendToAssistant } from '../assistant/send';
 import { platform } from '../platform';
 import { useStudio, type ModelState, type Pick } from '../state/store';
@@ -19,7 +20,9 @@ import { keeps } from './section';
 import { refusalText } from './refusal';
 import { edgeLabel } from './viewState';
 import { TreeExtra } from '../shell/Tree';
-import { inputClass, fieldLabelClass } from '../ui/Field';
+import { useShownName } from '../shell/shownName';
+import { passKey, TextField } from '../ui/Field';
+import { failureNotice } from '../ui/failure';
 
 type MeshList = RefObject<(Mesh | null)[]>;
 const PROBE_DELAY_MS = 250;
@@ -76,14 +79,18 @@ export function useDimensionMarks(): void {
 /** The label of a dimension: `40`, `Ø10`, `R2`, `30°`, and the formula when one drives it. */
 export function useMarkText(): (mark: DimensionMark) => { value: string; formula: string | null; name: string; label: string } {
   const { t, i18n } = useTranslation();
+  const shown = useShownName();
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   return (mark) => {
-    const shown = mark.value;
+    const amount = mark.value;
     const prefix = mark.kind === 'diameter' ? 'Ø' : mark.kind === 'radius' ? 'R' : '';
-    const value = `${prefix}${number.format(shown)}${mark.unit === 'deg' ? '°' : ''}`;
-    const key = `dimensions.label.${mark.label.toLowerCase()}`;
-    const label = i18n.exists(key) ? t(key) : mark.label;
-    return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${mark.feature.name} · ${label}`, label };
+    const value = `${prefix}${number.format(amount)}${mark.unit === 'deg' ? '°' : ''}`;
+    // SolidCraft names its inputs in fixed English ("Wall thickness"); unknown ones stay as SolidCraft wrote them (A19b).
+    // A second side's input is numbered ("Distance 2"): the word translated, the number kept.
+    const [, word = mark.label, side] = /^(.*?)(?:\s+(\d+))?$/.exec(mark.label.trim()) ?? [];
+    const key = `dimensions.label.${word.toLowerCase().replace(/\s+/g, '_')}`;
+    const label = i18n.exists(key) ? `${t(key)}${side ? ` ${side}` : ''}` : mark.label;
+    return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${shown(mark.feature.name)} · ${label}`, label };
   };
 }
 
@@ -139,7 +146,7 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
       void platform()
         .design.applyDimension({ parameter, value, factor: 1, label: text.name })
         .catch((error: unknown) => {
-          setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+          setNotice(failureNotice(error, t));
         });
       return;
     }
@@ -150,12 +157,14 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
     );
   };
 
+  // The modifier of a step command (Shift for 10), from the register, so the text follows its keys (A19b).
+  const modifier = (id: CommandId) => keyLabel(commandKeys(id)?.[0] ?? '', (key, options) => t(key, options));
   let status: string;
-  if (!changed) status = mark.edit.mode === 'parameter' ? t('dimensions.followsParameter', { name: mark.edit.name, count: mark.edit.others }) : direct ? t('dimensions.typeNew') : t('dimensions.formula', { expression: mark.expression });
-  else if (!direct) status = assistant.state === 'ready' ? t('dimensions.toAssistant') : t('hud.noAssistant');
+  if (!changed) status = mark.edit.mode === 'parameter' ? t('dimensions.followsParameter', { name: mark.edit.name, count: mark.edit.others }) : direct ? t('dimensions.typeNew', { large: modifier('field.stepLarge'), fine: modifier('field.stepFine') }) : t('dimensions.formula', { expression: mark.expression });
+  else if (!direct) status = assistant.state === 'ready' ? t('dimensions.toAssistant', fieldKeysText((key, options) => t(key, options))) : t('hud.noAssistant');
   else if (!current) status = t('hud.probing');
   else if (!current.ok) status = refusalText(t, current.error ?? '');
-  else status = mark.edit.mode === 'parameter' ? t('dimensions.changesParameter', { name: mark.edit.name, count: mark.edit.others }) : t('dimensions.direct');
+  else status = mark.edit.mode === 'parameter' ? t('dimensions.changesParameter', { name: mark.edit.name, count: mark.edit.others, ...fieldKeysText((key, options) => t(key, options)) }) : t('dimensions.direct', fieldKeysText((key, options) => t(key, options)));
 
   return (
     <div
@@ -166,15 +175,18 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
         event.stopPropagation();
       }}
     >
-      <TextField value={draft} onChange={setDraft} inputMode="decimal" isDisabled={busy} className="flex flex-col gap-1">
-        <Label className={fieldLabelClass}>
-          {bare ? text.label : text.name} · {mark.unit === 'deg' ? '°' : t('units.mmShort')}
-        </Label>
-        <Input
-          autoFocus
-          className={`${inputClass('md')} tabular-nums`}
-          aria-keyshortcuts="ArrowUp ArrowDown"
-          onKeyDown={(event) => {
+      <TextField
+        label={bare ? text.label : text.name}
+        value={draft}
+        onChange={setDraft}
+        inputMode="decimal"
+        isDisabled={busy}
+        disabledReason={t('reasons.assistantWorking')}
+        unit={mark.unit === 'deg' ? '°' : t('units.mmShort')}
+        autoFocus
+        aria-keyshortcuts="ArrowUp ArrowDown"
+        inputTestId="mark-input"
+        onKeyDown={(event) => {
             const stepped = stepLength(draft, event.key, event, decimal);
             if (stepped !== null) {
               event.preventDefault();
@@ -186,11 +198,9 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
               event.preventDefault();
               event.stopPropagation();
               onClose();
-            }
+            } else passKey(event);
           }}
-          data-testid="mark-input"
-        />
-      </TextField>
+      />
       <p className="flex items-center gap-1 text-xs text-text-muted" role="status" data-testid="mark-status" data-ok={current ? String(current.ok) : undefined}>
         {direct && mark.edit.mode === 'direct' ? <IconBolt className="size-icon-sm shrink-0 text-accent" aria-hidden /> : null}
         {mark.edit.mode === 'parameter' ? <IconVariable className="size-icon-sm shrink-0 text-accent" aria-hidden /> : null}
@@ -266,7 +276,7 @@ const newLayout = (): Layout => ({
 });
 
 /** The view's bars and panels (tools, chips, the selection dock), in canvas pixels: no label covers them. */
-function overlayRects(canvas: HTMLCanvasElement): { left: number; top: number; right: number; bottom: number }[] {
+export function overlayRects(canvas: HTMLCanvasElement): { left: number; top: number; right: number; bottom: number }[] {
   const origin = canvas.getBoundingClientRect();
   return [...(canvas.closest('main')?.querySelectorAll<HTMLElement>('[data-view-overlay]') ?? [])].map((element) => {
     const r = element.getBoundingClientRect();
@@ -280,7 +290,7 @@ function overlayRects(canvas: HTMLCanvasElement): { left: number; top: number; r
  * the open one always shows. Runs when the view, the marks or the open label change. Returns
  * the slot of a mark, for its label and lines to register in when they mount.
  */
-function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane: Plane | null, openMark: string | null): (id: string) => Slot {
+function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, planes: readonly Plane[], openMark: string | null): (id: string) => Slot {
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const canvas = useThree((state) => state.gl.domElement);
@@ -323,7 +333,7 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
 
     const { raycaster, ndc, pointer, anchor, slots } = state;
     // With a section the first hit may lie in the part that is cut away; then every hit is needed.
-    (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = plane === null;
+    (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = planes.length === 0;
     const bodies = meshes.current.filter((mesh): mesh is Mesh => mesh !== null);
     const hidden = new Map<string, Shown>();
     const boxes: (LabelBox & { distance: number; open: boolean })[] = [];
@@ -336,7 +346,7 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
       raycaster.setFromCamera(pointer.set(ndc.x, ndc.y), camera);
       const distance = raycaster.ray.origin.distanceTo(anchor);
       const open = mark.id === openMark;
-      const hit = open || ndc.z > 1 ? null : raycaster.intersectObjects(bodies, false).find((entry) => keeps(plane, entry.point));
+      const hit = open || ndc.z > 1 ? null : raycaster.intersectObjects(bodies, false).find((entry) => keeps(planes, entry.point));
       if (hit && hit.distance < distance - Math.max(0.3, distance * 0.004)) {
         hidden.set(mark.id, 'behind');
         continue;
@@ -376,7 +386,7 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
 }
 
 /** Dimension lines and labels in the 3D view; a label opens its field (M2b-3, ADR 0020). */
-export function DimensionMarks({ color, ghostColor, meshes, plane }: { color: Color; ghostColor: Color; meshes: MeshList; plane: Plane | null }) {
+export function DimensionMarks({ color, ghostColor, meshes, planes }: { color: Color; ghostColor: Color; meshes: MeshList; planes: readonly Plane[] }) {
   const marks = useStudio((s) => s.marks);
   const openMark = useStudio((s) => s.openMark);
   const setOpenMark = useStudio((s) => s.setOpenMark);
@@ -386,7 +396,7 @@ export function DimensionMarks({ color, ghostColor, meshes, plane }: { color: Co
     // A closed field leaves no ghost behind.
     if (openMark === null) setGhost(null);
   }, [openMark, setGhost]);
-  const slot = useLabelLayout(marks, meshes, plane, openMark);
+  const slot = useLabelLayout(marks, meshes, planes, openMark);
   // Like the note pins: Html attaches one frame after the scene first mounts.
   const [attached, setAttached] = useState(false);
   useEffect(() => {
@@ -475,15 +485,19 @@ export function LooseDimensions() {
  * Dimensions as rows of name and value; a press opens the row's field (the loose ones, a step's values). `bare`: the
  * rows of one step, under its name, leave the step's name out.
  */
-export function MarkList({ marks, onGhost, bare = false }: { marks: DimensionMark[]; onGhost: (ghost: Uint8Array | null) => void; bare?: boolean }) {
+/** `names`: a parameter's readable label by its formula name, so a value set by one says "= Wall thickness", not "= wall" (A16). */
+export function MarkList({ marks, onGhost, bare = false, names }: { marks: DimensionMark[]; onGhost: (ghost: Uint8Array | null) => void; bare?: boolean; names?: ReadonlyMap<string, string> }) {
   const openMark = useStudio((s) => s.openMark);
   const setOpenMark = useStudio((s) => s.setOpenMark);
   const text = useMarkText();
+  const { t } = useTranslation();
   return (
     <>
       {marks.map((mark) => {
         const shown = text(mark);
         const open = openMark === mark.id;
+        // A parameter's label says what the value follows; only a real formula keeps its "=" (re-review A16).
+        const follows = shown.formula ? names?.get(shown.formula) : undefined;
         return (
           <div key={mark.id} className="flex flex-col gap-1">
             <AriaButton
@@ -494,8 +508,19 @@ export function MarkList({ marks, onGhost, bare = false }: { marks: DimensionMar
               className="flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm text-text outline-none transition-colors hover:bg-surface-hover pressed:bg-surface-pressed focus-visible:focus-ring"
               data-testid="loose-mark"
             >
-              <span className="truncate">{bare ? shown.label : shown.name}</span>
-              <span className="shrink-0 tabular-nums">{shown.formula ? `${shown.formula} = ${shown.value}` : shown.value}</span>
+              {/* Name and value on the line; what the value follows (a parameter's label, or its formula) quieter below it. */}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{bare ? shown.label : shown.name}</span>
+                {follows ? (
+                  <span className="flex items-start gap-1 text-xs wrap-break-word text-text-muted">
+                    <IconVariable className="mt-hairline size-icon-sm shrink-0" aria-hidden />
+                    {follows}
+                  </span>
+                ) : shown.formula ? (
+                  <span className="text-xs wrap-break-word text-text-muted">{`= ${shown.formula}`}</span>
+                ) : null}
+              </span>
+              <span className="shrink-0 self-start tabular-nums">{mark.unit === 'mm' ? `${shown.value} ${t('units.mmShort')}` : shown.value}</span>
             </AriaButton>
             {open ? (
               <MarkField

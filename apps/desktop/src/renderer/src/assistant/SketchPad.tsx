@@ -17,16 +17,18 @@ import {
 } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, Heading, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Input, MenuTrigger, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { KeptSketch } from '../../../shared/sketch';
+import { commandKeysText } from '../commands/registry';
+import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
 import { Button, IconButton, IconToggle } from '../ui/Button';
 import { parseLength } from '../viewer/lengthInput';
-import { fieldBox } from '../ui/Field';
+import { fieldBox, TextField } from '../ui/Field';
 import { segmentClass, segmentGroupClass } from '../ui/Choice';
-import { POPOVER_OFFSET, menuClass, menuItemTwoLineClass, popoverClass } from '../ui/Overlay';
-import { modalClass, overlayClass } from '../ui/Dialog';
+import { Menu, MenuItem, MenuPopover } from '../ui/Menu';
+import { AlertDialog, Dialog } from '../ui/Dialog';
 import {
   arcCircle,
   BACKGROUND_SIZE,
@@ -58,6 +60,8 @@ const FONT_SIZE = 14;
  * Ink on paper (brand tokens) for the picture the assistant reads. On the screen the sheet follows the theme, so a dark
  * window gets dark paper that does not glare (usability U-25, audit C-19).
  */
+const ARROWS: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
 function sketchColors(screen = false): { paper: string; grid: string; ink: string; selected: string; font: string } {
   const style = getComputedStyle(document.documentElement);
   const token = (name: string) => style.getPropertyValue(name).trim();
@@ -268,16 +272,16 @@ async function render(state: SketchState, names: Record<SheetView, string>, view
   return { png, thumbnail: small.toDataURL('image/png'), elements: describeSheets(state) };
 }
 
-const TOOLS: { tool: Tool; key: string; icon: ReactNode }[] = [
-  { tool: 'select', key: 'v', icon: <IconPointer className="size-icon" aria-hidden /> },
-  { tool: 'pen', key: 'p', icon: <IconPencil className="size-icon" aria-hidden /> },
-  { tool: 'line', key: 'l', icon: <IconLine className="size-icon" aria-hidden /> },
-  { tool: 'rect', key: 'r', icon: <IconSquare className="size-icon" aria-hidden /> },
-  { tool: 'circle', key: 'c', icon: <IconCircle className="size-icon" aria-hidden /> },
-  { tool: 'arc', key: 'a', icon: <IconVectorBezierArc className="size-icon" aria-hidden /> },
-  { tool: 'dimension', key: 'm', icon: <IconRulerMeasure className="size-icon" aria-hidden /> },
-  { tool: 'text', key: 't', icon: <IconTypography className="size-icon" aria-hidden /> },
-  { tool: 'eraser', key: 'e', icon: <IconEraser className="size-icon" aria-hidden /> },
+const TOOLS: { tool: Tool; icon: ReactNode }[] = [
+  { tool: 'select', icon: <IconPointer className="size-icon" aria-hidden /> },
+  { tool: 'pen', icon: <IconPencil className="size-icon" aria-hidden /> },
+  { tool: 'line', icon: <IconLine className="size-icon" aria-hidden /> },
+  { tool: 'rect', icon: <IconSquare className="size-icon" aria-hidden /> },
+  { tool: 'circle', icon: <IconCircle className="size-icon" aria-hidden /> },
+  { tool: 'arc', icon: <IconVectorBezierArc className="size-icon" aria-hidden /> },
+  { tool: 'dimension', icon: <IconRulerMeasure className="size-icon" aria-hidden /> },
+  { tool: 'text', icon: <IconTypography className="size-icon" aria-hidden /> },
+  { tool: 'eraser', icon: <IconEraser className="size-icon" aria-hidden /> },
 ];
 
 /** A value being typed for a new or picked dimension or label, at its place on the paper. */
@@ -390,7 +394,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
   const [photoProblem, setPhotoProblem] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   /** A picture pasted or dropped onto the sketch goes under the open sheet (house rule: paste and drop everywhere). */
-  const imageIn = (files: FileList | null | undefined): File | null => [...(files ?? [])].find((file) => file.type === 'image/png' || file.type === 'image/jpeg') ?? null;
+  const imageIn = (files: FileList | null | undefined): File | null => [...(files ?? [])].find((file) => ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) ?? null;
 
   // Sketches kept in the project (F10), read when the menu opens.
   const [kept, setKept] = useState<KeptSketch[] | null>(null);
@@ -584,46 +588,96 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
     if (hasSize(done)) commit([...items, done]);
   };
 
+  // Tool keys, undo, redo and delete work wherever the focus is in the sketch (scope `sketch`).
+  useCommand('sketch.undo', undo);
+  useCommand('sketch.redo', redo);
+  useCommand('sketch.delete', removeSelected, { enabled: selected !== null });
+  useCommand('sketch.select', () => {
+    choose('select');
+  });
+  useCommand('sketch.pen', () => {
+    choose('pen');
+  });
+  useCommand('sketch.line', () => {
+    choose('line');
+  });
+  useCommand('sketch.rect', () => {
+    choose('rect');
+  });
+  useCommand('sketch.circle', () => {
+    choose('circle');
+  });
+  useCommand('sketch.arc', () => {
+    choose('arc');
+  });
+  useCommand('sketch.dimension', () => {
+    choose('dimension');
+  });
+  useCommand('sketch.text', () => {
+    choose('text');
+  });
+  useCommand('sketch.eraser', () => {
+    choose('eraser');
+  });
   const onKey = (event: React.KeyboardEvent) => {
     if (event.target instanceof HTMLInputElement) return;
-    const key = event.key.toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && (key === 'y' || (key === 'z' && event.shiftKey))) {
-      event.preventDefault();
-      redo();
-    } else if ((event.ctrlKey || event.metaKey) && key === 'z') {
-      event.preventDefault();
-      undo();
-    } else if ((key === 'delete' || key === 'backspace') && selected !== null) {
-      event.preventDefault();
-      removeSelected();
-    } else if (key === 'escape' && (arcEnds || draft || selected !== null)) {
+    if (event.key === 'Escape' && (arcEnds || draft || selected !== null)) {
       // The first Escape drops what is half drawn or picked; the next one closes the sketch.
       event.preventDefault();
       event.stopPropagation();
       setArcEnds(null);
       setDraft(null);
       setSelected(null);
-    } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-      const entry = TOOLS.find((candidate) => candidate.key === key);
-      if (entry) choose(entry.tool);
     }
   };
 
+  // A drawing not yet attached is asked about before it goes: a click beside the sheet, Escape or "Cancel" lost it (UI 2027, A0).
+  const dirty = sketch !== initial;
+  const [confirmClose, setConfirmClose] = useState(false);
+  const close = () => {
+    if (dirty) setConfirmClose(true);
+    else onClose();
+  };
+
   return (
-    <ModalOverlay
-      isOpen
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      isDismissable
-      // Centred and within the window: the paper shrinks with the window's height (audit N-03).
-      className={`${overlayClass} items-center! overflow-y-auto py-4!`}
+    <>
+    <Dialog
+      onClose={close}
+      size="xl"
+      centered
+      className=""
+      title={t('assistant.sketch.title')}
+      testId="sketch-pad"
+      data={{ 'data-command-scope': 'sketch' }}
+      bodyClassName="px-5 py-4"
+      footer={
+        <>
+            <Button onPress={close}>{t('assistant.sketch.cancel')}</Button>
+            <Button
+              variant="primary"
+              isDisabled={drawnSheets(sketch).length === 0 || scaleInvalid}
+              disabledReason={scaleInvalid ? t('reasons.scaleInvalid') : t('reasons.sketchEmpty')}
+              isPending={saving}
+              onPress={() => {
+                setSaving(true);
+                const finished: SketchState = { ...sketch, scale: scaleValue > 0 ? scaleValue : null };
+                void pictureOf(finished, names)
+                  .then((picture) => {
+                    onAttach(finished, picture);
+                  })
+                  .finally(() => {
+                    setSaving(false);
+                  });
+              }}
+              data-testid="sketch-attach"
+            >
+              {t('assistant.sketch.attach')}
+            </Button>
+        </>
+      }
     >
-      <Modal className={modalClass('xl')}>
-        <Dialog className="outline-none" data-testid="sketch-pad">
-          {/* Tool keys, undo and redo work wherever the focus is in the sketch. */}
           <div
-            className="flex flex-col gap-3 p-5"
+            className="flex flex-col gap-3"
             onKeyDown={onKey}
             onPaste={(event) => {
               const file = imageIn(event.clipboardData.files);
@@ -643,9 +697,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             }}
             data-testid="sketch-drop"
           >
-          <Heading slot="title" className="text-lg font-semibold text-text">
-            {t('assistant.sketch.title')}
-          </Heading>
+
           <p className="text-sm text-text-muted [@media(max-height:720px)]:hidden">{t('assistant.sketch.body')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <ToggleButtonGroup
@@ -657,7 +709,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 const next = [...keys][0] as SheetView | undefined;
                 if (next) showSheet(next);
               }}
-              className={segmentGroupClass}
+              className={segmentGroupClass('md')}
             >
               {SHEET_VIEWS.map((sheet) => (
                 <ToggleButton
@@ -672,22 +724,19 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               ))}
             </ToggleButtonGroup>
             <span className="mr-auto" />
-            <label className="flex items-center gap-1 text-sm text-text-muted">
-              {t('assistant.sketch.scale')}
-              <input
-                value={scaleText}
-                onChange={(event) => {
-                  setScaleText(event.target.value);
-                }}
-                inputMode="decimal"
-                placeholder="–"
-                aria-invalid={scaleInvalid}
-                aria-describedby="sketch-scale-hint"
-                className={`h-control-sm w-field-value px-1 text-sm tabular-nums aria-invalid:border-danger ${fieldBox}`}
-                data-testid="sketch-scale"
-              />
-              {t('units.mmShort')}
-            </label>
+            <TextField
+              label={t('assistant.sketch.scale')}
+              aria-describedby="sketch-scale-hint"
+              value={scaleText}
+              onChange={setScaleText}
+              inputMode="decimal"
+              unit={t('units.mmShort')}
+              error={scaleInvalid ? t('reasons.scaleInvalid') : null}
+              size="md"
+              inline
+              className="w-menu-min"
+              inputTestId="sketch-scale"
+            />
             <span id="sketch-scale-hint" className="sr-only">
               {t('assistant.sketch.scaleHint')}
             </span>
@@ -710,7 +759,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                   id={entry.tool}
                   size="md"
                   label={t(`assistant.sketch.tool.${entry.tool}`)}
-                  shortcut={entry.key.toUpperCase()}
+                  command={`sketch.${entry.tool}`}
                   className="border border-border selected:border-accent"
                   data-testid={`sketch-tool-${entry.tool}`}
                 >
@@ -739,7 +788,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             <input
               ref={photoInput}
               type="file"
-              accept="image/png,image/jpeg"
+              accept="image/png,image/jpeg,image/webp"
               hidden
               onChange={(event) => {
                 const file = imageIn(event.target.files);
@@ -753,37 +802,33 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 if (open) void platform().sketches.list().then(setKept);
               }}
             >
-              <IconButton size="md" tone="secondary" label={t('assistant.sketch.kept')} tooltip={kept?.length === 0 ? t('assistant.sketch.keptNone') : undefined} isDisabled={kept?.length === 0} data-testid="sketch-kept">
+              <IconButton size="md" tone="secondary" label={t('assistant.sketch.kept')} isDisabled={kept?.length === 0} disabledReason={t('assistant.sketch.keptNone')} data-testid="sketch-kept">
                 <IconHistory className="size-icon" aria-hidden />
               </IconButton>
-              <Popover placement="bottom end" offset={POPOVER_OFFSET} className={popoverClass}>
+              <MenuPopover placement="bottom end">
                 <Menu
                   aria-label={t('assistant.sketch.kept')}
-                  className={menuClass}
                   items={kept ?? []}
                   renderEmptyState={() => <p className="px-2 py-1 text-sm text-text-muted">{t(kept ? 'assistant.sketch.keptNone' : 'assistant.sketch.keptLoading')}</p>}
-                  onAction={(key) => {
-                    void openKept(String(key));
-                  }}
                 >
                   {(entry) => (
                     <MenuItem
                       id={entry.id}
-                      textValue={new Date(entry.savedAt).toLocaleString()}
-                      className={menuItemTwoLineClass}
-                      data-testid="sketch-kept-entry"
-                    >
-                      <span className="text-sm text-text tabular-nums">{new Date(entry.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                      <span className="text-xs text-text-muted">{t('assistant.sketch.keptElements', { count: entry.elements })}</span>
-                    </MenuItem>
+                      label={new Date(entry.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                      description={t('assistant.sketch.keptElements', { count: entry.elements })}
+                      onAction={() => {
+                        void openKept(entry.id);
+                      }}
+                      testId="sketch-kept-entry"
+                    />
                   )}
                 </Menu>
-              </Popover>
+              </MenuPopover>
             </MenuTrigger>
-            <IconButton size="md" tone="secondary" onPress={undo} isDisabled={past.length === 0} label={t('assistant.sketch.undo')} shortcut="Ctrl+Z" data-testid="sketch-undo">
+            <IconButton size="md" tone="secondary" onPress={undo} isDisabled={past.length === 0} command="sketch.undo" label={t('assistant.sketch.undo')} disabledReason={t('reasons.nothingToUndo')} data-testid="sketch-undo">
               <IconArrowBackUp className="size-icon" aria-hidden />
             </IconButton>
-            <IconButton size="md" tone="secondary" onPress={redo} isDisabled={future.length === 0} label={t('assistant.sketch.redo')} shortcut="Ctrl+Y" data-testid="sketch-redo">
+            <IconButton size="md" tone="secondary" onPress={redo} isDisabled={future.length === 0} command="sketch.redo" label={t('assistant.sketch.redo')} disabledReason={t('reasons.nothingToRedo')} data-testid="sketch-redo">
               <IconArrowForwardUp className="size-icon" aria-hidden />
             </IconButton>
             <Button
@@ -792,6 +837,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 setSelected(null);
               }}
               isDisabled={items.length === 0}
+              disabledReason={t('reasons.sketchEmpty')}
               data-testid="sketch-clear"
             >
               <IconTrash className="size-icon" aria-hidden />
@@ -799,7 +845,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
             </Button>
           </div>
           <p className="text-xs text-text-muted" data-testid="sketch-hint">
-            {t(arcEnds ? 'assistant.sketch.hint.arcBulge' : `assistant.sketch.hint.${tool}`)}
+            {t(arcEnds ? 'assistant.sketch.hint.arcBulge' : `assistant.sketch.hint.${tool}`, { del: commandKeysText('sketch.delete', (key, options) => t(key, options)), esc: commandKeysText('sketch.cancel', (key, options) => t(key, options)) })}
           </p>
           {photoProblem ? (
             <p role="alert" className="text-xs text-danger" data-testid="sketch-photo-problem">
@@ -814,7 +860,7 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               height={SKETCH_SIZE.height * 2}
               role="img"
               aria-label={t('assistant.sketch.canvas', { count: items.length })}
-              className={`mx-auto block aspect-[640/420] w-full max-w-[calc((100dvh_-_19rem)*640/420)] touch-none rounded-md border border-border-strong ${tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
+              className={`mx-auto block aspect-[640/420] w-full max-w-[calc((100dvh_-_19rem)*640/420)] touch-none rounded-md border border-border-strong outline-none focus-visible:focus-ring ${tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
               data-testid="sketch-canvas"
               data-items={items.length}
               data-selected={selected ?? ''}
@@ -835,10 +881,22 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
                 const hit = pick(items, [((event.clientX - box.left) / box.width) * SKETCH_SIZE.width, ((event.clientY - box.top) / box.height) * SKETCH_SIZE.height]);
                 if (hit !== null) edit(hit);
               }}
+              // Without a mouse (AS-342): the arrows pick the last element, then move the picked one like a drag (Alt: finely).
+              onKeyDown={(event) => {
+                const arrow = ARROWS[event.key];
+                if (!arrow || tool !== 'select' || items.length === 0) return;
+                event.preventDefault();
+                if (selected === null) {
+                  setSelected(items.length - 1);
+                  return;
+                }
+                const step = event.altKey ? 1 : GRID / 2;
+                commit(items.map((item, index) => (index === selected ? moved(item, arrow[0] * step, arrow[1] * step) : item)));
+              }}
               tabIndex={0}
             />
             {editor ? (
-              <input
+              <Input
                 autoFocus
                 aria-label={t(editor.item.kind === 'text' ? 'assistant.sketch.labelText' : 'assistant.sketch.dimensionValue')}
                 placeholder={t(editor.item.kind === 'text' ? 'assistant.sketch.labelPlaceholder' : 'assistant.sketch.dimensionPlaceholder')}
@@ -866,30 +924,19 @@ export function SketchPad({ initial, onClose, onAttach }: { initial: SketchState
               />
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button onPress={onClose}>{t('assistant.sketch.cancel')}</Button>
-            <Button
-              variant="primary"
-              isDisabled={drawnSheets(sketch).length === 0 || saving || scaleInvalid}
-              onPress={() => {
-                setSaving(true);
-                const finished: SketchState = { ...sketch, scale: scaleValue > 0 ? scaleValue : null };
-                void pictureOf(finished, names)
-                  .then((picture) => {
-                    onAttach(finished, picture);
-                  })
-                  .finally(() => {
-                    setSaving(false);
-                  });
-              }}
-              data-testid="sketch-attach"
-            >
-              {t('assistant.sketch.attach')}
-            </Button>
           </div>
-          </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+    </Dialog>
+    <AlertDialog
+      isOpen={confirmClose}
+      onClose={() => setConfirmClose(false)}
+      title={t('assistant.sketch.discardTitle')}
+      body={<p>{t('assistant.sketch.discardBody')}</p>}
+      cancelLabel={t('assistant.sketch.keepDrawing')}
+      confirmLabel={t('assistant.sketch.discard')}
+      onConfirm={onClose}
+      testId="sketch-discard"
+      confirmTestId="sketch-discard-confirm"
+    />
+    </>
   );
 }

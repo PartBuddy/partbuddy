@@ -14,23 +14,50 @@ export type DraggedDimension = DimensionHandle & {
 import type { FindingBox, PrintCheck, ViewerModel } from '@partbuddy/geometry';
 import { create } from 'zustand';
 
+import type { SnapKind } from '../viewer/measure';
+
 import type { AssemblyPlan } from '../../../shared/assembly';
-import type { ConnectionStatus, DimensionMark, ExportFormat, MirroredSketch, NotesState, PartPrint, Structure, ViewportQuality } from '../../../shared/contract';
+import { apartAccepted, type AcceptedFinding } from '../../../shared/acceptedFindings';
+import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
 
 /**
  * The ready-to-print check of one revision of one design (M7). `measuring`: SolidCraft still measures gaps and the
  * joints' ways, or a newer revision is on its way; those findings follow. `unmeasured`: what SolidCraft's measure left
  * out, failed or not all of it, `mirror` when the view could not read the newest state, `check` when the check itself
- * broke off: findings may be missing. `unchecked`: mesh bodies it does not measure for gaps.
+ * broke off: findings may be missing. `unchecked`: mesh bodies it does not measure for gaps. `accepted`: findings the
+ * assistant marked as not applicable, left out of `result` and listed apart with their reasons (Manuel, 2026-12-10).
  */
-export type StudioPrintCheck = { documentId: string; revision: number; result: PrintCheck; measuring?: boolean; unmeasured?: Unmeasured[]; unchecked?: string[] };
+export type StudioPrintCheck = {
+  documentId: string;
+  revision: number;
+  result: PrintCheck;
+  measuring?: boolean;
+  unmeasured?: Unmeasured[];
+  unchecked?: string[];
+  accepted?: { finding: PrintCheck['findings'][number]; reasons: AcceptedFinding[] }[];
+};
+
+/** The check with the accepted findings apart: out of the light, the count, the marks and the export's question. */
+function withoutAccepted(check: StudioPrintCheck | null, accepted: readonly AcceptedFinding[]): StudioPrintCheck | null {
+  if (!check) return null;
+  const apart = apartAccepted(check.result.findings, accepted);
+  return apart.accepted.length === 0 ? check : { ...check, result: { status: apart.status, findings: apart.open }, accepted: apart.accepted };
+}
 export type Unmeasured = 'clearance' | 'joints' | 'mirror' | 'check';
+
+/**
+ * Faces lit on one body; `tone` and `since` only for a change since a version (W6b): material added (or a new body) or
+ * taken away, and the version's name for the note in the view.
+ */
+export type StepHighlight = { body: string; faces: string[]; tone?: 'added' | 'removed'; since?: string };
 
 /** What goes out: a file format, or a slicer by its id (B8). */
 export type ExportTarget = ExportFormat | `slicer:${string}` | 'share';
+/** A picture of the view being taken (B13): `factor` times its size, its tiles drawn at `dpr` (`scale` times the view's). */
+export type Capture = { factor: number; transparent: boolean; dpr: number; scale: number };
 
 /** A section of the settings (B6). */
-export type SettingsSection = 'general' | 'solidcraft' | 'assistant' | 'print' | 'shortcuts' | 'about';
+export type SettingsSection = 'general' | 'assistant' | 'print' | 'viewport' | 'solidcraft' | 'shortcuts' | 'about';
 
 export interface BodyModel {
   name: string;
@@ -90,8 +117,16 @@ export function pickIndex(pick: Pick): number {
   return pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex;
 }
 
-/** What the structure tree selected: a body by name (names survive a rebuild) or a sketch by id. */
-export type TreeSelection = { kind: 'body'; name: string } | { kind: 'sketch'; id: number };
+/**
+ * What the structure tree selected: a body by name (names survive a rebuild) or a sketch by id; or several whole bodies a
+ * frame took in the view (B14).
+ */
+export type TreeSelection = { kind: 'body'; name: string } | { kind: 'bodies'; names: string[] } | { kind: 'sketch'; id: number };
+
+/** The whole bodies the tree or a frame selected, by name. */
+export function treeBodies(selection: TreeSelection | null): string[] {
+  return selection?.kind === 'body' ? [selection.name] : selection?.kind === 'bodies' ? selection.names : [];
+}
 
 /** How many steps SolidCraft can undo and redo, from the newest mirrored revision. */
 export interface History {
@@ -101,25 +136,43 @@ export interface History {
 
 /** A short message about the user's own action (export saved, undo failed), read by screen readers. */
 export interface Notice {
-  tone: 'success' | 'info' | 'danger';
+  /** `progress` runs until replaced (an export); `danger` and `warning` stay until closed. */
+  tone: 'success' | 'info' | 'warning' | 'danger' | 'progress';
+  /** What happened and what to do; never a raw message from the main process or SolidCraft. */
   text: string;
-  /** One way on, as a button in the notice (usability U-07, U-16). */
+  /** One way on, as a button in the notice (usability U-07, U-16); an undo keeps the notice 10 s. */
   action?: { label: string; run: () => void; testId?: string };
+  /** The raw message behind a failure, folded away under "Details" (UI 2027 concept, section 11). */
+  detail?: string;
+  /** Stays until closed although it is no failure (a new version to download). */
+  sticky?: boolean;
 }
 
-export type Projection = 'perspective' | 'orthographic';
+export type { DisplayMode, Projection };
 /** Fit everything, fit the selection, or look from one of the standard directions (viewer/camera.ts). */
 export type StandardView = 'fit' | 'selection' | 'iso' | 'front' | 'back' | 'right' | 'left' | 'top' | 'bottom';
-/** How bodies are drawn (UI upgrade step 9): faces and edges, faces only, see-through, edges only. */
 /** The tabs of the printer and material dialog (M7). */
 export type ProfilesTab = 'printer' | 'material';
 
-/** Plus "hidden edges": shaded with edges, and the edges behind the faces dashed (viewport CAD round). */
-export type DisplayMode = 'shadedEdges' | 'shaded' | 'hiddenEdges' | 'xray' | 'wireframe';
 /**
  * A section through the design along one axis: `position` from 0 to 1 across the bodies' box,
  * `flip` keeps the other side. Picks never reach the part that is cut away.
  */
+/** A measure point and what it snapped to (UI 2027 B11). */
+export interface MeasureEnd {
+  point: Vec3;
+  kind: SnapKind;
+}
+export type MeasureMode = 'distance' | 'angle';
+/** A finished measure: a distance from the first point to the second, or the angle at the second of three (W5). */
+export interface Measurement {
+  kind: MeasureMode;
+  points: MeasureEnd[];
+}
+
+/** At most three section planes: `section` and two more. */
+export const MAX_EXTRA_SECTIONS = 2;
+
 export interface Section {
   axis: 'x' | 'y' | 'z';
   position: number;
@@ -147,8 +200,49 @@ interface StudioState {
   setProjection: (projection: Projection) => void;
   displayMode: DisplayMode;
   setDisplayMode: (mode: DisplayMode) => void;
+  /**
+   * Bodies hidden in the view only (UI 2027 B8, as in Onshape): no new revision, still checked, printed and exported.
+   * A body SolidCraft hides is not printed and not mirrored at all (shell/visibility.ts). Another design starts with all shown.
+   */
+  viewHidden: readonly string[];
+  /** The design `viewHidden` belongs to. */
+  viewHiddenIn: string | null;
+  setViewHidden: (names: readonly string[]) => void;
   section: Section | null;
   setSection: (section: Section | null) => void;
+  /** Up to two more planes beside `section` (UI 2027 B10b): together they cut away the corner on their sides. */
+  extraSections: Section[];
+  setExtraSections: (sections: Section[]) => void;
+  /**
+   * The measure tool (UI 2027 B11): while on, a click sets a point (snapped: corner, a round edge's centre, a straight
+   * edge's middle, a face) instead of picking; two points close a distance, three an angle (at the middle one). Off
+   * drops a started measure; the finished ones stay in the view until removed (W5).
+   */
+  measuring: boolean;
+  setMeasuring: (on: boolean) => void;
+  measureMode: MeasureMode;
+  setMeasureMode: (mode: MeasureMode) => void;
+  /** Printability colours on the model (UI 2027 B12): overhang by angle as printed, thin walls. */
+  printability: boolean;
+  setPrintability: (on: boolean) => void;
+  /**
+   * A picture of the view is being taken (UI 2027 B13): its tiles are drawn without highlights and the axis triad, lines
+   * as wide as on screen; transparent also without the grid and the background.
+   */
+  capture: Capture | null;
+  setCapture: (capture: Capture | null) => void;
+  /** The presentation view (B13): panels and tools away, the camera turns around the model until paused. */
+  presenting: { paused: boolean } | null;
+  setPresenting: (presenting: { paused: boolean } | null) => void;
+  /** The points of the measure being set. */
+  measurePoints: MeasureEnd[];
+  measurements: Measurement[];
+  measureAt: (end: MeasureEnd) => void;
+  /** Drops the last started point, or a measurement by its index. */
+  dropMeasure: (index?: number) => void;
+  clearMeasurements: () => void;
+  /** The measures of a named view (W5), in place of those on screen. */
+  setMeasurements: (measurements: Measurement[]) => void;
   /** Exploded view (F7): 0 assembled to 1 fully apart, null while closed; it and a section exclude each other. */
   explode: number | null;
   setExplode: (explode: number | null) => void;
@@ -160,6 +254,8 @@ interface StudioState {
   moveDrag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null;
   /** The pointer went down on the move handle: the view's click that ends this gesture picks nothing (it reads and clears it). */
   handleDown: boolean;
+  /** The section plane (0 the first) whose handle or panel row the pointer is over: plane, handle and row light up together (B10). */
+  sectionHover: number | null;
   setMoveDrag: (drag: { body: string; position: [number, number, number]; quaternion: [number, number, number, number] } | null) => void;
   /** The moving-parts panel is open (ADR 0027). It shows the assembled part: the plate, the exploded view and the assembly playback close it, and it closes them. */
   jointsOpen: boolean;
@@ -196,6 +292,12 @@ interface StudioState {
   /** The start page with the project tiles (B3), over the work area; the logo opens it. */
   homeOpen: boolean;
   setHomeOpen: (open: boolean) => void;
+  /** The command search (A8): null closed, else the text it opens with (`>` for commands only). */
+  commandSearch: string | null;
+  setCommandSearch: (query: string | null) => void;
+  /** Counts changes to the project list made outside the start page (an undone move to the bin), so it reads it again. */
+  projectsChanged: number;
+  noteProjectsChanged: () => void;
   /** The settings (B6) at this section, or null while they are closed. */
   settingsSection: SettingsSection | null;
   /** The option the settings were opened at (a `SETTINGS` id); it is scrolled to and highlighted once. */
@@ -205,20 +307,49 @@ interface StudioState {
   viewportStats: boolean;
   /** The quality profile of the 3D view (issue #484), mirrored from the app settings. */
   viewportQuality: ViewportQuality;
+  /** Mouse navigation and touchpad gestures of the 3D view (B14), mirrored from the app settings. */
+  navigation: Navigation;
+  touchpadGestures: boolean;
+  /** The 3D mouse (B15): the name of the one connected, or null; its feel mirrored from the app settings. */
+  spaceMouse: string | null;
+  spaceMouseSpeed: SpaceMouseSpeed;
+  spaceMouseInvertRotate: boolean;
+  spaceMouseInvertPan: boolean;
   /** Which tab of the printer and material profiles shows. */
   profilesTab: ProfilesTab;
   setProfilesTab: (tab: ProfilesTab) => void;
   /** The ready-to-print check of the bodies on screen (M7); null until it ran. */
   printCheck: StudioPrintCheck | null;
   setPrintCheck: (check: StudioPrintCheck | null) => void;
+  /** The check as it ran, before the accepted findings are left out. */
+  printCheckAll: StudioPrintCheck | null;
+  /** Findings of the open project marked as not applicable (main/print/acceptedFindings.ts). */
+  acceptedFindings: AcceptedFinding[];
+  setAcceptedFindings: (accepted: AcceptedFinding[]) => void;
   /** A newer check is on its way (a revision being read, another printer): the one there counts as still measuring (audit X-1). */
   checkPending: () => void;
+  /** Counts "Check again": the check runs once more on the same revision. */
+  printCheckRuns: number;
+  recheckPrint: () => void;
+  /** The check's popover is open: its findings stand as numbered marks on the model (W6). */
+  checkOpen: boolean;
+  setCheckOpen: (open: boolean) => void;
   /** A place the camera should move to (a finding of the check), with a serial to repeat it. */
-  focusRequest: { box: FindingBox; serial: number } | null;
-  requestFocus: (box: FindingBox) => void;
-  /** An empty state of the structure tree asks the chat for something: a draft about parameters, or the sketch pad. */
-  assistantRequest: { what: 'parameters' | 'sketch' | 'describe'; serial: number } | null;
-  requestAssistant: (what: 'parameters' | 'sketch' | 'describe') => void;
+  focusRequest: { box: FindingBox; serial: number; keepView: boolean } | null;
+  /** `keepView` frames the place from where the user looks instead of turning to the nearest side. */
+  requestFocus: (box: FindingBox, keepView?: boolean) => void;
+  /** Where a saved view puts the camera (UI 2027 B9), with a serial to repeat it. */
+  cameraRequest: { position: Vec3; target: Vec3; serial: number } | null;
+  requestCamera: (position: Vec3, target: Vec3) => void;
+  /** The open project's named views (UI 2027 B9), as `views.json` has them. */
+  savedViews: SavedView[];
+  setSavedViews: (views: SavedView[]) => void;
+  /**
+   * An empty state of the structure tree asks the chat for something: a draft about parameters, or the sketch pad;
+   * with `text`, a message that goes to the assistant as soon as it can take one (the start page's question, A12).
+   */
+  assistantRequest: { what: 'parameters' | 'sketch' | 'describe'; serial: number; text?: string } | null;
+  requestAssistant: (what: 'parameters' | 'sketch' | 'describe', text?: string) => void;
   /** An export waiting for the user to confirm it despite a red check. */
   exportConfirm: ExportTarget | null;
   setExportConfirm: (target: ExportTarget | null) => void;
@@ -240,7 +371,7 @@ interface StudioState {
   selection: Pick | null;
   /** Everything selected, in picking order (Ctrl- or Shift-click adds and removes, M1b-2). */
   selections: Pick[];
-  /** A whole body (by name) or sketch (by id) picked in the structure tree; lit in the view. */
+  /** A whole body (by name) or sketch (by id) picked in the structure tree, or bodies a frame took; lit in the view. */
   treeSelection: TreeSelection | null;
   selectInTree: (item: TreeSelection | null) => void;
   changes: LiveChanges | null;
@@ -250,9 +381,12 @@ interface StudioState {
    */
   changeGlow: number;
   setChangeGlow: (glow: number) => void;
-  /** Faces of the work-log step under the pointer (M2a), by body and face name. */
-  stepHighlight: { body: string; faces: string[] }[] | null;
-  setStepHighlight: (highlight: { body: string; faces: string[] }[] | null) => void;
+  /**
+   * Faces of the work-log step under the pointer (M2a), by body and face name. A change since a version carries the
+   * side of its material (W6b): taken away lights in its own colour, and the view names both.
+   */
+  stepHighlight: StepHighlight[] | null;
+  setStepHighlight: (highlight: StepHighlight[] | null) => void;
   followChanges: boolean;
   latency: MirrorLatency | null;
   setConnection: (status: ConnectionStatus) => void;
@@ -274,6 +408,9 @@ interface StudioState {
   /** The note whose card is open at its pin, or null. */
   openNote: string | null;
   setOpenNote: (id: string | null) => void;
+  /** Whether the note pins show in the 3D view (UI 2027, A18); hidden, no card is open. */
+  notePins: boolean;
+  setNotePins: (shown: boolean) => void;
   /** Dimensions in the view (M2b-3): off, those of the selected feature, or all. */
   dimensions: 'off' | 'feature' | 'all';
   setDimensions: (dimensions: 'off' | 'feature' | 'all') => void;
@@ -303,15 +440,67 @@ export const useStudio = create<StudioState>()((set, get) => ({
   setDisplayMode: (displayMode) => {
     set({ displayMode });
   },
+  viewHidden: [],
+  viewHiddenIn: null,
+  setViewHidden: (viewHidden) => {
+    const { model, selections } = useStudio.getState();
+    if (model.status !== 'ready') return;
+    // What is hidden cannot stay picked or under the pointer.
+    const kept = selections.filter((pick) => !viewHidden.includes(model.bodies[pick.body]?.name ?? ''));
+    const hidden = { viewHidden, viewHiddenIn: model.documentId };
+    set(kept.length === selections.length ? hidden : { ...hidden, selections: kept, selection: kept.at(-1) ?? null, hover: null });
+  },
   section: null,
   setSection: (section) => {
-    set(section ? { section, explode: null, viewMode: 'assembled', playback: null } : { section });
+    set(section ? { section, explode: null, viewMode: 'assembled', playback: null } : { section, extraSections: [] });
+  },
+  printability: false,
+  setPrintability: (printability) => {
+    set({ printability });
+  },
+  capture: null,
+  setCapture: (capture) => {
+    set({ capture });
+  },
+  presenting: null,
+  setPresenting: (presenting) => {
+    set({ presenting });
+  },
+  measuring: false,
+  setMeasuring: (measuring) => {
+    set(measuring ? { measuring, selection: null, selections: [], treeSelection: null } : { measuring, measurePoints: [] });
+  },
+  measureMode: 'distance',
+  setMeasureMode: (measureMode) => {
+    set({ measureMode, measurePoints: [] });
+  },
+  measurePoints: [],
+  measurements: [],
+  measureAt: (end) => {
+    const { measurePoints, measurements, measureMode } = useStudio.getState();
+    const points = [...measurePoints, end];
+    if (points.length < (measureMode === 'angle' ? 3 : 2)) set({ measurePoints: points });
+    else set({ measurePoints: [], measurements: [...measurements, { kind: measureMode, points }] });
+  },
+  dropMeasure: (index) => {
+    set((state) => (index === undefined ? { measurePoints: state.measurePoints.slice(0, -1) } : { measurements: state.measurements.filter((_, i) => i !== index) }));
+  },
+  clearMeasurements: () => {
+    set({ measurePoints: [], measurements: [] });
+  },
+  setMeasurements: (measurements) => {
+    set({ measurePoints: [], measurements });
+  },
+  extraSections: [],
+  setExtraSections: (extraSections) => {
+    set({ extraSections: extraSections.slice(0, MAX_EXTRA_SECTIONS) });
   },
   explode: null,
   setExplode: (explode) => {
-    set(explode === null ? { explode } : { explode, section: null, viewMode: 'assembled', playback: null, ...JOINTS_CLOSED });
+    set(explode === null ? { explode } : { explode, section: null, extraSections: [], viewMode: 'assembled', playback: null, ...JOINTS_CLOSED });
   },
   handleDown: false,
+  sectionHover: null,
   moveDrag: null,
   setMoveDrag: (moveDrag) => {
     set({ moveDrag });
@@ -330,7 +519,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   viewMode: 'assembled',
   setViewMode: (viewMode) => {
-    set(viewMode === 'plate' ? { viewMode, plate: 0, section: null, explode: null, playback: null, ...JOINTS_CLOSED } : { viewMode });
+    set(viewMode === 'plate' ? { viewMode, plate: 0, section: null, extraSections: [], explode: null, playback: null, ...JOINTS_CLOSED } : { viewMode });
   },
   plate: 0,
   setPlate: (plate) => {
@@ -338,7 +527,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   playback: null,
   setPlayback: (playback) => {
-    set(playback ? { playback, section: null, explode: null, viewMode: 'assembled', ...JOINTS_CLOSED } : { playback });
+    set(playback ? { playback, section: null, extraSections: [], explode: null, viewMode: 'assembled', ...JOINTS_CLOSED } : { playback });
   },
   assembly: null,
   setAssembly: (assembly) => {
@@ -365,13 +554,27 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   // PartBuddy starts on the start page (B3); tests that start in the work area turn it off.
   homeOpen: true,
+  commandSearch: null,
+  setCommandSearch: (commandSearch) => {
+    set({ commandSearch });
+  },
   setHomeOpen: (homeOpen) => {
     set({ homeOpen });
+  },
+  projectsChanged: 0,
+  noteProjectsChanged: () => {
+    set((state) => ({ projectsChanged: state.projectsChanged + 1 }));
   },
   settingsSection: null,
   settingsOption: null,
   viewportStats: false,
-  viewportQuality: 'balanced',
+  viewportQuality: 'auto',
+  navigation: 'partbuddy',
+  touchpadGestures: true,
+  spaceMouse: null,
+  spaceMouseSpeed: 'normal',
+  spaceMouseInvertRotate: false,
+  spaceMouseInvertPan: false,
   setSettingsSection: (settingsSection, settingsOption = null) => {
     set({ settingsSection, settingsOption });
   },
@@ -381,19 +584,41 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   printCheck: null,
   setPrintCheck: (printCheck) => {
-    set({ printCheck });
+    set({ printCheckAll: printCheck, printCheck: withoutAccepted(printCheck, get().acceptedFindings) });
+  },
+  printCheckAll: null,
+  acceptedFindings: [],
+  setAcceptedFindings: (acceptedFindings) => {
+    set({ acceptedFindings, printCheck: withoutAccepted(get().printCheckAll, acceptedFindings) });
   },
   checkPending: () => {
-    const check = get().printCheck;
-    if (check && !check.measuring) set({ printCheck: { ...check, measuring: true } });
+    const { printCheck: check, printCheckAll: all } = get();
+    if (check && !check.measuring) set({ printCheck: { ...check, measuring: true }, ...(all ? { printCheckAll: { ...all, measuring: true } } : {}) });
+  },
+  printCheckRuns: 0,
+  recheckPrint: () => {
+    set((state) => ({ printCheckRuns: state.printCheckRuns + 1 }));
+  },
+  checkOpen: false,
+  setCheckOpen: (checkOpen) => {
+    set({ checkOpen });
   },
   focusRequest: null,
-  requestFocus: (box) => {
-    set((state) => ({ focusRequest: { box, serial: (state.focusRequest?.serial ?? 0) + 1 } }));
+  requestFocus: (box, keepView = false) => {
+    set((state) => ({ focusRequest: { box, serial: (state.focusRequest?.serial ?? 0) + 1, keepView } }));
+  },
+  cameraRequest: null,
+  requestCamera: (position, target) => {
+    set((state) => ({ cameraRequest: { position, target, serial: (state.cameraRequest?.serial ?? 0) + 1 } }));
+  },
+  savedViews: [],
+  setSavedViews: (savedViews) => {
+    // The same list read again (another mount of the bar) draws nothing.
+    if (JSON.stringify(savedViews) !== JSON.stringify(useStudio.getState().savedViews)) set({ savedViews });
   },
   assistantRequest: null,
-  requestAssistant: (what) => {
-    set((state) => ({ assistantRequest: { what, serial: (state.assistantRequest?.serial ?? 0) + 1 } }));
+  requestAssistant: (what, text) => {
+    set((state) => ({ assistantRequest: { what, serial: (state.assistantRequest?.serial ?? 0) + 1, ...(text ? { text } : {}) } }));
   },
   exportConfirm: null,
   setExportConfirm: (exportConfirm) => {
@@ -443,13 +668,14 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set({ model, hover: null, selection: null, selections: [] });
+    set({ model, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) });
   },
   showRevision: (model, changes, latency) => {
     // A revision that changed no geometry of the same design (a save that renamed it, B2) keeps
     // what the user selected; anything else starts without a selection.
     const unchanged = changes !== null && changes.count === 0 && changes.sketchCurves === 0;
-    set(unchanged ? { model, latency } : { model, changes, latency, hover: null, selection: null, selections: [] });
+    const hidden = sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] };
+    set(unchanged ? { model, latency, ...hidden } : { model, changes, latency, hover: null, selection: null, selections: [], ...hidden });
   },
   markGhost: null,
   setMarkGhost: (markGhost) => {
@@ -488,6 +714,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
   setOpenNote: (openNote) => {
     set({ openNote });
   },
+  notePins: true,
+  setNotePins: (notePins) => {
+    set(notePins ? { notePins } : { notePins, openNote: null });
+  },
   dimensions: 'off',
   setDimensions: (dimensions) => {
     set(dimensions === 'off' ? { dimensions, marks: [], openMark: null } : { dimensions });
@@ -507,4 +737,9 @@ export const useStudio = create<StudioState>()((set, get) => ({
 export function samePick(a: Pick | null, b: Pick | null): boolean {
   if (a === null || b === null) return a === b;
   return a.kind === b.kind && a.body === b.body && pickIndex(a) === pickIndex(b);
+}
+
+/** Whether what is hidden in the view stays with `model`: it does for the same design, another one shows every body. */
+function sameDesign(model: ModelState): boolean {
+  return model.status !== 'ready' || model.documentId === useStudio.getState().viewHiddenIn;
 }

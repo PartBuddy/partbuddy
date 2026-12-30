@@ -1,14 +1,15 @@
 import { IconPlayerPause, IconPlayerPlay, IconPlayerTrackNext, IconPlayerTrackPrev } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { Slider } from 'react-aria-components';
 
 import type { PlayStep } from '../../../shared/assembly';
 import { useStudio } from '../state/store';
 import { activeStep } from './explode';
 import { IconButton } from '../ui/Button';
-import { SliderBar } from '../ui/Choice';
+import { Slider } from '../ui/Choice';
 import { badgeClass } from '../ui/Feedback';
 
+/** A ref for the step that plays: the list scrolls to it, so a long one does not leave it out of sight (ROL-1). */
+const reveal = (step: HTMLElement | null) => step?.scrollIntoView({ block: 'nearest' });
 
 /**
  * The assembly playback (ADR 0026): play and pause, a step back and forward, a timeline and the
@@ -65,11 +66,9 @@ export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: '
           onChange={(value) => {
             go(value / 100);
           }}
-          className="mx-2 flex-1"
-          data-testid="assembly-timeline"
-        >
-          <SliderBar />
-        </Slider>
+          className="ml-2 mr-5 flex-1"
+          testId="assembly-timeline"
+        />
         <span className="shrink-0 text-xs tabular-nums text-text-muted" data-testid="assembly-count">
           {t('assembly.stepOf', { step: Math.max(1, current + 1), steps: count })}
         </span>
@@ -78,6 +77,7 @@ export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: '
         {steps.map((step, k) => (
           <li key={`${step.name}-${String(k)}`}>
             <button
+              ref={k === current ? reveal : undefined}
               type="button"
               onClick={() => {
                 go(k + 1);

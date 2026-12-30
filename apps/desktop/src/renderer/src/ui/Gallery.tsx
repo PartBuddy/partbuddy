@@ -1,41 +1,16 @@
-import { IconArrowBackUp, IconDownload, IconEye, IconPencil, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowBackUp, IconDownload, IconEye, IconPencil, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import {
-  CheckboxButton,
-  Header,
-  Menu,
-  MenuItem,
-  MenuSection,
-  Separator,
-  CheckboxField,
-  Input,
-  Label,
-  ListBox,
-  ListBoxItem,
-  NumberField,
-  RadioButton,
-  RadioField,
-  RadioGroup,
-  Slider,
-  Tab,
-  TabList,
-  Tabs,
-  SwitchButton,
-  SwitchField,
-  TextArea,
-  TextField,
-  ToggleButton as AriaToggleButton,
-  ToggleButtonGroup,
-} from 'react-aria-components';
+import { ListBox, ListBoxItem, Tab, TabList, TabPanel, Tabs, ToggleButton as AriaToggleButton } from 'react-aria-components';
 
 import { Button, IconButton, IconToggle, ToggleButton, linkClass, type ButtonVariant } from './Button';
-import { TipText, tooltipClass } from './Tooltip';
-import { CheckMark, chipToggleClass, choiceInlineClass, choiceRowClass, RadioMark, segmentClass, segmentGroupClass, SelectField, SliderBar, SwitchMark } from './Choice';
-import { menuClass, menuHeaderClass, menuItemClass, menuItemTwoLineClass, menuSeparatorClass, popoverClass } from './Overlay';
+import { TipContent, tooltipClass } from './Tooltip';
+import { Checkbox, chipToggleClass, Radio, RadioGroup, SegmentedControl, Select, Slider, Switch } from './Choice';
+import { Menu, MenuItem, MenuSection, menuPopoverClass } from './Menu';
 import { dialogTitleClass, modalClass } from './Dialog';
-import { badgeClass, Busy, EmptyState, StatusDot, type Tone } from './Feedback';
+import { badgeClass, Busy, EmptyState, ErrorState, Skeleton, StatusDot, type Tone } from './Feedback';
+import { NoticeCard } from './NoticeCard';
 import { listRowClass, tabClass, tabListClass } from './Navigation';
-import { FieldMessage, fieldLabelClass, inputClass, textAreaClass, UnitInput } from './Field';
+import { NumberField, SearchField, TextArea, TextField } from './Field';
 
 /**
  * Every control in every state, for the UI upgrade's screenshots (`?gallery`, e2e/ui-gallery.spec.ts).
@@ -124,7 +99,7 @@ function buttonRow(variant: ButtonVariant, label: string) {
         Hover: <Force state="hover">{make()}</Force>,
         Focus: <Force state="focus">{make()}</Force>,
         Pressed: <Force state="pressed">{make()}</Force>,
-        Disabled: make({ isDisabled: true }),
+        Disabled: make({ isDisabled: true, disabledReason: 'Erst eine Fläche wählen' }),
         Busy: make({ isPending: true }),
       }}
     />
@@ -133,12 +108,12 @@ function buttonRow(variant: ButtonVariant, label: string) {
 
 function Actions() {
   const icon = (extra: object = {}) => (
-    <IconButton label="Rückgängig" shortcut="Strg+Z" onPress={noop} {...extra}>
+    <IconButton command="design.undo" onPress={noop} {...extra}>
       <IconArrowBackUp className="size-icon-sm" aria-hidden />
     </IconButton>
   );
   const toggle = (extra: object = {}) => (
-    <IconToggle label="Bemaßung" shortcut="M" {...extra}>
+    <IconToggle command="view.dimensions" label="Bemaßung" {...extra}>
       <IconPencil className="size-icon-sm" aria-hidden />
     </IconToggle>
   );
@@ -235,7 +210,7 @@ function Actions() {
             <span className="inline-flex items-center gap-2 text-xs">
               <IconEye className="size-icon-sm text-text-muted" aria-hidden />
               <span className={tooltipClass}>
-                <TipText label="Rückgängig" shortcut="Strg+Z" />
+                <TipContent label="Wiederholen" reason="Nichts zum Wiederholen" command="design.redo" />
               </span>
             </span>
           ),
@@ -245,199 +220,186 @@ function Actions() {
   );
 }
 
-function Inputs() {
-  const text = (extra: object = {}, error?: string) => (
-    <TextField defaultValue="Wandhalter" className="flex w-field-dock flex-col gap-1" {...extra}>
-      <Label className={fieldLabelClass}>Projektname</Label>
-      <Input className={inputClass('md')} />
-      <FieldMessage error={error} hint="Name des Projektordners" />
-    </TextField>
+/**
+ * The form controls of A6 in the states of the target picture `formular.webp`: every field with its label, the
+ * stepper, the error tied to the field and the reason of a locked one.
+ */
+function Forms() {
+  const locked = { isDisabled: true, disabledReason: 'Profil ist schreibgeschützt' };
+  const name = (extra: object = {}, error?: string) => <TextField label="Name" defaultValue={error ? '' : 'Gehäuse'} error={error} size="md" className="w-field-select" {...extra} />;
+  const nozzle = (extra: object = {}) => <NumberField label="Düsendurchmesser" defaultValue={0.4} minValue={0.1} maxValue={2} step={0.05} unit="mm" formatOptions={{ maximumFractionDigits: 2 }} className="w-field-select" {...extra} />;
+  const material = (extra: object = {}) => (
+    <Select label="Material" value="matt" items={[{ id: 'matt', label: 'PLA Matt' }, { id: 'petg', label: 'PETG transparent, hochtemperaturbeständig' }]} onChange={noop} size="md" className="w-field-select" {...extra} />
   );
-  const unit = (extra: object = {}) => (
-    <NumberField defaultValue={0.2} step={0.05} formatOptions={{ maximumFractionDigits: 2 }} className="flex w-field-number flex-col gap-1" {...extra}>
-      <Label className={fieldLabelClass}>Schichthöhe</Label>
-      <UnitInput unit="mm" />
-    </NumberField>
+  const orientation = (extra: object = {}) => (
+    <SegmentedControl aria-label="Ausrichtung" value="auto" options={[{ id: 'auto', label: 'Automatisch' }, { id: 'lying', label: 'Liegend' }, { id: 'standing', label: 'Stehend' }]} onChange={noop} size="md" {...extra} />
   );
+  const supports = (extra: object = {}) => (
+    <Checkbox defaultSelected {...extra}>
+      Stützen erlauben
+    </Checkbox>
+  );
+  const radios = (extra: object = {}) => (
+    <RadioGroup aria-label="Ausrichtung" defaultValue="lying" orientation="horizontal" listClassName="flex gap-3" {...extra}>
+      <Radio value="lying" row={false}>
+        Liegend
+      </Radio>
+      <Radio value="standing" row={false}>
+        Stehend
+      </Radio>
+    </RadioGroup>
+  );
+  const toggle = (extra: object = {}) => <Switch aria-label="Stützen erlauben" defaultSelected {...extra} />;
+  const plate = (extra: { value?: number; isDisabled?: boolean; disabledReason?: string } = {}) => (
+    <Slider
+      label="Plattenhöhe"
+      defaultValue={Math.min(120, extra.value ?? 80)}
+      minValue={40}
+      maxValue={120}
+      className="w-field-select"
+      {...(extra.isDisabled ? locked : {})}
+      field={<NumberField aria-label="Plattenhöhe" defaultValue={extra.value ?? 80} minValue={40} maxValue={120} unit="mm" size="sm" stepper={false} isDisabled={extra.isDisabled ?? false} className="w-field-number" isInvalid={Boolean(extra.value)} />}
+      hint="Bereich 40–120 mm"
+      {...(extra.value ? { error: 'Wert muss zwischen 40 mm und 120 mm liegen' } : {})}
+    />
+  );
+  const search = (extra: object = {}) => <SearchField aria-label="Suchen" placeholder="Suchen" clearLabel="Leeren" className="w-field-select" {...extra} />;
   return (
-    <Section title="Inputs">
+    <Section title="Forms">
       <Row
         name="text field"
         cells={{
-          Default: text(),
-          Hover: <Force state="hover" target="input">{text()}</Force>,
-          Focus: <Force state="focused" target="input">{text()}</Force>,
-          Disabled: text({ isDisabled: true }),
-          'Read-only': text({ isReadOnly: true }),
-          Invalid: text({ isInvalid: true }, 'Ein Projekt dieses Namens gibt es schon.'),
+          Default: name(),
+          Hover: <Force state="hover" target="input">{name()}</Force>,
+          Focus: <Force state="focused" target="input">{name()}</Force>,
+          Disabled: name(locked),
+          'Read-only': name({ isReadOnly: true }),
+          Invalid: name({}, 'Name fehlt'),
         }}
       />
       <Row
         name="number with unit"
         cells={{
-          Default: unit(),
-          Hover: <Force state="hover" target="[role=group]">{unit()}</Force>,
-          Focus: <Force state="focus-within" target="[role=group]">{unit()}</Force>,
-          Disabled: unit({ isDisabled: true }),
-          Invalid: unit({ isInvalid: true }),
+          Default: nozzle(),
+          Hover: <Force state="hover" target="[role=group]">{nozzle()}</Force>,
+          Focus: <Force state="focus-within" target="[role=group]">{nozzle()}</Force>,
+          Disabled: nozzle(locked),
+          Invalid: nozzle({ error: 'Wert muss zwischen 0,1 mm und 2 mm liegen' }),
         }}
       />
       <Row
-        name="text area"
+        name="number below zero"
         cells={{
-          Default: (
-            <TextField defaultValue="Nur die Bohrung prüfen" className="flex w-field-dock flex-col gap-1">
-              <Label className={fieldLabelClass}>Notiz</Label>
-              <TextArea rows={2} className={textAreaClass} />
-            </TextField>
-          ),
-          Focus: (
-            <Force state="focused" target="textarea">
-              <TextField aria-label="Notiz" className="flex w-field-dock flex-col">
-                <TextArea rows={2} placeholder="Was ist hier zu beachten?" className={textAreaClass} />
-              </TextField>
-            </Force>
-          ),
-        }}
-      />
-    </Section>
-  );
-}
-
-function Selection() {
-  const check = (extra: object = {}) => (
-    <CheckboxField {...extra}>
-      <CheckboxButton className={choiceInlineClass}>
-        <CheckMark />
-        Websuche erlauben
-      </CheckboxButton>
-    </CheckboxField>
-  );
-  const radio = (extra: object = {}) => (
-    <RadioGroup aria-label="Design" defaultValue="system" className="w-field-dock" {...extra}>
-      <RadioField value="system">
-        <RadioButton className={choiceRowClass}>
-          <RadioMark />
-          <span className="text-sm text-text">Wie das System</span>
-        </RadioButton>
-      </RadioField>
-    </RadioGroup>
-  );
-  const sw = (extra: object = {}) => (
-    <SwitchField {...extra}>
-      <SwitchButton className={choiceInlineClass}>
-        <SwitchMark />
-        Mitführen
-      </SwitchButton>
-    </SwitchField>
-  );
-  const chip = (extra: object = {}) => (
-    <AriaToggleButton className={chipToggleClass} {...extra}>
-      Gewinde
-    </AriaToggleButton>
-  );
-  const force = (state: 'hover' | 'pressed' | 'focus', node: ReactNode, target = '[data-rac] [data-rac], [data-rac]') => (
-    <Force state={state} target={target}>
-      {node}
-    </Force>
-  );
-  return (
-    <Section title="Selection">
-      <Row
-        name="checkbox"
-        cells={{
-          Default: check(),
-          Hover: force('hover', check(), 'label'),
-          Focus: force('focus', check(), 'label'),
-          Pressed: force('pressed', check(), 'label'),
-          Selected: check({ defaultSelected: true }),
-          Disabled: check({ isDisabled: true, defaultSelected: true }),
-          'Read-only': check({ isIndeterminate: true }),
-          Invalid: check({ isInvalid: true }),
-        }}
-      />
-      <Row
-        name="radio"
-        cells={{
-          Default: radio({ defaultValue: null }),
-          Hover: force('hover', radio({ defaultValue: null }), 'label'),
-          Focus: force('focus', radio(), 'label'),
-          Pressed: force('pressed', radio({ defaultValue: null }), 'label'),
-          Selected: radio(),
-          Disabled: radio({ isDisabled: true }),
-        }}
-      />
-      <Row
-        name="switch"
-        cells={{
-          Default: sw(),
-          Hover: force('hover', sw(), 'label'),
-          Focus: force('focus', sw({ defaultSelected: true }), 'label'),
-          Selected: sw({ defaultSelected: true }),
-          Disabled: sw({ isDisabled: true }),
-        }}
-      />
-      <Row
-        name="chip toggle"
-        cells={{
-          Default: chip(),
-          Hover: force('hover', chip(), 'button'),
-          Focus: force('focus', chip(), 'button'),
-          Pressed: force('pressed', chip(), 'button'),
-          Selected: chip({ defaultSelected: true }),
-          Disabled: chip({ isDisabled: true }),
-        }}
-      />
-      <Row
-        name="segmented"
-        cells={{
-          Default: (
-            <ToggleButtonGroup aria-label="Ansicht" selectionMode="single" disallowEmptySelection defaultSelectedKeys={['assembled']} className={segmentGroupClass}>
-              <AriaToggleButton id="assembled" className={segmentClass()}>
-                Zusammengebaut
-              </AriaToggleButton>
-              <AriaToggleButton id="plate" className={segmentClass()}>
-                Druckplatte
-              </AriaToggleButton>
-            </ToggleButtonGroup>
-          ),
+          Default: <NumberField label="Versatz" defaultValue={-12.5} minValue={-100} maxValue={100} step={0.5} unit="mm" formatOptions={{ maximumFractionDigits: 1 }} className="w-field-select" />,
+          Disabled: <NumberField label="Winkel" defaultValue={-45} minValue={-360} maxValue={360} unit="°" className="w-field-select" {...locked} />,
+          Invalid: <NumberField label="Versatz" defaultValue={-12.5} unit="mm" className="w-field-select" error="Wert muss zwischen 0 mm und 100 mm liegen" />,
         }}
       />
       <Row
         name="select"
         cells={{
-          Default: <SelectField label="Kopf" value="countersunk" items={[{ id: 'countersunk', label: 'Senkkopf' }, { id: 'cap', label: 'Zylinderkopf' }]} onChange={noop} />,
-          Hover: (
-            <Force state="hover" target="button">
-              <SelectField label="Passung" value="normal" items={[{ id: 'normal', label: 'Normal' }]} onChange={noop} />
-            </Force>
-          ),
-          Focus: (
-            <Force state="focus" target="button">
-              <SelectField label="Passung" value="normal" items={[{ id: 'normal', label: 'Normal' }]} onChange={noop} />
-            </Force>
-          ),
+          Default: material(),
+          Hover: <Force state="hover" target="button">{material()}</Force>,
+          Focus: <Force state="focus" target="button">{material()}</Force>,
+          Disabled: material(locked),
+          Invalid: material({ error: 'Material fehlt im Drucker' }),
+        }}
+      />
+      <Row
+        name="segmented"
+        cells={{
+          Default: orientation(),
+          Hover: <Force state="hover" target="[role=radio]:nth-child(2)">{orientation()}</Force>,
+          Focus: <Force state="focus" target="[role=radio]">{orientation()}</Force>,
+          Pressed: <Force state="pressed" target="[role=radio]:nth-child(3)">{orientation()}</Force>,
+          Disabled: orientation(locked),
+          Invalid: orientation({ error: 'Stehend kippt bei dieser Höhe' }),
+        }}
+      />
+      <Row
+        name="checkbox"
+        cells={{
+          Default: supports({ defaultSelected: false }),
+          Hover: <Force state="hover" target="label">{supports({ defaultSelected: false })}</Force>,
+          Focus: <Force state="focus" target="label">{supports()}</Force>,
+          Pressed: <Force state="pressed" target="label">{supports({ defaultSelected: false })}</Force>,
+          Selected: supports(),
+          Disabled: supports(locked),
+          'Read-only': supports({ isIndeterminate: true }),
+          Invalid: supports({ defaultSelected: false, error: 'Ohne Stützen kippt der Überhang' }),
+        }}
+      />
+      <Row
+        name="radio"
+        cells={{
+          Default: radios({ defaultValue: null }),
+          Hover: <Force state="hover" target="label">{radios({ defaultValue: null })}</Force>,
+          Focus: <Force state="focus" target="label">{radios()}</Force>,
+          Pressed: <Force state="pressed" target="label">{radios({ defaultValue: null })}</Force>,
+          Selected: radios(),
+          Disabled: radios(locked),
+          Invalid: radios({ defaultValue: null, error: 'Eine Lage wählen' }),
+        }}
+      />
+      <Row
+        name="switch"
+        cells={{
+          Default: toggle({ defaultSelected: false }),
+          Hover: <Force state="hover" target="label">{toggle({ defaultSelected: false })}</Force>,
+          Focus: <Force state="focus" target="label">{toggle()}</Force>,
+          Selected: toggle(),
+          Disabled: toggle(locked),
+          Invalid: toggle({ error: 'Ohne Stützen kippt der Überhang' }),
         }}
       />
       <Row
         name="slider"
         cells={{
-          Default: (
-            <Slider aria-label="Explosion" defaultValue={40} className="w-field-dock">
-              <SliderBar />
-            </Slider>
-          ),
+          Default: plate(),
+          Focus: <Force state="focus" target=".react-aria-SliderThumb, [role=slider]">{plate()}</Force>,
+          Disabled: plate({ isDisabled: true }),
+          Invalid: plate({ value: 140 }),
+        }}
+      />
+      <Row
+        name="search"
+        cells={{
+          Default: search(),
+          Hover: <Force state="hover" target="input">{search()}</Force>,
+          Focus: <Force state="focused" target="input">{search()}</Force>,
+          Disabled: search(locked),
+          Invalid: search({ defaultValue: 'x', error: 'Mindestens 2 Zeichen' }),
+        }}
+      />
+      <Row
+        name="text area"
+        cells={{
+          Default: <TextArea label="Notiz" defaultValue="Nur die Bohrung prüfen" rows={2} className="w-field-select" />,
           Focus: (
-            <Force state="focus" target="[role=slider], .react-aria-SliderThumb, [data-rac] [data-rac] [data-rac]">
-              <Slider aria-label="Explosion" defaultValue={60} className="w-field-dock">
-                <SliderBar />
-              </Slider>
+            <Force state="focused" target="textarea">
+              <TextArea aria-label="Notiz" rows={2} placeholder="Was ist hier zu beachten?" className="w-field-select" />
             </Force>
           ),
+        }}
+      />
+      <Row
+        name="chip toggle"
+        cells={{
+          Default: <AriaToggleButton className={chipToggleClass}>Gewinde</AriaToggleButton>,
+          Hover: (
+            <Force state="hover" target="button">
+              <AriaToggleButton className={chipToggleClass}>Gewinde</AriaToggleButton>
+            </Force>
+          ),
+          Selected: (
+            <AriaToggleButton className={chipToggleClass} defaultSelected>
+              Gewinde
+            </AriaToggleButton>
+          ),
           Disabled: (
-            <Slider aria-label="Explosion" defaultValue={40} isDisabled className="w-field-dock">
-              <SliderBar />
-            </Slider>
+            <AriaToggleButton className={chipToggleClass} isDisabled>
+              Gewinde
+            </AriaToggleButton>
           ),
         }}
       />
@@ -448,25 +410,16 @@ function Selection() {
 function Menus() {
   const menu = (focused?: string) => (
     <Force state="focused" target={focused === 'rename' ? '[role=menuitem]' : focused ? '[role=menuitem] ~ [role=menuitem]' : 'none'}>
-      <div className={`${popoverClass} w-menu`}>
-        <Menu aria-label="Projekt" className={menuClass} disabledKeys={['delete']} onAction={noop}>
-          <MenuSection>
-            <Header className={menuHeaderClass}>Projekt</Header>
-            <MenuItem id="rename" className={menuItemClass}>
-              <IconPencil className="size-icon-sm text-text-muted" aria-hidden />
-              <span className="flex-1">Umbenennen …</span>
-              <kbd className="font-sans text-xs text-text-subtle tabular-nums">F2</kbd>
-            </MenuItem>
-            <MenuItem id="export" className={menuItemTwoLineClass}>
-              <span className="text-sm font-medium text-text">3MF für den Slicer</span>
-              <span className="text-xs text-text-muted">Mit Farben, Material und Platte</span>
-            </MenuItem>
+      <div className={menuPopoverClass}>
+        <Menu aria-label="Projekt">
+          <MenuSection heading="Bearbeiten">
+            <MenuItem id="rename" icon={<IconPencil className="size-icon-sm" aria-hidden />} label="Umbenennen …" command="tree.rename" onAction={noop} />
+            <MenuItem id="export" icon={<IconDownload className="size-icon-sm" aria-hidden />} label="3MF für den Slicer" description="Mit Farben, Material und Platte" onAction={noop} />
+            <MenuItem id="locked" icon={<IconEye className="size-icon-sm" aria-hidden />} label="Mit Nachbar verbinden" reason="Erst zwei Körper wählen" />
           </MenuSection>
-          <Separator className={menuSeparatorClass} />
-          <MenuItem id="delete" className={menuItemClass}>
-            <IconTrash className="size-icon-sm text-text-muted" aria-hidden />
-            In den Papierkorb
-          </MenuItem>
+          <MenuSection>
+            <MenuItem id="delete" icon={<IconTrash className="size-icon-sm" aria-hidden />} label="In den Papierkorb …" danger onAction={noop} />
+          </MenuSection>
         </Menu>
       </div>
     </Force>
@@ -486,18 +439,38 @@ function DialogsAndFeedback() {
         name="dialog"
         cells={{
           Default: (
-            <div className={`${modalClass('sm')} flex flex-col gap-4 p-5`}>
-              <div className="flex items-start gap-2">
-                <h3 className={`flex-1 ${dialogTitleClass}`}>Projekt in den Papierkorb?</h3>
-                <IconButton label="Schließen" shortcut="Esc" onPress={noop}>
+            <div className={`${modalClass('sm')} flex flex-col`}>
+              <div className="flex items-center gap-2 border-b border-border py-2 pr-2 pl-5">
+                <h3 className={`mr-auto py-1 ${dialogTitleClass}`}>Version speichern</h3>
+                <IconButton command="app.closeOverlay" label="Schließen" onPress={noop}>
                   <IconX className="size-icon-sm" aria-hidden />
                 </IconButton>
               </div>
-              <p className="text-sm text-text-muted">Der Projektordner kommt in den Papierkorb und lässt sich 30 Tage lang wiederherstellen.</p>
-              <div className="flex justify-end gap-2">
+              <p className="px-5 py-4 text-sm text-text-muted">Speichert den Stand des Teils mit diesem Namen.</p>
+              <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
                 <Button onPress={noop}>Abbrechen</Button>
                 <Button variant="primary" onPress={noop}>
-                  In den Papierkorb
+                  Speichern
+                </Button>
+              </div>
+            </div>
+          ),
+        }}
+      />
+      <Row
+        name="alert dialog"
+        cells={{
+          Default: (
+            <div className={`${modalClass('sm')} flex flex-col`}>
+              <div className="flex items-center gap-2 border-b border-border py-2 pr-2 pl-5">
+                <IconAlertTriangle className="size-icon shrink-0 text-danger" aria-hidden />
+                <h3 className={`mr-auto py-1 ${dialogTitleClass}`}>Notiz löschen?</h3>
+              </div>
+              <p className="px-5 py-4 text-sm text-text">Gelöschte Notizen lassen sich nicht wiederherstellen.</p>
+              <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+                <Button onPress={noop}>Abbrechen</Button>
+                <Button variant="danger" onPress={noop}>
+                  Löschen
                 </Button>
               </div>
             </div>
@@ -533,6 +506,26 @@ function DialogsAndFeedback() {
         }}
       />
       <Row name="empty" cells={{ Default: <div className="w-dialog-sm"><EmptyState title="Noch keine Notizen" body="Wähle eine Fläche und hefte eine Notiz daran." /></div> }} />
+      <Row
+        name="states"
+        cells={{
+          Busy: <div className="w-dialog-sm"><Skeleton label="Lädt" rows={3} /></div>,
+          Invalid: <div className="w-dialog-sm"><ErrorState text="Die Versionen ließen sich nicht lesen." detail="EBUSY: resource busy or locked" onRetry={noop} /></div>,
+        }}
+      />
+      <Row
+        name="toast"
+        cells={{
+          Default: (
+            <div className="flex w-toast flex-col gap-2">
+              <NoticeCard notice={{ tone: 'success', text: '„Halter“ liegt im Papierkorb.', action: { label: 'Rückgängig', run: noop } }} onClose={noop} />
+              <NoticeCard notice={{ tone: 'progress', text: 'Exportiert halter.3mf …' }} onClose={noop} />
+              <NoticeCard notice={{ tone: 'warning', text: 'Halter ist nicht geschlossen.', action: { label: 'Reparieren', run: noop } }} onClose={noop} />
+              <NoticeCard notice={{ tone: 'danger', text: 'Das hat nicht geklappt. Die Datei ist gesperrt.', detail: 'EBUSY: resource busy or locked' }} onClose={noop} />
+            </div>
+          ),
+        }}
+      />
     </Section>
   );
 }
@@ -552,6 +545,10 @@ function Navigation() {
             Slicer
           </Tab>
         </TabList>
+        {/* The tab names its panel (aria-controls); the demo shows the tabs only. */}
+        <TabPanel id="printer" className="sr-only">
+          Drucker
+        </TabPanel>
       </Tabs>
     </Force>
   );
@@ -580,10 +577,9 @@ function Navigation() {
 export function Gallery() {
   return (
     <main className="flex min-h-full flex-col gap-6 bg-canvas p-6" data-testid="ui-gallery">
-      <div className="flex flex-col gap-6 rounded-lg border border-border bg-surface p-5">
+      <div className="flex w-max min-w-full flex-col gap-6 rounded-lg border border-border bg-surface p-5">
         <Actions />
-        <Inputs />
-        <Selection />
+        <Forms />
         <Menus />
         <DialogsAndFeedback />
         <Navigation />

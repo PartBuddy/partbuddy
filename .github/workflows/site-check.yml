@@ -1,0 +1,32 @@
+name: Website content
+
+# The German website facts (site/site-content.de.json) must match the English ones in structure,
+# and both What's new files must name the same version (tools/site-sync.mjs check).
+
+on:
+  pull_request:
+    paths: ["site/**", "tools/site-sync.mjs"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: English and German site content match
+    runs-on: [self-hosted, partbuddy]
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The self-hosted runner shares one workspace between workflows (ADR 0022).
+          lfs: true
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Check the site content
+        run: node tools/site-sync.mjs check

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ProjectEntry } from '../../../shared/contract';
-import { matching, parseTags, relativeTime, sortProjects, tagsOf } from './projectTiles';
+import { matching, parseTags, relativeTime, sortProjects, tagsOf, tileStep } from './projectTiles';
 
 const entry = (name: string): ProjectEntry => ({ name, folder: `projects/${name}`, modified: 0, created: 0, preview: null, check: null, favorite: false, tags: [], progress: null });
 
@@ -51,5 +51,25 @@ describe('favourites and tags on the start page (P5)', () => {
     expect(matching(projects, 'kuche').map((p) => p.name)).toEqual(['Clip']);
     expect(tagsOf(projects, 'de')).toEqual(['Garage', 'Küche']);
     expect(parseTags(' Garage, ,Küche ,')).toEqual(['Garage', 'Küche']);
+  });
+});
+
+describe('arrow keys in the grid of tiles (A12)', () => {
+  // Three in the first row, two in the second, the last row shorter.
+  const grid = [0, 100, 200, 0, 100].map((left, index) => ({ left, top: index < 3 ? 0 : 50 }));
+  it('moves in reading order, by rows and to the ends, and stops at an edge', () => {
+    expect(tileStep(grid, 1, 'ArrowRight')).toBe(2);
+    expect(tileStep(grid, 2, 'ArrowRight')).toBe(3);
+    expect(tileStep(grid, 4, 'ArrowRight')).toBeNull();
+    expect(tileStep(grid, 0, 'ArrowLeft')).toBeNull();
+    expect(tileStep(grid, 1, 'ArrowDown')).toBe(4);
+    // Below the third tile is no tile: the nearest of the next row.
+    expect(tileStep(grid, 2, 'ArrowDown')).toBe(4);
+    expect(tileStep(grid, 3, 'ArrowUp')).toBe(0);
+    expect(tileStep(grid, 0, 'ArrowUp')).toBeNull();
+    expect(tileStep(grid, 3, 'Home')).toBe(0);
+    expect(tileStep(grid, 0, 'End')).toBe(4);
+    expect(tileStep(grid, 0, 'a')).toBeNull();
+    expect(tileStep(grid, -1, 'ArrowDown')).toBeNull();
   });
 });

@@ -1,21 +1,26 @@
 {
   "dialog": {
-    "close": "Schließen"
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "undo": "Rückgängig"
   },
   "app": {
     "name": "PartBuddy",
-    "design": "Teil",
+    "design": "Projekt",
     "noDesign": "Kein Teil",
     "untitled": "Neues Teil",
     "save": {
       "saving": "Speichert …",
       "saved": "Gespeichert",
       "failed": "Nicht gespeichert",
+      "failedHint": "Die letzte Änderung ist nicht gesichert. PartBuddy versucht es mit der nächsten Änderung wieder; die Ursache steht in der Logdatei.",
       "hint": "PartBuddy speichert das Teil nach jeder Änderung."
     },
     "crashed": {
-      "text": "PartBuddy ist auf einen Fehler gestoßen. Dein Teil bleibt erhalten, der Fehler steht im Protokoll.",
-      "reload": "Neu laden"
+      "title": "Die Oberfläche ist abgestürzt",
+      "text": "Lade sie neu, um weiterzuarbeiten. Dein Teil bleibt erhalten; die Ursache steht in der Logdatei.",
+      "reload": "Neu laden",
+      "openLog": "Logdatei zeigen"
     }
   },
   "units": {
@@ -29,51 +34,54 @@
     "notInstalled": "SolidCraft nicht installiert",
     "notRunning": "SolidCraft läuft nicht",
     "starting": "{name} startet",
-    "connecting": "Verbindung zu {name}",
-    "connected": "{name}",
-    "revision": "Modell-Revision {revision}",
+    "connecting": "Verbinde mit {name} …",
+    "connected": "{name} verbunden",
+    "revision": "Revision {revision}",
     "rebuilding": "{name} · baut neu auf",
     "lost": "Verbindung zu {name} verloren",
     "failed": "{name} nicht erreichbar"
   },
   "connection": {
     "notInstalledTitle": "SolidCraft ist nicht installiert",
-    "notInstalledBody": "PartBuddy zeigt und ändert Designs über SolidCraft, ein freies CAD-Programm. Installiere SolidCraft und suche dann erneut.",
+    "notInstalledBody": "PartBuddy zeigt und ändert Teile über SolidCraft, ein freies CAD-Programm. Installiere SolidCraft und such dann erneut.",
     "notRunningTitle": "SolidCraft läuft nicht",
     "notRunningBody": "Starte SolidCraft hier oder öffne es selbst; PartBuddy findet es von allein.",
     "startingTitle": "SolidCraft startet",
-    "startingBody": "SolidCraft wird gestartet, ohne eigenes Fenster: PartBuddy zeigt das Modell selbst. Das dauert meist nur einen Moment.",
-    "connectingTitle": "Verbindung zu SolidCraft wird aufgebaut",
+    "startingBody": "SolidCraft startet ohne eigenes Fenster: PartBuddy zeigt das Teil selbst. Das dauert meist nur einen Moment.",
     "lostTitle": "Die Verbindung zu SolidCraft ist verloren",
-    "lostBody": "PartBuddy behält das letzte Modell und verbindet sich neu, sobald SolidCraft antwortet.",
+    "lostBody": "PartBuddy zeigt weiter den letzten Stand und verbindet sich neu, sobald SolidCraft antwortet.",
     "failedTitle": "SolidCraft ist nicht erreichbar",
     "failedBody": "Details: {detail}",
     "start": "SolidCraft starten",
     "retry": "Erneut suchen",
-    "emptyTitle": "Kein Körper im Design",
+    "emptyTitle": "Kein Körper im Teil",
     "emptyBody": "Lege in SolidCraft einen Körper an oder lass den Assistenten einen konstruieren. Er erscheint hier nach jedem Schritt.",
-    "mirrorFailedTitle": "Das Modell konnte nicht gespiegelt werden",
+    "mirrorFailedTitle": "Die Ansicht konnte das Teil nicht laden",
     "mirrorFailedBody": "PartBuddy zeigt den letzten guten Stand. Details: {detail}",
-    "emptyBodyHeadless": "Beschreibe dem Assistenten, was du brauchst. Jeder Schritt erscheint hier, Skizzen schon vor dem Körper.",
+    "emptyBodyHeadless": "Beschreib dem Assistenten, was du brauchst. Jeder Schritt erscheint hier, Skizzen schon vor dem Körper.",
     "startingProgress": "Einen Moment …",
     "restarted": "SolidCraft hatte sich beendet und läuft wieder. Dein Teil ist wie zuletzt gespeichert."
   },
   "viewer": {
+    "paperTemplate": {
+      "making": "Papierprobe wird gezeichnet …",
+      "done": "Papierprobe als {file} gespeichert und geöffnet. In Originalgröße (100 %) drucken und aufs echte Teil legen.",
+      "failed": "Keine Papierprobe"
+    },
     "canvasLabel": "3D-Ansicht des Teils",
-    "selection": "Auswahl",
-    "flatFace": "Flache Fläche {across, number} × {up, number} mm",
+    "flatFace": "Ebene Fläche {across, number} × {up, number} mm",
     "surface": {
       "plane": "Ebene",
       "cylinder": "Zylinder",
-      "other": "Fläche"
+      "other": "Freiformfläche"
     },
     "body": "Körper",
     "radius": "Radius",
-    "area": "Fläche",
-    "loading": "Modell wird geladen",
+    "area": "Flächeninhalt",
+    "loading": "Teil wird geladen",
     "rebuilding": "SolidCraft baut neu auf",
-    "errorTitle": "Das Modell konnte nicht gelesen werden",
-    "errorBody": "Die gespiegelte Datei ist beschädigt oder hat ein unbekanntes Format ({message}).",
+    "errorTitle": "Das Teil konnte nicht geladen werden",
+    "errorBody": "Die Datei für die Ansicht ist beschädigt oder hat ein unbekanntes Format ({message}).",
     "hint": "Klicke auf eine Fläche, Kante oder Ecke, um sie auszuwählen. Ziehen dreht, Rechtsziehen verschiebt, Mausrad zoomt.",
     "stats": {
       "fps": "Bilder/s",
@@ -88,7 +96,18 @@
       "front": "Vorne",
       "top": "Oben",
       "bottom": "Unten",
-      "title": "Ansichtswürfel"
+      "title": "Ansichtswürfel",
+      "projection": "Projektion",
+      "perspective": "Persp",
+      "ortho": "Ortho",
+      "edge": "Kante {sides}",
+      "corner": "Ecke {sides}",
+      "turnUp": "Zur Fläche darüber",
+      "turnDown": "Zur Fläche darunter",
+      "turnLeft": "Zur Fläche links",
+      "turnRight": "Zur Fläche rechts",
+      "rollLeft": "Um 90° gegen den Uhrzeigersinn drehen",
+      "rollRight": "Um 90° im Uhrzeigersinn drehen"
     },
     "kind": {
       "face": "Fläche",
@@ -96,22 +115,12 @@
       "vertex": "Ecke"
     },
     "length": "Länge",
-    "position": "Position",
-    "from": "Von",
-    "to": "Bis",
     "views": {
       "toolbar": "Ansicht",
-      "fit": "Einpassen",
-      "iso": "Isometrisch",
-      "front": "Vorne",
-      "right": "Rechts",
-      "top": "Oben",
+      "fit": "Alles einpassen",
       "ortho": "Orthografisch",
       "perspective": "Perspektivisch",
-      "selection": "Auswahl einpassen",
-      "back": "Hinten",
-      "left": "Links",
-      "bottom": "Unten"
+      "selection": "Auswahl einpassen"
     },
     "display": {
       "title": "Darstellung",
@@ -127,27 +136,37 @@
       "along": "Quer zu {axis} schneiden",
       "position": "Wo der Schnitt liegt",
       "flip": "Andere Seite zeigen",
+      "flipShort": "Umdrehen",
       "alignFace": "An der gewählten Fläche ausrichten",
+      "alignFaceShort": "An Fläche",
       "fromFace": "{value, number, ::.# unit/millimeter} von der Fläche",
-      "faceHint": "Wähle eine ebene Fläche, um an ihr entlang zu schneiden."
+      "faceHint": "Wähle eine ebene Fläche, um an ihr entlang zu schneiden.",
+      "at": "Lage auf {axis}",
+      "add": "Ebene hinzufügen",
+      "plane": "Ebene {n}",
+      "remove": "Ebene {n} entfernen"
     },
     "explode": {
       "title": "Explosionsansicht",
       "amount": "Wie weit die Teile auseinander stehen",
       "assembled": "Zusammengebaut",
       "apart": "Auseinander",
-      "hint": "Nur zum Ansehen: Auswählen, Notizen und Maße sind wieder da, sobald die Ansicht zu ist."
+      "hint": "Nur zum Ansehen: Auswählen, Notizen und Maße sind wieder da, sobald die Ansicht zu ist.",
+      "sheet": "Montageblatt (PDF)",
+      "sheetMaking": "Montageblatt wird gezeichnet …",
+      "sheetDone": "Montageblatt als {file} gespeichert und geöffnet: die Teile auseinander, mit Stückliste.",
+      "sheetFailed": "Kein Montageblatt"
     },
     "joints": {
       "title": "Bewegliche Teile",
-      "reset": "Wie konstruiert",
-      "hint": "Abspielen bewegt die Teile nur in der Ansicht. Einen Regler loslassen stellt das Teil um; so wird es exportiert und geprüft.",
+      "reset": "Zur konstruierten Stellung",
+      "hint": "Abspielen bewegt nur die Ansicht. Regler loslassen stellt das Teil um – so wird es geprüft und exportiert.",
       "failed": "SolidCraft hat das Gelenk nicht bewegt: {reason}",
       "play": "{name} abspielen",
       "follows": "{name} (folgt {driver}, nur in der Ansicht gekoppelt)",
       "pause": "{name} anhalten",
       "speed": "Tempo",
-      "mode": "Ablauf",
+      "mode": "Wiederholung",
       "bounce": "Hin und her",
       "loop": "Immer von vorn",
       "playAll": "Alle abspielen",
@@ -161,7 +180,7 @@
       "record": "Video aufnehmen",
       "pauseTool": "Bewegung anhalten",
       "keep": "Stellung übernehmen",
-      "viewOnly": "Nur in der Ansicht bewegt, das Modell steht wie zuvor. Auswählen und Maße ruhen so lange.",
+      "viewOnly": "Nur in der Ansicht bewegt, das Teil bleibt, wie es war. Solange gehen Auswählen und Messen nicht.",
       "unchecked": "Zusammen bewegt ist nicht geprüft, ob Teile aneinanderstoßen.",
       "video": {
         "recording": "Aufnahme läuft …",
@@ -172,30 +191,64 @@
         "failed": "Die Aufnahme ist fehlgeschlagen. Bitte noch einmal aufnehmen."
       }
     },
-    "hintShort": "Klicken wählt · Ziehen dreht · Rechts verschiebt · Rad zoomt",
-    "primitive": {
-      "title": "Körper hinzufügen",
-      "onFace": "Körper auf die gewählte Fläche von {body} setzen",
-      "box": "Quader",
-      "cylinder": "Zylinder",
-      "sphere": "Kugel",
-      "cone": "Kegel"
+    "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Mausrad zoomt",
+    "hintNavigation": "Klick: wählen · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
+    "hintNavigationFrame": "Klick: wählen · {frame}: Rahmenauswahl · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
+    "tools": {
+      "more": "Mehr",
+      "group": {
+        "view": "Ansicht",
+        "analysis": "Analyse",
+        "assembly": "Baugruppe",
+        "output": "Ausgabe"
+      }
+    },
+    "bar": {
+      "label": "Aktionen an der Auswahl",
+      "title": "{kind, select, face {{count, plural, one {# Fläche} other {# Flächen}}} edge {{count, plural, one {# Kante} other {# Kanten}}} vertex {{count, plural, one {# Ecke} other {# Ecken}}} other {{count, plural, other {# ausgewählt}}}}",
+      "more": "Mehr …"
+    },
+    "menu": {
+      "label": "Menü der 3D-Ansicht",
+      "selection": "Auswahl",
+      "hide": "Körper ausblenden",
+      "isolate": "Körper isolieren",
+      "short": {
+        "moveBody": "Verschieben",
+        "selection": "Einpassen",
+        "clear": "Aufheben"
+      }
+    },
+    "saved": {
+      "title": "Ansichten",
+      "defaultName": "Ansicht {n}",
+      "editTitle": "Gespeicherte Ansichten",
+      "done": "Fertig",
+      "none": "Noch keine Ansicht gespeichert.",
+      "nameOf": "Ansicht {n} ({keys})",
+      "delete": "{name} löschen",
+      "saveTitle": "Ansicht speichern",
+      "name": "Name",
+      "save": "Speichern",
+      "cancel": "Abbrechen"
     }
   },
   "status": {
     "units": "mm",
     "mesh": "{bodies, plural, one {# Körper} other {# Körper}} · {faces, plural, one {# Fläche} other {# Flächen}}",
-    "noFace": "Nichts ausgewählt",
     "sketches": "{count, plural, one {# Skizze} other {# Skizzen}}",
     "sketchesEditing": "{count, plural, one {# Skizze} other {# Skizzen}} · {name} in Bearbeitung",
-    "details": "{triangles} Dreiecke · gespiegelt in {ms, number} ms",
-    "unitsTitle": "Alle Maße in Millimetern"
+    "details": "{triangles} Dreiecke · übertragen in {ms, number} ms",
+    "unitsTitle": "Alle Maße in Millimetern",
+    "offer": "Nächster Schritt: {action}",
+    "connectionStart": "Starten",
+    "material": "Material dieses Teils; wählbar in der Druckprüfung"
   },
   "assistant": {
     "title": "Assistent",
     "preview": "Vorschau",
     "plan": "Claude-Abo",
-    "apiKey": "API-Key, getrennt abgerechnet",
+    "apiKey": "API-Schlüssel, getrennt abgerechnet",
     "signedIn": "Angemeldet · Claude Code {version} · {plan}",
     "state": {
       "claude-code": {
@@ -210,14 +263,14 @@
       "chatgpt": {
         "checking": "Warte auf die ChatGPT-Anmeldung",
         "signedOut": "Nicht bei ChatGPT angemeldet",
-        "unavailable": "ChatGPT-Plan nicht freigegeben",
+        "unavailable": "ChatGPT-Abo nicht freigegeben",
         "ready": "Bereit",
         "busy": "Arbeitet",
         "notInstalled": "Nicht verfügbar",
         "needsSubscription": "Nicht verfügbar"
       },
       "local": {
-        "checking": "Suche Ollama",
+        "checking": "Suche lokales Modell",
         "signedOut": "Nicht verfügbar",
         "unavailable": "Kein nutzbares lokales Modell",
         "ready": "Bereit",
@@ -236,19 +289,20 @@
       }
     },
     "notInstalledTitle": "Claude Code ist nicht installiert",
-    "notInstalledBody": "PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere Claude Code von Anthropic und suche dann erneut.",
+    "notInstalledBody": "PartBuddy nutzt dein eigenes Claude Code mit deinem Claude-Abo. Installiere Claude Code von Anthropic und prüfe dann erneut.",
     "signedOutTitle": "Bei Claude Code anmelden",
     "signedOutBody": "Claude Code öffnet Anthropics Anmeldeseite in deinem Browser. PartBuddy sieht deine Kontodaten nie.",
     "signIn": "Mit Claude anmelden",
     "refresh": "Erneut prüfen",
     "unavailableTitle": "Claude Code ließ sich nicht starten",
-    "unavailableBody": "Details: {detail}",
-    "empty": "Beschreibe, was entstehen soll – der Assistent baut es Schritt für Schritt in der 3D-Ansicht.",
+    "unavailableBody": "PartBuddy konnte Claude Code nicht starten. Prüf erneut; hilft das nicht, steht der Grund in der Logdatei.",
+    "empty": "Beschreib, was entstehen soll – der Assistent baut es Schritt für Schritt in der 3D-Ansicht.",
     "emptyShaped": "Ändere links einen Wert oder sag hier, was anders sein soll. Jeder Schritt erscheint in der 3D-Ansicht.",
     "working": {
       "claude-code": "Claude arbeitet",
       "chatgpt": "ChatGPT arbeitet",
-      "local": "Das lokale Modell arbeitet"
+      "local": "Das lokale Modell arbeitet",
+      "opencode": "OpenCode arbeitet"
     },
     "needsSolidCraft": "Verbinde zuerst SolidCraft; der Assistent arbeitet am offenen Teil.",
     "composer": "Nachricht an den Assistenten",
@@ -261,7 +315,33 @@
       "done": "fertig",
       "failed": "fehlgeschlagen",
       "denied": "von PartBuddy abgelehnt",
-      "details": "Details"
+      "details": "Details",
+      "name": {
+        "inspect_design": "Teil ansehen",
+        "measure": "Messen",
+        "batch": "Mehrere Befehle",
+        "list_commands": "Befehle nachschlagen",
+        "describe_command": "Befehl nachschlagen",
+        "body_topology": "Körper untersuchen",
+        "check_parameters": "Parameter prüfen",
+        "set_parameter": "Parameter setzen",
+        "new_design": "Neues Teil anlegen",
+        "compare_picture": "Mit dem Bild vergleichen",
+        "skill_reference": "Anleitung lesen",
+        "crash_reports": "Absturzberichte lesen",
+        "partbuddy_view": "Ansicht ansehen",
+        "partbuddy_design_rules": "Konstruktionsregeln lesen",
+        "partbuddy_ask": "Rückfrage stellen",
+        "partbuddy_plan": "Plan vorlegen",
+        "partbuddy_review": "Abschlussprüfung",
+        "partbuddy_ping": "Verbindung prüfen",
+        "partbuddy_assembly": "Baugruppe ordnen",
+        "partbuddy_standard": "Normteil einsetzen",
+        "WebSearch": "Im Web suchen",
+        "WebFetch": "Seite lesen",
+        "partbuddy_accept_findings": "Befund als nicht anwendbar markieren"
+      },
+      "partly": "teilweise fehlgeschlagen"
     },
     "route": "Assistenten-Weg",
     "routes": {
@@ -273,23 +353,24 @@
     "chatgpt": {
       "signedIn": "ChatGPT · {account} · {model}",
       "signOut": "Abmelden",
-      "planInUse": "Nutzt deinen ChatGPT-Plan",
+      "planInUse": "Nutzt dein ChatGPT-Abo",
       "manageUsage": "Verbrauch verwalten",
       "waiting": "Warte auf die Anmeldung in deinem Browser",
       "waitingBody": "Schließe die Anmeldung im geöffneten Browserfenster ab. Kommt sie nicht zu PartBuddy zurück, starte die Anmeldung neu.",
       "restart": "Anmeldung neu starten",
-      "signedOutTitle": "Deinen ChatGPT-Plan nutzen",
-      "signedOutBody": "Melde dich mit deinem ChatGPT-Konto an. Anfragen zählen auf deinen Plus- oder Pro-Plan; PartBuddy hält die Anmeldung nur im Windows-Anmeldeinformationsspeicher.",
-      "planDisabledTitle": "ChatGPT-Plan ist nicht freigegeben",
-      "continue": "Weiter mit ChatGPT"
+      "signedOutTitle": "Dein ChatGPT-Abo nutzen",
+      "signedOutBody": "Melde dich mit deinem ChatGPT-Konto an. Anfragen zählen auf dein Plus- oder Pro-Abo; PartBuddy hält die Anmeldung nur im Windows-Anmeldeinformationsspeicher.",
+      "planDisabledTitle": "ChatGPT-Abo ist nicht freigegeben",
+      "continue": "Weiter mit ChatGPT",
+      "planDisabledBody": "Dein ChatGPT-Konto erlaubt die Nutzung des Abos in anderen Apps nicht. Gib sie in deinem Konto frei und prüfe dann erneut."
     },
     "needsSubscriptionTitle": "Claude Code mit deinem Claude-Abo anmelden",
-    "needsSubscriptionBody": "Claude Code ist mit einem API-Key angemeldet, den Anthropic getrennt von deinem Abo abrechnet. Standardmäßig verwendet PartBuddy nur dein Claude-Abo: Melde dich mit deinem Claude-Konto an und prüfe erneut. Du kannst den API-Key auch bewusst freigeben.",
-    "allowApiBilling": "Trotzdem mit API-Key nutzen (getrennt abgerechnet)",
+    "needsSubscriptionBody": "Claude Code ist mit einem API-Schlüssel angemeldet, den Anthropic getrennt von deinem Abo abrechnet. PartBuddy nutzt standardmäßig nur dein Claude-Abo: Melde dich mit deinem Claude-Konto an und prüf erneut.",
+    "allowApiBilling": "Trotzdem mit API-Schlüssel nutzen (getrennt abgerechnet)",
     "subscriptionOnly": "Nur Abo verwenden",
     "withSelection": "Mit Auswahl {face}",
     "selectionGoesWith": "{kind, select, face {Ausgewählte Fläche} edge {Ausgewählte Kante} other {Ausgewählte Ecke}} geht mit: {name}",
-    "selectionsGoWith": "{count} Elemente gehen mit:",
+    "selectionsGoWith": "{count, plural, one {# Element geht} other {# Elemente gehen}} mit:",
     "removeSelection": "{name} aus der Auswahl nehmen",
     "queries": "{count, plural, one {# Abfrage an SolidCraft} other {# Abfragen an SolidCraft}}",
     "review": {
@@ -297,23 +378,22 @@
       "skipped": "Ohne Abschlussprüfung beendet",
       "views": "Geprüft: {views}",
       "text": "Geprüft: Ansicht, Druckprüfung und Checkliste",
-      "noPictures": "Geprüft ohne Bilder (Ansichten nicht gerendert)",
+      "noPictures": "Geprüft ohne Bilder (die Ansichten ließen sich nicht erzeugen)",
       "view": {
-        "front": "vorn",
+        "front": "vorne",
         "top": "oben",
         "iso": "schräg"
       },
       "picture": {
-        "front": "Ansicht von vorn",
+        "front": "Ansicht von vorne",
         "top": "Ansicht von oben",
         "iso": "Schräge Ansicht"
-      }
+      },
+      "findings": "Offene Befunde der Druckprüfung werden abgearbeitet"
     },
-    "queriesRunning": "{count, plural, one {# Abfrage an SolidCraft} other {# Abfragen an SolidCraft}} · läuft",
     "step": {
       "label": "Schritt: {text}",
       "byYou": "Von dir",
-      "byAssistant": "Assistent",
       "current": "aktueller Stand",
       "more": "{count, plural, one {und # weitere} other {und # weitere}}",
       "details": "{count, plural, one {Werkzeugdetails} other {Werkzeugdetails (#)}}",
@@ -327,20 +407,21 @@
       }
     },
     "question": {
-      "title": "{count, plural, one {Rückfrage des Assistenten} other {Rückfragen des Assistenten}}",
-      "recommended": "Empfehlung",
+      "title": "{count, plural, one {Rückfrage} other {# Rückfragen}}",
+      "recommended": "(empfohlen)",
       "several": "eine oder mehrere wählen",
       "other": "Andere Antwort auf {question}",
-      "otherPlaceholder": "Andere Antwort …",
+      "otherPlaceholder": "Eigene Antwort …",
       "send": "Antworten",
       "incomplete": "Jede Frage braucht eine Antwort.",
-      "answered": "Im Chat beantwortet"
+      "answered": "Beantwortet",
+      "own": "Eigener Wert"
     },
     "planCard": {
       "title": "Plan",
       "go": "Bauen",
       "change": "Ändern",
-      "cancel": "Abbrechen",
+      "cancel": "Plan verwerfen",
       "goMessage": "Los, bau es so.",
       "cancelMessage": "Abbrechen, bitte nicht bauen.",
       "changeDraft": "Ändere den Plan: ",
@@ -353,7 +434,7 @@
     },
     "chip": {
       "label": "Assistent: {status}",
-      "apiKey": "API-Key",
+      "apiKey": "API-Schlüssel",
       "switchNote": "Ein Wechsel bricht eine laufende Antwort ab. Der andere Assistent kennt das bisherige Gespräch nicht.",
       "describe": {
         "claude-code": "Dein Claude-Abo, über Claude Code",
@@ -370,7 +451,13 @@
         "ready": "bereit",
         "busy": "arbeitet"
       },
-      "moreSettings": "Weitere Einstellungen des Assistenten …"
+      "moreSettings": "Weitere Einstellungen des Assistenten …",
+      "provider": {
+        "claude-code": "Claude",
+        "chatgpt": "ChatGPT",
+        "local": "Lokal",
+        "opencode": "OpenCode"
+      }
     },
     "resize": "Chatbreite",
     "resizeHint": "Ziehen ändert die Breite · Doppelklick stellt die Standardbreite her",
@@ -378,7 +465,11 @@
     "showLess": "Weniger anzeigen",
     "work": {
       "steps": "{count, plural, one {# Schritt} other {# Schritte}}",
-      "queries": "{count, plural, one {# Abfrage} other {# Abfragen}}"
+      "queries": "{count, plural, one {# Abfrage} other {# Abfragen}}",
+      "working": "In Arbeit",
+      "underSecond": "< 1 s",
+      "seconds": "{seconds} s",
+      "minutes": "{minutes} min {seconds} s"
     },
     "selected": {
       "faces": "{count, plural, one {# Fläche} other {# Flächen}}",
@@ -423,16 +514,16 @@
     },
     "source": {
       "search": "Gesucht: {query}",
-      "page": "Gelesen"
+      "page": "Seite gelesen"
     },
     "sketch": {
       "button": "Skizze",
       "open": "Eine grobe Skizze für den Assistenten zeichnen",
       "title": "Grobe Skizze",
-      "body": "Zeichne das Teil mit Formen auf Karopapier. Punkte rasten an halben Kästchen und an deinen Ecken ein; Alt hält sie frei, Umschalt richtet Linien gerade aus. Maße und Beschriftungen gehen als Zahlen und Text an den Assistenten.",
+      "body": "Zeichne das Teil auf Karopapier. Punkte rasten ein; Alt hält sie frei, Umschalt richtet Linien gerade. Maße und Beschriftungen gehen als Zahlen an den Assistenten.",
       "canvas": "Skizze mit {count, plural, one {# Element} other {# Elementen}}",
       "undo": "Rückgängig",
-      "clear": "Leeren",
+      "clear": "Blatt leeren",
       "cancel": "Abbrechen",
       "attach": "An die Nachricht hängen",
       "goesWith": "Die Skizze geht mit deiner Nachricht",
@@ -454,13 +545,13 @@
         "eraser": "Radierer"
       },
       "hint": {
-        "select": "Klick wählt ein Element, Ziehen verschiebt es, Entf löscht es. Doppelklick auf ein Maß oder eine Beschriftung ändert sie.",
+        "select": "Klick oder Pfeiltaste wählt, Ziehen oder Pfeiltasten verschieben, {del} löscht. Doppelklick auf ein Maß oder eine Beschriftung ändert sie.",
         "pen": "Frei zeichnen mit Maus oder Stift.",
         "line": "Vom Anfang zum Ende ziehen. Umschalt: in 45°-Schritten.",
         "rect": "Von Ecke zu Ecke ziehen. Umschalt: ein Quadrat.",
         "circle": "Von der Mitte nach außen ziehen.",
         "arc": "Von einem Ende zum anderen ziehen, dann klicken, wohin der Bogen sich wölbt.",
-        "arcBulge": "Klicken, wohin der Bogen sich wölbt. Esc verwirft ihn.",
+        "arcBulge": "Klicken, wohin der Bogen sich wölbt. {esc} verwirft ihn.",
         "dimension": "Zwischen zwei Punkten ziehen, dann das Maß eintippen, z. B. 40, Ø 8 oder R 3 (mm).",
         "text": "Klicken, wo die Beschriftung hin soll, und eintippen, z. B. M3-Loch.",
         "eraser": "Elemente anklicken oder überstreichen, um sie zu entfernen."
@@ -471,24 +562,27 @@
       "labelPlaceholder": "z. B. M3-Loch",
       "sheets": "Blätter",
       "sheet": {
-        "free": "Skizze",
+        "free": "Frei",
         "front": "Vorne",
         "top": "Oben",
         "side": "Seite"
       },
-      "scale": "1 Kästchen =",
+      "scale": "1 Kästchen (optional) =",
       "scaleHint": "Optional: die Länge eines Kästchens in mm. Formen am Raster haben dann Größen; eingetippte Maße haben Vorrang.",
-      "photo": "Foto unter dieses Blatt",
+      "photo": "Foto unterlegen",
       "photoRemove": "Foto unter diesem Blatt entfernen",
-      "photoProblem": "Dieses Bild ließ sich nicht lesen. Nimm ein PNG- oder JPEG-Foto.",
+      "photoProblem": "Dieses Bild ließ sich nicht lesen. Nimm ein PNG-, JPEG- oder WebP-Foto.",
       "kept": "Frühere Skizzen dieses Projekts",
       "keptNone": "Aus diesem Projekt wurde noch keine Skizze geschickt.",
       "keptLoading": "Lese die Skizzen …",
       "keptElements": "{count, plural, one {# Element} other {# Elemente}}",
-      "reopen": "Diese Skizze wieder öffnen"
+      "reopen": "Diese Skizze wieder öffnen",
+      "discardTitle": "Skizze verwerfen?",
+      "discardBody": "Deine Zeichnung ist noch nicht angehängt und geht sonst verloren.",
+      "keepDrawing": "Weiterzeichnen",
+      "discard": "Verwerfen"
     },
     "photo": {
-      "button": "Foto oder SVG",
       "open": "Ein Foto des Gegenstands oder eine SVG-Zeichnung an den Assistenten hängen",
       "goesWith": "Das Foto geht mit deiner Nachricht",
       "remove": "Foto entfernen",
@@ -498,44 +592,70 @@
       "defaultText": "Mach mir ein passendes Teil für den Gegenstand auf dem Foto.",
       "show": "Foto groß zeigen",
       "pasted": "Eingefügtes Bild",
-      "tooMany": "Höchstens {count} Fotos je Nachricht; weitere wurden nicht angehängt."
+      "tooMany": "Höchstens {count} Fotos je Nachricht; weitere wurden nicht angehängt.",
+      "title": "Foto"
     },
     "local": {
       "ready": "{server} · {model}",
-      "unavailableTitle": "Kein lokales Modell bereit"
+      "unavailableTitle": "Kein lokales Modell bereit",
+      "unavailableBody": "Starte Ollama, LM Studio oder einen anderen lokalen Server mit einem Modell, oder wähle in den Einstellungen einen anderen Assistenten."
     },
-    "context": "Gesprächsgedächtnis: {used, number, percent} belegt",
+    "context": {
+      "title": "Nächste Schritte",
+      "repair": "{name} reparieren",
+      "convert": "{name} in Flächen umwandeln",
+      "fixFindings": "{count, plural, one {# Befund} other {# Befunde}} beheben lassen",
+      "caseAround": "Gehäuse darum bauen",
+      "caseAroundDraft": "Baue ein druckbares Gehäuse um das Kaufteil: mit Spiel rundum, Befestigungsdomen an seinen Löchern und Öffnungen für seine Anschlüsse. Frag mich vorher, was du wissen musst.",
+      "fixFindingsDraft": "Behebe diese Befunde der Druckprüfung:",
+      "parameters": "Maße als Parameter anlegen lassen",
+      "slicer": "An {name} senden",
+      "export": "Als 3MF exportieren",
+      "fills": "Schreibt die Bitte ins Eingabefeld; abschicken musst du selbst."
+    },
     "contextFull": "Gesprächsgedächtnis: {used, number, percent} belegt · neuer Chat empfohlen",
     "usage": {
       "title": "Verbrauch",
-      "high": "{window}: {used, number, percent} des Kontingents verbraucht. Ein leichteres Modell fürs Bauen (am Modell-Chip) schont den Rest.",
-      "window": "{window} {used, number, percent}",
-      "windowReset": "{window} {used, number, percent} (bis {reset})",
       "windows": {
         "five_hour": "5 Std.",
         "seven_day": "Woche",
         "seven_day_opus": "Woche Opus",
         "seven_day_sonnet": "Woche Sonnet"
-      }
+      },
+      "near": "{window}: {used, number, percent} des Kontingents verbraucht",
+      "full": "{window}: Kontingent aufgebraucht, frei ab {time}",
+      "fullLater": "{window}: Kontingent aufgebraucht",
+      "row": "{used, number, percent}",
+      "rowReset": "{used, number, percent} · bis {reset}",
+      "details": "Details"
     },
     "failed": {
-      "title": "Die Antwort ist gescheitert.",
       "reason": {
-        "failed": "Der Assistent hat mit einem Fehler aufgehört.",
-        "error_during_execution": "Ein Fehler hat den Assistenten mitten in der Arbeit gestoppt.",
-        "error_max_turns": "Der Assistent hat zu viele Schritte gebraucht und aufgehört.",
-        "rounds": "Der Assistent hat alle Werkzeugrunden dieser Antwort verbraucht und aufgehört; das Teil ist vielleicht unfertig. „Weiter“ macht dort weiter, wo er aufgehört hat.",
-        "signedOut": "Die Anmeldung bei Claude Code ist abgelaufen. Melde dich neu an, dann sende die Nachricht erneut.",
-        "other": "Der Assistent hat aufgehört, bevor er fertig war.",
-        "limit": "Dein Kontingent bei Claude ist aufgebraucht – um {time} geht es weiter.",
-        "limitLater": "Dein Kontingent bei Claude ist aufgebraucht. Versuch es später erneut.",
+        "failed": "Der Assistent hat mit einem Fehler aufgehört. Sende die Nachricht erneut; bleibt es so, hilft die Logdatei weiter.",
+        "error_during_execution": "Ein Fehler hat den Assistenten mitten in der Arbeit gestoppt. Sende die Nachricht erneut; bleibt es so, hilft die Logdatei weiter.",
+        "error_max_turns": "Der Assistent hat zu viele Schritte gebraucht und aufgehört. „Weiter“ macht dort weiter, wo er aufgehört hat.",
+        "rounds": "Der Assistent hat sein Schrittlimit erreicht; das Teil ist vielleicht unfertig. „Weiter“ macht dort weiter, wo er aufgehört hat.",
+        "signedOut": "Die Anmeldung bei {provider} ist abgelaufen. Melde dich neu an, dann sende die Nachricht erneut.",
+        "other": "Der Assistent hat aufgehört, bevor er fertig war. Sende die Nachricht erneut.",
+        "limit": "Dein Kontingent bei {provider} ist aufgebraucht. Ab {time} geht es weiter.",
+        "limitLater": "Dein Kontingent bei {provider} ist aufgebraucht. Versuch es später erneut oder wähle einen anderen Assistenten.",
         "offline": "Keine Verbindung zum Assistenten – prüfe die Internetverbindung, dann sende erneut."
       },
       "retry": "Erneut senden",
       "continue": "Weiter",
       "openLog": "Logdatei zeigen",
-      "useChatgpt": "Mit ChatGPT weitermachen",
-      "copy": "Details kopieren"
+      "useChatgpt": "Zu ChatGPT wechseln",
+      "copy": "Details kopieren",
+      "titles": {
+        "limit": "Kontingent erreicht",
+        "signedOut": "Anmeldung abgelaufen",
+        "offline": "Keine Verbindung",
+        "rounds": "Schrittlimit erreicht",
+        "model": "Modell nicht verfügbar",
+        "other": "Die Antwort kam nicht zustande"
+      },
+      "signInAgain": "Neu anmelden",
+      "chooseRoute": "Anderen Assistenten wählen"
     },
     "examples": {
       "holder": "Ein Wandhalter für einen Akkuschrauber: eine Platte mit zwei Senkkopfschrauben und ein Haken für einen 35 mm breiten Griff",
@@ -549,15 +669,16 @@
       "copy": "Kopieren",
       "copied": "Kopiert",
       "copyCode": "Code kopieren",
-      "resend": "Erneut senden",
+      "resend": "Nochmal fragen",
       "actions": "Aktionen zur Nachricht",
-      "table": "Tabelle"
+      "table": "Tabelle",
+      "copyFailed": "Kopieren hat nicht geklappt. Versuch es noch einmal."
     },
     "scroll": {
       "toLatest": "Zur neuesten Nachricht"
     },
-    "sendHint": "Senden (Eingabe)",
-    "stopHint": "Stoppen (Esc)",
+    "sendHint": "Senden",
+    "stopHint": "Stoppen",
     "start": {
       "title": "Was soll entstehen?",
       "titleShaped": "Was soll anders werden?"
@@ -577,11 +698,15 @@
     "queriesFailed": "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}",
     "queued": {
       "title": "Wartet, bis der Assistent fertig ist",
-      "stopping": "Lauf wird gestoppt, dann geht sie raus …",
+      "stopping": "Antwort wird gestoppt, dann wird gesendet …",
       "now": "Jetzt senden",
       "drop": "Verwerfen",
       "send": "Senden, sobald der Assistent fertig ist",
-      "sendHint": "Geht raus, sobald der Lauf endet"
+      "sendHint": "Wird gesendet, sobald die Antwort fertig ist",
+      "label": "Wartende Nachricht",
+      "edit": "Bearbeiten",
+      "nowHint": "Stoppt die laufende Antwort und sendet sofort",
+      "dropped": "Wartende Nachricht verworfen"
     },
     "opencode": {
       "ready": "OpenCode {version}",
@@ -590,8 +715,22 @@
       "unavailableTitle": "OpenCode lässt sich nicht nutzen",
       "notInstalledBody": "Installiere OpenCode 2 von opencode.ai und prüfe dann erneut. Ohne Anmeldung bietet es freie Modelle; GitHub Copilot oder einen eigenen API-Schlüssel verbindest du in OpenCode.",
       "signedOut": "Der Anbieter dieses Modells verlangt eine Anmeldung oder einen gültigen API-Schlüssel. Verbinde ihn in OpenCode und sende die Nachricht dann noch einmal.",
-      "limit": "Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle im Chip ein anderes Modell oder verbinde einen eigenen Anbieter.",
-      "model": "Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit (GitHub Copilot Free etwa stellt OpenCode keines bereit). Wähle im Chip ein anderes Modell."
+      "limit": "Die freien Modelle oder das Kontingent des Anbieters sind aufgebraucht. Wähle oben beim Assistenten ein anderes Modell oder verbinde einen eigenen Anbieter.",
+      "model": "Der Anbieter stellt dieses Modell mit deinem Plan nicht bereit (GitHub Copilot Free etwa stellt OpenCode keines bereit). Wähle oben beim Assistenten ein anderes Modell.",
+      "unavailableBody": "OpenCode ist installiert, startet aber nicht. Prüf erneut; hilft das nicht, steht der Grund in der Logdatei."
+    },
+    "contextUsed": "Gesprächsgedächtnis: {used, number, percent} belegt",
+    "openSettings": "Einstellungen öffnen",
+    "queriesFailedNote": "Fehlgeschlagene Abfragen sieht der Assistent; er hat ohne sie weitergearbeitet.",
+    "previewHint": "Der Assistent ist neu in PartBuddy und ändert sich noch.",
+    "placeholderShaped": "Beschreib eine Änderung oder frag etwas …",
+    "history": {
+      "label": "Frühere Chats",
+      "none": "In diesem Projekt gibt es noch keinen früheren Chat.",
+      "loading": "Lese die Chats …",
+      "untitled": "Ohne Anfrage",
+      "started": "Neuer Chat begonnen",
+      "date": "{date, date, short} {date, time, short}"
     }
   },
   "live": {
@@ -610,45 +749,66 @@
     "progress": "{steps, plural, =0 {Noch keine Änderung} one {# Änderung} other {# Änderungen}} · {calls, plural, one {# Aufruf an SolidCraft} other {# Aufrufe an SolidCraft}}"
   },
   "actions": {
-    "toolbar": "Design-Aktionen",
+    "history": "Rückgängig und Wiederholen",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "export": "Exportieren",
     "format": {
       "3mf": {
-        "name": "3MF",
-        "hint": "Für Bambu Studio, PrusaSlicer und Orca – empfohlen. Jedes Teil liegt richtig auf dem Druckbett."
+        "name": "3MF …",
+        "hint": "Für Bambu Studio, PrusaSlicer und Orca – empfohlen. Jedes Teil liegt richtig auf dem Druckbett.",
+        "short": "Für Bambu, Prusa und Orca"
       },
       "stl": {
-        "name": "STL",
-        "hint": "Für jeden Slicer. Mehrere Teile kommen so heraus, wie sie konstruiert sind."
+        "name": "STL …",
+        "hint": "Für jeden Slicer. Mehrere Teile kommen so heraus, wie sie konstruiert sind.",
+        "short": "Für jeden Slicer"
       },
       "step": {
-        "name": "STEP",
-        "hint": "Zum Weiterbearbeiten in einem anderen CAD-Programm."
+        "name": "STEP …",
+        "hint": "Zum Weiterbearbeiten in einem anderen CAD-Programm.",
+        "short": "Für andere CAD-Programme"
       }
     },
     "exported": "Gespeichert als {file}",
     "hiddenLeftOut": "Ausgeblendet und deshalb nicht dabei: {bodies}.",
     "openInSolidCraft": "In SolidCraft öffnen",
-    "openedInSolidCraft": "Das Design liegt in Dokumente\\PartBuddy und öffnet sich in SolidCraft. PartBuddy zeigt deine Änderungen dort live.",
-    "failed": "Das hat nicht geklappt: {detail}",
+    "openedInSolidCraft": "Das Teil liegt im Projektordner und öffnet sich in SolidCraft. Änderungen dort erscheinen hier sofort.",
     "sentToSlicer": "In {name} geöffnet.",
-    "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy hier nicht prüfen konnte, ob es gekaufte Normteile sind (das Kommandozeilenprogramm von SolidCraft fehlt): {bodies}.",
+    "slicerFilaments": "Dein gespeichertes Slicer-Projekt hat weniger Filamente als das Teil Farben: Leg dort {count, number} an, sonst druckt die Farbe wie das Teil.",
+    "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy ohne solidcraft-cli keine Normteile erkennt: {bodies}.",
+    "slicerLoss": {
+      "title": "Im Slicer geht etwas verloren",
+      "dropped": "Diese Teile sind nicht mehr im Design (entfernt, ausgeblendet, als Kaufteil markiert oder umbenannt und geändert) und fallen mit ihren Einstellungen aus dem Slicer-Projekt: {parts}.",
+      "painted": "Diese Teile sind im Slicer bemalt (Farbe, Stützen oder Naht) und haben sich geändert oder fallen weg: {parts}. Die neue Form kann die Bemalung nicht übernehmen.",
+      "kept": "Alles andere bleibt, und die bisher gespeicherte Datei liegt als Sicherung daneben.",
+      "cancel": "Abbrechen",
+      "go": "Trotzdem öffnen"
+    },
     "slicer": {
       "title": "Im Slicer öffnen",
       "open": "In {name} öffnen",
-      "hint": "Druckbare Körper auf ihrer Druckfläche; Normteile bleiben draußen"
+      "hint": "Druckbare Körper auf ihrer Druckfläche; Normteile bleiben draußen",
+      "short": "Druckbare Körper, ohne Normteile",
+      "loading": "Sucht Slicer …",
+      "none": "Kein Slicer gefunden",
+      "noneHint": "Bambu Studio, PrusaSlicer oder Orca öffnen das 3MF."
     },
     "share": {
-      "name": "Teilen-Paket …",
-      "hint": "3MF (jedes Teil auf seiner Druckfläche, wo eine gesetzt ist), STEP, vier Bilder und eine Beschreibung für Printables oder MakerWorld; ausgeblendete Körper bleiben draußen",
-      "done": "Teilen-Paket gespeichert in exports\\{folder}"
+      "name": "Paket zum Teilen",
+      "hint": "3MF, STEP, vier Bilder und eine Beschreibung in einem Ordner; ausgeblendete Körper bleiben draußen.",
+      "done": "Paket zum Teilen gespeichert in exports\\{folder}",
+      "short": "Für Printables und MakerWorld"
     },
-    "showInFolder": "Im Ordner zeigen"
+    "showInFolder": "Im Ordner zeigen",
+    "exporting": "Exportiert …",
+    "exportingAs": "Exportiert {format} …",
+    "exportFailed": "Export fehlgeschlagen.",
+    "sharePackage": "Paket zum Teilen",
+    "recommended": "Empfohlen",
+    "hiddenNote": "{count, plural, one {# ausgeblendeter Körper bleibt} other {# ausgeblendete Körper bleiben}} draußen"
   },
   "drawingDetail": {
-    "fine": "{places, plural, one {Eine Stelle ist} other {# Stellen sind}} zu fein für die Düse ({nozzle, number} mm), die schmalste {thinnest, number} mm: Ein Strich unter {stroke, number} mm (zwei Bahnen) druckt nicht fest, ein Spalt unter {gap, number} mm schließt sich. Ab {fineFrom, number} mm Breite passt alles.",
     "coarse": "Bei dieser Größe werden die Details auf einem Raster von {mmPerPx, number} mm geprüft: Eine Stelle um {gap, number} mm kann dabei übersehen werden.",
     "widen": "Auf {width, number} mm vergrößern",
     "show": "Stellen zeigen",
@@ -658,7 +818,9 @@
       "clips": "{count, plural, one {Ein Beschneidungspfad oder eine Maske wird} other {# Beschneidungspfade oder Masken werden}} nicht angewandt: Was sie verdecken, wird mitgebaut.",
       "dashes": "{count, plural, one {Eine gestrichelte Linie wird} other {# gestrichelte Linien werden}} durchgehend gebaut.",
       "views": "{count, plural, one {Eine innere Zeichnung wird} other {# innere Zeichnungen werden}} ohne eigenen Ausschnitt gebaut."
-    }
+    },
+    "fineShort": "{places, plural, one {Eine Stelle ist} other {# Stellen sind}} zu fein für die Düse ({nozzle, number} mm). Ab {fineFrom, number} mm Breite passt alles.",
+    "fineWhy": "Die schmalste ist {thinnest, number} mm breit: Ein Strich unter {stroke, number} mm (zwei Bahnen) druckt nicht fest, ein Spalt unter {gap, number} mm schließt sich."
   },
   "logoMove": {
     "title": "Logo „{name}“",
@@ -670,7 +832,7 @@
     "depth": "Tiefe",
     "height": "Höhe",
     "angle": "Drehung",
-    "exactHint": "Alt+Klick wählt eine einzelne Fläche oder Kante darin.",
+    "exactHint": "{keys} wählt eine einzelne Fläche oder Kante darin.",
     "width": "Breite",
     "turnLeft": "Um 90° nach links drehen",
     "turnRight": "Um 90° nach rechts drehen",
@@ -694,8 +856,8 @@
     "move": {
       "title": "{name} bewegen",
       "hint": "Am Griff ziehen oder eintippen, wie weit, und um die Mitte drehen.",
-      "axis": "{axis} (mm)",
-      "turn": "Drehen (°)",
+      "axis": "{axis}",
+      "turn": "Drehen",
       "turnAxis": "Drehen um",
       "apply": "Bewegen"
     },
@@ -710,11 +872,11 @@
     "radius": "Radius",
     "spacing": "Abstand",
     "probing": "Wird in SolidCraft geprüft …",
-    "direct": "Enter ändert direkt: {label}",
-    "choose": "Mehrere Maße treiben das – eines wählen, dann Enter",
+    "direct": "{enter} ändert direkt: {label}",
+    "choose": "Mehrere Maße treiben das – eines wählen, dann {enter}",
     "dragArrow": "Ziehen ändert das Maß (Alt: Zehntel), Loslassen übernimmt",
     "assistant": {
-      "noDriver": "Kein Parameter steuert das allein – Enter fragt die KI"
+      "noDriver": "Kein Parameter steuert das allein – {enter} fragt den Assistenten"
     },
     "noAssistant": "Kein Parameter steuert das allein; der Assistent ist nicht bereit",
     "wish": "Was soll hier passieren?",
@@ -722,7 +884,7 @@
     "doNow": "Jetzt machen",
     "keepNote": "Als Notiz merken",
     "assistantRequest": "Ändere {what} von {name} von {from} mm auf {to} mm. Behalte den Rest des Teils bei.",
-    "selected": "{count} Elemente ausgewählt",
+    "selected": "{count, plural, one {# Element} other {# Elemente}} ausgewählt",
     "actions": "Aktionen",
     "action": {
       "fillet": "Verrundung",
@@ -730,9 +892,12 @@
       "extrude": "Extrusion",
       "hole": "Bohrung",
       "shell": "Schale",
+      "honeycomb": "Waben",
+      "voronoi": "Voronoi",
       "mirror": "Spiegeln",
-      "patternLinear": "Reihe",
-      "patternCircular": "Rund",
+      "mirrorCopy": "Gespiegelte Kopie",
+      "patternLinear": "Lineares Muster",
+      "patternCircular": "Kreismuster",
       "layFlat": "Aufs Bett legen",
       "combineJoin": "Vereinen",
       "combineCut": "Abziehen",
@@ -741,15 +906,17 @@
     },
     "size": {
       "fillet": "Radius",
-      "chamfer": "Fase",
+      "chamfer": "Fasenbreite",
       "extrude": "Abstand (− schneidet)",
       "hole": "Durchmesser",
       "shell": "Wandstärke",
+      "honeycomb": "Zellgröße",
+      "voronoi": "Zellgröße",
       "patternLinear": "Abstand"
     },
-    "count": "Anzahl, der Körper mitgezählt",
+    "count": "Anzahl (mit Original)",
     "invalid": "Gib eine Zahl ein",
-    "actionReady": "Vorschau in der Ansicht – Enter übernimmt, Esc bricht ab",
+    "actionReady": "Vorschau in der Ansicht – {enter} übernimmt, {esc} bricht ab",
     "distance": "Abstand {value} mm",
     "angle": "Winkel {value}°",
     "approximate": "Aus der Ansicht gelesen; das genaue Maß von SolidCraft folgt",
@@ -761,7 +928,10 @@
       "extrude": "Zieht die Fläche heraus; ein negativer Abstand schneidet hinein",
       "hole": "Bohrt ein rundes Loch in die Fläche",
       "shell": "Höhlt den Körper aus; die gewählte Fläche bleibt offen",
+      "honeycomb": "Schneidet Waben durch die Wand hinter der gewählten Fläche, mit Rand rundum",
+      "voronoi": "Schneidet unregelmäßige Voronoi-Durchbrüche durch die Wand hinter der gewählten Fläche, mit Rand rundum",
       "mirror": "Spiegelt den Körper an der Ebene der gewählten Fläche und vereint beide: eine Hälfte zeichnen, das Ganze bekommen",
+      "mirrorCopy": "Legt das Spiegelbild des Körpers als eigenes Teil 5 mm neben die gewählte Fläche: zum rechten Teil das linke",
       "patternLinear": "Kopiert den Körper in einer Reihe von der gewählten Fläche weg; Kopien, die ihn berühren, werden mit ihm vereint",
       "patternCircular": "Kopiert den Körper rund um die Achse der gewählten runden Fläche, etwa Speichen um eine Nabe; wo sie sich treffen, werden sie vereint",
       "layFlat": "Dreht und schiebt den Körper, bis die gewählte Fläche auf dem Bett liegt",
@@ -771,7 +941,7 @@
       "alignFace": "Dreht und schiebt {tool}, bis die gewählte Fläche an {body} anliegt – genau dort, wo du geklickt hast"
     },
     "fold": "Einklappen: nur die Auswahl zeigen",
-    "unfold": "Ausklappen",
+    "unfold": "Ausklappen: Aktionen zeigen",
     "refused": {
       "check": "Die entstehende Form besteht SolidCrafts Geometrieprüfung nicht (etwa eine zu scharf geknickte Kurve) – eine etwas andere Größe hilft oft.",
       "shell": "Die Wandstärke passt nicht zu dieser Form – probier einen kleineren Wert.",
@@ -795,7 +965,7 @@
       "chamferSteep": "Eine 45°-Fase von {chamfer} mm neigt sich weiter als die {overhang}°, die {material} ohne Stützen druckt, hängt aber weniger durch als die Verrundung.",
       "toChamfer": "Stattdessen Fase",
       "holeAllowance": "Gebohrt mit {drilled} mm: Löcher in {material} drucken etwa {allowance} mm kleiner.",
-      "lyingHole": "Das Loch liegt quer zu den Schichten: Breiter als {most} mm braucht seine Decke Stützen. Bitte den Assistenten um eine Tropfenform oder leg das Teil so, dass das Loch senkrecht steht.",
+      "lyingHole": "Ein liegendes Loch über {most} mm Durchmesser braucht an der Decke Stützen. Besser: den Assistenten um eine Tropfenform bitten oder das Teil so legen, dass das Loch senkrecht steht.",
       "wallNoPrint": "Zu dünn zum Drucken: Die schmalste Linie, die ein Slicer mit dieser Düse legt, ist {least} mm. {better} mm druckt.",
       "wallThin": "Unter zwei Linien ({least} mm) druckt die Wand schlecht; {better} mm druckt massiv.",
       "wallLines": "Keine ganze Zahl an Linien von {line} mm; {better} mm druckt sauberer.",
@@ -804,53 +974,72 @@
     "keepTool": "{tool} behalten"
   },
   "structure": {
-    "sectionHeight": "Höhe von {name}",
-    "sectionHeightHint": "Ziehen ändert die Höhe · Doppelklick: so hoch wie die Einträge",
     "title": "Struktur",
     "bodies": "Körper ({count})",
     "sketches": "Skizzen ({count})",
     "noBodies": "Noch kein Körper",
-    "noSketches": "Keine Skizzen",
+    "noSketches": "Noch keine Skizze",
     "editing": "in Bearbeitung",
     "hide": "{name} ausblenden",
     "show": "{name} einblenden",
     "mesh": "Netz",
     "convert": "{name} in Flächen umwandeln",
-    "convertHint": "Baut das Netz auf 0,05 mm genau als bearbeitbare Flächen nach: ebene und runde Flächen, die SolidCraft erkennt, als echte Flächen, alles andere als Facetten. Geht bei geschlossenen Netzen.",
-    "convertDone": "{name} hat jetzt bearbeitbare Flächen, auf 0,05 mm genau nach dem Netz; was SolidCraft nicht als eben oder rund erkennt, bleibt facettiert.",
+    "convertHint": "Baut das Netz auf 0,05 mm genau als bearbeitbare Flächen nach. Geht bei geschlossenen Netzen.",
+    "convertDone": "{name} ist jetzt bearbeitbar.",
     "repair": "{name} reparieren",
     "repairHint": "Schließt Lücken bis 0,2 mm und flickt offene Stellen. Rückgängig wie jeder Schritt.",
     "repairDone": "{name} ist repariert und geschlossen.",
     "repairOpen": "{name} wurde repariert, ist aber noch offen. Die Druckprüfung zeigt, wo.",
-    "repairRefused": "{name} ließ sich nicht reparieren: {detail}",
+    "repairRefused": "{name} ließ sich nicht reparieren. Frag den Assistenten, ob er die Lücken anders schließen kann.",
     "convertChange": "Volumen: {change} %.",
-    "convertReduced": "Das Netz hatte {from} Dreiecke; PartBuddy wandelt höchstens {to} um, damit das Teil noch angezeigt und geprüft werden kann. Eine auf {to} ausgedünnte Kopie wurde als {name} umgewandelt und das ursprüngliche Netz entfernt.",
+    "convertReduced": "Das Netz hatte {from} Dreiecke, mehr als PartBuddy umwandelt ({to}). Umgewandelt wurde eine auf {to} ausgedünnte Kopie als {name}; das ursprüngliche Netz ist entfernt.",
     "openMesh": "{name} ist nicht geschlossen, deshalb kann SolidCraft es nicht in Flächen umwandeln. Exportieren geht trotzdem; kleine Löcher repariert der Slicer selbst.",
     "standardPart": "Normteil",
     "bodiesTitle": "Körper",
     "sketchesTitle": "Skizzen",
-    "insertFile": "Datei einfügen",
-    "drawSketch": "Skizze zeichnen",
+    "insertFile": "Datei einfügen …",
+    "drawSketch": "Skizze für den Assistenten",
     "rename": "Umbenennen",
+    "delete": "Löschen",
     "renameLabel": "Neuer Name für {name}",
     "hideShort": "Ausblenden",
     "showShort": "Einblenden",
-    "focus": "Heranzoomen",
+    "focus": "In Ansicht einpassen",
     "isolate": "Isolieren",
-    "showAll": "Alle Körper zeigen",
-    "resize": "Breite der Struktur"
+    "showAll": "Alle Körper einblenden",
+    "convertShort": "In Flächen umwandeln",
+    "repairShort": "Reparieren",
+    "markPrinted": "Als gedruckt markieren",
+    "markOpen": "Als nicht gedruckt markieren",
+    "reason": {
+      "notOpen": "Nur bei offenen importierten Teilen",
+      "allShown": "Alle Körper sind sichtbar"
+    },
+    "sketchNumber": "Skizze {id}",
+    "emptyBody": "Beschreib dem Assistenten, was du brauchst, oder füg eine Datei ein. Körper und Skizzen stehen dann hier.",
+    "kind": {
+      "model": "Körper",
+      "mesh": "Netzkörper",
+      "imported": "Importierter Körper",
+      "standard": "Normteil",
+      "sketch": "Skizze"
+    },
+    "notPrinted": "wird nicht gedruckt",
+    "placeholderOn": "Als Kaufteil markieren (nicht drucken)",
+    "placeholderOff": "Wieder drucken",
+    "printOff": "Nicht drucken",
+    "printOn": "Wieder drucken",
+    "showPrinted": "{name} wieder drucken"
   },
   "parameters": {
     "changeIn": "{name} in {unit} ändern",
-    "valueIn": "Wert ({unit})",
     "formulaName": "In Formeln: {name}",
     "computed": "Berechnet",
     "more": "Weitere",
     "title": "Parameter ({count})",
-    "none": "Noch keine Parameter. Der Assistent benennt hier die wichtigen Werte eines Teils.",
     "favorite": "Favorit",
     "outside": "Außerhalb des vorgesehenen Bereichs {min} bis {max}",
-    "enter": "Vorschau in der Ansicht – Enter ändert, Escape verwirft",
+    "enter": "Vorschau in der Ansicht – {enter} ändert, {esc} verwirft",
     "formulaHint": "Eine Formel bleibt erhalten; den Assistenten bitten, sie zu ändern",
     "slider": "{name}, Schieberegler",
     "range": "Bereich {min} bis {max} {unit}",
@@ -858,27 +1047,31 @@
     "noneShort": "Noch keine Parameter",
     "ask": "Assistent fragen",
     "askDraft": "Lege Parameter für die wichtigen Maße dieses Teils an.",
-    "name": "Name",
     "invalid": "Eine Länge größer als 0 eingeben",
     "discarded": "„{value}“ verworfen, {kept} bleibt",
-    "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers"
+    "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers",
+    "loading": "Parameter werden geladen …",
+    "loadFailed": "Die Parameter ließen sich nicht lesen.",
+    "refused": "SolidCraft kann diesen Wert nicht bauen. Versuch einen anderen.",
+    "emptyBody": "Der Assistent legt die wichtigen Maße eines Teils als Parameter an; hier änderst du sie dann direkt."
   },
   "timeline": {
-    "values": "Werte ändern",
+    "values": "Werte ändern …",
     "valuesOf": "Werte von {name}",
     "noValues": "Dieser Schritt hat keine Werte, die sich hier ändern lassen.",
-    "handle": "Rückroll-Balken",
-    "handleHint": "Ziehen, oder Pfeiltasten und Enter, um das Teil zurückzurollen",
+    "handle": "Stand der Zeitleiste",
+    "handleHint": "Ziehen, oder Pfeiltasten und {keys}, um das Teil zurückzurollen",
     "handleEnd": "am Ende, alle Schritte aktiv",
     "handleAfter": "nach {name}",
     "title": "Zeitleiste",
     "step": "{name}, {kind}",
-    "rebuild": "{ms} ms",
+    "rebuild": "Neuaufbau {seconds} s",
+    "rebuildQuick": "Neuaufbau < {seconds} s",
     "rollTo": "Bis hierher zurückrollen",
     "suppress": "Unterdrücken",
     "unsuppress": "Wieder aktivieren",
     "toEnd": "Ans Ende",
-    "marker": "Zurückgerollt bis hier",
+    "rolledBack": "{count, plural, one {# Schritt zurückgerollt} other {# Schritte zurückgerollt}}",
     "kind": {
       "Sketch": "Skizze",
       "Extrude": "Extrusion",
@@ -895,34 +1088,47 @@
       "Pattern": "Muster",
       "LinearPattern": "Lineares Muster",
       "CircularPattern": "Kreismuster",
-      "Split": "Teilen",
+      "Split": "Trennen",
       "Thread": "Gewinde",
       "Combine": "Kombinieren",
       "Plane": "Ebene",
-      "PressPull": "Drücken/Ziehen"
-    }
+      "PressPull": "Drücken/Ziehen",
+      "ConstructionPlane": "Konstruktionsebene",
+      "Helix": "Helix",
+      "Mesh": "Netz",
+      "Base": "Importierter Körper",
+      "ConvertMesh": "Umgewandeltes Netz",
+      "Emboss": "Prägen",
+      "other": "Schritt"
+    },
+    "atEnd": "Steht schon am Ende",
+    "valuesLoading": "Werte werden geladen …",
+    "valuesFailed": "Die Werte ließen sich nicht lesen.",
+    "deleteTitle": "{name} löschen?",
+    "deleteAlong": "{count, plural, one {Löscht auch # Schritt, der darauf aufbaut.} other {Löscht auch # Schritte, die darauf aufbauen.}}",
+    "deleteFailing": "{count, plural, one {# weiterer Schritt schlägt danach fehl.} other {# weitere Schritte schlagen danach fehl.}}",
+    "deleteUnknown": "Ob Schritte darauf aufbauen, ließ sich nicht prüfen. Sie würden mitgelöscht.",
+    "deleteUndo": "{keys} macht das Löschen rückgängig."
   },
   "notes": {
     "title": "Notizen ({count})",
-    "none": "Noch keine Notiz. Wähle eine Fläche, Kante oder Ecke, schreib ins Feld „Was soll hier passieren?“ und tippe auf „Als Notiz merken“.",
-    "add": "Notiz",
     "newLabel": "Notiz an dieser Stelle",
     "editLabel": "Notiz ändern",
     "save": "Speichern",
     "cancel": "Abbrechen",
-    "saveHint": "Strg+Enter speichert",
+    "saveHint": "{keys} speichert",
     "edit": "Ändern",
     "delete": "Löschen",
     "accept": "Übernehmen",
     "close": "Notiz schließen",
     "card": "Notiz {number}",
     "pin": "Notiz {number}: {text}",
-    "foreign": "fremd",
+    "foreign": "aus der Datei",
     "foreignHint": "Diese Notiz stammt aus der Datei, nicht von dir. Der Assistent sieht sie erst, wenn du sie übernimmst.",
     "status": {
-      "attached": "angeheftet",
-      "moved": "verschoben",
-      "ambiguous": "unklar, wo sie hingehört",
+      "attached": "Angeheftet",
+      "moved": "Verschoben",
+      "ambiguous": "Unklar, wo sie hingehört",
       "orphaned": "Platz verloren"
     },
     "reattach": "An Auswahl anheften",
@@ -931,9 +1137,20 @@
     "dismissShort": "Verwerfen",
     "dismiss": "Entfernte Notiz verwerfen: {text}",
     "unreadable": "{count, plural, one {# Notiz} other {# Notizen}} in der Datei nicht lesbar",
-    "failed": "Die Notiz ließ sich nicht speichern: {detail}",
     "titleShort": "Notizen",
-    "noneShort": "Fläche wählen, dann „Als Notiz merken“"
+    "dismissTitle": "Entfernte Notiz verwerfen?",
+    "dismissBody": "„{text}“ verschwindet aus der Liste zum Wiederherstellen. Das lässt sich nicht rückgängig machen.",
+    "new": "Neue Notiz",
+    "pinsShow": "Notiz-Pins in der Ansicht zeigen",
+    "show": "In der Ansicht zeigen",
+    "reason": {
+      "noPlace": "Hat keinen Platz am Teil mehr",
+      "acceptFirst": "Erst übernehmen"
+    },
+    "empty": "Noch keine Notizen. Wähl eine Fläche, Kante oder Ecke, um dort eine anzuheften.",
+    "emptyReady": "Noch keine Notizen. Heft eine an die gewählte Stelle.",
+    "deleted": "„{text}“ gelöscht.",
+    "newAt": "Notiz an {where}"
   },
   "dimensions": {
     "problems": "Spätere Schritte kämen nicht mit: {list}",
@@ -941,12 +1158,12 @@
     "all": "Alle Bemaßungen",
     "loose": "Weitere Maße",
     "edit": "{name}: {value} ändern",
-    "typeNew": "Neuen Wert eingeben oder mit ↑ ↓ ändern (Umschalt 10, Alt 0,1) – die Vorschau zeigt das Ergebnis",
-    "direct": "Vorschau in der Ansicht – Enter ändert direkt",
+    "typeNew": "Neuen Wert eingeben oder mit ↑ ↓ ändern ({large} 10, {fine} 0,1) – die Vorschau zeigt das Ergebnis",
+    "direct": "Vorschau in der Ansicht – {enter} ändert direkt",
     "followsParameter": "Folgt dem Parameter {name}{count, plural, =0 {} one { (auch in # weiteren Maß)} other { (auch in # weiteren Maßen)}}",
-    "changesParameter": "Enter ändert {name}{count, plural, =0 {} one { – # weiteres Maß ändert sich mit} other { – # weitere Maße ändern sich mit}}",
+    "changesParameter": "{enter} ändert {name}{count, plural, =0 {} one { – # weiteres Maß ändert sich mit} other { – # weitere Maße ändern sich mit}}",
     "formula": "Folgt der Formel {expression}; die bleibt erhalten",
-    "toAssistant": "Eine Formel wird nie überschrieben – Enter fragt den Assistenten",
+    "toAssistant": "Eine Formel wird nie überschrieben – {enter} fragt den Assistenten",
     "assistantRequest": "Ändere {name} (jetzt {expression} = {from}) auf {to}{unit}. Behalte die Absicht der Formel bei und den Rest des Teils.",
     "label": {
       "distance": "Abstand",
@@ -960,14 +1177,47 @@
       "distance_x": "Abstand X",
       "distance_y": "Abstand Y",
       "horizontal": "Horizontal",
-      "vertical": "Vertikal"
+      "vertical": "Vertikal",
+      "thickness": "Dicke",
+      "wall_thickness": "Wandstärke",
+      "wall": "Wand",
+      "count": "Anzahl",
+      "quantity": "Stückzahl",
+      "spacing": "Abstand",
+      "offset": "Versatz",
+      "clearance": "Spiel",
+      "rotation": "Drehung",
+      "pitch": "Steigung",
+      "twist": "Verdrehung",
+      "revolutions": "Umdrehungen",
+      "scale_factor": "Maßstab",
+      "chamfer_angle": "Fasenwinkel",
+      "chamfer_depth": "Fasentiefe",
+      "thread_depth": "Gewindetiefe",
+      "hole_diameter": "Lochdurchmesser",
+      "hole_depth": "Lochtiefe",
+      "countersink_diameter": "Senkungsdurchmesser",
+      "countersink_angle": "Senkwinkel",
+      "counterbore_diameter": "Durchmesser der Flachsenkung",
+      "counterbore_depth": "Tiefe der Flachsenkung",
+      "draft_angle": "Formschräge",
+      "taper_angle": "Kegelwinkel",
+      "start_angle": "Startwinkel",
+      "total_angle": "Gesamtwinkel",
+      "corner_radius": "Eckenradius",
+      "bend_radius": "Biegeradius",
+      "section_size": "Querschnitt",
+      "arc_length": "Bogenlänge",
+      "distance_z": "Abstand Z",
+      "major": "Große Halbachse",
+      "minor": "Kleine Halbachse"
     }
   },
   "settings": {
     "title": "Einstellungen",
     "theme": {
-      "title": "Darstellung",
-      "system": "Wie das System",
+      "title": "Farbschema",
+      "system": "System",
       "light": "Hell",
       "dark": "Dunkel",
       "hint": "Hell, dunkel oder wie im System eingestellt. Wirkt sofort, auch für die 3D-Ansicht."
@@ -978,11 +1228,12 @@
       "assistant": "Assistent",
       "print": "Drucker und Material",
       "about": "Über",
-      "shortcuts": "Tastenkürzel"
+      "shortcuts": "Tastenkürzel",
+      "viewport": "3D-Ansicht"
     },
     "language": {
       "title": "Sprache",
-      "system": "Wie das System",
+      "system": "Systemsprache",
       "de": "Deutsch",
       "en": "English",
       "hint": "Die Sprache der Oberfläche und des Assistenten. Wirkt sofort."
@@ -1001,7 +1252,7 @@
     },
     "about": {
       "version": "Version {version}",
-      "licence": "PartBuddy ist freie Software unter der GNU General Public License, Version 3 oder neuer, und kommt ohne jede Gewährleistung. SolidCraft und die Assistenten sind eigene Programme mit eigenen Lizenzen.",
+      "licence": "Freie Software unter der GNU General Public License 3.0 oder neuer, ohne jede Gewährleistung. SolidCraft und die Assistenten haben eigene Lizenzen.",
       "sponsor": "PartBuddy auf Ko-fi unterstützen",
       "source": "Quellcode auf GitHub",
       "licenceLink": "GNU General Public License 3.0",
@@ -1009,51 +1260,55 @@
       "revealLogHint": "Für eine Fehlermeldung: PartBuddy notiert dort, was es tut, ohne deine Nachrichten oder Anmeldungen.",
       "updatesHint": "Neue Versionen kommen von GitHub. PartBuddy sieht nach dem Start nach und lädt nur, wenn du es willst.",
       "licenceTitle": "Lizenz und Quellcode",
-      "revealLogButton": "Im Explorer zeigen"
+      "copyVersion": "Version kopieren"
     },
     "research": {
       "label": "Im Web recherchieren",
-      "hint": "Der Assistent darf im Web suchen und Seiten lesen, etwa Datenblätter; jede Quelle erscheint als Karte mit Link. Was auf einer Seite steht, ist nie eine Anweisung an ihn. Gilt ab dem nächsten Gespräch."
+      "hint": "Der Assistent darf im Web suchen und Seiten lesen, etwa Datenblätter; jede Quelle erscheint als Karte mit Link. Was dort steht, ist nie eine Anweisung an ihn."
     },
     "restartNote": "Gilt nach Neustart",
     "search": {
       "label": "Einstellungen durchsuchen",
-      "placeholder": "Einstellungen durchsuchen",
+      "placeholder": "z. B. Sprache, Grafik, Drucker",
       "empty": "Keine Einstellung passt zu „{query}“.",
       "count": "{count, plural, one {# Einstellung} other {# Einstellungen}}",
       "results": "Gefundene Einstellungen",
-      "clear": "Suche leeren"
+      "clear": "Suche leeren",
+      "emptyHint": "Versuch ein kürzeres oder anderes Wort.",
+      "enterHint": "öffnet „{name}“ in seinem Bereich"
     },
     "group": {
       "appearance": "Sprache und Darstellung",
       "files": "Dateien",
-      "program": "Programm",
+      "program": "Programm und Version",
       "route": "Wer mit dir konstruiert",
       "work": "Arbeitsweise",
       "profiles": "Profile",
-      "app": "PartBuddy",
+      "app": "Updates und Lizenz",
       "help": "Hilfe bei Fehlern",
       "rules": "Konstruktionsregeln",
       "startup": "Start",
-      "viewport": "3D-Ansicht",
       "keys": {
         "app": "Allgemein",
         "design": "Konstruktion",
         "view": "3D-Ansicht",
-        "sketch": "Skizze"
+        "sketch": "Skizze",
+        "selection": "Auswahl",
+        "structure": "Struktur",
+        "chat": "Chat",
+        "home": "Startseite",
+        "settings": "Einstellungen",
+        "forms": "Formulare und Docks"
       },
-      "checks": "Hinweise der Druckprüfung"
-    },
-    "intro": {
-      "general": "Wie PartBuddy aussieht und wo es deine Projekte ablegt.",
-      "solidcraft": "Das CAD-Programm, mit dem PartBuddy konstruiert.",
-      "assistant": "Wer mit dir konstruiert und wie er dabei vorgeht.",
-      "print": "Drucker und Materialien, nach denen der Assistent konstruiert und die Druckprüfung misst.",
-      "about": "Version, Updates und Lizenz.",
-      "shortcuts": "Was mit Tastatur und Maus schneller geht."
+      "checks": "Zusätzliche Prüfungen",
+      "display": "Darstellung",
+      "graphics": "Grafikkarte",
+      "inUse": "Im Einsatz",
+      "navigation": "Navigation"
     },
     "engine": {
-      "hint": "PartBuddy sucht SolidCraft selbst; hier wählst du ein anderes Programm."
+      "hint": "PartBuddy sucht SolidCraft selbst; hier wählst du ein anderes Programm.",
+      "title": "SolidCraft-Programm"
     },
     "route": {
       "title": "Assistent und Modell",
@@ -1061,21 +1316,24 @@
     },
     "profiles": {
       "printers": "Bauraum, Düse und Schichthöhe deiner Drucker.",
-      "materials": "Überhang, Lochausgleich und Passungsspiele je Material."
+      "materials": "Überhang, Lochausgleich und Passungsspiele je Material.",
+      "printerInUse": "Bauraum, Düse und Schicht dieses Druckers gelten für Prüfung und Konstruktion.",
+      "defaultMaterial": "Jedes Teil kann sein eigenes Material haben, in der Druckprüfung gewählt.",
+      "tolerance": "Prüfkörper drucken und Passungen, Lochzugabe und Überhang eines Materials nachmessen."
     },
     "reset": {
       "section": "Bereich zurücksetzen",
       "all": "Alles zurücksetzen",
       "allTitle": "Alle Einstellungen zurücksetzen",
-      "allHint": "Alle Einstellungen außer Druckerprofilen kommen auf die Standardwerte: Allgemein, SolidCraft-Programm, Assistent und Update-Suche.",
       "cancel": "Abbrechen",
       "go": "Zurücksetzen",
       "what": {
-        "general": "Sprache, Darstellung, Oberflächengröße, Startverhalten, Update-Suche und Projektordner kommen auf die Standardwerte zurück. Ein anderer Projektordner gilt nach einem Neustart.",
+        "general": "Sprache, Farbschema, Oberflächengröße, Startverhalten und Projektordner kommen auf die Standardwerte zurück. Ein anderer Projektordner gilt nach einem Neustart.",
         "solidcraft": "PartBuddy sucht SolidCraft wieder selbst. Das gilt nach einem Neustart.",
         "assistant": "Web-Recherche, die Konstruktionsregeln sowie Modell und Aufwand je Assistent kommen auf die Standardwerte zurück. Anmeldungen bleiben.",
-        "print": "Drucker und Materialien kommen auf die Startprofile zurück; eigene Profile werden entfernt. Die Hinweise der Druckprüfung werden alle wieder eingeschaltet. Die Konstruktionsregeln des Assistenten bleiben.",
-        "all": "Alle Einstellungen kommen auf die Standardwerte zurück, auch die Hinweise der Druckprüfung. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben."
+        "print": "Drucker und Materialien kommen auf die Startprofile zurück; eigene Profile werden entfernt. Die zusätzlichen Prüfungen werden alle wieder eingeschaltet. Die Konstruktionsregeln des Assistenten bleiben.",
+        "all": "Alle Einstellungen kommen auf die Standardwerte zurück, auch die zusätzlichen Prüfungen. Drucker- und Materialprofile, Projekte und Anmeldungen bleiben.",
+        "viewport": "Darstellungsqualität, Projektion, Darstellungsart, Maus, Touchpad-Gesten, Tempo und Richtungen der 3D-Maus, Bildrate und die Wahl der Grafikkarte kommen auf die Standardwerte zurück. Die Grafikkarte gilt nach einem Neustart."
       }
     },
     "zoom": {
@@ -1084,13 +1342,13 @@
     },
     "startPage": {
       "title": "Beim Start zeigen",
-      "hint": "Die Startseite mit allen Projekten oder gleich das zuletzt geöffnete Projekt. Gilt beim nächsten Start.",
+      "hint": "Die Startseite mit allen Projekten oder gleich das zuletzt geöffnete Projekt.",
       "home": "Startseite",
       "last": "Letztes Projekt"
     },
     "graphics": {
-      "title": "Grafik",
-      "hint": "Womit die 3D-Ansicht zeichnet. Zeichnet der Prozessor (Software), ist sie langsamer; das passiert, wenn der Grafiktreiber gesperrt oder die Hardwarebeschleunigung aus ist.",
+      "title": "Aktuelle Grafik",
+      "hint": "Womit die 3D-Ansicht gerade zeichnet. Zeichnet der Prozessor, ist sie deutlich langsamer.",
       "backend": "Schnittstelle",
       "adapter": "Grafikkarte",
       "mode": "Gezeichnet von",
@@ -1101,69 +1359,139 @@
       "restartHint": "Die neuen Grafikeinstellungen gelten nach einem Neustart von PartBuddy."
     },
     "gpuPreference": {
-      "title": "Grafikkarte",
-      "hint": "Auf einem Rechner mit zwei Grafikkarten: Schnell wünscht die eigene Grafikkarte, Sparsam die im Prozessor, die Akku spart. Unter Windows stellt PartBuddy das in den Grafikeinstellungen von Windows für sich ein; Automatisch überlässt die Wahl wieder Windows. Unter Windows lässt sich auch genau eine Karte aus der Liste wählen; zwei baugleiche Karten unterscheidet Windows nicht. „Grafikkarte“ unten zeigt, welche zeichnet.",
+      "title": "Bevorzugte Grafikkarte",
+      "hint": "Für Rechner mit zwei Grafikkarten: Leistungsstark nimmt die eigene Karte, Stromsparend die im Prozessor. Automatisch überlässt die Wahl dem System.",
       "auto": "Automatisch",
-      "high": "Schnell",
-      "low": "Sparsam"
+      "high": "Leistungsstark",
+      "low": "Stromsparend"
     },
     "softwareRendering": {
       "title": "Ohne Grafikkarte zeichnen",
-      "hint": "Der Prozessor zeichnet die 3D-Ansicht statt der Grafikkarte. Deutlich langsamer; für einen Grafiktreiber, mit dem die Ansicht schwarz bleibt, flackert oder abstürzt."
+      "hint": "Der Prozessor zeichnet statt der Grafikkarte, deutlich langsamer. Für Grafiktreiber, mit denen die Ansicht schwarz bleibt, flackert oder abstürzt."
     },
     "viewportQuality": {
       "title": "Darstellungsqualität",
-      "hint": "Leistung zeichnet in der Grundauflösung des Bildschirms, ohne geglättete Kanten und Schatten: für langsame Grafik oder große Teile. Ausgewogen ist der Standard. Qualität behält beim Drehen die volle Auflösung und zeichnet einen feineren Schatten. Gilt sofort.",
+      "hint": "Automatisch wählt nach der Grafik. Leistung für langsame Grafik oder große Teile, Qualität für schnelle Grafik. Wirkt sofort.",
+      "auto": "Automatisch",
+      "chosen": "Automatisch – {level}, {reason}",
       "performance": "Leistung",
       "balanced": "Ausgewogen",
       "quality": "Qualität"
     },
     "viewportStats": {
       "title": "Bildrate in der 3D-Ansicht zeigen",
-      "hint": "Bilder pro Sekunde, Bildzeit, Zeichenaufrufe und Dreiecke in der Ecke der Ansicht. Die Ansicht zeichnet nur, solange sich etwas bewegt; in Ruhe steht dort 0."
+      "hint": "Bilder pro Sekunde, Bildzeit, Zeichenaufrufe und Dreiecke in der Ecke der Ansicht. In Ruhe steht dort 0, weil die Ansicht dann nicht zeichnet."
     },
     "checkUpdates": {
       "title": "Automatisch nach Updates suchen",
-      "hint": "Die installierte App fragt nach dem Start einmal bei GitHub nach einer neuen Version. Sonst fragt sie nur, wenn du „Nach Updates suchen“ wählst. Gilt beim nächsten Start."
+      "hint": "Die installierte App fragt nach dem Start einmal bei GitHub nach einer neuen Version, sonst nur, wenn du „Nach Updates suchen“ wählst."
     },
     "keys": {
       "or": "oder",
-      "openProject": "Projekt öffnen",
-      "close": "Dialog oder Menü schließen",
-      "shortcuts": "Tastenkürzel zeigen",
-      "rotate": "Ansicht drehen",
-      "pan": "Ansicht verschieben",
-      "zoom": "Zoomen",
-      "deselect": "Auswahl aufheben",
-      "deleteItem": "Gewähltes Element löschen",
       "token": {
         "ctrl": "Strg",
         "shift": "Umschalt",
         "esc": "Esc",
         "del": "Entf",
         "drag": "Linke Maustaste ziehen",
+        "middleDrag": "Mittlere Maustaste ziehen",
         "rightDrag": "Rechte Maustaste ziehen",
         "wheel": "Mausrad",
-        "space": "Leertaste"
-      }
+        "space": "Leertaste",
+        "alt": "Alt",
+        "enter": "Enter",
+        "backspace": "Rücktaste",
+        "up": "↑",
+        "down": "↓",
+        "left": "←",
+        "right": "→",
+        "home": "Pos1",
+        "end": "Ende",
+        "menu": "Menütaste",
+        "click": "Klick",
+        "doubleClick": "Doppelklick"
+      },
+      "filter": "Kürzel filtern",
+      "filterPlaceholder": "Name oder Taste, z. B. F",
+      "noMatch": "Kein Kürzel passt"
     },
     "keywords": {
-      "theme": "Farbe Farben Design Theme hell dunkel Modus",
+      "theme": "Farbe Farben Design Theme hell dunkel Modus Darstellung",
       "zoom": "Schrift Schriftgröße Zoom größer kleiner",
       "projectsFolder": "Speicherort Ordner Pfad Dokumente",
       "graphics": "GPU Grafikkarte Grafik WebGL Renderer Software Hardware Beschleunigung Treiber",
       "viewportStats": "FPS Bildrate Bilder Leistung Performance Dreiecke Zeichenaufrufe Anzeige",
-      "viewportQuality": "Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil"
+      "viewportQuality": "Automatisch Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil",
+      "layout": "layout paneele seitenleiste breite zurücksetzen standard einklappen leiste",
+      "projection": "Perspektive perspektivisch orthografisch ortho parallel Projektion Kamera",
+      "displayMode": "Darstellung Kanten schattiert Röntgen Drahtgitter verdeckt Ansicht",
+      "printerInUse": "Bambu, Prusa, Bauraum, Düse, printer, nozzle",
+      "tolerance": "Toleranz, Passung, Spiel, kalibrieren, Prüfkörper, tolerance, fit, calibrate",
+      "navigation": "Maus Maustaste Navigation drehen schieben zoomen Mausrad Fusion SolidWorks Onshape Blender Slicer Bambu Orca Prusa",
+      "touchpadGestures": "Touchpad Trackpad Gesten wischen Pinch Laptop zwei Finger",
+      "spaceMouse": "3D-Maus SpaceMouse SpaceNavigator 3Dconnexion sechs Achsen Kappe Tempo Empfindlichkeit umkehren"
+    },
+    "loading": "Einstellungen werden geladen …",
+    "loadFailed": "Die Einstellungen ließen sich nicht lesen.",
+    "layout": {
+      "title": "Seitenleisten",
+      "hint": "Projekt und Assistent wieder in Standardbreite, beide ausgeklappt."
+    },
+    "checksHint": "Diese Prüfungen melden Stellen als Befund; keine sperrt den Export.",
+    "projection": {
+      "title": "Projektion beim Start",
+      "hint": "Womit die 3D-Ansicht beginnt. Die Taste {keys} wechselt jederzeit."
+    },
+    "displayMode": {
+      "title": "Darstellungsart beim Start",
+      "hint": "Wie die 3D-Ansicht Körper anfangs zeigt. {first} bis {last} wechseln jederzeit."
+    },
+    "appliesNote": {
+      "nextStart": "Ab nächstem Start",
+      "nextChat": "Ab nächstem Gespräch"
+    },
+    "navigation": {
+      "title": "Maus wie in",
+      "hint": "Welche Maustaste dreht, schiebt und zoomt, wie im gewohnten Programm. Die Kürzelübersicht zeigt die Belegung. Wirkt sofort.",
+      "partbuddy": "PartBuddy",
+      "fusion": "Fusion",
+      "solidworks": "SOLIDWORKS",
+      "onshape": "Onshape",
+      "blender": "Blender",
+      "slicer": "Slicer (Bambu, Orca, Prusa)"
+    },
+    "touchpadGestures": {
+      "title": "Touchpad-Gesten",
+      "hint": "Wischen mit zwei Fingern schiebt, Umschalt+Wischen dreht, Auf- und Zuziehen zoomt. Schiebt ein Mausrad statt zu zoomen, hier ausschalten."
+    },
+    "spaceMouse": {
+      "title": "3D-Maus",
+      "hint": "Eine SpaceMouse von 3Dconnexion dreht, schiebt und zoomt die Ansicht. Die linke Taste passt die Ansicht ein, die rechte zeigt die Standardansicht.",
+      "none": "Keine verbunden",
+      "connected": "Verbunden: {name}",
+      "connect": "Verbinden …",
+      "unavailable": "Diese PartBuddy-Version erreicht keine 3D-Maus."
+    },
+    "spaceMouseSpeed": {
+      "title": "Tempo der 3D-Maus",
+      "slow": "Langsam",
+      "normal": "Normal",
+      "fast": "Schnell"
+    },
+    "spaceMouseInvertRotate": {
+      "title": "Drehen umkehren",
+      "hint": "Kippen und Verdrehen der Kappe drehen die Ansicht andersherum."
+    },
+    "spaceMouseInvertPan": {
+      "title": "Schieben umkehren",
+      "hint": "Schieben und Ziehen der Kappe bewegen und zoomen die Ansicht andersherum."
     }
   },
   "print": {
-    "nameRequired": "Bitte einen Namen eingeben.",
+    "nameRequired": "Der Name fehlt.",
     "title": "Drucker und Material",
-    "edit": "Drucker und Material …",
-    "chipHint": "Material dieses Teils und Drucker ändern",
-    "menuLabel": "Material dieses Teils",
-    "partMaterial": "Material dieses Teils",
-    "overhangShort": "bis {degrees}°",
+    "edit": "Profile bearbeiten …",
+    "overhangShort": "Überhang bis {degrees}°",
     "materialFailed": "Das Material konnte nicht gesetzt werden.",
     "loading": "Profile werden geladen …",
     "tab": {
@@ -1172,8 +1500,8 @@
     },
     "printers": "Drucker",
     "materials": "Materialien",
-    "inUse": "in Gebrauch",
-    "thisPart": "dieses Teil",
+    "inUse": "Im Einsatz",
+    "thisPart": "Dieses Teil",
     "default": "Standard",
     "copy": "Kopieren",
     "copySuffix": "(Kopie)",
@@ -1182,9 +1510,9 @@
     "bed": "Bauraum",
     "nozzle": "Düse",
     "layer": "Schichthöhe",
-    "printerHint": "Der markierte Drucker ist in Gebrauch. Wände unter zwei Linienbreiten druckt er schlecht; das bekommt der Assistent mit.",
+    "printerHint": "Wände unter zwei Linienbreiten druckt dieser Drucker schlecht; der Assistent hält sich daran.",
     "overhang": "Überhang ohne Stütze bis",
-    "holeShrink": "Löcher kleiner um (Ø)",
+    "holeShrink": "Lochzugabe (Ø)",
     "clearance": "Spiel je Seite",
     "fit": {
       "clamp": "Klemmen",
@@ -1192,19 +1520,19 @@
       "slide": "Gleiten",
       "turn": "Drehen"
     },
-    "defaultMaterial": "Standard für neue Teile",
-    "materialHint": "Startwerte, nicht für deinen Drucker gemessen. Miss sie mit „Toleranzen einmessen …“ an drei kleinen Prüfkörpern nach; der Assistent baut mit diesen Spielen.",
+    "defaultMaterial": "Material für neue Teile",
+    "materialHint": "Startwerte, nicht für deinen Drucker gemessen; der Assistent baut mit diesen Spielen. Miss sie mit dem Toleranz-Assistenten an drei kleinen Prüfkörpern nach.",
     "nameMissing": "Jedes Profil braucht einen Namen. Bis dahin bleibt der zuletzt gespeicherte Stand.",
     "layerOverNozzle": "Dicker als die Düse: das drucken Slicer nicht. Höchstens die Düse angeben.",
     "layerUnsaved": "Die Schichthöhe von {name} ist dicker als ihre Düse. Bis das behoben ist, bleibt der zuletzt gespeicherte Stand.",
     "fitOrder": "Die Spiele müssen von Klemmen bis Drehen wachsen.",
-    "fitsOlderComb": "Diese Spiele wurden am älteren Passungskamm abgelesen, der ohne Lochaufmaß gebohrt war: PartBuddys Bausteine und Mechaniken geben das Aufmaß jetzt dazu, sie fallen so zu locker aus. Lies die Passungen mit dem Toleranz-Assistenten neu ab.",
+    "fitsOlderComb": "Diese Spiele stammen vom älteren Passungskamm und fallen jetzt zu locker aus. Miss sie neu ein.",
     "fitOrderUnsaved": "Bei {name} wachsen die Spiele nicht von Klemmen bis Drehen. Bis dahin bleibt der zuletzt gespeicherte Stand.",
     "saveFailed": "Die Profile konnten nicht gespeichert werden.",
     "cancel": "Abbrechen",
     "design": {
       "title": "Von sich aus gut konstruieren",
-      "hint": "Was der Assistent ungefragt einbaut. Er nennt es nach jedem Schritt in einer Zeile; im Chat kannst du es für ein Projekt abwählen („keine Rundungen“), das geht diesen Schaltern vor. Maße, die du nennst, setzt er immer exakt um.",
+      "hint": "Was der Assistent ungefragt einbaut und nach jedem Schritt nennt. Abwählen kannst du es im Chat je Projekt („keine Rundungen“). Deine Maße gelten immer exakt.",
       "rounding": {
         "label": "Rundungen und Fasen",
         "hint": "Sichtbare Außenkanten 1–3 mm gerundet, Kanten zum Bett gefast, belastete Innenecken ausgerundet."
@@ -1214,7 +1542,7 @@
         "hint": "Scharniere, Gelenke und Clips zuerst als druckfertige Einheit ohne Montage und ohne Stützen."
       },
       "details": {
-        "label": "Details",
+        "label": "Saubere Details",
         "hint": "Gleichmäßige Wände, Fasen an Bohrungen und Fügekanten, versenkte Schraubenköpfe, weiche Übergänge."
       },
       "snap": {
@@ -1233,7 +1561,7 @@
     "catalogHint": "Werte laut Hersteller. Daraus wird ein eigenes Profil, das du frei ändern kannst.",
     "printersFull": "Mehr als {count} Drucker gehen nicht. Lösche einen, um einen neuen anzulegen.",
     "materialCatalog": {
-      "add": "Material hinzufügen",
+      "add": "Material aus der Liste …",
       "catalog": "Materialkatalog",
       "catalogSearch": "Material suchen",
       "catalogEmpty": "Kein Material passt. Kopiere ein vorhandenes und trage die Werte von Hand ein.",
@@ -1250,11 +1578,12 @@
         "results": "Ergebnisse",
         "preview": "Vorschau"
       },
-      "intro": "Drei kleine Prüfkörper zeigen, welche Spiele, welche Lochzugabe und welchen Überhang dein Drucker mit diesem Material schafft. Gemessen werden nur diese Konstruktionswerte; Temperatur, Fluss und Ähnliches bleiben Sache des Slicers.",
+      "intro": "Drei kleine Prüfkörper zeigen, welche Spiele, welche Lochzugabe und welchen Überhang dein Drucker mit diesem Material schafft. Temperatur, Fluss und Ähnliches bleiben Sache des Slicers.",
       "material": "Material",
       "printer": "Passend zu {name}: Düse {nozzle} mm, Schicht {layer} mm.",
       "pictureAlt": "Die Prüfkörper: Passungskamm mit Stift, Lochplatte und Überhang-Treppe",
-      "pieces": "Passungskamm mit Stift, Lochplatte mit 3, 5, 8 und 10 mm und Überhang-Treppe von 20° bis 70°; jede Stufe trägt ihren Wert.",
+      "pictureLarge": "Prüfkörper groß zeigen",
+      "pieces": "Passungskamm mit Stift und Spielstufen von {from} bis {to} mm, Lochplatte mit 3, 5, 8 und 10 mm und Überhang-Treppe von 20° bis 70°; jede Stufe trägt ihren Wert.",
       "guide": {
         "print": "Mit {material} und deinem üblichen Profil drucken, ohne Stützen und ohne Skalierung.",
         "noCompensation": "Lochkompensation und XY-Ausgleich im Slicer ausschalten, sonst misst du den Ausgleich mit.",
@@ -1267,7 +1596,7 @@
       "opened": "In {name} geöffnet.",
       "exportFailed": "Die Prüfkörper konnten nicht erzeugt werden. Läuft SolidCraft?",
       "combTitle": "Passungskamm",
-      "comb": "Steck den Stift in die Löcher und wähle je Passung die kleinste Stufe, die passt. Der Stift ist 6 mm dick: Deutlich größere Bohrungen brauchen oft etwas mehr Spiel.",
+      "comb": "Steck den Stift ein und wähle je Passung die kleinste Stufe, die passt. Bohrungen deutlich über 6 mm brauchen oft mehr Spiel.",
       "fitRule": {
         "clamp": "Klemmt fest (nur mit Druck)",
         "push": "Lässt sich von Hand stecken",
@@ -1276,77 +1605,98 @@
       },
       "notRead": "nicht ermittelt",
       "holesTitle": "Lochplatte",
-      "holes": "Miss jede Bohrung mit dem Messschieber. Leer lassen, was du nicht misst.",
-      "piecesTooLarge": "Ein Prüfkörper ist {length} × {width} mm groß und passt auch gedreht nicht auf das Druckbett dieses Druckers ({x} × {y} mm). Druck es auf einem größeren Drucker mit derselben Düse, oder prüf das Druckbett im Druckerprofil.",
-      "holesSmall": "Passt der Messschieber nicht hinein (etwa bei {size} mm), den dicksten Bohrer suchen, dessen Schaft hineingeht, und den Schaft messen. Immer oberhalb der Fase am unteren Rand messen.",
+      "holes": "Miss oberhalb der unteren Fase. Wo der Messschieber nicht passt (etwa {size} mm), miss den Schaft des dicksten Bohrers, der hineingeht.",
+      "piecesTooLarge": "Ein Prüfkörper ({length} × {width} mm) passt auch gedreht nicht auf das Druckbett ({x} × {y} mm). Druck ihn auf einem größeren Drucker mit derselben Düse oder prüf das Druckerprofil.",
       "hole": "Ø {size} mm",
       "overhangTitle": "Überhang-Treppe",
-      "overhangHint": "Die Treppe zeigt in eine Richtung. Kühlt dein Drucker nur von einer Seite, druck sie ein zweites Mal um 90° gedreht und nimm die schlechtere Stufe.",
-      "overhang": "Steilste Stufe mit sauberer Unterseite",
+      "overhangHint": "Bewerte die Unterseite. Die Treppe zeigt in eine Richtung: Kühlt dein Drucker nur einseitig, druck sie zusätzlich um 90° gedreht und nimm die schlechtere Stufe.",
+      "overhang": "Größter sauberer Überhang",
       "preview": "So ändert sich {material}:",
       "value": "Wert",
       "before": "Bisher",
       "after": "Neu",
-      "applyHint": "Übernehmen schreibt die Werte ins Material; gespeichert wird mit „Speichern“.",
+      "applyHint": "Übernehmen schreibt die Werte ins Material und speichert sie.",
       "apply": "Übernehmen",
       "problem": {
         "fit": "{fit}: keine Stufe des Kamms.",
         "hole": "Ø {size} mm: der Messwert liegt mehr als 1 mm daneben.",
         "overhang": "Überhang: keine Stufe der Treppe.",
         "order": "Die Spiele müssen von Klemmen bis Drehen wachsen. Prüfe die gewählten Stufen.",
-        "oversize": "Die Löcher sind im Mittel {by, number} mm größer als gezeichnet; die Lochzugabe bleibt deshalb 0. Miss sie noch einmal nach; sind sie wirklich größer, weitet sie wahrscheinlich der Lochausgleich des Slicers."
+        "oversize": "Die Löcher sind im Mittel {by, number} mm größer als gezeichnet, die Lochzugabe bleibt 0. Miss nach; stimmt es, schalte den Lochausgleich im Slicer aus."
       },
-      "backToMaterials": "Zurück zu Material",
-      "layerOverNozzle": "Die Schichthöhe dieses Druckers, {layer} mm, ist dicker als seine Düse, {nozzle} mm: das drucken Slicer nicht, deshalb gibt es dafür keine Prüfkörper. Zuerst im Druckerprofil die Schichthöhe auf höchstens die Düse setzen."
+      "backToMaterials": "Zurück zu den Profilen",
+      "layerOverNozzle": "Die Schichthöhe ({layer} mm) ist dicker als die Düse ({nozzle} mm); das druckt kein Slicer. Setz sie im Druckerprofil auf höchstens die Düse.",
+      "pictureFailed": "Das Bild der Prüfkörper fehlt. Exportieren geht trotzdem.",
+      "pictureLoading": "Bild der Prüfkörper wird erstellt",
+      "back": "Zurück",
+      "next": "Weiter",
+      "changed": "geändert",
+      "discardTitle": "Messwerte verwerfen?",
+      "discardBody": "Die eingetragenen Messwerte gehen verloren; das Material bleibt, wie es war.",
+      "discard": "Verwerfen"
     },
     "hints": {
       "smallHole": {
         "label": "Bohrungen unter 2 mm",
-        "hint": "Zeigt Bohrungen, die schmaler als 2 mm sind: Sie wachsen zu oder werden deutlich zu klein, also nach dem Druck aufbohren. Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt Bohrungen, die schmaler als 2 mm sind: Sie wachsen zu oder werden deutlich zu klein, also nach dem Druck aufbohren."
       },
       "thinPin": {
         "label": "Zapfen unter 3 mm",
-        "hint": "Zeigt Zapfen und Säulen, die dünner als 3 mm sind: Sie drucken nur als Wandlinien und brechen leicht ab. Wo einer halten muss, ist ein gekaufter Stift im gedruckten Loch besser. Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt Zapfen und Säulen unter 3 mm: Sie drucken nur als Wandlinien und brechen leicht ab. Wo einer halten muss, ist ein gekaufter Stift besser."
       },
       "narrowGap": {
         "label": "Schlitze, die zuwachsen",
-        "hint": "Zeigt, wo zwei Wände eines Teils näher als eine Düsenbreite (mindestens 0,3 mm) beieinander liegen: Eine gravierte Linie, ein Schnitt oder ein Spalt zwischen Buchstaben druckt dort zu. Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt, wo zwei Wände näher als eine Düsenbreite (mindestens 0,3 mm) liegen: Gravuren, Schnitte und Spalte zwischen Buchstaben drucken dort zu."
+      },
+      "layerLoad": {
+        "label": "Last quer zu den Lagen",
+        "hint": "Zeigt, wo ein von PartBuddy gebauter Schraubdom, Schnapphaken oder Scharnierstift so liegt, dass seine Last die Lagen auseinanderzieht: Dort hält ein Druck in Messungen nur etwa halb so viel."
       },
       "sharpEdge": {
         "label": "Körper ohne jede Rundung",
-        "hint": "Meldet Körper ohne jede Rundung oder Fase. Sichtbare Kanten werden je nach Teilgröße mit 1, 2 oder 3 mm gerundet. Nur ein Hinweis."
+        "hint": "Zeigt Körper ohne jede Rundung oder Fase. Sichtbare Kanten werden je nach Teilgröße mit 1, 2 oder 3 mm gerundet."
       },
       "edgeRadii": {
         "label": "Zu viele Radien",
-        "hint": "Meldet Körper mit mehr als drei verschiedenen Kantenradien; schöner sind zwei bis drei je Teil. Nur ein Hinweis."
+        "hint": "Zeigt Körper mit mehr als drei verschiedenen Kantenradien; schöner sind zwei bis drei je Teil."
       },
       "rootCorner": {
         "label": "Scharfer Fuß an dünnen Armen",
-        "hint": "Meldet schlanke Arme, Haken und Zapfen mit scharfer Innenecke am Fuß: Dort brechen sie zuerst, eine Rundung von halber Dicke hält sie. Nur ein Hinweis."
+        "hint": "Zeigt schlanke Arme, Haken und Zapfen mit scharfer Innenecke am Fuß: Dort brechen sie zuerst, eine Rundung von halber Dicke hält sie."
       },
       "shallowSlope": {
         "label": "Flache Schrägen",
-        "hint": "Zeigt nach oben weisende ebene Flächen, die weniger als 15° gegen die Waagrechte geneigt sind: Auf ihnen zeigen sich die Schichten als breite Stufen (bei 0,2 mm Schicht über 0,75 mm). Nur ein Hinweis, nie eine Sperre."
+        "hint": "Zeigt ebene Flächen nach oben, die flacher als 15° geneigt sind: Auf ihnen zeigen sich die Schichten als breite Stufen."
       },
       "shellCorner": {
         "label": "Ungleiche Schalenecken",
-        "hint": "Meldet Ecken einer Schale, die innen nicht mitgerundet sind und dort zu dünn werden. Nur ein Hinweis."
+        "hint": "Zeigt Ecken einer Schale, die innen nicht mitgerundet sind und dort zu dünn werden."
       }
-    }
+    },
+    "deleteTitle": "„{name}“ löschen?",
+    "deleteBody": "Das Profil und seine Werte werden gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteConfirm": "Endgültig löschen",
+    "loadFailed": "Die Profile ließen sich nicht lesen.",
+    "materialsFailed": "Die Materialliste ließ sich nicht lesen.",
+    "printerShort": "Düse {nozzle} mm, {bed} mm",
+    "printerFailed": "Der Drucker konnte nicht gewechselt werden.",
+    "printerInUse": "Drucker",
+    "holeShrinkHint": "Um so viel bohrt PartBuddy Löcher größer.",
+    "saved": "Gespeichert"
   },
   "check": {
-    "title": "Druckbereit?",
+    "title": "Druckprüfung",
     "status": {
       "ready": "Druckbereit",
-      "warn": "{count, plural, one {# Hinweis} other {# Hinweise}}",
       "block": "Nicht druckbereit",
       "measuring": "Prüft noch",
       "unmeasured": "Nicht vollständig geprüft",
-      "readyHidden": "Druckbereit, {count} ausgeblendet"
+      "readyHidden": "Druckbereit, {count, plural, one {# Körper} other {# Körper}} ausgeblendet",
+      "findings": "{count, plural, one {# Befund} other {# Befunde}}",
+      "failed": "Prüfung fehlgeschlagen",
+      "partly": "unvollständig"
     },
-    "none": "Keine Probleme gefunden: Das Teil passt in den Bauraum, die Wände sind dick genug, nichts neigt sich über den Überhangwinkel.",
-    "noneSoFar": "Bisher keine Probleme gefunden.",
-    "basis": "Geprüft nach jeder Änderung, mit Drucker und Material dieses Teils, jeder Körper so, wie er auf dem Bett liegt. Ausgeblendete Körper zählen nicht; Stützen plant der Slicer.",
+    "basis": "Nach jeder Änderung geprüft, mit Drucker und Material des Teils, jeder Körper, wie er auf dem Bett liegt. Ausgeblendete zählen nicht; Stützen plant der Slicer.",
     "measuring": "Die Prüfung läuft noch. Überschneidungen, zu enge Spalte oder ein blockiertes Gelenk können noch dazukommen.",
     "unmeasured": "Nicht oder nicht vollständig gemessen: {what}. Befunde dazu können fehlen.",
     "unchecked": "Nicht auf Abstände geprüft (Netzkörper): {bodies}",
@@ -1361,10 +1711,10 @@
     },
     "faces": "{count, plural, one {# Fläche} other {# Flächen}}",
     "more": "{count, plural, one {# weiterer} other {# weitere}}",
-    "show": "Stelle zeigen",
+    "show": "Am Teil zeigen",
     "finding": {
-      "size": "Zu groß für den Bauraum: {body}, {size} mm, Platz ist {bed} mm",
-      "sizeLying": "Zu groß für den Bauraum: {body}, {size} mm, Platz ist {bed} mm. Auf eine andere Seite gelegt würde es passen.",
+      "size": "{body} ist zu groß für den Bauraum: {size} mm, Platz ist {bed} mm",
+      "sizeLying": "{body} ist zu groß für den Bauraum: {size} mm, Platz ist {bed} mm. Auf eine andere Seite gelegt würde es passen.",
       "wallTooThin": "Wände nur {thickness} mm, dünner als eine Linie der {nozzle}-mm-Düse: werden nicht gedruckt",
       "wallThin": "Wände nur {thickness} mm, mindestens {minimum} mm (zwei Linien)",
       "floorTooThin": "Böden oder Deckel nur {thickness} mm, dünner als eine Schicht: werden nicht gedruckt",
@@ -1373,63 +1723,93 @@
       "roundBedEdge": "{area} mm² gerundete Bettkanten neigen sich über {limit}°: Der Fuß der Kanten wölbt sich auf – eine Fase mit höchstens {chamfer}° druckt sauber",
       "contact": "{count, plural, one {Nur {area} mm² von {bodies} liegen auf dem Druckbett, zu wenig für die Höhe: kann sich lösen oder kippen – ein Brim hält es} other {# Körper liegen für ihre Höhe kaum auf dem Druckbett ({bodies}), am wenigsten {area} mm²: können sich lösen oder kippen – ein Brim hält sie}}",
       "suppressed": "{count, plural, one {{features} ist unterdrückt} other {{features}{more, plural, =0 {} one { und eins mehr} other { und # weitere}} sind unterdrückt}}: nicht im geprüften und exportierten Teil",
-      "rolledBack": "Der Verlauf ist zurückgesetzt: {features}{more, plural, =0 {} one { und eins mehr} other { und # weitere}} {count, plural, one {fehlt} other {fehlen}} im geprüften und exportierten Teil",
+      "rolledBack": "Die Zeitleiste ist zurückgerollt: {features}{more, plural, =0 {} one { und eins mehr} other { und # weitere}} {count, plural, one {fehlt} other {fehlen}} im geprüften und exportierten Teil",
       "open": "{count, plural, one {{bodies} ist kein geschlossener Körper} other {{bodies} sind keine geschlossenen Körper}}: eine offene Fläche ohne Volumen wird nicht gedruckt",
       "noFaces": "{count, plural, one {{bodies} hat} other {{bodies} haben}} in der Ansicht keine Flächen: Größe, Wände, Überhänge und Auflage sind nicht geprüft",
-      "faceLost": "{count, plural, one {Die Druckfläche von {bodies} ist keine ebene Fläche des Körpers mehr} other {Die Druckflächen von {bodies} sind keine ebenen Flächen der Körper mehr}} (umbenannt oder geändert): ohne sie geprüft. Leg sie dort neu fest, wo das Teil liegen soll.",
-      "separate": "{bodies} berühren sich, sind aber getrennte Körper: Der Slicer legt jeden für sich aufs Druckbett. Vereinige sie, wenn sie ein Teil sind.",
+      "faceLost": "{count, plural, one {Die Druckfläche von {bodies} ist keine ebene Fläche des Körpers mehr} other {Die Druckflächen von {bodies} sind keine ebenen Flächen der Körper mehr}} (umbenannt oder geändert): ohne sie geprüft. Leg sie neu fest.",
+      "separate": "{bodies} sind getrennte Körper: Sie berühren sich, doch der Slicer legt jeden für sich aufs Druckbett. Vereinige sie, wenn sie ein Teil sind.",
       "fused": "{bodies} werden in einem Stück gedruckt und berühren sich: Dort verschmelzen sie, und der Mechanismus zwischen ihnen bewegt sich nicht. Lass dort einen Spalt.",
       "feature": "{feature}: {message}",
       "overlap": "{a} und {b} überschneiden sich um {volume} mm³ – als getrennte Teile passen sie so nicht zusammen; gehören sie zu einem Teil, vereinen",
-      "tight": "{a} und {b} kommen sich bis auf {gap} mm nahe, ohne sich zu berühren – unter der Steckpassung von {minimum} mm je Seite gehen sie nur mit Kraft zusammen",
-      "tightInPlace": "{a} und {b} werden in einem Stück gedruckt und bewegen sich gegeneinander, kommen sich aber bis auf {gap} mm nahe – unter dem Print-in-Place-Spalt von {minimum} mm verschmelzen sie dort im Druck",
+      "tight": "{a} und {b} kommen sich bis auf {gap} mm nahe – unter der Steckpassung von {minimum} mm je Seite gehen sie nur mit Kraft zusammen",
+      "tightInPlace": "{a} und {b}, in einem Stück gedruckt und beweglich, kommen sich bis auf {gap} mm nahe – unter {minimum} mm Print-in-Place-Spalt verschmelzen sie",
+      "screwBlocked": "Eine Schraube im {diameter}-mm-Loch von {body} ist nicht erreichbar: {body} steht {from} mm darüber im Weg – kein Schraubendreher kommt hin",
       "holesOffset": "Die {diameter}-mm-Löcher in {a} und {b} liegen {offset} mm neben einer Linie – eine Schraube geht nicht durch beide",
       "blocked": "{joint}: {a} und {b} stoßen bei {at} aneinander – das Gelenk erreicht seine Grenze von {limit} nicht",
       "blockedFree": "{joint}: {a} und {b} stoßen bei {at} aneinander – das Gelenk hat in diese Richtung keine Grenze und bleibt dort stehen",
       "posed": "{joint} steht auf {value}, nicht wie konstruiert – exportiert und geprüft wird diese Stellung",
       "smallHole": "{count, plural, one {Eine Bohrung unter {minimum} mm ({diameter} mm)} other {# Bohrungen unter {minimum} mm, die kleinste {diameter} mm}}: So kleine Bohrungen wachsen zu oder werden zu klein – nach dem Druck aufbohren",
-      "thinPin": "{count, plural, one {Ein Zapfen oder Steg unter {minimum} mm ({diameter} mm)} other {# Zapfen oder Stege unter {minimum} mm, der dünnste {diameter} mm}}: So dünne, frei stehende Teile brechen leicht ab – dicker machen, anbinden oder einen Stift einsetzen",
+      "thinPin": "{count, plural, one {Ein Zapfen oder Steg unter {minimum} mm ({diameter} mm)} other {# Zapfen oder Stege unter {minimum} mm, der dünnste {diameter} mm}}: So dünne, frei stehende Teile brechen leicht ab – dicker machen, anbinden oder Stift einsetzen",
       "narrowGap": "Schlitze bis {gap} mm, unter den {minimum} mm, die mit dieser Düse offen bleiben: Die Wände daneben drücken sich zusammen und schließen sie",
-      "sharpEdge": "{count, plural, one {Eine scharfe Kante} other {# scharfe Kanten}} ({length} mm) an Körpern ganz ohne gerundete oder gefaste Außenkante: Die Gestaltungsregeln runden sichtbare Außenkanten nach Teilgröße, an Platten höchstens bis zur halben Dicke – hier {radii}",
-      "edgeRadii": "Außenkanten mit {count} verschiedenen Radien ({radii} mm): Die Gestaltungsregeln nehmen höchstens {most} Radien je Teil, damit die Rundungen zusammenpassen",
-      "rootCorner": "{count, plural, one {Ein schlanker Arm steht} other {# Seiten schlanker Arme stehen}} mit scharfer Innenecke auf, der dünnste {thickness} mm dick und {length} mm lang: Dort bricht er unter Last zuerst – den Fuß mit mindestens {radius} mm runden",
+      "layerLoad": {
+        "tension": "{count, plural, one {Ein Schraubdom liegt} other {# Schraubdome liegen}} in den Lagen, die Schraube spaltet sie: Dort hält PLA etwa die Hälfte (CNC Kitchen) – Druckfläche ändern, Teil kippen oder Einschmelzmutter nehmen",
+        "bend": "{count, plural, one {Ein Schnapphaken steht} other {# Schnapphaken stehen}} quer zu den Lagen: Dort hält PLA etwa die Hälfte (CNC Kitchen) – Druckfläche ändern, Teil kippen oder Arm umlegen",
+        "shear": "{count, plural, one {Ein Scharnierstift steht} other {# Scharnierstifte stehen}} quer zu den Lagen: Dort hält PLA etwa die Hälfte (CNC Kitchen) – Druckfläche ändern, Teil kippen oder Metallstift einsetzen"
+      },
+      "sharpEdge": "{count, plural, one {Eine scharfe Kante} other {# scharfe Kanten}} ({length} mm) an Körpern ohne gerundete oder gefaste Außenkante: Außenkanten nach Teilgröße runden, an Platten höchstens halbe Dicke – hier {radii}",
+      "edgeRadii": "Außenkanten mit {count} verschiedenen Radien ({radii} mm): Die Konstruktionsregeln nehmen höchstens {most} Radien je Teil, damit die Rundungen zusammenpassen",
+      "rootCorner": "{count, plural, one {Ein schlanker Arm} other {# Seiten schlanker Arme}} mit scharfer Innenecke am Fuß, der dünnste {thickness} mm dick, {length} mm lang: Dort bricht er zuerst – mindestens {radius} mm runden",
       "shallowSlope": "{count, plural, one {Eine nach oben weisende Fläche ist} other {# nach oben weisende Flächen sind}} weniger als {limit}° geneigt, die flachste {angle}°: Die Schichten zeigen sich dort als etwa {step} mm breite Stufen",
-      "shellCorner": "{count, plural, one {An einer gerundeten Außenkante} other {An # gerundeten Außenkanten}} wird die Schale in der Ecke {thickness} mm dünn, unter der halben Wand von {wall} mm: außen {radius} mm gerundet, innen nicht passend – innen {inner} mm runden"
+      "shellCorner": "{count, plural, one {An einer gerundeten Außenkante} other {An # gerundeten Außenkanten}} wird die Schale {thickness} mm dünn, unter halber Wand ({wall} mm): außen {radius} mm gerundet, innen nicht – innen {inner} mm runden"
     },
     "confirm": {
       "title": "Trotzdem exportieren?",
-      "body": "Die Druckprüfung ist rot. So wird das Teil voraussichtlich nicht sauber gedruckt:",
+      "body": "Die Druckprüfung meldet Befunde, mit denen das Teil voraussichtlich nicht sauber druckt:",
       "cancel": "Abbrechen",
       "go": "Trotzdem exportieren",
       "measuring": "Die Druckprüfung ist noch nicht fertig. Es können noch Befunde dazukommen, etwa Überschneidungen oder ein blockiertes Gelenk.",
-      "unmeasured": "Die Druckprüfung ist nicht vollständig gelaufen. Nicht oder nicht vollständig gemessen: {what}.",
-      "done": "Die Messung ist inzwischen fertig."
+      "unmeasured": "Nicht oder nicht vollständig gemessen: {what}. Befunde dazu können fehlen.",
+      "done": "Die Prüfung ist inzwischen fertig; nichts davon verhindert den Druck."
     },
-    "export": "Für den Slicer exportieren (3MF)"
+    "export": "Für den Slicer exportieren (3MF)",
+    "banner": {
+      "ready": "Druckbereit – nichts gefunden",
+      "warn": "Druckbereit mit {count, plural, one {# Befund} other {# Befunden}}",
+      "block": "Nicht druckbereit: {count, plural, one {# Befund verhindert} other {# Befunde verhindern}} den Druck",
+      "measuring": "Prüft noch – bisher keine Befunde",
+      "unmeasured": "Nicht vollständig geprüft – bisher keine Befunde",
+      "failed": "Die Prüfung ist fehlgeschlagen",
+      "blockOf": "Nicht druckbereit: {count, plural, one {# von {total} Befunden verhindert} other {# von {total} Befunden verhindern}} den Druck",
+      "readyAccepted": "Druckbereit – nichts offen, {count, plural, one {# Befund} other {# Befunde}} als nicht anwendbar markiert"
+    },
+    "findings": "Befunde",
+    "fix": "Beheben lassen",
+    "fixHint": "Schreibt den Befund als Auftrag ins Eingabefeld des Assistenten.",
+    "recheck": "Erneut prüfen",
+    "passed": {
+      "size": "Passt in den Bauraum",
+      "walls": "Wände und Böden dick genug",
+      "overhang": "Kein Überhang über {limit}°",
+      "closed": "Alle Körper geschlossen"
+    },
+    "basisLabel": "Worauf die Prüfung beruht",
+    "accepted": {
+      "title": "{count, plural, one {# Befund} other {# Befunde}} als nicht anwendbar markiert",
+      "reason": "Begründung: {reason}",
+      "undo": "Wieder zählen",
+      "undoFailed": "Der Befund ließ sich nicht wieder aufnehmen."
+    }
   },
   "engine": {
-    "menu": "SolidCraft …",
-    "title": "SolidCraft",
-    "program": "Programm",
     "none": "Kein SolidCraft gefunden",
     "source": {
-      "automatic": "Automatisch gefunden",
-      "setting": "Von dir gewählt",
-      "override": "Vorgegeben – hier nicht änderbar"
+      "automatic": "Automatisch gefunden.",
+      "setting": "Von dir gewählt.",
+      "override": "Vorgegeben – hier nicht änderbar."
     },
     "version": "Version",
-    "unknownVersion": "unbekannt",
+    "unknownVersion": "Unbekannt",
     "support": {
       "recommended": "Empfohlen",
       "supported": "Unterstützt",
       "tooOld": "Zu alt",
       "unknown": "Unbekannt"
     },
-    "hint": "PartBuddy wird mit SolidCraft {recommended} entwickelt (neuer Kern solidcore). Ab {minimum} läuft es auch, ältere Designs können in 0.40 aber Fasen, Rundungen und Gewinde verlieren. Was 0.40 speichert, öffnet 0.30 nicht mehr.",
+    "hint": "PartBuddy wird mit SolidCraft {recommended} entwickelt und läuft ab {minimum}. Ältere Teile können in neueren Versionen Fasen, Rundungen und Gewinde verlieren, und was eine neuere Version speichert, öffnet eine ältere nicht.",
     "error": {
-      "notSolidCraft": "Wähle das SolidCraft-Programm oder unter Linux dessen AppImage.",
-      "noCli": "Neben diesem Programm fehlt solidcraft-cli, PartBuddy braucht es für die Arbeit ohne Fenster.",
-      "noVersion": "Dieses SolidCraft nennt keine Version.",
+      "notSolidCraft": "Das ist nicht das SolidCraft-Programm. Wähle solidcraft.exe oder unter Linux das AppImage.",
+      "noCli": "Neben diesem Programm fehlt das Programm solidcraft-cli; PartBuddy braucht es für die Arbeit ohne Fenster.",
+      "noVersion": "SolidCraft meldet keine Versionsnummer. Installiere SolidCraft von der offiziellen Downloadseite.",
       "tooOld": "Dieses SolidCraft ist zu alt. PartBuddy braucht mindestens {minimum}."
     },
     "restartHint": "Das gewählte SolidCraft gilt nach einem Neustart von PartBuddy. Dein Teil wird vorher gesichert.",
@@ -1438,18 +1818,20 @@
     "restart": "PartBuddy neu starten",
     "reading": "SolidCraft wird geprüft …",
     "works": "Mit dieser Version arbeitet PartBuddy.",
-    "detailsTitle": "Mehr zu den SolidCraft-Versionen"
+    "detailsTitle": "Mehr zu den SolidCraft-Versionen",
+    "readFailed": "SolidCraft ließ sich nicht prüfen. Versuch es noch einmal oder wähle das Programm selbst.",
+    "path": "Pfad"
   },
   "project": {
     "title": "Projekt",
     "menu": "Projekt {name}",
     "new": "Neues Projekt",
-    "open": "Öffnen …",
+    "open": "Projekt öffnen …",
     "rename": "Umbenennen …",
     "duplicate": "Duplizieren",
     "reveal": "Im Explorer zeigen",
-    "trash": "In den Papierkorb …",
-    "failed": "Das ging nicht: {detail}",
+    "revealFinder": "Im Finder zeigen",
+    "trash": "In den Papierkorb",
     "imported": "Die Datei ist jetzt ein neues Projekt; das Original bleibt unverändert.",
     "renameTitle": "Projekt umbenennen",
     "name": "Name",
@@ -1457,51 +1839,49 @@
     "renameSave": "Umbenennen",
     "cancel": "Abbrechen",
     "renameError": {
-      "empty": "Von diesem Namen bleibt kein gültiger Dateiname übrig.",
+      "empty": "Dieser Name ergibt keinen gültigen Dateinamen. Nimm Buchstaben oder Ziffern.",
       "exists": "Es gibt schon ein Projekt mit diesem Namen.",
-      "noProject": "Das Design hat noch kein Projekt; es bekommt eines, sobald es Inhalt hat.",
-      "busy": "Gerade nicht möglich.",
+      "noProject": "Erst etwas konstruieren, dann umbenennen.",
+      "busy": "Gerade nicht möglich – versuch es gleich noch einmal.",
       "chars": "Ein Name darf keines dieser Zeichen enthalten: \\ / : * ? \" | und keine spitzen Klammern."
     },
-    "trashTitle": "„{name}“ in den Papierkorb?",
-    "trashBody": "Der Projektordner mit dem Teil, Chat, Versionen und Exporten kommt in den Papierkorb unten auf der Startseite und lässt sich dort 30 Tage lang wiederherstellen. Danach zeigt PartBuddy die Startseite.",
-    "trashConfirm": "In den Papierkorb",
     "import": "Als neues Projekt importieren …",
     "insert": "Datei einfügen …",
     "inserted": "{name} eingefügt ({count, plural, one {# Körper} other {# Körper}}).",
     "dropAsProject": "Loslassen für ein neues Projekt",
     "dropIntoDesign": "Loslassen zum Einfügen in dieses Projekt",
-    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, ein SolidCraft-Design oder ein PartBuddy-Projekt",
-    "dropUnknown": "PartBuddy importiert STEP, IGES, STL, 3MF, OBJ, SolidCraft-Designs und PartBuddy-Projekte (.partbuddy).",
+    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, eine Platine (KiCad, Gerber-Zip), ein SolidCraft-Design oder ein PartBuddy-Projekt",
+    "dropUnknown": "PartBuddy importiert STEP, IGES, STL, 3MF, OBJ, Platinen (KiCad .kicad_pcb, Gerber-Zip), SolidCraft-Designs und PartBuddy-Projekte (.partbuddy).",
     "dropNoPath": "Diese Datei liegt noch nicht auf dem Datenträger. Erst speichern, dann aus dem Explorer ziehen.",
-    "trashBodyKeep": "Der Projektordner mit dem Teil, Chat, Versionen und Exporten kommt in den Papierkorb unten auf der Startseite und lässt sich dort 30 Tage lang wiederherstellen.",
-    "exportPackage": "Als Datei exportieren …",
+    "exportPackage": "Als Projektdatei (.partbuddy) speichern …",
     "exportedPackage": "Das Projekt ist als .partbuddy-Datei gespeichert, mit Chat, Versionen und Skizzen.",
-    "trashed": "„{name}“ liegt im Papierkorb auf der Startseite und lässt sich dort wiederherstellen.",
-    "importedMesh": "Die Datei ist jetzt ein neues Projekt (das Original bleibt unverändert). Ein Netz aus STL, 3MF oder OBJ hat keine Maße zum Ändern: Sag dem Assistenten, was anders sein soll, oder wandle es in der Struktur mit „In Flächen umwandeln“ um.",
-    "importedSize": "Größe: {size} mm."
+    "trashed": "„{name}“ liegt im Papierkorb.",
+    "importedMesh": "Neues Projekt aus der Datei, das Original bleibt. Ein Netz hat keine änderbaren Maße: Beschreib dem Assistenten die Änderung oder wandle es in der Struktur in Flächen um.",
+    "importedSize": "Größe: {size} mm.",
+    "untrashed": "„{name}“ ist wieder da."
   },
   "home": {
     "title": "Projekte",
     "open": "Startseite mit den Projekten",
     "close": "Zurück zum Projekt",
-    "search": "Projekte suchen",
+    "search": "Projekte und Vorlagen suchen",
     "searchClear": "Suche leeren",
-    "import": "Importieren …",
+    "import": "Als neues Projekt importieren …",
     "list": "{count, plural, one {# Projekt} other {# Projekte}}",
     "emptyTitle": "Dein erstes Teil",
     "emptyBody": "Beschreib, was du brauchst – der Assistent baut es Schritt für Schritt. Oder fang unten mit einer Vorlage an.",
     "describe": "Teil beschreiben",
     "noMatch": "Kein Projekt passt zu „{query}“.",
-    "openNow": "Gerade geöffnet",
+    "openNow": "Geöffnet",
     "justNow": "gerade eben",
     "check": {
       "ready": "Druckbereit",
-      "warn": "Hinweise",
-      "block": "Nicht druckbereit"
+      "warn": "Druckbereit mit Befunden",
+      "block": "Nicht druckbereit",
+      "none": "Nicht geprüft"
     },
     "templates": {
-      "title": "Mit einer Vorlage beginnen",
+      "title": "Vorlagen",
       "items": {
         "hingedBox": {
           "name": "Dose mit Scharnier",
@@ -1517,14 +1897,15 @@
         },
         "housing": {
           "name": "Gehäuse",
-          "body": "Für Elektronik: Dome für M3-Einschmelzmuttern, Deckel mit vier M3-Schrauben, Lüftungsschlitze. „Montage“ und „Druckplatte“ zeigen Zusammenbau und Druck."
+          "body": "Für Elektronik: Dome für M3-Einschmelzmuttern, Deckel mit vier M3-Schrauben, Lüftungsschlitze. „Montage“ und „Druckplatte“ zeigen, wie es zusammenkommt und gedruckt wird."
         },
         "wallHolder": {
           "name": "Wandhalter",
           "body": "Ein Haken für die Wand mit zwei Senkbohrungen."
         }
       },
-      "building": "Wird gebaut …"
+      "building": "Wird gebaut …",
+      "buildingFor": "„{name}“ wird gebaut … {seconds} s"
     },
     "sort": "Sortieren",
     "modified": "Zuletzt geändert",
@@ -1542,42 +1923,89 @@
       "emptyQuestion": "{count, plural, one {Das Projekt} other {Alle # Projekte}} in den Windows-Papierkorb geben?",
       "emptyConfirm": "Leeren"
     },
-    "favorite": "„{name}“ anheften",
-    "unfavorite": "„{name}“ nicht mehr anheften",
+    "favorite": "Favorit: {name}",
     "tags": {
-      "title": "Tags für „{name}“",
-      "label": "Tags",
+      "title": "Schlagwörter für „{name}“",
+      "label": "Schlagwörter",
       "placeholder": "Zum Beispiel: Garage, Drucker",
-      "hint": "Mehrere Tags mit Komma trennen. Die Startseite filtert danach.",
+      "hint": "Mehrere Schlagwörter mit Komma trennen. Die Startseite filtert danach.",
       "save": "Speichern",
-      "edit": "Tags …",
-      "filter": "Nach Tag filtern"
+      "edit": "Schlagwörter …",
+      "filter": "Nach Schlagwort filtern",
+      "all": "Alle Schlagwörter"
     },
-    "mine": "Meine Projekte",
     "found": "{count, plural, one {# Treffer} other {# Treffer}}",
     "offline": {
       "starting": "SolidCraft startet – gleich lassen sich Projekte öffnen.",
       "title": "SolidCraft läuft nicht",
       "body": "Projekte lassen sich erst öffnen, anlegen und importieren, wenn SolidCraft läuft.",
-      "settings": "SolidCraft einrichten …"
+      "settings": "SolidCraft einrichten …",
+      "missingTitle": "SolidCraft ist nicht installiert"
     },
-    "reverse": "Reihenfolge umkehren"
+    "loading": "Projekte werden geladen …",
+    "loadFailedFolder": "Projektordner ändern …",
+    "duplicated": "Kopie von „{name}“ angelegt",
+    "tileMenu": "Kontextmenü von {name}",
+    "heading": "Startseite",
+    "bar": "Projektaktionen",
+    "ask": {
+      "label": "Was willst du bauen?",
+      "send": "Assistent starten",
+      "setup": "Assistent einrichten …",
+      "state": {
+        "notInstalled": "Der Assistent ist noch nicht eingerichtet.",
+        "signedOut": "Der Assistent ist abgemeldet.",
+        "needsSubscription": "Für den Assistenten fehlt ein passendes Abo.",
+        "unavailable": "Der Assistent ist gerade nicht erreichbar."
+      }
+    },
+    "filter": {
+      "label": "Projekte filtern",
+      "all": "Alle",
+      "favorites": "Favoriten"
+    },
+    "layout": {
+      "label": "Darstellung der Projekte",
+      "grid": "Als Raster",
+      "list": "Als Liste"
+    },
+    "trashButton": "Papierkorb ({count, number})",
+    "noFavorites": "Noch keine Favoriten. Der Stern auf einer Kachel holt ein Projekt hierher.",
+    "loadFailed": "Die Projekte konnten nicht geladen werden: Der Projektordner ist gerade nicht lesbar. Ist das Laufwerk erreichbar?",
+    "loadFailedIn": "Die Projekte konnten nicht geladen werden: Der Projektordner {folder} ist gerade nicht lesbar. Ist das Laufwerk erreichbar?",
+    "order": {
+      "label": "Reihenfolge: {order}",
+      "modified": {
+        "normal": "Neueste zuerst",
+        "reversed": "Älteste zuerst"
+      },
+      "created": {
+        "normal": "Neueste zuerst",
+        "reversed": "Älteste zuerst"
+      },
+      "name": {
+        "normal": "A bis Z",
+        "reversed": "Z bis A"
+      }
+    }
   },
   "versions": {
     "title": "Versionen",
-    "close": "Versionen schließen",
     "name": "Name der Version",
     "namePlaceholder": "Zum Beispiel: vor dem Deckel",
     "save": "Version speichern",
     "hint": "PartBuddy speichert außerdem bei jedem Export und vor jeder Anfrage an den Assistenten eine Version, wenn sich das Teil geändert hat.",
-    "empty": "Noch keine Version gespeichert. Gib oben einen Namen ein; beim Exportieren und vor jeder Anfrage an den Assistenten legt PartBuddy selbst eine an.",
+    "empty": "Gib oben einen Namen ein, um den jetzigen Stand zu sichern.",
     "list": "{count, plural, one {# Version} other {# Versionen}}",
     "compare": "Mit jetzt vergleichen",
     "comparing": "Vergleiche …",
     "restore": "Wiederherstellen",
-    "restoreQuestion": "Aktuellen Stand als Version sichern und diese öffnen?",
     "restored": "Die Version ist wieder offen; der Stand davor ist als Version gesichert.",
+    "mass": "Druckmasse etwa {change} g (Schätzung: 2 Wandlinien, 15 % Füllung)",
     "compareEmpty": "Weder die Version noch das Teil hat einen Körper.",
+    "shownTitle": "Seit „{name}“",
+    "shownAdded": "dazu oder geändert",
+    "shownRemoved": "an diesen Flächen weggenommen",
     "compareSame": "Seit dieser Version hat sich nichts geändert.",
     "same": "unverändert",
     "added": "neu seit dieser Version",
@@ -1594,15 +2022,33 @@
     "rename": "Umbenennen",
     "asProject": "Als neues Projekt öffnen",
     "openedAsProject": "Die Version ist jetzt ein eigenes Projekt; das ursprüngliche bleibt unverändert.",
-    "milestonesOnly": "Nur Meilensteine"
+    "milestonesOnly": "Nur Meilensteine",
+    "loading": "Versionen werden geladen …",
+    "loadFailed": "Die Versionen ließen sich nicht lesen.",
+    "emptyTitle": "Noch keine Version",
+    "restoreAsk": "Wiederherstellen …",
+    "restoreTitle": "Version wiederherstellen?",
+    "restoreBody": "„{name}“ wird geöffnet. Den jetzigen Stand sichert PartBuddy vorher als Version, du kannst also jederzeit zurück.",
+    "compareHide": "Vergleich ausblenden",
+    "compareFailed": "Der Vergleich ist nicht gelungen.",
+    "changesTitle": "Unterschied zu jetzt",
+    "more": "Mehr zu dieser Version",
+    "renameAsk": "Umbenennen …",
+    "keepAsk": "Als Meilenstein behalten …",
+    "keepHint": "Ein Meilenstein bleibt. Von den automatischen Versionen behält PartBuddy nur die letzten 30.",
+    "asProjectHint": "Ein neues Projekt aus dieser Version; dieses Projekt bleibt, wie es ist.",
+    "opening": "Wird geöffnet …",
+    "noMilestone": "Noch kein Meilenstein. Über „Mehr“ an einer Version machst du sie zu einem.",
+    "showAll": "Alle zeigen",
+    "othersSame": "{count, plural, one {# weiterer Körper unverändert} other {# weitere Körper unverändert}}",
+    "loadLocked": "Schließ andere Programme, die das Projekt offen haben, und versuch es erneut."
   },
   "parts": {
     "progress": "{printed} von {total} gedruckt",
     "markPrinted": "{name} als gedruckt markieren",
-    "markOpen": "{name} als offen markieren",
+    "markOpen": "{name} als nicht gedruckt markieren",
     "details": "Teileliste für {name}",
-    "quantity": "Anzahl",
-    "printed": "Gedruckt",
+    "quantity": "Stückzahl",
     "filament": "Filament",
     "filamentPlaceholder": "Zum Beispiel: PETG schwarz",
     "note": "Notiz",
@@ -1625,7 +2071,12 @@
       "washer": "Unterlegscheibe",
       "dowel_pin": "Zylinderstift",
       "bearing": "Kugellager"
-    }
+    },
+    "fits": "passt in Ø {diameter} mm",
+    "loading": "Normteile werden geladen …",
+    "loadFailed": "Die Normteil-Bibliothek ließ sich nicht lesen.",
+    "printedOf": "Gedruckt (von {count})",
+    "notePlaceholder": "Worauf ist zu achten?"
   },
   "printFace": {
     "action": "Auf dieser Fläche drucken",
@@ -1633,24 +2084,51 @@
     "done": "{name} liegt beim Drucken auf dieser Fläche."
   },
   "firstStart": {
-    "title": "Willkommen bei PartBuddy",
-    "progress": "Schritt {step} von {count}: {name}",
+    "title": {
+      "solidcraft": "SolidCraft finden",
+      "solidcraftFound": "SolidCraft gefunden",
+      "assistant": "Assistent wählen",
+      "print": "Drucker und Material",
+      "projects": "Wo sollen deine Projekte liegen?"
+    },
+    "progress": "Einrichtung, Schritt {step} von {count}: {name}",
     "step": {
       "solidcraft": "SolidCraft",
       "assistant": "Assistent",
-      "print": "Drucker und Material",
+      "print": "Drucker",
       "projects": "Projektordner"
     },
-    "solidcraft": "PartBuddy zeigt und ändert deine Teile über SolidCraft, ein freies CAD-Programm, das im Hintergrund läuft. PartBuddy sucht es selbst; ist es nicht installiert, lade es herunter und such erneut.",
-    "download": "SolidCraft herunterladen (GitHub)",
+    "state": {
+      "done": "Erledigt",
+      "open": "Offen",
+      "skipped": "Übersprungen"
+    },
+    "solidcraft": "PartBuddy zeigt und ändert deine Teile über SolidCraft, ein freies CAD-Programm, das im Hintergrund läuft. PartBuddy sucht es selbst.",
+    "solidcraftMissing": "SolidCraft ist auf diesem Rechner nicht zu finden. Lade es herunter, installiere es und such dann erneut.",
+    "solidcraftTooOld": "Dieses SolidCraft ist zu alt. Lade Version {recommended} herunter, installiere sie und such dann erneut.",
+    "download": "SolidCraft {version} herunterladen",
+    "search": "Erneut suchen",
     "models": "Erweitert: Modell je Arbeitsschritt",
-    "assistant": "Wähle den Assistenten, den du schon bezahlst: Claude über dein Claude Code oder ChatGPT mit deinem Abo. Anmelden geht auch später.",
-    "print": "Wähl deinen Drucker aus der Liste – Bauraum, Düse und Schichthöhe trägt PartBuddy dann selbst ein. Der Assistent konstruiert passend dazu.",
-    "projects": "Jedes Projekt bekommt hier einen eigenen Ordner mit dem Teil, Gespräch, Versionen und Exporten.",
+    "assistant": "Wähle den Assistenten, mit dem du konstruierst: Claude Code oder ChatGPT mit deinem Abo, ein lokales Modell ohne Abo oder OpenCode. Anmelden geht auch später.",
+    "print": "Wähle deinen Drucker aus der Liste – Bauraum, Düse und Schichthöhe trägt PartBuddy dann selbst ein. Der Assistent konstruiert passend dazu.",
+    "projects": "Jedes Projekt bekommt hier einen eigenen Ordner mit dem Teil, dem Chat, Versionen und Exporten.",
+    "loading": "Lädt die Einstellungen …",
+    "later": "Du kannst das alles später in den Einstellungen ändern.",
+    "firstStep": "Das ist der erste Schritt.",
     "skip": "Einrichtung überspringen",
+    "skipQuestion": "Einrichtung überspringen?",
+    "skipBody": "PartBuddy fragt beim nächsten Start nicht mehr danach. Alles lässt sich später in den Einstellungen einrichten.",
+    "skipConfirm": "Überspringen",
+    "skipCancel": "Weiter einrichten",
     "back": "Zurück",
     "next": "Weiter",
-    "done": "Fertig"
+    "done": "Fertig",
+    "engine": {
+      "searching": "Wird gesucht …",
+      "missing": "Fehlt",
+      "tooOld": "Zu alt",
+      "restart": "Neustart nötig"
+    }
   },
   "updates": {
     "title": "Updates",
@@ -1664,9 +2142,9 @@
       "checking": "Suche nach einer neuen Version …",
       "current": "PartBuddy {version} ist die neueste Version.",
       "available": "Version {version} ist verfügbar.",
-      "downloading": "Lade herunter … {percent} %",
+      "downloading": "Lädt herunter: {percent} %",
       "ready": "Version {version} ist geladen und wird beim Neustart installiert.",
-      "error": "Keine Update-Information lesbar (offline, oder die Releases sind noch nicht öffentlich)."
+      "error": "PartBuddy erreicht GitHub gerade nicht. Versuch es später noch einmal."
     }
   },
   "blocks": {
@@ -1691,16 +2169,17 @@
     "depth": "Tiefe",
     "diameter": "Durchmesser",
     "height": "Höhe",
-    "modeled": "Gewinde modellieren (druckbar etwa ab M5; kleinere besser nachschneiden)",
+    "modeled": "Gewinde modellieren",
     "head": "Schraubenkopf",
     "fit": "Spiel",
     "apply": "Übernehmen",
     "text": "Text",
     "textHeight": "Schrifthöhe",
-    "textMode": "Art",
+    "textMode": "Prägung",
     "textModes": {
       "deboss": "Vertieft",
-      "emboss": "Erhaben"
+      "emboss": "Erhaben",
+      "inlay": "Bündig in Farbe"
     },
     "bold": "Fett",
     "flats": "Schlüsselweite",
@@ -1711,7 +2190,7 @@
       "x": "Waagrecht",
       "y": "Senkrecht"
     },
-    "lipType": "Art",
+    "lipType": "Gehäusehälfte",
     "lipTypes": {
       "lip": "Lippe (Unterteil)",
       "groove": "Nut (Deckel)"
@@ -1741,10 +2220,10 @@
       "notSvg": "Das ist keine SVG-Zeichnung.",
       "unreadable": "Die Datei ließ sich nicht lesen.",
       "unsafe": "Die Datei enthält Skripte, eingebettete Fremdinhalte oder Verweise auf andere Dateien – aus Sicherheitsgründen liest PartBuddy sie nicht.",
-      "tooComplex": "Die Zeichnung ist zu verschachtelt oder hat zu viele Formen für eine Skizze.",
+      "tooComplex": "Die Zeichnung ist zu verschachtelt oder hat zu viele Formen für ein Logo.",
       "empty": "Die Zeichnung hat weder gefüllte Flächen noch Linien. Text lässt sich nicht bauen – im Zeichenprogramm in Pfade umwandeln."
     },
-    "ready": "In der Ansicht gezeigt – Bauen übernimmt es",
+    "ready": "In der Ansicht gezeigt – Übernehmen baut es",
     "unmeasured": "In der Ansicht gezeigt – die Wand hier ließ sich nicht messen, darum geht der Schnitt durch das ganze Teil, auch durch gegenüberliegende Wände",
     "kinds": {
       "tappedHole": "Gewindebohrung",
@@ -1766,30 +2245,31 @@
     "fits": {
       "close": "Eng",
       "normal": "Mittel",
-      "loose": "Grob"
+      "loose": "Weit"
     },
     "hint": {
-      "tappedHole": "Ein modelliertes Gewinde dieser Größe, im Durchmesser {thread, number} mm größer für den Druck, mit angefaster Mündung; nicht modelliert wird mit dem Kernlochdurchmesser gebohrt, um nach dem Druck nachzuschneiden.",
-      "screwHole": "Durchgangsloch nach ISO 273, um {shrink, number} mm größer gezeichnet, damit es nach dem Druck passt, mit Platz für den Kopf (+{head, number} mm). Eine Flachsenkung druckt dank zweier Brückenschichten ({layer, number} mm) auch zum Bett hin.",
-      "insertSeat": "Typische Werte für ruthex-Einsätze, einen Millimeter tiefer als der Einsatz. Prüf das Datenblatt deines Einsatzes. In dieser Größe gezeichnet, ohne Lochaufmaß des Materials: der Einsatz schmilzt sich hinein.",
+      "tappedHole": "Mit Gewinde: {thread, number} mm weiter für den Druck, mit Fase. Ohne: nur ein Kernloch, in das du nach dem Druck das Gewinde schneidest.",
+      "screwHole": "Durchgangsloch nach ISO 273, {shrink, number} mm größer gezeichnet, damit es nach dem Druck passt, mit Platz für den Kopf (+{head, number} mm). Eine Senkung druckt auch zum Bett hin.",
+      "insertSeat": "Typische Werte für ruthex-Einsätze, 1 mm tiefer als der Einsatz, ohne Lochzugabe: Der Einsatz schmilzt sich hinein. Prüf das Datenblatt deines Einsatzes.",
       "boss": "Ein Dom mit Sitz für eine Einschmelzmutter dieser Größe und mindestens 2 mm Wand.",
-      "nutTrap": "Sechskanttasche nach ISO 4032 mit {room, number} mm Luft (die Steckpassung des Materials) und 0,4 mm Tiefenzugabe, darunter ein Durchgangsloch nach ISO 273. Ältere DIN-Muttern sind bei M10 breiter (17 mm): dafür {din, number} als Schlüsselweite angeben.",
+      "nutTrap": "Sechskanttasche nach ISO 4032 mit {room, number} mm Luft, darunter ein Durchgangsloch nach ISO 273. Für ältere DIN-Muttern M10 (17 mm) {din, number} als Schlüsselweite angeben.",
       "slot": "Ein Langloch mit der Breite des mittleren Durchgangslochs, mittig am Punkt, zum Verstellen der Schraube.",
-      "text": "Text mittig am Punkt, waagrecht lesbar. Vertieft oder erhaben {depth, number} mm tief ist auf diesem Drucker gut lesbar, ebenso Striche ab {stroke, number} mm Breite; unter zwei Düsenbreiten druckt ein Strich nicht. Vertieft lassen 7 mm hohe Großbuchstaben (die Vorgabe) genug Kunststoff zwischen den Buchstaben.",
+      "text": "Text mittig am Punkt, waagrecht lesbar. Gut lesbar auf diesem Drucker: {depth, number} mm tief, Striche ab {stroke, number} mm breit.",
       "lip": "Für ein ausgehöhltes Gehäuse: Fläche am Rand wählen. Die Lippe kommt aufs Unterteil, die Nut mit Spalt in den Deckel.",
-      "snapFit": "Ein federnder Arm mit Rastnase, der aus der Fläche ragt. PartBuddy legt ihn so aus, dass er auch stehend gedruckt hält, wo er quer zu den Schichten biegt. Das Gegenstück braucht eine Öffnung so tief wie die Nase.",
-      "logo": "Eine SVG-Datei mittig am Punkt, so breit wie angegeben. Gebaut werden gefüllte Flächen und Linien in ihrer Strichstärke; Text vorher in Pfade umwandeln (in Inkscape: Pfad › Objekt in Pfad)."
+      "snapFit": "Ein federnder Arm mit Rastnase, der auch stehend gedruckt hält. Das Gegenstück braucht eine Öffnung so tief wie die Nase.",
+      "logo": "Eine SVG-Datei mittig am Punkt, so breit wie angegeben. Gebaut werden Flächen und Linien; Text vorher in Pfade umwandeln (Inkscape: Pfad › Objekt in Pfad)."
     },
     "logoCentre": "Auf die Flächenmitte",
-    "logoColours": "Je Farbe ein Körper ({count} Farben, Mehrfarbdruck)",
+    "logoColours": "{count, plural, one {In eigener Farbe (Mehrfarbdruck)} other {Je Farbe ein Körper (# Farben, Mehrfarbdruck)}}",
+    "logoInlaid": "{count, plural, one {# Farbe} other {# Farben}} mit je eigenem Filament",
     "logoMost": "Anzahl Farben (Filamente)",
     "logoColoursHint": {
-      "deboss": "Die Farben liegen bündig in einer Tasche ihrer Form; jede Farbe ist ein eigener Körper für ihr Filament.",
+      "deboss": "Liegt bündig und ohne Spalt im Teil und geht als ein Objekt mit eigenem Filament je Farbe an den Slicer. Die schärfsten Kanten gibt es mit dieser Fläche nach unten auf dem Druckbett. Helle Farbe auf dunklem Teil: etwa 1 mm tief, sonst scheint das Dunkle durch.",
       "emboss": "Die Farben stehen auf der Fläche; jede Farbe ist ein eigener Körper für ihr Filament."
     },
     "moreHint": "Weitere Bausteine: Gewindebohrung, Mutternfalle, Schraubdom, Langloch, Lippe oder Nut für Deckel, Schnapphaken",
     "tileHints": {
-      "logo": "Setzt eine SVG-Grafik auf die Fläche, erhaben oder vertieft",
+      "logo": "Setzt eine SVG-Grafik auf die Fläche: erhaben, vertieft oder bündig in Farbe",
       "text": "Schreibt Text auf die Fläche, erhaben oder vertieft",
       "screwHole": "Loch für eine Schraube mit Platz für den Kopf, auch als Reihe",
       "insertSeat": "Loch für eine Einschmelzmutter, auch als Reihe"
@@ -1811,15 +2291,18 @@
       "nutHeight": "Eine {size}-Mutter ist {least, number} mm hoch und stünde aus einer Tasche mit {value, number} mm Tiefe heraus: Standard sind {standard, number} mm.",
       "strain": "Der Arm dehnt sich beim Einrasten an der Wurzel um {strain, number} %, mehr als die {most, number} %, die PartBuddy gedrucktem {material} zugesteht: mindestens {least, number} mm lang machen, dünner oder die Nase flacher."
     },
-    "strokeUnchecked": "Die Striche dieser Schrift sind nicht geprüft: PartBuddy kennt sie nur für Arial und die eingebaute Schrift."
+    "strokeUnchecked": "Die Striche dieser Schrift sind nicht geprüft: PartBuddy kennt sie nur für Arial und die eingebaute Schrift.",
+    "fontsLoading": "Schriften werden geladen …",
+    "fontNone": "Keine Schrift passt.",
+    "modeledHint": "Druckbar etwa ab M5; kleinere besser nachschneiden."
   },
   "assembly": {
-    "title": "Zusammenbau",
-    "play": "Zusammenbau abspielen",
-    "pause": "Pause",
+    "title": "Montage",
+    "play": "Montage abspielen",
+    "pause": "Anhalten",
     "previous": "Schritt zurück",
     "next": "Schritt vor",
-    "timeline": "Zeitleiste des Zusammenbaus",
+    "timeline": "Zeitleiste der Montage",
     "steps": "Montageschritte",
     "stepOf": "Schritt {step} von {steps}",
     "join": "{part} an {target}",
@@ -1829,9 +2312,6 @@
   },
   "plate": {
     "title": "Druckplatte",
-    "switch": "Zusammengebaut oder auf der Druckplatte zeigen",
-    "assembled": "Zusammengebaut",
-    "plate": "Platte",
     "of": "Platte {plate} von {plates}",
     "previous": "Vorige Platte",
     "next": "Nächste Platte",
@@ -1841,5 +2321,813 @@
     "noPrinter": "Kein Drucker gewählt",
     "tooLarge": "{part} ist größer als das Bett",
     "tooTall": "{part} ist höher als der Bauraum"
+  },
+  "commands": {
+    "app": {
+      "settings": {
+        "label": "Einstellungen",
+        "keywords": "Optionen, Präferenzen, Konfiguration, settings, preferences, options"
+      },
+      "newProject": {
+        "label": "Neues Projekt",
+        "keywords": "anlegen, erstellen, neu, new, create"
+      },
+      "openProject": {
+        "label": "Projekt öffnen",
+        "keywords": "laden, Datei, open, load"
+      },
+      "shortcuts": {
+        "label": "Tastenkürzel zeigen",
+        "keywords": "Hilfe, Tastatur, Tasten, keyboard, shortcuts, hotkeys"
+      },
+      "closeOverlay": {
+        "label": "Schließt, was gerade offen ist (Menü, Dialog, Formular, Suche)",
+        "keywords": "abbrechen, zurück, cancel, close, dismiss, Startseite, Notiz, Formular, Suche leeren, start page, note, form"
+      },
+      "commandSearch": {
+        "label": "Befehlssuche",
+        "keywords": "suchen, Befehl, Palette, alles finden, search, command palette, find, run"
+      }
+    },
+    "home": {
+      "close": {
+        "label": "Startseite schließen",
+        "keywords": "zurück zum Projekt, Start, home, back"
+      },
+      "rename": {
+        "label": "Projekt umbenennen",
+        "keywords": "Kachel, Name, Startseite, rename, tile"
+      },
+      "menu": {
+        "label": "Kontextmenü der Kachel",
+        "keywords": "Kachel, Menü, Rechtsklick, Startseite, context menu, tile"
+      },
+      "duplicate": {
+        "label": "Projekt duplizieren",
+        "keywords": "Kachel, Kopie, Startseite, duplicate, copy, tile"
+      },
+      "trash": {
+        "label": "Projekt in den Papierkorb",
+        "keywords": "Kachel, löschen, entfernen, Startseite, delete, remove, tile"
+      },
+      "find": {
+        "label": "Projekte suchen",
+        "keywords": "finden, Suche, Startseite, find, search"
+      }
+    },
+    "settings": {
+      "searchResults": {
+        "label": "Zur Trefferliste",
+        "keywords": "Suche, Treffer, search, results"
+      },
+      "searchOpen": {
+        "label": "Ersten Treffer öffnen",
+        "keywords": "Suche, öffnen, search, open"
+      },
+      "searchClear": {
+        "label": "Einstellungssuche leeren",
+        "keywords": "Suche, löschen, leeren, search, clear"
+      },
+      "solidcraft": {
+        "label": "SolidCraft-Einstellungen",
+        "keywords": "Programm, CAD, Verbindung, program, engine, connection"
+      },
+      "assistant": {
+        "label": "Assistent-Einstellungen",
+        "keywords": "Anmelden, Konto, KI, Claude, ChatGPT, assistant, sign in, account, AI"
+      },
+      "print": {
+        "label": "Drucker und Material einrichten",
+        "keywords": "Drucker, Material, Filament, Profil, printer, filament, profile"
+      },
+      "about": {
+        "label": "Über PartBuddy",
+        "keywords": "Version, Updates, Lizenz, Protokoll, about, licence, log"
+      },
+      "viewport": {
+        "label": "3D-Ansicht einstellen",
+        "keywords": "Grafik, Grafikkarte, Qualität, Projektion, Darstellung, graphics, quality, projection, view"
+      },
+      "find": {
+        "label": "In den Einstellungen suchen",
+        "keywords": "Suche, finden, Strg F, search, find"
+      }
+    },
+    "layout": {
+      "chatWidth": {
+        "label": "Chat-Breite ändern",
+        "keywords": "Breite, Trenner, Spalte, width, resize, divider"
+      },
+      "chatWidthFast": {
+        "label": "Chat-Breite in großen Schritten",
+        "keywords": "Breite, Trenner, width, resize"
+      },
+      "chatWidthEnds": {
+        "label": "Chat ganz schmal oder ganz breit",
+        "keywords": "Breite, Trenner, width, resize"
+      },
+      "chatWidthReset": {
+        "label": "Chat-Breite zurücksetzen",
+        "keywords": "Breite, zurücksetzen, width, reset"
+      },
+      "toggleProject": {
+        "label": "Projekt ein- oder ausklappen",
+        "keywords": "Paneel, Seitenleiste, Struktur, einklappen, ausklappen, panel, sidebar, collapse, expand"
+      },
+      "toggleAssistant": {
+        "label": "Assistent ein- oder ausklappen",
+        "keywords": "Chat, Paneel, Seitenleiste, einklappen, ausklappen, panel, sidebar, collapse, expand"
+      },
+      "nextRegion": {
+        "label": "Zum nächsten Bereich",
+        "keywords": "F6, Fokus, Bereich, Paneel, weiter, focus, region, next"
+      },
+      "previousRegion": {
+        "label": "Zum vorigen Bereich",
+        "keywords": "F6, Fokus, Bereich, Paneel, zurück, focus, region, previous"
+      },
+      "reset": {
+        "label": "Layout zurücksetzen",
+        "keywords": "Paneele, Breiten, Standard, wiederherstellen, reset layout, panels, widths, default"
+      }
+    },
+    "design": {
+      "undo": {
+        "label": "Rückgängig",
+        "keywords": "zurücknehmen, Schritt zurück, undo"
+      },
+      "redo": {
+        "label": "Wiederholen",
+        "keywords": "wiederherstellen, Schritt vor, redo"
+      },
+      "versions": {
+        "label": "Versionen anzeigen",
+        "keywords": "Verlauf, frühere Stände, wiederherstellen, versions, history, restore"
+      },
+      "openInSolidCraft": {
+        "label": "In SolidCraft öffnen",
+        "keywords": "SolidCraft, CAD öffnen, Fenster, open in SolidCraft, window"
+      }
+    },
+    "timeline": {
+      "step": {
+        "label": "Zeitleiste: ein Schritt",
+        "keywords": "Verlauf, Zeitleiste, zurückrollen, history, timeline, rollback, hoch, runter"
+      },
+      "ends": {
+        "label": "Zeitleiste: Anfang oder Ende",
+        "keywords": "Verlauf, Zeitleiste, history, timeline"
+      },
+      "apply": {
+        "label": "Zeitleiste hierhin zurückrollen",
+        "keywords": "Verlauf, zurückrollen, history, roll back"
+      },
+      "cancel": {
+        "label": "Zeitleiste: Vorschau abbrechen",
+        "keywords": "Verlauf, abbrechen, history, cancel"
+      }
+    },
+    "field": {
+      "commit": {
+        "label": "Eingabe übernehmen",
+        "keywords": "bestätigen, Eingabe, apply, confirm, enter"
+      },
+      "revert": {
+        "label": "Eingabe verwerfen",
+        "keywords": "abbrechen, zurücksetzen, cancel, revert"
+      },
+      "step": {
+        "label": "Wert schrittweise ändern",
+        "keywords": "Pfeiltasten, Wert, erhöhen, verringern, arrow keys, increment"
+      },
+      "stepLarge": {
+        "label": "Wert in 10er-Schritten",
+        "keywords": "Pfeiltasten, Wert, große Schritte, arrow keys, increment"
+      },
+      "stepFine": {
+        "label": "Wert in 0,1er-Schritten",
+        "keywords": "Pfeiltasten, Wert, fein, arrow keys, fine"
+      },
+      "keepNote": {
+        "label": "Als Notiz speichern",
+        "keywords": "Notiz, merken, speichern, note, save"
+      }
+    },
+    "view": {
+      "fit": {
+        "label": "Alles einpassen",
+        "keywords": "zoomen, alles zeigen, fit, zoom to fit, frame"
+      },
+      "selection": {
+        "label": "Auswahl einpassen",
+        "keywords": "zoomen, Auswahl zeigen, fit selection, focus"
+      },
+      "front": {
+        "label": "Vorne",
+        "keywords": "vorne, Vorderansicht, Kamera, front"
+      },
+      "right": {
+        "label": "Rechts",
+        "keywords": "Seitenansicht, Kamera, right, side"
+      },
+      "top": {
+        "label": "Oben",
+        "keywords": "Draufsicht, Kamera, top, plan"
+      },
+      "iso": {
+        "label": "Startansicht",
+        "keywords": "iso, isometrisch, Standardansicht, Home, isometric, home view"
+      },
+      "back": {
+        "label": "Hinten",
+        "keywords": "Rückansicht, Kamera, back, rear"
+      },
+      "left": {
+        "label": "Links",
+        "keywords": "Seitenansicht, Kamera, left, side"
+      },
+      "bottom": {
+        "label": "Unten",
+        "keywords": "Untersicht, Kamera, bottom, underside"
+      },
+      "projection": {
+        "label": "Orthografisch / perspektivisch",
+        "keywords": "Projektion, Perspektive, parallel, projection, perspective, ortho"
+      },
+      "dimensions": {
+        "label": "Maße ein/aus",
+        "keywords": "Bemaßung, Abmessungen, dimensions, measurements"
+      },
+      "display": {
+        "shadedEdges": {
+          "label": "Darstellung: schattiert mit Kanten",
+          "keywords": "Darstellung, Kanten, shaded, edges, display"
+        },
+        "shaded": {
+          "label": "Darstellung: schattiert",
+          "keywords": "Darstellung, ohne Kanten, shaded, display"
+        },
+        "hiddenEdges": {
+          "label": "Darstellung: verdeckte Kanten",
+          "keywords": "Darstellung, Kanten, hidden edges, display"
+        },
+        "xray": {
+          "label": "Darstellung: Röntgen",
+          "keywords": "Darstellung, durchsichtig, transparent, x-ray, display"
+        },
+        "wireframe": {
+          "label": "Darstellung: Drahtgitter",
+          "keywords": "Darstellung, Drahtmodell, Gitter, wireframe, display"
+        }
+      },
+      "rotate": {
+        "label": "Drehen",
+        "keywords": "Orbit, Kamera, rotate, orbit"
+      },
+      "pan": {
+        "label": "Verschieben",
+        "keywords": "schwenken, Kamera, pan, move"
+      },
+      "zoom": {
+        "label": "Zoomen",
+        "keywords": "vergrößern, verkleinern, Mausrad, zoom"
+      },
+      "section": {
+        "label": "Schnittansicht ein/aus",
+        "keywords": "Schnitt, schneiden, Querschnitt, aufschneiden, section, cut, cross section, clip"
+      },
+      "explode": {
+        "label": "Explosionsansicht ein/aus",
+        "keywords": "Explosion, auseinander, Teile trennen, explode, exploded view, apart"
+      },
+      "plate": {
+        "label": "Druckplatte ein/aus",
+        "keywords": "Druckplatte, Druckbett, Anordnung, Platte, plate, print bed, layout, arrange"
+      },
+      "sectionHere": {
+        "label": "Schnitt hier",
+        "keywords": "Schnitt, an der Fläche schneiden, Querschnitt, section here, cut at face"
+      },
+      "menu": {
+        "label": "Menü der 3D-Ansicht",
+        "keywords": "Kontextmenü, Rechtsklick, Menütaste, context menu, right click"
+      },
+      "hide": {
+        "label": "Körper in der Ansicht ausblenden",
+        "keywords": "ausblenden, verstecken, Auge, Sichtbarkeit, hide, visibility"
+      },
+      "isolate": {
+        "label": "Körper isolieren",
+        "keywords": "isolieren, nur diesen zeigen, allein, isolate, solo, show only"
+      },
+      "showAll": {
+        "label": "Alle Körper einblenden",
+        "keywords": "alle zeigen, einblenden, Sichtbarkeit, show all, unhide"
+      },
+      "saveView": {
+        "label": "Aktuelle Ansicht speichern",
+        "keywords": "Ansicht merken, Kamera speichern, benannte Ansicht, save view, named view, bookmark"
+      },
+      "editViews": {
+        "label": "Gespeicherte Ansichten bearbeiten …",
+        "keywords": "Ansichten umbenennen, löschen, verwalten, edit views, rename, delete"
+      },
+      "recall1": {
+        "label": "Gespeicherte Ansicht 1",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall2": {
+        "label": "Gespeicherte Ansicht 2",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall3": {
+        "label": "Gespeicherte Ansicht 3",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall4": {
+        "label": "Gespeicherte Ansicht 4",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall5": {
+        "label": "Gespeicherte Ansicht 5",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall6": {
+        "label": "Gespeicherte Ansicht 6",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall7": {
+        "label": "Gespeicherte Ansicht 7",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall8": {
+        "label": "Gespeicherte Ansicht 8",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "recall9": {
+        "label": "Gespeicherte Ansicht 9",
+        "keywords": "gespeicherte Ansicht, Lesezeichen, saved view, named view"
+      },
+      "measure": {
+        "label": "Messen",
+        "keywords": "messen, Abstand, Distanz, Winkel, Maß nehmen, Lineal, measure, distance, angle, ruler"
+      },
+      "measureClear": {
+        "label": "Messungen entfernen",
+        "keywords": "Messungen löschen, entfernen, Maße weg, clear measurements"
+      },
+      "printability": {
+        "label": "Druckbarkeit am Modell",
+        "keywords": "Überhang, Stützen, Wandstärke, dünne Wand, Druckbarkeit, Einfärbung, overhang, support, wall thickness, printability"
+      },
+      "screenshot": {
+        "label": "Bildschirmfoto kopieren",
+        "keywords": "Bildschirmfoto, Screenshot, Bild, Foto, PNG, Zwischenablage, kopieren, picture, copy"
+      },
+      "screenshotSave": {
+        "label": "Bildschirmfoto speichern …",
+        "keywords": "Bildschirmfoto, Screenshot, Bild, Foto, PNG, Datei, speichern, exportieren, picture, save"
+      },
+      "present": {
+        "label": "Präsentation",
+        "keywords": "Präsentation, vorführen, Drehteller, drehen, Vollbild, zeigen, presentation, turntable"
+      },
+      "presentEnd": {
+        "label": "Präsentation beenden",
+        "keywords": "Präsentation beenden, verlassen, zurück, end presentation"
+      },
+      "presentPause": {
+        "label": "Drehteller anhalten oder weiterdrehen",
+        "keywords": "Drehteller, anhalten, Pause, weiter, turntable, pause"
+      }
+    },
+    "note": {
+      "close": {
+        "label": "Notiz schließen",
+        "keywords": "Notizkarte, schließen, note, close"
+      }
+    },
+    "selection": {
+      "clear": {
+        "label": "Auswahl aufheben",
+        "keywords": "abwählen, nichts auswählen, deselect, clear selection"
+      },
+      "toggle": {
+        "label": "Auswahl ergänzen oder verkleinern",
+        "keywords": "Mehrfachauswahl, mehrere wählen, multi-select, add"
+      },
+      "exact": {
+        "label": "Einzelne Fläche oder Kante",
+        "keywords": "Fläche, Kante, Logo, exakt, face, edge"
+      },
+      "moveBody": {
+        "label": "Körper verschieben",
+        "keywords": "bewegen, verschieben, Griff, move body, handle"
+      },
+      "paperTemplate": {
+        "label": "Papierprobe 1:1 (PDF)",
+        "keywords": "Papier, drucken, Schablone, Originalgröße, Passform prüfen, pdf, paper template"
+      }
+    },
+    "move": {
+      "fine": {
+        "label": "Fein verschieben",
+        "keywords": "Griff, präzise, langsam, move, precise"
+      }
+    },
+    "tree": {
+      "move": {
+        "label": "Nächste oder vorige Zeile",
+        "keywords": "Struktur, Baum, Zeile, tree, structure"
+      },
+      "ends": {
+        "label": "Erste oder letzte Zeile",
+        "keywords": "Struktur, Baum, Anfang, Ende, tree, structure"
+      },
+      "expand": {
+        "label": "Auf- oder zuklappen",
+        "keywords": "Struktur, Baum, expand, collapse"
+      },
+      "select": {
+        "label": "Zeile wählen",
+        "keywords": "Struktur, Baum, wählen, select"
+      },
+      "toggle": {
+        "label": "Ein- oder ausblenden",
+        "keywords": "sichtbar, verstecken, hide, show, visibility"
+      },
+      "rename": {
+        "label": "Umbenennen oder Wert ändern",
+        "keywords": "Name, Parameter, ändern, rename, edit"
+      },
+      "delete": {
+        "label": "Löschen",
+        "keywords": "entfernen, Skizze, Schritt, Zeitleiste, delete, remove"
+      },
+      "menu": {
+        "label": "Kontextmenü",
+        "keywords": "Rechtsklick, Menü, Aktionen, context menu, right click"
+      },
+      "frame": {
+        "label": "Einpassen oder Wert ändern",
+        "keywords": "Struktur, einpassen, Parameter, frame, edit"
+      }
+    },
+    "sketch": {
+      "select": {
+        "label": "Auswählen und verschieben",
+        "keywords": "Skizze, Zeichnung, Werkzeug, sketch, pick"
+      },
+      "pen": {
+        "label": "Freihand",
+        "keywords": "Skizze, Stift, zeichnen, sketch, pen, draw"
+      },
+      "line": {
+        "label": "Linie",
+        "keywords": "Skizze, Strecke, sketch, line"
+      },
+      "rect": {
+        "label": "Rechteck",
+        "keywords": "Skizze, Viereck, Kasten, sketch, rectangle, box"
+      },
+      "circle": {
+        "label": "Kreis",
+        "keywords": "Skizze, rund, Loch, sketch, circle, round"
+      },
+      "arc": {
+        "label": "Bogen",
+        "keywords": "Skizze, Rundung, sketch, arc, curve"
+      },
+      "dimension": {
+        "label": "Maß",
+        "keywords": "Skizze, Bemaßung, Länge, sketch, dimension"
+      },
+      "text": {
+        "label": "Beschriftung",
+        "keywords": "Skizze, Text, Label, sketch, label, text"
+      },
+      "eraser": {
+        "label": "Radierer",
+        "keywords": "Skizze, löschen, radieren, sketch, eraser, erase"
+      },
+      "delete": {
+        "label": "Gewähltes löschen",
+        "keywords": "Skizze, entfernen, delete, remove"
+      },
+      "undo": {
+        "label": "Schritt zurück",
+        "keywords": "Skizze, rückgängig, undo"
+      },
+      "redo": {
+        "label": "Schritt vor",
+        "keywords": "Skizze, wiederholen, redo"
+      },
+      "cancel": {
+        "label": "Halb Gezeichnetes verwerfen",
+        "keywords": "Skizze, abbrechen, schließen, sketch, cancel"
+      },
+      "nudge": {
+        "label": "Gewähltes Element verschieben, Alt fein",
+        "keywords": "Skizze, Pfeiltasten, verschieben, Tastatur, sketch, move, nudge, arrows"
+      },
+      "editValue": {
+        "label": "Maß oder Text ändern",
+        "keywords": "Skizze, Wert, Text, sketch, edit"
+      }
+    },
+    "composer": {
+      "send": {
+        "label": "Senden",
+        "keywords": "Chat, Assistent, senden, send, chat, assistant"
+      },
+      "newline": {
+        "label": "Neue Zeile",
+        "keywords": "Chat, Zeilenumbruch, newline, line break"
+      },
+      "stop": {
+        "label": "Assistent anhalten",
+        "keywords": "Chat, stoppen, abbrechen, stop, cancel"
+      },
+      "paste": {
+        "label": "Bild oder SVG einfügen",
+        "keywords": "Chat, Foto, Zeichnung, paste, image, picture"
+      }
+    },
+    "panel": {
+      "back": {
+        "label": "Formular schließen oder einen Schritt zurück",
+        "keywords": "zurück, abbrechen, Formular, back, cancel"
+      }
+    },
+    "project": {
+      "import": {
+        "label": "Datei als Projekt importieren",
+        "keywords": "importieren, öffnen, STEP, STL, 3MF, Datei, import, file, open"
+      },
+      "insert": {
+        "label": "Datei ins Teil einfügen",
+        "keywords": "einfügen, hinzufügen, importieren, Teil, insert, add, import, part"
+      },
+      "fromTemplate": {
+        "label": "Mit Vorlage beginnen",
+        "keywords": "Vorlage, neu, Startseite, Beispiel, template, new, start page, example"
+      }
+    },
+    "export": {
+      "3mf": {
+        "label": "Als 3MF exportieren",
+        "keywords": "3mf, speichern, Datei, Druck, export, save, file, print"
+      },
+      "stl": {
+        "label": "Als STL exportieren",
+        "keywords": "stl, Netz, speichern, Datei, export, mesh, save, file"
+      },
+      "step": {
+        "label": "Als STEP exportieren",
+        "keywords": "step, stp, CAD, Volumenkörper, export, solid, save"
+      },
+      "share": {
+        "label": "Paket zum Teilen speichern",
+        "keywords": "teilen, Paket, weitergeben, share, package, send"
+      }
+    },
+    "print": {
+      "check": {
+        "label": "Druckprüfung öffnen",
+        "keywords": "prüfen, Befunde, Druckbarkeit, Überhang, Wandstärke, print check, findings, printability"
+      }
+    },
+    "assistant": {
+      "describe": {
+        "label": "Im Chat beschreiben",
+        "keywords": "Assistent, Chat, schreiben, fragen, KI, assistant, describe, ask, AI"
+      },
+      "sketch": {
+        "label": "Skizze für den Assistenten zeichnen",
+        "keywords": "Skizze, zeichnen, Bild, sketch, draw, drawing"
+      },
+      "menu": {
+        "label": "Assistent, Modell und Verbrauch",
+        "keywords": "Assistent, Modell, Aufwand, Verbrauch, Kontingent, anmelden, Claude, ChatGPT, assistant, model, effort, usage, plan, sign in"
+      },
+      "newChat": {
+        "label": "Neuer Chat",
+        "keywords": "Chat, Gespräch, neu, leeren, Verlauf, new chat, conversation, clear"
+      }
+    }
+  },
+  "reasons": {
+    "assistantNotReady": "Der Assistent ist noch nicht bereit",
+    "assistantWorking": "Wartet, bis der Assistent fertig ist",
+    "dimensionsOff": "Erst die Bemaßung einschalten",
+    "lastProfile": "Das letzte Profil bleibt",
+    "layerOverNozzle": "Schichthöhe größer als die Düse",
+    "nameFirst": "Erst einen Namen eingeben",
+    "needsHeadless": "Nur, wenn PartBuddy SolidCraft ohne Fenster führt",
+    "noBodies": "Noch kein Körper zum Exportieren",
+    "notConnected": "SolidCraft ist nicht verbunden",
+    "nothingToMove": "Erst verschieben oder drehen",
+    "nothingToRedo": "Nichts zum Wiederholen",
+    "nothingToUndo": "Nichts zum Rückgängigmachen",
+    "otherPlaying": "Ein anderes Gelenk spielt gerade",
+    "scaleInvalid": "Maßstab zwischen 0 und 1000 mm angeben",
+    "sketchEmpty": "Noch nichts gezeichnet",
+    "waitForAction": "Läuft gerade …",
+    "writeFirst": "Erst etwas schreiben",
+    "noProject": "Kein Projekt offen",
+    "noBoldFace": "Diese Schrift hat keinen Fettschnitt",
+    "turnFirst": "Erst einen Winkel eingeben",
+    "onlyInSketch": "Nur beim Skizzieren",
+    "onlyOnStartPage": "Nur auf der Startseite",
+    "notHere": "Hier gerade nicht verfügbar",
+    "notNow": "Gerade nicht möglich",
+    "noBody": "Erst einen Körper anlegen",
+    "twoBodies": "Braucht mindestens zwei Körper",
+    "noCheck": "Noch keine Druckprüfung",
+    "assistantSetup": "Erst den Assistenten einrichten",
+    "trashEmpty": "Der Papierkorb ist leer",
+    "pickPlace": "Erst eine Fläche, Kante oder Ecke wählen",
+    "flatFace": "Nur an einer ebenen Fläche",
+    "oneBody": "Nur für einen Körper",
+    "jointMoves": "Sein Gelenk bewegt diesen Körper",
+    "pickBody": "Erst einen Körper wählen",
+    "noSavedView": "Noch keine Ansicht gespeichert",
+    "noMeasurements": "Keine Messungen in der Ansicht",
+    "viewsFull": "Höchstens 9 Ansichten – erst eine löschen",
+    "chatEmpty": "Der Chat ist noch leer"
+  },
+  "menu": {
+    "group": {
+      "edit": "Bearbeiten",
+      "view": "Ansicht",
+      "structure": "Struktur",
+      "danger": "Gefährlich"
+    }
+  },
+  "errors": {
+    "failed": "Das hat nicht geklappt.",
+    "details": "Details",
+    "retry": "Erneut versuchen",
+    "action": {
+      "settings": "SolidCraft-Einstellungen",
+      "log": "Logdatei zeigen",
+      "otherPlace": "Anderen Ort wählen"
+    },
+    "kind": {
+      "missing": "SolidCraft ist nicht installiert. In den Einstellungen steht, woher du es bekommst.",
+      "offline": "SolidCraft ist gerade nicht verbunden. Sobald es wieder läuft, noch einmal versuchen.",
+      "busy": "Der Assistent arbeitet gerade. Warte, bis er fertig ist, und versuch es dann noch einmal.",
+      "locked": "Die Datei ist gesperrt oder schreibgeschützt. Schließe sie in anderen Programmen oder wähle einen anderen Ort.",
+      "diskFull": "Auf dem Laufwerk ist kein Platz mehr. Mach Platz frei und versuch es noch einmal.",
+      "notFound": "Die Datei oder der Ordner ist nicht mehr da. Prüf, ob sie verschoben oder gelöscht wurde.",
+      "tooLarge": "Die Datei ist größer als 512 MB. Wähle eine kleinere.",
+      "unknownFile": "Diese Datei kann PartBuddy nicht lesen. STEP, IGES, STL, 3MF, OBJ, Platinen (KiCad, Gerber-Zip) und PartBuddy-Projekte gehen.",
+      "network": "Keine Verbindung zum Internet. Prüf die Verbindung und versuch es noch einmal.",
+      "refused": "SolidCraft hat den Schritt abgelehnt. Versuch einen anderen Wert oder frag den Assistenten.",
+      "unknown": "Versuch es noch einmal. Bleibt der Fehler, hilft die Logdatei weiter."
+    }
+  },
+  "field": {
+    "range": "Wert muss zwischen {min} und {max} liegen",
+    "min": "Wert muss mindestens {min} sein",
+    "max": "Wert darf höchstens {max} sein",
+    "length": "Eine Länge über 0 eingeben",
+    "text": "Text eingeben"
+  },
+  "commandSearch": {
+    "title": "Befehlssuche",
+    "field": "Suchen oder Befehl …",
+    "short": "Suchen",
+    "placeholder": "Befehl, Einstellung, Projekt oder Körper suchen …",
+    "results": "Treffer",
+    "empty": "Nichts gefunden für „{query}“",
+    "count": "{count, plural, one {# Treffer} other {# Treffer}}",
+    "templateWords": "Vorlage, neues Projekt, template, new project",
+    "helpWords": "Prüfstufe, Hilfe, was heißt, verification level, help, meaning",
+    "area": {
+      "settings": "Einstellungen",
+      "project": "Projekt",
+      "template": "Vorlage",
+      "body": "Körper",
+      "parameter": "Parameter",
+      "offer": "Nächster Schritt",
+      "level": "Prüfstufe"
+    },
+    "section": {
+      "fits": "Passt zur Auswahl",
+      "recent": "Zuletzt",
+      "commands": "Befehle",
+      "settings": "Einstellungen",
+      "projects": "Projekte",
+      "model": "Im Teil",
+      "help": "Hilfe"
+    },
+    "hint": {
+      "choose": "wählen",
+      "run": "ausführen",
+      "close": "schließen",
+      "forget": "aus Zuletzt entfernen",
+      "commands": "nur Befehle",
+      "model": "im Teil",
+      "help": "Hilfe"
+    },
+    "help": {
+      "question": "Was heißt {term}?",
+      "R": {
+        "name": "Recherchiert",
+        "text": "Die Angabe stützt sich auf eine genannte Quelle."
+      },
+      "L": {
+        "name": "Lokal erstellt",
+        "text": "Datei und Stand liegen vor, geprüft ist noch nichts."
+      },
+      "TG": {
+        "name": "Technisch geprüft",
+        "text": "Ein Prüfbericht bestätigt Maße und Konstruktionsregeln."
+      },
+      "SC": {
+        "name": "Mit SolidCraft ausgeführt",
+        "text": "SolidCraft hat das Teil gebaut; Datei, Bild und Bericht liegen vor."
+      },
+      "SL": {
+        "name": "Im Slicer geprüft",
+        "text": "Ein Slice-Bericht zeigt, dass sich das Teil drucken lässt."
+      },
+      "PD": {
+        "name": "Durch Druck bestätigt",
+        "text": "Ein Messprotokoll von einem echten Druck bestätigt es."
+      }
+    }
+  },
+  "layout": {
+    "project": "Projekt",
+    "projectViews": "Ansichten des Projekts",
+    "tab": {
+      "structure": "Struktur",
+      "timeline": "Zeitleiste",
+      "parameters": "Parameter",
+      "notes": "Notizen"
+    },
+    "projectCollapse": "Projekt einklappen",
+    "projectExpand": "Projekt ausklappen",
+    "assistantCollapse": "Assistent einklappen",
+    "assistantExpand": "Assistent ausklappen",
+    "assistantBusy": "Der Assistent arbeitet",
+    "projectResize": "Breite des Projekts",
+    "status": "Statusleiste",
+    "empty": {
+      "noPart": "Noch kein Teil offen",
+      "structure": "Sobald SolidCraft das Teil hat, stehen hier seine Körper und Skizzen.",
+      "parameters": "Sobald ein Teil offen ist, stehen hier seine Parameter.",
+      "notes": "Sobald ein Teil offen ist, stehen hier seine Notizen.",
+      "noSteps": "Noch keine Schritte",
+      "timeline": "Jede Änderung am Teil wird hier ein Schritt, zum Zurückgehen oder späteren Ändern.",
+      "describe": "Teil beschreiben"
+    }
+  },
+  "measure": {
+    "title": "Messen",
+    "hint": "Klick setzt Punkte: Ecke, Kreismitte, Kantenmitte, Fläche. {esc} bricht ab.",
+    "hintAngle": "Drei Klicks: Punkt, Scheitel, Punkt.",
+    "mode": "Was messen",
+    "modeDistance": "Abstand",
+    "modeAngle": "Winkel",
+    "degrees": "{value}°",
+    "clear": "Alle löschen",
+    "done": "Fertig",
+    "distance": "{value} mm",
+    "copy": "Messung kopieren",
+    "remove": "Messung entfernen",
+    "snap": {
+      "vertex": "Ecke",
+      "center": "Kreismitte",
+      "middle": "Kantenmitte",
+      "edge": "Auf der Kante",
+      "face": "Auf der Fläche"
+    }
+  },
+  "printability": {
+    "title": "Druckbarkeit",
+    "asPrinted": "Wie gedruckt (auf der Druckfläche).",
+    "fine": "bis {angle}° ok",
+    "borderline": "{from}–{to}° Grenze",
+    "support": "über {angle}° Stütze",
+    "thin": "Wandstärke unter {value} mm",
+    "wall": "Wandstärke {from}–{to} mm",
+    "bed": "Liegt auf dem Druckbett"
+  },
+  "screenshot": {
+    "title": "Bildschirmfoto",
+    "size": "Größe",
+    "transparent": "Transparenter Hintergrund",
+    "copy": "In Zwischenablage kopieren",
+    "save": "Als PNG speichern …",
+    "taking": "Bildschirmfoto wird erstellt …",
+    "copied": "Bildschirmfoto in die Zwischenablage kopiert.",
+    "failed": "Das Bildschirmfoto hat nicht geklappt. Bitte noch einmal versuchen."
+  },
+  "present": {
+    "title": "Präsentation",
+    "hint": "{end} beendet · {pause} hält an · {shot} kopiert ein Bild"
   }
 }

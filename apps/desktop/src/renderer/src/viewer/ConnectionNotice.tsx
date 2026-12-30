@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { OfferActions } from '../commands/OfferActions';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
@@ -18,6 +19,7 @@ export function ConnectionNotice() {
   // A design with only sketches is a model too (#21): the view draws them.
   const hasModel = model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0);
   const busy = useAssistantBusy();
+  const [starting, setStarting] = useState(false);
 
   const retry = (
     <Button
@@ -31,8 +33,14 @@ export function ConnectionNotice() {
   const start = (
     <Button
       variant="primary"
+      isPending={starting}
       onPress={() => {
-        void platform().solidcraft.start();
+        setStarting(true);
+        void platform()
+          .solidcraft.start()
+          .finally(() => {
+            setStarting(false);
+          });
       }}
     >
       {t('connection.start')}
@@ -103,6 +111,7 @@ export function ConnectionNotice() {
             <EmptyState
               title={t('connection.emptyTitle')}
               body={t(connection.engine === 'headless' ? 'connection.emptyBodyHeadless' : 'connection.emptyBody')}
+              action={<OfferActions place="empty" />}
             />
           </div>
         );

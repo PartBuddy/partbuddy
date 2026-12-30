@@ -1,12 +1,12 @@
 import type { ExportFormat } from '../../../shared/contract';
-import type { StandardView } from '../state/store';
+import type { ExportTarget, StandardView } from '../state/store';
 
 /**
  * Chat messages PartBuddy carries out itself, without a model (Manuel, 2026-11-15, issue #446): each would cost a whole
  * model turn for what a button or key does. Only a short message that is nothing but the command counts, so "undo the
  * fillet and make it 3 mm" still goes to the assistant.
  */
-export type LocalCommand = { kind: 'undo' } | { kind: 'redo' } | { kind: 'view'; view: StandardView } | { kind: 'export'; format: ExportFormat };
+export type LocalCommand = { kind: 'undo' } | { kind: 'redo' } | { kind: 'view'; view: StandardView } | { kind: 'export'; format: ExportTarget };
 
 /** The event the panel sends and the design actions and view tools carry out. */
 export const LOCAL_COMMAND_EVENT = 'partbuddy:local-command';

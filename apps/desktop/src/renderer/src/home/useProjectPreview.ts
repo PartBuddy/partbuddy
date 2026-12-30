@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { renderThumbnail } from '../viewer/thumbnail';
+import { gpuIdle, renderThumbnail } from '../viewer/thumbnail';
 
 /** Quiet time after a save before the picture is drawn, so a burst of steps gives one picture. */
 const PREVIEW_DELAY_MS = 800;
@@ -26,15 +26,21 @@ export function useProjectPreview(): void {
     const light = !current ? null : current.result.status === 'ready' && (current.unmeasured?.length ?? 0) > 0 ? 'warn' : current.result.status;
     const key = `${model.documentId}:${String(model.revision)}:${light ?? ''}`;
     if (sent.current === key) return;
+    let gone = false;
     const timer = setTimeout(() => {
-      const png = renderThumbnail(model.bodies);
-      if (!png) return;
-      sent.current = key;
-      void platform()
-        .project.savePreview({ documentId: model.documentId, revision: model.revision, png, check: light })
-        .catch(() => undefined);
+      // Drawn once the GPU has caught up with the view, so the picture never waits in the renderer for it.
+      void gpuIdle().then(() => {
+        if (gone) return;
+        const png = renderThumbnail(model.bodies);
+        if (!png) return;
+        sent.current = key;
+        void platform()
+          .project.savePreview({ documentId: model.documentId, revision: model.revision, png, check: light })
+          .catch(() => undefined);
+      });
     }, PREVIEW_DELAY_MS);
     return () => {
+      gone = true;
       clearTimeout(timer);
     };
   }, [model, save, check]);

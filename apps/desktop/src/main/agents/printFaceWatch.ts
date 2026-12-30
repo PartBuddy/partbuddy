@@ -7,7 +7,7 @@ const object = (value: unknown) => (typeof value === 'object' && value !== null 
  * like those of a block or a mechanism, so the plate view and the print check lay the part the same way:
  * SolidCraft answers with the face's name and does not list print faces later.
  */
-export function withPrintFaces(upstream: UpstreamTools, keepFace: (body: string, face: string | null) => void): UpstreamTools {
+export function withPrintFaces(upstream: UpstreamTools, keepFace: (body: string, face: string | null, point?: [number, number, number]) => void): UpstreamTools {
   return {
     instructions: () => upstream.instructions(),
     listTools: () => upstream.listTools(),
@@ -26,7 +26,7 @@ export function withPrintFaces(upstream: UpstreamTools, keepFace: (body: string,
           if (step?.command !== 'body.print_face' || typeof params?.body !== 'string') return;
           const face = object(answers[index])?.face;
           if (params.point === undefined || params.point === null) keepFace(params.body, null);
-          else if (typeof face === 'string') keepFace(params.body, face);
+          else if (typeof face === 'string') keepFace(params.body, face, Array.isArray(params.point) && params.point.length === 3 && params.point.every((value) => typeof value === 'number') ? (params.point as [number, number, number]) : undefined);
         });
       } catch {
         // An answer that cannot be read leaves the kept faces as they were.

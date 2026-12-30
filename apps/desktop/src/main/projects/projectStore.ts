@@ -3,12 +3,17 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { isInside, safeDesignFileName } from '../solidcraft/headless';
 import { PARTS_FILE, partsProgress } from './parts';
+import { VIEWS_FILE } from './views';
 import { readMeta } from './projectMeta';
 
 /** Body names SolidCraft gives on its own; they say nothing about the part. */
 const GENERIC_BODY = /^(body|körper|solid)\s*\d*$/i;
 /** What SolidCraft calls a design that was never saved. */
 const UNTITLED = 'Untitled';
+/** The project's folder for the file "Open in slicer" writes, which the user's slicer saves over with its settings. */
+export const SLICER_FOLDER = 'slicer';
+/** The slicer's file of a design: always the same place, so the slicer's "Reload from disk" finds it again. */
+export const slicerFileOf = (design: string) => join(dirname(design), SLICER_FOLDER, `${basename(design, '.sc')}.3mf`);
 /** Files that belong to a design and travel with it: the conversation and the print settings. */
 const COMPANIONS = ['.chat.json', '.print.json'];
 /** The picture of a project on the start page (B3), written by PartBuddy after a save. */
@@ -227,6 +232,8 @@ export class ProjectStore {
     if (existsSync(print) && statSync(print).isFile()) copyFileSync(print, companionOf(target, '.print.json'));
     const parts = join(dirname(design), PARTS_FILE);
     if (existsSync(parts) && statSync(parts).isFile()) copyFileSync(parts, join(dirname(target), PARTS_FILE));
+    const views = join(dirname(design), VIEWS_FILE);
+    if (existsSync(views) && statSync(views).isFile()) copyFileSync(views, join(dirname(target), VIEWS_FILE));
     return target;
   }
 
@@ -299,6 +306,11 @@ function renameDesignFiles(folder: string, from: string, to: string): string {
     for (const suffix of ['.sc', '.sc.bak', ...COMPANIONS]) {
       const old = join(folder, `${from}${suffix}`);
       if (existsSync(old)) renameSync(old, join(folder, `${to}${suffix}`));
+    }
+    // The slicer's file, the copies of what the slicer saved and PartBuddy's note on it.
+    const slicer = join(folder, SLICER_FOLDER);
+    for (const file of existsSync(slicer) ? readdirSync(slicer) : []) {
+      if (file.startsWith(`${from}.`)) renameSync(join(slicer, file), join(slicer, `${to}${file.slice(from.length)}`));
     }
   }
   return join(folder, `${to}.sc`);

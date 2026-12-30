@@ -9,6 +9,8 @@ import { KNOB, knobClearance, KNOB_CLEARANCE_MOST, KNOB_SHAFTS, knobFlat, knobFl
 import { ROOT_LEAST, SNAP_OFTEN, SNAP_ROOT, TAPPED_FROM, limitWords, snapLimit, uprightSaid } from '../../shared/mechanisms';
 import { MAGNET, MAGNET_HOLDS, MAGNET_MORE, PRESS_INTERFERENCE, PRESS_RANGE, magnetPocket, magnetRoom, magnetProblem, magnetSteps, magnetStock, type MagnetHold } from '../../shared/magnet';
 import { KEYHOLE, WALL, WALL_MORE, WOOD_SCREWS, WOOD_SCREW_UNDER, countersinkDepth, keyholeDepth, keyholeProblem, keyholeRoof, ROOF_LEAN, keyholeSteps, keyholeStock, wallSizes, woodScrewSteps, woodScrewStock, type WoodScrew } from '../../shared/wallMount';
+import { plannedBlock, plannedExtra } from '../../shared/intent';
+import { watchBuild, type KeepIntent } from '../projects/intent';
 import { componentOf } from '../solidcraft/actions';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 import { FONT_FAMILY } from './policy';
@@ -1062,7 +1064,7 @@ export function jointsMoving(joints: unknown, listing: unknown, body: string): s
 }
 
 /** The upstream tools plus `partbuddy_block`; `printer` is the user's, whose nozzle and layer the sizes are checked for. */
-export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, face: string) => void = () => undefined, log: (line: string) => void = () => undefined, printer: () => ToolPrinter = () => DEFAULT_PRINTER): UpstreamTools {
+export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, face: string) => void = () => undefined, log: (line: string) => void = () => undefined, printer: () => ToolPrinter = () => DEFAULT_PRINTER, keepIntent?: KeepIntent): UpstreamTools {
   return {
     instructions: () => upstream.instructions(),
     listTools: async () => [...(await upstream.listTools()), blockTool],
@@ -1172,6 +1174,7 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
               : null;
         // The design before the block, to take it back to.
         const mark = await markOf(run);
+        const record = await watchBuild(run, keepIntent, log);
         let results: unknown[];
         let after: boolean | null = null;
         let lenient = 0;
@@ -1222,6 +1225,7 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
         if (face) keepFace(body, face);
         // A snap fit's root radius as a step of its own (audit MV-10, review of BC-17 S4): refused, the hook stays without it.
         const rootSaid = block?.block === 'snapFit' ? await rounded(block, run, (line) => log(`partbuddy_block snapFit on ${body}: ${line}`)) : '';
+        await record(block ? plannedBlock(block) : plannedExtra(args));
         const warnings = results.flatMap((result) => {
           const warning = (result as { warning?: unknown } | undefined)?.warning;
           return typeof warning === 'string' ? [warning.slice(0, 200)] : [];

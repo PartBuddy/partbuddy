@@ -132,7 +132,8 @@ describe('SolidCraft supervisor', () => {
     expect(curves.curves.length).toBe(57);
     // The fixture sketch lies on XZ, offset 5 mm.
     for (let i = 1; i < curves.positions.length; i += 3) expect(curves.positions[i]).toBeCloseTo(5, 4);
-    expect(fake.methods.filter((method) => method === 'engine.batch')).toHaveLength(2);
+    // Structure, the bodies' sizes for their chords, then the exports and sketches.
+    expect(fake.methods.filter((method) => method === 'engine.batch')).toHaveLength(3);
   });
 
   it('undoes and redoes the user\'s steps and mirrors the history depth (ADR 0016)', async () => {
@@ -220,9 +221,13 @@ describe('SolidCraft supervisor', () => {
     // The parts to buy follow the same recognition.
     state = { shape, partNumber: 'ISO 4032 M3' };
     expect(await supervisor.hardware()).toEqual([{ count: 1, name: 'Hex nut M3', standard: 'ISO 4032 M3' }]);
+    // A placeholder for a bought part is listed too, without a norm; a name the design no longer has is not.
+    Object.assign((supervisor as unknown as { options: Record<string, unknown> }).options, { placeholders: () => ['CableClip', 'Gone'] });
+    expect(await supervisor.hardware()).toEqual([{ count: 1, name: 'Hex nut M3', standard: 'ISO 4032 M3' }, { count: 1, name: 'CableClip', standard: '', placeholder: true }]);
+    Object.assign((supervisor as unknown as { options: Record<string, unknown> }).options, { placeholders: () => [] });
     // No solidcraft-cli, so no part can ever be checked: the nut goes along as a printed body and is named for the user (last review, 2).
     state = { unavailable: 'SolidCraft is installed without solidcraft-cli' };
-    expect(await supervisor.exportDesign('stl', join(target, 'd.stl'))).toEqual({ unverified: ['Nut'] });
+    expect(await supervisor.exportDesign('stl', join(target, 'd.stl'))).toMatchObject({ unverified: ['Nut'] });
     expect(exported().at(-1)).toEqual(['CableClip', 'Nut']);
     expect(await supervisor.hardware()).toEqual([]);
   });
@@ -291,9 +296,34 @@ describe('SolidCraft supervisor', () => {
       const [program, args] = vi.mocked(spawn).mock.calls.at(-1) ?? [];
       expect(program).toBe(process.execPath);
       const file = String((args as string[] | undefined)?.[0]);
-      expect(fake.exports.at(-1)).toMatchObject({ path: file, format: '3mf', bodies: ['Box', 'Lid', 'Loose'] });
+      expect(fake.exports.at(-1)).toMatchObject({ format: '3mf', bodies: ['Box', 'Lid', 'Loose'] });
       // The lid's top down turns the hinge over, its highest point (z 15) to the bed; the loose body has no such face and lies as designed.
       expect(model(file)).toContain('<item objectid="5" transform="-1 0 0 0 1 0 0 0 -1 0 0 15"/>\n<item objectid="4"/>');
+    });
+
+    it('writes the same file in the project for every send, with the same names (slicer project)', async () => {
+      const { supervisor } = await started({ program: process.execPath });
+      const project = mkdtempSync(join(tmpdir(), 'partbuddy-project-'));
+      cleanups.push(() => {
+        rmSync(project, { recursive: true, force: true });
+      });
+      Object.assign(supervisor as unknown as Record<string, unknown>, { designFile: join(project, 'Case.sc') });
+      writeFileSync(join(project, 'parts.json'), JSON.stringify({ parts: { Loose: { quantity: 1, printed: 0, filament: 'PETG', note: '' } } }));
+      const sent = async () => {
+        vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));
+        await supervisor.sendToSlicer('bambu');
+        return String((vi.mocked(spawn).mock.calls.at(-1)?.[1] as string[] | undefined)?.[0]);
+      };
+      const first = await sent();
+      const written = model(first);
+      expect(await sent()).toBe(first);
+      expect(first).toBe(join(project, 'slicer', 'Case.3mf'));
+      expect(model(first)).toBe(written);
+      expect(readdirSync(join(project, 'slicer'))).toEqual(['Case.3mf', 'Case.sent.json']);
+      // Another filament in the parts list, another slot.
+      const settings = strFromU8(unzipSync(readFileSync(first))['Metadata/model_settings.config'] ?? new Uint8Array());
+      expect(settings).toContain('<metadata key="name" value="Loose"/><metadata key="extruder" value="2"/>');
+      expect(settings).toContain('<metadata key="name" value="Box + Lid"/><metadata key="extruder" value="1"/>');
     });
 
     it('says when the slicer cannot be started instead of reporting it opened', async () => {

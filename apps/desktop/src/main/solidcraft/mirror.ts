@@ -1,9 +1,10 @@
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { faceTableFromModelFaces, sketchFromInspect, tessellateSketch, type SketchLines } from '@partbuddy/geometry';
+import { faceTableFromModelFaces, sketchFromInspect, tessellateSketch, type FaceInfo, type SketchLines } from '@partbuddy/geometry';
 
 import type { Joint, MirroredBody, MirroredSketch, MirrorRevision, Structure } from '../../shared/contract';
+import { isLogoColourBody } from '../../shared/drawingPlacement';
 import { TOGETHER_KEY } from '../../shared/mechanisms';
 import { cliBeside, findExecutable, systemEnvironment } from './discovery';
 import { cliReferences, faceCount, faceSteps, sameShape, shapeOf, type PartReference, type ReferenceReader, type ReferenceState } from './partReference';
@@ -117,6 +118,51 @@ export function printGroupsOf(parts: readonly { id: number; bodies: string[] }[]
     .slice(0, 200);
 }
 
+/**
+ * The groups with a logo's colour pieces beside the body they sit in or stand on: one object for the slicer, so an inlay
+ * stays in its pocket however the part is laid, and the pieces share their borders. The body is the one a flat face of the
+ * piece rests against (the pocket's floor, or the face below a raised one), else the smallest whose box holds the piece (an
+ * inlay right through the part). Pieces without one (a badge in colours, a part of its own) go together by their logo.
+ */
+export function withLogoGroups(groups: readonly string[][], bodies: readonly { name: string; faces: readonly FaceInfo[] }[], boxes: ReadonlyMap<string, Box>, sketches: readonly string[]): string[][] {
+  const pieces = bodies.filter((body) => isLogoColourBody(body.name, sketches));
+  if (pieces.length === 0) return [...groups];
+  const names = new Set(pieces.map((piece) => piece.name));
+  const hosts = bodies
+    .filter((body) => !names.has(body.name))
+    .map((body) => ({ ...body, box: boxes.get(body.name) }))
+    .sort((a, b) => boxSize(a.box) - boxSize(b.box));
+  const joined = new Map<string, string[]>();
+  for (const piece of pieces) {
+    const box = boxes.get(piece.name);
+    const host =
+      hosts.find((body) => piece.faces.some((face) => within(face.centroid, body.box) && body.faces.some((other) => against(face, other)))) ??
+      hosts.find((body) => box && within(box.min, body.box) && within(box.max, body.box));
+    const key = host ? `on ${host.name}` : `logo ${piece.name.replace(/ [0-9a-f]{6} \d+(?: \(\d+\))?$/, '')}`;
+    joined.set(key, [...(joined.get(key) ?? (host ? [host.name] : [])), piece.name]);
+  }
+  const all = groups.map((group) => [...group]);
+  for (const members of joined.values()) {
+    const at = all.find((group) => group.includes(members[0] ?? ''));
+    if (at) at.push(...members.slice(1));
+    else all.push(members);
+  }
+  return all.filter((group) => group.length > 1).map((group) => group.slice(0, 500)).slice(0, 200);
+}
+
+/** How far faces or boxes may be apart and still touch, in mm. */
+const TOUCH = 0.01;
+type Box = { min: readonly number[]; max: readonly number[] };
+const boxSize = (box: Box | undefined) => (box ? Math.hypot(...box.max.map((value, k) => value - (box.min[k] ?? 0))) : Infinity);
+const within = (point: readonly number[], box: Box | undefined) => box !== undefined && point.every((value, k) => value >= (box.min[k] ?? 0) - TOUCH && value <= (box.max[k] ?? 0) + TOUCH);
+/** Whether two flat faces look at each other in one plane. */
+function against(a: FaceInfo, b: FaceInfo): boolean {
+  const [n, m] = [a.planeNormal, b.planeNormal];
+  if (!n || !m) return false;
+  const dot = (u: readonly number[], v: readonly number[]) => u.reduce((sum, value, k) => sum + value * (v[k] ?? 0), 0);
+  return dot(n, m) < -0.9999 && Math.abs(dot(n, a.point) - dot(n, b.point)) < TOUCH;
+}
+
 /** `component.metadata` of each component, in the order of `parts`. */
 async function metadataOf(client: ControlRequester, parts: readonly { id: number }[]): Promise<unknown[]> {
   const described = await client.request<BatchResult>('engine.batch', { commands: parts.map((part) => ({ command: 'component.metadata', params: { component: part.id } })), rollback: false }, 60_000);
@@ -128,6 +174,8 @@ async function metadataOf(client: ControlRequester, parts: readonly { id: number
 export interface PartChecks {
   log: (message: string) => void;
   references: ReferenceReader;
+  /** Bodies the user or the assistant marked as bought parts to look at (`placeholders.json`); they count as standard parts. */
+  placeholders?: () => readonly string[];
 }
 
 /** A component described as a library part that holds one body: what may be a standard part. */
@@ -495,6 +543,34 @@ export function withColours(structure: Structure, listing: unknown): Structure {
 }
 
 /**
+ * How finely the view's meshes follow curved faces: SolidCraft's standard quality is a chord of 2e-4 of each body's size,
+ * which meshed a 10 mm screw at 2 µm (35k triangles); small bodies get 0.01 mm instead, a third to a fifth of the
+ * triangles (B16 measurement, docs/ui-2027/viewport.md). Exports for printing keep their own quality.
+ */
+const VIEW_CHORD = { share: 2e-4, minMm: 0.01, maxMm: 1000 };
+
+/** Each body's chord in mm by name, from the boxes `inspect.measure` gives; a body without a box is left out. */
+export function viewChords(measured: unknown): Map<string, number> {
+  return new Map(
+    [...measuredBoxes(measured)].map(([name, box]) => [name, Math.min(VIEW_CHORD.maxMm, Math.max(VIEW_CHORD.minMm, boxSize(box) * VIEW_CHORD.share))]),
+  );
+}
+
+/** The bodies' boxes by name, from `inspect.measure`; a body without a readable one is left out. */
+function measuredBoxes(measured: unknown): Map<string, Box> {
+  const boxes = new Map<string, Box>();
+  const bodies = (measured as { bodies?: unknown } | undefined)?.bodies;
+  if (!Array.isArray(bodies)) return boxes;
+  for (const body of bodies as { name?: unknown; bbox?: { min?: unknown; max?: unknown } }[]) {
+    const { min, max } = body.bbox ?? {};
+    if (typeof body.name !== 'string' || !Array.isArray(min) || !Array.isArray(max) || min.length !== 3 || max.length !== 3) continue;
+    const box = { min: min.map(Number), max: max.map(Number) };
+    if (Number.isFinite(boxSize(box))) boxes.set(body.name, box);
+  }
+  return boxes;
+}
+
+/**
  * Mirrors the active design (ADR 0004): one `engine.batch` with `document.revision`, then
  * `model.faces` and a face-tagged 3MF export per visible body, then `sketch.inspect` per visible
  * or active sketch (issue #21). Exports go only into the disposable cache folder; `allow_paths`
@@ -519,13 +595,25 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
     .filter((body) => body.visible !== false && typeof body.name === 'string' && body.name !== '')
     .map((body) => body.name as string);
 
+  // The bodies' sizes for their chords; without them each body keeps SolidCraft's standard quality.
+  const measured = bodies.length === 0
+    ? undefined
+    : await client
+        .request<BatchResult>('engine.batch', { commands: [{ command: 'inspect.measure', params: { bodies } }], rollback: false }, 60_000)
+        .then((reply) => (reply.failed ? undefined : reply.results[0]))
+        .catch((error: unknown) => {
+          checks.log(`body sizes not read for the view's meshes (${(error as Error).message}); standard quality`);
+          return undefined;
+        });
+  const chords = viewChords(measured);
+
   const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const files = bodies.map((_, i) => join(cacheDir, `mirror-${stamp}-${i}.3mf`));
   const commands: { command: string; params: Record<string, unknown> }[] = [{ command: 'document.revision', params: {} }];
   bodies.forEach((name, i) => {
     commands.push(
       { command: 'model.faces', params: { body: name } },
-      { command: 'file.export', params: { path: files[i], format: '3mf-tagged', bodies: [name], quality: 'standard' } },
+      { command: 'file.export', params: { path: files[i], format: '3mf-tagged', bodies: [name], ...(chords.has(name) ? { chord: chords.get(name) } : { quality: 'standard' }) } },
     );
   });
   const sketches = sketchesToMirror(inspect);
@@ -562,10 +650,12 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
         })
       : undefined;
     const told = await boughtParts(client, batch.results[tail], checks, described);
-    const printGroups = described ? printGroupsOf(parts, described, batch.results[tail], batch.results[tail + 2], bodies) : [];
-    const standardParts = told.bought.map((part) => part.body).slice(0, 500);
+    const together = described ? printGroupsOf(parts, described, batch.results[tail], batch.results[tail + 2], bodies) : [];
+    const named = new Set((inspect.bodies ?? []).map((body) => body.name));
+    const placeholders = [...new Set(checks.placeholders?.() ?? [])].filter((name) => named.has(name));
+    const standardParts = [...new Set([...told.bought.map((part) => part.body), ...placeholders])].slice(0, 500);
     const pendingParts = told.pending.slice(0, 500);
-    const structure = withColours({ ...structureOf(inspect), standardParts, ...(pendingParts.length > 0 ? { pendingParts } : {}) }, batch.results[tail + 1]);
+    const structure = withColours({ ...structureOf(inspect), standardParts, ...(placeholders.length > 0 ? { placeholders: placeholders.slice(0, 500) } : {}), ...(pendingParts.length > 0 ? { pendingParts } : {}) }, batch.results[tail + 1]);
     const mirrored: MirroredBody[] = [];
     for (const [i, name] of bodies.entries()) {
       const faces = faceTableFromModelFaces(batch.results[1 + i * 2], name, designName);
@@ -573,6 +663,12 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
       if (!file) continue;
       mirrored.push({ name, mesh: new Uint8Array(await readFile(file)), faces });
     }
+    const printGroups = withLogoGroups(
+      together,
+      mirrored.map((body) => ({ name: body.name, faces: body.faces.faces })),
+      measuredBoxes(measured),
+      structure.sketches.map((sketch) => sketch.name),
+    );
     return {
       documentId: head.document_id,
       revision: typeof startRevision === 'number' ? Math.min(startRevision, head.revision) : head.revision,

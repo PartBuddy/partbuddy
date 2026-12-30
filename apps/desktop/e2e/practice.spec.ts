@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchApp } from './launch';
+import { launchApp, projectTab } from './launch';
 import { answerRound, converse, waitForTurn } from './practice';
 
 // Practice run (decided 2026-11-04): five real parts, built with the user's own Claude Code
@@ -87,7 +87,7 @@ for (const part of process.env.PARTBUDDY_PRACTICE === '1' ? PARTS.filter((entry)
     const report: Record<string, unknown> = { part: part.id, request: part.request };
     try {
       await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-      await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+      await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
       report.build = await converse(page, part.request, part.answer);
       report.mesh = await page.getByTestId('mesh-summary').textContent();
       await page.screenshot({ path: test.info().outputPath('built.png') });
@@ -173,7 +173,7 @@ async function designInRounds(id: string, port: number, request: string, photo?:
   const report: Record<string, unknown> = { request, rounds };
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
-    await expect(page.getByTestId('agent-status')).toContainText('Claude Code', { timeout: 30_000 });
+    await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 30_000 });
     if (photo) {
       await page.getByTestId('composer-photo-input').setInputFiles(photo);
       await expect(page.getByTestId('composer-photo')).toBeVisible();
@@ -196,6 +196,7 @@ async function designInRounds(id: string, port: number, request: string, photo?:
     // innerText keeps the paragraphs apart; textContent runs them together.
     report.sources = await page.getByTestId('source-card').allInnerTexts();
     report.answers = await page.getByTestId('assistant-text').allInnerTexts();
+    await projectTab(page, 'parameters');
     report.parameters = await page.getByTestId('parameter').allInnerTexts();
     report.steps = await page.getByTestId('step-text').allTextContents();
     report.mesh = await page.getByTestId('mesh-summary').textContent().catch(() => null);

@@ -1,33 +1,39 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconAlertCircle, IconArrowBarToDown, IconLayersLinked } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowBarToDown, IconHexagons, IconLayersLinked, IconPolygon } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { CheckboxButton, CheckboxField, Input, Label, NumberField, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
 import type { DesignAction, MeasureItem, MeasureResult } from '../../../shared/contract';
 import { platform } from '../platform';
 import { Button } from '../ui/Button';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { CadIcon } from '../ui/CadIcon';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionKind, type ActionNote } from './actionKinds';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionKind, type ActionNote } from './actionKinds';
 import { useFacePosition } from './facePosition';
 import { parseLength } from './lengthInput';
 import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './measure';
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
-import { fieldLabelClass, inputClass, UnitInput } from '../ui/Field';
-import { CheckMark, choiceInlineClass, chipToggleClass } from '../ui/Choice';
-import { Tip } from '../ui/Tooltip';
+import { useLogoSpot } from './LogoPanel';
+import { passKey, NumberField, TextField } from '../ui/Field';
+import { Checkbox, chipToggleClass } from '../ui/Choice';
+import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
+import { failureNotice } from '../ui/failure';
 
 const PREVIEW_DELAY_MS = 250;
 
-const ICONS: Record<ActionKind, ReactNode> = {
+/** The symbol of each change, in the dock, the bar at the selection and the 3D view's menu. */
+export const ACTION_ICONS: Record<ActionKind, ReactNode> = {
   fillet: <CadIcon name="fillet" className="size-icon-sm" />,
   chamfer: <CadIcon name="chamfer" className="size-icon-sm" />,
   extrude: <CadIcon name="extrude" className="size-icon-sm" />,
   hole: <CadIcon name="hole" className="size-icon-sm" />,
   shell: <CadIcon name="shell" className="size-icon-sm" />,
+  honeycomb: <IconHexagons className="size-icon-sm" aria-hidden />,
+  voronoi: <IconPolygon className="size-icon-sm" aria-hidden />,
   mirror: <CadIcon name="mirror" className="size-icon-sm" />,
+  mirrorCopy: <CadIcon name="mirror" className="size-icon-sm" />,
   patternLinear: <CadIcon name="patternLinear" className="size-icon-sm" />,
   patternCircular: <CadIcon name="patternCircular" className="size-icon-sm" />,
   layFlat: <IconArrowBarToDown className="size-icon-sm" aria-hidden />,
@@ -38,7 +44,7 @@ const ICONS: Record<ActionKind, ReactNode> = {
 };
 
 /** Actions without a size: chosen, they are previewed at once and wait for Apply. */
-const SIZELESS: readonly ActionKind[] = ['mirror', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect', 'alignFace'];
+const SIZELESS: readonly ActionKind[] = ['mirror', 'mirrorCopy', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect', 'alignFace'];
 /** Actions that use a second body as a tool: it goes, unless kept. */
 const TOOLED: readonly ActionKind[] = ['combineJoin', 'combineCut', 'combineIntersect'];
 /** Actions that make copies: a count goes with them, the body counted. */
@@ -64,7 +70,7 @@ function extentAlong(body: BodyModel | undefined, direction: readonly number[]):
   return high > low ? high - low : 0;
 }
 
-function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false): DesignAction {
+function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false, depth = 0): DesignAction {
   const points = picks.map((pick) => pick.point);
   const [first] = points as [[number, number, number]];
   switch (kind) {
@@ -75,6 +81,8 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
       return { action: 'hole', body, points: [at ?? first], size };
     case 'mirror':
       return { action: 'mirror', body, points: [first] };
+    case 'mirrorCopy':
+      return { action: 'mirrorCopy', body, points: [first], direction: direction ?? [0, 0, 1] };
     case 'patternLinear':
       return { action: 'patternLinear', body, points: [first], direction: direction ?? [0, 0, 1], size, count };
     case 'patternCircular':
@@ -87,9 +95,30 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
       return { action: kind, body, tool, keep, points };
     case 'alignFace':
       return { action: 'alignFace', body, tool, points: [first, points[1] ?? first] };
+    case 'honeycomb':
+    case 'voronoi':
+      return { action: kind, body, points: [first], size, depth };
     default:
       return { action: kind, body, points, size };
   }
+}
+
+/** The changes that fit the picks, as the dock offers them: a body a joint moves keeps its place (G1). */
+export function useActionKinds(bodies: BodyModel[], picks: Pick[]): ActionKind[] {
+  const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
+  // A picked logo has its own controls in the dock, not the changes of its faces: none are offered (W5).
+  const logo = useLogoSpot(picks);
+  return logo ? [] : actionsFor(bodies, picks, new Set((joints ?? []).flatMap((joint) => joint.bodies ?? [])));
+}
+
+/** A change asked for outside the dock (the bar at the selection, the 3D view's menu, UI 2027 B6): the dock opens it. */
+export const OPEN_ACTION_EVENT = 'partbuddy:open-action';
+// With the time asked: a dock that was not there to take it (a logo picked) must not open it later.
+let asked: { kind: ActionKind; at: number } | null = null;
+
+export function requestAction(kind: ActionKind): void {
+  asked = { kind, at: Date.now() };
+  window.dispatchEvent(new Event(OPEN_ACTION_EVENT));
 }
 
 /**
@@ -99,10 +128,7 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
 export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void }) {
   const { t, i18n } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
-  // Bodies a joint moves keep their place: the joint's slider moves them (G1).
-  const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
-  const jointed = new Set((joints ?? []).flatMap((joint) => joint.bodies ?? []));
-  const kinds = actionsFor(bodies, picks, jointed);
+  const kinds = useActionKinds(bodies, picks);
   const tool = picks.length === 2 ? (bodies[picks[1]?.body ?? -1]?.name ?? '') : '';
   const [keep, setKeep] = useState(false);
   const [open, setOpen] = useState<ActionKind | null>(null);
@@ -131,6 +157,10 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const { centre, controls: position } = useFacePosition({ bodies, picks, active: open === 'hole', busy, testId: 'hole' });
   const mm3 = (value: number) => Math.round(value * 1000) / 1000;
   const at = open === 'hole' && centre ? (centre.map(mm3) as [number, number, number]) : null;
+  // A pattern cuts as deep as the wall behind the face, a hundredth more so no skin is left; a body without a hit through
+  // its whole thickness along the face.
+  const behind = (open === 'honeycomb' || open === 'voronoi') && direction && picks[0] ? (wallBehind(bodies[picks[0].body], picks[0].point, direction) ?? extentAlong(bodies[picks[0].body], direction)) : 0;
+  const depth = behind > 0 ? mm3(behind + 0.01) : 0;
 
   useEffect(() => {
     if (refused) {
@@ -144,7 +174,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     const typed = text;
     const timer = setTimeout(() => {
       platform()
-        .design.previewAction(actionOf(open, body, picks, built, at, count, direction, tool, keep))
+        .design.previewAction(actionOf(open, body, picks, built, at, count, direction, tool, keep, depth))
         .then((result) => {
           if (latest.current !== id) return;
           setState(result.ok ? { text: typed, ok: true } : { text: typed, ok: false, error: result.error });
@@ -161,16 +191,6 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join(), count, keep]);
 
-  useOneEditor('action', open !== null, () => {
-    setOpen(null);
-    setState(null);
-    onGhost(null);
-  });
-
-  if (kinds.length === 0 || !body) return null;
-  const current = state?.text === text ? state : null;
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
-
   const choose = (kind: ActionKind | null, start?: number) => {
     setOpen(kind);
     setState(null);
@@ -181,14 +201,39 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     setText(kind ? String(start ?? spacing ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
   };
 
+  // Asked for from the bar or the menu: opens here, also when the dock mounts for it.
+  useEffect(() => {
+    const take = () => {
+      const kind = asked && Date.now() - asked.at < 2000 ? asked.kind : null;
+      asked = null;
+      if (kind && kinds.includes(kind)) choose(kind);
+    };
+    take();
+    window.addEventListener(OPEN_ACTION_EVENT, take);
+    return () => {
+      window.removeEventListener(OPEN_ACTION_EVENT, take);
+    };
+  });
+
+  useOneEditor('action', open !== null, () => {
+    setOpen(null);
+    setState(null);
+    onGhost(null);
+  });
+
+  if (kinds.length === 0 || !body) return null;
+  const current = state?.text === text ? state : null;
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
+
+
   const apply = () => {
     if (!open || !valid || busy || refused || !current?.ok) return;
-    const action = actionOf(open, body, picks, built, at, count, direction, tool, keep);
+    const action = actionOf(open, body, picks, built, at, count, direction, tool, keep, depth);
     choose(null);
     void platform()
       .design.applyAction(action)
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       });
   };
 
@@ -207,33 +252,28 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
         {kinds.map((kind) => (
           <Tip key={kind} label={t(`hud.actionHint.${kind}`, { tool, body })}>
             <ToggleButton id={kind} className={chipToggleClass} data-testid={`action-${kind}`}>
-              {ICONS[kind]}
+              {ACTION_ICONS[kind]}
               {t(`hud.action.${kind}`)}
             </ToggleButton>
           </Tip>
         ))}
       </ToggleButtonGroup>
+      {busy ? <p className="text-xs text-text-muted" data-testid="hud-actions-wait">{t('reasons.assistantWorking')}</p> : null}
       {open === 'hole' ? position : null}
       {open && COUNTED.includes(open) ? (
-        <NumberField value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} className="flex flex-col gap-1" data-testid="action-count">
-          <Label className={fieldLabelClass}>{t('hud.count')}</Label>
-          <Input className={`${inputClass('md')} text-right tabular-nums`} />
-        </NumberField>
+        <NumberField label={t('hud.count')} value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} disabledReason={t('reasons.assistantWorking')} testId="action-count" />
       ) : null}
       {open && sizeless ? (
         <div className="flex flex-col gap-1" data-testid="action-field">
           <p className="text-xs text-text-muted">{t(`hud.actionHint.${open}`, { tool, body })}</p>
           {TOOLED.includes(open) ? (
-            <CheckboxField isSelected={keep} onChange={setKeep} isDisabled={busy} data-testid="action-keep">
-              <CheckboxButton className={choiceInlineClass}>
-                <CheckMark />
-                {t('hud.keepTool', { tool })}
-              </CheckboxButton>
-            </CheckboxField>
+            <Checkbox isSelected={keep} onChange={setKeep} isDisabled={busy} disabledReason={t('reasons.assistantWorking')} className="self-start" testId="action-keep">
+              {t('hud.keepTool', { tool })}
+            </Checkbox>
           ) : null}
           <ProbeStatus state={!current ? 'probing' : current.ok ? 'ready' : 'refused'} error={current?.error} testId="action-status" />
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} onPress={apply} className="flex-1" data-testid="action-apply">
+            <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} disabledReason={busy ? t('reasons.assistantWorking') : undefined} onPress={apply} className="flex-1" data-testid="action-apply">
               {t('hud.apply')}
             </Button>
             <Button size="sm" onPress={() => choose(null)} data-testid="action-cancel">
@@ -242,11 +282,15 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
           </div>
         </div>
       ) : open ? (
-        <TextField value={text} onChange={setText} inputMode="decimal" isDisabled={busy} className="flex flex-col gap-1" data-testid="action-field">
-          <Label className={fieldLabelClass}>{t(`hud.size.${open}`)}</Label>
-          <UnitInput
+        <div className="flex flex-col gap-1" data-testid="action-field">
+          <TextField
+            label={t(`hud.size.${open}`)}
+            value={text}
+            onChange={setText}
+            inputMode="decimal"
+            isDisabled={busy}
+            disabledReason={t('reasons.assistantWorking')}
             unit={t('units.mmShort')}
-            size="md"
             autoFocus
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
@@ -256,7 +300,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
                 event.preventDefault();
                 event.stopPropagation();
                 choose(null);
-              }
+              } else passKey(event);
             }}
           />
           {refused ? (
@@ -281,14 +325,22 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
             ))}
           {/* Enter and Esc do the same; the buttons show that there is a way on and a way back. */}
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" isDisabled={busy || !valid || Boolean(refused) || !current?.ok} onPress={apply} className="flex-1" data-testid="action-apply">
+            <Button
+              variant="primary"
+              size="sm"
+              isDisabled={busy || !valid || Boolean(refused) || !current?.ok}
+              disabledReason={busy ? t('reasons.assistantWorking') : undefined}
+              onPress={apply}
+              className="flex-1"
+              data-testid="action-apply"
+            >
               {t('hud.apply')}
             </Button>
             <Button size="sm" onPress={() => choose(null)} data-testid="action-cancel">
               {t('hud.cancel')}
             </Button>
           </div>
-        </TextField>
+        </div>
       ) : null}
     </div>
   );
@@ -363,11 +415,12 @@ export function MeasureLine({ bodies, picks }: { bodies: BodyModel[]; picks: Pic
   if (!result || result.distance === null) return null;
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   const approximate = result === local;
-  return (
-    <p className="text-sm tabular-nums text-text" data-testid="hud-measure" data-exact={String(!approximate)} title={approximate ? t('hud.approximate') : undefined}>
+  const text = (
+    <p className={`text-sm tabular-nums text-text ${tipTextClass}`} data-testid="hud-measure" data-exact={String(!approximate)}>
       {approximate ? '≈ ' : ''}
       {t('hud.distance', { value: number.format(result.distance) })}
       {result.angle !== null ? ` · ${t('hud.angle', { value: number.format(result.angle) })}` : ''}
     </p>
   );
+  return approximate ? <TextTip label={t('hud.approximate')}>{text}</TextTip> : text;
 }

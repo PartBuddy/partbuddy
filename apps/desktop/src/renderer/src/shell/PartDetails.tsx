@@ -1,15 +1,17 @@
-import { IconChevronRight, IconCircleCheckFilled, IconCircleDashed } from '@tabler/icons-react';
+import { IconCircleCheckFilled, IconCircleDashed } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Group, Input, Label, NumberField, TextField, ToggleButton } from 'react-aria-components';
+import { Button as AriaButton, ToggleButton } from 'react-aria-components';
 
-import { iconButtonClass, pressable } from '../ui/Button';
+import { pressable } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
+import { Chevron, rowTool } from './Tree';
 
 import type { PartNote, PartsState } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { fieldLabelClass, inputClass } from '../ui/Field';
+import { NumberField, TextArea, TextField } from '../ui/Field';
+import { failureNotice } from '../ui/failure';
 
 /** A body without an entry: one copy, none printed. */
 export const NEW_PART: PartNote = { quantity: 1, printed: 0, filament: '', note: '' };
@@ -44,47 +46,63 @@ export function useParts(documentId: string | null, printable: string[]): { part
         setParts(state.parts);
       })
       .catch((error: unknown) => {
-        useStudio.getState().setNotice({ tone: 'danger', text: t('project.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        console.warn('PartBuddy: saving the parts list failed', error);
+        useStudio.getState().setNotice(failureNotice(error, t));
+        // What was not saved does not stay on screen (audit SH-443): the list as it is on disk.
+        void platform()
+          .project.parts()
+          .then((state) => {
+            setParts(state.parts);
+          })
+          .catch(() => undefined);
       });
   };
   return { parts, save };
 }
 
 
-/** The printed switch beside a body: every copy printed, or none. */
+/**
+ * The printed switch beside a body: every copy printed, or none. A printed body shows its tick at all times (a state);
+ * the empty circle is a tool, shown on hover, focus and selection like the eye.
+ */
 export function PrintedToggle({ body, note, onChange }: { body: string; note: PartNote; onChange: (note: PartNote) => void }) {
   const { t } = useTranslation();
   const done = note.printed >= note.quantity;
   // The circle says what it is for on hover (usability U-19).
   return (
     <Tip label={t(done ? 'parts.markOpen' : 'parts.markPrinted', { name: body })}>
-    <ToggleButton
-      isSelected={done}
-      onChange={(next) => onChange({ ...note, printed: next ? note.quantity : 0 })}
-      aria-label={t(done ? 'parts.markOpen' : 'parts.markPrinted', { name: body })}
-      excludeFromTabOrder
-      className={`inline-flex size-control-sm shrink-0 items-center justify-center rounded-md hover:bg-surface-hover pressed:bg-surface-pressed ${pressable} ${done ? 'text-success' : 'text-text-subtle hover:text-text'}`}
-      data-testid="part-printed"
-    >
-      {done ? <IconCircleCheckFilled className="size-icon-sm" aria-hidden /> : <IconCircleDashed className="size-icon-sm" aria-hidden />}
-    </ToggleButton>
+      <ToggleButton
+        isSelected={done}
+        onChange={(next) => onChange({ ...note, printed: next ? note.quantity : 0 })}
+        aria-label={t(done ? 'parts.markOpen' : 'parts.markPrinted', { name: body })}
+        excludeFromTabOrder
+        className={`inline-flex size-control-sm shrink-0 items-center justify-center rounded-md hover:bg-surface-hover pressed:bg-surface-pressed ${pressable} ${done ? 'text-success' : `text-text-subtle hover:text-text ${rowTool}`}`}
+        data-testid="part-printed"
+      >
+        {done ? <IconCircleCheckFilled className="size-icon" aria-hidden /> : <IconCircleDashed className="size-icon" aria-hidden />}
+      </ToggleButton>
     </Tip>
   );
 }
 
+/** The chevron at the start of a body's row (as a folder's, audit SH-407): opens its parts details below the row. */
 export function ExpandToggle({ body, open, onToggle }: { body: string; open: boolean; onToggle: () => void }) {
   const { t } = useTranslation();
   return (
-    <AriaButton
-      aria-label={t('parts.details', { name: body })}
-      aria-expanded={open}
-      onPress={onToggle}
-      excludeFromTabOrder
-      className={iconButtonClass('sm')}
-      data-testid="part-expand"
-    >
-      <IconChevronRight className={`size-icon-sm transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
-    </AriaButton>
+    <Tip label={t('parts.details', { name: body })}>
+      <AriaButton
+        aria-label={t('parts.details', { name: body })}
+        aria-expanded={open}
+        onPress={onToggle}
+        excludeFromTabOrder
+        // A 24 px target over the 16 px room of a chevron (WCAG 2.5.8), so the icons of all rows line up. Always shown, in
+        // the chevron's quiet tone: a row with details says so before the pointer finds it (re-review 07.12.2026).
+        className={`-mx-1 inline-flex size-control-sm shrink-0 items-center justify-center rounded-md hover:bg-surface-pressed pressed:bg-surface-pressed ${pressable}`}
+        data-testid="part-expand"
+      >
+        <Chevron open={open} />
+      </AriaButton>
+    </Tip>
   );
 }
 
@@ -93,34 +111,42 @@ export function PartDetails({ body, note, standard, onChange }: { body: string; 
   const { t } = useTranslation();
   const [filament, setFilament] = useState(note.filament);
   const [text, setText] = useState(note.note);
+  // A stored value that changes (read back after a failed save) replaces what the field shows.
+  const [seen, setSeen] = useState({ filament: note.filament, note: note.note });
+  if (seen.filament !== note.filament || seen.note !== note.note) {
+    setSeen({ filament: note.filament, note: note.note });
+    if (seen.filament !== note.filament) setFilament(note.filament);
+    if (seen.note !== note.note) setText(note.note);
+  }
+  const keepFilament = () => {
+    if (filament !== note.filament) onChange({ ...note, filament });
+  };
   return (
-    <div role="group" aria-label={body} className="flex flex-col gap-2 rounded-md bg-surface-sunken px-2 py-2" data-testid="part-details" data-body={body}>
+    <div role="group" aria-label={body} className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken p-2" data-testid="part-details" data-body={body}>
       <div className="grid grid-cols-2 gap-2">
-        <NumberField value={note.quantity} minValue={1} maxValue={999} onChange={(value) => Number.isFinite(value) && onChange({ ...note, quantity: value, printed: Math.min(note.printed, value) })} className="flex flex-col gap-1" data-testid="part-quantity">
-          <Label className={fieldLabelClass}>{t('parts.quantity')}</Label>
-          <Group>
-            <Input className={`${inputClass('sm')} tabular-nums`} />
-          </Group>
-        </NumberField>
+        <NumberField label={t('parts.quantity')} size="sm" value={note.quantity} minValue={1} maxValue={999} step={1} onChange={(value) => Number.isFinite(value) && onChange({ ...note, quantity: value, printed: Math.min(note.printed, value) })} testId="part-quantity" />
         {standard ? null : (
-          <NumberField value={note.printed} minValue={0} maxValue={note.quantity} onChange={(value) => Number.isFinite(value) && onChange({ ...note, printed: value })} className="flex flex-col gap-1" data-testid="part-printed-count">
-            <Label className={fieldLabelClass}>{t('parts.printed')}</Label>
-            <Group>
-              <Input className={`${inputClass('sm')} tabular-nums`} />
-            </Group>
-          </NumberField>
+          <NumberField label={t('parts.printedOf', { count: note.quantity })} size="sm" value={note.printed} minValue={0} maxValue={note.quantity} step={1} onChange={(value) => Number.isFinite(value) && onChange({ ...note, printed: value })} testId="part-printed-count" />
         )}
       </div>
       {standard ? null : (
-        <TextField value={filament} onChange={setFilament} onBlur={() => filament !== note.filament && onChange({ ...note, filament })} maxLength={80} className="flex flex-col gap-1">
-          <Label className={fieldLabelClass}>{t('parts.filament')}</Label>
-          <Input placeholder={t('parts.filamentPlaceholder')} className={inputClass('sm')} data-testid="part-filament" />
-        </TextField>
+        <TextField
+          label={t('parts.filament')}
+          size="sm"
+          value={filament}
+          onChange={setFilament}
+          onBlur={keepFilament}
+          // Enter keeps it too, as in every one-line field (audit SH-440).
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') keepFilament();
+            else event.continuePropagation();
+          }}
+          maxLength={80}
+          placeholder={t('parts.filamentPlaceholder')}
+          inputTestId="part-filament"
+        />
       )}
-      <TextField value={text} onChange={setText} onBlur={() => text !== note.note && onChange({ ...note, note: text })} maxLength={500} className="flex flex-col gap-1">
-        <Label className={fieldLabelClass}>{t('parts.note')}</Label>
-        <Input className={inputClass('sm')} data-testid="part-note" />
-      </TextField>
+      <TextArea label={t('parts.note')} placeholder={t('parts.notePlaceholder')} rows={1} autoGrow value={text} onChange={setText} onBlur={() => text !== note.note && onChange({ ...note, note: text })} maxLength={500} inputTestId="part-note" />
     </div>
   );
 }

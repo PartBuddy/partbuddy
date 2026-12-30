@@ -9,7 +9,7 @@ type Vec3 = [number, number, number];
 type Placed = NonNullable<DimensionMark['geometry']>;
 
 /** Drawing of a dimension (UI upgrade, view look), in CSS pixels where it should not scale with the zoom. */
-const STYLE = {
+export const STYLE = {
   arrowLength: 9,
   arrowWidth: 6,
   dimensionWidth: 1.25,
@@ -48,15 +48,19 @@ const ARROW = (() => {
 const scratch = new Vector3();
 
 /** World length of one CSS pixel at a point, for either camera. */
-function worldPerPixel(camera: PerspectiveCamera | OrthographicCamera, height: number, at: Vector3): number {
+export function worldPerPixel(camera: PerspectiveCamera | OrthographicCamera, height: number, at: Vector3): number {
   if ('isOrthographicCamera' in camera && camera.isOrthographicCamera) return (camera.top - camera.bottom) / camera.zoom / height;
   const perspective = camera as PerspectiveCamera;
   const distance = scratch.copy(at).sub(perspective.position).length();
   return (2 * distance * Math.tan((perspective.fov * Math.PI) / 360)) / height;
 }
 
-/** A filled arrowhead with its tip at `tip`, pointing along `direction`, lying in the plane of `side`; the same size on screen at any zoom. */
-function Arrow({ tip, direction, side, color }: { tip: Vec3; direction: Vec3; side: Vec3; color: Color }) {
+/**
+ * A filled arrowhead with its tip at `tip`, pointing along `direction`, lying in the plane of `side`; the same size on
+ * screen at any zoom. `size`: a fixed scale instead, for a parent that already scales with the zoom (the angle's arc);
+ * `onTop`: drawn over the part like the measure lines.
+ */
+export function Arrow({ tip, direction, side, color, size, onTop = false }: { tip: Vec3; direction: Vec3; side: Vec3; color: Color; size?: number; onTop?: boolean }) {
   const mesh = useRef<Mesh>(null);
   const at = useMemo(() => new Vector3(...tip), [tip]);
   const quaternion = useMemo(() => {
@@ -66,12 +70,12 @@ function Arrow({ tip, direction, side, color }: { tip: Vec3; direction: Vec3; si
     y.crossVectors(z, x);
     return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
   }, [direction, side]);
-  useFrame(({ camera, size }) => {
-    if (mesh.current) mesh.current.scale.setScalar(STYLE.arrowLength * worldPerPixel(camera, size.height, at));
+  useFrame(({ camera, size: { height } }) => {
+    if (mesh.current && size === undefined) mesh.current.scale.setScalar(STYLE.arrowLength * worldPerPixel(camera, height, at));
   });
   return (
-    <mesh ref={mesh} geometry={ARROW} position={tip} quaternion={quaternion} raycast={() => null}>
-      <meshBasicMaterial color={color} side={DoubleSide} />
+    <mesh ref={mesh} geometry={ARROW} position={tip} quaternion={quaternion} scale={size ?? 1} renderOrder={onTop ? 4 : 0} raycast={() => null}>
+      <meshBasicMaterial color={color} side={DoubleSide} depthTest={!onTop} />
     </mesh>
   );
 }

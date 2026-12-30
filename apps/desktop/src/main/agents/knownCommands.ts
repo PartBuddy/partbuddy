@@ -9,8 +9,8 @@
  */
 export const COMMAND_GROUPS = new Set([
   'appearance', 'assembly', 'body', 'browser', 'canvas', 'component', 'construct', 'contact', 'explode', 'expr', 'face',
-  'frame', 'inspect', 'joint', 'mesh', 'model', 'motion', 'note', 'occurrence', 'parameters', 'parts', 'plastic', 'sheet',
-  'sketch', 'solid', 'surface', 'timeline',
+  'frame', 'gear', 'inspect', 'joint', 'mesh', 'model', 'motion', 'note', 'occurrence', 'parameters', 'parts', 'plastic', 'sheet',
+  'pulley', 'sketch', 'solid', 'surface', 'timeline',
 ]);
 
 /** Single commands of a group that is not listed: undo and redo, and the saved views `screenshot {view}` shows. */
@@ -46,11 +46,22 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * 0.54.1 (1028) adds sixteen and removes none; ten fall in these groups: solid.vertex_chamfer, solid.cam, sketch.blend_curve3d,
  * the read-only inspect.holes, inspect.machinability, inspect.sweep_clearance, inspect.tolerance_stack, inspect.free_occurrences
  * and assembly.stability, and motion.load_case, whose `output_path` policy.ts refuses (without it the result comes back as text).
+ * 0.58.0 (1124) adds 25 in these groups and removes none: sketch groups (sketch.group.make, ungroup, properties, open,
+ * close), sketch.dimension_tolerance, sketch.set_color, component.set_color, solid.wedge, sheet.jog, frame.end_plate,
+ * parameters.name_driven, component.set_link_parameters, the read-only inspect.overhang, inspect.overhang.report,
+ * inspect.thickness, inspect.control_net, inspect.control_net_check, model.control_net, frame.end_plate.inspect,
+ * solid.loft.handles and surface.loft.handles, body.triangle_edges (a display switch), and component.save_part and
+ * component.split_all, which write part files and which policy.ts refuses.
+ * gear and pulley (gear.insert, gear.edit, pulley.insert: real teeth and GT2/HTD pulleys as components; checked
+ * headless on 2026-12-11, a double-helical pair of 12 and 36 teeth meshed with 0.13 mm between the teeth) are allowed since 2026-12-12.
+ * 0.62.0 (1160, read on 2026-12-12; 0.59.0 to 0.61.0 in between) adds five in these groups and removes none: component.mirror
+ * (a component placed again as its mirror image, or a new opposite-hand part), the read-only inspect.face_kernel_info and
+ * inspect.surface_types (a display switch), frame.end_plate.split and sheet.bend_notes.add. None reads or writes a file.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.54.1';
+export const KNOWN_COMMANDS_VERSION = '0.62.0';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -79,6 +90,7 @@ expr.evaluate
 face.delete
 frame.end_cap frame.gusset frame.member frame.multi_trim frame.plate frame.profile.insert frame.profile.list frame.profile.properties
 frame.remove_member frame.rotate_member frame.trim
+gear.edit gear.insert pulley.insert
 inspect.accessibility inspect.analysis inspect.center_of_mass inspect.classify_points inspect.clearance inspect.colored_components inspect.compare
 inspect.compare_picture inspect.continuity inspect.curvature_comb inspect.curvature_map inspect.draft inspect.environment_map
 inspect.hole_stacks inspect.interference inspect.isocurve inspect.measure inspect.minimum_radius inspect.parameter_sweep inspect.parameter_variants
@@ -145,6 +157,10 @@ solid.dogbone solid.dome solid.finger_joint solid.tab_slot solid.transform_face 
 surface.midsurface_analyze surface.morph surface.offset_curve
 assembly.stability inspect.free_occurrences inspect.holes inspect.machinability inspect.sweep_clearance
 inspect.tolerance_stack motion.load_case sketch.blend_curve3d solid.cam solid.vertex_chamfer
+body.triangle_edges component.save_part component.set_color component.set_link_parameters component.split_all frame.end_plate
+frame.end_plate.inspect frame.end_plate.split component.mirror inspect.face_kernel_info inspect.surface_types sheet.bend_notes.add inspect.control_net inspect.control_net_check inspect.overhang inspect.overhang.report inspect.thickness
+model.control_net parameters.name_driven sheet.jog sketch.dimension_tolerance sketch.group.close sketch.group.make
+sketch.group.open sketch.group.properties sketch.group.ungroup sketch.set_color solid.loft.handles solid.wedge surface.loft.handles
 view.apply view.list view.save
 `
     .split(/\s+/)

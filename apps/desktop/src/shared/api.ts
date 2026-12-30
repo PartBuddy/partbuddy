@@ -1,3 +1,4 @@
+import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
   AgentEvent,
@@ -20,6 +21,7 @@ import type {
   Language,
   PartNote,
   PartsState,
+  SavedView,
   TrashEntry,
   VersionComparison,
   VersionEntry,
@@ -32,6 +34,7 @@ import type {
   ConnectionStatus,
   DesignAction,
   DimensionApply,
+  Dependents,
   DimensionMark,
   DimensionProbe,
   DimensionProbeResult,
@@ -51,6 +54,7 @@ import type {
   TimelineCommand,
   VisibilityCommand,
   Selection,
+  EarlierChat,
   StoredChat,
   StoredChatItem,
   MirrorRevision,
@@ -109,6 +113,8 @@ export interface PartBuddyApi {
     setApp(request: AppSettingRequest): Promise<AppSettings>;
     /** Shows PartBuddy's log file in Explorer, for a problem report. */
     revealLog(): Promise<void>;
+    /** Opens the project folder the settings show in Explorer. */
+    revealProjects(): Promise<void>;
   };
   /** Updates of the installed app through GitHub releases (B10); "unavailable" in development. */
   updates: {
@@ -145,6 +151,8 @@ export interface PartBuddyApi {
     import(path?: string): Promise<ProjectOpenResult>;
     /** A new project from a template (F3), opened; `name` is the template's name in the user's language. */
     fromTemplate(template: TemplateId, name: string): Promise<ProjectOpenResult>;
+    /** Stops the template being built (HO-060): `fromTemplate` then answers `opened: false` and leaves no project behind. */
+    cancelTemplate(): Promise<void>;
     /** The path of a file dropped onto the window, for import (B4); empty for a file without one. */
     pathOfFile(file: File): string;
     /** The saved versions of the open project, newest first (B5). */
@@ -167,6 +175,10 @@ export interface PartBuddyApi {
     parts(): Promise<PartsState>;
     /** Keeps one body's note in the open project's parts list, with the printed bodies of now. */
     setPart(body: string, note: PartNote, bodies: string[]): Promise<PartsState>;
+    /** The open project's named views (UI 2027 B9); none without a project. */
+    views(): Promise<SavedView[]>;
+    /** Replaces the open project's named views. */
+    setViews(views: SavedView[]): Promise<SavedView[]>;
     /** The deleted projects in PartBuddy's recycle bin, newest first (P2). */
     trashList(): Promise<TrashEntry[]>;
     /** Puts a deleted project back into the project folder, under the next free name if needed. */
@@ -202,6 +214,10 @@ export interface PartBuddyApi {
     revealExport(): Promise<void>;
     /** Asks where to save a recording of the view, then writes it; null when the user cancelled. */
     saveVideo(video: VideoSave): Promise<ExportResult>;
+    /** Asks where to save a picture of the view (UI 2027 B13), then writes the PNG; null when the user cancelled. */
+    saveImage(png: Uint8Array): Promise<ExportResult>;
+    /** Puts a picture of the view on the clipboard (B13). */
+    copyImage(png: Uint8Array): Promise<void>;
     /** The sharing package (F5): 3MF, STEP, pictures and a description in a folder of the project's exports. */
     share(): Promise<ShareResult>;
     /** Saves the design to the project folder and opens it in the SolidCraft window. */
@@ -213,12 +229,19 @@ export interface PartBuddyApi {
     /** Builds an action (fillet, chamfer, extrude, hole, shell) on trial for the ghost preview. */
     previewAction(action: DesignAction): Promise<ActionPreviewResult>;
     applyAction(action: DesignAction): Promise<void>;
+    /** A PDF to print at actual size of the body seen onto a flat face, kept in the project's exports and opened (2026-12-12). */
+    paperTemplate(request: { body: string; others: string[]; normal: [number, number, number] }): Promise<{ file: string }>;
+    /** A PDF of the parts pulled apart as the exploded view shows them, with a parts list, kept in the exports and opened (2026-12-12). */
+    assemblySheet(request: { moves: { body: string; offset: [number, number, number] }[] }): Promise<{ file: string }>;
     /** The slicers SolidCraft found (B8): Bambu Studio, OrcaSlicer and others. */
     slicers(): Promise<Slicer[]>;
     /** Opens the printable bodies in a slicer, laid on their print face; returns the slicer's name. */
-    sendToSlicer(slicer: string): Promise<{ name: string; unverified?: string[] | undefined }>;
+    /** `lost`: parts the slicer's project would lose, or their painted surfaces; nothing was written, `discard` sends anyway. `filaments`: how many the design needs where the slicer's project has fewer. */
+    sendToSlicer(slicer: string, discard?: boolean): Promise<{ name: string; unverified?: string[] | undefined; lost?: { painted: string[]; dropped: string[] } | undefined; filaments?: number | undefined }>;
     /** Marks the flat face at a point as the body's print face, or clears it (null). */
     setPrintFace(body: string, point: [number, number, number] | null, face?: string): Promise<void>;
+    /** Marks a body as a placeholder for a bought part (not printed), or takes the mark back. */
+    setPlaceholder(body: string, placeholder: boolean): Promise<void>;
     /** The print faces PartBuddy set in the open project, by body (for the plate view). */
     printFaces(): Promise<Record<string, string>>;
     /** The print faces changed without the window doing it: a mechanism of the assistant laid its part down. */
@@ -262,6 +285,8 @@ export interface PartBuddyApi {
     goToStep(step: string): Promise<void>;
     /** The dimensions of these features, or of all, placed in the view (M2b-3). */
     dimensions(features: number[] | 'all'): Promise<DimensionMark[]>;
+    /** The later steps deleting this feature or sketch would take along or break (W4); nothing is changed. */
+    dependents(feature: number): Promise<Dependents>;
     /** Tries a value of a parameter for the ghost preview, without changing the design. */
     probeParameter(parameter: string, value: number, body: string | null): Promise<ActionPreviewResult>;
     /** The user parameters of the design (parameter panel); favourites first. */
@@ -272,6 +297,12 @@ export interface PartBuddyApi {
     /** The conversation saved with the design, or null when there is none. */
     load(): Promise<StoredChat | null>;
     save(items: StoredChatItem[]): Promise<void>;
+    /** Puts the conversation away and starts an empty one; the id of the one put away, null when it was empty. */
+    startNew(): Promise<string | null>;
+    /** The earlier conversations of the project, newest first. */
+    earlier(): Promise<EarlierChat[]>;
+    /** Brings back an earlier conversation in place of the open one, which is put away. */
+    reopen(id: string): Promise<StoredChat | null>;
   };
   /** Sketches kept in the open project (F10), newest first, and one of them to draw on again. */
   sketches: {
@@ -306,6 +337,11 @@ export interface PartBuddyApi {
     onChange(listener: (part: PartPrint) => void): () => void;
     /** The latest ready-to-print check, for the assistant's next message. */
     reportCheck(report: PrintCheckReport): Promise<void>;
+    /** The findings the assistant marked as not applicable for the open project, with their reasons. */
+    accepted(): Promise<AcceptedFinding[]>;
+    /** Takes one back: the finding counts again. */
+    unaccept(entry: Omit<AcceptedFinding, 'reason'>): Promise<AcceptedFinding[]>;
+    onAccepted(listener: (accepted: AcceptedFinding[]) => void): () => void;
     /** A picture of the tolerance assistant's test pieces for this nozzle and layer, rendered by SolidCraft; null when it cannot. */
     testPiecesPicture(printer: { nozzle: number; layer: number; holeShrink?: number | undefined }): Promise<{ picture: string | null }>;
     /** The test pieces as a 3MF the user saves (slicer null) or opened in a slicer; null when the save was cancelled. */
@@ -327,6 +363,8 @@ export interface PartBuddyApi {
     theme(): Promise<Theme>;
     /** Sets and keeps the colour theme; the whole window, its buttons included, follows. */
     setTheme(theme: Theme): Promise<Theme>;
+    /** The presentation (B13, W5) fills the screen: true on, false back to the window as it was. Says whether it is full. */
+    setFullScreen(on: boolean): Promise<boolean>;
   };
   /** The assistant: the user's Claude Code or ChatGPT plan usage (ADR 0015). */
   agent: {

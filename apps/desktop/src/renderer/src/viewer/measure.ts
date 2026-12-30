@@ -6,6 +6,10 @@
  */
 
 export type Vec3 = [number, number, number];
+export interface Point2 {
+  x: number;
+  y: number;
+}
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -97,4 +101,148 @@ export function localMeasure(a: MeasurePick, b: MeasurePick): { distance: number
   const parallelFaces = a.normal && b.normal && angle !== null && angle < 0.01;
   const distance = parallelFaces && a.normal ? Math.abs(dot(sub(b.point, a.point), a.normal)) : length(sub(b.point, a.point));
   return { distance, angle: angle === null ? null : Math.round(angle * 1000) / 1000 };
+}
+
+/** Where a measure point snaps to (UI 2027 B11): a corner, a round edge's centre, a straight edge's middle, on an edge, on a face. */
+export type SnapKind = 'vertex' | 'center' | 'middle' | 'edge' | 'face';
+
+/** Within this share of a straight edge's length around its middle, a point on it snaps to the middle. */
+const MIDDLE_SHARE = 0.15;
+
+/**
+ * The point a measure takes from a pick: a corner as it is; on a round edge its centre (as CAD tools snap to a hole's
+ * centre); on a straight edge its middle when the pick lies near it, else the picked point; on a face the picked point.
+ * `points` are the edge's points in order (edgePoints), for an edge pick.
+ */
+export function snapOf(kind: 'vertex' | 'edge' | 'face', point: Vec3, points: readonly Vec3[] = []): { point: Vec3; kind: SnapKind } {
+  if (kind !== 'edge') return { point, kind };
+  const circle = circleOf(points);
+  if (circle) return { point: circle.center, kind: 'center' };
+  if (points.length >= 2 && lineDirection(points)) {
+    const a = points[0] as Vec3;
+    const b = points[points.length - 1] as Vec3;
+    const middle = scale(add(a, b), 0.5);
+    if (length(sub(point, middle)) <= length(sub(b, a)) * MIDDLE_SHARE) return { point: middle, kind: 'middle' };
+  }
+  return { point, kind: 'edge' };
+}
+
+/** Distance and its parts along X, Y and Z from `a` to `b` (mm). */
+export function spanOf(a: Vec3, b: Vec3): { distance: number; dx: number; dy: number; dz: number } {
+  const d = sub(b, a);
+  return { distance: length(d), dx: d[0], dy: d[1], dz: d[2] };
+}
+
+/** The angle at `vertex` between the legs to `a` and to `b` (0 to 180°); 0 when a leg has no length. */
+export function angleOf(a: Vec3, vertex: Vec3, b: Vec3): number {
+  const u = sub(a, vertex);
+  const v = sub(b, vertex);
+  const lengths = length(u) * length(v);
+  return lengths < 1e-12 ? 0 : degrees(dot(u, v) / lengths);
+}
+
+/**
+ * `point` on the segment p–q, moved along it out of the circle at `centre` to the nearer crossing that still lies on
+ * the segment; as it is when outside, or when neither crossing does. Screen pixels (B11: a distance's leader clear of an arc).
+ */
+export function outOfCircle(point: Point2, p: Point2, q: Point2, centre: Point2, radius: number): Point2 {
+  if (Math.hypot(point.x - centre.x, point.y - centre.y) >= radius) return point;
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-9) return point;
+  // |p + s·d − centre|² = radius², solved for s.
+  const fx = p.x - centre.x;
+  const fy = p.y - centre.y;
+  const b = 2 * (fx * dx + fy * dy);
+  const root = Math.sqrt(Math.max(0, b * b - 4 * a * (fx * fx + fy * fy - radius * radius)));
+  const now = ((point.x - p.x) * dx + (point.y - p.y) * dy) / a;
+  const s = [(-b - root) / (2 * a), (-b + root) / (2 * a)].filter((v) => v >= 0 && v <= 1).sort((u, v) => Math.abs(u - now) - Math.abs(v - now))[0];
+  return s === undefined ? point : { x: p.x + s * dx, y: p.y + s * dy };
+}
+
+/**
+ * The pieces of the segment p–q outside every circle, in order; none where it lies inside them all. Screen pixels (B11:
+ * a distance's leader starts on its line, never inside an angle's arc).
+ */
+export function outsideCircles(p: Point2, q: Point2, circles: readonly { centre: Point2; radius: number }[]): [Point2, Point2][] {
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-9) return [];
+  let free: [number, number][] = [[0, 1]];
+  for (const { centre, radius } of circles) {
+    // |p + s·d − centre|² = radius², solved for s: inside between the two roots.
+    const fx = p.x - centre.x;
+    const fy = p.y - centre.y;
+    const b = 2 * (fx * dx + fy * dy);
+    const root = b * b - 4 * a * (fx * fx + fy * fy - radius * radius);
+    if (root <= 0) continue;
+    const enter = (-b - Math.sqrt(root)) / (2 * a);
+    const leave = (-b + Math.sqrt(root)) / (2 * a);
+    free = free.flatMap(([u, v]) => {
+      const pieces: [number, number][] = [
+        [u, Math.min(v, enter)],
+        [Math.max(u, leave), v],
+      ];
+      return pieces.filter(([m, n]) => n > m);
+    });
+  }
+  return free.map(([u, v]) => [{ x: p.x + u * dx, y: p.y + u * dy }, { x: p.x + v * dx, y: p.y + v * dy }]);
+}
+
+/**
+ * The arc that marks an angle on screen (B11): from the vertex's leg towards `a` to the one towards `c` the short way,
+ * at `radius` px or 0.4 of the shorter leg, so it is round from any side and stays clear of the legs' ends. Screen
+ * pixels with y down; angles as `Math.atan2` gives them there. Null when a leg is under a pixel long on screen.
+ */
+export function screenArc(vertex: Point2, a: Point2, c: Point2, radius: number): { start: number; sweep: number; radius: number } | null {
+  const la = Math.hypot(a.x - vertex.x, a.y - vertex.y);
+  const lc = Math.hypot(c.x - vertex.x, c.y - vertex.y);
+  if (la < 1 || lc < 1) return null;
+  const start = Math.atan2(a.y - vertex.y, a.x - vertex.x);
+  let sweep = Math.atan2(c.y - vertex.y, c.x - vertex.x) - start;
+  if (sweep > Math.PI) sweep -= 2 * Math.PI;
+  if (sweep <= -Math.PI) sweep += 2 * Math.PI;
+  return { start, sweep, radius: Math.min(radius, 0.4 * Math.min(la, lc)) };
+}
+
+/**
+ * The radius an angle's arc keeps so no other line cuts it (B11: measuring a triangle, the distance across the angle ran
+ * through its arc): `gap` inside the point nearest the vertex of every segment within the angle. A segment through the
+ * vertex (a leg, a distance from it) does not count; no radius would clear it. Screen pixels, as `screenArc` gives them.
+ */
+export function arcInside(vertex: Point2, { start, sweep, radius }: { start: number; sweep: number; radius: number }, segments: readonly (readonly [Point2, Point2])[], gap: number): number {
+  const from = (p: Point2) => Math.hypot(p.x - vertex.x, p.y - vertex.y);
+  const within = (p: Point2) => {
+    const turn = Math.atan2(p.y - vertex.y, p.x - vertex.x) - start;
+    const into = Math.atan2(Math.sin(turn), Math.cos(turn)) * (Math.sign(sweep) || 1);
+    return into >= -1e-9 && into <= Math.abs(sweep) + 1e-9;
+  };
+  let fit = radius;
+  for (const [p, q] of segments) {
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const span = dx * dx + dy * dy;
+    const s = span < 1e-9 ? 0 : Math.min(1, Math.max(0, ((vertex.x - p.x) * dx + (vertex.y - p.y) * dy) / span));
+    const nearest = { x: p.x + s * dx, y: p.y + s * dy };
+    if (from(nearest) < 1) continue;
+    // Distance from the vertex is convex along the segment: its least inside the angle lies at the nearest point, an end
+    // or where the segment meets a leg.
+    const onLegs = [start, start + sweep].flatMap((angle) => {
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      // p + s·d = vertex + t·u, solved for s and t.
+      const det = ux * dy - uy * dx;
+      if (Math.abs(det) < 1e-9) return [];
+      const wx = vertex.x - p.x;
+      const wy = vertex.y - p.y;
+      const along = (ux * wy - uy * wx) / det;
+      const t = (dx * wy - dy * wx) / det;
+      return along >= 0 && along <= 1 && t >= 0 ? [t] : [];
+    });
+    const least = Math.min(...[nearest, p, q].filter(within).map(from), ...onLegs);
+    if (least < fit + gap) fit = least - gap;
+  }
+  return fit;
 }

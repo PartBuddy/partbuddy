@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchApp } from './launch';
+import { launchApp, projectTab } from './launch';
 
 // The pictures of the website (partbuddy.github.io), taken from the running app: English UI,
 // 1440 × 900 at device scale 2, light and dark, SolidCraft headless in its own folders, the scripted assistant of
@@ -179,9 +179,9 @@ test('website pictures', async () => {
   };
   const send = async (text: string) => {
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
-    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     // A real assistant (PARTBUDDY_SITE_REAL_CLAUDE) searches for minutes.
-    await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: REAL ? 10 * 60_000 : 120_000 });
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible({ timeout: REAL ? 10 * 60_000 : 120_000 });
   };
   const open = async (title: string) => {
     if ((await home.count()) === 0) await page.getByTestId('home-button').click();
@@ -272,6 +272,7 @@ test('website pictures', async () => {
 
     await step('params', async () => {
       // A favourite opened for editing shows its slider, as the website's picture of the parameters.
+      await projectTab(page, 'parameters');
       await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
       await expect(page.getByTestId('parameters').getByTestId('parameter-slider')).not.toHaveCount(0);
       await shot('params');
@@ -327,12 +328,12 @@ test('website pictures', async () => {
       await expect(lengthRow).toContainText('80', { timeout: 30_000 });
       await page.waitForTimeout(1500);
       await page.getByTestId('versions-button').click();
-      const first = dialog.getByTestId('version').filter({ hasText: 'First print' });
-      await first.getByTestId('version-compare').click();
-      await expect(first.getByTestId('version-change')).not.toHaveCount(0, { timeout: 60_000 });
+      await dialog.getByTestId('version').filter({ hasText: 'First print' }).click();
+      await dialog.getByTestId('version-compare').click();
+      await expect(dialog.getByTestId('version-change')).not.toHaveCount(0, { timeout: 60_000 });
       await shot('versions');
       // Escape alone left the dialog open once; its close button always shuts it.
-      await dialog.getByRole('button', { name: 'Close versions' }).click();
+      await dialog.getByTestId('dialog-close').click();
       await expect(dialog).toHaveCount(0);
     });
     await step('model', async () => {
@@ -359,6 +360,9 @@ test('website pictures', async () => {
       await expect(page.getByTestId('note-pin')).toHaveCount(1, { timeout: 15_000 });
       // The face picked again beside the pin: its name shows with the selection.
       await pickFace(page, FACE_GRID);
+      // The face's panel opens bottom right: the clip goes beside it, and no focus ring round the view.
+      await panBesideDock();
+      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
       await shot('view');
       await page.keyboard.press('Escape');
     });
@@ -375,6 +379,7 @@ test('website pictures', async () => {
       await note('Make this plate 1 mm thicker.');
       await expect(page.getByTestId('note-pin')).toHaveCount(3, { timeout: 15_000 });
       await page.keyboard.press('Escape');
+      await projectTab(page, 'notes');
       await page.getByTestId('notes').scrollIntoViewIfNeeded();
       await expect(page.getByTestId('note-row')).toHaveCount(3);
       await shot('notes');
@@ -383,10 +388,13 @@ test('website pictures', async () => {
     // The housing around an imported circuit board.
     await step('import', async () => {
       await open('Housing');
+      await projectTab(page, 'structure');
       const bodies = await page.getByTestId('structure-body').count();
       await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.design.insert(path), board);
       await expect(page.getByTestId('structure-body')).toHaveCount(bodies + 1, { timeout: 30_000 });
       await page.keyboard.press('0');
+      // No focus ring left on the Structure tab.
+      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
       await shot('import');
     });
     await step('clarify', async () => {
@@ -436,7 +444,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('plate-label')).toContainText(/Plate 1 of/, { timeout: 30_000 });
       await page.waitForTimeout(1500);
       await shot('plate');
-      await page.getByTestId('view-assembled').click();
+      await page.getByTestId('view-plate').click();
       await page.waitForTimeout(800);
     });
     await step('assembly', async () => {
@@ -522,7 +530,7 @@ test('website pictures', async () => {
       await shot('queue');
       await page.getByTestId('chat-queued-drop').click();
       await page.getByTestId('composer-stop').click();
-      await expect(page.getByRole('button', { name: 'Send' })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible({ timeout: 60_000 });
     });
     // Release 0.2.1: one message with three photos (#280). The "photos" are the clip's own views,
     // taken from the app, so they need no licence.
@@ -544,7 +552,7 @@ test('website pictures', async () => {
       await page.getByTestId('composer-photo-input').setInputFiles(views);
       await expect(page.getByTestId('composer-photo')).toHaveCount(3, { timeout: 15_000 });
       await page.getByRole('textbox', { name: 'Message to the assistant' }).fill("Here's the clip from three sides – make the snap 1 mm stronger.");
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(page.getByTestId('assistant-text').last()).toContainText('three views', { timeout: 30_000 });
       await page.waitForTimeout(1000);
       await shot('photos');
@@ -553,7 +561,7 @@ test('website pictures', async () => {
       await fresh();
       // No photo of a real object here; a rendered template picture stands in for one.
       await page.getByTestId('composer-photo-input').setInputFiles(join(__dirname, '..', 'src', 'renderer', 'src', 'home', 'templates', 'housing.png'));
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(page.getByTestId('question-card')).toHaveAttribute('data-kind', 'ask', { timeout: 30_000 });
       await shot('photo');
     });
@@ -564,7 +572,7 @@ test('website pictures', async () => {
     });
     await step('sketch-chat', async () => {
       await page.getByTestId('sketch-pad').getByTestId('sketch-attach').click();
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect(page.getByTestId('question-card')).toHaveAttribute('data-kind', 'ask', { timeout: 30_000 });
       await shot('sketch-chat');
     });
@@ -625,7 +633,7 @@ test('website pictures', async () => {
       await page.getByTestId('block-centre').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 180_000 });
       await page.getByTestId('block-apply').click();
-      await expect(page.getByText('SVG-Logo twemoji-fox', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “twemoji-fox”/)).first()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(1500);
       await pickPlaced('logo-move', [[0.36, 0.5], [0.34, 0.52], [0.38, 0.48], [0.36, 0.46], [0.33, 0.5], [0.39, 0.53]]);
       await shot('logo');
@@ -676,7 +684,7 @@ test('website pictures', async () => {
       await page.getByTestId('agent-status').click();
       await page.getByTestId('agent-menu').getByText('Local model', { exact: true }).click();
       // The chip cuts its text in a narrow chat; its label holds all of it.
-      await expect(page.getByTestId('agent-status')).toHaveAttribute('aria-label', /Local model · \S+/, { timeout: 30_000 });
+      await expect(page.getByTestId('agent-status')).toHaveAttribute('data-label', /Local model · \S+/, { timeout: 30_000 });
       await shot('local');
       await page.keyboard.press('Escape');
     });

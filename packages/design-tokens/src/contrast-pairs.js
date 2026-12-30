@@ -25,6 +25,8 @@ export const contrastPairs = [
   { fg: '--cs-color-text-on-accent', bg: '--cs-color-danger-solid', min: 4.5 },
   { fg: '--cs-color-text-on-accent', bg: '--cs-color-danger-solid-hover', min: 4.5 },
   { fg: '--cs-color-text-on-accent', bg: '--cs-color-danger-solid-pressed', min: 4.5 },
+  // The number on a note's pin and in the notes list (UI 2027, A18).
+  { fg: '--cs-viewer-on-note', bg: '--cs-viewer-note', min: 4.5 },
   { fg: '--cs-color-text', bg: '--cs-color-surface-pressed', min: 4.5 },
   // The focus ring also sits on the sunken and raised surfaces (tab strips, menus).
   { fg: '--cs-color-focus', bg: '--cs-color-surface-sunken', min: 3 },
@@ -45,6 +47,10 @@ export const contrastPairs = [
   { fg: '--cs-color-danger', bg: '--cs-color-surface', min: 4.5 },
   { fg: '--cs-color-focus', bg: '--cs-color-surface', min: 3 },
   { fg: '--cs-color-border-strong', bg: '--cs-color-surface', min: 3 },
+  // The scrollbar thumb (hover too) on every surface a scrolling area has; over the 3D view it carries a raised rim.
+  ...['--cs-color-scrollbar', '--cs-color-scrollbar-hover'].flatMap((fg) =>
+    ['--cs-color-surface', '--cs-color-canvas', '--cs-color-surface-sunken', '--cs-color-surface-raised'].map((bg) => ({ fg, bg, min: 3 })),
+  ),
   // Sketch curves are graphic objects on the viewer background (1.4.11).
   { fg: '--cs-viewer-sketch', bg: '--cs-viewer-background', min: 3 },
   { fg: '--cs-viewer-sketch-constrained', bg: '--cs-viewer-background', min: 3 },

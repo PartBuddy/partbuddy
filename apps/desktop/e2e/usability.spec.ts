@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchApp, type LaunchedApp } from './launch';
+import { launchApp, type LaunchedApp, projectTab, showAssistant } from './launch';
 
 // Usability walkthroughs (docs/usability-2026-11.md): tasks 1–7 of a maker without CAD experience, step by step in the
 // real app with a headless SolidCraft and the fake Claude. Per step a picture, the time it took, axe (WCAG 2.2 AA),
@@ -52,6 +52,10 @@ async function clipped(page: Page): Promise<string[]> {
       if (element.children.length > 0 || !element.textContent.trim()) continue;
       const style = getComputedStyle(element);
       if (style.visibility === 'hidden' || style.display === 'none' || element.closest('[aria-hidden="true"]')) continue;
+      // Not cut for the eye: text for screen readers only, by class or a breakpoint (`@max-4xl:sr-only`), is a 1 px box;
+      // a name shortened with an ellipsis on purpose shows whole in its title.
+      const box = element.getBoundingClientRect();
+      if ((box.width <= 1 && box.height <= 1) || element.closest('[title]')) continue;
       if (element.scrollWidth > element.clientWidth + 1 && style.overflowX !== 'visible') found.push(element.textContent.trim().slice(0, 80));
     }
     return Array.from(new Set(found));
@@ -122,6 +126,8 @@ async function launch(work: string, port: string, extra: Record<string, string> 
 }
 
 async function send(page: Page, text: string): Promise<void> {
+  // Under 1280 px a project tab folds the assistant into the rail (UI 2027, A10); the chat unfolds it, as a user would.
+  await showAssistant(page);
   await page.getByTestId('composer').getByRole('textbox').first().fill(text);
   await page.getByTestId('composer-send').click();
 }
@@ -181,23 +187,29 @@ for (const run of RUNS) {
       await step('t1-solidcraft-ready', () => expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 120_000 }));
       if (de) {
         await step('t1-language-german', async () => {
+          // The language is a select, its native options hidden (as german() in layout-shots).
           await page.getByTestId('settings').click();
-          await page.getByTestId('settings-dialog').getByTestId('settings-language').getByText('Deutsch').click();
+          const language = page.getByTestId('settings-dialog').getByTestId('settings-language').getByRole('button');
+          await language.click();
+          await page.getByRole('option', { name: 'Deutsch' }).click();
+          await expect(language).toBeFocused();
           await page.keyboard.press('Escape');
+          await expect(page.getByTestId('settings-dialog')).toHaveCount(0);
         });
       }
       await step('t1-home', () => expect(page.getByTestId('home-page')).toBeVisible());
-      await step('t1-agent-menu', async () => {
-        await page.getByTestId('agent-status').click();
-        await expect(page.getByTestId('agent-menu')).toBeVisible();
-      });
-      await closeOverlays(page);
 
       // 2 · Erstes Teil per Chat: Wandhaken, Maß ändern, Druckprüfung.
       await step('t2-new-project', async () => {
         await page.getByTestId('home-new').click();
         await expect(page.getByTestId('home-page')).toHaveCount(0, { timeout: 60_000 });
       });
+      // The start page has no assistant menu (title bar: usability U-11, audit A-14); a project's title bar has it.
+      await step('t2-agent-menu', async () => {
+        await page.getByTestId('agent-status').click();
+        await expect(page.getByTestId('agent-menu')).toBeVisible();
+      });
+      await closeOverlays(page);
       await step('t2-chat-empty', () => expect(page.getByTestId('composer')).toBeVisible());
       await step('t2-ask-wall-hook', async () => {
         await send(page, de ? 'Bau mir einen Wandhaken (wall holder) für eine Jacke' : 'Build me a wall holder for a jacket');
@@ -205,6 +217,7 @@ for (const run of RUNS) {
       });
       await step('t2-wall-hook-built', () => turnEnded(page));
       await step('t2-parameters', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').scrollIntoViewIfNeeded();
       });
       await step('t2-parameter-edit', async () => {
@@ -252,6 +265,7 @@ for (const run of RUNS) {
         await page.waitForTimeout(2000);
       });
       await step('t3-template-parameter', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
         await page.waitForTimeout(300);
       });
@@ -372,11 +386,11 @@ for (const run of RUNS) {
       await closeOverlays(page);
       await step('t5-trash', async () => {
         await page.getByTestId('project-menu').click();
-        await page.getByTestId('project-trash').click();
-        await expect(page.getByTestId('project-trash-dialog')).toBeVisible();
+        await page.getByTestId('project-trash').hover();
       });
       await step('t5-trashed', async () => {
-        await page.getByTestId('project-trash-confirm').click();
+        // No question since UI 2027 A5: the bin keeps it, the notice offers Undo.
+        await page.getByTestId('project-trash').click();
         await page.waitForTimeout(1500);
       });
       await step('t5-trash-list', async () => {
@@ -390,11 +404,12 @@ for (const run of RUNS) {
       });
 
       // 6 · Drucker und Material, Einstellungen, Update-Hinweis.
-      await page.getByTestId('home-tile').first().click().catch(() => undefined);
+      // The hinge box, not the first tile: that is the restored cable clip, an import without parameters, which task 7 needs.
+      await page.getByTestId('home-tile').filter({ hasText: de ? 'Scharnierbox Werkstatt' : 'Workshop hinge box' }).click().catch(() => undefined);
       await expect(page.getByTestId('home-page')).toHaveCount(0, { timeout: 60_000 }).catch(() => undefined);
       await step('t6-material-menu', async () => {
-        await page.getByTestId('material-chip').click();
-        await expect(page.getByRole('menu')).toBeVisible();
+        await page.getByTestId('print-check').click();
+        await expect(page.getByTestId('check-material')).toBeVisible();
       });
       await step('t6-print-profiles-printer', async () => {
         await page.getByTestId('print-profiles-open').click();
@@ -406,7 +421,7 @@ for (const run of RUNS) {
       });
       await closeOverlays(page);
       await step('t6-print-profiles-material', async () => {
-        await page.getByTestId('material-chip').click();
+        await page.getByTestId('print-check').click();
         await page.getByTestId('print-profiles-open').click();
         await page.getByTestId('print-tab-material').click();
       });
@@ -429,6 +444,7 @@ for (const run of RUNS) {
 
       // 7 (with SolidCraft running): invalid input and a crashed SolidCraft.
       await step('t7-parameter-invalid', async () => {
+        await projectTab(page, 'parameters');
         await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
         await page.getByTestId('parameters').getByRole('textbox').first().fill('-5');
         await page.keyboard.press('Enter');
@@ -636,6 +652,7 @@ test('walkthrough: crash and Escape rechecks (de-narrow)', async () => {
       await turnEnded(page);
     });
     await step('r8-parameter-after-crash', async () => {
+      await projectTab(page, 'parameters');
       await page.getByTestId('parameters').getByTestId('parameter').first().dblclick();
       await page.getByTestId('parameters').getByRole('textbox').first().fill('90');
       await page.keyboard.press('Enter');

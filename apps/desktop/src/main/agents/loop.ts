@@ -11,6 +11,9 @@ import { SCREENSHOT_GUIDANCE, VIEW_GUIDANCE } from './viewContext';
 import { ASSEMBLY_GUIDANCE, JOINT_GUIDANCE } from './assemblyTool';
 import { BLOCK_GUIDANCE, BLOCK_TOOL } from './blockTool';
 import { STANDARD_GUIDANCE } from './standardTool';
+import { FACTS_GUIDANCE } from './factsTool';
+import { USE_GUIDANCE } from './useGuidance';
+import { PLACEHOLDER_GUIDANCE } from './placeholderTool';
 import { MECHANISM_GUIDANCE, MECHANISM_TOOL } from './mechanismTool';
 
 /**
@@ -83,6 +86,9 @@ export function rolePrompt(ownLoop: boolean, research: boolean): string {
     'Place holes and other features by expressions of the size they depend on ("w/2", "plate_height - 15"), so they follow when it changes.',
     STANDARD_GUIDANCE,
     questionGuidance(research),
+    FACTS_GUIDANCE,
+    USE_GUIDANCE,
+    PLACEHOLDER_GUIDANCE,
     FLEX_GUIDANCE,
     ANSWER_GUIDANCE,
     research ? RESEARCH_GUIDANCE : NO_RESEARCH_GUIDANCE,

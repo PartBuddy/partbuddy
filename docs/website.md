@@ -5,7 +5,8 @@ facts, releases and pictures come from this repository; nothing is kept twice.
 
 | What | Source here | Arrives there |
 |---|---|---|
-| Works-with list, homepage chapters, workspace tiles, standards, models, roadmap | `site/site-content.json` (schema: `site/site-content.schema.json`) | `src/data/site-content.json`, via pull request |
+| Works-with list, homepage chapters, workspace tiles, standards, models, roadmap | `site/site-content.json` (schema: `site/site-content.schema.json`), in German `site/site-content.de.json` | `src/data/site-content.json` and `.de.json`, via pull request |
+| The German "New in" card | `site/whats-new.de.md` | `src/data/whats-new.de.md`, via pull request |
 | Version, date, changelog, download link | GitHub releases (release-please) | read at build time; snapshot `src/data/releases.json` via pull request |
 | Screenshots | `pnpm site:shots` (`apps/desktop/e2e/site-shots.spec.ts`) | `src/assets/shots/`, via pull request after a release |
 | Hero film | produced by hand; `pnpm site:film` is called once it exists | `src/assets/shots/hero.mp4` |
@@ -26,6 +27,14 @@ sentence each, only what the release really brings, optionally `<!-- shot: name 
 `src/assets/shots`. The job *Publish the release* puts the section into the draft's notes and refuses to
 publish while the file names another version; the release then stays a draft (installed apps see nothing)
 until the file is fixed on main and the job is re-run.
+
+**The website is English and German throughout** (Manuel, 12.12.2026). Every change of
+`site/site-content.json` goes into `site/site-content.de.json` in the same pull request, with the same
+structure: same keys, same list lengths, same `shot` and `size` values. `node tools/site-sync.mjs check`
+compares them; the workflow *Website content* runs it on every pull request that touches `site/`, and the
+sync refuses to copy when they differ. Likewise `site/whats-new.de.md` (first line the version, then
+`## Neu` and the same bullets in German) is written with `site/whats-new.md`; *Publish the release*
+refuses a release while either file names another version.
 
 Only what the app does today goes into `site/site-content.json`. Check a change before merging with
 `node tools/site-sync.mjs content ../partbuddy-web`, then `npm run build` there.

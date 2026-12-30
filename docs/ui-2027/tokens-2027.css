@@ -1,0 +1,300 @@
+/*
+ * PartBuddy design tokens 2027 – ENTWURF (Phase 1, noch nicht in der App).
+ * Ersetzt nach Freigabe packages/design-tokens/src/tokens.css. Präfix und semantische Namen bleiben (--cs-…),
+ * damit der Umbau ein Wertetausch plus Ergänzungen ist; Tailwind-Utilities bleiben gültig.
+ * Farben: erzeugt von werkzeuge/farben.mjs aus @radix-ui/colors 3.0.0 (MIT) plus Akzent-Skala aus der
+ * Markenfarbe #1f5fd1; jeder Textton ≥ 4,5:1 auf canvas/surface/sunken, Kontur und Fokus ≥ 3:1 (Skript prüft).
+ * Neutralton: data-neutral="sand" (warm, Empfehlung) oder "gray" (neutral) – Richtungsfrage an Manuel.
+ */
+:root {
+  /* Raster: alles in Vielfachen von 4 px (2 px nur für Feinheiten), damit 125/150 % scharf bleiben. */
+  --cs-space-0: 0; --cs-space-0_5: 2px; --cs-space-1: 4px; --cs-space-1_5: 6px; --cs-space-2: 8px; --cs-space-3: 12px;
+  --cs-space-4: 16px; --cs-space-5: 20px; --cs-space-6: 24px; --cs-space-8: 32px; --cs-space-10: 40px; --cs-space-12: 48px;
+
+  /* Steuerelemente und Zeilen (Zielgröße WCAG 2.5.8 ≥ 24 px überall) */
+  --cs-control-sm: 24px; --cs-control-md: 28px; --cs-control-lg: 32px; --cs-control-xl: 40px;
+  --cs-row-height: 28px; --cs-row-height-dense: 24px;
+  --cs-titlebar-height: 40px; --cs-statusbar-height: 24px; --cs-toolbar-height: 36px;
+  --cs-icon-sm: 14px; --cs-icon-md: 16px; --cs-icon-lg: 20px; --cs-icon-xl: 24px;
+
+  /* Schrift: Inter 4.1 (SIL OFL 1.1, wird mitgeliefert) – dieselbe Familie wie die Wortmarke; keine Monospace-Schrift. */
+  --cs-font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --cs-font-display: "Inter Display", "Inter Variable", "Segoe UI Variable Display", system-ui, sans-serif;
+  --cs-font-features: "cv11", "ss03";          /* einstöckiges a, runde Satzzeichen: ruhiger in kleinen Größen */
+  --cs-numeric: tabular-nums slashed-zero;      /* alle Maße, Zähler, Tabellen */
+  --cs-text-2xs: 10px; --cs-text-xs: 11px; --cs-text-sm: 12px; --cs-text-md: 13px; --cs-text-lg: 15px; --cs-text-xl: 18px; --cs-text-2xl: 22px;
+  --cs-leading-2xs: 14px; --cs-leading-xs: 16px; --cs-leading-sm: 16px; --cs-leading-md: 20px; --cs-leading-lg: 22px; --cs-leading-xl: 26px; --cs-leading-2xl: 30px;
+  --cs-weight-regular: 420; --cs-weight-medium: 520; --cs-weight-semibold: 620;
+  --cs-tracking-tight: -0.011em; --cs-tracking-label: 0.02em;
+
+  /* Ecken: 2 unter 20 px Höhe, 4 Steuerelemente, 8 Karten/Paneele, 12 schwebende Ebenen */
+  --cs-radius-xs: 2px; --cs-radius-sm: 4px; --cs-radius-md: 8px; --cs-radius-lg: 12px; --cs-radius-full: 999px;
+
+  /* Linien und Fokus */
+  --cs-border-width: 1px; --cs-focus-width: 2px; --cs-focus-offset: 2px;
+
+  /* Ebenen (z): eine Leiter, keine Einzelwerte */
+  --cs-z-base: 0; --cs-z-sticky: 10; --cs-z-overlay-viewport: 20; --cs-z-dock: 30; --cs-z-popover: 40; --cs-z-dialog: 50; --cs-z-toast: 60; --cs-z-tooltip: 70;
+
+  /* Bewegung: kurz und erklärend. Räumlich als Feder ohne Überschwingen (M3 700/0,9), Effekte linear-weich. */
+  --cs-duration-instant: 70ms;   /* Drücken, Haken */
+  --cs-duration-fast: 120ms;     /* Hover, Tooltip, Menü ein */
+  --cs-duration-normal: 180ms;   /* Popover, Toast, Aufklappen */
+  --cs-duration-panel: 240ms;    /* Paneel ein-/ausklappen, Dialog */
+  --cs-duration-camera: 320ms;   /* Kamerafahrt ViewCube/Zoom auf Auswahl */
+  --cs-duration-progress: 1200ms;
+  --cs-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --cs-easing-enter: cubic-bezier(0, 0, 0, 1);
+  --cs-easing-exit: cubic-bezier(0.3, 0, 1, 1);
+  --cs-easing-spring: linear(0, 0.11, 0.31, 0.503, 0.657, 0.771, 0.85, 0.904, 0.939, 0.962, 0.976, 0.985, 0.991, 0.994, 0.997, 0.998, 1);
+  --cs-motion-offset: 4px;
+  --cs-tooltip-delay: 500ms; --cs-tooltip-skip: 300ms; --cs-toast-duration: 7000ms; --cs-toast-action-duration: 10000ms;
+
+  /* Schatten nur für schwebende Ebenen (hell); im Dunkelmodus trägt die Kontur */
+  --cs-shadow-tooltip: 0 1px 2px rgb(20 20 18 / 0.08), 0 2px 8px rgb(20 20 18 / 0.10);
+  --cs-shadow-popover: 0 2px 4px rgb(20 20 18 / 0.06), 0 8px 24px rgb(20 20 18 / 0.12);
+  --cs-shadow-dialog: 0 4px 8px rgb(20 20 18 / 0.06), 0 24px 64px rgb(20 20 18 / 0.20);
+  --cs-shadow-viewport-overlay: 0 1px 2px rgb(20 20 18 / 0.06), 0 4px 16px rgb(20 20 18 / 0.08);
+  --cs-scrim: rgb(20 20 18 / 0.32);
+  --cs-blur-floating: 12px;      /* leichte Unschärfe hinter schwebenden Viewport-Leisten; aus bei „Kontrast erhöhen“ */
+
+  /* Layout */
+  --cs-layout-min-width: 1024px; --cs-layout-min-height: 640px;
+  --cs-layout-navigation-width: 264px; --cs-layout-navigation-min: 200px; --cs-layout-navigation-max: 420px;
+  --cs-layout-assistant-width: 400px; --cs-layout-assistant-min: 320px; --cs-layout-assistant-max: 640px;
+  --cs-layout-rail-width: 48px;  /* eingeklapptes Paneel */
+  --cs-size-menu-min: 200px; --cs-size-menu-max: 300px; --cs-size-tooltip-max: 280px;
+  --cs-size-dialog-sm: 420px; --cs-size-dialog-md: 560px; --cs-size-dialog-lg: 720px; --cs-size-dialog-xl: 960px;
+  --cs-size-palette: 640px; --cs-size-toast: 360px;
+}
+
+/* Zustände: gemeinsam für alle Steuerelemente */
+:root {
+  --cs-state-hover: var(--cs-color-surface-hover);
+  --cs-state-pressed: var(--cs-color-surface-pressed);
+  --cs-state-selected: var(--cs-color-surface-selected);
+  --cs-state-disabled-text: var(--cs-color-text-disabled);
+  --cs-state-focus-ring: 0 0 0 var(--cs-focus-offset) var(--cs-color-surface), 0 0 0 calc(var(--cs-focus-offset) + var(--cs-focus-width)) var(--cs-color-focus);
+}
+
+/* Farben (erzeugt) */
+/* sand · light */
+:root[data-neutral="sand"] {
+  --cs-color-canvas: #f9f9f8;
+  --cs-color-surface: #fdfdfc;
+  --cs-color-surface-sunken: #f1f0ef;
+  --cs-color-surface-raised: #fdfdfc;
+  --cs-color-surface-overlay: #fdfdfc;
+  --cs-color-surface-hover: #e9e8e6;
+  --cs-color-surface-pressed: #e2e1de;
+  --cs-color-surface-selected: #deeaff;
+  --cs-color-surface-selected-hover: #cde0ff;
+  --cs-color-separator: #dad9d6;
+  --cs-color-border: #cfceca;
+  --cs-color-border-strong: #92918b;
+  --cs-color-border-hover: #bcbbb5;
+  --cs-color-text: #21201c;
+  --cs-color-text-muted: #63635e;
+  --cs-color-text-subtle: #6e6e68;
+  --cs-color-text-disabled: #8d8d86;
+  --cs-color-text-on-accent: #ffffff;
+  --cs-color-accent: #1f5fd1;
+  --cs-color-accent-hover: #195cd3;
+  --cs-color-accent-pressed: #255fc6;
+  --cs-color-accent-text: #255fc6;
+  --cs-color-accent-subtle: #ecf2fe;
+  --cs-color-accent-border: #a0c1f9;
+  --cs-color-focus: #1f5fd1;
+  --cs-color-success: #287c3a;
+  --cs-color-success-solid: #21883a;
+  --cs-color-success-subtle: #e9f6e9;
+  --cs-color-success-border: #94ce9a;
+  --cs-color-warning: #a15b00;
+  --cs-color-warning-solid: #ffc53d;
+  --cs-color-warning-subtle: #fff7c2;
+  --cs-color-warning-border: #e9c162;
+  --cs-color-danger: #cd3010;
+  --cs-color-danger-solid: #d73f1f;
+  --cs-color-danger-subtle: #feebe7;
+  --cs-color-danger-border: #f5a898;
+  --cs-color-info: #007792;
+  --cs-color-info-solid: #0080a4;
+  --cs-color-info-subtle: #def7f9;
+  --cs-color-info-border: #7dcedc;
+}
+
+/* sand · dark */
+:root[data-neutral="sand"][data-theme="dark"] {
+  --cs-color-canvas: #191918;
+  --cs-color-surface: #111110;
+  --cs-color-surface-sunken: #222221;
+  --cs-color-surface-raised: #222221;
+  --cs-color-surface-overlay: #2a2a28;
+  --cs-color-surface-hover: #2a2a28;
+  --cs-color-surface-pressed: #31312e;
+  --cs-color-surface-selected: #153062;
+  --cs-color-surface-selected-hover: #1c3b74;
+  --cs-color-separator: #3b3a37;
+  --cs-color-border: #494844;
+  --cs-color-border-strong: #686661;
+  --cs-color-border-hover: #62605b;
+  --cs-color-text: #eeeeec;
+  --cs-color-text-muted: #b5b3ad;
+  --cs-color-text-subtle: #8b8a83;
+  --cs-color-text-disabled: #6f6d66;
+  --cs-color-text-on-accent: #ffffff;
+  --cs-color-accent: #2f6ad6;
+  --cs-color-accent-hover: #3c77e4;
+  --cs-color-accent-pressed: #3461b1;
+  --cs-color-accent-text: #8db6ff;
+  --cs-color-accent-subtle: #122549;
+  --cs-color-accent-border: #2d5297;
+  --cs-color-focus: #2f6ad6;
+  --cs-color-success: #71d083;
+  --cs-color-success-solid: #21883a;
+  --cs-color-success-subtle: #1b2a1e;
+  --cs-color-success-border: #366740;
+  --cs-color-warning: #ffca16;
+  --cs-color-warning-solid: #ffc53d;
+  --cs-color-warning-subtle: #302008;
+  --cs-color-warning-border: #714f19;
+  --cs-color-danger: #ff977d;
+  --cs-color-danger-solid: #d73f1f;
+  --cs-color-danger-subtle: #391714;
+  --cs-color-danger-border: #853a2d;
+  --cs-color-info: #4ccce6;
+  --cs-color-info-solid: #0080a4;
+  --cs-color-info-subtle: #082c36;
+  --cs-color-info-border: #12677e;
+}
+
+/* gray · light */
+:root[data-neutral="gray"] {
+  --cs-color-canvas: #f9f9f9;
+  --cs-color-surface: #fcfcfc;
+  --cs-color-surface-sunken: #f0f0f0;
+  --cs-color-surface-raised: #fcfcfc;
+  --cs-color-surface-overlay: #fcfcfc;
+  --cs-color-surface-hover: #e8e8e8;
+  --cs-color-surface-pressed: #e0e0e0;
+  --cs-color-surface-selected: #deeaff;
+  --cs-color-surface-selected-hover: #cde0ff;
+  --cs-color-separator: #d9d9d9;
+  --cs-color-border: #cecece;
+  --cs-color-border-strong: #909090;
+  --cs-color-border-hover: #bbbbbb;
+  --cs-color-text: #202020;
+  --cs-color-text-muted: #646464;
+  --cs-color-text-subtle: #6d6d6d;
+  --cs-color-text-disabled: #8d8d8d;
+  --cs-color-text-on-accent: #ffffff;
+  --cs-color-accent: #1f5fd1;
+  --cs-color-accent-hover: #195cd3;
+  --cs-color-accent-pressed: #255fc6;
+  --cs-color-accent-text: #255fc6;
+  --cs-color-accent-subtle: #ecf2fe;
+  --cs-color-accent-border: #a0c1f9;
+  --cs-color-focus: #1f5fd1;
+  --cs-color-success: #287c3a;
+  --cs-color-success-solid: #21883a;
+  --cs-color-success-subtle: #e9f6e9;
+  --cs-color-success-border: #94ce9a;
+  --cs-color-warning: #a15b00;
+  --cs-color-warning-solid: #ffc53d;
+  --cs-color-warning-subtle: #fff7c2;
+  --cs-color-warning-border: #e9c162;
+  --cs-color-danger: #cd3010;
+  --cs-color-danger-solid: #d73f1f;
+  --cs-color-danger-subtle: #feebe7;
+  --cs-color-danger-border: #f5a898;
+  --cs-color-info: #007792;
+  --cs-color-info-solid: #0080a4;
+  --cs-color-info-subtle: #def7f9;
+  --cs-color-info-border: #7dcedc;
+}
+
+/* gray · dark */
+:root[data-neutral="gray"][data-theme="dark"] {
+  --cs-color-canvas: #191919;
+  --cs-color-surface: #111111;
+  --cs-color-surface-sunken: #222222;
+  --cs-color-surface-raised: #222222;
+  --cs-color-surface-overlay: #2a2a2a;
+  --cs-color-surface-hover: #2a2a2a;
+  --cs-color-surface-pressed: #313131;
+  --cs-color-surface-selected: #153062;
+  --cs-color-surface-selected-hover: #1c3b74;
+  --cs-color-separator: #3a3a3a;
+  --cs-color-border: #484848;
+  --cs-color-border-strong: #666666;
+  --cs-color-border-hover: #606060;
+  --cs-color-text: #eeeeee;
+  --cs-color-text-muted: #b4b4b4;
+  --cs-color-text-subtle: #8a8a8a;
+  --cs-color-text-disabled: #6e6e6e;
+  --cs-color-text-on-accent: #ffffff;
+  --cs-color-accent: #2f6ad6;
+  --cs-color-accent-hover: #3c77e4;
+  --cs-color-accent-pressed: #3461b1;
+  --cs-color-accent-text: #8db6ff;
+  --cs-color-accent-subtle: #122549;
+  --cs-color-accent-border: #2d5297;
+  --cs-color-focus: #2f6ad6;
+  --cs-color-success: #71d083;
+  --cs-color-success-solid: #21883a;
+  --cs-color-success-subtle: #1b2a1e;
+  --cs-color-success-border: #366740;
+  --cs-color-warning: #ffca16;
+  --cs-color-warning-solid: #ffc53d;
+  --cs-color-warning-subtle: #302008;
+  --cs-color-warning-border: #714f19;
+  --cs-color-danger: #ff977d;
+  --cs-color-danger-solid: #d73f1f;
+  --cs-color-danger-subtle: #391714;
+  --cs-color-danger-border: #853a2d;
+  --cs-color-info: #4ccce6;
+  --cs-color-info-solid: #0080a4;
+  --cs-color-info-subtle: #082c36;
+  --cs-color-info-border: #12677e;
+}
+
+/* Dunkelmodus: Konturen statt Schatten */
+:root[data-theme="dark"] {
+  --cs-shadow-tooltip: 0 0 0 1px var(--cs-color-border), 0 4px 12px rgb(0 0 0 / 0.40);
+  --cs-shadow-popover: 0 0 0 1px var(--cs-color-border), 0 8px 24px rgb(0 0 0 / 0.45);
+  --cs-shadow-dialog: 0 0 0 1px var(--cs-color-border), 0 24px 64px rgb(0 0 0 / 0.55);
+  --cs-shadow-viewport-overlay: 0 0 0 1px var(--cs-color-separator), 0 4px 16px rgb(0 0 0 / 0.35);
+  --cs-scrim: rgb(0 0 0 / 0.55);
+}
+/* Kontrast erhöhen (eigener Schalter + prefers-contrast: more) */
+:root[data-contrast="more"] {
+  --cs-blur-floating: 0px;
+  --cs-color-border: var(--cs-color-border-strong);
+  --cs-color-separator: var(--cs-color-border-strong);
+  --cs-color-text-muted: var(--cs-color-text);
+}
+
+/* 3D-Ansicht: Studio-Look. Werte sind Startpunkte und werden an den Codex-Zielbildern abgeglichen. */
+:root {
+  --cs-viewer-background-top: #f6f6f5; --cs-viewer-background-bottom: #e4e3e0;   /* Verlauf statt Fläche */
+  --cs-viewer-body: #c9ccd1; --cs-viewer-body-imported: #c7c3bb; --cs-viewer-body-standard: #a9b0b8;
+  --cs-viewer-edge: #202124; --cs-viewer-silhouette: #141518; --cs-viewer-hidden-edge: #8d8d86;
+  --cs-viewer-hover: #7fa8ef; --cs-viewer-selection: #1f5fd1; --cs-viewer-selection-fill: rgb(31 95 209 / 0.18);
+  --cs-viewer-section-cap: #e0915f; --cs-viewer-section-hatch: #b0643a; --cs-viewer-section-outline: #202124;
+  --cs-viewer-grid-minor: rgb(33 32 28 / 0.07); --cs-viewer-grid-major: rgb(33 32 28 / 0.14); --cs-viewer-grid-fade: 0.65; /* Anteil der Sichtweite, ab dem ausgeblendet wird */
+  --cs-viewer-bed: #ecebe8; --cs-viewer-bed-edge: #92918b; --cs-viewer-misfit: #cd3010;
+  --cs-viewer-overhang-ok: #46a758; --cs-viewer-overhang-limit: #ffc53d; --cs-viewer-overhang-support: #e54d2e; --cs-viewer-thin-wall: #8e4ec6;
+  --cs-viewer-measure: #1f5fd1; --cs-viewer-measure-snap: #ffc53d; --cs-viewer-note: #c2410c; --cs-viewer-changed: #3f7fd0;
+  --cs-viewer-axis-x: #d24545; --cs-viewer-axis-y: #3c9a4c; --cs-viewer-axis-z: #3f6fd6;
+  --cs-viewer-shadow-opacity: 0.32; --cs-viewer-ao-intensity: 1.6;
+}
+:root[data-theme="dark"] {
+  --cs-viewer-background-top: #232321; --cs-viewer-background-bottom: #161615;
+  --cs-viewer-body: #9ea3aa; --cs-viewer-body-imported: #a39f97; --cs-viewer-body-standard: #7f8790;
+  --cs-viewer-edge: #0b0b0c; --cs-viewer-silhouette: #050506; --cs-viewer-hidden-edge: #6f6d68;
+  --cs-viewer-hover: #8db6ff; --cs-viewer-selection: #3c77e4; --cs-viewer-selection-fill: rgb(60 119 228 / 0.22);
+  --cs-viewer-section-cap: #c97a4a; --cs-viewer-section-hatch: #8f5230; --cs-viewer-section-outline: #0b0b0c;
+  --cs-viewer-grid-minor: rgb(238 238 236 / 0.05); --cs-viewer-grid-major: rgb(238 238 236 / 0.10);
+  --cs-viewer-bed: #262624; --cs-viewer-bed-edge: #6f6d68;
+  --cs-viewer-shadow-opacity: 0.55;
+}

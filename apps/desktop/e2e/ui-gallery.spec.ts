@@ -28,20 +28,15 @@ test('control gallery and screens, light and dark', async () => {
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.setSize(1440, 900);
     });
-    await expect(page.getByTestId('home-search')).toBeVisible({ timeout: 30_000 });
+    // The search shows only beside projects, and this run starts with none.
+    await expect(page.getByTestId('home-page')).toBeVisible({ timeout: 30_000 });
     await shoot(page, 'home');
     await page.getByTestId('home-button').click();
     await expect(page.getByTestId('composer')).toBeVisible();
     await shoot(page, 'work');
 
-    // Print profiles (fields with units, list, tabs) and the settings (radios, checkbox, tabs).
-    await page.getByTestId('material-chip').click();
-    await page.waitForTimeout(400);
-    await shoot(page, 'menu');
-    await page.getByTestId('print-profiles-open').click();
-    await page.waitForTimeout(500);
-    await shoot(page, 'profiles');
-    await page.keyboard.press('Escape');
+    // The settings (radios, checkbox, tabs). The print check and its profiles need an open project: layout-shots
+    // pictures them with one.
     await page.getByTestId('settings').click();
     await page.waitForTimeout(500);
     await shoot(page, 'settings');
@@ -51,6 +46,16 @@ test('control gallery and screens, light and dark', async () => {
     await page.goto(`${base}?gallery`);
     if (await page.getByTestId('ui-gallery').waitFor({ timeout: 5000 }).then(() => true, () => false)) {
       await shoot(page, 'gallery', true);
+      // The form controls on their own (UI 2027, A6): the section is wider than the window, so the window grows.
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(2400, 1400);
+      });
+      const forms = page.locator('section', { has: page.getByRole('heading', { name: 'Forms' }) });
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await page.waitForTimeout(400);
+        await forms.screenshot({ path: join(folder ?? '', `gallery-forms-${colorScheme}.png`) });
+      }
     }
   } finally {
     await launched.close();

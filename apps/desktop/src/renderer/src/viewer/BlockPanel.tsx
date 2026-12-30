@@ -2,7 +2,7 @@ import { IconDots, IconNut, IconTypography, IconVectorBezier2 } from '@tabler/ic
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckboxButton, CheckboxField, FileTrigger, Input, Label, NumberField, TextField, ToggleButton } from 'react-aria-components';
+import { FileTrigger, ToggleButton } from 'react-aria-components';
 
 import { FIBRE_SHARE, ROOT_LEAST, snapLimit } from '../../../shared/mechanisms';
 import { BLOCK_KINDS, DEFAULT_PRINTER, blockLimit, defaultBlock, hasSize, limitRefusal, raisedBlock, strokesKnown, HOOK_DIRECTIONS, hookVector, logoFrom, needsNormal, sizesOf, snapStrain, textDepth, textStroke, type BlockKind, type BlockSize, type FeatureBlock } from '../../../shared/blocks';
@@ -21,57 +21,60 @@ import { useFacePosition } from './facePosition';
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
 import { boldable as canBold, FontChoice, setFont, useFontFaces } from './FontChoice';
-import { inputClass, fieldLabelClass, UnitInput } from '../ui/Field';
-import { CheckMark, choiceInlineClass, chipToggleClass, SelectField as Choice } from '../ui/Choice';
+import { fieldLabelClass, NumberField, TextField } from '../ui/Field';
+import { Checkbox, chipToggleClass, Select as Choice } from '../ui/Choice';
+import { failureNotice } from '../ui/failure';
 
 function Length({ label, value, onChange, testId }: { label: string; value: number; onChange: (value: number) => void; testId: string }) {
   const { t, i18n } = useTranslation();
   const [text, setText] = useState(value.toLocaleString(i18n.language));
+  const parsed = parseLength(text);
+  // A length that is no number or not above zero is not taken; the field says so instead of ignoring it (audit VW-257).
+  const wrong = !(Number.isFinite(parsed) && parsed > 0);
   return (
     <TextField
+      label={label}
       value={text}
       onChange={(next) => {
         setText(next);
-        const parsed = parseLength(next);
-        if (Number.isFinite(parsed) && parsed > 0) onChange(parsed);
+        const length = parseLength(next);
+        if (Number.isFinite(length) && length > 0) onChange(length);
       }}
       inputMode="decimal"
-      className="flex min-w-0 flex-col gap-1"
-      data-testid={testId}
-    >
-      <Label className={fieldLabelClass}>{label}</Label>
-      <UnitInput unit={t('units.mmShort')} />
-    </TextField>
+      unit={t('units.mmShort')}
+      size="sm"
+      error={wrong ? t('field.length') : null}
+      testId={testId}
+    />
   );
 }
 
 function Words({ label, value, onChange, testId }: { label: string; value: string; onChange: (value: string) => void; testId: string }) {
+  const { t } = useTranslation();
   const [text, setText] = useState(value);
   return (
     <TextField
+      label={label}
       value={text}
       onChange={(next) => {
         setText(next);
         if (next.trim()) onChange(next.trim().slice(0, 80));
       }}
       maxLength={80}
-      className="col-span-2 flex min-w-0 flex-col gap-1"
-      data-testid={testId}
-    >
-      <Label className={fieldLabelClass}>{label}</Label>
-      <Input className={inputClass('sm')} />
-    </TextField>
+      size="sm"
+      // An empty text keeps the last one in the preview; the field says so (audit VW-275).
+      error={text.trim() ? null : t('field.text')}
+      className="col-span-2"
+      testId={testId}
+    />
   );
 }
 
-function Check({ label, selected, onChange, testId, isDisabled }: { label: string; selected: boolean; onChange: (selected: boolean) => void; testId: string; isDisabled?: boolean }) {
+function Check({ label, hint, selected, onChange, testId, isDisabled, disabledReason }: { label: string; hint?: string; selected: boolean; onChange: (selected: boolean) => void; testId: string; isDisabled?: boolean; disabledReason?: string }) {
   return (
-    <CheckboxField isSelected={selected} onChange={onChange} isDisabled={isDisabled ?? false} data-testid={testId}>
-      <CheckboxButton className={choiceInlineClass}>
-        <CheckMark />
-        {label}
-      </CheckboxButton>
-    </CheckboxField>
+    <Checkbox isSelected={selected} onChange={onChange} isDisabled={isDisabled ?? false} disabledReason={disabledReason} hint={hint} testId={testId}>
+      {label}
+    </Checkbox>
   );
 }
 
@@ -215,6 +218,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   const [logoFull, setLogoFull] = useState<Drawing | null>(null);
   // The file had a sheet or frame around the drawing, left out.
   const [backdrop, setBackdrop] = useState(false);
+  const inlaid = spec.block === 'logo' && spec.mode === 'deboss' && Boolean(spec.colours);
   const fullDrawing = logoFull ?? logoDrawing;
   const fullCount = useMemo(() => (fullDrawing ? drawingColours(fullDrawing).length : 0), [fullDrawing]);
   // The width field shows a width taken from the detail warning by starting afresh.
@@ -285,10 +289,11 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
       .design.applyBlock(sent(block))
       // A snap fit that came out without its root's radius: said after the form has closed (second review of BC-17).
       .then((built) => {
-        if (built?.rootSharp) useStudio.getState().setNotice({ tone: 'danger', text: t('blocks.rootSharp') });
+        // Built, with a sharp root: a warning, not a failure (audit VW-326).
+        if (built?.rootSharp) useStudio.getState().setNotice({ tone: 'warning', text: t('blocks.rootSharp') });
       })
       .catch((error: unknown) => {
-        useStudio.getState().setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        useStudio.getState().setNotice(failureNotice(error, t));
       });
   };
   const sizes = sizesOf(block.block, block.block === 'screwHole' ? block.head : 'none');
@@ -363,6 +368,9 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                 {([0, 1] as const).map((axis) => (
                   <NumberField
                     key={`count-${String(axis)}`}
+                    label={t(axis === 0 ? 'blocks.countAcross' : 'blocks.countUp')}
+                    unit="×"
+                    size="sm"
                     value={row.count[axis]}
                     minValue={1}
                     maxValue={10}
@@ -373,18 +381,18 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                       const count: [number, number] = axis === 0 ? [next, row.count[1]] : [row.count[0], next];
                       setRow({ ...row, count });
                     }}
-                    className="flex w-field-dock flex-col gap-1"
-                    data-testid={axis === 0 ? 'block-count-x' : 'block-count-y'}
-                  >
-                    <Label className={fieldLabelClass}>{t(axis === 0 ? 'blocks.countAcross' : 'blocks.countUp')}</Label>
-                    <UnitInput unit="×" />
-                  </NumberField>
+                    className="w-field-dock"
+                    testId={axis === 0 ? 'block-count-x' : 'block-count-y'}
+                  />
                 ))}
                 {([0, 1] as const)
                   .filter((axis) => row.count[axis] > 1)
                   .map((axis) => (
                     <NumberField
                       key={`pitch-${String(axis)}`}
+                      label={t(axis === 0 ? 'blocks.pitchAcross' : 'blocks.pitchUp')}
+                      unit={t('units.mmShort')}
+                      size="sm"
                       value={row.pitch[axis]}
                       minValue={0.5}
                       maxValue={500}
@@ -396,12 +404,9 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                         const pitch: [number, number] = axis === 0 ? [next, row.pitch[1]] : [row.pitch[0], next];
                         setRow({ ...row, pitch });
                       }}
-                      className="flex w-field-dock flex-col gap-1"
-                      data-testid={axis === 0 ? 'block-pitch-x' : 'block-pitch-y'}
-                    >
-                      <Label className={fieldLabelClass}>{t(axis === 0 ? 'blocks.pitchAcross' : 'blocks.pitchUp')}</Label>
-                      <UnitInput unit={t('units.mmShort')} />
-                    </NumberField>
+                      className="w-field-dock"
+                      testId={axis === 0 ? 'block-pitch-x' : 'block-pitch-y'}
+                    />
                   ))}
               </div>
             </div>
@@ -410,7 +415,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
             <div className="flex flex-col gap-2" key={`${block.block}-${block.size}`}>
               <Check label={t('blocks.through')} selected={block.depth === null} onChange={(through) => setBlock({ ...block, depth: through ? null : 10 })} testId="block-through" />
               {block.depth !== null ? <Length label={t('blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} testId="block-depth" /> : null}
-              <Check label={t('blocks.modeled')} selected={block.modeled} onChange={(modeled) => setBlock({ ...block, modeled })} testId="block-modeled" />
+              <Check label={t('blocks.modeled')} hint={t('blocks.modeledHint')} selected={block.modeled} onChange={(modeled) => setBlock({ ...block, modeled })} testId="block-modeled" />
             </div>
           ) : block.block === 'screwHole' ? (
             <div className="grid grid-cols-2 gap-2">
@@ -459,7 +464,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
               <Length key={block.mode} label={t('blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} testId="block-depth" />
               <Length label={t('blocks.textHeight')} value={block.height} onChange={(height) => setBlock({ ...block, height })} testId="block-height" />
               <div className="flex items-end pb-1">
-                <Check label={t('blocks.bold')} selected={block.bold && boldable} isDisabled={!boldable} onChange={(bold) => setBlock({ ...block, bold })} testId="block-bold" />
+                <Check label={t('blocks.bold')} selected={block.bold && boldable} isDisabled={!boldable} disabledReason={t('reasons.noBoldFace')} onChange={(bold) => setBlock({ ...block, bold })} testId="block-bold" />
               </div>
               <FontChoice
                 value={block.font ?? ''}
@@ -488,13 +493,21 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                   {t(`blocks.logoProblems.${fileProblem}`)}
                 </p>
               ) : null}
-              <Choice label={t('blocks.textMode')} value={block.mode} items={(['deboss', 'emboss'] as const).map((id) => ({ id, label: t(`blocks.textModes.${id}`) }))} onChange={(id) => setBlock({ ...block, mode: id, depth: textDepth(printer) })} testId="block-mode" />
-              <Length key={block.mode} label={t('blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} testId="block-depth" />
+              {/* Flush in another colour: a pocket with the colour bodies in it (blocks.ts colourSteps). */}
+              <Choice
+                label={t('blocks.textMode')}
+                value={inlaid ? 'inlay' : block.mode}
+                items={(['deboss', 'emboss', 'inlay'] as const).map((id) => ({ id, label: t(`blocks.textModes.${id}`) }))}
+                onChange={(id) => setBlock({ ...block, mode: id === 'emboss' ? 'emboss' : 'deboss', colours: id === 'inlay', depth: textDepth(printer) })}
+                testId="block-mode"
+              />
+              <Length key={inlaid ? 'inlay' : block.mode} label={t('blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} testId="block-depth" />
               <Length key={widened} label={t('blocks.width')} value={block.width} onChange={(width) => setBlock({ ...block, width })} testId="block-width" />
               <div className="col-span-2">
                 <DrawingDetailNote
                   drawing={logoDrawing}
                   width={block.width}
+                  build={inlaid ? 'inlaid' : block.mode === 'deboss' ? 'engraved' : 'raised'}
                   onWiden={(width) => {
                     setBlock({ ...block, width });
                     setWidened((n) => n + 1);
@@ -504,10 +517,14 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
               <div className="col-span-2 flex">
                 <Check label={t('blocks.logoCentre')} selected={Boolean(block.centre)} onChange={(centre) => setBlock({ ...block, centre })} testId="block-centre" />
               </div>
-              {fills.length > 1 ? (
+              {fills.length > 0 && (inlaid || block.mode === 'emboss') ? (
                 <div className="col-span-2 flex flex-col gap-1" data-testid="block-logo-colours">
                   <div className="flex items-center gap-2">
-                    <Check label={t('blocks.logoColours', { count: fills.length })} selected={Boolean(block.colours)} onChange={(colours) => setBlock({ ...block, colours })} testId="block-colours" />
+                    {inlaid ? (
+                      <span className="text-sm">{t('blocks.logoInlaid', { count: fills.length })}</span>
+                    ) : (
+                      <Check label={t('blocks.logoColours', { count: fills.length })} selected={Boolean(block.colours)} onChange={(colours) => setBlock({ ...block, colours })} testId="block-colours" />
+                    )}
                     <span className="flex gap-1" aria-hidden>
                       {fills.map((fill) => (
                         <span key={fill} className="size-3 rounded-sm border border-border-strong" style={{ background: fill }} />
@@ -568,7 +585,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
             <ProbeStatus state={!tried ? 'probing' : tried.ok ? 'ready' : 'refused'} error={tried?.error} ready={`${tried?.unmeasured ? t('blocks.unmeasured') : t('blocks.ready')}${block.block === 'text' && !strokesKnown(block) ? ` ${t('blocks.strokeUnchecked')}` : ''}${rootNote(tried?.root, t)}`} testId="block-status" />
           )}
           <div className="flex gap-2">
-            <Button variant="primary" isDisabled={busy || !tried?.ok} onPress={apply} className="flex-1" data-testid="block-apply">
+            <Button variant="primary" isDisabled={busy || !tried?.ok} disabledReason={busy ? t('reasons.assistantWorking') : undefined} onPress={apply} className="flex-1" data-testid="block-apply">
               {t('blocks.apply')}
             </Button>
             <Button onPress={close} data-testid="block-cancel">

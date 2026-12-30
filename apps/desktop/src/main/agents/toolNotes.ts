@@ -35,7 +35,10 @@ export const TOOL_NOTES = [
     'with their content instead (`sketch.export_dxf`, `parameters.export`, `timeline.export_script`) work without `path`.',
   '- Form: `execute` takes one engine command with `params` as a JSON object, and `batch` takes `commands` as a list of ' +
     '`{"command": id, "params": {…}}`. Text in place of an object or a list, `execute` or `batch` named as an engine ' +
-    'command, and a batch from a `path` are refused.',
+    'command, and a batch from a `path` are refused. Give `delta: true` to an `execute` or `batch` that cuts, drills, joins or ' +
+    'splits: its answer then says for each step how much volume and how many faces every body gained or lost, and `valid: false` ' +
+    'with `problems` when a body no longer closes or a later feature fails. A cut that took no material shows as no change: ' +
+    'fix it before you go on. Leave it out elsewhere: it makes every answer about four times as long.',
   '- Parameters: `set_parameter` and `parameters.change` create a new parameter when no parameter has that name, without ' +
     'an error, so a misspelt name changes nothing in the design. Take the exact name from `parameters.list` (`inspect_design` ' +
     'lists only the user parameters, not feature inputs such as `d1`), add a new parameter with `parameters.add`, and check ' +
@@ -66,6 +69,12 @@ export const TOOL_NOTES = [
     '`parts.resize`); PartBuddy keeps those out of print check, plate and export by the description SolidCraft gives ' +
     'them. `component.metadata.set` with a `description` is refused. `parts.resize` changes the part, not the hole it sits ' +
     'in: build that hole again for the new size with `partbuddy_block`.',
+  // Run headless with SolidCraft 0.58.0 on 2026-12-12: a 2 mm wall of a shelled box, hexagon and Voronoi, the body stayed closed.
+  '- Patterns of openings (a honeycomb or Voronoi wall, a vent): sketch on the flat face with `sketch.create {plane: {face: [x, y, z] on it}}`, ' +
+    'which takes the face\'s outline (do not `sketch.project` it again), `sketch.finish`, then `solid.cell_grid {sketch, shape: hexagon or voronoi, ' +
+    'size, web, depth: the wall thickness, direction: negative, clip: whole, margin: the rim, targets: [body]}`. `through_all` also cuts the ' +
+    'opposite wall of a box. For printing: a web of 1.2 mm or more, a rim of 3 mm or more, and in a standing wall cells of at most about ' +
+    '10 mm across, so their tops bridge. It cuts at most 1000 cells.',
   '- `describe_command` takes `{"id": "solid.extrude"}`, not `command`.',
 ].join('\n');
 

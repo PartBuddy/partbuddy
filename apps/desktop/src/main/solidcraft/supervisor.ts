@@ -10,24 +10,28 @@ import { createActor, fromCallback, fromPromise } from 'xstate';
 import type { ConnectionStatus, ExportFormat, MirrorRevision } from '../../shared/contract';
 import type { UpstreamTools } from '../agents/gateProxy';
 import { joinPieces } from '../print/pieces3mf';
+import { filamentsShort, writeSlicerFile, type Losses } from '../print/slicerProject';
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import { layStl } from './layStl';
 import { ControlClient, ControlError } from './controlClient';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
 import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
-import { ActionService, type ActionPreview } from './actions';
+import { ActionService, type ActionPreview, type ExplodedBody, type GifStudy } from './actions';
+import { plannedBlock } from '../../shared/intent';
+import { watchBuild, type KeepIntent } from '../projects/intent';
 import { DimensionService, type DimensionTarget, type ProbeResult } from './dimensions';
 import { featureMarks, pointExpressions, resolvePoints, sketchMarks, type RawFeature, type RawParameter, type RawSketch } from './dimensionMarks';
-import type { DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
+import type { Dependents, DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
 import { logoAt, planLogoMove } from './logoMove';
 import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
-import { boxSize, insertCommand, statesNoUnit, surfacesBesideSolids, type ImportKind, type MeshUnit } from '../projects/importFile';
+import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, type ImportKind, type MeshUnit } from '../projects/importFile';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
+import { filamentSlots, readParts } from '../projects/parts';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
-import { ProjectStore } from '../projects/projectStore';
+import { ProjectStore, slicerFileOf } from '../projects/projectStore';
 import { HeadlessEngine, safeDesignFileName } from './headless';
 import { MINIMUM_VERSION, readVersion, supportOf } from './engineVersion';
 import { supervisorMachine, type DiscoveryResult, type Launched, type SupervisorActor, type SupervisorEvent } from './machine';
@@ -46,6 +50,8 @@ const STITCH_TOLERANCE = 0.01;
  * shortcut: one limit per body; converted parts add up in the mirror's one reply, which closes the engine's connection past 64 MiB (headless.ts), about five such parts. Mirror bodies apart if that turns up.
  */
 const MESH_CONVERT_MAX = 20_000;
+/** The slicers that get PartBuddy's own 3MF at a fixed place in the project; the others get SolidCraft's. */
+const OWN_FILE_SLICERS = new Set(['bambu', 'orca']);
 
 export interface SupervisorOptions {
   environment: Environment;
@@ -65,6 +71,10 @@ export interface SupervisorOptions {
    * is always used as it is.
    */
   launchMode?: 'headless' | 'window';
+  /** Names of the bodies marked as bought-part placeholders; the mirror counts them as standard parts and export and slicer leave them out. */
+  placeholders?: () => readonly string[];
+  /** Keeps what a block built from the form is for (intent.json). */
+  intent?: KeepIntent;
   /** PartBuddy's own folder for the note of the last project; before B2 it held the designs. */
   designsDir?: string;
   /** The name of a new part before it has one of its own, in the user's language ("Teil"). */
@@ -164,8 +174,9 @@ export class SolidCraftSupervisor {
     const log = (message: string) => options.log(message);
     const references = options.partReferences?.(() => this.scheduler.refresh()) ?? cliReferences({ cli: () => this.cli(), dir: cacheDir, log, env: options.environment.env, built: () => this.scheduler.refresh() });
     this.references = references;
-    this.partChecks = { log, references: references.known };
-    this.settledChecks = { log, references: references.ready };
+    const placeholders = () => options.placeholders?.() ?? [];
+    this.partChecks = { log, references: references.known, placeholders };
+    this.settledChecks = { log, references: references.ready, placeholders };
     this.dimensions = new DimensionService(() => this.requester(), cacheDir, (step) => {
       this.probeLater(step);
     });
@@ -261,15 +272,16 @@ export class SolidCraftSupervisor {
    * SolidCraft writes into the cache folder only (its allowed folders); PartBuddy copies the file
    * from there, so the user may save anywhere without widening what SolidCraft may write.
    */
-  async exportDesign(format: ExportFormat, destination: string, faces: Readonly<Record<string, string>> = {}): Promise<{ unverified: string[] }> {
+  async exportDesign(format: ExportFormat, destination: string, faces: Readonly<Record<string, string>> = {}): Promise<{ unverified: string[]; downs: Record<string, [number, number, number]> }> {
     const { bodies, unverified } = await this.printedBodies();
     if (bodies.length === 0) throw new Error('the design has no body to export');
     // The file keeps the name the user chose: STEP and 3MF carry it as the part's name.
     const folder = join(this.options.cacheDir, `export-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
     const temp = join(folder, `${safeDesignFileName(basename(destination).replace(/\.[^.]*$/, ''))}.${format}`);
+    let downs: Record<string, [number, number, number]>;
     try {
-      const downs = await this.exportLaid(temp, format, bodies, format === 'step' ? {} : faces);
+      downs = await this.exportLaid(temp, format, bodies, format === 'step' ? {} : faces);
       // Bodies printed as one piece (a print-in-place hinge) go into the 3MF as one object, so the slicer keeps them together.
       const groups = this.groupsAmong(bodies);
       if (format === '3mf' && (groups.length > 0 || Object.keys(downs).length > 0)) {
@@ -284,10 +296,15 @@ export class SolidCraftSupervisor {
       }
       await mkdir(dirname(destination), { recursive: true });
       await copyFile(temp, destination);
+      // Parts printed together lie as one piece, on the first print face among them.
+      for (const group of format === '3mf' ? groups : []) {
+        const down = group.map((body) => downs[body]).find(Boolean);
+        if (down) for (const body of group) downs[body] = down;
+      }
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
-    return { unverified };
+    return { unverified, downs };
   }
 
   /**
@@ -340,8 +357,7 @@ export class SolidCraftSupervisor {
       if (batch.failed && batch.failed.index === 0) throw new Error(batch.failed.error);
       if (batch.failed) this.options.log(`the inserted file was not measured: ${batch.failed.error}`);
       await this.engine?.changed();
-      const created = (batch.results[0] as { created_bodies?: unknown } | undefined)?.created_bodies;
-      const bodies = Array.isArray(created) ? created.filter((name): name is string => typeof name === 'string') : [];
+      const bodies = createdBodies(batch.results[0]);
       const surfaces = kind === 'step' ? surfacesBesideSolids(batch.results[1], bodies) : [];
       if (surfaces.length > 0) {
         const hidden = await this.requester().request<BatchResult>('engine.batch', { commands: [hideSurfaces(surfaces)], rollback: false }, 60_000);
@@ -381,7 +397,7 @@ export class SolidCraftSupervisor {
    * target that is no `.sc` is written as that format instead (the tolerance assistant's 3MF). With `results` it
    * gives what each step answered.
    */
-  async designFromSteps(steps: { command: string; params: Record<string, unknown> }[], target: string, results = false, from?: string): Promise<unknown[]> {
+  async designFromSteps(steps: { command: string; params: Record<string, unknown> }[], target: string, results = false, from?: string, signal?: AbortSignal): Promise<unknown[]> {
     const cli = this.cli();
     await mkdir(this.options.cacheDir, { recursive: true });
     await mkdir(dirname(target), { recursive: true });
@@ -390,7 +406,7 @@ export class SolidCraftSupervisor {
     try {
       // A mesh file (the test pieces' 3MF) follows round faces as finely as the export (audit D22).
       const design = /\.sc$/i.test(target);
-      const printed = await this.runCli(cli, ['run', script, ...(from ? ['--in', from] : []), design ? '--save' : '--out', target, ...(design ? [] : ['--quality', EXPORT_QUALITY]), '--quiet', ...(results ? ['--results'] : [])]);
+      const printed = await this.runCli(cli, ['run', script, ...(from ? ['--in', from] : []), design ? '--save' : '--out', target, ...(design ? [] : ['--quality', EXPORT_QUALITY]), '--quiet', ...(results ? ['--results'] : [])], signal);
       if (!existsSync(target)) throw new Error('SolidCraft wrote no design');
       if (!results) return [];
       try {
@@ -407,11 +423,20 @@ export class SolidCraftSupervisor {
 
   /**
    * A picture of a saved design from one of SolidCraft's views (F5), rendered by `solidcraft-cli
-   * snapshot` without a window, so the open design and the user's screen stay as they are.
+   * snapshot` without a window, so the open design and the user's screen stay as they are. `transparent` leaves
+   * SolidCraft's light background out, for a picture laid on the app's surface in either theme.
    */
-  async snapshot(design: string, view: 'iso' | 'front' | 'top' | 'right', target: string): Promise<void> {
+  async snapshot(design: string, view: 'iso' | 'front' | 'top' | 'right', target: string, transparent = false): Promise<void> {
     await mkdir(dirname(target), { recursive: true });
-    await this.runCli(this.cli(), ['snapshot', '--in', design, '--out', target, '--view', view, '--width', '1600', '--height', '1200', '--no-grid', '--no-axes']);
+    const args = ['snapshot', '--in', design, '--out', target, '--view', view, '--width', '1600', '--height', '1200', '--no-grid', '--no-axes'];
+    try {
+      await this.runCli(this.cli(), transparent ? [...args, '--transparent'] : args);
+    } catch (error) {
+      if (!transparent) throw error;
+      // `--transparent` came with SolidCraft 0.48; an older one draws its own background instead.
+      this.options.log(`no transparent picture (${(error as Error).message}), drawn with SolidCraft's background`);
+      await this.runCli(this.cli(), args);
+    }
     if (!existsSync(target)) throw new Error('SolidCraft wrote no picture');
   }
 
@@ -423,14 +448,27 @@ export class SolidCraftSupervisor {
     return bodies.map((name) => ({ name, size: reply.failed ? null : boxSize(reply.results[0], [name]) }));
   }
 
+  /** Mirrors the open revision once more, e.g. after a body was marked or unmarked as a placeholder. */
+  remirror(): void {
+    this.scheduler.refresh();
+  }
+
+  /** Every body of the design as last mirrored, hidden ones included. */
+  bodyNames(): string[] {
+    return this.latest?.structure.bodies.map((body) => body.name) ?? [];
+  }
+
   /**
-   * The standard parts to buy, counted, for the sharing package: the parts the mirror keeps out of
-   * print check and export, read anew by the same recognition, so nothing is listed both to print
-   * and to buy and no bought part is missing.
+   * The parts to buy, counted, for the sharing package: the parts the mirror keeps out of print check
+   * and export, read anew by the same recognition, so nothing is listed both to print and to buy and
+   * no bought part is missing; then the bodies marked as placeholders for bought parts, without a norm.
    */
-  async hardware(): Promise<{ count: number; name: string; standard: string }[]> {
+  async hardware(): Promise<{ count: number; name: string; standard: string; placeholder?: boolean }[]> {
     const { parts, listing } = await this.standardParts();
-    return hardwareOf(parts, listing);
+    const standard = new Set(parts.map((part) => part.body));
+    const marked = new Set(this.options.placeholders?.() ?? []);
+    const bought = (this.latest?.bodies ?? []).filter((body) => marked.has(body.name) && !standard.has(body.name)).map((body) => ({ count: 1, name: body.name, standard: '', placeholder: true }));
+    return [...hardwareOf(parts, listing), ...bought];
   }
 
   /**
@@ -460,7 +498,7 @@ export class SolidCraftSupervisor {
    */
   private async printedBodies(): Promise<{ bodies: string[]; unverified: string[] }> {
     const { parts, unverified } = await this.standardParts();
-    const standard = new Set(parts.map((part) => part.body));
+    const standard = new Set([...parts.map((part) => part.body), ...(this.options.placeholders?.() ?? [])]);
     return { bodies: this.latest?.bodies.map((body) => body.name).filter((name) => !standard.has(name)) ?? [], unverified };
   }
 
@@ -474,10 +512,11 @@ export class SolidCraftSupervisor {
   }
 
   /** Runs `solidcraft-cli` and gives what it printed. */
-  private runCli(cli: string, args: string[]): Promise<string> {
+  /** `signal` ends the run early (a template build cancelled, HO-060): the process is killed and the promise fails. */
+  private runCli(cli: string, args: string[], signal?: AbortSignal): Promise<string> {
     return new Promise<string>((done, fail) => {
       // Argument array, no shell (architecture: security boundaries).
-      execFile(cli, args, { env: this.options.environment.env, windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
+      execFile(cli, args, { env: this.options.environment.env, windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024, ...(signal ? { signal } : {}) }, (error, stdout, stderr) => {
         if (!error) done(stdout);
         else fail(new Error(stderr.trim().replace(/^error:\s*/i, '').slice(0, 500) || error.message));
       });
@@ -520,7 +559,7 @@ export class SolidCraftSupervisor {
    * body by body with `inspect.compare`; the trial leaves the design as it was. Bodies are paired
    * by name: SolidCraft names an inserted body that exists already `Name (2)`.
    */
-  async compareWith(versionFile: string): Promise<{ pairs: { body: string; result: unknown }[]; onlyInVersion: string[]; onlyNow: string[] }> {
+  async compareWith(versionFile: string): Promise<{ pairs: { body: string; version: string; result: unknown }[]; onlyInVersion: string[]; onlyNow: string[]; measured: unknown; bought: string[] }> {
     const cli = this.cli();
     const folder = join(this.options.cacheDir, `compare-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
@@ -541,10 +580,15 @@ export class SolidCraftSupervisor {
       }
       const paired = new Set(pairs.map((pair) => pair.body));
       const onlyNow = current.filter((name) => !paired.has(name));
-      if (pairs.length === 0) return { pairs: [], onlyInVersion, onlyNow };
-      const second = await this.trialInCache([insert, ...pairs.map((pair) => ({ command: 'inspect.compare', params: { a: pair.version, b: pair.body } }))]);
+      // Volume and area of both sides, for the estimate of the mass.
+      const measure = { command: 'inspect.measure', params: { bodies: [...versionBodies, ...current] } };
+      const second = await this.trialInCache([insert, ...pairs.map((pair) => ({ command: 'inspect.compare', params: { a: pair.version, b: pair.body } })), measure]);
       if (!second) throw new Error('the versions could not be compared');
-      return { pairs: pairs.map((pair, i) => ({ body: pair.body, result: second[i + 1] })), onlyInVersion, onlyNow };
+      // Bought parts have no printed mass; when they cannot be told apart, no body is given one.
+      // shortcut: a standard part removed since the version is weighed as printed; recognise the version's parts when that matters.
+      const printed = await this.printedBodies().then((result) => new Set(result.bodies), () => null);
+      const bought = [...(this.options.placeholders?.() ?? []), ...current.filter((name) => !printed?.has(name))];
+      return { pairs: pairs.map((pair, i) => ({ ...pair, result: second[i + 1] })), onlyInVersion, onlyNow, measured: printed ? second[pairs.length + 1] : undefined, bought };
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
@@ -595,22 +639,25 @@ export class SolidCraftSupervisor {
   }
 
   /**
-   * Opens the printable bodies in a slicer SolidCraft found (B8, `file.send_to_slicer`): standard
-   * parts stay out, each body lies on its print face. The slicer is started without waiting for it.
+   * Opens the printable bodies in a slicer SolidCraft found (B8): standard parts stay out, each body lies on its print
+   * face. The slicer is started without waiting for it. Bambu Studio and OrcaSlicer get the project's own file
+   * (`slicerFileOf`), written here: SolidCraft names its file after the bodies, so a new body meant a new file and
+   * "Reload from disk" found the old one. Other slicers get SolidCraft's (`file.send_to_slicer`), which knows the formats they take.
    * `faces`: the print face of each body by name, as PartBuddy keeps them (SolidCraft does not list its own).
+   * `lost`: parts the slicer's project would lose, or their painted surfaces; nothing was written and the slicer not
+   * started, unless `discard`. `filaments`: how many the design needs where the slicer's own project has fewer.
    */
-  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}): Promise<{ name: string; unverified: string[] }> {
+  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}, discard = false): Promise<{ name: string; unverified: string[]; lost?: Losses; filaments?: number }> {
     const found = (await this.foundSlicers()).find((candidate) => candidate.id === slicer);
     if (!found) throw new Error('this slicer is not installed');
     const { bodies, unverified } = await this.printedBodies();
     if (bodies.length === 0) throw new Error('the design has no body to print');
-    // SolidCraft lays every body on the bed by itself, which takes a print-in-place hinge apart (audit G1): with such a
-    // group PartBuddy writes the file itself, the group as one object, and opens the slicer on it.
+    // SolidCraft also lays every body on the bed by itself, which takes a print-in-place hinge apart (audit G1): with
+    // such a group PartBuddy writes the file for any slicer, the group as one object.
     const groups = this.groupsAmong(bodies);
-    if (groups.length > 0) {
+    if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id))) {
       if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so the parts printed together cannot be opened in it`);
-      await this.openPieces(found.program, bodies, groups, faces);
-      return { name: found.name, unverified };
+      return { name: found.name, unverified, ...(await this.openOwnFile(found.program, bodies, groups, faces, discard)) };
     }
     const reply = await this.requester().request<BatchResult>(
       'engine.batch',
@@ -623,17 +670,33 @@ export class SolidCraftSupervisor {
 
   /**
    * Writes the bodies as a 3MF with each group as one object, every piece laid on its print face as SolidCraft's slicer
-   * export lays a body, and opens it in the slicer's program. The file keeps its name for the same design, so sending
-   * again replaces it, as SolidCraft's does.
+   * export lays a body, over the design's slicer file, and opens the slicer on it. A design without a project of its own
+   * (none yet) gets a file in the cache, named after it. A project the slicer saved there is kept (`writeSlicerFile`).
    */
-  private async openPieces(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>): Promise<void> {
-    const folder = join(this.options.cacheDir, 'slicer');
-    await mkdir(folder, { recursive: true });
-    const file = join(folder, `${safeDesignFileName(this.latest?.designName ?? '') || 'design'}.3mf`);
-    const downs = await this.exportLaid(file, '3mf', bodies, faces);
-    const joined = await joinPieces(await readFile(file), groups, downs);
-    if (joined) await writeFile(file, joined);
+  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>, discard: boolean): Promise<{ lost?: Losses; filaments?: number }> {
+    if (!existsSync(program)) throw new Error('this slicer is not installed');
+    const design = this.designFile;
+    const name = safeDesignFileName((design ? basename(design, '.sc') : this.latest?.designName) ?? '') || 'design';
+    // SolidCraft writes into the cache only; the finished file replaces the project's in one step.
+    const cache = join(this.options.cacheDir, 'slicer');
+    const temp = join(cache, 'export', `${name}.3mf`);
+    const file = design ? slicerFileOf(design) : join(cache, `${name}.3mf`);
+    await mkdir(dirname(temp), { recursive: true });
+    await mkdir(dirname(file), { recursive: true });
+    const downs = await this.exportLaid(temp, '3mf', bodies, faces);
+    const exported = await readFile(temp);
+    // Filaments from the parts list, a logo's from its fills: bodies of another filament get another slot.
+    const filaments = filamentSlots(bodies, design ? readParts(dirname(design)).parts : {}, this.latest?.structure.sketches.map((sketch) => sketch.name));
+    // The cache's file is shared by unsaved designs of one name: nothing is carried over from it.
+    if (!design) await rm(file, { force: true });
+    const lost = await writeSlicerFile(file, (await joinPieces(exported, groups, downs, filaments)) ?? exported, { groups, filaments, discard });
+    if (lost) return { lost };
+    const short = await filamentsShort(file, filaments).catch((error: unknown) => {
+      this.options.log(`the filaments of the slicer's project could not be counted: ${(error as Error).message}`);
+      return null;
+    });
     await startSlicer(program, file);
+    return short ? { filaments: short } : {};
   }
 
   /**
@@ -912,6 +975,42 @@ export class SolidCraftSupervisor {
     return this.trial('action preview', () => this.actions.preview(action));
   }
 
+  /** The paper template of a body (ActionService.paperTemplate), written to `target`; the design is left as it was. */
+  async paperTemplate(body: string, others: readonly string[], normal: readonly number[], german: boolean, target: string): Promise<void> {
+    await this.probing;
+    const file = join(this.options.cacheDir, `paper-${Date.now().toString(36)}.pdf`);
+    try {
+      await this.actions.paperTemplate(body, others, normal, german, file);
+      await copyFile(file, target);
+    } finally {
+      await rm(file, { force: true });
+    }
+  }
+
+  /** The assembly sheet of the exploded parts (ActionService.assemblySheet), written to `target`; the design is left as it was. */
+  async assemblySheet(moves: readonly ExplodedBody[], german: boolean, target: string, notes: readonly string[] = []): Promise<void> {
+    await this.probing;
+    const file = join(this.options.cacheDir, `assembly-${Date.now().toString(36)}.pdf`);
+    try {
+      await this.actions.assemblySheet(moves, german, file, notes);
+      await copyFile(file, target);
+    } finally {
+      await rm(file, { force: true });
+    }
+  }
+
+  /** A GIF of the joints playing (ActionService.motionGif), written to `target`; the design is left as it was. */
+  async motionGif(study: GifStudy, target: string): Promise<void> {
+    await this.probing;
+    const file = join(this.options.cacheDir, `motion-${Date.now().toString(36)}.gif`);
+    try {
+      await this.actions.motionGif(study, file);
+      await copyFile(file, target);
+    } finally {
+      await rm(file, { force: true });
+    }
+  }
+
   async applyAction(action: DesignAction): Promise<void> {
     await this.probing;
     await this.actions.apply(action);
@@ -1024,6 +1123,7 @@ export class SolidCraftSupervisor {
     // A snap fit's root radius, tried first and built as a step of its own: where SolidCraft refuses it or rounds other edges,
     // the hook stays without it (audit MV-10, review of BC-17 S4); the form said so on its trial.
     const root = block.block === 'snapFit' ? await this.actions.rootOf(block, steps) : null;
+    const record = await watchBuild((commands) => this.actions.run(commands), this.options.intent, (line) => this.options.log(line));
     const warned = await this.actions.applySteps(steps);
     let sharp = block.block === 'snapFit' && root === null;
     if (sharp) this.options.log(`snapFit on ${block.body}: root not rounded (SolidCraft refused it on trial, or rounded other edges)`);
@@ -1043,6 +1143,7 @@ export class SolidCraftSupervisor {
       const coloured = await this.actions.colourSplitPieces(layers);
       if (coloured > 0) this.options.log(`coloured the pieces of ${String(coloured)} split logo bodies`);
     }
+    await record(plannedBlock(block));
     await this.engine?.changed();
     return sharp ? { rootSharp: true } : null;
   }
@@ -1374,10 +1475,30 @@ export class SolidCraftSupervisor {
     return this.run({ command, params: {} });
   }
 
-  /** Rolls the timeline back or forward, or suppresses a feature (the user's timeline, M1c). */
+  /** Rolls the timeline back or forward, suppresses, renames or deletes a feature, removes a body (the user's timeline, M1c, A16). */
   timeline(command: TimelineCommand): Promise<void> {
-    if (command.action === 'rollTo') return this.run({ command: 'timeline.roll_to', params: { position: command.position } });
-    return this.run({ command: 'timeline.suppress', params: { feature: command.feature, suppressed: command.suppressed } });
+    switch (command.action) {
+      case 'rollTo':
+        return this.run({ command: 'timeline.roll_to', params: { position: command.position } });
+      case 'suppress':
+        return this.run({ command: 'timeline.suppress', params: { feature: command.feature, suppressed: command.suppressed } });
+      case 'rename':
+        return this.run({ command: 'timeline.rename', params: { feature: command.feature, name: command.name } });
+      // A sketch takes the features built on it along (SolidCraft 0.5x); Undo brings them back in one step.
+      case 'delete':
+        return this.run({ command: 'timeline.delete', params: { feature: command.feature } });
+      case 'removeBody':
+        return this.run({ command: 'solid.remove', params: { bodies: [command.body] } });
+    }
+  }
+
+  /** What deleting a feature or sketch would take along or break (`timeline.dependents`, W4); read only. */
+  async dependents(feature: number): Promise<Dependents> {
+    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'timeline.dependents', params: { feature } }], rollback: false }, 30_000);
+    if (reply.failed) throw new Error(reply.failed.error);
+    const result = (reply.results[0] ?? {}) as { deleted_with_it?: unknown; would_fail?: unknown };
+    const names = (value: unknown) => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string').map((name) => name.slice(0, 200)).slice(0, 5000) : []);
+    return { deletedWithIt: names(result.deleted_with_it), wouldFail: names(result.would_fail) };
   }
 
   /** Renames a body (the user's structure tree). */

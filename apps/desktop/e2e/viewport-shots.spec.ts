@@ -147,7 +147,7 @@ test('viewport before/after pictures and measures', async () => {
         await expect(page.getByTestId('plate-label')).toContainText(/Plate 1 of/, { timeout: 30_000 });
         await page.waitForTimeout(1500);
         await shoot(page, `${template.id}-3-plate`);
-        await page.getByTestId('view-assembled').click();
+        await page.getByTestId('view-plate').click();
         await page.waitForTimeout(1000);
         await page.getByTestId('explode').click();
         await page.waitForTimeout(1500);

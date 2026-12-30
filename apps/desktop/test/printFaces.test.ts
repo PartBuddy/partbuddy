@@ -55,6 +55,18 @@ describe('print faces as SolidCraft saves them (audit D20)', () => {
     expect(resolvePrintFaces({ Two: { name: 'gone', point: [0, 0, 3] } }, [two]).faces).toEqual({ Two: 'B' });
   });
 
+  it('reads the normal through a shell wall and finds a shelled top saved on its edge (Rollwagen, 11.12.2026)', () => {
+    // As SolidCraft 0.54 saved the top of a shelled, rounded tower: named after the shell, its point on the edge to the side at y 0.
+    const shell = (inner: boolean) => ({ body: 'Turm', certificate: { inner, kind: 'shell_planar', source: { axis: 2, high: true, kind: 'box' }, source_producer: 1 }, name: 'F3:shell:outer:box:+z', origin_feature: 3, point: [0, 0, 400] });
+    expect(savedPrintFaces({ print_faces: { Turm: shell(false) } }).Turm?.normal).toEqual([0, 0, 1]);
+    expect(savedPrintFaces({ print_faces: { Turm: shell(true) } }).Turm?.normal).toEqual([0, 0, -1]);
+    // model.faces of that tower: the top as F1:+z, the side through the saved point too.
+    const tower = table('Turm', [face('F1:+z', [197.9, -137.9, 400], [0, 0, 1]), face('F1:+y', [198.5, 0, 255.4], [0, 1, 0])]);
+    expect(resolvePrintFaces(savedPrintFaces({ print_faces: { Turm: shell(false) } }), [tower])).toEqual({ faces: { Turm: 'F1:+z' }, lost: [] });
+    // The point the assistant gave lies inside the top: that alone finds it, as when it is set.
+    expect(resolvePrintFaces({ Turm: { name: 'F3:shell:outer:box:+z', point: [165, -20, 400] } }, [tower]).faces).toEqual({ Turm: 'F1:+z' });
+  });
+
   it('takes a face only within 0.01 mm of the saved point', () => {
     const saved = { Plate: { name: 'old', point: [0, 0, 5] as Vec3 } };
     expect(resolvePrintFaces(saved, [table('Plate', [face('F1:+z', [3, 3, 5.01], [0, 0, 1])])]).faces).toEqual({ Plate: 'F1:+z' });

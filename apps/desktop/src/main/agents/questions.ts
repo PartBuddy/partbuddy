@@ -36,7 +36,7 @@ const questionInput = z
     multiSelect: z.boolean().optional(),
   })
   .strict()
-  .refine((entry) => entry.multiSelect === true || entry.options.filter((option) => option.recommended === true).length <= 1, { message: ONE_RECOMMENDED });
+  .refine((entry) => entry.multiSelect === true || entry.options.filter((option) => option.recommended === true).length <= 1, { error: ONE_RECOMMENDED });
 const askInput = z.object({ questions: z.array(questionInput).min(1).max(4) }).strict();
 
 const planInput = z
@@ -164,7 +164,10 @@ export const ANSWER_GUIDANCE =
   'name a parameter when the user may want to change it. Write more only when the user asks for an explanation or a check. ' +
   // audit R26: brevity must not drop what the rule texts and tool answers ask to be said.
   'Never leave out, for the sake of brevity: what does not print or was not checked, a figure that is a range, an ' +
-  'estimate or not printed yet, the fit you chose, and the source of a looked-up size. One short line each.';
+  'estimate or not printed yet, the fit you chose, and the source of a looked-up size. One short line each. ' +
+  // Shown as a button above the input (Manuel, 2026-12-04), the line itself hidden.
+  'When one next step would clearly help with this part, end with it alone on the last line: "Next: " and the request as ' +
+  'the user would type it, in their language, at most ten words. Leave it out when none clearly helps; never slicer settings.';
 
 /**
  * Added to the role prompt of every route; `research` says whether this conversation may search the web (audit R25).

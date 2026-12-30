@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchApp, type LaunchedApp } from './launch';
+import { launchApp, type LaunchedApp, projectTab } from './launch';
 
 // Polish round 6 (decided 2026-11-07): pictures of the tools the earlier rounds left out – notes on
 // the model, the sketch sheet with every tool, scale and a photo beneath, the drop overlay and the
@@ -125,6 +125,7 @@ for (const size of WIDTHS) {
       );
       await page.keyboard.press('Escape');
       await step('04-notes-list', async () => {
+        await projectTab(page, 'notes');
         await page.getByTestId('notes').click();
         await expect(page.getByTestId('note-row').first()).toBeVisible();
       });

@@ -27,9 +27,9 @@ PartBuddy 0.1.0 is the first preview, for Windows 10 and 11.
    [latest release](https://github.com/PartBuddy/partbuddy/releases/latest) and run it. It installs
    for your user only and checks for updates through the releases page. The installer is not
    code-signed yet, so Windows SmartScreen warns once: choose "More info", then "Run anyway".
-2. **SolidCraft 0.54.1:** PartBuddy designs in the free SolidCraft CAD kernel. Install
-   [SolidCraft 0.54.1](https://github.com/tangency-labs/solidcraft/releases/tag/v0.54.1)
-   (`SolidCraft-0.54.1-windows-x64.exe`). PartBuddy needs 0.40.1 or newer; older versions,
+2. **SolidCraft 0.62.0:** PartBuddy designs in the free SolidCraft CAD kernel. Install
+   [SolidCraft 0.62.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.62.0)
+   (`solidcraft-0.62.0-windows-x64.msi`). PartBuddy needs 0.40.1 or newer; older versions,
    the 0.40.0 pre-releases included, are refused.
 3. **An assistant:** your Claude subscription through [Claude Code](https://claude.com/claude-code),
    your ChatGPT subscription, a local model, or [OpenCode 2](https://opencode.ai) with GitHub Copilot
@@ -90,7 +90,7 @@ in the [changelog](CHANGELOG.md).
 
 ## Development
 
-Requirements and rules: [CONTRIBUTING.md](CONTRIBUTING.md). Node 26.13.1 and pnpm 12.16.1; the
+Requirements and rules: [CONTRIBUTING.md](CONTRIBUTING.md). Node 26.15.1 and pnpm 12.26.0; the
 contract tests and the website pictures need SolidCraft installed.
 
 ```sh
@@ -121,11 +121,11 @@ See [SECURITY.md](SECURITY.md). PartBuddy has no account and no telemetry; it ta
 assistant you choose and, for updates, to GitHub. Every commit is scanned for secrets and personal
 data before it is created and again in CI ([ADR 0009](docs/adr/0009-privacy-guardrails.md)).
 
-## Code signing policy
+## Code signing
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). What is signed, who approves a signature and what the
-program sends where: [code signing policy](docs/code-signing-policy.md).
+The Windows installer is not code-signed: PartBuddy is a hobby project without a certificate, so
+Windows SmartScreen may warn once. Choose "More info" and "Run anyway". Every installer is built by a
+GitHub Actions workflow of this repository from a release tag and carries build provenance.
 
 ## Licence
 

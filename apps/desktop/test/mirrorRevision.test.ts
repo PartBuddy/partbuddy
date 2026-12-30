@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { boughtParts, mirrorActiveDesign, MirrorScheduler, printGroupsOf, type ControlRequester, type PartChecks } from '../src/main/solidcraft/mirror';
+import { boughtParts, mirrorActiveDesign, MirrorScheduler, printGroupsOf, viewChords, withLogoGroups, type ControlRequester, type PartChecks } from '../src/main/solidcraft/mirror';
 import type { PartReference } from '../src/main/solidcraft/partReference';
 
 describe('mirroring while the design changes', () => {
@@ -27,6 +27,22 @@ describe('mirroring while the design changes', () => {
     } finally {
       rmSync(cache, { recursive: true, force: true });
     }
+  });
+});
+
+describe('chords of the view meshes', () => {
+  const box = (name: string, max: number[]) => ({ name, bbox: { min: [0, 0, 0], max } });
+
+  it('keeps 2e-4 of a large body and never goes under 0.01 mm for a small one', () => {
+    const chords = viewChords({ bodies: [box('Plate', [300, 400, 0]), box('Screw', [5.5, 5.5, 11]), box('Huge', [1e8, 0, 0])] });
+    expect(chords.get('Plate')).toBeCloseTo(0.1);
+    expect(chords.get('Screw')).toBe(0.01);
+    expect(chords.get('Huge')).toBe(1000);
+  });
+
+  it('leaves out a body without a box and reads nothing from a failed answer', () => {
+    expect(viewChords({ bodies: [{ name: 'Open' }, box('Bad', [1, 2])] }).size).toBe(0);
+    expect(viewChords(undefined).size).toBe(0);
   });
 });
 
@@ -153,6 +169,14 @@ describe('standard parts in the mirrored structure (audit S-01, G2 and its revie
     // The library is read once per engine, not with every mirror (review 5).
     expect(await mirror()).toEqual(['Body1', 'Body2']);
     expect(calls['parts.library']).toBe(1);
+  });
+
+  it('takes marked placeholders in as standard parts and names them; a name the design lacks is ignored', async () => {
+    const { structure, checks } = design();
+    const told = await structure({ ...checks, placeholders: () => ['Block', 'Gone', 'Body1'] });
+    expect(told.standardParts).toEqual(['Body1', 'Body2', 'Block']);
+    expect(told.placeholders).toEqual(['Block', 'Body1']);
+    expect((await structure()).placeholders).toBeUndefined();
   });
 
   it('keeps a body printed that is described as a part but is not shaped like it', async () => {
@@ -371,5 +395,44 @@ describe('mirroring once more when a reference was built', () => {
     expect(timers).toHaveLength(4);
     scheduler.reset();
     expect(called).toBe(1);
+  });
+});
+
+describe('a logo in colours and its part as one object for the slicer', () => {
+  const face = (planeNormal: [number, number, number], point: [number, number, number]) => ({ index: 0, name: 'F', exact: true, area: 1, centroid: point, point, planeNormal });
+  const box = (min: number[], max: number[]) => ({ min, max });
+  const boxes = new Map([
+    ['Case', box([0, 0, 0], [40, 40, 20])],
+    ['Lid', box([0, 0, 20], [40, 40, 23])],
+    ['Badge 000000 1', box([10, 10, 22.4], [20, 20, 23])],
+    ['Star ff0000 1', box([10, 10, 23], [20, 20, 24])],
+    ['Star ff0000 2', box([80, 0, 0], [90, 10, 2])],
+    ['Star 00ff00 1', box([90, 0, 0], [99, 10, 2])],
+    ['Through 0000ff 1', box([30, 30, 20], [35, 35, 23])],
+  ]);
+  const bodies = [
+    { name: 'Case', faces: [face([0, 0, 1], [1, 1, 20])] },
+    // The pocket's floor and the lid's top.
+    { name: 'Lid', faces: [face([0, 0, 1], [15, 15, 22.4]), face([0, 0, 1], [1, 1, 23]), face([0, 0, -1], [1, 1, 20])] },
+    { name: 'Badge 000000 1', faces: [face([0, 0, 1], [15, 15, 23]), face([0, 0, -1], [15, 15, 22.4])] },
+    { name: 'Star ff0000 1', faces: [face([0, 0, -1], [15, 15, 23])] },
+    { name: 'Star ff0000 2', faces: [face([0, 0, -1], [85, 5, 0])] },
+    { name: 'Star 00ff00 1', faces: [face([0, 0, -1], [95, 5, 0])] },
+    { name: 'Through 0000ff 1', faces: [] },
+  ];
+  const sketches = ['SVG-Logo Badge', 'SVG-Logo Star', 'SVG-Logo Through'];
+
+  it('puts inlaid, raised and through pieces behind the body they touch, and a badge of its own together', () => {
+    // The part comes first: where parts of an object overlap, the slicer lets the later one win.
+    expect(withLogoGroups([], bodies, boxes, sketches)).toEqual([
+      ['Lid', 'Badge 000000 1', 'Star ff0000 1', 'Through 0000ff 1'],
+      ['Star ff0000 2', 'Star 00ff00 1'],
+    ]);
+  });
+
+  it('joins a hinge the part belongs to, and leaves a design without a logo as it is', () => {
+    expect(withLogoGroups([['Case', 'Lid']], bodies.slice(0, 3), boxes, sketches)).toEqual([['Case', 'Lid', 'Badge 000000 1']]);
+    expect(withLogoGroups([['Case', 'Lid']], bodies.slice(0, 2), boxes, sketches)).toEqual([['Case', 'Lid']]);
+    expect(withLogoGroups([], bodies.slice(0, 3), boxes, [])).toEqual([]);
   });
 });

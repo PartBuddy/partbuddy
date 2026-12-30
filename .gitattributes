@@ -17,6 +17,8 @@
 *.step filter=lfs diff=lfs merge=lfs -text
 *.stp filter=lfs diff=lfs merge=lfs -text
 packages/*/fixtures/*.3mf filter=lfs diff=lfs merge=lfs -text
+# Small slicer files the tests read as they are.
+apps/desktop/test/fixtures/*.3mf binary
 
 # Generated files: hide from diffs and language statistics
 pnpm-lock.yaml linguist-generated=true -diff

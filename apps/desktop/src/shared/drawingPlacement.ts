@@ -62,6 +62,11 @@ export function isLogoColourBody(name: string, sketches: readonly string[]): boo
   return sketches.some((sketch) => sketch.startsWith(LOGO_PREFIX) && [sketch.slice(LOGO_PREFIX.length), sketch.slice(LOGO_PREFIX.length).replace(/ \d+$/, '')].includes(base));
 }
 
+/** The fill in a colour piece's name ("Badge 1d71b8 1" is #1d71b8), which stands for its filament; null for any other body. */
+export function logoFill(name: string, sketches: readonly string[]): string | null {
+  return isLogoColourBody(name, sketches) ? `#${/ ([0-9a-f]{6}) \d+(?: \(\d+\))?$/.exec(name)?.[1] ?? ''}` : null;
+}
+
 /**
  * A logo built as a body of its own (`partbuddy_place_drawing` as a part: the body named `logoBase` of its file, its sketch
  * "SVG-Logo <that name>" or, a second one, "… 2"): raised letters or a badge, which the design hints leave alone as they

@@ -2,12 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { BoxGeometry } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, alternativesOf, clearanceOf, commandOf, offsetHolesOf, primitiveLabel, primitiveSteps } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
-import { dimensionFor, draggedValue, handleOf } from '../src/renderer/src/viewer/dimensionOf';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
+import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
 import { designActionSchema } from '../src/shared/contract';
 import { rootGrowth, type FeatureBlock } from '../src/shared/blocks';
@@ -44,6 +46,11 @@ describe('actions at the selection (M1b-2)', () => {
     expect(commandOf({ action: 'fillet', body: 'B', points: [[40, 0, 5]], size: 2 })).toEqual({ command: 'solid.fillet', params: { edges: [[40, 0, 5]], radius: '2 mm', body: 'B' } });
     // Mirrored about the picked face's plane, by its point alone, and joined with its image (SolidCraft 0.54.1: 20 → 40 mm, one body).
     expect(commandOf({ action: 'mirror', body: 'B', points: [[20, 5, 2.5]] })).toEqual({ command: 'solid.mirror', params: { bodies: ['B'], plane: { face: [20, 5, 2.5] }, combine: true } });
+    // The opposite hand: a body of its own, the plane 2.5 mm out of the face, so the copy stands 5 mm beside it.
+    expect(commandOf({ action: 'mirrorCopy', body: 'B', points: [[40, 10, 5]], direction: [2, 0, 0] })).toEqual({ command: 'solid.mirror', params: { bodies: ['B'], plane: { origin: [42.5, 10, 5], normal: [1, 0, 0] } } });
+    // The ghost shows the copy by the name SolidCraft gives it: the first free "<name> (n)".
+    expect(copyName('B', ['B'])).toBe('B (2)');
+    expect(copyName('B', ['B', 'B (2)', 'B (3)'])).toBe('B (4)');
     // Copies in a row along the face's normal, joined where they touch (measured on 0.54.1: 10 mm blocks 15 mm apart stay three bodies).
     expect(commandOf({ action: 'patternLinear', body: 'B', points: [[10, 5, 2]], direction: [1, 0, 0], size: 15, count: 3 })).toEqual({ command: 'solid.pattern.rectangular', params: { bodies: ['B'], dir1: [1, 0, 0], count1: 3, spacing1: '15 mm', join: true } });
     // Round the hub's axis by the round face's point (0.54.1: four arms round their hole, one body, the hole kept).
@@ -66,6 +73,12 @@ describe('actions at the selection (M1b-2)', () => {
     expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 }).map((steps) => steps.map((step) => step.command))).toEqual([['solid.offset_face'], ['solid.extrude']]);
     expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })[0]?.[0]?.params).toEqual({ faces: [[20, 10, 10]], distance: '-3 mm', body: 'B' });
     expect(alternativesOf({ action: 'mirror', body: 'B', points: [[0, 0, 0]] })).toHaveLength(1);
+    // A pattern of openings: a sketch on the face, which takes its outline, then the cells as deep as the wall.
+    const grid = alternativesOf({ action: 'voronoi', body: 'Kiste', points: [[0, -20, 15]], size: 8, depth: 2.01 });
+    expect(grid.map((steps) => steps.map((step) => step.command))).toEqual([['sketch.create', 'sketch.finish', 'solid.cell_grid']]);
+    expect(grid[0]?.[0]?.params).toEqual({ plane: { face: [0, -20, 15] } });
+    expect(grid[0]?.[2]?.params).toEqual({ shape: 'voronoi', size: '8 mm', web: '1.6 mm', depth: '2.01 mm', direction: 'negative', clip: 'whole', margin: '3 mm', targets: ['Kiste'] });
+    expect(commandOf({ action: 'honeycomb', body: 'B', points: [[0, 0, 0]], size: 5, depth: 3 }).params).toMatchObject({ shape: 'hexagon', web: '1.2 mm' });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: 2 }).params).toMatchObject({ distance: '2 mm', operation: 'join', targets: ['B'] });
     expect(commandOf({ action: 'hole', body: 'B', points: [[20, 10, 10]], size: 4, depth: 6 })).toEqual({ command: 'solid.hole', params: { position: [20, 10, 10], diameter: '4 mm', depth: '6 mm', targets: ['B'] } });
     expect(commandOf({ action: 'shell', body: 'B', points: [[20, 10, 10]], size: 1.6 })).toEqual({ command: 'solid.shell', params: { faces: [[20, 10, 10]], thickness: '1.6 mm', body: 'B' } });
@@ -93,28 +106,67 @@ describe('actions at the selection (M1b-2)', () => {
     expect(designActionSchema.safeParse({ action: 'delete', body: 'B', points: [[0, 0, 0]], size: 1 }).success).toBe(false);
   });
 
-  it('adds a primitive with its named parameters, standing on the bed or on a face (plan "design it yourself", step 2)', () => {
-    // The first label no parameter is named after yet.
-    expect(primitiveLabel('box', [])).toBe('Box 1');
-    expect(primitiveLabel('box', ['box1_length', 'box2_height', 'cylinder1_diameter'])).toBe('Box 3');
-    expect(primitiveLabel('cone', ['box1_length'])).toBe('Cone 1');
-    // On the bed: parameters first, the box centred over the origin and standing on the bed whatever its height.
-    const bed = primitiveSteps({ action: 'primitive', shape: 'box', points: [[0, 0, 0]], normal: [0, 0, 1] }, 'Box 2');
-    expect(bed.slice(0, 3).map((step) => step.params)).toEqual([
-      { name: 'box2_length', expression: '20 mm', comment: '[Box 2] Length [1..500]' },
-      { name: 'box2_width', expression: '20 mm', comment: '[Box 2] Width [1..500]' },
-      { name: 'box2_height', expression: '20 mm', comment: '[Box 2] Height [1..500]' },
+  it('draws the exploded parts with a parts list: loose bodies become components, a component moves once', () => {
+    const listing = { components: [{ id: 0, parent: null, bodies: ['Base'], occurrences: [] }, { id: 4, parent: 0, bodies: ['Lid', 'Knob'], occurrences: [{ id: 5, name: 'Lid:1' }] }] };
+    const steps = assemblySheetSteps(listing, [{ body: 'Base', offset: [0, 0, 0] }, { body: 'Lid', offset: [0, 0, 20] }, { body: 'Knob', offset: [0, 0, 40] }], true, 'cache/a.pdf');
+    expect(steps.map((step) => step.command)).toEqual(['component.from_bodies', 'explode.create', 'drawing.create', 'drawing.view.base', 'drawing.table.add', 'drawing.print']);
+    expect(steps[0]?.params).toEqual({ bodies: ['Base'] });
+    expect(steps[1]?.params).toEqual({ name: 'PartBuddy assembly', moves: [{ occurrence: 'Base:1', translate: [0, 0, 0] }, { occurrence: 'Lid:1', translate: [0, 0, 20] }] });
+    expect(steps[3]?.params).toEqual({ sheet: 'Sheet 1', view: 'iso', exploded: 'PartBuddy assembly' });
+    const columns = (steps[4]?.params.set as { columns: { heading: string }[] }).columns.map((column) => column.heading);
+    expect(columns).toEqual(['Pos.', 'Anzahl', 'Teil']);
+    // Everything already a component: no new ones.
+    expect(assemblySheetSteps(listing, [{ body: 'Lid', offset: [0, 0, 0] }], false, 'a.pdf')[0]?.command).toBe('explode.create');
+    // What goes into pockets and when: a note a line, top left, before the print; past nine lines the last says how many more.
+    const noted = assemblySheetSteps(listing, [{ body: 'Lid', offset: [0, 0, 0] }], true, 'a.pdf', ['Einlegeteile:', 'Nach dem Druck einsetzen: 2 × Mutter M3 in Lid']);
+    expect(noted.map((step) => step.command)).toEqual(['explode.create', 'drawing.create', 'drawing.view.base', 'drawing.table.add', 'drawing.note.add', 'drawing.note.add', 'drawing.print']);
+    expect(noted[5]?.params).toEqual({ anchor: { sheet: 'Sheet 1' }, at: [15, 188], content: 'Nach dem Druck einsetzen: 2 × Mutter M3 in Lid', cap_mm: 3 });
+    const many = assemblySheetSteps(listing, [{ body: 'Lid', offset: [0, 0, 0] }], false, 'a.pdf', Array.from({ length: 12 }, (_, i) => `line ${String(i)}`)).filter((step) => step.command === 'drawing.note.add');
+    expect(many).toHaveLength(9);
+    expect(many[8]?.params.content).toBe('… and 4 more lines (see the description in the sharing package)');
+    // A line longer than the room left of the parts list goes on in the next one, indented.
+    expect(sheetNotes(['Layers as the slicer counts them, with a first layer of 0.2 mm and 0.2 mm layers; with variable layer height or a raft only the height Z holds.'], false)).toEqual([
+      'Layers as the slicer counts them, with a first layer of 0.2 mm and 0.2 mm layers; with variable',
+      '   layer height or a raft only the height Z holds.',
     ]);
-    expect(bed[3]).toEqual({ command: 'solid.box', params: { length: 'box2_length', width: 'box2_width', height: 'box2_height', center: [0, 0, '0 mm + box2_height / 2'], operation: 'new', body_name: 'Box 2', name: 'Box 2' } });
-    // On a face square to X, joined with its body: the height goes along X (measured on 0.54.1: from 10 to 30 mm).
-    const side = primitiveSteps({ action: 'primitive', shape: 'box', body: 'Base', points: [[10, 0, 10]], normal: [1, 0, 0] }, 'Box 3');
-    expect(side.at(-1)?.params).toMatchObject({ length: 'box3_height', width: 'box3_length', height: 'box3_width', center: ['10 mm + box3_height / 2', 0, 10], operation: 'join', targets: ['Base'] });
-    // Round shapes stand on their base, along the normal; a ball's middle is half its diameter out.
-    expect(primitiveSteps({ action: 'primitive', shape: 'cylinder', body: 'Base', points: [[0, 0, 20]], normal: [0, 0, 1] }, 'Cylinder 1').at(-1)).toEqual({ command: 'solid.cylinder', params: { diameter: 'cylinder1_diameter', height: 'cylinder1_height', base: [0, 0, 20], axis: [0, 0, 1], operation: 'join', targets: ['Base'], name: 'Cylinder 1' } });
-    expect(primitiveSteps({ action: 'primitive', shape: 'sphere', points: [[60, 0, 0]], normal: [0, 0, 1] }, 'Sphere 1').at(-1)?.params).toMatchObject({ diameter: 'sphere1_diameter', center: [60, 0, '0 mm + sphere1_diameter / 2'] });
-    expect(primitiveSteps({ action: 'primitive', shape: 'cone', points: [[0, 0, 0]], normal: [0, 0, -1] }, 'Cone 1').at(-1)?.command).toBe('solid.cone');
-    // No ghost: it is built at once and taken back with undo.
-    expect(designActionSchema.safeParse({ action: 'primitive', shape: 'torus', points: [[0, 0, 0]], normal: [0, 0, 1] }).success).toBe(false);
+  });
+
+  it('draws a paper template onto the face at 1:1, the other bodies hidden, A3 when A4 is too small', async () => {
+    const steps = paperTemplateSteps('Platte', ['Deckel'], [0, 0, 2], 'a4', false, 'cache/p.pdf');
+    expect(steps.map((step) => step.command)).toEqual(['drawing.create', 'drawing.view.base', 'drawing.note.add', 'drawing.print']);
+    // The frame's size to measure the print by, in the corner.
+    expect(steps[2]?.params.content).toBe('Print at actual size (100 %). Check: the frame measures 277 × 190 mm.');
+    expect(paperTemplateSteps('Platte', [], [0, 0, 1], 'a3', true, 'p.pdf')[2]?.params.content).toBe('In Originalgröße (100 %) drucken. Prüfen: Der Rahmen misst 400 × 277 mm.');
+    // Seen from outside onto the top face: looking down, Y up on the paper.
+    expect(steps[1]?.params).toEqual({ sheet: 'Sheet 1', view: { direction: [-0, -0, -1], up: [0, 1, 0] }, scale: '1:1', hide_bodies: [{ path: [], body: 'Deckel' }] });
+    expect(paperTemplateSteps('Platte', [], [1, 0, 0], 'a3', true, 'p.pdf')[1]?.params).toEqual({ sheet: 'Sheet 1', view: { direction: [-1, -0, -0], up: [0, 0, 1] }, scale: '1:1' });
+    // The view says it leaves the sheet: A4, then A3, then a reason; every batch is taken back.
+    const papers: unknown[] = [];
+    const requester = (outside: (paper: unknown) => boolean): ControlRequester => ({
+      request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+        const commands = params.commands as { command: string; params: Record<string, unknown> }[];
+        const paper = (commands[0]?.params.first_sheet_paper as { size: { standard: string } }).size.standard;
+        papers.push(paper);
+        expect(params.rollback).toBe(true);
+        return Promise.resolve({ completed: 4, results: [{}, outside(paper) ? { outside: ['view'] } : {}, {}, {}], failed: { index: 4, command: 'sketch.inspect', error: 'no sketch' } } as T);
+      },
+    });
+    const cache = mkdtempSync(join(tmpdir(), 'partbuddy-paper-'));
+    dirs.push(cache);
+    await new ActionService(() => requester((paper) => paper === 'a4'), cache).paperTemplate('Platte', [], [0, 0, 1], false, 'p.pdf');
+    expect(papers).toEqual(['a4', 'a3']);
+    await expect(new ActionService(() => requester(() => true), cache).paperTemplate('Platte', [], [0, 0, 1], false, 'p.pdf')).rejects.toThrow('larger than an A3 sheet');
+  });
+
+  it('measures the wall behind a picked face, so a pattern does not cut the wall across a box', () => {
+    // The front wall of a box, 2 mm thick, from y -20 to -18.
+    const geometry = new BoxGeometry(60, 2, 30).translate(0, -19, 15);
+    geometry.boundsTree = new MeshBVH(geometry);
+    const wall = [{ name: 'Kiste', model: { geometry } }] as unknown as BodyModel[];
+    expect(wallBehind(wall[0], [0, -20, 15], [0, -1, 0])).toBeCloseTo(2, 6);
+    // A ray that leaves the body at once (the normal turned the wrong way) finds no wall.
+    expect(wallBehind(wall[0], [0, -20, 15], [0, 1, 0])).toBeNull();
+    expect(wallBehind(undefined, [0, 0, 0], [0, 0, 1])).toBeNull();
   });
 
   it('offers only actions that fit everything selected', () => {
@@ -124,9 +176,9 @@ describe('actions at the selection (M1b-2)', () => {
     const edge = (body = 0): Pick => ({ kind: 'edge', body, edge: 0, point: [0, 0, 0] });
     const faceAt = (index: number): Pick => ({ kind: 'face', body: 0, face: index, point: [0, 0, 0], normal: [0, 0, 1] });
     expect(actionsFor(bodies, [edge(), edge()])).toEqual(['fillet', 'chamfer']);
-    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear', 'layFlat']);
+    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', 'layFlat']);
     // A body a joint moves is not laid down: the joint's slider moves it.
-    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'mirror', 'patternLinear']);
+    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear']);
     // One pick on each of two bodies: the second combined with the first.
     expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
     // Two flat faces of two bodies: the second can also be put against the first, unless a joint moves it.
@@ -301,6 +353,28 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     expect(clearanceOf(null)).toEqual({ overlaps: [], near: [] });
   });
 
+  it('checks a driver\'s way to the screw holes of the parts, and names only those their own body blocks', () => {
+    // inspect.holes of SolidCraft 0.62.0 on the probe box: three 3.4 mm holes drilled down into the floor.
+    const holes = { holes: [{ body: 'Kasten', center: [6.5, 20, 3], axis: [0, 0, -1], diameter: 3.4 }, { body: 'Kasten', center: [58, 20, 3], axis: [0, 0, -1], diameter: 3.4 }, { body: 'Kasten', center: [0, 0, 0], axis: [0, 0, -1], diameter: 20 }, { body: 'Schraube', center: [1, 1, 1], axis: [0, 0, 1], diameter: 3 }] };
+    const steps = screwReachSteps(holes, ['Kasten']);
+    // Wider than an M12's hole is no screw hole, and a body that is not a part (a bought screw) is not checked.
+    expect(steps.map((hole) => hole.at)).toEqual([[6.5, 20, 3], [58, 20, 3]]);
+    expect(steps[0]?.step).toEqual({ command: 'inspect.socket_reach', params: { edge: [8.2, 20, 3], diameter: 5.78, length: 30 } });
+    // Blocked 9 mm up by the box itself (the overhang); another body in the way (a lid over an insert) does not count.
+    const answers = [{ clear: false, blocked: [{ body: 'Deckel', from_mm: 12, volume_mm3: 40 }] }, { clear: false, blocked: [{ body: 'Kasten', from_mm: 9, volume_mm3: 78.7 }] }];
+    expect(screwBlockedOf(steps, answers)).toEqual([{ body: 'Kasten', diameter: 3.4, at: [58, 20, 3], from: 9 }]);
+    expect(screwReachSteps(null, ['Kasten'])).toEqual([]);
+  });
+
+  it('takes no bore on a hinge\'s line for a screw hole: its pin is in it', () => {
+    // The website's hinged box: the lid's knuckles bored along x on the hinge line y 41.8, z 3; one screw hole in its top.
+    const holes = { holes: [{ body: 'Lid', center: [6, 41.8, 3], axis: [1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 41.8, 3], axis: [-1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 60, 4], axis: [0, 0, 1], diameter: 3.4 }] };
+    const joints = { joints: [{ name: 'Lid hinge', type: 'revolute', frame_a: { origin: [30, 41.8, 3], z: [1, 0, 0] } }, { name: 'Slide', type: 'prismatic', frame_a: { origin: [30, 60, 4], z: [0, 0, 1] } }] };
+    expect(screwReachSteps(holes, ['Lid'], joints).map((hole) => hole.at)).toEqual([[30, 60, 4]]);
+    // Without joints every bore is checked, as before.
+    expect(screwReachSteps(holes, ['Lid']).length).toBe(3);
+  });
+
   it('pairs the holes of two touching bodies that nearly line up (inspect.hole_stacks, 0.49.0)', () => {
     // Measured with SolidCraft 0.49.0: two 5 mm plates, one pair of 3.4 mm holes on one line, one pair 1.5 mm apart.
     const hole = (body: string, at: number[]) => ({ at, axis: [0, 0, -1], body, d_mm: 3.4, depth_mm: 5, slot: null });
@@ -338,10 +412,23 @@ describe('the drag arrow of the dimension field', () => {
     expect(handleOf([{ name: 'B', model: edgeModel }] as unknown as BodyModel[], [edgePick], length)).toEqual({ origin: [20, 0, 0], direction: [1, 0, 0], perMm: 1 });
 
     const hole = { name: 'F2:hole', point: [0, 0, 0], cylinder: { origin: [0, 0, 0], axis: [0, 0, 1], radius: 3 } };
-    const holeBodies = [{ name: 'B', model: { table: { faces: [hole] } } }] as unknown as BodyModel[];
+    // The hole's rim (edge 0, two segments) borders it; edge 1 belongs to other faces.
+    const rim = { edgeFaces: Uint32Array.from([0, 1, 1, 2]), edgeRanges: Uint32Array.from([0, 2, 2, 1]), edgeSegments: Float32Array.from([3, 0, 0, 0, 3, 0, 0, 3, 0, -3, 0, 0, 9, 9, 9, 8, 8, 8]) };
+    const holeBodies = [{ name: 'B', model: { ...rim, table: { faces: [hole] } } }] as unknown as BodyModel[];
     const diameter = { shown: 'diameter' as const, value: 6, target: { measure: 'radius' as const, body: 'B', face: 'F2:hole' }, scale: 0.5 };
     const facePick: Pick = { kind: 'face', body: 0, face: 0, point: [0, 3, 7], normal: [0, -1, 0] };
-    expect(handleOf(holeBodies, [facePick], diameter)).toEqual({ origin: [0, 3, 7], direction: [0, 1, 0], perMm: 2 });
+    expect(handleOf(holeBodies, [facePick], diameter)).toEqual({
+      origin: [0, 3, 7],
+      direction: [0, 1, 0],
+      perMm: 2,
+      outline: [
+        [3, 0, 0],
+        [0, 3, 0],
+        [0, 3, 0],
+        [-3, 0, 0],
+      ],
+      axis: [0, 0, 1],
+    });
 
     const faces = [
       { name: 'F1:+z', point: [0, 0, 10], planeNormal: [0, 0, 1] },
@@ -351,6 +438,67 @@ describe('the drag arrow of the dimension field', () => {
     const at = (face: number, z: number): Pick => ({ kind: 'face', body: 0, face, point: [1, 1, z], normal: [0, 0, 1] });
     const spacing = dimensionFor(wallBodies, [at(1, 0), at(0, 10)]);
     expect(spacing && handleOf(wallBodies, [at(1, 0), at(0, 10)], spacing)).toEqual({ origin: [1, 1, 10], direction: [0, 0, 1], perMm: 1 });
+  });
+
+  it('sits beside a small face on screen, past its outline along the arrow, and on a large one', () => {
+    // A hole 20 px across around (100, 100); the arrow's foot on its rim points right, out into the wall.
+    const ring = Array.from({ length: 8 }, (_, i) => ({ x: 100 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
+    const shift = gripShift({ x: 110, y: 100 }, { x: 5, y: 0 }, ring, 24);
+    expect(shift.x).toBeCloseTo(24);
+    expect(shift.y).toBeCloseTo(0);
+    // From the far side the arrow points left, and the whole hole lies ahead of its foot.
+    expect(gripShift({ x: 110, y: 100 }, { x: -5, y: 0 }, ring, 24).x).toBeCloseTo(-44);
+    // Wider than three arrows, or an arrow that points at the camera: it stays on its foot.
+    const wide = ring.map((p) => ({ x: 100 + (p.x - 100) * 4, y: 100 + (p.y - 100) * 4 }));
+    expect(gripShift({ x: 140, y: 100 }, { x: 5, y: 0 }, wide, 24)).toEqual({ x: 0, y: 0 });
+    expect(gripShift({ x: 110, y: 100 }, { x: 0, y: 0 }, ring, 24)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('keeps a moved grip in the view: the other way past the outline, else against the edge', () => {
+    const ring = Array.from({ length: 8 }, (_, i) => ({ x: 30 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
+    const view = { width: 400, height: 300 };
+    // Room to the right: as without a view.
+    expect(gripShift({ x: 40, y: 100 }, { x: 5, y: 0 }, ring, 24, { view })).toEqual(gripShift({ x: 40, y: 100 }, { x: 5, y: 0 }, ring, 24));
+    // Pointing left from the left rim, 44 px would leave the view: it goes right past the hole instead.
+    const back = gripShift({ x: 20, y: 100 }, { x: -5, y: 0 }, ring, 24, { view });
+    expect(back.x).toBeCloseTo(44);
+    expect(back.y).toBeCloseTo(0);
+    // In a view too narrow for either side it stops at the edge, its rim inside.
+    const tight = gripShift({ x: 20, y: 100 }, { x: -5, y: 0 }, ring, 24, { view: { width: 50, height: 300 } });
+    expect(20 + tight.x).toBeCloseTo(12);
+    // Under the bar at the selection above the hole: below past the hole instead.
+    const hole = Array.from({ length: 8 }, (_, i) => ({ x: 200 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
+    const bar = { left: 150, top: 50, width: 120, height: 36 };
+    const below = gripShift({ x: 200, y: 90 }, { x: 0, y: -5 }, hole, 24, { view, avoid: [bar] });
+    expect(below.x).toBeCloseTo(0);
+    expect(90 + below.y).toBeCloseTo(134);
+    // On a large face it stays on its foot, unless the bar covers it: then straight down off the bar, 12 px apart.
+    const large = Array.from({ length: 8 }, (_, i) => ({ x: 200 + 80 * Math.cos((i * Math.PI) / 4), y: 150 + 80 * Math.sin((i * Math.PI) / 4) }));
+    expect(gripShift({ x: 200, y: 150 }, { x: 0, y: -5 }, large, 24, { view, avoid: [bar] })).toEqual({ x: 0, y: 0 });
+    expect(gripShift({ x: 200, y: 90 }, { x: 0, y: -5 }, large, 24, { view, avoid: [bar] }).y).toBeCloseTo(86 + 12 + 12 - 90);
+    // A hole is passed however large it is on screen: the grip sits on the wall beside it.
+    expect(gripShift({ x: 280, y: 150 }, { x: 5, y: 0 }, large, 24, { view, hole: true }).x).toBeCloseTo(24);
+  });
+
+  it('turns a cylinder\'s arrow across it on screen, unless the cylinder is seen along its axis', () => {
+    const axis: [number, number, number] = [1, 0, 0];
+    const up: [number, number, number] = [0, 0, 1];
+    const near = (v: number[], w: number[]) => v.forEach((value, i) => expect(value).toBeCloseTo(w[i] ?? Number.NaN));
+    // Seen from the side, the own radial is across already and stays.
+    near(acrossView([0, 0, 1], axis, [0, -1, 0], up), [0, 0, 1]);
+    // A fillet facing the eye: the radial square to axis and eye, on the side the own one leans to.
+    const eye: [number, number, number] = [0, -Math.SQRT1_2, Math.SQRT1_2];
+    const leaning = acrossView([0, -0.6, 0.8], axis, eye, up);
+    expect(leaning[0]).toBeCloseTo(0);
+    expect(leaning[1]).toBeCloseTo(Math.SQRT1_2);
+    expect(leaning[2]).toBeCloseTo(Math.SQRT1_2);
+    // Straight at the eye it leans to neither side: upwards on screen.
+    expect(acrossView(eye, axis, eye, up)[2]).toBeCloseTo(Math.SQRT1_2);
+    // The far wall of an oblique hole, its radial away from the eye: across too, on its side.
+    near(acrossView([0, 0.6, -0.8], axis, eye, up), [0, -Math.SQRT1_2, -Math.SQRT1_2]);
+    // Seen along the axis, or within 30° of it, every radial is on screen: the own one stays.
+    near(acrossView([0, 1, 0], axis, [1, 0, 0], up), [0, 1, 0]);
+    near(acrossView([0, 1, 0], axis, [0.9, 0, Math.sqrt(1 - 0.81)], up), [0, 1, 0]);
   });
 
   it('turns screen movement along the arrow into whole millimetres, or tenths', () => {

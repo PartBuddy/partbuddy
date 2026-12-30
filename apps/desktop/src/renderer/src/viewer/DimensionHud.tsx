@@ -5,17 +5,18 @@ import { LogoPanel, logoTitleOf, useLogoSpot } from './LogoPanel';
 import { actionsFor } from './actionKinds';
 import { PartPanel } from './PartPanel';
 import { PrintFaceButton } from './PrintFaceButton';
-import { ActionPanel, MeasureLine } from './SelectionActions';
+import { ActionPanel, MeasureLine, OPEN_ACTION_EVENT } from './SelectionActions';
 import { MAX_NOTE_TEXT, useNoteCommand } from '../notes/NoteParts';
 import { sendToAssistant } from '../assistant/send';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Label, RadioButton, RadioField, RadioGroup, TextField, TextArea } from 'react-aria-components';
+import { Button as AriaButton } from 'react-aria-components';
 import { BufferAttribute, BufferGeometry, type Color } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import type { DimensionProbeResult } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
+import { commandKeysText, fieldKeysText } from '../commands/registry';
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { parseLength, stepLength } from './lengthInput';
@@ -25,9 +26,10 @@ import { selectionName, selectionOf, selectionsOf } from './viewState';
 import { dimensionFor, handleOf } from './dimensionOf';
 import { Button, IconButton, iconButtonClass } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
-import { fieldLabelClass, textAreaClass, UnitInput } from '../ui/Field';
+import { passKey, TextArea, TextField } from '../ui/Field';
 import { badgeClass } from '../ui/Feedback';
-import { RadioMark, choiceRowClass } from '../ui/Choice';
+import { Radio, RadioGroup } from '../ui/Choice';
+import { failureNotice } from '../ui/failure';
 
 /** Quiet time after typing before PartBuddy tries the value in SolidCraft. */
 const PROBE_DELAY_MS = 250;
@@ -181,6 +183,16 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
   const [actionGhost, setActionGhost] = useState<Uint8Array | null>(null);
   const [wish, setWish] = useState('');
   const [folded, setFolded] = useState(readFolded);
+  // A change asked for from the bar at the selection or the menu opens in the dock: folded, it unfolds for it.
+  useEffect(() => {
+    const unfold = () => {
+      setFolded(false);
+    };
+    window.addEventListener(OPEN_ACTION_EVENT, unfold);
+    return () => {
+      window.removeEventListener(OPEN_ACTION_EVENT, unfold);
+    };
+  }, []);
   const passThrough = useDockPassThrough();
   // The same words kept as a note on the one picked spot, for later or for the assistant to read.
   const runNote = useNoteCommand();
@@ -194,7 +206,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       void platform()
         .design.applyDimension({ parameter: driver.parameter, value: shown * dimension.scale, factor: driver.factor, label: driver.label })
         .catch((error: unknown) => {
-          setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+          setNotice(failureNotice(error, t));
         });
     },
     [dimension, setNotice, t],
@@ -317,12 +329,14 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
     if (await runNote(() => platform().notes.add(current, text))) setWish('');
   };
 
+  // Enter and Esc as the register names them, platform and language alike (A19b).
+  const keys = fieldKeysText((key, options) => t(key, options));
   let status: string | null = null;
   if (changed) {
     if (!result) status = t('hud.probing');
-    else if (result.mode === 'direct') status = t('hud.direct', { label: result.label });
-    else if (result.mode === 'choice') status = option ? t('hud.direct', { label: option.label }) : t('hud.choose');
-    else status = assistantReady ? t(`hud.assistant.${result.reason}`) : t('hud.noAssistant');
+    else if (result.mode === 'direct') status = t('hud.direct', { label: result.label, ...keys });
+    else if (result.mode === 'choice') status = option ? t('hud.direct', { label: option.label, ...keys }) : t('hud.choose', keys);
+    else status = assistantReady ? t(`hud.assistant.${result.reason}`, keys) : t('hud.noAssistant');
   }
   return (
     <div
@@ -342,7 +356,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
         {logo ? (
           <div className="flex min-w-0 flex-col" data-testid="logo-picked">
             <span className="truncate text-sm font-medium text-text">{t(logo.text ? 'logoMove.titleText' : 'logoMove.title', { name: logoTitleOf(logo) })}</span>
-            <span className="text-xs text-text-subtle">{t('logoMove.exactHint')}</span>
+            <span className="text-xs text-text-subtle">{t('logoMove.exactHint', { keys: commandKeysText('selection.exact', (key, options) => t(key, options)) })}</span>
           </div>
         ) : (
           <SelectionInfo bodies={bodies} selection={selection} />
@@ -381,13 +395,20 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       {picks.length === 2 ? <MeasureLine bodies={bodies} picks={picks} /> : null}
       <div className="flex flex-wrap items-start gap-3">
         {dimension && !logo ? (
-          <TextField value={text} onChange={setText} inputMode="decimal" isDisabled={busy} className="flex w-field-dock flex-col gap-1" data-testid="dimension-field">
-            <Label className={fieldLabelClass}>{t(`hud.field.${dimension.shown}`)}</Label>
-            <UnitInput
-              ref={field}
-              unit={t('units.mmShort')}
-              aria-keyshortcuts="ArrowUp ArrowDown"
-              onKeyDown={(event) => {
+          <TextField
+            label={t(`hud.field.${dimension.shown}`)}
+            value={text}
+            onChange={setText}
+            inputMode="decimal"
+            isDisabled={busy}
+            disabledReason={t('reasons.assistantWorking')}
+            unit={t('units.mmShort')}
+            size="sm"
+            inputRef={field}
+            aria-keyshortcuts="ArrowUp ArrowDown"
+            className="w-field-dock"
+            testId="dimension-field"
+            onKeyDown={(event) => {
                 const stepped = stepLength(text, event.key, event, decimal);
                 if (stepped !== null) {
                   event.preventDefault();
@@ -399,10 +420,9 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
                   event.preventDefault();
                   event.stopPropagation();
                   setText(show(dimension.value));
-                }
+                } else passKey(event);
               }}
-            />
-          </TextField>
+          />
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           {/* What the pick allows, in three groups (decided 2026-11-09): change it, add to it, print on it. */}
@@ -414,9 +434,9 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
           {logo === null && blockFace(bodies, picks) ? (
             <>
               <DockGroup title={t('hud.group.add')}>
+                {/* A standard part goes into a picked hole wall, the offer that fits it best, so it leads; PartPanel shows only there (it was behind the flat-face test, UI 2027 A0c). */}
+                <PartPanel bodies={bodies} picks={picks} busy={busy} />
                 <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={setActionGhost} />
-                {/* A part and a print face want a flat face; a round wall takes text and logos only. */}
-                {flatFace(bodies, picks) ? <PartPanel bodies={bodies} picks={picks} busy={busy} /> : null}
               </DockGroup>
               {flatFace(bodies, picks) ? (
                 <DockGroup title={t('hud.group.print')}>
@@ -437,7 +457,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       ) : null}
       {result?.mode === 'choice' && !logo ? (
         <RadioGroup
-          aria-label={t('hud.choose')}
+          aria-label={t('hud.choose', keys)}
           value={option?.parameter ?? null}
           onChange={(parameter) => {
             setChosen({ value, parameter });
@@ -445,46 +465,52 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
             field.current?.focus();
           }}
           isDisabled={busy}
-          className="flex flex-col gap-hairline"
-          data-testid="dimension-choice"
+          testId="dimension-choice"
         >
           {result.options.map((entry) => (
-            <RadioField key={entry.parameter} value={entry.parameter}>
-              <RadioButton className={choiceRowClass}>
-                <RadioMark />
-                <span className="text-sm text-text">{entry.label}</span>
-              </RadioButton>
-            </RadioField>
+            <Radio key={entry.parameter} value={entry.parameter}>
+              {entry.label}
+            </Radio>
           ))}
         </RadioGroup>
       ) : null}
       {/* One field for what should happen here: done now by the assistant, or kept as a note on the spot. */}
       <div className="flex flex-col gap-1" data-testid="hud-wish">
-        <TextField value={wish} onChange={setWish} maxLength={MAX_NOTE_TEXT} isDisabled={busy} className="flex flex-col gap-1">
-          <Label className={fieldLabelClass}>{t('hud.wish')}</Label>
-          <TextArea
-            rows={1}
-            placeholder={t('hud.wishExample')}
-            className={`${textAreaClass} max-h-[6rem] min-h-control-sm resize-none [field-sizing:content]`}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                event.preventDefault();
-                if (picks.length === 1) void keep();
-              } else if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                ask();
-              }
-            }}
-            data-testid="hud-ask"
-          />
-        </TextField>
+        <TextArea
+          label={t('hud.wish')}
+          value={wish}
+          onChange={setWish}
+          maxLength={MAX_NOTE_TEXT}
+          isDisabled={busy}
+          disabledReason={t('reasons.assistantWorking')}
+          rows={1}
+          autoGrow
+          placeholder={t('hud.wishExample')}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              if (picks.length === 1) void keep();
+            } else if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault();
+              ask();
+            } else passKey(event);
+          }}
+          inputTestId="hud-ask"
+        />
         <div className="flex flex-wrap gap-1">
-          <Button variant="primary" size="sm" isDisabled={busy || !assistantReady || wish.trim() === ''} onPress={ask} data-testid="hud-do">
+          <Button
+            variant="primary"
+            size="sm"
+            isDisabled={busy || !assistantReady || wish.trim() === ''}
+            disabledReason={busy ? t('reasons.assistantWorking') : !assistantReady ? t('reasons.assistantNotReady') : t('reasons.writeFirst')}
+            onPress={ask}
+            data-testid="hud-do"
+          >
             <IconSparkles className="size-icon-sm" aria-hidden />
             {t('hud.doNow')}
           </Button>
           {picks.length === 1 ? (
-            <Button size="sm" isDisabled={busy || wish.trim() === ''} onPress={() => void keep()} data-testid="hud-note">
+            <Button size="sm" isDisabled={busy || wish.trim() === ''} disabledReason={busy ? t('reasons.assistantWorking') : t('reasons.writeFirst')} onPress={() => void keep()} data-testid="hud-note">
               <IconNote className="size-icon-sm" aria-hidden />
               {t('hud.keepNote')}
             </Button>

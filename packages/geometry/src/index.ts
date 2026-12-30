@@ -34,9 +34,15 @@ export {
   uprightFaces,
   minimumFloor,
   minimumWall,
+  wallThickness,
+  printDowns,
   narrowestGap,
   thinnestLine,
   withClearance,
+  withLayerLoads,
+  LAYER_LOAD_LIMIT,
+  type FeatureLoad,
+  type LayerLoad,
   withMotion,
   withinTurn,
   type FindingBox,
@@ -53,6 +59,7 @@ export {
   type PrintCheckProfile,
   type PrintFinding,
   type PrintStatus,
+  type WallThickness,
 } from './printCheck';
 export { buildRenderMesh, renderMeshTransferables, type RenderMesh } from './renderMesh';
 export { FACE_TAG_NAMESPACE, parseTagged3mf, type TaggedMesh } from './tagged3mf';
@@ -83,3 +90,4 @@ export {
   type NoteAnchor,
   type ResolvedAnchor,
 } from './noteAnchors';
+export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pockets';

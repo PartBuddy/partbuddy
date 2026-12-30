@@ -1,48 +1,60 @@
-import { MIN_FINDING_AREA, Overhang, laidBodies, meshMetrics, uprightFaces, overhangLimits, overhangOf, type LaidBody, type PrintCheckBody, type PrintCheckProfile } from '@partbuddy/geometry';
+import { MIN_FINDING_AREA, Overhang, laidBodies, meshMetrics, uprightFaces, overhangLimits, overhangOf, type LaidBody, type OverhangMap, type PrintCheckBody, type PrintCheckProfile } from '@partbuddy/geometry';
 
 import type { PrintCheckReport } from '../../../shared/contract';
+import { shellVolume } from '../../../shared/mass';
 
 export type BodyMeasures = NonNullable<PrintCheckReport['bodies']>[number];
 type Profile = Pick<PrintCheckProfile, 'nozzle' | 'layer' | 'overhang'>;
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
 
-/** The infill the shell estimate reckons with: Prusa and Protolabs Network name 10 to 20 % as usual. An assumption, said as one. */
-const INFILL = 0.15;
-
 /**
  * What a body costs to print as far as its shape decides it: solid volume, height and layers as it
  * lies on the bed, its surface, the area on the bed and the area that leans past the material's limit. The
  * assistant reads them with every check, so it sees what a change saved without being asked to
- * measure. Grams and minutes are not among them: infill, walls and speed are the slicer's. The shell
- * estimate comes nearer to filament than the solid volume: two wall lines on every surface and
- * sparse infill in what is left, never more than the solid.
+ * measure. Minutes are not among them: infill, walls and speed are the slicer's. The shell
+ * estimate comes nearer to filament than the solid volume (`shellVolume`); the grams said of it
+ * are a span from the material's density, added by the main process.
  * A body printed with others as one piece (a print-in-place hinge) lies as their piece does (`laidBodies`), its height
  * counted from their bed.
  * shortcut: the reach of small overhangs repeats what overhang.ts of packages/geometry keeps to itself
  * (`smallOverhangReach`); take it from there once the package exports it.
  */
-export function bodyMeasures(body: PrintCheckBody, profile: Profile, lying: LaidBody | undefined = laidBodies([body])[0]): BodyMeasures {
+/**
+ * The overhang classes of a body as it lies on the bed: per render vertex and as areas. The print check's measures and the
+ * printability colours of the 3D view (UI 2027 B12) read the same map.
+ */
+export function overhangMapOf(body: PrintCheckBody, profile: Pick<Profile, 'nozzle' | 'overhang'>, lying: LaidBody | undefined = laidBodies([body])[0]): { map: OverhangMap; positions: Float32Array; index: Uint32Array; bed: number | undefined } {
   const { model } = body;
   const positions = Float32Array.from(lying?.positions ?? model.geometry.getAttribute('position').array);
   const index = (model.geometry.index?.array ?? new Uint32Array()) as Uint32Array;
-  const { volumeMm3, bbox } = meshMetrics({ name: body.name, faceCount: model.table.faces.length, positions: Float64Array.from(positions), indices: index, triangleFaces: model.triangleFaces });
-  const bed = lying?.bed ?? bbox.min[2];
-  const height = Math.max(0, bbox.max[2] - bed);
+  let bed = lying?.bed;
+  if (bed === undefined) {
+    bed = Infinity;
+    for (let i = 2; i < positions.length; i += 3) bed = Math.min(bed, positions[i] ?? Infinity);
+  }
   const map = overhangOf(
     { positions, normals: Float32Array.from(lying?.normals ?? model.geometry.getAttribute('normal').array), index, vertexFaces: model.vertexFaces, faceCount: model.table.faces.length, upright: uprightFaces(model.table.faces, lying?.down) },
     bed,
     overhangLimits(profile.overhang),
     Math.round(4 * 1.125 * profile.nozzle * 100) / 100,
   );
+  return { map, positions, index, bed: lying?.bed };
+}
+
+export function bodyMeasures(body: PrintCheckBody, profile: Profile, lying: LaidBody | undefined = laidBodies([body])[0]): BodyMeasures {
+  const { model } = body;
+  const { map, positions, index, bed: laidBed } = overhangMapOf(body, profile, lying);
+  const { volumeMm3, bbox } = meshMetrics({ name: body.name, faceCount: model.table.faces.length, positions: Float64Array.from(positions), indices: index, triangleFaces: model.triangleFaces });
+  const bed = laidBed ?? bbox.min[2];
+  const height = Math.max(0, bbox.max[2] - bed);
   const solid = Math.abs(volumeMm3);
   const surface = map.area.reduce((sum, area) => sum + area, 0);
-  const walls = Math.min(solid, surface * 2 * 1.125 * profile.nozzle);
   const measures = {
     // A name longer than the report takes is cut, not a reason to lose the report.
     name: body.name.slice(0, 200),
     volume: round(solid, 0),
-    shell: round(walls + (solid - walls) * INFILL, 0),
+    shell: round(shellVolume(solid, surface, profile.nozzle), 0),
     height: round(height, 1),
     layers: profile.layer > 0 ? Math.ceil(height / profile.layer - 1e-6) : 0,
     surface: round(surface, 0),

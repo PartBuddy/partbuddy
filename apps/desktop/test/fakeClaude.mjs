@@ -1,8 +1,8 @@
 // Test double for the Claude Code program (ADR 0015). It answers `--version` and
 // `auth status --json` like Claude Code 2.1, and in `-p` stream-json mode it connects to the MCP
 // server named in --mcp-config, calls one SolidCraft tool per message and streams an answer.
-import { appendFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -84,6 +84,17 @@ if (args[0] === '--version') {
     process.stdin.once('end', () => setTimeout(() => appendFileSync(join(traceDir, 'left'), 'left\n'), 300));
   }
   const lines = createInterface({ input: process.stdin });
+  // An interrupt arrives while a slow turn still runs, as with Claude Code: seen here at once, answered in the loop.
+  let interrupted = false;
+  lines.on('line', (line) => {
+    if (line.includes('"interrupt"')) interrupted = true;
+  });
+  // What the user said so far in this session, so a test can tell a kept conversation from a fresh one. As Claude Code,
+  // a session started with --session-id is kept under the config folder, and --resume reads it back.
+  const id = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : args.includes('--session-id') ? args[args.indexOf('--session-id') + 1] : null;
+  const transcript = id && process.env.CLAUDE_CONFIG_DIR ? join(process.env.CLAUDE_CONFIG_DIR, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`) : null;
+  const said = transcript && args.includes('--resume') && existsSync(transcript) ? readFileSync(transcript, 'utf8').split('\n').filter(Boolean) : [];
+  if (transcript) mkdirSync(dirname(transcript), { recursive: true });
   for await (const line of lines) {
     const message = JSON.parse(line);
     if (message.type === 'control_request') {
@@ -119,13 +130,27 @@ if (args[0] === '--version') {
     const raw = message.message.content;
     const content = typeof raw === 'string' ? raw : raw.map((block) => (block.type === 'text' ? block.text : `[${block.type}]`)).join('\n');
     // "Take your time": a slow turn, so a test sees the composer while the assistant works.
+    said.push(content.replace(/\s+/g, ' '));
+    if (transcript) appendFileSync(transcript, `${content.replace(/\s+/g, ' ')}\n`);
+    // "What did I say": every message of this session, oldest first.
+    if (content.includes('What did I say')) {
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: said.join(' | ') }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     if (content.includes('Take your time')) {
       // Streams its words over four seconds, so the pictures show an answer as it arrives.
       const slow = 'Ich prüfe zuerst die Wandstärken und die Bohrungen, dann schaue ich, ob der Haken ohne Stützen druckbar ist.\n\nDone, slowly.';
       const words = slow.match(/\S+\s*/g);
       for (const word of words) {
+        if (interrupted) break;
         out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: word } } });
         await new Promise((done) => setTimeout(done, 4000 / words.length));
+      }
+      if (interrupted) {
+        interrupted = false;
+        out({ type: 'result', subtype: 'error_during_execution', is_error: true, duration_ms: 12 });
+        continue;
       }
       out({ type: 'assistant', message: { content: [{ type: 'text', text: slow }] } });
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 4000 });
@@ -255,14 +280,21 @@ if (args[0] === '--version') {
     // and countersunk holes from partbuddy_block, built step by step.
     // PartBuddy sent the model back for the review before "done" (review.ts): calls partbuddy_review and tells what came
     // with it; FAKE_CLAUDE_NO_REVIEW=1 ends again without it.
-    if (content.includes('Call partbuddy_review now')) {
-      let reply = 'Ended again without a review.';
-      if (process.env.FAKE_CLAUDE_NO_REVIEW !== '1') {
+    // Sent back for the open findings of the check (review.ts, findingsPrompt), with the review or alone.
+    if (content.includes('Call partbuddy_review now') || content.includes('partbuddy_accept_findings')) {
+      let reply = content.includes('Call partbuddy_review now') ? 'Ended again without a review.' : 'Left the findings as they are.';
+      if (content.includes('Call partbuddy_review now') && process.env.FAKE_CLAUDE_NO_REVIEW !== '1') {
         const reviewed = await client.callTool({ name: 'partbuddy_review', arguments: {} });
         const parts = reviewed.content ?? [];
         const pictures = parts.filter((block) => block.type === 'image').length;
         const checklist = parts.some((block) => (block.text ?? '').startsWith('Review checklist'));
         reply = `Reviewed with ${String(pictures)} pictures${checklist ? ' and the checklist' : ''}: nothing to fix.`;
+      }
+      // FAKE_CLAUDE_ACCEPT=1: the open findings that came along are marked as not applicable (review.ts, findingsPrompt).
+      const ids = [...content.matchAll(/^- id "([^"]+)":/gm)].map((match) => match[1]);
+      if (process.env.FAKE_CLAUDE_ACCEPT === '1' && ids.length > 0) {
+        const marked = await client.callTool({ name: 'partbuddy_accept_findings', arguments: { findings: ids.map((id) => ({ id, reason: 'Bewusst so gebaut' })) } });
+        reply += ` ${marked.content?.[0]?.text ?? ''}`;
       }
       await client.close();
       out({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] } });
@@ -315,6 +347,19 @@ if (args[0] === '--version') {
       await client.close();
       const text = (result) => (result?.content ?? []).map((block) => block.text ?? '').join(' ').replace(/\s+/g, ' ').slice(0, 1500);
       out({ type: 'assistant', message: { content: [{ type: 'text', text: `Drawing: ${facts}. Built: ${built.isError ? `failed ${text(built)}` : 'yes'}. Measure: ${text(measured)}` }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
+    // "a cube beside" / "a ball in the middle": a 20 mm body of its own beside the 20 mm box (x 50 to 70) or in its middle.
+    const extra = content.includes('a cube beside')
+      ? { command: 'solid.box', params: { length: 20, width: 20, height: 20, center: [60, 10, 10], operation: 'new', body_name: 'Box 1' } }
+      : content.includes('a ball in the middle')
+        ? { command: 'solid.sphere', params: { diameter: 20, center: [10, 10, 10], operation: 'new', body_name: 'Sphere 1' } }
+        : null;
+    if (extra) {
+      await client.callTool({ name: 'execute', arguments: extra });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Added.' }] } });
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
@@ -414,6 +459,18 @@ if (args[0] === '--version') {
       const built = await client.callTool({ name: 'partbuddy_mechanism', arguments: { kind: 'latch', fixed: 'Box', moving: 'Lid', from: [20, 0, 20], to: [20, -5, 20], name: 'Front latch' } });
       await client.close();
       out({ type: 'assistant', message: { content: [{ type: 'text', text: (built.content ?? []).map((block) => block.text ?? '').join(' ') }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
+    // "a buried nut": a plate with a nut trap the print closes over and an insert seat left open, and a foot beside it.
+    if (content.includes('a buried nut')) {
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 40, width: 30, height: 10, operation: 'new', body_name: 'Case' } } });
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 10, width: 10, height: 4, corner: [50, 0, 0], operation: 'new', body_name: 'Foot' } } });
+      const trap = await client.callTool({ name: 'partbuddy_block', arguments: { block: 'nutTrap', body: 'Case', point: [20, 15, 10], normal: [0, 0, 1], size: 'M3' } });
+      const seat = await client.callTool({ name: 'partbuddy_block', arguments: { block: 'insertSeat', body: 'Case', point: [6, 6, 10], size: 'M3' } });
+      const cover = await client.callTool({ name: 'execute', arguments: { command: 'solid.box', params: { length: 16, width: 16, height: 1.2, corner: [12, 7, 10], operation: 'join', targets: ['Case'] } } });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: [trap, seat, cover].flatMap((built) => (built.content ?? []).map((block) => block.text ?? '')).join(' ').slice(0, 600) }] } });
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
@@ -582,8 +639,9 @@ if (args[0] === '--version') {
         : 'Built before the answer.'
       : result.isError
         ? `Refused: ${result.content[0].text}`
-        : 'The design has one body.';
-    for (const part of text.match(/.{1,8}/g)) {
+        : // "and suggest a next step": the last line the panel shows as a button (ANSWER_GUIDANCE).
+          `The design has one body.${content.includes('suggest a next step') ? '\n\nNext: Make the box 5 mm taller' : ''}`;
+    for (const part of text.match(/.{1,8}/gs)) {
       out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: part } } });
     }
     out({ type: 'assistant', message: { content: [{ type: 'text', text }] } });

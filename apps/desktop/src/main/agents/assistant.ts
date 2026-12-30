@@ -39,6 +39,10 @@ export interface AgentBackend {
   automatic(): Promise<void>;
   /** True when the next message starts a new conversation, or one that kept only a summary of earlier messages (compacted). */
   freshConversation(): boolean;
+  /** The id of a conversation the route keeps between starts (Claude Code), to save with the chat. */
+  conversationId?(): string | null;
+  /** Goes on with a kept conversation at the next message; false when the route no longer has it. */
+  resumeConversation?(id: string | null): boolean;
   signIn(): void;
   signOut(): Promise<void>;
   dispose(): Promise<void>;
@@ -112,6 +116,16 @@ export class Assistant {
   /** Which route the next message goes to, and whether it starts a new conversation there. */
   conversation(): { route: AgentKind; fresh: boolean } {
     return { route: this.selected, fresh: this.current().freshConversation() };
+  }
+
+  /** The Claude Code conversation of this chat, kept with it so it goes on after a restart (Manuel, 2026-12-06). */
+  keptConversation(): string | null {
+    return this.backends['claude-code'].conversationId?.() ?? null;
+  }
+
+  /** Goes on with the chat's kept Claude Code conversation; false when there is none to go on with. */
+  resumeKept(id: string | null): boolean {
+    return this.backends['claude-code'].resumeConversation?.(id) ?? false;
   }
 
   signIn(): void {

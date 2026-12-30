@@ -36,7 +36,7 @@ export interface PrintCheckProfile {
  * The hints of BC-24: yellow only, each one switched off in the print settings on its own (Manuel, 2026-11-13). The design
  * hints (`withDesign`, Manuel 2026-11-14) say how the part looks and holds, not whether it prints.
  */
-export type PrintHint = 'smallHole' | 'thinPin' | 'narrowGap' | DesignHint;
+export type PrintHint = 'smallHole' | 'thinPin' | 'narrowGap' | 'layerLoad' | DesignHint;
 export type DesignHint = 'sharpEdge' | 'edgeRadii' | 'rootCorner' | 'shallowSlope' | 'shellCorner';
 
 export interface PrintCheckBody {
@@ -135,6 +135,13 @@ export type PrintFinding =
   | ({ kind: 'tight'; severity: FindingSeverity; bodies: [string, string]; gap: number; minimum: number; inPlace?: true } & Located)
   /** Holes of two touching bodies that nearly line up: a screw through both does not pass (`offset` between their axes, mm). */
   | ({ kind: 'holesOffset'; severity: FindingSeverity; bodies: [string, string]; offset: number; diameter: number } & Located)
+  /** A screw hole a driver cannot reach: the body itself stands in the way `from` mm above its rim (SolidCraft's socket reach). */
+  | ({ kind: 'screwBlocked'; severity: FindingSeverity; body: string; diameter: number; from: number } & Located)
+  /**
+   * Features PartBuddy built whose load crosses the layers as their body lies ({@link withLayerLoads}): `count` of one
+   * kind of `load`, the steepest `angle`° out of the layers, told from `limit`° on.
+   */
+  | ({ kind: 'layerLoad'; severity: FindingSeverity; load: LayerLoad; count: number; angle: number; limit: number } & Located)
   /**
    * A joint does not reach a limit: two parts touch on the way (ADR 0027, SolidCraft's sweep). `free`: the joint has no
    * limit on that side, and `limit` is only where the run was to end (audit H-04).
@@ -689,6 +696,139 @@ function thinWalls(body: PrintCheckBody, profile: PrintCheckProfile, down = new 
   return { walls, floors, gaps };
 }
 
+/** Vertices {@link wallThickness} and {@link neighbourMedian} handle between two yields. */
+const WALL_STEP = 1_000;
+/** How far toward its triangle's middle a vertex's ray starts: off the edge, so a side met at the corner is not grazed. */
+const WALL_INSIDE = 0.002;
+
+/** The wall under each render vertex ({@link wallThickness}). */
+export interface WallThickness {
+  /** In mm; Infinity where no wall lies within reach. */
+  thickness: Float32Array;
+  /** 1 where the vertex lies flat as the body lies (within 45°): a floor or a lid, held to `minimumFloor` as in the check. */
+  floor: Uint8Array;
+}
+
+/**
+ * The wall under each render vertex, for the thickness map of the 3D view (UI 2027 B12): a ray from just inside one of its
+ * triangles straight into the material (against the vertex normal) to the first face, which must be the other side of a wall,
+ * facing back within 30° as the check's sharpest wedge (`SHARP_EDGE`): a side met at a slant across a rounded corner is no
+ * wall; between two faces round one axis the difference of their radii, as {@link thinWalls} measures. As in the check, a
+ * vertex lying flat as the body lies (`down`) is a floor, measured up to `fade` times `minimumFloor`, the others up to `fade`
+ * times `minimumWall`; a wedge's tip under one line (a layer, for a floor) and a wedge at a hole's rim are left out. Then
+ * each vertex takes the median of its neighbours ({@link neighbourMedian}), a vertex whose ray met a side at a slant (on a
+ * face's edge, often the rounding beyond it) theirs alone. A generator, so the view spreads it over idle time: it yields
+ * every WALL_STEP vertices.
+ * shortcut: one ray per vertex, so a thin spot inside a large face without a vertex there does not show (the findings
+ * colour the faces they name).
+ */
+export function* wallThickness(model: ViewerModel, profile: Pick<PrintCheckProfile, 'nozzle' | 'layer'>, fade: number, down = new Vector3(0, 0, -1)): Generator<undefined, WallThickness> {
+  const { geometry } = model;
+  const bvh = geometry.boundsTree as unknown as MeshBVH | undefined;
+  const index = geometry.index?.array;
+  const positions = geometry.getAttribute('position').array;
+  const normals = geometry.getAttribute('normal').array;
+  const count = positions.length / 3;
+  const out = new Float32Array(count).fill(Number.POSITIVE_INFINITY);
+  const floor = new Uint8Array(count);
+  if (!bvh || !index) return { thickness: out, floor };
+  // Per kind, wall (0) and floor (1): the minimum and the thinnest line that prints, as `thinWalls` holds them.
+  const minima = [minimumWall(profile.nozzle), minimumFloor(profile.layer)] as const;
+  const lines = [thinnestLine(profile.nozzle), layerOf(profile.layer)] as const;
+  const owner = new Int32Array(count).fill(-1);
+  for (let i = 0; i < index.length; i += 1) {
+    const v = index[i] ?? 0;
+    if (owner[v] === -1) owner[v] = Math.floor(i / 3);
+  }
+  const ray = new Ray();
+  const middle = new Vector3();
+  /** The wall from the vertex along `ray.direction`: Infinity past the reach or for a wedge's tip, null where the side met is no wall. */
+  const cast = (v: number, kind: 0 | 1, reach: number): number | null => {
+    ray.origin.set(positions[v * 3] ?? 0, positions[v * 3 + 1] ?? 0, positions[v * 3 + 2] ?? 0).lerp(middle, WALL_INSIDE).addScaledVector(ray.direction, EPSILON);
+    const hit = bvh.raycastFirst(ray, DoubleSide, 0, reach);
+    if (!hit || hit.faceIndex === undefined || hit.faceIndex === null || !hit.face) return Number.POSITIVE_INFINITY;
+    // How the side met faces back (-1: straight back); past 30° it is no wall.
+    const facing = -hit.face.normal.dot(ray.direction);
+    if (facing > SHARP_EDGE) return null;
+    const [face, other] = [model.table.faces[model.vertexFaces[v] ?? 0], model.table.faces[model.triangleFaces[hit.faceIndex] ?? 0]];
+    const thickness = coaxial(face, other) ?? hit.distance + EPSILON;
+    // A wedge of 10° to 30°: the slicer leaves out its tip under one line, and the check a hole's rim altogether.
+    if (facing > OPPOSITE && (thickness < lines[kind] - EPSILON || face?.name.includes(':bore') || other?.name.includes(':bore'))) return Number.POSITIVE_INFINITY;
+    return thickness <= reach ? thickness : Number.POSITIVE_INFINITY;
+  };
+  for (let v = 0; v < count; v += 1) {
+    if (v % WALL_STEP === WALL_STEP - 1) yield;
+    const t = owner[v] ?? -1;
+    if (t < 0) continue;
+    const [a, b, c] = [(index[t * 3] ?? 0) * 3, (index[t * 3 + 1] ?? 0) * 3, (index[t * 3 + 2] ?? 0) * 3] as const;
+    for (let k = 0; k < 3; k += 1) middle.setComponent(k, ((positions[a + k] ?? 0) + (positions[b + k] ?? 0) + (positions[c + k] ?? 0)) / 3);
+    ray.direction.set(-(normals[v * 3] ?? 0), -(normals[v * 3 + 1] ?? 0), -(normals[v * 3 + 2] ?? 0));
+    if (ray.direction.lengthSq() === 0) continue;
+    const kind = Math.abs(ray.direction.dot(down)) >= FLAT ? 1 : 0;
+    floor[v] = kind;
+    const reach = fade * minima[kind];
+    // No reading (NaN) where the side met is no wall: on a face's edge often the rounding beyond it (a lip's rounded top),
+    // while the face itself is a wall; its neighbours tell (`neighbourMedian`), else the long triangles from that edge into
+    // the face fade to nothing (B12 review, clouds).
+    out[v] = cast(v, kind, reach) ?? Number.NaN;
+  }
+  return { thickness: yield* neighbourMedian(out, index), floor };
+}
+
+/**
+ * Each vertex's value as the median of its own and its direct neighbours' (B12): a ray that reads a wall step otherwise than
+ * the vertices round it no longer paints the long triangles it spans as a cloud, while a step that a row of vertices shares
+ * stays sharp. Render vertices are split per face, so no neighbour lies across a face's edge. Of an even count the lower
+ * middle: a reading that was measured, the thinner one, not an average of two. NaN is no reading and left out: such a vertex
+ * takes its neighbours' median, Infinity when none of them has one. Yields every WALL_STEP vertices.
+ */
+export function* neighbourMedian(values: Float32Array, index: ArrayLike<number>): Generator<undefined, Float32Array> {
+  const count = values.length;
+  // The neighbours of vertex v are ring[start[v]] up to ring[start[v + 1]], once per triangle they share.
+  const start = new Uint32Array(count + 1);
+  for (let i = 0; i < index.length; i += 1) start[(index[i] ?? 0) + 1] = (start[(index[i] ?? 0) + 1] ?? 0) + 2;
+  for (let v = 0; v < count; v += 1) start[v + 1] = (start[v + 1] ?? 0) + (start[v] ?? 0);
+  const fill = start.slice(0, count);
+  const ring = new Uint32Array(index.length * 2);
+  const link = (v: number, p: number, q: number) => {
+    const at = fill[v] ?? 0;
+    ring[at] = p;
+    ring[at + 1] = q;
+    fill[v] = at + 2;
+  };
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t] ?? 0, index[t + 1] ?? 0, index[t + 2] ?? 0];
+    link(a, b, c);
+    link(b, c, a);
+    link(c, a, b);
+  }
+  const out = new Float32Array(count);
+  const seen = new Int32Array(count).fill(-1);
+  let window = new Float64Array(16);
+  for (let v = 0; v < count; v += 1) {
+    if (v % WALL_STEP === WALL_STEP - 1) yield;
+    const [from, to] = [start[v] ?? 0, start[v + 1] ?? 0];
+    if (window.length <= to - from) window = new Float64Array(2 * (to - from + 1));
+    // Sorted as they come in (insertion): a vertex has some six neighbours.
+    let n = 0;
+    seen[v] = v;
+    for (let i = from - 1; i < to; i += 1) {
+      // The vertex itself first, then its neighbours, each once.
+      const w = i < from ? v : (ring[i] ?? 0);
+      if (i >= from && seen[w] === v) continue;
+      seen[w] = v;
+      const value = values[w] ?? Number.NaN;
+      if (Number.isNaN(value)) continue;
+      let j = n;
+      n += 1;
+      for (; j > 0 && (window[j - 1] ?? 0) > value; j -= 1) window[j] = window[j - 1] ?? 0;
+      window[j] = value;
+    }
+    out[v] = n > 0 ? (window[(n - 1) >> 1] ?? Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
+  }
+  return out;
+}
+
 /**
  * Faces whose tallied area reaches `minArea`, with their names and common bounds. With `together`, smaller faces of a
  * body count when together they reach it: twenty ribs of 0.9 mm² a side are 36 mm² of thin wall, not twenty times noise
@@ -750,7 +890,7 @@ function boundsOf(body: PrintCheckBody): Box3 {
 }
 
 /** Whether a point lies in the material of a body: the first surface a ray from it meets is one the material leaves through. */
-function within(point: Vector3, bvh: MeshBVH): boolean {
+export function within(point: Vector3, bvh: MeshBVH): boolean {
   const hit = bvh.raycastFirst(new Ray(point, ASKEW), DoubleSide);
   return !!hit?.face && hit.face.normal.dot(ASKEW) > 0;
 }
@@ -1031,9 +1171,14 @@ const pieceOf = (bodies: readonly PrintCheckBody[], b: number): number[] => {
   return group === undefined ? [b] : bodies.flatMap((other, i) => (other.group === group ? [i] : []));
 };
 
+/** Per body the direction that points at the bed as it lies: its print face's, or its group's (`group`). */
+export function printDowns(bodies: readonly PrintCheckBody[]): (Vector3 | undefined)[] {
+  return bodies.map((_, b) => pieceOf(bodies, b).map((i) => (bodies[i] ? printDown(bodies[i]) : undefined)).find(Boolean));
+}
+
 /** The bodies as they lie on the bed: each on its own lowest point and print face, a group as one piece (`group`). */
 export function laidBodies(bodies: readonly PrintCheckBody[]): LaidBody[] {
-  const downs = bodies.map((_, b) => pieceOf(bodies, b).map((i) => (bodies[i] ? printDown(bodies[i]) : undefined)).find(Boolean));
+  const downs = printDowns(bodies);
   const meshes = bodies.map((body, b) => laid(body, downs[b]));
   const lows = meshes.map((mesh) => bedOf(mesh.positions));
   return meshes.map((mesh, b) => ({ ...mesh, down: downs[b], bed: Math.min(...pieceOf(bodies, b).map((i) => lows[i] ?? Infinity)) }));
@@ -1292,6 +1437,10 @@ export interface MeasuredClearance {
   near: { a: string; b: string; distance: number; from: [number, number, number]; to: [number, number, number] }[];
   /** Holes of two touching bodies that nearly line up (`inspect.hole_stacks`, SolidCraft 0.49 and later). */
   offsetHoles?: { a: string; b: string; offset: number; diameter: number; at: [number, number, number] }[] | undefined;
+  /** Screw holes whose own body blocks the way a driver comes from (`inspect.socket_reach`, 2026-12-12). */
+  screwBlocked?: { body: string; diameter: number; from: number; at: [number, number, number] }[] | undefined;
+  /** Not measured: the loaded features PartBuddy built on these bodies come along from the app, for {@link withLayerLoads}. */
+  loads?: FeatureLoad[] | undefined;
 }
 
 /** Below this, a shared volume is the contact of two faces, not an overlap (mm³). */
@@ -1329,6 +1478,11 @@ export function withClearance(check: PrintCheck, measured: MeasuredClearance, pu
     const max = near.from.map((value, i) => round(Math.max(value, near.to[i] ?? value) + GAP_PAD, 3)) as [number, number, number];
     findings.push({ kind: 'tight', severity: 'warn', bodies: [near.a, near.b], gap: round(near.distance, 3), minimum, ...(together ? { inPlace: true as const } : {}), places: [], box: { min, max } });
   }
+  for (const hole of measured.screwBlocked ?? []) {
+    const pad = hole.diameter + GAP_PAD;
+    const box = { min: hole.at.map((value) => round(value - pad, 3)) as [number, number, number], max: hole.at.map((value) => round(value + pad, 3)) as [number, number, number] };
+    findings.push({ kind: 'screwBlocked', severity: 'warn', body: hole.body, diameter: round(hole.diameter, 2), from: round(hole.from, 1), places: [], box });
+  }
   for (const holes of measured.offsetHoles ?? []) {
     const pad = holes.diameter / 2 + GAP_PAD;
     const box = { min: holes.at.map((value) => round(value - pad, 3)) as [number, number, number], max: holes.at.map((value) => round(value + pad, 3)) as [number, number, number] };
@@ -1337,6 +1491,131 @@ export function withClearance(check: PrintCheck, measured: MeasuredClearance, pu
   findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
   return { status: statusOf(findings), findings };
 }
+/** A feature PartBuddy built and how it is loaded, as the app wrote it down when it built it (its intent.json). */
+export interface FeatureLoad {
+  /** The block or mechanism that built it. */
+  kind: string;
+  body: string;
+  /** `tension`: a screw driven in along `axis` (a boss); `bend`: an arm along `axis` bending to `direction`; `shear`: a pin along `axis`, loaded across it. */
+  load: LayerLoad;
+  /** Where it was built, mm. */
+  at: [number, number, number];
+  axis: [number, number, number];
+  direction?: [number, number, number] | undefined;
+  /** Its faces by their tags, "F4:bore". */
+  faces: string[];
+}
+export type LayerLoad = 'tension' | 'bend' | 'shear';
+
+/**
+ * From how many degrees out of the layers a load is told. CNC Kitchen pulled PLA coupons printed at five angles
+ * ("Stop Printing Flat", 2025-10-26, Prusa CORE One, 0.2 mm layers): 63 MPa lying in the layers, 44 at 30°, 40 at 45°,
+ * 36 at 60° and 31 standing across them. At 30° the part has lost 30 %, more than half of all it loses standing, and
+ * the curve is S-shaped: "small angle changes from the ideal orientation don't do much". Under 30° nothing was measured,
+ * so nothing is told there. One material on one printer: the limit says where the loss is known, not how much holds.
+ */
+export const LAYER_LOAD_LIMIT = 30;
+/** How far (mm) outside the box round its faces a feature's place may lie: it is built on a face, at the foot of what it made. */
+const PLACE_SLACK = 1;
+/** Within 5° a face still runs as the feature was built. */
+const AS_BUILT = Math.cos((5 * Math.PI) / 180);
+/** The tag of a face name, as the app's `faceTag` (shared/intent.ts) cuts it. */
+const tagOf = (name: string) => name.split(':').slice(0, 2).join(':');
+
+/**
+ * The faces of a feature on its body as it is now, or null when the entry no longer fits it: place and axis are as
+ * built, and a parameter change, a moved body or a turned feature leaves them behind. It fits when faces with its tags
+ * are there, its place lies in the box round them, and one of them still runs as built: a cylinder along the axis (a
+ * boss, a pin), or a flat face across the way an arm bends (its back). An entry that does not fit makes no finding.
+ * shortcut: a feature moved or turned is then not looked at at all, and one moved less than its own size along a
+ * straight line passes with its old place; read place and axis off the tagged faces when the app records how.
+ */
+function featureFaces(body: PrintCheckBody, entry: FeatureLoad): { names: string[]; box: Box3 } | null {
+  const tags = new Set(entry.faces);
+  const faces = body.model.table.faces;
+  const own = new Set<number>();
+  faces.forEach((face, f) => {
+    if (tags.has(tagOf(face.name))) own.add(f);
+  });
+  const index = body.model.geometry.index?.array;
+  if (own.size === 0 || !index) return null;
+  const run = new Vector3(...(entry.load === 'bend' ? (entry.direction ?? [0, 0, 0]) : entry.axis)).normalize();
+  const asBuilt = [...own].some((f) => {
+    const line = entry.load === 'bend' ? faces[f]?.planeNormal : faces[f]?.cylinder?.axis;
+    return line !== undefined && Math.abs(new Vector3(...line).normalize().dot(run)) >= AS_BUILT;
+  });
+  if (!asBuilt) return null;
+  const positions = body.model.geometry.getAttribute('position').array;
+  const box = new Box3();
+  const corner = new Vector3();
+  for (let t = 0; t < index.length / 3; t += 1) {
+    if (!own.has(body.model.triangleFaces[t] ?? -1)) continue;
+    for (let k = 0; k < 3; k += 1) box.expandByPoint(corner.fromArray(positions, (index[t * 3 + k] ?? 0) * 3));
+  }
+  if (box.isEmpty() || !box.clone().expandByScalar(PLACE_SLACK).containsPoint(new Vector3(...entry.at))) return null;
+  return { names: [...own].map((f) => faces[f]?.name ?? `F${String(f)}`), box };
+}
+
+/**
+ * Adds the loads that cross the layers (BC-24, decided 2026-11-13: yellow, never a block): for each feature PartBuddy
+ * built and wrote the load of, the angle between the pull and the layers of its body as it lies (on its print face or
+ * its group's, else as designed along +Z). What pulls the layers apart:
+ * - `bend`, an arm standing across the layers: bending pulls along the arm, and it breaks at its root between two layers;
+ * - `shear`, a hinge pin standing across the layers: a load across it bends it, and it shears off along a layer;
+ * - `tension`, a boss lying in the layers: the screw driven in wedges the wall apart all round, and it splits along a
+ *   layer (CNC Kitchen, same article: a wood screw in a hole the layer lines run through "will try to split the part").
+ *   A boss standing is not told though the screw then pulls across its layers: it is how every guide prints a boss,
+ *   and no measurement was found that says otherwise.
+ * One finding per kind of load. Not seen: the pegs of a plug joint, features an entry no longer fits ({@link featureFaces}), anything built
+ * without a block or mechanism, loads other than the one a feature is built for, and how much load there is at all.
+ */
+export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[], bodies: readonly PrintCheckBody[]): PrintCheck {
+  const findings: PrintFinding[] = [...check.findings];
+  const downs = printDowns(bodies);
+  for (const load of ['tension', 'bend', 'shear'] as const) {
+    const features = new Set<string>();
+    const places = new Map<string, Set<string>>();
+    const box = new Box3();
+    let steepest = 0;
+    for (const entry of loads) {
+      // The pegs of a plug joint print standing on the parting face, as PartBuddy lays them itself: a hint on its own
+      // standard every time would soon be read past (Manuel, 2026-12-12). They stay unchecked, and the note says so.
+      if (entry.load !== load || entry.kind === 'plug') continue;
+      const b = bodies.findIndex((body) => body.name === entry.body);
+      const body = bodies[b];
+      // An open shell prints nothing, and a body without faces has none to hold the entry against.
+      if (!body || body.model.openEdges > 0) continue;
+      const along = Math.abs(new Vector3(...entry.axis).normalize().dot(downs[b] ?? new Vector3(0, 0, -1)));
+      // The largest share of the pull that leaves the layers: along the axis, or for a boss across it.
+      const across = load === 'tension' ? Math.sqrt(Math.max(0, 1 - along * along)) : along;
+      const angle = (Math.asin(Math.min(1, across)) * 180) / Math.PI;
+      if (angle < LAYER_LOAD_LIMIT - 1e-6) continue;
+      const own = featureFaces(body, entry);
+      if (!own) continue;
+      // A hinge is written down on both of its bodies: one feature.
+      features.add(`${entry.kind} ${entry.at.join()}`);
+      const named = places.get(body.name) ?? new Set<string>();
+      own.names.forEach((name) => named.add(name));
+      places.set(body.name, named);
+      box.union(own.box);
+      steepest = Math.max(steepest, angle);
+    }
+    if (features.size === 0) continue;
+    findings.push({
+      kind: 'layerLoad',
+      severity: 'warn',
+      load,
+      count: features.size,
+      angle: round(steepest, 0),
+      limit: LAYER_LOAD_LIMIT,
+      places: [...places].map(([body, faces]) => ({ body, faces: [...faces] })),
+      box: { min: box.min.toArray().map((value) => round(value, 3)) as [number, number, number], max: box.max.toArray().map((value) => round(value, 3)) as [number, number, number] },
+    });
+  }
+  findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  return { status: statusOf(findings), findings };
+}
+
 /** A free joint's angle within one turn (-180° to 180°): a run of a whole turn stops at -300°, which is 60°. */
 export const withinTurn = (deg: number) => Math.round((deg - 360 * Math.round(deg / 360)) * 10) / 10;
 /** A sweep that stops this close to its limit reached it: a flap folding flat onto its base (deg, mm). */

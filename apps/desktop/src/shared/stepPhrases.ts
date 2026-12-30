@@ -21,7 +21,6 @@ export const STEP_PHRASE_KEYS = [
   'box',
   'cylinder',
   'sphere',
-  'cone',
   'fillet',
   'chamfer',
   // Fixes at the light, removed in plan step R1; kept so stored work logs still read.
@@ -31,6 +30,7 @@ export const STEP_PHRASE_KEYS = [
   'fixRibs',
   'hole',
   'shell',
+  'cellGrid',
   'pressPull',
   'thread',
   'combine',
@@ -41,6 +41,8 @@ export const STEP_PHRASE_KEYS = [
   'dimension',
   'editFeature',
   'deleteFeature',
+  // A body taken out from the marker on, by the user or the assistant (A16).
+  'removeBody',
   'rollTo',
   'rollToEnd',
   'suppress',
@@ -185,8 +187,6 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
       return { key: 'cylinder', values: { diameter: diameter(params) ?? '?', height: size(params.height) ?? '?' } };
     case 'solid.sphere':
       return { key: 'sphere', values: { diameter: diameter(params) ?? '?' } };
-    case 'solid.cone':
-      return { key: 'cone', values: { diameter: diameter(params) ?? '?', height: size(params.height) ?? '?' } };
     case 'solid.fillet':
       return { key: 'fillet', values: { radius: size(params.radius) ?? '?', count: Math.max(1, count(params.edges)) } };
     case 'solid.chamfer':
@@ -199,6 +199,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
     }
     case 'solid.shell':
       return { key: 'shell', values: { thickness: size(params.thickness) ?? '?' } };
+    case 'solid.cell_grid':
+      return { key: 'cellGrid', values: { shape: text(params.shape, 'hexagon'), size: size(params.size) ?? '?' } };
     case 'solid.press_pull':
     case 'solid.offset_face':
       return { key: 'pressPull', values: { distance: size(params.distance) ?? '?' } };
@@ -224,6 +226,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
       return { key: 'editFeature', values: { feature: typeof params.feature === 'number' ? params.feature : text(params.feature, '?') } };
     case 'timeline.delete':
       return { key: 'deleteFeature', values: { count: Math.max(1, count(params.features)) } };
+    case 'solid.remove':
+      return { key: 'removeBody', values: { name: Array.isArray(params.bodies) ? params.bodies.map(String).join(', ').slice(0, 60) : '?' } };
     case 'timeline.roll_to':
     case 'timeline.rollback':
       return params.position === 'end' || params.position === undefined
@@ -234,6 +238,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
     case 'file.insert_step':
     case 'file.insert_mesh':
       return { key: 'insertFile', values: { name: fileName(params.path) } };
+    case 'file.insert_gerber':
+      return { key: 'insertFile', values: { name: fileName(params.set) } };
     case 'body.repair':
       return { key: 'repairBody', values: { name: text(params.body, '?') } };
     case 'mesh.convert':
@@ -327,7 +333,7 @@ export function describeToolCall(tool: string, args: Params): StepPhrase[] {
   if (tool === 'partbuddy_mechanism' && args.kind === 'closure') return [{ key: 'closure', values: { name: text(args.name, 'Closure').slice(0, 60) } }];
   if (tool === 'partbuddy_mechanism') return [args.kind === 'slide' ? { key: 'guide', values: { name: text(args.name, 'Guide').slice(0, 60) } } : { key: 'hinge', values: { name: text(args.name, 'Hinge').slice(0, 60) } }];
   if (tool === 'partbuddy_move_drawing') return [{ key: 'logoMoved', values: { name: text(args.logo, 'SVG').slice(0, 40) } }];
-  if (tool === 'partbuddy_place_drawing' && args.mode !== 'part') return [{ key: 'logo', values: { name: text(args.drawing, 'SVG').slice(0, 40), mode: args.mode === 'emboss' ? 'emboss' : 'deboss' } }];
+  if (tool === 'partbuddy_place_drawing' && args.mode !== 'part') return [{ key: 'logo', values: { name: text(args.drawing, 'SVG').slice(0, 40), mode: args.mode === 'emboss' ? 'emboss' : args.colours === true ? 'inlay' : 'deboss' } }];
   const steps = commandsOf(tool, args);
   const phrases = steps ? describeCommands(steps).slice(0, MAX_PHRASES_PER_STEP) : [];
   return phrases.length > 0 ? phrases : [{ key: 'command', values: { command: tool.slice(0, 80) } }];
@@ -340,14 +346,15 @@ export function describeUserAction(
     | { kind: 'action'; action: 'fillet' | 'chamfer' | 'extrude' | 'hole' | 'shell'; size: number; count: number; depth?: number | undefined }
     | { kind: 'rollTo'; position: number | 'end' }
     | { kind: 'suppress'; suppressed: boolean }
+    | { kind: 'deleteFeature' }
+    | { kind: 'removeBody'; body: string }
     | { kind: 'insertFile'; name: string }
     | { kind: 'repairBody' | 'convertMesh'; body: string }
     | { kind: 'standardPart'; name: string }
     | { kind: 'printFace'; cleared: boolean }
     | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
     | { kind: 'mirror' }
-    | { kind: 'pattern'; count: number }
-    | { kind: 'primitive'; shape: 'box' | 'cylinder' | 'sphere' | 'cone' },
+    | { kind: 'pattern'; count: number },
 ): StepPhrase {
   const round = (value: number) => Math.round(value * 100) / 100;
   switch (action.kind) {
@@ -355,9 +362,6 @@ export function describeUserAction(
       return { key: 'mirror', values: {} };
     case 'pattern':
       return { key: 'pattern', values: { count: action.count } };
-    case 'primitive':
-      // Built at the primitives' first size (actions.ts PRIMITIVE_SIZE).
-      return action.shape === 'box' ? { key: 'box', values: { length: 20, width: 20, height: 20 } } : action.shape === 'sphere' ? { key: 'sphere', values: { diameter: 20 } } : { key: action.shape, values: { diameter: 20, height: 20 } };
     case 'jointMove':
       return { key: 'jointMove', values: { name: action.name.slice(0, 60), value: `${String(round(action.value))}${action.unit === 'deg' ? '°' : ' mm'}` } };
     case 'dimension':
@@ -366,6 +370,10 @@ export function describeUserAction(
       return action.position === 'end' ? { key: 'rollToEnd', values: {} } : { key: 'rollTo', values: { position: action.position } };
     case 'suppress':
       return { key: action.suppressed ? 'suppress' : 'unsuppress', values: {} };
+    case 'deleteFeature':
+      return { key: 'deleteFeature', values: { count: 1 } };
+    case 'removeBody':
+      return { key: 'removeBody', values: { name: action.body.slice(0, 60) } };
     case 'insertFile':
       return { key: 'insertFile', values: { name: action.name.slice(0, 60) } };
     case 'repairBody':
@@ -411,7 +419,7 @@ export function blockPhrase(block: FeatureBlock): StepPhrase {
     case 'snapFit':
       return { key: 'snapFit', values: { length: round(block.length) } };
     case 'logo':
-      return { key: 'logo', values: { name: block.name.slice(0, 40) || 'SVG', mode: block.mode } };
+      return { key: 'logo', values: { name: block.name.slice(0, 40) || 'SVG', mode: block.mode === 'deboss' && block.colours ? 'inlay' : block.mode } };
     default:
       return describeCommands([stepOf(block)])[0] ?? { key: 'command', values: { command: block.block } };
   }
@@ -435,7 +443,6 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     box: 'Box {length} × {width} × {height} mm',
     cylinder: 'Cylinder ⌀ {diameter} mm, {height} mm high',
     sphere: 'Sphere ⌀ {diameter} mm',
-    cone: 'Cone ⌀ {diameter} mm, {height} mm high',
     fillet: 'Fillet {radius} mm on {count, plural, one {# edge} other {# edges}}',
     chamfer: 'Chamfer {distance} mm on {count, plural, one {# edge} other {# edges}}',
     fixChamfer: 'Rounds facing the bed made chamfers ({count, plural, one {# fillet} other {# fillets}})',
@@ -444,6 +451,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     fixRibs: '{count, plural, one {Support wall printed into the model} other {# support walls printed into the model}}',
     hole: '{depth, select, through {Hole ⌀ {diameter} mm, through} other {Hole ⌀ {diameter} mm, {depth} mm deep}}',
     shell: 'Shelled with {thickness} mm walls',
+    cellGrid: '{shape, select, voronoi {Voronoi openings} hexagon {Honeycomb openings} other {Pattern of openings}}, cells {size} mm',
     pressPull: 'Face moved by {distance} mm',
     thread: 'Thread {designation}',
     combine: '{operation, select, cut {Bodies cut} intersect {Bodies intersected} other {Bodies joined}}',
@@ -454,6 +462,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     dimension: '{name} set to {value} mm',
     editFeature: 'Feature {feature} changed',
     deleteFeature: '{count, plural, one {Feature deleted} other {# features deleted}}',
+    removeBody: '{name} deleted',
     rollTo: 'Timeline rolled back to step {position}',
     rollToEnd: 'Timeline rolled to the end',
     suppress: 'Feature suppressed',
@@ -474,7 +483,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     lip: 'Lip {width} mm',
     groove: 'Groove {width} mm',
     snapFit: 'Snap fit {length} mm',
-    logo: '{mode, select, emboss {Logo “{name}” embossed} other {Logo “{name}” engraved}}',
+    logo: '{mode, select, emboss {Logo “{name}” embossed} inlay {Logo “{name}” flush in colour} other {Logo “{name}” engraved}}',
     logoMoved: 'Logo “{name}” moved',
     logoDepth: 'Logo “{name}” set to {depth} mm',
     logoRotated: 'Logo “{name}” turned by {angle}°',
@@ -510,7 +519,6 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     box: 'Quader {length} × {width} × {height} mm',
     cylinder: 'Zylinder ⌀ {diameter} mm, {height} mm hoch',
     sphere: 'Kugel ⌀ {diameter} mm',
-    cone: 'Kegel ⌀ {diameter} mm, {height} mm hoch',
     fillet: 'Verrundung {radius} mm an {count, plural, one {# Kante} other {# Kanten}}',
     chamfer: 'Fase {distance} mm an {count, plural, one {# Kante} other {# Kanten}}',
     fixChamfer: 'Rundungen zum Druckbett zu Fasen gemacht ({count, plural, one {# Verrundung} other {# Verrundungen}})',
@@ -519,6 +527,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     fixRibs: '{count, plural, one {Stützwand ins Modell gesetzt} other {# Stützwände ins Modell gesetzt}}',
     hole: '{depth, select, through {Bohrung ⌀ {diameter} mm, durchgehend} other {Bohrung ⌀ {diameter} mm, {depth} mm tief}}',
     shell: 'Schale mit {thickness} mm Wand',
+    cellGrid: '{shape, select, voronoi {Voronoi-Durchbrüche} hexagon {Wabendurchbrüche} other {Durchbruchmuster}}, Zellen {size} mm',
     pressPull: 'Fläche um {distance} mm verschoben',
     thread: 'Gewinde {designation}',
     combine: '{operation, select, cut {Körper abgezogen} intersect {Körper geschnitten} other {Körper vereint}}',
@@ -529,6 +538,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     dimension: '{name} auf {value} mm gesetzt',
     editFeature: 'Feature {feature} geändert',
     deleteFeature: '{count, plural, one {Feature gelöscht} other {# Features gelöscht}}',
+    removeBody: '{name} gelöscht',
     rollTo: 'Zeitleiste auf Schritt {position} zurückgerollt',
     rollToEnd: 'Zeitleiste ans Ende gerollt',
     suppress: 'Feature unterdrückt',
@@ -549,7 +559,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     lip: 'Deckelrand {width} mm',
     groove: 'Nut {width} mm',
     snapFit: 'Schnapphaken {length} mm',
-    logo: '{mode, select, emboss {Logo „{name}“ erhaben} other {Logo „{name}“ vertieft}}',
+    logo: '{mode, select, emboss {Logo „{name}“ erhaben} inlay {Logo „{name}“ bündig in Farbe} other {Logo „{name}“ vertieft}}',
     logoMoved: 'Logo „{name}“ verschoben',
     logoDepth: 'Logo „{name}“ auf {depth} mm gesetzt',
     logoRotated: 'Logo „{name}“ um {angle}° gedreht',

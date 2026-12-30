@@ -1,6 +1,5 @@
 import { PivotControls } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Input, Label, NumberField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
@@ -8,19 +7,21 @@ import type { DesignAction } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import { Button } from '../ui/Button';
-import { chipToggleClass } from '../ui/Choice';
-import { fieldLabelClass, inputClass } from '../ui/Field';
+import { SegmentedControl } from '../ui/Choice';
+import { passKey, NumberField } from '../ui/Field';
 import { dockClass, useDockPassThrough } from './DimensionHud';
 import { pullOf } from './movePull';
+import { failureNotice } from '../ui/failure';
 
 type Vec3 = [number, number, number];
 
 /**
- * The body the handle moves and its middle: one picked as a whole in the structure tree, in the assembled view, that no
- * joint moves (G1: its slider moves it). Null otherwise.
+ * The body the handle moves and its middle: one picked as a whole in the structure tree and shown, in the assembled view,
+ * that no joint moves (G1: its slider moves it). Null otherwise.
  */
 function useMoveTarget(bodies: BodyModel[]): { body: BodyModel; middle: Vec3; revision: number } | null {
-  const picked = useStudio((s) => (s.treeSelection?.kind === 'body' ? s.treeSelection.name : null));
+  // A body hidden in the view (B8) is only its ghost there: nothing to drag (W4).
+  const picked = useStudio((s) => (s.treeSelection?.kind === 'body' && !s.viewHidden.includes(s.treeSelection.name) ? s.treeSelection.name : null));
   const viewMode = useStudio((s) => s.viewMode);
   const exploded = useStudio((s) => s.explode !== null || s.playback !== null);
   const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
@@ -104,7 +105,7 @@ export function MoveHandle({ bodies }: { bodies: BodyModel[] }) {
         platform()
           .design.applyAction(action)
           .catch((error: unknown) => {
-            setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+            setNotice(failureNotice(error, t));
           })
           .finally(() => {
             setDrag(null);
@@ -148,15 +149,18 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
     platform()
       .design.applyAction(action)
       .catch((error: unknown) => {
-        setNotice({ tone: 'danger', text: t('actions.failed', { detail: (error as Error).message.slice(0, 200) }) });
+        setNotice(failureNotice(error, t));
       })
       .finally(() => {
         setPending(false);
       });
   };
-  const number = (label: string, value: number, onChange: (value: number) => void, testId: string, limit?: number) => (
+  const number = (label: string, unit: string, value: number, onChange: (value: number) => void, testId: string, limit?: number) => (
     <NumberField
       key={testId}
+      label={label}
+      unit={unit}
+      size="sm"
       value={value}
       onChange={(next) => {
         onChange(Number.isFinite(next) ? next : 0);
@@ -164,17 +168,13 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
       formatOptions={{ maximumFractionDigits: 3 }}
       {...(limit ? { minValue: -limit, maxValue: limit } : {})}
       isDisabled={pending}
-      className="flex min-w-0 flex-1 flex-col gap-1"
-      data-testid={testId}
-    >
-      <Label className={fieldLabelClass}>{label}</Label>
-      <Input
-        className={`${inputClass('sm')} text-right tabular-nums`}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') apply();
-        }}
-      />
-    </NumberField>
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') apply();
+        passKey(event);
+      }}
+      className="flex-1"
+      testId={testId}
+    />
   );
   return (
     <div role="region" aria-label={t('hud.move.title', { name: body })} className={dockClass} style={passThrough} data-testid="move-fields" data-view-overlay>
@@ -186,6 +186,7 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
         {AXES.map((name, i) =>
           number(
             t('hud.move.axis', { axis: name.toUpperCase() }),
+            t('units.mmShort'),
             shift[i] ?? 0,
             (value) => {
               setShift((old) => old.map((entry, k) => (k === i ? value : entry)) as Vec3);
@@ -195,27 +196,17 @@ function MoveCard({ body, middle }: { body: string; middle: Vec3 }) {
         )}
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        {number(t('hud.move.turn'), angle, setAngle, 'move-angle', 360)}
-        <ToggleButtonGroup
+        {number(t('hud.move.turn'), '°', angle, setAngle, 'move-angle', 360)}
+        <SegmentedControl
           aria-label={t('hud.move.turnAxis')}
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[axis]}
-          onSelectionChange={(keys) => {
-            const [next] = [...keys] as (typeof AXES)[number][];
-            if (next) setAxis(next);
-          }}
+          value={axis}
+          options={AXES.map((name) => ({ id: name, label: name.toUpperCase(), testId: `move-axis-${name}` }))}
+          onChange={setAxis}
           isDisabled={pending || !turned}
-          className="flex gap-1"
-        >
-          {AXES.map((name) => (
-            <ToggleButton key={name} id={name} className={chipToggleClass} data-testid={`move-axis-${name}`}>
-              {name.toUpperCase()}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+          disabledReason={pending ? undefined : t('reasons.turnFirst')}
+        />
       </div>
-      <Button variant="primary" size="sm" isDisabled={idle || pending} onPress={apply} data-testid="move-apply">
+      <Button variant="primary" size="sm" isDisabled={idle} disabledReason={t('reasons.nothingToMove')} isPending={pending} onPress={apply} data-testid="move-apply">
         {t('hud.move.apply')}
       </Button>
     </div>

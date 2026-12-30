@@ -77,6 +77,17 @@ export function FontChoice({ value, onChange, isDisabled }: { value: string; onC
   const { t } = useTranslation();
   const { contains } = useFilter({ sensitivity: 'base' });
   const faces = useFontFaces();
+  // Reading hundreds of fonts takes a moment the first time: the field says so (audit VW-345).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void fontFaces().then(() => {
+      if (live) setReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const families = [...faces.boldOf.keys()];
   const items = [{ id: BUILT_IN, label: t('blocks.fontBuiltIn'), font: '' }, ...families.map((family) => ({ id: family, label: family, font: family }))];
   // A font from a project made on another PC stays listed, so it can be seen and changed.
@@ -95,7 +106,14 @@ export function FontChoice({ value, onChange, isDisabled }: { value: string; onC
       isDisabled={isDisabled ?? false}
       data-testid="block-font"
     >
-      <Label className={fieldLabelClass}>{t('blocks.font')}</Label>
+      <span className="flex items-center gap-2">
+        <Label className={fieldLabelClass}>{t('blocks.font')}</Label>
+        {ready ? null : (
+          <span role="status" className="text-xs text-text-subtle" data-testid="font-loading">
+            {t('blocks.fontsLoading')}
+          </span>
+        )}
+      </span>
       <div className="relative flex items-center">
         <Input className={`${inputClass('sm')} w-full pr-7`} style={faceOf(value) ?? {}} />
         {/* A plain chevron inside the field, like the other selects' (no button frame of its own). */}
@@ -105,7 +123,14 @@ export function FontChoice({ value, onChange, isDisabled }: { value: string; onC
       </div>
       {/* As wide as the field and a few lines tall, so it covers little of the dock and the part. */}
       <Popover placement="bottom start" offset={4} className={`${popoverClass} w-(--trigger-width)`}>
-        <ListBox className="max-h-[16rem] overflow-auto outline-none">
+        <ListBox
+          className="max-h-[16rem] overflow-auto outline-none"
+          renderEmptyState={() => (
+            <p className="px-2 py-1 text-sm text-text-muted" data-testid="font-none">
+              {t('blocks.fontNone')}
+            </p>
+          )}
+        >
           {(item: (typeof items)[number]) => (
             <ListBoxItem id={item.id} textValue={item.label} className={listItemClass}>
               <ListCheck />

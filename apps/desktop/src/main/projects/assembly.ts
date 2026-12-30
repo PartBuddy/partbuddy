@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { z } from 'zod';
+
 import { assemblyPlanSchema, type AssemblyPlan } from '../../shared/assembly';
 import { printFacesSchema } from '../../shared/contract';
 
@@ -143,9 +145,17 @@ export interface SavedPrintFace {
 
 const vec3 = (value: unknown): value is Vec3 => Array.isArray(value) && value.length === 3 && value.every((entry) => typeof entry === 'number' && Number.isFinite(entry));
 
-/** The normal a box face's certificate names (`{kind: 'box', axis: 0…2, high}`, SolidCraft 0.40.1); none for other kinds. */
+/**
+ * The normal a box face's certificate names (`{kind: 'box', axis: 0…2, high}`, SolidCraft 0.40.1), also through a
+ * shell's wall (`{kind: 'shell_planar', inner, source}`, 0.54: the inner wall faces the other way); none for other kinds.
+ * A shelled tower's top was saved with a point on its edge, also on the side's plane: without the normal it read as lost (Rollwagen, 11.12.2026).
+ */
 function certifiedNormal(certificate: unknown): Vec3 | undefined {
-  const { kind, axis, high } = (certificate ?? {}) as { kind?: unknown; axis?: unknown; high?: unknown };
+  const { kind, axis, high, inner, source } = (certificate ?? {}) as { kind?: unknown; axis?: unknown; high?: unknown; inner?: unknown; source?: unknown };
+  if (kind === 'shell_planar' && typeof inner === 'boolean') {
+    const outer = certifiedNormal(source);
+    return outer && inner ? (outer.map((value) => 0 - value) as Vec3) : outer;
+  }
   if (kind !== 'box' || typeof high !== 'boolean' || (axis !== 0 && axis !== 1 && axis !== 2)) return undefined;
   const normal: Vec3 = [0, 0, 0];
   normal[axis] = high ? 1 : -1;
@@ -211,4 +221,32 @@ export function resolvePrintFaces(saved: Readonly<Record<string, SavedPrintFace>
     else lost.push(body);
   }
   return { faces, lost };
+}
+
+/**
+ * Bodies marked as placeholders for bought parts (castors, motors): modelled to look at, not printed. SolidCraft 0.54 has
+ * no mark for it, so the names are kept as `placeholders.json` like the print faces; a name the design no longer has is ignored.
+ */
+export const PLACEHOLDERS_FILE = 'placeholders.json';
+const placeholdersSchema = z.array(z.string().min(1).max(200)).max(500);
+
+export function readPlaceholders(folder: string): string[] {
+  try {
+    const parsed = placeholdersSchema.safeParse(JSON.parse(readFileSync(join(folder, PLACEHOLDERS_FILE), 'utf8')));
+    return parsed.success ? parsed.data : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writePlaceholders(folder: string, names: readonly string[]): void {
+  const file = join(folder, PLACEHOLDERS_FILE);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify(placeholdersSchema.parse([...new Set(names)]), null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
+}
+
+/** The placeholders with `bodies` added or taken out. */
+export function withPlaceholders(names: readonly string[], bodies: readonly string[], on: boolean): string[] {
+  const rest = names.filter((name) => !bodies.includes(name));
+  return on ? [...rest, ...bodies.filter((body, i) => bodies.indexOf(body) === i)] : rest;
 }

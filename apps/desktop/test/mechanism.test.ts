@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { UpstreamTools } from '../src/main/agents/gateProxy';
 import type { Run } from '../src/main/agents/takeBack';
-import { activated, snapNeeds, unusedSaid, closureTrial, latchTrial, MECHANISM_GUIDANCE, MECHANISM_TOOL, snapTrial, pegStock, screwStock, hingeOf, lineProblem, reach, skinProblem, latchOf, lidOf, lipOf, occurrenceOf, pegOf, railTravel, screwOf, slideOf, snapOf, withMechanismTool, refusal, hingeLine, builtHinges, railFace, freeName, layOn } from '../src/main/agents/mechanismTool';
+import { occurrenceOf } from '../src/main/solidcraft/actions';
+import { activated, snapNeeds, unusedSaid, closureTrial, latchTrial, MECHANISM_GUIDANCE, MECHANISM_TOOL, snapTrial, pegStock, screwStock, hingeOf, lineProblem, reach, skinProblem, latchOf, lidOf, lipOf, pegOf, railTravel, screwOf, slideOf, snapOf, withMechanismTool, refusal, hingeLine, builtHinges, railFace, freeName, layOn } from '../src/main/agents/mechanismTool';
 import { decide } from '../src/main/agents/policy';
 import { METADATA_PREFIX } from '../src/main/notes/noteRecord';
 import { describeToolCall } from '../src/shared/stepPhrases';
