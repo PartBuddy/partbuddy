@@ -138,10 +138,11 @@ describe('bodies with no rounded or chamfered edge (sharpEdge)', () => {
   });
 
   it('grows linearly with the triangles', () => {
-    // A tube meshed 512 and 2048 round: every mesh edge once, so about 4 times as long, never 16.
+    // A tube meshed 512 and 8192 round: every mesh edge once, so about 16 times as long, never 256. Only 4 times the
+    // triangles (limit 8) once measured 8.4 on a busy runner (#867).
     const tube = (n: number) => lyingTube('Tube', 5, 3, 20, n, n);
-    expect(growth((body) => design([body]), tube(512), tube(2048))).toBeLessThan(8);
-  });
+    expect(growth((body) => design([body]), tube(512), tube(8192))).toBeLessThan(64);
+  }, 60_000);
 });
 
 describe('outer edges rounded with more than three radii (edgeRadii)', () => {
