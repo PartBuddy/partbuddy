@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, filledHoles, findTable, finer, holesOf, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
+import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -39,8 +39,11 @@ export type ScanCall =
   /** A copy of the scan, for the worker that joins two. */
   | { call: 'fill'; scan: string }
   | { call: 'mesh'; scan: string }
-  /** Takes what the scan and `other` were joined to. */
-  | { call: 'merged'; scan: string; other: string; mesh: ScanMesh }
+  /** The two scans a file holds side by side. */
+  | { call: 'halves'; scan: string }
+  | { call: 'check'; scan: string }
+  /** Takes what the scan and `other`, or its own halves, were joined to. */
+  | { call: 'merged'; scan: string; other?: string; mesh: ScanMesh }
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
@@ -87,6 +90,9 @@ export interface ScanAnswers {
   /** How many holes were filled and how wide the widest was (mm); null where there is none. `open`: a side that was not scanned stays open. */
   fill: { edited: ScanEdited | null; holes: number; widest: number; open: boolean };
   mesh: ScanMesh;
+  halves: [ScanMesh, ScanMesh] | null;
+  /** Null for a model someone designed: nothing of it was scanned. */
+  check: ScanCheck | null;
   merged: ScanEdited;
   drop: null;
 }
@@ -172,6 +178,8 @@ function cornersOf({ positions, index }: ScanMesh, triangles: Uint32Array): Floa
   });
   return corners;
 }
+
+const copyOf = ({ positions, index, colors }: ScanMesh): ScanMesh => ({ positions: positions.slice(), index: index.slice(), colors: colors?.slice() ?? null });
 
 interface Answer {
   result: ScanAnswers[ScanCall['call']];
@@ -302,12 +310,24 @@ async function answer(request: ScanCall): Promise<Answer> {
       return { result: { edited: result as ScanEdited, ...told }, ...(transfer ? { transfer } : {}) };
     }
     case 'mesh': {
-      const { positions, index, colors } = loadedOf(request.scan).mesh;
-      const mesh = { positions: positions.slice(), index: index.slice(), colors: colors?.slice() ?? null };
+      const mesh = copyOf(loadedOf(request.scan).mesh);
       return { result: mesh, transfer: buffersOf(mesh) };
     }
+    case 'halves': {
+      const loaded = loadedOf(request.scan);
+      loaded.facets ??= facetsOf(loaded.mesh);
+      // Both share the corners of the loaded scan, which stays here.
+      const halves = halvesOf(loaded.mesh, loaded.facets)?.map(copyOf) as [ScanMesh, ScanMesh] | undefined;
+      return { result: halves ?? null, ...(halves ? { transfer: halves.flatMap(buffersOf) } : {}) };
+    }
+    case 'check': {
+      const loaded = loadedOf(request.scan);
+      if (loaded.designed) return { result: null };
+      loaded.facets ??= facetsOf(loaded.mesh);
+      return { result: checkScan(loaded.mesh, loaded.facets) };
+    }
     case 'merged':
-      return edit(loadedOf(request.scan), request.mesh, { unmerged: request.other });
+      return edit(loadedOf(request.scan), request.mesh, request.other === undefined ? {} : { unmerged: request.other });
     case 'smaller': {
       const { mesh, usual, most } = await smallerOf(loadedOf(request.scan), request.within);
       return { result: { triangles: mesh.index.length / 3, usual, most } };

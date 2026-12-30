@@ -16,7 +16,9 @@ export function ScanMerge({ scan }: { scan: ScanModel }) {
   const scans = useStudio((s) => s.scans);
   const [picked, setPicked] = useState<string | null>(null);
   const others = scans.filter((entry) => entry.id !== scan.id && entry.status === 'ready');
-  const other = others.find((entry) => entry.id === (merge?.other ?? picked)) ?? others[0];
+  // The two halves of the scan's own file are joined (ScanCheck.tsx).
+  const own = merge?.other === scan.id;
+  const other = own ? scan : others.find((entry) => entry.id === (merge?.other ?? picked)) ?? others[0];
   if (!other) return null;
   const number = (value: number, digits: number) => new Intl.NumberFormat(i18n.language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
   const clicks = merge?.clicks;
@@ -24,7 +26,7 @@ export function ScanMerge({ scan }: { scan: ScanModel }) {
   return (
     <section aria-label={t('scan.merge.title')} className="flex flex-col gap-2">
       <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.merge.title')}</h4>
-      {others.length > 1 ? <Select label={t('scan.merge.with')} value={other.id} isDisabled={busy || merge !== null} items={others.map(({ id, name }) => ({ id, label: name }))} onChange={setPicked} testId="scan-merge-with" /> : null}
+      {others.length > 1 && !own ? <Select label={t('scan.merge.with')} value={other.id} isDisabled={busy || merge !== null} items={others.map(({ id, name }) => ({ id, label: name }))} onChange={setPicked} testId="scan-merge-with" /> : null}
       {merge ? null : (
         <Button size="sm" isDisabled={busy} onPress={() => void layScan(scan.id, other.id, t)} className="justify-start" data-testid="scan-merge">
           <IconLayersUnion className="size-icon-sm" aria-hidden />

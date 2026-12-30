@@ -87,6 +87,24 @@ export function clickPair(scan: string, point: Vec3, t: TFunction): Promise<void
   });
 }
 
+/** A file that holds two scans which do not quite lie on each other: takes them apart, lays them right and joins them. */
+export function joinHalves(id: string, t: TFunction): Promise<void> {
+  return merging(t, async () => {
+    leaveScanTools();
+    useStudio.setState({ scanMerge: { other: id, laid: null, clicks: null, joining: true }, measuring: false });
+    const halves = await askScanWorker({ call: 'halves', scan: id });
+    // Put away before there was a worker to end.
+    if (useStudio.getState().scanMerge === null) return;
+    if (!halves) throw new Error('the scan does not come apart into two');
+    const [first, second] = halves;
+    const { mesh, fit } = await askMergeWorker({ call: 'halves', first, second }, [...buffersOf(first), ...buffersOf(second)]);
+    await show(id, await askScanWorker({ call: 'merged', scan: id, mesh }, buffersOf(mesh)));
+    // Two scans of the same side are as good here as front and back.
+    const sure = fit.problem === null || fit.problem === 'same-side';
+    useStudio.getState().setNotice({ tone: sure ? 'success' : 'warning', text: t(sure ? 'scan.check.joined' : 'scan.check.unsure') });
+  });
+}
+
 /** Joins the scans as they are shown; the selected one becomes both, the other is hidden and stays as it is. */
 export function joinScans(id: string, t: TFunction): Promise<void> {
   return merging(t, async () => {

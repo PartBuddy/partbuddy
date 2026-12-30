@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
 import { cutScan, cutThrough, fillScan, leaveScanTools, markScan, resetScan, standScan, undoScan } from './actions';
+import { ScanCheck } from './ScanCheck';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
@@ -58,6 +59,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
       {/* Alone while two scans are laid on each other: the panel must not lie over what is clicked there. */}
       {merging ? <ScanMerge scan={scan} /> : (
         <>
+          <ScanCheck scan={scan} />
           {scan.download ? (
             <p className="px-1 text-xs text-text-muted" data-testid="scan-licence">
               {t('scan.licence')}

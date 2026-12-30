@@ -70,10 +70,23 @@ export async function show(id: string, edited: ScanEdited): Promise<void> {
   // Taken out, or another project opened, while the worker was at it.
   if (!before) return;
   const { undo, triangles, putBack } = edited;
-  useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id ? { ...scan, geometry: scanGeometry(edited), undo, triangles, putBack, edited: true } : scan)) }));
+  useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id ? { ...scan, geometry: scanGeometry(edited), undo, triangles, putBack, edited: true, check: undefined } : scan)) }));
   before.geometry?.dispose();
   leaveScanTools();
   await platform().scans.keep(id, await askScanWorker({ call: 'write', scan: id }));
+  void checkScan(id);
+}
+
+/** Looks what the scan as it is now lacks, for its panel; true when something was found. */
+export async function checkScan(id: string): Promise<boolean> {
+  const geometry = useStudio.getState().scans.find((scan) => scan.id === id)?.geometry;
+  const check = await askScanWorker({ call: 'check', scan: id }).catch((error: unknown) => {
+    console.warn('PartBuddy: the scan was not checked', error);
+    return null;
+  });
+  // One edited meanwhile is checked again.
+  useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id && scan.geometry === geometry ? { ...scan, check } : scan)) }));
+  return check !== null && (check.loose > 0 || check.holes > 0 || check.open || check.walls !== null || check.heavy);
 }
 
 /** Marks what `table`, `loose` or a lasso would take away; nothing is changed until `cutScan`. */

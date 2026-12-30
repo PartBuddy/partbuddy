@@ -1079,6 +1079,19 @@
     "panel": "Edit the scan {name}",
     "licence": "Downloaded? A rebuild stays under the licence of the original.",
     "clean": "Clean",
+    "check": {
+      "title": "Scan check",
+      "good": "Scan check: no holes, no loose pieces, no double wall.",
+      "found": "The scan check found something: click the scan.",
+      "halves": "The file holds two scans that lie {apart} mm apart: the wall is there twice.",
+      "walls": "The wall is there twice in places, {apart} mm apart, and does not come apart. Load the scans one by one and merge them here.",
+      "loose": "{count, plural, one {# loose piece} other {# loose pieces}} beside the part.",
+      "show": "Show",
+      "holes": "{count, plural, one {# hole, {widest} mm wide.} other {# holes, the widest {widest} mm.}}",
+      "heavy": "{triangles} triangles: every step takes longer. \"Save a copy\" can save it with fewer, to load that instead.",
+      "joined": "The two scans in the file are merged, the wall is there only once. \"Step back\" undoes it.",
+      "unsure": "The two scans in the file are merged but may have slid a little. Check the thickness with a caliper; \"Step back\" undoes it."
+    },
     "merge": {
       "title": "Merge two scans",
       "with": "Second scan",

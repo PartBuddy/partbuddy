@@ -9,6 +9,7 @@ import { Matrix4, Vector3 } from 'three';
 import { parseScan, parseScan3mf } from '../../../packages/geometry/src/scan';
 import { movedScan, writePly } from '../../../packages/geometry/src/scanEdit';
 import { surfaceOf, writeStl } from '../../../packages/geometry/src/scanHull';
+import { ScanSurfaceTree } from '../../../packages/geometry/src/scanSurface';
 import { boxOnTable, bracket, cube3mf, drilledBlock, solidMesh, model3mf, plate, scannedFrom, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab, showAssistant } from './launch';
 import { cameraSettled, spotOf } from './view';
@@ -741,6 +742,52 @@ test('a hole of a scan is filled green, and one step takes it away', async () =>
     await expect(page.getByTestId('scan-undo')).toHaveCount(0);
     await page.getByTestId('scan-fill').click();
     await expect(page.getByTestId('notice')).toContainText('Filled 1 hole,', { timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the scan check finds two scans in one file of points, and merges them', async () => {
+  test.setTimeout(240_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const whole = solidMesh(bracket, [20, 11, 10], 0.6);
+  // As scanner software writes two scans that do not quite lie on each other: the points of one after those of the other.
+  const lines = [scannedFrom(whole, [0.1, 0.15, 0.98], 5), movedScan(scannedFrom(whole, [-0.1, 0.1, -0.98], 9), new Matrix4().makeTranslation(0.5, -0.5, 0.2))].flatMap((side) => new ScanSurfaceTree(side).sample(120_000, 3).map(({ p, n }) => [...p, ...n].join(' ')));
+  const made = join(work, 'outside', 'Punkte.ply');
+  writeFileSync(made, ['ply', 'format ascii 1.0', `element vertex ${String(lines.length)}`, ...['x', 'y', 'z', 'nx', 'ny', 'nz'].map((name) => `property float ${name}`), 'end_header', ...lines, ''].join('\n'));
+  // PARTBUDDY_E2E_SCAN_FILE: a real file of the kind instead.
+  const file = process.env.PARTBUDDY_E2E_SCAN_FILE ?? made;
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7941', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    const scan = page.getByTestId('structure-scan');
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    await expect(page.getByTestId('notice')).toContainText('The scan check found something', { timeout: 30_000 });
+    await scan.click();
+    await expect(page.getByTestId('scan-check-walls')).toContainText('two scans');
+    await cameraSettled(page);
+    await shot('found');
+    await page.getByTestId('scan-check-walls-do').click();
+    await expect(page.getByTestId('notice')).toContainText('The two scans in the file are merged', { timeout: 120_000 });
+    await expect(page.getByTestId('scan-check')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('scan-check-walls')).toHaveCount(0);
+    await shot('merged');
+    if (await page.getByTestId('scan-check-holes-do').count()) {
+      await page.getByTestId('scan-check-holes-do').click();
+      await expect(page.getByTestId('notice')).toContainText('Filled', { timeout: 30_000 });
+      await expect(page.getByTestId('scan-check')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('scan-check-holes')).toHaveCount(0);
+      await shot('filled');
+      await page.getByTestId('scan-undo').click();
+    }
+    await page.getByTestId('scan-undo').click();
+    await expect(page.getByTestId('scan-check-walls')).toBeVisible({ timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
