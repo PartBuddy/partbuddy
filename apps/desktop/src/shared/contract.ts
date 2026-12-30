@@ -969,8 +969,23 @@ export const designActionSchema = z.discriminatedUnion('action', [
   // what one pull of the move handle does.
   z.object({ action: z.literal('move'), body: bodyName, points: z.array(point3).length(1), translate: point3, axis: point3.optional(), angle: finite.min(-360).max(360).optional() }).strict(),
 ]);
-/** The standard part families PartBuddy offers (B7), metric, from SolidCraft's library, in the order of the menu; the countersunk screw since audit S-30. */
-export const partFamilySchema = z.enum(['socket_head_cap_screw', 'button_head_cap_screw', 'countersunk_socket_screw', 'hex_bolt', 'set_screw', 'hex_nut', 'washer', 'dowel_pin', 'bearing']);
+/** The standard part families PartBuddy offers (B7), metric, from SolidCraft's library, in the order of the menu; the countersunk screw since audit S-30. A SolidCraft that lacks a family (the pan head and wood screws, the thin, flange and tee nuts before 0.77) leaves it out of the menu. */
+export const partFamilySchema = z.enum([
+  'socket_head_cap_screw',
+  'button_head_cap_screw',
+  'countersunk_socket_screw',
+  'pan_head_screw',
+  'hex_bolt',
+  'set_screw',
+  'wood_screw',
+  'hex_nut',
+  'hex_nut_thin',
+  'hex_nut_flange',
+  'tee_nut',
+  'washer',
+  'dowel_pin',
+  'bearing',
+]);
 export const partsLibrarySchema = z
   .array(
     z

@@ -14,7 +14,7 @@ const num = (value: unknown): number | null => (typeof value === 'number' && Num
 
 /**
  * The library as `parts.library` lists it, reduced to what the menu needs: per size the diameter
- * that goes into the hole (a screw's or pin's thread, a bearing's outside) and the default length.
+ * that goes into the hole (a screw's or pin's thread, a bearing's outside, a tee nut's barrel) and the default length.
  */
 export function libraryOf(raw: unknown): PartsLibrary {
   const families = (raw as { families?: unknown } | null)?.families;
@@ -28,7 +28,7 @@ export function libraryOf(raw: unknown): PartsLibrary {
       .slice(0, 100)
       .map((size) => ({
         size: (size.size as string).slice(0, 40),
-        diameter: id === 'bearing' ? num(size.outer) : num(size.d),
+        diameter: num(id === 'bearing' ? size.outer : id === 'tee_nut' ? size.barrel_diameter : size.d),
         defaultLength: num(size.default_length),
       }));
     const lengths = Array.isArray(entry.lengths) ? (entry.lengths as unknown[]).map(num).filter((value): value is number => value !== null).slice(0, 100) : null;
