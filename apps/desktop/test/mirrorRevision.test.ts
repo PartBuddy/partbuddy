@@ -132,6 +132,21 @@ describe('parts printed together in the mirrored structure (audit G1)', () => {
     expect(printGroupsOf(parts.slice(0, 5), described, listing, joints, ['Flap', 'Lid', 'Box', 'Drawer', 'Loose'])).toEqual([['Flap', 'Lid', 'Box']]);
   });
 
+  it('groups the very copy a hinge joins of a part placed more than once, also in each copy of a sub-assembly', () => {
+    // As SolidCraft 0.77.0 lists it: "Sub" with two "Foot" is placed twice, a lid hangs on the second foot.
+    const at = (component: number, id: number, name: string) => ({ component, id, name });
+    const both = [{ metadata: mark('a') }, { metadata: mark('a') }];
+    const group = (components: unknown[], feet: string[], order: string[]) => printGroupsOf([{ id: 2, bodies: feet }, { id: 9, bodies: ['Lid'] }], both, { components }, { joints: [{ a: 7, b: 10 }] }, order);
+    const foot = { id: 2, parent: 5, children: [], occurrences: [at(2, 3, 'Foot:1'), at(2, 7, 'Foot:2')] };
+    const lid = (parent: number) => ({ id: 9, parent, children: [], occurrences: [at(9, 10, 'Lid:1')] });
+    expect(group([{ id: 0, parent: null, children: [at(2, 3, 'Foot:1'), at(2, 7, 'Foot:2'), at(9, 10, 'Lid:1')] }, { ...foot, parent: 0 }, lid(0)], ['Foot'], ['Foot', 'Foot (Foot:2)', 'Lid'])).toEqual([['Foot (Foot:2)', 'Lid']]);
+    const sub = { id: 5, parent: 0, children: [at(2, 3, 'Foot:1'), at(2, 7, 'Foot:2'), at(9, 10, 'Lid:1')], occurrences: [at(5, 6, 'Sub:1'), at(5, 8, 'Sub:2')] };
+    expect(group([{ id: 0, parent: null, children: [at(5, 6, 'Sub:1'), at(5, 8, 'Sub:2')] }, foot, sub, lid(5)], ['Foot'], ['Foot (Sub:1/Foot:2)', 'Lid', 'Foot (Sub:2/Foot:2)', 'Lid (Sub:2/Lid:1)'])).toEqual([
+      ['Foot (Sub:1/Foot:2)', 'Lid'],
+      ['Foot (Sub:2/Foot:2)', 'Lid (Sub:2/Lid:1)'],
+    ]);
+  });
+
   it('takes no mark without its joint: a copied lid, a hinge whose joint is gone or suppressed, one mark taken back (review of PR 366, S1, S2, K2)', () => {
     // The lid copied with its metadata (component.paste_new) carries the mark, but no joint joins it to the box.
     const copied = [mark('a'), mark('a'), {}, {}, {}, mark('a')].map((metadata) => ({ metadata }));

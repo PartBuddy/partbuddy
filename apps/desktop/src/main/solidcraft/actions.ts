@@ -204,6 +204,13 @@ export function onListed(listing: unknown, body: string, step: Step): Step {
 /** Whether steps on `body` need its component active: those with a sketch, and any on a further copy of a part, whose name ends in its place. */
 export const needsActive = (body: string, steps: readonly Step[]): boolean => body !== '' && (body.endsWith(')') || steps.some((step) => step.command === 'sketch.create'));
 
+/** Whether a body is in a sub-assembly's second or later copy, rather than itself the second copy of a part. */
+export function inFurtherCopy(listing: unknown, body: string): boolean {
+  const firsts = ((listing as { components?: { occurrences?: { id?: unknown }[] }[] } | undefined)?.components ?? []).map((entry) => entry.occurrences?.[0]?.id);
+  const copy = placementOf(listing, body);
+  return copy?.place !== undefined && copy.path.slice(0, -1).some((id) => !firsts.includes(id));
+}
+
 /** Steps with the component of `body` active around them; as they are while the body is in the design itself. */
 export function activated(listing: unknown, body: string, steps: Step[]): Step[] {
   const params = activationOf(listing, body);

@@ -76,6 +76,29 @@ export function componentsWithBodies(listing: unknown): { id: number; bodies: st
 }
 
 /**
+ * The names of the bodies at each occurrence, one list for each place it has in the design: SolidCraft gives the plain name
+ * to a part's first placement and "<body> (<occurrence>/<occurrence>)" to every other (0.77.0, 2026-12-30).
+ */
+function bodiesByPlacement(listing: unknown, bodiesOf: ReadonlyMap<number, string[]>): Map<number, string[][]> {
+  type Entry = { id?: number; parent?: unknown; children?: { id: number; name: string; component: number }[]; occurrences?: { id?: number }[] };
+  const entries = (listing as { components: Entry[] }).components;
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const found = new Map<number, string[][]>();
+  const walk = (entry: Entry | undefined, names: string[], first: boolean) => {
+    for (const child of entry?.children ?? []) {
+      const part = byId.get(child.component);
+      const place = [...names, child.name];
+      const plain = first && part?.occurrences?.[0]?.id === child.id;
+      const bodies = (bodiesOf.get(child.component) ?? []).map((body) => (plain ? body : `${body} (${place.join('/')})`));
+      found.set(child.id, [...(found.get(child.id) ?? []), bodies]);
+      walk(part, place, plain);
+    }
+  };
+  walk(entries.find((entry) => entry.parent === null), [], true);
+  return found;
+}
+
+/**
  * The bodies printed as one piece (audit G1): those of two components that a joint of `joint.list` joins and that carry
  * the same mark of `printTogether` (mechanisms.ts) in their `component.metadata` (`described`, in the order of
  * `parts`). A mark alone is not enough: a component copied with its metadata, a hinge whose joint was deleted, or one
@@ -89,6 +112,7 @@ export function printGroupsOf(parts: readonly { id: number; bodies: string[] }[]
     const keys = typeof metadata === 'object' && metadata !== null ? Object.keys(metadata).filter((key) => key.startsWith(TOGETHER_KEY)) : [];
     if (keys.length > 0) marks.set(part.id, new Set(keys));
   });
+  if (marks.size < 2) return [];
   const componentOf = new Map<number, number>();
   const entries = (listing as { components?: unknown } | undefined)?.components;
   for (const entry of Array.isArray(entries) ? (entries as { id?: unknown; occurrences?: unknown }[]) : []) {
@@ -97,19 +121,24 @@ export function printGroupsOf(parts: readonly { id: number; bodies: string[] }[]
     }
   }
   const bodiesOf = new Map(parts.map((part) => [part.id, part.bodies]));
+  const named = bodiesByPlacement(listing, bodiesOf);
   const joints = (jointListing as { joints?: unknown } | undefined)?.joints;
   let groups: Set<string>[] = [];
   for (const joint of Array.isArray(joints) ? (joints as { a?: unknown; b?: unknown; suppressed?: unknown }[]) : []) {
     if (joint.suppressed === true) continue;
     const [a, b] = [componentOf.get(joint.a as number), componentOf.get(joint.b as number)];
     if (a === undefined || b === undefined || a === b || ![...(marks.get(a) ?? [])].some((key) => marks.get(b)?.has(key))) continue;
-    const merged = new Set([...(bodiesOf.get(a) ?? []), ...(bodiesOf.get(b) ?? [])]);
-    groups = groups.filter((group) => {
-      if (![...group].some((body) => merged.has(body))) return true;
-      for (const body of group) merged.add(body);
-      return false;
-    });
-    groups.push(merged);
+    const [as, bs] = [named.get(joint.a as number) ?? [bodiesOf.get(a) ?? []], named.get(joint.b as number) ?? [bodiesOf.get(b) ?? []]];
+    // A hinge inside a sub-assembly that is placed more than once is there in each of its copies.
+    for (let i = 0; i < (as.length === bs.length ? as.length : 1); i += 1) {
+      const merged = new Set([...(as[i] ?? []), ...(bs[i] ?? [])]);
+      groups = groups.filter((group) => {
+        if (![...group].some((body) => merged.has(body))) return true;
+        for (const body of group) merged.add(body);
+        return false;
+      });
+      groups.push(merged);
+    }
   }
   const rank = (body: string) => (order.includes(body) ? order.indexOf(body) : order.length);
   return groups
