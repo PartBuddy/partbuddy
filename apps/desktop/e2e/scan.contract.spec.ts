@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
+import { Matrix4, Vector3 } from 'three';
 
 import { parseScan } from '../../../packages/geometry/src/scan';
-import { writePly } from '../../../packages/geometry/src/scanEdit';
+import { movedScan, writePly } from '../../../packages/geometry/src/scanEdit';
 import { surfaceOf, writeStl } from '../../../packages/geometry/src/scanHull';
-import { boxOnTable, cube3mf, drilledBlock, model3mf, wavySheet } from '../../../packages/geometry/src/testShapes';
+import { boxOnTable, bracket, cube3mf, drilledBlock, solidMesh, model3mf, plate, scannedFrom, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab, showAssistant } from './launch';
-import { cameraSettled } from './view';
+import { cameraSettled, spotOf } from './view';
 
 test.skip(process.env.PARTBUDDY_E2E_SOLIDCRAFT !== '1', 'needs SolidCraft; set PARTBUDDY_E2E_SOLIDCRAFT=1');
 
@@ -510,6 +511,96 @@ test('what broke off a scan is proposed from its other side, comes in as a piece
     await shot('complete');
     await ask({ action: 'faces' });
     await expect(page.getByText(/PUT BACK, not scanned: the scan within/)).toBeVisible({ timeout: 60_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('two scans of a part from both sides are laid on each other and become one, by three points where they fit in several ways', async () => {
+  test.setTimeout(240_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const parts = [
+    { shape: bracket, half: [20, 11, 10], pose: new Matrix4().makeRotationAxis(new Vector3(0.3, -0.8, 0.5).normalize(), 2.1).setPosition(40, -25, 60) },
+    // Only pushed away: beside the first scan the same place then lies a known way off.
+    { shape: plate, half: [22, 14, 7], pose: new Matrix4().makeTranslation(0, 0, 50) },
+  ] as const;
+  const files = parts.flatMap(({ shape, half, pose }, i) => {
+    const whole = solidMesh(shape, [...half], 0.6);
+    return ([['Oben', scannedFrom(whole, [0.1, 0.15, 0.98], 5)], ['Unten', movedScan(scannedFrom(whole, [-0.1, 0.1, -0.98], 9), pose)]] as const).map(([side, mesh]) => {
+      const file = join(work, 'outside', `${side} ${String(i + 1)}.ply`);
+      writeFileSync(file, writePly(mesh));
+      return file;
+    });
+  });
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7939', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const scans = page.getByTestId('structure-scan');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    const load = async (paths: string[]) => {
+      for (const path of paths) {
+        const before = await scans.count();
+        await page.evaluate((file) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(file), path);
+        await expect(scans).toHaveCount(before + 1, { timeout: 30_000 });
+        await expect(scans.nth(before)).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+      }
+    };
+    await load(files.slice(0, 2));
+    await scans.first().click();
+    const panel = page.getByTestId('scan-merge-panel');
+    await page.getByTestId('scan-merge').click();
+    // Ended while it is at it, nothing is changed and the scans are still there.
+    await page.getByTestId('scan-merge-cancel').click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId('scan-merge')).toBeEnabled({ timeout: 10_000 });
+    await page.getByTestId('scan-merge').click();
+    await expect(page.getByTestId('scan-merge-fit')).toBeVisible({ timeout: 60_000 });
+    expect(Number(await page.getByTestId('scan-merge-fit').getAttribute('data-off'))).toBeLessThan(0.05);
+    await shot('laid');
+    await page.getByTestId('scan-merge-join').click();
+    await expect(page.getByTestId('notice')).toContainText('Merged. "Unten 1" is hidden', { timeout: 90_000 });
+    await expect(scans.nth(1)).toHaveAttribute('data-visible', 'false');
+    await shot('merged');
+    // One step takes both apart again.
+    await page.getByTestId('scan-undo').click();
+    await expect(scans.nth(1)).toHaveAttribute('data-visible', 'true');
+    await expect(page.getByTestId('scan-undo')).toHaveCount(0);
+
+    for (const scan of [1, 0]) {
+      await scans.nth(scan).click();
+      await page.keyboard.press('Delete');
+      await expect(scans).toHaveCount(scan);
+    }
+    await load(files.slice(2));
+    await scans.first().click();
+    await page.getByTestId('scan-merge').click();
+    await expect(panel).toContainText('fits on itself in several ways', { timeout: 60_000 });
+    await cameraSettled(page);
+    await shot('points');
+    const beside = await page.evaluate(() => {
+      interface Drawn { userData: { scan?: string }; position: { toArray(): [number, number, number] } }
+      const browser = globalThis as unknown as { document: { querySelector(selector: string): { __r3f?: () => { scene: { traverse(visit: (object: Drawn) => void): void } } } | null } };
+      const found: [number, number, number][] = [];
+      browser.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().scene.traverse((object) => {
+        if (object.userData.scan !== undefined) found.push(object.position.toArray());
+      });
+      return found[1];
+    });
+    if (!beside) throw new Error('no second scan');
+    // On the walls both scans have.
+    for (const [x, y, z] of [[17, -12, 0], [-17, -12, 0], [20, 9, 0]] as const) {
+      await expect(page.getByTestId('scan-merge-hint')).toContainText('"Oben 2"');
+      await page.mouse.click(...(await spotOf(page, [x, y, z])));
+      await expect(page.getByTestId('scan-merge-hint')).toContainText('"Unten 2"');
+      await page.mouse.click(...(await spotOf(page, [x + beside[0], y + beside[1], z + 50 + beside[2]])));
+    }
+    await expect(page.getByTestId('scan-merge-fit')).toBeVisible({ timeout: 30_000 });
+    expect(await panel.getAttribute('data-problem')).toBeNull();
+    await shot('laid-by-points');
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

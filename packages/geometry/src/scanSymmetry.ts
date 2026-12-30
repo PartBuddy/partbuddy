@@ -122,7 +122,7 @@ function fitPlane(scan: ScanSurfaceTree, places: Place[], normal: Vec3, high: nu
 }
 
 /** The step of the free values that takes the summed squares of the distances down the most. */
-function leastSquares(free: number, places: Place[], look: (place: Place, i: number) => { slopes: number[]; off: number } | null): number[] | null {
+export function leastSquares(free: number, places: Place[], look: (place: Place, i: number) => { slopes: number[]; off: number } | null): number[] | null {
   const matrix = Array.from({ length: free }, () => new Array<number>(free).fill(0));
   const right = new Array<number>(free).fill(0);
   places.forEach((place, i) => {

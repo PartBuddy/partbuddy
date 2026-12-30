@@ -23,6 +23,7 @@ import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
 import { cutThrough, GLUE_GAP, leaveScanTools, measureFace, restoreScan, standScan } from '../scan/actions';
+import { clickPair } from '../scan/mergeActions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanPartDialog } from '../scan/ScanPartDialog';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
@@ -718,8 +719,8 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
   useCommand('selection.clear', () => {
     // While measuring Esc drops the started points first, then ends the tool (B11); the measures stay until a later Esc
     // with nothing selected removes them (W5).
-    const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections, scanTool, scanMark, scanRestore } = useStudio.getState();
-    if (scanTool || scanMark || scanRestore) {
+    const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections, scanTool, scanMark, scanRestore, scanMerge } = useStudio.getState();
+    if (scanTool || scanMark || scanRestore || scanMerge) {
       leaveScanTools();
       return;
     }
@@ -933,8 +934,12 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         if (end) useStudio.getState().measureAt(end);
         return;
       }
-      const { scanTool, treeSelection } = useStudio.getState();
-      if (scanTool && scanTool !== 'lasso') {
+      const { scanTool, treeSelection, scanMerge } = useStudio.getState();
+      if (scanMerge) {
+        if (onScan && scanTool === 'pairs') void clickPair(onScan.scan, onScan.point, t);
+        return;
+      }
+      if (scanTool && scanTool !== 'lasso' && scanTool !== 'pairs') {
         if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, { point: onScan.point, way: scanTool }, t));
         return;
       }
@@ -1079,7 +1084,7 @@ function LogoOutline({ color }: { color: Color }) {
 
 function boundsOf(bodies: BodyModel[], sketches: MirroredSketch[], scans: ScanModel[] = []): Sphere {
   const box = new Box3();
-  for (const scan of scans) if (scan.geometry?.boundingBox) box.union(scan.geometry.boundingBox);
+  for (const { geometry, placed } of scans) if (geometry?.boundingBox) box.union(placed ? geometry.boundingBox.clone().applyMatrix4(placed) : geometry.boundingBox);
   for (const body of bodies) {
     if (body.model.geometry.boundingBox) box.union(body.model.geometry.boundingBox);
   }

@@ -4,7 +4,7 @@ export type Vec3 = [number, number, number];
 export const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const sub = (a: Vec3, b: Vec3): Vec3 => add(a, b, -1);
 export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const norm = (a: Vec3) => Math.hypot(...a);
+export const norm = (a: Vec3) => Math.sqrt(dot(a, a));
 export const unit = (a: Vec3): Vec3 => {
   const length = norm(a) || 1;
   return [a[0] / length, a[1] / length, a[2] / length];

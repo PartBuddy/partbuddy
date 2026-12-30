@@ -1079,6 +1079,33 @@
     "panel": "Edit the scan {name}",
     "licence": "Downloaded? A rebuild stays under the licence of the original.",
     "clean": "Clean",
+    "merge": {
+      "title": "Merge two scans",
+      "with": "Second scan",
+      "lay": "Lay \"{name}\" on it",
+      "working": "Looks how the scans fit on each other, some seconds …",
+      "joining": "Joins the scans, this can take a minute …",
+      "fit": "Off by {off} mm in the middle, nine in ten places by less than {most} mm. {shared} % of \"{name}\" are in both scans.",
+      "apart": "The scans share no surface here.",
+      "problem": {
+        "little-shared": "Very little is in both scans, so the place is unsure. Scan the part once more from the side, or set the place with three points.",
+        "slides": "What is in both scans is straight or round, so they can slide on each other. Check the thickness with a caliper afterwards, or scan once more from the side.",
+        "apart": "The scans do not fit well: the part moved or bent, or one of them has another scale. Joined like this, the surface is off.",
+        "same-side": "Both scans show nearly the same side. If they are front and back, set the place with three points."
+      },
+      "several": "The part fits on itself in several ways.",
+      "none": "No place was found where the scans fit.",
+      "same": "Click the same three places on both scans.",
+      "first": "Point {number} of 3: click a clear corner or hole on \"{name}\".",
+      "second": "Point {number} of 3: now the same place on \"{name}\", the blue scan beside it.",
+      "again": "Start over",
+      "line": "The three points lie on a line. Take three that are spread out.",
+      "join": "Merge",
+      "anyway": "Merge all the same",
+      "points": "Set with three points",
+      "cancel": "Cancel",
+      "done": "Merged. \"{name}\" is hidden; \"Step back\" takes both apart again.{count, plural, =0 {} one { # loose splinter was left out.} other { # loose splinters were left out.}}"
+    },
     "stand": "Stand it up",
     "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",
     "do": {

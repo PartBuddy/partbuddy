@@ -2,7 +2,7 @@ import { curvePoints, RESTORED } from '@partbuddy/geometry';
 import { Html, Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, type RefObject } from 'react';
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane, Quaternion, Vector3 } from 'three';
 
 import { FindingNumber } from '../print/FindingNumber';
 import { currentDeviation, currentRoom, shownScans, useStudio, type ScanCompared, type ScanCut } from '../state/store';
@@ -11,6 +11,12 @@ import type { ViewerColors } from '../viewer/useTokenColors';
 const noRaycast = () => null;
 const WHITE = new Color(1, 1, 1);
 const BLACK = new Color(0, 0, 0);
+const HOME = new Matrix4();
+function poseOf(placed = HOME): { position: Vector3; quaternion: Quaternion } {
+  const pose = { position: new Vector3(), quaternion: new Quaternion() };
+  placed.decompose(pose.position, pose.quaternion, new Vector3());
+  return pose;
+}
 /** As it stays in the completed scan. */
 const GREEN = new Color(...RESTORED);
 
@@ -58,6 +64,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const hull = useStudio((s) => s.scanHull);
   const cut = useStudio((s) => s.scanCut);
   const piece = useStudio((s) => s.scanRestore?.proposals[s.scanRestore.chosen]?.geometry);
+  const merge = useStudio((s) => s.scanMerge);
   const lines = useMemo(() => (cut ? cutLines(cut) : null), [cut]);
   const compared = useStudio(currentDeviation);
   const tight = useStudio((s) => currentRoom(s)?.tight);
@@ -84,6 +91,17 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
         </span>
       </Html>
     ))}
+    {merge?.clicks?.map((at, i) => {
+      // By turns on the selected scan and on the other one.
+      const placed = i % 2 === 1 ? scans.find((scan) => scan.id === merge.other)?.placed : undefined;
+      return (
+        <Html key={i} position={placed ? new Vector3(...at).applyMatrix4(placed) : at} zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+          <span className="absolute -translate-x-1/2 -translate-y-1/2" data-testid="scan-pair-mark">
+            <FindingNumber number={Math.floor(i / 2) + 1} severity="warn" pin />
+          </span>
+        </Html>
+      );
+    })}
     {mark ? (
       <mesh geometry={mark.geometry} raycast={noRaycast} name="scan-mark">
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
@@ -119,17 +137,18 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
       </mesh>
     ))}
     <group ref={group} name="scans">
-      {shown.map(({ id, geometry: own }) => {
+      {shown.map(({ id, geometry: own, placed }) => {
         const mapped = map !== null && id === compared?.scan;
         const geometry = mapped ? map : own;
-        const coloured = geometry.hasAttribute('color');
+        // The one that is laid on the other is told apart by its colour.
+        const coloured = geometry.hasAttribute('color') && !placed;
         return (
-          <mesh key={id} geometry={geometry} userData={{ scan: id }}>
+          <mesh key={id} geometry={geometry} userData={{ scan: id }} {...poseOf(placed)}>
             {/* Both sides: a scan is open, and its inside shows through its holes. */}
             <meshStandardMaterial
               key={`${String(planes.length)}-${String(coloured)}-${String(opacity < 1)}`}
               vertexColors={coloured}
-              color={coloured ? WHITE : colors.scan}
+              color={coloured ? WHITE : placed ? colors.selection : colors.scan}
               emissive={id === picked && !mapped ? colors.selection : BLACK}
               emissiveIntensity={id === picked && !mapped ? 0.25 : 0}
               roughness={0.9}

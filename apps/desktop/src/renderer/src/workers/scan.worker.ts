@@ -3,6 +3,7 @@ import { faceAt, facetsOf, findTable, finer, insideLoop, isDesigned, isPutBack, 
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
+import { buffersOf } from '../scan/buffers';
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
 
 /**
@@ -32,14 +33,18 @@ export type ScanCall =
   | { call: 'complete'; scan: string; proposal: number }
   | { call: 'sketch'; scan: string; axis: 0 | 1 | 2; at: number }
   | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array; most?: number }
+  /** A copy of the scan, for the worker that joins two. */
+  | { call: 'mesh'; scan: string }
+  /** Takes what the scan and `other` were joined to. */
+  | { call: 'merged'; scan: string; other: string; mesh: ScanMesh }
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
   corners: Float32Array;
   pieces?: number;
 }
-/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `putBack`: where it was completed. */
-export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; putBack: PutBackBox[] };
+/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with that scan; `putBack`: where it was completed. */
+export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string; putBack: PutBackBox[] };
 /** A face of the scan and the places of its triangles' corners, to light it up. */
 export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array; /** The share of it that was put back, not scanned. */ putBack: number };
 export interface ScanAnswers {
@@ -73,6 +78,8 @@ export interface ScanAnswers {
   sketch: ScanSketch & { designed: boolean; putBack: { min: [number, number]; max: [number, number] }[] };
   /** Null where the body lies nowhere near the scan. */
   deviation: ScanDeviation | null;
+  mesh: ScanMesh;
+  merged: ScanEdited;
   drop: null;
 }
 export type ScanRequest = ScanCall & { id: number };
@@ -81,6 +88,8 @@ export type ScanResponse = { id: number; ok: true; result: ScanAnswers[ScanCall[
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 /** How many edits can be taken back: each keeps a copy of the triangles or corners. */
 const UNDO = 5;
+/** What taking an edit back has to tell besides the scan. */
+type EditNote = Pick<ScanEdited, 'unscaled' | 'unmerged'>;
 interface Loaded {
   mesh: ScanMesh;
   /** The mesh of a CAD program, not a scan. */
@@ -90,7 +99,7 @@ interface Loaded {
   marked: Uint32Array | null;
   /** The last proposals for what broke off. */
   restored: Restoration[];
-  earlier: { mesh: ScanMesh; scaled: boolean }[];
+  earlier: ({ mesh: ScanMesh } & EditNote)[];
 }
 const scans = new Map<string, Loaded>();
 
@@ -113,9 +122,9 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
   };
 }
 
-function edit(loaded: Loaded, mesh: ScanMesh, scaled = false): Answer {
+function edit(loaded: Loaded, mesh: ScanMesh, note: EditNote = {}): Answer {
   if (mesh.index.length === 0) throw new ScanError('empty');
-  loaded.earlier = [...loaded.earlier, { mesh: loaded.mesh, scaled }].slice(-UNDO);
+  loaded.earlier = [...loaded.earlier, { mesh: loaded.mesh, ...note }].slice(-UNDO);
   return show(loaded, mesh);
 }
 
@@ -201,8 +210,9 @@ async function answer(request: ScanCall): Promise<Answer> {
       const loaded = loadedOf(request.scan);
       const before = loaded.earlier.pop();
       if (!before) throw new Error('nothing to take back');
-      const { result, transfer } = show(loaded, before.mesh);
-      return { result: before.scaled ? { ...(result as ScanEdited), unscaled: true } : result, ...(transfer ? { transfer } : {}) };
+      const { mesh, ...note } = before;
+      const { result, transfer } = show(loaded, mesh);
+      return { result: { ...(result as ScanEdited), ...note }, ...(transfer ? { transfer } : {}) };
     }
     case 'face': {
       const loaded = loadedOf(request.scan);
@@ -215,7 +225,7 @@ async function answer(request: ScanCall): Promise<Answer> {
     }
     case 'scale': {
       const loaded = loadedOf(request.scan);
-      return edit(loaded, movedScan(loaded.mesh, new Matrix4().makeScale(request.by, request.by, request.by)), true);
+      return edit(loaded, movedScan(loaded.mesh, new Matrix4().makeScale(request.by, request.by, request.by)), { unscaled: true });
     }
     case 'hull': {
       const { mesh, step, filled: closed } = await scanHull(loadedOf(request.scan).mesh, { clearance: request.clearance, opening: request.opening, bridge: BRIDGE });
@@ -259,6 +269,13 @@ async function answer(request: ScanCall): Promise<Answer> {
       const deviation = scanDeviation(loadedOf(request.scan).mesh, request, request.most);
       return { result: deviation, ...(deviation ? { transfer: [deviation.off.buffer] } : {}) };
     }
+    case 'mesh': {
+      const { positions, index, colors } = loadedOf(request.scan).mesh;
+      const mesh = { positions: positions.slice(), index: index.slice(), colors: colors?.slice() ?? null };
+      return { result: mesh, transfer: buffersOf(mesh) };
+    }
+    case 'merged':
+      return edit(loadedOf(request.scan), request.mesh, { unmerged: request.other });
     case 'write': {
       const bytes = writePly(loadedOf(request.scan).mesh);
       return { result: bytes, transfer: [bytes.buffer] };

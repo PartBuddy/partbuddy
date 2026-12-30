@@ -99,6 +99,8 @@ export { facetsOf, findTable, fitPlane, insideLoop, loosePieces, movedScan, plan
 export { HULL_TRIANGLES, pocketRoom, scanHull, writeStl, type HullOptions, type PocketRoom, type ScanHull } from './scanHull';
 export { FAR as DEVIATION_FAR, scanDeviation, type ScanDeviation } from './scanDeviation';
 export { isPutBack, putBackBoxes, putBackOf, RESTORED, type PutBackBox } from './scanPutBack';
+export { alignByPoints, alignScans, fitOf, ScanSide, type Alignment, type ScanFit } from './scanAlign';
+export { mergeScans, type MergedScan } from './scanMerge';
 export { restorations, type Restoration } from './scanRestore';
 export { straight } from './scanStraight';
 export { sectionOf, type ScanOutline } from './scanSection';
