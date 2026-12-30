@@ -1029,6 +1029,20 @@
     },
     "keepTool": "Keep {tool}"
   },
+  "scan": {
+    "title": "3D scans",
+    "count": "{count, plural, one {# 3D scan} other {# 3D scans}}",
+    "kind": "3D scan",
+    "load": "Load 3D scan …",
+    "loaded": "Loaded the scan \"{name}\": {size} mm, {triangles} triangles. It is a template to measure and is not printed.",
+    "loading": "reading …",
+    "error": "not readable",
+    "failed": "The scan \"{name}\" could not be read:",
+    "points": "\"{name}\" holds only points and no surface. Export it as a mesh in the scanner''s software.",
+    "empty": "\"{name}\" holds no surface that can be read.",
+    "remove": "Remove scan",
+    "removed": "Removed the scan \"{name}\"; its file is in the recycle bin."
+  },
   "structure": {
     "title": "Structure",
     "bodies": "Bodies ({count})",
@@ -1906,8 +1920,8 @@
     "inserted": "Inserted {name} ({count, plural, one {# body} other {# bodies}}).",
     "dropAsProject": "Drop to make a new project",
     "dropIntoDesign": "Drop to insert into this project",
-    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, a circuit board (KiCad, Gerber zip), a SolidCraft design or a PartBuddy project",
-    "dropUnknown": "PartBuddy imports STEP, IGES, STL, 3MF, OBJ, circuit boards (KiCad .kicad_pcb, Gerber zip), SolidCraft designs and PartBuddy projects (.partbuddy).",
+    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, PLY, a circuit board (KiCad, Gerber zip), a SolidCraft design or a PartBuddy project",
+    "dropUnknown": "PartBuddy imports STEP, IGES, STL, 3MF, OBJ, PLY, circuit boards (KiCad .kicad_pcb, Gerber zip), SolidCraft designs and PartBuddy projects (.partbuddy).",
     "dropNoPath": "This file has no place on the disk yet. Save it first, then drop it from Explorer.",
     "exportPackage": "Save as project file (.partbuddy) …",
     "exportedPackage": "The project is saved as a .partbuddy file, with chat, versions and sketches.",
@@ -2923,6 +2937,10 @@
       "insert": {
         "label": "Insert a file into the part",
         "keywords": "insert, add, import, part, einfügen, hinzufügen"
+      },
+      "loadScan": {
+        "label": "Load a 3D scan",
+        "keywords": "scan, scanner, PLY, STL, OBJ, mesh, rebuild, template, load, 3D-Scan"
       },
       "fromTemplate": {
         "label": "Start from a template",

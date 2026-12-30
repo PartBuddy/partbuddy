@@ -344,6 +344,7 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
   const { t } = useTranslation();
   const measuring = useStudio((s) => s.measuring);
   const hover = useStudio((s) => s.hover);
+  const scanHover = useStudio((s) => s.scanHover);
   const started = useStudio((s) => s.measurePoints);
   const measurements = useStudio((s) => s.measurements);
   const drop = useStudio((s) => s.dropMeasure);
@@ -353,7 +354,7 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
   // filled, so a row of a callout stack shows which of the measures lying almost on one another it belongs to (B11).
   const [hot, setHot] = useState<string | null>(null);
   if (!measuring && measurements.length === 0) return null;
-  const snap = measuring && hover ? snapOfPick(bodies, hover) : null;
+  const snap = !measuring ? null : hover ? snapOfPick(bodies, hover) : scanHover ? snapOf('face', scanHover.point) : null;
   const last = started[started.length - 1];
   return (
     <group name="measurements">

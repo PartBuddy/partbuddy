@@ -6,7 +6,7 @@ import { VIEW_DIRECTIONS } from './camera';
 
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
-/** Box around every body; empty for an empty design. */
+/** Box around every body and scan; empty for an empty design. */
 export function bodiesBox(bodies: readonly BodyModel[]): Box3 {
   const box = new Box3();
   for (const body of bodies) {
@@ -14,6 +14,7 @@ export function bodiesBox(bodies: readonly BodyModel[]): Box3 {
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     if (geometry.boundingBox) box.union(geometry.boundingBox);
   }
+  for (const scan of useStudio.getState().scans) if (scan.geometry?.boundingBox) box.union(scan.geometry.boundingBox);
   return box;
 }
 
@@ -189,8 +190,10 @@ export function keeps(planes: readonly Plane[], point: Vector3 | readonly [numbe
 export function useSectionPlanes(bodies: readonly BodyModel[]): Plane[] {
   const section = useStudio((s) => s.section);
   const extra = useStudio((s) => s.extraSections);
+  const scans = useStudio((s) => s.scans);
   return useMemo(() => {
     const box = bodiesBox(bodies);
     return [section, ...(section ? extra : [])].flatMap((entry) => sectionPlane(entry, box) ?? []);
-  }, [section, extra, bodies]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the box takes the scans in
+  }, [section, extra, bodies, scans]);
 }

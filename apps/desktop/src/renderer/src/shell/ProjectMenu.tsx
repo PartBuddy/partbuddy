@@ -1,4 +1,4 @@
-import { IconChevronDown, IconCopy, IconFileExport, IconFileImport, IconFilePlus, IconFolderOpen, IconFolderSearch, IconPackageImport, IconPencil, IconTrash } from '@tabler/icons-react';
+import { IconChevronDown, IconCopy, IconFileExport, IconFileImport, IconFilePlus, IconFolderOpen, IconFolderSearch, IconPackageImport, IconPencil, IconScanCube, IconTrash } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,6 +67,7 @@ export function ProjectMenu({ designName }: { designName: string }) {
   // Without a key: the command search and the empty work area's offers run them (A8, A9).
   useCommand('project.import', files.asProject, { enabled: ready || notReadyKey });
   useCommand('project.insert', files.intoDesign, { enabled: connection.state === 'connected' || 'reasons.notConnected' });
+  useCommand('project.loadScan', files.loadScan, { enabled: connection.state === 'connected' || 'reasons.notConnected' });
   useCommand('project.fromTemplate', () => {
     useStudio.getState().setHomeOpen(true);
   });
@@ -91,6 +92,7 @@ export function ProjectMenu({ designName }: { designName: string }) {
               <MenuItem id="open" icon={<IconFolderOpen className="size-icon-sm" aria-hidden />} label={t('project.open')} command="app.openProject" reason={notReady} onAction={open} testId="project-open" />
               <MenuItem id="import" icon={<IconFileImport className="size-icon-sm" aria-hidden />} label={t('project.import')} reason={notReady} onAction={files.asProject} testId="project-import" />
               <MenuItem id="insert" icon={<IconPackageImport className="size-icon-sm" aria-hidden />} label={t('project.insert')} reason={notConnected} onAction={files.intoDesign} testId="project-insert" />
+              <MenuItem id="scan" icon={<IconScanCube className="size-icon-sm" aria-hidden />} label={t('scan.load')} reason={notConnected} onAction={files.loadScan} testId="project-load-scan" />
             </MenuSection>
             <MenuSection>
               <MenuItem id="rename" icon={<IconPencil className="size-icon-sm" aria-hidden />} label={t('project.rename')} reason={noProject ?? notReady} onAction={() => setDialog('rename')} testId="project-rename" />

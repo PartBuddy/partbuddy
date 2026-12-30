@@ -12,6 +12,7 @@ export type DraggedDimension = DimensionHandle & {
   testId?: string;
 };
 import type { FindingBox, PrintCheck, ViewerModel } from '@partbuddy/geometry';
+import type { BufferGeometry } from 'three';
 import { create } from 'zustand';
 
 import type { SnapKind } from '../viewer/measure';
@@ -62,6 +63,20 @@ export type SettingsSection = 'general' | 'assistant' | 'print' | 'viewport' | '
 export interface BodyModel {
   name: string;
   model: ViewerModel;
+}
+
+/** A 3D scan of the open project in the view (scan/useScans.ts); `geometry` in millimetres once it is read. */
+export interface ScanModel {
+  id: string;
+  name: string;
+  status: 'loading' | 'ready' | 'error';
+  geometry: BufferGeometry | null;
+  triangles: number;
+}
+
+/** The scans the view draws: read and not hidden. */
+export function shownScans({ scans, scanHidden }: { scans: ScanModel[]; scanHidden: string[] }): (ScanModel & { geometry: BufferGeometry })[] {
+  return scans.filter((scan): scan is ScanModel & { geometry: BufferGeometry } => scan.geometry !== null && !scanHidden.includes(scan.id));
 }
 
 export type ModelState =
@@ -119,9 +134,9 @@ export function pickIndex(pick: Pick): number {
 
 /**
  * What the structure tree selected: a body by name (names survive a rebuild) or a sketch by id; or several whole bodies a
- * frame took in the view (B14).
+ * frame took in the view (B14); or a scan by id.
  */
-export type TreeSelection = { kind: 'body'; name: string } | { kind: 'bodies'; names: string[] } | { kind: 'sketch'; id: number };
+export type TreeSelection = { kind: 'body'; name: string } | { kind: 'bodies'; names: string[] } | { kind: 'sketch'; id: number } | { kind: 'scan'; id: string };
 
 /** The whole bodies the tree or a frame selected, by name. */
 export function treeBodies(selection: TreeSelection | null): string[] {
@@ -366,6 +381,13 @@ interface StudioState {
   logoOutline: Float32Array | null;
   setLogoOutline: (outline: Float32Array | null) => void;
   model: ModelState;
+  scans: ScanModel[];
+  /** Scans hidden in the view, by id. */
+  scanHidden: string[];
+  setScanShown: (id: string, shown: boolean) => void;
+  /** Where the pointer is on a scan while nothing of a body lies before it. */
+  scanHover: { scan: string; point: Vec3; normal: Vec3 } | null;
+  setScanHover: (hover: StudioState['scanHover']) => void;
   hover: Pick | null;
   /** The latest picked element; the dimension field and the HUD belong to it. */
   selection: Pick | null;
@@ -643,6 +665,16 @@ export const useStudio = create<StudioState>()((set, get) => ({
   parameterGhost: null,
   setParameterGhost: (parameterGhost) => {
     set({ parameterGhost });
+  },
+  scans: [],
+  scanHidden: [],
+  setScanShown: (id, shown) => {
+    const { scanHidden } = useStudio.getState();
+    set({ scanHidden: shown ? scanHidden.filter((entry) => entry !== id) : [...scanHidden, id], scanHover: null });
+  },
+  scanHover: null,
+  setScanHover: (scanHover) => {
+    if (scanHover !== useStudio.getState().scanHover) set({ scanHover });
   },
   hover: null,
   selection: null,

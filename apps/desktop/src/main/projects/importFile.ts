@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { basename, extname, isAbsolute } from 'node:path';
 
+import type { MeshUnit } from '../../shared/scan';
 import { designChanged, type DesignHistory } from '../agents/workLog';
 
 /**
@@ -8,8 +9,11 @@ import { designChanged, type DesignHistory } from '../agents/workLog';
  * with faces (`file.insert_step`), STL, 3MF and OBJ as mesh bodies (`file.insert_mesh`), and
  * PartBuddy's own project packages (P3). A circuit board (a KiCad board or a zip of its Gerber and drill files) comes in
  * with `file.insert_gerber` as the board and its copper and print, a bought part to build a case round (2026-12-12).
+ * A PLY is a 3D scan: a file of the project beside the design (scans.ts), never a body.
  */
-export type ImportKind = 'design' | 'step' | 'mesh' | 'board' | 'package';
+export type ImportKind = 'design' | 'step' | 'mesh' | 'board' | 'package' | 'scan';
+/** The kinds SolidCraft inserts into a design. */
+export type InsertKind = Exclude<ImportKind, 'design' | 'package' | 'scan'>;
 
 const KINDS: Record<string, ImportKind> = {
   '.sc': 'design',
@@ -24,6 +28,7 @@ const KINDS: Record<string, ImportKind> = {
   // shortcut: every zip is taken for a board's Gerber files; SolidCraft names what it misses in one that is not.
   '.zip': 'board',
   '.partbuddy': 'package',
+  '.ply': 'scan',
 };
 
 /** The extensions of the open dialog, without the dot. */
@@ -33,6 +38,7 @@ export const IMPORT_EXTENSIONS = {
   mesh: ['stl', '3mf', 'obj'],
   board: ['kicad_pcb', 'zip'],
   package: ['partbuddy'],
+  scan: ['ply'],
 } as const;
 
 /** Larger files are not parts for a 3D printer; SolidCraft would take minutes to read them. */
@@ -60,12 +66,8 @@ export function checkImportFile(file: string): ImportKind {
   return kind;
 }
 
-/** Units an STL or OBJ may be in (`file.insert_mesh` `units`); a 3MF states its own. */
-export const MESH_UNITS = ['mm', 'in', 'cm', 'm'] as const;
-export type MeshUnit = (typeof MESH_UNITS)[number];
-
 /** The SolidCraft command that inserts a file of this kind into the open design; `units` for an STL or OBJ not in millimetres. */
-export function insertCommand(kind: Exclude<ImportKind, 'design' | 'package'>, path: string, units?: MeshUnit): { command: string; params: Record<string, unknown> } {
+export function insertCommand(kind: InsertKind, path: string, units?: MeshUnit): { command: string; params: Record<string, unknown> } {
   // Gerber files keep their CAD coordinates, often far out: the board's corner goes to the origin. A KiCad board refuses
   // `origin` and comes in at its own corner (measured on SolidCraft 0.62.0).
   if (kind === 'board') return { command: 'file.insert_gerber', params: { set: path, ...(/\.zip$/i.test(path) ? { origin: 'corner' } : {}) } };
@@ -114,10 +116,21 @@ export function surfacesBesideSolids(measured: unknown, bodies?: readonly string
   return entries.filter((entry) => entry.closed === false && typeof entry.faces === 'number' && entry.faces <= 2).map((entry) => entry.name as string);
 }
 
-/** Whether the file is an STL or OBJ, which state no unit (a 3MF, STEP or IGES file does). */
+/** Whether the file is an STL, OBJ or PLY, which state no unit (a 3MF, STEP or IGES file does). */
 export function statesNoUnit(file: string): boolean {
-  return ['.stl', '.obj'].includes(extname(file).toLowerCase());
+  return ['.stl', '.obj', '.ply'].includes(extname(file).toLowerCase());
 }
+
+/**
+ * From this size on (some 100,000 triangles) an STL or OBJ may be a 3D scan rather than a part, so the user is asked.
+ */
+const SCAN_BYTES = 5 * 1024 * 1024;
+export function maybeScan(file: string): boolean {
+  return statesNoUnit(file) && statSync(file).size >= SCAN_BYTES;
+}
+
+/** Scanned things are larger than what a printer makes: only above this (mm) is another unit more likely. */
+export const SCAN_REACH = [2000, 2000, 2000] as const;
 
 /**
  * Below this, the largest side of an STL or OBJ read in millimetres is more likely inches or metres: a part designed
