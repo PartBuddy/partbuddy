@@ -54,6 +54,16 @@ describe('sketchOf', () => {
     expect(corner?.[1]).toBeCloseTo(20, 1);
   });
 
+  it('does not run a short arc on into the open', () => {
+    // An angle whose back was not scanned: of its left end only a rounded edge.
+    const way: Point[] = [...ring([3, 21], 3, 180, 270), [20, 18], [20, 0], [24, 0], [24, 24]];
+    const [open] = scanned(way);
+    const [loop] = sketchOf(open ? [{ ...open, points: open.points.slice(0, -1), closed: false }] : []).loops;
+    const all = (loop?.curves ?? []).flatMap((curve) => curvePoints(curve, 12));
+    expect(Math.max(...all.map(([, y]) => y))).toBeLessThan(25);
+    expect(loop?.curves.some((curve) => curve.guess)).toBe(true);
+  });
+
   it('closes the open foot of a wall with a line', () => {
     const [loop] = sketchOf(scanned([[0, 0], [0, 30], [20, 30], [20, 0]].map(([x = 0, y = 0]): Point => [x, y])).map((outline) => ({ ...outline, points: outline.points.slice(0, -1), closed: false }))).loops;
     expect(loop?.curves.map((curve) => curve.kind)).toEqual(['line', 'line', 'line', 'line']);

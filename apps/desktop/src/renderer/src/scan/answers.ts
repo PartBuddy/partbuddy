@@ -7,6 +7,8 @@ const AXES = { x: 0, y: 1, z: 2 } as const;
 /** What fits into a tool's answer. */
 const FACES = 12;
 const LOOPS = 12;
+/** More than the panel lists: the assistant corrects them together instead of measuring again after each few. */
+const PLACES = 12;
 
 /** Works out what the main process asks of a scan for the assistant (scanTool.ts): the triangles are only here. */
 export async function answerScan(ask: ScanAsk): Promise<unknown> {
@@ -19,9 +21,9 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
     case 'faces': {
       if (!ask.point) return askScanWorker({ call: 'faces', scan, most: FACES });
       const face = await askScanWorker({ call: 'face', scan, point: ask.point });
-      if (!face) return [];
+      if (!face) return { faces: [], open: null };
       const { surface, point, spread, hollow, round } = face;
-      return [{ surface, point, spread, hollow, round }];
+      return { faces: [{ surface, point, spread, hollow, round }], open: null };
     }
     case 'section': {
       const { loops, ...rest } = await askScanWorker({ call: 'sketch', scan, axis: AXES[ask.axis], at: ask.at });
@@ -31,7 +33,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       const body = await mirrored(ask.body, ask.revision);
       const index = body?.model.geometry.index;
       if (!body || !index) throw new Error('The view did not show the body in time; call again.');
-      const deviation = await askScanWorker({ call: 'deviation', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array) });
+      const deviation = await askScanWorker({ call: 'deviation', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), most: PLACES });
       if (!deviation) return null;
       const { middle, usual, within, apart, worst } = deviation;
       return { middle, usual, within, apart, worst };

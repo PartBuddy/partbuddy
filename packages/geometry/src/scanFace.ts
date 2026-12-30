@@ -205,10 +205,13 @@ function guess(kind: 'cylinder' | 'sphere' | 'cone', facets: Facets, patch: numb
 const FACING = Math.cos((35 * Math.PI) / 180);
 /** Triangles looked at while a face grows, beside all those near the click; the last fit takes the whole face. */
 const LOOKED_AT = 30_000;
+/** How far from its first place (mm) a small hole reaches. */
+const HOLE = 20;
 /** Triangles a fit takes while a face grows, and for the result. */
 const FITTED = { growing: 150, result: 1500 };
 
-export function faceAt(mesh: ScanMesh, facets: Facets, point: Vec3): ScanFace | null {
+/** `only`: just a hole of a few mm is looked for, many times faster than every kind at every size. */
+export function faceAt(mesh: ScanMesh, facets: Facets, point: Vec3, only?: 'hole'): ScanFace | null {
   const { centre, normal, area } = facets;
   const total = area.length;
   if (total === 0) return null;
@@ -228,7 +231,7 @@ export function faceAt(mesh: ScanMesh, facets: Facets, point: Vec3): ScanFace | 
   while (inReach(nearest + step) < Math.min(60, total)) step *= 1.5;
   const first = nearest + step;
   const near: number[] = [];
-  for (let t = 0; t < total; t += 1) if ((away[t] ?? 0) <= first * 2 || t % stride === 0) near.push(t);
+  for (let t = 0; t < total; t += 1) if ((away[t] ?? 0) <= first * 2 || (t % stride === 0 && (!only || (away[t] ?? 0) <= HOLE))) near.push(t);
   near.sort((a, b) => (away[a] ?? 0) - (away[b] ?? 0));
   const until = (reach: number) => {
     let low = 0;
@@ -299,9 +302,9 @@ export function faceAt(mesh: ScanMesh, facets: Facets, point: Vec3): ScanFace | 
     return Math.abs(against(surface, point).off) < 0.5 ? { surface, patch, spread, side, covers } : null;
   };
 
-  const found = (['plane', 'cylinder', 'sphere', 'cone'] as const).flatMap((kind) => {
+  const found = (only ? (['cylinder'] as const) : (['plane', 'cylinder', 'sphere', 'cone'] as const)).flatMap((kind) => {
     let best: ReturnType<typeof grown> = null;
-    for (const size of kind === 'plane' ? [1] : [1, 2, 4, 8]) {
+    for (const size of kind === 'plane' ? [1] : only ? [1, 2] : [1, 2, 4, 8]) {
       const next = grown(kind, size);
       if (!next || (best && next.covers <= best.covers)) continue;
       // Two sizes that come to the same face: a larger one finds no other.
@@ -397,22 +400,32 @@ export function betweenFaces(a: Measured, b: Measured): { distance?: number; ang
   return { distance: axis ? new Vector3(...from).cross(new Vector3(...axis)).length() : norm(from), ...leaning };
 }
 
+/** A hole scanned from one side shows about half of its wall. */
+const isHole = ({ surface, hollow, round }: Pick<ScanFace, 'surface' | 'hollow' | 'round'>) => surface.kind === 'cylinder' && hollow && round >= 150;
+
 /**
- * The largest faces of a scan, at most `most`: each from a triangle no face before took, tried at places spread over the
+ * The largest faces of a scan, at most `most`, and the holes found beside them, at most as many again: each from a triangle no face before took, tried at places spread over the
  * scan by area, so a small face may be missed and a large one is not.
  */
 export function mainFaces(mesh: ScanMesh, facets: Facets, most: number): (Omit<ScanFace, 'triangles'> & { area: number })[] {
   const { centre, area } = facets;
   const taken = new Uint8Array(area.length);
-  const total = area.reduce((sum, value) => sum + value, 0);
   const found: ReturnType<typeof mainFaces> = [];
   const tries = most * 3;
   // The next place lies the golden ratio further along the summed area: never two close together for long.
   const sums = new Float64Array(area.length);
   let sum = 0;
-  for (let t = 0; t < area.length; t += 1) sums[t] = sum += area[t] ?? 0;
-  for (let n = 0; n < tries; n += 1) {
-    const wanted = ((n * 0.6180339887 + 0.31) % 1) * total;
+  const addUp = () => {
+    sum = 0;
+    for (let t = 0; t < area.length; t += 1) sums[t] = sum += taken[t] ? 0 : (area[t] ?? 0);
+  };
+  addUp();
+  // Then small holes, in what the large faces left.
+  for (let n = 0; n < tries + most * 2; n += 1) {
+    const small = n >= tries;
+    if (small && n % 4 === 0) addUp();
+    if (sum <= 0) break;
+    const wanted = ((n * 0.6180339887 + 0.31) % 1) * sum;
     let t = 0;
     for (let high = area.length - 1; t < high; ) {
       const middle = (t + high) >> 1;
@@ -421,8 +434,8 @@ export function mainFaces(mesh: ScanMesh, facets: Facets, most: number): (Omit<S
     }
     if (taken[t]) continue;
     taken[t] = 1;
-    const face = faceAt(mesh, facets, [centre[t * 3] ?? 0, centre[t * 3 + 1] ?? 0, centre[t * 3 + 2] ?? 0]);
-    if (!face) continue;
+    const face = faceAt(mesh, facets, [centre[t * 3] ?? 0, centre[t * 3 + 1] ?? 0, centre[t * 3 + 2] ?? 0], small ? 'hole' : undefined);
+    if (!face || (small && !isHole(face))) continue;
     const fresh = face.triangles.filter((k) => !taken[k]);
     for (const k of face.triangles) taken[k] = 1;
     // Mostly a face that is there already, met again from its rim.
@@ -430,5 +443,23 @@ export function mainFaces(mesh: ScanMesh, facets: Facets, most: number): (Omit<S
     const { surface, point, spread, hollow, round } = face;
     found.push({ surface, point, spread, hollow, round, area: face.triangles.reduce((all, k) => all + (area[k] ?? 0), 0) });
   }
-  return found.sort((a, b) => b.area - a.area).slice(0, most);
+  found.sort((a, b) => b.area - a.area);
+  return [...found.slice(0, most), ...found.slice(most).filter(isHole).slice(0, most)];
+}
+
+/** Less than this share of a scan's area missing on one side is its usual holes. */
+const OPEN_SIDE = 0.05;
+/**
+ * The side of the part that was not scanned: over a closed surface the areas facing every way cancel out, so what is left
+ * faces the other way of what is missing. Null where no side is missing, or two that face each other.
+ */
+export function openSide({ normal, area }: Facets): { facing: Vec3; area: number } | null {
+  const left: Vec3 = [0, 0, 0];
+  let total = 0;
+  area.forEach((value, t) => {
+    total += value;
+    for (const k of [0, 1, 2] as const) left[k] -= (normal[t * 3 + k] ?? 0) * value;
+  });
+  const missing = norm(left);
+  return missing > total * OPEN_SIDE ? { facing: unit(left), area: missing } : null;
 }
