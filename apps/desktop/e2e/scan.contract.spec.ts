@@ -9,7 +9,7 @@ import { parseScan } from '../../../packages/geometry/src/scan';
 import { writePly } from '../../../packages/geometry/src/scanEdit';
 import { surfaceOf } from '../../../packages/geometry/src/scanHull';
 import { boxOnTable, wavySheet } from '../../../packages/geometry/src/testShapes';
-import { launchApp, projectTab } from './launch';
+import { launchApp, projectTab, showAssistant } from './launch';
 import { cameraSettled } from './view';
 
 test.skip(process.env.PARTBUDDY_E2E_SOLIDCRAFT !== '1', 'needs SolidCraft; set PARTBUDDY_E2E_SOLIDCRAFT=1');
@@ -398,6 +398,8 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
 
     // The assistant reads the same scan by its tool, and cuts the same pocket.
     const ask = async (args: object) => {
+      // In a window as small as the runner's the project's tab took the assistant's place.
+      await showAssistant(page);
       await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify(args)}`);
       await page.keyboard.press('Enter');
     };
@@ -480,6 +482,7 @@ test('what broke off a scan is proposed from its other side, comes in as a piece
     // The other way: the whole part as a template, to take back like any edit of a scan.
     // Asked for it, the assistant opens the same proposals; which one is taken stays with the user.
     const ask = async (args: Record<string, unknown>) => {
+      await showAssistant(page);
       await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify(args)}`);
       await page.keyboard.press('Enter');
     };

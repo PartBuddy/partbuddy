@@ -472,7 +472,7 @@ interface StudioState {
   latency: MirrorLatency | null;
   setConnection: (status: ConnectionStatus) => void;
   setModel: (model: ModelState) => void;
-  showRevision: (model: ModelState, changes: LiveChanges | null, latency: MirrorLatency) => void;
+  showRevision: (model: ModelState, changes: LiveChanges | null, named: boolean, latency: MirrorLatency) => void;
   /** The ghost of a value typed into a dimension label's field. */
   markGhost: Uint8Array | null;
   setMarkGhost: (ghost: Uint8Array | null) => void;
@@ -770,12 +770,11 @@ export const useStudio = create<StudioState>()((set, get) => ({
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
     set({ model, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) });
   },
-  showRevision: (model, changes, latency) => {
-    // A revision that changed no geometry of the same design (a save that renamed it, B2) keeps
-    // what the user selected; anything else starts without a selection.
-    const unchanged = changes !== null && changes.count === 0 && changes.sketchCurves === 0;
+  showRevision: (model, changes, named, latency) => {
+    // The save that names a design and changes nothing on it (B2) keeps what the user selected;
+    // anything else starts without a selection.
     const hidden = sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] };
-    set(unchanged ? { model, latency, ...hidden } : { model, changes, latency, hover: null, selection: null, selections: [], ...hidden });
+    set(named ? { model, latency, ...hidden } : { model, changes, latency, hover: null, selection: null, selections: [], ...hidden });
   },
   markGhost: null,
   setMarkGhost: (markGhost) => {
