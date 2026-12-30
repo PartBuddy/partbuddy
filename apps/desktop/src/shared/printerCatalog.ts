@@ -30,6 +30,7 @@ export interface CatalogPrinter {
 
 export const PRINTER_CATALOG: readonly CatalogPrinter[] = [
   { brand: 'Bambu Lab', model: 'X1 Carbon', bed: [256, 256, 256], nozzle: 0.4, layer: 0.2, source: 'https://public-cdn.bambulab.com/store/bambulab-X1-carbon-tech-specs.pdf', checked: '2026-11-13' },
+  { brand: 'Bambu Lab', model: 'P1P', bed: [256, 256, 256], nozzle: 0.4, layer: 0.2, source: 'https://public-cdn.bambulab.com/store/bambulab-P1P-tech-specs.pdf', checked: '2026-12-30' },
   { brand: 'Bambu Lab', model: 'P1S', bed: [256, 256, 256], nozzle: 0.4, layer: 0.2, source: 'https://wiki.bambulab.com/en/p1/manual/faq', checked: '2026-11-13' },
   { brand: 'Bambu Lab', model: 'P2S', bed: [256, 256, 256], nozzle: 0.4, layer: 0.2, source: 'https://bambulab.com/en/p2s/specs', checked: '2026-11-13' },
   { brand: 'Bambu Lab', model: 'A1', bed: [256, 256, 256], nozzle: 0.4, layer: 0.2, source: 'https://bambulab.com/en/a1/tech-specs', checked: '2026-11-13' },
