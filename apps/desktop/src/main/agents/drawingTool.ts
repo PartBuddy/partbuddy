@@ -183,7 +183,7 @@ async function moveDrawing(upstream: UpstreamTools, args: Record<string, unknown
   const [du, dv] = move.by;
   const face = move.face ? ` on face ${move.face}` : '';
   const turned = (width ? `, now ${mm(width)} mm wide` : '') + (rotate ? `, turned by ${mm(rotate)}° (now ${mm(move.angle)}° from level)` : '');
-  return `Moved ${move.name} by ${mm(du)} mm along its x and ${mm(dv)} mm along its y${face}${turned}; its middle is now at [${move.origin.map(mm).join(', ')}] mm.`;
+  return `Moved ${move.name} by ${mm(du)} mm along its x and ${mm(dv)} mm along its y${face}${turned}; its middle is now at [${move.origin.map(mm).join(', ')}] mm${move.shared ? ' on the first copy of its part. The design places that part more than once, and the logo changed the same way on every copy: tell the user' : ''}.`;
 }
 
 const vec3 = (value: unknown): [number, number, number] | null =>

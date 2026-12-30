@@ -73,6 +73,8 @@ export interface LogoMove {
   face: string | null;
   /** The bodies the move changes, for a ghost. */
   bodies: string[];
+  /** The logo is on a part the design places more than once: it moves on every copy, `origin` is on the first. */
+  shared: boolean;
 }
 
 /**
@@ -259,7 +261,9 @@ export async function planLogoMove(run: Run, logo: string, change: LogoChange): 
     // Every sketch's middle is its origin: each scales about [0, 0] and the pieces stay together.
     if (Math.abs(factor - 1) > 1e-6) for (const sketch of sketches) steps.push(...scaleSteps(sketch.id, read.get(sketch.id), factor));
   }
-  if (du !== 0 || dv !== 0 || turn !== 0) steps.push(...sketches.map((sketch) => ({ command: 'sketch.redefine', params: { sketch: sketch.id, plane: planeOf(sketch.plane) } })));
+  const [listing] = await run([{ command: 'component.list', params: {} }]);
+  const path = authorPath(listing, first);
+  if (du !== 0 || dv !== 0 || turn !== 0) steps.push(...sketches.map((sketch) => ({ command: 'sketch.redefine', params: { sketch: sketch.id, plane: planeOf(sketch.plane), ...(path ? { author_path: path } : {}) } })));
   if (depth !== null) {
     const now = await depthOf(run, design, sketches);
     if (!now) throw new Error(`${first.name} is not built by an extrusion whose depth PartBuddy can set`);
@@ -273,7 +277,29 @@ export async function planLogoMove(run: Run, logo: string, change: LogoChange): 
     angle: planeAngle(planeOf(first.plane)),
     face,
     bodies: touched(design, first),
+    shared: path !== null,
   };
+}
+
+/**
+ * The occurrences that lead to the first placement of the component holding a sketch, when the design places it more than
+ * once; null otherwise. `sketch.inspect` gives the plane there, and `sketch.redefine` refuses such a sketch without it
+ * ("author placement is ambiguous", 0.77.0).
+ */
+function authorPath(listing: unknown, sketch: PlacedSketch): number[] | null {
+  type Entry = { id?: unknown; parent?: unknown; sketches?: unknown; occurrences?: { id?: unknown; parent?: unknown }[] };
+  const entries = (listing as { components?: Entry[] } | undefined)?.components ?? [];
+  let at = entries.find((entry) => Array.isArray(entry.sketches) && (entry.sketches.includes(sketch.name) || entry.sketches.includes(sketch.id)));
+  const path: number[] = [];
+  let shared = false;
+  while (at && at.parent !== null) {
+    const [first] = at.occurrences ?? [];
+    if (typeof first?.id !== 'number' || path.includes(first.id)) return null;
+    shared ||= (at.occurrences?.length ?? 0) > 1;
+    path.unshift(first.id);
+    at = entries.find((entry) => entry.id === first.parent);
+  }
+  return shared ? path : null;
 }
 
 export interface LogoSpot {

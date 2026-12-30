@@ -8,7 +8,7 @@ import { BRIDGE_SPAN, minimumFloor, minimumWall } from '@partbuddy/geometry';
 import { printInPlaceGap, type FitPrinter } from '../../shared/designFit';
 import { DEFAULT_MATERIAL, DEFAULT_PRINTER, drawnHole, fitClearance, heldSaid, unmeasuredSaid, type ToolMaterial, type ToolPrinter } from '../../shared/toolFit';
 
-import { activationOf, componentOf, copiesOf, occurrenceOf, onListed, placed } from '../solidcraft/actions';
+import { activationOf, componentOf, copiesOf, inFurtherCopy, occurrenceOf, onListed, placed } from '../solidcraft/actions';
 import { componentsWithBodies, printGroupsOf } from '../solidcraft/mirror';
 import { CURVED_FACE, copiesSaid, FACE_DROP, SEAT_UNDER, fallenSaid, seatStock, seatWall, shortOf, valuesOf, type Stock } from './blockTool';
 import { markOf, TAKEN_BACK_SAID, takeBack, type Mark, type Run } from './takeBack';
@@ -505,6 +505,9 @@ async function build(site: Site, spec: { fixed: string; moving: string; name: st
   // Two copies of one part share their geometry: each would get the other's half as well.
   if (!makes && copiesOf(listing, spec.fixed, [spec.moving]).length > 0)
     throw new Error(`${spec.fixed} and ${spec.moving} are two copies of the same part, so what is built on one is built on the other too. Make one of them a part of its own first (component.paste_new with in_place, then delete the placement it stands in for), then call again`);
+  // Refused before anything is built: SolidCraft joins no part inside a further copy of its sub-assembly (0.77.0).
+  const buried = joins && [spec.fixed, ...(makes ? [] : [spec.moving])].find((name) => inFurtherCopy(listing, name));
+  if (buried) throw new Error(`${buried} is inside a further copy of a sub-assembly, and SolidCraft joins only the parts of its first copy. Build it on the same part in the first copy; the other copies get its shape too, without the joint`);
   if (joins) {
     const list = ((joints as { joints?: unknown } | undefined)?.joints ?? []) as { name?: unknown; type?: unknown; a?: unknown; b?: unknown; frame_a?: { origin?: unknown; z?: unknown }; values?: { limits?: unknown }[] }[];
     const [a, b] = [placed(listing, spec.fixed), placed(listing, spec.moving)];

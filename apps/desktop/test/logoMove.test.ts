@@ -99,6 +99,11 @@ describe('moving a placed logo', () => {
     expect(move.steps).toEqual([{ command: 'sketch.redefine', params: { sketch: 3, plane: { ...plane, origin: [20, 22, 10] } } }]);
     expect(move.face).toBe('F1:+z of Box');
     expect(move.bodies.sort()).toEqual(['Badge 1d71b8 1', 'Box']);
+    // On a part placed twice the sketch is redefined at the part's first placement, where its plane was read (0.77.0).
+    const twice: Run = (commands) =>
+      run(commands).then((results) => results.map((result, i) => (commands[i]?.command === 'component.list' ? { components: [{ id: 0, parent: null }, { id: 2, parent: 0, sketches: ['SVG-Logo Badge'], occurrences: [{ id: 4, parent: 0 }, { id: 5, parent: 0 }] }] } : result)));
+    const copied = await planLogoMove(twice, 'Badge', { by: [0, 2] });
+    expect([copied.shared, copied.steps[0]?.params.author_path, move.shared]).toEqual([true, [4], false]);
     await expect(planLogoMove(run, 'Nothing', { by: [1, 0] })).rejects.toThrow('placed logos: SVG-Logo Badge');
     // Only the depth: the logo's own extrusion, cut in as before; the other sketch's stays.
     expect((await planLogoMove(run, 'SVG-Logo Badge', { depth: 1.2 })).steps).toEqual([{ command: 'parameters.change', params: { name: 'd5', expression: '-1.2 mm' } }]);
