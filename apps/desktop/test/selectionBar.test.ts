@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry } from 'three';
 
 import type { BodyModel } from '../src/renderer/src/state/store';
+import { fitBoxes } from '../src/renderer/src/viewer/fitTest';
 import { placeBar, rimPoints, selectionPoints } from '../src/renderer/src/viewer/selectionBar';
 
 const view = { width: 800, height: 600 };
@@ -66,6 +67,15 @@ describe('the points the bar keeps clear of (UI 2027 SL-5)', () => {
   it('takes in a bore\'s countersink with its normals, but not the plate around it or a neighbour off its axis', () => {
     expect(selectionPoints(bodies, [pick(0)]).slice(1)).toEqual([[2, 0, 0], [2, 0, 4]]);
     expect(rimPoints(bodies, [pick(0)])).toEqual([{ point: [4, 0, 5], normal: [expect.closeTo(-0.7), 0, expect.closeTo(0.7)] }]);
+  });
+
+  it('boxes each picked body on its own for a fit test, round all its picked faces and with a rim', () => {
+    const two = [...bodies, { ...bodies[0], name: 'Peg' } as BodyModel];
+    expect(fitBoxes(two, [pick(0), pick(1), { ...pick(3), body: 1 }])).toEqual([
+      { body: 'Plate', min: [-3, -5, -5], max: [9, 5, 10] },
+      { body: 'Peg', min: [4, 4, -5], max: [14, 14, 5] },
+    ]);
+    expect(fitBoxes(two, [])).toEqual([]);
   });
 
   it('has no rim for any other pick', () => {

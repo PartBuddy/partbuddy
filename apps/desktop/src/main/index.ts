@@ -1302,6 +1302,36 @@ if (!app.requestSingleInstanceLock()) {
       if (failed) log(`the paper template did not open: ${failed}`);
       return { file: basename(target) };
     });
+    // A fit test (2026-12-30): the picked places cut out of their bodies, into the project's exports, then opened in the slicer.
+    bridge.handle(invokeChannels.designFitTest, async ({ pieces }) => {
+      assistantIdle();
+      // The lay on the bed decides how a fit prints: the print faces as the design holds them now, as for the slicer.
+      await supervisor.saveNow();
+      await readSavedFaces().catch((error: unknown) => {
+        log(`print faces not read from the saved design before the fit test: ${(error as Error).message}`);
+      });
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const target = join(folder, `${safeDesignFileName(supervisor.currentRevision()?.designName ?? '')} ${german ? 'Passprobe' : 'fit test'}.3mf`);
+      const slanted = await supervisor.fitTest(pieces, printFacesNow(), target);
+      if (slanted !== null) {
+        log(`no fit test: the print face of ${slanted} is slanted`);
+        return { slanted };
+      }
+      log(`made a fit test of ${String(pieces.length)} bodies`);
+      // The file is there either way; a slicer that does not start only leaves it to the user.
+      const slicer = testRun
+        ? null
+        : await supervisor
+            .slicers()
+            .then(([first]) => (first ? supervisor.openInSlicer(first.id, target) : null))
+            .catch((error: unknown) => {
+              log(`the fit test did not open in a slicer: ${(error as Error).message}`);
+              return null;
+            });
+      return { file: basename(target), slicer };
+    });
     // An assembly sheet of the exploded parts with a parts list (2026-12-12): into the exports, then opened to print.
     bridge.handle(invokeChannels.designAssemblySheet, async ({ moves }) => {
       assistantIdle();

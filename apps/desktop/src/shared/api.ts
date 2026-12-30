@@ -232,6 +232,8 @@ export interface PartBuddyApi {
     applyAction(action: DesignAction): Promise<void>;
     /** A PDF to print at actual size of the body seen onto a flat face, kept in the project's exports and opened (2026-12-12). */
     paperTemplate(request: { body: string; others: string[]; normal: [number, number, number] }): Promise<{ file: string }>;
+    /** A 3MF of only the picked places, each body cut to its box, kept in the project's exports and opened in the slicer; `slanted`: the body whose print face rules it out (2026-12-30). */
+    fitTest(request: { pieces: { body: string; min: [number, number, number]; max: [number, number, number] }[] }): Promise<{ file: string; slicer: string | null } | { slanted: string }>;
     /** A PDF of the parts pulled apart as the exploded view shows them, with a parts list, kept in the exports and opened (2026-12-12). */
     assemblySheet(request: { moves: { body: string; offset: [number, number, number] }[] }): Promise<{ file: string }>;
     /** The slicers SolidCraft found (B8): Bambu Studio, OrcaSlicer and others. */

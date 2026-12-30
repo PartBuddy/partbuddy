@@ -3922,6 +3922,51 @@ test('a paper template of a body is a PDF at actual size in the exports, and the
   }
 });
 
+test('a fit test is only the picked place of a body as a 3MF in the exports, and the design stays as it was', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, readdirSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { strFromU8, unzipSync } = await import('fflate');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-fit-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7979',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Box = { body: string; min: number[]; max: number[] };
+  type Bridge = { partbuddy: { design: { fitTest(request: { pieces: Box[] }): Promise<{ file: string; slicer: string | null }> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    const revision = await page.getByTestId('viewer').getAttribute('data-revision');
+    // The box is 20 × 20 × 10 mm; a corner of it, with the rim reaching past its faces.
+    const made = await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.fitTest({ pieces: [{ body: 'Body1', min: [-5, -5, 4], max: [8, 6, 15] }] }));
+    expect(made).toEqual({ file: expect.stringMatching(/fit test\.3mf$/) as unknown as string, slicer: null });
+    const file = readdirSync(work, { recursive: true }).map(String).find((entry) => entry.endsWith(made.file)) ?? '';
+    const model = strFromU8(unzipSync(readFileSync(join(work, file)))['3D/3dmodel.model'] ?? new Uint8Array());
+    const points = [...model.matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g)].map((match) => match.slice(1, 4).map(Number));
+    const span = (axis: number) => [Math.min(...points.map((point) => point[axis] ?? NaN)), Math.max(...points.map((point) => point[axis] ?? NaN))];
+    expect([span(0), span(1), span(2)]).toEqual([[0, 8], [0, 6], [4, 10]]);
+    // Cut at 4 mm, it still lies on the bed.
+    expect(model).toMatch(/<item [^>]*transform="[^"]* -4"/);
+    // The cuts went again: the design, its revision and the cache are as they were.
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces');
+    expect(await page.getByTestId('viewer').getAttribute('data-revision')).toBe(revision);
+    expect(readdirSync(join(work), { recursive: true }).filter((entry) => /fit-[a-z0-9]+\.3mf$/.test(String(entry)))).toEqual([]);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('the check names a screw hole its own part keeps a driver from, and not one beside a wall', async () => {
   test.setTimeout(180_000);
   const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');

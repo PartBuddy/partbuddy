@@ -159,6 +159,42 @@ describe('actions at the selection (M1b-2)', () => {
     await expect(new ActionService(() => requester(() => true), cache).paperTemplate('Platte', [], [0, 0, 1], false, 'p.pdf')).rejects.toThrow('larger than an A3 sheet');
   });
 
+  it('cuts a fit test out of the bodies, takes it back, and keeps every piece of one that falls apart', async () => {
+    const batches: { command: string; params: Record<string, unknown> }[][] = [];
+    const requester = (normal: number[]): ControlRequester => ({
+      request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+        const commands = params.commands as { command: string; params: Record<string, unknown> }[];
+        expect(params.rollback).toBe(true);
+        batches.push(commands);
+        const results = commands.slice(0, -1).map(({ command, params: given }) =>
+          command === 'model.faces' ? { faces: [{ name: 'F1', plane_normal: normal }] } : command === 'solid.box' && (given.targets as string[])[0] === 'Lid' ? { created_bodies: ['Lid (1)'] } : {},
+        );
+        return Promise.resolve({ results, failed: { index: results.length, command: 'sketch.inspect', error: 'no sketch' } } as T);
+      },
+    });
+    const pieces = [
+      { body: 'Lid', min: [0, 0, 0], max: [10, 20, 30] },
+      { body: 'Pin', min: [-5, 0, 0], max: [5, 10, 10] },
+    ] as const;
+    // The pin prints on the lid's face: that one is read, before the cut.
+    const faces = { Pin: { body: 'Lid', face: 'F1' } };
+    expect(await new ActionService(() => requester([0, 1, 0]), 'cache').fitTest(pieces, faces, 'f.3mf')).toEqual({
+      parts: { Lid: ['Lid', 'Lid (1)'], Pin: ['Pin'] },
+      downs: { Lid: [0, 0, -1], 'Lid (1)': [0, 0, -1], Pin: [0, 1, 0] },
+    });
+    expect(batches.map((commands) => commands.map((step) => step.command))).toEqual([
+      ['model.faces', 'model.faces', 'solid.box', 'solid.box', 'sketch.inspect'],
+      ['solid.box', 'solid.box', 'file.export', 'sketch.inspect'],
+    ]);
+    expect(batches[0]?.[1]?.params).toEqual({ body: 'Lid' });
+    expect(batches[1]?.[0]?.params).toEqual({ length: 10, width: 20, height: 30, corner: [0, 0, 0], operation: 'intersect', targets: ['Lid'] });
+    expect(batches[1]?.[2]?.params).toMatchObject({ path: 'f.3mf', format: '3mf', bodies: ['Lid', 'Lid (1)', 'Pin'] });
+    // A slanted print face: the box would stand on an edge, so nothing is written.
+    batches.length = 0;
+    expect(await new ActionService(() => requester([0, 0.6, -0.8]), 'cache').fitTest(pieces, faces, 'f.3mf')).toEqual({ slanted: 'Pin' });
+    expect(batches).toHaveLength(1);
+  });
+
   it('measures the wall behind a picked face, so a pattern does not cut the wall across a box', () => {
     // The front wall of a box, 2 mm thick, from y -20 to -18.
     const geometry = new BoxGeometry(60, 2, 30).translate(0, -19, 15);

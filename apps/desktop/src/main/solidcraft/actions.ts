@@ -6,6 +6,7 @@ import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, Measu
 
 /** A motion study for a GIF, as the joint panel builds it (jointPose.ts gifStudy). */
 export type GifStudy = NonNullable<VideoSave['gif']>;
+import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { LIP, snapHold } from '../../shared/mechanisms';
 import type { ControlRequester } from './mirror';
@@ -189,6 +190,32 @@ export function paperTemplateSteps(body: string, others: readonly string[], norm
   ];
 }
 
+/** A body of a fit test and the box cut out of it, in the design's frame. */
+export interface FitPiece {
+  body: string;
+  min: readonly [number, number, number];
+  max: readonly [number, number, number];
+}
+
+/**
+ * The cuts of a fit test (2026-12-30): each body becomes what lies in its own box. Run headless with SolidCraft 0.77.0:
+ * only the body in `targets` is cut, in the design's frame also when a joint turned its component; a body that falls
+ * apart keeps its name on one piece, the others are in the box's `created_bodies`.
+ */
+export function fitTestSteps(pieces: readonly FitPiece[]): Step[] {
+  return pieces.map(({ body, min, max }) => ({
+    command: 'solid.box',
+    params: { length: max[0] - min[0], width: max[1] - min[1], height: max[2] - min[2], corner: min, operation: 'intersect', targets: [body] },
+  }));
+}
+
+/** The normal of the flat face called `name` in an answer of `model.faces`; null where there is none. */
+export function flatNormal(listing: unknown, name: string): [number, number, number] | null {
+  const faces = (listing as { faces?: { name?: unknown; plane_normal?: unknown }[] } | undefined)?.faces ?? [];
+  const normal = faces.find((face) => face.name === name)?.plane_normal;
+  return Array.isArray(normal) && normal.length === 3 && normal.every((value) => typeof value === 'number' && Number.isFinite(value)) ? (normal as [number, number, number]) : null;
+}
+
 /** Where each body stands in the exploded view (its move from where it was built), as the view's slider shows it fully apart. */
 export type ExplodedBody = { body: string; offset: [number, number, number] };
 
@@ -329,6 +356,38 @@ export class ActionService {
       if (!(reply.results?.[1] as { outside?: unknown } | undefined)?.outside) return;
     }
     throw new Error('the part is larger than an A3 sheet at 1:1');
+  }
+
+  /**
+   * Writes the fit test to `file` (a 3MF in the cache); the cuts go again, the design stays as it was. `faces`: by body, the
+   * print face it lies on in the real print, which may be another body's (parts printed as one piece). `parts`: what each
+   * body became, more than one name where it fell apart; `downs`: which way each part goes down on the bed, read before
+   * the cut, as the cut may take the print face away. `slanted`: a body whose print face does not lie along the design's
+   * axes, so its box would stand on an edge; nothing was written.
+   */
+  async fitTest(pieces: readonly FitPiece[], faces: Readonly<Record<string, { body: string; face: string }>>, file: string): Promise<{ slanted: string } | { parts: Record<string, string[]>; downs: Record<string, [number, number, number]> }> {
+    const cuts = fitTestSteps(pieces);
+    const reads = pieces.map(({ body }) => ({ command: 'model.faces', params: { body: faces[body]?.body ?? body } }));
+    const run = async (steps: Step[]) => {
+      const reply = await this.batch([...steps, UNDO_ALL], true);
+      if (reply.failed?.index !== steps.length) throw new Error((reply.failed?.error ?? 'SolidCraft did not cut it').slice(0, 300));
+      return reply.results ?? [];
+    };
+    const tried = await run([...reads, ...cuts]);
+    const parts: Record<string, string[]> = {};
+    const downs: Record<string, [number, number, number]> = {};
+    for (const [i, { body }] of pieces.entries()) {
+      const face = faces[body]?.face;
+      // Without a print face it lies as designed, as the export lays it.
+      const down = (face ? flatNormal(tried[i], face) : null) ?? [0, 0, -1];
+      if (Math.max(...down.map(Math.abs)) < 0.9999 * Math.hypot(...down)) return { slanted: body };
+      const created = (tried[pieces.length + i] as { created_bodies?: unknown } | undefined)?.created_bodies;
+      const names = [body, ...(Array.isArray(created) ? created.filter((name): name is string => typeof name === 'string' && name !== body) : [])];
+      parts[body] = names;
+      for (const name of names) downs[name] = down;
+    }
+    await run([...cuts, { command: 'file.export', params: { path: file, format: '3mf', bodies: Object.values(parts).flat(), quality: EXPORT_QUALITY } }]);
+    return { parts, downs };
   }
 
   /** Writes the assembly sheet to `file` (in the cache); the components, explosion and drawing go again, the design stays as it was. */

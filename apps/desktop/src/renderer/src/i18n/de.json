@@ -63,6 +63,13 @@
     "restarted": "SolidCraft hatte sich beendet und läuft wieder. Dein Teil ist wie zuletzt gespeichert."
   },
   "viewer": {
+    "fitTest": {
+      "making": "Passprobe wird geschnitten …",
+      "done": "Passprobe als {file} gespeichert. Mit denselben Einstellungen drucken wie das ganze Teil, dann die Passung ausprobieren.",
+      "opened": "Passprobe als {file} gespeichert und in {slicer} geöffnet. Mit denselben Einstellungen drucken wie das ganze Teil, dann die Passung ausprobieren.",
+      "slanted": "Keine Passprobe: Die Druckfläche von „{body}“ liegt schräg im Entwurf, der Ausschnitt stünde auf einer Kante. Eine gerade Druckfläche wählen.",
+      "failed": "Keine Passprobe"
+    },
     "paperTemplate": {
       "making": "Papierprobe wird gezeichnet …",
       "done": "Papierprobe als {file} gespeichert und geöffnet. In Originalgröße (100 %) drucken und aufs echte Teil legen.",
@@ -2902,6 +2909,10 @@
       "moveBody": {
         "label": "Körper verschieben",
         "keywords": "bewegen, verschieben, Griff, move body, handle"
+      },
+      "fitTest": {
+        "label": "Passprobe drucken (nur diese Stelle)",
+        "keywords": "Passung, Ausschnitt, Probedruck, Teststück, Spiel, 3mf, Slicer, fit test"
       },
       "paperTemplate": {
         "label": "Papierprobe 1:1 (PDF)",
