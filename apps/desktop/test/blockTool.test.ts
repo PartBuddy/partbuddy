@@ -473,9 +473,52 @@ describe('a block that lands on another body is taken back (audit W1)', () => {
     };
     const answer = await withBlockTool(upstream).callTool('partbuddy_block', { block: 'screwHole', body: 'A', point: [30, 10, 20], more: [[40, 10, 20]] });
     expect(answer).toMatchObject({ isError: true, content: [{ text: 'Not built: at this point it would change B, not only A; give a point on a face of A alone, away from other bodies' }] });
-    // The design marked before, the two steps since undone in one batch and looked at; then the top component is made active.
-    expect(batches).toEqual(['inspect.measure joint.list', 'solid.box solid.combine solid.move solid.hole solid.hole solid.move solid.combine inspect.measure sketch.inspect', 'document.inspect joint.list', 'solid.hole solid.hole inspect.measure', 'document.inspect joint.list', 'edit.undo edit.undo document.inspect joint.list', 'component.activate']);
+    // Asked whether B is a copy of A; then the design marked before, the two steps since undone in one batch and looked at; then the top component is made active.
+    expect(batches).toEqual(['inspect.measure joint.list', 'solid.box solid.combine solid.move solid.hole solid.hole solid.move solid.combine inspect.measure sketch.inspect', 'document.inspect joint.list', 'solid.hole solid.hole inspect.measure', 'component.list', 'document.inspect joint.list', 'edit.undo edit.undo document.inspect joint.list', 'component.activate']);
     expect(String((await withBlockTool(upstream).callTool('partbuddy_block', { block: 'screwHole', body: 'Ghost', point: [30, 10, 20] })).content[0]?.text)).toBe('Not built: there is no body named Ghost; the design has A, B');
+  });
+});
+
+describe('a block on a part the design places more than once', () => {
+  // As SolidCraft 0.77.0 answers for a part "Foot" placed twice beside "Lid" (2026-12-30).
+  const listing = {
+    components: [
+      { id: 0, parent: null, bodies: ['Lid'], children: [{ component: 3, id: 4, name: 'Foot:1' }, { component: 3, id: 6, name: 'Foot:2' }] },
+      { id: 3, parent: 0, bodies: ['Foot'], children: [], occurrences: [{ id: 4, name: 'Foot:1' }, { id: 6, name: 'Foot:2' }] },
+    ],
+  };
+  const COPY = 'Foot (Foot:2)';
+
+  it('builds on the named copy, lets the others change with it and tells the assistant to say so', async () => {
+    const sent: { command: string; params: Record<string, unknown> }[] = [];
+    let built = false;
+    const upstream: UpstreamTools = {
+      instructions: () => undefined,
+      listTools: () => Promise.resolve([]),
+      callTool: (_name, args) => {
+        const commands = args.commands as typeof sent;
+        if (args.rollback !== true) sent.push(...commands);
+        const results = commands.map((step) => {
+          if (args.rollback !== true && step.command === 'solid.extrude') built = true;
+          const volume = built ? 900 : 1000;
+          return step.command === 'inspect.measure' ? { bodies: [{ name: 'Lid', volume_mm3: 500 }, { name: 'Foot', volume_mm3: volume }, { name: COPY, volume_mm3: volume }] } : step.command === 'component.list' ? listing : {};
+        });
+        return Promise.resolve({ content: [{ type: 'text', text: JSON.stringify({ results }) }] });
+      },
+    };
+    const answer = await withBlockTool(upstream).callTool('partbuddy_block', { block: 'slot', body: COPY, point: [20, 120, 20], normal: [0, 0, 1], length: 10, width: 4, depth: 3 });
+    expect(answer.isError).toBeUndefined();
+    expect(String(answer.content[0]?.text)).toContain(`The design places this part 2 times: Foot changed the same way as ${COPY}. Tell the user that the other copies changed too.`);
+    expect(sent.find((step) => step.command === 'component.activate')?.params).toEqual({ component: 3, occurrence: 6, path: [6] });
+    expect(sent.find((step) => step.command === 'solid.extrude')?.params.targets).toEqual(['Foot']);
+  });
+
+  it('still refuses a point that changes another part, and heeds only the joints on the way of the copy', () => {
+    const before = new Map([['Lid', 500], ['Foot', 1000], [COPY, 1000]]);
+    expect(misplaced(COPY, before, new Map([['Lid', 400], ['Foot', 900], [COPY, 900]]), ['Foot'])).toContain('it would change Lid, not only');
+    const joints = { fixed: [0], joints: [{ name: 'Swing', a: 0, b: 6, values: [{ value: 20, unit: 'deg' }] }] };
+    expect(jointsMoving(joints, listing, COPY)).toEqual(['"Swing" stands at 20° and rests at 0°']);
+    expect(jointsMoving(joints, listing, 'Foot')).toEqual([]);
   });
 });
 

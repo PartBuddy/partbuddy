@@ -5,9 +5,9 @@ import { blockLimit, colourLayers, DEFAULT_PRINTER, limitSaid, planeAt, roundLog
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
 import type { FitPrinter } from '../../shared/designFit';
-import { activated } from '../solidcraft/actions';
+import { activated, copiesOf } from '../solidcraft/actions';
 import { planLogoMove, type Run, type Step } from '../solidcraft/logoMove';
-import { leastFloor, misplaced, reachOf, volumesOf, wallTrial } from './blockTool';
+import { copiesSaid, leastFloor, misplaced, reachOf, volumesOf, wallTrial } from './blockTool';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 import { PLAN_TOOL } from './questions';
 import { markOf, TAKEN_BACK_SAID, takeBack } from './takeBack';
@@ -266,6 +266,7 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   // Built with the body's component active, as a block is (blockTool.ts): from the design level a logo built up on a loaded part became a body of its own.
   const [listing] = part ? [undefined] : await run([{ command: 'component.list', params: {} }]);
   const wrap = (inner: Step[]): Step[] => activated(listing, body, inner);
+  const copies = before ? copiesOf(listing, body, before.keys()) : [];
   const probe = part ? null : wallTrial(block);
   const tried = probe ? await reachOf(upstream, probe, wrap, callId) : undefined;
   const thick = tried?.wall[0];
@@ -288,8 +289,8 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   try {
     const results = await run(before ? [...wrap(steps), measure] : steps);
     if (before) {
-      // A logo's colour bodies, and the pieces a cut split off them, are its own.
-      const own = (name: string) => layers.some((layer) => name === layer.body || (name.startsWith(`${layer.body} (`) && /^ \(\d+\)$/.test(name.slice(layer.body.length))));
+      // A logo's colour bodies, the pieces a cut split off them, and both on the part's other copies, are its own.
+      const own = (name: string) => layers.some((layer) => name === layer.body || (name.startsWith(`${layer.body} (`) && /^( \(\d+\))?( \([^()]+:\d+\))?$/.test(name.slice(layer.body.length))));
       const after = new Map([...volumesOf(results[results.length - 1])].filter(([name]) => !own(name)));
       // Standing apart from the body it is to be on, built up: SolidCraft makes a body of its own or only warns (as blockTool.ts).
       const apart = results.some((result) => {
@@ -298,7 +299,7 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
       });
       if (mode === 'emboss' && (apart || [...after.keys()].some((name) => !before.has(name)))) throw new Error(`it would stand apart from ${body}, not on it; give a point on a face of ${body}`);
       // Built up in colours the part stays as it was: its pieces stand on it as bodies of their own.
-      const wrong = misplaced(body, mode === 'emboss' && layers.length > 0 ? new Map([...before, [body, Number.NaN]]) : before, after);
+      const wrong = misplaced(body, mode === 'emboss' && layers.length > 0 ? new Map([...before, [body, Number.NaN]]) : before, after, copies);
       if (wrong) throw new Error(wrong);
     }
     if (layers.length > 0) {
@@ -315,7 +316,7 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   await record(plannedBlock(block).map((entry) => (part ? { ...entry, body: logoBase(kept.name) } : entry)));
   const said = `${how} ${String(depth)} mm, ${String(width)} mm wide` + (layers.length > 0 ? `, ${String(layers.length)} colour bodies` : '');
   const placed = part ? `Built "${sketch}" (${said}).` : `Placed "${sketch}" on ${body} (${said}).`;
-  return placed + centred + wallSaid + detail;
+  return placed + copiesSaid(body, copies) + centred + wallSaid + detail;
 }
 
 /**

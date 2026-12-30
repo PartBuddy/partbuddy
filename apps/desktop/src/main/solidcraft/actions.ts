@@ -124,13 +124,16 @@ export function commandOf(action: DesignAction): Step {
   }
 }
 
-/** The component that holds a body, from `component.list`; 0 (the design itself) while the body is no component. */
-export function componentOf(listing: unknown, body: string): number {
+/** The component that lists a body under its own name in `component.list`; 0 (the design itself) while none does. */
+function listedIn(listing: unknown, body: string): number {
   const components = (listing as { components?: unknown } | undefined)?.components;
   if (!Array.isArray(components)) return 0;
   const found = (components as { id?: unknown; parent?: unknown; bodies?: unknown }[]).find((entry) => entry.parent !== null && Array.isArray(entry.bodies) && entry.bodies.includes(body));
   return Number.isInteger(found?.id) ? (found?.id as number) : 0;
 }
+
+/** The component that holds a body, also a further copy of a part placed more than once; 0 while it is in the design itself. */
+export const componentOf = (listing: unknown, body: string): number => activationOf(listing, body)?.component ?? 0;
 
 type Listed = { id?: unknown; parent?: unknown; bodies?: unknown; children?: unknown };
 
@@ -141,12 +144,20 @@ type Listed = { id?: unknown; parent?: unknown; bodies?: unknown; children?: unk
  * a cut removed nothing and a raised logo became a loose body (0.62.0 and 0.77.0, 2026-12-30). Every copy gets the feature.
  */
 export function activationOf(listing: unknown, body: string): { component: number; occurrence?: number; path?: number[] } | null {
-  const first = componentOf(listing, body);
+  const found = placementOf(listing, body);
+  return found && 'path' in found ? { component: found.component, occurrence: found.occurrence, path: found.path } : found;
+}
+
+type Copy = { component: number; occurrence: number; path: number[]; place: string; listed: string };
+
+/** As {@link activationOf}, for a further copy with its place, "<occurrence>/<occurrence>", and the name its component lists the body under. */
+export function placementOf(listing: unknown, body: string): { component: number; place?: undefined } | Copy | null {
+  const first = listedIn(listing, body);
   if (first !== 0) return { component: first };
   const components = (listing as { components?: unknown } | undefined)?.components;
   if (!Array.isArray(components) || !body.endsWith(')')) return null;
   const byId = new Map((components as Listed[]).map((entry) => [entry.id, entry]));
-  const find = (at: Listed | undefined, names: string[], path: number[]): { component: number; occurrence: number; path: number[] } | null => {
+  const find = (at: Listed | undefined, names: string[], path: number[]): Copy | null => {
     for (const child of Array.isArray(at?.children) ? (at.children as { component?: unknown; id?: unknown; name?: unknown }[]) : []) {
       if (typeof child.name !== 'string' || typeof child.id !== 'number' || typeof child.component !== 'number') continue;
       const to = [...names, child.name];
@@ -154,7 +165,8 @@ export function activationOf(listing: unknown, body: string): { component: numbe
       // Only along the way the body's name gives: an assembly can hold thousands of placements.
       if (!body.includes(`(${place}`)) continue;
       const part = byId.get(child.component);
-      if (Array.isArray(part?.bodies) && part.bodies.some((name) => `${String(name)} (${place})` === body)) return { component: child.component, occurrence: child.id, path: [...path, child.id] };
+      const listed = Array.isArray(part?.bodies) ? (part.bodies as unknown[]).find((name) => `${String(name)} (${place})` === body) : undefined;
+      if (typeof listed === 'string') return { component: child.component, occurrence: child.id, path: [...path, child.id], place, listed };
       const deeper = find(part, to, [...path, child.id]);
       if (deeper) return deeper;
     }
@@ -163,10 +175,39 @@ export function activationOf(listing: unknown, body: string): { component: numbe
   return find((components as Listed[]).find((entry) => entry.parent === null), [], []);
 }
 
+/**
+ * The other copies of a body whose part the design places more than once, among `names`: they share its geometry, so what
+ * is built on one changes them all.
+ */
+export function copiesOf(listing: unknown, body: string, names: Iterable<string>): string[] {
+  const component = componentOf(listing, body);
+  const listed = ((listing as { components?: Listed[] } | undefined)?.components ?? []).find((entry) => entry.id === component)?.bodies;
+  if (component === 0 || !Array.isArray(listed)) return [];
+  // The longest that fits: a part can hold "Foot" and "Foot (1)".
+  const baseOf = (name: string) => (listed as string[]).filter((entry) => name === entry || name.startsWith(`${entry} (`)).sort((a, b) => b.length - a.length)[0];
+  const base = baseOf(body);
+  return [...names].filter((name) => name !== body && baseOf(name) === base && componentOf(listing, name) === component);
+}
+
+/**
+ * A step on a further copy of a part, with its target named as its component lists it: with that copy active
+ * `solid.cylinder` refuses the copy's own name ("targets must list existing bodies", 0.77.0). A plastic feature's `body`
+ * keeps the copy's name, or its point is taken to lie on the first one.
+ */
+export function onListed(listing: unknown, body: string, step: Step): Step {
+  const copy = placementOf(listing, body);
+  const { targets } = step.params;
+  if (!copy?.place || !Array.isArray(targets)) return step;
+  return { ...step, params: { ...step.params, targets: (targets as unknown[]).map((name) => (name === body ? copy.listed : name)) } };
+}
+
+/** Whether steps on `body` need its component active: those with a sketch, and any on a further copy of a part, whose name ends in its place. */
+export const needsActive = (body: string, steps: readonly Step[]): boolean => body !== '' && (body.endsWith(')') || steps.some((step) => step.command === 'sketch.create'));
+
 /** Steps with the component of `body` active around them; as they are while the body is in the design itself. */
 export function activated(listing: unknown, body: string, steps: Step[]): Step[] {
   const params = activationOf(listing, body);
-  return params ? [{ command: 'component.activate', params }, ...steps, { command: 'component.activate', params: { component: 0 } }] : steps;
+  return params ? [{ command: 'component.activate', params }, ...steps.map((step) => onListed(listing, body, step)), { command: 'component.activate', params: { component: 0 } }] : steps;
 }
 
 /** The occurrence that places a body, from `component.list`; null while the body is still in the design itself. */
@@ -178,6 +219,9 @@ export function occurrenceOf(listing: unknown, body: string): string | null {
 export function placed(listing: unknown, body: string): { id?: unknown; name: string } | null {
   const components = (listing as { components?: unknown } | undefined)?.components;
   if (!Array.isArray(components)) return null;
+  // A further copy by its whole place, "Shelf:1/Foot:2": SolidCraft takes that for the occurrence (0.77.0).
+  const copy = placementOf(listing, body);
+  if (copy?.place) return { id: copy.occurrence, name: copy.place };
   for (const entry of components as { parent?: unknown; bodies?: unknown; occurrences?: unknown }[]) {
     if (entry.parent === null || !Array.isArray(entry.bodies) || !entry.bodies.includes(body)) continue;
     const occurrence = Array.isArray(entry.occurrences) ? (entry.occurrences[0] as { id?: unknown; name?: unknown } | undefined) : undefined;
@@ -539,7 +583,7 @@ export class ActionService {
    * find the component themselves, so they cost no extra request.
    */
   async inComponentOf(body: string, steps: Step[]): Promise<Step[]> {
-    if (body === '' || !steps.some((step) => step.command === 'sketch.create')) return steps;
+    if (!needsActive(body, steps)) return steps;
     const reply = await this.batch([{ command: 'component.list', params: {} }], false);
     return activated(reply.results?.[0], body, steps);
   }

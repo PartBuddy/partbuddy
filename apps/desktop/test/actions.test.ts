@@ -6,7 +6,7 @@ import { BoxGeometry } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, missedPart, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copiesOf, copyName, occurrenceOf, missedPart, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, repeatStart, startSize, wallBehind, wayVector, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
@@ -669,6 +669,21 @@ describe('function blocks on a body that moves with a joint (ADR 0027)', () => {
     expect(await first('Fuss (rund) (Regal:1/Fuss:2)')).toEqual({ command: 'component.activate', params: { component: 3, occurrence: 5, path: [2, 5] } });
     // No such placement: the steps stay as they are.
     expect((await first('Fuss (rund) (Regal:1/Fuss:3)'))?.command).toBe('sketch.create');
+  });
+
+  it('tells the copies of a part from its other bodies, and names the place of one', () => {
+    const child = (component: number, id: number, name: string) => ({ component, id, name });
+    const listing = {
+      components: [
+        { id: 0, parent: null, bodies: ['Lid'], children: [child(3, 4, 'Foot:1'), child(3, 5, 'Foot:2')] },
+        { id: 3, parent: 0, bodies: ['Foot', 'Foot (1)'], children: [], occurrences: [child(3, 4, 'Foot:1'), child(3, 5, 'Foot:2')] },
+      ],
+    };
+    const names = ['Lid', 'Foot', 'Foot (1)', 'Foot (Foot:2)', 'Foot (1) (Foot:2)'];
+    expect(copiesOf(listing, 'Foot', names)).toEqual(['Foot (Foot:2)']);
+    expect(copiesOf(listing, 'Foot (1) (Foot:2)', names)).toEqual(['Foot (1)']);
+    expect(copiesOf(listing, 'Lid', names)).toEqual([]);
+    expect([occurrenceOf(listing, 'Foot'), occurrenceOf(listing, 'Foot (Foot:2)'), occurrenceOf(listing, 'Lid')]).toEqual(['Foot:1', 'Foot:2', null]);
   });
 
   it('leaves the steps as they are for a body in the design itself, and does not ask for steps that pick by a point', async () => {
