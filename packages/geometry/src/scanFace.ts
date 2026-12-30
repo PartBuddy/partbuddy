@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 
 import type { ScanMesh } from './scan';
 import { fitPlane, smallestAxis, type Facets } from './scanEdit';
+import { isPutBack } from './scanPutBack';
 import { across, add, dot, norm, solve, sub, unit, type Vec3 } from './scanVec';
 
 /**
@@ -371,7 +372,7 @@ const isHole = ({ surface, hollow, round }: Pick<ScanFace, 'surface' | 'hollow' 
  * The largest faces of a scan, at most `most`, and the holes found beside them, at most as many again: each from a triangle no face before took, tried at places spread over the
  * scan by area, so a small face may be missed and a large one is not.
  */
-export function mainFaces(mesh: ScanMesh, facets: Facets, most: number): (Omit<ScanFace, 'triangles'> & { area: number })[] {
+export function mainFaces(mesh: ScanMesh, facets: Facets, most: number): (Omit<ScanFace, 'triangles'> & { area: number; putBack: number })[] {
   const { centre, area } = facets;
   const taken = new Uint8Array(area.length);
   const found: ReturnType<typeof mainFaces> = [];
@@ -405,7 +406,7 @@ export function mainFaces(mesh: ScanMesh, facets: Facets, most: number): (Omit<S
     // Mostly a face that is there already, met again from its rim.
     if (fresh.length * 2 < face.triangles.length) continue;
     const { surface, point, spread, hollow, round } = face;
-    found.push({ surface, point, spread, hollow, round, area: face.triangles.reduce((all, k) => all + (area[k] ?? 0), 0) });
+    found.push({ surface, point, spread, hollow, round, area: face.triangles.reduce((all, k) => all + (area[k] ?? 0), 0), putBack: face.triangles.reduce((all, k) => all + Number(isPutBack(mesh, k)), 0) / face.triangles.length });
   }
   found.sort((a, b) => b.area - a.area);
   return [...found.slice(0, most), ...found.slice(most).filter(isHole).slice(0, most)];

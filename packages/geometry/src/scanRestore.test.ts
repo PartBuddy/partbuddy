@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ScanMesh } from './scan';
+import { parseScan, type ScanMesh } from './scan';
+import { writePly } from './scanEdit';
 import { surfaceOf } from './scanHull';
-import { RESTORED } from './scanPutBack';
+import { isPutBack, putBackBoxes, putBackOf, RESTORED } from './scanPutBack';
 import { restorations, volumeOf } from './scanRestore';
 import { ScanSurfaceTree } from './scanSurface';
 import type { Vec3 } from './scanVec';
@@ -54,6 +55,16 @@ describe('restorations', () => {
     expect(original.sample(2000, 1).filter(({ p }) => (made.near(p)?.distance ?? Infinity) > 0.3)).toEqual([]);
     expect(made.sample(4000, 1).filter(({ p }) => (original.near(p)?.distance ?? Infinity) > 0.5)).toEqual([]);
     expect(complete.colors?.slice(-3)).toEqual(Float32Array.from(RESTORED));
+    // It stays told apart once the project was closed: only the ear, from the break up.
+    const kept = parseScan(writePly(complete), 'ply');
+    expect(putBackOf(kept)?.index.length).toBe(putBackOf(complete)?.index.length);
+    expect(isPutBack(kept, 0)).toBe(false);
+    const [ear, second] = putBackBoxes(kept);
+    expect(second).toBeUndefined();
+    expect(ear?.min[0]).toBeGreaterThan(11);
+    expect(ear?.min[2]).toBeGreaterThan(0);
+    expect(ear?.max[2]).toBeCloseTo(8, 0);
+    expect(putBackBoxes(rest)).toEqual([]);
   }, 30_000);
 
   it('puts back the rim of a round knob, and nothing where nothing broke off', async () => {

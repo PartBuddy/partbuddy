@@ -476,13 +476,21 @@ test('what broke off a scan is proposed from its other side, comes in as a piece
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
     await expect(page.getByTestId('structure-body')).toHaveCount(0);
     // The other way: the whole part as a template, to take back like any edit of a scan.
-    await page.getByTestId('scan-break').click();
-    await page.mouse.click(...spot);
-    await expect(panel).toBeVisible({ timeout: 60_000 });
+    // Asked for it, the assistant opens the same proposals; which one is taken stays with the user.
+    const ask = async (args: Record<string, unknown>) => {
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify(args)}`);
+      await page.keyboard.press('Enter');
+    };
+    await ask({ action: 'restore', point: [14, 1, 11] });
+    await expect(page.getByText(/mirrored from the other side of the part/)).toBeVisible({ timeout: 60_000 });
+    await expect(panel).toBeVisible();
+    await shot('offered');
     await page.getByTestId('scan-complete').click();
     await expect(page.getByTestId('notice')).toContainText('The scan is complete');
     await expect(page.getByTestId('scan-undo')).toBeVisible();
     await shot('complete');
+    await ask({ action: 'faces' });
+    await expect(page.getByText(/PUT BACK, not scanned: the scan within/)).toBeVisible({ timeout: 60_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

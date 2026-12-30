@@ -1,6 +1,8 @@
+import { Box3 } from 'three';
+
 import type { ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
-import { mirrored } from './actions';
+import { mirrored, offerRestore } from './actions';
 import { askScanWorker } from './worker';
 
 const AXES = { x: 0, y: 1, z: 2 } as const;
@@ -14,7 +16,7 @@ const PLACES = 12;
 export async function answerScan(ask: ScanAsk): Promise<unknown> {
   const { scans } = useStudio.getState();
   if (ask.ask === 'sizes')
-    return scans.flatMap(({ id, geometry, triangles }) => (geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles }] : []));
+    return scans.flatMap(({ id, geometry, triangles, putBack }) => (geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles, putBack }] : []));
   const { scan } = ask;
   if (scans.find((entry) => entry.id === scan)?.status !== 'ready') throw new Error('The scan is still being read, or could not be read; try again in a moment.');
   switch (ask.ask) {
@@ -22,13 +24,19 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       if (!ask.point) return askScanWorker({ call: 'faces', scan, most: FACES });
       const face = await askScanWorker({ call: 'face', scan, point: ask.point });
       if (!face) return { faces: [], open: null };
-      const { surface, point, spread, hollow, round } = face;
-      return { faces: [{ surface, point, spread, hollow, round }], open: null };
+      const { surface, point, spread, hollow, round, putBack } = face;
+      return { faces: [{ surface, point, spread, hollow, round, putBack }], open: null };
     }
     case 'section': {
       const { loops, ...rest } = await askScanWorker({ call: 'sketch', scan, axis: AXES[ask.axis], at: ask.at });
       return { loops: loops.slice(0, LOOPS), ...rest };
     }
+    case 'restore':
+      return (await offerRestore(scan, ask.at)).map(({ source, join, geometry }) => {
+        geometry.computeBoundingBox();
+        const { min, max } = geometry.boundingBox ?? new Box3();
+        return { source, share: join.share, min: min.toArray(), max: max.toArray() };
+      });
     case 'deviation': {
       const body = await mirrored(ask.body, ask.revision);
       const index = body?.model.geometry.index;

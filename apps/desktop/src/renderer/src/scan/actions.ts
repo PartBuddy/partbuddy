@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import type { ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanCut, type ScanMark } from '../state/store';
+import { useStudio, type BodyModel, type ScanCut, type ScanMark, type ScanRestore } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import type { ScanEdited } from '../workers/scan.worker';
 import { scanGeometry } from './prepare';
@@ -39,11 +39,17 @@ const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('positi
 /** Runs one piece of work on a scan at a time; a failure shows as a notice. */
 async function work(t: TFunction, run: () => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
-  useStudio.setState({ scanBusy: true });
   try {
-    await run();
+    await busy(run);
   } catch (error) {
     useStudio.getState().setNotice(failureNotice(error, t));
+  }
+}
+
+async function busy<T>(run: () => Promise<T>): Promise<T> {
+  useStudio.setState({ scanBusy: true });
+  try {
+    return await run();
   } finally {
     useStudio.setState({ scanBusy: false });
   }
@@ -54,8 +60,8 @@ async function show(id: string, edited: ScanEdited): Promise<void> {
   const before = useStudio.getState().scans.find((scan) => scan.id === id);
   // Taken out, or another project opened, while the worker was at it.
   if (!before) return;
-  const { undo, triangles } = edited;
-  useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id ? { ...scan, geometry: scanGeometry(edited), undo, triangles, edited: true } : scan)) }));
+  const { undo, triangles, putBack } = edited;
+  useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id ? { ...scan, geometry: scanGeometry(edited), undo, triangles, putBack, edited: true } : scan)) }));
   before.geometry?.dispose();
   leaveScanTools();
   await platform().scans.keep(id, await askScanWorker({ call: 'write', scan: id }));
@@ -175,20 +181,42 @@ export const GLUE_GAP = 0.2;
 /** Works out what broke off at the clicked place, and shows the likeliest piece. */
 export function restoreScan(id: string, at: [number, number, number], gap: number, t: TFunction): Promise<void> {
   return work(t, async () => {
-    const before = useStudio.getState().scanRestore;
-    const found = await askScanWorker({ call: 'restore', scan: id, at, gap });
-    // Put away, or another scan picked, while the worker was at it.
-    const { treeSelection, scanTool, scanRestore } = useStudio.getState();
-    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || (scanTool !== 'break' && scanRestore === null)) return;
-    dropProposals();
-    if (found.length === 0) {
-      useStudio.getState().setNotice({ tone: 'info', text: t('scan.restore.nothing') });
-      return;
-    }
-    // With another gap the proposals are the same ones.
-    const chosen = before && before.at === at && before.chosen < found.length ? before.chosen : 0;
-    useStudio.setState({ scanTool: null, scanRestore: { at, gap, chosen, proposals: found.map(({ corners, ...rest }) => ({ ...rest, geometry: lit(corners) })) } });
+    if (!(await propose(id, at, gap))) useStudio.getState().setNotice({ tone: 'info', text: t('scan.restore.nothing') });
   });
+}
+
+/** The same for the assistant: opens the proposals beside the scan, where the user picks one. */
+export async function offerRestore(id: string, at: [number, number, number]): Promise<ScanRestore['proposals']> {
+  if (useStudio.getState().scanBusy) throw new Error('The user is just working on the scan; try again in a moment.');
+  leaveScanTools();
+  useStudio.setState({ treeSelection: { kind: 'scan', id }, scanTool: 'break', measuring: false });
+  useStudio.getState().setScanShown(id, true);
+  const shown = await busy(() => propose(id, at, GLUE_GAP)).catch((error: unknown) => {
+    leaveScanTools();
+    throw error;
+  });
+  if (!shown) {
+    leaveScanTools();
+    return [];
+  }
+  const { scanRestore } = useStudio.getState();
+  if (!scanRestore) throw new Error('The user put the search for the missing part away.');
+  return scanRestore.proposals;
+}
+
+/** False when nothing fits there; true too when the user put the tool away meanwhile. */
+async function propose(id: string, at: [number, number, number], gap: number): Promise<boolean> {
+  const before = useStudio.getState().scanRestore;
+  const found = await askScanWorker({ call: 'restore', scan: id, at, gap });
+  // Put away, or another scan picked, while the worker was at it.
+  const { treeSelection, scanTool, scanRestore } = useStudio.getState();
+  if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || (scanTool !== 'break' && scanRestore === null)) return true;
+  dropProposals();
+  if (found.length === 0) return false;
+  // With another gap the proposals are the same ones.
+  const chosen = before && before.at === at && before.chosen < found.length ? before.chosen : 0;
+  useStudio.setState({ scanTool: null, scanRestore: { at, gap, chosen, proposals: found.map(({ corners, ...rest }) => ({ ...rest, geometry: lit(corners) })) } });
+  return true;
 }
 
 /** Puts the chosen piece back into the scan, as the template for a whole spare part. */

@@ -19,6 +19,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('faces'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]).optional() }).strict(),
   z.object({ action: z.literal('section'), scan: z.string().max(200).optional(), axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
   z.object({ action: z.literal('sketch'), scan: z.string().max(200).optional(), axis: z.enum(['x', 'y', 'z']), at: z.number(), outlines: z.array(z.number().int().positive()).min(1).max(50).optional() }).strict(),
+  z.object({ action: z.literal('restore'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]) }).strict(),
   z.object({ action: z.literal('deviation'), scan: z.string().max(200).optional(), body: z.string().min(1).max(200) }).strict(),
   z
     .object({
@@ -41,14 +42,15 @@ const scanTool: UpstreamTool = {
     '"section": where a plane across axis at `at` mm meets it, as closed outlines of lines, arcs and circles in the other two coordinates, with the gaps that were not scanned; GUESSED curves follow no scan. ' +
     '"sketch": keeps that section as a sketch of the design to extrude, for an outline too free to draw with nominal sizes; outlines picks some by number. ' +
     '"deviation": how far the scan lies from the rebuilt `body`: what 95 % lie within, and the places that are off the most. ' +
+    '"restore": ONLY when the user asked to have a missing or broken-off part put back: looks from a point on the break for its form in the rest of the part and shows the user up to three proposals; the user picks, you cannot. ' +
     '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. ' +
     'Build the body so it encloses the scan where it should hold it and stays open towards `opening`; make it before the pocket, as the pocket makes many small faces.',
   inputSchema: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list', 'faces', 'section', 'sketch', 'deviation', 'pocket'] },
+      action: { type: 'string', enum: ['list', 'faces', 'section', 'sketch', 'deviation', 'restore', 'pocket'] },
       scan: { type: 'string', maxLength: 200, description: 'The scan by name or id; not needed when there is one.' },
-      point: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'faces: a place on the scan.' },
+      point: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'faces: a place on the scan. restore: a place on the broken surface, within 2 mm.' },
       axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'section, sketch: the axis the plane stands across.' },
       at: { type: 'number', description: 'section, sketch: the place on that axis in mm.' },
       outlines: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 50, description: 'sketch: the outlines to take, by their number in the section; all without it.' },
@@ -123,7 +125,8 @@ function scaleOf({ control }: ScanEntry): string {
 }
 
 type Face = ScanAnswer<'faces'>['faces'][number];
-function faceLine({ surface, point, spread, round, hollow, area }: Face): string {
+const putBackShare = (share: number) => (share > 0.95 ? ', PUT BACK, not scanned' : share > 0.05 ? `, ${String(Math.round(share * 100))} % of it PUT BACK, not scanned` : '');
+function faceLine({ surface, point, spread, round, hollow, area, putBack }: Face): string {
   const what =
     surface.kind === 'plane'
       ? `plane, normal ${at(surface.normal)}`
@@ -133,9 +136,9 @@ function faceLine({ surface, point, spread, round, hollow, area }: Face): string
           ? `${hollow ? 'hollow ball' : 'ball'} Ø ${mm(surface.radius * 2)} mm round ${at(surface.origin)}`
           : `${hollow ? 'inner cone' : 'cone'} of ${mm((surface.half * 360) / Math.PI)}°, tip ${at(surface.origin)}, axis ${at(surface.axis)}`;
   // A little of a wide curve fits any radius: a number would be taken for a size.
-  if ((surface.kind === 'cylinder' || surface.kind === 'cone') && round < 30) return `- slightly curved face at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}radius unsure: only ${String(Math.round(round))}° of it; take a section there`;
+  if ((surface.kind === 'cylinder' || surface.kind === 'cone') && round < 30) return `- slightly curved face at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}radius unsure: only ${String(Math.round(round))}° of it; take a section there${putBackShare(putBack)}`;
   const part = surface.kind !== 'plane' && round < 120 ? `, only ${String(Math.round(round))}° of the way round scanned: size unsure` : '';
-  return `- ${what}; at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}spread ${mm(spread)} mm${part}`;
+  return `- ${what}; at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}spread ${mm(spread)} mm${part}${putBackShare(putBack)}`;
 }
 
 /**
@@ -182,6 +185,20 @@ const REBUILD =
   'After building, call "deviation", correct what is off by more than 0.25 mm unless a confirmed size explains it, measure again, and report the last numbers. ' +
   'A free form (a grip, a figure: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
 
+type Box = { min: readonly number[]; max: readonly number[] };
+/** More boxes than breaks anyone mends: the rest are the largest one's splinters. */
+const boxes = (list: Box[]) => list.slice(0, 6).map(({ min, max }) => `${at(min)} to ${at(max)}`).join('; ');
+const inBox = (point: readonly number[], { min, max }: Box) => point.every((value, axis) => value >= (min[axis] ?? 0) - 0.3 && value <= (max[axis] ?? 0) + 0.3);
+
+type Proposal = ScanAnswer<'restore'>[number];
+function sourceText({ source }: Proposal): string {
+  if (source.kind === 'mirror') return 'mirrored from the other side of the part';
+  return source.count === null ? 'taken from all round the part' : source.count === 1 ? 'turned from another place of the part' : `taken from the ${String(source.count)} repeats round the part`;
+}
+const NO_EVIDENCE =
+  'Nothing in the rest of the part shows what was here (or the point is not on the break), so its form is not known. Do not make one up: ask the user with partbuddy_ask for the sizes of the missing part, ' +
+  'then run the section close to the break on to them. Only if the user cannot give sizes and wants your proposal, draw one from its purpose, a photo or the part it fits, and call it a guess in its name and in your answer.';
+
 export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions): UpstreamTools {
   const { scans, desk, printer, bodies, cut, sketch, revision: revisionNow } = options;
   const find = (wanted: string | undefined): ScanEntry => {
@@ -205,6 +222,10 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       );
   };
 
+  /** Said with every reading, so nothing put back passes for scanned. */
+  const putBackOf = async (scan: ScanEntry) => (await desk.ask({ ask: 'sizes' })).find((entry) => entry.id === scan.id)?.putBack ?? [];
+  const putBackLine = (list: Box[]) => (list.length > 0 ? [`PUT BACK, not scanned: the scan within ${boxes(list)} was completed from the rest of the part. Never call a size from there scanned or measured.`] : []);
+
   const run = async (args: z.infer<typeof input>): Promise<string> => {
     if (args.action === 'list') {
       const all = scans();
@@ -213,19 +234,28 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       return all
         .map((scan) => {
           const size = known.find((entry) => entry.id === scan.id);
-          return `- "${scan.name}" (${scan.id}): ${size ? `from ${at(size.min)} to ${at(size.max)} mm, ${String(size.triangles)} triangles` : 'still read, or not readable'}; ${scaleOf(scan)}`;
+          return `- "${scan.name}" (${scan.id}): ${size ? `from ${at(size.min)} to ${at(size.max)} mm, ${String(size.triangles)} triangles` : 'still read, or not readable'}; ${scaleOf(scan)}${size && size.putBack.length > 0 ? `; PUT BACK, not scanned: within ${boxes(size.putBack)}` : ''}`;
         })
         .join('\n');
     }
     const scan = find(args.scan);
+    if (args.action === 'restore') {
+      const found = await desk.ask({ ask: 'restore', scan: scan.id, at: args.point });
+      if (found.length === 0) return NO_EVIDENCE;
+      return [
+        `The view shows the user ${String(found.length)} proposal(s) for the missing part at ${at(args.point)} of "${scan.name}"; nothing is put back yet:`,
+        ...found.map((proposal, i) => `- ${String(i + 1)}: ${sourceText(proposal)}, ${boxes([proposal])}, ${String(Math.round(proposal.share * 100))} % of the scan round the break fits it`),
+        'Tell the user what each rests on and that it was not scanned, and have them pick one there: "Piece to glue on" makes it a body, "Rebuild the whole part" completes the scan. End your turn; go on when they have.',
+      ].join('\n');
+    }
     if (args.action === 'faces') {
       const { faces, open } = await desk.ask({ ask: 'faces', scan: scan.id, ...(args.point ? { point: args.point } : {}) });
       if (faces.length === 0) return args.point ? 'No plane, cylinder, ball or cone fits there.' : 'No plane, cylinder, ball or cone fits the scan: it is a free form and cannot be rebuilt from sizes. Offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
       const lean = args.point ? null : leanOf(faces);
-      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan)}.`, ...faces.map(faceLine), ...(open ? [`NOT SCANNED: about ${String(Math.round(open.area))} mm² of the part facing ${at(open.facing)}. How far it reaches there is not known from this scan, whatever a section closes with: ask the user for that size.`] : []), ...(lean === null ? [] : [`The scan stands askew by about ${String(Math.round(lean * 10) / 10)}°: before you build, ask the user to stand it up on a flat face ("Face to the bed", "Face to the front" on the selected scan), then read the faces again.`]), NOTE, ...(args.point ? [] : [REBUILD])].join('\n');
+      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan)}.`, ...faces.map(faceLine), ...putBackLine(await putBackOf(scan)), ...(open ? [`NOT SCANNED: about ${String(Math.round(open.area))} mm² of the part facing ${at(open.facing)}. How far it reaches there is not known from this scan, whatever a section closes with: ask the user for that size.`] : []), ...(lean === null ? [] : [`The scan stands askew by about ${String(Math.round(lean * 10) / 10)}°: before you build, ask the user to stand it up on a flat face ("Face to the bed", "Face to the front" on the selected scan), then read the faces again.`]), NOTE, ...(args.point ? [] : [REBUILD])].join('\n');
     }
     if (args.action === 'section' || args.action === 'sketch') {
-      const { loops, stray, usual } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
+      const { loops, stray, usual, putBack } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
       if (loops.length === 0) return `No closed outline of "${scan.name}" lies at ${args.axis} ${mm(args.at)}.`;
       if (args.action === 'sketch') {
         checked(scan);
@@ -233,12 +263,13 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
         if (wrong !== undefined) throw new Error(`No outline ${String(wrong)} there: the section has ${String(loops.length)}.`);
         const taken = loops.filter((_, i) => args.outlines?.includes(i + 1) ?? true);
         const kept = await sketch({ axis: args.axis, at: args.at, loops: taken.map((loop) => loop.curves), extrude: null });
-        return `Kept as the sketch "${kept.sketch}", ${String(kept.profiles)} closed profile(s) to extrude${kept.profiles === 0 ? ': the outlines do not close; take another place or fewer outlines' : ''}. Its sizes are as scanned, not nominal.`;
+        return `Kept as the sketch "${kept.sketch}", ${String(kept.profiles)} closed profile(s) to extrude${kept.profiles === 0 ? ': the outlines do not close; take another place or fewer outlines' : ''}. Its sizes are as scanned, not nominal.${putBack.length > 0 ? ' Part of it was put back, not scanned.' : ''}`;
       }
       const plane = ['x', 'y', 'z'].filter((axis) => axis !== args.axis).join(', ');
       return [
         `"${scan.name}" at ${args.axis} ${mm(args.at)}, places as [${plane}] in mm, largest outline first; 95 % of the scan within ${mm(usual)} mm of it, at most ${mm(stray)} mm off; ${scaleOf(scan)}.`,
         ...(usual > 0.25 ? ['Too little was scanned here for a sure outline, or it is a free form: take no sizes from it, cut elsewhere.'] : []),
+        ...(putBack.length > 0 ? [`PUT BACK, not scanned: the curves within ${boxes(putBack)}. Never call a size from there scanned or measured.`] : []),
         ...loops.map(outlineLine),
         NOTE,
       ].join('\n');
@@ -248,11 +279,13 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       const found = await desk.ask({ ask: 'deviation', scan: scan.id, body: args.body, revision: await revisionNow() });
       if (!found) return `"${args.body}" lies nowhere near "${scan.name}": build it where the scan lies.`;
       const { usual, middle, within, apart, worst } = found;
+      const putBack = await putBackOf(scan);
       const percent = (share: number) => `${String(Math.round(share * 100))} %`;
       return [
         `"${scan.name}" against "${args.body}": 95 % within ${mm(usual)} mm, ${percent(within.tenth)} within 0.1 mm, ${percent(within.quarter)} within 0.25 mm, middle ${mm(middle)} mm; ${scaleOf(scan)}.`,
         ...(apart > 0.005 ? [`${percent(apart)} of the scan lie more than ${String(DEVIATION_FAR)} mm away and are not counted: something not rebuilt, or not of the part.`] : []),
-        ...(worst.length > 0 ? ['Off the most (+ the scan stands out: material is missing there; - the body is too large there):', ...worst.map((place) => `- ${place.off > 0 ? '+' : ''}${mm(place.off)} mm at ${at(place.at)}, ${place.area < 1 ? 'a spot' : `over ${String(Math.round(place.area))} mm²`} facing ${at(place.facing)}`)] : ['No place is off by 0.1 mm or more.']),
+        ...(worst.length > 0 ? ['Off the most (+ the scan stands out: material is missing there; - the body is too large there):', ...worst.map((place) => `- ${place.off > 0 ? '+' : ''}${mm(place.off)} mm at ${at(place.at)}, ${place.area < 1 ? 'a spot' : `over ${String(Math.round(place.area))} mm²`} facing ${at(place.facing)}${putBack.some((box) => inBox(place.at, box)) ? ', PUT BACK' : ''}`)] : ['No place is off by 0.1 mm or more.']),
+        ...putBackLine(putBack),
       ].join('\n');
     }
     checked(scan);
@@ -268,6 +301,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     else lines.push(`Measured: at least ${mm(room.least)} mm of room, ${mm(room.low)} mm or more at 99 % of the places${room.tight > 0 ? `; ${String(room.tight)} triangles have less than half of what was wanted and may jam` : ''}.`);
     if (hull.step > clearance) lines.push(`The scan is large: the pocket is only good to ${mm(hull.step)} mm, coarser than its clearance.`);
     if (hull.filled > 0) lines.push(`${String(Math.round(hull.filled * 100))} % of the hull's surface follows no scan (holes closed, undercuts filled): tell the user that the fit there is a guess.`);
+    lines.push(...putBackLine(await putBackOf(scan)));
     lines.push(`${scaleOf(scan)}. To take the pocket back, call undo three times (insert, convert, cut).`);
     return lines.join('\n');
   };

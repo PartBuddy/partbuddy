@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, insideLoop, loosePieces, mainFaces, movedScan, openSide, parseScan, planeAt, pocketRoom, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, insideLoop, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
@@ -36,10 +36,10 @@ export interface ScanMarked {
   corners: Float32Array;
   pieces?: number;
 }
-/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`. */
-export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true };
+/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `putBack`: where it was completed. */
+export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; putBack: PutBackBox[] };
 /** A face of the scan and the places of its triangles' corners, to light it up. */
-export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array };
+export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array; /** The share of it that was put back, not scanned. */ putBack: number };
 export interface ScanAnswers {
   read: { size: [number, number, number]; triangles: number };
   prepare: ScanEdited;
@@ -64,9 +64,9 @@ export interface ScanAnswers {
   restore: (Pick<Restoration, 'source' | 'join'> & { corners: Float32Array; stl: Uint8Array })[];
   complete: ScanEdited;
   /** The largest faces, without their triangles, and the side that was not scanned. */
-  faces: { faces: (Omit<ScanFace, 'triangles'> & { area: number })[]; open: ReturnType<typeof openSide> };
-  /** The cut as closed loops of lines and arcs. */
-  sketch: ScanSketch;
+  faces: { faces: ReturnType<typeof mainFaces>; open: ReturnType<typeof openSide> };
+  /** The cut as closed loops of lines and arcs; `putBack`: the boxes of the outlines there that were not scanned. */
+  sketch: ScanSketch & { putBack: { min: [number, number]; max: [number, number] }[] };
   /** Null where the body lies nowhere near the scan. */
   deviation: ScanDeviation | null;
   drop: null;
@@ -102,7 +102,7 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
   const prepared = prepareScan(mesh);
   const { positions, normals, colors, tree } = prepared;
   return {
-    result: { ...prepared, undo: loaded.earlier.length > 0, triangles: mesh.index.length / 3 },
+    result: { ...prepared, undo: loaded.earlier.length > 0, triangles: mesh.index.length / 3, putBack: putBackBoxes(mesh) },
     transfer: [positions.buffer, normals.buffer, ...(colors ? [colors.buffer] : []), ...tree.roots, ...(tree.index ? [tree.index.buffer] : [])],
   };
 }
@@ -138,6 +138,8 @@ interface Answer {
   result: ScanAnswers[ScanCall['call']];
   transfer?: ArrayBufferLike[];
 }
+
+const edge = (points: [number, number][], most: typeof Math.min): [number, number] => [points.reduce((all, [u]) => most(all, u), points[0]?.[0] ?? 0), points.reduce((all, [, v]) => most(all, v), points[0]?.[1] ?? 0)];
 
 /** Holes up to twice this wide (mm) are closed in a hull. */
 const BRIDGE = 6;
@@ -196,7 +198,7 @@ async function answer(request: ScanCall): Promise<Answer> {
       if (!face) return { result: null };
       const { triangles, ...rest } = face;
       const corners = cornersOf(loaded.mesh, triangles);
-      return { result: { ...rest, corners }, transfer: [corners.buffer] };
+      return { result: { ...rest, corners, putBack: triangles.reduce((sum, t) => sum + Number(isPutBack(loaded.mesh, t)), 0) / triangles.length }, transfer: [corners.buffer] };
     }
     case 'scale': {
       const loaded = loadedOf(request.scan);
@@ -234,8 +236,12 @@ async function answer(request: ScanCall): Promise<Answer> {
       if (!chosen) throw new Error('nothing is proposed to put back');
       return edit(loaded, chosen.complete());
     }
-    case 'sketch':
-      return { result: sketchOf(sectionOf(loadedOf(request.scan).mesh, request.axis, request.at)) };
+    case 'sketch': {
+      const { mesh } = loadedOf(request.scan);
+      const part = putBackOf(mesh);
+      const putBack = part ? sectionOf(part, request.axis, request.at).filter(({ length }) => length > 1).map(({ points }) => ({ min: edge(points, Math.min), max: edge(points, Math.max) })) : [];
+      return { result: { ...sketchOf(sectionOf(mesh, request.axis, request.at)), putBack } };
+    }
     case 'deviation': {
       const deviation = scanDeviation(loadedOf(request.scan).mesh, request, request.most);
       return { result: deviation, ...(deviation ? { transfer: [deviation.off.buffer] } : {}) };

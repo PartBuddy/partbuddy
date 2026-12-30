@@ -11,7 +11,7 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, PrintCheck, Restoration, ScanDeviation, ScanFace, ScanSketch, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, PrintCheck, PutBackBox, Restoration, ScanDeviation, ScanFace, ScanSketch, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry } from 'three';
 import { create } from 'zustand';
 
@@ -77,6 +77,8 @@ export interface ScanModel {
   edited: boolean;
   /** Whether an edit can be taken back. */
   undo: boolean;
+  /** Where what broke off was put back: not scanned. */
+  putBack: PutBackBox[];
   /** Undefined until the user checked the scale or went on without. */
   control: ScanControl | undefined;
 }
