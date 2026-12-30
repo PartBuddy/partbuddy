@@ -1,6 +1,6 @@
 /**
  * The holes of an open part as SolidCraft's `model.edges` shows them: loops of free edges, each one missing face. Used
- * when `body.repair {patch_holes}` refuses ("nothing sewn: the free edges bound holes … patch them", 0.45 to 0.49.0):
+ * before `body.repair {patch_holes}`, which refuses some ("… patching them failed") and domes flat ones (0.77.0):
  * each loop is patched with `surface.patch {edges}` and sewn in with `surface.stitch`.
  */
 
