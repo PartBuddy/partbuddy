@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import { joinPieces } from '../src/main/print/pieces3mf';
+import { sentBodies } from '../src/main/print/slicerProject';
 import { filamentSlots } from '../src/main/projects/parts';
 
 type Box = [[number, number, number], [number, number, number]];
@@ -50,6 +51,26 @@ describe('a print-in-place hinge in the exported 3MF (audit G1)', () => {
     expect(model).toContain('<object id="10" type="model" name="Box &amp; co + Lid">');
     expect(model).toContain('<build p:UUID="b">');
     expect(items(model)).toEqual(['<item objectid="10"/>', '<item objectid="3"/>']);
+  });
+
+  it('gives each placement of a part SolidCraft wrote once a mesh of its own, and lays it on the bed (0.77.0)', async () => {
+    // As SolidCraft 0.77.0 writes a foot placed again, turned a quarter about X and moved: a component on the first one's mesh.
+    const files = unzipSync(exported({ Foot: [[0, 0, 40], [20, 10, 45]] }));
+    const once = strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array())
+      .replace('name="Foot"', 'name="Foot" pid="1" pindex="0"')
+      .replace(' </resources>', '  <object id="3" type="model" name="Foot (Foot:2)">\n   <components>\n    <component objectid="2" transform="1 0 0 0 0.00000000000000006 1 0 -1 0 50 0 7"/>\n   </components>\n  </object>\n </resources>')
+      .replace(' </build>', '  <item objectid="3"/>\n </build>');
+    const file = zipSync({ ...files, '3D/3dmodel.model': strToU8(once) });
+    // The copy lies at x 50…70, y -45…-40, z 7…17; its lower side at z 7 is printed on the bed.
+    const laid = await joinPieces(file, [], { 'Foot (Foot:2)': [0, 0, -1] });
+    expect(items(modelOf(laid))).toEqual(['<item objectid="2"/>', '<item objectid="3" transform="1 0 0 0 1 0 0 0 1 0 0 -7"/>']);
+    expect(modelOf(laid)).not.toContain('<component');
+    expect(modelOf(laid)).toContain('name="Foot (Foot:2)" pid="1" pindex="0">');
+    const sent = await sentBodies(laid ?? file);
+    expect(sent['Foot (Foot:2)']?.centre).toEqual([60, -42.5, 12]);
+    expect(sent.Foot?.centre).toEqual([10, 5, 42.5]);
+    // Without a print face too: the slicer's project knows a body by its mesh.
+    expect(Object.keys(await sentBodies((await joinPieces(file, [])) ?? file))).toEqual(['Foot', 'Foot (Foot:2)']);
   });
 
   it('changes nothing without a group or a print face, and leaves a body of a group that is not exported out', async () => {
