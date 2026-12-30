@@ -52,6 +52,11 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
         <IconScanCube className="size-icon-sm shrink-0" aria-hidden />
         <span className="truncate">{scan.name}</span>
       </span>
+      {scan.download ? (
+        <p className="px-1 text-xs text-text-muted" data-testid="scan-licence">
+          {t('scan.licence')}
+        </p>
+      ) : null}
       <section aria-label={t('scan.clean')} className="flex flex-col gap-1">
         <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.clean')}</h4>
         {button('table', IconTableMinus, () => void markScan(scan.id, { call: 'table' }, t))}

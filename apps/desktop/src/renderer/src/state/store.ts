@@ -73,6 +73,8 @@ export interface ScanModel {
   status: 'loading' | 'ready' | 'error';
   geometry: BufferGeometry | null;
   triangles: number;
+  /** A model someone designed rather than a scan of a thing: its licence holds for a rebuild. */
+  download: boolean;
   /** Cleaned or turned: differs from the scanner's file. */
   edited: boolean;
   /** Whether an edit can be taken back. */

@@ -1076,6 +1076,7 @@
     "remove": "Remove scan",
     "removed": "Removed the scan \"{name}\"; its file is in the recycle bin.",
     "panel": "Edit the scan {name}",
+    "licence": "Downloaded? A rebuild stays under the licence of the original.",
     "clean": "Clean",
     "stand": "Stand it up",
     "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",

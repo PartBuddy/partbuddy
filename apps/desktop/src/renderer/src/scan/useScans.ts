@@ -54,12 +54,12 @@ export function useScans(): void {
           if (part !== largest.part) found = await read(part);
           if (!found || !wanted()) return;
         }
-        const { size, triangles } = found;
+        const { size, triangles, designed } = found;
         const unit = entry.unit ?? (await api.settleUnit(entry.id, size, part)).unit ?? 'mm';
         // An edited scan was written in millimetres.
         const prepared = await askScanWorker({ call: 'prepare', scan: entry.id, scale: entry.edited ? 1 : UNIT_MM[unit] });
         if (!wanted()) return;
-        setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles, putBack: prepared.putBack });
+        setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles, download: designed || entry.format === '3mf', putBack: prepared.putBack });
         if (entry.unit === null)
           useStudio.getState().setNotice({ tone: 'success', text: t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) }) });
       } catch (error) {
@@ -83,7 +83,7 @@ export function useScans(): void {
         scans: entries.map((entry) => {
           const known = scans.find((scan) => scan.id === entry.id);
           const edited = entry.edited ?? false;
-          return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, edited, undo: false, putBack: [], control: entry.control };
+          return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, download: false, edited, undo: false, putBack: [], control: entry.control };
         }),
         scanHidden: scanHidden.filter((id) => ids.has(id)),
         scanChoices: useStudio.getState().scanChoices.filter((choice) => ids.has(choice.scan)),

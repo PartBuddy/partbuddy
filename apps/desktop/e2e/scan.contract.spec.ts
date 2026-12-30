@@ -376,6 +376,7 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
       await expect(mark).toHaveCount(0);
     }
     await expect(page.getByTestId('scan-pocket-control')).toBeVisible();
+    await expect(page.getByTestId('scan-licence')).toHaveCount(0);
     await page.getByTestId('scan-control-skip').click();
     await page.getByTestId('scan-pocket-hull').click();
     await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
@@ -531,6 +532,7 @@ test('a downloaded 3MF is loaded as a template in its own unit, without a questi
     await page.getByTestId('structure-scan').click();
     await expect(page.getByTestId('scan-control')).toHaveAttribute('data-state', 'stated');
     await expect(page.getByTestId('scan-pocket-control')).toHaveCount(0);
+    await expect(page.getByTestId('scan-licence')).toHaveText('Downloaded? A rebuild stays under the licence of the original.');
     await page.screenshot({ path: test.info().outputPath('template.png') });
   } finally {
     await launched.close();

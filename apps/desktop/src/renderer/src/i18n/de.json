@@ -1076,6 +1076,7 @@
     "remove": "Scan entfernen",
     "removed": "Scan „{name}“ entfernt; die Datei liegt im Papierkorb.",
     "panel": "Scan {name} bearbeiten",
+    "licence": "Heruntergeladen? Auch ein Nachbau unterliegt der Lizenz des Originals.",
     "clean": "Säubern",
     "stand": "Hinstellen",
     "resetHint": "Verwirft Säubern und Hinstellen und zeigt wieder die Datei des Scanners.",
