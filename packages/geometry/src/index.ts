@@ -68,6 +68,7 @@ export {
   curvePolyline,
   SKETCH_STYLE,
   sketchFromInspect,
+  worldPlaneOf,
   tessellateSketch,
   type SketchCurve,
   type SketchLines,

@@ -5,7 +5,8 @@ import { blockLimit, colourLayers, DEFAULT_PRINTER, limitSaid, planeAt, roundLog
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
 import type { FitPrinter } from '../../shared/designFit';
-import { planLogoMove, type Run } from '../solidcraft/logoMove';
+import { componentOf } from '../solidcraft/actions';
+import { planLogoMove, type Run, type Step } from '../solidcraft/logoMove';
 import { leastFloor, misplaced, reachOf, volumesOf, wallTrial } from './blockTool';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 import { PLAN_TOOL } from './questions';
@@ -211,6 +212,8 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   if (!width) throw new Error(WIDTH_SAID);
   const centre = args.centre === 'x' || args.centre === 'y' || args.centre === 'both' ? args.centre : null;
   if (!part && (!body || !point || !normal)) throw new Error('body, point and normal are needed on a face; for a part of its own use mode part');
+  // Without a point a part of its own lies at the origin: not what naming a body asks for.
+  if (part && body && !point) throw new Error(`mode part without a point lies at the origin, not on ${body}; use emboss or deboss with point and normal of its face, or leave body out`);
   if (normal && Math.hypot(...normal) < 1e-9) throw new Error('the normal must not be zero');
   if (part && args.centre !== undefined) throw new Error('a part of its own has no face to centre on');
   const fills = Array.isArray(args.fills) ? args.fills.filter((fill): fill is string => typeof fill === 'string').map((fill) => fill.toLowerCase()) : null;
@@ -260,8 +263,11 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   const steps = stepsOf(block, sketch).map((step) => (part && step.command === 'solid.extrude' && step.params.operation === 'join' ? { ...step, params: { ...step.params, operation: 'new', body_name: logoBase(kept.name) } } : step));
   // Engraved or inlaid, it must leave plastic under it: the wall at its middle, measured on trial as for engraved text.
   // shortcut: one point, the logo's middle; a logo reaching over a thinner part of the wall passes. Measure under each piece if that turns up.
+  // Built with the body's component active, as a block is (blockTool.ts): from the design level a logo built up on a loaded part became a body of its own.
+  const component = part ? 0 : componentOf((await run([{ command: 'component.list', params: {} }]))[0], body);
+  const wrap = (inner: Step[]): Step[] => (component === 0 ? inner : [{ command: 'component.activate', params: { component } }, ...inner, { command: 'component.activate', params: { component: 0 } }]);
   const probe = part ? null : wallTrial(block);
-  const tried = probe ? await reachOf(upstream, probe, (inner) => inner, callId) : undefined;
+  const tried = probe ? await reachOf(upstream, probe, wrap, callId) : undefined;
   const thick = tried?.wall[0];
   const floor = leastFloor(fit);
   const layers = colourLayers(block);
@@ -280,7 +286,7 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   const mark = await markOf(run);
   const record = await watchBuild(run, keepIntent, log);
   try {
-    const results = await run(before ? [...steps, measure] : steps);
+    const results = await run(before ? [...wrap(steps), measure] : steps);
     if (before) {
       // A logo's colour bodies, and the pieces a cut split off them, are its own.
       const own = (name: string) => layers.some((layer) => name === layer.body || (name.startsWith(`${layer.body} (`) && /^ \(\d+\)$/.test(name.slice(layer.body.length))));

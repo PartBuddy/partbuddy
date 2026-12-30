@@ -129,6 +129,12 @@ describe('sketch curves', () => {
     expect(points.length - 1).toBeLessThanOrEqual(64);
   });
 
+  it('lies where its component stands: the world plane goes before the plane in the component', () => {
+    // As SolidCraft 0.77.0 answers for a sketch in a loaded part moved by [100, 50, 20].
+    const moved = sketchFromInspect({ ...inspect, plane: { origin: [30, 25, 25], x_dir: [1, 0, 0], y_dir: [0, 1, 0] }, world_plane: { origin: [130, 75, 45], x_dir: [1, 0, 0], y_dir: [0, 1, 0] } });
+    expect(moved.plane.origin).toEqual([130, 75, 45]);
+  });
+
   it('skips curves it cannot read and refuses a sketch without a plane', () => {
     const odd = sketchFromInspect({
       ...inspect,
