@@ -49,7 +49,7 @@ describe('Linux AppImage installations', () => {
     expect(locateExecutable({ ...environment, env: { ...environment.env, XDG_DATA_HOME: value } }).path).toBe(image);
   });
 
-  it.each([undefined, ''])('searches default system data directories when XDG_DATA_DIRS is %j', (value) => {
+  it.skipIf(process.platform !== 'linux').each([undefined, ''])('searches default system data directories when XDG_DATA_DIRS is %j', (value) => {
     const { home } = setup();
     const readDirectory = vi.mocked(fs.readdirSync).mockReturnValue([]);
     expect(findLinuxAppImage(home, { XDG_DATA_DIRS: value }, existsSync)).toBeNull();
@@ -60,7 +60,7 @@ describe('Linux AppImage installations', () => {
     ]);
   });
 
-  it('ignores relative and empty entries in the system data search path', () => {
+  it.skipIf(process.platform !== 'linux')('ignores relative and empty entries in the system data search path', () => {
     const { home } = setup();
     const system = join(home, 'system');
     const readDirectory = vi.mocked(fs.readdirSync).mockReturnValue([]);
