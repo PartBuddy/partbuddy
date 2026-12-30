@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-import { strToU8, zipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { exportPackage, importPackage, readPackage } from '../src/main/projects/projectPackage';
@@ -42,14 +43,22 @@ function project(root: string, name: string): string {
   return design;
 }
 
+function written(bytes: Uint8Array): string {
+  const { out } = setup();
+  const file = join(out, 'made.partbuddy');
+  writeFileSync(file, bytes);
+  return file;
+}
+const packed = (files: Record<string, Uint8Array>) => written(zipSync(files));
+
 const manifest = { 'partbuddy-package.json': strToU8('{"schema":1}') };
 
 describe('project package (P3)', () => {
   it('exports without exports, conversations, photos and half-written files, and imports as a new project', async () => {
     const { root, out, store } = setup();
     const file = join(out, 'Halter.partbuddy');
-    exportPackage(project(root, 'Halter'), file, '0.1.0');
-    const { name, files } = readPackage(readFileSync(file));
+    await exportPackage(project(root, 'Halter'), file, '0.1.0');
+    const { name, files } = await readPackage(file);
     expect(name).toBe('Halter');
     expect([...files.keys()].sort()).toEqual(['Halter.sc', 'sketches/s1.json', 'versions/v-1/design.sc']);
 
@@ -62,22 +71,63 @@ describe('project package (P3)', () => {
     expect(readdirSync(root).filter((entry) => entry.startsWith('.import'))).toEqual([]);
   });
 
-  it('drops the conversations and photos a package brings (an older or a made-up one)', () => {
-    const { files } = readPackage(zipSync({ ...manifest, 'A/A.sc': strToU8('d'), 'A/A.chat.json': strToU8('[]'), 'A/chats/chat-1.json': strToU8('[]'), 'A/photos/p.png': strToU8('p') }));
+  it('drops the conversations and photos a package brings (an older or a made-up one)', async () => {
+    const { files } = await readPackage(packed({ ...manifest, 'A/A.sc': strToU8('d'), 'A/A.chat.json': strToU8('[]'), 'A/chats/chat-1.json': strToU8('[]'), 'A/photos/p.png': strToU8('p') }));
     expect([...files.keys()]).toEqual(['A.sc']);
   });
 
-  it('refuses paths that leave the project, several projects, and packages without a design', () => {
-    const pack = (files: Record<string, Uint8Array>) => zipSync({ ...manifest, ...files });
+  it('refuses paths that leave the project, several projects, and packages without a design', async () => {
+    const pack = (files: Record<string, Uint8Array>) => packed({ ...manifest, ...files });
     const design = strToU8('design');
-    expect(() => readPackage(pack({ 'A/A.sc': design, 'A/../../evil.txt': design }))).toThrow(/unsafe path/);
-    expect(() => readPackage(pack({ 'A/A.sc': design, 'A/C:evil': design }))).toThrow(/unsafe path/);
-    expect(() => readPackage(pack({ 'A/A.sc': design, 'A\\..\\evil': design }))).toThrow(/unsafe path/);
-    expect(() => readPackage(pack({ 'A/A.sc': design, 'A/a\u0001b': design }))).toThrow(/unsafe path/);
-    expect(() => readPackage(pack({ 'A/A.sc': design, 'B/B.sc': design }))).toThrow(/more than one/);
-    expect(() => readPackage(pack({ 'A/notes.txt': design }))).toThrow(/no design/);
-    expect(() => readPackage(zipSync({ 'A/A.sc': design }))).toThrow(/not a PartBuddy/);
-    expect(() => readPackage(strToU8('not a zip'))).toThrow();
+    await expect(readPackage(pack({ 'A/A.sc': design, 'A/../../evil.txt': design }))).rejects.toThrow(/unsafe path/);
+    await expect(readPackage(pack({ 'A/A.sc': design, 'A/C:evil': design }))).rejects.toThrow(/unsafe path/);
+    await expect(readPackage(pack({ 'A/A.sc': design, 'A\\..\\evil': design }))).rejects.toThrow(/unsafe path/);
+    await expect(readPackage(pack({ 'A/A.sc': design, 'A/a\u0001b': design }))).rejects.toThrow(/unsafe path/);
+    await expect(readPackage(pack({ 'A/A.sc': design, 'B/B.sc': design }))).rejects.toThrow(/more than one/);
+    await expect(readPackage(pack({ 'A/notes.txt': design }))).rejects.toThrow(/no design/);
+    await expect(readPackage(packed({ 'A/A.sc': design }))).rejects.toThrow(/not a PartBuddy/);
+    await expect(readPackage(written(strToU8('not a zip')))).rejects.toThrow();
+  });
+
+  it('brings every byte back, of a file in several pieces, an empty one and one that is a zip itself', async () => {
+    const { root, out, store } = setup();
+    const design = project(root, 'Büste');
+    const scan = randomBytes(2_500_000);
+    const inner = zipSync({ 'document.json': strToU8('{}') }, { level: 0 });
+    mkdirSync(join(root, 'Büste', 'scans'));
+    writeFileSync(join(root, 'Büste', 'scans', 'scan-1.ply'), scan);
+    writeFileSync(join(root, 'Büste', 'scans', 'empty.json'), '');
+    writeFileSync(design, inner);
+    const file = join(out, 'b.partbuddy');
+    await exportPackage(design, file, '0.1.0');
+    expect(Object.keys(unzipSync(readFileSync(file)))).toContain('Büste/scans/scan-1.ply');
+    const copy = dirname(await importPackage(file, store));
+    expect(readFileSync(join(copy, 'scans', 'scan-1.ply')).equals(scan)).toBe(true);
+    expect(readFileSync(join(copy, 'scans', 'empty.json'))).toHaveLength(0);
+    expect(readFileSync(join(copy, 'Büste 2.sc')).equals(inner)).toBe(true);
+  });
+
+  it('refuses a project no import would take before anything is written, and a package that says so', async () => {
+    const { root, out } = setup();
+    const design = project(root, 'Halter');
+    mkdirSync(join(root, 'Halter', 'scans'));
+    // Only its size is 4.1 GB: nothing is written into it.
+    const scan = join(root, 'Halter', 'scans', 'scan-1.ply');
+    writeFileSync(scan, '');
+    truncateSync(scan, 4_100_000_000);
+    await expect(exportPackage(design, join(out, 'h.partbuddy'), '0.1.0')).rejects.toThrow(/project package is larger than/);
+    expect(readdirSync(out)).toEqual([]);
+    const bytes = Buffer.from(zipSync({ ...manifest, 'A/A.sc': strToU8('design') }));
+    bytes.writeUInt32LE(4_100_000_000, bytes.lastIndexOf('PK\u0001\u0002') + 24);
+    await expect(readPackage(written(bytes))).rejects.toThrow(/project package is larger than/);
+  });
+
+  it('writes no more of a file than the package says it holds', async () => {
+    const { root, store } = setup();
+    const bytes = Buffer.from(zipSync({ ...manifest, 'A/A.sc': new Uint8Array(5000) }));
+    bytes.writeUInt32LE(10, bytes.lastIndexOf('PK\u0001\u0002') + 24);
+    await expect(importPackage(written(bytes), store)).rejects.toThrow(/damaged/);
+    expect(readdirSync(root)).toEqual([]);
   });
 
   it('leaves nothing behind when an import fails', async () => {

@@ -1580,7 +1580,7 @@ if (!app.requestSingleInstanceLock()) {
       };
       const picked = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (picked.canceled || !picked.filePath) return { saved: false };
-      exportPackage(target.design, picked.filePath, app.getVersion());
+      await exportPackage(target.design, picked.filePath, app.getVersion());
       log('exported a project package');
       return { saved: true };
     });

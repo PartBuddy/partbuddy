@@ -77,7 +77,8 @@ export function checkImportFile(file: string): ImportKind {
   const kind = importKindOf(file);
   if (!kind) throw new Error('PartBuddy cannot import this kind of file');
   if (!existsSync(file) || !statSync(file).isFile()) throw new Error('the file does not exist');
-  if (statSync(file).size > MAX_IMPORT_BYTES) throw new Error('the file is larger than 512 MB');
+  // A package is unpacked in pieces and has a limit of its own (projectPackage.ts).
+  if (kind !== 'package' && statSync(file).size > MAX_IMPORT_BYTES) throw new Error('the file is larger than 512 MB');
   return kind;
 }
 

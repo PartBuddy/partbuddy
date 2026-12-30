@@ -3240,6 +3240,7 @@
       "diskFull": "The drive is full. Free some space and try again.",
       "notFound": "The file or folder is gone. Check whether it was moved or deleted.",
       "tooLarge": "The file is larger than 512 MB. Choose a smaller one.",
+      "packageTooLarge": "A project package can hold at most 4 GB. Before you export, take scans you no longer need out of the project.",
       "unknownFile": "PartBuddy cannot read this file. STEP, IGES, STL, 3MF, OBJ, circuit boards (KiCad, Gerber zip) and PartBuddy projects work.",
       "network": "No connection to the internet. Check it and try again.",
       "refused": "SolidCraft refused the step. Try another value or ask the assistant.",
