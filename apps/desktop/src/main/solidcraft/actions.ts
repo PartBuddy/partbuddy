@@ -745,10 +745,41 @@ export class ActionService {
     const listed = await this.batch([{ command: 'inspect.holes', params: {} }, { command: 'joint.list', params: {} }], false);
     if (listed.failed) throw new Error(listed.failed.error);
     const holes = screwReachSteps(listed.results?.[0], bodies, listed.results?.[1]);
-    if (holes.length === 0) return [];
-    const reply = await this.batch(holes.map((hole) => hole.step), false);
-    if (reply.failed) throw new Error(reply.failed.error);
-    return screwBlockedOf(holes, reply.results ?? []);
+    const blocked = screwBlockedOf(holes, await this.reach(holes.map((hole) => ({ step: hole.step, against: hole.axis }))));
+    // Right at the rim of a through hole it is mostly a nut's pocket: the screw comes from the other end, if that is free.
+    const pockets = blocked.flatMap((found) => {
+      const far = found.from < 0.01 ? holes.find((hole) => hole.body === found.body && hole.at === found.at)?.far : undefined;
+      return far ? [{ found, far }] : [];
+    });
+    const ends = await this.reach(pockets.map(({ far }) => far));
+    const free = pockets.filter(({ found }, i) => ends[i] !== undefined && screwBlockedOf([found], [ends[i]]).length === 0).map(({ found }) => found);
+    return blocked.filter((found) => !free.includes(found));
+  }
+
+  /**
+   * The answers of socket checks, each measured away from the material (`against`: the hole's direction into it). Where
+   * another body lies flush on the hole, SolidCraft may take the way into the hole for the free one (0.77.0, measured on a
+   * trolley with peg holes): such a check runs again with `flip`. A hole it cannot measure is undefined and stops no other.
+   */
+  private async reach(checks: readonly { step: Step; against: Vec3 }[]): Promise<unknown[]> {
+    const run = async (steps: readonly Step[]): Promise<unknown[]> => {
+      const out: unknown[] = [];
+      while (out.length < steps.length) {
+        const reply = await this.batch(steps.slice(out.length), false);
+        if (!reply.failed) return [...out, ...(reply.results ?? [])];
+        console.warn('PartBuddy: a screw hole could not be checked', reply.failed.error);
+        out.push(...(reply.results ?? []).slice(0, reply.failed.index), undefined);
+      }
+      return out;
+    };
+    const answers = await run(checks.map(({ step }) => step));
+    const inward = checks.flatMap(({ against }, i) => {
+      const direction = (answers[i] as { direction?: unknown } | undefined)?.direction;
+      return isVec(direction) && direction[0] * against[0] + direction[1] * against[1] + direction[2] * against[2] > 0 ? [i] : [];
+    });
+    const turned = await run(inward.flatMap((i) => (checks[i] ? [{ ...checks[i].step, params: { ...checks[i].step.params, flip: true } }] : [])));
+    inward.forEach((at, i) => (answers[at] = turned[i]));
+    return answers;
   }
 }
 
@@ -757,31 +788,64 @@ export class ActionService {
  * across (an M3's 3.4 mm hole, a 5.8 mm head and driver) and `SCREW_REACH` long must stay clear of the hole's own body.
  * Other bodies do not count: a lid over an insert seat is where the screw comes through. Checked headless with
  * SolidCraft 0.62.0: a hole 3.5 mm from a wall clear, one under an overhang blocked 9 mm above its rim.
+ * shortcut: a through hole a wall touches right at its rim passes as a nut's pocket when its other end is free.
  */
 const SCREW_REACH = 30;
 const SCREW_TOOL = 1.7;
 /** At most this many holes a check, the first ones SolidCraft lists (each a measure of about half a second). */
 const SCREW_HOLES = 30;
 
+/** A hole of an `inspect.holes` answer: `axis` runs into the material, `depth` counts from the entry, `stages` is a profile of more than a recess. */
+interface ListedHole {
+  body?: unknown;
+  center?: unknown;
+  axis?: unknown;
+  diameter?: unknown;
+  depth?: unknown;
+  through?: unknown;
+  counterbore?: { diameter?: unknown };
+  countersink?: { diameter?: unknown };
+  stages?: unknown;
+}
+
+/** A screw hole with its socket check from the side it was drilled from, and from the other end of a through hole (`far`). */
+interface ScrewHole {
+  body: string;
+  diameter: number;
+  at: Vec3;
+  axis: Vec3;
+  step: Step;
+  far?: { step: Step; against: Vec3 };
+}
+
 /**
  * The socket checks of the screw holes in an `inspect.holes` answer, with each hole's body and size. A bore on the line a
  * hinge turns about (`joint.list`) holds its pin, not a screw: the knuckles of a print-in-place hinge read as blocked
  * holes otherwise (website hinged box, 0.3.18: "A screw in the 3.8 mm hole of Lid cannot be reached", three times).
  */
-export function screwReachSteps(result: unknown, bodies: readonly string[], joints?: unknown): { body: string; diameter: number; at: [number, number, number]; step: Step }[] {
+export function screwReachSteps(result: unknown, bodies: readonly string[], joints?: unknown): ScrewHole[] {
   const holes = (result as { holes?: unknown } | null | undefined)?.holes;
   const axes = hingeAxes(joints);
-  const out: { body: string; diameter: number; at: [number, number, number]; step: Step }[] = [];
-  for (const hole of Array.isArray(holes) ? (holes as { body?: unknown; center?: unknown; axis?: unknown; diameter?: unknown }[]) : []) {
+  const out: ScrewHole[] = [];
+  for (const hole of Array.isArray(holes) ? (holes as ListedHole[]) : []) {
     const body = name(hole.body);
     const { center, axis, diameter } = hole;
     if (!body || !bodies.includes(body) || !isVec(center) || !isVec(axis) || typeof diameter !== 'number' || !(diameter > 0) || diameter > SCREW_HOLE_MAX) continue;
     if (axes.some((line) => onLine(center, axis, line))) continue;
-    // A point on the rim: the centre moved half the hole across, square to the axis.
+    // A point on the rim: the centre moved half the rim across, square to the axis. A recess or a chamfer makes the rim
+    // wider than the hole, and SolidCraft refuses a point on no edge (0.77.0).
     const side = Math.abs(axis[2]) < 0.9 ? [-axis[1], axis[0], 0] : [1, 0, 0];
     const length = Math.hypot(side[0] ?? 0, side[1] ?? 0, side[2] ?? 0);
-    const edge = center.map((value, i) => Number((value + ((side[i] ?? 0) / length) * (diameter / 2)).toFixed(6)));
-    out.push({ body, diameter, at: center, step: { command: 'inspect.socket_reach', params: { edge, diameter: Number((diameter * SCREW_TOOL).toFixed(3)), length: SCREW_REACH } } });
+    const check = (depth: number, rim: number): Step => {
+      const edge = center.map((value, i) => Number((value + (axis[i] ?? 0) * depth + ((side[i] ?? 0) / length) * (rim / 2)).toFixed(6)));
+      return { command: 'inspect.socket_reach', params: { edge, diameter: Number((diameter * SCREW_TOOL).toFixed(3)), length: SCREW_REACH } };
+    };
+    const stages = Array.isArray(hole.stages) ? (hole.stages as { diameter?: unknown; end_diameter?: unknown }[]) : [];
+    const size = (...values: unknown[]) => values.find((value): value is number => typeof value === 'number' && value > 0) ?? diameter;
+    const rim = size(stages[0]?.diameter, hole.countersink?.diameter, hole.counterbore?.diameter);
+    const end = size(stages.at(-1)?.end_diameter, stages.at(-1)?.diameter);
+    const far = hole.through === true && typeof hole.depth === 'number' ? { step: check(hole.depth, end), against: [-axis[0], -axis[1], -axis[2]] as Vec3 } : undefined;
+    out.push({ body, diameter, at: center, axis, step: check(0, rim), ...(far ? { far } : {}) });
     if (out.length >= SCREW_HOLES) break;
   }
   return out;

@@ -453,6 +453,42 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     expect(screwReachSteps(null, ['Kasten'])).toEqual([]);
   });
 
+  it('measures a recessed hole at its own rim, out of the material, and knows a nut\'s pocket', async () => {
+    // Measured with SolidCraft 0.77.0 on a trolley: a chamfered peg hole with the next part flush on it, a nut's pocket (its
+    // 9.2 mm hole through 1.8 mm), one such hole blocked at both ends, and one SolidCraft cannot measure.
+    const holes = { holes: [
+      { body: 'Tower', center: [10, 0, 0], axis: [0, 0, 1], diameter: 5.6, depth: 8.5, through: false, countersink: { diameter: 6.6 } },
+      { body: 'Base', center: [30, 0, 0], axis: [0, 0, -1], diameter: 9.2, depth: 1.8, through: true },
+      { body: 'Base', center: [50, 0, 0], axis: [0, 0, -1], diameter: 9.2, depth: 1.8, through: true },
+      { body: 'Base', center: [70, 0, 0], axis: [0, 0, -1], diameter: 3.4, depth: 6, through: false },
+    ] };
+    const own = (body: string, direction: number[], from = 0) => ({ clear: false, direction, blocked: [{ body, from_mm: from }] });
+    const asked: Record<string, unknown>[] = [];
+    const answer = (params: Record<string, unknown>) => {
+      asked.push(params);
+      const [x, , z] = params.edge as number[];
+      if (x === 71.7) return null;
+      if (x === 13.3) return params.flip === true ? own('Base', [0, 0, -1]) : own('Tower', [0, 0, 1]);
+      if (z === 0) return own('Base', [0, 0, 1]);
+      return x === 34.6 ? { clear: true, direction: [0, 0, -1], blocked: [] } : own('Base', [0, 0, -1], 4);
+    };
+    const requester: ControlRequester = {
+      request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+        const results: unknown[] = [];
+        for (const step of params.commands as { command: string; params: Record<string, unknown> }[]) {
+          const result = step.command === 'inspect.holes' ? holes : step.command === 'inspect.socket_reach' ? answer(step.params) : {};
+          if (!result) return Promise.resolve({ completed: results.length, results, failed: { index: results.length, error: 'no edge' } } as T);
+          results.push(result);
+        }
+        return Promise.resolve({ completed: results.length, results } as T);
+      },
+    };
+    const found = await new ActionService(() => requester, tmpdir()).clearance(['Tower', 'Base'], 0.2);
+    expect(found.screwBlocked).toEqual([{ body: 'Base', diameter: 9.2, at: [50, 0, 0], from: 0 }]);
+    expect(asked.filter((params) => params.flip === true).map((params) => params.edge)).toEqual([[13.3, 0, 0]]);
+    expect(asked.slice(-2).map((params) => params.edge)).toEqual([[34.6, 0, -1.8], [54.6, 0, -1.8]]);
+  });
+
   it('takes no bore on a hinge\'s line for a screw hole: its pin is in it', () => {
     // The website's hinged box: the lid's knuckles bored along x on the hinge line y 41.8, z 3; one screw hole in its top.
     const holes = { holes: [{ body: 'Lid', center: [6, 41.8, 3], axis: [1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 41.8, 3], axis: [-1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 60, 4], axis: [0, 0, 1], diameter: 3.4 }] };
