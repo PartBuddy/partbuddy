@@ -864,7 +864,7 @@ test('versions: a list by day beside the chosen one, compare, name in place, res
     };
     handle('project:versions', () => list);
     handle('project:compare-version', () => ({
-      bodies: [{ body: 'CableClip', status: 'changed', volumeBefore: 100, volumeAfter: 120, addedMm3: 20, removedMm3: 0, movedMm: 0, regions: [{ side: 'added', volume: 20, center: [0, 0, 0] }] }],
+      bodies: [{ body: 'CableClip', status: 'changed', volumeBefore: 100, volumeAfter: 120, addedMm3: 20, removedMm3: 0, movedMm: 0, grams: [1.3, 1.5], regions: [{ side: 'added', volume: 20, center: [0, 0, 0] }] }],
     }));
     handle('project:name-version', () => undefined);
     handle('project:restore-version', () => undefined);
@@ -899,6 +899,10 @@ test('versions: a list by day beside the chosen one, compare, name in place, res
   await dialog.getByTestId('version-compare').click();
   await expect(dialog.getByTestId('version-change')).toHaveText(/CableClip.*20 mm³ added/);
   await expect(dialog.getByTestId('version-compare')).toHaveText('Hide comparison');
+  // With the mass the line is longer than the dialog: it wraps, and the name keeps its room.
+  const detail = dialog.getByTestId('version-detail');
+  expect(await detail.evaluate((element: { scrollWidth: number; clientWidth: number }) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await dialog.getByText('CableClip', { exact: true }).evaluate((element: { scrollWidth: number; clientWidth: number }) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await dialog.getByTestId('version-compare').click();
   await expect(dialog.getByTestId('version-change')).toHaveCount(0);
 
