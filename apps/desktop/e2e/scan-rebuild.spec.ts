@@ -17,7 +17,7 @@ const scan = process.env.PARTBUDDY_SCAN_REBUILD ?? '';
 
 test('the assistant rebuilds a scanned part', async () => {
   test.skip(!existsSync(scan), 'spends Claude usage; set PARTBUDDY_SCAN_REBUILD');
-  test.setTimeout(60 * 60 * 1000);
+  test.setTimeout(120 * 60 * 1000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-rebuild-'));
   const out = process.env.PARTBUDDY_SCAN_REBUILD_OUT ?? test.info().outputDir;
   mkdirSync(out, { recursive: true });
@@ -30,7 +30,8 @@ test('the assistant rebuilds a scanned part', async () => {
     await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 90_000 });
     await page.getByTestId('structure-scan').click();
     await page.getByTestId('scan-control-skip').click();
-    const turn = await converse(page, process.env.PARTBUDDY_SCAN_REBUILD_ASK ?? 'Rebuild the scanned part.', undefined);
+    // A rebuild takes some hundred calls in one turn. What was built by then is measured even when the turn does not end.
+    const turn = await converse(page, process.env.PARTBUDDY_SCAN_REBUILD_ASK ?? 'Rebuild the scanned part.', undefined, 45 * 60 * 1000).catch((error: unknown) => ({ failed: String(error) }));
     writeFileSync(join(out, 'turn.json'), JSON.stringify(turn, null, 1));
     await projectTab(page, 'structure');
     await page.screenshot({ path: join(out, 'built.png') });

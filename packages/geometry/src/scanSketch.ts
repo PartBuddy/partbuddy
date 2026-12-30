@@ -349,8 +349,10 @@ function fit(loop: { points: Point[]; gaps: number[] }): ScanCurve[] {
     const apart = between(end, start);
     const spot = middle(end, start);
     const met = meeting(piece.shape, next.shape, spot);
-    // Past a gap both run on until they meet, if that is not far; else a line closes it.
-    if (met && between(met, spot) < (apart > SEAM ? apart : Math.max(0.5, step * 4))) return [met, met];
+    // Past a gap both run on until they meet, if that is not far and neither is mostly the run: a little of an arc leads
+    // far out of the part. Else a line closes it.
+    const reaches = (from: Point, { from: first, to: last }: Piece) => met !== null && between(met, from) <= (last - first) * step;
+    if (met && between(met, spot) < (apart > SEAM ? apart : Math.max(0.5, step * 4)) && (apart <= SEAM || (reaches(end, piece) && reaches(start, next)))) return [met, met];
     if (apart > SEAM) return [foot(piece.shape, end), foot(next.shape, start)];
     const joint = middle(foot(piece.shape, spot), foot(next.shape, spot));
     return [joint, joint];

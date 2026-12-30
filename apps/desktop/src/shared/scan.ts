@@ -97,7 +97,11 @@ const surfaceSchema = z.discriminatedUnion('kind', [
 ]);
 export const scanAnswers = {
   sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number() })).max(MAX_SCANS),
-  faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional() })).max(50),
+  /** `open`: the side of the whole part nothing was scanned of. */
+  faces: z.object({
+    faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional() })).max(50),
+    open: z.object({ facing: vec3, area: z.number() }).nullable(),
+  }),
   section: z.object({
     loops: z.array(z.object({ curves: z.array(sketchCurveSchema).max(1500), gaps: z.array(z.object({ from: point2, to: point2, length: z.number() })).max(500) })).max(50),
     stray: z.number(),

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, insideLoop, loosePieces, mainFaces, movedScan, parseScan, planeAt, pocketRoom, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, insideLoop, loosePieces, mainFaces, movedScan, openSide, parseScan, planeAt, pocketRoom, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
@@ -26,7 +26,7 @@ export type ScanCall =
   | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
   | { call: 'faces'; scan: string; most: number }
   | { call: 'sketch'; scan: string; axis: 0 | 1 | 2; at: number }
-  | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array }
+  | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array; most?: number }
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
@@ -57,8 +57,8 @@ export interface ScanAnswers {
   hull: { near: Float32Array; filled: Float32Array; stl: Uint8Array; step: number };
   /** `tight`: the corners of the scan's triangles with too little room. Null where the body lies nowhere near the scan. */
   room: { least: number; low: number; tight: Float32Array } | null;
-  /** The largest faces, without their triangles. */
-  faces: (Omit<ScanFace, 'triangles'> & { area: number })[];
+  /** The largest faces, without their triangles, and the side that was not scanned. */
+  faces: { faces: (Omit<ScanFace, 'triangles'> & { area: number })[]; open: ReturnType<typeof openSide> };
   /** The cut as closed loops of lines and arcs. */
   sketch: ScanSketch;
   /** Null where the body lies nowhere near the scan. */
@@ -211,12 +211,12 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'faces': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
-      return { result: mainFaces(loaded.mesh, loaded.facets, request.most) };
+      return { result: { faces: mainFaces(loaded.mesh, loaded.facets, request.most), open: openSide(loaded.facets) } };
     }
     case 'sketch':
       return { result: sketchOf(sectionOf(loadedOf(request.scan).mesh, request.axis, request.at)) };
     case 'deviation': {
-      const deviation = scanDeviation(loadedOf(request.scan).mesh, request);
+      const deviation = scanDeviation(loadedOf(request.scan).mesh, request, request.most);
       return { result: deviation, ...(deviation ? { transfer: [deviation.off.buffer] } : {}) };
     }
     case 'write': {

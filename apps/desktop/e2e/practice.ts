@@ -14,10 +14,10 @@ export interface Turn {
   errors: string[];
 }
 
-export async function waitForTurn(page: Page): Promise<void> {
+export async function waitForTurn(page: Page, timeout = TURN_TIMEOUT_MS): Promise<void> {
   const stop = page.getByRole('button', { name: 'Stop' });
   await expect(stop).toBeVisible({ timeout: 120_000 }).catch(() => undefined);
-  await expect(stop).toBeHidden({ timeout: TURN_TIMEOUT_MS });
+  await expect(stop).toBeHidden({ timeout });
   await page.waitForTimeout(1500);
 }
 
@@ -48,7 +48,7 @@ export async function answerRound(card: Locator, answer: string | undefined): Pr
 }
 
 /** Sends a message and answers question and plan cards like a user would, up to four rounds. */
-export async function converse(page: Page, message: string, answer: string | undefined): Promise<Turn> {
+export async function converse(page: Page, message: string, answer: string | undefined, timeout?: number): Promise<Turn> {
   const started = Date.now();
   const before = await page.getByTestId('step-card').count();
   const answersBefore = await page.getByTestId('assistant-text').count();
@@ -56,7 +56,7 @@ export async function converse(page: Page, message: string, answer: string | und
   const composer = page.getByRole('textbox', { name: 'Message to the assistant' });
   await composer.fill(message);
   await page.getByRole('button', { name: 'Send' }).click();
-  await waitForTurn(page);
+  await waitForTurn(page, timeout);
   const cards: Turn['cards'] = [];
   for (let round = 0; round < 4; round += 1) {
     const all = page.getByTestId('question-card');
@@ -77,7 +77,7 @@ export async function converse(page: Page, message: string, answer: string | und
       }
       cards.push({ kind, text, answered });
       handled = true;
-      await waitForTurn(page);
+      await waitForTurn(page, timeout);
       break;
     }
     if (!handled) break;

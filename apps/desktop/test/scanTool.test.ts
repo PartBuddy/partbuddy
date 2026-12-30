@@ -77,16 +77,17 @@ describe('partbuddy_scan', () => {
     const two = setup([PLUG, { ...PLUG, id: 'scan-b2', name: 'Pin' }], {});
     expect((await two.call({ action: 'faces' })).text).toBe('Say which scan: "Plug" (scan-a1), "Pin" (scan-b2).');
     expect(await two.call({ action: 'faces', scan: 'Pin' })).toEqual({ failed: true, text: 'still being read' });
-    expect((await setup([PLUG], { faces: [{ surface: 'round' }] }).call({ action: 'faces' })).text).toContain('cannot read');
+    expect((await setup([PLUG], { faces: { faces: [{ surface: 'round' }], open: null } }).call({ action: 'faces' })).text).toContain('cannot read');
     expect((await call0({ action: 'faces' })).text).toContain('no 3D scan');
   });
 
   it('writes faces and sections as sizes', async () => {
     const { call } = setup([PLUG], {
-      faces: [{ surface: { kind: 'cylinder', origin: [0, 0, 0], axis: [0, 0, 1], radius: 4 }, point: [4, 0, 1], spread: 0.031, hollow: true, round: 90, area: 210.4 }],
+      faces: { faces: [{ surface: { kind: 'cylinder', origin: [0, 0, 0], axis: [0, 0, 1], radius: 4 }, point: [4, 0, 1], spread: 0.031, hollow: true, round: 90, area: 210.4 }], open: { facing: [0, 1, 0], area: 1439.1 } },
       section: SECTION,
     });
     expect((await call({ action: 'faces' })).text).toContain('- hole Ø 8 mm, axis [0, 0, 1] through [0, 0, 0]; at [4, 0, 1], 210 mm², spread 0.03 mm, only 90° of the way round scanned: size unsure');
+    expect((await call({ action: 'faces' })).text).toContain('NOT SCANNED: about 1439 mm² of the part facing [0, 1, 0]');
     const { text } = await call({ action: 'section', axis: 'z', at: 5 });
     expect(text).toContain('- outline 1, 2 curve(s), 1 gap(s) closed by guess: 2 mm from [10, 0] to [10, 2]: line [0, 0] to [10, 0]; GUESSED arc [10, 0] over [5, 5] to [0, 0], R 5');
     expect(text).toContain('- outline 2, 1 curve(s): circle Ø 3 round [5, 2]');
@@ -94,10 +95,14 @@ describe('partbuddy_scan', () => {
 
   it('gives the rules for a rebuild with the first sizes, not with every face', async () => {
     const face = { surface: { kind: 'plane', origin: [0, 0, 0], normal: [0, 0, 1] }, point: [0, 0, 0], spread: 0.02, hollow: false, round: 360 };
-    const { call } = setup([PLUG], { faces: [face] });
+    const plane = (normal: number[]) => ({ ...face, surface: { kind: 'plane', origin: [0, 0, 0], normal }, area: 500 });
+    const askew = async (...normals: number[][]) => (await setup([PLUG], { faces: { faces: normals.map(plane), open: null } }).call({ action: 'faces' })).text.includes('stands askew by about 2.9°');
+    expect(await askew([0.05, 0, 0.99875], [0.99875, 0, -0.05])).toBe(true);
+    expect(await askew([0, 0, 1], [1, 0, 0], [0.05, 0, 0.99875])).toBe(false);
+    const { call } = setup([PLUG], { faces: { faces: [face], open: null } });
     expect((await call({ action: 'faces' })).text).toContain('propose the nominal sizes with ' + ASK_TOOL);
     expect((await call({ action: 'faces', point: [0, 0, 0] })).text).not.toContain('To rebuild');
-    expect((await setup([PLUG], { faces: [] }).call({ action: 'faces' })).text).toContain('inserted as a part');
+    expect((await setup([PLUG], { faces: { faces: [], open: null } }).call({ action: 'faces' })).text).toContain('inserted as a part');
   });
 
   it('keeps the outlines asked for as a sketch, once the scale is settled', async () => {
