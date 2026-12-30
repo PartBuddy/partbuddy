@@ -1150,6 +1150,17 @@
       "open": "„{name}“ hat keinen geschlossenen Umriss und lässt sich nicht extrudieren. Nimm eine andere Stelle oder weniger Umrisse.",
       "refused": "SolidCraft konnte den Schnitt nicht übernehmen. Nimm eine andere Stelle oder weniger Umrisse."
     },
+    "deviation": {
+      "title": "Nachbau",
+      "body": "Vergleichen mit",
+      "show": "Abweichung zeigen",
+      "mm": "{size} mm",
+      "sides": "Rot: Der Scan steht über das Teil hinaus. Blau: Er liegt innen.",
+      "usual": "95 % des Scans liegen höchstens {usual} mm daneben, {quarter} % höchstens 0,25 mm.",
+      "far": "Grau: {share} % liegen mehr als {far} mm entfernt und zählen nicht mit.",
+      "worst": "Größte Abweichungen mit Ort",
+      "apart": "„{body}“ liegt nicht am Scan, es gibt nichts zu vergleichen."
+    },
     "pocket": {
       "title": "Tasche",
       "control": "Prüf zuerst den Maßstab mit einem Kontrollmaß oder geh oben ohne weiter.",

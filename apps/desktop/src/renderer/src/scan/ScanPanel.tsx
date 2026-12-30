@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
 import { cutScan, cutThrough, leaveScanTools, markScan, resetScan, undoScan } from './actions';
+import { ScanDeviation } from './ScanDeviation';
 import { ScanFaces } from './ScanFaces';
 import { ScanPocket } from './ScanPocket';
 import { ScanSection } from './ScanSection';
@@ -80,6 +81,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
         }, tool === 'cut')}
         {tool === 'cut' ? <ScanSection scan={scan} /> : null}
       </section>
+      <ScanDeviation scan={scan} />
       {/* One at a time: the panel is as tall as the view already. */}
       {tool === 'cut' ? null : (
         <section aria-label={t('scan.pocket.title')} className="flex flex-col gap-2">

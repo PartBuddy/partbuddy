@@ -1,4 +1,4 @@
-import { betweenFaces } from '@partbuddy/geometry';
+import { betweenFaces, DEVIATION_FAR } from '@partbuddy/geometry';
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { TFunction } from 'i18next';
 
@@ -25,7 +25,7 @@ export function leaveScanTools(): void {
   dropHull();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
-  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null });
+  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null });
 }
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
@@ -178,6 +178,27 @@ export function keepCut(cut: ScanCut, extrude: { from: number; to: number } | nu
     leaveScanTools();
     if (kept.profiles === 0) setNotice({ tone: 'warning', text: t('scan.cut.open', { name: kept.sketch }) });
     else setNotice({ tone: 'success', text: t(kept.body === null ? 'scan.cut.kept' : 'scan.cut.built', { name: kept.body ?? kept.sketch }) });
+  });
+}
+
+const SCALES = [0.1, 0.25, 0.5, 1, 2] as const;
+/** Colours the scan by how far it lies from `body`. */
+export function compareScan(id: string, body: string, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    leaveScanTools();
+    const { model } = useStudio.getState();
+    const geometry = model.status === 'ready' ? model.bodies.find((entry) => entry.name === body)?.model.geometry : undefined;
+    if (model.status !== 'ready' || !geometry?.index) return;
+    const deviation = await askScanWorker({ call: 'deviation', scan: id, positions: Float32Array.from(geometry.getAttribute('position').array), index: Uint32Array.from(geometry.index.array) });
+    const { treeSelection } = useStudio.getState();
+    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
+    if (!deviation) {
+      useStudio.getState().setNotice({ tone: 'info', text: t('scan.deviation.apart', { body }) });
+      return;
+    }
+    // Most of the scan inside the scale, so the colours tell its places apart.
+    const scale = SCALES.find((entry) => entry >= deviation.usual) ?? DEVIATION_FAR;
+    useStudio.setState({ scanCompared: { scan: id, body, revision: model.revision, scale, deviation } });
   });
 }
 
