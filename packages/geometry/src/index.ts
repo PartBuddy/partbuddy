@@ -98,6 +98,7 @@ export { parseScan, parseScan3mf, SCAN_FORMATS, ScanError, type ScanFormat, type
 export { facetsOf, findTable, fitPlane, insideLoop, loosePieces, movedScan, planeAt, standing, withoutTriangles, writePly, type Facets, type ScanPlane } from './scanEdit';
 export { HULL_TRIANGLES, pocketRoom, scanHull, writeStl, type HullOptions, type PocketRoom, type ScanHull } from './scanHull';
 export { FAR as DEVIATION_FAR, scanDeviation, type ScanDeviation } from './scanDeviation';
+export { filledHoles, holesOf, type ScanHole } from './scanHoles';
 export { isPutBack, putBackBoxes, putBackOf, RESTORED, type PutBackBox } from './scanPutBack';
 export { alignByPoints, alignScans, fitOf, ScanSide, type Alignment, type ScanFit } from './scanAlign';
 export { mergeScans, type MergedScan } from './scanMerge';

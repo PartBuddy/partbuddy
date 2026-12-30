@@ -113,6 +113,17 @@ export function saveScan(id: string, within: number, format: 'stl' | '3mf', t: T
   });
 }
 
+/** Closes the holes of the scan as the surface round them bends; what is filled is green and counts as not scanned. */
+export function fillScan(id: string, t: TFunction, number: (value: number) => string): Promise<void> {
+  return work(t, async () => {
+    leaveScanTools();
+    const { edited, holes, widest, open } = await askScanWorker({ call: 'fill', scan: id });
+    if (edited) await show(id, edited);
+    const rest = open ? ` ${t('scan.fill.open')}` : '';
+    useStudio.getState().setNotice({ tone: edited ? 'success' : 'info', text: `${edited ? t('scan.fill.done', { count: holes, widest: number(widest) }) : t('scan.nothing.holes')}${rest}` });
+  });
+}
+
 export function undoScan(id: string, t: TFunction): Promise<void> {
   return work(t, async () => {
     const undone = await askScanWorker({ call: 'undo', scan: id });

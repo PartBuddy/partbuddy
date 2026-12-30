@@ -228,7 +228,7 @@ const REBUILD_DESIGNED =
 
 type Box = { min: readonly number[]; max: readonly number[] };
 /** More boxes than breaks anyone mends: the rest are the largest one's splinters. */
-const boxes = (list: Box[]) => list.slice(0, 6).map(({ min, max }) => `${at(min)} to ${at(max)}`).join('; ');
+const boxes = (list: Box[]) => list.slice(0, 6).map(({ min, max }) => `${at(min)} to ${at(max)}`).join('; ') + (list.length > 6 ? `; and ${String(list.length - 6)} smaller places` : '');
 const inBox = (point: readonly number[], { min, max }: Box) => point.every((value, axis) => value >= (min[axis] ?? 0) - 0.3 && value <= (max[axis] ?? 0) + 0.3);
 
 type Proposal = ScanAnswer<'restore'>[number];
@@ -265,7 +265,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
 
   /** Said with every reading, so nothing put back passes for scanned. */
   const putBackOf = async (scan: ScanEntry) => (await desk.ask({ ask: 'sizes' })).find((entry) => entry.id === scan.id)?.putBack ?? [];
-  const putBackLine = (list: Box[]) => (list.length > 0 ? [`PUT BACK, not scanned: the scan within ${boxes(list)} was completed from the rest of the part. Never call a size from there scanned or measured.`] : []);
+  const putBackLine = (list: Box[]) => (list.length > 0 ? [`PUT BACK, not scanned: the scan within ${boxes(list)} was completed from the rest of the part, or filled over a hole. Never call a size from there scanned or measured.`] : []);
 
   const picture = async ({ scan: wanted, side }: Extract<z.infer<typeof input>, { action: 'picture' }>): Promise<ToolResult['content']> => {
     if (!pictures()) throw new Error('This route shows no pictures; read the scan with "faces" and "section".');

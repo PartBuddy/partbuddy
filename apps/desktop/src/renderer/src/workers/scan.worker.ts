@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, finer, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
+import { faceAt, facetsOf, filledHoles, findTable, finer, holesOf, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -37,6 +37,7 @@ export type ScanCall =
   | { call: 'sketch'; scan: string; axis: 0 | 1 | 2; at: number }
   | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array; most?: number }
   /** A copy of the scan, for the worker that joins two. */
+  | { call: 'fill'; scan: string }
   | { call: 'mesh'; scan: string }
   /** Takes what the scan and `other` were joined to. */
   | { call: 'merged'; scan: string; other: string; mesh: ScanMesh }
@@ -83,6 +84,8 @@ export interface ScanAnswers {
   sketch: ScanSketch & { designed: boolean; putBack: { min: [number, number]; max: [number, number] }[] };
   /** Null where the body lies nowhere near the scan. */
   deviation: ScanDeviation | null;
+  /** How many holes were filled and how wide the widest was (mm); null where there is none. `open`: a side that was not scanned stays open. */
+  fill: { edited: ScanEdited | null; holes: number; widest: number; open: boolean };
   mesh: ScanMesh;
   merged: ScanEdited;
   drop: null;
@@ -289,6 +292,14 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'deviation': {
       const deviation = scanDeviation(loadedOf(request.scan).mesh, request, request.most);
       return { result: deviation, ...(deviation ? { transfer: [deviation.off.buffer] } : {}) };
+    }
+    case 'fill': {
+      const loaded = loadedOf(request.scan);
+      const { holes, open } = holesOf(loaded.mesh);
+      const told = { holes: holes.length, widest: holes[0]?.width ?? 0, open: open > 0 };
+      if (holes.length === 0) return { result: { edited: null, ...told } };
+      const { result, transfer } = edit(loaded, filledHoles(loaded.mesh, holes));
+      return { result: { edited: result as ScanEdited, ...told }, ...(transfer ? { transfer } : {}) };
     }
     case 'mesh': {
       const { positions, index, colors } = loadedOf(request.scan).mesh;
