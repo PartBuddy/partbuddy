@@ -1,4 +1,4 @@
-import { curvePoints } from '@partbuddy/geometry';
+import { curvePoints, RESTORED } from '@partbuddy/geometry';
 import { Html, Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, type RefObject } from 'react';
@@ -11,6 +11,8 @@ import type { ViewerColors } from '../viewer/useTokenColors';
 const noRaycast = () => null;
 const WHITE = new Color(1, 1, 1);
 const BLACK = new Color(0, 0, 0);
+/** As it stays in the completed scan. */
+const GREEN = new Color(...RESTORED);
 
 /** The camera's view as the lasso over the canvas needs it: world to -1…1. */
 export const viewLink: { matrix: (() => Matrix4) | null } = { matrix: null };
@@ -55,6 +57,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const faces = useStudio((s) => s.scanFaces);
   const hull = useStudio((s) => s.scanHull);
   const cut = useStudio((s) => s.scanCut);
+  const piece = useStudio((s) => s.scanRestore?.proposals[s.scanRestore.chosen]?.geometry);
   const lines = useMemo(() => (cut ? cutLines(cut) : null), [cut]);
   const compared = useStudio(currentDeviation);
   const tight = useStudio((s) => currentRoom(s)?.tight);
@@ -105,6 +108,11 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
           ) : null,
         )
       : null}
+    {piece ? (
+      <mesh geometry={piece} raycast={noRaycast} name="scan-piece">
+        <meshStandardMaterial color={GREEN} flatShading roughness={0.9} metalness={0} clippingPlanes={planes} clipIntersection />
+      </mesh>
+    ) : null}
     {faces.map(({ geometry }, i) => (
       <mesh key={i} geometry={geometry} raycast={noRaycast} name="scan-face">
         <meshBasicMaterial color={colors.selection} transparent opacity={0.6} side={DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />

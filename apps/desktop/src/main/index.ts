@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { copyFileSync, existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -1797,6 +1797,27 @@ if (!app.requestSingleInstanceLock()) {
         const detail = (error as Error).message.slice(0, 500);
         log(`the cut through a scan was refused: ${detail}`);
         return { ok: false, detail };
+      }
+    });
+    bridge.handle(invokeChannels.scanPiece, async ({ stl }) => {
+      assistantIdle();
+      const name = german ? 'Klebestück' : 'Glue-on piece';
+      const folder = mkdtempSync(join(tmpdir(), 'partbuddy-piece-'));
+      try {
+        const file = join(folder, `${name}.stl`);
+        writeFileSync(file, stl);
+        let bodies: string[] = [];
+        await steps.recordUser(describeUserAction({ kind: 'scanPiece', name }), async () => {
+          ({ bodies } = await supervisor.insertFile(file, 'mesh'));
+        }, true);
+        log('took the missing piece of a scan into the design');
+        return { ok: true, body: bodies[0] ?? name };
+      } catch (error) {
+        const detail = (error as Error).message.slice(0, 500);
+        log(`the missing piece of a scan was refused: ${detail}`);
+        return { ok: false, detail };
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
       }
     });
     bridge.handle(invokeChannels.scanRemove, async ({ id }) => {

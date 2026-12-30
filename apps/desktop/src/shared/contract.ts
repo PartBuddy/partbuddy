@@ -4,7 +4,7 @@ import { eventChannels, invokeChannels, type EventChannel, type InvokeChannel } 
 import { keptSketchSchema, sketchStateSchema } from './sketch';
 import { drawingSvg, naturalWidth, parseDrawing } from './svgDrawing';
 import { assemblyPlanSchema } from './assembly';
-import { MAX_HULL_BYTES, pocketResultSchema, scanAnswerSchema, scanAskSchema, scanControlSchema, scanEntrySchema, scanIdSchema, scanListSchema, scanSketchResultSchema, scanSketchSchema } from './scan';
+import { MAX_HULL_BYTES, MAX_PIECE_BYTES, pieceResultSchema, pocketResultSchema, scanAnswerSchema, scanAskSchema, scanControlSchema, scanEntrySchema, scanIdSchema, scanListSchema, scanSketchResultSchema, scanSketchSchema } from './scan';
 import { acceptedFindingSchema, acceptedFindingsSchema } from './acceptedFindings';
 import { LOGO_DEPTH_MAX, LOGO_WIDTH_MAX } from './drawingPlacement';
 import { BLOCK_SIZES } from './screwSizes';
@@ -1709,6 +1709,10 @@ export const invokeContract = {
   [invokeChannels.scanPocket]: {
     request: z.object({ body: bodyName, stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull') }).strict(),
     response: pocketResultSchema,
+  },
+  [invokeChannels.scanPiece]: {
+    request: z.object({ stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_PIECE_BYTES, 'not a piece') }).strict(),
+    response: pieceResultSchema,
   },
   [invokeChannels.scanSketch]: { request: scanSketchSchema, response: scanSketchResultSchema },
   [invokeChannels.scanAnswer]: { request: scanAnswerSchema, response: none },

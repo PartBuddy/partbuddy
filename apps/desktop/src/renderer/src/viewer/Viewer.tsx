@@ -22,7 +22,7 @@ import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
-import { cutThrough, leaveScanTools, measureFace, standScan } from '../scan/actions';
+import { cutThrough, GLUE_GAP, leaveScanTools, measureFace, restoreScan, standScan } from '../scan/actions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
 import { currentDeviation, samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
@@ -717,8 +717,8 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
   useCommand('selection.clear', () => {
     // While measuring Esc drops the started points first, then ends the tool (B11); the measures stay until a later Esc
     // with nothing selected removes them (W5).
-    const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections, scanTool, scanMark } = useStudio.getState();
-    if (scanTool || scanMark) {
+    const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections, scanTool, scanMark, scanRestore } = useStudio.getState();
+    if (scanTool || scanMark || scanRestore) {
       leaveScanTools();
       return;
     }
@@ -934,7 +934,7 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
       }
       const { scanTool, treeSelection } = useStudio.getState();
       if (scanTool && scanTool !== 'lasso') {
-        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, onScan.point, scanTool, t));
+        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, onScan.point, scanTool, t));
         return;
       }
       if (onScan) {

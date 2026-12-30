@@ -1,4 +1,4 @@
-import type { PocketResult, ScanAsk, ScanControl, ScanEntry, ScanSketchRequest, ScanSketchResult } from './scan';
+import type { PieceResult, PocketResult, ScanAsk, ScanControl, ScanEntry, ScanSketchRequest, ScanSketchResult } from './scan';
 import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
@@ -369,6 +369,8 @@ export interface PartBuddyApi {
     pocket(body: string, stl: Uint8Array): Promise<PocketResult>;
     /** Keeps a cut through a scan as a sketch of the design, or as a body too, one undoable step. */
     sketch(request: ScanSketchRequest): Promise<ScanSketchResult>;
+    /** Takes the missing piece of a scanned part (an STL in millimetres) into the design as a body, one undoable step. */
+    piece(stl: Uint8Array): Promise<PieceResult>;
     onChange(listener: (scans: ScanEntry[]) => void): () => void;
     /** What the assistant's tool asks of a scan; the view holds the triangles and answers with `answer`. */
     onAsk(listener: (question: { id: number; ask: ScanAsk }) => void): () => void;

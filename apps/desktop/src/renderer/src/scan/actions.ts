@@ -19,10 +19,16 @@ export function dropHull(): void {
   useStudio.setState({ scanHull: null, scanRoom: null });
 }
 
+function dropProposals(): void {
+  for (const { geometry } of useStudio.getState().scanRestore?.proposals ?? []) geometry.dispose();
+  useStudio.setState({ scanRestore: null });
+}
+
 /** Takes the marks and measured faces off a scan and puts its tool away. */
 export function leaveScanTools(): void {
   const { scanMark, scanFaces } = useStudio.getState();
   dropHull();
+  dropProposals();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
   useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null });
@@ -161,6 +167,52 @@ export function cutThrough(id: string, axis: 0 | 1 | 2, at: number, t: TFunction
     if (useStudio.getState().scanTool !== 'cut') return;
     if (sketch.loops.length === 0) useStudio.getState().setNotice({ tone: 'info', text: t('scan.nothing.cut') });
     useStudio.setState({ scanCut: { axis, at, sketch, used: sketch.loops.map(() => true) } });
+  });
+}
+
+/** The room for glue a piece first gets, in mm; not tried in print. */
+export const GLUE_GAP = 0.2;
+/** Works out what broke off at the clicked place, and shows the likeliest piece. */
+export function restoreScan(id: string, at: [number, number, number], gap: number, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const before = useStudio.getState().scanRestore;
+    const found = await askScanWorker({ call: 'restore', scan: id, at, gap });
+    // Put away, or another scan picked, while the worker was at it.
+    const { treeSelection, scanTool, scanRestore } = useStudio.getState();
+    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || (scanTool !== 'break' && scanRestore === null)) return;
+    dropProposals();
+    if (found.length === 0) {
+      useStudio.getState().setNotice({ tone: 'info', text: t('scan.restore.nothing') });
+      return;
+    }
+    // With another gap the proposals are the same ones.
+    const chosen = before && before.at === at && before.chosen < found.length ? before.chosen : 0;
+    useStudio.setState({ scanTool: null, scanRestore: { at, gap, chosen, proposals: found.map(({ corners, ...rest }) => ({ ...rest, geometry: lit(corners) })) } });
+  });
+}
+
+/** Puts the chosen piece back into the scan, as the template for a whole spare part. */
+export function completeScan(id: string, proposal: number, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    await show(id, await askScanWorker({ call: 'complete', scan: id, proposal }));
+    useStudio.getState().setNotice({ tone: 'success', text: t('scan.restore.completed') });
+  });
+}
+
+/** Takes the chosen piece into the design as a body to print and glue on. */
+export function insertPiece(t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const { scanRestore } = useStudio.getState();
+    const chosen = scanRestore?.proposals[scanRestore.chosen];
+    if (!chosen) return;
+    const inserted = await platform().scans.piece(chosen.stl);
+    const { setNotice } = useStudio.getState();
+    if (!inserted.ok) {
+      setNotice({ tone: 'danger', text: t('scan.restore.refused'), detail: inserted.detail });
+      return;
+    }
+    leaveScanTools();
+    setNotice({ tone: 'success', text: t('scan.restore.inserted', { name: inserted.body }) });
   });
 }
 

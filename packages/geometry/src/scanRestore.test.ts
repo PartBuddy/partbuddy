@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ScanMesh } from './scan';
 import { surfaceOf } from './scanHull';
+import { RESTORED } from './scanPutBack';
 import { restorations, volumeOf } from './scanRestore';
 import { ScanSurfaceTree } from './scanSurface';
 import type { Vec3 } from './scanVec';
@@ -34,29 +35,35 @@ function back(lost: ScanMesh, rest: ScanMesh, piece: ScanMesh): number {
 }
 
 describe('restorations', () => {
-  it('puts back the ear of a bracket from its other side', () => {
+  it('puts back the ear of a bracket from its other side', async () => {
     const ears = [box([0, 0, -6], [18, 9, 2]), box([14, 0, 0], [2.5, 9, 8]), box([-14, 0, 0], [2.5, 9, 8])];
     const bracket: Shape = (p) => Math.min(...ears.map((ear) => ear(p)));
     const [at, out]: [Vec3, Vec3] = [[14, 0, 3], [0.2, 0.1, 1]];
     // The cut goes through both ears at that height: only the one is off.
     const rest = scanned((p) => (p[0] > 5 ? broken(bracket, at, out, 1)(p) : bracket(p)), [20, 11, 10]);
     const lost = scanned((p) => (p[0] > 5 ? broken(bracket, at, out, -1)(p) : 5), [20, 11, 10]);
-    const [best] = restorations(rest, at, 0.1);
+    const [best] = await restorations(rest, at, 0.1);
     expect(best?.source).toEqual({ kind: 'mirror' });
     expect(best?.join.share).toBeGreaterThan(0.95);
     expect(back(lost, rest, best?.piece ?? lost)).toBeGreaterThan(0.95);
     expect((best?.volume ?? 0) / volumeOf(lost)).toBeGreaterThan(0.9);
     expect((best?.volume ?? 0) / volumeOf(lost)).toBeLessThan(1.02);
+    // Put back in its place: the whole bracket again, what is new in its own colour and nothing left of the break.
+    const complete = best?.complete() ?? lost;
+    const [made, original] = [new ScanSurfaceTree(complete), new ScanSurfaceTree(scanned(bracket, [20, 11, 10]))];
+    expect(original.sample(2000, 1).filter(({ p }) => (made.near(p)?.distance ?? Infinity) > 0.3)).toEqual([]);
+    expect(made.sample(4000, 1).filter(({ p }) => (original.near(p)?.distance ?? Infinity) > 0.5)).toEqual([]);
+    expect(complete.colors?.slice(-3)).toEqual(Float32Array.from(RESTORED));
   }, 30_000);
 
-  it('puts back the rim of a round knob, and nothing where nothing broke off', () => {
+  it('puts back the rim of a round knob, and nothing where nothing broke off', async () => {
     const knob: Shape = (p) => Math.min(pin(12, 1, 8)(p), pin(6, -8, 2)(p));
     const [at, out]: [Vec3, Vec3] = [[8, 1, 5], [1, 0.2, 0.3]];
     const rest = scanned(broken(knob, at, out, 1), [14, 14, 10]);
     const lost = scanned(broken(knob, at, out, -1), [14, 14, 10]);
-    const [best] = restorations(rest, at, 0.1);
+    const [best] = await restorations(rest, at, 0.1);
     expect(best?.source).toEqual({ kind: 'turn', count: null });
     expect(back(lost, rest, best?.piece ?? lost)).toBeGreaterThan(0.95);
-    expect(restorations(rest, [-6, 0, -4], 0.1)).toEqual([]);
+    expect(await restorations(rest, [-6, 0, -4], 0.1)).toEqual([]);
   }, 30_000);
 });

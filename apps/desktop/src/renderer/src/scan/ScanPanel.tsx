@@ -8,6 +8,7 @@ import { cutScan, cutThrough, leaveScanTools, markScan, resetScan, undoScan } fr
 import { ScanDeviation } from './ScanDeviation';
 import { ScanFaces } from './ScanFaces';
 import { ScanPocket } from './ScanPocket';
+import { ScanRestore } from './ScanRestore';
 import { ScanSection } from './ScanSection';
 import { viewLink } from './ScanMeshes';
 
@@ -25,6 +26,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
   const tool = useStudio((s) => s.scanTool);
   const mark = useStudio((s) => s.scanMark);
   const busy = useStudio((s) => s.scanBusy);
+  const restoring = useStudio((s) => s.scanTool === 'break' || s.scanRestore !== null);
   // The tools end with the selection.
   useEffect(() => leaveScanTools, [scan.id]);
   const take = (next: ScanTool) => {
@@ -81,9 +83,10 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
         }, tool === 'cut')}
         {tool === 'cut' ? <ScanSection scan={scan} /> : null}
       </section>
+      <ScanRestore scan={scan} />
       <ScanDeviation scan={scan} />
       {/* One at a time: the panel is as tall as the view already. */}
-      {tool === 'cut' ? null : (
+      {tool === 'cut' || restoring ? null : (
         <section aria-label={t('scan.pocket.title')} className="flex flex-col gap-2">
           <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.pocket.title')}</h4>
           <ScanPocket scan={scan} />

@@ -1093,7 +1093,8 @@
       "down": "Klick auf die Fläche, auf der das Teil stehen soll.",
       "front": "Klick auf die Fläche, die nach vorn zeigen soll.",
       "face": "Klick auf eine Fläche. Eine zweite gibt den Abstand dazwischen.",
-      "cut": "Klick auf die Stelle am Scan, durch die geschnitten wird."
+      "cut": "Klick auf die Stelle am Scan, durch die geschnitten wird.",
+      "break": "Klick mitten auf die Bruchfläche."
     },
     "marked": {
       "table": "Rot markiert: der Tisch und alles darunter ({triangles} Dreiecke).",
@@ -1153,6 +1154,27 @@
       "built": "„{name}“ aus dem Schnitt gebaut.",
       "open": "„{name}“ hat keinen geschlossenen Umriss und lässt sich nicht extrudieren. Nimm eine andere Stelle oder weniger Umrisse.",
       "refused": "SolidCraft konnte den Schnitt nicht übernehmen. Nimm eine andere Stelle oder weniger Umrisse."
+    },
+    "restore": {
+      "title": "Abgebrochenes ergänzen",
+      "pick": "Bruchstelle anklicken",
+      "working": "Sucht im Teil nach der fehlenden Form, das dauert ein paar Sekunden …",
+      "choose": "Vorschläge",
+      "mirror": "Gespiegelt von der anderen Seite",
+      "round": "Rundherum gleich",
+      "divided": "Wiederholt sich {count}-mal rundherum",
+      "turned": "Gedreht von einer anderen Stelle",
+      "join": "{share} % passen rund um den Bruch",
+      "unsure": "Das Grüne ist nicht gescannt, sondern aus dem Rest des Teils abgeleitet. Vergleich es mit dem echten Teil.",
+      "gap": "Klebespalt",
+      "mm": "{size} mm",
+      "gapHint": "Platz für den Kleber, gilt nur für das Stück zum Ankleben.",
+      "whole": "Ganzes Teil nachbauen",
+      "piece": "Stück zum Ankleben",
+      "completed": "Der Scan ist ergänzt, das Neue ist grün. Bau das Teil jetzt mit Schnitten nach, oder lass es den Assistenten machen.",
+      "inserted": "„{name}“ liegt als Körper an der Bruchstelle. Ob es am echten Bruch passt, zeigt erst der Druck.",
+      "refused": "SolidCraft konnte das Stück nicht übernehmen.",
+      "nothing": "Hier lässt sich nichts ableiten: Das Teil hat keine passende zweite Seite, oder die Stelle ist kein Bruch. Miss die fehlende Länge und zieh mit „Schnitt als Skizze“ einen Schnitt kurz vor dem Bruch bis dorthin."
     },
     "deviation": {
       "title": "Nachbau",
