@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { commentText, groupParameters, labelOf, rangeOf } from '../src/renderer/src/shell/parameterRange';
-import { groupOf, withoutGroup } from '../src/shared/parameterGroup';
+import { commentText, groupParameters, labelOf } from '../src/renderer/src/shell/parameterRange';
+import { groupOf, rangeOf, withoutGroup } from '../src/shared/parameterGroup';
 
 describe('parameter panel: the range in a comment', () => {
   it('reads [min..max] with points or commas and ignores anything else', () => {

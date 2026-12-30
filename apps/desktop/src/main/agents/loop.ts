@@ -4,6 +4,7 @@ import type { AgentEvent } from '../../shared/contract';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 import { decide, decideParameterNames, inputProblem, offeredTool, type ToolDecision } from './policy';
 import { ANSWER_GUIDANCE, questionGuidance } from './questions';
+import { RANGE_GUIDANCE } from './rangeCheck';
 import { REVIEW_GUIDANCE } from './review';
 import { NO_RESEARCH_GUIDANCE, RESEARCH_GUIDANCE } from './research';
 import { compactDescription, compactJson, withSkillNote, withToolNotes } from './toolNotes';
@@ -84,6 +85,7 @@ export function rolePrompt(ownLoop: boolean, research: boolean): string {
     JOINT_GUIDANCE,
     MECHANISM_GUIDANCE,
     BLOCK_GUIDANCE,
+    RANGE_GUIDANCE,
     'Place holes and other features by expressions of the size they depend on ("w/2", "plate_height - 15"), so they follow when it changes.',
     STANDARD_GUIDANCE,
     questionGuidance(research),

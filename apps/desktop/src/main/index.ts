@@ -42,6 +42,7 @@ import { withBlockTool } from './agents/blockTool';
 import { DEFAULT_PRINTER, blockLimit, limitRefusal, limitSaid } from './../shared/blocks';
 import { DEFAULT_MATERIAL, DEFAULT_OVERHANG, type ToolPrinter } from '../shared/toolFit';
 import { withStandardTool } from './agents/standardTool';
+import { withRangeCheck } from './agents/rangeCheck';
 import { withResizeCheck } from './agents/resizeCheck';
 import { withMechanismTool } from './agents/mechanismTool';
 import { blockPhrase, describeCommands, describeUserAction } from '../shared/stepPhrases';
@@ -881,7 +882,7 @@ if (!app.requestSingleInstanceLock()) {
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withFactsTool(withScanTool(upstream, scanTools), keepFacts), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
+              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withRangeCheck(withFactsTool(withScanTool(upstream, scanTools), keepFacts), log), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
               const known = new Set(viewState?.bodies.map((body) => body.name));
               const unknown = bodies.filter((body) => !known.has(body));
               if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}`);

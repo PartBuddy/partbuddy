@@ -60,6 +60,8 @@ const ALLOWED = new Set([
   'partbuddy_accept_findings',
   // The key facts of the part, kept with the project's chat (factsTool.ts), answered by PartBuddy; it changes nothing.
   'partbuddy_facts',
+  // Builds the ends of the parameters' ranges on copies (rangeCheck.ts), answered by PartBuddy; it changes nothing.
+  'partbuddy_check_ranges',
   // Marks bodies as placeholders for bought parts (placeholderTool.ts), kept by PartBuddy; it changes no geometry.
   'partbuddy_placeholder',
   // Reads the project's 3D scans and cuts a pocket for one (scanTool.ts), answered by PartBuddy.

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { templateRequestSchema } from '../src/shared/contract';
-import { commentText, rangeOf } from '../src/renderer/src/shell/parameterRange';
+import { commentText } from '../src/renderer/src/shell/parameterRange';
 import { TEXT_STROKE } from '../src/shared/blocks';
+import { rangeOf } from '../src/shared/parameterGroup';
 import { TEMPLATE_IDS, germanFeatureName, templatePrintFaces, templateSteps } from '../src/shared/templates';
 import { wallSizes } from '../src/shared/wallMount';
 
