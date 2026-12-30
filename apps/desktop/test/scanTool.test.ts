@@ -12,7 +12,7 @@ const PLUG: ScanEntry = { id: 'scan-a1', name: 'Plug', format: 'ply', unit: 'mm'
 
 const SIZE = { id: 'scan-a1', min: [0, 0, 0], max: [40, 20, 30], triangles: 1000 };
 
-function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unknown>>, cut: number | null = 7, putBack: unknown[] = []) {
+function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unknown>>, cut: number | null = 7, putBack: unknown[] = [], pictures = true) {
   const asked: ScanAsk[] = [];
   const cuts: string[] = [];
   const sketches: ScanSketchRequest[] = [];
@@ -34,12 +34,13 @@ function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unkno
       return Promise.resolve({ sketch: 'Section Z 5', profiles: request.loops.length });
     },
     revision: () => Promise.resolve(9),
+    pictures: () => pictures,
   });
   const call = async (args: Record<string, unknown>) => {
     const result = await tools.callTool(SCAN_TOOL, args);
-    return { text: String(result.content[0]?.text), failed: result.isError === true };
+    return { text: String(result.content[0]?.text), failed: result.isError === true, image: result.content[1] };
   };
-  return { asked, cuts, sketches, call };
+  return { tools, asked, cuts, sketches, call };
 }
 
 const HULL = { stl: new Uint8Array(200), step: 0.4, filled: 0.12 };
@@ -79,7 +80,7 @@ describe('partbuddy_scan', () => {
   it('asks which of several scans, passes on why the view cannot answer, and refuses an answer it cannot read', async () => {
     const two = setup([PLUG, { ...PLUG, id: 'scan-b2', name: 'Pin' }], {});
     expect((await two.call({ action: 'faces' })).text).toBe('Say which scan: "Plug" (scan-a1), "Pin" (scan-b2).');
-    expect(await two.call({ action: 'faces', scan: 'Pin' })).toEqual({ failed: true, text: 'still being read' });
+    expect(await two.call({ action: 'faces', scan: 'Pin' })).toMatchObject({ failed: true, text: 'still being read' });
     expect((await setup([PLUG], { faces: { faces: [{ surface: 'round' }], open: null } }).call({ action: 'faces' })).text).toContain('cannot read');
     expect((await call0({ action: 'faces' })).text).toContain('no 3D scan');
   });
@@ -112,7 +113,7 @@ describe('partbuddy_scan', () => {
     const { call, sketches } = setup([PLUG], { section: SECTION });
     expect((await call({ action: 'sketch', axis: 'z', at: 5, outlines: [2] })).text).toContain('"Section Z 5", 1 closed profile(s)');
     expect(sketches).toEqual([{ axis: 'z', at: 5, loops: [SECTION.loops[1]?.curves], extrude: null }]);
-    expect(await call({ action: 'sketch', axis: 'z', at: 5, outlines: [3] })).toEqual({ failed: true, text: 'No outline 3 there: the section has 2.' });
+    expect(await call({ action: 'sketch', axis: 'z', at: 5, outlines: [3] })).toMatchObject({ failed: true, text: 'No outline 3 there: the section has 2.' });
     const open = setup([{ id: PLUG.id, name: PLUG.name, format: PLUG.format, unit: PLUG.unit }], { section: SECTION });
     expect((await open.call({ action: 'sketch', axis: 'z', at: 5 })).text).toContain('was not checked');
     expect(open.sketches).toEqual([]);
@@ -154,6 +155,19 @@ describe('partbuddy_scan', () => {
     expect(deviation).toContain(line);
     expect(deviation.match(/, PUT BACK$/gm)).toHaveLength(1);
     expect((await call(pocket)).text).toContain(line);
+  });
+
+  it('shows the scan where the route shows pictures, and does not offer it elsewhere', async () => {
+    const { tools, asked, call } = setup([PLUG], { picture: new Uint8Array([1, 2, 3]) });
+    const { text, image } = await call({ action: 'picture', side: 'top' });
+    expect(asked).toEqual([{ ask: 'picture', scan: 'scan-a1', side: 'top' }]);
+    expect(text).toContain('"Plug" from the top');
+    expect(image).toEqual({ type: 'image', data: 'AQID', mimeType: 'image/jpeg' });
+    expect(JSON.stringify(await tools.listTools())).toContain('picture');
+    const blind = setup([PLUG], { picture: new Uint8Array([1]) }, 7, [], false);
+    expect(JSON.stringify(await blind.tools.listTools())).not.toContain('"picture');
+    expect((await blind.call({ action: 'picture' })).failed).toBe(true);
+    expect(blind.asked).toEqual([]);
   });
 
   it('only offers the user what broke off, and asks for sizes where the part does not show it', async () => {

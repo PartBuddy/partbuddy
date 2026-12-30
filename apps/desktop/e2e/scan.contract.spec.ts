@@ -405,6 +405,8 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
     await expect(page.getByText(/"Kiste" \(scan-[a-z0-9]+\): from .*scale not checked/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'faces' });
     await expect(page.getByText(/Faces of "Kiste", largest first/)).toBeVisible({ timeout: 30_000 });
+    await ask({ action: 'picture' });
+    await expect(page.getByText(/"Kiste" from all sides and two corners.*\[image image\/jpeg, \d{5,}\]/s)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'section', axis: 'z', at: 10 });
     await expect(page.getByText(/"Kiste" at z 10, places as \[x, y\]/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'deviation', body: 'Holder' });

@@ -41,6 +41,8 @@ export const scanListSchema = z.array(scanEntrySchema).max(MAX_SCANS);
 
 /** The most bytes of a hull sent to be cut: 84 and 50 for each of its triangles, some 11,000 at most (scanHull.ts). */
 export const MAX_HULL_BYTES = 2 * 1024 * 1024;
+/** The most bytes of a picture for the assistant; a sheet of all sides has some 200,000. */
+export const MAX_SCAN_PICTURE_BYTES = 3 * 1024 * 1024;
 /** The most bytes of a missing piece, some 600,000 triangles; one of a few centimetres has 20,000. */
 export const MAX_PIECE_BYTES = 30 * 1024 * 1024;
 /** Cutting the hull out of a body: `revision` is the design's with the pocket in it; `timeout` when SolidCraft had to be ended, the design then is as before. */
@@ -82,6 +84,8 @@ export const scanSketchResultSchema = z.discriminatedUnion('ok', [
 export type ScanSketchResult = z.infer<typeof scanSketchResultSchema>;
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
+export const SCAN_SIDES = ['front', 'right', 'back', 'left', 'top', 'bottom'] as const;
+export type ScanSide = (typeof SCAN_SIDES)[number];
 /** What the assistant's tool asks of the view, which holds the scans' triangles (main/agents/scanTool.ts). */
 export const scanAskSchema = z.discriminatedUnion('ask', [
   z.object({ ask: z.literal('sizes') }).strict(),
@@ -89,6 +93,8 @@ export const scanAskSchema = z.discriminatedUnion('ask', [
   z.object({ ask: z.literal('section'), scan: scanIdSchema, axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
   /** `revision`: the design's the body is measured in, which the view may show a moment later. */
   z.object({ ask: z.literal('deviation'), scan: scanIdSchema, body: z.string().max(200), revision: z.number() }).strict(),
+  /** The scan drawn from one side, or a sheet of all. */
+  z.object({ ask: z.literal('picture'), scan: scanIdSchema, side: z.enum(SCAN_SIDES).optional() }).strict(),
   /** Looks for what broke off at `at` and shows the proposals to the user. */
   z.object({ ask: z.literal('restore'), scan: scanIdSchema, at: vec3 }).strict(),
   z.object({ ask: z.literal('hull'), scan: scanIdSchema, clearance: z.number().positive(), opening: vec3 }).strict(),
@@ -123,6 +129,7 @@ export const scanAnswers = {
   deviation: z
     .object({ middle: z.number(), usual: z.number(), within: z.object({ tenth: z.number(), quarter: z.number() }), apart: z.number(), worst: z.array(z.object({ at: vec3, off: z.number(), area: z.number(), facing: vec3 })).max(20) })
     .nullable(),
+  picture: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 0 && bytes.length <= MAX_SCAN_PICTURE_BYTES, 'not a picture'),
   hull: z.object({ stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull'), step: z.number(), filled: z.number() }),
   room: z.object({ least: z.number(), low: z.number(), tight: z.number() }).nullable(),
 } as const;

@@ -3,6 +3,7 @@ import { Box3 } from 'three';
 import type { ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
 import { mirrored, offerRestore } from './actions';
+import { scanPicture } from './picture';
 import { askScanWorker } from './worker';
 
 const AXES = { x: 0, y: 1, z: 2 } as const;
@@ -30,6 +31,11 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
     case 'section': {
       const { loops, ...rest } = await askScanWorker({ call: 'sketch', scan, axis: AXES[ask.axis], at: ask.at });
       return { loops: loops.slice(0, LOOPS), ...rest };
+    }
+    case 'picture': {
+      const geometry = scans.find((entry) => entry.id === scan)?.geometry;
+      if (!geometry) throw new Error('The scan is still being read; try again in a moment.');
+      return scanPicture(geometry, ask.side);
     }
     case 'restore':
       return (await offerRestore(scan, ask.at)).map(({ source, join, geometry }) => {
