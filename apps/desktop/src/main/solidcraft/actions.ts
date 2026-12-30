@@ -527,7 +527,7 @@ export class ActionService {
     // One part has no pair to measure; its screw holes are still checked below.
     const reply = bodies.length >= 2 ? await this.batch([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], false) : { results: [{}] };
     if (reply.failed) throw new Error(reply.failed.error);
-    const found = clearanceOf(reply.results?.[0]);
+    const found = await this.withIntended(clearanceOf(reply.results?.[0]), reply.results?.[0]);
     const screwBlocked = await this.screwReach(bodies).catch((error: unknown) => {
       console.warn('PartBuddy: checking that a driver reaches the screws failed', error);
       return [];
@@ -541,6 +541,24 @@ export class ActionService {
     if (stacks?.failed) console.warn('PartBuddy: finding holes that line up failed', stacks.failed.error);
     const offsetHoles = stacks && !stacks.failed ? offsetHolesOf(stacks.results?.[0]) : [];
     return offsetHoles.length > 0 ? { ...measured, offsetHoles } : measured;
+  }
+
+  /**
+   * The overlaps of pairs declared intended (SolidCraft 0.77), which `inspect.clearance` lists apart and without a box.
+   * Printed parts must not overlap, whoever meant it, so each is read again with `inspect.interference`.
+   */
+  private async withIntended(found: ClearanceResult, result: unknown): Promise<ClearanceResult> {
+    const { intended } = (result ?? {}) as { intended?: unknown };
+    const steps = (Array.isArray(intended) ? (intended as Record<string, unknown>[]).slice(0, 100) : []).flatMap((item) => {
+      const a = name(item.a);
+      const b = name(item.b);
+      return a && b && typeof item.volume_mm3 === 'number' ? [{ command: 'inspect.interference', params: { bodies: [a, b] } }] : [];
+    });
+    if (steps.length === 0) return found;
+    const reply = await this.batch(steps, false);
+    if (reply.failed) throw new Error(reply.failed.error);
+    const read = steps.map((_, i) => clearanceOf({ overlaps: (reply.results?.[i] as { interferences?: unknown } | undefined)?.interferences }).overlaps);
+    return { ...found, overlaps: [...found.overlaps, ...read.flat()], ...(read.some((pair) => pair.length === 0) ? { incomplete: true as const } : {}) };
   }
 
   /** The screw holes of the bodies a driver cannot reach for the body itself (screwReachSteps); a failed check names none. */
@@ -731,16 +749,19 @@ export function offsetHolesOf(result: unknown): NonNullable<ClearanceResult['off
 
 /** SolidCraft's answer of `inspect.clearance`, checked field by field; anything odd is left out. */
 export function clearanceOf(result: unknown): ClearanceResult {
-  const { overlaps, near, unchecked } = (result ?? {}) as { overlaps?: unknown; near?: unknown; unchecked?: unknown };
+  const { overlaps, near, unchecked, intended } = (result ?? {}) as { overlaps?: unknown; near?: unknown; unchecked?: unknown; intended?: unknown };
   const list = (value: unknown) => (Array.isArray(value) ? (value as Record<string, unknown>[]).slice(0, 100) : []);
   // SolidCraft lists a mesh body as {a: name, b: null, reason: "mesh body: not checked"}; any other entry is a pair it
   // did not finish (its time budget ran out), so the measure is not whole (inspect.interference/clearance, 0.40.1).
   const entries = Array.isArray(unchecked) ? (unchecked as Record<string, unknown>[]) : [];
   const mesh = (item: Record<string, unknown>) => item.b === null && typeof item.reason === 'string' && item.reason.startsWith('mesh body');
   const left = [...new Set(entries.filter(mesh).flatMap((item) => name(item.a) ?? []))].slice(0, 200);
+  // A pair declared intended without a shared volume (a gap, from a file of outside) is not measured as one of `near`.
+  const declared = Array.isArray(intended) ? (intended as Record<string, unknown>[]) : [];
+  const unread = declared.length > 100 || declared.some((item) => !name(item.a) || !name(item.b) || typeof item.volume_mm3 !== 'number');
   return {
     ...(left.length > 0 ? { unchecked: left } : {}),
-    ...(entries.some((item) => !mesh(item)) ? { incomplete: true as const } : {}),
+    ...(unread || entries.some((item) => !mesh(item)) ? { incomplete: true as const } : {}),
     overlaps: list(overlaps).flatMap((item) => {
       const a = name(item.a);
       const b = name(item.b);

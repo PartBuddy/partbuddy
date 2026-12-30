@@ -354,6 +354,25 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     expect(clearanceOf(null)).toEqual({ overlaps: [], near: [] });
   });
 
+  it('counts an overlap declared intended as one, and says so where it cannot measure it (SolidCraft 0.77)', async () => {
+    const box = { min: [9, 0, 0], max: [10, 10, 10] };
+    const clearance = { overlaps: [], near: [], intended: [{ a: 'A', b: 'B', reason: 'press fit', volume_mm3: 100, session: true }] };
+    const interference = { count: 1, interferences: [{ a: 'A', b: 'B', bbox: box, volume_mm3: 100 }] };
+    const measure = (again: unknown) => {
+      const requester: ControlRequester = {
+        request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+          const commands = params.commands as { command: string }[];
+          const results = commands.map((step) => (step.command === 'inspect.clearance' ? clearance : step.command === 'inspect.interference' ? again : {}));
+          return Promise.resolve({ completed: results.length, results } as T);
+        },
+      };
+      return new ActionService(() => requester, tmpdir()).clearance(['A', 'B'], 0.2);
+    };
+    expect(await measure(interference)).toEqual({ overlaps: [{ a: 'A', b: 'B', volume: 100, box }], near: [] });
+    expect(await measure({ count: 0 })).toEqual({ overlaps: [], near: [], incomplete: true });
+    expect(clearanceOf({ intended: [{ a: 'A', b: 'B', reason: 'sits on it', distance_mm: 0 }] })).toEqual({ overlaps: [], near: [], incomplete: true });
+  });
+
   it('checks a driver\'s way to the screw holes of the parts, and names only those their own body blocks', () => {
     // inspect.holes of SolidCraft 0.62.0 on the probe box: three 3.4 mm holes drilled down into the floor.
     const holes = { holes: [{ body: 'Kasten', center: [6.5, 20, 3], axis: [0, 0, -1], diameter: 3.4 }, { body: 'Kasten', center: [58, 20, 3], axis: [0, 0, -1], diameter: 3.4 }, { body: 'Kasten', center: [0, 0, 0], axis: [0, 0, -1], diameter: 20 }, { body: 'Schraube', center: [1, 1, 1], axis: [0, 0, 1], diameter: 3 }] };
