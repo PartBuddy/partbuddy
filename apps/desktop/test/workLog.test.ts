@@ -193,7 +193,7 @@ describe('step phrases', () => {
   });
 
   it('falls back to the command or tool name', () => {
-    expect(phrasesText(describeToolCall('execute', { command: 'solid.split_body', params: {} }))).toBe('SolidCraft: solid.split_body');
+    expect(phrasesText(describeToolCall('execute', { command: 'solid.draft', params: {} }))).toBe('SolidCraft: solid.draft');
     expect(phrasesText(describeToolCall('undo', {}))).toBe('SolidCraft: undo');
     expect(phrasesText(describeToolCall('set_parameter', { name: 'wall', value: 2 }))).toBe('Parameter wall = 2');
   });
