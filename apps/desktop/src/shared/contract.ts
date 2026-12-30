@@ -4,6 +4,7 @@ import { eventChannels, invokeChannels, type EventChannel, type InvokeChannel } 
 import { keptSketchSchema, sketchStateSchema } from './sketch';
 import { drawingSvg, naturalWidth, parseDrawing } from './svgDrawing';
 import { assemblyPlanSchema } from './assembly';
+import { scanEntrySchema, scanIdSchema, scanListSchema } from './scan';
 import { acceptedFindingSchema, acceptedFindingsSchema } from './acceptedFindings';
 import { LOGO_DEPTH_MAX, LOGO_WIDTH_MAX } from './drawingPlacement';
 import { BLOCK_SIZES } from './screwSizes';
@@ -255,7 +256,7 @@ export const projectRenameResultSchema = z.discriminatedUnion('ok', [
 /** Opening asks for a folder or a design file; `imported`: a design from elsewhere was copied into a new project. */
 /** `mesh`: the import was an STL, 3MF or OBJ, which has no features to change (usability U-14). */
 // `size`: a mesh's box in mm as it came in, when SolidCraft measured it (a file without units; audit D44).
-export const projectOpenResultSchema = z.object({ opened: z.boolean(), imported: z.boolean(), mesh: z.literal(true).optional(), size: z.tuple([z.number(), z.number(), z.number()]).optional() }).strict();
+export const projectOpenResultSchema = z.object({ opened: z.boolean(), imported: z.boolean(), mesh: z.literal(true).optional(), size: z.tuple([z.number(), z.number(), z.number()]).optional(), scan: z.literal(true).optional() }).strict();
 /**
  * Import (B4): a file the user dropped onto the window, or none to ask with the open dialog. The
  * main process checks the path (absolute, an existing file of a known kind, not too large).
@@ -263,9 +264,9 @@ export const projectOpenResultSchema = z.object({ opened: z.boolean(), imported:
 export const importRequestSchema = z.object({ path: z.string().min(1).max(1000).optional() }).strict();
 /** A new project from a template (F3), named in the user's language. */
 export const templateRequestSchema = z.object({ template: z.enum(TEMPLATE_IDS), name: z.string().trim().min(1).max(80) }).strict();
-/** A file inserted into the open design: its name and the bodies it brought; nothing when cancelled. */
+/** A file inserted into the open design: its name and the bodies it brought, or `scan` for a 3D scan beside it; nothing when cancelled. */
 export const insertResultSchema = z
-  .object({ inserted: z.boolean(), name: z.string().max(255).nullable(), bodies: z.array(z.string().max(200)).max(500) })
+  .object({ inserted: z.boolean(), name: z.string().max(255).nullable(), bodies: z.array(z.string().max(200)).max(500), scan: z.literal(true).optional() })
   .strict();
 /** Convert a mesh body to faces (`mesh.convert`); an imported part is repaired with `body.repair` (designRepairBody). */
 export const repairRequestSchema = z.object({ body: z.string().min(1).max(200) }).strict();
@@ -1643,6 +1644,12 @@ export const invokeContract = {
   [invokeChannels.chatReopen]: { request: z.object({ id: earlierChatSchema.shape.id }).strict(), response: storedChatSchema.nullable() },
   // The project's assembly order (ADR 0026); null when the assistant has not set one.
   [invokeChannels.assemblyGet]: { request: none, response: assemblyPlanSchema.nullable() },
+  [invokeChannels.scanList]: { request: none, response: scanListSchema },
+  [invokeChannels.scanLoad]: { request: importRequestSchema, response: z.object({ loaded: z.boolean() }).strict() },
+  [invokeChannels.scanRead]: { request: z.object({ id: scanIdSchema }).strict(), response: z.instanceof(Uint8Array) },
+  [invokeChannels.scanSettleUnit]: { request: z.object({ id: scanIdSchema, size: z.tuple([finite, finite, finite]) }).strict(), response: scanEntrySchema },
+  [invokeChannels.scanRename]: { request: z.object({ id: scanIdSchema, name: scanEntrySchema.shape.name }).strict(), response: none },
+  [invokeChannels.scanRemove]: { request: z.object({ id: scanIdSchema }).strict(), response: none },
   [invokeChannels.sketchList]: { request: none, response: z.array(keptSketchSchema).max(50) },
   [invokeChannels.sketchLoad]: { request: z.object({ id: keptSketchSchema.shape.id }).strict(), response: sketchStateSchema.nullable() },
   [invokeChannels.chatSave]: { request: chatSaveSchema, response: none },
@@ -1679,6 +1686,7 @@ export const eventContract = {
   [eventChannels.notesChanged]: notesStateSchema,
   [eventChannels.printChanged]: partPrintSchema,
   [eventChannels.assemblyChanged]: assemblyPlanSchema.nullable(),
+  [eventChannels.scansChanged]: scanListSchema,
   [eventChannels.printFacesChanged]: printFacesSchema,
   [eventChannels.printAcceptedChanged]: acceptedFindingsSchema,
 } as const satisfies Record<EventChannel, z.ZodType>;

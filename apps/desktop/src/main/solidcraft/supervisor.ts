@@ -26,7 +26,8 @@ import { logoAt, planLogoMove } from './logoMove';
 import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
-import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, type ImportKind, type MeshUnit } from '../projects/importFile';
+import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, type InsertKind } from '../projects/importFile';
+import type { MeshUnit } from '../../shared/scan';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { filamentSlots, readParts } from '../projects/parts';
 import { freeBodyName, libraryOf } from './standardParts';
@@ -341,7 +342,7 @@ export class SolidCraftSupervisor {
    * again afterwards. Returns the bodies the file brought and the size of the box around them (an STL or OBJ
    * states no unit, so the size tells whether it was millimetres, audit D44); `units` for one that is not.
    */
-  async insertFile(source: string, kind: Exclude<ImportKind, 'design' | 'package'>, units?: MeshUnit): Promise<{ bodies: string[]; size: [number, number, number] | null }> {
+  async insertFile(source: string, kind: InsertKind, units?: MeshUnit): Promise<{ bodies: string[]; size: [number, number, number] | null }> {
     await this.probing;
     const folder = join(this.options.cacheDir, `import-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
@@ -375,7 +376,7 @@ export class SolidCraftSupervisor {
    * `solidcraft-cli run`, without touching the open design; the project opens it afterwards. Returns the size of the
    * box around what it holds, as `insertFile`.
    */
-  async designFromFile(source: string, kind: Exclude<ImportKind, 'design' | 'package'>, target: string, units?: MeshUnit): Promise<[number, number, number] | null> {
+  async designFromFile(source: string, kind: InsertKind, target: string, units?: MeshUnit): Promise<[number, number, number] | null> {
     if (kind === 'step') {
       const surfaces = surfacesBesideSolids((await this.designFromSteps([insertCommand(kind, source, units), { command: 'inspect.measure', params: {} }], target, true)).at(-1));
       if (surfaces.length > 0) {
@@ -536,6 +537,18 @@ export class SolidCraftSupervisor {
     await this.autosaving;
     // A change not mirrored yet has no timer yet: it is saved too, so what is read or copied from the file holds it.
     if (this.designFile && !(await this.fileIsCurrent())) await this.autosave();
+    return this.designFile;
+  }
+
+  /**
+   * Gives a new design its project although nothing is built in it yet: a scan was loaded into it and needs a folder.
+   * Null while SolidCraft runs in its own window, which saves its designs itself.
+   */
+  async keepAsProject(name: string): Promise<string | null> {
+    const saved = await this.saveNow();
+    if (saved) return saved;
+    this.nameNewDesign(name);
+    await this.autosave(true);
     return this.designFile;
   }
 
@@ -1617,15 +1630,15 @@ export class SolidCraftSupervisor {
     }, this.options.autosaveDelayMs ?? 1500);
   }
 
-  /** Saves the headless design into its project and notes it for the next start; an empty new design waits. */
-  private autosave(): Promise<void> {
+  /** Saves the headless design into its project and notes it for the next start; an empty new design waits, unless `anyway`. */
+  private autosave(anyway = false): Promise<void> {
     const engine = this.engine;
     const designs = this.designs;
     if (!engine?.isOpen || !designs) return this.autosaving;
     // A project's design goes back to its own file; a new one gets a project once it has content.
     const latest = this.latest;
     const named = this.savedAs && this.savedAs.documentId === latest?.documentId ? this.savedAs.file : null;
-    const hasContent = (latest?.bodies.length ?? 0) > 0 || (latest?.sketches.length ?? 0) > 0;
+    const hasContent = anyway || (latest?.bodies.length ?? 0) > 0 || (latest?.sketches.length ?? 0) > 0;
     const file = designs.autosaveTarget(this.designFile ?? named, latest?.designName ?? '', latest?.bodies.map((body) => body.name) ?? [], hasContent, this.plannedName);
     if (!file) return this.autosaving;
     // The project is chosen once: saves that follow quickly must not each make a new one.

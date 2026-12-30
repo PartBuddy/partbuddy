@@ -971,6 +971,20 @@
     },
     "keepTool": "{tool} behalten"
   },
+  "scan": {
+    "title": "3D-Scans",
+    "count": "{count, plural, one {# 3D-Scan} other {# 3D-Scans}}",
+    "kind": "3D-Scan",
+    "load": "3D-Scan laden …",
+    "loaded": "Scan „{name}“ geladen: {size} mm, {triangles} Dreiecke. Er ist eine Vorlage zum Messen und wird nicht gedruckt.",
+    "loading": "wird gelesen …",
+    "error": "nicht lesbar",
+    "failed": "Der Scan „{name}“ ließ sich nicht lesen:",
+    "points": "„{name}“ enthält nur Punkte, keine Fläche. Exportiere ihn in der Scanner-Software als Netz (Mesh).",
+    "empty": "„{name}“ enthält keine lesbare Fläche.",
+    "remove": "Scan entfernen",
+    "removed": "Scan „{name}“ entfernt; die Datei liegt im Papierkorb."
+  },
   "structure": {
     "title": "Struktur",
     "bodies": "Körper ({count})",
@@ -1848,8 +1862,8 @@
     "inserted": "{name} eingefügt ({count, plural, one {# Körper} other {# Körper}}).",
     "dropAsProject": "Loslassen für ein neues Projekt",
     "dropIntoDesign": "Loslassen zum Einfügen in dieses Projekt",
-    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, eine Platine (KiCad, Gerber-Zip), ein SolidCraft-Design oder ein PartBuddy-Projekt",
-    "dropUnknown": "PartBuddy importiert STEP, IGES, STL, 3MF, OBJ, Platinen (KiCad .kicad_pcb, Gerber-Zip), SolidCraft-Designs und PartBuddy-Projekte (.partbuddy).",
+    "dropKinds": "STEP, IGES, STL, 3MF, OBJ, PLY, eine Platine (KiCad, Gerber-Zip), ein SolidCraft-Design oder ein PartBuddy-Projekt",
+    "dropUnknown": "PartBuddy importiert STEP, IGES, STL, 3MF, OBJ, PLY, Platinen (KiCad .kicad_pcb, Gerber-Zip), SolidCraft-Designs und PartBuddy-Projekte (.partbuddy).",
     "dropNoPath": "Diese Datei liegt noch nicht auf dem Datenträger. Erst speichern, dann aus dem Explorer ziehen.",
     "exportPackage": "Als Projektdatei (.partbuddy) speichern …",
     "exportedPackage": "Das Projekt ist als .partbuddy-Datei gespeichert, mit Chat, Versionen und Skizzen.",
@@ -2865,6 +2879,10 @@
       "insert": {
         "label": "Datei ins Teil einfügen",
         "keywords": "einfügen, hinzufügen, importieren, Teil, insert, add, import, part"
+      },
+      "loadScan": {
+        "label": "3D-Scan laden",
+        "keywords": "Scan, Scanner, PLY, STL, OBJ, Netz, nachbauen, Vorlage, 3D scan, mesh, load"
       },
       "fromTemplate": {
         "label": "Mit Vorlage beginnen",

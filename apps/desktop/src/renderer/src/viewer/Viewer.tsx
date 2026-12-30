@@ -21,7 +21,9 @@ import { acceleratedRaycast } from 'three-mesh-bvh';
 import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
-import { samePick, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick } from '../state/store';
+import { useScans } from '../scan/useScans';
+import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
+import { samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
 import { Busy } from '../ui/Feedback';
 import { ConnectionNotice } from './ConnectionNotice';
 import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
@@ -699,11 +701,12 @@ function Highlights({ bodies, colors, outline, hiddenFaces }: { bodies: BodyMode
  * must not hit the mesh before reaching them. A press that does not move selects; empty space
  * clears the selection. Where the left button does not turn the view, a left drag frames whole bodies (B14).
  */
-function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
+function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: MeshList; scanGroup: RefObject<Group | null> }) {
   const planes = useSectionPlanes(bodies);
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
   const setHover = useStudio((s) => s.setHover);
+  const setScanHover = useStudio((s) => s.setScanHover);
   const select = useStudio((s) => s.select);
   const toggle = useStudio((s) => s.toggle);
   const selectInTree = useStudio((s) => s.selectInTree);
@@ -728,13 +731,16 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
     (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = planes.length === 0;
     const ndc = new Vector2();
     const scratch = new Vector3();
-    const radius = boundsOf(bodies, []).radius;
+    const radius = boundsOf(bodies, [], useStudio.getState().scans).radius;
     const tolerance = Math.max(0.01, radius * 1e-3);
 
+    // The place on a scan the last pick met before any body, or null.
+    let onScan: { scan: string; point: [number, number, number]; normal: [number, number, number] } | null = null;
     const pickAt = (clientX: number, clientY: number): Pick | null => {
+      onScan = null;
       const rect = dom.getBoundingClientRect();
       const pointer = { x: clientX - rect.left, y: clientY - rect.top };
-      const list = meshes.current.filter((mesh): mesh is Mesh => mesh !== null);
+      const list = [...meshes.current.filter((mesh): mesh is Mesh => mesh !== null), ...scanMeshes(scanGroup)];
       const project: Project = (x, y, z) => {
         scratch.set(x, y, z).project(camera);
         if (scratch.z < -1 || scratch.z > 1) return null;
@@ -781,6 +787,11 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       if (best !== null) return best.pick;
       const hit = firstHit(pointer.x, pointer.y);
       if (!hit || hit.faceIndex == null || !hit.face) return null;
+      const { scan } = hit.object.userData as { scan?: string };
+      if (scan !== undefined) {
+        onScan = { scan, point: hit.point.toArray(), normal: hit.face.normal.toArray() };
+        return null;
+      }
       const index = (hit.object.userData as { body?: number }).body ?? 0;
       const face = bodies[index]?.model.triangleFaces[hit.faceIndex];
       if (face === undefined) return null;
@@ -796,12 +807,15 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       if (frame || event.buttons !== 0) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        if (last) setHover(pickAt(last.x, last.y));
+        if (!last) return;
+        setHover(pickAt(last.x, last.y));
+        setScanHover(onScan);
       });
     };
     const onLeave = () => {
       last = null;
       setHover(null);
+      setScanHover(null);
     };
     const onDown = (event: PointerEvent) => {
       pressed = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
@@ -907,7 +921,12 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       const found = pickAt(event.clientX, event.clientY);
       // The measure tool takes the point instead (B11); a click into empty space sets nothing.
       if (useStudio.getState().measuring) {
-        if (found) useStudio.getState().measureAt(snapOfPick(bodies, found));
+        const end = found ? snapOfPick(bodies, found) : onScan ? ({ kind: 'face', point: onScan.point } as const) : null;
+        if (end) useStudio.getState().measureAt(end);
+        return;
+      }
+      if (onScan) {
+        selectInTree({ kind: 'scan', id: onScan.scan });
         return;
       }
       // Alt picks exactly this face or edge, also on a logo (a plain click there picks the whole logo).
@@ -931,7 +950,7 @@ function Picker({ bodies, meshes }: { bodies: BodyModel[]; meshes: MeshList }) {
       dom.removeEventListener('pointerdown', onDown);
       dom.removeEventListener('pointerup', onUp);
     };
-  }, [camera, gl, bodies, meshes, setHover, select, toggle, selectInTree, planes]);
+  }, [camera, gl, bodies, meshes, scanGroup, setHover, setScanHover, select, toggle, selectInTree, planes]);
   return null;
 }
 
@@ -1045,8 +1064,9 @@ function LogoOutline({ color }: { color: Color }) {
   return <Line points={Array.from(outline)} segments color={color} lineWidth={scene.activeSketchWidth} raycast={noRaycast} />;
 }
 
-function boundsOf(bodies: BodyModel[], sketches: MirroredSketch[]): Sphere {
+function boundsOf(bodies: BodyModel[], sketches: MirroredSketch[], scans: ScanModel[] = []): Sphere {
   const box = new Box3();
+  for (const scan of scans) if (scan.geometry?.boundingBox) box.union(scan.geometry.boundingBox);
   for (const body of bodies) {
     if (body.model.geometry.boundingBox) box.union(body.model.geometry.boundingBox);
   }
@@ -1067,7 +1087,8 @@ function FrameDesign({ documentId, bodies, sketches }: { documentId: string; bod
   // The plate and the playback frame the camera themselves (PlateBed, PlaybackCamera). Their effects run
   // before this one, so a framing here would undo theirs when the controls arrive or change meanwhile.
   const framedElsewhere = useStudio((s) => s.viewMode === 'plate' || s.playback !== null);
-  const bounds = useMemo(() => boundsOf(bodies, sketches), [bodies, sketches]);
+  const scans = useStudio((s) => s.scans);
+  const bounds = useMemo(() => boundsOf(bodies, sketches, scans), [bodies, sketches, scans]);
   const framing = useRef<{ documentId: string | null; framed: Sphere | null; userMoved: boolean; controls: CameraControls | null }>({
     documentId: null,
     framed: null,
@@ -1158,7 +1179,9 @@ function StandardViews({ bodies, shown, sketches }: { bodies: BodyModel[]; shown
   const controls = useThree((state) => state.controls) as CameraControls | null;
   const request = useStudio((s) => s.viewRequest);
   // Fit frames what is in the view: an isolated body fills it.
-  const bounds = useMemo(() => boundsOf(shown, sketches), [shown, sketches]);
+  const scans = useStudio((s) => s.scans);
+  const scanHidden = useStudio((s) => s.scanHidden);
+  const bounds = useMemo(() => boundsOf(shown, sketches, shownScans({ scans, scanHidden })), [shown, sketches, scans, scanHidden]);
   const done = useRef(0);
   useEffect(() => {
     if (!controls || !request || request.serial === done.current || bounds.radius <= 0) return;
@@ -1205,7 +1228,7 @@ const BUTTONS: readonly Button[] = ['left', 'middle', 'right'];
  * last pivot), as in Onshape and Fusion. The buttons follow the chosen navigation (B14): the
  * controls know no modifiers, so each press sets them for the keys held; a touchpad's swipe pans.
  */
-function CursorNavigation({ meshes }: { meshes: MeshList }) {
+function CursorNavigation({ meshes, scanGroup }: { meshes: MeshList; scanGroup: RefObject<Group | null> }) {
   const controls = useThree((state) => state.controls) as CameraControls | null;
   const regress = useThree((state) => state.performance.regress);
   const camera = useThree((state) => state.camera);
@@ -1237,7 +1260,7 @@ function CursorNavigation({ meshes }: { meshes: MeshList }) {
       const rect = dom.getBoundingClientRect();
       ndc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
-      const hit = raycaster.intersectObjects(meshes.current.filter((mesh): mesh is Mesh => mesh !== null), false)[0];
+      const hit = raycaster.intersectObjects([...meshes.current.filter((mesh): mesh is Mesh => mesh !== null), ...scanMeshes(scanGroup)], false)[0];
       if (hit) controls.setOrbitPoint(hit.point.x, hit.point.y, hit.point.z);
     };
     let touchpadUntil = 0;
@@ -1263,7 +1286,7 @@ function CursorNavigation({ meshes }: { meshes: MeshList }) {
       controls.removeEventListener('control', busy);
       controls.mouseButtons.wheel = zoom;
     };
-  }, [controls, camera, gl, meshes, regress, navigation, touchpad]);
+  }, [controls, camera, gl, meshes, scanGroup, regress, navigation, touchpad]);
   return null;
 }
 
@@ -1388,11 +1411,11 @@ const depthSphere = new Sphere();
  * near of 0.5 mm left the depth so coarse far out that faces showed black blots. Near stays at a
  * tenth of the distance at most, so the floor in front of the parts is still drawn.
  */
-function DepthRange({ groups, floor }: { groups: RefObject<(Group | null)[]>; floor: number }) {
+function DepthRange({ groups, scanGroup, floor }: { groups: RefObject<(Group | null)[]>; scanGroup: RefObject<Group | null>; floor: number }) {
   useFrame(({ camera }) => {
     if (!(camera as ThreePerspectiveCamera).isPerspectiveCamera) return;
     depthBox.makeEmpty();
-    for (const group of groups.current) if (group?.visible) depthBox.expandByObject(group);
+    for (const group of [...groups.current, scanGroup.current]) if (group?.visible) depthBox.expandByObject(group);
     if (depthBox.isEmpty()) return;
     depthBox.getBoundingSphere(depthSphere);
     const distance = camera.position.distanceTo(depthSphere.center);
@@ -1594,12 +1617,14 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   }, []);
   const [lineScale, setLineScale] = useState(1);
   const [edgeLook, setEdgeLook] = useState<EdgeLook>({ opacity: 1, width: 1 });
-  const bounds = useMemo(() => boundsOf(bodies, sketches), [bodies, sketches]);
+  const scans = useStudio((s) => s.scans);
+  const scanGroup = useRef<Group | null>(null);
+  const bounds = useMemo(() => boundsOf(bodies, sketches, scans), [bodies, sketches, scans]);
   const groups = useRef<(Group | null)[]>([]);
   const registerGroup = useCallback((index: number, group: Group | null) => {
     groups.current[index] = group;
   }, []);
-  const radius = useMemo(() => Math.max(1, boundsOf(bodies, sketches).radius), [bodies, sketches]);
+  const radius = Math.max(1, bounds.radius);
   const occlusion = displayMode !== 'xray' && displayMode !== 'wireframe' && displayMode !== 'hiddenEdges';
   const reach = useMemo(() => (profile.post && occlusion ? { center: bounds.center, radius: Math.max(0, bounds.radius), ao: aoRadiusOf(radius) } : null), [profile.post, occlusion, bounds, radius]);
   const cell = gridStep(radius);
@@ -1633,7 +1658,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       }}
     >
       <Cameras />
-      <DepthRange groups={groups} floor={fadeDistance} />
+      <DepthRange groups={groups} scanGroup={scanGroup} floor={fadeDistance} />
       {/* With post-processing the composer lays the scene over the gradient (PostEffects). */}
       {profile.post || capture?.transparent ? null : <StudioBackground top={colors.backgroundTop} bottom={colors.backgroundBottom} />}
       <StudioLight />
@@ -1666,6 +1691,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           edgeLook={capture || moved ? FULL_EDGES : edgeLook}
         />
       ))}
+      {/* A scan has no place on the plate, in the exploded view or in the assembly. */}
+      {moved ? null : <ScanMeshes colors={colors} planes={planes} group={scanGroup} opacity={displayMode === 'xray' ? scene.xrayOpacity : 1} />}
       <Animator bodies={bodies} groups={groups} targets={targets} />
       <MoveHandle bodies={bodies} />
       <RecordingTap />
@@ -1698,7 +1725,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <MeasureLayer bodies={bodies} color={colors.selection} halo={colors.background} />
           <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
           <ParameterGhost color={colors.selection} />
-          <Picker bodies={bodies} meshes={meshes} />
+          <Picker bodies={bodies} meshes={meshes} scanGroup={scanGroup} />
           <SelectionBarSync bodies={bodies} />
         </>
       )}
@@ -1728,7 +1755,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <AdaptiveDpr />
       <FrameDesign documentId={documentId} bodies={bodies} sketches={sketches} />
       <StandardViews bodies={bodies} shown={shown} sketches={sketches} />
-      <CursorNavigation meshes={meshes} />
+      <CursorNavigation meshes={meshes} scanGroup={scanGroup} />
       <SpaceMouseNavigation />
       <FollowChanges />
       <FocusRequest />
@@ -1757,6 +1784,8 @@ export function Viewer() {
   const offline = connection.state !== 'connected';
   useDimensionMarks();
   useProjectViewData();
+  useScans();
+  const scanned = useStudio((s) => s.scans.some((scan) => scan.geometry !== null));
   const bodies = model.status === 'ready' ? model.bodies : NO_BODIES;
   // The first hover would build the pick trees (up to ~4 ms); build them body by body while the browser is idle.
   useEffect(() => {
@@ -1828,7 +1857,7 @@ export function Viewer() {
       data-revision={model.status === 'ready' ? model.revision : undefined}
       data-sketches={model.status === 'ready' ? model.sketches.length : undefined}
     >
-      {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0) ? (
+      {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0 || scanned) ? (
         <>
           <div className={`h-full w-full ${offline ? 'opacity-50 grayscale' : ''}`} data-testid="viewport">
             <Scene documentId={model.documentId} bodies={model.bodies} sketches={model.sketches} steps={steps} layout={layout} />
@@ -1852,7 +1881,7 @@ export function Viewer() {
       {/* One column at the top left: view tools first, then what the view reports; nothing overlaps at any width. */}
       {/* Room on the right for the view cube and its margin, so the tools never run under it; as the cube, wider from 700 px. */}
       <div className={`pointer-events-none absolute inset-0 flex flex-col items-start gap-2 p-3 pr-[140px] @min-[700px]:pr-[190px] ${presenting ? 'hidden' : ''}`}>
-        {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0) ? <ViewTools /> : null}
+        {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0 || scanned) ? <ViewTools /> : null}
         {connection.state === 'connected' && connection.mirror === 'rebuilding' ? (
           <div className="rounded-md bg-surface-raised px-2 py-1 shadow-2">
             <Busy label={t('viewer.rebuilding')} />

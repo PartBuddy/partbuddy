@@ -181,6 +181,15 @@ const api: PartBuddyApi = {
     get: () => invoke(invokeChannels.assemblyGet),
     onChange: (listener) => subscribe(eventChannels.assemblyChanged, listener),
   },
+  scans: {
+    list: () => invoke(invokeChannels.scanList),
+    load: (path) => invoke(invokeChannels.scanLoad, path === undefined ? {} : { path }),
+    read: (id) => invoke(invokeChannels.scanRead, { id }),
+    settleUnit: (id, size) => invoke(invokeChannels.scanSettleUnit, { id, size }),
+    rename: (id, name) => invoke(invokeChannels.scanRename, { id, name }),
+    remove: (id) => invoke(invokeChannels.scanRemove, { id }),
+    onChange: (listener) => subscribe(eventChannels.scansChanged, listener),
+  },
   sketches: {
     list: () => invoke(invokeChannels.sketchList),
     load: (id) => invoke(invokeChannels.sketchLoad, { id }),

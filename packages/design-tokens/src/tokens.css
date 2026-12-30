@@ -241,6 +241,8 @@
   --cs-viewer-wire: #202124;
   /* Faces of the "hidden edges" line drawing: flat, nearly white paper (W6). */
   --cs-viewer-paper: #fbfbfa;
+  /* A 3D scan without colours of its own: a warm clay, so it never passes for a part. */
+  --cs-viewer-scan: #c08a4e;
   /* The print bed of the plate view, its outline and a part that does not fit. */
   --cs-viewer-bed: #e6e9ed;
   --cs-viewer-bed-edge: #8a929c;

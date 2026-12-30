@@ -22,6 +22,7 @@ const names = {
   hiddenEdge: '--cs-viewer-hidden-edge',
   wire: '--cs-viewer-wire',
   paper: '--cs-viewer-paper',
+  scan: '--cs-viewer-scan',
   bed: '--cs-viewer-bed',
   bedEdge: '--cs-viewer-bed-edge',
   misfit: '--cs-viewer-misfit',
