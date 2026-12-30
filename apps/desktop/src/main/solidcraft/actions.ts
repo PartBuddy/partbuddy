@@ -76,6 +76,13 @@ export function commandOf(action: DesignAction): Step {
     // Copies that touch or overlap the body are joined to it; the others stay bodies of their own (SolidCraft's `join`).
     case 'patternLinear':
       return { command: 'solid.pattern.rectangular', params: { bodies: [body], dir1: action.direction, count1: action.count, spacing1: mm(action.size), join: true } };
+    case 'repeat': {
+      // One face is enough: SolidCraft 0.70 and newer adds the others that close the pocket, hole or boss (0.77.0, 2026-12-30).
+      const { place, direction, count, points } = action;
+      return 'spacing' in place
+        ? { command: 'solid.pattern.rectangular', params: { faces: points, body, dir1: direction, count1: count, spacing1: mm(place.spacing) } }
+        : { command: 'solid.pattern.circular', params: { faces: points, body, axis: { origin: place.origin, dir: direction }, count } };
+    }
     case 'move':
       // SolidCraft turns first, then moves (0.54.1: a 20 mm bar turned 90° about its middle, then moved 5 mm).
       return {
@@ -318,15 +325,16 @@ export function sheetNotes(lines: readonly string[], german: boolean): string[] 
 }
 
 /**
- * SolidCraft's warning that a drawing went beside the part, or null: it builds such a logo, but the engraving cuts nothing
- * or a raised piece hangs loose in the air (0.77.0, 2026-12-30). Only the drawing's own extrusion counts: a logo in colours
+ * SolidCraft's warning that something went beside the part, or null: it builds such a logo, but the engraving cuts nothing
+ * or a raised piece hangs loose in the air (0.77.0, 2026-12-30). So do copies of a pocket, hole or boss that fall outside
+ * their body. Of a drawing only its own extrusion counts: a logo in colours
  * cuts its pocket a fill at a time, and a fill lying on another one finds its place cut already.
  * shortcut: a logo in colours beside the part is not noticed (its bodies are new ones); compare their boxes with the face if that turns up.
  */
 export function missedPart(steps: readonly Step[], results: readonly unknown[] | undefined): string | null {
-  if (!steps.some((step) => step.command === 'sketch.insert_svg')) return null;
-  const warnings = (results ?? []).filter((_, i) => steps[i]?.command === 'solid.extrude').map((result) => (result as { warning?: unknown } | null | undefined)?.warning);
-  return warnings.find((warning): warning is string => typeof warning === 'string' && /removes no material|piece doesn't touch/.test(warning))?.slice(0, 300) ?? null;
+  const drawing = steps.some((step) => step.command === 'sketch.insert_svg');
+  const warnings = (results ?? []).filter((_, i) => (drawing && steps[i]?.command === 'solid.extrude') || steps[i]?.command.startsWith('solid.pattern.')).map((result) => (result as { warning?: unknown } | null | undefined)?.warning);
+  return warnings.find((warning): warning is string => typeof warning === 'string' && /removes no material|piece doesn't touch|cop(y|ies) falls? outside/.test(warning))?.slice(0, 300) ?? null;
 }
 
 /** The name SolidCraft gives a body's copy (0.62.0, as body.rename names): the first of "<name> (2)", "<name> (3)"… no body has. */

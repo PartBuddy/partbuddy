@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { PRINT_LIMIT, type BlockLimit } from '../../../shared/blocks';
 
 /** Kinds of SolidCraft refusals that have a sentence of their own; `limit` is PartBuddy's own: a size that does not print. */
-export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'other';
+export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'needs070' | 'noFeature' | 'copyOutside' | 'other';
 
 /** Which known kind a raw SolidCraft error is (audit B-01); the raw text stays available as details. */
 export function refusalKind(raw: string): RefusalKind {
@@ -14,6 +14,10 @@ export function refusalKind(raw: string): RefusalKind {
   // Since 0.48 an emboss whose text or logo runs off its face (or over another one's pocket) is refused, no longer cut off.
   // A drawing beside the part: SolidCraft builds it with a warning, PartBuddy refuses it (actions.ts missedPart).
   if (/not fitting the selected target face|lies? off it|removes no material|piece doesn't touch/.test(text)) return 'offFace';
+  // Repeating a pocket, hole or boss by its face (action `repeat`); SolidCraft before 0.70 takes no faces.
+  if (/must list features to copy/.test(text)) return 'needs070';
+  if (/do not close into a pocket or a boss/.test(text)) return 'noFeature';
+  if (/cop(y|ies) falls? outside/.test(text)) return 'copyOutside';
   if (/shell|hollow|thickness|offset/.test(text)) return 'shell';
   if (/fillet|blend|round/.test(text)) return 'fillet';
   if (/chamfer/.test(text)) return 'chamfer';

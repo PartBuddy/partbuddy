@@ -965,6 +965,7 @@
       "mirrorCopy": "Mirrored copy",
       "patternLinear": "Linear pattern",
       "patternCircular": "Circular pattern",
+      "repeat": "Repeat feature",
       "layFlat": "Lay on the bed",
       "combineJoin": "Join",
       "combineCut": "Cut",
@@ -979,7 +980,15 @@
       "shell": "Wall thickness",
       "honeycomb": "Cell size",
       "voronoi": "Cell size",
+      "repeat": "Spacing",
       "patternLinear": "Spacing"
+    },
+    "repeat": {
+      "as": "Layout",
+      "row": "Row",
+      "ring": "Ring",
+      "way": "Direction",
+      "axis": "Axis"
     },
     "count": "Count (incl. original)",
     "invalid": "Type a number",
@@ -1001,6 +1010,7 @@
       "mirrorCopy": "Adds the body's mirror image as a part of its own, 5 mm beside the picked face: the left one to a right one",
       "patternLinear": "Copies the body in a row away from the picked face; copies that touch it are joined to it",
       "patternCircular": "Copies the body round the axis of the picked round face, such as spokes round a hub; where they meet they are joined",
+      "repeat": "Repeats the pocket, hole or boss of the picked face: in a row, or in a ring about the middle of the body",
       "layFlat": "Turns and moves the body so the picked face lies on the bed",
       "combineJoin": "Joins {tool} into {body}",
       "combineCut": "Cuts {tool} out of {body}",
@@ -1016,6 +1026,9 @@
       "chamfer": "The chamfer is too wide for this edge – try a smaller value.",
       "boolean": "The shape cannot be joined to the part like this – move it or make it smaller.",
       "offFace": "It does not fit on the face there – centre it on the face or make it smaller.",
+      "needs070": "This needs SolidCraft 0.70 or newer.",
+      "noFeature": "This face belongs to no pocket, hole or boss SolidCraft can copy – click a face of the feature itself.",
+      "copyOutside": "Not every copy lies on the part – use fewer copies, a smaller spacing or another direction.",
       "other": "SolidCraft cannot build it like this – try another value.",
       "details": "Details"
     },

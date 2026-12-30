@@ -9,7 +9,7 @@ import { platform } from '../platform';
 import { Button } from '../ui/Button';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { CadIcon } from '../ui/CadIcon';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionKind, type ActionNote } from './actionKinds';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, REPEAT_WAYS, repeatStart, startSize, wallBehind, wayVector, type ActionKind, type ActionNote, type RepeatWay } from './actionKinds';
 import { useFacePosition } from './facePosition';
 import { parseLength } from './lengthInput';
 import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './measure';
@@ -17,7 +17,7 @@ import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
 import { useLogoSpot } from './LogoPanel';
 import { passKey, NumberField, TextField } from '../ui/Field';
-import { Checkbox, chipToggleClass } from '../ui/Choice';
+import { Checkbox, chipToggleClass, Select as Choice } from '../ui/Choice';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
 import { failureNotice } from '../ui/failure';
 
@@ -36,6 +36,7 @@ export const ACTION_ICONS: Record<ActionKind, ReactNode> = {
   mirrorCopy: <CadIcon name="mirror" className="size-icon-sm" />,
   patternLinear: <CadIcon name="patternLinear" className="size-icon-sm" />,
   patternCircular: <CadIcon name="patternCircular" className="size-icon-sm" />,
+  repeat: <CadIcon name="patternLinear" className="size-icon-sm" />,
   layFlat: <IconArrowBarToDown className="size-icon-sm" aria-hidden />,
   combineJoin: <CadIcon name="union" className="size-icon-sm" />,
   combineCut: <CadIcon name="subtract" className="size-icon-sm" />,
@@ -48,7 +49,7 @@ const SIZELESS: readonly ActionKind[] = ['mirror', 'mirrorCopy', 'patternCircula
 /** Actions that use a second body as a tool: it goes, unless kept. */
 const TOOLED: readonly ActionKind[] = ['combineJoin', 'combineCut', 'combineIntersect'];
 /** Actions that make copies: a count goes with them, the body counted. */
-const COUNTED: readonly ActionKind[] = ['patternLinear', 'patternCircular'];
+const COUNTED: readonly ActionKind[] = ['patternLinear', 'patternCircular', 'repeat'];
 /** The gap between copies in a row at first (mm, own choice): they print apart. */
 const PATTERN_GAP = 5;
 
@@ -70,7 +71,7 @@ function extentAlong(body: BodyModel | undefined, direction: readonly number[]):
   return high > low ? high - low : 0;
 }
 
-function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false, depth = 0): DesignAction {
+function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false, depth = 0, repeat: { way: RepeatWay; middle: [number, number, number] | null } = { way: '+X', middle: null }): DesignAction {
   const points = picks.map((pick) => pick.point);
   const [first] = points as [[number, number, number]];
   switch (kind) {
@@ -87,6 +88,8 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
       return { action: 'patternLinear', body, points: [first], direction: direction ?? [0, 0, 1], size, count };
     case 'patternCircular':
       return { action: 'patternCircular', body, points: [first], count };
+    case 'repeat':
+      return { action: 'repeat', body, points: [first], direction: wayVector(repeat.way), count, place: repeat.middle ? { origin: repeat.middle } : { spacing: size } };
     case 'layFlat':
       return { action: 'layFlat', body, points: [first] };
     case 'combineJoin':
@@ -134,6 +137,8 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const [open, setOpen] = useState<ActionKind | null>(null);
   const [text, setText] = useState('');
   const [count, setCount] = useState(3);
+  // A repeated pocket, hole or boss: in a row along a way, or in a ring about it through the body's middle (`middle`).
+  const [repeat, setRepeat] = useState<{ way: RepeatWay; middle: [number, number, number] | null }>({ way: '+X', middle: null });
   const direction = faceNormal(bodies, picks[0]);
   const [state, setState] = useState<{ text: string; ok: boolean; error?: string } | null>(null);
   const latest = useRef(0);
@@ -146,7 +151,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const bed = bedOf(bodies, picks[0]?.body ?? -1, printFaces, groups);
   const decimal = (1.5).toLocaleString(i18n.language).charAt(1);
   // Extrude also takes a negative distance (a cut); the others are positive lengths.
-  const sizeless = open !== null && SIZELESS.includes(open);
+  const sizeless = open !== null && (SIZELESS.includes(open) || (open === 'repeat' && repeat.middle !== null));
   const size = open === 'extrude' && text.trim().startsWith('-') ? -parseLength(text.trim().slice(1)) : parseLength(text);
   const valid = sizeless || (Number.isFinite(size) && size !== 0);
   const plan = open && valid ? actionPlan(open, size, bodies, picks, bed, print) : null;
@@ -174,7 +179,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     const typed = text;
     const timer = setTimeout(() => {
       platform()
-        .design.previewAction(actionOf(open, body, picks, built, at, count, direction, tool, keep, depth))
+        .design.previewAction(actionOf(open, body, picks, built, at, count, direction, tool, keep, depth, repeat))
         .then((result) => {
           if (latest.current !== id) return;
           setState(result.ok ? { text: typed, ok: true } : { text: typed, ok: false, error: result.error });
@@ -189,15 +194,22 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
     };
     // at is derived from centre; its array is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join(), count, keep]);
+  }, [open, body, picks, built, valid, busy, text, onGhost, Boolean(refused), at?.join(), count, keep, repeat]);
+
+  // Where the repeated feature goes at first, and the row's spacing: the picked face's size that way and a gap, in whole millimetres.
+  const [pick] = picks;
+  const startOf = () => (pick?.kind === 'face' && bodies[pick.body] ? repeatStart(bodies[pick.body] as BodyModel, pick.face, pick.point) : null);
+  const spacingAlong = (way: RepeatWay) => Math.ceil((startOf()?.size['XYZ'.indexOf(way.charAt(1))] ?? 0) + PATTERN_GAP);
 
   const choose = (kind: ActionKind | null, start?: number) => {
+    const first = kind === 'repeat' ? startOf() : null;
+    if (first) setRepeat({ way: first.row, middle: null });
     setOpen(kind);
     setState(null);
     onGhost(null);
     setCount(kind === 'patternCircular' ? 4 : 3);
     // A row's copies start apart by the body's own thickness along the face and a gap, rounded up to whole millimetres.
-    const spacing = kind === 'patternLinear' && direction ? Math.ceil(extentAlong(bodies[picks[0]?.body ?? -1], direction) + PATTERN_GAP) : undefined;
+    const spacing = kind === 'patternLinear' && direction ? Math.ceil(extentAlong(bodies[picks[0]?.body ?? -1], direction) + PATTERN_GAP) : first ? spacingAlong(first.row) : undefined;
     setText(kind ? String(start ?? spacing ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
   };
 
@@ -228,7 +240,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
 
   const apply = () => {
     if (!open || !valid || busy || refused || !current?.ok) return;
-    const action = actionOf(open, body, picks, built, at, count, direction, tool, keep, depth);
+    const action = actionOf(open, body, picks, built, at, count, direction, tool, keep, depth, repeat);
     choose(null);
     void platform()
       .design.applyAction(action)
@@ -260,6 +272,32 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
       </ToggleButtonGroup>
       {busy ? <p className="text-xs text-text-muted" data-testid="hud-actions-wait">{t('reasons.assistantWorking')}</p> : null}
       {open === 'hole' ? position : null}
+      {open === 'repeat' ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Choice
+            label={t('hud.repeat.as')}
+            value={repeat.middle ? 'ring' : 'row'}
+            items={(['row', 'ring'] as const).map((id) => ({ id, label: t(`hud.repeat.${id}`) }))}
+            onChange={(id) => {
+              const first = startOf();
+              if (!first) return;
+              setState(null);
+              setRepeat(id === 'ring' ? { way: first.ring, middle: first.middle } : { way: first.row, middle: null });
+            }}
+            testId="action-repeat-as"
+          />
+          <Choice
+            label={t(repeat.middle ? 'hud.repeat.axis' : 'hud.repeat.way')}
+            value={repeat.way}
+            items={REPEAT_WAYS.filter((way) => !repeat.middle || way.startsWith('+')).map((id) => ({ id, label: repeat.middle ? id.charAt(1) : id }))}
+            onChange={(way) => {
+              setState(null);
+              setRepeat({ ...repeat, way });
+            }}
+            testId="action-repeat-way"
+          />
+        </div>
+      ) : null}
       {open && COUNTED.includes(open) ? (
         <NumberField label={t('hud.count')} value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} disabledReason={t('reasons.assistantWorking')} testId="action-count" />
       ) : null}
