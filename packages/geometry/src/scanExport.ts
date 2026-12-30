@@ -49,11 +49,11 @@ export function write3mf({ positions, index }: ScanMesh): Uint8Array<ArrayBuffer
   const file = (name: string, write: (text: (value: string) => void) => void) => {
     const entry = new ZipDeflate(name);
     zip.add(entry);
-    write((value) => entry.push(strToU8(value)));
+    write((value) => { entry.push(strToU8(value)); });
     entry.push(new Uint8Array(0), true);
   };
-  file('[Content_Types].xml', (text) => text(`${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`));
-  file('_rels/.rels', (text) => text(`${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`));
+  file('[Content_Types].xml', (text) => { text(`${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`); });
+  file('_rels/.rels', (text) => { text(`${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`); });
   file('3D/3dmodel.model', (text) => {
     const rows = (count: number, row: (i: number) => string) => {
       for (let from = 0; from < count; from += CHUNK) text(Array.from({ length: Math.min(CHUNK, count - from) }, (_, i) => row(from + i)).join(''));
