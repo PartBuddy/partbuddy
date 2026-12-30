@@ -41,7 +41,7 @@ export function useScans(): void {
         // An edited scan was written in millimetres.
         const prepared = await askScanWorker({ call: 'prepare', scan: entry.id, scale: entry.edited ? 1 : UNIT_MM[unit] });
         if (!wanted()) return;
-        setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles });
+        setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles, putBack: prepared.putBack });
         if (entry.unit === null)
           useStudio.getState().setNotice({ tone: 'success', text: t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) }) });
       } catch (error) {
@@ -65,7 +65,7 @@ export function useScans(): void {
         scans: entries.map((entry) => {
           const known = scans.find((scan) => scan.id === entry.id);
           const edited = entry.edited ?? false;
-          return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, edited, undo: false, control: entry.control };
+          return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, edited, undo: false, putBack: [], control: entry.control };
         }),
         scanHidden: scanHidden.filter((id) => ids.has(id)),
       });

@@ -89,6 +89,8 @@ export const scanAskSchema = z.discriminatedUnion('ask', [
   z.object({ ask: z.literal('section'), scan: scanIdSchema, axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
   /** `revision`: the design's the body is measured in, which the view may show a moment later. */
   z.object({ ask: z.literal('deviation'), scan: scanIdSchema, body: z.string().max(200), revision: z.number() }).strict(),
+  /** Looks for what broke off at `at` and shows the proposals to the user. */
+  z.object({ ask: z.literal('restore'), scan: scanIdSchema, at: vec3 }).strict(),
   z.object({ ask: z.literal('hull'), scan: scanIdSchema, clearance: z.number().positive(), opening: vec3 }).strict(),
   /** `revision`: the design's with the pocket in it, which the view may show a moment later. */
   z.object({ ask: z.literal('room'), scan: scanIdSchema, body: z.string().max(200), clearance: z.number().positive(), revision: z.number() }).strict(),
@@ -102,17 +104,22 @@ const surfaceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cone'), origin: vec3, axis: vec3, half: z.number() }),
 ]);
 export const scanAnswers = {
-  sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number() })).max(MAX_SCANS),
+  /** `putBack`: where what broke off was put back, so the scan there was never scanned. */
+  sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })) })).max(MAX_SCANS),
   /** `open`: the side of the whole part nothing was scanned of. */
   faces: z.object({
-    faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional() })).max(50),
+    faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional(), putBack: z.number() })).max(50),
     open: z.object({ facing: vec3, area: z.number() }).nullable(),
   }),
   section: z.object({
     loops: z.array(z.object({ curves: z.array(sketchCurveSchema).max(1500), gaps: z.array(z.object({ from: point2, to: point2, length: z.number() })).max(500) })).max(50),
     stray: z.number(),
     usual: z.number(),
+    putBack: z.array(z.object({ min: point2, max: point2 })),
   }),
+  restore: z
+    .array(z.object({ source: z.union([z.object({ kind: z.literal('mirror') }), z.object({ kind: z.literal('turn'), count: z.number().nullable() })]), share: z.number(), min: vec3, max: vec3 }))
+    .max(3),
   deviation: z
     .object({ middle: z.number(), usual: z.number(), within: z.object({ tenth: z.number(), quarter: z.number() }), apart: z.number(), worst: z.array(z.object({ at: vec3, off: z.number(), area: z.number(), facing: vec3 })).max(20) })
     .nullable(),

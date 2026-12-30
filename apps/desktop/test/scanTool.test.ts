@@ -10,13 +10,15 @@ import { DEFAULT_PRINTER } from '../src/shared/toolFit';
 const upstream: UpstreamTools = { instructions: () => undefined, listTools: () => Promise.resolve([]), callTool: () => Promise.reject(new Error('unused')) };
 const PLUG: ScanEntry = { id: 'scan-a1', name: 'Plug', format: 'ply', unit: 'mm', control: { scan: 20.02, real: 20 } };
 
-function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unknown>>, cut: number | null = 7) {
+const SIZE = { id: 'scan-a1', min: [0, 0, 0], max: [40, 20, 30], triangles: 1000 };
+
+function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unknown>>, cut: number | null = 7, putBack: unknown[] = []) {
   const asked: ScanAsk[] = [];
   const cuts: string[] = [];
   const sketches: ScanSketchRequest[] = [];
   const desk: ScanDesk = new ScanDesk((id, ask) => {
-    asked.push(ask);
-    desk.answer(id, ask.ask in answers ? { ok: true, result: answers[ask.ask] } : { ok: false, message: 'still being read' });
+    if (ask.ask !== 'sizes') asked.push(ask);
+    desk.answer(id, ask.ask === 'sizes' ? { ok: true, result: [{ ...SIZE, putBack }] } : ask.ask in answers ? { ok: true, result: answers[ask.ask] } : { ok: false, message: 'still being read' });
   });
   const tools = withScanTool(upstream, {
     scans: () => scans,
@@ -48,6 +50,7 @@ const SECTION = {
   ],
   stray: 0.2,
   usual: 0.05,
+  putBack: [],
 };
 const pocket = { action: 'pocket', body: 'Holder', opening: 'top' };
 
@@ -83,7 +86,7 @@ describe('partbuddy_scan', () => {
 
   it('writes faces and sections as sizes', async () => {
     const { call } = setup([PLUG], {
-      faces: { faces: [{ surface: { kind: 'cylinder', origin: [0, 0, 0], axis: [0, 0, 1], radius: 4 }, point: [4, 0, 1], spread: 0.031, hollow: true, round: 90, area: 210.4 }], open: { facing: [0, 1, 0], area: 1439.1 } },
+      faces: { faces: [{ surface: { kind: 'cylinder', origin: [0, 0, 0], axis: [0, 0, 1], radius: 4 }, point: [4, 0, 1], spread: 0.031, hollow: true, round: 90, area: 210.4, putBack: 0 }], open: { facing: [0, 1, 0], area: 1439.1 } },
       section: SECTION,
     });
     expect((await call({ action: 'faces' })).text).toContain('- hole Ø 8 mm, axis [0, 0, 1] through [0, 0, 0]; at [4, 0, 1], 210 mm², spread 0.03 mm, only 90° of the way round scanned: size unsure');
@@ -94,7 +97,7 @@ describe('partbuddy_scan', () => {
   });
 
   it('gives the rules for a rebuild with the first sizes, not with every face', async () => {
-    const face = { surface: { kind: 'plane', origin: [0, 0, 0], normal: [0, 0, 1] }, point: [0, 0, 0], spread: 0.02, hollow: false, round: 360 };
+    const face = { surface: { kind: 'plane', origin: [0, 0, 0], normal: [0, 0, 1] }, point: [0, 0, 0], spread: 0.02, hollow: false, round: 360, putBack: 0 };
     const plane = (normal: number[]) => ({ ...face, surface: { kind: 'plane', origin: [0, 0, 0], normal }, area: 500 });
     const askew = async (...normals: number[][]) => (await setup([PLUG], { faces: { faces: normals.map(plane), open: null } }).call({ action: 'faces' })).text.includes('stands askew by about 2.9°');
     expect(await askew([0.05, 0, 0.99875], [0.99875, 0, -0.05])).toBe(true);
@@ -125,11 +128,54 @@ describe('partbuddy_scan', () => {
     expect((await setup([PLUG], { deviation: null }).call({ action: 'deviation', body: 'Holder' })).text).toContain('nowhere near');
   });
 
+  it('says in every answer what of the scan was put back and never scanned', async () => {
+    const box = { min: [30, 0, 10], max: [40, 20, 30] };
+    const face = { surface: { kind: 'plane', origin: [0, 0, 0], normal: [0, 0, 1] }, point: [35, 5, 30], spread: 0.02, hollow: false, round: 360, area: 80 };
+    const { call } = setup(
+      [PLUG],
+      {
+        faces: { faces: [{ ...face, putBack: 1 }, { ...face, putBack: 0.4 }, { ...face, putBack: 0 }], open: null },
+        section: { ...SECTION, putBack: [{ min: [30, 0], max: [40, 20] }] },
+        deviation: { middle: 0, usual: 0.1, within: { tenth: 0.9, quarter: 1 }, apart: 0, worst: [{ at: [40.1, 3, 20], off: 0.4, area: 5, facing: [1, 0, 0] }, { at: [1, 3, 20], off: 0.3, area: 5, facing: [1, 0, 0] }] },
+        hull: HULL,
+        room: { least: 0.21, low: 0.38, tight: 0 },
+      },
+      7,
+      [box],
+    );
+    const line = 'not scanned: the scan within [30, 0, 10] to [40, 20, 30]';
+    expect((await call({ action: 'list' })).text).toContain('PUT BACK, not scanned: within [30, 0, 10] to [40, 20, 30]');
+    const faces = (await call({ action: 'faces' })).text;
+    expect(faces).toContain(line);
+    expect(faces.match(/PUT BACK, not scanned\n|% of it PUT BACK/g)).toHaveLength(2);
+    expect((await call({ action: 'section', axis: 'z', at: 20 })).text).toContain('the curves within [30, 0] to [40, 20]');
+    expect((await call({ action: 'sketch', axis: 'z', at: 20 })).text).toContain('put back, not scanned');
+    const deviation = (await call({ action: 'deviation', body: 'Holder' })).text;
+    expect(deviation).toContain(line);
+    expect(deviation.match(/, PUT BACK$/gm)).toHaveLength(1);
+    expect((await call(pocket)).text).toContain(line);
+  });
+
+  it('only offers the user what broke off, and asks for sizes where the part does not show it', async () => {
+    const point = [35, 5, 10];
+    const { asked, call } = setup([PLUG], { restore: [{ source: { kind: 'mirror' }, share: 0.97, min: [30, 0, 10], max: [40, 20, 30] }, { source: { kind: 'turn', count: 6 }, share: 0.84, min: [30, 0, 10], max: [40, 20, 28] }] });
+    const { text } = await call({ action: 'restore', point });
+    expect(asked).toEqual([{ ask: 'restore', scan: 'scan-a1', at: point }]);
+    expect(text).toContain('nothing is put back yet');
+    expect(text).toContain('- 1: mirrored from the other side of the part, [30, 0, 10] to [40, 20, 30], 97 %');
+    expect(text).toContain('- 2: taken from the 6 repeats round the part');
+    const none = (await setup([PLUG], { restore: [] }).call({ action: 'restore', point })).text;
+    expect(none).toContain(`ask the user with ${ASK_TOOL} for the sizes`);
+    expect(none).toContain('call it a guess');
+    expect((await call({ action: 'restore' })).failed).toBe(true);
+  });
+
   it('counts as a change of the design only when it cuts or sketches', () => {
     expect(changesDesign(SCAN_TOOL, pocket)).toBe(true);
     expect(changesDesign(SCAN_TOOL, { action: 'sketch', axis: 'z', at: 5 })).toBe(true);
     expect(changesDesign(SCAN_TOOL, { action: 'deviation', body: 'Holder' })).toBe(false);
     expect(changesDesign(SCAN_TOOL, { action: 'faces' })).toBe(false);
+    expect(changesDesign(SCAN_TOOL, { action: 'restore', point: [0, 0, 0] })).toBe(false);
   });
 });
 
