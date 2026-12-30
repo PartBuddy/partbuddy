@@ -223,7 +223,7 @@ const REBUILD_DESIGNED =
   'If the rounded sizes of a chain do not add up to its whole, keep the outer size and the places of holes. ' +
   'Ask with partbuddy_ask only when the user wants something changed and its size is not clear; the plan names the main sizes as assumptions the user can correct. ' +
   'Build where the model lies, from sketches, extrusions and holes with the main sizes as parameters, fillets and chamfers last. ' +
-  'After building, call "deviation" and correct every place that is off by more than 0.1 mm, unless you rounded that size or the user changed it; measure again, and tell the user the last numbers and which sizes you rounded. ' +
+  'After building, call "deviation" and correct every place that is off by more than 0.1 mm, unless you rounded that size or the user changed it; measure again, and tell the user the last numbers and which sizes you rounded, and once that a rebuild of someone else\'s model stays under the licence of the original. ' +
   'A free form (a figure, an organic shape: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to insert the same file as a part and print it as it is, or to use it with "pocket".';
 
 type Box = { min: readonly number[]; max: readonly number[] };

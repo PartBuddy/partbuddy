@@ -43,7 +43,7 @@ export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unsc
 export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array; /** The share of it that was put back, not scanned. */ putBack: number };
 export interface ScanAnswers {
   /** `parts`: what a 3MF offers to choose from. */
-  read: { size: [number, number, number]; triangles: number; parts: ScanPart[] };
+  read: { size: [number, number, number]; triangles: number; designed: boolean; parts: ScanPart[] };
   prepare: ScanEdited;
   /** Null where there is nothing to take away. */
   table: ScanMarked | null;
@@ -152,8 +152,9 @@ async function answer(request: ScanCall): Promise<Answer> {
   switch (request.call) {
     case 'read': {
       const { mesh, parts } = request.format === '3mf' ? parseScan3mf(request.bytes, request.part) : { mesh: parseScan(request.bytes, request.format), parts: [] };
-      scans.set(request.scan, { mesh, designed: mesh.colors === null && isDesigned(mesh), facets: null, marked: null, restored: [], earlier: [] });
-      return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3, parts } };
+      const designed = mesh.colors === null && isDesigned(mesh);
+      scans.set(request.scan, { mesh, designed, facets: null, marked: null, restored: [], earlier: [] });
+      return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3, designed, parts } };
     }
     case 'prepare': {
       const loaded = loadedOf(request.scan);
