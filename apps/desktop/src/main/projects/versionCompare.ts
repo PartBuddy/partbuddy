@@ -1,6 +1,22 @@
 import type { VersionComparison } from '../../shared/contract';
 import { gramsOf, shellVolume, type Span } from '../../shared/mass';
 
+/** What the version is inserted as for a comparison. */
+export const VERSION_COMPONENT = 'PartBuddy version';
+/** A further copy of a part in the inserted version: "<body> (PartBuddy version:1/<occurrence>/<occurrence>)" (SolidCraft 0.77.0). */
+const VERSION_COPY = new RegExp(`^(.+) \\(${VERSION_COMPONENT}:\\d+/(.+)\\)$`);
+export const isVersionCopy = (name: string) => VERSION_COPY.test(name);
+
+/**
+ * The name a body of the inserted version has in the design itself: without the " (2)" SolidCraft adds to a body or an
+ * occurrence whose name exists already, and a further copy of a part without the inserted component in its place.
+ */
+export function nameInDesign(name: string): string {
+  const own = (text: string) => text.replace(/ \(\d+\)$/, '');
+  const [, body, place] = VERSION_COPY.exec(name) ?? [];
+  return body && place ? `${own(body)} (${place.split('/').map(own).join('/')})` : own(name);
+}
+
 /** At most this many differing regions per body; the rest are counted in the total volume only. */
 const MAX_REGIONS = 20;
 /**
@@ -46,7 +62,7 @@ export function summarizeComparison(
   const bought = new Set(raw.bought);
   for (const entry of Array.isArray(listed) ? (listed as { name?: unknown; volume_mm3?: unknown; area_mm2?: unknown }[]) : []) {
     const [solid, area] = [num(entry.volume_mm3), num(entry.area_mm2)];
-    if (print && typeof entry.name === 'string' && !bought.has(entry.name) && !bought.has(entry.name.replace(/ \(\d+\)$/, '')) && solid !== null && area !== null) shells.set(entry.name, shellVolume(Math.abs(solid), area, print.nozzle));
+    if (print && typeof entry.name === 'string' && !bought.has(entry.name) && !bought.has(nameInDesign(entry.name)) && solid !== null && area !== null) shells.set(entry.name, shellVolume(Math.abs(solid), area, print.nozzle));
   }
   /** The change of the printed mass from the body `before` to the body `after`; a side that is none weighs nothing. */
   const grams = (before: string | null, after: string | null): [number, number] | null => {
@@ -79,7 +95,7 @@ export function summarizeComparison(
     });
   }
   const without = { volumeBefore: null, volumeAfter: null, addedMm3: 0, removedMm3: 0, movedMm: 0, regions: [] };
-  for (const name of raw.onlyInVersion) bodies.push({ body: name.replace(/ \(\d+\)$/, '').slice(0, 200), status: 'removed', ...without, grams: grams(name, null) });
+  for (const name of raw.onlyInVersion) bodies.push({ body: nameInDesign(name).slice(0, 200), status: 'removed', ...without, grams: grams(name, null) });
   for (const name of raw.onlyNow) bodies.push({ body: name.slice(0, 200), status: 'added', ...without, grams: grams(null, name) });
   return { bodies: bodies.slice(0, 500) };
 }

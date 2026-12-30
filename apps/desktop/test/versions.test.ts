@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { summarizeComparison } from '../src/main/projects/versionCompare';
+import { isVersionCopy, nameInDesign, summarizeComparison } from '../src/main/projects/versionCompare';
 import { MAX_AUTOMATIC, VersionStore } from '../src/main/projects/versionStore';
 
 const dirs: string[] = [];
@@ -130,6 +130,18 @@ describe('version comparison (B5)', () => {
     expect(shifted([3.012, 4, 0])).toBe('changed');
     expect(summarizeComparison({ pairs: [{ body: 'P', result: { ...moved, difference: { volume_percent: 0, center_of_mass_distance_mm: 5, center_of_mass: [3, 4, 0] } } }], onlyInVersion: [], onlyNow: [] }).bodies[0]?.status).toBe('changed');
     expect(result.bodies[3]).toMatchObject({ movedMm: 0, regions: [{ side: 'removed', center: [15, 10, 2.5] }, { side: 'added', center: [10, 10, 2.5] }] });
+  });
+});
+
+describe('the copies of a part in an inserted version', () => {
+  it('finds the name each has in the design', () => {
+    // As SolidCraft 0.77.0 names them where the design has the same parts, and where it has them no more.
+    const names = ['Foot (2)', 'Foot (2) (PartBuddy version:1/Foot:2 (2))', 'Foot (2) (PartBuddy version:1/Shelf:2 (2)/Foot:1 (2))', 'Old (PartBuddy version:1/Old:2)'];
+    expect(names.map(nameInDesign)).toEqual(['Foot', 'Foot (Foot:2)', 'Foot (Shelf:2/Foot:1)', 'Old (Old:2)']);
+    expect(names.map(isVersionCopy)).toEqual([false, true, true, true]);
+    // A further copy in the design itself is none of the version's.
+    expect([isVersionCopy('Foot (Foot:2)'), nameInDesign('Foot (Foot:2)')]).toEqual([false, 'Foot (Foot:2)']);
+    expect(summarizeComparison({ pairs: [], onlyInVersion: names.slice(3), onlyNow: [] }).bodies).toMatchObject([{ body: 'Old (Old:2)', status: 'removed' }]);
   });
 });
 

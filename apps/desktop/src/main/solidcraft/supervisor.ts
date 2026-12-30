@@ -31,6 +31,7 @@ import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSoli
 import type { MeshUnit, ScanSketchRequest } from '../../shared/scan';
 import { scanSketchSteps } from './scanSketch';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
+import { isVersionCopy, nameInDesign, VERSION_COMPONENT } from '../projects/versionCompare';
 import { filamentSlots, readParts } from '../projects/parts';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
@@ -572,7 +573,8 @@ export class SolidCraftSupervisor {
    * Compares a saved version with the open design (B5). The version's bodies are written as STEP
    * by `solidcraft-cli` (a design cannot be linked into itself), inserted on trial and compared
    * body by body with `inspect.compare`; the trial leaves the design as it was. Bodies are paired
-   * by name: SolidCraft names an inserted body that exists already `Name (2)`.
+   * by name (`nameInDesign`): SolidCraft names an inserted body that exists already `Name (2)`, and lists only the first
+   * placement of a part under `created_bodies`; its other copies are read from the design (0.77.0, 2026-12-30).
    */
   async compareWith(versionFile: string): Promise<{ pairs: { body: string; version: string; result: unknown }[]; onlyInVersion: string[]; onlyNow: string[]; measured: unknown; bought: string[] }> {
     const cli = this.cli();
@@ -581,15 +583,17 @@ export class SolidCraftSupervisor {
     try {
       const step = join(folder, 'version.step');
       await this.runCli(cli, ['run', '--in', versionFile, '--out', step, '--quiet']);
-      const insert = { command: 'file.insert_step', params: { path: step, name: 'PartBuddy version', names: 'solid' } };
-      const first = await this.trialInCache([insert]);
+      const insert = { command: 'file.insert_step', params: { path: step, name: VERSION_COMPONENT, names: 'solid' } };
+      const first = await this.trialInCache([insert, { command: 'document.inspect', params: {} }]);
       const created = (first?.[0] as { created_bodies?: unknown } | undefined)?.created_bodies;
-      const versionBodies = Array.isArray(created) ? created.filter((name): name is string => typeof name === 'string') : [];
+      const listed = (first?.[1] as { bodies?: { name?: unknown }[] } | undefined)?.bodies ?? [];
+      const isName = (name: unknown): name is string => typeof name === 'string';
+      const versionBodies = [...(Array.isArray(created) ? created.filter(isName) : []), ...listed.map((body) => body.name).filter(isName).filter(isVersionCopy)];
       const current = this.latest?.structure.bodies.map((body) => body.name) ?? [];
       const pairs: { version: string; body: string }[] = [];
       const onlyInVersion: string[] = [];
       for (const name of versionBodies) {
-        const base = name.replace(/ \(\d+\)$/, '');
+        const base = nameInDesign(name);
         if (base !== name && current.includes(base)) pairs.push({ version: name, body: base });
         else onlyInVersion.push(name);
       }
