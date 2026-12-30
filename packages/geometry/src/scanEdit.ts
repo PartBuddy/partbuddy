@@ -1,0 +1,370 @@
+import { Matrix4, Quaternion, SRGBColorSpace, Color, Vector3 } from 'three';
+
+import type { ScanMesh } from './scan';
+
+/**
+ * Cleaning a scan and standing it up. Every function names triangles by their number in `mesh.index` and leaves the mesh
+ * as it is; the methods are the usual ones (random planes with a refit, union of corners, growing from a click).
+ */
+
+type Vec3 = [number, number, number];
+export interface ScanPlane {
+  /** A point on the plane. */
+  origin: Vec3;
+  /** Unit length, pointing out of the scanned thing. */
+  normal: Vec3;
+}
+
+/** Centre, unit normal and area of every triangle. */
+export interface Facets {
+  centre: Float32Array;
+  normal: Float32Array;
+  area: Float32Array;
+}
+
+export function facetsOf({ positions, index }: ScanMesh): Facets {
+  const count = index.length / 3;
+  const centre = new Float32Array(count * 3);
+  const normal = new Float32Array(count * 3);
+  const area = new Float32Array(count);
+  for (let t = 0; t < count; t += 1) {
+    const [a, b, c] = [(index[t * 3] ?? 0) * 3, (index[t * 3 + 1] ?? 0) * 3, (index[t * 3 + 2] ?? 0) * 3];
+    const [ax = 0, ay = 0, az = 0] = [positions[a], positions[a + 1], positions[a + 2]];
+    const [bx = 0, by = 0, bz = 0] = [positions[b], positions[b + 1], positions[b + 2]];
+    const [cx = 0, cy = 0, cz = 0] = [positions[c], positions[c + 1], positions[c + 2]];
+    const x = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+    const y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    const z = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const length = Math.sqrt(x * x + y * y + z * z);
+    const scale = length > 0 ? 1 / length : 0;
+    centre[t * 3] = (ax + bx + cx) / 3;
+    centre[t * 3 + 1] = (ay + by + cy) / 3;
+    centre[t * 3 + 2] = (az + bz + cz) / 3;
+    normal[t * 3] = x * scale;
+    normal[t * 3 + 1] = y * scale;
+    normal[t * 3 + 2] = z * scale;
+    area[t] = length / 2;
+  }
+  return { centre, normal, area };
+}
+
+/** The plane through `triangles` with the least squares of their distances, weighted by area, and the spread about it. */
+export function fitPlane({ centre, normal, area }: Facets, triangles: ArrayLike<number>): (ScanPlane & { spread: number }) | null {
+  let weight = 0;
+  const o = [0, 0, 0];
+  const n = [0, 0, 0];
+  for (let i = 0; i < triangles.length; i += 1) {
+    const t = triangles[i] ?? 0;
+    const w = area[t] ?? 0;
+    weight += w;
+    for (let k = 0; k < 3; k += 1) {
+      o[k] = (o[k] ?? 0) + w * (centre[t * 3 + k] ?? 0);
+      n[k] = (n[k] ?? 0) + w * (normal[t * 3 + k] ?? 0);
+    }
+  }
+  if (weight === 0) return null;
+  const [ox = 0, oy = 0, oz = 0] = o.map((value) => value / weight);
+  const m = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < triangles.length; i += 1) {
+    const t = triangles[i] ?? 0;
+    const w = (area[t] ?? 0) / weight;
+    const [x, y, z] = [(centre[t * 3] ?? 0) - ox, (centre[t * 3 + 1] ?? 0) - oy, (centre[t * 3 + 2] ?? 0) - oz];
+    [x * x, x * y, x * z, y * y, y * z, z * z].forEach((value, k) => {
+      m[k] = (m[k] ?? 0) + w * value;
+    });
+  }
+  const found = smallestAxis(m as [number, number, number, number, number, number]);
+  const outward = found.axis[0] * (n[0] ?? 0) + found.axis[1] * (n[1] ?? 0) + found.axis[2] * (n[2] ?? 0) < 0 ? -1 : 1;
+  return { origin: [ox, oy, oz], normal: found.axis.map((value) => value * outward) as Vec3, spread: Math.sqrt(Math.max(0, found.value)) };
+}
+
+/** The eigenvector of the smallest eigenvalue of a symmetric matrix (xx, xy, xz, yy, yz, zz), by Jacobi turns. */
+export function smallestAxis([xx, xy, xz, yy, yz, zz]: [number, number, number, number, number, number]): { axis: Vec3; value: number } {
+  const a = [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]] as [Vec3, Vec3, Vec3];
+  const v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [Vec3, Vec3, Vec3];
+  for (let sweep = 0; sweep < 24; sweep += 1) {
+    for (const [p, q] of [[0, 1], [0, 2], [1, 2]] as const) {
+      if (Math.abs(a[p][q]) < 1e-18) continue;
+      const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+      const t = (theta < 0 ? -1 : 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+      const c = 1 / Math.sqrt(t * t + 1);
+      const s = t * c;
+      for (const row of [0, 1, 2] as const) [a[row][p], a[row][q]] = [c * a[row][p] - s * a[row][q], s * a[row][p] + c * a[row][q]];
+      for (const column of [0, 1, 2] as const) [a[p][column], a[q][column]] = [c * a[p][column] - s * a[q][column], s * a[p][column] + c * a[q][column]];
+      for (const row of [0, 1, 2] as const) [v[row][p], v[row][q]] = [c * v[row][p] - s * v[row][q], s * v[row][p] + c * v[row][q]];
+    }
+  }
+  const least = ([0, 1, 2] as const).reduce<0 | 1 | 2>((best, k) => (a[k][k] < a[best][best] ? k : best), 0);
+  return { axis: [v[0][least], v[1][least], v[2][least]], value: a[least][least] };
+}
+
+/** The same numbers every time, so a scan gives the same suggestion again. */
+function* random(): Generator<number, never> {
+  let state = 0x9e3779b9;
+  for (;;) {
+    state = Math.imul(state ^ (state >>> 15), state | 1);
+    state ^= state + Math.imul(state ^ (state >>> 7), state | 61);
+    yield ((state ^ (state >>> 14)) >>> 0) / 2 ** 32;
+    state = (state + 0x6d2b79f5) | 0;
+  }
+}
+
+/** Triangles whose normal is within this of a plane's belong to it: a scanner's noise tilts small ones by 20° and more. */
+const ALONG = Math.cos((35 * Math.PI) / 180);
+
+/**
+ * The table a thing was scanned on: the plane that holds the most surface with everything else on one side of it.
+ * Gives the triangles of it and of what lies below; null where no plane holds a tenth of the surface.
+ */
+export function findTable(facets: Facets, diagonal: number): { plane: ScanPlane; triangles: Uint32Array } | null {
+  const { centre, normal, area } = facets;
+  const count = area.length;
+  const next = random();
+  const draw = () => next.next().value;
+  // Drawn by area, so a finely scanned corner weighs no more than a coarse one.
+  const sums = new Float64Array(count);
+  let total = 0;
+  for (let t = 0; t < count; t += 1) sums[t] = total += area[t] ?? 0;
+  const pick = () => {
+    const at = draw() * total;
+    let low = 0;
+    let high = count - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((sums[middle] ?? 0) < at) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  if (count === 0 || total === 0) return null;
+  const sample = Uint32Array.from({ length: 3000 }, pick);
+  const band = Math.max(0.15, diagonal * 0.002);
+  const p = (t: number) => new Vector3().fromArray(centre, t * 3);
+  let best: { origin: Vector3; normal: Vector3; hits: number } | null = null;
+  for (let round = 0; round < 600; round += 1) {
+    const [a, b, c] = [pick(), pick(), pick()];
+    const origin = p(a);
+    const n = p(b).sub(origin).cross(p(c).sub(origin));
+    if (n.lengthSq() === 0) continue;
+    n.normalize();
+    let hits = 0;
+    let above = 0;
+    let below = 0;
+    for (const t of sample) {
+      const d = ((centre[t * 3] ?? 0) - origin.x) * n.x + ((centre[t * 3 + 1] ?? 0) - origin.y) * n.y + ((centre[t * 3 + 2] ?? 0) - origin.z) * n.z;
+      if (d > band) above += 1;
+      else if (d < -band) below += 1;
+      else if (Math.abs((normal[t * 3] ?? 0) * n.x + (normal[t * 3 + 1] ?? 0) * n.y + (normal[t * 3 + 2] ?? 0) * n.z) > ALONG) hits += 1;
+    }
+    // One side holds next to nothing: a plane through the middle of a thing is no table.
+    if (Math.min(above, below) > sample.length * 0.02 || hits <= (best?.hits ?? sample.length * 0.1)) continue;
+    best = { origin, normal: above >= below ? n : n.negate(), hits };
+  }
+  if (!best) return null;
+  const near = (plane: ScanPlane, reach: number) => {
+    const list: number[] = [];
+    for (let t = 0; t < count; t += 1) if (Math.abs(distance(plane, centre, t)) <= reach && Math.abs(along(plane, normal, t)) > ALONG) list.push(t);
+    return list;
+  };
+  let plane: ScanPlane = { origin: best.origin.toArray(), normal: best.normal.toArray() };
+  for (let refit = 0; refit < 3; refit += 1) {
+    const fitted = fitPlane(facets, near(plane, band));
+    if (!fitted) break;
+    // Kept pointing at the thing, whichever way the scanner turned the table's triangles.
+    const turned = fitted.normal[0] * plane.normal[0] + fitted.normal[1] * plane.normal[1] + fitted.normal[2] * plane.normal[2] < 0;
+    plane = { origin: fitted.origin, normal: turned ? (fitted.normal.map((value) => -value) as Vec3) : fitted.normal };
+  }
+  const triangles: number[] = [];
+  for (let t = 0; t < count; t += 1) {
+    const d = distance(plane, centre, t);
+    if (d < -band || (d <= band && Math.abs(along(plane, normal, t)) > ALONG)) triangles.push(t);
+  }
+  return { plane, triangles: Uint32Array.from(triangles) };
+}
+
+const distance = ({ origin, normal }: ScanPlane, centre: Float32Array, t: number) =>
+  ((centre[t * 3] ?? 0) - origin[0]) * normal[0] + ((centre[t * 3 + 1] ?? 0) - origin[1]) * normal[1] + ((centre[t * 3 + 2] ?? 0) - origin[2]) * normal[2];
+const along = ({ normal }: ScanPlane, normals: Float32Array, t: number) =>
+  (normals[t * 3] ?? 0) * normal[0] + (normals[t * 3 + 1] ?? 0) * normal[1] + (normals[t * 3 + 2] ?? 0) * normal[2];
+
+/** Pieces that hang together with less than a twentieth of the largest one's surface, and how many there are. */
+export function loosePieces({ positions, index }: ScanMesh, { area }: Facets): { triangles: Uint32Array; pieces: number } {
+  const parent = Int32Array.from({ length: positions.length / 3 }, (_, i) => i);
+  const root = (v: number) => {
+    let at = v;
+    for (let up = parent[at] ?? at; up !== at; up = parent[at] ?? at) {
+      parent[at] = parent[up] ?? up;
+      at = up;
+    }
+    return at;
+  };
+  for (let i = 0; i < index.length; i += 3) {
+    const a = root(index[i] ?? 0);
+    parent[root(index[i + 1] ?? 0)] = a;
+    parent[root(index[i + 2] ?? 0)] = a;
+  }
+  const sums = new Map<number, number>();
+  for (let t = 0; t < area.length; t += 1) {
+    const piece = root(index[t * 3] ?? 0);
+    sums.set(piece, (sums.get(piece) ?? 0) + (area[t] ?? 0));
+  }
+  let largest = 0;
+  for (const sum of sums.values()) largest = Math.max(largest, sum);
+  const loose = new Set([...sums].filter(([, sum]) => sum < largest / 20).map(([piece]) => piece));
+  const triangles: number[] = [];
+  for (let t = 0; t < area.length; t += 1) if (loose.has(root(index[t * 3] ?? 0))) triangles.push(t);
+  return { triangles: Uint32Array.from(triangles), pieces: loose.size };
+}
+
+/** The triangles whose centre lies inside `loop` on screen, through the whole scan; `view` maps the world to -1…1. */
+export function insideLoop({ centre }: Facets, view: ArrayLike<number>, loop: readonly (readonly [number, number])[]): Uint32Array {
+  const m = (i: number) => view[i] ?? 0;
+  const [left, right] = [Math.min(...loop.map(([x]) => x)), Math.max(...loop.map(([x]) => x))];
+  const [low, high] = [Math.min(...loop.map(([, y]) => y)), Math.max(...loop.map(([, y]) => y))];
+  const triangles: number[] = [];
+  for (let t = 0; t < centre.length / 3; t += 1) {
+    const [x = 0, y = 0, z = 0] = [centre[t * 3], centre[t * 3 + 1], centre[t * 3 + 2]];
+    const w = m(3) * x + m(7) * y + m(11) * z + m(15);
+    if (w <= 0) continue;
+    const sx = (m(0) * x + m(4) * y + m(8) * z + m(12)) / w;
+    const sy = (m(1) * x + m(5) * y + m(9) * z + m(13)) / w;
+    if (sx < left || sx > right || sy < low || sy > high) continue;
+    let inside = false;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i, i += 1) {
+      const [[ax, ay], [bx, by]] = [loop[i] ?? [0, 0], loop[j] ?? [0, 0]];
+      if (ay > sy !== by > sy && sx < ((bx - ax) * (sy - ay)) / (by - ay) + ax) inside = !inside;
+    }
+    if (inside) triangles.push(t);
+  }
+  return Uint32Array.from(triangles);
+}
+
+/** The scan without `triangles`. */
+export function withoutTriangles(mesh: ScanMesh, triangles: Uint32Array): ScanMesh {
+  const gone = new Uint8Array(mesh.index.length / 3);
+  for (const t of triangles) gone[t] = 1;
+  const index = new Uint32Array(mesh.index.length - triangles.length * 3);
+  let at = 0;
+  for (let t = 0; t < gone.length; t += 1) {
+    if (gone[t]) continue;
+    index.set(mesh.index.subarray(t * 3, t * 3 + 3), at);
+    at += 3;
+  }
+  return { ...mesh, index };
+}
+
+/**
+ * The flat face around a clicked point: grown from there over triangles near the plane fitted so far and facing its way,
+ * so it stops at the face's edge. Null where nothing lies near the point.
+ */
+export function planeAt(facets: Facets, point: Vec3): (ScanPlane & { spread: number; triangles: Uint32Array }) | null {
+  const { centre } = facets;
+  const count = centre.length / 3;
+  const away = new Float32Array(count);
+  for (let t = 0; t < count; t += 1) away[t] = Math.hypot((centre[t * 3] ?? 0) - point[0], (centre[t * 3 + 1] ?? 0) - point[1], (centre[t * 3 + 2] ?? 0) - point[2]);
+  const within = (reach: number) => {
+    const list: number[] = [];
+    for (let t = 0; t < count; t += 1) if ((away[t] ?? 0) <= reach) list.push(t);
+    return list;
+  };
+  // The first patch: large enough to even out the noise, at least 0.5 mm.
+  let nearest = Infinity;
+  for (const value of away) nearest = Math.min(nearest, value);
+  if (!Number.isFinite(nearest)) return null;
+  let reach = nearest + 0.5;
+  let patch = within(reach);
+  while (patch.length < Math.min(60, count)) {
+    reach *= 1.5;
+    patch = within(reach);
+  }
+  let plane = fitPlane(facets, patch);
+  for (let round = 0; round < 40 && plane; round += 1) {
+    const band = Math.min(0.3, Math.max(0.08, plane.spread * 4));
+    const next: number[] = [];
+    let far = 0;
+    for (let t = 0; t < count; t += 1) {
+      if ((away[t] ?? 0) > reach * 1.5 || Math.abs(distance(plane, centre, t)) > band || along(plane, facets.normal, t) < ALONG) continue;
+      next.push(t);
+      far = Math.max(far, away[t] ?? 0);
+    }
+    if (next.length === 0) break;
+    const done = next.length === patch.length && far <= reach;
+    patch = next;
+    reach = Math.max(reach, far);
+    plane = fitPlane(facets, patch);
+    if (done) break;
+  }
+  return plane && { ...plane, triangles: Uint32Array.from(patch) };
+}
+
+/**
+ * How a scan is turned and moved so the face with `plane` lies flat on the bed (`down`), or faces the front while the
+ * scan keeps standing (`front`). Null for a front that itself points up or down.
+ */
+export function standing(mesh: ScanMesh, { normal }: ScanPlane, way: 'down' | 'front'): Matrix4 | null {
+  const from = new Vector3(...normal);
+  if (way === 'front') from.z = 0;
+  if (from.length() < 0.2) return null;
+  from.normalize();
+  const turn = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(from, way === 'down' ? new Vector3(0, 0, -1) : new Vector3(0, -1, 0)));
+  // A front that points straight back leaves the axis of the turn open: about Z, so the scan does not fall over.
+  if (way === 'front') turn.makeRotationZ(-Math.PI / 2 - Math.atan2(from.y, from.x));
+  const { min, max } = extent(mesh, turn);
+  return new Matrix4().makeTranslation(-((min[0] ?? 0) + (max[0] ?? 0)) / 2, -((min[1] ?? 0) + (max[1] ?? 0)) / 2, -(min[2] ?? 0)).multiply(turn);
+}
+
+function extent({ positions, index }: ScanMesh, turn: Matrix4): { min: number[]; max: number[] } {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  const point = new Vector3();
+  for (const v of index) {
+    point.fromArray(positions, v * 3).applyMatrix4(turn);
+    point.toArray().forEach((value, axis) => {
+      min[axis] = Math.min(min[axis] ?? value, value);
+      max[axis] = Math.max(max[axis] ?? value, value);
+    });
+  }
+  return { min, max };
+}
+
+export function movedScan(mesh: ScanMesh, by: Matrix4): ScanMesh {
+  const positions = new Float32Array(mesh.positions.length);
+  const point = new Vector3();
+  for (let i = 0; i < positions.length; i += 3) point.fromArray(mesh.positions, i).applyMatrix4(by).toArray(positions, i);
+  return { ...mesh, positions };
+}
+
+/** A scan as a binary PLY, with the corners its triangles use. */
+export function writePly({ positions, index, colors }: ScanMesh): Uint8Array {
+  const place = new Int32Array(positions.length / 3).fill(-1);
+  let corners = 0;
+  for (const v of index) if ((place[v] ?? 0) < 0) place[v] = corners++;
+  const triangles = index.length / 3;
+  const head = new TextEncoder().encode(
+    `ply\nformat binary_little_endian 1.0\ncomment millimetres, written by PartBuddy\nelement vertex ${String(corners)}\nproperty float x\nproperty float y\nproperty float z\n${colors ? 'property uchar red\nproperty uchar green\nproperty uchar blue\n' : ''}element face ${String(triangles)}\nproperty list uchar int vertex_indices\nend_header\n`,
+  );
+  const stride = colors ? 15 : 12;
+  const bytes = new Uint8Array(head.length + corners * stride + triangles * 13);
+  bytes.set(head);
+  const view = new DataView(bytes.buffer);
+  const color = new Color();
+  for (let v = 0; v < place.length; v += 1) {
+    const slot = place[v] ?? -1;
+    if (slot < 0) continue;
+    const at = head.length + slot * stride;
+    for (let k = 0; k < 3; k += 1) view.setFloat32(at + k * 4, positions[v * 3 + k] ?? 0, true);
+    if (!colors) continue;
+    // The scan holds linear colours, a PLY those of a screen.
+    const hex = color.fromArray(colors, v * 3).getHex(SRGBColorSpace);
+    [hex >> 16, (hex >> 8) & 255, hex & 255].forEach((value, k) => {
+      bytes[at + 12 + k] = value;
+    });
+  }
+  let at = head.length + corners * stride;
+  for (let i = 0; i < index.length; i += 3) {
+    bytes[at] = 3;
+    for (let k = 0; k < 3; k += 1) view.setInt32(at + 1 + k * 4, place[index[i + k] ?? 0] ?? 0, true);
+    at += 13;
+  }
+  return bytes;
+}

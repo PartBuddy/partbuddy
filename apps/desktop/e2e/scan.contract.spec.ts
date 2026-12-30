@@ -1,9 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
+import { parseScan } from '../../../packages/geometry/src/scan';
+import { writePly } from '../../../packages/geometry/src/scanEdit';
+import { boxOnTable } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab } from './launch';
 import { cameraSettled } from './view';
 
@@ -103,6 +106,93 @@ test('a scan is shown and measured beside an empty design, kept with the project
     await expect(scan).toHaveCount(0);
     expect(readdirSync(join(projects, 'Dom copy', 'scans'))).toEqual(['scans.json']);
     expect(existsSync(file)).toBe(true);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a scan loses its table and its crumbs, stands on the face clicked, and goes back to how it was scanned', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  const projects = join(work, 'projects');
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Kiste.ply');
+  writeFileSync(file, writePly(boxOnTable()));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7932',
+    PARTBUDDY_PROJECTS_DIR: projects,
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const scan = page.getByTestId('structure-scan');
+  const mark = page.getByTestId('scan-mark').last();
+  const files = () => readdirSync(join(projects, 'Kiste', 'scans')).filter((entry) => entry.endsWith('.edited.ply'));
+  /** The height of the scan as the project keeps it. */
+  const height = () => {
+    const [edited] = files();
+    if (!edited) return 0;
+    const { positions } = parseScan(readFileSync(join(projects, 'Kiste', 'scans', edited)), 'ply');
+    const z = Array.from({ length: positions.length / 3 }, (_, i) => positions[i * 3 + 2] ?? 0);
+    return Math.round(z.reduce((a, b) => Math.max(a, b)) - z.reduce((a, b) => Math.min(a, b)));
+  };
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await scan.click();
+    await page.getByTestId('notice-close').click();
+
+    // The table is marked first and goes only on the user's word; then what is left lying about.
+    await page.getByTestId('scan-table').click();
+    await expect(mark).toContainText(/the table and everything below it/);
+    await shot('table-marked');
+    await page.getByTestId('scan-mark-cut').click();
+    await expect(mark).toHaveCount(0);
+    await expect.poll(files).toHaveLength(1);
+    await page.getByTestId('scan-loose').click();
+    await expect(mark).toContainText(/loose piece/);
+    await page.getByTestId('scan-mark-cut').click();
+    await expect(mark).toHaveCount(0);
+    await page.getByRole('button', { name: 'Fit' }).first().click();
+    await cameraSettled(page);
+    await shot('cleaned');
+
+    // A lasso round the middle marks, Esc lets it be.
+    const canvas = await page.locator('[data-testid="viewport"] canvas').first().boundingBox();
+    if (!canvas) throw new Error('no canvas');
+    const [x, y] = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2];
+    await page.getByTestId('scan-lasso').click();
+    await page.mouse.move(x - 60, y - 60);
+    await page.mouse.down();
+    for (const [dx, dy] of [[60, -60], [60, 60], [-60, 60]] as const) await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+    await expect(mark).toContainText(/inside the loop/);
+    await shot('lasso');
+    await page.keyboard.press('Escape');
+    await expect(mark).toHaveCount(0);
+
+    // Stood on the side that looks to the front, 20 mm deep: the 30 mm tall box lies 20 mm high.
+    await expect.poll(height).toBe(30);
+    await page.getByTestId('scan-down').click();
+    await expect(page.getByTestId('scan-hint')).toContainText('should stand on');
+    await page.mouse.click(x - 60, y + 20);
+    await expect(page.getByTestId('scan-hint')).toHaveCount(0);
+    await expect.poll(height).toBe(20);
+    await cameraSettled(page);
+    await shot('stood');
+    await page.getByTestId('scan-undo').click();
+    await expect.poll(height).toBe(30);
+    await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
+    await page.getByTestId('scan-reset').click();
+    await expect.poll(files).toHaveLength(0);
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await expect(page.getByTestId('scan-reset')).toHaveCount(0);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

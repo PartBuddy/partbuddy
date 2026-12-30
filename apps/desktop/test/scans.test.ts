@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import { addScan, changeScan, readScanFile, readScans, removeScan, scanFile } from '../src/main/projects/scans';
+import { addScan, changeScan, keepEdited, readScanFile, readScans, removeScan, scanFile } from '../src/main/projects/scans';
 
 let folder: string;
 beforeEach(() => {
@@ -32,6 +32,17 @@ it('takes a scan out and hands its file to the recycle bin', async () => {
   expect(await removeScan(folder, scan.id, (file) => Promise.resolve(void gone.push(file)))).toEqual([]);
   expect(gone).toEqual([scanFile(folder, scan)]);
   await expect(readScanFile(folder, scan.id)).rejects.toThrow('no such scan');
+});
+
+it('keeps an edited scan beside the file of the scanner and goes back to it', async () => {
+  const source = join(folder, 'a.stl');
+  writeFileSync(source, 'solid');
+  const scan = await addScan(folder, source);
+  const read = async () => Buffer.from(await readScanFile(folder, scan.id)).toString();
+  expect(await keepEdited(folder, scan.id, Buffer.from('ply'))).toEqual([{ ...scan, edited: true }]);
+  expect(await read()).toBe('ply');
+  expect(await keepEdited(folder, scan.id, null)).toEqual([scan]);
+  expect(await read()).toBe('solid');
 });
 
 it('leaves out entries of a list from elsewhere that name no scan of the project', () => {

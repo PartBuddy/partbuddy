@@ -125,6 +125,7 @@ export const invokeChannels = {
   scanSettleUnit: 'scan:settle-unit',
   scanRename: 'scan:rename',
   scanRemove: 'scan:remove',
+  scanKeep: 'scan:keep',
   designPrintFaces: 'design:print-faces',
   chatSave: 'chat:save',
   notesCurrent: 'notes:current',

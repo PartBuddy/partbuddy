@@ -22,6 +22,8 @@ import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
+import { leaveScanTools, standScan } from '../scan/actions';
+import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
 import { samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
 import { Busy } from '../ui/Feedback';
@@ -702,6 +704,7 @@ function Highlights({ bodies, colors, outline, hiddenFaces }: { bodies: BodyMode
  * clears the selection. Where the left button does not turn the view, a left drag frames whole bodies (B14).
  */
 function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: MeshList; scanGroup: RefObject<Group | null> }) {
+  const { t } = useTranslation();
   const planes = useSectionPlanes(bodies);
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
@@ -714,7 +717,11 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
   useCommand('selection.clear', () => {
     // While measuring Esc drops the started points first, then ends the tool (B11); the measures stay until a later Esc
     // with nothing selected removes them (W5).
-    const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections } = useStudio.getState();
+    const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections, scanTool, scanMark } = useStudio.getState();
+    if (scanTool || scanMark) {
+      leaveScanTools();
+      return;
+    }
     if (measuring) {
       if (measurePoints.length > 0) dropMeasure();
       else setMeasuring(false);
@@ -925,6 +932,11 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         if (end) useStudio.getState().measureAt(end);
         return;
       }
+      const { scanTool, treeSelection } = useStudio.getState();
+      if (scanTool === 'down' || scanTool === 'front') {
+        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void standScan(onScan.scan, onScan.point, scanTool, t);
+        return;
+      }
       if (onScan) {
         selectInTree({ kind: 'scan', id: onScan.scan });
         return;
@@ -950,7 +962,7 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
       dom.removeEventListener('pointerdown', onDown);
       dom.removeEventListener('pointerup', onUp);
     };
-  }, [camera, gl, bodies, meshes, scanGroup, setHover, setScanHover, select, toggle, selectInTree, planes]);
+  }, [camera, gl, bodies, meshes, scanGroup, setHover, setScanHover, select, toggle, selectInTree, planes, t]);
   return null;
 }
 
@@ -1785,6 +1797,8 @@ export function Viewer() {
   useDimensionMarks();
   useProjectViewData();
   useScans();
+  const scan = useSelectedScan();
+  const lasso = useStudio((s) => s.scanTool === 'lasso');
   const scanned = useStudio((s) => s.scans.some((scan) => scan.geometry !== null));
   const bodies = model.status === 'ready' ? model.bodies : NO_BODIES;
   // The first hover would build the pick trees (up to ~4 ms); build them body by body while the browser is idle.
@@ -1859,8 +1873,9 @@ export function Viewer() {
     >
       {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0 || scanned) ? (
         <>
-          <div className={`h-full w-full ${offline ? 'opacity-50 grayscale' : ''}`} data-testid="viewport">
+          <div className={`relative h-full w-full ${offline ? 'opacity-50 grayscale' : ''}`} data-testid="viewport">
             <Scene documentId={model.documentId} bodies={model.bodies} sketches={model.sketches} steps={steps} layout={layout} />
+            {lasso && scan ? <ScanLasso scan={scan} /> : null}
           </div>
           <div className={hud}>
             <ViewCube />

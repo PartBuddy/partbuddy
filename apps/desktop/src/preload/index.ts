@@ -188,6 +188,7 @@ const api: PartBuddyApi = {
     settleUnit: (id, size) => invoke(invokeChannels.scanSettleUnit, { id, size }),
     rename: (id, name) => invoke(invokeChannels.scanRename, { id, name }),
     remove: (id) => invoke(invokeChannels.scanRemove, { id }),
+    keep: (id, ply) => invoke(invokeChannels.scanKeep, { id, ply }),
     onChange: (listener) => subscribe(eventChannels.scansChanged, listener),
   },
   sketches: {

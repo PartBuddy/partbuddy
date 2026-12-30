@@ -8,6 +8,7 @@ import { MAX_EXTRA_SECTIONS, treeBodies, useStudio, type DisplayMode, type Secti
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { runCommand, useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
+import { ScanPanel, useSelectedScan } from '../scan/ScanPanel';
 import { JointPanel, playableValues } from './JointPanel';
 import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
 import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
@@ -641,6 +642,7 @@ export function ViewTools() {
     setDisplayMode('wireframe');
   });
   const measuring = useStudio((s) => s.measuring);
+  const scan = useSelectedScan();
   const setMeasuring = useStudio((s) => s.setMeasuring);
   const printability = useStudio((s) => s.printability);
   // The sides of a change since a version being shown (W6b), joined so the selector stays a string.
@@ -1143,7 +1145,7 @@ export function ViewTools() {
         </Toolbar>
       </div>
       <SavedViews />
-      {printability || shownTones || measuring || section || (explode !== null && parts > 1) || (moving && joints) ? (
+      {printability || shownTones || measuring || section || (explode !== null && parts > 1) || (moving && joints) || scan ? (
         // Where the view is too low for the open panels (1024 × 640), they scroll here instead of running over the status
         // bar; the 12 px around them keep their shadow and lie in the column's padding.
         // While they scroll, the area takes the pointer, so its bar can be dragged. No track over the scene (it looked
@@ -1155,6 +1157,7 @@ export function ViewTools() {
         >
           {printability ? <PrintabilityLegend /> : null}
           {shownTones ? <ChangeLegend tones={shownTones.split(',') as ('added' | 'removed')[]} since={shownSince} /> : null}
+          {scan ? <ScanPanel key={scan.id} scan={scan} /> : null}
           {measuring ? <MeasurePanel /> : null}
           {section ? <SectionPanel section={section} /> : null}
           {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}

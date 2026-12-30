@@ -1198,6 +1198,8 @@ export const MAX_PHOTOS = 4;
 /** The PNG signature, and at most 4 MB: the sketch pad writes about 50 KB, a photo scaled to 1568 px about 3 MB. */
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** Starts with the PNG signature and holds more than it, at most `max` bytes. */
+const isPly = (bytes: Uint8Array) => bytes[0] === 0x70 && bytes[1] === 0x6c && bytes[2] === 0x79 && bytes[3] === 0x0a;
+
 function isPng(bytes: Uint8Array, max: number): boolean {
   return bytes.length > PNG_SIGNATURE.length && bytes.length <= max && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte);
 }
@@ -1666,6 +1668,7 @@ export const invokeContract = {
   [invokeChannels.scanRead]: { request: z.object({ id: scanIdSchema }).strict(), response: z.instanceof(Uint8Array) },
   [invokeChannels.scanSettleUnit]: { request: z.object({ id: scanIdSchema, size: z.tuple([finite, finite, finite]) }).strict(), response: scanEntrySchema },
   [invokeChannels.scanRename]: { request: z.object({ id: scanIdSchema, name: scanEntrySchema.shape.name }).strict(), response: none },
+  [invokeChannels.scanKeep]: { request: z.object({ id: scanIdSchema, ply: z.instanceof(Uint8Array).refine(isPly, 'not a PLY').nullable() }).strict(), response: none },
   [invokeChannels.scanRemove]: { request: z.object({ id: scanIdSchema }).strict(), response: none },
   [invokeChannels.sketchList]: { request: none, response: z.array(keptSketchSchema).max(50) },
   [invokeChannels.sketchLoad]: { request: z.object({ id: keptSketchSchema.shape.id }).strict(), response: sketchStateSchema.nullable() },

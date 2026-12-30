@@ -1,19 +1,41 @@
-import { useMemo, type RefObject } from 'react';
-import { Color, DoubleSide, type Group, type Mesh, type Plane } from 'three';
+import { useThree } from '@react-three/fiber';
+import { useEffect, useMemo, type RefObject } from 'react';
+import { Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane } from 'three';
 
 import { shownScans, useStudio } from '../state/store';
 import type { ViewerColors } from '../viewer/useTokenColors';
 
+const noRaycast = () => null;
 const WHITE = new Color(1, 1, 1);
 const BLACK = new Color(0, 0, 0);
+
+/** The camera's view as the lasso over the canvas needs it: world to -1…1. */
+export const viewLink: { matrix: (() => Matrix4) | null } = { matrix: null };
 
 /** The scans in the 3D view: in their own colours, or in the scan colour, so none passes for a part. */
 export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerColors; planes: Plane[]; group: RefObject<Group | null>; opacity: number }) {
   const scans = useStudio((s) => s.scans);
   const hidden = useStudio((s) => s.scanHidden);
   const picked = useStudio((s) => (s.treeSelection?.kind === 'scan' ? s.treeSelection.id : null));
+  const mark = useStudio((s) => s.scanMark);
+  const get = useThree((state) => state.get);
+  useEffect(() => {
+    viewLink.matrix = () => {
+      const { camera } = get();
+      return new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    };
+    return () => {
+      viewLink.matrix = null;
+    };
+  }, [get]);
   const shown = useMemo(() => shownScans({ scans, scanHidden: hidden }), [scans, hidden]);
   return (
+    <>
+    {mark ? (
+      <mesh geometry={mark.geometry} raycast={noRaycast} name="scan-mark">
+        <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
+      </mesh>
+    ) : null}
     <group ref={group} name="scans">
       {shown.map(({ id, geometry }) => {
         const coloured = geometry.hasAttribute('color');
@@ -39,6 +61,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
         );
       })}
     </group>
+    </>
   );
 }
 
