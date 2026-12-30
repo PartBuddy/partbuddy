@@ -36,7 +36,7 @@ interface Entry {
   drawing: Drawing;
   /** mm per unit of the drawing. */
   scale: number;
-  live?: { kind: LiveKind; value: number; from: Drawing; fill?: string };
+  live?: { kind: LiveKind; value: number; from: Drawing; fill?: string; parts?: string };
 }
 
 type Drag =
@@ -133,7 +133,10 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
 
   // ------------------------------------------------------------------ sliders
 
-  const before = (kind: LiveKind) => (present.live?.kind === kind ? present.live.from : present.drawing);
+  // The free colour also belongs to its parts: picking for other parts must not start from before the last pick.
+  const parts = picked.join();
+  const sameLive = (kind: LiveKind) => present.live?.kind === kind && (kind !== 'colour' || present.live.parts === parts);
+  const before = (kind: LiveKind) => (sameLive(kind) ? (present.live as NonNullable<Entry['live']>).from : present.drawing);
   const liveValue = (kind: LiveKind, otherwise: number) => (shown.live?.kind === kind ? shown.live.value : otherwise);
   const applied: Record<LiveKind, (from: Drawing, value: number, fill: string) => Drawing> = {
     // Up to 1.5 % of the width: beyond that a logo loses its shape.
@@ -145,7 +148,7 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
   };
   const liveEntry = (kind: LiveKind, value: number, fill = ''): Entry => {
     const from = before(kind);
-    return { drawing: applied[kind](from, value, fill), scale: present.scale, live: { kind, value, from, fill } };
+    return { drawing: applied[kind](from, value, fill), scale: present.scale, live: { kind, value, from, fill, parts } };
   };
   // A new drawing under the sliders: the backing's colour is one the drawing does not use yet.
   const [backingChoice, setBackingChoice] = useState<string | null>(null);
@@ -228,6 +231,12 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
     setDragging(true);
     setPreview(next);
   };
+  function cancelDrag() {
+    drag.current = null;
+    setDragging(false);
+    setFrame(null);
+    setPreview(null);
+  }
   const onUp = (event: React.PointerEvent) => {
     const current = drag.current;
     const next = dragged(event);
@@ -257,7 +266,10 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
     const ctrl = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
     let done = true;
-    if (ctrl && key === 'z' && !typing) (event.shiftKey ? redo : undo)();
+    // A drag under way hears only Esc, which takes it back: any other edit would move the parts under it.
+    if (drag.current) {
+      if (event.key === 'Escape') cancelDrag();
+    } else if (ctrl && key === 'z' && !typing) (event.shiftKey ? redo : undo)();
     else if (ctrl && key === 'y' && !typing) redo();
     else if (ctrl && key === 'a' && !typing) setSelection(new Set(shown.drawing.shapes.map((_, i) => i)));
     else if (event.key === 'Escape' && onStage && picked.length > 0) setSelection(new Set());
@@ -400,7 +412,7 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
             data-parts={shown.drawing.shapes.length}
             data-selected={picked.length}
           >
-            <svg width="100%" height="100%" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} className="block">
+            <svg width="100%" height="100%" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancelDrag} className="block">
               <g transform={`translate(${String(tx)} ${String(ty)}) scale(${String(k)})`}>
                 {shown.drawing.shapes.map((shape, i) => (
                   <path key={i} d={pathOf(shape)} fill={shape.fill} fillRule="evenodd" data-shape={i} className="cursor-move" />
@@ -479,7 +491,7 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
                           onChange={(event) => {
                             const entry = liveEntry('colour', 0, event.target.value);
                             // The picker reports every move of its cursor: one undo step for all of them.
-                            if (present.live?.kind === 'colour') setHistory((h) => ({ ...h, present: entry, future: [] }));
+                            if (sameLive('colour')) setHistory((h) => ({ ...h, present: entry, future: [] }));
                             else push(entry, true);
                           }}
                           data-testid="editor-colour-free"
@@ -511,7 +523,7 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
               </div>
             ) : null}
           </div>
-          <p className="shrink-0 border-t border-border px-4 py-2 text-xs text-text-muted" data-testid="editor-hint">
+          <p className="min-h-[3rem] shrink-0 border-t border-border px-4 py-2 text-xs text-text-muted" data-testid="editor-hint">
             {t(picked.length > 0 ? 'drawingEditor.hintSelected' : 'drawingEditor.hint')}
           </p>
         </div>
@@ -526,7 +538,7 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
               <div role="status" className="flex flex-col gap-1 text-sm tabular-nums">
                 {report && report.entry === present ? (
                   <p className="text-text" data-testid="editor-report">
-                    {report.specks + report.thickened + report.closed === 0 ? t('drawingEditor.nothingDone') : [report.thickened > 0 ? t('drawingEditor.thickened', { count: report.thickened }) : '', report.closed > 0 ? t('drawingEditor.closed', { count: report.closed }) : '', report.specks > 0 ? t('drawingEditor.specks', { count: report.specks }) : ''].filter(Boolean).join(', ')}
+                    {report.specks + report.fixed === 0 ? t('drawingEditor.nothingDone') : [report.fixed > 0 ? t('drawingEditor.fixed', { count: report.fixed }) : '', report.specks > 0 ? t('drawingEditor.specks', { count: report.specks }) : ''].filter(Boolean).join(', ')}
                   </p>
                 ) : null}
                 {marks ? (
@@ -597,6 +609,11 @@ export function DrawingEditor({ drawing, width, build, onClose, onApply }: { dra
                 onChangeEnd={(value) => push(liveEntry('backing', value, backingFill))}
                 testId="editor-backing"
               />
+              {liveValue('backing', 0) > 0 ? (
+                <p className="text-xs text-text-muted" data-testid="editor-backing-note">
+                  {t('drawingEditor.backingNote')}
+                </p>
+              ) : null}
               {present.live?.kind === 'backing' && present.live.value > 0 ? (
                 <Swatches
                   label={t('drawingEditor.backingColour')}

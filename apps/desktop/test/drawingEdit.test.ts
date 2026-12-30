@@ -58,9 +58,19 @@ describe('editing a drawing', () => {
     const before = drawing(`${ring}<rect x="0" y="25" width="20" height="0.3"/><rect x="25" y="0" width="5" height="20"/><rect x="30.15" y="0" width="5" height="20"/><rect x="38" y="38" width="0.3" height="0.3"/>`);
     expect(drawingDetail(before, drawingSize(before).width, 0.4)).not.toBeNull();
     const made = makePrintable(before, 1, 0.4);
-    expect(made).toMatchObject({ specks: 1, thickened: 1, closed: 1 });
+    expect(made).toMatchObject({ specks: 1, fixed: 2 });
     expect(drawingDetail(made.drawing, drawingSize(made.drawing).width, 0.4)).toBeNull();
     expect(made.drawing.shapes[0]).toBe(before.shapes[0]);
+  });
+
+  it('rounds off pointed ends instead of putting knobs on them', () => {
+    const star = drawing('<polygon points="15,1 18,11 29,12 20,18 24,29 15,22 6,29 10,18 1,12 12,11"/>');
+    const made = makePrintable(star, 1, 0.4);
+    expect(made.fixed).toBe(drawingDetail(star, drawingSize(star).width, 0.4)?.places);
+    expect(drawingDetail(made.drawing, drawingSize(made.drawing).width, 0.4)).toBeNull();
+    // Nothing sticks out further than before.
+    expect(drawingSize(made.drawing).width).toBeLessThanOrEqual(28);
+    expect(drawingSize(made.drawing).height).toBeLessThanOrEqual(28);
   });
 
   it('joins parts of one colour that an edit laid over each other', () => {
@@ -72,6 +82,9 @@ describe('editing a drawing', () => {
   it('keeps a light backing when the result is read again', () => {
     const backed = backing(drawing('<rect width="30" height="20"/>'), 0.5, '#ffffff', 1);
     const read = parseDrawing(drawingSvg({ ...backed, keepFrame: true }, drawingSize(backed).width));
-    expect(read.ok && read.drawing.shapes).toHaveLength(2);
+    if (!read.ok) throw new Error(read.detail);
+    // Form and chat write it again from what they read: the mark must go along.
+    const again = parseDrawing(drawingSvg(read.drawing, drawingSize(read.drawing).width));
+    expect(again.ok && again.drawing.shapes).toHaveLength(2);
   });
 });

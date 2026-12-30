@@ -5486,3 +5486,104 @@ test('a slot built into a hinged flap stays in it when the flap turns (ADR 0027)
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+test('a drawing adjusted in the form is built as adjusted, engraved and flush in colour', async () => {
+  test.setTimeout(240_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-adjust-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7944',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  // A square, a ragged round dot and a second square, which goes in the editor.
+  const ragged = Array.from({ length: 120 }, (_, k) => {
+    const [a, r] = [(k / 120) * 2 * Math.PI, 5 + (k % 2) * 0.1];
+    return `${(25 + r * Math.cos(a)).toFixed(3)} ${(5 + r * Math.sin(a)).toFixed(3)}`;
+  }).join('L');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 10"><rect width="10" height="10" fill="#1d71b8"/><path d="M${ragged}Z" fill="#ffd500"/><rect x="40" width="10" height="10" fill="#1d71b8"/></svg>`;
+  const measure = async (nth: number) => {
+    await showAssistant(page);
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Measure the bodies');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText(/^Measured: /)).toHaveCount(nth, { timeout: 30_000 });
+    await turnEnded(page);
+    const text = (await page.getByText(/^Measured: /).last().textContent()) ?? '';
+    return (JSON.parse(/\{.*\}/.exec(text)?.[0] ?? '{}') as { bodies: { name: string; volume_mm3: number }[] }).bodies;
+  };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    await projectTab(page, 'timeline');
+    await page.getByTestId('timeline-feature').first().waitFor();
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+
+    const place = async (mode: 'Engrave' | 'Flush in colour') => {
+      const spots = [[0.4, 0.75], [0.35, 0.7], [0.45, 0.8], [0.5, 0.6]] as const;
+      let spot = 0;
+      await expect(async () => {
+        const [x, y] = spots[spot++ % spots.length] ?? [0.4, 0.75];
+        await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+        await page.getByTestId('action-block').click({ timeout: 1500 });
+        await expect(page.getByTestId('block-form')).toBeVisible({ timeout: 1000 });
+      }, 'a face of the box and its form').toPass({ timeout: 45_000, intervals: [500] });
+      await page.getByTestId('block-tile-logo').click();
+      await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles({ name: 'marks.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+      await page.getByTestId('block-width').getByRole('textbox').fill('12');
+      await page.getByTestId('block-width').getByRole('textbox').press('Tab');
+
+      // Adjusted: the last square deleted, the ragged dot smoothed.
+      await page.getByTestId('block-logo-adjust').click();
+      const stage = page.getByTestId('editor-stage');
+      await expect(stage).toBeFocused();
+      await expect(stage).toHaveAttribute('data-parts', '3');
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
+      await page.keyboard.press('Delete');
+      await expect(stage).toHaveAttribute('data-parts', '2');
+      await page.getByTestId('editor-simplify').getByRole('slider').focus();
+      await page.keyboard.press('End');
+      await page.getByTestId('editor-apply').click();
+      await expect(page.getByTestId('drawing-editor')).toHaveCount(0);
+
+      await page.getByTestId('block-mode').getByRole('button').click();
+      await page.getByRole('option', { name: mode }).click();
+      await page.getByTestId('block-centre').click();
+      await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+      const depth = Number((await page.getByTestId('block-depth').getByRole('textbox').inputValue()).replace(/[^\d.]/g, ''));
+      await page.getByTestId('block-apply').click();
+      await expect(page.getByTestId('block-form')).toHaveCount(0, { timeout: 30_000 });
+      return depth;
+    };
+    // 30 of the 50 units are left, 12 mm × 30 / 50 wide: the square and the dot.
+    const unit = 12 / 50;
+    const area = (100 + Math.PI * 25) * unit * unit;
+
+    const engraved = await place('Engrave');
+    const cut = (await measure(1)).find((body) => body.name === 'Body1');
+    expect(cut?.volume_mm3).toBeCloseTo(4000 - area * engraved, 0);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    expect((await measure(2)).find((body) => body.name === 'Body1')?.volume_mm3).toBeCloseTo(4000, 1);
+
+    const inlaid = await place('Flush in colour');
+    const bodies = await measure(3);
+    const volume = (start: string) => bodies.filter((body) => body.name.startsWith(start)).reduce((sum, body) => sum + body.volume_mm3, 0);
+    expect(bodies).toHaveLength(3);
+    expect(volume('marks 1d71b8')).toBeCloseTo(100 * unit * unit * inlaid, 1);
+    expect(volume('marks ffd500')).toBeCloseTo(Math.PI * 25 * unit * unit * inlaid, 0);
+    expect(volume('Body1')).toBeCloseTo(4000 - area * inlaid, 0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

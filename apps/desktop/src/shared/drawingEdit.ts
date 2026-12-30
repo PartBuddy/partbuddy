@@ -6,7 +6,7 @@
 
 import { areaD, differenceD, EndType, FillRule, inflatePathsD, intersectD, JoinType, simplifyPathsD, unionD, type PathD, type PathsD } from 'clipper2-ts';
 
-import { detailNeeds, type DetailBuild } from './drawingDetail';
+import { detailNeeds, drawingDetail, type DetailBuild } from './drawingDetail';
 import { drawingColours, drawingPieces, drawingSize, flatten, shapesOverlap, withFills, type Drawing, type Loop, type Pt, type Shape } from './svgDrawing';
 
 /** Well under what a printer shows, coarse enough to keep SolidCraft's sketch light. */
@@ -112,7 +112,8 @@ export function thicken(drawing: Drawing, mm: number, scale: number): Drawing {
 export function backing(drawing: Drawing, mm: number, fill: string, scale: number): Drawing {
   if (!(mm > 0)) return drawing;
   const grid = gridOf(drawing, scale);
-  const all = drawing.shapes.reduce<PathsD>((sum, shape) => union(sum, paths(shape, grid), grid), []);
+  // One union over all: adding shape by shape takes a second for some hundred, on every step of the slider.
+  const all = union(drawing.shapes.flatMap((shape) => paths(shape, grid)), [], grid);
   const outlines = (polygons: PathsD) => polygons.filter((path) => areaD(path) > 0);
   const around = outlines(union(inflate(outlines(all), mm / scale, grid), [], grid));
   return cropped(drawing, [...shapesOf(drawing, fill, around, grid), ...drawing.shapes]);
@@ -189,18 +190,37 @@ export function simplify(drawing: Drawing, mm: number, scale: number): Drawing {
 
 export interface Printable {
   drawing: Drawing;
-  /** Tiny parts removed, thin places thickened, narrow gaps closed. */
+  /** Tiny parts removed. */
   specks: number;
-  thickened: number;
-  closed: number;
+  /** Too-fine places gone, counted as the red hint counts them (`drawingDetail`). */
+  fixed: number;
+}
+
+/** A long thin strip's width: twice its area over its outline. */
+function meanWidth(path: PathD): number {
+  const around = path.reduce((sum, p, i) => {
+    const q = path[(i + 1) % path.length] as typeof p;
+    return sum + Math.hypot(q.x - p.x, q.y - p.y);
+  }, 0);
+  return around > 0 ? (2 * Math.abs(areaD(path))) / around : 0;
+}
+
+/** A short thin end hanging from one thicker part: rounded off it looks as before, thickened it would be a knob. */
+function isTip(piece: PathD, opened: PathsD, stroke: number, { precision, tolerance }: Grid): boolean {
+  const xs = piece.map((p) => p.x);
+  const ys = piece.map((p) => p.y);
+  if (Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) >= 2.5 * stroke) return false;
+  const touching = intersectD(inflatePathsD([piece], tolerance * 2, JoinType.Round, EndType.Polygon, 2, precision), opened, FillRule.NonZero, precision);
+  // Touching in two places it is a neck between two parts, which must stay.
+  return touching.filter((path) => areaD(path) > 0).length === 1;
 }
 
 /** A place counts from this many nozzle-radius squares, as in `drawingDetail`: rounded-off corners are no detail. */
 const MIN_PLACE = 3;
 
 /**
- * Makes what is too fine for the nozzle printable: specks go, thin strokes grow until two lines fit, gaps narrower than
- * a line are filled. Shapes without such a place stay as they are.
+ * Makes what is too fine for the nozzle printable: specks go, thin strokes grow until two lines fit, pointed ends are
+ * rounded off, gaps narrower than a line are filled. Shapes without such a place stay as they are.
  */
 export function makePrintable(drawing: Drawing, scale: number, nozzle: number, build: DetailBuild = 'raised'): Printable {
   const grid = gridOf(drawing, scale);
@@ -218,23 +238,31 @@ export function makePrintable(drawing: Drawing, scale: number, nozzle: number, b
   const kept = big.length > 0 ? big : drawing.shapes;
   const specks = drawing.shapes.length - kept.length;
 
-  let thickened = 0;
+  const places = (next: Drawing) => drawingDetail(next, drawingSize(next).width * scale, nozzle, build)?.places ?? 0;
+  const crumbled = specks > 0 ? cropped(drawing, kept) : drawing;
+  const before = places(crumbled);
+  if (before === 0) return { drawing: crumbled, specks, fixed: 0 };
+
   const changed = new Map<Shape, PathsD>();
   const wide = kept.map((shape) => {
     let polygons = paths(shape, grid);
-    // Grown a little at a time until no part is thinner than a stroke.
-    for (let round = 0; round < 10; round += 1) {
+    for (let round = 0; round < 4; round += 1) {
       const opened = inflate(inflate(polygons, -stroke / 2, grid), stroke / 2, grid);
-      const thin = real(differenceD(polygons, opened, FillRule.NonZero, grid.precision));
+      // Widened by the outline tolerance: else slivers along straight edges join the ends into long pieces.
+      const thin = real(differenceD(polygons, inflate(opened, grid.tolerance, grid), FillRule.NonZero, grid.precision)).filter((path) => areaD(path) > 0);
       if (thin.length === 0) break;
-      if (round === 0) thickened += thin.filter((path) => areaD(path) > 0).length;
-      polygons = union(polygons, inflate(union(thin, [], grid), stroke / 8, grid), grid);
-      changed.set(shape, polygons);
+      for (const piece of thin) {
+        polygons = isTip(piece, opened, stroke, grid)
+          ? differenceD(polygons, [piece], FillRule.NonZero, grid.precision)
+          : // Grown by what it lacks in one go: many small steps leave a string of knobs along a tapering part.
+            union(polygons, inflate([piece], Math.max(stroke - meanWidth(piece), 0) / 2 + stroke / 16, grid), grid);
+        changed.set(shape, polygons);
+      }
     }
     return { shape, polygons };
   });
 
-  const ink = wide.reduce<PathsD>((sum, entry) => union(sum, entry.polygons, grid), []);
+  const ink = union(wide.flatMap((entry) => entry.polygons), [], grid);
   const gaps = real(differenceD(inflate(inflate(ink, gap / 2, grid), -gap / 2, grid), ink, FillRule.NonZero, grid.precision));
   if (gaps.length > 0) {
     for (const { shape, polygons } of wide) {
@@ -247,7 +275,8 @@ export function makePrintable(drawing: Drawing, scale: number, nozzle: number, b
     const polygons = changed.get(shape);
     return polygons ? shapesOf(drawing, shape.fill, polygons, grid) : [shape];
   });
-  return { drawing: specks > 0 || changed.size > 0 ? cropped(drawing, shapes) : drawing, specks, thickened, closed: gaps.filter((path) => areaD(path) > 0).length };
+  const next = specks > 0 || changed.size > 0 ? cropped(drawing, shapes) : drawing;
+  return { drawing: next, specks, fixed: Math.max(0, before - places(next)) };
 }
 
 /**
@@ -273,7 +302,7 @@ export function welded(drawing: Drawing, original: Drawing, scale: number): Draw
     if (root(i) !== i) return [];
     const members = drawing.shapes.filter((_, j) => root(j) === i);
     if (members.length === 1) return [shape];
-    return shapesOf(drawing, shape.fill, members.reduce<PathsD>((sum, member) => union(sum, paths(member, grid), grid), []), grid);
+    return shapesOf(drawing, shape.fill, union(members.flatMap((member) => paths(member, grid)), [], grid), grid);
   });
   return { ...drawing, shapes };
 }
