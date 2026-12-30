@@ -35,7 +35,7 @@
     "ai": "7.1.18",
     "clipper2-ts": "2.0.1",
     "electron-updater": "6.8.12",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "i18next": "27.1.2",
     "i18next-icu": "2.7.1",
     "intl-messageformat": "12.1.5",
