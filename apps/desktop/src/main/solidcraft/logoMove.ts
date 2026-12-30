@@ -1,4 +1,4 @@
-import { sketchFromInspect, tessellateSketch } from '@partbuddy/geometry';
+import { sketchFromInspect, tessellateSketch, worldPlaneOf } from '@partbuddy/geometry';
 
 import { centring, hostFace, inPlane, isPlacedName, LOGO_DEPTH_MAX, LOGO_PREFIX, movedPlane, placedLogos, planeAngle, rotatedPlane, type CentreAxis, type PlacedSketch, type SketchPlane, type Vec3 } from '../../shared/drawingPlacement';
 
@@ -84,9 +84,8 @@ async function readLogos(run: Run, design: Design): Promise<{ logos: Map<string,
   const wanted = list.filter((sketch) => typeof sketch.name === 'string' && isPlacedName(sketch.name) && Number.isInteger(sketch.id));
   if (wanted.length === 0) return { logos: new Map(), read: new Map() };
   const results = await run(wanted.map((sketch) => ({ command: 'sketch.inspect', params: { sketch: sketch.id } })));
-  const plane = (result: unknown) => (result as { plane?: unknown } | undefined)?.plane;
   return {
-    logos: placedLogos({ sketches: wanted.map((sketch, i) => ({ id: sketch.id, name: sketch.name, plane: plane(results[i]) })) }),
+    logos: placedLogos({ sketches: wanted.map((sketch, i) => ({ id: sketch.id, name: sketch.name, plane: worldPlaneOf(results[i]) })) }),
     read: new Map(wanted.map((sketch, i) => [sketch.id as number, results[i]])),
   };
 }

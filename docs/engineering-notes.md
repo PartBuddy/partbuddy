@@ -289,6 +289,10 @@ release candidate on 0.40.1 when a step touches it.
   the design level, also when built at a pose. A sketch with `solid.extrude` does not: cut from the
   design level, a slot is gone from the body once the joint moves it and back at 0. PartBuddy's
   sketched blocks therefore run inside `component.activate` (`ActionService.inComponentOf`).
+- A loaded STEP file is a component, and an assembly's parts stand moved in it. `sketch.inspect` gives a sketch's
+  `plane` in the frame of its component and `world_plane` in the design; `sketch.create` and `sketch.redefine` take world
+  coordinates. PartBuddy reads the world one (`worldPlaneOf`). A join sketched from the design level onto a loaded part
+  makes a body of its own; the cut goes in either way (0.77.0, checked 2026-12-30).
 - The `solidcraft-cli` on the PATH of the home server is the installed version (0.40.1 since 2026-11-12);
   `solidcraft-cli commands` lists every command with its parameters.
 

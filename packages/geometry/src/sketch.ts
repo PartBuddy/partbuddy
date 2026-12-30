@@ -135,6 +135,16 @@ function shapeOf(raw: Record<string, unknown>): SketchCurveShape | null {
 }
 
 /**
+ * The plane of a `sketch.inspect` result in the world, where bodies, picks and `sketch.redefine` are: `plane` alone is in
+ * the frame of the sketch's component, off by where that component stands (measured with SolidCraft 0.77.0, 2026-12-30).
+ */
+export function worldPlaneOf(raw: unknown): Record<string, unknown> | null {
+  const { world_plane: world, plane } = (raw ?? {}) as { world_plane?: unknown; plane?: unknown };
+  const found = world ?? plane;
+  return typeof found === 'object' && found !== null ? (found as Record<string, unknown>) : null;
+}
+
+/**
  * Reads one `sketch.inspect` result. Throws when the sketch itself is malformed; single curves
  * of unknown type or with invalid numbers are skipped and counted, so one odd curve never hides
  * the rest of the sketch.
@@ -142,7 +152,7 @@ function shapeOf(raw: Record<string, unknown>): SketchCurveShape | null {
 export function sketchFromInspect(raw: unknown): SketchModel {
   if (typeof raw !== 'object' || raw === null) throw new Error('sketch.inspect returned no object');
   const record = raw as Record<string, unknown>;
-  const plane = typeof record.plane === 'object' && record.plane !== null ? (record.plane as Record<string, unknown>) : {};
+  const plane = worldPlaneOf(raw) ?? {};
   const origin = vec3(plane.origin);
   const xDir = vec3(plane.x_dir);
   const yDir = vec3(plane.y_dir);

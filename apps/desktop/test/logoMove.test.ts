@@ -104,6 +104,14 @@ describe('moving a placed logo', () => {
     expect((await planLogoMove(run, 'SVG-Logo Badge', { depth: 1.2 })).steps).toEqual([{ command: 'parameters.change', params: { name: 'd5', expression: '-1.2 mm' } }]);
   });
 
+  it('finds and moves a logo on a part that was moved: its sketch is read in the world, not in the part', async () => {
+    const { run } = engine();
+    // The part stands 100 mm off in x: SolidCraft gives `plane` in the part and `world_plane` in the design (0.77.0).
+    const moved: Run = (commands) => run(commands).then((results) => results.map((result, i) => (commands[i]?.command === 'sketch.inspect' ? { ...(result as object), plane: { ...plane, origin: [-86, 20, 10] }, world_plane: plane } : result)));
+    expect(await logoAt(moved, [16, 21, 9.4])).toMatchObject({ logo: 'SVG-Logo Badge', offset: [-6, 0], plane });
+    expect((await planLogoMove(moved, 'Badge', { by: [0, 2] })).steps).toEqual([{ command: 'sketch.redefine', params: { sketch: 3, plane: { ...plane, origin: [14, 22, 10] } } }]);
+  });
+
   it('turns a logo about its middle and reads its turn back from the plane', async () => {
     const { run } = engine();
     const move = await planLogoMove(run, 'Badge', { rotate: 90 });

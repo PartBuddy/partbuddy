@@ -1,3 +1,5 @@
+import { worldPlaneOf } from '@partbuddy/geometry';
+
 import type { DimensionMark } from '../../shared/contract';
 
 /**
@@ -14,6 +16,7 @@ type Vec2 = [number, number];
 
 export interface RawSketch {
   plane?: { origin?: unknown; x_dir?: unknown; y_dir?: unknown };
+  world_plane?: unknown;
   curves?: unknown[];
   points?: unknown[];
   constraints?: unknown[];
@@ -83,9 +86,10 @@ interface Frame {
 }
 
 function frameOf(sketch: RawSketch): Frame {
-  const origin = vec3(sketch.plane?.origin) ?? [0, 0, 0];
-  const x = unit(vec3(sketch.plane?.x_dir) ?? [1, 0, 0]);
-  const y = unit(vec3(sketch.plane?.y_dir) ?? [0, 1, 0]);
+  const plane = worldPlaneOf(sketch);
+  const origin = vec3(plane?.origin) ?? [0, 0, 0];
+  const x = unit(vec3(plane?.x_dir) ?? [1, 0, 0]);
+  const y = unit(vec3(plane?.y_dir) ?? [0, 1, 0]);
   return { origin, x, y, normal: unit(cross(x, y)) };
 }
 

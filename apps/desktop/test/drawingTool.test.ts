@@ -160,6 +160,8 @@ function engine(
     sketches?: string[];
     bodies?: Record<string, number>;
     thick?: number | null;
+    /** The component that holds Body1, as for a loaded file. */
+    component?: number;
     /** Commands SolidCraft refuses. */
     refuse?: string[];
     /** From this many built steps on, every further one is refused. */
@@ -198,6 +200,7 @@ function engine(
         if (options.refuse?.includes(step.command)) return refused();
         if (step.command === 'inspect.measure') results.push(measured());
         else if (step.command === 'document.inspect') results.push({ timeline: timeline.map((type, i) => ({ id: i + 1, type })), sketches: [], bodies: Object.keys(volumes(timeline)), undo: undoable });
+        else if (step.command === 'component.list') results.push({ components: [{ id: 0, parent: null, bodies: options.component ? [] : ['Body1'] }, ...(options.component ? [{ id: options.component, parent: 0, bodies: ['Body1'] }] : [])] });
         else if (step.command === 'joint.list') results.push({ joints: [] });
         else if (step.command === 'model.faces') results.push({ faces: [{ name: 'F1:+z', plane_normal: [0, 0, 1], point: [10, 10, 10] }] });
         else if (step.command === 'model.edges')
@@ -244,6 +247,19 @@ describe('placing a logo for the assistant (audit W38, W39, W40)', () => {
     if (!parsed.ok) throw new Error(parsed.detail);
     return parsed.drawing;
   };
+
+  it('builds the logo with the component of a loaded part active, and never puts one named for a body at the origin', async () => {
+    // A loaded file is a component: from the design level SolidCraft made the built-up logo a body of its own (0.77.0).
+    const { answer, calls } = await place({ mode: 'emboss' }, { component: 1 });
+    expect(answer.isError).toBeFalsy();
+    const steps = built(calls);
+    expect(steps.map((step) => step.command)).toEqual(['component.activate', 'sketch.create', 'sketch.insert_svg', 'solid.extrude', 'component.activate', 'inspect.measure']);
+    expect([steps[0]?.params, steps[4]?.params]).toEqual([{ component: 1 }, { component: 0 }]);
+    const lost = await place({ mode: 'part', point: undefined, normal: undefined });
+    expect(lost.answer.isError).toBe(true);
+    expect(lost.text).toContain('lies at the origin, not on Body1');
+    expect(lost.timeline).toEqual([]);
+  });
 
   it('centres the logo before it is built and measures the wall there (review S1)', async () => {
     // Put down at [4, 5] on the 20 × 20 top face: centred to [10, 10] first, the trial hole goes there too.
