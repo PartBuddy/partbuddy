@@ -538,6 +538,33 @@ test('a picked hole wall offers a standard part (UI 2027, A0c)', async () => {
   }
 });
 
+test('a dock form opens on the first click while or after another one was open', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  await cameraSettled(page);
+  const box = await page.getByTestId('viewport').boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  const flat = async () => (await page.getByTestId('action-block').count()) > 0 && (await page.getByTestId('action-extrude').count()) > 0;
+  for (let y = 0.3; y <= 0.75 && !(await flat()); y += 0.05) {
+    for (let x = 0.2; x <= 0.8 && !(await flat()); x += 0.05) {
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      await page.waitForTimeout(40);
+    }
+  }
+  // Each button is clicked once: a click that opens nothing is the fault.
+  await page.getByTestId('action-extrude').click();
+  await expect(page.getByTestId('action-field')).toBeVisible();
+  await page.getByTestId('block-tile-logo').click();
+  await expect(page.getByTestId('block-form')).toBeVisible();
+  await expect(page.getByTestId('action-field')).toHaveCount(0);
+  await page.getByTestId('block-cancel').click();
+  await expect(page.getByTestId('block-form')).toHaveCount(0);
+  await page.getByTestId('action-extrude').click();
+  await expect(page.getByTestId('action-field')).toBeVisible();
+});
+
 test('the drag arrow of a small hole sits beside it and still changes the diameter when pulled (Nachtrag Zieh-Griff-Reste)', async () => {
   const { app } = await connectedApp();
   const { page } = app;

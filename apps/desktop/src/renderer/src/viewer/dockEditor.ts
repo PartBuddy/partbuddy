@@ -11,6 +11,8 @@ export function useOneEditor(name: string, isOpen: boolean, close: () => void): 
     if (isOpen) useDockEditor.setState({ open: name });
   }, [isOpen, name]);
   useEffect(() => {
-    if (isOpen && current !== null && current !== name) close();
+    // Read now, not from the render: that still names the editor open before, and the one just opened would close again.
+    const holder = useDockEditor.getState().open;
+    if (isOpen && holder !== null && holder !== name) close();
   }, [current, isOpen, name, close]);
 }
