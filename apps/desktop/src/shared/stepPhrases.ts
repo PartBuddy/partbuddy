@@ -333,7 +333,7 @@ export function describeToolCall(tool: string, args: Params): StepPhrase[] {
   if (tool === 'partbuddy_mechanism' && args.kind === 'closure') return [{ key: 'closure', values: { name: text(args.name, 'Closure').slice(0, 60) } }];
   if (tool === 'partbuddy_mechanism') return [args.kind === 'slide' ? { key: 'guide', values: { name: text(args.name, 'Guide').slice(0, 60) } } : { key: 'hinge', values: { name: text(args.name, 'Hinge').slice(0, 60) } }];
   if (tool === 'partbuddy_move_drawing') return [{ key: 'logoMoved', values: { name: text(args.logo, 'SVG').slice(0, 40) } }];
-  if (tool === 'partbuddy_place_drawing' && args.mode !== 'part') return [{ key: 'logo', values: { name: text(args.drawing, 'SVG').slice(0, 40), mode: args.mode === 'emboss' ? 'emboss' : 'deboss' } }];
+  if (tool === 'partbuddy_place_drawing' && args.mode !== 'part') return [{ key: 'logo', values: { name: text(args.drawing, 'SVG').slice(0, 40), mode: args.mode === 'emboss' ? 'emboss' : args.colours === true ? 'inlay' : 'deboss' } }];
   const steps = commandsOf(tool, args);
   const phrases = steps ? describeCommands(steps).slice(0, MAX_PHRASES_PER_STEP) : [];
   return phrases.length > 0 ? phrases : [{ key: 'command', values: { command: tool.slice(0, 80) } }];
@@ -419,7 +419,7 @@ export function blockPhrase(block: FeatureBlock): StepPhrase {
     case 'snapFit':
       return { key: 'snapFit', values: { length: round(block.length) } };
     case 'logo':
-      return { key: 'logo', values: { name: block.name.slice(0, 40) || 'SVG', mode: block.mode } };
+      return { key: 'logo', values: { name: block.name.slice(0, 40) || 'SVG', mode: block.mode === 'deboss' && block.colours ? 'inlay' : block.mode } };
     default:
       return describeCommands([stepOf(block)])[0] ?? { key: 'command', values: { command: block.block } };
   }
@@ -483,7 +483,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     lip: 'Lip {width} mm',
     groove: 'Groove {width} mm',
     snapFit: 'Snap fit {length} mm',
-    logo: '{mode, select, emboss {Logo “{name}” embossed} other {Logo “{name}” engraved}}',
+    logo: '{mode, select, emboss {Logo “{name}” embossed} inlay {Logo “{name}” flush in colour} other {Logo “{name}” engraved}}',
     logoMoved: 'Logo “{name}” moved',
     logoDepth: 'Logo “{name}” set to {depth} mm',
     logoRotated: 'Logo “{name}” turned by {angle}°',
@@ -559,7 +559,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     lip: 'Deckelrand {width} mm',
     groove: 'Nut {width} mm',
     snapFit: 'Schnapphaken {length} mm',
-    logo: '{mode, select, emboss {Logo „{name}“ erhaben} other {Logo „{name}“ vertieft}}',
+    logo: '{mode, select, emboss {Logo „{name}“ erhaben} inlay {Logo „{name}“ bündig in Farbe} other {Logo „{name}“ vertieft}}',
     logoMoved: 'Logo „{name}“ verschoben',
     logoDepth: 'Logo „{name}“ auf {depth} mm gesetzt',
     logoRotated: 'Logo „{name}“ um {angle}° gedreht',

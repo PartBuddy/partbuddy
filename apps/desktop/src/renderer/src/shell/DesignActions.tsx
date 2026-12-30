@@ -153,12 +153,12 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
     void run(async () => {
       if (target.startsWith('slicer:')) {
         // To the slicer (B8): SolidCraft starts it with the printable bodies on their print faces.
-        const { name, unverified, lost } = await platform().design.sendToSlicer(target.slice('slicer:'.length), discard);
+        const { name, unverified, lost, filaments } = await platform().design.sendToSlicer(target.slice('slicer:'.length), discard);
         if (lost) {
           setLoss({ target, ...lost });
           return null;
         }
-        return `${t('actions.sentToSlicer', { name })}${unchecked(unverified)}${hidden()}`;
+        return `${t('actions.sentToSlicer', { name })}${filaments ? ` ${t('actions.slicerFilaments', { count: filaments })}` : ''}${unchecked(unverified)}${hidden()}`;
       }
       if (target === 'share') {
         // The sharing package (F5): the main process opens its folder in Explorer.

@@ -299,6 +299,11 @@ release candidate on 0.40.1 when a step touches it.
   dialog drops them (`standard_3mf_to_textured_meshes`).
 - Variable layer height, height ranges, brim ears and cuts are keyed by the object's 1-based number in
   the model's order; objects are assigned to plates by where they lie (`reload_all_objects`).
+- A logo's colour pieces and their part go as one object, the pieces after the part (2026-12-30): where parts overlap the
+  later one wins, and elephant foot compensation shrinks the outline of the object, not of each colour. Sliced with two
+  filaments, a 0.6 mm inlay gave exactly three layers in two colours, face up and face down.
+- For a multi-filament slice on the command line, flatten the profiles' `inherits` and `include` first and give
+  `--load-filaments "f.json;f.json" --filament-colour "#FFFFFF;#000000"`; else it slices with one filament without a word.
 - The command line crashes (0xC0000005) on a project saved without real profiles (`--load-settings`,
   `--load-filaments`).
 

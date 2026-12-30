@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { backupsOf, sentBodies, carryOver, sentNoteOf, writeSlicerFile } from '../src/main/print/slicerProject';
+import { backupsOf, sentBodies, carryOver, filamentsShort, sentNoteOf, writeSlicerFile } from '../src/main/print/slicerProject';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 /** SolidCraft 0.62's export of two boxes (Box 20 × 20 × 10 at the origin, Deckel 10 × 10 × 4 at x 30), and Bambu Studio 02.09's project of it. */
@@ -150,6 +150,23 @@ describe('the slicer project is kept and only the meshes are replaced', () => {
     const added = [...text(unzipSync(file), ROOT).matchAll(/<item objectid="(\d+)"[^>]*transform="([^"]+)"/g)].filter((match) => match[1] !== '2');
     expect(added).toHaveLength(1);
     expect(added[0]?.[2]?.split(' ')[11]).toBe('7');
+  });
+
+  it('puts an inlay added later into the object of its part, and says when the project lacks its filament', async () => {
+    const fresh = redesigned('Deckel', (x, y, z) => [x, y, z > 0 ? 9 : z], 'Badge 000000 1');
+    const file = (await carryOver(project, fresh, { sent: await sentBodies(exported), groups: [['Box', 'Badge 000000 1']], filaments: { Box: 1, 'Badge 000000 1': 2 } }))?.file ?? new Uint8Array();
+    const settings = text(unzipSync(file), SETTINGS);
+    expect(settings.match(/<object /g)).toHaveLength(1);
+    expect(settings).toMatch(/value="Box"[\s\S]*<metadata key="name" value="Badge 000000 1"\/><metadata key="extruder" value="2"\/><\/part>/);
+    const folder = mkdtempSync(join(tmpdir(), 'partbuddy-filaments-'));
+    folders.push(folder);
+    const path = join(folder, 'a.3mf');
+    writeFileSync(path, file);
+    const own = (JSON.parse(text(unzipSync(project), 'Metadata/project_settings.config')) as { filament_colour: string[] }).filament_colour.length;
+    expect(await filamentsShort(path, { Box: 1, Badge: own + 1 })).toBe(own + 1);
+    expect(await filamentsShort(path, { Box: 1, Badge: own })).toBeNull();
+    writeFileSync(path, exported);
+    expect(await filamentsShort(path, { Box: 1, Badge: 9 })).toBeNull();
   });
 
   it('without the note removes nothing', async () => {

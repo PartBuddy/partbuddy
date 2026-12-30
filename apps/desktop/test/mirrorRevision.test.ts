@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { boughtParts, mirrorActiveDesign, MirrorScheduler, printGroupsOf, viewChords, type ControlRequester, type PartChecks } from '../src/main/solidcraft/mirror';
+import { boughtParts, mirrorActiveDesign, MirrorScheduler, printGroupsOf, viewChords, withLogoGroups, type ControlRequester, type PartChecks } from '../src/main/solidcraft/mirror';
 import type { PartReference } from '../src/main/solidcraft/partReference';
 
 describe('mirroring while the design changes', () => {
@@ -395,5 +395,44 @@ describe('mirroring once more when a reference was built', () => {
     expect(timers).toHaveLength(4);
     scheduler.reset();
     expect(called).toBe(1);
+  });
+});
+
+describe('a logo in colours and its part as one object for the slicer', () => {
+  const face = (planeNormal: [number, number, number], point: [number, number, number]) => ({ index: 0, name: 'F', exact: true, area: 1, centroid: point, point, planeNormal });
+  const box = (min: number[], max: number[]) => ({ min, max });
+  const boxes = new Map([
+    ['Case', box([0, 0, 0], [40, 40, 20])],
+    ['Lid', box([0, 0, 20], [40, 40, 23])],
+    ['Badge 000000 1', box([10, 10, 22.4], [20, 20, 23])],
+    ['Star ff0000 1', box([10, 10, 23], [20, 20, 24])],
+    ['Star ff0000 2', box([80, 0, 0], [90, 10, 2])],
+    ['Star 00ff00 1', box([90, 0, 0], [99, 10, 2])],
+    ['Through 0000ff 1', box([30, 30, 20], [35, 35, 23])],
+  ]);
+  const bodies = [
+    { name: 'Case', faces: [face([0, 0, 1], [1, 1, 20])] },
+    // The pocket's floor and the lid's top.
+    { name: 'Lid', faces: [face([0, 0, 1], [15, 15, 22.4]), face([0, 0, 1], [1, 1, 23]), face([0, 0, -1], [1, 1, 20])] },
+    { name: 'Badge 000000 1', faces: [face([0, 0, 1], [15, 15, 23]), face([0, 0, -1], [15, 15, 22.4])] },
+    { name: 'Star ff0000 1', faces: [face([0, 0, -1], [15, 15, 23])] },
+    { name: 'Star ff0000 2', faces: [face([0, 0, -1], [85, 5, 0])] },
+    { name: 'Star 00ff00 1', faces: [face([0, 0, -1], [95, 5, 0])] },
+    { name: 'Through 0000ff 1', faces: [] },
+  ];
+  const sketches = ['SVG-Logo Badge', 'SVG-Logo Star', 'SVG-Logo Through'];
+
+  it('puts inlaid, raised and through pieces behind the body they touch, and a badge of its own together', () => {
+    // The part comes first: where parts of an object overlap, the slicer lets the later one win.
+    expect(withLogoGroups([], bodies, boxes, sketches)).toEqual([
+      ['Lid', 'Badge 000000 1', 'Star ff0000 1', 'Through 0000ff 1'],
+      ['Star ff0000 2', 'Star 00ff00 1'],
+    ]);
+  });
+
+  it('joins a hinge the part belongs to, and leaves a design without a logo as it is', () => {
+    expect(withLogoGroups([['Case', 'Lid']], bodies.slice(0, 3), boxes, sketches)).toEqual([['Case', 'Lid', 'Badge 000000 1']]);
+    expect(withLogoGroups([['Case', 'Lid']], bodies.slice(0, 2), boxes, sketches)).toEqual([['Case', 'Lid']]);
+    expect(withLogoGroups([], bodies.slice(0, 3), boxes, [])).toEqual([]);
   });
 });

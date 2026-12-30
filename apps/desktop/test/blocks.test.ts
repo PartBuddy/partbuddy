@@ -424,6 +424,10 @@ describe('function blocks (F1)', () => {
     const raised = stepsOf({ ...block, mode: 'emboss', depth: 0.4 } as FeatureBlock);
     expect(raised[2]?.params).toMatchObject({ distance: '0.4 mm', operation: 'new' });
     expect(raised.filter((step) => step.command === 'solid.combine')).toHaveLength(1);
+    // One fill in colour is an inlay too, for a part in another colour.
+    const single = { ...block, svg: '<svg viewBox="0 0 40 20"><rect width="40" height="20"/></svg>' } as FeatureBlock;
+    expect(stepsOf(single).map((step) => step.command)).toEqual([...piece, 'solid.combine']);
+    expect(stepsOf(single)[4]?.params).toEqual({ target: 'Body1', tools: ['Badge 000000 1'], operation: 'cut', keep_tools: true });
     // No colours: the plain logo.
     expect(stepsOf({ ...block, colours: false } as FeatureBlock).map((step) => step.command)).toEqual(['sketch.create', 'sketch.insert_svg', 'solid.extrude']);
   });

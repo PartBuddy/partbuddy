@@ -5,7 +5,7 @@ import { Button as AriaButton } from 'react-aria-components';
 
 import { thinnestLine } from '@partbuddy/geometry';
 
-import { detailCoarse, drawingDetail, type DrawingDetail } from '../../../shared/drawingDetail';
+import { detailCoarse, drawingDetail, type DetailBuild, type DrawingDetail } from '../../../shared/drawingDetail';
 import type { Drawing } from '../../../shared/svgDrawing';
 import { useStudio } from '../state/store';
 import { buttonClass, pressable } from '../ui/Button';
@@ -20,7 +20,7 @@ const CHECK_DELAY_MS = 300;
  * (AS-228, UI 2027 A15b), a button to take that width and, where the caller can show a picture, one to see the
  * places marked.
  */
-export function DrawingDetailNote({ drawing, width, onWiden, onShow }: { drawing: Drawing | null; width: number; onWiden: (width: number) => void; onShow?: (png: Uint8Array) => void }) {
+export function DrawingDetailNote({ drawing, width, build, onWiden, onShow }: { drawing: Drawing | null; width: number; build?: DetailBuild; onWiden: (width: number) => void; onShow?: (png: Uint8Array) => void }) {
   const { t } = useTranslation();
   const nozzle = useStudio((s) => s.print?.printer.nozzle ?? 0.4);
   // The last check with its drawing: while the width is typed it stays up, another drawing hides it.
@@ -33,12 +33,12 @@ export function DrawingDetailNote({ drawing, width, onWiden, onShow }: { drawing
   useEffect(() => {
     if (!drawing) return;
     const timer = setTimeout(() => {
-      setChecked({ drawing, detail: drawingDetail(drawing, width, nozzle), coarse: detailCoarse(drawing, width, nozzle) });
+      setChecked({ drawing, detail: drawingDetail(drawing, width, nozzle, build), coarse: detailCoarse(drawing, width, nozzle) });
     }, CHECK_DELAY_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [drawing, width, nozzle]);
+  }, [drawing, width, nozzle, build]);
 
   // A raster too coarse to tell the finest places is said, also when it found none (audit T52).
   const coarseNote = coarse === null ? null : (
