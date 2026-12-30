@@ -29,7 +29,6 @@ const LATER: Record<string, string[]> = {
   clarify: ['research'],
   research: ['explode', 'plate', 'assembly'],
   sketch: ['sketch-chat'],
-  motion: ['motion-check'],
 };
 // PARTBUDDY_SITE_REAL_CLAUDE=1: the research picture from a real web search by the user's own Claude Code (it uses
 // the subscription, so only on request). The scripted questions before it would make the real assistant build, so they stay out.
@@ -180,6 +179,13 @@ test('website pictures', async () => {
     await page.mouse.move(view.x + view.width * to[0], view.y + view.height * to[1], { steps: 12 });
     await page.mouse.up({ button: 'right' });
     await page.waitForTimeout(800);
+  };
+  /** Opens a form of the dock; a click right after the pick sometimes goes by without opening it. */
+  const openForm = async (button: string, form: string) => {
+    await expect(async () => {
+      if ((await page.getByTestId(form).count()) === 0) await page.getByTestId(button).click();
+      await expect(page.getByTestId(form)).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
   };
   /** Takes the count of changed faces off the view. */
   const clearChanges = async () => {
@@ -486,8 +492,8 @@ test('website pictures', async () => {
       await page.keyboard.press('Escape');
     });
     // Release 0.2.1: a second message waits while the assistant still works on the first (#281).
-    // Release 0.3.0: a hinge the assistant built with one call, moved with its slider, and the check that ran it through its range.
-    await step('motion', async () => {
+    // Release 0.3.0: a hinge the assistant built with one call, and the check that ran it through its range.
+    const hingedBox = async () => {
       await fresh();
       await send('Build a box with a hinged lid');
       await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
@@ -495,31 +501,14 @@ test('website pictures', async () => {
       await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 3 * 60_000 });
       await page.keyboard.press('0');
       await page.waitForTimeout(1200);
-      await page.getByTestId('joints').click();
-      const slider = page.getByTestId('joint-panel').getByRole('slider', { name: 'Lid hinge' });
-      await expect(slider).toHaveValue('0');
-      const track = await page.getByTestId('joint-value').locator('.relative').first().boundingBox();
-      if (!track) throw new Error('the joint slider has no track');
-      // 0° is the left end, 180° the right: let go at about 115°, the lid well on its way.
-      await page.mouse.move(track.x + 2, track.y + track.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(track.x + track.width * 0.64, track.y + track.height / 2, { steps: 10 });
-      await page.mouse.up();
-      await expect(page.getByTestId('joint-reset')).toBeEnabled({ timeout: 30_000 });
-      await page.keyboard.press('f');
-      await page.waitForTimeout(2000);
-      await shot('motion');
-    });
+    };
     await step('motion-check', async () => {
-      await page.getByTestId('joint-reset').click();
-      await expect(page.getByTestId('joint-panel').getByRole('slider', { name: 'Lid hinge' })).toHaveValue('0', { timeout: 30_000 });
-      await page.keyboard.press('f');
+      await hingedBox();
       await page.getByTestId('print-check').click();
       await expect(page.getByTestId('print-check-panel').locator('[data-kind="blocked"]')).toHaveCount(1, { timeout: 30_000 });
       await page.waitForTimeout(1500);
       await shot('motion-check');
       await page.keyboard.press('Escape');
-      await page.getByTestId('joints').click();
     });
 
     await step('queue', async () => {
@@ -699,7 +688,7 @@ test('website pictures', async () => {
       await cameraSettled(page);
       await pan([0.6, 0.6], [0.32, 0.62], 100);
       await page.mouse.click(...(await spotOf(page, [20, 14, 6])));
-      await page.getByTestId('action-repeat').click();
+      await openForm('action-repeat', 'action-repeat-way');
       await page.getByTestId('action-repeat-way').getByRole('button').click();
       await page.getByRole('option', { name: '+Y' }).click();
       await page.getByTestId('action-count').getByRole('textbox').fill('4');
@@ -742,11 +731,7 @@ test('website pictures', async () => {
     const foxForm = async (width: number) => {
       await wallHolder();
       await pickFace(page, PLATE_FRONT);
-      // One click right after the pick went by without opening the form.
-      await expect(async () => {
-        if ((await page.getByTestId('block-logo').count()) === 0) await page.getByTestId('block-tile-logo').click();
-        await expect(page.getByTestId('block-logo')).toBeVisible({ timeout: 2000 });
-      }).toPass({ timeout: 30_000 });
+      await openForm('block-tile-logo', 'block-logo');
       await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(fox);
       await page.getByTestId('block-mode').getByRole('button').click();
       await page.getByRole('option', { name: 'Flush in colour' }).click();
@@ -824,6 +809,25 @@ test('website pictures', async () => {
       await page.keyboard.press('0');
       await page.waitForTimeout(1500);
       await shot('cup');
+    });
+    // The hinge moved with its slider. Behind every picture that builds: with SolidCraft 0.77.0 the check of the
+    // moved hinge kept the engine busy for minutes (2026-12-30), and the next projects timed out.
+    await step('motion', async () => {
+      await hingedBox();
+      await page.getByTestId('joints').click();
+      const slider = page.getByTestId('joint-panel').getByRole('slider', { name: 'Lid hinge' });
+      await expect(slider).toHaveValue('0');
+      const track = await page.getByTestId('joint-value').locator('.relative').first().boundingBox();
+      if (!track) throw new Error('the joint slider has no track');
+      // 0° is the left end, 180° the right: let go at about 115°, the lid well on its way.
+      await page.mouse.move(track.x + 2, track.y + track.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(track.x + track.width * 0.64, track.y + track.height / 2, { steps: 10 });
+      await page.mouse.up();
+      await expect(page.getByTestId('joint-reset')).toBeEnabled({ timeout: 30_000 });
+      await page.keyboard.press('f');
+      await page.waitForTimeout(2000);
+      await shot('motion');
     });
     await step('settings', async () => {
       await page.getByTestId('settings').click();
