@@ -70,6 +70,15 @@ describe('sketchOf', () => {
     expect(stray).toBeLessThan(0.3);
   });
 
+  it('says which curves are guessed, and makes no circle of two short walls', () => {
+    const [open] = sketchOf(scanned(plate, { at: [40, 20], radius: 3 })).loops;
+    expect(open?.curves.some((curve) => curve.guess)).toBe(false);
+    const walls = [-12, 12].map((y) => scanned([[-6, y], [6, y]]).map((outline) => ({ ...outline, points: outline.points.slice(0, -1), closed: false }))).flat();
+    const [loop] = sketchOf(walls).loops;
+    expect(loop?.curves.map((curve) => [curve.kind, curve.guess ?? false])).toEqual(expect.arrayContaining([['line', false], ['line', true]]));
+    expect(loop?.curves).toHaveLength(4);
+  });
+
   it('takes a rough ring for one circle, whatever its noise', () => {
     const rough = scanned(ring([0, 0], 10)).map((outline) => ({ ...outline, points: outline.points.map(([x, y], i): Point => [x + 0.08 * Math.sin(i * 1.3), y + 0.08 * Math.cos(i * 2.1)]) }));
     expect(sketchOf(rough).loops.map((loop) => loop.curves.map((curve) => curve.kind))).toEqual([['circle']]);

@@ -38,7 +38,7 @@ const scanTool: UpstreamTool = {
     'Read the 3D scans the user loaded into the project, and cut a pocket the scanned thing fits into. A scan is a template beside the design, not a body, and lies in the same coordinates (mm, Z up). ' +
     'action "list": every scan with its box, and whether its scale was checked. ' +
     '"faces": its largest planes, cylinders, balls and cones with sizes and how far the scan strays from them; with point only the face there. ' +
-    '"section": where a plane across axis at `at` mm meets it, as closed outlines of lines, arcs and circles in the other two coordinates, with the gaps that were not scanned and are closed by guess. ' +
+    '"section": where a plane across axis at `at` mm meets it, as closed outlines of lines, arcs and circles in the other two coordinates, with the gaps that were not scanned; GUESSED curves follow no scan. ' +
     '"sketch": keeps that section as a sketch of the design to extrude, for an outline too free to draw with nominal sizes; outlines picks some by number. ' +
     '"deviation": how far the scan lies from the rebuilt `body`: what 95 % lie within, and the places that are off the most. ' +
     '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. ' +
@@ -132,12 +132,15 @@ function faceLine({ surface, point, spread, round, hollow, area }: Face): string
         : surface.kind === 'sphere'
           ? `${hollow ? 'hollow ball' : 'ball'} Ø ${mm(surface.radius * 2)} mm round ${at(surface.origin)}`
           : `${hollow ? 'inner cone' : 'cone'} of ${mm((surface.half * 360) / Math.PI)}°, tip ${at(surface.origin)}, axis ${at(surface.axis)}`;
+  // A little of a wide curve fits any radius: a number would be taken for a size.
+  if ((surface.kind === 'cylinder' || surface.kind === 'cone') && round < 30) return `- slightly curved face at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}radius unsure: only ${String(Math.round(round))}° of it; take a section there`;
   const part = surface.kind !== 'plane' && round < 120 ? `, only ${String(Math.round(round))}° of the way round scanned: size unsure` : '';
   return `- ${what}; at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}spread ${mm(spread)} mm${part}`;
 }
 
 type Section = ScanAnswer<'section'>;
 function curveText(curve: Section['loops'][number]['curves'][number]): string {
+  if (curve.guess) return `GUESSED ${curveText({ ...curve, guess: undefined })}`;
   if (curve.kind === 'circle') return `circle Ø ${mm(curve.radius * 2)} round ${at(curve.centre)}`;
   if (curve.kind === 'line') return `line ${at(curve.from)} to ${at(curve.to)}`;
   const radius = arcCircle(curve)?.radius;
@@ -219,6 +222,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       const plane = ['x', 'y', 'z'].filter((axis) => axis !== args.axis).join(', ');
       return [
         `"${scan.name}" at ${args.axis} ${mm(args.at)}, places as [${plane}] in mm, largest outline first; 95 % of the scan within ${mm(usual)} mm of it, at most ${mm(stray)} mm off; ${scaleOf(scan)}.`,
+        ...(usual > 0.25 ? ['Too little was scanned here for a sure outline, or it is a free form: take no sizes from it, cut elsewhere.'] : []),
         ...loops.map(outlineLine),
         NOTE,
       ].join('\n');
@@ -232,7 +236,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       return [
         `"${scan.name}" against "${args.body}": 95 % within ${mm(usual)} mm, ${percent(within.tenth)} within 0.1 mm, ${percent(within.quarter)} within 0.25 mm, middle ${mm(middle)} mm; ${scaleOf(scan)}.`,
         ...(apart > 0.005 ? [`${percent(apart)} of the scan lie more than ${String(DEVIATION_FAR)} mm away and are not counted: something not rebuilt, or not of the part.`] : []),
-        ...(worst.length > 0 ? ['Off the most (+ the scan stands out: material is missing there; - the body is too large there):', ...worst.map((place) => `- ${place.off > 0 ? '+' : ''}${mm(place.off)} mm at ${at(place.at)}`)] : ['No place is off by 0.1 mm or more.']),
+        ...(worst.length > 0 ? ['Off the most (+ the scan stands out: material is missing there; - the body is too large there):', ...worst.map((place) => `- ${place.off > 0 ? '+' : ''}${mm(place.off)} mm at ${at(place.at)}, ${place.area < 1 ? 'a spot' : `over ${String(Math.round(place.area))} mm²`} facing ${at(place.facing)}`)] : ['No place is off by 0.1 mm or more.']),
       ].join('\n');
     }
     checked(scan);

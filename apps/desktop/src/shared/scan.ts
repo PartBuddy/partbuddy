@@ -49,10 +49,11 @@ export const pocketResultSchema = z.discriminatedUnion('ok', [
 export type PocketResult = z.infer<typeof pocketResultSchema>;
 
 const point2 = z.tuple([z.number(), z.number()]);
+const guess = z.literal(true).optional();
 export const sketchCurveSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('line'), from: point2, to: point2 }).strict(),
-  z.object({ kind: z.literal('arc'), from: point2, through: point2, to: point2 }).strict(),
-  z.object({ kind: z.literal('circle'), centre: point2, radius: z.number().positive() }).strict(),
+  z.object({ kind: z.literal('line'), from: point2, to: point2, guess }).strict(),
+  z.object({ kind: z.literal('arc'), from: point2, through: point2, to: point2, guess }).strict(),
+  z.object({ kind: z.literal('circle'), centre: point2, radius: z.number().positive(), guess }).strict(),
 ]);
 /**
  * A cut through a scan to keep as a sketch of the design: closed loops on the plane at `at` mm across an axis, in the other
@@ -103,7 +104,7 @@ export const scanAnswers = {
     usual: z.number(),
   }),
   deviation: z
-    .object({ middle: z.number(), usual: z.number(), within: z.object({ tenth: z.number(), quarter: z.number() }), apart: z.number(), worst: z.array(z.object({ at: vec3, off: z.number() })).max(20) })
+    .object({ middle: z.number(), usual: z.number(), within: z.object({ tenth: z.number(), quarter: z.number() }), apart: z.number(), worst: z.array(z.object({ at: vec3, off: z.number(), area: z.number(), facing: vec3 })).max(20) })
     .nullable(),
   hull: z.object({ stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull'), step: z.number(), filled: z.number() }),
   room: z.object({ least: z.number(), low: z.number(), tight: z.number() }).nullable(),

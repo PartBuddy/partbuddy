@@ -43,7 +43,7 @@ function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unkno
 const HULL = { stl: new Uint8Array(200), step: 0.4, filled: 0.12 };
 const SECTION = {
   loops: [
-    { curves: [{ kind: 'line', from: [0, 0], to: [10, 0] }, { kind: 'arc', from: [10, 0], through: [5, 5], to: [0, 0] }], gaps: [{ from: [10, 0], to: [10, 2], length: 2 }] },
+    { curves: [{ kind: 'line', from: [0, 0], to: [10, 0] }, { kind: 'arc', from: [10, 0], through: [5, 5], to: [0, 0], guess: true }], gaps: [{ from: [10, 0], to: [10, 2], length: 2 }] },
     { curves: [{ kind: 'circle', centre: [5, 2], radius: 1.5 }], gaps: [] },
   ],
   stray: 0.2,
@@ -88,7 +88,7 @@ describe('partbuddy_scan', () => {
     });
     expect((await call({ action: 'faces' })).text).toContain('- hole Ø 8 mm, axis [0, 0, 1] through [0, 0, 0]; at [4, 0, 1], 210 mm², spread 0.03 mm, only 90° of the way round scanned: size unsure');
     const { text } = await call({ action: 'section', axis: 'z', at: 5 });
-    expect(text).toContain('- outline 1, 2 curve(s), 1 gap(s) closed by guess: 2 mm from [10, 0] to [10, 2]: line [0, 0] to [10, 0]; arc [10, 0] over [5, 5] to [0, 0], R 5');
+    expect(text).toContain('- outline 1, 2 curve(s), 1 gap(s) closed by guess: 2 mm from [10, 0] to [10, 2]: line [0, 0] to [10, 0]; GUESSED arc [10, 0] over [5, 5] to [0, 0], R 5');
     expect(text).toContain('- outline 2, 1 curve(s): circle Ø 3 round [5, 2]');
   });
 
@@ -111,12 +111,12 @@ describe('partbuddy_scan', () => {
   });
 
   it('says how far the rebuilt body is off, and where material is missing or too much', async () => {
-    const { asked, call } = setup([PLUG], { deviation: { middle: 0.01, usual: 0.12, within: { tenth: 0.9, quarter: 0.98 }, apart: 0.2, worst: [{ at: [1, 2, 3], off: 1.25 }, { at: [4, 5, 6], off: -0.4 }] } });
+    const { asked, call } = setup([PLUG], { deviation: { middle: 0.01, usual: 0.12, within: { tenth: 0.9, quarter: 0.98 }, apart: 0.2, worst: [{ at: [1, 2, 3], off: 1.25, area: 30.2, facing: [0, 0, 1] }, { at: [4, 5, 6], off: -0.4, area: 0.2, facing: [1, 0, 0] }] } });
     const { text } = await call({ action: 'deviation', body: 'Holder' });
     expect(asked).toEqual([{ ask: 'deviation', scan: 'scan-a1', body: 'Holder', revision: 9 }]);
     expect(text).toContain('95 % within 0.12 mm, 90 % within 0.1 mm');
     expect(text).toContain('20 % of the scan lie more than 3 mm away');
-    expect(text).toContain('- +1.25 mm at [1, 2, 3]\n- -0.4 mm at [4, 5, 6]');
+    expect(text).toContain('- +1.25 mm at [1, 2, 3], over 30 mm² facing [0, 0, 1]\n- -0.4 mm at [4, 5, 6], a spot facing [1, 0, 0]');
     expect((await setup([PLUG], { deviation: null }).call({ action: 'deviation', body: 'Holder' })).text).toContain('nowhere near');
   });
 

@@ -24,6 +24,10 @@ describe('scanDeviation', () => {
     expect(found?.apart).toBe(0);
     const [bump, dent] = [found?.worst.find((place) => place.off > 0.9), found?.worst.find((place) => place.off < -0.5)];
     expect(found?.worst[0]).toBe(bump);
+    // A bump of 3 mm radius, looking up.
+    expect(bump?.area).toBeGreaterThan(15);
+    expect(bump?.area).toBeLessThan(45);
+    expect(bump?.facing[2]).toBeGreaterThan(0.95);
     expect(Math.hypot((bump?.at[0] ?? 0) - 10, (bump?.at[1] ?? 0) - 10)).toBeLessThan(3.2);
     expect(Math.hypot((dent?.at[0] ?? 0) - 30, (dent?.at[1] ?? 0) - 10)).toBeLessThan(3.2);
   });
