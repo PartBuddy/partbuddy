@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 
 import type { ScanMesh } from './scan';
 import { fitPlane, smallestAxis, type Facets } from './scanEdit';
+import { across, add, dot, norm, solve, sub, unit, type Vec3 } from './scanVec';
 
 /**
  * The face of a scan around a clicked point: a plane, cylinder, sphere or cone. Each kind is started on patches of growing
@@ -9,7 +10,6 @@ import { fitPlane, smallestAxis, type Facets } from './scanEdit';
  * wins, the simpler one where two explain about as much.
  */
 
-type Vec3 = [number, number, number];
 export type ScanSurface =
   | { kind: 'plane'; origin: Vec3; normal: Vec3 }
   | { kind: 'cylinder'; origin: Vec3; axis: Vec3; radius: number }
@@ -29,20 +29,6 @@ export interface ScanFace {
   round: number;
   triangles: Uint32Array;
 }
-
-const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const sub = (a: Vec3, b: Vec3): Vec3 => add(a, b, -1);
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const norm = (a: Vec3) => Math.hypot(...a);
-const unit = (a: Vec3): Vec3 => {
-  const length = norm(a) || 1;
-  return [a[0] / length, a[1] / length, a[2] / length];
-};
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const across = (axis: Vec3): [Vec3, Vec3] => {
-  const first = unit(cross(axis, Math.abs(axis[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]));
-  return [first, cross(axis, first)];
-};
 
 /** How far `p` lies outside a surface (negative inside), and the surface's normal there. */
 function against(surface: ScanSurface, p: Vec3): { off: number; normal: Vec3 } {
@@ -76,28 +62,6 @@ function changed(surface: ScanSurface, d: readonly number[]): ScanSurface {
   }
 }
 const FREE = { plane: 0, sphere: 4, cylinder: 5, cone: 6 } as const;
-
-/** Solves a small linear system by elimination; null where it has no single answer. */
-function solve(matrix: number[][], right: number[]): number[] | null {
-  const n = right.length;
-  const m = matrix.map((row, i) => [...row, right[i] ?? 0]);
-  for (let column = 0; column < n; column += 1) {
-    let pivot = column;
-    for (let row = column + 1; row < n; row += 1) if (Math.abs(m[row]?.[column] ?? 0) > Math.abs(m[pivot]?.[column] ?? 0)) pivot = row;
-    const top = m[pivot];
-    const swapped = m[column];
-    if (!top || !swapped || Math.abs(top[column] ?? 0) < 1e-12) return null;
-    m[pivot] = swapped;
-    m[column] = top;
-    for (let row = 0; row < n; row += 1) {
-      const line = m[row];
-      if (row === column || !line) continue;
-      const factor = (line[column] ?? 0) / (top[column] ?? 1);
-      for (let k = column; k <= n; k += 1) line[k] = (line[k] ?? 0) - factor * (top[k] ?? 0);
-    }
-  }
-  return m.map((row, i) => (row[n] ?? 0) / (row[i] ?? 1));
-}
 
 /** Least squares of the distances of `points` (Levenberg-Marquardt with differences for slopes). */
 function refine(start: ScanSurface, points: Vec3[], rounds: number): ScanSurface {

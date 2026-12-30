@@ -87,7 +87,7 @@ function unscanned({ positions, index }: ScanMesh, tree: MeshBVH, reach: number,
   return Uint32Array.from(found);
 }
 
-interface Grid {
+export interface Grid {
   origin: Vec3;
   /** Points along x, y and z. */
   counts: Vec3;
@@ -276,7 +276,7 @@ const CELLS = Array.from({ length: 256 }, (_, mask) =>
 );
 
 /** The surface where the hull ends, `grow` mm further out. */
-function surfaceOf({ inside, counts: [nx, ny, nz], origin, step, layer }: Grid, grow: number): ScanMesh {
+export function surfaceOf({ inside, counts: [nx, ny, nz], origin, step, layer }: Grid, grow: number): ScanMesh {
   const corner = [0, 1, nx, nx + 1, layer, layer + 1, layer + nx, layer + nx + 1];
   const positions: number[] = [];
   const index: number[] = [];
