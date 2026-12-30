@@ -631,6 +631,13 @@ describe('tool list and input schemas (audit S-04, S-05, W28)', () => {
     expect(offeredTool('a_new_tool')).toBe(false);
   });
 
+  it('lets body_topology narrow what it reads, and names the way to a command\'s parameters', () => {
+    // The rebuild of a scan on 2026-12-30 lost a call to each; both filters are in the schema of SolidCraft 0.77.0.
+    expect(decide('body_topology', { body: 'Body1', face_normal: [0, 0, 1], edges: { min_length: 5 } })).toEqual({ allow: true });
+    expect(decide('body_topology', { body: 'Body1', document: 'Other' }).allow).toBe(false);
+    expect(decide('execute', { command: 'engine.describe', params: { command: 'solid.extrude' } })).toMatchObject({ allow: false, reason: expect.stringContaining('describe_command {"id"') as string });
+  });
+
   it('refuses arguments outside the schema: over a limit, an unknown key, a missing one, a wrong type', () => {
     expect(inputProblem(tool, { name: 'a', radius: 100 })).toBeNull();
     expect(inputProblem(tool, { name: 'a' })).toBeNull();

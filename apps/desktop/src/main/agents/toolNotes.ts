@@ -79,7 +79,8 @@ export const TOOL_NOTES = [
     '`exclude_pairs` with a reason are refused, since the print check would no longer see the pair; `[a, b]` without a reason works.',
   "- SolidCraft's notes above recommend `run_script`, `find_commands` and `call_command`: they are refused here. Use `batch` " +
     'in place of a script, and `list_commands` and `execute` to find and run a command.',
-  '- `describe_command` takes `{"id": "solid.extrude"}`, not `command`.',
+  '- The parameters of a command: `describe_command {"id": "solid.extrude"}` (`id`, not `command`). It is a tool of its own; `engine.describe` ' +
+    'and `engine.commands` through `execute` are refused.',
 ].join('\n');
 
 /** Behind every guide `skill_reference` returns (audit S-05): the guides know nothing of printing or of PartBuddy's tools. */
