@@ -146,6 +146,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.scanRemove]: { reason: SCANS },
   [invokeChannels.scanPocket]: { tool: 'partbuddy_scan' },
   [invokeChannels.scanSketch]: { tool: 'partbuddy_scan' },
+  [invokeChannels.scanPiece]: { reason: 'the user chooses among the proposals by eye' },
   [invokeChannels.scanAnswer]: { reason: 'carries the view’s answers to partbuddy_scan' },
   [invokeChannels.scanKeep]: { reason: SCANS },
   [invokeChannels.scanControl]: { reason: 'the control measure is what the user took on the real part' },

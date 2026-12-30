@@ -130,6 +130,7 @@ export const invokeChannels = {
   scanControl: 'scan:control',
   scanPocket: 'scan:pocket',
   scanSketch: 'scan:sketch',
+  scanPiece: 'scan:piece',
   scanAnswer: 'scan:answer',
   designPrintFaces: 'design:print-faces',
   chatSave: 'chat:save',

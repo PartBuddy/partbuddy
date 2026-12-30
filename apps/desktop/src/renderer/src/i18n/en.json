@@ -1093,7 +1093,8 @@
       "down": "Click the face the part should stand on.",
       "front": "Click the face that should look to the front.",
       "face": "Click a face. A second one gives the distance between them.",
-      "cut": "Click the place on the scan to cut through."
+      "cut": "Click the place on the scan to cut through.",
+      "break": "Click the middle of the broken face."
     },
     "marked": {
       "table": "Marked red: the table and everything below it ({triangles} triangles).",
@@ -1153,6 +1154,27 @@
       "built": "Built \"{name}\" from the section.",
       "open": "\"{name}\" has no closed outline and cannot be extruded. Take another place or fewer outlines.",
       "refused": "SolidCraft could not take over the section. Take another place or fewer outlines."
+    },
+    "restore": {
+      "title": "Restore what broke off",
+      "pick": "Click the break",
+      "working": "Looks for the missing form in the part, a few seconds …",
+      "choose": "Proposals",
+      "mirror": "Mirrored from the other side",
+      "round": "The same all round",
+      "divided": "Repeats {count} times round",
+      "turned": "Turned from another place",
+      "join": "{share} % fit round the break",
+      "unsure": "The green part was not scanned but taken from the rest of the part. Compare it with the real one.",
+      "gap": "Glue gap",
+      "mm": "{size} mm",
+      "gapHint": "Room for the glue, only for the piece to glue on.",
+      "whole": "Rebuild the whole part",
+      "piece": "Piece to glue on",
+      "completed": "The scan is complete, what is new is green. Rebuild the part from cuts now, or have the assistant do it.",
+      "inserted": "\"{name}\" lies at the break as a body. Only a print shows whether it fits the real break.",
+      "refused": "SolidCraft could not take the piece in.",
+      "nothing": "Nothing can be told from here: the part has no matching other side, or this is no break. Measure the missing length and draw a cut close to the break out to it with \"Cut to a sketch\"."
     },
     "deviation": {
       "title": "Rebuilt part",

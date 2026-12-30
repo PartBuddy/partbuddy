@@ -1,3 +1,5 @@
+import { MeshoptSimplifier } from 'meshoptimizer';
+
 import type { ScanMesh } from './scan';
 import { surfaceOf, type Grid } from './scanHull';
 import { ScanSurfaceTree } from './scanSurface';
@@ -19,8 +21,16 @@ export interface Restoration {
   volume: number;
   /** The share of the scan round the break the image agrees with, and how far off it is there (mm): how well the piece joins. */
   join: { share: number; off: number };
+  /** The scan with the missing part put back in its place, in a colour of its own: a template for the whole spare part. */
+  complete: () => ScanMesh;
 }
 
+/** Linear RGB of what was put back, so it never passes for scanned. */
+export const RESTORED: Vec3 = [0.05, 0.45, 0.15];
+/** What a scan without colours is painted beside it. */
+const PLAIN = 0.4;
+/** How far (mm) the piece may be simplified. */
+const SLACK = 0.02;
 /** The most proposals to choose from. */
 const PROPOSALS = 3;
 /** A piece that joins worse comes from a repeat the part does not have; the wrong ones that join better are for the eye to tell. */
@@ -41,11 +51,16 @@ const CELLS = 60_000;
 const BLOCK = 8;
 
 /** The pieces that may have broken off at `at`, best join first; none where no repeat of the part has one there. */
-export function restorations(scan: ScanMesh, at: Vec3, gap: number): Restoration[] {
+export async function restorations(scan: ScanMesh, at: Vec3, gap: number): Promise<Restoration[]> {
+  await MeshoptSimplifier.ready;
   const whole = new ScanSurfaceTree(scan);
-  const found = repeatsOf(whole).flatMap((repeat) => {
-    const made = pieceAt(whole, repeat.motions, at, gap);
-    return made ? [{ source: sourceOf(repeat), ...made }] : [];
+  const found = repeatsOf(whole).flatMap((repeat): Restoration[] => {
+    const image = (p: Vec3) => outside(whole, repeat.motions, p);
+    const broken = breakAt(whole, image, at);
+    const made = broken && pieceAt(whole, image, broken.surface, at, gap);
+    if (!made) return [];
+    const complete = () => completed(scan, whole, broken, pieceAt(whole, image, broken.surface, at, 0)?.piece ?? made.piece);
+    return [{ source: sourceOf(repeat), ...made, complete }];
   });
   return found.sort((a, b) => b.join.share - a.join.share).slice(0, PROPOSALS);
 }
@@ -60,8 +75,14 @@ function outside(scan: ScanSurfaceTree, motions: Motion[], p: Vec3): number {
 
 const between = (a: Vec3, b: Vec3) => Math.hypot(...sub(a, b));
 
+interface Break {
+  surface: ScanSurfaceTree;
+  /** Its triangles in the scan's tree. */
+  triangles: Set<number>;
+}
+
 /** The break: the scan's surface that hangs together with the click and lies within the image, where the whole part has material. */
-function breakAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, at: Vec3): ScanSurfaceTree | null {
+function breakAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, at: Vec3): Break | null {
   const deep = 0.15;
   const count = scan.index.length / 3;
   let start = -1;
@@ -80,8 +101,10 @@ function breakAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, at: Vec3): S
   if (start < 0) return null;
   const seen = new Set([start]);
   const index: number[] = [];
+  const triangles = new Set<number>();
   const open = [start];
   for (let t = open.pop(); t !== undefined; t = open.pop()) {
+    triangles.add(t);
     for (let k = 0; k < 3; k += 1) {
       const v = scan.corner(t, k);
       index.push(v);
@@ -92,13 +115,29 @@ function breakAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, at: Vec3): S
       }
     }
   }
-  return index.length < 60 ? null : new ScanSurfaceTree({ positions: scan.positions, index: Uint32Array.from(index) }, true);
+  return index.length < 60 ? null : { surface: new ScanSurfaceTree({ positions: scan.positions, index: Uint32Array.from(index) }, true), triangles };
 }
 
-function pieceAt(scan: ScanSurfaceTree, motions: Motion[], at: Vec3, gap: number): Omit<Restoration, 'source'> | null {
-  const image = (p: Vec3) => outside(scan, motions, p);
-  const broken = breakAt(scan, image, at);
-  if (!broken) return null;
+/** The scan without the break, and the piece without the side that lay on it. */
+function completed(scan: ScanMesh, whole: ScanSurfaceTree, broken: Break, piece: ScanMesh): ScanMesh {
+  const corners = scan.positions.length / 3;
+  const index: number[] = [];
+  whole.index.forEach((v, i) => {
+    if (!broken.triangles.has(Math.floor(i / 3))) index.push(v);
+  });
+  const own = new ScanSurfaceTree(piece);
+  for (let t = 0; t < own.index.length / 3; t += 1) if (!broken.surface.near(own.middle(t), STEP)) for (let k = 0; k < 3; k += 1) index.push(corners + own.corner(t, k));
+  const colors = new Float32Array(scan.positions.length + piece.positions.length);
+  if (scan.colors) colors.set(scan.colors);
+  else colors.fill(PLAIN);
+  for (let v = scan.positions.length; v < colors.length; v += 3) colors.set(RESTORED, v);
+  const positions = new Float32Array(colors.length);
+  positions.set(scan.positions);
+  positions.set(piece.positions, scan.positions.length);
+  return { positions, index: Uint32Array.from(index), colors };
+}
+
+function pieceAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, broken: ScanSurfaceTree, at: Vec3, gap: number): Omit<Restoration, 'source' | 'complete'> | null {
   // Past the break, in the image, and not in what is still there: a slanting break runs on through the rest of the part.
   const cells = thickCells((p) => broken.signed(p) > THIN && image(p) < -THIN / 2 && scan.signed(p) > -THIN, at);
   if (!cells) return null;
@@ -141,7 +180,8 @@ function pieceAt(scan: ScanSurfaceTree, motions: Motion[], at: Vec3, gap: number
         for (const i of points) inside[i] = same ? middle : field([origin[0] + (i % nx) * step, origin[1] + (Math.floor(i / nx) % ny) * step, origin[2] + Math.floor(i / (nx * ny)) * step]);
       }
   const grid: Grid = { origin, counts, layer: nx * ny, step, inside };
-  const piece = surfaceOf(grid, 0);
+  const fine = surfaceOf(grid, 0);
+  const piece = { ...fine, index: MeshoptSimplifier.simplify(fine.index, fine.positions, 3, 0, SLACK, ['ErrorAbsolute'])[0] };
   const volume = volumeOf(piece);
   return volume > LEAST ? { piece, volume, join } : null;
 }

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, insideLoop, loosePieces, mainFaces, movedScan, openSide, parseScan, planeAt, pocketRoom, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, insideLoop, loosePieces, mainFaces, movedScan, openSide, parseScan, planeAt, pocketRoom, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
@@ -25,6 +25,9 @@ export type ScanCall =
   | { call: 'hull'; scan: string; clearance: number; opening: [number, number, number] | null }
   | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
   | { call: 'faces'; scan: string; most: number }
+  | { call: 'restore'; scan: string; at: [number, number, number]; gap: number }
+  /** Puts the proposal back that `restore` made last. */
+  | { call: 'complete'; scan: string; proposal: number }
   | { call: 'sketch'; scan: string; axis: 0 | 1 | 2; at: number }
   | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array; most?: number }
   | { call: 'drop'; scan: string };
@@ -57,6 +60,9 @@ export interface ScanAnswers {
   hull: { near: Float32Array; filled: Float32Array; stl: Uint8Array; step: number };
   /** `tight`: the corners of the scan's triangles with too little room. Null where the body lies nowhere near the scan. */
   room: { least: number; low: number; tight: Float32Array } | null;
+  /** What may have broken off at the clicked place: each piece's corners to show, and the piece as an STL. */
+  restore: (Pick<Restoration, 'source' | 'join'> & { corners: Float32Array; stl: Uint8Array })[];
+  complete: ScanEdited;
   /** The largest faces, without their triangles, and the side that was not scanned. */
   faces: { faces: (Omit<ScanFace, 'triangles'> & { area: number })[]; open: ReturnType<typeof openSide> };
   /** The cut as closed loops of lines and arcs. */
@@ -76,6 +82,8 @@ interface Loaded {
   /** Worked out with the first call that needs them. */
   facets: Facets | null;
   marked: Uint32Array | null;
+  /** The last proposals for what broke off. */
+  restored: Restoration[];
   earlier: { mesh: ScanMesh; scaled: boolean }[];
 }
 const scans = new Map<string, Loaded>();
@@ -90,6 +98,7 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
   loaded.mesh = mesh;
   loaded.facets = null;
   loaded.marked = null;
+  loaded.restored = [];
   const prepared = prepareScan(mesh);
   const { positions, normals, colors, tree } = prepared;
   return {
@@ -137,7 +146,7 @@ async function answer(request: ScanCall): Promise<Answer> {
   switch (request.call) {
     case 'read': {
       const mesh = parseScan(request.bytes, request.format);
-      scans.set(request.scan, { mesh, facets: null, marked: null, earlier: [] });
+      scans.set(request.scan, { mesh, facets: null, marked: null, restored: [], earlier: [] });
       return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3 } };
     }
     case 'prepare': {
@@ -212,6 +221,18 @@ async function answer(request: ScanCall): Promise<Answer> {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
       return { result: { faces: mainFaces(loaded.mesh, loaded.facets, request.most), open: openSide(loaded.facets) } };
+    }
+    case 'restore': {
+      const loaded = loadedOf(request.scan);
+      loaded.restored = await restorations(loaded.mesh, request.at, request.gap);
+      const result = loaded.restored.map(({ source, join, piece }) => ({ source, join, corners: cornersOf(piece, Uint32Array.from({ length: piece.index.length / 3 }, (_, i) => i)), stl: writeStl(piece) }));
+      return { result, transfer: result.flatMap(({ corners, stl }) => [corners.buffer, stl.buffer]) };
+    }
+    case 'complete': {
+      const loaded = loadedOf(request.scan);
+      const chosen = loaded.restored[request.proposal];
+      if (!chosen) throw new Error('nothing is proposed to put back');
+      return edit(loaded, chosen.complete());
     }
     case 'sketch':
       return { result: sketchOf(sectionOf(loadedOf(request.scan).mesh, request.axis, request.at)) };

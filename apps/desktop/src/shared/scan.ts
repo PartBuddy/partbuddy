@@ -41,12 +41,18 @@ export const scanListSchema = z.array(scanEntrySchema).max(MAX_SCANS);
 
 /** The most bytes of a hull sent to be cut: 84 and 50 for each of its triangles, some 11,000 at most (scanHull.ts). */
 export const MAX_HULL_BYTES = 2 * 1024 * 1024;
+/** The most bytes of a missing piece, some 600,000 triangles; one of a few centimetres has 20,000. */
+export const MAX_PIECE_BYTES = 30 * 1024 * 1024;
 /** Cutting the hull out of a body: `revision` is the design's with the pocket in it; `timeout` when SolidCraft had to be ended, the design then is as before. */
 export const pocketResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), revision: z.number() }).strict(),
   z.object({ ok: z.literal(false), reason: z.enum(['timeout', 'refused']), detail: z.string().max(500) }).strict(),
 ]);
 export type PocketResult = z.infer<typeof pocketResultSchema>;
+
+/** A piece taken into the design as a mesh body. */
+export const pieceResultSchema = z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), body: z.string() }).strict(), z.object({ ok: z.literal(false), detail: z.string().max(500) }).strict()]);
+export type PieceResult = z.infer<typeof pieceResultSchema>;
 
 const point2 = z.tuple([z.number(), z.number()]);
 const guess = z.literal(true).optional();

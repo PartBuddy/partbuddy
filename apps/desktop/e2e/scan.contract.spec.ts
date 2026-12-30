@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 
 import { parseScan } from '../../../packages/geometry/src/scan';
 import { writePly } from '../../../packages/geometry/src/scanEdit';
+import { surfaceOf } from '../../../packages/geometry/src/scanHull';
 import { boxOnTable, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab } from './launch';
 import { cameraSettled } from './view';
@@ -411,6 +412,77 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
     await ask({ action: 'pocket', body: 'Holder', opening: 'top' });
     await expect(page.getByText(/Measured: at least 0\.\d+ mm of room, 0\.\d+ mm or more at 99 %/)).toBeVisible({ timeout: 120_000 });
     await shot('assistant');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('what broke off a scan is proposed from its other side, comes in as a piece to glue on, and completes the scan', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Winkel.ply');
+  // A plate with two ears, the right one broken off aslant at half its height.
+  const box = ([x, y, z]: number[], [mx, my, mz]: number[], [hx, hy, hz]: number[]) => Math.max(Math.abs((x ?? 0) - (mx ?? 0)) - (hx ?? 0), Math.abs((y ?? 0) - (my ?? 0)) - (hy ?? 0), Math.abs((z ?? 0) - (mz ?? 0)) - (hz ?? 0));
+  const [step, counts, origin] = [0.7, [59, 33, 31], [-20.04, -11.04, -0.54]] as [number, [number, number, number], [number, number, number]];
+  const inside = Float32Array.from({ length: counts[0] * counts[1] * counts[2] }, (_, i) => {
+    const p = [origin[0] + (i % counts[0]) * step, origin[1] + (Math.floor(i / counts[0]) % counts[1]) * step, origin[2] + Math.floor(i / (counts[0] * counts[1])) * step];
+    const ear = Math.max(box(p, [14, 0, 10], [2.5, 9, 9]), ((p[2] ?? 0) - 11 + 0.2 * ((p[0] ?? 0) - 14)) / 1.02 + 0.3 * Math.sin((p[1] ?? 0) * 0.9));
+    return Math.min(box(p, [0, 0, 3], [18, 9, 2]), box(p, [-14, 0, 10], [2.5, 9, 9]), ear);
+  });
+  writeFileSync(file, writePly(surfaceOf({ origin, counts, layer: counts[0] * counts[1], step, inside }, 0)));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7935',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const scan = page.getByTestId('structure-scan');
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await scan.click();
+    await page.getByTestId('notice-close').click();
+    await cameraSettled(page);
+    await page.getByTestId('scan-break').click();
+    await expect(page.getByTestId('scan-hint')).toHaveText(/broken face/);
+    // The view stands front right above: the broken face lies open to it.
+    const spot = await page.evaluate(() => {
+      interface Point { set(x: number, y: number, z: number): Point; project(camera: unknown): Point; x: number; y: number }
+      const browser = globalThis as unknown as { document: { querySelector(selector: string): { __r3f?: () => { camera: { position: { clone(): Point } } }; getBoundingClientRect(): { x: number; y: number; width: number; height: number } } | null } };
+      const canvas = browser.document.querySelector('[data-testid="viewport"] canvas');
+      const camera = canvas?.__r3f?.().camera;
+      if (!canvas || !camera) return null;
+      const rect = canvas.getBoundingClientRect();
+      const { x, y } = camera.position.clone().set(14, 1, 11).project(camera);
+      return [rect.x + ((x + 1) / 2) * rect.width, rect.y + ((1 - y) / 2) * rect.height] as [number, number];
+    });
+    if (!spot) throw new Error('no camera');
+    await page.mouse.click(...spot);
+    const panel = page.getByTestId('scan-restore');
+    await expect(panel).toBeVisible({ timeout: 60_000 });
+    await expect(panel).toContainText('Mirrored from the other side');
+    await shot('proposal');
+    await page.getByTestId('scan-piece').click();
+    await expect(page.getByTestId('structure-body')).toHaveCount(1, { timeout: 60_000 });
+    await shot('piece');
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
+    await expect(page.getByTestId('structure-body')).toHaveCount(0);
+    // The other way: the whole part as a template, to take back like any edit of a scan.
+    await page.getByTestId('scan-break').click();
+    await page.mouse.click(...spot);
+    await expect(panel).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('scan-complete').click();
+    await expect(page.getByTestId('notice')).toContainText('The scan is complete');
+    await expect(page.getByTestId('scan-undo')).toBeVisible();
+    await shot('complete');
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
