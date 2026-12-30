@@ -16,7 +16,7 @@ describe('how a part stands', () => {
     const [body] = standing.bodies;
     expect(body?.volume).toBeCloseTo(48000);
     expect(body?.surface).toBeCloseTo(8800);
-    [30, 10, 35].forEach((value, axis) => expect(body?.centre[axis]).toBeCloseTo(value));
+    [30, 10, 35].forEach((value, axis) => { expect(body?.centre[axis]).toBeCloseTo(value); });
     const { angle, room, way } = tippingOf(standing, body!.centre);
     expect(room).toBeCloseTo(10);
     expect(Math.abs(way[1])).toBeCloseTo(1);
