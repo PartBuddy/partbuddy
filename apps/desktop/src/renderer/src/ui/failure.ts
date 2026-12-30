@@ -12,6 +12,7 @@ export type FailureKind =
   | 'diskFull'
   | 'notFound'
   | 'tooLarge'
+  | 'packageTooLarge'
   | 'unknownFile'
   | 'network'
   | 'refused'
@@ -28,6 +29,7 @@ const KINDS: [FailureKind, RegExp][] = [
   ['locked', /EBUSY|EPERM|EACCES|read-only|locked|used by another/i],
   ['diskFull', /ENOSPC/],
   ['notFound', /ENOENT|does not exist|no such file/i],
+  ['packageTooLarge', /project package is larger than/i],
   ['tooLarge', /larger than \d+ ?MB/i],
   ['unknownFile', /cannot import this kind of file|not a PartBuddy project package|holds no design|not a binary STL|3MF (model )?has no/i],
   ['network', /ENOTFOUND|ETIMEDOUT|ECONNRESET|fetch failed/i],
