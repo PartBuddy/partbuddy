@@ -1,5 +1,5 @@
 import { MeshoptSimplifier } from 'meshoptimizer';
-import { Box3, BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Quaternion, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
 import { movedScan } from './scanEdit';
@@ -26,6 +26,8 @@ export interface ScanHull {
   mesh: ScanMesh;
   /** The grid's step in mm; coarser than the clearance, the fit is unsure. */
   step: number;
+  /** Triangles that follow no scanned surface: holes closed over and undercuts filled. */
+  filled: Uint32Array;
 }
 
 /** The most grid points: each takes some 14 bytes, and the time grows with them. */
@@ -49,7 +51,9 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
   const { clearance, opening, bridge } = options;
   const turn = new Matrix4();
   if (opening) turn.makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(new Vector3(...opening).normalize(), new Vector3(0, 0, 1)));
-  const grid = distances(movedScan(scan, turn), clearance, bridge);
+  const turned = movedScan(scan, turn);
+  const { grid, tree } = distances(turned, clearance, bridge);
+  fillRings(grid);
   if (opening) for (let i = grid.layer; i < grid.inside.length; i += 1) grid.inside[i] = Math.min(grid.inside[i] ?? FAR, grid.inside[i - grid.layer] ?? FAR);
   fillHollows(grid);
   // Fewer triangles cost accuracy: the bound grows until SolidCraft can cut with the result, and the hull with it, so what
@@ -62,7 +66,25 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
     if (index.length / 3 <= HULL_TRIANGLES) break;
   }
   if (!mesh || mesh.index.length === 0) throw new Error('the scan gives no hull');
-  return { mesh: compact(movedScan(opening ? { ...mesh, positions: pulled(mesh.positions, grid) } : mesh, turn.invert())), step: grid.step };
+  const filled = unscanned(mesh, tree, clearance + 2 * grid.step, opening !== null);
+  return { mesh: compact(movedScan(opening ? { ...mesh, positions: pulled(mesh.positions, grid) } : mesh, turn.invert())), step: grid.step, filled };
+}
+
+/** The triangles whose middle lies further than `reach` from the scan; with an opening, what lies above the scan is the way out and none of them. */
+function unscanned({ positions, index }: ScanMesh, tree: MeshBVH, reach: number, open: boolean): Uint32Array {
+  const top = open ? tree.getBoundingBox(new Box3()).max.z : Infinity;
+  const middle = new Vector3();
+  const corner = new Vector3();
+  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  const found: number[] = [];
+  for (let t = 0; t < index.length / 3; t += 1) {
+    middle.set(0, 0, 0);
+    for (let k = 0; k < 3; k += 1) middle.add(corner.fromArray(positions, (index[t * 3 + k] ?? 0) * 3));
+    middle.divideScalar(3);
+    // The search looks into its last leaf whatever the reach.
+    if (middle.z < top && (tree.closestPointToPoint(middle, hit, 0, reach)?.distance ?? Infinity) >= reach) found.push(t);
+  }
+  return Uint32Array.from(found);
 }
 
 interface Grid {
@@ -76,7 +98,7 @@ interface Grid {
   inside: Float32Array;
 }
 
-function distances(scan: ScanMesh, clearance: number, bridge: number): Grid {
+function distances(scan: ScanMesh, clearance: number, bridge: number): { grid: Grid; tree: MeshBVH } {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(scan.positions, 3));
   geometry.setIndex(new BufferAttribute(scan.index.slice(), 1));
@@ -125,7 +147,23 @@ function distances(scan: ScanMesh, clearance: number, bridge: number): Grid {
     const closed = bridge - Math.sqrt(toOutside[i] ?? 0) * step + step - clearance;
     inside[i] = Math.min((inside[i] ?? FAR) - clearance, outside[i] ? FAR : closed);
   }
-  return { origin, counts, layer, step, inside };
+  return { grid: { origin, counts, layer, step, inside }, tree };
+}
+
+/**
+ * Fills what the scan encloses within a layer, along each axis. The side a thing stood on is never scanned, and too wide for
+ * the ball: left open, the pocket would keep a core where the thing is solid.
+ */
+function fillRings({ inside, counts, step }: Grid): void {
+  const strides = [1, counts[0], counts[0] * counts[1]] as const;
+  for (const [across, u, v] of [[2, 0, 1], [1, 0, 2], [0, 1, 2]] as const) {
+    const size: Vec3 = [counts[u], counts[v], 1];
+    for (let k = 0; k < counts[across]; k += 1) {
+      const at = (i: number) => k * strides[across] + (i % size[0]) * strides[u] + Math.floor(i / size[0]) * strides[v];
+      const outside = flood(size, (i) => (inside[at(i)] ?? 0) > 0);
+      for (let i = 0; i < outside.length; i += 1) if (!outside[i] && (inside[at(i)] ?? 0) > 0) inside[at(i)] = -step;
+    }
+  }
 }
 
 /** The squared distance in grid steps from every point to the nearest marked one (Felzenszwalb and Huttenlocher). */
@@ -299,4 +337,54 @@ function compact({ positions, index }: ScanMesh): ScanMesh {
     return place[v] ?? 0;
   });
   return { positions: Float32Array.from(kept), index: next, colors: null };
+}
+
+export interface PocketRoom {
+  /** The least room between the scan and the body in mm, below zero where they run into each other. */
+  least: number;
+  /** The room all but one in a hundred places have. */
+  low: number;
+  /** The scan's triangles with less than half the clearance. */
+  tight: Uint32Array;
+}
+
+/** How much room the scanned thing really has in a body cut for it, from the scan's corners to the body's surface; null when none lies near it. */
+export function pocketRoom(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'index'>, clearance: number): PocketRoom | null {
+  const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(body.positions, 3)).setIndex(new BufferAttribute(body.index.slice(), 1));
+  const tree = new MeshBVH(geometry);
+  const used = new Uint8Array(scan.positions.length / 3);
+  for (const v of scan.index) used[v] = 1;
+  const room = new Float32Array(used.length).fill(Infinity);
+  const near: number[] = [];
+  const point = new Vector3();
+  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  // Off any grid the body is built on: a ray along one would run through edges.
+  const way = new Vector3(0.3141, 0.5926, 0.7413).normalize();
+  const box = tree.getBoundingBox(new Box3());
+  for (let v = 0; v < used.length; v += 1) {
+    if (!used[v]) continue;
+    point.fromArray(scan.positions, v * 3);
+    const within = box.containsPoint(point) && tree.raycast(new Ray(point, way), DoubleSide).length % 2 === 1;
+    if (within) room[v] = -(tree.closestPointToPoint(point, hit)?.distance ?? 0);
+    else if ((tree.closestPointToPoint(point, hit, 0, clearance * 4)?.distance ?? Infinity) < clearance * 4) room[v] = hit.distance;
+    else continue;
+    near.push(room[v] ?? 0);
+  }
+  if (near.length === 0) return null;
+  const sorted = Float32Array.from(near).sort();
+  const tight: number[] = [];
+  for (let t = 0; t < scan.index.length / 3; t += 1) if ([0, 1, 2].some((k) => (room[scan.index[t * 3 + k] ?? 0] ?? Infinity) < clearance / 2)) tight.push(t);
+  return { least: sorted[0] ?? 0, low: sorted[Math.floor(sorted.length / 100)] ?? 0, tight: Uint32Array.from(tight) };
+}
+
+/** The mesh as a binary STL. */
+export function writeStl({ positions, index }: ScanMesh): Uint8Array<ArrayBuffer> {
+  const count = index.length / 3;
+  const bytes = new Uint8Array(84 + count * 50);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(80, count, true);
+  // Without normals: readers take them from the corners' order.
+  for (let t = 0; t < count; t += 1)
+    for (let k = 0; k < 9; k += 1) view.setFloat32(84 + t * 50 + 12 + k * 4, positions[(index[t * 3 + Math.floor(k / 3)] ?? 0) * 3 + (k % 3)] ?? 0, true);
+  return bytes;
 }

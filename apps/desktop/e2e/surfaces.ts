@@ -67,6 +67,7 @@ export const SURFACES: Surface[] = [
   { area: '3D-Ansicht', name: 'Aktionen der Auswahl', file: 'viewer/SelectionActions.tsx', open: 'K', states: 'Liste, Feld, Fehler', steps: ['hud-actions', 'action-extrude'], inventory: true },
   { area: '3D-Ansicht', name: 'Funktionsbausteine', file: 'viewer/BlockPanel.tsx', open: 'K Aktion', states: 'Kacheln, Formular, Fehler', steps: ['block-panel', 'block-screw-hole'] },
   { area: '3D-Ansicht', name: 'Schrift-Auswahl (ComboBox)', file: 'viewer/FontChoice.tsx', open: 'K / Tippen', states: 'offen, gefiltert', steps: ['block-text-font'] },
+  { area: '3D-Ansicht', name: '3D-Scan: Tasche (Auswahllisten)', file: 'scan/ScanPocket.tsx', open: 'K Scan', states: 'Maßstab offen, Hülle, zu grob, kein Körper, nachgemessen', steps: [] },
   { area: '3D-Ansicht', name: 'Logo/Text-Panel', file: 'viewer/LogoPanel.tsx', open: 'K Logo', states: 'Formular', steps: [] },
   { area: '3D-Ansicht', name: 'Normteil-Panel', file: 'viewer/PartPanel.tsx', open: 'K Aktion', states: 'Formular', steps: ['part-panel'] },
   { area: '3D-Ansicht', name: 'Druckfläche-Knopf', file: 'viewer/PrintFaceButton.tsx', open: 'K Fläche', states: 'Tooltip', steps: [] },

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -262,6 +263,69 @@ test('a control measure finds a scan too large and brings it to size', async () 
     // Taking the change of size back leaves the scale as unknown as it was.
     await page.getByTestId('scan-undo').click();
     await expect(control).toHaveAttribute('data-state', 'open');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a pocket is cut for a scan and its room measured, one step to undo; without the check of the scale it asks first', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Kiste.ply');
+  writeFileSync(file, writePly(boxOnTable()));
+  // A block round the box of 40 × 20 × 30, its top 5 mm under the box's.
+  const design = join(work, 'outside', 'Halter.sc');
+  const script = join(work, 'outside', 'block.json');
+  writeFileSync(script, JSON.stringify([{ command: 'solid.box', params: { length: 60, width: 40, height: 30, corner: [-30, -20, -5], operation: 'new', body_name: 'Holder' } }]));
+  execFileSync(process.env.SOLIDCRAFT_CLI ?? 'C:/Program Files/SolidCraft/solidcraft-cli.exe', ['run', script, '--save', design], { windowsHide: true });
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7934',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const scan = page.getByTestId('structure-scan');
+  const mark = page.getByTestId('scan-mark').last();
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { project: { import(path: string): Promise<unknown> } } }).partbuddy.project.import(path), design);
+    await projectTab(page, 'structure');
+    await expect(page.getByTestId('structure-body')).toHaveCount(1, { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await scan.click();
+    for (const tool of ['scan-table', 'scan-loose']) {
+      await page.getByTestId(tool).click();
+      await expect(mark).toBeVisible();
+      await page.getByTestId('scan-mark-cut').click();
+      await expect(mark).toHaveCount(0);
+    }
+    await expect(page.getByTestId('scan-pocket-control')).toBeVisible();
+    await page.getByTestId('scan-control-skip').click();
+    await page.getByTestId('scan-pocket-hull').click();
+    await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
+    await cameraSettled(page);
+    await shot('hull');
+    await page.getByTestId('scan-pocket-cut').click();
+    const room = page.getByTestId('scan-room');
+    await expect(room).toBeVisible({ timeout: 120_000 });
+    await shot('pocket');
+    // PLA's push fit and the extra for a scan: 0.4 mm wanted, and the noise of the scan takes little of it.
+    await expect(room).toHaveAttribute('data-state', 'free');
+    await expect(room).toContainText('0.40 mm were wanted');
+    // Undo takes the whole pocket back, not its last engine step with the hull left as a body.
+    const undo = () => page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+    await undo();
+    // What was measured held for the pocket.
+    await expect(room).toHaveCount(0);
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

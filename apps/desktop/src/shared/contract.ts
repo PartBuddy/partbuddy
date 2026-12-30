@@ -4,7 +4,7 @@ import { eventChannels, invokeChannels, type EventChannel, type InvokeChannel } 
 import { keptSketchSchema, sketchStateSchema } from './sketch';
 import { drawingSvg, naturalWidth, parseDrawing } from './svgDrawing';
 import { assemblyPlanSchema } from './assembly';
-import { scanControlSchema, scanEntrySchema, scanIdSchema, scanListSchema } from './scan';
+import { MAX_HULL_BYTES, pocketResultSchema, scanControlSchema, scanEntrySchema, scanIdSchema, scanListSchema } from './scan';
 import { acceptedFindingSchema, acceptedFindingsSchema } from './acceptedFindings';
 import { LOGO_DEPTH_MAX, LOGO_WIDTH_MAX } from './drawingPlacement';
 import { BLOCK_SIZES } from './screwSizes';
@@ -1671,6 +1671,10 @@ export const invokeContract = {
   [invokeChannels.scanRename]: { request: z.object({ id: scanIdSchema, name: scanEntrySchema.shape.name }).strict(), response: none },
   [invokeChannels.scanKeep]: { request: z.object({ id: scanIdSchema, ply: z.instanceof(Uint8Array).refine(isPly, 'not a PLY').nullable() }).strict(), response: none },
   [invokeChannels.scanControl]: { request: z.object({ id: scanIdSchema, control: scanControlSchema.nullable() }).strict(), response: none },
+  [invokeChannels.scanPocket]: {
+    request: z.object({ body: bodyName, stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull') }).strict(),
+    response: pocketResultSchema,
+  },
   [invokeChannels.scanRemove]: { request: z.object({ id: scanIdSchema }).strict(), response: none },
   [invokeChannels.sketchList]: { request: none, response: z.array(keptSketchSchema).max(50) },
   [invokeChannels.sketchLoad]: { request: z.object({ id: keptSketchSchema.shape.id }).strict(), response: sketchStateSchema.nullable() },

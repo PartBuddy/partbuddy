@@ -1,4 +1,4 @@
-import type { ScanControl, ScanEntry } from './scan';
+import type { PocketResult, ScanControl, ScanEntry } from './scan';
 import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
@@ -363,6 +363,8 @@ export interface PartBuddyApi {
     keep(id: string, ply: Uint8Array | null): Promise<void>;
     /** Notes the control measure of a scan, or that there is none any more. */
     control(id: string, control: ScanControl | null): Promise<void>;
+    /** Cuts the fit hull of a scan (an STL in millimetres) out of a body, one undoable step. */
+    pocket(body: string, stl: Uint8Array): Promise<PocketResult>;
     onChange(listener: (scans: ScanEntry[]) => void): () => void;
   };
   /** The assembly order of the open project (ADR 0026): set by the assistant, null without one. */

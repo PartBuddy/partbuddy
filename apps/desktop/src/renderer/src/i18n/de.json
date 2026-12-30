@@ -1099,6 +1099,41 @@
       "off": "Der Scan ist {percent} % zu {way, select, large {groß} other {klein}}: {scan} statt {real} mm. Sind es dieselben Flächen, bring den ganzen Scan auf das gemessene Maß.",
       "scale": "Scan anpassen",
       "leave": "So lassen"
+    },
+    "pocket": {
+      "title": "Tasche",
+      "control": "Prüf zuerst den Maßstab mit einem Kontrollmaß oder geh oben ohne weiter.",
+      "opening": "Einschieben",
+      "from": {
+        "top": "Von oben",
+        "bottom": "Von unten",
+        "front": "Von vorn",
+        "back": "Von hinten",
+        "left": "Von links",
+        "right": "Von rechts"
+      },
+      "fit": "Spiel",
+      "fits": {
+        "tight": "Stramm",
+        "fitting": "Passend",
+        "loose": "Locker"
+      },
+      "room": "{room} mm Spiel je Seite: Passung des Materials plus Zuschlag für den Scan.",
+      "make": "Hülle zeigen",
+      "working": "Wird gerechnet, das kann etwas dauern …",
+      "hull": "Die Hülle umschließt den Scan. Genau diese Form wird ausgeschnitten.",
+      "hullFilled": "Genau diese Form wird ausgeschnitten. Orange Stellen sind nicht gescannt, sondern überbrückt oder zum Einschieben gefüllt.",
+      "coarse": "Der Scan ist groß: Die Hülle ist nur auf {step} mm genau, gröber als das Spiel von {room} mm. Nimm mehr Spiel oder schneide den Scan zu.",
+      "body": "Ausschneiden aus",
+      "noBody": "Bau zuerst einen Körper um den Scan, zum Beispiel einen Block. Daraus wird die Tasche geschnitten.",
+      "drop": "Verwerfen",
+      "cut": "Tasche schneiden",
+      "free": "Nachgemessen: überall mindestens {least} mm Spiel, gewollt sind {wanted} mm.",
+      "tight": "Rot markiert: Dort bleiben nur {least} mm statt {wanted} mm Spiel; 99 % der Stellen haben {low} mm oder mehr. Mach den Schritt rückgängig und nimm mehr Spiel, wenn es dort klemmen würde.",
+      "collides": "Rot markiert: Dort steckt der Scan bis zu {least} mm im Körper. Mach den Schritt rückgängig und nimm mehr Spiel oder eine andere Richtung.",
+      "apart": "„{body}“ liegt nicht am Scan, es gibt kein Spiel zu messen.",
+      "timeout": "SolidCraft hat die Tasche nicht rechtzeitig geschnitten und wurde neu gestartet. Dein Entwurf ist wie davor. Schneide Unnötiges vom Scan ab oder nimm mehr Spiel.",
+      "refused": "Die Tasche ließ sich nicht aus „{body}“ schneiden."
     }
   },
   "structure": {

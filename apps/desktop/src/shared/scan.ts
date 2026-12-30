@@ -38,3 +38,20 @@ export type ScanEntry = z.infer<typeof scanEntrySchema>;
 /** More scans than anyone fits one part to; each takes hundreds of megabytes in the view. */
 export const MAX_SCANS = 20;
 export const scanListSchema = z.array(scanEntrySchema).max(MAX_SCANS);
+
+/** The most bytes of a hull sent to be cut: 84 and 50 for each of its triangles, some 11,000 at most (scanHull.ts). */
+export const MAX_HULL_BYTES = 2 * 1024 * 1024;
+/** Cutting the hull out of a body: `revision` is the design's with the pocket in it; `timeout` when SolidCraft had to be ended, the design then is as before. */
+export const pocketResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), revision: z.number() }).strict(),
+  z.object({ ok: z.literal(false), reason: z.enum(['timeout', 'refused']), detail: z.string().max(500) }).strict(),
+]);
+export type PocketResult = z.infer<typeof pocketResultSchema>;
+
+/**
+ * What a scan adds to the room of a printed fit, per side in mm: a scanner's own error of some 0.1 to 0.2 mm and the hull's
+ * steps. Own choice, not printed yet: with PLA's fits it gives 0.3, 0.4 and 0.5 mm.
+ */
+export const SCAN_ROOM = 0.25;
+export const POCKET_FITS = { tight: 'clamp', fitting: 'push', loose: 'slide' } as const;
+export type PocketFit = keyof typeof POCKET_FITS;

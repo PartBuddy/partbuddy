@@ -2,7 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, type RefObject } from 'react';
 import { Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane } from 'three';
 
-import { shownScans, useStudio } from '../state/store';
+import { currentRoom, shownScans, useStudio } from '../state/store';
 import type { ViewerColors } from '../viewer/useTokenColors';
 
 const noRaycast = () => null;
@@ -19,6 +19,8 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const picked = useStudio((s) => (s.treeSelection?.kind === 'scan' ? s.treeSelection.id : null));
   const mark = useStudio((s) => s.scanMark);
   const faces = useStudio((s) => s.scanFaces);
+  const hull = useStudio((s) => s.scanHull);
+  const tight = useStudio((s) => currentRoom(s)?.tight);
   const get = useThree((state) => state.get);
   useEffect(() => {
     viewLink.matrix = () => {
@@ -37,6 +39,20 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
       </mesh>
     ) : null}
+    {tight ? (
+      <mesh geometry={tight} raycast={noRaycast} name="scan-tight">
+        <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
+      </mesh>
+    ) : null}
+    {hull
+      ? ([[hull.near, colors.selection], [hull.filled, colors.overhangBorderline]] as const).map(([geometry, color], i) =>
+          geometry ? (
+            <mesh key={i} geometry={geometry} raycast={noRaycast} name="scan-hull">
+              <meshBasicMaterial color={color} transparent opacity={i === 0 ? 0.3 : 0.6} side={DoubleSide} depthWrite={false} clippingPlanes={planes} clipIntersection />
+            </mesh>
+          ) : null,
+        )
+      : null}
     {faces.map(({ geometry }, i) => (
       <mesh key={i} geometry={geometry} raycast={noRaycast} name="scan-face">
         <meshBasicMaterial color={colors.selection} transparent opacity={0.6} side={DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />

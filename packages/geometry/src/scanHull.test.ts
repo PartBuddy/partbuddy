@@ -2,9 +2,9 @@ import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 
-import type { ScanMesh } from './scan';
+import { parseScan, type ScanMesh } from './scan';
 import { facetsOf, findTable, withoutTriangles } from './scanEdit';
-import { HULL_TRIANGLES, scanHull } from './scanHull';
+import { HULL_TRIANGLES, pocketRoom, scanHull, writeStl } from './scanHull';
 import { boxOnTable } from './testShapes';
 
 /** Edges that do not lie between exactly two triangles which run along them opposite ways. */
@@ -59,5 +59,32 @@ describe('scanHull', () => {
     // Out of the opening by 20 mm and more, at the back only by the clearance.
     expect(Math.min(...y)).toBeLessThan(-30);
     expect(Math.max(...y)).toBeCloseTo(10.45, 0);
+  });
+
+  it('is solid where the thing stood and was not scanned, and says which triangles follow no scan', async () => {
+    const { mesh, filled } = await scanHull(box, { clearance: 0.4, opening: [0, 0, 1], bridge: 6 });
+    expect(openEdges(mesh)).toBe(0);
+    // Filled from the open bottom at 0 to 20 mm and more over the top at 30: no core stands in it.
+    expect(volume(mesh)).toBeGreaterThan(40 * 20 * 50);
+    const heights = [...filled].map((t) => mesh.positions[(mesh.index[t * 3] ?? 0) * 3 + 2] ?? 0);
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.max(...heights)).toBeLessThan(1.5);
+  });
+
+  it('measures the room in what was cut, and where the thing runs into it', async () => {
+    const { mesh } = await scanHull(box, { clearance: 0.4, opening: null, bridge: 6 });
+    const good = pocketRoom(box, { ...mesh, index: mesh.index.slice().reverse() }, 0.4);
+    // The hull itself is the solid here: the scan lies inside it, so all of it counts as a collision.
+    expect(good?.least).toBeLessThan(-0.3);
+    const walls: ScanMesh = { positions: Float32Array.from([-50, 10.4, -50, 50, 10.4, -50, 50, 10.4, 80, -50, 10.4, 80]), index: Uint32Array.from([0, 1, 2, 0, 2, 3]), colors: null };
+    const beside = pocketRoom(box, walls, 0.4);
+    expect(beside?.least).toBeGreaterThan(0.3);
+    expect(beside?.tight).toHaveLength(0);
+    expect(pocketRoom(box, { ...walls, positions: walls.positions.map((value) => value * 9) }, 0.4)).toBeNull();
+  });
+
+  it('writes an STL that reads back the same', async () => {
+    const { mesh } = await scanHull(box, { clearance: 0.4, opening: null, bridge: 6 });
+    expect(volume(parseScan(writeStl(mesh), 'stl'))).toBeCloseTo(volume(mesh), 0);
   });
 });
