@@ -1124,6 +1124,13 @@
       "sphere": "{side, select, hollow {Hohlkugel} other {Kugel}} Ø {size} mm",
       "cone": "{side, select, hollow {Innenkegel} other {Kegel}}, {size}° Öffnung"
     },
+    "parts": {
+      "title": "Welches Teil ist die Vorlage?",
+      "text": "„{name}“ enthält mehrere Teile. Für ein weiteres lädst du die Datei noch einmal.",
+      "unnamed": "Teil {number}",
+      "all": "Alle Teile, wie sie auf der Platte stehen",
+      "load": "Teil laden"
+    },
     "control": {
       "label": "Am Teil gemessen",
       "compare": "Vergleichen",

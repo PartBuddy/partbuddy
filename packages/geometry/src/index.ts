@@ -92,7 +92,8 @@ export {
   type ResolvedAnchor,
 } from './noteAnchors';
 export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pockets';
-export { parseScan, SCAN_FORMATS, ScanError, type ScanFormat, type ScanMesh } from './scan';
+export { type ScanPart } from './scan3mf';
+export { parseScan, parseScan3mf, SCAN_FORMATS, ScanError, type ScanFormat, type ScanMesh } from './scan';
 export { facetsOf, findTable, fitPlane, insideLoop, loosePieces, movedScan, planeAt, standing, withoutTriangles, writePly, type Facets, type ScanPlane } from './scanEdit';
 export { HULL_TRIANGLES, pocketRoom, scanHull, writeStl, type HullOptions, type PocketRoom, type ScanHull } from './scanHull';
 export { FAR as DEVIATION_FAR, scanDeviation, type ScanDeviation } from './scanDeviation';

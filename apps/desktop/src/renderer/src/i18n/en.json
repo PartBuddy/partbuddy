@@ -1124,6 +1124,13 @@
       "sphere": "{side, select, hollow {Hollow ball} other {Ball}} Ø {size} mm",
       "cone": "{side, select, hollow {Inner cone} other {Cone}}, {size}° opening"
     },
+    "parts": {
+      "title": "Which part is the template?",
+      "text": "\"{name}\" holds several parts. Load the file again for another one.",
+      "unnamed": "Part {number}",
+      "all": "All parts, as they stand on the plate",
+      "load": "Load part"
+    },
     "control": {
       "label": "Measured on the part",
       "compare": "Compare",

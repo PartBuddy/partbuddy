@@ -1759,11 +1759,11 @@ if (!app.requestSingleInstanceLock()) {
       return { loaded: true };
     });
     bridge.handle(invokeChannels.scanRead, ({ id }) => readScanFile(scanFolder(), id));
-    bridge.handle(invokeChannels.scanSettleUnit, async ({ id, size }) => {
+    bridge.handle(invokeChannels.scanSettleUnit, async ({ id, size, part }) => {
       const folder = scanFolder();
       const scan = findScan(folder, id);
       // The question stays open for as long as the user takes: the folder is the one it was asked for.
-      if (scan.unit === null) changeScan(folder, id, { unit: (await askUnit(`${scan.name}.${scan.format}`, size, true)) ?? 'mm' });
+      if (scan.unit === null) changeScan(folder, id, { unit: (await askUnit(`${scan.name}.${scan.format}`, size, true)) ?? 'mm', ...(part === undefined ? {} : { part }) });
       return findScan(folder, id);
     });
     bridge.handle(invokeChannels.scanRename, ({ id, name }) => {
