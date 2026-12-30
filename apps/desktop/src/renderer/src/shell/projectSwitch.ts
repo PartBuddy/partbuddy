@@ -20,7 +20,7 @@ export function useProjectSwitch(): (work: () => Promise<unknown>) => void {
           // A cancelled dialog leaves everything as it was, the start page included.
           const cancelled = typeof result === 'object' && result !== null && 'opened' in result && result.opened === false;
           if (!cancelled) useStudio.getState().setHomeOpen(false);
-          if (typeof result === 'object' && result !== null && 'imported' in result && result.imported === true) {
+          if (typeof result === 'object' && result !== null && 'imported' in result && result.imported === true && !('scan' in result)) {
             // A mesh has no sizes to change: the notice says how to go on and stays until it is read (usability U-14).
             const mesh = 'mesh' in result && result.mesh === true;
             // Its size as it came in, so a file in the wrong unit shows at once (audit D44).

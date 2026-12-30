@@ -28,6 +28,8 @@ export interface ClaudeCommand {
   prefix: string[];
 }
 
+// The copy inside the Claude desktop app is left out on purpose: the app keeps it in a private folder named
+// by version and hash and replaces it with its own updates; the notice asks for the separate install.
 export function findClaudeCode(
   env: NodeJS.ProcessEnv,
   home: string,

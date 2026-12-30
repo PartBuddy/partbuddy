@@ -91,3 +91,4 @@ export {
   type ResolvedAnchor,
 } from './noteAnchors';
 export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pockets';
+export { parseScan, SCAN_FORMATS, ScanError, type ScanFormat, type ScanMesh } from './scan';

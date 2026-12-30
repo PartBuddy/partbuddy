@@ -31,7 +31,8 @@ PartBuddy 0.1.0 is the first preview, for Windows 10 and 11.
    [SolidCraft 0.62.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.62.0)
    (`solidcraft-0.62.0-windows-x64.msi`). PartBuddy needs 0.40.1 or newer; older versions,
    the 0.40.0 pre-releases included, are refused.
-3. **An assistant:** your Claude subscription through [Claude Code](https://claude.com/claude-code),
+3. **An assistant:** your Claude subscription through [Claude Code](https://claude.com/claude-code)
+   (installed on its own; the Claude desktop app alone is not enough),
    your ChatGPT subscription, a local model, or [OpenCode 2](https://opencode.ai) with GitHub Copilot
    (Copilot Pro or higher: Copilot Free serves no model to OpenCode), your own API key or its free models. The first start walks you through all three steps.
 

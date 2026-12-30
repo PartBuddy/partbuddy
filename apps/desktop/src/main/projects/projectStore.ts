@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { isInside, safeDesignFileName } from '../solidcraft/headless';
 import { PARTS_FILE, partsProgress } from './parts';
+import { SCANS_FOLDER } from './scans';
 import { VIEWS_FILE } from './views';
 import { readMeta } from './projectMeta';
 
@@ -222,7 +223,7 @@ export class ProjectStore {
 
   /**
    * A version of a project as a project of its own (P4), the local stand-in for a branch: the
-   * version's design with the project's print settings and parts list, without conversation and versions.
+   * version's design with the project's print settings, parts list and scans, without conversation and versions.
    */
   fromVersion(design: string, version: string, label: string): string {
     const target = this.newDesignFile(`${basename(design, '.sc')} ${label}`.slice(0, 120));
@@ -234,6 +235,8 @@ export class ProjectStore {
     if (existsSync(parts) && statSync(parts).isFile()) copyFileSync(parts, join(dirname(target), PARTS_FILE));
     const views = join(dirname(design), VIEWS_FILE);
     if (existsSync(views) && statSync(views).isFile()) copyFileSync(views, join(dirname(target), VIEWS_FILE));
+    const scans = join(dirname(design), SCANS_FOLDER);
+    if (existsSync(scans)) cpSync(scans, join(dirname(target), SCANS_FOLDER), { recursive: true });
     return target;
   }
 

@@ -17,7 +17,8 @@ export function ConnectionNotice() {
   const connection = useStudio((s) => s.connection);
   const model = useStudio((s) => s.model);
   // A design with only sketches is a model too (#21): the view draws them.
-  const hasModel = model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0);
+  const scanned = useStudio((s) => s.scans.length > 0);
+  const hasModel = model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0 || scanned);
   const busy = useAssistantBusy();
   const [starting, setStarting] = useState(false);
 

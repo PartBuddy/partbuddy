@@ -58,7 +58,9 @@ import { commandOf } from './solidcraft/actions';
 import { findExecutable, programInBundle, systemEnvironment } from './solidcraft/discovery';
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
-import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, MESH_UNITS, type ImportKind, type MeshUnit } from './projects/importFile';
+import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, statesNoUnit, type ImportKind } from './projects/importFile';
+import { addScan, changeScan, findScan, readScanFile, readScans, removeScan } from './projects/scans';
+import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
 import { readViews, writeViews } from './projects/views';
@@ -1574,13 +1576,14 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Import (B4): the open dialog offers every kind PartBuddy reads, or only files to insert.
     const pickImport = async (insert: boolean): Promise<string | null> => {
-      const kinds: ImportKind[] = insert ? ['step', 'mesh', 'board'] : ['package', 'design', 'step', 'mesh', 'board'];
+      const kinds: ImportKind[] = insert ? ['step', 'mesh', 'board', 'scan'] : ['package', 'design', 'step', 'mesh', 'board', 'scan'];
       const names: Record<ImportKind, string> = {
         package: german ? 'PartBuddy-Projekt' : 'PartBuddy project',
         design: 'SolidCraft',
         step: 'STEP, IGES',
         mesh: 'STL, 3MF, OBJ',
         board: german ? 'Platine (KiCad, Gerber-Zip)' : 'Circuit board (KiCad, Gerber zip)',
+        scan: german ? '3D-Scan (PLY)' : '3D scan (PLY)',
       };
       const options: Electron.OpenDialogOptions = {
         title: insert ? (german ? 'Datei einfügen' : 'Insert file') : german ? 'Importieren' : 'Import',
@@ -1596,20 +1599,24 @@ if (!app.requestSingleInstanceLock()) {
       return picked.canceled || !file ? null : file;
     };
     // An STL or OBJ states no unit and SolidCraft reads millimetres: one of an unlikely size is asked about (audit D44).
-    const askUnit = async (file: string, size: [number, number, number] | null): Promise<MeshUnit | null> => {
+    const askUnit = async (file: string, size: [number, number, number] | null, scan = false): Promise<MeshUnit | null> => {
       let bed: [number, number, number] = [256, 256, 256];
       try {
         bed = printProfiles.part().printer.bed;
       } catch (error) {
         log(`unit of an import checked against a 256 mm bed: ${(error as Error).message}`);
       }
-      if (!size || !asksForUnit(file, size, bed)) return null;
+      if (!size || !asksForUnit(file, size, scan ? SCAN_REACH : bed)) return null;
       const shown = size.map((value) => new Intl.NumberFormat(german ? 'de' : 'en', { maximumFractionDigits: 3 }).format(value)).join(' × ');
       const options: Electron.MessageBoxOptions = {
         type: 'question',
         title: german ? 'Einheit der Datei' : 'Unit of the file',
         message: german ? `„${basename(file)}“ ist in Millimetern gelesen ${shown} mm groß.` : `Read in millimetres, "${basename(file)}" is ${shown} mm.`,
-        detail: german
+        detail: scan
+          ? german
+            ? 'Scan-Dateien sagen nicht, in welcher Einheit sie sind, und diese Größe ist für einen Scan ungewöhnlich. In welcher Einheit sind die Maße?'
+            : 'Scan files do not say which unit they are in, and this size is unusual for a scan. Which unit are its sizes in?'
+          : german
           ? 'STL- und OBJ-Dateien sagen nicht, in welcher Einheit sie gezeichnet sind, und diese Größe wirkt für ein Druckteil zu klein oder zu groß. In welcher Einheit sind die Maße?'
           : 'STL and OBJ files do not say which unit they were drawn in, and this size looks too small or too large for a printed part. Which unit are its sizes in?',
         buttons: german ? ['Millimeter (so lassen)', 'Zoll', 'Zentimeter', 'Meter'] : ['Millimetres (keep)', 'Inches', 'Centimetres', 'Metres'],
@@ -1622,6 +1629,81 @@ if (!app.requestSingleInstanceLock()) {
       log(`an imported mesh measured ${shown} mm; the user said it is in ${unit}`);
       return unit === 'mm' ? null : unit;
     };
+    // A large STL or OBJ may be a part or a 3D scan, and only the user knows which.
+    const isScan = async (file: string, kind: ImportKind): Promise<boolean> => {
+      if (kind !== 'mesh' || !maybeScan(file)) return kind === 'scan';
+      const options: Electron.MessageBoxOptions = {
+        type: 'question',
+        title: german ? 'Bauteil oder Scan?' : 'Part or scan?',
+        message: german ? `Ist „${basename(file)}“ ein 3D-Scan?` : `Is "${basename(file)}" a 3D scan?`,
+        detail: german
+          ? 'Ein Bauteil wird gedruckt und bearbeitet. Ein Scan ist eine Vorlage: Du misst daran und baust passende Teile dazu, gedruckt wird er nicht.'
+          : 'A part is printed and edited. A scan is a template: you measure it and build parts that fit it, and it is not printed.',
+        buttons: german ? ['Bauteil', '3D-Scan'] : ['Part', '3D scan'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      };
+      const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options);
+      return response === 1;
+    };
+    // The scans of the open project: files beside the design, shown and measured by the view, unknown to SolidCraft.
+    const scanFolder = (): string => {
+      const folder = assemblyFolder();
+      if (!folder) throw new Error('no project is open, so there are no scans');
+      return folder;
+    };
+    const scansChanged = () => {
+      const folder = assemblyFolder();
+      bridge.emit(mainWindow?.webContents ?? null, eventChannels.scansChanged, folder ? readScans(folder) : []);
+    };
+    const loadScan = async (file: string) => {
+      if (!assemblyFolder()) await supervisor.keepAsProject(importName(file));
+      await addScan(scanFolder(), file);
+      log('loaded a scan into the project');
+      scansChanged();
+    };
+    bridge.handle(invokeChannels.scanList, () => {
+      const folder = assemblyFolder();
+      return folder ? readScans(folder) : [];
+    });
+    bridge.handle(invokeChannels.scanLoad, async ({ path }) => {
+      let file = path;
+      if (!file) {
+        const options: Electron.OpenDialogOptions = {
+          title: german ? '3D-Scan laden' : 'Load 3D scan',
+          defaultPath: app.getPath('documents'),
+          properties: ['openFile'],
+          filters: [{ name: german ? '3D-Scan (PLY, STL, OBJ)' : '3D scan (PLY, STL, OBJ)', extensions: [...SCAN_EXTENSIONS] }],
+        };
+        const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
+        if (picked.canceled || !picked.filePaths[0]) return { loaded: false };
+        file = picked.filePaths[0];
+      }
+      const kind = checkImportFile(file);
+      if (kind !== 'scan' && !(kind === 'mesh' && statesNoUnit(file))) throw new Error('not a scan: PartBuddy reads PLY, STL and OBJ');
+      await loadScan(file);
+      return { loaded: true };
+    });
+    bridge.handle(invokeChannels.scanRead, ({ id }) => readScanFile(scanFolder(), id));
+    bridge.handle(invokeChannels.scanSettleUnit, async ({ id, size }) => {
+      const folder = scanFolder();
+      const scan = findScan(folder, id);
+      // The question stays open for as long as the user takes: the folder is the one it was asked for.
+      if (scan.unit === null) changeScan(folder, id, { unit: (await askUnit(`${scan.name}.${scan.format}`, size, true)) ?? 'mm' });
+      return findScan(folder, id);
+    });
+    bridge.handle(invokeChannels.scanRename, ({ id, name }) => {
+      changeScan(scanFolder(), id, { name });
+      scansChanged();
+      return undefined;
+    });
+    bridge.handle(invokeChannels.scanRemove, async ({ id }) => {
+      await removeScan(scanFolder(), id, (file) => shell.trashItem(file));
+      log('took a scan out of the project');
+      scansChanged();
+      return undefined;
+    });
     bridge.handle(invokeChannels.projectImport, async ({ path }) => {
       const file = path ?? (await pickImport(false));
       if (!file) return { opened: false, imported: false };
@@ -1629,26 +1711,31 @@ if (!app.requestSingleInstanceLock()) {
       // Always a copy, also of a design inside the project folder: importing never moves the original.
       let target: string;
       let size: [number, number, number] | null = null;
+      const scan = await isScan(file, kind);
       if (kind === 'design') target = projectStore.importDesign(file);
       else if (kind === 'package') target = await importPackage(file, projectStore);
       else {
         // The new design is made before the switch, so a file SolidCraft cannot read leaves the open project as it is.
         target = projectStore.newDesignFile(importName(file));
         try {
-          if (kind === 'board') {
+          if (scan || kind === 'scan') {
+            await supervisor.designFromSteps([], target);
+            await addScan(dirname(target), file);
+          } else if (kind === 'board') {
             // A board is bought, not printed: its bodies are placeholders from the start.
             const [inserted] = await supervisor.designFromSteps([insertCommand(kind, file)], target, true);
             writePlaceholders(dirname(target), createdBodies(inserted));
           } else size = await supervisor.designFromFile(file, kind, target);
-          const unit = kind === 'mesh' ? await askUnit(file, size) : null;
-          if (unit) size = await supervisor.designFromFile(file, kind, target, unit);
+          const unit = kind === 'mesh' && !scan ? await askUnit(file, size) : null;
+          if (unit && kind === 'mesh') size = await supervisor.designFromFile(file, kind, target, unit);
         } catch (error) {
           rmSync(dirname(target), { recursive: true, force: true });
           throw error;
         }
       }
       await switchProject(() => Promise.resolve(target));
-      log(kind === 'design' ? 'imported a design into a new project' : `made a new project from a ${kind} file`);
+      log(kind === 'design' ? 'imported a design into a new project' : `made a new project from a ${scan ? 'scan' : kind} file`);
+      if (scan) return { opened: true, imported: true, scan: true as const };
       return { opened: true, imported: true, ...(kind === 'mesh' ? { mesh: true as const, ...(size ? { size } : {}) } : {}) };
     });
     // Tolerance assistant: test pieces for the printer in the settings draft, built beside the open design.
@@ -1746,6 +1833,10 @@ if (!app.requestSingleInstanceLock()) {
       const kind = checkImportFile(file);
       if (kind === 'design' || kind === 'package') throw new Error('a SolidCraft design or project package opens as a project of its own');
       const name = basename(file).slice(0, 255);
+      if ((await isScan(file, kind)) || kind === 'scan') {
+        await loadScan(file);
+        return { inserted: true, name, bodies: [], scan: true as const };
+      }
       let bodies: string[] = [];
       await steps.recordUser(describeUserAction({ kind: 'insertFile', name }), async () => {
         let inserted = await supervisor.insertFile(file, kind);

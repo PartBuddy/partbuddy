@@ -1,4 +1,4 @@
-import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconShoppingCart, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconScanCube, IconShoppingCart, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
@@ -120,7 +120,11 @@ export function StructurePanel() {
   const selectInTree = useStudio((s) => s.selectInTree);
   const requestFocus = useStudio((s) => s.requestFocus);
   const requestAssistant = useStudio((s) => s.requestAssistant);
-  const { intoDesign } = useFileImport();
+  const { intoDesign, loadScan } = useFileImport();
+  const scans = useStudio((s) => s.scans);
+  const scanHidden = useStudio((s) => s.scanHidden);
+  const setScanShown = useStudio((s) => s.setScanShown);
+  const [renamingScan, setRenamingScan] = useState<string | null>(null);
   const ready = model.status === 'ready' ? model : null;
   // The parts list (P6): printed bodies get a printed switch, every body its copies and a note.
   const printable = ready ? ready.structure.bodies.map((body) => body.name).filter((name) => ready.structure.standardParts?.includes(name) !== true) : [];
@@ -144,7 +148,7 @@ export function StructurePanel() {
   if (model.status !== 'ready') return <NoPart body={t('layout.empty.structure')} testId="structure" />;
   const { bodies, sketches } = model.structure;
   // A part with nothing in it yet: the tab's empty state with the next steps (A7), not two folded heads with a 0.
-  if (bodies.length === 0 && sketches.length === 0) {
+  if (bodies.length === 0 && sketches.length === 0 && scans.length === 0) {
     return (
       <EmptyState
         icon={<IconBox className="size-control-md" stroke={1.5} aria-hidden />}
@@ -159,6 +163,10 @@ export function StructurePanel() {
             <Button size="sm" onPress={() => intoDesign()} data-testid="structure-empty-insert">
               <IconFileImport className="size-icon-sm" aria-hidden />
               {t('structure.insertFile')}
+            </Button>
+            <Button size="sm" onPress={() => loadScan()} data-testid="structure-empty-scan">
+              <IconScanCube className="size-icon-sm" aria-hidden />
+              {t('scan.load')}
             </Button>
           </div>
         }
@@ -414,6 +422,81 @@ export function StructurePanel() {
             );
           })}
         </TreeSection>
+        {scans.length === 0 ? null : (
+          <TreeSection id="section:scans" testId="scans" icon={<IconScanCube className="size-icon" aria-hidden />} title={t('scan.title')} label={t('scan.count', { count: scans.length })} count={scans.length}>
+            {scans.map((scan) => {
+              const shown = !scanHidden.includes(scan.id);
+              const flip = () => setScanShown(scan.id, !shown);
+              const open = () => {
+                selectInTree({ kind: 'scan', id: scan.id });
+                const box = scan.geometry?.boundingBox;
+                if (box) requestFocus({ min: box.min.toArray(), max: box.max.toArray() });
+              };
+              const remove = () => {
+                void platform()
+                  .scans.remove(scan.id)
+                  .then(() => setNotice({ tone: 'success', text: t('scan.removed', { name: scan.name }) }), fail);
+              };
+              const state = scan.status === 'ready' ? null : t(`scan.${scan.status}`);
+              return (
+                <TreeItem
+                  key={scan.id}
+                  id={`scan:${scan.id}`}
+                  label={state ? `${scan.name} ${state}` : scan.name}
+                  selected={treeSelection?.kind === 'scan' && treeSelection.id === scan.id}
+                  dimmed={!shown}
+                  onSelect={() => selectInTree({ kind: 'scan', id: scan.id })}
+                  onOpen={open}
+                  onSpace={flip}
+                  onRename={() => setRenamingScan(scan.id)}
+                  rename={
+                    renamingScan === scan.id ? (
+                      <>
+                        <IconScanCube className={rowIcon} aria-hidden />
+                        <RenameField
+                          name={scan.name}
+                          label={t('structure.renameLabel', { name: scan.name })}
+                          onDone={(name) => {
+                            setRenamingScan(null);
+                            if (name !== null) void platform().scans.rename(scan.id, name).catch(fail);
+                          }}
+                        />
+                      </>
+                    ) : undefined
+                  }
+                  commands={{
+                    'view.hide': () => {
+                      if (shown) flip();
+                    },
+                  }}
+                  actions={[
+                    { id: 'rename', group: 'edit', tool: true, label: t('structure.rename'), icon: <IconPencil className="size-icon-sm" aria-hidden />, command: 'tree.rename', onAction: () => setRenamingScan(scan.id) },
+                    {
+                      id: 'visibility',
+                      group: 'view',
+                      tool: true,
+                      label: t(shown ? 'structure.hideShort' : 'structure.showShort'),
+                      icon: shown ? <IconEyeOff className="size-icon-sm" aria-hidden /> : <IconEye className="size-icon-sm" aria-hidden />,
+                      command: 'tree.toggle',
+                      onAction: flip,
+                    },
+                    { id: 'focus', group: 'view', label: t('structure.focus'), icon: <IconZoomScan className="size-icon-sm" aria-hidden />, onAction: open },
+                    { id: 'delete', group: 'danger', label: t('scan.remove'), icon: <IconTrash className="size-icon-sm" aria-hidden />, command: 'tree.delete', onAction: remove },
+                  ]}
+                  menuHead={`${scan.name} · ${t('scan.kind')}`}
+                  testId="structure-scan"
+                  data={{ visible: shown, status: scan.status }}
+                  lead={<NoChevron />}
+                >
+                  <IconScanCube className={rowIcon} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{scan.name}</span>
+                  {state ? <span className="shrink-0 text-sm font-normal text-text-muted">{state}</span> : null}
+                  <EyeToggle name={scan.name} visible={shown} onToggle={flip} />
+                </TreeItem>
+              );
+            })}
+          </TreeSection>
+        )}
         <TreeSection
           id="section:sketches"
           icon={<CadIcon name="sketch" className="size-icon" />}
