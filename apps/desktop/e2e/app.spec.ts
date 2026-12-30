@@ -4746,10 +4746,16 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     // The context menu of a tile (A4): a right click opens it at the pointer.
     const context = page.getByTestId('home-tile-context');
     const wall = home.locator('[data-testid="home-tile"][data-name="Wall holder"]');
+    // The menu once stayed shut after a click on a spot measured before (#841). Hovering waits until the tile stands
+    // still; force, as the tile is locked without SolidCraft and its menu opens all the same.
+    const rightClick = async () => {
+      await wall.hover({ position: { x: 40, y: 30 } });
+      await wall.click({ button: 'right', position: { x: 40, y: 30 }, force: true });
+    };
+    await rightClick();
+    await expect(context).toBeVisible();
     const tileBox = await wall.boundingBox();
     if (!tileBox) throw new Error('tile not visible');
-    await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
-    await expect(context).toBeVisible();
     const contextBox = await context.boundingBox();
     expect(Math.abs((contextBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
     expect(Math.abs((contextBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
@@ -4791,7 +4797,7 @@ test('PartBuddy starts on the start page with the projects, which searches and c
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('project-rename-dialog')).toHaveCount(0);
     // The menu duplicates, and says so.
-    await page.mouse.click(tileBox.x + 40, tileBox.y + 30, { button: 'right' });
+    await rightClick();
     await context.getByTestId('home-tile-duplicate').click();
     await expect(context).toHaveCount(0);
     await expect(home.locator('[data-testid="home-tile"][data-name="Wall holder copy"]')).toBeVisible();
