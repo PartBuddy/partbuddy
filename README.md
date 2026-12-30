@@ -21,9 +21,10 @@ Website: [partbuddy.github.io](https://partbuddy.github.io/)
 
 ## Download
 
-PartBuddy 0.1.0 is the first preview, for Windows 10 and 11.
+PartBuddy is a preview for Windows 10 and 11. The AppImage for Linux is experimental, see
+[Status](#status).
 
-1. **PartBuddy:** download `PartBuddy-Setup-0.1.0.exe` from the
+1. **PartBuddy:** download `PartBuddy-Setup-<version>.exe` from the
    [latest release](https://github.com/PartBuddy/partbuddy/releases/latest) and run it. It installs
    for your user only and checks for updates through the releases page. The installer is not
    code-signed yet, so Windows SmartScreen warns once: choose "More info", then "Run anyway".
