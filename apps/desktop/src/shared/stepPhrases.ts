@@ -34,6 +34,7 @@ export const STEP_PHRASE_KEYS = [
   'pressPull',
   'thread',
   'combine',
+  'split',
   'pattern',
   'mirror',
   'move',
@@ -210,6 +211,8 @@ function phraseOf(command: string, params: Params): StepPhrase | 'curve' | 'dime
       return { key: 'thread', values: { designation: text(params.designation, 'M') } };
     case 'solid.combine':
       return { key: 'combine', values: { operation: text(params.operation, 'join') } };
+    case 'solid.split_body':
+      return { key: 'split', values: { body: text(params.body, '?') } };
     case 'solid.pattern.rectangular':
       return { key: 'pattern', values: { count: (Number(params.count1) || 1) * (Number(params.count2) || 1) } };
     case 'solid.pattern.circular':
@@ -460,6 +463,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     pressPull: 'Face moved by {distance} mm',
     thread: 'Thread {designation}',
     combine: '{operation, select, cut {Bodies cut} intersect {Bodies intersected} other {Bodies joined}}',
+    split: '{body} split',
     pattern: 'Pattern with {count} copies',
     mirror: 'Mirrored',
     move: '{count, plural, one {Body moved} other {# bodies moved}}',
@@ -538,6 +542,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     pressPull: 'Fläche um {distance} mm verschoben',
     thread: 'Gewinde {designation}',
     combine: '{operation, select, cut {Körper abgezogen} intersect {Körper geschnitten} other {Körper vereint}}',
+    split: '{body} geteilt',
     pattern: 'Muster mit {count} Kopien',
     mirror: 'Gespiegelt',
     move: '{count, plural, one {Körper verschoben} other {# Körper verschoben}}',

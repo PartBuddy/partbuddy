@@ -1368,7 +1368,7 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.designApplyAction, async (action) => {
       assistantIdle();
       const phrase =
-        action.action === 'move' || action.action === 'layFlat' || action.action === 'alignFace' || action.action === 'combineJoin' || action.action === 'combineCut' || action.action === 'combineIntersect' || action.action === 'honeycomb' || action.action === 'voronoi'
+        action.action === 'move' || action.action === 'layFlat' || action.action === 'alignFace' || action.action === 'combineJoin' || action.action === 'combineCut' || action.action === 'combineIntersect' || action.action === 'combineSplit' || action.action === 'honeycomb' || action.action === 'voronoi'
           ? (describeCommands([commandOf(action)])[0] ?? describeUserAction({ kind: 'mirror' }))
           : action.action === 'mirror' || action.action === 'mirrorCopy'
           ? describeUserAction({ kind: 'mirror' })

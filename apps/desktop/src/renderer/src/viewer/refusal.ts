@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { PRINT_LIMIT, type BlockLimit } from '../../../shared/blocks';
 
 /** Kinds of SolidCraft refusals that have a sentence of their own; `limit` is PartBuddy's own: a size that does not print. */
-export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'needs070' | 'noFeature' | 'copyOutside' | 'other';
+export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'needs070' | 'noFeature' | 'copyOutside' | 'needs073' | 'noSplit' | 'other';
 
 /** Which known kind a raw SolidCraft error is (audit B-01); the raw text stays available as details. */
 export function refusalKind(raw: string): RefusalKind {
@@ -18,6 +18,9 @@ export function refusalKind(raw: string): RefusalKind {
   if (/must list features to copy/.test(text)) return 'needs070';
   if (/do not close into a pocket or a boss/.test(text)) return 'noFeature';
   if (/cop(y|ies) falls? outside/.test(text)) return 'copyOutside';
+  // A body split along another one (action `combineSplit`); SolidCraft before 0.73 splits by surfaces only.
+  if (/is not a surface body, so it cannot split/.test(text)) return 'needs073';
+  if (/does not cut .* through/.test(text)) return 'noSplit';
   if (/shell|hollow|thickness|offset/.test(text)) return 'shell';
   if (/fillet|blend|round/.test(text)) return 'fillet';
   if (/chamfer/.test(text)) return 'chamfer';

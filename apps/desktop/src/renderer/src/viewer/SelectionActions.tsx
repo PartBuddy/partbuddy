@@ -41,13 +41,14 @@ export const ACTION_ICONS: Record<ActionKind, ReactNode> = {
   combineJoin: <CadIcon name="union" className="size-icon-sm" />,
   combineCut: <CadIcon name="subtract" className="size-icon-sm" />,
   combineIntersect: <CadIcon name="intersect" className="size-icon-sm" />,
+  combineSplit: <CadIcon name="split" className="size-icon-sm" />,
   alignFace: <IconLayersLinked className="size-icon-sm" aria-hidden />,
 };
 
 /** Actions without a size: chosen, they are previewed at once and wait for Apply. */
-const SIZELESS: readonly ActionKind[] = ['mirror', 'mirrorCopy', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect', 'alignFace'];
+const SIZELESS: readonly ActionKind[] = ['mirror', 'mirrorCopy', 'patternCircular', 'layFlat', 'combineJoin', 'combineCut', 'combineIntersect', 'combineSplit', 'alignFace'];
 /** Actions that use a second body as a tool: it goes, unless kept. */
-const TOOLED: readonly ActionKind[] = ['combineJoin', 'combineCut', 'combineIntersect'];
+const TOOLED: readonly ActionKind[] = ['combineJoin', 'combineCut', 'combineIntersect', 'combineSplit'];
 /** Actions that make copies: a count goes with them, the body counted. */
 const COUNTED: readonly ActionKind[] = ['patternLinear', 'patternCircular', 'repeat'];
 /** The gap between copies in a row at first (mm, own choice): they print apart. */
@@ -96,6 +97,8 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
     case 'combineCut':
     case 'combineIntersect':
       return { action: kind, body, tool, keep, points };
+    case 'combineSplit':
+      return { action: 'combineSplit', body, tool, keep, points: [first, points[1] ?? first] };
     case 'alignFace':
       return { action: 'alignFace', body, tool, points: [first, points[1] ?? first], direction: direction ?? [0, 0, 1] };
     case 'honeycomb':

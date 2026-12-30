@@ -100,6 +100,9 @@ export function commandOf(action: DesignAction): Step {
     case 'combineCut':
     case 'combineIntersect':
       return { command: 'solid.combine', params: { target: body, tools: [action.tool], operation: COMBINE[action.action], keep_tools: action.keep } };
+    case 'combineSplit':
+      // The whole solid as the tool (SolidCraft 0.73 and newer): the part inside it and each piece left outside (0.77.0, 2026-12-30).
+      return { command: 'solid.split_body', params: { body, tool: { body: action.tool, point: action.points[1] }, tool_sheet: 'body' } };
     case 'patternCircular':
       return { command: 'solid.pattern.circular', params: { bodies: [body], axis: { face: action.points[0] }, count: action.count, join: true } };
     case 'honeycomb':
@@ -199,6 +202,7 @@ export function alternativesOf(action: DesignAction): Step[][] {
   if (action.action === 'honeycomb' || action.action === 'voronoi') {
     return [[{ command: 'sketch.create', params: { plane: { face: action.points[0] } } }, { command: 'sketch.finish', params: {} }, commandOf(action)]];
   }
+  if (action.action === 'combineSplit' && !action.keep) return [[commandOf(action), { command: 'solid.remove', params: { bodies: [action.tool] } }]];
   if (action.action !== 'extrude') return [[commandOf(action)]];
   return [[{ command: 'solid.offset_face', params: { faces: action.points, distance: mm(action.size), body: action.body } }], [commandOf(action)]];
 }
@@ -354,6 +358,12 @@ export class ActionService {
 
   /** Builds the action on trial and exports the body for the ghost; SolidCraft's refusal comes back as text. */
   async preview(action: DesignAction): Promise<ActionPreview> {
+    if (action.action === 'combineSplit') {
+      // The pieces are bodies of their own: the ghost shows them by the names a trial gives them.
+      const tried = await this.trial([commandOf(action)]);
+      const made = (tried?.[0] as { created_bodies?: unknown } | undefined)?.created_bodies;
+      return this.previewFirst(alternativesOf(action), [action.body, ...(Array.isArray(made) ? made.filter((piece): piece is string => typeof piece === 'string') : [])]);
+    }
     if (action.action !== 'mirrorCopy') return this.previewFirst(alternativesOf(action), action.body);
     // The copy is a body of its own: the ghost shows it by the name SolidCraft will give it.
     const [inspect] = await this.run([{ command: 'document.inspect', params: {} }]);

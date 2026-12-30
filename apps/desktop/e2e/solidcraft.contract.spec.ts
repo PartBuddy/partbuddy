@@ -4353,6 +4353,71 @@ test('a hole is repeated by a click on it, in a row and in a ring; a copy off th
   }
 });
 
+test('a body is split along the one picked second, which goes unless it is kept', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-split-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7948',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const say = async (text: string) => {
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
+    await page.getByRole('button', { name: 'Send' }).click();
+  };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await say('Build a box');
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // A 20 mm ball in the middle of the 20 × 20 × 10 mm box, half of it standing out on top.
+    await say('Add a ball in the middle');
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await turnEnded(page);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('7');
+    await page.keyboard.press('f');
+    await page.waitForTimeout(1500);
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+    const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    // The box's corner beside the ball, found from the middle outwards; then the ball.
+    const corners = [0.3, 0.34, 0.26, 0.38, 0.22];
+    let next = 0;
+    await expect(async () => {
+      const out = (corners[next++ % corners.length] ?? 0.3) * box.height;
+      await page.keyboard.press('Escape');
+      await page.mouse.click(middle[0] - out, middle[1] - out);
+      await page.keyboard.down('Control');
+      await page.mouse.click(middle[0], middle[1]);
+      await page.keyboard.up('Control');
+      await page.getByTestId('action-combineSplit').click({ timeout: 1500 });
+    }, 'the box and the ball picked').toPass({ timeout: 40_000, intervals: [300] });
+    await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath('split.png') });
+    await page.getByTestId('action-apply').click();
+    // What lay inside the ball and the rest of the box; the ball went.
+    await expect(page.getByTestId('step-text').and(page.getByText('Body1 split'))).toBeVisible({ timeout: 30_000 });
+    await projectTab(page, 'structure');
+    const pieces = async () => {
+      const names = (await page.getByTestId('structure-body').allInnerTexts()).map((name) => name.trim());
+      return names.length >= 2 && names.every((name) => name.includes('Body1')) ? 'pieces of the box' : names.join(' | ');
+    };
+    await expect.poll(pieces, { timeout: 30_000 }).toBe('pieces of the box');
+    await noFailedSteps(page);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a body is put against another by picking a face on each in the view', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

@@ -394,6 +394,9 @@ release candidate on 0.40.1 when a step touches it.
 - `solid.pattern.rectangular/circular {faces, body}` (0.70 and newer) copies a pocket, hole or boss by one point on any of its
   faces and adds the rest itself, also on a moved STEP part (0.77.0, 2026-12-30). A pocket with a rounded rim is refused; copies
   off the body only warn ("fall outside") and count as a refusal in the preview.
+- `solid.split_body {body, tool: {body, point}, tool_sheet: "body"}` splits by a whole solid (0.73 and newer; before that only
+  by surfaces): the part inside the tool keeps the name when the tool goes through, each other piece is "<body> (1)", "(2)"; the
+  tool stays. A tool that only touches or wholly encloses the body is refused (0.77.0, 2026-12-30).
 - SVG files are read by PartBuddy itself (`shared/svgDrawing.ts`, no DOM, also in the main process)
   and only the clean form goes on: `<path>`s of lines and cubics in mm, transforms applied, a
   nonzero loop that is no edge of the fill left out (SolidCraft's nesting is even-odd). Arcs as
