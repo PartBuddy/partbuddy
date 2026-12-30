@@ -1877,7 +1877,7 @@
     },
     "hint": "PartBuddy wird mit SolidCraft {recommended} entwickelt und läuft ab {minimum}. Ältere Teile können in neueren Versionen Fasen, Rundungen und Gewinde verlieren, und was eine neuere Version speichert, öffnet eine ältere nicht.",
     "error": {
-      "notSolidCraft": "Das ist nicht das SolidCraft-Programm. Wähle solidcraft.exe.",
+      "notSolidCraft": "Das ist nicht das SolidCraft-Programm. Wähle solidcraft.exe oder unter Linux das AppImage.",
       "noCli": "Neben diesem Programm fehlt das Programm solidcraft-cli; PartBuddy braucht es für die Arbeit ohne Fenster.",
       "noVersion": "SolidCraft meldet keine Versionsnummer. Installiere SolidCraft von der offiziellen Downloadseite.",
       "tooOld": "Dieses SolidCraft ist zu alt. PartBuddy braucht mindestens {minimum}."
