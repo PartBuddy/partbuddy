@@ -218,6 +218,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   const [logoFull, setLogoFull] = useState<Drawing | null>(null);
   // The file had a sheet or frame around the drawing, left out.
   const [backdrop, setBackdrop] = useState(false);
+  const inlaid = spec.block === 'logo' && spec.mode === 'deboss' && Boolean(spec.colours);
   const fullDrawing = logoFull ?? logoDrawing;
   const fullCount = useMemo(() => (fullDrawing ? drawingColours(fullDrawing).length : 0), [fullDrawing]);
   // The width field shows a width taken from the detail warning by starting afresh.
@@ -492,13 +493,21 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                   {t(`blocks.logoProblems.${fileProblem}`)}
                 </p>
               ) : null}
-              <Choice label={t('blocks.textMode')} value={block.mode} items={(['deboss', 'emboss'] as const).map((id) => ({ id, label: t(`blocks.textModes.${id}`) }))} onChange={(id) => setBlock({ ...block, mode: id, depth: textDepth(printer) })} testId="block-mode" />
-              <Length key={block.mode} label={t('blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} testId="block-depth" />
+              {/* Flush in another colour: a pocket with the colour bodies in it (blocks.ts colourSteps). */}
+              <Choice
+                label={t('blocks.textMode')}
+                value={inlaid ? 'inlay' : block.mode}
+                items={(['deboss', 'emboss', 'inlay'] as const).map((id) => ({ id, label: t(`blocks.textModes.${id}`) }))}
+                onChange={(id) => setBlock({ ...block, mode: id === 'emboss' ? 'emboss' : 'deboss', colours: id === 'inlay', depth: textDepth(printer) })}
+                testId="block-mode"
+              />
+              <Length key={inlaid ? 'inlay' : block.mode} label={t('blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} testId="block-depth" />
               <Length key={widened} label={t('blocks.width')} value={block.width} onChange={(width) => setBlock({ ...block, width })} testId="block-width" />
               <div className="col-span-2">
                 <DrawingDetailNote
                   drawing={logoDrawing}
                   width={block.width}
+                  build={inlaid ? 'inlaid' : block.mode === 'deboss' ? 'engraved' : 'raised'}
                   onWiden={(width) => {
                     setBlock({ ...block, width });
                     setWidened((n) => n + 1);
@@ -508,10 +517,14 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
               <div className="col-span-2 flex">
                 <Check label={t('blocks.logoCentre')} selected={Boolean(block.centre)} onChange={(centre) => setBlock({ ...block, centre })} testId="block-centre" />
               </div>
-              {fills.length > 1 ? (
+              {fills.length > 0 && (inlaid || block.mode === 'emboss') ? (
                 <div className="col-span-2 flex flex-col gap-1" data-testid="block-logo-colours">
                   <div className="flex items-center gap-2">
-                    <Check label={t('blocks.logoColours', { count: fills.length })} selected={Boolean(block.colours)} onChange={(colours) => setBlock({ ...block, colours })} testId="block-colours" />
+                    {inlaid ? (
+                      <span className="text-sm">{t('blocks.logoInlaid', { count: fills.length })}</span>
+                    ) : (
+                      <Check label={t('blocks.logoColours', { count: fills.length })} selected={Boolean(block.colours)} onChange={(colours) => setBlock({ ...block, colours })} testId="block-colours" />
+                    )}
                     <span className="flex gap-1" aria-hidden>
                       {fills.map((fill) => (
                         <span key={fill} className="size-3 rounded-sm border border-border-strong" style={{ background: fill }} />

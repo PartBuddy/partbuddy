@@ -773,6 +773,7 @@
     "openInSolidCraft": "Open in SolidCraft",
     "openedInSolidCraft": "The part is in the project folder and opens in SolidCraft. Changes made there show here at once.",
     "sentToSlicer": "Opened in {name}.",
+    "slicerFilaments": "Your saved slicer project has fewer filaments than the part has colours: add them there, {count, number} in all, or the colour prints like the part.",
     "uncheckedParts": "Included as printed parts, as PartBuddy cannot tell standard parts without solidcraft-cli: {bodies}.",
     "slicerLoss": {
       "title": "The slicer project would lose work",
@@ -2175,7 +2176,8 @@
     "textMode": "Style",
     "textModes": {
       "deboss": "Engraved",
-      "emboss": "Embossed"
+      "emboss": "Embossed",
+      "inlay": "Flush in colour"
     },
     "bold": "Bold",
     "flats": "Across flats",
@@ -2256,15 +2258,16 @@
       "logo": "An SVG file centred on the point, as wide as given. Areas and lines are built; turn text into paths first (Inkscape: Path › Object to Path)."
     },
     "logoCentre": "On the middle of the face",
-    "logoColours": "A body per colour ({count} colours, multi-colour print)",
+    "logoColours": "{count, plural, one {In its own colour (multi-colour print)} other {A body per colour (# colours, multi-colour print)}}",
+    "logoInlaid": "{count, plural, one {# colour} other {# colours}}, each with its own filament",
     "logoMost": "Number of colours (filaments)",
     "logoColoursHint": {
-      "deboss": "The colours lie flush in a pocket of their shape; each colour is its own body for its filament.",
+      "deboss": "Lies flush in the part without a gap and goes to the slicer as one object with a filament per colour. Edges come out sharpest with this face down on the bed. A light colour on a dark part: about 1 mm deep, or the dark shows through.",
       "emboss": "The colours stand on the face; each colour is its own body for its filament."
     },
     "moreHint": "More blocks: tapped hole, nut trap, screw boss, slot, lip or groove for a lid, snap fit",
     "tileHints": {
-      "logo": "Puts an SVG drawing on the face, raised or engraved",
+      "logo": "Puts an SVG drawing on the face: raised, engraved or flush in colour",
       "text": "Writes text on the face, raised or engraved",
       "screwHole": "A hole for a screw with room for its head, also as a row",
       "insertSeat": "A hole for a heat-set insert, also as a row"

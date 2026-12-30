@@ -35,7 +35,7 @@ const placeTool: UpstreamTool = {
       depth: { type: 'number', exclusiveMinimum: 0, maximum: LOGO_DEPTH_MAX, description: 'How deep or high (for part: how thick), in mm. Engraved or inlaid it must leave plastic under it: PartBuddy measures the wall there and refuses a depth that does not.' },
       fills: { type: 'array', items: { type: 'string', pattern: '^#[0-9a-f]{6}$' }, minItems: 1, description: 'Only these fills, e.g. leave out a white background square; default all.' },
       width: { type: 'number', exclusiveMinimum: 0, maximum: LOGO_WIDTH_MAX, description: 'Width in mm, aspect kept; default the width the user chose.' },
-      colours: { type: 'boolean', description: 'A body per colour, each coloured like its fill (only for a drawing with several fills).' },
+      colours: { type: 'boolean', description: 'A body per colour, each coloured like its fill, for a multi-colour print; also for a drawing of one fill in another colour than the part. With deboss a flush inlay: the slicer gets it as one object with the part and a filament per fill. 0.6 mm deep hides most colours, about 1 mm for a light one on a dark part; its edges are sharpest with that face down on the bed.' },
       colours_max: { type: 'integer', minimum: 2, maximum: 16, description: "With colours: at most this many (the printer's filaments); the nearest colours merge, the larger area keeping its colour." },
       centre: { type: 'string', enum: ['x', 'y', 'both'], description: 'Then centre it on the face along its x, y or both.' },
     },
@@ -133,7 +133,7 @@ export function drawingNote(id: string, kept: KeptDrawing, skipped: Drawing['ski
     (skipped.backgrounds ? ' Left out as no part of the drawing: a light sheet or a frame around it.' : '') +
     (otherwise.length > 0 ? ` Read otherwise than it looks: ${otherwise.join('; ')}. Tell the user before building it.` : '') +
     ` As a logo on a face (engraved, built up, in colours, centred), place it with \`${PLACE_DRAWING_TOOL}\` {drawing: "${id}", body, point, normal, mode, depth` +
-    (facts.colours.length > 1 ? ', colours: true for a body per fill' + (facts.colours.length > 2 ? ', colours_max for fewer filaments' : '') : '') +
+    ', colours: true for a body per fill (multi-colour print; with deboss flush)' + (facts.colours.length > 2 ? ', colours_max for fewer filaments' : '') +
     `, centre}: PartBuddy builds it exactly; \`${MOVE_DRAWING_TOOL}\` moves it afterwards. ` +
     `As a part of its own (a pendant, a sign, the drawing extruded) use mode "part" {drawing: "${id}", mode: "part", depth}, never a sketch of your own, so the user can move, turn and resize it; in a design without bodies that is a new part, so show a plan with ${PLAN_TOOL} first. ` +
     'fills: [...] builds only some fills; a white or light fill behind the whole drawing is usually background to leave out. ' +

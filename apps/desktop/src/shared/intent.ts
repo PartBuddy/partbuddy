@@ -152,7 +152,7 @@ export function plannedBlock(block: FeatureBlock): PlannedEntry[] {
     case 'logo': {
       // Built up in colours, the drawing is bodies of its own.
       const layers = block.mode === 'emboss' ? colourLayers(block) : [];
-      return entry('visible', { width: block.width, depth: block.depth, mode: block.mode }, {}, layers.length > 1 ? layers[0]?.body : undefined);
+      return entry('visible', { width: block.width, depth: block.depth, mode: block.mode }, {}, layers.length > 0 ? layers[0]?.body : undefined);
     }
     case 'lip':
       return entry('fit', { type: block.type, width: block.width, height: block.height, gap: block.gap });

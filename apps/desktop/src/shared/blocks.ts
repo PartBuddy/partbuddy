@@ -7,7 +7,7 @@
  */
 
 import { logoBase, TEXT_PREFIX, uniqueLogoName } from './drawingPlacement';
-import { drawingColours, drawingPieces, drawingSize, drawingSvg, naturalWidth, parseDrawing, shapesOverlap, shapesSvg, type DrawingProblem, type Shape } from './svgDrawing';
+import { drawingPieces, drawingSize, drawingSvg, naturalWidth, parseDrawing, shapesOverlap, shapesSvg, type DrawingProblem, type Shape } from './svgDrawing';
 
 import { minimumWall, thinnestLine } from '@partbuddy/geometry';
 
@@ -312,7 +312,7 @@ export function stepsOf(block: FeatureBlock, sketch?: string, through?: readonly
       ];
     }
     case 'logo':
-      if (colourLayers(block).length > 1) return colourSteps(block, sketch ?? uniqueLogoName(block.name, []));
+      if (colourLayers(block).length > 0) return colourSteps(block, sketch ?? uniqueLogoName(block.name, []));
       // On a round wall (roundLogo): solid.emboss wraps the material profiles onto it, as text is.
       if (block.profiles) {
         const steps = logoSketchSteps(block, sketch);
@@ -510,7 +510,7 @@ type LogoBlock = Extract<FeatureBlock, { block: 'logo' }>;
 export function colourLayers(block: LogoBlock): { fill: string; body: string; piece: Shape }[] {
   if (!block.colours) return [];
   const read = parseDrawing(block.svg);
-  if (!read.ok || drawingColours(read.drawing).length < 2) return [];
+  if (!read.ok) return [];
   const base = logoBase(block.name);
   const counts = new Map<string, number>();
   return drawingPieces(read.drawing).map((piece) => {
@@ -542,7 +542,7 @@ export function blockBodies(block: FeatureBlock): string[] {
 }
 
 /**
- * A logo in colours for a multi-colour printer: each piece of each fill becomes its own body,
+ * A logo in colours for a multi-colour printer, also in one colour beside the part's: each piece of each fill becomes its own body,
  * coloured like the fill, so the slicer gives each its filament. SolidCraft would split a fill of
  * several pieces into bodies named "(2)" without its colour, so every piece goes in on its own.
  * Built up, the bodies stand on the face; inlaid, they fill a pocket of their shape flush with the

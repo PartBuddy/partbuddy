@@ -773,6 +773,7 @@
     "openInSolidCraft": "In SolidCraft öffnen",
     "openedInSolidCraft": "Das Teil liegt im Projektordner und öffnet sich in SolidCraft. Änderungen dort erscheinen hier sofort.",
     "sentToSlicer": "In {name} geöffnet.",
+    "slicerFilaments": "Dein gespeichertes Slicer-Projekt hat weniger Filamente als das Teil Farben: Leg dort {count, number} an, sonst druckt die Farbe wie das Teil.",
     "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy ohne solidcraft-cli keine Normteile erkennt: {bodies}.",
     "slicerLoss": {
       "title": "Im Slicer geht etwas verloren",
@@ -2175,7 +2176,8 @@
     "textMode": "Prägung",
     "textModes": {
       "deboss": "Vertieft",
-      "emboss": "Erhaben"
+      "emboss": "Erhaben",
+      "inlay": "Bündig in Farbe"
     },
     "bold": "Fett",
     "flats": "Schlüsselweite",
@@ -2256,15 +2258,16 @@
       "logo": "Eine SVG-Datei mittig am Punkt, so breit wie angegeben. Gebaut werden Flächen und Linien; Text vorher in Pfade umwandeln (Inkscape: Pfad › Objekt in Pfad)."
     },
     "logoCentre": "Auf die Flächenmitte",
-    "logoColours": "Je Farbe ein Körper ({count} Farben, Mehrfarbdruck)",
+    "logoColours": "{count, plural, one {In eigener Farbe (Mehrfarbdruck)} other {Je Farbe ein Körper (# Farben, Mehrfarbdruck)}}",
+    "logoInlaid": "{count, plural, one {# Farbe} other {# Farben}} mit je eigenem Filament",
     "logoMost": "Anzahl Farben (Filamente)",
     "logoColoursHint": {
-      "deboss": "Die Farben liegen bündig in einer Tasche ihrer Form; jede Farbe ist ein eigener Körper für ihr Filament.",
+      "deboss": "Liegt bündig und ohne Spalt im Teil und geht als ein Objekt mit eigenem Filament je Farbe an den Slicer. Die schärfsten Kanten gibt es mit dieser Fläche nach unten auf dem Druckbett. Helle Farbe auf dunklem Teil: etwa 1 mm tief, sonst scheint das Dunkle durch.",
       "emboss": "Die Farben stehen auf der Fläche; jede Farbe ist ein eigener Körper für ihr Filament."
     },
     "moreHint": "Weitere Bausteine: Gewindebohrung, Mutternfalle, Schraubdom, Langloch, Lippe oder Nut für Deckel, Schnapphaken",
     "tileHints": {
-      "logo": "Setzt eine SVG-Grafik auf die Fläche, erhaben oder vertieft",
+      "logo": "Setzt eine SVG-Grafik auf die Fläche: erhaben, vertieft oder bündig in Farbe",
       "text": "Schreibt Text auf die Fläche, erhaben oder vertieft",
       "screwHole": "Loch für eine Schraube mit Platz für den Kopf, auch als Reihe",
       "insertSeat": "Loch für eine Einschmelzmutter, auch als Reihe"

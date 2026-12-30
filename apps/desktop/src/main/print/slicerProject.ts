@@ -591,6 +591,19 @@ async function replaceWith(file: string, data: Uint8Array | string): Promise<voi
   await whenFree(() => rename(`${file}.tmp`, file));
 }
 
+/**
+ * How many filaments the bodies need when the slicer's project in `file` has fewer: a body of a higher slot would print in
+ * the first one there without a word. Null when they suffice, or when the slicer has saved no project there (it then adds them).
+ */
+export async function filamentsShort(file: string, filaments: Readonly<Record<string, number>>): Promise<number | null> {
+  const needed = Math.max(0, ...Object.values(filaments));
+  if (needed < 2) return null;
+  const settings = (await unzipping(await readFile(file)))[PROJECT];
+  if (!settings) return null;
+  const { filament_colour: colours } = JSON.parse(strFromU8(settings)) as { filament_colour?: unknown };
+  return Array.isArray(colours) && colours.length < needed ? needed : null;
+}
+
 /** What a send would take away from the slicer's project. */
 export interface Losses {
   painted: string[];

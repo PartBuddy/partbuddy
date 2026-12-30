@@ -66,6 +66,11 @@ describe('filament per body in the file for the slicer', () => {
     const bodies = ['Box', 'Lid', 'Sign', 'Knob'];
     expect(filamentSlots(bodies, { Lid: note('PETG  white'), Sign: note('petg White'), Knob: note('PLA') })).toEqual({ Box: 1, Lid: 2, Sign: 2, Knob: 3 });
     expect(filamentSlots(bodies, {})).toEqual({});
+    // A logo's colour pieces go by their fill until a filament is noted; pieces of one fill share it.
+    const logo = ['Box', 'Badge 1d71b8 1', 'Badge ffd500 1', 'Badge ffd500 1 (2)'];
+    expect(filamentSlots(logo, {}, ['SVG-Logo Badge'])).toEqual({ Box: 1, 'Badge 1d71b8 1': 2, 'Badge ffd500 1': 3, 'Badge ffd500 1 (2)': 3 });
+    expect(filamentSlots(logo, { Box: note('PLA'), 'Badge 1d71b8 1': note('pla') }, ['SVG-Logo Badge'])).toEqual({ Box: 1, 'Badge 1d71b8 1': 1, 'Badge ffd500 1': 2, 'Badge ffd500 1 (2)': 2 });
+    expect(filamentSlots(logo, {})).toEqual({});
     expect(filamentSlots(['Lid', 'Sign'], { Lid: note('PLA'), Sign: note('pla ') })).toEqual({});
   });
 

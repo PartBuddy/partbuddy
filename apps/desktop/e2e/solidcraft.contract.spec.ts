@@ -2666,8 +2666,9 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(join(__dirname, '..', 'test', 'fixtures', 'svg', 'twemoji-fox.svg'));
     await expect(page.getByTestId('block-logo-name')).toHaveText('twemoji-fox');
     await page.getByTestId('block-width').getByRole('textbox').fill('9');
+    await page.getByTestId('block-mode').getByRole('button').click();
+    await page.getByRole('option', { name: 'Flush in colour' }).click();
     await expect(page.getByTestId('block-logo-colours')).toContainText('5 colours');
-    await page.getByTestId('block-colours').click();
     // A printer with three filaments: the nearest colours merge, the fox keeps its three biggest.
     await page.getByTestId('block-colours-most').getByRole('button').click();
     await page.getByRole('option', { name: '3', exact: true }).click();
@@ -2692,6 +2693,59 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.1);
     await page.waitForTimeout(1000);
     await page.screenshot({ path: test.info().outputPath('logo-colours-fox.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a logo of one colour goes in flush and to the slicer as one object with its own filament', async () => {
+  test.setTimeout(120_000);
+  const { copyFileSync, mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { strFromU8, unzipSync } = await import('fflate');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-inlay-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7900',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { app, page } = launched;
+  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    const block = { block: 'logo', body: 'Body1', size: 'M3', name: 'Ring', svg: '<svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M0 0h16v16H0zM4 4h8v8H4z"/></svg>', width: 12, point: [10, 10, 10], normal: [0, 0, 1], depth: 0.6, mode: 'deboss', colours: true };
+    await page.evaluate((b) => (globalThis as unknown as Bridge).partbuddy.design.applyBlock(b), block);
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    const slicer = (await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.slicers())).find((entry) => /bambu|orca/i.test(entry.id));
+    test.skip(!slicer, 'neither Bambu Studio nor OrcaSlicer is installed');
+    // The slicer's window stays shut: only the file it would open is taken.
+    await app.evaluate(() => {
+      const processes = process.getBuiltinModule('node:child_process');
+      const { EventEmitter } = process.getBuiltinModule('node:events');
+      processes.spawn = ((_program: string, args: string[]) => {
+        (globalThis as { sentFile?: string | undefined }).sentFile = args[0];
+        const child = Object.assign(new EventEmitter(), { unref: () => undefined });
+        setImmediate(() => child.emit('spawn'));
+        return child;
+      }) as unknown as typeof processes.spawn;
+      process.getBuiltinModule('node:module').syncBuiltinESMExports();
+    });
+    await page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '');
+    const sent = (await app.evaluate(() => (globalThis as { sentFile?: string }).sentFile)) ?? '';
+    copyFileSync(sent, test.info().outputPath('inlay.3mf'));
+    const files = unzipSync(readFileSync(sent));
+    const settings = strFromU8(files['Metadata/model_settings.config'] ?? new Uint8Array());
+    expect(settings).toMatch(/<part id="\d+" subtype="normal_part"><metadata key="name" value="Body1"\/><metadata key="extruder" value="1"\/><\/part><part id="\d+" subtype="normal_part"><metadata key="name" value="Ring 000000 1"\/><metadata key="extruder" value="2"\/>/);
+    expect(strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array()).match(/<item\b/g)).toHaveLength(1);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
