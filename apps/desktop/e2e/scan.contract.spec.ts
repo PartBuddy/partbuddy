@@ -397,12 +397,16 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
     await expect(page.getByTestId('structure-body')).toHaveCount(1);
 
     // The assistant reads the same scan by its tool, and cuts the same pocket.
-    const ask = async (args: object) => {
+    const say = async (text: string) => {
       // In a window as small as the runner's the project's tab took the assistant's place.
       await showAssistant(page);
-      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify(args)}`);
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
       await page.keyboard.press('Enter');
     };
+    const ask = (args: object) => say(`Ask the scan ${JSON.stringify(args)}`);
+    // The whole block, 60 × 40 × 30: atan(20 / 15), and with a kilogram far outside its foot it falls.
+    await say(`Check the stand ${JSON.stringify({ bodies: ['Holder'], loads: [{ what: 'weight', grams: 1000, at: [80, 0, 40] }] })}`);
+    await expect(page.getByText(/Stand: .*empty: tips at 53\.1°.*with weight \(1000 g\): FALLS OVER on level ground, towards \[1, 0\]/s)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'list' });
     await expect(page.getByText(/"Kiste" \(scan-[a-z0-9]+\): from .*scale not checked/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'faces' });
