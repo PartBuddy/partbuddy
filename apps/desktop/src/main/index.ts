@@ -417,6 +417,10 @@ if (!app.requestSingleInstanceLock()) {
         saved: () => {
           syncPrintFaces?.();
         },
+        changedOutside: (design) => {
+          if (!projectStore.holds(design)) throw new Error('the design file was changed by another program and has no project to keep that state in');
+          new VersionStore().save(design, 'outside', german ? 'Außerhalb von PartBuddy gespeichert' : 'Saved outside PartBuddy', true);
+        },
         revision: (revision) => {
           bridge.emit(mainWindow?.webContents ?? null, eventChannels.mirrorRevision, revision);
           workLog?.observe({ documentId: revision.documentId, revision: revision.revision, ...revision.history });
@@ -2200,6 +2204,8 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     mainWindow = createWindow();
+    // Back from another window, perhaps SolidCraft with the same design.
+    mainWindow.on('focus', () => void supervisor.lookElsewhere());
     mainWindow.on('closed', () => {
       mainWindow = null;
     });

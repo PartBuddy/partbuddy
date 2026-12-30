@@ -141,6 +141,7 @@ export function useMirror(): void {
       setConnection(status);
       // Said once per opened design; the status comes again with every change.
       if (status.openWarnings && status.openWarnings.join('\n') !== connection.openWarnings?.join('\n')) setNotice({ tone: 'warning', text: i18n.t('project.openWarnings'), detail: status.openWarnings.join('\n') });
+      if (status.elsewhere && status.elsewhere !== connection.elsewhere) setNotice({ tone: 'warning', text: i18n.t(`project.elsewhere.${status.elsewhere}`) });
     };
     const offStatus = api.solidcraft.onStatus(connected);
     const offRevision = api.mirror.onRevision(show);

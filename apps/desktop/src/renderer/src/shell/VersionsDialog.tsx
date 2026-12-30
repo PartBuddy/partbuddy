@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconBookmark, IconCheck, IconCube, IconDots, IconFileExport, IconFolderPlus, IconGitCompare, IconHistory, IconPencil, IconSparkles, IconZoomScan } from '@tabler/icons-react';
+import { IconAppWindow, IconArrowBackUp, IconBookmark, IconCheck, IconCube, IconDots, IconFileExport, IconFolderPlus, IconGitCompare, IconHistory, IconPencil, IconSparkles, IconZoomScan } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Header, ListBox, ListBoxItem, ListBoxSection, MenuTrigger, ToggleButton } from 'react-aria-components';
@@ -22,7 +22,7 @@ import { changedPlaces } from './versionPlaces';
 const volume = (mm3: number, language: string) => new Intl.NumberFormat(language, { maximumFractionDigits: mm3 < 10 ? 1 : 0 }).format(mm3);
 
 /** Why a version was saved, as the symbol in its row: by the user (a milestone), at an export, before the assistant or a restore. */
-const REASON_ICON = { manual: IconBookmark, export: IconFileExport, assistant: IconSparkles, restore: IconArrowBackUp } as const;
+const REASON_ICON = { manual: IconBookmark, export: IconFileExport, assistant: IconSparkles, restore: IconArrowBackUp, outside: IconAppWindow } as const;
 
 /** How long "Show" keeps the changed faces lit, as the glow after a change, only longer (W6). */
 const SHOWN_MS = 6000;
