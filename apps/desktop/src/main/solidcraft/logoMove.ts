@@ -1,6 +1,9 @@
 import { sketchFromInspect, tessellateSketch, worldPlaneOf } from '@partbuddy/geometry';
 
+import { Matrix4, Vector3 } from 'three';
+
 import { centring, hostFace, inPlane, isPlacedName, LOGO_DEPTH_MAX, LOGO_PREFIX, movedPlane, placedLogos, planeAngle, rotatedPlane, type CentreAxis, type PlacedSketch, type SketchPlane, type Vec3 } from '../../shared/drawingPlacement';
+import { copiesOf } from './actions';
 
 /**
  * Moving a placed logo, shared by the assistant's `partbuddy_move_drawing` and the logo controls
@@ -276,7 +279,7 @@ export async function planLogoMove(run: Run, logo: string, change: LogoChange): 
     origin: movedPlane(first.plane, du, dv).origin,
     angle: planeAngle(planeOf(first.plane)),
     face,
-    bodies: touched(design, first),
+    bodies: withCopies(listing, touched(design, first), design),
     shared: path !== null,
   };
 }
@@ -287,9 +290,8 @@ export async function planLogoMove(run: Run, logo: string, change: LogoChange): 
  * ("author placement is ambiguous", 0.77.0).
  */
 function authorPath(listing: unknown, sketch: PlacedSketch): number[] | null {
-  type Entry = { id?: unknown; parent?: unknown; sketches?: unknown; occurrences?: { id?: unknown; parent?: unknown }[] };
-  const entries = (listing as { components?: Entry[] } | undefined)?.components ?? [];
-  let at = entries.find((entry) => Array.isArray(entry.sketches) && (entry.sketches.includes(sketch.name) || entry.sketches.includes(sketch.id)));
+  const entries = entriesOf(listing);
+  let at = holderOf(entries, sketch);
   const path: number[] = [];
   let shared = false;
   while (at && at.parent !== null) {
@@ -300,6 +302,39 @@ function authorPath(listing: unknown, sketch: PlacedSketch): number[] | null {
     at = entries.find((entry) => entry.id === first.parent);
   }
   return shared ? path : null;
+}
+
+type Entry = { id?: unknown; parent?: unknown; sketches?: unknown; occurrences?: { id?: unknown; parent?: unknown; transform?: unknown }[] };
+const entriesOf = (listing: unknown) => (listing as { components?: Entry[] } | undefined)?.components ?? [];
+/** The component a sketch is in, from `component.list`. */
+const holderOf = (entries: readonly Entry[], sketch: PlacedSketch) => entries.find((entry) => Array.isArray(entry.sketches) && (entry.sketches.includes(sketch.name) || entry.sketches.includes(sketch.id)));
+
+/** Where the design places a component, the first placement first; `component.list` gives each transform by columns, in its parent. */
+function placementsOf(entries: readonly Entry[], entry: Entry | undefined): Matrix4[] {
+  if (!entry || entry.parent === null) return [new Matrix4()];
+  return (entry.occurrences ?? []).flatMap(({ parent, transform }) => {
+    const own = Array.isArray(transform) ? (transform as unknown[]).flat() : [];
+    const within = own.length === 16 ? new Matrix4().fromArray(own as number[]) : new Matrix4();
+    return placementsOf(entries, entries.find((other) => other.id === parent)).map((outer) => outer.multiply(within));
+  });
+}
+
+/** From the first placement of the part a logo is on, where its sketch is read, to each placement; the first is none at all. */
+function carriesOf(listing: unknown, sketch: PlacedSketch): Matrix4[] {
+  const entries = entriesOf(listing);
+  const [first, ...further] = placementsOf(entries, holderOf(entries, sketch));
+  const back = first?.clone().invert();
+  return [new Matrix4(), ...(back ? further.map((place) => place.multiply(back)) : [])];
+}
+
+const carried = (carry: Matrix4, point: Vec3): Vec3 => new Vector3(...point).applyMatrix4(carry).toArray();
+/** A direction: the turn alone, without rounding noise. */
+const turned = (carry: Matrix4, direction: Vec3) => carried(carry.clone().setPosition(0, 0, 0), direction).map((value) => Math.round(value * 1e9) / 1e9 || 0) as Vec3;
+
+/** The bodies with their other copies, which a move changes too. */
+function withCopies(listing: unknown, bodies: string[], design: Design): string[] {
+  const names = bodiesOf(design).flatMap((body) => (typeof body.name === 'string' ? [body.name] : []));
+  return [...new Set(bodies.flatMap((body) => [body, ...copiesOf(listing, body, names)]))];
 }
 
 export interface LogoSpot {
@@ -320,27 +355,35 @@ export interface LogoSpot {
   text: TextSource | null;
 }
 
-/** The logo a picked point belongs to: within its drawing's box seen along the sketch's normal, nearest to its plane. */
+/**
+ * The logo a picked point belongs to: within its drawing's box seen along the sketch's normal, nearest to its plane. On a
+ * further copy of a part the point is looked up on the first one, where the sketch is read, and the spot lies on the copy.
+ */
 export async function logoAt(run: Run, point: Vec3): Promise<LogoSpot | null> {
   const design = await inspect(run);
   const { logos, read } = await readLogos(run, design);
-  let best: { sketch: PlacedSketch; distance: number; height: number; box: [number, number, number, number] } | null = null;
+  if (logos.size === 0) return null;
+  const [listing] = await run([{ command: 'component.list', params: {} }]);
+  let best: { sketch: PlacedSketch; carry: Matrix4; distance: number; height: number; box: [number, number, number, number] } | null = null;
   for (const group of logos.values()) {
     const sketch = group[0];
     const box = boxOf(group, read);
     if (!sketch || !box) continue;
-    const [u, v] = inPlane(sketch.plane, point);
     const [minU, minV, maxU, maxV] = box;
     const { x_dir: x, y_dir: y, origin } = sketch.plane;
     const normal: Vec3 = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
-    // Along the face's outward normal (planeAt): built up above it, cut in below.
-    const height = normal.reduce((sum, n, k) => sum + n * ((point[k] ?? 0) - (origin[k] ?? 0)), 0);
-    const distance = Math.abs(height);
-    const inside = u >= minU - SLACK_MM && u <= maxU + SLACK_MM && v >= minV - SLACK_MM && v <= maxV + SLACK_MM;
-    if (inside && distance <= REACH_MM && (!best || distance < best.distance)) best = { sketch, distance, height, box: [minU, minV, maxU, maxV] };
+    for (const carry of carriesOf(listing, sketch)) {
+      const at = carried(carry.clone().invert(), point);
+      const [u, v] = inPlane(sketch.plane, at);
+      // Along the face's outward normal (planeAt): built up above it, cut in below.
+      const height = normal.reduce((sum, n, k) => sum + n * ((at[k] ?? 0) - (origin[k] ?? 0)), 0);
+      const distance = Math.abs(height);
+      const inside = u >= minU - SLACK_MM && u <= maxU + SLACK_MM && v >= minV - SLACK_MM && v <= maxV + SLACK_MM;
+      if (inside && distance <= REACH_MM && (!best || distance < best.distance)) best = { sketch, carry, distance, height, box: [minU, minV, maxU, maxV] };
+    }
   }
   if (!best) return null;
-  const first = best.sketch;
+  const { sketch: first, carry } = best;
   const depth = await depthOf(run, design, logos.get(first.name) ?? [first]);
   // On the side the logo is not, or farther than it is deep or high: a face behind or under it (the far side of the part).
   const [low, high] = depth ? (depth.raised ? [-SLACK_MM, depth.depth + SLACK_MM] : [-(depth.depth + SLACK_MM), SLACK_MM]) : [-REACH_MM, REACH_MM];
@@ -348,14 +391,15 @@ export async function logoAt(run: Run, point: Vec3): Promise<LogoSpot | null> {
   const host = await hostOf(run, design, first.plane);
   const middle = host ? centring(host.extent, 'both') : null;
   const tidy = (value: number) => Math.round(value * 1000) / 1000 || 0;
+  const plane = { origin: carried(carry, first.plane.origin), x_dir: turned(carry, first.plane.x_dir), y_dir: turned(carry, first.plane.y_dir) };
   return {
     logo: first.name,
     offset: middle ? [tidy(-middle[0]), tidy(-middle[1])] : null,
-    plane: first.plane,
+    plane,
     box: best.box.map(tidy) as LogoSpot['box'],
     depth: depth && { value: tidy(depth.depth), raised: depth.raised },
-    angle: planeAngle(first.plane),
-    outline: outlineOf(logos.get(first.name) ?? [first], read),
+    angle: planeAngle(plane),
+    outline: outlineOf(logos.get(first.name) ?? [first], read, carry),
     text: textSource(read.get(first.id)),
   };
 }
@@ -367,7 +411,7 @@ function textSource(inspected: unknown): TextSource | null {
 }
 
 /** The tessellated curves of a logo's sketches, one array. */
-function outlineOf(sketches: readonly PlacedSketch[], read: Map<number, unknown>): Float32Array<ArrayBuffer> {
+function outlineOf(sketches: readonly PlacedSketch[], read: Map<number, unknown>, carry: Matrix4): Float32Array<ArrayBuffer> {
   const parts = sketches.flatMap((sketch) => {
     try {
       return [tessellateSketch(sketchFromInspect(read.get(sketch.id))).positions];
@@ -378,7 +422,7 @@ function outlineOf(sketches: readonly PlacedSketch[], read: Map<number, unknown>
   const outline = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
   let at = 0;
   for (const part of parts) {
-    outline.set(part, at);
+    for (let k = 0; k + 2 < part.length; k += 3) outline.set(carried(carry, [part[k] ?? 0, part[k + 1] ?? 0, part[k + 2] ?? 0]), at + k);
     at += part.length;
   }
   return outline;

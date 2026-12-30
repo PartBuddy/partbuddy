@@ -117,6 +117,32 @@ describe('moving a placed logo', () => {
     expect((await planLogoMove(moved, 'Badge', { by: [0, 2] })).steps).toEqual([{ command: 'sketch.redefine', params: { sketch: 3, plane: { ...plane, origin: [14, 22, 10] } } }]);
   });
 
+  it('finds the logo on a further copy of its part and shows it there', async () => {
+    const { run } = engine();
+    // The part stands 5 mm off in x, its copy a quarter turned at x 100; transforms by columns, as component.list gives them (0.77.0).
+    const occurrences = [
+      { id: 4, parent: 0, transform: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [5, 0, 0, 1]] },
+      { id: 5, parent: 0, transform: [[0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 1, 0], [100, 0, 0, 1]] },
+    ];
+    const twice: Run = (commands) =>
+      run(commands).then((results) =>
+        results.map((result, i) => {
+          if (commands[i]?.command === 'component.list') return { components: [{ id: 0, parent: null }, { id: 2, parent: 0, bodies: ['Box'], sketches: ['SVG-Logo Badge'], occurrences, children: [] }] };
+          return result;
+        }),
+      );
+    const first = await logoAt(twice, [16, 21, 9.4]);
+    expect(first).toMatchObject({ logo: 'SVG-Logo Badge', offset: [-6, 0], plane, angle: 0 });
+    const copy = await logoAt(twice, [79, 11, 9.4]);
+    expect(copy).toMatchObject({ logo: 'SVG-Logo Badge', offset: [-6, 0], box: first?.box, depth: first?.depth, plane: { origin: [80, 9, 10], x_dir: [0, 1, 0], y_dir: [-1, 0, 0] }, angle: 90 });
+    // The outline is drawn on the copy: 4 mm about the logo's middle there.
+    const [x = 0, y = 0, z] = copy?.outline ?? [];
+    expect([Math.hypot(x - 80, y - 9), z]).toEqual([expect.closeTo(4, 3), 10]);
+    // Beside the drawing on the copy, and behind it: no logo.
+    expect(await logoAt(twice, [79, 25, 10])).toBeNull();
+    expect(await logoAt(twice, [79, 11, 0])).toBeNull();
+  });
+
   it('turns a logo about its middle and reads its turn back from the plane', async () => {
     const { run } = engine();
     const move = await planLogoMove(run, 'Badge', { rotate: 90 });

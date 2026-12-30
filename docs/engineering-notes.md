@@ -300,6 +300,8 @@ release candidate on 0.40.1 when a step touches it.
   copy's; a joint takes `<occurrence>/<occurrence>` as the occurrence (0.77.0).
   `sketch.redefine` needs `author_path` there; `sketch.inspect` gives the plane at the first placement. No joint takes a part
   inside a second copy of its sub-assembly.
+  Each entry of `occurrences` has its `transform` in the parent, by columns; a sketch is listed and read at the first placement
+  only, so a click on another copy is carried back there (`logoAt`; 0.77.0, checked 2026-12-30).
 - A SolidCraft window keeps `.~<file>.sc.lock` beside the open design; an engine without a window writes none. `doc.open` answers
   `open_elsewhere` only when the window was first, so PartBuddy asks `file.locks` (`lookElsewhere`). `save` over a file another
   program changed since is refused unless `overwrite`; PartBuddy keeps that state as a version first (0.77.0, checked 2026-12-30).
