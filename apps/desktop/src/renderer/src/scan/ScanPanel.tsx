@@ -1,12 +1,13 @@
-import { IconArrowBackUp, IconLasso, IconLayersSubtract, IconRotate, IconRulerMeasure, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, type Icon } from '@tabler/icons-react';
+import { IconArrowBackUp, IconLasso, IconLayersSubtract, IconRotate, IconRulerMeasure, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, IconVectorSpline, type Icon } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
-import { cutScan, leaveScanTools, markScan, resetScan, undoScan } from './actions';
+import { cutScan, cutThrough, leaveScanTools, markScan, resetScan, undoScan } from './actions';
 import { ScanFaces } from './ScanFaces';
 import { ScanPocket } from './ScanPocket';
+import { ScanSection } from './ScanSection';
 import { viewLink } from './ScanMeshes';
 
 /** The scan picked in the view or the tree, once it is read. */
@@ -63,16 +64,29 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
         <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
         {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
       </section>
-      {tool ? (
+      {tool && tool !== 'cut' ? (
         <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
           {t(`scan.hint.${tool}`)}
         </p>
       ) : null}
       <ScanFaces scan={scan} />
-      <section aria-label={t('scan.pocket.title')} className="flex flex-col gap-2">
-        <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.pocket.title')}</h4>
-        <ScanPocket scan={scan} />
+      <section aria-label={t('scan.cut.title')} className="flex flex-col gap-2">
+        <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.cut.title')}</h4>
+        {button('section', IconVectorSpline, () => {
+          take('cut');
+          // The first cut goes through the middle, to have something to look at.
+          const box = scan.geometry?.boundingBox;
+          if (tool !== 'cut' && box) void cutThrough(scan.id, 2, Math.round((box.min.z + box.max.z) * 50) / 100, t);
+        }, tool === 'cut')}
+        {tool === 'cut' ? <ScanSection scan={scan} /> : null}
       </section>
+      {/* One at a time: the panel is as tall as the view already. */}
+      {tool === 'cut' ? null : (
+        <section aria-label={t('scan.pocket.title')} className="flex flex-col gap-2">
+          <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.pocket.title')}</h4>
+          <ScanPocket scan={scan} />
+        </section>
+      )}
       {mark ? (
         <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-2" data-testid="scan-mark">
           <p className="text-xs text-text" role="status">

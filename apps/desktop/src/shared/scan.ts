@@ -48,6 +48,32 @@ export const pocketResultSchema = z.discriminatedUnion('ok', [
 ]);
 export type PocketResult = z.infer<typeof pocketResultSchema>;
 
+const point2 = z.tuple([z.number(), z.number()]);
+export const sketchCurveSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('line'), from: point2, to: point2 }).strict(),
+  z.object({ kind: z.literal('arc'), from: point2, through: point2, to: point2 }).strict(),
+  z.object({ kind: z.literal('circle'), centre: point2, radius: z.number().positive() }).strict(),
+]);
+/**
+ * A cut through a scan to keep as a sketch of the design: closed loops on the plane at `at` mm across an axis, in the other
+ * two coordinates. `extrude`: also made into a body between two places on that axis.
+ */
+export const scanSketchSchema = z
+  .object({
+    axis: z.enum(['x', 'y', 'z']),
+    at: z.number(),
+    loops: z.array(z.array(sketchCurveSchema).min(1).max(1500)).min(1).max(50),
+    extrude: z.object({ from: z.number(), to: z.number() }).strict().refine(({ from, to }) => to - from >= 0.01, 'nothing between from and to').nullable(),
+  })
+  .strict();
+export type ScanSketchRequest = z.infer<typeof scanSketchSchema>;
+/** `profiles`: the closed areas SolidCraft sees in the sketch; `body` when one was made. */
+export const scanSketchResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), sketch: z.string(), body: z.string().nullable(), profiles: z.number() }).strict(),
+  z.object({ ok: z.literal(false), detail: z.string().max(500) }).strict(),
+]);
+export type ScanSketchResult = z.infer<typeof scanSketchResultSchema>;
+
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 /** What the assistant's tool asks of the view, which holds the scans' triangles (main/agents/scanTool.ts). */
 export const scanAskSchema = z.discriminatedUnion('ask', [

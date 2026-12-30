@@ -1080,13 +1080,15 @@
       "keep": "Keep",
       "undo": "Step back",
       "reset": "As scanned",
-      "face": "Measure a face"
+      "face": "Measure a face",
+      "section": "Cut to a sketch"
     },
     "hint": {
       "lasso": "Draw a loop around what should go. It counts through the whole scan.",
       "down": "Click the face the part should stand on.",
       "front": "Click the face that should look to the front.",
-      "face": "Click a face. A second one gives the distance between them."
+      "face": "Click a face. A second one gives the distance between them.",
+      "cut": "Click the place on the scan to cut through."
     },
     "marked": {
       "table": "Marked red: the table and everything below it ({triangles} triangles).",
@@ -1098,7 +1100,8 @@
       "loose": "The scan has no loose pieces.",
       "lasso": "Nothing of the scan lies inside the loop.",
       "front": "This face looks up or down. Click one at the side.",
-      "face": "No plane, cylinder, ball or cone fits here."
+      "face": "No plane, cylinder, ball or cone fits here.",
+      "cut": "The plane does not meet the scan here."
     },
     "measure": "Measure",
     "spread": "Spread {spread} mm",
@@ -1123,6 +1126,28 @@
       "off": "The scan is {percent} % too {way, select, large {large} other {small}}: {scan} instead of {real} mm. If these are the same faces, bring the whole scan to the measured size.",
       "scale": "Adjust the scan",
       "leave": "Leave it"
+    },
+    "cut": {
+      "title": "Section",
+      "axis": "Plane across",
+      "across": {
+        "0": "X",
+        "1": "Y",
+        "2": "Z"
+      },
+      "at": "Cut at",
+      "loops": "Outlines to take",
+      "loop": "Outline {number}: {curves, plural, one {# curve} other {# curves}}{gaps, plural, =0 {} one {, # gap} other {, # gaps}}",
+      "gaps": "Orange: {count, plural, one {a place} other {# places}} not scanned and closed, up to {size} mm wide. Check whether the outline is right there.",
+      "stray": "95 % of the scan lie within {usual} mm of the lines, at most {most} mm.",
+      "from": "Body from",
+      "to": "to",
+      "sketch": "As a sketch",
+      "body": "As a body",
+      "kept": "\"{name}\" is now a sketch of the design.",
+      "built": "Built \"{name}\" from the section.",
+      "open": "\"{name}\" has no closed outline and cannot be extruded. Take another place or fewer outlines.",
+      "refused": "SolidCraft could not take over the section. Take another place or fewer outlines."
     },
     "pocket": {
       "title": "Pocket",

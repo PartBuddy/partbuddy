@@ -270,6 +270,60 @@ test('a control measure finds a scan too large and brings it to size', async () 
   }
 });
 
+test('a cut through a scan becomes a sketch, and a body as tall as the scan', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Zapfen.ply');
+  // A pin of 20 mm, 40 mm tall, its seam not joined.
+  writeFileSync(file, writePly(wavySheet(160, 100, (u, v) => [10 * Math.cos(u * Math.PI * 2), 10 * Math.sin(u * Math.PI * 2), v * 40], false)));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7935',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const cut = page.getByTestId('scan-cut');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await page.getByTestId('structure-scan').click();
+    await page.getByTestId('notice-close').click();
+    await cameraSettled(page);
+    await page.getByTestId('scan-section').click();
+    await expect(cut).toHaveAttribute('data-loops', '1');
+    await expect(page.getByTestId('scan-cut-at')).toHaveValue('20');
+    await shot('cut');
+    // Another place by a click on the scan.
+    const canvas = await page.locator('[data-testid="viewport"] canvas').first().boundingBox();
+    if (!canvas) throw new Error('no canvas');
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2 - 60);
+    await expect(page.getByTestId('scan-cut-at')).not.toHaveValue('20');
+    await page.getByTestId('scan-cut-sketch').click();
+    await expect(page.getByTestId('notice')).toContainText(/"Section Z [\d.]+" is now a sketch/);
+    await expect(page.getByTestId('structure-sketch')).toHaveCount(1);
+    await page.getByTestId('structure-scan').click();
+    await page.getByTestId('scan-section').click();
+    await expect(cut).toHaveAttribute('data-loops', '1');
+    await page.getByTestId('scan-cut-body').click();
+    await expect(page.getByTestId('notice')).toContainText('Built "Rebuild" from the section', { timeout: 30_000 });
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+    await shot('body');
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
+    await expect(page.getByTestId('structure-body')).toHaveCount(0);
+    await expect(page.getByTestId('structure-sketch')).toHaveCount(1);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a pocket is cut for a scan and its room measured, one step to undo; without the check of the scale it asks first', async () => {
   test.setTimeout(180_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));

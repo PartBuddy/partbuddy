@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import type { ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanMark } from '../state/store';
+import { useStudio, type BodyModel, type ScanCut, type ScanMark } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import type { ScanEdited } from '../workers/scan.worker';
 import { scanGeometry } from './prepare';
@@ -25,7 +25,7 @@ export function leaveScanTools(): void {
   dropHull();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
-  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [] });
+  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null });
 }
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
@@ -151,6 +151,33 @@ export function hullScan(id: string, clearance: number, opening: [number, number
     const { treeSelection } = useStudio.getState();
     if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
     useStudio.setState({ scanHull: { clearance, step, triangles: (near.length + filled.length) / 9, stl, near: lit(near), filled: filled.length > 0 ? lit(filled) : null } });
+  });
+}
+
+/** Shows the cut through the scan at `at` mm on an axis (0 x, 1 y, 2 z). */
+export function cutThrough(id: string, axis: 0 | 1 | 2, at: number, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const sketch = await askScanWorker({ call: 'sketch', scan: id, axis, at });
+    if (useStudio.getState().scanTool !== 'cut') return;
+    if (sketch.loops.length === 0) useStudio.getState().setNotice({ tone: 'info', text: t('scan.nothing.cut') });
+    useStudio.setState({ scanCut: { axis, at, sketch, used: sketch.loops.map(() => true) } });
+  });
+}
+
+const AXIS_NAMES = ['x', 'y', 'z'] as const;
+/** Keeps the loops chosen as a sketch of the design; `extrude`: as a body between two places on the axis too. */
+export function keepCut(cut: ScanCut, extrude: { from: number; to: number } | null, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const loops = cut.sketch.loops.filter((_, i) => cut.used[i]).map((loop) => loop.curves);
+    const kept = await platform().scans.sketch({ axis: AXIS_NAMES[cut.axis], at: cut.at, loops, extrude });
+    const { setNotice } = useStudio.getState();
+    if (!kept.ok) {
+      setNotice({ tone: 'danger', text: t('scan.cut.refused'), detail: kept.detail });
+      return;
+    }
+    leaveScanTools();
+    if (kept.profiles === 0) setNotice({ tone: 'warning', text: t('scan.cut.open', { name: kept.sketch }) });
+    else setNotice({ tone: 'success', text: t(kept.body === null ? 'scan.cut.kept' : 'scan.cut.built', { name: kept.body ?? kept.sketch }) });
   });
 }
 

@@ -1080,13 +1080,15 @@
       "keep": "Behalten",
       "undo": "Schritt zurück",
       "reset": "Wie gescannt",
-      "face": "Fläche messen"
+      "face": "Fläche messen",
+      "section": "Schnitt als Skizze"
     },
     "hint": {
       "lasso": "Zieh eine Schlinge um das, was weg soll. Es gilt durch den ganzen Scan hindurch.",
       "down": "Klick auf die Fläche, auf der das Teil stehen soll.",
       "front": "Klick auf die Fläche, die nach vorn zeigen soll.",
-      "face": "Klick auf eine Fläche. Eine zweite gibt den Abstand dazwischen."
+      "face": "Klick auf eine Fläche. Eine zweite gibt den Abstand dazwischen.",
+      "cut": "Klick auf die Stelle am Scan, durch die geschnitten wird."
     },
     "marked": {
       "table": "Rot markiert: der Tisch und alles darunter ({triangles} Dreiecke).",
@@ -1098,7 +1100,8 @@
       "loose": "Der Scan hat keine losen Stücke.",
       "lasso": "In der Schlinge liegt nichts vom Scan.",
       "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche.",
-      "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel."
+      "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel.",
+      "cut": "Hier trifft die Ebene den Scan nicht."
     },
     "measure": "Messen",
     "spread": "Streuung {spread} mm",
@@ -1123,6 +1126,28 @@
       "off": "Der Scan ist {percent} % zu {way, select, large {groß} other {klein}}: {scan} statt {real} mm. Sind es dieselben Flächen, bring den ganzen Scan auf das gemessene Maß.",
       "scale": "Scan anpassen",
       "leave": "So lassen"
+    },
+    "cut": {
+      "title": "Schnitt",
+      "axis": "Ebene quer zu",
+      "across": {
+        "0": "X",
+        "1": "Y",
+        "2": "Z"
+      },
+      "at": "Schnitt bei",
+      "loops": "Umrisse übernehmen",
+      "loop": "Umriss {number}: {curves, plural, one {# Kurve} other {# Kurven}}{gaps, plural, =0 {} one {, # Lücke} other {, # Lücken}}",
+      "gaps": "Orange: {count, plural, one {eine Stelle} other {# Stellen}} nicht gescannt und geschlossen, bis {size} mm breit. Prüf, ob der Umriss dort stimmt.",
+      "stray": "95 % des Scans liegen höchstens {usual} mm neben den Linien, die weiteste Stelle {most} mm.",
+      "from": "Körper von",
+      "to": "bis",
+      "sketch": "Als Skizze",
+      "body": "Als Körper",
+      "kept": "„{name}“ ist jetzt eine Skizze im Entwurf.",
+      "built": "„{name}“ aus dem Schnitt gebaut.",
+      "open": "„{name}“ hat keinen geschlossenen Umriss und lässt sich nicht extrudieren. Nimm eine andere Stelle oder weniger Umrisse.",
+      "refused": "SolidCraft konnte den Schnitt nicht übernehmen. Nimm eine andere Stelle oder weniger Umrisse."
     },
     "pocket": {
       "title": "Tasche",

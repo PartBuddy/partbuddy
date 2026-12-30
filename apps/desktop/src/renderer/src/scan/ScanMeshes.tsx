@@ -1,8 +1,10 @@
+import { curvePoints } from '@partbuddy/geometry';
+import { Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, type RefObject } from 'react';
 import { Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane } from 'three';
 
-import { currentRoom, shownScans, useStudio } from '../state/store';
+import { currentRoom, shownScans, useStudio, type ScanCut } from '../state/store';
 import type { ViewerColors } from '../viewer/useTokenColors';
 
 const noRaycast = () => null;
@@ -12,6 +14,20 @@ const BLACK = new Color(0, 0, 0);
 /** The camera's view as the lasso over the canvas needs it: world to -1…1. */
 export const viewLink: { matrix: (() => Matrix4) | null } = { matrix: null };
 
+/** A cut's loops and the gaps closed in them as ends of line segments; `left`: the loops that are not taken. */
+function cutLines({ axis, at, sketch, used }: ScanCut): Record<'used' | 'left' | 'gaps', [number, number, number][]> {
+  const place = ([u, v]: [number, number]): [number, number, number] => (axis === 0 ? [at, u, v] : axis === 1 ? [u, at, v] : [u, v, at]);
+  const lines: ReturnType<typeof cutLines> = { used: [], left: [], gaps: [] };
+  sketch.loops.forEach(({ curves, gaps }, i) => {
+    for (const curve of curves) {
+      const points = curvePoints(curve).map(place);
+      for (let k = 1; k < points.length; k += 1) lines[used[i] ? 'used' : 'left'].push(points[k - 1] ?? [0, 0, 0], points[k] ?? [0, 0, 0]);
+    }
+    if (used[i]) for (const { from, to } of gaps) lines.gaps.push(place(from), place(to));
+  });
+  return lines;
+}
+
 /** The scans in the 3D view: in their own colours, or in the scan colour, so none passes for a part. */
 export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerColors; planes: Plane[]; group: RefObject<Group | null>; opacity: number }) {
   const scans = useStudio((s) => s.scans);
@@ -20,6 +36,8 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const mark = useStudio((s) => s.scanMark);
   const faces = useStudio((s) => s.scanFaces);
   const hull = useStudio((s) => s.scanHull);
+  const cut = useStudio((s) => s.scanCut);
+  const lines = useMemo(() => (cut ? cutLines(cut) : null), [cut]);
   const tight = useStudio((s) => currentRoom(s)?.tight);
   const get = useThree((state) => state.get);
   useEffect(() => {
@@ -39,6 +57,11 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
       </mesh>
     ) : null}
+    {lines
+      ? ([[lines.used, colors.selection, 2.5], [lines.left, colors.scan, 1.5], [lines.gaps, colors.overhangBorderline, 4]] as const).map(([points, color, width], i) =>
+          points.length > 0 ? <Line key={i} points={points} segments color={color} lineWidth={width} depthTest={false} renderOrder={3 + i} raycast={noRaycast} /> : null,
+        )
+      : null}
     {tight ? (
       <mesh geometry={tight} raycast={noRaycast} name="scan-tight">
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />

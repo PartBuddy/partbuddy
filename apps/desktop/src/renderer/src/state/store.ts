@@ -11,7 +11,7 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, PrintCheck, ScanFace, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, PrintCheck, ScanFace, ScanSketch, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry } from 'three';
 import { create } from 'zustand';
 
@@ -81,8 +81,15 @@ export interface ScanModel {
   control: ScanControl | undefined;
 }
 
-/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front or to measure. */
-export type ScanTool = 'lasso' | 'down' | 'front' | 'face';
+/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front, to measure or to cut through. */
+export type ScanTool = 'lasso' | 'down' | 'front' | 'face' | 'cut';
+/** A cut through the selected scan as lines and arcs; `used`: which of its loops become the sketch. */
+export interface ScanCut {
+  axis: 0 | 1 | 2;
+  at: number;
+  sketch: ScanSketch;
+  used: boolean[];
+}
 /** Triangles of a scan marked to be taken away. */
 export interface ScanMark {
   scan: string;
@@ -410,6 +417,7 @@ interface StudioState {
   setScanHover: (hover: StudioState['scanHover']) => void;
   scanTool: ScanTool | null;
   scanMark: ScanMark | null;
+  scanCut: ScanCut | null;
   /** Up to two measured faces of the selected scan. */
   scanFaces: { face: Omit<ScanFace, 'triangles'>; geometry: BufferGeometry }[];
   /** The fit hull of the selected scan, to look at before it is cut: what follows the scan, and what was closed or filled. */
@@ -708,6 +716,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   scanTool: null,
   scanMark: null,
+  scanCut: null,
   scanFaces: [],
   scanHull: null,
   scanRoom: null,
