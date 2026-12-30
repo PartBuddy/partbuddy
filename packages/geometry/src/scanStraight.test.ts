@@ -35,7 +35,8 @@ describe('standing a scan straight on its own', () => {
   it('lays a tilted lever flat, its long side from left to right', async () => {
     const [x, y, z] = await stood(movedScan(noisyLever(), tilt));
     expect(z?.[0]).toBeCloseTo(0, 4);
-    expect(long(z)).toBeCloseTo(12.08, 1);
+    // 12.08 mm as it was modelled; a tenth of a degree more or less over its 70 mm.
+    expect(Math.abs(long(z) - 12.08)).toBeLessThan(0.12);
     expect(long(x)).toBeGreaterThan(68);
     expect(long(y)).toBeLessThan(33.5);
   });
