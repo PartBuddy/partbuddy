@@ -62,15 +62,18 @@ function ChangeList({ comparison, since, onShown }: { comparison: VersionCompari
       {changes.length === 0 ? <p className="text-sm text-text">{t('versions.compareSame')}</p> : null}
       <ul className="flex flex-col">
         {changes.map((body) => (
-          <li key={`${body.status}:${body.body}`} className="flex min-h-row items-center gap-3 border-b border-border text-sm last:border-b-0" data-testid="version-change" data-status={body.status}>
-            <span className="min-w-0 flex-1 truncate font-medium text-text">{body.body}</span>
-            <span className={`shrink-0 tabular-nums ${body.status === 'same' ? 'text-text-subtle' : 'text-text-muted'}`}>
-              {body.status === 'changed'
-                ? t('versions.changed', { added: volume(body.addedMm3, i18n.language), removed: volume(body.removedMm3, i18n.language), regions: body.regions.length })
-                : body.status === 'moved'
-                  ? t('versions.moved', { distance: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(body.movedMm) })
-                  : t(`versions.${body.status}`)}
-              {mass(body.grams)}
+          <li key={`${body.status}:${body.body}`} className="flex min-h-row items-center gap-3 border-b border-border py-1 text-sm last:border-b-0" data-testid="version-change" data-status={body.status}>
+            {/* What changed goes below the name when both do not fit on one line. */}
+            <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
+              <span className="max-w-full truncate font-medium text-text">{body.body}</span>
+              <span className={`tabular-nums ${body.status === 'same' ? 'text-text-subtle' : 'text-text-muted'}`}>
+                {body.status === 'changed'
+                  ? t('versions.changed', { added: volume(body.addedMm3, i18n.language), removed: volume(body.removedMm3, i18n.language), regions: body.regions.length })
+                  : body.status === 'moved'
+                    ? t('versions.moved', { distance: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(body.movedMm) })
+                    : t(`versions.${body.status}`)}
+                {mass(body.grams)}
+              </span>
             </span>
             {body.status !== 'removed' && bodies?.some((entry) => entry.name === body.body) ? (
               // Worded as the print check's "Show on the part", so both read as one action (W6 review).
