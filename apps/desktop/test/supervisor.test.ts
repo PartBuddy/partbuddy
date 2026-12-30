@@ -616,6 +616,40 @@ describe('SolidCraft supervisor', () => {
     expect(supervisor.status().elsewhere).toBeUndefined();
   });
 
+  it('keeps what a window saved also on the first save of a renamed project', async () => {
+    const { supervisor, revisions, controlDir, cacheDir } = setup();
+    await startFake(controlDir);
+    supervisor.start();
+    await vi.waitFor(() => expect(revisions).toHaveLength(1), { timeout: 5000 });
+    // The design inside is still called "Cable clip".
+    const projects = join(cacheDir, 'projects');
+    const design = join(projects, 'Renamed', 'Renamed.sc');
+    mkdirSync(dirname(design), { recursive: true });
+    writeFileSync(design, 'by the window');
+    // As SolidCraft 0.77.0: it checks the file it has open, and a save elsewhere makes that one the open file.
+    let checked = true;
+    const engine = {
+      isOpen: true,
+      changes: 0,
+      current: () => ({ documentId: 'doc', revision: 2 }),
+      revision: () => Promise.resolve({ documentId: 'doc', revision: 2 }),
+      save: (path: string, overwrite = false) => {
+        if (path === design && checked && !overwrite) return Promise.reject(new Error('the file was changed by another program or computer since it was opened or last saved'));
+        checked = false;
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, 'by PartBuddy');
+        return Promise.resolve();
+      },
+      close: () => Promise.resolve(),
+    };
+    const kept: string[] = [];
+    (supervisor as unknown as { listeners: { changedOutside?: (file: string) => void } }).listeners.changedOutside = (file) => kept.push(readFileSync(file, 'utf8'));
+    Object.assign(supervisor as unknown as Record<string, unknown>, { engine, designFile: design, currentFile: design, designs: new ProjectStore(projects, join(cacheDir, 'designs'), 'Part') });
+    await supervisor.saveNow();
+    expect(kept).toEqual(['by the window']);
+    expect(readFileSync(design, 'utf8')).toBe('by PartBuddy');
+  });
+
   it('refuses to export a design without a body', async () => {
     const { supervisor, revisions, controlDir } = setup();
     const fake = await startFake(controlDir);

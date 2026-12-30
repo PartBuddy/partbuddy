@@ -1779,6 +1779,9 @@ export class SolidCraftSupervisor {
         // whose file was renamed, copied or imported (B2) is saved once under its new name in the
         // cache first; it has no command to rename a design.
         if (renamed && resolve(file) === resolve(this.currentFile ?? '')) {
+          // First over the file itself: once saved elsewhere SolidCraft no longer notices that a window saved it meanwhile
+          // (0.77.0, 2026-12-30), and that state would be lost.
+          await this.saveTo(engine, file);
           const scratch = join(this.options.cacheDir, 'rename', basename(file));
           await engine.save(scratch);
           await rm(scratch, { force: true });
