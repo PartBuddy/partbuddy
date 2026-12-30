@@ -1149,6 +1149,17 @@
       "open": "\"{name}\" has no closed outline and cannot be extruded. Take another place or fewer outlines.",
       "refused": "SolidCraft could not take over the section. Take another place or fewer outlines."
     },
+    "deviation": {
+      "title": "Rebuilt part",
+      "body": "Compare with",
+      "show": "Show deviation",
+      "mm": "{size} mm",
+      "sides": "Red: the scan stands out of the part. Blue: it lies inside.",
+      "usual": "95 % of the scan lie within {usual} mm, {quarter} % within 0.25 mm.",
+      "far": "Grey: {share} % lie more than {far} mm away and are not counted.",
+      "worst": "Largest deviations with their place",
+      "apart": "\"{body}\" does not lie at the scan, so there is nothing to compare."
+    },
     "pocket": {
       "title": "Pocket",
       "control": "Check the scale with a control measure first, or go on without above.",

@@ -311,13 +311,26 @@ test('a cut through a scan becomes a sketch, and a body as tall as the scan', as
     await page.getByTestId('structure-scan').click();
     await page.getByTestId('scan-section').click();
     await expect(cut).toHaveAttribute('data-loops', '1');
+    // 1 mm short of the scan's top, for the map to find.
+    await page.getByTestId('scan-cut-to').fill('39');
     await page.getByTestId('scan-cut-body').click();
     await expect(page.getByTestId('notice')).toContainText('Built "Rebuild" from the section', { timeout: 30_000 });
     await expect(page.getByTestId('structure-body')).toHaveCount(1);
     await shot('body');
+    // The pin's body lies in the scan's noise of 0.04 mm.
+    await page.getByTestId('structure-scan').click();
+    await page.getByTestId('scan-deviation').click();
+    const result = page.getByTestId('scan-deviation-result');
+    await expect(result).toBeVisible();
+    expect(Number(await result.getAttribute('data-usual'))).toBeLessThan(0.1);
+    await expect(page.getByTestId('scan-worst').first()).toContainText(/\+[01]\.\d\d mm.*Z (39|40)/);
+    await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
+    await shot('deviation');
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
     await expect(page.getByTestId('structure-body')).toHaveCount(0);
     await expect(page.getByTestId('structure-sketch')).toHaveCount(1);
+    // Measured on a design that is no more.
+    await expect(result).toHaveCount(0);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

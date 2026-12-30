@@ -25,7 +25,7 @@ import { useScans } from '../scan/useScans';
 import { cutThrough, leaveScanTools, measureFace, standScan } from '../scan/actions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
-import { samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
+import { currentDeviation, samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
 import { Busy } from '../ui/Feedback';
 import { ConnectionNotice } from './ConnectionNotice';
 import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
@@ -1631,6 +1631,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const [edgeLook, setEdgeLook] = useState<EdgeLook>({ opacity: 1, width: 1 });
   const scans = useStudio((s) => s.scans);
   const scanGroup = useRef<Group | null>(null);
+  // Its surface would cover the scan's where the scan lies inside.
+  const comparedBody = useStudio((s) => currentDeviation(s)?.body);
   const bounds = useMemo(() => boundsOf(bodies, sketches, scans), [bodies, sketches, scans]);
   const groups = useRef<(Group | null)[]>([]);
   const registerGroup = useCallback((index: number, group: Group | null) => {
@@ -1683,7 +1685,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       )}
       <directionalLight position={scene.fillLight} intensity={0.3} />
       {bodies.map((body, i) =>
-        viewHidden.includes(body.name) ? null : (
+        viewHidden.includes(body.name) || body.name === comparedBody ? null : (
         <Body
           key={`${body.name}-${i}`}
           index={i}

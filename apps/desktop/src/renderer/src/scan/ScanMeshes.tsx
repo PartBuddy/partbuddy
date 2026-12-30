@@ -1,10 +1,11 @@
 import { curvePoints } from '@partbuddy/geometry';
-import { Line } from '@react-three/drei';
+import { Html, Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, type RefObject } from 'react';
-import { Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane } from 'three';
 
-import { currentRoom, shownScans, useStudio, type ScanCut } from '../state/store';
+import { FindingNumber } from '../print/FindingNumber';
+import { currentDeviation, currentRoom, shownScans, useStudio, type ScanCompared, type ScanCut } from '../state/store';
 import type { ViewerColors } from '../viewer/useTokenColors';
 
 const noRaycast = () => null;
@@ -13,6 +14,23 @@ const BLACK = new Color(0, 0, 0);
 
 /** The camera's view as the lasso over the canvas needs it: world to -1…1. */
 export const viewLink: { matrix: (() => Matrix4) | null } = { matrix: null };
+
+/** The scan coloured by its distance to the body: one colour where it lies inside, one where it stands out, grey too far off. */
+function comparedGeometry(geometry: BufferGeometry, { deviation, scale }: ScanCompared, colors: ViewerColors): BufferGeometry {
+  const { off } = deviation;
+  const shades = new Float32Array(off.length * 3);
+  const shade = new Color();
+  off.forEach((value, v) => {
+    if (Number.isNaN(value)) shade.copy(colors.body);
+    else shade.lerpColors(colors.paper, value < 0 ? colors.selection : colors.removed, Math.min(1, Math.abs(value) / scale));
+    shade.toArray(shades, v * 3);
+  });
+  const coloured = new BufferGeometry().setIndex(geometry.index).setAttribute('position', geometry.getAttribute('position')).setAttribute('normal', geometry.getAttribute('normal')).setAttribute('color', new BufferAttribute(shades, 3));
+  coloured.boundingSphere = geometry.boundingSphere;
+  coloured.boundingBox = geometry.boundingBox;
+  if (geometry.boundsTree) coloured.boundsTree = geometry.boundsTree;
+  return coloured;
+}
 
 /** A cut's loops and the gaps closed in them as ends of line segments; `left`: the loops that are not taken. */
 function cutLines({ axis, at, sketch, used }: ScanCut): Record<'used' | 'left' | 'gaps', [number, number, number][]> {
@@ -38,6 +56,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const hull = useStudio((s) => s.scanHull);
   const cut = useStudio((s) => s.scanCut);
   const lines = useMemo(() => (cut ? cutLines(cut) : null), [cut]);
+  const compared = useStudio(currentDeviation);
   const tight = useStudio((s) => currentRoom(s)?.tight);
   const get = useThree((state) => state.get);
   useEffect(() => {
@@ -50,8 +69,18 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
     };
   }, [get]);
   const shown = useMemo(() => shownScans({ scans, scanHidden: hidden }), [scans, hidden]);
+  const comparedScan = shown.find((scan) => scan.id === compared?.scan)?.geometry;
+  const map = useMemo(() => (compared && comparedScan ? comparedGeometry(comparedScan, compared, colors) : null), [compared, comparedScan, colors]);
+  useEffect(() => () => map?.dispose(), [map]);
   return (
     <>
+    {compared?.deviation.worst.map(({ at }, i) => (
+      <Html key={`${String(compared.revision)}-${String(i)}`} position={at} zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+        <span className="absolute -translate-x-1/2 -translate-y-1/2" data-testid="scan-worst-mark">
+          <FindingNumber number={i + 1} severity="warn" pin />
+        </span>
+      </Html>
+    ))}
     {mark ? (
       <mesh geometry={mark.geometry} raycast={noRaycast} name="scan-mark">
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
@@ -82,7 +111,9 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
       </mesh>
     ))}
     <group ref={group} name="scans">
-      {shown.map(({ id, geometry }) => {
+      {shown.map(({ id, geometry: own }) => {
+        const mapped = map !== null && id === compared?.scan;
+        const geometry = mapped ? map : own;
         const coloured = geometry.hasAttribute('color');
         return (
           <mesh key={id} geometry={geometry} userData={{ scan: id }}>
@@ -91,8 +122,8 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
               key={`${String(planes.length)}-${String(coloured)}-${String(opacity < 1)}`}
               vertexColors={coloured}
               color={coloured ? WHITE : colors.scan}
-              emissive={id === picked ? colors.selection : BLACK}
-              emissiveIntensity={id === picked ? 0.25 : 0}
+              emissive={id === picked && !mapped ? colors.selection : BLACK}
+              emissiveIntensity={id === picked && !mapped ? 0.25 : 0}
               roughness={0.9}
               metalness={0}
               side={DoubleSide}

@@ -95,6 +95,7 @@ export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pocke
 export { parseScan, SCAN_FORMATS, ScanError, type ScanFormat, type ScanMesh } from './scan';
 export { facetsOf, findTable, fitPlane, insideLoop, loosePieces, movedScan, planeAt, standing, withoutTriangles, writePly, type Facets, type ScanPlane } from './scanEdit';
 export { HULL_TRIANGLES, pocketRoom, scanHull, writeStl, type HullOptions, type PocketRoom, type ScanHull } from './scanHull';
+export { FAR as DEVIATION_FAR, scanDeviation, type ScanDeviation } from './scanDeviation';
 export { fewerPoints, sectionOf, type ScanOutline } from './scanSection';
 export { arcCircle, curvePoints, sketchOf, type ScanCurve, type ScanSketch, type SketchLoop } from './scanSketch';
 export { betweenFaces, faceAt, mainFaces, type ScanFace, type ScanSurface } from './scanFace';

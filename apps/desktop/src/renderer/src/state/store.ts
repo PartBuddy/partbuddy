@@ -11,7 +11,7 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, PrintCheck, ScanFace, ScanSketch, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, PrintCheck, ScanDeviation, ScanFace, ScanSketch, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry } from 'three';
 import { create } from 'zustand';
 
@@ -100,6 +100,16 @@ export interface ScanMark {
 
 /** The measured room while the design is the one it was measured in. */
 export const currentRoom = ({ scanRoom, model }: StudioState) => (model.status === 'ready' && scanRoom?.revision === model.revision ? scanRoom : null);
+
+/** How far a scan lies from `body`, while the design is the one it was measured in; `scale`: the distance with the full colour, in mm. */
+export interface ScanCompared {
+  scan: string;
+  body: string;
+  revision: number;
+  scale: number;
+  deviation: ScanDeviation;
+}
+export const currentDeviation = ({ scanCompared, model }: StudioState) => (model.status === 'ready' && scanCompared?.revision === model.revision ? scanCompared : null);
 
 /** The scans the view draws: read and not hidden. */
 export function shownScans({ scans, scanHidden }: { scans: ScanModel[]; scanHidden: string[] }): (ScanModel & { geometry: BufferGeometry })[] {
@@ -424,6 +434,7 @@ interface StudioState {
   scanHull: { clearance: number; step: number; triangles: number; stl: Uint8Array; near: BufferGeometry; filled: BufferGeometry | null } | null;
   /** The room the scan has in the pocket cut last; `tight` marks where there is too little. Holds for the design of that `revision` only. */
   scanRoom: { revision: number; least: number; low: number; clearance: number; tight: BufferGeometry | null } | null;
+  scanCompared: ScanCompared | null;
   /** A scan is being worked on: its tools wait. */
   scanBusy: boolean;
   hover: Pick | null;
@@ -720,6 +731,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanFaces: [],
   scanHull: null,
   scanRoom: null,
+  scanCompared: null,
   scanBusy: false,
   hover: null,
   selection: null,
