@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { launchApp, projectTab } from './launch';
+import { brokenBracketScan, leverScan } from './siteScans';
+import { cameraSettled, spotOf } from './view';
 
 // The pictures of the website (partbuddy.github.io), taken from the running app: English UI,
 // 1440 × 900 at device scale 2, light and dark, SolidCraft headless in its own folders, the scripted assistant of
@@ -27,7 +29,6 @@ const LATER: Record<string, string[]> = {
   clarify: ['research'],
   research: ['explode', 'plate', 'assembly'],
   sketch: ['sketch-chat'],
-  motion: ['motion-check'],
 };
 // PARTBUDDY_SITE_REAL_CLAUDE=1: the research picture from a real web search by the user's own Claude Code (it uses
 // the subscription, so only on request). The scripted questions before it would make the real assistant build, so they stay out.
@@ -59,7 +60,7 @@ const BOARD = [
   { command: 'solid.box', params: { length: 5, width: 5, height: 2, corner: [26, 30, 3.6], ...onBoard, name: 'Sensor' } },
 ];
 
-type Bridge = { partbuddy: { design: { insert(path?: string): Promise<unknown>; insertPart(part: unknown): Promise<{ body: string | null }> } } };
+type Bridge = { partbuddy: { project: { import(path: string): Promise<unknown> }; design: { insert(path?: string): Promise<unknown>; insertPart(part: unknown): Promise<{ body: string | null }> } } };
 type Shape = { tool: 'line' | 'rect' | 'circle' | 'dimension' | 'text'; from: [number, number]; to?: [number, number]; value?: string };
 // Two sheets (F9, F10): the side view bent with R 3, then a 40 mm plate with an Ø 8 hole and an
 // M3 hole on the free sheet, which the picture shows.
@@ -167,16 +168,43 @@ test('website pictures', async () => {
   };
   // The part panned left of the dock (right-drag, left of the dock, which can reach the view's top),
   // so the dock covers none of it; `out` scrolls the view out a little first.
-  const panBesideDock = async (out = 0) => {
+  const panBesideDock = (out = 0) => pan([0.42, 0.5], [0.25, 0.5], out);
+  // Drags the view from one place of it to another (shares of its width and height), free of the panels.
+  const pan = async (from: readonly [number, number], to: readonly [number, number], out = 0) => {
     const view = await page.getByTestId('viewport').boundingBox();
     if (!view) throw new Error('viewport not visible');
-    await page.mouse.move(view.x + view.width * 0.42, view.y + view.height * 0.5);
+    await page.mouse.move(view.x + view.width * from[0], view.y + view.height * from[1]);
     if (out) await page.mouse.wheel(0, out);
     await page.mouse.down({ button: 'right' });
-    await page.mouse.move(view.x + view.width * 0.25, view.y + view.height * 0.5, { steps: 12 });
+    await page.mouse.move(view.x + view.width * to[0], view.y + view.height * to[1], { steps: 12 });
     await page.mouse.up({ button: 'right' });
     await page.waitForTimeout(800);
   };
+  /** Opens a form of the dock; a click right after the pick sometimes goes by without opening it. */
+  const openForm = async (button: string, form: string) => {
+    await expect(async () => {
+      if ((await page.getByTestId(form).count()) === 0) await page.getByTestId(button).click();
+      await expect(page.getByTestId(form)).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+  };
+  /** Takes the count of changed faces off the view. */
+  const clearChanges = async () => {
+    const clear = page.getByTestId('live-changes').getByRole('button');
+    if ((await clear.count()) > 0) await clear.last().click();
+  };
+  /** Turns the view by a drag over this share of its width and height. */
+  const orbit = async (across: number, down: number) => {
+    const view = await page.getByTestId('viewport').boundingBox();
+    if (!view) throw new Error('viewport not visible');
+    const [x, y] = [view.x + view.width * 0.55, view.y + view.height * (down > 0 ? 0.8 : 0.93)];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + view.width * across, y + view.height * down, { steps: 10 });
+    await page.mouse.up();
+    await cameraSettled(page);
+  };
+  /** No focus ring in the picture. */
+  const blur = () => page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
   const send = async (text: string) => {
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -320,6 +348,7 @@ test('website pictures', async () => {
       await dialog.getByTestId('version-name').fill('First print');
       await dialog.getByTestId('version-save').click();
       await page.keyboard.press('Escape');
+      await projectTab(page, 'parameters');
       const lengthRow = page.locator('[data-testid="parameter"][data-name="base_length"]');
       await lengthRow.dblclick();
       const length = lengthRow.getByTestId('parameter-field').getByRole('textbox');
@@ -361,8 +390,8 @@ test('website pictures', async () => {
       // The face picked again beside the pin: its name shows with the selection.
       await pickFace(page, FACE_GRID);
       // The face's panel opens bottom right: the clip goes beside it, and no focus ring round the view.
-      await panBesideDock();
-      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
+      await panBesideDock(350);
+      await blur();
       await shot('view');
       await page.keyboard.press('Escape');
     });
@@ -394,8 +423,18 @@ test('website pictures', async () => {
       await expect(page.getByTestId('structure-body')).toHaveCount(bodies + 1, { timeout: 30_000 });
       await page.keyboard.press('0');
       // No focus ring left on the Structure tab.
-      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
+      await blur();
+      // The lid would cover the board; the pictures after this one need it again.
+      const lid = page.getByTestId('structure-body').filter({ hasText: 'Lid' }).first();
+      await lid.hover();
+      await lid.getByRole('button', { name: 'Hide Lid' }).click();
+      await clearChanges();
+      await orbit(0, 0.12);
+      await blur();
       await shot('import');
+      await page.keyboard.press('0');
+      await lid.hover();
+      await lid.getByRole('button', { name: 'Show Lid' }).click();
     });
     await step('clarify', async () => {
       await send('Fit this housing to the circuit board');
@@ -471,14 +510,17 @@ test('website pictures', async () => {
       await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
       await page.keyboard.press('0');
       await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+      // Beside the check's panel.
+      await cameraSettled(page);
+      await pan([0.6, 0.85], [0.7, 0.9], 600);
       await page.getByTestId('print-check').click();
       await expect(page.getByTestId('print-check-panel').locator('[data-kind="tight"], [data-kind="overlap"]')).not.toHaveCount(0, { timeout: 30_000 });
       await shot('printready');
       await page.keyboard.press('Escape');
     });
     // Release 0.2.1: a second message waits while the assistant still works on the first (#281).
-    // Release 0.3.0: a hinge the assistant built with one call, moved with its slider, and the check that ran it through its range.
-    await step('motion', async () => {
+    // Release 0.3.0: a hinge the assistant built with one call, and the check that ran it through its range.
+    const hingedBox = async () => {
       await fresh();
       await send('Build a box with a hinged lid');
       await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
@@ -486,31 +528,14 @@ test('website pictures', async () => {
       await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 3 * 60_000 });
       await page.keyboard.press('0');
       await page.waitForTimeout(1200);
-      await page.getByTestId('joints').click();
-      const slider = page.getByTestId('joint-panel').getByRole('slider', { name: 'Lid hinge' });
-      await expect(slider).toHaveValue('0');
-      const track = await page.getByTestId('joint-value').locator('.relative').first().boundingBox();
-      if (!track) throw new Error('the joint slider has no track');
-      // 0° is the left end, 180° the right: let go at about 115°, the lid well on its way.
-      await page.mouse.move(track.x + 2, track.y + track.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(track.x + track.width * 0.64, track.y + track.height / 2, { steps: 10 });
-      await page.mouse.up();
-      await expect(page.getByTestId('joint-reset')).toBeEnabled({ timeout: 30_000 });
-      await page.keyboard.press('f');
-      await page.waitForTimeout(2000);
-      await shot('motion');
-    });
+    };
     await step('motion-check', async () => {
-      await page.getByTestId('joint-reset').click();
-      await expect(page.getByTestId('joint-panel').getByRole('slider', { name: 'Lid hinge' })).toHaveValue('0', { timeout: 30_000 });
-      await page.keyboard.press('f');
+      await hingedBox();
       await page.getByTestId('print-check').click();
       await expect(page.getByTestId('print-check-panel').locator('[data-kind="blocked"]')).toHaveCount(1, { timeout: 30_000 });
       await page.waitForTimeout(1500);
       await shot('motion-check');
       await page.keyboard.press('Escape');
-      await page.getByTestId('joints').click();
     });
 
     await step('queue', async () => {
@@ -591,6 +616,134 @@ test('website pictures', async () => {
       await page.getByTestId('dialog-close').click();
       await expect(profiles).toHaveCount(0);
     });
+    // Release 0.3.19. The scans are computed (siteScans.ts); the website says so.
+    const design = async (title: string, commands: { command: string; params: Record<string, unknown> }[]) => {
+      const [script, file] = [join(work, `${title}.json`), join(work, `${title}.sc`)];
+      writeFileSync(script, JSON.stringify(commands));
+      execFileSync(CLI, ['run', script, '--save', file, '--quiet'], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
+      // From a new project: importing leaves neither the start page nor the chat of the project before.
+      await fresh();
+      // Imported at once, the new project took the chat of the one before along.
+      await expect(page.getByTestId('assistant-text')).toHaveCount(0, { timeout: 15_000 });
+      await page.waitForTimeout(1000);
+      await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.project.import(path), file);
+      await expect(name).toHaveText(title, { timeout: 90_000 });
+      await expect(page.getByTestId('mesh-summary')).toContainText('bod', { timeout: 60_000 });
+      await page.getByTestId('viewport').hover();
+      await page.keyboard.press('0');
+      await cameraSettled(page);
+    };
+    const scan = async (title: string, ply: Buffer) => {
+      const file = join(work, `${title}.ply`);
+      writeFileSync(file, ply);
+      await projectTab(page, 'structure');
+      // The new project shows its name a moment before its folder is open.
+      await expect(() => page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.design.insert(path), file)).toPass({ timeout: 30_000 });
+      await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+      await page.getByTestId('structure-scan').click();
+      if ((await page.getByTestId('notice-close').count()) > 0) await page.getByTestId('notice-close').click();
+      await page.getByTestId('scan-control-skip').click();
+      await cameraSettled(page);
+    };
+    // The scan's panel stands left in the view; the part goes beside it.
+    const besidePanel = (out = 470) => pan([0.6, 0.8], [0.76, 0.73], out);
+    await step('scan-pocket', async () => {
+      await design('Lever holder', [
+        { command: 'solid.box', params: { length: 86, width: 46, height: 14, corner: [-24, -23, -4], operation: 'new', body_name: 'Holder' } },
+        { command: 'solid.fillet', params: { edges: [[-24, -23, 3], [62, -23, 3], [-24, 23, 3], [62, 23, 3]], radius: 5, body: 'Holder', name: 'Corners' } },
+      ]);
+      await scan('Test scan lever', leverScan(false));
+      await page.getByTestId('scan-pocket-hull').click();
+      await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
+      await page.getByTestId('scan-pocket-cut').click();
+      await expect(page.getByTestId('scan-room')).toHaveAttribute('data-state', 'free', { timeout: 120_000 });
+      await besidePanel(800);
+      await clearChanges();
+      await shot('scan-pocket');
+    });
+    await step('scan-deviation', async () => {
+      await fresh();
+      await scan('Test scan lever', leverScan(true));
+      await page.getByTestId('scan-section').click();
+      await expect(page.getByTestId('scan-cut')).toHaveAttribute('data-loops', '3');
+      await page.getByTestId('scan-cut-body').click();
+      await expect(page.getByTestId('notice')).toContainText('from the section', { timeout: 60_000 });
+      await page.getByTestId('notice-close').click();
+      await page.getByTestId('structure-scan').click();
+      await page.getByTestId('scan-deviation').click();
+      await expect(page.getByTestId('scan-deviation-result')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
+      await besidePanel(420);
+      await clearChanges();
+      // The panel is taller than the view: scrolled past its first buttons, so its figures stand in the website's crop
+      // (above y 688), and without the bar.
+      await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
+      await page.getByTestId('view-panels').evaluate((panels) => {
+        const column = panels as unknown as { scrollTop: number; getBoundingClientRect(): { top: number }; querySelector(selector: string): { getBoundingClientRect(): { top: number } } | null };
+        const first = column.querySelector('[data-testid="scan-loose"]');
+        if (first) column.scrollTop += first.getBoundingClientRect().top - column.getBoundingClientRect().top - 14;
+      });
+      await shot('scan-deviation');
+      await cdp.send('Emulation.setScrollbarsHidden', { hidden: false });
+    });
+    await step('scan-restore', async () => {
+      await fresh();
+      await scan('Test scan bracket', brokenBracketScan());
+      await page.getByTestId('scan-break').click();
+      // The view stands front right above: the broken face lies open to it.
+      await page.mouse.click(...(await spotOf(page, [14, 1, 11])));
+      await expect(page.getByTestId('scan-restore')).toContainText('Mirrored from the other side', { timeout: 60_000 });
+      await besidePanel();
+      await shot('scan-restore');
+    });
+    await step('fit-test', async () => {
+      await design('Shelf peg', [
+        { command: 'solid.box', params: { length: 60, width: 40, height: 10, operation: 'new', body_name: 'Shelf' } },
+        { command: 'solid.cylinder', params: { diameter: 16.4, height: 10, base: [30, 20, 0], operation: 'cut', targets: ['Shelf'], name: 'Hole' } },
+        { command: 'solid.box', params: { length: 36, width: 40, height: 6, corner: [72, 0, 0], operation: 'new', body_name: 'Foot' } },
+        { command: 'solid.cylinder', params: { diameter: 16, height: 16, base: [90, 20, 6], operation: 'join', targets: ['Foot'], name: 'Peg' } },
+      ]);
+      // Up and left, clear of the dock and the menu; then the wall of the hole and the side of the peg that look to the camera.
+      await pan([0.5, 0.6], [0.29, 0.42], 500);
+      await page.mouse.click(...(await spotOf(page, [30 - 5.8, 20 + 5.8, 8])));
+      const peg = await spotOf(page, [90 + 5, 20 - 6.2, 14]);
+      await page.keyboard.down('Control');
+      await page.mouse.click(...peg);
+      await page.keyboard.up('Control');
+      // The dock folded, and the menu opened at the peg's right side: beside it, not over it.
+      await page.getByTestId('hud-fold').click();
+      await page.mouse.click(...(await spotOf(page, [90 + 7.5, 20 + 2.6, 14])), { button: 'right' });
+      await expect(page.getByTestId('menu-head')).toContainText('2 faces');
+      await page.getByTestId('view-menu-fit-test').hover();
+      // The menu from its top: the highlight stays on the entry.
+      await page.mouse.wheel(0, -500);
+      await page.waitForTimeout(300);
+      await page.getByTestId('view-menu-fit-test').hover();
+      await shot('fit-test');
+      await page.keyboard.press('Escape');
+      await page.getByTestId('hud-fold').click();
+    });
+    await step('repeat', async () => {
+      await design('Tray', [
+        { command: 'solid.box', params: { length: 40, width: 100, height: 10, operation: 'new', body_name: 'Tray' } },
+        { command: 'solid.box', params: { length: 28, width: 17, height: 4, corner: [6, 77, 6], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
+        { command: 'solid.fillet', params: { edges: [[6, 77, 8], [6, 94, 8], [34, 77, 8], [34, 94, 8]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
+      ]);
+      // From above, the row upright beside the dock.
+      await page.keyboard.press('7');
+      await cameraSettled(page);
+      await pan([0.6, 0.6], [0.28, 0.66], 350);
+      await page.mouse.click(...(await spotOf(page, [20, 85, 6])));
+      await openForm('action-repeat', 'action-repeat-way');
+      await page.getByTestId('action-repeat-way').getByRole('button').click();
+      await page.getByRole('option', { name: '−Y' }).click();
+      await page.getByTestId('action-count').getByRole('textbox').fill('4');
+      await page.getByTestId('action-count').getByRole('textbox').press('Tab');
+      await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+      await blur();
+      await shot('repeat');
+      await page.keyboard.press('Escape');
+    });
     // 0.2.0's main feature: a logo and a text on the wall holder's plate, each picked with its own
     // controls in the dock. The fox is Twemoji (CC-BY 4.0, test/fixtures/svg/twemoji-fox.LICENSE).
     const wallHolder = async () => {
@@ -605,37 +758,49 @@ test('website pictures', async () => {
       // The template's own slanted view shows the whole plate beside the dock.
       await page.waitForTimeout(1500);
     };
-    // A plain click on the built logo or text picks it whole; the camera may still settle.
-    const pickPlaced = async (panel: string, spots: readonly (readonly [number, number])[]) => {
-      const view = await page.getByTestId('viewport').boundingBox();
-      if (!view) throw new Error('viewport not visible');
-      let n = 0;
-      await expect(async () => {
-        const [x, y] = spots[n++ % spots.length] ?? [0.36, 0.5];
-        await page.keyboard.press('Escape');
-        await page.mouse.click(view.x + view.width * x, view.y + view.height * y);
-        await expect(page.getByTestId(panel)).toBeVisible({ timeout: 3000 });
-      }).toPass({ timeout: 60_000, intervals: [500] });
-      await panBesideDock();
-    };
-    await step('logo', async () => {
+    // The fox flush in the plate, `width` mm wide: the form up to its preview.
+    const fox = join(work, 'Fox.svg');
+    copyFileSync(join(__dirname, '..', 'test', 'fixtures', 'svg', 'twemoji-fox.svg'), fox);
+    const foxForm = async (width: number) => {
       await wallHolder();
       await pickFace(page, PLATE_FRONT);
-      await page.getByTestId('block-tile-logo').click();
-      await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(join(__dirname, '..', 'test', 'fixtures', 'svg', 'twemoji-fox.svg'));
+      await openForm('block-tile-logo', 'block-logo');
+      await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(fox);
       await page.getByTestId('block-mode').getByRole('button').click();
-      await page.getByRole('option', { name: 'Embossed' }).click();
-      await page.getByTestId('block-width').getByRole('textbox').fill('30');
-      await page.getByTestId('block-colours').click();
-      // Three filaments: the fox's nearest colours merge, and the preview comes quicker.
-      await page.getByTestId('block-colours-most').getByRole('button').click();
-      await page.getByRole('option', { name: '3', exact: true }).click();
+      await page.getByRole('option', { name: 'Flush in colour' }).click();
+      await page.getByTestId('block-width').getByRole('textbox').fill(String(width));
+      await page.getByTestId('block-width').getByRole('textbox').press('Tab');
+    };
+    await step('svg-editor', async () => {
+      // Small enough that some of its parts are too fine for a 0.4 mm nozzle.
+      await foxForm(20);
+      await page.getByTestId('block-logo-adjust').click();
+      const editor = page.getByTestId('drawing-editor');
+      await expect(editor.getByTestId('editor-marks')).toBeAttached({ timeout: 30_000 });
+      // A part picked: its colour and the others to choose from show beside it.
+      const stage = await editor.getByTestId('editor-stage').boundingBox();
+      if (!stage) throw new Error('editor stage not visible');
+      await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height * 0.4);
+      await editor.getByTestId('editor-colour').click();
+      await expect(page.getByTestId('editor-swatch')).not.toHaveCount(0);
+      await shot('svg-editor');
+      await page.keyboard.press('Escape');
+      await editor.getByTestId('editor-cancel').click();
+      await expect(editor).toHaveCount(0);
+      await page.keyboard.press('Escape');
+    });
+    await step('logo', async () => {
+      await foxForm(44);
       await page.getByTestId('block-centre').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 180_000 });
       await page.getByTestId('block-apply').click();
-      await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “twemoji-fox”/)).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “Fox”/)).first()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(1500);
-      await pickPlaced('logo-move', [[0.36, 0.5], [0.34, 0.52], [0.38, 0.48], [0.36, 0.46], [0.33, 0.5], [0.39, 0.53]]);
+      // Nothing picked, so its colours show.
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await cameraSettled(page);
+      await clearChanges();
       await shot('logo');
       await page.keyboard.press('Escape');
     });
@@ -643,7 +808,7 @@ test('website pictures', async () => {
       await wallHolder();
       await pickFace(page, PLATE_FRONT);
       await page.getByTestId('block-tile-text').click();
-      await page.getByTestId('block-text').getByRole('textbox').fill('Werkstatt');
+      await page.getByTestId('block-text').getByRole('textbox').fill('Workshop');
       await page.getByTestId('block-mode').getByRole('button').click();
       await page.getByRole('option', { name: 'Embossed' }).click();
       await page.getByTestId('block-height').getByRole('textbox').fill('6');
@@ -652,12 +817,21 @@ test('website pictures', async () => {
       await page.getByTestId('block-centre-both').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 180_000 });
       await page.getByTestId('block-apply').click();
-      await expect(page.getByText('Text Werkstatt', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('Text Workshop', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(1500);
-      // The letters run slanted below the plate's middle in this view.
-      await pickPlaced('logo-text', [[0.3, 0.56], [0.35, 0.58], [0.4, 0.6], [0.28, 0.55], [0.33, 0.57], [0.38, 0.59]]);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await clearChanges();
+      await cameraSettled(page);
       await shot('text');
       await page.keyboard.press('Escape');
+    });
+    await step('measure-sheet', async () => {
+      await wallHolder();
+      await send('Make this holder fit my mug');
+      const card = page.getByTestId('question-card');
+      await expect(card.getByTestId('measure-field')).toHaveCount(3, { timeout: 30_000 });
+      await shot('measure-sheet');
     });
     // Release 0.3.14: a name engraved round the wall of a pen cup, by the assistant with its text block.
     await step('cup', async () => {
@@ -670,6 +844,33 @@ test('website pictures', async () => {
       await page.keyboard.press('0');
       await page.waitForTimeout(1500);
       await shot('cup');
+    });
+    // The hinge moved with its slider. Behind every picture that builds: with SolidCraft 0.77.0 the check of the
+    // moved hinge kept the engine busy for minutes (2026-12-30, stopped after seconds since #904), and the next projects timed out.
+    await step('motion', async () => {
+      await hingedBox();
+      await page.getByTestId('joints').click();
+      const slider = page.getByTestId('joint-panel').getByRole('slider', { name: 'Lid hinge' });
+      await expect(slider).toHaveValue('0');
+      const track = await page.getByTestId('joint-value').locator('.relative').first().boundingBox();
+      if (!track) throw new Error('the joint slider has no track');
+      // 0° is the left end, 180° the right: let go at about 115°, the lid well on its way.
+      await page.mouse.move(track.x + 2, track.y + track.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(track.x + track.width * 0.64, track.y + track.height / 2, { steps: 10 });
+      await page.mouse.up();
+      await expect(page.getByTestId('joint-reset')).toBeEnabled({ timeout: 30_000 });
+      await page.keyboard.press('f');
+      await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 90_000 });
+      await page.waitForTimeout(2000);
+      await clearChanges();
+      // From behind on the right, where the hinge shows, and beside the slider's panel.
+      await page.keyboard.press('0');
+      await cameraSettled(page);
+      await orbit(-0.24, 0);
+      await pan([0.5, 0.93], [0.62, 0.86], 150);
+      await blur();
+      await shot('motion');
     });
     await step('settings', async () => {
       await page.getByTestId('settings').click();

@@ -5,7 +5,7 @@
   "description": "Product facts for partbuddy.github.io. Only what the app does today. Synced to the website repository by .github/workflows/site-sync.yml.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["worksWith", "chapters", "standards", "bento", "privacy", "models", "roadmap"],
+  "required": ["worksWith", "highlights", "chapters", "standards", "bento", "privacy", "models", "roadmap"],
   "$defs": {
     "text": { "type": "string", "minLength": 1 },
     "list": { "type": "array", "items": { "$ref": "#/$defs/text" } },
@@ -21,6 +21,65 @@
   "properties": {
     "$schema": { "type": "string" },
     "worksWith": { "$ref": "#/$defs/list", "description": "Tools PartBuddy works with. The website shows a logo for the names it knows (src/components/Brand.astro), others as text" },
+    "highlights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lead", "tiles"],
+      "description": "What the newest release is about, near the top of the homepage: one large feature and smaller tiles below it",
+      "properties": {
+        "lead": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kicker", "title", "text", "points", "shot", "alt"],
+          "properties": {
+            "kicker": { "$ref": "#/$defs/text" },
+            "title": { "$ref": "#/$defs/text" },
+            "text": { "$ref": "#/$defs/text" },
+            "points": { "$ref": "#/$defs/list", "minItems": 2, "maxItems": 5 },
+            "shot": { "$ref": "#/$defs/shot" },
+            "alt": { "$ref": "#/$defs/text" },
+            "beta": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "text"],
+              "description": "Only while the feature is new: a badge and a sentence asking for feedback. Leave the field out and both disappear",
+              "properties": { "label": { "$ref": "#/$defs/text" }, "text": { "$ref": "#/$defs/text" } }
+            },
+            "more": {
+              "type": "array",
+              "description": "Further pictures of the same feature, each with its own title and text",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["title", "text", "shot", "alt"],
+                "properties": {
+                  "title": { "$ref": "#/$defs/text" },
+                  "text": { "$ref": "#/$defs/text" },
+                  "shot": { "$ref": "#/$defs/shot" },
+                  "alt": { "$ref": "#/$defs/text" }
+                }
+              }
+            }
+          }
+        },
+        "tiles": {
+          "type": "array",
+          "description": "A tile without a picture shows only its text; shot and alt come together",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "text"],
+            "dependentRequired": { "shot": ["alt"], "alt": ["shot"] },
+            "properties": {
+              "title": { "$ref": "#/$defs/text" },
+              "text": { "$ref": "#/$defs/text" },
+              "shot": { "$ref": "#/$defs/shot" },
+              "alt": { "$ref": "#/$defs/text" }
+            }
+          }
+        }
+      }
+    },
     "chapters": {
       "type": "array",
       "minItems": 4,
@@ -34,7 +93,7 @@
           "kicker": { "$ref": "#/$defs/text" },
           "title": { "$ref": "#/$defs/text" },
           "text": { "$ref": "#/$defs/text" },
-          "points": { "$ref": "#/$defs/list", "minItems": 2, "maxItems": 4 },
+          "points": { "$ref": "#/$defs/list", "minItems": 2, "maxItems": 5 },
           "shot": { "$ref": "#/$defs/shot" },
           "alt": { "$ref": "#/$defs/text" }
         }

@@ -18,7 +18,7 @@ const say = (text) => {
 // For the pictures it gets the finish a real answer would add: rounded root, engraved size. Not its upright
 // corners: rounded alone, they leave the edges beside them sharp, and SolidCraft 0.54 warns about that.
 const CABLE_CLIP = [
-  ...JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'tools', 'fixtures', 'cable-clip.script.json'), 'utf8')).commands,
+  ...JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', 'tools', 'fixtures', 'cable-clip.script.json'), 'utf8')).commands.filter((step) => step.command !== 'solid.hole'),
   {"command":"solid.fillet","params":{"edges":[[0,10,4],[0,-10,4]],"radius":"1.5 mm","name":"ClipRoot"}},
   {"command":"sketch.create","params":{"plane":"XY","offset":3.5,"name":"Label"}},
   // 4 mm high: at 3 mm the gaps inside "Ø" are 0.29 mm, under the nozzle, and the print check says so.
@@ -97,6 +97,19 @@ const PHOTO_ROUND = [
   },
 ];
 
+// Sizes of the user's own thing: a sheet of empty fields, each with where the caliper goes.
+const MUG_ROUND = [
+  {
+    header: 'Mug',
+    question: 'Which sizes does your mug have?',
+    measures: [
+      { label: 'Outer diameter', how: 'Caliper across the outside, at the widest point' },
+      { label: 'Wall at the rim', how: 'Jaws over the rim, away from the handle' },
+      { label: 'Handle width', how: 'Across the handle, where the finger goes through' },
+    ],
+  },
+];
+
 if (args[0] === '--version') {
   console.log('2.1.302 (Claude Code)');
 } else if (args[0] === 'auth' && args[1] === 'status') {
@@ -131,7 +144,7 @@ if (args[0] === '--version') {
 
     // PartBuddy's notes and earlier messages can go along with the user's words, so each answer keys on
     // the phrase of the user's own that comes last.
-    const said = ['Research the', 'Make the snap opening', 'Build a cable clip', 'Build a case and a lid', 'Build a box with a hinged lid', 'Fit this housing', 'Build a pen cup']
+    const said = ['Research the', 'Make the snap opening', 'Build a cable clip', 'Build a case and a lid', 'Build a box with a hinged lid', 'Fit this housing', 'Build a pen cup', 'Make this holder fit my mug']
       .map((phrase) => [phrase, content.lastIndexOf(phrase)])
       .filter(([, at]) => at >= 0)
       .sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -179,6 +192,8 @@ if (args[0] === '--version') {
       say('I see a 40 mm wide plate with an Ø 8 hole and an M3 hole, bent into an L with an R 3 inner radius. Two measures are missing before I build it.');
     } else if (said === 'Build a cable clip') {
       for (const step of CABLE_CLIP) await client?.callTool({ name: 'execute', arguments: step });
+      // PartBuddy refuses the fixture's own solid.hole to an assistant (agents/policy.ts); its block sizes the holes.
+      await client?.callTool({ name: 'partbuddy_block', arguments: { block: 'screwHole', body: 'CableClip', point: [24, 0, 4], more: [[-24, 0, 4]], normal: [0, 0, 1], size: 'M3', head: 'countersunk' } });
       await client?.close();
       say(
         'The cable clip is built: a **64 × 32 mm** base plate with two countersunk holes for M3 screws and a snap clip for a **12 mm** cable, its size engraved beside it.\n\n' +
@@ -195,8 +210,8 @@ if (args[0] === '--version') {
       await client?.callTool({ name: 'execute', arguments: { command: 'joint.limits', params: { joint: 'Lid hinge', min: 0, max: 180 } } });
       await client?.close();
       say(
-        'The box and its lid are built side by side, as they print, joined by a **print-in-place hinge**: five knuckles, a 5 mm pin and a **0.4 mm** gap everywhere, designed to print in one piece without support.\n\n' +
-          'Open **Moving parts** above the view and drag the slider to fold the lid. Its catch meets the front wall just before the lid is closed; the print check points at the place.',
+        'The box and its lid are built side by side, as they print, joined by a **print-in-place hinge**: five knuckles, a 5 mm pin and a **0.4 mm** gap everywhere, designed to print in one piece.\n\n' +
+          'Open **Moving parts** above the view and drag the slider to fold the lid. Its catch meets the front wall before the lid is closed; the print check points at the place.',
       );
     } else if (said === 'Build a pen cup') {
       for (const step of PEN_CUP) await client?.callTool({ name: 'execute', arguments: step });
@@ -204,6 +219,10 @@ if (args[0] === '--version') {
       await client?.callTool({ name: 'partbuddy_block', arguments: { block: 'text', body: 'Pen cup', point: [22.02, -27.22, 55], normal: [0.629, -0.777, 0], text: 'Anna', height: 16, mode: 'deboss' } });
       await client?.close();
       say('The pen cup is built: **Ø 70 × 100 mm** with a 3 mm wall, its rim rounded and its bed edge chamfered. **Anna** is engraved round the wall, 16 mm high, so it prints without support.');
+    } else if (said === 'Make this holder fit my mug') {
+      await client?.callTool({ name: 'partbuddy_ask', arguments: { questions: MUG_ROUND } });
+      await client?.close();
+      say('The holder has 40 mm between plate and lip, so your mug may need more room. Before I change it I need its sizes.');
     } else if (said === 'Fit this housing') {
       await client?.callTool({ name: 'partbuddy_ask', arguments: { questions: HOUSING_ROUND } });
       await client?.close();
