@@ -38,7 +38,7 @@ const input = z.discriminatedUnion('action', [
 const scanTool = (pictures: boolean): UpstreamTool => ({
   name: SCAN_TOOL,
   description:
-    'Read the 3D scans the user loaded into the project, and cut a pocket the scanned thing fits into. A scan is a template beside the design, not a body, and lies in the same coordinates (mm, Z up). ' +
+    'Read the 3D scans and downloaded models (STL, 3MF) the user loaded into the project as templates, and cut a pocket the scanned thing fits into. A scan is a template beside the design, not a body, and lies in the same coordinates (mm, Z up). ' +
     'action "list": every scan with its box, and whether its scale was checked. ' +
     (pictures ? '"picture": what it looks like: all six sides and two corners in one sheet, or one `side` large, with a grid in mm to read places from. Look at it once before you cut sections. ' : '') +
     '"faces": its largest planes, cylinders, balls and cones with sizes and how far the scan strays from them; with point only the face there. ' +
@@ -140,7 +140,8 @@ export interface ScanToolOptions {
 const mm = (value: number) => String(Math.round(value * 100) / 100);
 const at = (point: readonly number[]) => `[${point.map(mm).join(', ')}]`;
 
-function scaleOf({ control }: ScanEntry): string {
+function scaleOf({ control }: ScanEntry, designed = false): string {
+  if (control === undefined && designed) return 'read in the unit its size makes likely, as the file names none';
   if (control === undefined) return 'scale NOT checked against the real part';
   if (control === 'skipped') return 'scale not checked, the user went on without: say that fits may be off';
   if (control === 'stated') return 'scale stated by the file (a 3MF names its unit)';
@@ -150,7 +151,7 @@ function scaleOf({ control }: ScanEntry): string {
 
 type Face = ScanAnswer<'faces'>['faces'][number];
 const putBackShare = (share: number) => (share > 0.95 ? ', PUT BACK, not scanned' : share > 0.05 ? `, ${String(Math.round(share * 100))} % of it PUT BACK, not scanned` : '');
-function faceLine({ surface, point, spread, round, hollow, area, putBack }: Face): string {
+function faceLine({ surface, point, spread, round, hollow, area, putBack }: Face, designed: boolean): string {
   const what =
     surface.kind === 'plane'
       ? `plane, normal ${at(surface.normal)}`
@@ -161,8 +162,10 @@ function faceLine({ surface, point, spread, round, hollow, area, putBack }: Face
           : `${hollow ? 'inner cone' : 'cone'} of ${mm((surface.half * 360) / Math.PI)}°, tip ${at(surface.origin)}, axis ${at(surface.axis)}`;
   // A little of a wide curve fits any radius: a number would be taken for a size.
   if ((surface.kind === 'cylinder' || surface.kind === 'cone') && round < 30) return `- slightly curved face at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}radius unsure: only ${String(Math.round(round))}° of it; take a section there${putBackShare(putBack)}`;
+  // The corners of a circle's flats lie on it and the fit runs between them: low by two thirds of a flat's height, of which the spread is 0.298.
+  const flats = designed && surface.kind === 'cylinder' && round >= 150 && spread >= 0.001 && spread < surface.radius * 0.02 ? `, made of flats whose corners lie on about Ø ${mm(surface.radius * 2 + spread * 4.47)} mm` : '';
   const part = surface.kind !== 'plane' && round < 120 ? `, only ${String(Math.round(round))}° of the way round scanned: size unsure` : '';
-  return `- ${what}; at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}spread ${mm(spread)} mm${part}${putBackShare(putBack)}`;
+  return `- ${what}; at ${at(point)}, ${area === undefined ? '' : `${String(Math.round(area))} mm², `}spread ${mm(spread)} mm${flats}${part}${putBackShare(putBack)}`;
 }
 
 /**
@@ -197,6 +200,7 @@ function outlineLine({ curves, gaps }: Section['loops'][number], i: number): str
 }
 
 const NOTE = 'Sizes are measured on the scan. Holes, press fits and threads need the caliper or the standard size: ask the user.';
+const NOTE_DESIGNED = 'This is a designed model, not a scan: its flat faces are exact, and round ones are made of flats, so a circle reads a little small.';
 
 /**
  * With the first sizes read, not in the role prompt: only a rebuild needs them. The question tool is named here (questions.ts
@@ -210,6 +214,17 @@ const REBUILD =
   'Build where the scan lies, from sketches, extrusions and holes with the main sizes as parameters; say what was not scanned (gaps) instead of inventing it. ' +
   'After building, call "deviation", correct what is off by more than 0.25 mm unless a confirmed size explains it, measure again, and report the last numbers. ' +
   'A free form (a grip, a figure: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
+
+/** The same for the mesh of a CAD program, mostly a download: nothing strays, so the sizes its designer typed can be read back. */
+const REBUILD_DESIGNED =
+  'To rebuild this model as a part that can be edited: it was designed, not scanned, and there may be no real part, so ask for no caliper size and no scale check. ' +
+  'Take sizes only from these faces and from a "section" through each feature, never from a guess or a picture. ' +
+  'Build with the number the designer most likely typed, not with the one read: 12 for 11.97, so a whole or half millimetre or a usual clearance hole, nut or bearing size within 0.05 mm of what was read, else a tenth within 0.02 mm (for a circle go by the size at the corners of its flats). Keep any other size as read; one like 3.18, 6.35 or 12.7 was typed in inches and stays. ' +
+  'If the rounded sizes of a chain do not add up to its whole, keep the outer size and the places of holes. ' +
+  'Ask with partbuddy_ask only when the user wants something changed and its size is not clear; the plan names the main sizes as assumptions the user can correct. ' +
+  'Build where the model lies, from sketches, extrusions and holes with the main sizes as parameters, fillets and chamfers last. ' +
+  'After building, call "deviation" and correct every place that is off by more than 0.1 mm, unless you rounded that size or the user changed it; measure again, and tell the user the last numbers and which sizes you rounded. ' +
+  'A free form (a figure, an organic shape: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to insert the same file as a part and print it as it is, or to use it with "pocket".';
 
 type Box = { min: readonly number[]; max: readonly number[] };
 /** More boxes than breaks anyone mends: the rest are the largest one's splinters. */
@@ -287,29 +302,29 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       ].join('\n');
     }
     if (args.action === 'faces') {
-      const { faces, open } = await desk.ask({ ask: 'faces', scan: scan.id, ...(args.point ? { point: args.point } : {}) });
+      const { faces, open, designed } = await desk.ask({ ask: 'faces', scan: scan.id, ...(args.point ? { point: args.point } : {}) });
       if (faces.length === 0) return args.point ? 'No plane, cylinder, ball or cone fits there.' : 'No plane, cylinder, ball or cone fits the scan: it is a free form and cannot be rebuilt from sizes. Offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
       const lean = args.point ? null : leanOf(faces);
-      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan)}.`, ...faces.map(faceLine), ...putBackLine(await putBackOf(scan)), ...(open ? [`NOT SCANNED: about ${String(Math.round(open.area))} mm² of the part facing ${at(open.facing)}. How far it reaches there is not known from this scan, whatever a section closes with: ask the user for that size.`] : []), ...(lean === null ? [] : [`The scan stands askew by about ${String(Math.round(lean * 10) / 10)}°: before you build, ask the user to stand it up on a flat face ("Face to the bed", "Face to the front" on the selected scan), then read the faces again.`]), NOTE, ...(args.point ? [] : [REBUILD])].join('\n');
+      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan, designed)}.`, ...faces.map((face) => faceLine(face, designed)), ...putBackLine(await putBackOf(scan)), ...(open ? [`NOT SCANNED: about ${String(Math.round(open.area))} mm² of the part facing ${at(open.facing)}. How far it reaches there is not known from this scan, whatever a section closes with: ask the user for that size.`] : []), ...(lean === null ? [] : [`The scan stands askew by about ${String(Math.round(lean * 10) / 10)}°: before you build, ask the user to stand it up on a flat face ("Face to the bed", "Face to the front" on the selected scan), then read the faces again.`]), designed ? NOTE_DESIGNED : NOTE, ...(args.point ? [] : [designed ? REBUILD_DESIGNED : REBUILD])].join('\n');
     }
     if (args.action === 'section' || args.action === 'sketch') {
-      const { loops, stray, usual, putBack } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
+      const { loops, stray, usual, putBack, designed } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
       if (loops.length === 0) return `No closed outline of "${scan.name}" lies at ${args.axis} ${mm(args.at)}.`;
       if (args.action === 'sketch') {
-        checked(scan);
+        if (!designed) checked(scan);
         const wrong = args.outlines?.find((n) => n > loops.length);
         if (wrong !== undefined) throw new Error(`No outline ${String(wrong)} there: the section has ${String(loops.length)}.`);
         const taken = loops.filter((_, i) => args.outlines?.includes(i + 1) ?? true);
         const kept = await sketch({ axis: args.axis, at: args.at, loops: taken.map((loop) => loop.curves), extrude: null });
-        return `Kept as the sketch "${kept.sketch}", ${String(kept.profiles)} closed profile(s) to extrude${kept.profiles === 0 ? ': the outlines do not close; take another place or fewer outlines' : ''}. Its sizes are as scanned, not nominal.${putBack.length > 0 ? ' Part of it was put back, not scanned.' : ''}`;
+        return `Kept as the sketch "${kept.sketch}", ${String(kept.profiles)} closed profile(s) to extrude${kept.profiles === 0 ? ': the outlines do not close; take another place or fewer outlines' : ''}. Its sizes are as ${designed ? 'read from the mesh' : 'scanned'}, not nominal.${putBack.length > 0 ? ' Part of it was put back, not scanned.' : ''}`;
       }
       const plane = ['x', 'y', 'z'].filter((axis) => axis !== args.axis).join(', ');
       return [
-        `"${scan.name}" at ${args.axis} ${mm(args.at)}, places as [${plane}] in mm, largest outline first; 95 % of the scan within ${mm(usual)} mm of it, at most ${mm(stray)} mm off; ${scaleOf(scan)}.`,
+        `"${scan.name}" at ${args.axis} ${mm(args.at)}, places as [${plane}] in mm, largest outline first; 95 % of the scan within ${mm(usual)} mm of it, at most ${mm(stray)} mm off; ${scaleOf(scan, designed)}.`,
         ...(usual > 0.25 ? ['Too little was scanned here for a sure outline, or it is a free form: take no sizes from it, cut elsewhere.'] : []),
         ...(putBack.length > 0 ? [`PUT BACK, not scanned: the curves within ${boxes(putBack)}. Never call a size from there scanned or measured.`] : []),
         ...loops.map(outlineLine),
-        NOTE,
+        designed ? NOTE_DESIGNED : NOTE,
       ].join('\n');
     }
     if (!bodies().includes(args.body)) throw new Error(`No such body: "${args.body}". Bodies of the design: ${bodies().join(', ') || 'none'}.`);
@@ -366,4 +381,4 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
 export const SCAN_GUIDANCE =
   `For a holder, a case or anything else that must fit a thing the user scanned, read the scan with ${SCAN_TOOL} instead of asking for its sizes, build the holder round it where it lies, ` +
   'and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured. ' +
-  `To rebuild a scanned part, begin with "faces": its answer holds the rules for it.`;
+  `To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it.`;

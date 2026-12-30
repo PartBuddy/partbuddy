@@ -118,15 +118,17 @@ const surfaceSchema = z.discriminatedUnion('kind', [
 export const scanAnswers = {
   /** `putBack`: where what broke off was put back, so the scan there was never scanned. */
   sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })) })).max(MAX_SCANS),
-  /** `open`: the side of the whole part nothing was scanned of. */
+  /** `open`: the side of the whole part nothing was scanned of. `designed`: the mesh of a CAD program, not a scan (scanCad.ts). */
   faces: z.object({
     faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional(), putBack: z.number() })).max(50),
     open: z.object({ facing: vec3, area: z.number() }).nullable(),
+    designed: z.boolean(),
   }),
   section: z.object({
     loops: z.array(z.object({ curves: z.array(sketchCurveSchema).max(1500), gaps: z.array(z.object({ from: point2, to: point2, length: z.number() })).max(500) })).max(50),
     stray: z.number(),
     usual: z.number(),
+    designed: z.boolean(),
     putBack: z.array(z.object({ min: point2, max: point2 })),
   }),
   restore: z

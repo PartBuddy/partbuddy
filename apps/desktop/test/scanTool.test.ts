@@ -51,6 +51,7 @@ const SECTION = {
   ],
   stray: 0.2,
   usual: 0.05,
+  designed: false,
   putBack: [],
 };
 const pocket = { action: 'pocket', body: 'Holder', opening: 'top' };
@@ -81,13 +82,13 @@ describe('partbuddy_scan', () => {
     const two = setup([PLUG, { ...PLUG, id: 'scan-b2', name: 'Pin' }], {});
     expect((await two.call({ action: 'faces' })).text).toBe('Say which scan: "Plug" (scan-a1), "Pin" (scan-b2).');
     expect(await two.call({ action: 'faces', scan: 'Pin' })).toMatchObject({ failed: true, text: 'still being read' });
-    expect((await setup([PLUG], { faces: { faces: [{ surface: 'round' }], open: null } }).call({ action: 'faces' })).text).toContain('cannot read');
+    expect((await setup([PLUG], { faces: { faces: [{ surface: 'round' }], open: null, designed: false } }).call({ action: 'faces' })).text).toContain('cannot read');
     expect((await call0({ action: 'faces' })).text).toContain('no 3D scan');
   });
 
   it('writes faces and sections as sizes', async () => {
     const { call } = setup([PLUG], {
-      faces: { faces: [{ surface: { kind: 'cylinder', origin: [0, 0, 0], axis: [0, 0, 1], radius: 4 }, point: [4, 0, 1], spread: 0.031, hollow: true, round: 90, area: 210.4, putBack: 0 }], open: { facing: [0, 1, 0], area: 1439.1 } },
+      faces: { faces: [{ surface: { kind: 'cylinder', origin: [0, 0, 0], axis: [0, 0, 1], radius: 4 }, point: [4, 0, 1], spread: 0.031, hollow: true, round: 90, area: 210.4, putBack: 0 }], open: { facing: [0, 1, 0], area: 1439.1 }, designed: false },
       section: SECTION,
     });
     expect((await call({ action: 'faces' })).text).toContain('- hole Ø 8 mm, axis [0, 0, 1] through [0, 0, 0]; at [4, 0, 1], 210 mm², spread 0.03 mm, only 90° of the way round scanned: size unsure');
@@ -100,13 +101,30 @@ describe('partbuddy_scan', () => {
   it('gives the rules for a rebuild with the first sizes, not with every face', async () => {
     const face = { surface: { kind: 'plane', origin: [0, 0, 0], normal: [0, 0, 1] }, point: [0, 0, 0], spread: 0.02, hollow: false, round: 360, putBack: 0 };
     const plane = (normal: number[]) => ({ ...face, surface: { kind: 'plane', origin: [0, 0, 0], normal }, area: 500 });
-    const askew = async (...normals: number[][]) => (await setup([PLUG], { faces: { faces: normals.map(plane), open: null } }).call({ action: 'faces' })).text.includes('stands askew by about 2.9°');
+    const askew = async (...normals: number[][]) => (await setup([PLUG], { faces: { faces: normals.map(plane), open: null, designed: false } }).call({ action: 'faces' })).text.includes('stands askew by about 2.9°');
     expect(await askew([0.05, 0, 0.99875], [0.99875, 0, -0.05])).toBe(true);
     expect(await askew([0, 0, 1], [1, 0, 0], [0.05, 0, 0.99875])).toBe(false);
-    const { call } = setup([PLUG], { faces: { faces: [face], open: null } });
+    const { call } = setup([PLUG], { faces: { faces: [face], open: null, designed: false } });
     expect((await call({ action: 'faces' })).text).toContain('ask with ' + ASK_TOOL + ' only for the sizes a fit depends on');
     expect((await call({ action: 'faces', point: [0, 0, 0] })).text).not.toContain('To rebuild');
-    expect((await setup([PLUG], { faces: { faces: [], open: null } }).call({ action: 'faces' })).text).toContain('inserted as a part');
+    expect((await setup([PLUG], { faces: { faces: [], open: null, designed: false } }).call({ action: 'faces' })).text).toContain('inserted as a part');
+  });
+
+  it('has the sizes of a designed model rounded and asks for no caliper, and leaves a scan its own rules', async () => {
+    const hole = { surface: { kind: 'cylinder', origin: [0, 0, 0], axis: [0, 0, 1], radius: 5.9233 }, point: [5.9, 0, 1], spread: 0.0348, hollow: true, round: 360, area: 210.4, putBack: 0 };
+    const model: ScanEntry = { id: 'scan-a1', name: 'Holder', format: '3mf', unit: 'mm', control: 'stated' };
+    const read = async (designed: boolean) => (await setup([model], { faces: { faces: [hole], open: null, designed } }).call({ action: 'faces' })).text;
+    const text = await read(true);
+    expect(text).toContain('scale stated by the file');
+    expect(text).toContain('hole Ø 11.85 mm');
+    expect(text).toContain('corners lie on about Ø 12 mm');
+    expect(text).toContain('12 for 11.97');
+    expect(text).not.toContain('caliper or');
+    const scanned = await read(false);
+    expect(scanned).not.toContain('12 for 11.97');
+    expect(scanned).not.toContain('corners lie');
+    expect(scanned).toContain('need the caliper');
+    expect((await setup([model], { section: { ...SECTION, designed: true } }).call({ action: 'section', axis: 'z', at: 5 })).text).toContain('designed model, not a scan');
   });
 
   it('keeps the outlines asked for as a sketch, once the scale is settled', async () => {
@@ -135,7 +153,7 @@ describe('partbuddy_scan', () => {
     const { call } = setup(
       [PLUG],
       {
-        faces: { faces: [{ ...face, putBack: 1 }, { ...face, putBack: 0.4 }, { ...face, putBack: 0 }], open: null },
+        faces: { faces: [{ ...face, putBack: 1 }, { ...face, putBack: 0.4 }, { ...face, putBack: 0 }], open: null, designed: false },
         section: { ...SECTION, putBack: [{ min: [30, 0], max: [40, 20] }] },
         deviation: { middle: 0, usual: 0.1, within: { tenth: 0.9, quarter: 1 }, apart: 0, worst: [{ at: [40.1, 3, 20], off: 0.4, area: 5, facing: [1, 0, 0] }, { at: [1, 3, 20], off: 0.3, area: 5, facing: [1, 0, 0] }] },
         hull: HULL,
