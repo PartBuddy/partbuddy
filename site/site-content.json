@@ -35,7 +35,7 @@
         "Real gears and belt pulleys, honeycomb and Voronoi openings in a wall",
         "Visible edges rounded, bed edges chamfered and sizes snapped to your nozzle, without being asked",
         "The sizes you name stay exact, and every refinement can be turned off",
-        "Logos from SVG files and text in any installed font, placed, sized and changed right on the part, on flat faces and round walls"
+        "Logos from SVG files, raised, engraved or, on flat faces, flush in a second colour, and text in any installed font, placed right on the part, also round a wall"
       ],
       "shot": "view",
       "alt": "A cable clip with a selected face and its name, area and actions"
@@ -47,7 +47,7 @@
       "points": [
         "Build volume, wall thickness, overhangs and bed contact",
         "Fits per material, measured on your printer with three test pieces",
-        "ISO screws, nuts and heat-set inserts, sized for printing",
+        "ISO screws, nuts and heat-set inserts, sized for printing, and a hint where a load crosses the layers",
         "Hinges and guides run through their whole range: where parts meet on the way is found before you print",
         "A screw hole a screwdriver cannot reach, and an assembly order the parts cannot go together in"
       ],
@@ -59,11 +59,11 @@
       "title": "Straight to the plate.",
       "text": "Every part on its print face, nested on the bed of your printer. Open it in Bambu Studio or OrcaSlicer with one click, or export 3MF, STEP and STL, each explained in plain words, then open the folder right from the message. Supports and orientation stay with your slicer.",
       "points": [
-        "One click to Bambu Studio or OrcaSlicer",
+        "One click to Bambu Studio or OrcaSlicer; the project you saved there keeps its settings, only changed shapes are replaced",
         "3MF and STL for printing, STEP for other CAD programs",
         "Parts that do not fit the bed are marked",
         "A green print check leads straight to the 3MF export",
-        "A body as a paper template at actual size, and an assembly sheet with a parts list"
+        "A body as a paper template at actual size, an assembly sheet, and a sharing package with a parts list and a text for a model page"
       ],
       "shot": "plate",
       "alt": "An enclosure, its lid and a board laid out on a print bed with its size"
@@ -98,6 +98,22 @@
       [
         "Fit",
         "close, normal or loose"
+      ],
+      [
+        "Pan head screws",
+        "ISO 7045"
+      ],
+      [
+        "Countersunk wood screws",
+        "DIN 7997"
+      ],
+      [
+        "Thin / flange nuts",
+        "ISO 4035 / ISO 4161"
+      ],
+      [
+        "Tee nuts",
+        "DIN 1624"
       ]
     ],
     "inserts": [
@@ -165,10 +181,55 @@
       "Gaps between parts tighter than the push fit",
       "Screw holes in two touching parts that nearly line up, so a screw would not pass through both",
       "Holes under 2 mm and slots that print closed, as a hint",
+      "Loads of snap arms, hinge pins and screw bosses that cross the layers, as a hint",
       "Design hints: sharp outer edges, mixed radii, sharp roots, shallow slopes, thin shell corners"
     ]
   },
   "bento": [
+    {
+      "title": "Rebuild what you scanned",
+      "text": "Load a 3D scan as PLY, STL or OBJ and use it as a template. Sections through it become sketches and bodies with clean lines and arcs, gaps the scanner missed are marked, and a colour map shows how far your rebuilt part is off and where.",
+      "shot": "scan-deviation",
+      "alt": "A scanned part coloured by its distance to the rebuilt body, with a scale and the largest deviations numbered",
+      "size": "wide"
+    },
+    {
+      "title": "A pocket for the thing you scanned",
+      "text": "Pick the side it goes in and how snug it sits. PartBuddy shows the hull first, cuts it out of your holder in one step and measures the room the scan really has.",
+      "shot": "scan-pocket",
+      "alt": "A holder with a pocket cut for a scanned part, and the measured room beside it"
+    },
+    {
+      "title": "Put back what broke off",
+      "text": "Click the break on a scan. PartBuddy looks for the missing form in the rest of the part and offers up to three proposals, as a piece to glue on or as a template for the whole part. What was put back stays green.",
+      "shot": "scan-restore",
+      "alt": "A scanned bracket with a broken ear, the missing piece proposed in green"
+    },
+    {
+      "title": "Your logo in a second colour",
+      "text": "Set an SVG flush into the face for a multi-colour print, each colour with its own filament slot. A small editor recolours, deletes, moves and simplifies its parts first, and marks what is too fine for your nozzle.",
+      "shot": "svg-editor",
+      "alt": "The editor for an SVG drawing with its colours, tools and places too fine to print",
+      "size": "wide"
+    },
+    {
+      "title": "Try the fit first",
+      "text": "Pick a hole and its peg and print only that place, cut from both parts with a rim of 5 mm. The design stays as it is.",
+      "shot": "fit-test",
+      "alt": "The menu of two picked faces with the entry for a fit test"
+    },
+    {
+      "title": "Measure instead of guess",
+      "text": "When sizes of your own things matter, the assistant shows a sheet with empty fields and says where the caliper goes. What you leave empty counts as not measured.",
+      "shot": "measure-sheet",
+      "alt": "A question of the assistant with empty fields for sizes and where to measure them"
+    },
+    {
+      "title": "Click it, repeat it",
+      "text": "Repeat a pocket, hole or boss in a row or a ring by a click on it, also on a loaded STEP file. Or split one body along another. Both show a preview first.",
+      "shot": "repeat",
+      "alt": "A pocket repeated in a row on a plate, with the preview and its count"
+    },
     {
       "title": "Parts that move",
       "text": "Ask for a lid that folds or a carriage that slides. The assistant builds a print-in-place hinge or a dovetail guide with the gap your nozzle needs, and you move it with a slider or play the motion before anything is printed. Playing stops where two parts touch, and you can save it as a video or a GIF.",
@@ -239,7 +300,7 @@
     },
     {
       "title": "Build around real parts",
-      "text": "Import STEP and IGES as editable bodies (a circuit board gets a case offered round it), STL, 3MF and OBJ as meshes. Large meshes are thinned to 20,000 triangles before they become faces, and Repair closes most parts with a missing flat face.",
+      "text": "Import STEP and IGES as editable bodies (a circuit board gets a case offered round it), STL, 3MF and OBJ as meshes. Large meshes are thinned to 20,000 triangles before they become faces, most small open ones are closed on the way, and Repair closes most parts with a missing flat face. 3D scans load beside the design as templates.",
       "shot": "import",
       "alt": "A housing built around an imported circuit board",
       "size": "wide"
@@ -268,6 +329,9 @@
   "roadmap": {
     "today": [
       "Design with an assistant in real CAD",
+      "3D scans as templates: measure, cut a pocket, rebuild, put back what broke off",
+      "SVG drawings flush in a second colour, adjusted in a small editor",
+      "Repeat a feature by a click, split a body, print a fit test of only one place",
       "Shape it yourself: mirror, pattern, combine, move and turn, face against face",
       "A 3D view like other CAD programs and slicers: view cube, snapping measure, section planes, named views",
       "An assistant that suggests the next step and works off print findings",
@@ -275,14 +339,14 @@
       "Paper templates at actual size, assembly sheets with a parts list, GIFs of moving parts",
       "OpenCode as a fourth route: GitHub Copilot (Pro or higher), your own API keys, or the free Zen models",
       "Sketches, photos and research as input",
-      "Print check and slicer hand-off",
+      "Print check and slicer hand-off that keeps your saved slicer project",
       "English and German, installer with update checks",
       "Dimensions on the part: type them, step them or drag the arrow",
       "Logos and text on the part, also round a cup or a handle, holes and blocks placed before they are built",
       "Hinges and guides that move in the view, checked through their range",
-      "Runs on the stable SolidCraft releases, 0.62.0 recommended",
+      "Runs on the stable SolidCraft releases, 0.77.0 recommended",
       "Design hints after each build, not only print checks",
-      "An experimental test build for macOS",
+      "Experimental builds for macOS and Linux (x86_64 AppImage)",
       "A failed answer says why, such as no connection, and offers the next step",
       "A crashed SolidCraft starts again by itself",
       "Keyboard throughout: Esc closes every dialog, ? shows the shortcuts",

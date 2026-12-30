@@ -35,7 +35,7 @@
         "Echte Zahnräder und Riemenscheiben, Waben- und Voronoi-Durchbrüche in einer Wand",
         "Sichtbare Kanten verrundet, Kanten am Druckbett angefast und Maße auf deine Düse abgestimmt, ohne dass du darum bittest",
         "Die Maße, die du nennst, bleiben exakt, und jede Verfeinerung lässt sich abschalten",
-        "Logos aus SVG-Dateien und Text in jeder installierten Schrift, direkt am Teil platziert, skaliert und geändert, auf ebenen Flächen und runden Wänden"
+        "Logos aus SVG-Dateien, erhaben, vertieft oder auf ebenen Flächen bündig in zweiter Farbe, und Text in jeder installierten Schrift, direkt am Teil platziert, auch rund um eine Wand"
       ],
       "shot": "view",
       "alt": "Ein Kabelclip mit gewählter Fläche, ihrem Namen, ihrer Größe und den Aktionen"
@@ -47,7 +47,7 @@
       "points": [
         "Bauraum, Wandstärke, Überhänge und Auflage auf dem Druckbett",
         "Passungen je Material, mit drei Prüfkörpern auf deinem Drucker gemessen",
-        "ISO-Schrauben, Muttern und Gewindeeinsätze, für den Druck bemessen",
+        "ISO-Schrauben, Muttern und Gewindeeinsätze, für den Druck bemessen, und ein Hinweis, wo eine Last quer zu den Schichten läuft",
         "Scharniere und Führungen laufen durch ihren ganzen Bereich: Wo sich Teile unterwegs treffen, wird vor dem Druck gefunden",
         "Ein Schraubenloch, an das kein Schraubendreher kommt, und eine Montagereihenfolge, in der sich die Teile nicht zusammenbauen lassen"
       ],
@@ -59,11 +59,11 @@
       "title": "Direkt aufs Druckbett.",
       "text": "Jedes Teil auf seiner Druckfläche, auf dem Druckbett deines Druckers angeordnet. Öffne es mit einem Klick in Bambu Studio oder OrcaSlicer, oder exportiere 3MF, STEP und STL, jedes in einfachen Worten erklärt, und öffne den Ordner direkt aus der Meldung. Stützen und Ausrichtung bleiben bei deinem Slicer.",
       "points": [
-        "Ein Klick zu Bambu Studio oder OrcaSlicer",
+        "Ein Klick zu Bambu Studio oder OrcaSlicer; das dort gespeicherte Projekt behält seine Einstellungen, nur geänderte Formen werden ersetzt",
         "3MF und STL zum Drucken, STEP für andere CAD-Programme",
         "Teile, die nicht aufs Druckbett passen, werden markiert",
         "Eine grüne Druckprüfung führt direkt zum 3MF-Export",
-        "Ein Körper als Papierschablone in Originalgröße und ein Montageblatt mit Stückliste"
+        "Ein Körper als Papierschablone in Originalgröße, ein Montageblatt und ein Paket zum Teilen mit Stückliste und Text für eine Modellseite"
       ],
       "shot": "plate",
       "alt": "Ein Gehäuse, sein Deckel und eine Platine auf einem Druckbett angeordnet, mit ihrer Größe"
@@ -98,6 +98,22 @@
       [
         "Passung",
         "eng, normal oder locker"
+      ],
+      [
+        "Linsenkopfschrauben",
+        "ISO 7045"
+      ],
+      [
+        "Senkholzschrauben",
+        "DIN 7997"
+      ],
+      [
+        "Flache Muttern / Flanschmuttern",
+        "ISO 4035 / ISO 4161"
+      ],
+      [
+        "Einschlagmuttern",
+        "DIN 1624"
       ]
     ],
     "inserts": [
@@ -165,10 +181,55 @@
       "Spalte zwischen Teilen, die enger sind als die Steckpassung",
       "Schraubenlöcher in zwei sich berührenden Teilen, die fast fluchten, sodass keine Schraube durch beide passen würde",
       "Löcher unter 2 mm und Schlitze, die zudrucken, als Hinweis",
+      "Lasten von Schnapparmen, Scharnierstiften und Schraubdomen quer zu den Schichten, als Hinweis",
       "Konstruktionshinweise: scharfe Außenkanten, gemischte Radien, scharfe Übergänge, flache Schrägen, dünne Schalenecken"
     ]
   },
   "bento": [
+    {
+      "title": "Nachbauen, was du gescannt hast",
+      "text": "Lade einen 3D-Scan als PLY, STL oder OBJ und nutze ihn als Vorlage. Aus Schnitten werden Skizzen und Körper mit sauberen Linien und Bögen, Lücken des Scanners sind markiert, und eine Farbkarte zeigt, wie weit dein nachgebautes Teil abweicht und wo.",
+      "shot": "scan-deviation",
+      "alt": "Ein gescanntes Teil, eingefärbt nach dem Abstand zum nachgebauten Körper, mit Skala und nummerierten größten Abweichungen",
+      "size": "wide"
+    },
+    {
+      "title": "Eine Tasche für das gescannte Ding",
+      "text": "Wähl die Seite, von der es hineingeht, und wie stramm es sitzt. PartBuddy zeigt zuerst die Hülle, schneidet sie in einem Schritt aus deinem Halter und misst, wie viel Platz der Scan wirklich hat.",
+      "shot": "scan-pocket",
+      "alt": "Ein Halter mit einer Tasche für ein gescanntes Teil, daneben der gemessene Platz"
+    },
+    {
+      "title": "Ergänzen, was abgebrochen ist",
+      "text": "Klick auf dem Scan die Bruchstelle an. PartBuddy sucht die fehlende Form im Rest des Teils und macht bis zu drei Vorschläge, als Stück zum Ankleben oder als Vorlage für das ganze Teil. Ergänztes bleibt grün.",
+      "shot": "scan-restore",
+      "alt": "Ein gescannter Winkel mit abgebrochenem Ohr, das fehlende Stück grün vorgeschlagen"
+    },
+    {
+      "title": "Dein Logo in einer zweiten Farbe",
+      "text": "Setz ein SVG bündig in die Fläche ein, für den Druck in mehreren Farben, jede Farbe mit eigenem Filamentplatz. Ein kleiner Editor färbt, löscht, verschiebt und vereinfacht vorher seine Teile und markiert, was für deine Düse zu fein ist.",
+      "shot": "svg-editor",
+      "alt": "Der Editor für eine SVG-Grafik mit Farben, Werkzeugen und Stellen, die zu fein zum Drucken sind",
+      "size": "wide"
+    },
+    {
+      "title": "Erst die Passung probieren",
+      "text": "Wähl ein Loch und seinen Zapfen und druck nur diese Stelle, aus beiden Teilen mit 5 mm Rand geschnitten. Das Modell bleibt, wie es ist.",
+      "shot": "fit-test",
+      "alt": "Das Menü zweier gewählter Flächen mit dem Eintrag für eine Passprobe"
+    },
+    {
+      "title": "Messen statt raten",
+      "text": "Kommt es auf Maße deiner eigenen Dinge an, zeigt der Assistent ein Messblatt mit leeren Feldern und sagt, wo der Messschieber hingehört. Was du leer lässt, gilt als nicht gemessen.",
+      "shot": "measure-sheet",
+      "alt": "Eine Frage des Assistenten mit leeren Feldern für Maße und der Stelle zum Messen"
+    },
+    {
+      "title": "Anklicken und wiederholen",
+      "text": "Wiederhole eine Tasche, ein Loch oder einen Dom per Klick in einer Reihe oder im Ring, auch an einer geladenen STEP-Datei. Oder teile einen Körper entlang eines anderen. Beides mit Vorschau.",
+      "shot": "repeat",
+      "alt": "Eine Tasche, auf einer Platte in einer Reihe wiederholt, mit Vorschau und Anzahl"
+    },
     {
       "title": "Teile, die sich bewegen",
       "text": "Bitte um einen Deckel, der klappt, oder einen Schlitten, der gleitet. Der Assistent baut ein Print-in-Place-Scharnier oder eine Schwalbenschwanzführung mit dem Spalt, den deine Düse braucht, und du bewegst es mit einem Regler oder spielst die Bewegung ab, bevor etwas gedruckt wird. Das Abspielen stoppt, wo sich zwei Teile berühren, und du kannst es als Video oder GIF speichern.",
@@ -239,7 +300,7 @@
     },
     {
       "title": "Um echte Teile herum bauen",
-      "text": "Importiere STEP und IGES als bearbeitbare Körper (zu einer Platine wird ein Gehäuse darum angeboten), STL, 3MF und OBJ als Netze. Große Netze werden auf 20.000 Dreiecke ausgedünnt, bevor sie zu Flächen werden, und Reparieren schließt die meisten Teile mit einer fehlenden ebenen Fläche.",
+      "text": "Importiere STEP und IGES als bearbeitbare Körper (zu einer Platine wird ein Gehäuse darum angeboten), STL, 3MF und OBJ als Netze. Große Netze werden auf 20.000 Dreiecke ausgedünnt, bevor sie zu Flächen werden, die meisten kleinen offenen dabei geschlossen, und Reparieren schließt die meisten Teile mit einer fehlenden ebenen Fläche. 3D-Scans liegen als Vorlage neben dem Modell.",
       "shot": "import",
       "alt": "Ein Gehäuse, um eine importierte Platine gebaut",
       "size": "wide"
@@ -268,6 +329,9 @@
   "roadmap": {
     "today": [
       "Mit einem Assistenten in echtem CAD konstruieren",
+      "3D-Scans als Vorlage: messen, Tasche schneiden, nachbauen, Abgebrochenes ergänzen",
+      "SVG-Grafiken bündig in zweiter Farbe, in einem kleinen Editor angepasst",
+      "Ein Merkmal per Klick wiederholen, einen Körper teilen, eine Passprobe nur einer Stelle drucken",
       "Selbst formen: spiegeln, Muster, vereinen, verschieben und drehen, Fläche an Fläche",
       "Eine 3D-Ansicht wie in anderen CAD-Programmen und Slicern: Ansichtswürfel, einrastendes Messen, Schnittebenen, benannte Ansichten",
       "Ein Assistent, der den nächsten Schritt vorschlägt und Druckbefunde abarbeitet",
@@ -275,14 +339,14 @@
       "Papierschablonen in Originalgröße, Montageblätter mit Stückliste, GIFs von beweglichen Teilen",
       "OpenCode als vierter Weg: GitHub Copilot (Pro oder höher), deine eigenen API-Schlüssel oder die kostenlosen Zen-Modelle",
       "Skizzen, Fotos und Recherche als Eingabe",
-      "Druckprüfung und Übergabe an den Slicer",
+      "Druckprüfung und Übergabe an den Slicer, die dein gespeichertes Slicer-Projekt behält",
       "Deutsch und Englisch, Installer mit Update-Prüfung",
       "Maße am Teil: tippen, schrittweise ändern oder den Pfeil ziehen",
       "Logos und Text am Teil, auch rund um eine Tasse oder einen Griff, Löcher und Blöcke, die vor dem Bau platziert werden",
       "Scharniere und Führungen, die sich in der Ansicht bewegen, durch ihren Bereich geprüft",
-      "Läuft auf den stabilen SolidCraft-Versionen, 0.62.0 empfohlen",
+      "Läuft auf den stabilen SolidCraft-Versionen, 0.77.0 empfohlen",
       "Konstruktionshinweise nach jedem Bau, nicht nur Druckprüfungen",
-      "Ein experimenteller Test-Build für macOS",
+      "Experimentelle Builds für macOS und Linux (AppImage für x86_64)",
       "Eine fehlgeschlagene Antwort sagt warum, etwa keine Verbindung, und bietet den nächsten Schritt an",
       "Ein abgestürztes SolidCraft startet von selbst neu",
       "Durchgehend per Tastatur: Esc schließt jeden Dialog, ? zeigt die Tastenkürzel",
