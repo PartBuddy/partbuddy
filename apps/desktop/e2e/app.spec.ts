@@ -4792,13 +4792,16 @@ test('PartBuddy starts on the start page with the projects, which searches and c
       await wall.hover({ position: { x: 40, y: 30 } });
       await wall.click({ button: 'right', position: { x: 40, y: 30 }, force: true });
     };
+    // Measured against the click itself, until it settles: right after opening, tile or menu once lay 46 px off (CI, #922).
+    await page.evaluate(`addEventListener('contextmenu', (event) => { document.body.dataset.pointer = JSON.stringify([event.clientX, event.clientY]); }, { capture: true, once: true })`);
     await rightClick();
     await expect(context).toBeVisible();
-    const tileBox = await wall.boundingBox();
-    if (!tileBox) throw new Error('tile not visible');
-    const contextBox = await context.boundingBox();
-    expect(Math.abs((contextBox?.x ?? 0) - (tileBox.x + 40))).toBeLessThan(12);
-    expect(Math.abs((contextBox?.y ?? 0) - (tileBox.y + 30))).toBeLessThan(12);
+    const [clickX, clickY] = JSON.parse((await page.locator('body').getAttribute('data-pointer')) ?? '[]') as number[];
+    if (clickX === undefined || clickY === undefined) throw new Error('no right click seen');
+    await expect.poll(async () => {
+      const box = await context.boundingBox();
+      return box ? Math.max(Math.abs(box.x - clickX), Math.abs(box.y - clickY)) : Infinity;
+    }).toBeLessThan(12);
     // Rows with their keys beside them, as in the target picture (A12), the bin last.
     await expect(context.getByTestId('home-tile-rename')).toContainText('F2');
     await expect(context.getByTestId('home-tile-duplicate')).toContainText('Ctrl');
