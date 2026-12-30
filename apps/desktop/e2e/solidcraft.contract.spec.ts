@@ -3971,6 +3971,8 @@ test('a fit test is only the picked place of a body as a 3MF in the exports, and
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
+    // Its first save names the part, a revision of its own.
+    await expect(page.getByTestId('project-menu')).toContainText('Part', { timeout: 15_000 });
     const revision = await page.getByTestId('viewer').getAttribute('data-revision');
     // The box is 20 × 20 × 10 mm; a corner of it, with the rim reaching past its faces.
     const made = await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.fitTest({ pieces: [{ body: 'Body1', min: [-5, -5, 4], max: [8, 6, 15] }] }));
@@ -4053,6 +4055,8 @@ test('the parts to put in are listed in the sharing package and on the assembly 
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
     await turnEnded(page);
+    // Its first save names the part and the check measures again; an export meanwhile would ask first.
+    await expect(page.getByTestId('project-menu')).toContainText('Case', { timeout: 15_000 });
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 60_000 });
     await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 30_000 });
     await page.getByTestId('export').click();

@@ -1,4 +1,4 @@
-import { buildViewerModel, diffFaces, disposeViewerModel, type ViewerModel } from '@partbuddy/geometry';
+import { buildViewerModel, diffFaces, disposeViewerModel, isUnchanged, type ViewerModel } from '@partbuddy/geometry';
 import { Box3, Vector3 } from 'three';
 import { useEffect } from 'react';
 
@@ -52,6 +52,23 @@ interface Shown {
 }
 
 /**
+ * Whether two revisions show the same bodies and sketches, each at the same index, so what is picked still points at the
+ * same place. A new part is read again when its first save names it, 1.5 s after it was built.
+ */
+export function sameParts(previous: Shown, next: Shown): boolean {
+  return (
+    previous.bodies.length === next.bodies.length &&
+    previous.sketches.length === next.sketches.length &&
+    next.bodies.every((body, i) => {
+      const before = previous.bodies[i];
+      const [old, now] = [before?.model.table.faces ?? [], body.model.table.faces];
+      return before?.name === body.name && now.every((face, k) => face.name === old[k]?.name) && isUnchanged(diffFaces(before.model.table, body.model.table));
+    }) &&
+    sketchChanges(previous.sketches, next.sketches, new Box3()).length === 0
+  );
+}
+
+/**
  * Faces and sketch curves that changed against the previous revision of the same design (faces
  * matched by body and face name, ADR 0004; curves by sketch and curve id). The first revision
  * PartBuddy shows of a design highlights nothing.
@@ -93,6 +110,7 @@ export function useMirror(): void {
     let newest = 0;
     let shown: Shown = { bodies: [], sketches: [] };
     let shownDocument: string | null = null;
+    let shownName: string | null = null;
     const postedAt = new Map<number, number>();
     let disposed = false;
 
@@ -112,10 +130,14 @@ export function useMirror(): void {
       const sameDesign = shownDocument === pending.documentId;
       shown = { bodies, sketches };
       shownDocument = pending.documentId;
+      // Only the save that names a new part keeps the selection. Any other revision ends it, as a note pinned from the dock does: the dock would cover its pin.
+      const named = sameDesign && pending.designName !== shownName && sameParts(previous, shown);
+      shownName = pending.designName;
       const changes = sameDesign ? liveChanges(previous, shown) : null;
       useStudio.getState().showRevision(
         { status: 'ready', documentId: pending.documentId, revision: pending.revision, designName: pending.designName, bodies, sketches, structure: pending.structure },
         changes,
+        named,
         { mirrorMs: pending.mirrorMs, parseMs: Math.round(performance.now() - (postedAt.get(response.id) ?? performance.now())) },
       );
       for (const body of previous.bodies) disposeViewerModel(body.model);
