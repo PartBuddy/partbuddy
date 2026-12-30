@@ -1,4 +1,4 @@
-// n8ao 2.1.0 ships no types: the parts of its post-processing pass PostEffects uses.
+// n8ao 2.1.2 ships no types: the parts of its post-processing pass PostEffects uses.
 declare module 'n8ao' {
   import { Pass } from 'postprocessing';
   import type { Camera, Scene, ShaderMaterial } from 'three';

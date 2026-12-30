@@ -40,7 +40,7 @@
     "i18next-icu": "2.7.1",
     "intl-messageformat": "12.1.5",
     "jose": "6.2.19",
-    "n8ao": "2.1.0",
+    "n8ao": "2.1.2",
     "ollama-ai-provider-v2": "4.1.0",
     "postprocessing": "6.39.6",
     "react": "19.3.1",
