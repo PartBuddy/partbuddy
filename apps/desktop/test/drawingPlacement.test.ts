@@ -25,6 +25,8 @@ describe('placing a logo', () => {
     expect(uniqueLogoName('badge.svg', [])).toBe('SVG-Logo badgesvg');
     expect(uniqueLogoName('Badge', ['SVG-Logo Badge'])).toBe('SVG-Logo Badge 2');
     expect(uniqueLogoName('Badge', ['SVG-Logo Badge', 'SVG-Logo Badge 2'])).toBe('SVG-Logo Badge 3');
+    // SolidCraft 0.77.0: "another feature is called `…`", also in other letter case.
+    expect(uniqueLogoName('badge', ['SVG-Logo Badge', 'SVG-Logo BADGE 2'])).toBe('SVG-Logo badge 3');
   });
 
   it('groups the sketches of a logo in colours and skips other sketches', () => {
