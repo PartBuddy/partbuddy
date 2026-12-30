@@ -542,6 +542,8 @@ export const versionComparisonSchema = z
             addedMm3: finite,
             removedMm3: finite,
             movedMm: finite,
+            /** The estimated change of the printed mass in g, lower figure first; null without a density or a measure. */
+            grams: z.tuple([finite, finite]).nullable(),
             regions: z.array(z.object({ side: z.enum(['added', 'removed']), volume: finite.nullable(), center: point3.nullable() }).strict()).max(20),
           })
           .strict(),
@@ -1515,6 +1517,8 @@ export const printCheckReportSchema = z
      * with the rim `height` mm over the bed, or closed some other way. For the list of parts to put in (main/print/insertList.ts).
      */
     inserts: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName, sizes: pocketSizes, lies: z.enum(['open', 'covered', 'enclosed']), height: finite.optional() }).strict()).max(200).optional(),
+    /** Set by the main process: the density in g/cm³ of the part's material, from the makers' data sheets; grams are a span of it. */
+    density: z.tuple([range(0.5, 3), range(0.5, 3)]).optional(),
     /** How many more bodies the design has than `bodies` carries. */
     bodiesOmitted: z.number().int().positive().max(100_000).optional(),
   })

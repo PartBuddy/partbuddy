@@ -363,7 +363,7 @@ export function designLines(design: DesignRules, printer: FitPrinter, material: 
   if (design.economy)
     lines.push(
       // W4: slicers fill a closed body sparsely anyway, a cavity adds walls and a bridged ceiling (Stratasys: solid is often faster).
-      `- Material and print time, from the first shape on: leave out volume that does nothing (an open bottom, a frame instead of a plate, a shorter body), but never hollow a closed body; small pockets in a filled region save nothing. Keep the part low as it prints: every ${mm(layer)} of height is one more layer. Split a part only when that saves support or much height and a joint is acceptable. Loaded regions and what the user wants solid stay as they are. Infill, speed and layer height are the slicer's: never promise grams or minutes; compare the print check's figures before and after.`,
+      `- Material and print time, from the first shape on: leave out volume that does nothing (an open bottom, a frame instead of a plate, a shorter body), but never hollow a closed body; small pockets in a filled region save nothing. Keep the part low as it prints: every ${mm(layer)} of height is one more layer. Split a part only when that saves support or much height and a joint is acceptable. Loaded regions and what the user wants solid stay as they are. Infill, speed and layer height are the slicer's: never promise minutes, and name grams only as the estimated span the print check gives; compare its figures before and after.`,
     );
   if (off.length > 0)
     // audit H-28: the groups may have been turned off by the assistant with partbuddy_design_rules, so the note does not say "the user".

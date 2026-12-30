@@ -21,7 +21,7 @@ const change = (status: VersionComparison['bodies'][number]['status'], regions: 
   volumeAfter: 12,
   addedMm3: 8,
   removedMm3: 0,
-  movedMm: 0,
+  movedMm: 0, grams: null,
   regions,
 });
 

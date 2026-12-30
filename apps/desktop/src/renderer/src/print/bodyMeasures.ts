@@ -1,22 +1,20 @@
 import { MIN_FINDING_AREA, Overhang, laidBodies, meshMetrics, uprightFaces, overhangLimits, overhangOf, type LaidBody, type OverhangMap, type PrintCheckBody, type PrintCheckProfile } from '@partbuddy/geometry';
 
 import type { PrintCheckReport } from '../../../shared/contract';
+import { shellVolume } from '../../../shared/mass';
 
 export type BodyMeasures = NonNullable<PrintCheckReport['bodies']>[number];
 type Profile = Pick<PrintCheckProfile, 'nozzle' | 'layer' | 'overhang'>;
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
 
-/** The infill the shell estimate reckons with: Prusa and Protolabs Network name 10 to 20 % as usual. An assumption, said as one. */
-const INFILL = 0.15;
-
 /**
  * What a body costs to print as far as its shape decides it: solid volume, height and layers as it
  * lies on the bed, its surface, the area on the bed and the area that leans past the material's limit. The
  * assistant reads them with every check, so it sees what a change saved without being asked to
- * measure. Grams and minutes are not among them: infill, walls and speed are the slicer's. The shell
- * estimate comes nearer to filament than the solid volume: two wall lines on every surface and
- * sparse infill in what is left, never more than the solid.
+ * measure. Minutes are not among them: infill, walls and speed are the slicer's. The shell
+ * estimate comes nearer to filament than the solid volume (`shellVolume`); the grams said of it
+ * are a span from the material's density, added by the main process.
  * A body printed with others as one piece (a print-in-place hinge) lies as their piece does (`laidBodies`), its height
  * counted from their bed.
  * shortcut: the reach of small overhangs repeats what overhang.ts of packages/geometry keeps to itself
@@ -52,12 +50,11 @@ export function bodyMeasures(body: PrintCheckBody, profile: Profile, lying: Laid
   const height = Math.max(0, bbox.max[2] - bed);
   const solid = Math.abs(volumeMm3);
   const surface = map.area.reduce((sum, area) => sum + area, 0);
-  const walls = Math.min(solid, surface * 2 * 1.125 * profile.nozzle);
   const measures = {
     // A name longer than the report takes is cut, not a reason to lose the report.
     name: body.name.slice(0, 200),
     volume: round(solid, 0),
-    shell: round(walls + (solid - walls) * INFILL, 0),
+    shell: round(shellVolume(solid, surface, profile.nozzle), 0),
     height: round(height, 1),
     layers: profile.layer > 0 ? Math.ceil(height / profile.layer - 1e-6) : 0,
     surface: round(surface, 0),

@@ -1998,6 +1998,7 @@
     "comparing": "Vergleiche …",
     "restore": "Wiederherstellen",
     "restored": "Die Version ist wieder offen; der Stand davor ist als Version gesichert.",
+    "mass": "Druckmasse etwa {change} g (Schätzung: 2 Wandlinien, 15 % Füllung)",
     "compareEmpty": "Weder die Version noch das Teil hat einen Körper.",
     "shownTitle": "Seit „{name}“",
     "shownAdded": "dazu oder geändert",
