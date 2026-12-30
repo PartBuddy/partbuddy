@@ -1705,6 +1705,11 @@ export const invokeContract = {
   [invokeChannels.scanSettleUnit]: { request: scanSettleSchema, response: scanEntrySchema },
   [invokeChannels.scanRename]: { request: z.object({ id: scanIdSchema, name: scanEntrySchema.shape.name }).strict(), response: none },
   [invokeChannels.scanKeep]: { request: z.object({ id: scanIdSchema, ply: z.instanceof(Uint8Array).refine(isPly, 'not a PLY').nullable() }).strict(), response: none },
+  // Up to what a binary STL of 20 million triangles takes; a 3MF is a ZIP.
+  [invokeChannels.scanSave]: {
+    request: z.object({ id: scanIdSchema, format: z.enum(['stl', '3mf']), bytes: z.instanceof(Uint8Array).refine(({ length }) => length > 84 && length <= 1024 * 1024 * 1024, 'not a mesh, or one over 1 GB') }).strict(),
+    response: exportResultSchema,
+  },
   [invokeChannels.scanControl]: { request: z.object({ id: scanIdSchema, control: scanControlSchema.nullable() }).strict(), response: none },
   [invokeChannels.scanPocket]: {
     request: z.object({ body: bodyName, stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull') }).strict(),

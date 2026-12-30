@@ -6,7 +6,7 @@ import type { ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type ScanCut, type ScanMark, type ScanRestore } from '../state/store';
 import { failureNotice } from '../ui/failure';
-import type { ScanEdited } from '../workers/scan.worker';
+import type { ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
 import { scanGeometry } from './prepare';
 import { askScanWorker } from './worker';
@@ -94,6 +94,23 @@ export function markScan(id: string, call: { call: 'table' | 'loose' } | { call:
 
 export function cutScan(id: string, t: TFunction): Promise<void> {
   return work(t, async () => show(id, await askScanWorker({ call: 'cut', scan: id })));
+}
+
+/** What the scan comes to with about `within` mm to spare; null when it failed. */
+export async function shrinkScan(id: string, within: number, t: TFunction): Promise<ScanSmaller | null> {
+  let made: ScanSmaller | null = null;
+  await work(t, async () => {
+    made = await askScanWorker({ call: 'smaller', scan: id, within });
+  });
+  return made;
+}
+
+/** Saves the scan where the user says, thinned out to `within` mm unless that is 0. */
+export function saveScan(id: string, within: number, format: 'stl' | '3mf', t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const saved = await platform().scans.save(id, format, await askScanWorker({ call: 'export', scan: id, within, format }));
+    if (saved) useStudio.getState().setNotice({ tone: 'success', text: t('actions.exported', { file: saved.file }) });
+  });
 }
 
 export function undoScan(id: string, t: TFunction): Promise<void> {

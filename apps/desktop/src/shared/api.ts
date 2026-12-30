@@ -363,6 +363,8 @@ export interface PartBuddyApi {
     remove(id: string): Promise<void>;
     /** Keeps the cleaned or turned scan as a PLY in millimetres, beside the scanner's file; null drops it again. */
     keep(id: string, ply: Uint8Array | null): Promise<void>;
+    /** Saves the scan as a file of its own where the user says; null when they think better of it. */
+    save(id: string, format: 'stl' | '3mf', bytes: Uint8Array): Promise<ExportResult>;
     /** Notes the control measure of a scan, or that there is none any more. */
     control(id: string, control: ScanControl | null): Promise<void>;
     /** Cuts the fit hull of a scan (an STL in millimetres) out of a body, one undoable step. */

@@ -102,6 +102,7 @@ export { isPutBack, putBackBoxes, putBackOf, RESTORED, type PutBackBox } from '.
 export { alignByPoints, alignScans, fitOf, ScanSide, type Alignment, type ScanFit } from './scanAlign';
 export { mergeScans, type MergedScan } from './scanMerge';
 export { restorations, type Restoration } from './scanRestore';
+export { smallerScan, write3mf, type SmallerScan } from './scanExport';
 export { straight } from './scanStraight';
 export { sectionOf, type ScanOutline } from './scanSection';
 export { arcCircle, curvePoints, sketchOf, type ScanCurve, type ScanSketch, type SketchLoop } from './scanSketch';
