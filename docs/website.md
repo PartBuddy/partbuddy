@@ -5,7 +5,7 @@ facts, releases and pictures come from this repository; nothing is kept twice.
 
 | What | Source here | Arrives there |
 |---|---|---|
-| Works-with list, homepage chapters, workspace tiles, standards, models, roadmap | `site/site-content.json` (schema: `site/site-content.schema.json`), in German `site/site-content.de.json` | `src/data/site-content.json` and `.de.json`, via pull request |
+| Works-with list, highlights of the release (`beta` is left out once a feature is no longer new), homepage chapters, workspace tiles, standards, models, roadmap | `site/site-content.json` (schema: `site/site-content.schema.json`), in German `site/site-content.de.json` | `src/data/site-content.json` and `.de.json`, via pull request |
 | The German "New in" card | `site/whats-new.de.md` | `src/data/whats-new.de.md`, via pull request |
 | Version, date, changelog, download link | GitHub releases (release-please) | read at build time; snapshot `src/data/releases.json` via pull request |
 | Screenshots | `pnpm site:shots` (`apps/desktop/e2e/site-shots.spec.ts`) | `src/assets/shots/`, via pull request after a release |

@@ -47,7 +47,7 @@
     "tiles": [
       {
         "title": "Your logo in a second colour",
-        "text": "Set an SVG flush into the face for a multi-colour print, each colour with its own filament slot. A small editor recolours, deletes, moves and simplifies its parts first, and marks what is too fine for your nozzle.",
+        "text": "Set an SVG flush into the face for a multi-colour print, each colour with its own filament slot in Bambu Studio. A small editor recolours, deletes, moves and simplifies its parts first, and marks what is too fine for your nozzle.",
         "shot": "svg-editor",
         "alt": "The editor for an SVG drawing with its colours, tools and places too fine to print"
       },
@@ -109,7 +109,7 @@
       "title": "Straight to the plate.",
       "text": "Every part on its print face, nested on the bed of your printer. Open it in Bambu Studio or OrcaSlicer with one click, or export 3MF, STEP and STL, each explained in plain words, then open the folder right from the message. Supports and orientation stay with your slicer.",
       "points": [
-        "One click to Bambu Studio or OrcaSlicer; the project you saved there keeps its settings, only changed shapes are replaced",
+        "One click to Bambu Studio or OrcaSlicer; a project you saved in Bambu Studio keeps its settings, only changed shapes are replaced",
         "3MF and STL for printing, STEP for other CAD programs",
         "Parts that do not fit the bed are marked",
         "A green print check leads straight to the 3MF export",
@@ -363,7 +363,7 @@
       "Paper templates at actual size, assembly sheets with a parts list, GIFs of moving parts",
       "OpenCode as a fourth route: GitHub Copilot (Pro or higher), your own API keys, or the free Zen models",
       "Sketches, photos and research as input",
-      "Print check and slicer hand-off that keeps your saved slicer project",
+      "Print check and slicer hand-off that keeps your saved Bambu Studio project",
       "English and German, installer with update checks",
       "Dimensions on the part: type them, step them or drag the arrow",
       "Logos and text on the part, also round a cup or a handle, holes and blocks placed before they are built",

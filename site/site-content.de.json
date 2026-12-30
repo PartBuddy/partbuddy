@@ -47,7 +47,7 @@
     "tiles": [
       {
         "title": "Dein Logo in einer zweiten Farbe",
-        "text": "Setz ein SVG bündig in die Fläche ein, für den Druck in mehreren Farben, jede Farbe mit eigenem Filamentplatz. Ein kleiner Editor färbt, löscht, verschiebt und vereinfacht vorher seine Teile und markiert, was für deine Düse zu fein ist.",
+        "text": "Setz ein SVG bündig in die Fläche ein, für den Druck in mehreren Farben, jede Farbe mit eigenem Filamentplatz in Bambu Studio. Ein kleiner Editor färbt, löscht, verschiebt und vereinfacht vorher seine Teile und markiert, was für deine Düse zu fein ist.",
         "shot": "svg-editor",
         "alt": "Der Editor für eine SVG-Grafik mit Farben, Werkzeugen und Stellen, die zu fein zum Drucken sind"
       },
@@ -109,7 +109,7 @@
       "title": "Direkt aufs Druckbett.",
       "text": "Jedes Teil auf seiner Druckfläche, auf dem Druckbett deines Druckers angeordnet. Öffne es mit einem Klick in Bambu Studio oder OrcaSlicer, oder exportiere 3MF, STEP und STL, jedes in einfachen Worten erklärt, und öffne den Ordner direkt aus der Meldung. Stützen und Ausrichtung bleiben bei deinem Slicer.",
       "points": [
-        "Ein Klick zu Bambu Studio oder OrcaSlicer; das dort gespeicherte Projekt behält seine Einstellungen, nur geänderte Formen werden ersetzt",
+        "Ein Klick zu Bambu Studio oder OrcaSlicer; ein in Bambu Studio gespeichertes Projekt behält seine Einstellungen, nur geänderte Formen werden ersetzt",
         "3MF und STL zum Drucken, STEP für andere CAD-Programme",
         "Teile, die nicht aufs Druckbett passen, werden markiert",
         "Eine grüne Druckprüfung führt direkt zum 3MF-Export",
@@ -363,7 +363,7 @@
       "Papierschablonen in Originalgröße, Montageblätter mit Stückliste, GIFs von beweglichen Teilen",
       "OpenCode als vierter Weg: GitHub Copilot (Pro oder höher), deine eigenen API-Schlüssel oder die kostenlosen Zen-Modelle",
       "Skizzen, Fotos und Recherche als Eingabe",
-      "Druckprüfung und Übergabe an den Slicer, die dein gespeichertes Slicer-Projekt behält",
+      "Druckprüfung und Übergabe an den Slicer, die dein gespeichertes Projekt aus Bambu Studio behält",
       "Deutsch und Englisch, Installer mit Update-Prüfung",
       "Maße am Teil: tippen, schrittweise ändern oder den Pfeil ziehen",
       "Logos und Text am Teil, auch rund um eine Tasse oder einen Griff, Löcher und Blöcke, die vor dem Bau platziert werden",
