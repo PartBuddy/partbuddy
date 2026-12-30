@@ -59,6 +59,7 @@ import { emptySketch, SketchPad, type SketchPicture, type SketchState } from './
 import { photoPicture } from './photo';
 import { drawingFile, drawingFrom, isSvg, isSvgText, type OutgoingDrawing } from './drawing';
 import { DrawingDetailNote } from './DrawingDetailNote';
+import { AdjustButton, DrawingEditor } from './DrawingEditor';
 import { drawingFacts, type DrawingProblem } from '../../../shared/svgDrawing';
 import { useChatScroll } from './useChatScroll';
 import { ConnectionAction } from '../shell/ConnectionStatus';
@@ -809,6 +810,7 @@ export function AssistantPanel() {
   const [dropping, setDropping] = useState(false);
   // An SVG drawing (logo, outline) whose shapes go along exactly; it takes the photo's place.
   const [drawing, setDrawing] = useState<OutgoingDrawing | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
   const empty = draft.trim() === '' && !sketch && photos.length === 0 && !drawing;
   const sendReason = waitReason ?? (empty ? t('reasons.writeFirst') : null);
   const [drawingProblem, setDrawingProblem] = useState<DrawingProblem | 'unreadable' | null>(null);
@@ -1324,6 +1326,7 @@ export function AssistantPanel() {
                   <span className="shrink-0 text-text-muted" data-testid="composer-drawing-height">
                     × {t('assistant.drawing.height', { height: drawingFacts(drawing.drawing, drawing.width).height })}
                   </span>
+                  <AdjustButton iconOnly onPress={() => setAdjusting(true)} testId="composer-drawing-adjust" />
                   <IconButton
                     label={t('assistant.drawing.remove')}
                     onPress={() => {
@@ -1515,6 +1518,18 @@ export function AssistantPanel() {
           setPadStart(null);
           composer.current?.focus();
         }}
+        />
+      ) : null}
+      {adjusting && drawing ? (
+        <DrawingEditor
+          drawing={drawing.drawing}
+          width={drawing.width}
+          onClose={() => setAdjusting(false)}
+          onApply={({ svg, width }) => {
+            setAdjusting(false);
+            // The drawing that goes along is the edited one: its picture and facts are read anew.
+            void drawingFrom(drawing.name, svg).then((next) => takeDrawing('problem' in next ? next : { ...next, width }), () => setDrawingProblem('unreadable'));
+          }}
         />
       ) : null}
       {shownPhoto ? (

@@ -38,6 +38,8 @@ export interface Drawing {
   shapes: Shape[];
   /** The shapes' bounding box in the file's units. */
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
+  /** Edited by the user: a light sheet or frame in it is meant (a backing), so reading it again keeps it. */
+  keepFrame?: boolean;
   /** Millimetres per unit when the file states a physical size (mm, cm, in, pt, pc), else null. */
   unitMm: number | null;
   /**
@@ -925,7 +927,8 @@ function read(text: string): Drawing {
     .map((shape) => ({ fill: shape.fill, loops: boundaryLoops(shape.loops, shape.rule, rough) }))
     .filter((shape) => shape.loops.length > 0);
   if (drawn.length === 0) throw new Refused('empty', 'the drawing has no filled shapes');
-  const clean = withoutBackdrop(drawn, rough);
+  const keepFrame = svg.attrs.has('data-keep-frame');
+  const clean = keepFrame ? drawn : withoutBackdrop(drawn, rough);
   skipped.backgrounds = drawn.length - clean.length;
   const fine = clean.flatMap((shape) => shape.loops.flatMap((loop) => flatten(loop, rough * 1e-5)));
   const bounds = {
@@ -940,7 +943,7 @@ function read(text: string): Drawing {
   const [vw, vh] = view.length === 4 ? [view[2] as number, view[3] as number] : [length(svg.attrs.get('width')), length(svg.attrs.get('height'))];
   const scales = [wMm && vw > 0 ? wMm / vw : null, hMm && vh > 0 ? hMm / vh : null].filter((s): s is number => s !== null);
   const unitMm = scales.length > 0 ? Math.min(...scales) : null;
-  return mergedColours({ shapes: clean, bounds, unitMm, skipped });
+  return mergedColours({ shapes: clean, bounds, unitMm, skipped, ...(keepFrame ? { keepFrame } : {}) });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1037,7 +1040,7 @@ export function shapesSvg(drawing: Drawing, width: number, shapes: readonly Shap
   const scale = width / (size.width || 1);
   const height = size.height * scale;
   const paths = shapes.map((shape) => `<path fill="${shape.fill}" fill-rule="evenodd" d="${loopsPathData(drawing, shape.loops, scale)}"/>`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(width)}mm" height="${fmt(height)}mm" viewBox="0 0 ${fmt(width)} ${fmt(height)}">${paths.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(width)}mm" height="${fmt(height)}mm" viewBox="0 0 ${fmt(width)} ${fmt(height)}"${drawing.keepFrame ? ' data-keep-frame="1"' : ''}>${paths.join('')}</svg>`;
 }
 
 /**

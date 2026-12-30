@@ -139,6 +139,7 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
     ...(more.unmeasured && more.unmeasured.length > 0 ? { unmeasured: more.unmeasured } : {}),
     ...(more.unchecked && more.unchecked.length > 0 ? { unchecked: more.unchecked.slice(0, 40) } : {}),
     ...(more.off && more.off.length > 0 ? { off: more.off } : {}),
+    ...(result.loadsSkipped ? { loadsSkipped: result.loadsSkipped.slice(0, 40) } : {}),
     ...(more.problem ? { problem: more.problem.slice(0, 300) } : {}),
     ...(more.inserts && more.inserts.length > 0 ? { inserts: more.inserts.slice(0, 200) } : {}),
     ...(bodies.length > 0 ? { bodies: bodies.slice(0, 40) } : {}),
