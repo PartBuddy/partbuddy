@@ -8,6 +8,7 @@ import {
   IconClockHour4,
   IconCopy,
   IconDownload,
+  IconExternalLink,
   IconFileText,
   IconLoader2,
   IconLock,
@@ -370,7 +371,7 @@ function selectionSummary(t: TFunction, selected: { faces: number; edges: number
 }
 
 /** How a turn can end without an answer, as Claude Code and PartBuddy's own loop report it. */
-const FAILURE_REASONS = new Set(['failed', 'error_during_execution', 'error_max_turns', ROUNDS, 'signedOut', 'offline']);
+const FAILURE_REASONS = new Set(['failed', 'error_during_execution', 'error_max_turns', ROUNDS, 'signedOut', 'offline', 'noPlan']);
 
 /** Requests an empty chat offers as a start: a holder, a housing, a part after a photo. */
 const EXAMPLES = ['holder', 'housing', 'photo'] as const;
@@ -538,7 +539,9 @@ function limitResetsAt(status: ReturnType<typeof selectedStatus>): number | null
 }
 
 /** Failures the user solves (sign in, wait, go online, go on): a warning; anything else failed. */
-const USER_SOLVES = new Set(['limit', 'signedOut', 'offline', ROUNDS, 'error_max_turns', 'model']);
+const USER_SOLVES = new Set(['limit', 'signedOut', 'offline', 'noPlan', ROUNDS, 'error_max_turns', 'model']);
+/** Where Claude Code itself sends the user when the plan is refused. */
+const CLAUDE_BILLING = 'https://claude.ai/settings/billing';
 
 /** The fill of a failure by its tone, as the notices have it (ui/NoticeCard). */
 const toneClass = { warning: 'border-warning-border bg-warning-subtle', danger: 'border-danger-border bg-danger-subtle' } as const;
@@ -580,7 +583,7 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
       : detail === 'limit'
         ? t(time ? 'assistant.failed.reason.limit' : 'assistant.failed.reason.limitLater', { time, provider })
         : t(`assistant.failed.reason.${FAILURE_REASONS.has(detail) ? detail : 'other'}`, { provider: state.selected === 'chatgpt' ? 'ChatGPT' : 'Claude Code' });
-  const title = t(`assistant.failed.titles.${detail === 'error_max_turns' ? ROUNDS : ['limit', 'signedOut', 'offline', ROUNDS, 'model'].includes(detail) ? detail : 'other'}`);
+  const title = t(`assistant.failed.titles.${detail === 'error_max_turns' ? ROUNDS : ['limit', 'signedOut', 'offline', 'noPlan', ROUNDS, 'model'].includes(detail) ? detail : 'other'}`);
   // Only the newest failure is loud; an earlier one stays as a calm card in the history.
   const latest = useAssistant((s) => s.items.at(-1)?.key === item.key);
   const tone = USER_SOLVES.has(detail) ? 'warning' : 'danger';
@@ -589,7 +592,8 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
   const raw = item.reason && !['signedOut', 'limit', 'offline', ROUNDS].includes(detail) ? item.reason : null;
   const unknown = !USER_SOLVES.has(detail);
   // The first way on is the primary button; send again stays secondary beside another way.
-  const signIn = detail === 'signedOut';
+  const noPlan = detail === 'noPlan';
+  const signIn = detail === 'signedOut' || noPlan;
   const retryShown = retry !== null && !waiting;
   return (
     <section role="alert" aria-labelledby={`failed-${String(item.key)}`} className={`${card} ${latest ? toneClass[tone] : ''} gap-2 p-4`} data-testid="turn-failed" data-detail={detail} data-latest={latest}>
@@ -600,16 +604,28 @@ function FailureCard({ item, retry }: { item: Extract<ConversationItem, { kind: 
       <p className="text-sm text-text">{reasonText}</p>
       <div className="flex flex-wrap gap-2">
         {/* Signed out mid-chat: the way back sits in the card; the sign-in notice is far up the chat. */}
-        {signIn ? (
+        {noPlan ? (
           <Button
             variant="primary"
+            onPress={() => {
+              window.open(CLAUDE_BILLING, '_blank', 'noreferrer');
+            }}
+            data-testid="turn-check-plan"
+          >
+            <IconExternalLink className="size-icon-sm" aria-hidden />
+            {t('assistant.failed.checkPlan')}
+          </Button>
+        ) : null}
+        {signIn ? (
+          <Button
+            variant={noPlan ? 'secondary' : 'primary'}
             onPress={() => {
               void platform().agent.signIn();
             }}
             data-testid="turn-sign-in"
           >
             <IconLogin className="size-icon-sm" aria-hidden />
-            {t(state.selected === 'opencode' ? 'assistant.opencode.connect' : 'assistant.failed.signInAgain')}
+            {t(state.selected === 'opencode' ? 'assistant.opencode.connect' : noPlan ? 'assistant.failed.otherAccount' : 'assistant.failed.signInAgain')}
           </Button>
         ) : null}
         {otherRoute ? (

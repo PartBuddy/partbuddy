@@ -651,7 +651,8 @@
         "other": "The assistant stopped before it finished. Send the message again.",
         "limit": "Your {provider} usage limit is reached. It continues at {time}.",
         "limitLater": "Your {provider} usage limit is reached. Try again later or pick another assistant.",
-        "offline": "No connection to the assistant – check the internet connection, then send again."
+        "offline": "No connection to the assistant – check the internet connection, then send again.",
+        "noPlan": "You are signed in, but Claude does not accept this account's plan. Usually it has ended or a payment is due. Check your plan or sign in with another account, then send the message again."
       },
       "retry": "Send again",
       "continue": "Continue",
@@ -662,11 +663,14 @@
         "limit": "Usage limit reached",
         "signedOut": "Sign-in expired",
         "offline": "No connection",
+        "noPlan": "Claude plan not usable",
         "rounds": "Step limit reached",
         "model": "Model not available",
         "other": "The answer did not come through"
       },
       "signInAgain": "Sign in again",
+      "checkPlan": "Check plan",
+      "otherAccount": "Sign in with another account",
       "chooseRoute": "Pick another assistant"
     },
     "examples": {

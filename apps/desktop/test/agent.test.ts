@@ -375,6 +375,10 @@ describe('Claude Code adapter', () => {
         '{"type":"assistant","message":{"content":[{"type":"text","text":"Failed to authenticate: OAuth session expired and could not be refreshed"}]},"error":"authentication_failed","isApiErrorMessage":true}',
       ),
     ).toEqual([]);
+    // Signed in on an account whose plan is refused: the lines of a real turn (2.1.354, 2026-12-30), without ids.
+    const refused = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)";
+    expect(parseStreamLine(JSON.stringify({ type: 'assistant', message: { model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text: refused }] }, error: 'oauth_org_not_allowed' }))).toEqual([]);
+    expect(parseStreamLine(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: refused }))).toEqual([{ type: 'done', ok: false, durationMs: null, detail: 'noPlan', reason: refused }]);
     // Another Claude Code process renewing the shared token is a failed turn, not a sign-out (2026-11-08).
     const refreshing = 'Failed to refresh OAuth token: another Claude Code process is refreshing it or exited mid-refresh';
     expect(parseStreamLine(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: refreshing }))).toEqual([
