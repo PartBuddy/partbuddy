@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ActionService, overlapDepth, SNAP_CATCH, SNAP_TRIES, snapPoses } from '../src/main/solidcraft/actions';
+import { ActionService, overlapDepth, SNAP_CATCH, SNAP_TRIES, snapPoses, sweepBudget } from '../src/main/solidcraft/actions';
 
 /** An `inspect.interference` answer as SolidCraft 0.40.1 gives it: one overlap whose box is `thin` deep, or none. */
 const overlap = (thin: number | null) =>
@@ -65,6 +65,13 @@ describe('the snap-fit poses of a joint run are taken back with their undo step'
     expect(stops.slice(SNAP_TRIES)).toMatchObject([{ stoppedAt: 28 }, { stoppedAt: 28 }]);
     expect(many.batches).toHaveLength(1 + SNAP_TRIES);
     expect(many.logged).toEqual([`Warning: 2 more stops near a limit were not tried as snap fits (at most ${String(SNAP_TRIES)} per call of joint runs) and are reported: joint/value 8/0, 9/0`]);
+  });
+
+  it('gives every run a time limit, about 20 s for the whole call', async () => {
+    const one = service(answered(0.2, 0.2, 0.2, 0.2, 0.2));
+    await one.actions.sweepJoints(sweeps, one.log);
+    expect(one.batches[0]?.commands[0]?.params).toEqual({ ...sweeps[0], budget_s: 5 });
+    expect([1, 10, 40].map(sweepBudget)).toEqual([5, 2, 1]);
   });
 
   it('keeps the stop when the parts overlap at the limit', async () => {

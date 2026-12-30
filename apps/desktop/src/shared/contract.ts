@@ -1178,8 +1178,8 @@ export const jointDriveSchema = z
 export const jointSweepRequestSchema = z
   .object({ sweeps: z.array(z.object({ joint: z.number().int().nonnegative(), index: z.number().int().min(0).max(5), from: finite, to: finite }).strict()).max(40) })
   .strict();
-/** Per sweep, in the same order: where two parts stopped it, or null when it ran through. */
-export const jointSweepResultSchema = z.array(z.object({ stoppedAt: finite, a: z.string().max(200), b: z.string().max(200), at: point3 }).strict().nullable()).max(40);
+/** Per sweep, in the same order: where two parts stopped it, null when it ran through, or 'unmeasured' when its time ran out first. */
+export const jointSweepResultSchema = z.array(z.union([z.object({ stoppedAt: finite, a: z.string().max(200), b: z.string().max(200), at: point3 }).strict(), z.literal('unmeasured')]).nullable()).max(40);
 const boxSchema = z.object({ min: point3, max: point3 }).strict();
 /** The loads the print check holds against the layers: `LayerLoad` of the geometry package, three of the loads of shared/intent.ts. */
 export const LAYER_LOADS = ['tension', 'bend', 'shear'] as const;

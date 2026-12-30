@@ -258,7 +258,8 @@ release candidate on 0.40.1 when a step touches it.
   so PartBuddy cannot tell that nightly from rc.3.
 - New since rc.3 and of use here: `joint.find_limits` (both ways in one call, also for a joint without
   limits), `joint.sweep` with `budget_s` and `exclude_pairs` and a `stopped_by` of `"budget"` (read as
-  run through by `sweepStopOf`), `motion.export_animation`, countersunk screws (ISO 10642) in
+  not measured by `sweepStopOf`; every run has a budget since 2026-12-30, as one that starts in an
+  overlap takes over 1 s per pose, SolidCraft #36789), `motion.export_animation`, countersunk screws (ISO 10642) in
   `parts.insert`, a counterbore sized to the screw's head in `solid.hole`, a thumbnail in 3MF, flat
   faces meshed as their boundary (a box has 12 triangles, not 124).
 - `joint.gear {a, b, ra, rb}` links two revolute joints (`joint.list` → `links: [{a, b, ratio, offset}]`);

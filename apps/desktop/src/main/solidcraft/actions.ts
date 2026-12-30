@@ -643,7 +643,8 @@ export class ActionService {
    */
   async sweepJoints(sweeps: JointSweep[], log: (line: string) => void = () => undefined): Promise<JointSweepResult> {
     if (sweeps.length === 0) return [];
-    const reply = await this.batch(sweeps.map((sweep) => ({ command: 'joint.sweep', params: { ...sweep } })), false);
+    const budget = sweepBudget(sweeps.length);
+    const reply = await this.batch(sweeps.map((sweep) => ({ command: 'joint.sweep', params: { ...sweep, budget_s: budget } })), false);
     if (reply.failed) throw new Error(reply.failed.error);
     const stops = sweeps.map((_, i) => sweepStopOf(reply.results?.[i]));
     let tried = 0;
@@ -651,7 +652,7 @@ export class ActionService {
     for (const [i, sweep] of sweeps.entries()) {
       const stop = stops[i];
       const unit = (reply.results?.[i] as { unit?: unknown } | undefined)?.unit;
-      if (!stop || !snapSpan(stop.stoppedAt, sweep.to, unit)) continue;
+      if (!stop || stop === 'unmeasured' || !snapSpan(stop.stoppedAt, sweep.to, unit)) continue;
       // Each try costs five interference reads (about 0.1 s each on the hinged box): past the cap the stop is reported.
       if (tried++ >= SNAP_TRIES) {
         left.push(`${String(sweep.joint)}/${String(sweep.index)}`);
@@ -679,6 +680,8 @@ export class ActionService {
       const deepest = Math.max(...passing.map((depth) => depth ?? Infinity));
       if (deepest > 0 && deepest <= SNAP_CATCH + 1e-9) stops[i] = null;
     }
+    const unmeasured = sweeps.filter((_, i) => stops[i] === 'unmeasured').map((sweep) => `${String(sweep.joint)}/${String(sweep.index)}`);
+    if (unmeasured.length > 0) log(`Warning: ${String(unmeasured.length)} joint runs were not measured within ${String(budget)} s each: joint/value ${unmeasured.slice(0, 20).join(', ')}`);
     if (left.length > 0) log(`Warning: ${String(left.length)} more stops near a limit were not tried as snap fits (at most ${String(SNAP_TRIES)} per call of joint runs) and are reported: joint/value ${left.slice(0, 20).join(', ')}`);
     return stops;
   }
@@ -868,14 +871,25 @@ export function snapSpan(stoppedAt: number, to: number, unit: unknown): boolean 
   return unit === 'mm' ? short > REACHED.mm && short <= SNAP_SPAN.mm : short > REACHED.deg && short <= SNAP_SPAN.deg;
 }
 
-/** SolidCraft's answer of one `joint.sweep`: the stop when two parts made it, null when it ran through or a limit or loop ended it. */
+/**
+ * The seconds each `joint.sweep` of one call may take: about 20 s for the whole call, but 1 to 5 s for each run. A run that
+ * starts where the parts already overlap takes over 1 s per pose (0.77.0, SolidCraft #36789: 160 s for a lid drawn into its
+ * box), and every other command waits behind it. From a clear pose the same run takes 0.2 s.
+ */
+export const sweepBudget = (runs: number): number => Math.min(5, Math.max(1, 20 / runs));
+
+/**
+ * SolidCraft's answer of one `joint.sweep`: the stop when two parts made it, 'unmeasured' when the time ran out before any
+ * did, null when it ran through or a limit or loop ended it.
+ */
 export function sweepStopOf(result: unknown): JointSweepResult[number] {
-  const { stopped_at: stoppedAt, stopped_by: by } = (result ?? {}) as { stopped_at?: unknown; stopped_by?: unknown };
-  if (typeof stoppedAt !== 'number' || !Number.isFinite(stoppedAt) || typeof by !== 'object' || by === null) return null;
+  const { stopped_at: stoppedAt, stopped_by: by, budget_exceeded: budget } = (result ?? {}) as { stopped_at?: unknown; stopped_by?: unknown; budget_exceeded?: unknown };
+  const none = budget === true || by === 'budget' ? 'unmeasured' : null;
+  if (typeof stoppedAt !== 'number' || !Number.isFinite(stoppedAt) || typeof by !== 'object' || by === null) return none;
   const { a, b, at } = by as { a?: unknown; b?: unknown; at?: unknown };
   const first = name(a);
   const second = name(b);
-  return first && second && isVec(at) ? { stoppedAt, a: first, b: second, at } : null;
+  return first && second && isVec(at) ? { stoppedAt, a: first, b: second, at } : none;
 }
 
 type Vec3 = [number, number, number];
