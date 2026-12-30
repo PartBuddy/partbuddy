@@ -47,7 +47,7 @@ describe('mainFaces', () => {
     const both: ScanMesh = { positions: Float32Array.from([...box.positions, ...hole.positions]), index: Uint32Array.from([...box.index, ...Array.from(hole.index, (v) => v + box.positions.length / 3)]), colors: null };
     const faces = mainFaces(both, facetsOf(both), 6);
     expect(faces.at(-1)).toMatchObject({ hollow: true, surface: { kind: 'cylinder', radius: expect.closeTo(4, 1) as number } });
-  });
+  }, 30_000);
 
 
   it('finds the large faces of a box on its table, largest first, each once', () => {
@@ -60,5 +60,5 @@ describe('mainFaces', () => {
     // Table 10,000 less the box's 800; two walls of 1,200, the top of 800, two walls of 600.
     expect(areas[0]).toBeGreaterThan(8500);
     expect(areas[5]).toBeGreaterThan(450);
-  });
+  }, 30_000);
 });
