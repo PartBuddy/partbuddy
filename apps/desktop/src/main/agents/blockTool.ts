@@ -11,7 +11,7 @@ import { MAGNET, MAGNET_HOLDS, MAGNET_MORE, PRESS_INTERFERENCE, PRESS_RANGE, mag
 import { KEYHOLE, WALL, WALL_MORE, WOOD_SCREWS, WOOD_SCREW_UNDER, countersinkDepth, keyholeDepth, keyholeProblem, keyholeRoof, ROOF_LEAN, keyholeSteps, keyholeStock, wallSizes, woodScrewSteps, woodScrewStock, type WoodScrew } from '../../shared/wallMount';
 import { plannedBlock, plannedExtra } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
-import { activated } from '../solidcraft/actions';
+import { activated, copiesOf, needsActive, placementOf } from '../solidcraft/actions';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 import { FONT_FAMILY } from './policy';
 import { ASK_TOOL } from './questions';
@@ -587,17 +587,27 @@ export function volumesOf(measured: unknown): Map<string, number> {
   return new Map(bodies.flatMap((entry) => (typeof entry.name === 'string' ? [[entry.name, typeof entry.volume_mm3 === 'number' ? entry.volume_mm3 : NaN] as const] : [])));
 }
 
-/** Why a block would not land on the body it names, from the volumes before and after a trial; null when it does. */
-export function misplaced(body: string, before: Map<string, number>, after: Map<string, number>): string | null {
+/**
+ * Why a block would not land on the body it names, from the volumes before and after a trial; null when it does. `copies`
+ * are the body's other placements (`copiesOf`), which change with it.
+ */
+export function misplaced(body: string, before: Map<string, number>, after: Map<string, number>, copies: readonly string[] = []): string | null {
   if (!before.has(body)) return `there is no body named ${body}; the design has ${[...before.keys()].join(', ') || 'no body'}`;
   // SolidCraft makes each loose piece a body of its own (seen with 0.40.1: "Strip" and "Strip (1)").
   const pieces = [...after.keys()].filter((name) => !before.has(name));
   if (pieces.length > 0) return `it would leave ${String(pieces.length + 1)} bodies where ${body} was one (${pieces.join(', ')}): the cut goes right through the part there. Give a point with more plastic round it, or a smaller size`;
   const changed = (name: string) => Math.abs((after.get(name) ?? 0) - (before.get(name) ?? 0)) > 1e-6;
-  const others = [...new Set([...before.keys(), ...after.keys()])].filter((name) => name !== body && changed(name));
+  const others = [...new Set([...before.keys(), ...after.keys()])].filter((name) => name !== body && !copies.includes(name) && changed(name));
   if (others.length > 0) return `at this point it would change ${others.join(', ')}, not only ${body}; give a point on a face of ${body} alone, away from other bodies`;
   if (Number.isFinite(before.get(body)) && !changed(body)) return `it would change nothing on ${body}: the point is not on a face of ${body}`;
   return null;
+}
+
+/** Said with what was built on a part the design places more than once; empty for any other. */
+export function copiesSaid(body: string, copies: readonly string[]): string {
+  if (copies.length === 0) return '';
+  const listed = copies.slice(0, 5).join(', ') + (copies.length > 5 ? ` and ${String(copies.length - 5)} more` : '');
+  return ` The design places this part ${String(copies.length + 1)} times: ${listed} changed the same way as ${body}. Tell the user that the other copies changed too.`;
 }
 
 /**
@@ -1040,11 +1050,15 @@ export function jointsMoving(joints: unknown, listing: unknown, body: string): s
   // moves with it (second review of PR 369: "Tip" in "Flap").
   const carriers: { id?: unknown; name?: unknown }[] = [];
   const seen = new Set<unknown>();
+  // A further copy of a part placed more than once is carried by the occurrences on its own way alone.
+  const copy = placementOf(listing, body);
+  if (copy?.place) carriers.push(...all.flatMap((entry) => entry.occurrences ?? []).filter((occurrence) => copy.path.includes(occurrence.id as number)));
   const queue = all.filter((entry) => entry.parent !== null && Array.isArray(entry.bodies) && entry.bodies.includes(body));
   for (let entry = queue.shift(); entry; entry = queue.shift()) {
     if (seen.has(entry.id)) continue;
     seen.add(entry.id);
-    for (const occurrence of entry.occurrences ?? []) {
+    // SolidCraft gives the part's plain name to its first placement.
+    for (const occurrence of (entry.occurrences ?? []).slice(0, 1)) {
       carriers.push(occurrence);
       queue.push(...all.filter((above) => above.id === occurrence.parent && above.parent !== null));
     }
@@ -1101,7 +1115,7 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
         const name = block && typeof args.name === 'string' ? args.name.trim() : undefined;
         const steps = wall ? wall.steps : block ? named(stepsOf(block, undefined, undefined, fit), name) : [];
         const body = wall ? wall.body : (block?.body ?? '');
-        const [listing] = steps.some((step) => step.command === 'sketch.create') ? await run([{ command: 'component.list', params: {} }]) : [undefined];
+        const [listing] = needsActive(body, steps) ? await run([{ command: 'component.list', params: {} }]) : [undefined];
         // A new part must not take the name of a body there is: its cuts would go into that one.
         const taken = ((listing as { components?: { bodies?: unknown }[] } | undefined)?.components ?? []).some((entry) => Array.isArray(entry.bodies) && entry.bodies.includes(body));
         if (wall && 'fresh' in wall && taken) return { content: [{ type: 'text', text: `Not built: there is a body named ${body} already; give the knob another name` }], isError: true };
@@ -1178,13 +1192,20 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
         let after: boolean | null = null;
         let lenient = 0;
         let fell = 0;
+        let copies: string[] = [];
         // One hole a step, measured after each: every hole has its own way in, also on a stepped part or on two faces.
         const follow = followParameters(sequence, given, values);
-        const sent = holes ? follow.steps.flatMap((step) => [step, measure]) : [...follow.steps, measure];
+        const sent = holes ? follow.steps.flatMap((step) => (step.command === 'component.activate' ? [step] : [step, measure])) : [...follow.steps, measure];
         try {
           results = await run(sent);
           // The point decides what SolidCraft cuts, so the named body is checked before the block stays.
-          const wrong = fresh ? null : misplaced(body, before, volumesOf(results[results.length - 1]));
+          const measures = results.filter((_, i) => sent[i]?.command === measure.command);
+          const now = volumesOf(measures.at(-1));
+          let wrong = fresh ? null : misplaced(body, before, now);
+          if (wrong) {
+            copies = copiesOf(listing ?? (await run([{ command: 'component.list', params: {} }]))[0], body, before.keys());
+            wrong = misplaced(body, before, now, copies);
+          }
           if (wrong) throw new Error(wrong);
           // A piece that does not touch the body stays in it apart, and SolidCraft only warns (audit W34, as mechanismTool.ts).
           const apart = results.map((result) => (result as { warning?: unknown } | undefined)?.warning).find((warning) => typeof warning === 'string' && warning.includes('separate pieces'));
@@ -1192,7 +1213,7 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
           if (holes) {
             const stocks: Stock[] = [];
             for (const [i, point] of holes.points.entries()) {
-              const [was, is] = [i === 0 ? measured : results[i * 2 - 1], results[i * 2 + 1]];
+              const [was, is] = [i === 0 ? measured : measures[i - 1], measures[i]];
               const taken = (volumesOf(was).get(body) ?? NaN) - (volumesOf(is).get(body) ?? NaN);
               // A seat is cut out of solid plastic: where its rim breaks out of the face it takes less than its cylinder.
               if (holes.whole && taken < holes.whole * STOCK_FULL - (holes.drop ?? 0))
@@ -1246,7 +1267,7 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
         if (held) log(`partbuddy_block ${String(args.block)}:${held}`);
         const said = (wall ? wall.text : block ? built(block, args, fit) + reachSaid(block, reach) + rootSaid + measuredSaid(block, thick, rim, fit) : '') +(block?.block === 'insertSeat' ? ` Each seat needs ${String(seatWall(block.size))} mm of plastic round it and ${String(SEAT_UNDER)} mm under it.` : '');
         const places = expressions.length === 0 ? '' : follow.fixed === 0 ? ' Its place follows the parameters it was given by.' : ` ${String(follow.fixed)} of the points given by expressions stay where they come to now: this block's command takes numbers only for its place, so build it again after those parameters change.`;
-        return { content: [{ type: 'text', text: `${said}${places}${stockSaid}${warnings.length > 0 ? ` SolidCraft warns: ${warnings.join(' ')}` : ''}` }] };
+        return { content: [{ type: 'text', text: `${said}${copiesSaid(body, copies)}${places}${stockSaid}${warnings.length > 0 ? ` SolidCraft warns: ${warnings.join(' ')}` : ''}` }] };
       } catch (cause) {
         return { content: [{ type: 'text', text: `Not built: ${(cause as Error).message}` }], isError: true };
       }

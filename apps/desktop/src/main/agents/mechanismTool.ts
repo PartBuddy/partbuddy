@@ -8,9 +8,9 @@ import { BRIDGE_SPAN, minimumFloor, minimumWall } from '@partbuddy/geometry';
 import { printInPlaceGap, type FitPrinter } from '../../shared/designFit';
 import { DEFAULT_MATERIAL, DEFAULT_PRINTER, drawnHole, fitClearance, heldSaid, unmeasuredSaid, type ToolMaterial, type ToolPrinter } from '../../shared/toolFit';
 
-import { componentOf, occurrenceOf, placed } from '../solidcraft/actions';
+import { activationOf, componentOf, copiesOf, occurrenceOf, onListed, placed } from '../solidcraft/actions';
 import { componentsWithBodies, printGroupsOf } from '../solidcraft/mirror';
-import { CURVED_FACE, FACE_DROP, SEAT_UNDER, fallenSaid, seatStock, seatWall, shortOf, valuesOf, type Stock } from './blockTool';
+import { CURVED_FACE, copiesSaid, FACE_DROP, SEAT_UNDER, fallenSaid, seatStock, seatWall, shortOf, valuesOf, type Stock } from './blockTool';
 import { markOf, TAKEN_BACK_SAID, takeBack, type Mark, type Run } from './takeBack';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 
@@ -453,17 +453,17 @@ export async function layOn(run: Run, body: string, down: Vec3, keepFace: KeepFa
  */
 export function activated(steps: Step[], listing: unknown): Step[] {
   const out: Step[] = [];
-  let active = 0;
+  let active = 'null';
   for (const [i, step] of steps.entries()) {
     // A plastic feature names its body in `body`; every other step in `targets`.
     const owner = (later: Step): unknown => (Array.isArray(later.params.targets) ? (later.params.targets as unknown[])[0] : later.command.startsWith('plastic.') ? later.params.body : undefined);
     const target = steps.slice(i).map(owner).find((name) => name !== undefined);
-    const component = typeof target === 'string' ? componentOf(listing, target) : 0;
-    if (component !== active) out.push({ command: 'component.activate', params: { component } });
-    active = component;
-    out.push(step);
+    const params = typeof target === 'string' ? activationOf(listing, target) : null;
+    if (JSON.stringify(params) !== active) out.push({ command: 'component.activate', params: params ?? { component: 0 } });
+    active = JSON.stringify(params);
+    out.push(typeof target === 'string' ? onListed(listing, target, step) : step);
   }
-  if (active !== 0) out.push({ command: 'component.activate', params: { component: 0 } });
+  if (active !== 'null') out.push({ command: 'component.activate', params: { component: 0 } });
   return out;
 }
 
@@ -502,6 +502,9 @@ async function build(site: Site, spec: { fixed: string; moving: string; name: st
     .filter((joint) => (joint.values ?? []).some((value) => typeof value.value === 'number' && Math.abs(value.value) > 1e-6))
     .map((joint) => String(joint.name));
   if (away.length > 0) throw new Error(`the joint(s) ${away.map((name) => JSON.stringify(name)).join(', ')} stand away from 0; drive them back with joint.drive first, so the bodies are where they were designed`);
+  // Two copies of one part share their geometry: each would get the other's half as well.
+  if (!makes && copiesOf(listing, spec.fixed, [spec.moving]).length > 0)
+    throw new Error(`${spec.fixed} and ${spec.moving} are two copies of the same part, so what is built on one is built on the other too. Make one of them a part of its own first (component.paste_new with in_place, then delete the placement it stands in for), then call again`);
   if (joins) {
     const list = ((joints as { joints?: unknown } | undefined)?.joints ?? []) as { name?: unknown; type?: unknown; a?: unknown; b?: unknown; frame_a?: { origin?: unknown; z?: unknown }; values?: { limits?: unknown }[] }[];
     const [a, b] = [placed(listing, spec.fixed), placed(listing, spec.moving)];
@@ -575,7 +578,9 @@ async function build(site: Site, spec: { fixed: string; moving: string; name: st
   // shortcut: a join is not checked to have added anything (H-09): SolidCraft names the body as changed even when the join lies wholly inside it (0.49.0); measure its volume if that turns up.
   const said = [...new Set(warnings)].map((warning) => warning.slice(0, 200));
   const unchecked = after.unchecked ? ` SolidCraft could not check whether ${spec.fixed} and ${spec.moving} overlap.` : '';
-  return `${unchecked}${said.length > 0 ? ` SolidCraft warns: ${said.join(' ')}` : ''}`;
+  const names = bodies.filter((name): name is string => typeof name === 'string');
+  const copies = (makes ? [spec.fixed] : [spec.fixed, spec.moving]).map((name) => copiesSaid(name, copiesOf(listing, name, names))).join('');
+  return `${copies}${unchecked}${said.length > 0 ? ` SolidCraft warns: ${said.join(' ')}` : ''}`;
 }
 
 /** What `inspect.interference` found: how many pairs overlap, their volume, and whether a pair could not be checked. */

@@ -296,6 +296,8 @@ release candidate on 0.40.1 when a step touches it.
 - A part an assembly places more than once is listed in `component.list` under its first body only; `document.inspect`
   names the others `<body> (<occurrence>/<occurrence>)`. To build on such a copy, activate its component with
   `occurrence` and `path` (`activationOf`); every copy gets the feature (0.62.0 and 0.77.0, checked 2026-12-30).
+  With the copy active, `targets` take the plain body name (`solid.cylinder` refuses the copy's), a plastic feature's `body` the
+  copy's; a joint takes `<occurrence>/<occurrence>` as the occurrence (0.77.0).
 - A SolidCraft window keeps `.~<file>.sc.lock` beside the open design; an engine without a window writes none. `doc.open` answers
   `open_elsewhere` only when the window was first, so PartBuddy asks `file.locks` (`lookElsewhere`). `save` over a file another
   program changed since is refused unless `overwrite`; PartBuddy keeps that state as a version first (0.77.0, checked 2026-12-30).
