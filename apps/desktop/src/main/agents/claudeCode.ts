@@ -244,8 +244,9 @@ export function parseStreamLine(line: string): ClaudeEvent[] {
       // An API error comes as a made-up answer, e.g. "Failed to authenticate: OAuth session expired…"
       // with "error":"authentication_failed","isApiErrorMessage":true (transcripts of 2.1.247 to 2.1.302);
       // the result after it carries the same text into the log and the chat's own card.
-      if (message.isApiErrorMessage === true) return [];
-      const content = (message.message as { content?: unknown } | undefined)?.content;
+      // The stream marks it by its `error` and the made-up model alone (2.1.354).
+      const { model, content } = (message.message as { model?: unknown; content?: unknown } | undefined) ?? {};
+      if (message.isApiErrorMessage === true || (typeof message.error === 'string' && model === '<synthetic>')) return [];
       if (!Array.isArray(content)) return [];
       const text = content
         .filter((block): block is { type: 'text'; text: string } => (block as { type?: unknown }).type === 'text')
@@ -289,6 +290,8 @@ export function parseStreamLine(line: string): ClaudeEvent[] {
       // say so in the chat (usability U-04, U-05).
       const limited = reason !== null && !signedOut && /limit reached|usage limit|rate.?limit/i.test(reason);
       const offline = reason !== null && !signedOut && /connection error|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|fetch failed|getaddrinfo/i.test(reason);
+      // Signed in, but Anthropic takes no work on this account's plan (403 oauth_org_not_allowed, 2.1.354).
+      const noPlan = reason !== null && !signedOut && /can.t use your Claude subscription/i.test(reason);
       const tokens = resultTokens(message);
       return [
         ...(sizes.length > 0 ? [{ type: 'context' as const, size: Math.max(...sizes) }] : []),
@@ -296,7 +299,7 @@ export function parseStreamLine(line: string): ClaudeEvent[] {
           type: 'done',
           ok: message.subtype === 'success' && message.is_error !== true,
           durationMs: typeof message.duration_ms === 'number' ? message.duration_ms : null,
-          detail: signedOut ? 'signedOut' : limited ? 'limit' : offline ? 'offline' : message.subtype === 'success' ? (message.is_error === true ? 'failed' : null) : typeof message.subtype === 'string' ? message.subtype : 'failed',
+          detail: signedOut ? 'signedOut' : limited ? 'limit' : offline ? 'offline' : noPlan ? 'noPlan' : message.subtype === 'success' ? (message.is_error === true ? 'failed' : null) : typeof message.subtype === 'string' ? message.subtype : 'failed',
           ...(reason ? { reason } : {}),
           ...(tokens ? { tokens } : {}),
         },

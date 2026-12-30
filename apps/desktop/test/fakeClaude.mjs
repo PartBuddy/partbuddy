@@ -199,6 +199,13 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: true, result: expired, duration_ms: 12 });
       continue;
     }
+    // "Refuse my plan": signed in, but the account's plan is not taken (Claude Code 2.1.354, 2026-12-30).
+    if (content.includes('Refuse my plan')) {
+      const refused = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)";
+      out({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text: refused }] }, error: 'oauth_org_not_allowed' });
+      out({ type: 'result', subtype: 'success', is_error: true, result: refused, duration_ms: 12 });
+      continue;
+    }
     // "Compact now": the boundary Claude Code reports after compacting its context (audit H-11).
     if (content.includes('Compact now')) {
       out({ type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 180000 } });

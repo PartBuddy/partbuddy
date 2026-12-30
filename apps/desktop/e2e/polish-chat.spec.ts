@@ -87,7 +87,7 @@ for (const size of WIDTHS) {
       await expect(page.getByTestId('question-card')).toBeVisible({ timeout: 30_000 });
       await settled();
       await shot('03-plan-card');
-      await page.getByTestId('question-card').getByRole('button', { name: 'Los' }).click();
+      await page.getByTestId('question-card').getByRole('button', { name: 'Bauen' }).click();
       await settled();
       await expect(page.getByTestId('mesh-summary')).toContainText('1', { timeout: 30_000 });
       await shot('04-built');
@@ -121,6 +121,16 @@ for (const size of WIDTHS) {
       await send('Make it fail');
       await settled();
       await shot('07-failed');
+
+      // Signed in, but the plan is refused: the German card alone, with both ways on.
+      await send('Refuse my plan');
+      const refused = page.getByTestId('turn-failed').last();
+      await expect(refused).toContainText('Claude-Abo nicht nutzbar', { timeout: 30_000 });
+      await expect(page.getByText(/^Claude Code can't use/)).toHaveCount(0);
+      await expect(refused.getByTestId('turn-check-plan')).toBeVisible();
+      await expect(refused.getByTestId('turn-sign-in')).toHaveText('Mit anderem Konto anmelden');
+      await settled();
+      await shot('07b-plan-refused');
 
       await composer.fill('Take your time');
       await page.getByRole('button', { name: 'Senden', exact: true }).click();
@@ -159,9 +169,9 @@ for (const size of WIDTHS) {
 
       // Last, since it signs the assistant out: an expired sign-in shows only the German card.
       await send('Expire my sign-in');
-      await expect(page.getByTestId('turn-failed')).toHaveCount(2, { timeout: 30_000 });
+      await expect(page.getByTestId('turn-failed')).toHaveCount(3, { timeout: 30_000 });
       await expect(page.getByText('Failed to authenticate')).toHaveCount(0);
-      await expect(page.getByTestId('turn-sign-in')).toBeVisible();
+      await expect(page.getByTestId('turn-sign-in').last()).toBeVisible();
       await shot('14-sign-in-expired');
       // WCAG 2.2 AA as far as axe sees it, in every state above (chat polish).
       expect(findings).toEqual([]);

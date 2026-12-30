@@ -651,7 +651,8 @@
         "other": "Der Assistent hat aufgehört, bevor er fertig war. Sende die Nachricht erneut.",
         "limit": "Dein Kontingent bei {provider} ist aufgebraucht. Ab {time} geht es weiter.",
         "limitLater": "Dein Kontingent bei {provider} ist aufgebraucht. Versuch es später erneut oder wähle einen anderen Assistenten.",
-        "offline": "Keine Verbindung zum Assistenten – prüfe die Internetverbindung, dann sende erneut."
+        "offline": "Keine Verbindung zum Assistenten – prüfe die Internetverbindung, dann sende erneut.",
+        "noPlan": "Du bist angemeldet, aber Claude nimmt das Abo dieses Kontos nicht an. Meist ist es abgelaufen oder eine Zahlung steht aus. Prüfe dein Abo oder melde dich mit einem anderen Konto an, dann sende die Nachricht erneut."
       },
       "retry": "Erneut senden",
       "continue": "Weiter",
@@ -662,11 +663,14 @@
         "limit": "Kontingent erreicht",
         "signedOut": "Anmeldung abgelaufen",
         "offline": "Keine Verbindung",
+        "noPlan": "Claude-Abo nicht nutzbar",
         "rounds": "Schrittlimit erreicht",
         "model": "Modell nicht verfügbar",
         "other": "Die Antwort kam nicht zustande"
       },
       "signInAgain": "Neu anmelden",
+      "checkPlan": "Abo prüfen",
+      "otherAccount": "Mit anderem Konto anmelden",
       "chooseRoute": "Anderen Assistenten wählen"
     },
     "examples": {
