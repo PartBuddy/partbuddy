@@ -25,7 +25,7 @@ Policy:
 * **No preview releases.** No alpha, beta, RC, canary or nightly versions. One exception in the code:
   `clipper2-ts@2.0.1-18` (row "Polygon offsetting and union").
 * Tooling runtime: Node 26.13.0 LTS (2026-10-28) and pnpm 12.16.1 (2026-10-27) [6][2]; in the code
-  since then Node 26.13.1 (`engines`) and pnpm 12.17.0 (`packageManager`).
+  since then Node 26.15.1 (`engines`) and pnpm 12.26.0 (`packageManager`).
 
 Maintenance figures (releases per year, open issues including pull requests, stars) come from the
 npm registry and the GitHub REST API on 2026-11-04 [2][3].
