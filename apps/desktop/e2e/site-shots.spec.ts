@@ -704,13 +704,15 @@ test('website pictures', async () => {
         { command: 'solid.cylinder', params: { diameter: 16, height: 16, base: [90, 20, 6], operation: 'join', targets: ['Foot'], name: 'Peg' } },
       ]);
       // Up and left, clear of the dock and the menu; then the wall of the hole and the side of the peg that look to the camera.
-      await pan([0.5, 0.6], [0.36, 0.42], 500);
+      await pan([0.5, 0.6], [0.29, 0.42], 500);
       await page.mouse.click(...(await spotOf(page, [30 - 5.8, 20 + 5.8, 8])));
       const peg = await spotOf(page, [90 + 5, 20 - 6.2, 14]);
       await page.keyboard.down('Control');
       await page.mouse.click(...peg);
       await page.keyboard.up('Control');
-      await page.mouse.click(...peg, { button: 'right' });
+      // The dock folded, and the menu opened at the peg's right side: beside it, not over it.
+      await page.getByTestId('hud-fold').click();
+      await page.mouse.click(...(await spotOf(page, [90 + 7.5, 20 + 2.6, 14])), { button: 'right' });
       await expect(page.getByTestId('menu-head')).toContainText('2 faces');
       await page.getByTestId('view-menu-fit-test').hover();
       // The menu from its top: the highlight stays on the entry.
@@ -719,6 +721,7 @@ test('website pictures', async () => {
       await page.getByTestId('view-menu-fit-test').hover();
       await shot('fit-test');
       await page.keyboard.press('Escape');
+      await page.getByTestId('hud-fold').click();
     });
     await step('repeat', async () => {
       await design('Tray', [
