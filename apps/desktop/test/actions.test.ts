@@ -358,11 +358,12 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     const box = { min: [9, 0, 0], max: [10, 10, 10] };
     const clearance = { overlaps: [], near: [], intended: [{ a: 'A', b: 'B', reason: 'press fit', volume_mm3: 100, session: true }] };
     const interference = { count: 1, interferences: [{ a: 'A', b: 'B', bbox: box, volume_mm3: 100 }] };
-    const measure = (again: unknown) => {
+    const measure = (again: unknown, others: Record<string, unknown> = {}) => {
+      const answers: Record<string, unknown> = { 'inspect.clearance': clearance, 'inspect.interference': again, ...others };
       const requester: ControlRequester = {
         request: <T>(_method: string, params: Record<string, unknown> = {}) => {
           const commands = params.commands as { command: string }[];
-          const results = commands.map((step) => (step.command === 'inspect.clearance' ? clearance : step.command === 'inspect.interference' ? again : {}));
+          const results = commands.map((step) => answers[step.command] ?? {});
           return Promise.resolve({ completed: results.length, results } as T);
         },
       };
@@ -371,6 +372,10 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     expect(await measure(interference)).toEqual({ overlaps: [{ a: 'A', b: 'B', volume: 100, box }], near: [] });
     expect(await measure({ count: 0 })).toEqual({ overlaps: [], near: [], incomplete: true });
     expect(clearanceOf({ intended: [{ a: 'A', b: 'B', reason: 'sits on it', distance_mm: 0 }] })).toEqual({ overlaps: [], near: [], incomplete: true });
+    // Apart as they stand, a declared pair is in no answer, and the joint runs skip it: only a design with joints needs to say so.
+    const apart = { 'inspect.clearance': { overlaps: [], near: [] }, 'assembly.intended_contact.list': { contacts: [{ a: { body: 'A' }, b: { body: 'B' }, reason: 'x' }] } };
+    expect(await measure({}, apart)).toEqual({ overlaps: [], near: [] });
+    expect(await measure({}, { ...apart, 'joint.list': { joints: [{ name: 'Hinge' }] } })).toEqual({ overlaps: [], near: [], incomplete: true });
   });
 
   it('checks a driver\'s way to the screw holes of the parts, and names only those their own body blocks', () => {

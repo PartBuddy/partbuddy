@@ -527,7 +527,8 @@ export class ActionService {
     // One part has no pair to measure; its screw holes are still checked below.
     const reply = bodies.length >= 2 ? await this.batch([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], false) : { results: [{}] };
     if (reply.failed) throw new Error(reply.failed.error);
-    const found = await this.withIntended(clearanceOf(reply.results?.[0]), reply.results?.[0]);
+    const measuredPairs = await this.withIntended(clearanceOf(reply.results?.[0]), reply.results?.[0]);
+    const found = bodies.length >= 2 && (await this.sweepsSkipPairs()) ? { ...measuredPairs, incomplete: true as const } : measuredPairs;
     const screwBlocked = await this.screwReach(bodies).catch((error: unknown) => {
       console.warn('PartBuddy: checking that a driver reaches the screws failed', error);
       return [];
@@ -559,6 +560,17 @@ export class ActionService {
     if (reply.failed) throw new Error(reply.failed.error);
     const read = steps.map((_, i) => clearanceOf({ overlaps: (reply.results?.[i] as { interferences?: unknown } | undefined)?.interferences }).overlaps);
     return { ...found, overlaps: [...found.overlaps, ...read.flat()], ...(read.some((pair) => pair.length === 0) ? { incomplete: true as const } : {}) };
+  }
+
+  /**
+   * Whether `joint.sweep` leaves pairs out: SolidCraft 0.77 skips those a file declares intended and does not say so, so
+   * parts that only meet as a joint moves would pass unseen. A SolidCraft before 0.77 has no such list and skips none.
+   */
+  private async sweepsSkipPairs(): Promise<boolean> {
+    const reply = await this.batch([{ command: 'joint.list', params: {} }, { command: 'assembly.intended_contact.list', params: {} }], false).catch(() => null);
+    const [listed, declared] = (reply?.results ?? []) as ({ joints?: unknown; contacts?: unknown } | undefined)[];
+    const some = (value: unknown) => Array.isArray(value) && value.length > 0;
+    return some(listed?.joints) && some(declared?.contacts);
   }
 
   /** The screw holes of the bodies a driver cannot reach for the body itself (screwReachSteps); a failed check names none. */
