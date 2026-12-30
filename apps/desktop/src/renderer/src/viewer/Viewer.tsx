@@ -24,6 +24,7 @@ import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
 import { cutThrough, GLUE_GAP, leaveScanTools, measureFace, restoreScan, standScan } from '../scan/actions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
+import { ScanPartDialog } from '../scan/ScanPartDialog';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
 import { currentDeviation, samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
 import { Busy } from '../ui/Feedback';
@@ -1873,6 +1874,7 @@ export function Viewer() {
       data-revision={model.status === 'ready' ? model.revision : undefined}
       data-sketches={model.status === 'ready' ? model.sketches.length : undefined}
     >
+      <ScanPartDialog />
       {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0 || scanned) ? (
         <>
           <div className={`relative h-full w-full ${offline ? 'opacity-50 grayscale' : ''}`} data-testid="viewport">

@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, insideLoop, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, insideLoop, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
+import type { ScanEntry } from '../../../shared/scan';
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
 
 /**
@@ -14,7 +15,7 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
  * `sketch` turns a cut through the scan into lines and arcs. `faces` tells the assistant about the scan.
  */
 export type ScanCall =
-  | { call: 'read'; scan: string; bytes: Uint8Array; format: ScanFormat }
+  | { call: 'read'; scan: string; bytes: Uint8Array; format: ScanFormat; part?: ScanEntry['part'] }
   | { call: 'prepare'; scan: string; scale: number }
   | { call: 'table' | 'loose'; scan: string }
   | { call: 'lasso'; scan: string; view: number[]; loop: [number, number][] }
@@ -41,7 +42,8 @@ export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unsc
 /** A face of the scan and the places of its triangles' corners, to light it up. */
 export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array; /** The share of it that was put back, not scanned. */ putBack: number };
 export interface ScanAnswers {
-  read: { size: [number, number, number]; triangles: number };
+  /** `parts`: what a 3MF offers to choose from. */
+  read: { size: [number, number, number]; triangles: number; parts: ScanPart[] };
   prepare: ScanEdited;
   /** Null where there is nothing to take away. */
   table: ScanMarked | null;
@@ -147,9 +149,9 @@ const BRIDGE = 6;
 async function answer(request: ScanCall): Promise<Answer> {
   switch (request.call) {
     case 'read': {
-      const mesh = parseScan(request.bytes, request.format);
+      const { mesh, parts } = request.format === '3mf' ? parseScan3mf(request.bytes, request.part) : { mesh: parseScan(request.bytes, request.format), parts: [] };
       scans.set(request.scan, { mesh, facets: null, marked: null, restored: [], earlier: [] });
-      return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3 } };
+      return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3, parts } };
     }
     case 'prepare': {
       const loaded = loadedOf(request.scan);

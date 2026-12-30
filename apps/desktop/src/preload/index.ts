@@ -186,7 +186,7 @@ const api: PartBuddyApi = {
     list: () => invoke(invokeChannels.scanList),
     load: (path) => invoke(invokeChannels.scanLoad, path === undefined ? {} : { path }),
     read: (id) => invoke(invokeChannels.scanRead, { id }),
-    settleUnit: (id, size) => invoke(invokeChannels.scanSettleUnit, { id, size }),
+    settleUnit: (id, size, part) => invoke(invokeChannels.scanSettleUnit, { id, size, ...(part === undefined ? {} : { part }) }),
     rename: (id, name) => invoke(invokeChannels.scanRename, { id, name }),
     remove: (id) => invoke(invokeChannels.scanRemove, { id }),
     control: (id, control) => invoke(invokeChannels.scanControl, { id, control }),

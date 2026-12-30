@@ -11,7 +11,7 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, PrintCheck, PutBackBox, Restoration, ScanDeviation, ScanFace, ScanSketch, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, PrintCheck, PutBackBox, Restoration, ScanDeviation, ScanFace, ScanPart, ScanSketch, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry } from 'three';
 import { create } from 'zustand';
 
@@ -98,6 +98,13 @@ export interface ScanCut {
   at: number;
   sketch: ScanSketch;
   used: boolean[];
+}
+/** A 3MF with several parts, whose template is still to be chosen. */
+export interface ScanChoice {
+  scan: string;
+  name: string;
+  parts: ScanPart[];
+  done: (part: number | 'all') => void;
 }
 /** Triangles of a scan marked to be taken away. */
 export interface ScanMark {
@@ -430,6 +437,8 @@ interface StudioState {
   scans: ScanModel[];
   /** Scans hidden in the view, by id. */
   scanHidden: string[];
+  /** Asked about one after the other. */
+  scanChoices: ScanChoice[];
   setScanShown: (id: string, shown: boolean) => void;
   /** Where the pointer is on a scan while nothing of a body lies before it. */
   scanHover: { scan: string; point: Vec3; normal: Vec3 } | null;
@@ -727,6 +736,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   scans: [],
   scanHidden: [],
+  scanChoices: [],
   setScanShown: (id, shown) => {
     const { scanHidden } = useStudio.getState();
     set({ scanHidden: shown ? scanHidden.filter((entry) => entry !== id) : [...scanHidden, id], scanHover: null });

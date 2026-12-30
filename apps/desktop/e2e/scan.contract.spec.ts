@@ -505,7 +505,7 @@ test('what broke off a scan is proposed from its other side, comes in as a piece
 test('a downloaded 3MF is loaded as a template in its own unit, without a question for its scale', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
   const file = join(work, 'Halter.3mf');
-  writeFileSync(file, model3mf(`<object id="1">${cube3mf(4, 2, 1)}</object>`, '<item objectid="1" transform="1 0 0 0 1 0 0 0 1 3 3 0"/>', 'centimeter'));
+  writeFileSync(file, model3mf(`<object id="1">${cube3mf(4, 2, 1)}</object><object id="2" name="Stift">${cube3mf(1, 1, 2)}</object><object id="3">${cube3mf(0.02)}</object>`, '<item objectid="2"/><item objectid="3"/><item objectid="1" transform="1 0 0 0 1 0 0 0 1 3 3 0"/>', 'centimeter'));
   const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7937', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
   const { page, app } = launched;
   try {
@@ -515,8 +515,19 @@ test('a downloaded 3MF is loaded as a template in its own unit, without a questi
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
     }, file);
     await page.getByTestId('structure-empty-scan').click();
+    // The largest part is chosen already; the splinter is not offered.
+    await expect(page.getByTestId('scan-part')).toHaveText([/40 × 20 × 10 mm/, /Stift.*10 × 10 × 20 mm/]);
+    await expect(page.getByTestId('scan-parts').getByRole('radio').first()).toBeChecked();
+    await page.screenshot({ path: test.info().outputPath('parts.png') });
+    await page.getByTestId('scan-part').nth(1).click();
+    await page.getByTestId('scan-parts-load').click();
     await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
-    await expect(page.getByTestId('notice')).toContainText('40 × 20 × 10 mm');
+    await expect(page.getByTestId('notice')).toContainText('10 × 10 × 20 mm');
+    // Kept with the project: opened again, nothing is asked and the same part is there.
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { project: { duplicate(): Promise<void> } } }).partbuddy.project.duplicate());
+    await expect(page.getByTestId('design-name')).toHaveText('Halter copy', { timeout: 30_000 });
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    await expect(page.getByTestId('scan-parts')).toHaveCount(0);
     await page.getByTestId('structure-scan').click();
     await expect(page.getByTestId('scan-control')).toHaveAttribute('data-state', 'stated');
     await expect(page.getByTestId('scan-pocket-control')).toHaveCount(0);

@@ -1,3 +1,4 @@
+import type { ScanPart } from '@partbuddy/geometry';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +14,12 @@ import { askScanWorker, ScanFailure } from './worker';
 const setScan = (id: string, change: Partial<ScanModel>) => {
   useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id ? { ...scan, ...change } : scan)) }));
 };
+
+/** Asks which part of a 3MF is the template (ScanPartDialog.tsx); not answered when the scan goes meanwhile. */
+const choosePart = (scan: string, name: string, parts: ScanPart[]) =>
+  new Promise<number | 'all'>((done) => {
+    useStudio.setState((state) => ({ scanChoices: [...state.scanChoices, { scan, name, parts, done }] }));
+  });
 
 function drop(scan: ScanModel): void {
   scan.geometry?.dispose();
@@ -33,11 +40,22 @@ export function useScans(): void {
       // Whether the scan is still wanted: another project or a removal may come while it is read.
       const wanted = () => live && useStudio.getState().scans.some((scan) => scan.id === entry.id);
       try {
-        const bytes = await api.read(entry.id);
-        if (!wanted()) return;
-        const { size, triangles } = await askScanWorker({ call: 'read', scan: entry.id, bytes, format: entry.edited ? 'ply' : entry.format }, [bytes.buffer as ArrayBuffer]);
-        if (!wanted()) return;
-        const unit = entry.unit ?? (await api.settleUnit(entry.id, size)).unit ?? 'mm';
+        const read = async (part: ScanEntry['part']) => {
+          const bytes = await api.read(entry.id);
+          return wanted() ? askScanWorker({ call: 'read', scan: entry.id, bytes, format: entry.edited ? 'ply' : entry.format, ...(part === undefined ? {} : { part }) }, [bytes.buffer as ArrayBuffer]) : null;
+        };
+        let { part } = entry;
+        let found = await read(part);
+        if (!found || !wanted()) return;
+        const [largest, second] = found.parts;
+        if (entry.unit === null && largest && second) {
+          part = await choosePart(entry.id, entry.name, found.parts);
+          if (!wanted()) return;
+          if (part !== largest.part) found = await read(part);
+          if (!found || !wanted()) return;
+        }
+        const { size, triangles } = found;
+        const unit = entry.unit ?? (await api.settleUnit(entry.id, size, part)).unit ?? 'mm';
         // An edited scan was written in millimetres.
         const prepared = await askScanWorker({ call: 'prepare', scan: entry.id, scale: entry.edited ? 1 : UNIT_MM[unit] });
         if (!wanted()) return;
@@ -68,6 +86,7 @@ export function useScans(): void {
           return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, edited, undo: false, putBack: [], control: entry.control };
         }),
         scanHidden: scanHidden.filter((id) => ids.has(id)),
+        scanChoices: useStudio.getState().scanChoices.filter((choice) => ids.has(choice.scan)),
       });
       for (const entry of added) void load(entry);
     };
@@ -87,7 +106,7 @@ export function useScans(): void {
       offAsk();
       for (const scan of useStudio.getState().scans) drop(scan);
       leaveScanTools();
-      useStudio.setState({ scans: [], scanHidden: [], scanHover: null });
+      useStudio.setState({ scans: [], scanHidden: [], scanHover: null, scanChoices: [] });
     };
   }, [documentId, t, i18n.language]);
 }

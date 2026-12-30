@@ -23,6 +23,9 @@ export type ScanControl = z.infer<typeof scanControlSchema>;
 /** From this share on a scan's scale is off rather than its surface noisy. */
 export const CONTROL_LIMIT = 0.005;
 
+const scanPartSchema = z.union([z.number().int().nonnegative(), z.literal('all')]);
+export const scanSettleSchema = z.object({ id: scanIdSchema, size: z.tuple([z.number(), z.number(), z.number()]), part: scanPartSchema.optional() }).strict();
+
 export const scanEntrySchema = z
   .object({
     id: scanIdSchema,
@@ -33,6 +36,8 @@ export const scanEntrySchema = z
     /** It was cleaned or turned: `<id>.edited.ply`, in millimetres, is shown in place of the scanner's file. */
     edited: z.literal(true).optional(),
     control: scanControlSchema.optional(),
+    /** Of a 3MF with several parts: the chosen one by its place in the file, or all of them. */
+    part: scanPartSchema.optional(),
   })
   .strict();
 export type ScanEntry = z.infer<typeof scanEntrySchema>;

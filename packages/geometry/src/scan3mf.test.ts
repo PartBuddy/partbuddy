@@ -1,12 +1,12 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import { parseScan, ScanError } from './scan';
+import { parseScan3mf, ScanError } from './scan';
 import { cube3mf, model3mf } from './testShapes';
 
 /** The box and the volume of a 3MF read as a template. */
 function read(bytes: Uint8Array) {
-  const { positions, index } = parseScan(bytes, '3mf');
+  const { positions, index } = parseScan3mf(bytes, 'all').mesh;
   const at = (v: number, k: number) => positions[(index[v] ?? 0) * 3 + k] ?? 0;
   const [min, max] = [Math.min, Math.max].map((most) => [0, 1, 2].map((k) => most(...positions.filter((_, i) => i % 3 === k))));
   let volume = 0;
@@ -30,6 +30,28 @@ describe('a 3MF as a template', () => {
 
   it('keeps a mirrored part the right way out', () => {
     expect(read(model3mf(`<object id="1">${cube3mf(2)}</object>`, '<item objectid="1" transform="-1 0 0 0 1 0 0 0 1 0 0 0"/>')).volume).toBe(8);
+  });
+
+  it('offers its real parts once, the largest first, and reads the chosen one', () => {
+    const objects = [
+      `<object id="1" name="Pin &amp; cap">${cube3mf(4)}</object>`,
+      `<object id="2">${cube3mf(20, 10, 5)}</object>`,
+      `<object id="3" name="splinter">${cube3mf(3, 0.2, 0.2)}</object>`,
+      '<object id="4" name="empty"><mesh><vertices/><triangles/></mesh></object>',
+      '<object id="9"><components><component objectid="2"/><component objectid="1"/></components></object>',
+    ].join('');
+    const settings = '<config><object id="9"><metadata key="name" value="Holder"/><part id="2" subtype="normal_part"><metadata key="name" value="Body"/></part></object></config>';
+    const file = model3mf(objects, '<item objectid="1" transform="1 0 0 0 1 0 0 0 1 50 0 0"/><item objectid="3"/><item objectid="4"/><item objectid="9"/>', 'millimeter', { 'Metadata/model_settings.config': strToU8(settings) });
+    const { mesh, parts } = parseScan3mf(file);
+    expect(parts).toEqual([{ part: 3, name: 'Body', size: [20, 10, 5] }, { part: 0, name: 'Pin & cap', size: [4, 4, 4] }]);
+    expect(Math.max(...mesh.positions)).toBe(20);
+    expect(Math.max(...parseScan3mf(file, 0).mesh.positions)).toBe(54);
+    expect(parseScan3mf(file, 'all').mesh.index.length / 3).toBe(48);
+  });
+
+  it('has one part to offer when the rest are splinters', () => {
+    const file = model3mf(`<object id="1">${cube3mf(0.3)}</object><object id="2">${cube3mf(9)}</object>`, '<item objectid="1"/><item objectid="2"/>');
+    expect(parseScan3mf(file).parts).toEqual([{ part: 1, name: '', size: [9, 9, 9] }]);
   });
 
   it('refuses what is no model', () => {

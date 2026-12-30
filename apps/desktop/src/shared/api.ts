@@ -356,8 +356,8 @@ export interface PartBuddyApi {
     /** Loads a scan (PLY, STL, OBJ, 3MF) into the open project; asks with the open dialog without a path. */
     load(path?: string): Promise<{ loaded: boolean }>;
     read(id: string): Promise<Uint8Array>;
-    /** Keeps the unit of a new scan: millimetres, or what the user says when `size` in them is an unlikely one. */
-    settleUnit(id: string, size: [number, number, number]): Promise<ScanEntry>;
+    /** Keeps the chosen `part` and the unit of a new scan: millimetres, or what the user says when `size` in them is an unlikely one. */
+    settleUnit(id: string, size: [number, number, number], part?: ScanEntry['part']): Promise<ScanEntry>;
     rename(id: string, name: string): Promise<void>;
     /** Takes a scan out of the project; its file goes to the recycle bin. */
     remove(id: string): Promise<void>;

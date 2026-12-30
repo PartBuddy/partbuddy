@@ -3,7 +3,7 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 
-import { parse3mf } from './scan3mf';
+import { parse3mf, realParts, type ScanPart } from './scan3mf';
 
 /**
  * 3D scans: large open meshes a scanner wrote, read as they are, or a downloaded model to rebuild. A scan is a template to measure and fit parts to; it
@@ -28,15 +28,28 @@ export class ScanError extends Error {
 }
 
 /** Reads a scan: corners at the same place become one, triangles without an area or with a broken corner are left out. */
-export function parseScan(bytes: Uint8Array, format: ScanFormat): ScanMesh {
+export function parseScan(bytes: Uint8Array, format: Exclude<ScanFormat, '3mf'>): ScanMesh {
   // The loaders read a whole buffer; a view into a larger one is copied out.
   const buffer = (bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer) as ArrayBuffer;
-  const parts = format === '3mf' ? parse3mf(bytes) : format === 'obj' ? objParts(new TextDecoder().decode(bytes)) : [format === 'ply' ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer)];
+  const parts = format === 'obj' ? objParts(new TextDecoder().decode(bytes)) : [format === 'ply' ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer)];
   const only = parts[0];
   if (format === 'ply' && only && !only.index && only.hasAttribute('position') && only.getAttribute('position').count > 0) throw new ScanError('points');
   const mesh = weld(parts);
   if (mesh.index.length === 0) throw new ScanError('empty');
   return mesh;
+}
+
+/**
+ * Reads a 3MF: the part at place `part`, `all` of them as they stand on the plate, or the largest without a wish. `parts`:
+ * what there is to choose from.
+ */
+export function parseScan3mf(bytes: Uint8Array, part?: number | 'all'): { mesh: ScanMesh; parts: ScanPart[] } {
+  const all = parse3mf(bytes);
+  const parts = realParts(all);
+  const one = all[typeof part === 'number' ? part : (parts[0]?.part ?? 0)];
+  const mesh = weld((part === 'all' ? all : one ? [one] : []).map((entry) => entry.mesh));
+  if (mesh.index.length === 0) throw new ScanError('empty');
+  return { mesh, parts };
 }
 
 function objParts(text: string): BufferGeometry[] {

@@ -67,7 +67,7 @@ function without({ control, edited, ...scan }: Omit<ScanEntry, 'control' | 'edit
   return { ...scan, ...(edited ? { edited: true as const } : {}), ...(scale ? { control: scale } : {}) };
 }
 
-export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; control?: ScanControl | null }): ScanEntry[] {
+export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; part?: number | 'all'; control?: ScanControl | null }): ScanEntry[] {
   findScan(folder, id);
   writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, ...change }) : entry)));
   return readScans(folder);
