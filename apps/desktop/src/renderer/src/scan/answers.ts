@@ -1,3 +1,4 @@
+import { standingOf } from '@partbuddy/geometry';
 import { Box3 } from 'three';
 
 import type { ScanAsk } from '../../../shared/scan';
@@ -18,6 +19,17 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
   const { scans } = useStudio.getState();
   if (ask.ask === 'sizes')
     return scans.flatMap(({ id, geometry, triangles, putBack }) => (geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles, putBack }] : []));
+  if (ask.ask === 'standing') {
+    const found = await Promise.all(ask.bodies.map(async (name) => ({ name, model: (await mirrored(name, ask.revision))?.model })));
+    return standingOf(
+      found.map(({ name, model }) => {
+        const index = model?.geometry.index;
+        if (!index) throw new Error(`The view did not show "${name}" in time; call again.`);
+        if (model.openEdges > 0) throw new Error(`"${name}" is no closed solid, so it has no volume to weigh.`);
+        return { positions: model.geometry.getAttribute('position').array, index: index.array };
+      }),
+    );
+  }
   const { scan } = ask;
   if (scans.find((entry) => entry.id === scan)?.status !== 'ready') throw new Error('The scan is still being read, or could not be read; try again in a moment.');
   switch (ask.ask) {

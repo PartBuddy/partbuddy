@@ -94,6 +94,8 @@ export const SCAN_SIDES = ['front', 'right', 'back', 'left', 'top', 'bottom'] as
 export type ScanSide = (typeof SCAN_SIDES)[number];
 /** What the assistant's tool asks of the view, which holds the scans' triangles (main/agents/scanTool.ts). */
 export const scanAskSchema = z.discriminatedUnion('ask', [
+  /** No scan: how bodies of the design stand, for `partbuddy_tipping`; the view has their meshes too. */
+  z.object({ ask: z.literal('standing'), bodies: z.array(z.string().max(200)).min(1).max(50), revision: z.number() }).strict(),
   z.object({ ask: z.literal('sizes') }).strict(),
   z.object({ ask: z.literal('faces'), scan: scanIdSchema, point: vec3.optional() }).strict(),
   z.object({ ask: z.literal('section'), scan: scanIdSchema, axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
@@ -116,6 +118,7 @@ const surfaceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cone'), origin: vec3, axis: vec3, half: z.number() }),
 ]);
 export const scanAnswers = {
+  standing: z.object({ base: z.array(point2).min(1), bottom: z.number(), bodies: z.array(z.object({ centre: vec3, volume: z.number().positive(), surface: z.number().positive() })).min(1).max(50) }),
   /** `putBack`: where what broke off was put back, so the scan there was never scanned. */
   sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })) })).max(MAX_SCANS),
   /** `open`: the side of the whole part nothing was scanned of. */

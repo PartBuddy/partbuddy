@@ -102,3 +102,4 @@ export { restorations, type Restoration } from './scanRestore';
 export { sectionOf, type ScanOutline } from './scanSection';
 export { arcCircle, curvePoints, sketchOf, type ScanCurve, type ScanSketch, type SketchLoop } from './scanSketch';
 export { betweenFaces, faceAt, mainFaces, openSide, type ScanFace, type ScanSurface } from './scanFace';
+export { standingOf, tippingOf, type Standing, type StandingMesh, type Tipping } from './standing';
