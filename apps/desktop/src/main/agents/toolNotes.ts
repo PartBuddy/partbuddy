@@ -75,6 +75,10 @@ export const TOOL_NOTES = [
     'size, web, depth: the wall thickness, direction: negative, clip: whole, margin: the rim, targets: [body]}`. `through_all` also cuts the ' +
     'opposite wall of a box. For printing: a web of 1.2 mm or more, a rim of 3 mm or more, and in a standing wall cells of at most about ' +
     '10 mm across, so their tops bridge. It cuts at most 1000 cells.',
+  '- Overlaps: printed parts must not overlap. `assembly.intended_contact.add`, `assembly.clash_review.set` and ' +
+    '`exclude_pairs` with a reason are refused, since the print check would no longer see the pair; `[a, b]` without a reason works.',
+  "- SolidCraft's notes above recommend `run_script`, `find_commands` and `call_command`: they are refused here. Use `batch` " +
+    'in place of a script, and `list_commands` and `execute` to find and run a command.',
   '- `describe_command` takes `{"id": "solid.extrude"}`, not `command`.',
 ].join('\n');
 
@@ -94,7 +98,8 @@ export function withSkillNote(name: string, result: ToolResult): ToolResult {
  * `describe_command` without its JSON schemas (issue #446): SolidCraft answers the whole input schema with its `$defs`
  * and the output schema, about 10,000 characters for solid.box, which then stays in the conversation. The model needs
  * the one-line `params` signature, the command's description and one line per parameter, with the values an enum takes.
- * Anything that is not such an answer goes through unchanged.
+ * Anything that is not such an answer goes through unchanged: so does SolidCraft 0.77's, short already, with `input`
+ * as text.
  */
 export function compactDescription(name: string, result: ToolResult): ToolResult {
   if (name !== 'describe_command' || result.isError === true || result.content.length !== 1) return result;

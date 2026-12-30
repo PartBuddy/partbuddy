@@ -114,6 +114,13 @@ const PLASTIC_RULES_REASON =
   "sets SolidCraft's injection-moulding rules (draft, clearance), which plastic features then take as defaults; PartBuddy " +
   'sizes for printing from the print profile instead. Continue without it.';
 
+// SolidCraft 0.77: inspect.clearance and the sweeps leave a pair declared intended out of their findings.
+const INTENDED_REASON =
+  'declares an overlap as intended, and the print check would no longer see the pair. Printed parts must not overlap: move ' +
+  'or cut them apart, and leave no more than the gap the print profile gives.';
+const GROUPS_REASON =
+  'files parameters in SolidCraft\'s own groups, which PartBuddy does not show: it groups them by their comment "[Group] Label". Set that with parameters.comment.';
+
 /** Why a group is refused, where the general sentence would not tell the assistant what to do instead. */
 const GROUP_REASONS: Record<string, string> = {
   file: FILES_REASON,
@@ -171,6 +178,16 @@ export const REFUSED_COMMANDS: Record<string, string> = {
   // audit S-12: SolidCraft's plastic rules are injection-moulding rules (draft, clearance) that plastic features take as defaults.
   'plastic.manage_rules': PLASTIC_RULES_REASON,
   'plastic.assign_rule': PLASTIC_RULES_REASON,
+  'assembly.intended_contact.add': INTENDED_REASON,
+  'assembly.clash_review.set': INTENDED_REASON,
+  'assembly.drag_scope': WINDOW_REASON,
+  'sketch.snap.next': WINDOW_REASON,
+  'sketch.snap.previous': WINDOW_REASON,
+  'sketch.line.segment_kind': WINDOW_REASON,
+  'parameters.group.create': GROUPS_REASON,
+  'parameters.group.rename': GROUPS_REASON,
+  'parameters.group.delete': GROUPS_REASON,
+  'parameters.group.assign': GROUPS_REASON,
 };
 
 /**
@@ -235,7 +252,7 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
   'component.replace_with_link': ['path'],
   'motion.export': ['path'],
   'motion.export_animation': ['path'],
-  'sheet.export_dxf': ['path'],
+  'sheet.export_dxf': ['path', 'profile'],
   'sheet.export_bend_table': ['path'],
   'assembly.bom': ['path'],
   'timeline.export_script': ['path'],
@@ -244,6 +261,8 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
   'inspect.where_used': ['path', 'root'],
   'assembly.propagate': ['path', 'root'],
   'motion.load_case': ['output_path'],
+  'motion.simulate': ['output_path'],
+  'frame.profile_file.inspect': ['path'],
   'inspect.compare_picture': ['reference'],
 };
 
@@ -300,6 +319,11 @@ function decideCommand(id: unknown, params: Record<string, unknown>): ToolDecisi
   if (!COMMAND_ID.test(command)) return refuse(`${JSON.stringify(id)} is not an engine command id; ids look like solid.extrude, as list_commands lists them.`);
   const refused = entryOf(REFUSED_COMMANDS, command);
   if (refused) return refuse(`${command} ${refused}`);
+  // A reason as a pair's third entry declares it intended for the session (SolidCraft 0.77); [a, b] only skips it in that call.
+  const excluded = params.exclude_pairs;
+  if (excluded !== undefined && excluded !== null && !(Array.isArray(excluded) && excluded.every((pair) => Array.isArray(pair) && pair.length === 2))) {
+    return refuse(`${command} with exclude_pairs other than [[a, b], …] ${INTENDED_REASON} A pair without a reason is allowed.`);
+  }
   const made = decideNewParameters(command, params);
   if (!made.allow) return made;
   const checked = entryOf(CHECKED_WAYS, command);
@@ -338,6 +362,8 @@ function decideCommand(id: unknown, params: Record<string, unknown>): ToolDecisi
   for (const argument of fileArguments) {
     const value = params[argument];
     if (value === undefined) continue;
+    // sheet.export_dxf takes its layer profile as an object, or as text the path of a DXF profile file.
+    if (argument === 'profile' && isObject(value)) continue;
     // A photo the user sent (F6) may be laid out as a canvas or compared with the model; it is read, never written.
     if ((command === 'canvas.insert' || command === 'inspect.compare_picture') && isKeptPhoto(value)) continue;
     if (argument === 'font' && typeof value === 'string' && FONT_FAMILY.test(value)) continue;

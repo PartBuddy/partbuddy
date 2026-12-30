@@ -58,7 +58,7 @@ describe('actions at the selection (M1b-2)', () => {
     expect(commandOf({ action: 'patternCircular', body: 'B', points: [[5, 0, 22]], count: 4 })).toEqual({ command: 'solid.pattern.circular', params: { bodies: ['B'], axis: { face: [5, 0, 22] }, count: 4, join: true } });
     expect(designActionSchema.safeParse({ action: 'patternCircular', body: 'B', points: [[0, 0, 0]], count: 1 }).success).toBe(false);
     // The picked face onto the bed (0.54.1: a bar tilted 30° lay flat, z 0 to 5).
-    expect(commandOf({ action: 'alignFace', body: 'Plate', tool: 'Cube', points: [[33, 3, 5], [10, 2, 2]] })).toEqual({ command: 'solid.align', params: { bodies: ['Cube'], from_face: [10, 2, 2], to_face: [33, 3, 5] } });
+    expect(commandOf({ action: 'alignFace', body: 'Plate', tool: 'Cube', points: [[33, 3, 5], [10, 2, 2]], direction: [0, 0, 1] })).toEqual({ command: 'solid.align', params: { bodies: ['Cube'], from_face: [10, 2, 2], to_frame: { point: [33, 3, 5], z: [0, 0, 1] } } });
     expect(commandOf({ action: 'layFlat', body: 'B', points: [[12.99, 5, 2.5]] })).toEqual({ command: 'solid.align', params: { bodies: ['B'], from_face: [12.99, 5, 2.5], to_plane: 'XY' } });
     // One pull of the handle: a move, or a turn about the handle's middle (0.54.1: turned 90° about its middle, then moved).
     expect(commandOf({ action: 'move', body: 'B', points: [[15, 5, 5.5]], translate: [5, 0, 3] })).toEqual({ command: 'solid.move', params: { bodies: ['B'], translate: [5, 0, 3] } });
@@ -352,6 +352,30 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
       near: [{ a: 'A', b: 'C', distance: 0.1, from: [0, 10, 10], to: [0, 10.1, 10] }],
     });
     expect(clearanceOf(null)).toEqual({ overlaps: [], near: [] });
+  });
+
+  it('counts an overlap declared intended as one, and says so where it cannot measure it (SolidCraft 0.77)', async () => {
+    const box = { min: [9, 0, 0], max: [10, 10, 10] };
+    const clearance = { overlaps: [], near: [], intended: [{ a: 'A', b: 'B', reason: 'press fit', volume_mm3: 100, session: true }] };
+    const interference = { count: 1, interferences: [{ a: 'A', b: 'B', bbox: box, volume_mm3: 100 }] };
+    const measure = (again: unknown, others: Record<string, unknown> = {}) => {
+      const answers: Record<string, unknown> = { 'inspect.clearance': clearance, 'inspect.interference': again, ...others };
+      const requester: ControlRequester = {
+        request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+          const commands = params.commands as { command: string }[];
+          const results = commands.map((step) => answers[step.command] ?? {});
+          return Promise.resolve({ completed: results.length, results } as T);
+        },
+      };
+      return new ActionService(() => requester, tmpdir()).clearance(['A', 'B'], 0.2);
+    };
+    expect(await measure(interference)).toEqual({ overlaps: [{ a: 'A', b: 'B', volume: 100, box }], near: [] });
+    expect(await measure({ count: 0 })).toEqual({ overlaps: [], near: [], incomplete: true });
+    expect(clearanceOf({ intended: [{ a: 'A', b: 'B', reason: 'sits on it', distance_mm: 0 }] })).toEqual({ overlaps: [], near: [], incomplete: true });
+    // Apart as they stand, a declared pair is in no answer, and the joint runs skip it: only a design with joints needs to say so.
+    const apart = { 'inspect.clearance': { overlaps: [], near: [] }, 'assembly.intended_contact.list': { contacts: [{ a: { body: 'A' }, b: { body: 'B' }, reason: 'x' }] } };
+    expect(await measure({}, apart)).toEqual({ overlaps: [], near: [] });
+    expect(await measure({}, { ...apart, 'joint.list': { joints: [{ name: 'Hinge' }] } })).toEqual({ overlaps: [], near: [], incomplete: true });
   });
 
   it('checks a driver\'s way to the screw holes of the parts, and names only those their own body blocks', () => {

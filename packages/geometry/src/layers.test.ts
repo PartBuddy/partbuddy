@@ -21,8 +21,9 @@ const squareFunnel = (height: number, degrees: number) => {
 describe('what stands, cut in layers', () => {
   // Rounded as the carried outline grew, every corner left an arc that was never taken out again:
   // 40 triangles took 0.8 s at 5 mm and 33 s at 20 mm (review of pull request 363).
-  it.each([45, 50])('cuts a funnel of four flat sides at %s° four times as high in no more than twelve times the time', { timeout: 120_000 }, (degrees) => {
-    expect(growth(check, squareFunnel(5, degrees), squareFunnel(20, degrees))).toBeLessThan(12);
+  // Three to five times here, 12.2 on a busy runner (2026-12-30); the fault took forty-one, so twenty still catches it.
+  it.each([45, 50])('cuts a funnel of four flat sides at %s° four times as high in no more than twenty times the time', { timeout: 120_000 }, (degrees) => {
+    expect(growth(check, squareFunnel(5, degrees), squareFunnel(20, degrees))).toBeLessThan(20);
   });
 
   it('cuts only where something hangs or begins: a column 300 mm high under a lip costs no more than one of 30', { timeout: 120_000 }, () => {

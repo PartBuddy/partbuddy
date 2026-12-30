@@ -57,11 +57,15 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * 0.62.0 (1160, read on 2026-12-12; 0.59.0 to 0.61.0 in between) adds five in these groups and removes none: component.mirror
  * (a component placed again as its mirror image, or a new opposite-hand part), the read-only inspect.face_kernel_info and
  * inspect.surface_types (a display switch), frame.end_plate.split and sheet.bend_notes.add. None reads or writes a file.
+ * 0.77.0 (1271, read on 2026-12-30; 0.63.0 to 0.76.0 in between) adds 55 in these groups and removes none: among them the
+ * T-spline commands, solid.living_hinge, inspect.check_body, body.mass, model.select and the clash decisions
+ * (assembly.intended_contact and clash_review). policy.ts refuses the ones that declare an overlap intended, the window
+ * commands among the new sketch and assembly ones and parameters.group, and the file of frame.profile_file.inspect.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.62.0';
+export const KNOWN_COMMANDS_VERSION = '0.77.0';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -162,6 +166,16 @@ frame.end_plate.inspect frame.end_plate.split component.mirror inspect.face_kern
 model.control_net parameters.name_driven sheet.jog sketch.dimension_tolerance sketch.group.close sketch.group.make
 sketch.group.open sketch.group.properties sketch.group.ungroup sketch.set_color solid.loft.handles solid.wedge surface.loft.handles
 view.apply view.list view.save
+sketch.line.segment_kind sketch.snap.next sketch.snap.previous surface.inset surface.tspline surface.tspline.move_points
+surface.tspline.split surface.tspline.merge surface.tspline.net surface.tspline.attach surface.tspline.detach surface.tspline.continue
+surface.tspline.edge_order surface.tspline.band surface.tspline.weight surface.tspline.weight_range surface.tspline.fill surface.tspline.replace
+surface.tspline.mark surface.tspline.join sketch.helix solid.parting_draft solid.living_hinge solid.solid_sweep
+surface.from_net surface.rebuild surface.convert_to_nurbs surface.edit_face frame.profile_file.inspect frame.joint_plate
+frame.joint_plate.check body.mass inspect.check_body assembly.intended_contact.add assembly.intended_contact.remove assembly.intended_contact.list
+assembly.clash_review.set assembly.clash_review.save_check assembly.clash_review.list inspect.terminals parts.hole_size browser.show_all
+browser.swap_visibility browser.expand_visible assembly.drag_scope solid.convert_blend timeline.use_rebuilt parameters.group.create
+parameters.group.rename parameters.group.delete parameters.group.assign inspect.distance_to_body appearance.identification_color model.select
+inspect.section.measure
 `
     .split(/\s+/)
     .filter(Boolean),

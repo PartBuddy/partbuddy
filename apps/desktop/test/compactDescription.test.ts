@@ -24,6 +24,9 @@ describe('describe_command without its schemas (issue 446)', () => {
   it('passes other answers through unchanged', () => {
     const other = { content: [{ type: 'text', text: 'not json' }] };
     expect(compactDescription('describe_command', other)).toBe(other);
+    // SolidCraft 0.77 describes a command short by itself, with `input` as text.
+    const short = { content: [{ type: 'text' as const, text: JSON.stringify({ id: 'solid.box', label: 'Box', params: 'size', input: 'size: [x, y, z]' }) }] };
+    expect(compactDescription('describe_command', short)).toBe(short);
     const result = { content: [{ type: 'text', text: box }] };
     expect(compactDescription('list_commands', result)).toBe(result);
   });

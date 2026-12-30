@@ -160,6 +160,8 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     ['assembly.propagate', 'path'],
     ['assembly.propagate', 'root'],
     ['motion.load_case', 'output_path'],
+    ['motion.simulate', 'output_path'],
+    ['frame.profile_file.inspect', 'path'],
     ['inspect.compare_picture', 'reference'],
   ];
 
@@ -175,6 +177,20 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
       // Without the argument the command answers with its content.
       expect(execute(command, { body: 'Box' }), command).toEqual({ allow: true });
     }
+  });
+
+  it('takes the layer profile of sheet.export_dxf as an object, not as a file (SolidCraft 0.77)', () => {
+    expect(execute('sheet.export_dxf', { body: 'Box', profile: { bend_layer: 'BEND' } })).toEqual({ allow: true });
+    expect(execute('sheet.export_dxf', { body: 'Box', profile: 'laser.dxf' }).allow).toBe(false);
+  });
+
+  it('refuses to declare an overlap intended, which would blind the print check (SolidCraft 0.77)', () => {
+    expect(execute('assembly.intended_contact.add', { a: 'A', b: 'B', reason: 'fit' }).allow).toBe(false);
+    expect(execute('assembly.clash_review.set', { a: 'A', b: 'B', state: 'accepted', reason: 'fit' }).allow).toBe(false);
+    for (const exclude of [[['A', 'B', 'fit']], [['A', 'B'], ['C', 'D', '']], '[["A","B","fit"]]', [{ a: 'A', b: 'B', reason: 'fit' }]]) {
+      expect(execute('inspect.interference', { exclude_pairs: exclude }).allow, JSON.stringify(exclude)).toBe(false);
+    }
+    expect(execute('inspect.interference', { exclude_pairs: [['A', 'B']] })).toEqual({ allow: true });
   });
 
   it('takes a font by its family, not from a file', () => {

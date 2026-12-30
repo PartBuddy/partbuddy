@@ -4381,7 +4381,7 @@ test('a cube put against the box joins it, a ball cut out of it takes its materi
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
     await turnEnded(page);
     const beside = await page.getByTestId('viewer').getAttribute('data-revision');
-    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'alignFace', body: 'Body1', tool: 'Box 1', points: [[10, 10, 10], [50, 10, 10]] }));
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'alignFace', body: 'Body1', tool: 'Box 1', points: [[10, 10, 10], [50, 10, 10]], direction: [0, 0, 1] }));
     await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', beside ?? '', { timeout: 30_000 });
     await expect(page.getByTestId('notice')).toHaveCount(0);
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'combineJoin', body: 'Body1', tool: 'Box 1', keep: false, points: [[10, 10, 10]] }));
@@ -4856,7 +4856,7 @@ test('the assistant builds a print-in-place hinge with one call: one piece per b
   }
 });
 
-test('the assistant plugs a wall into a floor with tabs in slots; a wall flush with the floor\'s ends is refused with the way out', async () => {
+test('the assistant plugs a wall into a floor with tabs in slots, also one flush with the floor\'s ends', async () => {
   test.setTimeout(240_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -4875,7 +4875,8 @@ test('the assistant plugs a wall into a floor with tabs in slots; a wall flush w
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a wall plugged into a floor');
     await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByText(/SolidCraft cannot cut the slots where Flush ends flush with an edge of Floor/)).toBeVisible({ timeout: 90_000 });
+    // SolidCraft 0.53 refused it ("a section that does not close", said with the way out by mechanismTool.ts); 0.77.0 builds it.
+    await expect(page.getByText(/Built "Tabs": tabs on the edge of Flush where it meets Floor, in slots cut through Floor/)).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/Built "Tabs": tabs on the edge of Wall where it meets Floor, in slots cut through Floor/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
   } finally {
@@ -5535,10 +5536,10 @@ test('a drawing adjusted in the form is built as adjusted, engraved and flush in
     await turnEnded(page);
     await projectTab(page, 'timeline');
     await page.getByTestId('timeline-feature').first().waitFor();
-    const box = await page.getByTestId('viewport').boundingBox();
-    if (!box) throw new Error('viewport not visible');
-
     const place = async (mode: 'Engrave' | 'Flush in colour') => {
+      // Read anew each time: in a window as small as the runner's the assistant takes its width from the view.
+      const box = await page.getByTestId('viewport').boundingBox();
+      if (!box) throw new Error('viewport not visible');
       const spots = [[0.4, 0.75], [0.35, 0.7], [0.45, 0.8], [0.5, 0.6]] as const;
       let spot = 0;
       await expect(async () => {

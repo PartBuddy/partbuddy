@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -32,6 +32,11 @@ it('takes a scan out and hands its file to the recycle bin', async () => {
   expect(await removeScan(folder, scan.id, (file) => Promise.resolve(void gone.push(file)))).toEqual([]);
   expect(gone).toEqual([scanFile(folder, scan)]);
   await expect(readScanFile(folder, scan.id)).rejects.toThrow('no such scan');
+  // Without a recycle bin the file is set aside, not lost.
+  const other = await addScan(folder, source);
+  expect(await removeScan(folder, other.id, () => Promise.reject(new Error('Failed to perform delete operation')))).toEqual([]);
+  expect(existsSync(scanFile(folder, other))).toBe(false);
+  expect(readFileSync(join(folder, 'scans', 'removed', `${other.id}.stl`), 'utf8')).toBe('solid');
 });
 
 it('keeps an edited scan beside the file of the scanner and goes back to it', async () => {

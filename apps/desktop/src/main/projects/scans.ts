@@ -72,9 +72,16 @@ export function changeScan(folder: string, id: string, change: { name?: string; 
   return readScans(folder);
 }
 
-/** Takes a scan out of the project; `discard` moves its file to the system's recycle bin. */
+/**
+ * Takes a scan out of the project; `discard` moves its file to the system's recycle bin. Where there is none (a network
+ * drive, a service account) the file is set aside in `scans/removed`, so the scan goes and its data is not lost.
+ */
 export async function removeScan(folder: string, id: string, discard: (file: string) => Promise<void>): Promise<ScanEntry[]> {
-  await discard(scanFile(folder, findScan(folder, id)));
+  const file = scanFile(folder, findScan(folder, id));
+  await discard(file).catch(async () => {
+    await mkdir(join(folder, SCANS_FOLDER, 'removed'), { recursive: true });
+    await rename(file, join(folder, SCANS_FOLDER, 'removed', basename(file)));
+  });
   await rm(editedFile(folder, id), { force: true });
   writeScans(folder, readScans(folder).filter((entry) => entry.id !== id));
   return readScans(folder);
