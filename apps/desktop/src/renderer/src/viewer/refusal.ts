@@ -12,7 +12,8 @@ export function refusalKind(raw: string): RefusalKind {
   // The kernel's own check of a finished shape; its report quotes values such as "offset=", which is no wall thickness.
   if (/check refuses the result|failed tests:/.test(text)) return 'check';
   // Since 0.48 an emboss whose text or logo runs off its face (or over another one's pocket) is refused, no longer cut off.
-  if (/not fitting the selected target face|lies? off it/.test(text)) return 'offFace';
+  // A drawing beside the part: SolidCraft builds it with a warning, PartBuddy refuses it (actions.ts missedPart).
+  if (/not fitting the selected target face|lies? off it|removes no material|piece doesn't touch/.test(text)) return 'offFace';
   if (/shell|hollow|thickness|offset/.test(text)) return 'shell';
   if (/fillet|blend|round/.test(text)) return 'fillet';
   if (/chamfer/.test(text)) return 'chamfer';

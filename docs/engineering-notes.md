@@ -381,6 +381,9 @@ release candidate on 0.40.1 when a step touches it.
   takes every region, so a ring's hole is filled; `solid.extrude` keeps a loop inside a hole as
   material again, which is what a logo means (ring with a star: 78.76 mm³ at 0.6 mm, by hand
   111.7 + 19.6 mm² × 0.6). An SVG of strokes only has no profile and is refused.
+- A drawing beside the part is built with a warning only (0.77.0, 2026-12-30): an engraving "removes no material", a raised
+  one is a joined piece that "doesn't touch" the body. A ring in a file of 200 mm did that round a small part. The form
+  fits such a drawing to the face, and the preview takes both warnings as a refusal (`missedPart`).
 - SVG files are read by PartBuddy itself (`shared/svgDrawing.ts`, no DOM, also in the main process)
   and only the clean form goes on: `<path>`s of lines and cubics in mm, transforms applied, a
   nonzero loop that is no edge of the fill left out (SolidCraft's nesting is even-odd). Arcs as

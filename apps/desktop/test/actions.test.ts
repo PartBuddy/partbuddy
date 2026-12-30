@@ -6,11 +6,12 @@ import { BoxGeometry } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
+import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, missedPart, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
+import { refusalKind } from '../src/renderer/src/viewer/refusal';
 import { designActionSchema } from '../src/shared/contract';
 import { rootGrowth, type FeatureBlock } from '../src/shared/blocks';
 
@@ -386,6 +387,25 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     expect(offsetHolesOf({ lone: [hole('Base', [30, 15, 5]), hole('Base', [31.5, 15, 10])] })).toEqual([]);
     expect(offsetHolesOf({ lone: [{ ...hole('Base', [30, 15, 5]), d_mm: 'wide' }, hole('Cover', [31.5, 15, 10])] })).toEqual([]);
     expect(offsetHolesOf(null)).toEqual([]);
+  });
+});
+
+describe('a drawing that goes beside the part (30.12.2026)', () => {
+  const svg = [{ command: 'sketch.create', params: {} }, { command: 'sketch.insert_svg', params: {} }, { command: 'solid.extrude', params: {} }];
+  // SolidCraft 0.77.0's own words for a 181 mm ring on a 40 × 30 mm face, engraved and raised.
+  const cut = 'the cut removes no material; check where its profile lies, the direction and the distance';
+  const loose = "the joined piece doesn't touch `box`, so `box` is now in 2 separate pieces (New Body makes it a body of its own)";
+
+  it('is refused with SolidCraft’s reason, which other steps keep as a warning', () => {
+    expect(missedPart(svg, [{}, {}, { warning: cut }])).toBe(cut);
+    expect(missedPart(svg, [{}, null, { warning: loose }])).toBe(loose);
+    expect(missedPart(svg, [{}, {}, { warning: 'something else' }])).toBeNull();
+    expect(missedPart(svg, undefined)).toBeNull();
+    // A logo in colours: a fill on another one finds its pocket cut already.
+    expect(missedPart([...svg, { command: 'solid.combine', params: {} }], [{}, {}, {}, { warning: 'the cut removes no material; check that the tool bodies overlap `Body1`' }])).toBeNull();
+    expect(missedPart([{ command: 'solid.extrude', params: {} }], [{ warning: cut }])).toBeNull();
+    expect(refusalKind(cut)).toBe('offFace');
+    expect(refusalKind(loose)).toBe('offFace');
   });
 });
 

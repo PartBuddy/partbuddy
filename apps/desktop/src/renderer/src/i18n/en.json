@@ -2402,6 +2402,7 @@
       "snapFit": "A flexible arm with a catch that holds when printed standing too. The other part needs an opening as deep as the catch.",
       "logo": "An SVG file centred on the point, as wide as given. Areas and lines are built; turn text into paths first (Inkscape: Path › Object to Path)."
     },
+    "logoShrunk": "The file says {width} mm wide – too large for this face, so it was made smaller and put on the face’s middle.",
     "logoCentre": "On the middle of the face",
     "logoColours": "{count, plural, one {In its own colour (multi-colour print)} other {A body per colour (# colours, multi-colour print)}}",
     "logoInlaid": "{count, plural, one {# colour} other {# colours}}, each with its own filament",

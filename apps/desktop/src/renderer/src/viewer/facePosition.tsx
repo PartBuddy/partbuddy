@@ -39,6 +39,8 @@ export interface FacePosition {
   centre: Vec | null;
   /** Across and up from the face's middle, mm. */
   offset: [number, number];
+  /** Puts it on the face's middle. */
+  toMiddle: () => void;
   /** The fields and centre buttons. */
   controls: ReactNode;
 }
@@ -61,7 +63,14 @@ export function useFacePosition({ bodies, picks, active, busy, testId }: { bodie
     const [point = '', facing = ''] = at.split('\u0000');
     return facePlace(model, faceIndex, point.split(',').map(Number) as Vec, facing.split(',').map(Number) as Vec);
   }, [at, model, faceIndex]);
-  const [offset, setOffset] = useState<[number, number]>(() => (place ? [round2(-place.middle[0]), round2(-place.middle[1])] : [0, 0]));
+  const clickedOffset = (): [number, number] => (place ? [round2(-place.middle[0]), round2(-place.middle[1])] : [0, 0]);
+  const [offset, setOffset] = useState(clickedOffset);
+  // Another spot picked while the panel stays: it starts there, not as far from the new face's middle as on the face before.
+  const [offsetAt, setOffsetAt] = useState(at);
+  if (offsetAt !== at) {
+    setOffsetAt(at);
+    setOffset(clickedOffset());
+  }
   const centre = useMemo<Vec | null>(() => {
     if (!at) return null;
     const clicked = (at.split('\u0000')[0] ?? '').split(',').map(Number) as Vec;
@@ -142,5 +151,5 @@ export function useFacePosition({ bodies, picks, active, busy, testId }: { bodie
     </div>
   ) : null;
 
-  return { place, centre, offset, controls };
+  return { place, centre, offset, toMiddle: () => setOffset([0, 0]), controls };
 }
