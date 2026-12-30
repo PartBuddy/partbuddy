@@ -104,7 +104,7 @@ describe('partbuddy_scan', () => {
     expect(await askew([0.05, 0, 0.99875], [0.99875, 0, -0.05])).toBe(true);
     expect(await askew([0, 0, 1], [1, 0, 0], [0.05, 0, 0.99875])).toBe(false);
     const { call } = setup([PLUG], { faces: { faces: [face], open: null } });
-    expect((await call({ action: 'faces' })).text).toContain('propose the nominal sizes with ' + ASK_TOOL);
+    expect((await call({ action: 'faces' })).text).toContain('ask with ' + ASK_TOOL + ' only for the sizes a fit depends on');
     expect((await call({ action: 'faces', point: [0, 0, 0] })).text).not.toContain('To rebuild');
     expect((await setup([PLUG], { faces: { faces: [], open: null } }).call({ action: 'faces' })).text).toContain('inserted as a part');
   });
