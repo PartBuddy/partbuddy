@@ -4526,6 +4526,14 @@ test('the light says when it still measures or a measure failed, and an export a
   await expect(light).toHaveText('Ready to print', { timeout: 15_000 });
   await expect(light).not.toHaveAttribute('data-unmeasured');
 
+  // Nor is a run whose time ran out green: SolidCraft answers, but did not get to the limit (#36789).
+  solidcraft.answers['joint.sweep'] = () => ({ stopped_at: null, stopped_by: null, budget_exceeded: true, budget_ran_out: 'time' });
+  solidcraft.change();
+  await expect(light).toHaveAttribute('data-unmeasured', 'joints', { timeout: 15_000 });
+  delete solidcraft.answers['joint.sweep'];
+  solidcraft.change();
+  await expect(light).toHaveText('Ready to print', { timeout: 15_000 });
+
   // While the main process still mirrors a change the light of the revision before does not hold either; nor after a
   // mirror that failed.
   const mirrored = hold('file.export');

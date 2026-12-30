@@ -257,6 +257,10 @@ describe('the motion of joints in the ready-to-print check (ADR 0027)', () => {
     expect(sweepStopOf({ stopped_at: null, stopped_by: null })).toBeNull();
     expect(sweepStopOf({ stopped_at: 12, stopped_by: 'limit' })).toBeNull();
     expect(sweepStopOf(undefined)).toBeNull();
+    // Out of time (0.77.0) is not run through; two parts met before that still count.
+    expect(sweepStopOf({ stopped_at: null, stopped_by: null, budget_exceeded: true, budget_ran_out: 'time' })).toBe('unmeasured');
+    expect(sweepStopOf({ stopped_at: 90, stopped_by: 'budget' })).toBe('unmeasured');
+    expect(sweepStopOf({ stopped_at: 113, stopped_by: { a: 'Lid:1', b: 'Box:1', at: [0, 0, 0] }, budget_exceeded: true })).toEqual({ stoppedAt: 113, a: 'Lid:1', b: 'Box:1', at: [0, 0, 0] });
     // A lid's bead meets the rim 4.4° before closed: near enough to be a snap fit; a flap stopped at 28° of 90° is not.
     expect(snapSpan(175.6, 180, 'deg')).toBe(true);
     expect(snapSpan(28.07, 90, 'deg')).toBe(false);

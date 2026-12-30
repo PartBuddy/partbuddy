@@ -192,16 +192,19 @@ export function usePrintCheck(): void {
           const { sweeps, more } = jointRuns(joints, reach);
           if (more) failed.push('joints');
           // SolidCraft takes a limited number of runs per call: block after block.
+          const notMeasured = () => {
+            if (!failed.includes('joints')) failed.push('joints');
+          };
           const stopped = await sweepInBlocks(
             sweeps,
             (block) => platform().design.sweepJoints(block.map(({ joint, index, from, to }) => ({ joint, index, from, to }))),
-            () => {
-              if (!failed.includes('joints')) failed.push('joints');
-            },
+            notMeasured,
           );
+          // A run whose time ran out is no clear way (SolidCraft #36789).
+          if (stopped.includes('unmeasured')) notMeasured();
           const stops = sweeps.flatMap((sweep, i) => {
             const stop = stopped[i];
-            return stop ? [{ joint: sweep.name, unit: sweep.unit, to: sweep.to, ...(sweep.free ? { free: true } : {}), ...stop }] : [];
+            return stop && stop !== 'unmeasured' ? [{ joint: sweep.name, unit: sweep.unit, to: sweep.to, ...(sweep.free ? { free: true } : {}), ...stop }] : [];
           });
           final = withMotion(final, { joints, stops });
         }
