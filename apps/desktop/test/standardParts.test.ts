@@ -106,11 +106,33 @@ describe('standard parts (B7)', () => {
   it('offers the countersunk screw that the blocks sink and the mechanism seats, in the menu and the requests (audit S-30, T48)', async () => {
     const { partFamilySchema, partInsertSchema } = await import('../src/shared/contract');
     const menu = libraryOf(library).map((entry) => entry.family);
-    // The nine metric families of SolidCraft 0.40.1's thirteen, in the menu's order; the inch ones stay out.
+    // SolidCraft 0.40.1 has nine of the menu's families, in the menu's order; the inch ones stay out, and those it lacks too.
     expect(menu).toEqual(['socket_head_cap_screw', 'button_head_cap_screw', 'countersunk_socket_screw', 'hex_bolt', 'set_screw', 'hex_nut', 'washer', 'dowel_pin', 'bearing']);
-    expect(menu).toEqual(partFamilySchema.options);
+    expect(menu).toEqual(partFamilySchema.options.filter((family) => library.families.some((entry) => entry.family === family)));
     expect(partInsertSchema.safeParse({ family: 'countersunk_socket_screw', size: 'M3', length: 8, point: [0, 0, 0] }).success).toBe(true);
     expect(partInsertSchema.safeParse({ family: 'hex_cap_screw_inch', size: '1/4-20 UNC', point: [0, 0, 0] }).success).toBe(false);
+  });
+
+  it('offers the pan head and wood screws and the thin, flange and tee nuts of SolidCraft 0.77', () => {
+    // As `parts.library` of 0.77.0 answers, and what `parts.insert` described one part of each as (measured 2026-12-30), shortened.
+    const added = {
+      families: [
+        { family: 'pan_head_screw', name: 'Pan head screw, cross recess', lengths: [8, 10], sizes: [{ d: 3, default_length: 8, size: 'M3' }, { d: 3.5, default_length: 10, size: 'M3.5' }] },
+        { family: 'hex_nut_thin', name: 'Thin hex nut', lengths: null, sizes: [{ d: 3, size: 'M3' }] },
+        { family: 'hex_nut_flange', name: 'Hex flange nut', lengths: null, sizes: [{ d: 5, size: 'M5' }] },
+        { family: 'wood_screw', name: 'Countersunk wood screw', lengths: [10, 12], sizes: [{ d: 3, default_length: 10, size: '3' }, { d: 3.5, default_length: 10, size: '3.5' }] },
+        { family: 'tee_nut', name: 'Tee nut (prongs not modeled)', lengths: null, sizes: [{ d: 4, barrel_diameter: 5.6, lengths: [6.95, 8.95], size: 'M4' }, { d: 5, barrel_diameter: 6.5, lengths: [9.15], size: 'M5' }] },
+      ],
+    };
+    const menu = libraryOf(added);
+    expect(menu.map((entry) => entry.family)).toEqual(['pan_head_screw', 'wood_screw', 'hex_nut_thin', 'hex_nut_flange', 'tee_nut']);
+    // A tee nut's barrel goes into the hole, not its thread: an M5 one does not fit a 5.6 mm hole.
+    expect(suggestSize(menu, 'tee_nut', 5.6)).toBe('M4');
+    expect(suggestSize(menu, 'wood_screw', 3.6)).toBe('3.5');
+    expect(suggestLength(menu, 'wood_screw', '3.5')).toBe(10);
+    expect(libraryPartOf('Countersunk wood screw 3.5x10', added)).toEqual({ family: 'wood_screw', size: '3.5', length: 10 });
+    expect(libraryPartOf('Tee nut (prongs not modeled) M4x6.95', added)).toEqual({ family: 'tee_nut', size: 'M4', length: 6.95 });
+    for (const description of ['Pan head screw, cross recess M3.5x10', 'Thin hex nut M3', 'Hex flange nut M5']) expect(isLibraryPart(description, added), description).toBe(true);
   });
 
   it('suggests the size and length that fit the picked hole', () => {
