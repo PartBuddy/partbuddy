@@ -1,17 +1,23 @@
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { Matrix4 } from 'three';
 
 import type { ScanMesh } from './scan';
-import { onBed, type Facets } from './scanEdit';
-import { mainFaces, openSide } from './scanFace';
+import { facetsOf, onBed, type Facets } from './scanEdit';
+import { openSide } from './scanFace';
 import { ScanSurfaceTree } from './scanSurface';
 import { mirrorPlanes } from './scanSymmetry';
 import { across, add, cross, dot, norm, unit, type Vec3 } from './scanVec';
 
-/** Standing a scan up without a click: along its main faces, or along its mirror plane where it has no flat ones. */
+/** Standing a scan up without a click: along its main faces, where it has no flat ones along its mirror plane, else on its broad side. */
 
 /** Faces lean this little (4°) against each other and still count as parallel or square: scans and moulded walls do. */
 const ALIKE = Math.cos((4 * Math.PI) / 180);
+/** The small triangles of the scan itself lean up to this (15°) with its noise; without them the mean stays 0.3° off (measured on a lever). */
+const NOISY = Math.cos((15 * Math.PI) / 180);
+const TWICE = Math.cos((8 * Math.PI) / 180);
 const SQUARE = Math.sin((4 * Math.PI) / 180);
+/** Directions are read off a mesh of about so many triangles, at most this far (mm) from the scan: larger ones show less noise. */
+const COARSE = { triangles: 12_000, off: 0.15 };
 /** Faces with less than this share of the surface say nothing about how a part stands. */
 const LEAST_FACES = 0.15;
 /** A mirror plane less alike than this is chance. */
@@ -26,24 +32,68 @@ interface Way {
 
 /**
  * How the scan is turned and moved so it stands straight on the bed: on the side with the most flat surface, which may be
- * the one the scanner could not see, and its long side from left to right. Null where nothing on it tells a direction.
+ * the one the scanner could not see, and its long side from left to right.
  */
-export function straight(mesh: ScanMesh, facets: Facets): Matrix4 | null {
+export async function straight(mesh: ScanMesh, facets: Facets): Promise<Matrix4> {
+  await MeshoptSimplifier.ready;
   const total = facets.area.reduce((sum, value) => sum + value, 0);
-  const ways = mainFaces(mesh, facets, 16).flatMap(({ surface, area }): Way[] => (surface.kind === 'plane' ? [{ d: surface.normal, area }] : surface.kind === 'cylinder' ? [{ d: surface.axis, area }] : []));
-  let first = squareTo(ways, total);
-  if (!first) {
-    const mirror = mirrorPlanes(new ScanSurfaceTree(mesh))[0];
-    if (!mirror || mirror.like < LEAST_MIRROR) return null;
-    first = [mirror.normal, null];
-  }
-  const [a, side] = first;
-  const b = side ?? narrowest(mesh, a);
+  const coarse = { ...mesh, index: mesh.index.length > COARSE.triangles * 3 ? MeshoptSimplifier.simplify(mesh.index, mesh.positions, 3, COARSE.triangles * 3, COARSE.off, ['ErrorAbsolute'])[0] : mesh.index };
+  const ways = flatWays(facetsOf(coarse)).map(({ d, area }) => ({ d: gathered(facets, facets.area, gathered(facets, facets.area, d, NOISY).mean, NOISY).mean, area }));
+  const mirrors = () => mirrorPlanes(new ScanSurfaceTree(coarse)).filter(({ like }) => like >= LEAST_MIRROR).map(({ normal }) => normal);
+  const first = squareTo(ways, total);
+  const a = first?.a ?? mirrors()[0] ?? thinnest(mesh);
+  // A second direction no third face bears out may be a leaning wall: a mirror plane tells better.
+  const mirror = first?.b && !first.sure ? mirrors().find((normal) => Math.abs(dot(normal, a)) < SQUARE) : undefined;
+  const b = mirror ? unit(add(mirror, a, -dot(mirror, a))) : (first?.b ?? narrowest(mesh, a));
   return upright(mesh, facets, [a, b, cross(a, b)], total);
 }
 
-/** The direction, and one square to it where there is one, that the most face area runs along. */
-function squareTo(ways: Way[], total: number): [Vec3, Vec3 | null] | null {
+/** The area that looks along `d`, its mean direction, and the area that leans a little more. */
+function gathered({ normal }: Pick<Facets, 'normal'>, area: Float32Array, d: Vec3, within = ALIKE): { inside: number; ring: number; mean: Vec3 } {
+  let [inside, ring, x, y, z] = [0, 0, 0, 0, 0];
+  for (let t = 0; t < area.length; t += 1) {
+    const [value, p, q, r] = [area[t] ?? 0, normal[t * 3] ?? 0, normal[t * 3 + 1] ?? 0, normal[t * 3 + 2] ?? 0];
+    const along = p * d[0] + q * d[1] + r * d[2];
+    if (Math.abs(along) > within) {
+      const share = along < 0 ? -value : value;
+      inside += value;
+      x += share * p;
+      y += share * q;
+      z += share * r;
+    } else if (Math.abs(along) > TWICE) ring += value;
+  }
+  return { inside, ring, mean: inside > 0 ? unit([x, y, z]) : d };
+}
+
+/** The directions flat faces look in, front and back as one, with their area. On a round one the area does not gather in any. */
+function flatWays({ normal, area }: Facets): Way[] {
+  const total = area.reduce((sum, value) => sum + value, 0);
+  const left = Float32Array.from(area);
+  const found: Way[] = [];
+  // The next flat face is met by its area: places spread evenly over the summed area of what is left.
+  for (let round = 0; round < 12; round += 1) {
+    const sum = left.reduce((all, value) => all + value, 0);
+    let [passed, next, best] = [0, 0, { inside: 0, mean: [0, 0, 1] as Vec3 }];
+    left.forEach((value, t) => {
+      passed += value;
+      if (passed < ((next + 0.5) * sum) / 120) return;
+      next = Math.floor((passed * 120) / sum + 0.5);
+      const met = gathered({ normal }, left, at(normal, t));
+      if (met.inside > best.inside) best = met;
+    });
+    const d = gathered({ normal }, left, best.mean).mean;
+    const { inside, ring } = gathered({ normal }, left, d);
+    if (inside < total * LEAST_FOOT) break;
+    if (inside > ring * 1.5) found.push({ d, area: inside });
+    left.forEach((_, t) => {
+      if (Math.abs(dot(at(normal, t), d)) > ALIKE) left[t] = 0;
+    });
+  }
+  return found;
+}
+
+/** The direction, and one square to it where there is one, that the most face area runs along; `sure` where faces square to both agree. */
+function squareTo(ways: Way[], total: number): { a: Vec3; b: Vec3 | null; sure: boolean } | null {
   const along = (d: Vec3) => ways.filter((way) => Math.abs(dot(way.d, d)) > ALIKE);
   const sum = (list: Way[]) => list.reduce((all, { area }) => all + area, 0);
   let best: { a: Vec3; b: Vec3 | null; area: number } | null = null;
@@ -58,9 +108,37 @@ function squareTo(ways: Way[], total: number): [Vec3, Vec3 | null] | null {
   // The one with more area is kept as it is, the other made square to it.
   const [strong, weak] = b && sum(along(b)) > sum(along(best.a)) ? [b, best.a] : [best.a, b];
   const a = mean(strong);
-  if (!weak) return [a, null];
+  if (!weak) return { a, b: null, sure: false };
   const other = mean(weak);
-  return [a, unit(add(other, a, -dot(other, a)))];
+  const second = unit(add(other, a, -dot(other, a)));
+  return { a, b: second, sure: along(cross(a, second)).length > 0 };
+}
+
+/** The direction the scan is thinnest in, as it lies on a table; up as it is now where turning gains nothing. */
+function thinnest({ positions, index }: ScanMesh): Vec3 {
+  const step = Math.max(1, Math.floor(index.length / 5000));
+  const points = Array.from({ length: Math.floor(index.length / step) }, (_, i) => at(positions, index[i * step] ?? 0));
+  const thick = (d: Vec3) => {
+    let [low, high] = [Infinity, -Infinity];
+    for (const p of points) {
+      const along = dot(p, d);
+      low = Math.min(low, along);
+      high = Math.max(high, along);
+    }
+    return high - low;
+  };
+  const thinner = (best: Vec3, list: Vec3[]) => list.reduce((least, d) => { const size = thick(d); return size < least.size ? { d, size } : least; }, { d: best, size: thick(best) }).d;
+  // Directions spread evenly over half a ball, then ever closer round the best.
+  let best = thinner([0, 0, 1], Array.from({ length: 1500 }, (_, i): Vec3 => {
+    const z = (i + 0.5) / 1500;
+    const [wide, turn] = [Math.sqrt(1 - z * z), i * 2.399963];
+    return [wide * Math.cos(turn), wide * Math.sin(turn), z];
+  }));
+  for (let lean = 0.03; lean > 0.0005; lean *= 0.7) {
+    const [u, v] = across(best);
+    best = thinner(best, Array.from({ length: 12 }, (_, i) => unit(add(add(best, u, lean * Math.cos((i * Math.PI) / 6)), v, lean * Math.sin((i * Math.PI) / 6)))));
+  }
+  return thick(best) < thick([0, 0, 1]) * 0.99 ? best : [0, 0, 1];
 }
 
 /** Square to `axis`, along the side of the narrowest box round the scan; as it lies now where turning gains nothing. */
@@ -113,9 +191,11 @@ function upright(mesh: ScanMesh, facets: Facets, axes: [Vec3, Vec3, Vec3], total
     });
     return area;
   });
-  const largest = feet.indexOf(Math.max(...feet));
+  // Top and bottom of a plate are alike but for the noise: then the one that is down now.
+  const most = Math.max(...feet);
+  const largest = sides.reduce((best, d, i) => ((feet[i] ?? 0) > most * 0.9 && (best < 0 || d[2] < (sides[best]?.[2] ?? 0)) ? i : best), -1);
   const short = [0, 2, 4].reduce((best, side) => (long(side) < long(best) ? side : best));
-  const down = (feet[largest] ?? 0) > total * LEAST_FOOT ? largest : short + Number((sides[short]?.[2] ?? 0) > 0);
+  const down = most > total * LEAST_FOOT ? largest : short + Number((sides[short]?.[2] ?? 0) > 0);
   const [p = 0, q = 0] = [0, 2, 4].filter((side) => side !== (down & ~1));
   const wide = long(p) > long(q) * 1.02 ? [p] : long(q) > long(p) * 1.02 ? [q] : [p, q];
   const low = sides[down] ?? [0, 0, -1];

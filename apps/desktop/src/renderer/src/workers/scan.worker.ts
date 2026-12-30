@@ -56,8 +56,7 @@ export interface ScanAnswers {
   write: Uint8Array;
   /** Null where the clicked face cannot stand that way. */
   stand: ScanEdited | null;
-  /** Null where nothing on the scan tells a direction. */
-  straight: ScanEdited | null;
+  straight: ScanEdited;
   /** Null where no plane, cylinder, sphere or cone fits. */
   face: (MeasuredFace & { designed: boolean }) | null;
   scale: ScanEdited;
@@ -196,8 +195,7 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'straight': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
-      const by = straight(loaded.mesh, loaded.facets);
-      return by ? edit(loaded, movedScan(loaded.mesh, by)) : { result: null };
+      return edit(loaded, movedScan(loaded.mesh, await straight(loaded.mesh, loaded.facets)));
     }
     case 'undo': {
       const loaded = loadedOf(request.scan);
