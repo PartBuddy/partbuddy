@@ -22,7 +22,7 @@ import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
-import { leaveScanTools, measureFace, standScan } from '../scan/actions';
+import { cutThrough, leaveScanTools, measureFace, standScan } from '../scan/actions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
 import { samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
@@ -934,7 +934,7 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
       }
       const { scanTool, treeSelection } = useStudio.getState();
       if (scanTool && scanTool !== 'lasso') {
-        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : standScan(onScan.scan, onScan.point, scanTool, t));
+        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, onScan.point, scanTool, t));
         return;
       }
       if (onScan) {

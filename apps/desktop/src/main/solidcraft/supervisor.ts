@@ -28,7 +28,8 @@ import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureB
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
 import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, warningsOf, type InsertKind } from '../projects/importFile';
-import type { MeshUnit } from '../../shared/scan';
+import type { MeshUnit, ScanSketchRequest } from '../../shared/scan';
+import { scanSketchSteps } from './scanSketch';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { filamentSlots, readParts } from '../projects/parts';
 import { freeBodyName, libraryOf } from './standardParts';
@@ -913,6 +914,21 @@ export class SolidCraftSupervisor {
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
+  }
+
+  /** Keeps a cut through a scan as a sketch named after `name`, and as a body when `request` says so; refused, nothing is left. */
+  async addScanSketch(request: ScanSketchRequest, name: string, bodyName: string): Promise<{ sketch: string; body: string | null; profiles: number }> {
+    await this.probing;
+    const structure = this.latest?.structure;
+    // SolidCraft refuses a name another feature has.
+    const sketch = freeBodyName(name, [...(structure?.features ?? []), ...(structure?.sketches ?? [])].map((entry) => entry.name));
+    const body = request.extrude ? freeBodyName(bodyName, this.bodyNames()) : null;
+    const steps = scanSketchSteps(request, sketch, body);
+    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: steps, rollback: true }, 2 * 60 * 1000);
+    await this.engine?.changed();
+    if (reply.failed) throw new Error(reply.failed.error);
+    const finished = reply.results[steps.findIndex((step) => step.command === 'sketch.finish')] as { profiles?: unknown } | undefined;
+    return { sketch, body, profiles: count(finished?.profiles) };
   }
 
   /**

@@ -60,7 +60,7 @@ import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
 import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, statesNoUnit, warningsOf, type ImportKind } from './projects/importFile';
 import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan } from './projects/scans';
-import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit } from '../shared/scan';
+import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit, type ScanSketchRequest } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
 import { readViews, writeViews } from './projects/views';
@@ -1756,6 +1756,14 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
+    const keepScanSketch = async (request: ScanSketchRequest) => {
+      const name = `${german ? 'Schnitt' : 'Section'} ${request.axis.toUpperCase()} ${String(Math.round(request.at * 100) / 100)}`;
+      const kept: { made: { sketch: string; body: string | null; profiles: number } } = { made: { sketch: name, body: null, profiles: 0 } };
+      await steps.recordUser(describeUserAction({ kind: 'scanSketch', name }), async () => {
+        kept.made = await supervisor.addScanSketch(request, name, german ? 'Nachbau' : 'Rebuild');
+      }, true);
+      return kept.made;
+    };
     bridge.handle(invokeChannels.scanPocket, async ({ body, stl }) => {
       assistantIdle();
       try {
@@ -1769,6 +1777,18 @@ if (!app.requestSingleInstanceLock()) {
         const detail = (error as Error).message.slice(0, 500);
         log(`the pocket for a scan was refused: ${detail}`);
         return { ok: false, reason: 'refused', detail };
+      }
+    });
+    bridge.handle(invokeChannels.scanSketch, async (request) => {
+      assistantIdle();
+      try {
+        const kept = await keepScanSketch(request);
+        log(`kept a cut through a scan as a sketch of ${String(kept.profiles)} profile(s)${kept.body === null ? '' : ' and a body'}`);
+        return { ok: true, ...kept };
+      } catch (error) {
+        const detail = (error as Error).message.slice(0, 500);
+        log(`the cut through a scan was refused: ${detail}`);
+        return { ok: false, detail };
       }
     });
     bridge.handle(invokeChannels.scanRemove, async ({ id }) => {

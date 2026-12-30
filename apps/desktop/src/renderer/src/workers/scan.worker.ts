@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, fewerPoints, findTable, insideLoop, loosePieces, mainFaces, movedScan, parseScan, planeAt, pocketRoom, ScanError, scanHull, sectionOf, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanFace, type ScanFormat, type ScanMesh } from '@partbuddy/geometry';
+import { faceAt, facetsOf, fewerPoints, findTable, insideLoop, loosePieces, mainFaces, movedScan, parseScan, planeAt, pocketRoom, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type ScanFace, type ScanFormat, type ScanMesh, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
@@ -10,7 +10,7 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
  * `lasso` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `undo` takes
  * the last `cut`, `stand` or `scale` back. `face` measures the face around a clicked place.
  * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
- * `faces` and `section` tell the assistant about the scan.
+ * `sketch` turns a cut through the scan into lines and arcs. `faces` and `section` tell the assistant about the scan.
  */
 export type ScanCall =
   | { call: 'read'; scan: string; bytes: Uint8Array; format: ScanFormat }
@@ -25,6 +25,7 @@ export type ScanCall =
   | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
   | { call: 'faces'; scan: string; most: number }
   | { call: 'section'; scan: string; axis: 0 | 1 | 2; at: number }
+  | { call: 'sketch'; scan: string; axis: 0 | 1 | 2; at: number }
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
@@ -59,6 +60,8 @@ export interface ScanAnswers {
   faces: (Omit<ScanFace, 'triangles'> & { area: number })[];
   /** The longest outlines with few points; `stray`: how far those lie from the scan, in mm. */
   section: { points: [number, number][]; closed: boolean; length: number; stray: number }[];
+  /** The cut as closed loops of lines and arcs. */
+  sketch: ScanSketch;
   drop: null;
 }
 export type ScanRequest = ScanCall & { id: number };
@@ -218,6 +221,8 @@ async function answer(request: ScanCall): Promise<Answer> {
           .slice(0, OUTLINES)
           .map(({ points, closed, length }) => ({ ...fewerPoints(points, POINTS), closed, length })),
       };
+    case 'sketch':
+      return { result: sketchOf(sectionOf(loadedOf(request.scan).mesh, request.axis, request.at)) };
     case 'write': {
       const bytes = writePly(loadedOf(request.scan).mesh);
       return { result: bytes, transfer: [bytes.buffer] };

@@ -53,6 +53,7 @@ export const STEP_PHRASE_KEYS = [
   'repairBody',
   'convertMesh',
   'scanPocket',
+  'scanSketch',
   // A standard part seated in a hole (B7).
   'standardPart',
   // The face a body lies on in the slicer (B8).
@@ -352,7 +353,7 @@ export function describeUserAction(
     | { kind: 'removeBody'; body: string }
     | { kind: 'insertFile'; name: string }
     | { kind: 'repairBody' | 'convertMesh' | 'scanPocket'; body: string }
-    | { kind: 'standardPart'; name: string }
+    | { kind: 'standardPart' | 'scanSketch'; name: string }
     | { kind: 'printFace'; cleared: boolean }
     | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
     | { kind: 'mirror' }
@@ -383,7 +384,8 @@ export function describeUserAction(
     case 'scanPocket':
       return { key: action.kind, values: { name: action.body.slice(0, 60) } };
     case 'standardPart':
-      return { key: 'standardPart', values: { name: action.name.slice(0, 60) } };
+    case 'scanSketch':
+      return { key: action.kind, values: { name: action.name.slice(0, 60) } };
     case 'printFace':
       return { key: action.cleared ? 'printFaceCleared' : 'printFace', values: {} };
     case 'action':
@@ -475,6 +477,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     repairBody: 'Repaired {name}',
     convertMesh: 'Converted {name} to faces',
     scanPocket: 'Cut a pocket for the scan out of {name}',
+    scanSketch: 'Took a cut through the scan: {name}',
     standardPart: 'Standard part {name} seated',
     printFace: 'Print face set',
     printFaceCleared: 'Print face cleared',
@@ -552,6 +555,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     repairBody: '{name} repariert',
     convertMesh: '{name} in Flächen umgewandelt',
     scanPocket: 'Tasche für den Scan aus {name} geschnitten',
+    scanSketch: 'Schnitt durch den Scan übernommen: {name}',
     standardPart: 'Normteil {name} eingesetzt',
     printFace: 'Druckfläche festgelegt',
     printFaceCleared: 'Druckfläche zurückgesetzt',
