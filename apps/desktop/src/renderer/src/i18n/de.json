@@ -1072,7 +1072,7 @@
     "loading": "wird gelesen …",
     "error": "nicht lesbar",
     "failed": "Der Scan „{name}“ ließ sich nicht lesen:",
-    "points": "„{name}“ enthält nur Punkte, keine Fläche. Exportiere ihn in der Scanner-Software als Netz (Mesh).",
+    "points": "„{name}“ enthält nur Punkte ohne Richtung (Normalen), daraus lässt sich keine Fläche bilden. Exportiere den Scan in der Scanner-Software als Netz (Mesh) oder als PLY mit Normalen.",
     "empty": "„{name}“ enthält keine lesbare Fläche.",
     "remove": "Scan entfernen",
     "removed": "Scan „{name}“ entfernt; die Datei liegt im Papierkorb.",

@@ -4,6 +4,7 @@ import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 
 import { parse3mf, realParts, type ScanPart } from './scan3mf';
+import { meshOfPoints } from './scanPoints';
 
 /**
  * 3D scans: large open meshes a scanner wrote, read as they are, or a downloaded model to rebuild. A scan is a template to measure and fit parts to; it
@@ -20,10 +21,10 @@ export interface ScanMesh {
   colors: Float32Array | null;
 }
 
-/** Why a file gives no scan: only points (`points`), or no triangle that can be read (`empty`). */
+/** Why a file gives no scan: only points, without the way their surface faces (`points`), or no triangle that can be read (`empty`). */
 export class ScanError extends Error {
   constructor(readonly reason: 'points' | 'empty') {
-    super(reason === 'points' ? 'the file holds points without a surface' : 'the file holds no surface');
+    super(reason === 'points' ? 'the file holds points without a surface or normals' : 'the file holds no surface');
   }
 }
 
@@ -33,7 +34,7 @@ export function parseScan(bytes: Uint8Array, format: Exclude<ScanFormat, '3mf'>)
   const buffer = (bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer) as ArrayBuffer;
   const parts = format === 'obj' ? objParts(new TextDecoder().decode(bytes)) : [format === 'ply' ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer)];
   const only = parts[0];
-  if (format === 'ply' && only && !only.index && only.hasAttribute('position') && only.getAttribute('position').count > 0) throw new ScanError('points');
+  if (format === 'ply' && only && !only.index && cornersOf(only) > 0) return pointsMesh(only);
   const mesh = weld(parts);
   if (mesh.index.length === 0) throw new ScanError('empty');
   return mesh;
@@ -50,6 +51,21 @@ export function parseScan3mf(bytes: Uint8Array, part?: number | 'all'): { mesh: 
   const mesh = weld((part === 'all' ? all : one ? [one] : []).map((entry) => entry.mesh));
   if (mesh.index.length === 0) throw new ScanError('empty');
   return { mesh, parts };
+}
+
+/** A surface through the points of a file without triangles. */
+function pointsMesh(points: BufferGeometry): ScanMesh {
+  const list = (name: string) => {
+    if (!points.hasAttribute(name)) return null;
+    // Read one by one: the file's colours are bytes that stand for 0 to 1.
+    const from = points.getAttribute(name);
+    return Float32Array.from({ length: from.count * 3 }, (_, i) => from.getComponent(Math.floor(i / 3), i % 3));
+  };
+  const [positions, normals] = [list('position'), list('normal')];
+  if (!positions || !normals?.some((value) => value !== 0)) throw new ScanError('points');
+  const mesh = meshOfPoints(positions, normals, list('color'));
+  if (mesh.index.length === 0) throw new ScanError('empty');
+  return mesh;
 }
 
 function objParts(text: string): BufferGeometry[] {

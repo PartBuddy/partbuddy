@@ -1072,7 +1072,7 @@
     "loading": "reading …",
     "error": "not readable",
     "failed": "The scan \"{name}\" could not be read:",
-    "points": "\"{name}\" holds only points and no surface. Export it as a mesh in the scanner''s software.",
+    "points": "\"{name}\" holds only points without directions (normals), so no surface can be made of them. Export the scan as a mesh in the scanner''s software, or as a PLY with normals.",
     "empty": "\"{name}\" holds no surface that can be read.",
     "remove": "Remove scan",
     "removed": "Removed the scan \"{name}\"; its file is in the recycle bin.",
