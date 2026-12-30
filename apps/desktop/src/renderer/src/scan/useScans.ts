@@ -6,7 +6,7 @@ import { UNIT_MM, type ScanEntry } from '../../../shared/scan';
 import { platform } from '../platform';
 import { useStudio, type ScanModel } from '../state/store';
 import { failureNotice } from '../ui/failure';
-import { leaveScanTools } from './actions';
+import { checkScan, leaveScanTools } from './actions';
 import { answerScan } from './answers';
 import { scanGeometry } from './prepare';
 import { askScanWorker, ScanFailure } from './worker';
@@ -60,8 +60,11 @@ export function useScans(): void {
         const prepared = await askScanWorker({ call: 'prepare', scan: entry.id, scale: entry.edited ? 1 : UNIT_MM[unit] });
         if (!wanted()) return;
         setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles, download: designed || entry.format === '3mf', putBack: prepared.putBack });
-        if (entry.unit === null)
-          useStudio.getState().setNotice({ tone: 'success', text: t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) }) });
+        const lacking = await checkScan(entry.id);
+        if (entry.unit === null && wanted()) {
+          const loaded = t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) });
+          useStudio.getState().setNotice({ tone: 'success', text: lacking ? `${loaded} ${t('scan.check.found')}` : loaded });
+        }
       } catch (error) {
         if (!wanted()) return;
         setScan(entry.id, { status: 'error' });

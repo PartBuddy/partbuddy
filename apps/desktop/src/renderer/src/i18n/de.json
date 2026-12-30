@@ -1079,6 +1079,19 @@
     "panel": "Scan {name} bearbeiten",
     "licence": "Heruntergeladen? Auch ein Nachbau unterliegt der Lizenz des Originals.",
     "clean": "Säubern",
+    "check": {
+      "title": "Scan-Check",
+      "good": "Scan-Check: keine Löcher, keine losen Stücke, keine doppelte Wand.",
+      "found": "Der Scan-Check hat etwas gefunden: Klick den Scan an.",
+      "halves": "In der Datei stecken zwei Scans, die {apart} mm auseinander liegen: Die Wand ist doppelt.",
+      "walls": "Die Wand ist stellenweise doppelt, {apart} mm auseinander, und lässt sich nicht trennen. Lade die Scans einzeln und führe sie hier zusammen.",
+      "loose": "{count, plural, one {# loses Stück} other {# lose Stücke}} neben dem Teil.",
+      "show": "Zeigen",
+      "holes": "{count, plural, one {# Loch, {widest} mm breit.} other {# Löcher, das breiteste {widest} mm.}}",
+      "heavy": "{triangles} Dreiecke: Jeder Schritt dauert länger. Unter „Ausgeben“ kannst du ihn verkleinert speichern und neu laden.",
+      "joined": "Die beiden Scans aus der Datei sind zusammengeführt, die Wand ist nicht mehr doppelt. „Schritt zurück“ nimmt es zurück.",
+      "unsure": "Die beiden Scans aus der Datei sind zusammengeführt, können aber leicht verrutscht sein. Miss die Dicke mit dem Messschieber nach; „Schritt zurück“ nimmt es zurück."
+    },
     "merge": {
       "title": "Zwei Scans zusammenführen",
       "with": "Zweiter Scan",

@@ -11,7 +11,7 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, PrintCheck, PutBackBox, Restoration, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanSketch, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanSketch, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry, Matrix4 } from 'three';
 import { create } from 'zustand';
 
@@ -83,6 +83,8 @@ export interface ScanModel {
   putBack: PutBackBox[];
   /** Undefined until the user checked the scale or went on without. */
   control: ScanControl | undefined;
+  /** What it lacks (scanCheck.ts); undefined until that is looked for, null for a designed model. */
+  check?: ScanCheck | null | undefined;
   /** Where the view shows it while it is laid on another scan. */
   placed?: Matrix4 | undefined;
 }
