@@ -58,7 +58,7 @@ benutzte Paneel offen, unter 1024 px beide als Leiste. F6/Umschalt+F6 springt Pr
 Statusleiste. Strg+= / Strg+− / Strg+0 UI-Zoom (10-%-Schritte). Rechtsklick < 4 px öffnet das Kontextmenü,
 Rechts-Ziehen bleibt Schwenken; Menütaste und Umschalt+F10 gehen auch.
 
-**Regeln:** Inter Variable über `@fontsource-variable/inter` 5.3.0 (Inter 4.1, SIL OFL 1.1), keine Monospace-Schrift,
+**Regeln:** Inter Variable über `@fontsource-variable/inter` 5.3.2 (Inter 4.1, SIL OFL 1.1), keine Monospace-Schrift,
 Zahlen in Tabellen, Feldern, Zeiten und Statusleiste mit `tabular-nums`; Icons nur Tabler; keine Hex-Werte im
 Komponentencode; `prefers-reduced-motion` kürzt alles auf 120-ms-Überblendungen. Die Vorschaubilder der Kacheln sind
 Ausschnitte aus den Codex-Zielbildern (`public/v2027/`).
