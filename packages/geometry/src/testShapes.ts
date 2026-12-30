@@ -1,4 +1,5 @@
 import type { ScanMesh } from './scan';
+import { surfaceOf } from './scanHull';
 import type { FaceTable } from './faceTable';
 import { buildRenderMesh } from './renderMesh';
 import type { TaggedMesh } from './tagged3mf';
@@ -460,4 +461,25 @@ export function wavySheet(n: number, m: number, at: (u: number, v: number) => [n
       index.push(...(turned ? [a, c, b, a, d, c] : [a, b, c, a, c, d]));
     }
   return { positions: Float32Array.from(positions), index: Uint32Array.from(index), colors: null };
+}
+
+/** A lever of 69 × 32 × 12 mm with a hole in each end as a scan with noise of ±0.04 mm: round walls, thin places between hole and rim. */
+export function noisyLever(): ScanMesh {
+  const [step, origin, counts] = [0.5, [-17.5, -17.5, -1.5], [145, 71, 31]] as [number, [number, number, number], [number, number, number]];
+  const layer = counts[0] * counts[1];
+  const slope = 7 / 44;
+  const across = Math.sqrt(1 - slope * slope);
+  const inside = Float32Array.from({ length: layer * counts[2] }, (_, i) => {
+    const [x, y, z] = [origin[0] + (i % counts[0]) * step, Math.abs(origin[1] + (Math.floor(i / counts[0]) % counts[1]) * step), origin[2] + Math.floor(i / layer) * step];
+    const along = across * x - slope * y;
+    const outline = along < 0 ? Math.hypot(x, y) - 16 : along > across * 44 ? Math.hypot(x - 44, y) - 9 : slope * x + across * y - 16;
+    return Math.max(outline, Math.abs(z - 6) - 6, 6 - Math.hypot(x, y), 3.5 - Math.hypot(x - 44, y));
+  });
+  const mesh = surfaceOf({ origin, counts, layer, step, inside }, 0);
+  let seed = 11;
+  const noise = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed / 2147483647 - 0.5) * 0.08;
+  };
+  return { ...mesh, positions: mesh.positions.map((value) => value + noise()) };
 }

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { parseScan, type ScanMesh } from './scan';
 import { facetsOf, findTable, withoutTriangles } from './scanEdit';
 import { HULL_TRIANGLES, pocketRoom, scanHull, writeStl } from './scanHull';
-import { boxOnTable } from './testShapes';
+import { crossingCorners } from './meshCrossings';
+import { boxOnTable, noisyLever } from './testShapes';
 
 /** Edges that do not lie between exactly two triangles which run along them opposite ways. */
 function openEdges({ index, positions }: ScanMesh): number {
@@ -60,6 +61,17 @@ describe('scanHull', () => {
     expect(Math.min(...y)).toBeLessThan(-30);
     expect(Math.max(...y)).toBeCloseTo(10.45, 0);
   });
+
+  it('never runs through itself, so SolidCraft can cut with it, and keeps the clearance', async () => {
+    // SolidCraft 0.77.0 refused to cut with this one: "an operand self-intersects" (30.12.2026).
+    const scan = noisyLever();
+    const { mesh } = await scanHull(scan, { clearance: 0.4, opening: [0, 0, 1], bridge: 6 });
+    expect(crossingCorners(mesh).size).toBe(0);
+    expect(openEdges(mesh)).toBe(0);
+    expect(mesh.index.length / 3).toBeLessThanOrEqual(HULL_TRIANGLES);
+    const distances = room(scan, mesh);
+    expect(distances[Math.floor(distances.length / 100)]).toBeGreaterThan(0.3);
+  }, 30_000);
 
   it('is solid where the thing stood and was not scanned, and says which triangles follow no scan', async () => {
     const { mesh, filled } = await scanHull(box, { clearance: 0.4, opening: [0, 0, 1], bridge: 6 });

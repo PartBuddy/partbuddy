@@ -2,6 +2,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Quaternion, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
+import { crossingCorners } from './meshCrossings';
 import { movedScan } from './scanEdit';
 import type { ScanMesh } from './scan';
 
@@ -61,13 +62,32 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
   let mesh: ScanMesh | null = null;
   for (const slack of [0.03, 0.06, 0.12, 0.2, 0.35]) {
     const fine = surfaceOf(grid, slack / 2);
-    const [index] = MeshoptSimplifier.simplify(fine.index, fine.positions, 3, 0, slack, ['ErrorAbsolute']);
-    mesh = { ...fine, index };
-    if (index.length / 3 <= HULL_TRIANGLES) break;
+    // Drawn out before it is simplified: long triangles stretched afterwards would run through one another.
+    if (opening) fine.positions = pulled(fine.positions, grid);
+    mesh = { ...fine, index: simplified(fine, slack, 4 * grid.step) };
+    if (mesh.index.length / 3 <= HULL_TRIANGLES) break;
   }
   if (!mesh || mesh.index.length === 0) throw new Error('the scan gives no hull');
   const filled = unscanned(mesh, tree, clearance + 2 * grid.step, opening !== null);
-  return { mesh: compact(movedScan(opening ? { ...mesh, positions: pulled(mesh.positions, grid) } : mesh, turn.invert())), step: grid.step, filled };
+  return { mesh: compact(movedScan(mesh, turn.invert())), step: grid.step, filled };
+}
+
+/**
+ * The mesh with fewer triangles, at most `slack` mm off. The simplifier folds a noisy wall over itself in places, and SolidCraft
+ * refuses to cut with a surface that runs through itself: round such a place the mesh stays as fine as it was.
+ */
+function simplified({ positions, index }: ScanMesh, slack: number, around: number): Uint32Array {
+  const kept = new Uint8Array(positions.length / 3);
+  let made = index;
+  for (let reach = around; reach <= 8 * around; reach *= 2) {
+    [made] = MeshoptSimplifier.simplifyWithAttributes(index, positions, 3, new Float32Array(kept.length), 1, [0], kept, 0, slack, ['ErrorAbsolute']);
+    if (made.length / 3 > HULL_TRIANGLES) return made;
+    const crossing = [...crossingCorners({ positions, index: made })];
+    if (crossing.length === 0) return made;
+    for (let v = 0; v < kept.length; v += 1)
+      if (!kept[v] && crossing.some((c) => Math.hypot((positions[v * 3] ?? 0) - (positions[c * 3] ?? 0), (positions[v * 3 + 1] ?? 0) - (positions[c * 3 + 1] ?? 0), (positions[v * 3 + 2] ?? 0) - (positions[c * 3 + 2] ?? 0)) < reach)) kept[v] = 1;
+  }
+  return made;
 }
 
 /** The triangles whose middle lies further than `reach` from the scan; with an opening, what lies above the scan is the way out and none of them. */
