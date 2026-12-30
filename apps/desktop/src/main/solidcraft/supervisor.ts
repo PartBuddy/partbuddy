@@ -1,4 +1,4 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { named } from '../agents/blockTool';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -14,6 +14,7 @@ import { filamentsShort, writeSlicerFile, type Losses } from '../print/slicerPro
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import { layStl } from './layStl';
 import { ControlClient, ControlError } from './controlClient';
+import { execCli } from './execCli';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
 import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
 import { ActionService, type ActionPreview, type ExplodedBody, type GifStudy } from './actions';
@@ -516,8 +517,7 @@ export class SolidCraftSupervisor {
   /** `signal` ends the run early (a template build cancelled, HO-060): the process is killed and the promise fails. */
   private runCli(cli: string, args: string[], signal?: AbortSignal): Promise<string> {
     return new Promise<string>((done, fail) => {
-      // Argument array, no shell (architecture: security boundaries).
-      execFile(cli, args, { env: this.options.environment.env, windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024, ...(signal ? { signal } : {}) }, (error, stdout, stderr) => {
+      execCli(cli, args, { env: this.options.environment.env, timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024, ...(signal ? { signal } : {}) }, (error, stdout, stderr) => {
         if (!error) done(stdout);
         else fail(new Error(stderr.trim().replace(/^error:\s*/i, '').slice(0, 500) || error.message));
       });
