@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, finer, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, straight, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, finer, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -13,6 +13,7 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
  * without one, `undo` takes the last `cut`, `stand`, `straight` or `scale` back. `face` measures the face around a clicked place.
  * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
  * `deviation` measures how far it lies from the part rebuilt from it.
+ * `smaller` thins the scan out for `export`, which writes it for other programs; the scan here stays as it is.
  * `sketch` turns a cut through the scan into lines and arcs. `faces` tells the assistant about the scan.
  */
 export type ScanCall =
@@ -24,6 +25,8 @@ export type ScanCall =
   | { call: 'stand'; scan: string; point: [number, number, number]; way: 'down' | 'front' }
   | { call: 'straight'; scan: string }
   | { call: 'face'; scan: string; point: [number, number, number] }
+  | { call: 'smaller'; scan: string; within: number }
+  | { call: 'export'; scan: string; within: number; format: 'stl' | '3mf' }
   | { call: 'scale'; scan: string; by: number }
   | { call: 'hull'; scan: string; clearance: number; opening: [number, number, number] | null }
   | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
@@ -62,6 +65,8 @@ export interface ScanAnswers {
   /** Null where the clicked face cannot stand that way. */
   stand: ScanEdited | null;
   straight: ScanEdited;
+  smaller: ScanSmaller;
+  export: Uint8Array;
   /** Null where no plane, cylinder, sphere or cone fits. */
   face: (MeasuredFace & { designed: boolean }) | null;
   scale: ScanEdited;
@@ -90,6 +95,13 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 const UNDO = 5;
 /** What taking an edit back has to tell besides the scan. */
 type EditNote = Pick<ScanEdited, 'unscaled' | 'unmerged'>;
+/** The scan thinned out: how many triangles are left, and how far (mm) it then lies off, for 95 % of its corners and at the worst. */
+export interface ScanSmaller {
+  triangles: number;
+  usual: number;
+  most: number;
+}
+
 interface Loaded {
   mesh: ScanMesh;
   /** The mesh of a CAD program, not a scan. */
@@ -99,6 +111,8 @@ interface Loaded {
   marked: Uint32Array | null;
   /** The last proposals for what broke off. */
   restored: Restoration[];
+  /** The scan thinned out last. */
+  smaller: (SmallerScan & { within: number }) | null;
   earlier: ({ mesh: ScanMesh } & EditNote)[];
 }
 const scans = new Map<string, Loaded>();
@@ -114,6 +128,7 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
   loaded.facets = null;
   loaded.marked = null;
   loaded.restored = [];
+  loaded.smaller = null;
   const prepared = prepareScan(mesh);
   const { positions, normals, colors, tree } = prepared;
   return {
@@ -126,6 +141,12 @@ function edit(loaded: Loaded, mesh: ScanMesh, note: EditNote = {}): Answer {
   if (mesh.index.length === 0) throw new ScanError('empty');
   loaded.earlier = [...loaded.earlier, { mesh: loaded.mesh, ...note }].slice(-UNDO);
   return show(loaded, mesh);
+}
+
+/** The scan thinned out to `within` mm, made once and kept until it changes. */
+async function smallerOf(loaded: Loaded, within: number): Promise<SmallerScan> {
+  if (loaded.smaller?.within !== within) loaded.smaller = { within, ...(await smallerScan(loaded.mesh, within)) };
+  return loaded.smaller;
 }
 
 function mark(loaded: Loaded, triangles: Uint32Array | undefined, pieces?: number): Answer {
@@ -164,7 +185,7 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'read': {
       const { mesh, parts } = request.format === '3mf' ? parseScan3mf(request.bytes, request.part) : { mesh: parseScan(request.bytes, request.format), parts: [] };
       const designed = mesh.colors === null && isDesigned(mesh);
-      scans.set(request.scan, { mesh, designed, facets: null, marked: null, restored: [], earlier: [] });
+      scans.set(request.scan, { mesh, designed, facets: null, marked: null, restored: [], smaller: null, earlier: [] });
       return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3, designed, parts } };
     }
     case 'prepare': {
@@ -276,6 +297,16 @@ async function answer(request: ScanCall): Promise<Answer> {
     }
     case 'merged':
       return edit(loadedOf(request.scan), request.mesh, { unmerged: request.other });
+    case 'smaller': {
+      const { mesh, usual, most } = await smallerOf(loadedOf(request.scan), request.within);
+      return { result: { triangles: mesh.index.length / 3, usual, most } };
+    }
+    case 'export': {
+      const loaded = loadedOf(request.scan);
+      const mesh = request.within > 0 ? (await smallerOf(loaded, request.within)).mesh : loaded.mesh;
+      const bytes = request.format === 'stl' ? writeStl(mesh) : write3mf(mesh);
+      return { result: bytes, transfer: [bytes.buffer] };
+    }
     case 'write': {
       const bytes = writePly(loadedOf(request.scan).mesh);
       return { result: bytes, transfer: [bytes.buffer] };

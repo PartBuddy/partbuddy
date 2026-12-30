@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { Matrix4, Vector3 } from 'three';
 
-import { parseScan } from '../../../packages/geometry/src/scan';
+import { parseScan, parseScan3mf } from '../../../packages/geometry/src/scan';
 import { movedScan, writePly } from '../../../packages/geometry/src/scanEdit';
 import { surfaceOf, writeStl } from '../../../packages/geometry/src/scanHull';
 import { boxOnTable, bracket, cube3mf, drilledBlock, solidMesh, model3mf, plate, scannedFrom, wavySheet } from '../../../packages/geometry/src/testShapes';
@@ -97,6 +97,29 @@ test('a scan is shown and measured beside an empty design, kept with the project
     // A click takes the scan as a whole; its eye hides it.
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 30);
     await expect(scan).toHaveAttribute('aria-selected', 'true');
+
+    // A copy for other programs, thinned out on wish; the file is what the panel promised, the project keeps the whole scan.
+    const saveTo = async (format: 'stl' | '3mf') => {
+      const target = join(work, 'outside', `copy.${format}`);
+      await app.evaluate(({ dialog }, filePath) => {
+        dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+      }, target);
+      await page.getByTestId(`scan-save-${format}`).click();
+      await expect(page.getByTestId('notice')).toHaveText(`Saved as copy.${format}`, { timeout: 60_000 });
+      await page.getByTestId('notice-close').click();
+      return readFileSync(target);
+    };
+    const size = page.getByTestId('scan-export-size');
+    expect((await saveTo('stl')).readUInt32LE(80)).toBe(2 * side * side);
+    await page.getByTestId('scan-export-0.1').click();
+    await expect(size).toHaveAttribute('data-triangles', /^\d+$/, { timeout: 60_000 });
+    const left = Number(await size.getAttribute('data-triangles'));
+    expect(left).toBeLessThan(side * side);
+    await size.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath('scan-export.png') });
+    expect((await saveTo('stl')).readUInt32LE(80)).toBe(left);
+    expect(parseScan3mf(new Uint8Array(await saveTo('3mf'))).mesh.index.length / 3).toBe(left);
+
     await scan.getByRole('button', { name: 'Hide Dom' }).click();
     await expect(scan).toHaveAttribute('data-visible', 'false');
 

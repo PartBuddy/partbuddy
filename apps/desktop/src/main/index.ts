@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -1783,6 +1784,18 @@ if (!app.requestSingleInstanceLock()) {
       log(ply ? 'kept a cleaned or turned scan' : 'a scan is back as it was scanned');
       scansChanged();
       return undefined;
+    });
+    bridge.handle(invokeChannels.scanSave, async ({ id, format, bytes }) => {
+      const { name } = findScan(scanFolder(), id);
+      const project = supervisor.projectFile();
+      const folder = project ? join(dirname(project), 'exports') : projects;
+      mkdirSync(folder, { recursive: true });
+      const options = { title: german ? 'Scan ausgeben' : 'Save a copy of the scan', defaultPath: join(folder, `${safeDesignFileName(name)}.${format}`), filters: [{ name: format.toUpperCase(), extensions: [format] }] };
+      const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
+      if (choice.canceled || !choice.filePath) return null;
+      await writeFile(choice.filePath, bytes);
+      log(`saved a scan as ${format}, ${String(bytes.length)} bytes`);
+      return { file: basename(choice.filePath) };
     });
     bridge.handle(invokeChannels.scanControl, ({ id, control }) => {
       changeScan(scanFolder(), id, { control });

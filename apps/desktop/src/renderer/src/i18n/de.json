@@ -1106,6 +1106,16 @@
       "cancel": "Abbrechen",
       "done": "Zusammengeführt. „{name}“ ist ausgeblendet; „Schritt zurück“ trennt beide wieder.{count, plural, =0 {} one { # loser Splitter wurde weggelassen.} other { # lose Splitter wurden weggelassen.}}"
     },
+    "export": {
+      "title": "Ausgeben",
+      "within": "Verkleinern bis auf so viele Millimeter genau",
+      "all": "Alles",
+      "upTo": "Verkleinert, auf etwa {size} mm genau",
+      "triangles": "{triangles} Dreiecke",
+      "working": "Scan wird verkleinert …",
+      "smaller": "{from} → {to} Dreiecke. 95 % des Scans liegen höchstens {usual} mm daneben, keine Stelle mehr als {most} mm.",
+      "save": "Als {format}"
+    },
     "stand": "Hinstellen",
     "resetHint": "Verwirft Säubern und Hinstellen und zeigt wieder die Datei des Scanners.",
     "do": {

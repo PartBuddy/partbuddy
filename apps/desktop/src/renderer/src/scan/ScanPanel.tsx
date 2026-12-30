@@ -6,6 +6,7 @@ import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
 import { cutScan, cutThrough, leaveScanTools, markScan, resetScan, standScan, undoScan } from './actions';
 import { ScanDeviation } from './ScanDeviation';
+import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
 import { ScanMerge } from './ScanMerge';
 import { ScanPocket } from './ScanPocket';
@@ -104,6 +105,8 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
               <ScanPocket scan={scan} />
             </section>
           )}
+          {/* A changed scan starts over. */}
+          {tool === 'cut' || restoring ? null : <ScanExport key={scan.geometry?.uuid} scan={scan} />}
           {mark ? (
             <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-2" data-testid="scan-mark">
               <p className="text-xs text-text" role="status">

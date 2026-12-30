@@ -70,6 +70,7 @@ export const SURFACES: Surface[] = [
   { area: '3D-Ansicht', name: '3D-Scan: Tasche (Auswahllisten)', file: 'scan/ScanPocket.tsx', open: 'K Scan', states: 'Maßstab offen, Hülle, zu grob, kein Körper, nachgemessen', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: zwei zusammenführen', file: 'scan/ScanMerge.tsx', open: 'K zwei Scans', states: 'Auswahl ab drei Scans, angelegt, Warnung, drei Punkte', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Abweichung', file: 'scan/ScanDeviation.tsx', open: 'K Scan', states: 'Farbkarte, Liste, liegt daneben', steps: [] },
+  { area: '3D-Ansicht', name: '3D-Scan: Ausgeben', file: 'scan/ScanExport.tsx', open: 'K Scan', states: 'alle Dreiecke, wird verkleinert, verkleinert', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Teil einer 3MF wählen (Dialog)', file: 'scan/ScanPartDialog.tsx', open: 'A Vorlage laden', states: 'mehrere Teile', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Schnitt', file: 'scan/ScanSection.tsx', open: 'K Scan', states: 'Umrisse, Lücken, nichts getroffen', steps: [] },
   { area: '3D-Ansicht', name: 'Logo/Text-Panel', file: 'viewer/LogoPanel.tsx', open: 'K Logo', states: 'Formular', steps: [] },

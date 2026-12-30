@@ -1106,6 +1106,16 @@
       "cancel": "Cancel",
       "done": "Merged. \"{name}\" is hidden; \"Step back\" takes both apart again.{count, plural, =0 {} one { # loose splinter was left out.} other { # loose splinters were left out.}}"
     },
+    "export": {
+      "title": "Save a copy",
+      "within": "Fewer triangles, to within so many millimetres",
+      "all": "All",
+      "upTo": "Fewer triangles, to within about {size} mm",
+      "triangles": "{triangles} triangles",
+      "working": "Making the scan smaller …",
+      "smaller": "{from} → {to} triangles. 95 % of the scan lie within {usual} mm, no place is more than {most} mm off.",
+      "save": "As {format}"
+    },
     "stand": "Stand it up",
     "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",
     "do": {
