@@ -16,6 +16,7 @@ export const unescape = (text: string) =>
     return code <= 0x10ffff ? String.fromCodePoint(code) : all;
   });
 export const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const VERTEX = /<vertex\s+x="([^"]+)"\s+y="([^"]+)"\s+z="([^"]+)"/g;
 export const number = (value: number) => String(Math.round(value * 1e6) / 1e6);
 export const unzipping = promisify(unzip);
 // The fastest deflate: a 193 MB model zips in 3 s instead of 7.6 s, 10 % larger (review of PR #366, K3).
@@ -32,10 +33,55 @@ interface MeshObject {
   name: string | null;
   start: number;
   end: number;
+  /** Its colour reference (`pid`, `pindex`), as written. */
+  colour: string;
+}
+
+/** The objects of the model's resources that have an id. */
+function objectsOf(model: Buffer): MeshObject[] {
+  const objects: MeshObject[] = [];
+  const resourcesEnd = model.lastIndexOf('</resources>');
+  for (let at = model.indexOf('<object'); at >= 0 && at < resourcesEnd; at = model.indexOf('<object', at + 7)) {
+    const close = model.indexOf('>', at);
+    const head = model.toString('utf8', at, close);
+    const id = /\bid="(\d+)"/.exec(head)?.[1];
+    const name = /\bname="([^"]*)"/.exec(head)?.[1];
+    const end = model.indexOf('</object>', close);
+    if (id && end > 0) objects.push({ id: Number(id), name: name === undefined ? null : unescape(name), start: close, end, colour: (head.match(/ (?:pid|pindex)="\d+"/g) ?? []).join('') });
+  }
+  return objects;
+}
+
+/** An object that shows another one's mesh at a second place, and nothing else. */
+const COPY = /^>\s*<components>\s*<component\s+objectid="(\d+)"(?:\s+transform="([^"]*)")?\s*\/>\s*<\/components>\s*$/;
+
+/**
+ * SolidCraft 0.77 writes a part placed more than once a single time, its other placements as a component with a transform.
+ * Each gets a mesh of its own again, where it lies: the lay on the print face, the names and filaments of parts printed
+ * together and the slicer's project (`slicerProject.ts`) all go by one mesh per body. The model itself when it has none.
+ */
+function ownMeshes(model: Buffer): Buffer {
+  const objects = objectsOf(model);
+  const chunks: Buffer[] = [];
+  let done = 0;
+  for (const object of objects) {
+    const copy = object.end - object.start < 1000 ? COPY.exec(model.toString('latin1', object.start, object.end)) : null;
+    const source = copy && objects.find((candidate) => candidate.id === Number(copy[1]));
+    if (!copy || !source) continue;
+    const m = (copy[2] ?? '1 0 0 0 1 0 0 0 1 0 0 0').trim().split(/\s+/).map(Number);
+    const row = (x: number, y: number, z: number, i: number) => number(x * (m[i] ?? 0) + y * (m[i + 3] ?? 0) + z * (m[i + 6] ?? 0) + (m[i + 9] ?? 0));
+    const mesh = model.toString('latin1', source.start, source.end).replace(VERTEX, (_, x: string, y: string, z: string) => {
+      const [a, b, c] = [Number(x), Number(y), Number(z)];
+      return `<vertex x="${row(a, b, c, 0)}" y="${row(a, b, c, 1)}" z="${row(a, b, c, 2)}"`;
+    });
+    chunks.push(model.subarray(done, object.start), Buffer.from(`${object.colour || source.colour}${mesh}`, 'latin1'));
+    done = object.end;
+  }
+  return done === 0 ? model : Buffer.concat([...chunks, model.subarray(done)]);
 }
 
 /**
- * Rewrites a 3MF of SolidCraft (`file.export`, one mesh object and one build item per body, in the design's frame) so
+ * Rewrites a 3MF of SolidCraft (`file.export`, one object and one build item per body, in the design's frame) so
  * that each group of bodies printed as one piece (`printGroups`, a print-in-place hinge, audit G1) is one object: an
  * object of components that point at the bodies' meshes, without moving them, so the bodies keep their place to each
  * other to the micron and a slicer drops the piece onto the bed as one (3MF core, 2015/02: an object holds a mesh or
@@ -56,7 +102,9 @@ export async function joinPieces(file: Uint8Array, groups: readonly (readonly st
   const source = files[MODEL];
   if (!source) throw new Error(`the 3MF has no ${MODEL}`);
   const filed = Object.keys(filaments).length > 0;
-  let model = Buffer.from(source.buffer, source.byteOffset, source.byteLength);
+  const written = Buffer.from(source.buffer, source.byteOffset, source.byteLength);
+  let model = ownMeshes(written);
+  const copied = model !== written;
   // latin1 keeps every byte of the UTF-8 text as it is.
   if (filed && model.includes(' pid="')) model = Buffer.from(model.toString('latin1').replace(/ (?:pid|pindex|p[123])="\d+"/g, ''), 'latin1');
   const resourcesEnd = model.lastIndexOf('</resources>');
@@ -64,18 +112,10 @@ export async function joinPieces(file: Uint8Array, groups: readonly (readonly st
   const buildEnd = model.indexOf('</build>', buildStart);
   if (resourcesEnd < 0 || buildStart < 0 || buildEnd < 0) throw new Error('the 3MF model has no resources or no build');
 
-  const objects: MeshObject[] = [];
+  const objects = objectsOf(model);
   let maxId = 0;
   for (let at = model.indexOf(' id="'); at >= 0 && at < resourcesEnd; at = model.indexOf(' id="', at + 5)) {
     maxId = Math.max(maxId, Number.parseInt(model.toString('latin1', at + 5, at + 16), 10) || 0);
-  }
-  for (let at = model.indexOf('<object'); at >= 0 && at < resourcesEnd; at = model.indexOf('<object', at + 7)) {
-    const close = model.indexOf('>', at);
-    const head = model.toString('utf8', at, close);
-    const id = /\bid="(\d+)"/.exec(head)?.[1];
-    const name = /\bname="([^"]*)"/.exec(head)?.[1];
-    const end = model.indexOf('</object>', close);
-    if (id && end > 0) objects.push({ id: Number(id), name: name === undefined ? null : unescape(name), start: close, end });
   }
   const build = model.toString('utf8', buildStart, buildEnd);
   const open = build.slice(0, build.indexOf('>') + 1);
@@ -88,7 +128,7 @@ export async function joinPieces(file: Uint8Array, groups: readonly (readonly st
     .filter((group) => group.length > 1);
   for (const piece of pieces) for (const name of piece) grouped.add(name);
   const laid = [...built.keys()].filter((name) => !grouped.has(name) && downs[name]);
-  if (pieces.length === 0 && laid.length === 0 && !filed) return null;
+  if (pieces.length === 0 && laid.length === 0 && !filed && !copied) return null;
 
   let next = maxId + 1;
   const added: string[] = [];
@@ -135,7 +175,7 @@ function laying(down: Vec3, meshes: readonly string[]): string {
   const v = new Vector3();
   let low = Infinity;
   for (const mesh of meshes) {
-    for (const match of mesh.matchAll(/<vertex\s+x="([^"]+)"\s+y="([^"]+)"\s+z="([^"]+)"/g)) {
+    for (const match of mesh.matchAll(VERTEX)) {
       low = Math.min(low, v.set(Number(match[1]), Number(match[2]), Number(match[3])).applyMatrix4(turn).z);
     }
   }
