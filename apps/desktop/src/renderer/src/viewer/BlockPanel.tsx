@@ -10,6 +10,7 @@ import { HEAD_ALLOWANCE, NUT_DIN_FLATS, THREAD_ALLOWANCE } from '../../../shared
 import { fitClearance, holeRoom, type ToolPrinter } from '../../../shared/toolFit';
 import { drawingColours, drawingSvg, mergedColours, naturalWidth, parseDrawing, type Drawing, type DrawingProblem } from '../../../shared/svgDrawing';
 import { DrawingDetailNote } from '../assistant/DrawingDetailNote';
+import { AdjustButton, DrawingEditor } from '../assistant/DrawingEditor';
 import { platform } from '../platform';
 import { CadIcon } from '../ui/CadIcon';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
@@ -221,6 +222,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   const inlaid = spec.block === 'logo' && spec.mode === 'deboss' && Boolean(spec.colours);
   const fullDrawing = logoFull ?? logoDrawing;
   const fullCount = useMemo(() => (fullDrawing ? drawingColours(fullDrawing).length : 0), [fullDrawing]);
+  const [adjusting, setAdjusting] = useState(false);
   // The width field shows a width taken from the detail warning by starting afresh.
   const [widened, setWidened] = useState(0);
   // A logo waits for its file.
@@ -478,10 +480,11 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                   <Button data-testid="block-logo-file">{t(block.svg ? 'blocks.logoOther' : 'blocks.logoChoose')}</Button>
                 </FileTrigger>
                 {block.svg ? (
-                  <span className="truncate text-sm text-text" title={block.name} data-testid="block-logo-name">
+                  <span className="mr-auto truncate text-sm text-text" title={block.name} data-testid="block-logo-name">
                     {block.name}
                   </span>
                 ) : null}
+                {logoDrawing ? <AdjustButton onPress={() => setAdjusting(true)} testId="block-logo-adjust" /> : null}
               </div>
               {backdrop && block.svg ? (
                 <p className="col-span-2 text-xs text-text-muted" data-testid="block-logo-backdrop">
@@ -494,6 +497,23 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                 </p>
               ) : null}
               {/* Flush in another colour: a pocket with the colour bodies in it (blocks.ts colourSteps). */}
+              {adjusting && logoDrawing ? (
+                <DrawingEditor
+                  drawing={logoDrawing}
+                  width={block.width}
+                  build={inlaid ? 'inlaid' : block.mode === 'deboss' ? 'engraved' : 'raised'}
+                  onClose={() => setAdjusting(false)}
+                  onApply={({ svg, width }) => {
+                    setAdjusting(false);
+                    // Everything read from the file before is stale: its colours, its backdrop, the width field.
+                    setLogoFull(null);
+                    setBackdrop(false);
+                    setStatus(null);
+                    setWidened((n) => n + 1);
+                    setBlock({ ...block, svg, width });
+                  }}
+                />
+              ) : null}
               <Choice
                 label={t('blocks.textMode')}
                 value={inlaid ? 'inlay' : block.mode}

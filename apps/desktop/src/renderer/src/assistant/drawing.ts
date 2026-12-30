@@ -97,3 +97,19 @@ export async function drawingFile(file: File): Promise<OutgoingDrawing | { probl
     return { problem: 'unreadable' };
   }
 }
+
+/** The too-fine places alone, red on nothing, for a layer over the drawing. */
+export function fineOverlay(mask: DrawingDetail['mask']): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = mask.width;
+  canvas.height = mask.height;
+  const context = canvas.getContext('2d');
+  if (!context) return '';
+  const image = context.createImageData(mask.width, mask.height);
+  // The same marking as markedPicture's.
+  mask.fine.forEach((fine, i) => {
+    if (fine) image.data.set([229, 72, 77, 230], i * 4);
+  });
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL('image/png');
+}

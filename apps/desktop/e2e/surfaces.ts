@@ -104,6 +104,7 @@ export const SURFACES: Surface[] = [
   { area: 'Assistent', name: 'Neuer Chat und frühere Chats (Panelkopf, Menü)', file: 'assistant/ChatActions.tsx', open: 'K', states: 'leer, Einträge; Hinweis mit Rückgängig', steps: [] },
   { area: 'Assistent', name: 'Foto anhängen / groß', file: 'assistant/AssistantPanel.tsx', open: 'K', states: 'Vorschau, groß', steps: ['composer-photo', 'photo-large'] },
   { area: 'Assistent', name: 'SVG-Zeichnung im Composer', file: 'assistant/AssistantPanel.tsx', open: 'Ablegen', states: 'Maße, Fehler', steps: [] },
+  { area: 'Assistent', name: 'SVG-Zeichnung anpassen (Modal)', file: 'assistant/DrawingEditor.tsx', open: 'K', states: 'leer, Auswahl, Farben, Verwerfen', steps: [] },
   { area: 'Assistent', name: 'Composer-Tooltips', file: 'assistant/AssistantPanel.tsx', open: 'H', states: '', steps: ['tooltip-composer-sketch'] },
   { area: 'Assistent', name: 'Offline/abgemeldet', file: 'assistant/AssistantPanel.tsx', open: 'A', states: 'offline, Hinweis', steps: ['composer-offline'], inventory: true },
   // Übergreifend
