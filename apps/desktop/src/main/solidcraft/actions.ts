@@ -82,8 +82,9 @@ export function commandOf(action: DesignAction): Step {
         params: { bodies: [body], translate: action.translate, ...(action.axis && action.angle ? { axis: action.axis, angle: `${String(action.angle)} deg`, origin: action.points[0] } : {}) },
       };
     case 'alignFace':
-      // Measured on SolidCraft 0.54.1: a 10 mm cube's side put onto a plate's top turned to face it, picked spot on picked spot.
-      return { command: 'solid.align', params: { bodies: [action.tool], from_face: action.points[1], to_face: action.points[0] } };
+      // The target as a frame at the picked spot: given as `to_face`, SolidCraft 0.77.0 moves the body only along the face's
+      // normal and leaves it beside the spot (up to 0.54.1 it came spot on spot; with a frame 0.40 and 0.77.0 both do).
+      return { command: 'solid.align', params: { bodies: [action.tool], from_face: action.points[1], to_frame: { point: action.points[0], z: action.direction } } };
     case 'layFlat':
       // Measured on 0.54.1: a bar tilted 30° lay with that face on the bed, z 0 to 5.
       return { command: 'solid.align', params: { bodies: [body], from_face: action.points[0], to_plane: 'XY' } };

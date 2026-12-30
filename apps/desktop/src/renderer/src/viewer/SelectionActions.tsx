@@ -94,7 +94,7 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
     case 'combineIntersect':
       return { action: kind, body, tool, keep, points };
     case 'alignFace':
-      return { action: 'alignFace', body, tool, points: [first, points[1] ?? first] };
+      return { action: 'alignFace', body, tool, points: [first, points[1] ?? first], direction: direction ?? [0, 0, 1] };
     case 'honeycomb':
     case 'voronoi':
       return { action: kind, body, points: [first], size, depth };
