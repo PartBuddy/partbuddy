@@ -1,6 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -648,6 +648,17 @@ describe('SolidCraft supervisor', () => {
     await supervisor.saveNow();
     expect(kept).toEqual(['by the window']);
     expect(readFileSync(design, 'utf8')).toBe('by PartBuddy');
+    // Nothing changed here since, but the window saved again: a version or a package made now holds what is shown here.
+    writeFileSync(design, 'by the window again');
+    utimesSync(design, new Date(), new Date(Date.now() + 5000));
+    checked = true;
+    await supervisor.saveNow();
+    expect(kept).toEqual(['by the window', 'by the window again']);
+    expect(readFileSync(design, 'utf8')).toBe('by PartBuddy');
+    // And with nothing new on either side nothing is saved.
+    checked = true;
+    await supervisor.saveNow();
+    expect(kept).toHaveLength(2);
   });
 
   it('refuses to export a design without a body', async () => {

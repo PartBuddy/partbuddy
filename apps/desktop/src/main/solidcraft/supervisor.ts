@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { named } from '../agents/blockTool';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -106,6 +106,9 @@ export function longPath(folder: string): string {
   mkdirSync(folder, { recursive: true });
   return realpathSync.native(folder);
 }
+
+/** When a file was last written; null when it is not there. */
+const writtenAt = (file: string | null): number | null => (file ? (statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? null) : null);
 
 export interface SupervisorListeners {
   status(status: ConnectionStatus): void;
@@ -551,10 +554,10 @@ export class SolidCraftSupervisor {
     return this.designFile;
   }
 
-  /** Whether the headless design is as it was last saved to its file: its revision has not moved since. */
+  /** Whether the file holds the headless design as it is: its revision has not moved since its last save, and nobody else wrote the file. */
   private async fileIsCurrent(): Promise<boolean> {
     const engine = this.engine;
-    if (!engine?.isOpen || this.savedRevision === null) return false;
+    if (!engine?.isOpen || this.savedRevision === null || writtenAt(this.currentFile) !== this.savedRevision.written) return false;
     const now = await engine.revision().catch((error: unknown) => {
       this.options.log(`the revision was not read, so the design file counts as older than the design: ${(error as Error).message}`);
       return null;
@@ -563,7 +566,7 @@ export class SolidCraftSupervisor {
   }
 
   /** The revision the headless design had right after its last save (a save moves it too); null before one. */
-  private savedRevision: { documentId: string; revision: number } | null = null;
+  private savedRevision: { documentId: string; revision: number; written: number | null } | null = null;
 
   /**
    * Compares a saved version with the open design (B5). The version's bodies are written as STEP
@@ -1790,7 +1793,8 @@ export class SolidCraftSupervisor {
         // file counts as older than the design (review of BC-04, S1).
         const sent = engine.changes;
         await this.saveTo(engine, file);
-        this.savedRevision = engine.changes === sent ? engine.current() : null;
+        const saved = engine.changes === sent ? engine.current() : null;
+        this.savedRevision = saved && { ...saved, written: writtenAt(file) };
       })
       .then(async () => {
         designs.remember(file);
