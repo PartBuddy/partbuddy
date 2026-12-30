@@ -1629,6 +1629,11 @@ export const invokeContract = {
   [invokeChannels.designApplyAction]: { request: designActionSchema, response: none },
   // A paper template 1:1 of the picked flat face's body, seen onto that face; the PDF's file name once it opened.
   [invokeChannels.designPaperTemplate]: { request: z.object({ body: bodyName, others: z.array(bodyName).max(500), normal: point3 }).strict(), response: z.object({ file: z.string().max(400) }).strict() },
+  // A fit test: the picked places cut out of their bodies, each with a box; the 3MF's file name and the slicer it opened in, or the body whose print face is slanted.
+  [invokeChannels.designFitTest]: {
+    request: z.object({ pieces: z.array(z.object({ body: bodyName, min: point3, max: point3 }).strict()).min(1).max(20) }).strict(),
+    response: z.union([z.object({ file: z.string().max(400), slicer: z.string().max(200).nullable() }).strict(), z.object({ slanted: bodyName }).strict()]),
+  },
   // An assembly sheet: each part's place in the exploded view; the PDF's file name once it opened.
   [invokeChannels.designAssemblySheet]: {
     request: z.object({ moves: z.array(z.object({ body: bodyName, offset: point3 }).strict()).min(2).max(500) }).strict(),

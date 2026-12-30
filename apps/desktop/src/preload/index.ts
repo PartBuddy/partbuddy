@@ -106,6 +106,7 @@ const api: PartBuddyApi = {
     applyDimension: (apply) => invoke(invokeChannels.designApplyDimension, apply),
     previewAction: (action) => invoke(invokeChannels.designPreviewAction, action),
     paperTemplate: (request) => invoke(invokeChannels.designPaperTemplate, request),
+    fitTest: (request) => invoke(invokeChannels.designFitTest, request),
     assemblySheet: (request) => invoke(invokeChannels.designAssemblySheet, request),
     applyAction: (action) => invoke(invokeChannels.designApplyAction, action),
     partsLibrary: () => invoke(invokeChannels.designPartsLibrary),

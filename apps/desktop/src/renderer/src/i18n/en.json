@@ -63,6 +63,13 @@
     "restarted": "SolidCraft had stopped and runs again. Your part is as last saved."
   },
   "viewer": {
+    "fitTest": {
+      "making": "Cutting the fit test …",
+      "done": "Fit test saved as {file}. Print it with the same settings as the whole part, then try the fit.",
+      "opened": "Fit test saved as {file} and opened in {slicer}. Print it with the same settings as the whole part, then try the fit.",
+      "slanted": "No fit test: the print face of “{body}” is slanted in the design, so the piece would stand on an edge. Choose a straight print face.",
+      "failed": "No fit test"
+    },
     "paperTemplate": {
       "making": "Drawing the paper template …",
       "done": "Paper template saved as {file} and opened. Print it at actual size (100 %), then lay it on the real thing.",
@@ -2902,6 +2909,10 @@
       "moveBody": {
         "label": "Move the body",
         "keywords": "move, handle, drag, Körper verschieben"
+      },
+      "fitTest": {
+        "label": "Print a fit test (only this place)",
+        "keywords": "fit, cutout, test print, sample, clearance, 3mf, slicer, Passprobe"
       },
       "paperTemplate": {
         "label": "Paper template 1:1 (PDF)",

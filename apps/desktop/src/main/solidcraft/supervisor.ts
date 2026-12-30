@@ -17,7 +17,7 @@ import { ControlClient, ControlError } from './controlClient';
 import { execCli } from './execCli';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
 import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
-import { ActionService, type ActionPreview, type ExplodedBody, type GifStudy } from './actions';
+import { ActionService, flatNormal, type ActionPreview, type ExplodedBody, type FitPiece, type GifStudy } from './actions';
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
 import { DimensionService, type DimensionTarget, type ProbeResult } from './dimensions';
@@ -328,9 +328,8 @@ export class SolidCraftSupervisor {
     const downs: Record<string, [number, number, number]> = {};
     laid.forEach((body, i) => {
       if (reply.failed && i + 1 >= reply.failed.index) return;
-      const listed = (reply.results[i + 1] as { faces?: { name?: unknown; plane_normal?: unknown }[] } | undefined)?.faces ?? [];
-      const normal = listed.find((face) => face.name === faces[body])?.plane_normal;
-      if (Array.isArray(normal) && normal.length === 3 && normal.every((value) => typeof value === 'number' && Number.isFinite(value))) downs[body] = normal as [number, number, number];
+      const normal = flatNormal(reply.results[i + 1], faces[body] ?? '');
+      if (normal) downs[body] = normal;
       else this.options.log(`the print face of "${body}" is no flat face of it any more; it is exported as it lies`);
     });
     return downs;
@@ -1067,6 +1066,37 @@ export class SolidCraftSupervisor {
     } finally {
       await rm(file, { force: true });
     }
+  }
+
+  /**
+   * A fit test (ActionService.fitTest) as a 3MF at `target`: the bodies cut to their boxes, each lying as it will in the
+   * real print (`faces`: the print faces by body), or the fit would not be the same. Parts printed as one piece stay one
+   * object, and so do the pieces of a body that fell apart. Returns the body whose slanted print face rules it out, or
+   * null once written; the design is left as it was.
+   */
+  fitTest(pieces: readonly FitPiece[], faces: Readonly<Record<string, string>>, target: string): Promise<string | null> {
+    return this.trial('fit test', async () => {
+      const printed: Record<string, { body: string; face: string }> = {};
+      for (const { body } of pieces) {
+        const group = this.latest?.structure.printGroups?.find((names) => names.includes(body)) ?? [body];
+        const on = group.find((name) => faces[name]);
+        if (on) printed[body] = { body: on, face: faces[on] ?? '' };
+      }
+      const file = join(this.options.cacheDir, `fit-${Date.now().toString(36)}.3mf`);
+      try {
+        const made = await this.actions.fitTest(pieces, printed, file);
+        if ('slanted' in made) return made.slanted;
+        const bodies = pieces.map((piece) => piece.body);
+        const together = this.groupsAmong(bodies);
+        const alone = bodies.filter((body) => !together.some((group) => group.includes(body))).map((body) => [body]);
+        const groups = [...together, ...alone].map((group) => group.flatMap((body) => made.parts[body] ?? []));
+        const exported = await readFile(file);
+        await writeFile(target, (await joinPieces(exported, groups, made.downs)) ?? exported);
+        return null;
+      } finally {
+        await rm(file, { force: true });
+      }
+    });
   }
 
   /** The assembly sheet of the exploded parts (ActionService.assemblySheet), written to `target`; the design is left as it was. */

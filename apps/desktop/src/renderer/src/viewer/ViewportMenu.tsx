@@ -17,6 +17,7 @@ import { ContextMenu, MenuHead, MenuItem, MenuPopover, useContextMenu, type Cont
 import { useDockPassThrough } from './DimensionHud';
 import { printFaceOf, setPrintFace } from './PrintFaceButton';
 import { placeBar, rimPoints, selectionPoints, type Rect, type Vec3 } from './selectionBar';
+import { fitBoxes } from './fitTest';
 import { bodiesBox, faceSection } from './section';
 import { platform } from '../platform';
 import { failureNotice } from '../ui/failure';
@@ -251,7 +252,7 @@ function PickMenu({ bodies, picks, skip }: { bodies: BodyModel[]; picks: readonl
   ];
   const view: ToolRow[] = [
     commandRow('view.selection', undefined, t),
-    ...(picks.some((pick) => pick.kind === 'face') ? [commandRow('view.sectionHere', undefined, t, { testId: 'view-menu-section-here' }), commandRow('selection.paperTemplate', undefined, t, { testId: 'view-menu-paper-template' })] : []),
+    ...(picks.some((pick) => pick.kind === 'face') ? [commandRow('view.sectionHere', undefined, t, { testId: 'view-menu-section-here' }), commandRow('selection.paperTemplate', undefined, t, { testId: 'view-menu-paper-template' }), commandRow('selection.fitTest', undefined, t, { testId: 'view-menu-fit-test' })] : []),
     // In the view only, every picked body (B8); the structure tree has the same.
     commandRow('view.hide', undefined, t, { label: t('viewer.menu.hide'), testId: 'view-menu-hide' }),
     commandRow('view.isolate', undefined, t, { label: t('viewer.menu.isolate'), testId: 'view-menu-isolate' }),
@@ -368,6 +369,26 @@ export function ViewportControls({ bodies }: { bodies: BodyModel[] }) {
         });
     },
     { enabled: !first ? 'reasons.pickPlace' : flat ? true : 'reasons.flatFace' },
+  );
+  // A fit test: the picked faces with a rim of material, cut out of their bodies; bought parts are not printed.
+  const model = useStudio((s) => s.model);
+  const bought = model.status === 'ready' ? (model.structure.standardParts ?? []) : [];
+  const fitPicks = selections.filter((pick) => pick.kind === 'face' && !bought.includes(bodies[pick.body]?.name ?? ''));
+  useCommand(
+    'selection.fitTest',
+    () => {
+      setNotice({ tone: 'progress', text: t('viewer.fitTest.making') });
+      platform()
+        .design.fitTest({ pieces: fitBoxes(bodies, fitPicks) })
+        .then((made) => {
+          if ('slanted' in made) setNotice({ tone: 'warning', text: t('viewer.fitTest.slanted', { body: made.slanted }) });
+          else setNotice({ tone: 'success', text: made.slicer ? t('viewer.fitTest.opened', { file: made.file, slicer: made.slicer }) : t('viewer.fitTest.done', { file: made.file }) });
+        })
+        .catch((error: unknown) => {
+          setNotice(failureNotice(error, t, { title: t('viewer.fitTest.failed') }));
+        });
+    },
+    { enabled: fitPicks.length > 0 ? true : 'reasons.pickPlace' },
   );
   // The picked body with the move handle: what picking it in the structure tree does (viewport.md, function 17).
   const names = [...new Set(selections.map((pick) => bodies[pick.body]?.name ?? ''))];

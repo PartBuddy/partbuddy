@@ -169,6 +169,8 @@ export const COMMANDS = [
   command('selection.moveBody', 'selection', 'viewport', []),
   // A paper template 1:1 of the body seen onto the picked flat face, as a PDF to print (2026-12-12).
   command('selection.paperTemplate', 'selection', 'viewport', []),
+  // Only the picked places of the bodies as a 3MF, to print and try the fit before the whole part (2026-12-30).
+  command('selection.fitTest', 'selection', 'viewport', []),
   command('move.fine', 'selection', 'viewport', [['alt', 'drag']], mouse),
   // Structure
   command('tree.move', 'structure', 'tree', [['up'], ['down']], local),
