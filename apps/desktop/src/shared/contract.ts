@@ -966,6 +966,18 @@ export const designActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('patternLinear'), body: bodyName, points: z.array(point3).length(1), direction: point3, size: length, count: z.number().int().min(2).max(50) }).strict(),
   // Copies of the body round the axis of the picked round face (a hub's hole), evenly on the full turn, the body counted.
   z.object({ action: z.literal('patternCircular'), body: bodyName, points: z.array(point3).length(1), count: z.number().int().min(2).max(50) }).strict(),
+  // The pocket, hole or boss of the picked face again on its body, the original counted: in a row along `direction`, `spacing`
+  // apart, or evenly round the axis `direction` through `origin`.
+  z
+    .object({
+      action: z.literal('repeat'),
+      body: bodyName,
+      points: z.array(point3).length(1),
+      direction: point3,
+      count: z.number().int().min(2).max(50),
+      place: z.union([z.object({ spacing: length }).strict(), z.object({ origin: point3 }).strict()]),
+    })
+    .strict(),
   // The body turned and moved so the picked flat face lies on the bed (SolidCraft's align, face onto XY).
   z.object({ action: z.literal('layFlat'), body: bodyName, points: z.array(point3).length(1) }).strict(),
   // Two bodies picked: the second (`tool`) joined into, cut from or intersected with the first, kept only when asked.

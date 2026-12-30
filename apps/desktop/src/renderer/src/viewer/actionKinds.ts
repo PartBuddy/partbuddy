@@ -35,11 +35,52 @@ export function actionsFor(bodies: BodyModel[], picks: Pick[], jointed: Readonly
   if (picks.every((pick) => pick.kind === 'edge')) return ['fillet', 'chamfer'];
   if (picks.every((pick) => pick.kind === 'face')) {
     // Laying a body down moves it: one a joint moves keeps its place, the joint's slider moves it (G1).
-    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', ...(jointed.has(bodies[picks[0]?.body ?? -1]?.name ?? '') ? [] : (['layFlat'] as const))];
-    if (picks.length === 1 && isRound(bodies, picks[0] as Pick)) return ['shell', 'patternCircular'];
+    if (picks.length === 1 && isPlane(bodies, picks[0] as Pick)) return ['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', 'repeat', ...(jointed.has(bodies[picks[0]?.body ?? -1]?.name ?? '') ? [] : (['layFlat'] as const))];
+    if (picks.length === 1 && isRound(bodies, picks[0] as Pick)) return ['shell', 'patternCircular', 'repeat'];
     return ['shell'];
   }
   return [];
+}
+
+/** The directions a pocket, hole or boss is repeated along: the world's axes, as the view shows them, both ways. */
+export const REPEAT_WAYS = ['+X', '−X', '+Y', '−Y', '+Z', '−Z'] as const;
+export type RepeatWay = (typeof REPEAT_WAYS)[number];
+
+/** A way as a unit vector. */
+export function wayVector(way: RepeatWay): Vec3 {
+  const at = 'XYZ'.indexOf(way.charAt(1));
+  return [0, 1, 2].map((i) => (i === at ? (way.startsWith('+') ? 1 : -1) : 0)) as Vec3;
+}
+
+/**
+ * Where a repeated pocket, hole or boss goes at first: a row towards the body's far side, square to the axis of the picked
+ * face (a hole's wall, a pocket's floor), and a ring about that axis through the body's middle; with the picked face's size
+ * along each way, for the first spacing.
+ * shortcut: only the world's axes; a part standing askew needs its own if that turns up.
+ */
+export function repeatStart(body: BodyModel, face: number, point: readonly number[]): { row: RepeatWay; ring: RepeatWay; middle: Vec3; size: Vec3 } {
+  const entry = body.model.table.faces[face];
+  const axis = (entry?.cylinder?.axis ?? entry?.planeNormal ?? [0, 0, 1]).map(Math.abs);
+  const along = axis.indexOf(Math.max(...axis));
+  const { vertices, vertexFaces } = body.model;
+  const positions = body.model.geometry.getAttribute('position');
+  const [low, high, faceLow, faceHigh]: Vec3[] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity], [Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]] as [Vec3, Vec3, Vec3, Vec3];
+  const widen = (from: Vec3 | undefined, to: Vec3 | undefined, i: number, value: number) => {
+    if (!from || !to) return;
+    from[i] = Math.min(from[i] ?? value, value);
+    to[i] = Math.max(to[i] ?? value, value);
+  };
+  for (let k = 0; k < vertices.length; k += 1) widen(low, high, k % 3, vertices[k] ?? 0);
+  for (let k = 0; k < vertexFaces.length; k += 1) if (vertexFaces[k] === face) [positions.getX(k), positions.getY(k), positions.getZ(k)].forEach((value, i) => widen(faceLow, faceHigh, i, value));
+  const ways = [0, 1, 2].filter((i) => i !== along).flatMap((i) => [{ i, sign: '+', room: (high[i] ?? 0) - (point[i] ?? 0) }, { i, sign: '−', room: (point[i] ?? 0) - (low[i] ?? 0) }]);
+  const best = ways.reduce((a, b) => (b.room > a.room ? b : a));
+  const each = (value: (i: number) => number) => [0, 1, 2].map((i) => round3(value(i))) as Vec3;
+  return {
+    row: `${best.sign}${'XYZ'.charAt(best.i)}` as RepeatWay,
+    ring: `+${'XYZ'.charAt(along)}` as RepeatWay,
+    middle: each((i) => ((low[i] ?? 0) + (high[i] ?? 0)) / 2),
+    size: each((i) => Math.max(0, (faceHigh[i] ?? 0) - (faceLow[i] ?? 0))),
+  };
 }
 
 /**
@@ -192,7 +233,8 @@ export function startSize(kind: ActionKind, printer: FitPrinter, facingBed: bool
       // Takes no size.
       return 0;
     case 'patternLinear':
-      // Replaced by the body's thickness along the face and a gap (SelectionActions).
+    case 'repeat':
+      // Replaced by the body's thickness along the face, or the picked face's size, and a gap (SelectionActions).
       return 20;
   }
 }

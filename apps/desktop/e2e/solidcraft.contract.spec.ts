@@ -4248,6 +4248,86 @@ test('a flat face lines its body up in a row: three copies apart by its thicknes
   }
 });
 
+test('a hole is repeated by a click on it, in a row and in a ring; a copy off the part or a face of no feature is refused', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-repeat-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7947',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  type Bridge = { partbuddy: { design: { applyAction(action: unknown): Promise<void> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // A blind hole left of the middle of the 20 × 20 × 10 mm box; its floor shows from above.
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.applyAction({ action: 'hole', body: 'Body1', points: [[5, 10, 10]], size: 6, depth: 3 }));
+    await expect(page.getByTestId('mesh-summary')).not.toContainText('· 6 faces', { timeout: 30_000 });
+    const faces = async () => Number(/(\d+) faces/.exec((await page.getByTestId('mesh-summary').textContent()) ?? '')?.[1] ?? 0);
+    const single = (await faces()) - 6;
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('7');
+    await page.waitForTimeout(1000);
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+    const status = page.getByTestId('action-status');
+    const open = async (x: number, y: number) => {
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      await page.getByTestId('action-repeat').click({ timeout: 1500 });
+      await expect(status).toHaveAttribute('data-ok', /true|false/, { timeout: 10_000 });
+    };
+    await open(0.55, 0.45);
+    await expect(status).toContainText('belongs to no pocket');
+    await expect(page.getByTestId('action-apply')).toBeDisabled();
+    // Three at 11 mm (the hole and a gap) reach past the edge; two fit.
+    const spots = [[0.33, 0.5], [0.36, 0.5], [0.3, 0.5], [0.39, 0.5]] as const;
+    let spot = 0;
+    await expect(async () => {
+      const [x, y] = spots[spot++ % spots.length] ?? [0.33, 0.5];
+      await open(x, y);
+      await expect(status).toContainText('Not every copy', { timeout: 500 });
+    }, 'the floor of the hole').toPass({ timeout: 40_000, intervals: [300] });
+    await expect(page.getByTestId('action-repeat-way')).toContainText('+X');
+    await page.getByTestId('action-count').getByRole('textbox').fill('2');
+    await page.getByTestId('action-count').getByRole('textbox').press('Tab');
+    await expect(status).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath('repeat-row.png') });
+    await page.getByTestId('action-apply').click();
+    await expect.poll(faces, { timeout: 30_000 }).toBe(6 + 2 * single);
+
+    // In a ring about the middle: the copies at a right angle to the two holes, which stay.
+    await page.keyboard.press('Control+z');
+    await expect.poll(faces, { timeout: 30_000 }).toBe(6 + single);
+    const [x, y] = spots[(spot - 1) % spots.length] ?? [0.33, 0.5];
+    await open(x, y);
+    await page.getByTestId('action-repeat-as').getByRole('button').click();
+    await page.getByRole('option', { name: 'Ring' }).click();
+    await expect(page.getByTestId('action-repeat-way')).toContainText('Z');
+    await page.getByTestId('action-count').getByRole('textbox').fill('2');
+    await page.getByTestId('action-count').getByRole('textbox').press('Tab');
+    await expect(status).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath('repeat-ring.png') });
+    await page.getByTestId('action-apply').click();
+    await expect.poll(faces, { timeout: 30_000 }).toBe(6 + 2 * single);
+    await noFailedSteps(page);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a body is put against another by picking a face on each in the view', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copyName, missedPart, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, startSize, wallBehind, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, repeatStart, startSize, wallBehind, wayVector, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
 import { refusalKind } from '../src/renderer/src/viewer/refusal';
@@ -206,6 +206,24 @@ describe('actions at the selection (M1b-2)', () => {
     expect(wallBehind(undefined, [0, 0, 0], [0, 0, 1])).toBeNull();
   });
 
+  it('repeats a pocket, hole or boss by one of its faces, in a row or a ring, starting towards the free side', () => {
+    const at = { action: 'repeat' as const, body: 'B', points: [[12.5, 30, 5]] as [number, number, number][], count: 3 };
+    expect(commandOf({ ...at, direction: [1, 0, 0], place: { spacing: 20 } })).toEqual({ command: 'solid.pattern.rectangular', params: { faces: [[12.5, 30, 5]], body: 'B', dir1: [1, 0, 0], count1: 3, spacing1: '20 mm' } });
+    expect(commandOf({ ...at, direction: [0, 0, 1], place: { origin: [50, 30, 5] } })).toEqual({ command: 'solid.pattern.circular', params: { faces: [[12.5, 30, 5]], body: 'B', axis: { origin: [50, 30, 5], dir: [0, 0, 1] }, count: 3 } });
+    expect(designActionSchema.safeParse({ ...at, direction: [1, 0, 0], place: { spacing: 20, origin: [0, 0, 0] } }).success).toBe(false);
+    expect(wayVector('−Y')).toEqual([0, -1, 0]);
+    // A 100 × 60 × 10 plate with a 5 mm hole near its left end: the row goes right, the ring about Z through the middle.
+    const corners = [0, 0, 0, 100, 60, 10];
+    const hole = [7.5, 27.5, 0, 12.5, 32.5, 10];
+    const all = [...corners, ...hole];
+    const body = { name: 'B', model: { vertices: corners, vertexFaces: [0, 0, 1, 1], geometry: { getAttribute: () => ({ getX: (i: number) => all[i * 3], getY: (i: number) => all[i * 3 + 1], getZ: (i: number) => all[i * 3 + 2] }) }, table: { faces: [{ name: 'top', planeNormal: [0, 0, 1] }, { name: 'bore', cylinder: { origin: [10, 30, 0], axis: [0, 0, -1], radius: 2.5 } }] } } } as unknown as BodyModel;
+    expect(repeatStart(body, 1, [12.5, 30, 5])).toEqual({ row: '+X', ring: '+Z', middle: [50, 30, 5], size: [5, 5, 10] });
+    expect(repeatStart(body, 1, [90, 30, 5]).row).toBe('−X');
+    // SolidCraft's own words: 0.48.1 knows no faces, 0.77.0 on the plate's outside.
+    expect(refusalKind('invalid parameters for `solid.pattern.rectangular`: `features` must list features to copy')).toBe('needs070');
+    expect(refusalKind('the picked faces do not close into a pocket or a boss (face 0 (a plane), borders face 6, a cylinder: healing this selection requires planar neighbours to close the gap)')).toBe('noFeature');
+  });
+
   it('offers only actions that fit everything selected', () => {
     const face = (planar: boolean) => ({ name: 'F', planeNormal: planar ? [0, 0, 1] : undefined });
     const round = { name: 'F:hole', planeNormal: undefined, cylinder: { origin: [0, 0, 0], axis: [0, 0, 1], radius: 2 } };
@@ -213,9 +231,9 @@ describe('actions at the selection (M1b-2)', () => {
     const edge = (body = 0): Pick => ({ kind: 'edge', body, edge: 0, point: [0, 0, 0] });
     const faceAt = (index: number): Pick => ({ kind: 'face', body: 0, face: index, point: [0, 0, 0], normal: [0, 0, 1] });
     expect(actionsFor(bodies, [edge(), edge()])).toEqual(['fillet', 'chamfer']);
-    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', 'layFlat']);
+    expect(actionsFor(bodies, [faceAt(0)])).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', 'repeat', 'layFlat']);
     // A body a joint moves is not laid down: the joint's slider moves it.
-    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear']);
+    expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', 'repeat']);
     // One pick on each of two bodies: the second combined with the first.
     expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
     // Two flat faces of two bodies: the second can also be put against the first, unless a joint moves it.
@@ -224,7 +242,7 @@ describe('actions at the selection (M1b-2)', () => {
     expect(actionsFor(two, [faceAt(0), { ...faceAt(0), body: 1 }], new Set(['D']))).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
     expect(actionsFor(bodies, [faceAt(1)])).toEqual(['shell']);
     // A round face: its axis carries copies round it, alone; with another face it is only a shell's opening.
-    expect(actionsFor(bodies, [faceAt(2)])).toEqual(['shell', 'patternCircular']);
+    expect(actionsFor(bodies, [faceAt(2)])).toEqual(['shell', 'patternCircular', 'repeat']);
     expect(actionsFor(bodies, [faceAt(2), faceAt(0)])).toEqual(['shell']);
     expect(actionsFor(bodies, [faceAt(0), faceAt(1)])).toEqual(['shell']);
     expect(actionsFor(bodies, [edge(), faceAt(0)])).toEqual([]);
@@ -464,6 +482,11 @@ describe('a drawing that goes beside the part (30.12.2026)', () => {
     // A logo in colours: a fill on another one finds its pocket cut already.
     expect(missedPart([...svg, { command: 'solid.combine', params: {} }], [{}, {}, {}, { warning: 'the cut removes no material; check that the tool bodies overlap `Body1`' }])).toBeNull();
     expect(missedPart([{ command: 'solid.extrude', params: {} }], [{ warning: cut }])).toBeNull();
+    // Copies of a hole past the edge of its plate.
+    const outside = '2 of 6 copies fall outside Body1 and change nothing';
+    expect(missedPart([{ command: 'solid.pattern.rectangular', params: {} }], [{ warning: outside }])).toBe(outside);
+    expect(missedPart([{ command: 'solid.pattern.rectangular', params: {} }], [{ warning: 'also copied 4 more faces of the same pocket or boss, which the picked faces need to close' }])).toBeNull();
+    expect(refusalKind(outside)).toBe('copyOutside');
     expect(refusalKind(cut)).toBe('offFace');
     expect(refusalKind(loose)).toBe('offFace');
   });

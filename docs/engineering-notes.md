@@ -391,6 +391,9 @@ release candidate on 0.40.1 when a step touches it.
 - A drawing beside the part is built with a warning only (0.77.0, 2026-12-30): an engraving "removes no material", a raised
   one is a joined piece that "doesn't touch" the body. A ring in a file of 200 mm did that round a small part. The form
   fits such a drawing to the face, and the preview takes both warnings as a refusal (`missedPart`).
+- `solid.pattern.rectangular/circular {faces, body}` (0.70 and newer) copies a pocket, hole or boss by one point on any of its
+  faces and adds the rest itself, also on a moved STEP part (0.77.0, 2026-12-30). A pocket with a rounded rim is refused; copies
+  off the body only warn ("fall outside") and count as a refusal in the preview.
 - SVG files are read by PartBuddy itself (`shared/svgDrawing.ts`, no DOM, also in the main process)
   and only the clean form goes on: `<path>`s of lines and cubics in mm, transforms applied, a
   nonzero loop that is no edge of the fill left out (SolidCraft's nesting is even-odd). Arcs as

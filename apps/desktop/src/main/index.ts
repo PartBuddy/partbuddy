@@ -1371,7 +1371,7 @@ if (!app.requestSingleInstanceLock()) {
           ? (describeCommands([commandOf(action)])[0] ?? describeUserAction({ kind: 'mirror' }))
           : action.action === 'mirror' || action.action === 'mirrorCopy'
           ? describeUserAction({ kind: 'mirror' })
-          : action.action === 'patternLinear' || action.action === 'patternCircular'
+          : action.action === 'patternLinear' || action.action === 'patternCircular' || action.action === 'repeat'
             ? describeUserAction({ kind: 'pattern', count: action.count })
             : describeUserAction({
               kind: 'action',

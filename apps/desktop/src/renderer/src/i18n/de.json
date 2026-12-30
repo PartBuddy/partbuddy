@@ -965,6 +965,7 @@
       "mirrorCopy": "Gespiegelte Kopie",
       "patternLinear": "Lineares Muster",
       "patternCircular": "Kreismuster",
+      "repeat": "Merkmal wiederholen",
       "layFlat": "Aufs Bett legen",
       "combineJoin": "Vereinen",
       "combineCut": "Abziehen",
@@ -979,7 +980,15 @@
       "shell": "Wandstärke",
       "honeycomb": "Zellgröße",
       "voronoi": "Zellgröße",
+      "repeat": "Abstand",
       "patternLinear": "Abstand"
+    },
+    "repeat": {
+      "as": "Anordnung",
+      "row": "Reihe",
+      "ring": "Kreis",
+      "way": "Richtung",
+      "axis": "Achse"
     },
     "count": "Anzahl (mit Original)",
     "invalid": "Gib eine Zahl ein",
@@ -1001,6 +1010,7 @@
       "mirrorCopy": "Legt das Spiegelbild des Körpers als eigenes Teil 5 mm neben die gewählte Fläche: zum rechten Teil das linke",
       "patternLinear": "Kopiert den Körper in einer Reihe von der gewählten Fläche weg; Kopien, die ihn berühren, werden mit ihm vereint",
       "patternCircular": "Kopiert den Körper rund um die Achse der gewählten runden Fläche, etwa Speichen um eine Nabe; wo sie sich treffen, werden sie vereint",
+      "repeat": "Wiederholt die Tasche, das Loch oder den Dom der gewählten Fläche: in einer Reihe oder im Kreis um die Mitte des Körpers",
       "layFlat": "Dreht und schiebt den Körper, bis die gewählte Fläche auf dem Bett liegt",
       "combineJoin": "Vereint {tool} mit {body}",
       "combineCut": "Zieht {tool} von {body} ab",
@@ -1016,6 +1026,9 @@
       "chamfer": "Die Fase ist für diese Kante zu breit – probier einen kleineren Wert.",
       "boolean": "Die Form lässt sich so nicht mit dem Teil verbinden – verschieb oder verkleinere sie.",
       "offFace": "Das passt dort nicht auf die Fläche – zentrier es auf der Fläche oder mach es kleiner.",
+      "needs070": "Dafür braucht es SolidCraft 0.70 oder neuer.",
+      "noFeature": "Diese Fläche gehört zu keiner Tasche, keinem Loch und keinem Dom, den SolidCraft kopieren kann – klick eine Fläche des Merkmals an.",
+      "copyOutside": "Nicht alle Kopien liegen auf dem Teil – nimm weniger Kopien, einen kleineren Abstand oder eine andere Richtung.",
       "other": "SolidCraft kann das so nicht bauen – probier einen anderen Wert.",
       "details": "Details"
     },
