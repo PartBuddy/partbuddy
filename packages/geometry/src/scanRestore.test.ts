@@ -5,7 +5,7 @@ import { writePly } from './scanEdit';
 import { surfaceOf } from './scanHull';
 import { isPutBack, putBackBoxes, putBackOf, RESTORED } from './scanPutBack';
 import { restorations, volumeOf } from './scanRestore';
-import { ScanSurfaceTree } from './scanSurface';
+import { random, ScanSurfaceTree } from './scanSurface';
 import type { Vec3 } from './scanVec';
 
 type Shape = (p: Vec3) => number;
@@ -65,6 +65,25 @@ describe('restorations', () => {
     expect(ear?.min[2]).toBeGreaterThan(0);
     expect(ear?.max[2]).toBeCloseTo(8, 0);
     expect(putBackBoxes(rest)).toEqual([]);
+  }, 30_000);
+
+  it('leaves no splinters on the piece of a noisy scan, and loses nothing of it', async () => {
+    const ear = box([14, 0, 10], [2.5, 9, 9]);
+    const off: Shape = (p) => (p[2] - 11 + 0.2 * (p[0] - 14)) / 1.02 + 0.3 * Math.sin(p[1] * 0.9);
+    const rest: Shape = (p) => Math.min(box([0, 0, 3], [18, 9, 2])(p), box([-14, 0, 10], [2.5, 9, 9])(p), Math.max(ear(p), off(p)));
+    const [step, origin, counts]: [number, Vec3, Vec3] = [0.5, [-20.04, -11.04, -0.54], [83, 46, 44]];
+    const layer = counts[0] * counts[1];
+    const inside = Float32Array.from({ length: layer * counts[2] }, (_, i) => rest([origin[0] + (i % counts[0]) * step, origin[1] + (Math.floor(i / counts[0]) % counts[1]) * step, origin[2] + Math.floor(i / layer) * step]));
+    const mesh = surfaceOf({ origin, counts, layer, step, inside }, 0);
+    // Without a pattern, so that neighbours fold over: ±0.04 mm on triangles of 0.5 mm.
+    const next = random(11);
+    const [best] = await restorations({ ...mesh, positions: mesh.positions.map((value) => value + (next() - 0.5) * 0.08) }, [14, 1, 11], 0.2);
+    const piece = best?.piece ?? mesh;
+    const corners = [...new Set(piece.index)].map((v) => [0, 1, 2].map((k) => piece.positions[v * 3 + k] ?? 0) as Vec3);
+    // Before (30.12.2026) 439 corners stood out, by up to 0.9 mm.
+    expect(corners.filter((p) => ear(p) > 0.3)).toEqual([]);
+    // 5 × 18 mm, from the break at 11 mm up to 19 mm, less the gap for the glue.
+    expect((best?.volume ?? 0) / (5 * 18 * (19 - 11 - 0.2))).toBeCloseTo(1, 1);
   }, 30_000);
 
   it('puts back the rim of a round knob, and nothing where nothing broke off', async () => {

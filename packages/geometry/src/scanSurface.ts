@@ -19,6 +19,9 @@ export function random(seed: number): () => number {
   return () => (state = (state * 16807) % 2147483647) / 2147483647;
 }
 
+/** The nearest surface looks at a point outside it, or away from one inside; less than this (cosine) and it does not tell the side. */
+const SURE = 0.5;
+
 /** Triangles seen from far away as one: `flow` is their summed area as a vector. */
 interface Cluster {
   centre: Vec3;
@@ -36,6 +39,8 @@ export class ScanSurfaceTree {
   private readonly normals: Float32Array;
   /** Summed over the corners' triangles by their angle: tells the side at an edge or a corner. */
   private readonly cornerNormals: Float32Array;
+  /** Corners with a triangle turned against the others round them: the noise of a scan folds it over there. */
+  private readonly folded: Uint8Array;
   private readonly areas: Float64Array;
   private readonly rim: Uint8Array;
   private readonly rimCorners: Uint8Array;
@@ -72,6 +77,10 @@ export class ScanSurfaceTree {
         for (const axis of [0, 1, 2] as const) this.cornerNormals[at + axis] = (this.cornerNormals[at + axis] ?? 0) + n[axis] * angle;
       }
     }
+    this.folded = new Uint8Array(mesh.positions.length / 3);
+    this.index.forEach((v, i) => {
+      if (dot(this.normal(Math.floor(i / 3)), [this.cornerNormals[v * 3] ?? 0, this.cornerNormals[v * 3 + 1] ?? 0, this.cornerNormals[v * 3 + 2] ?? 0]) < 0) this.folded[v] = 1;
+    });
     this.rim = new Uint8Array(this.index.length);
     this.rimCorners = new Uint8Array(mesh.positions.length / 3);
     if (!patch) this.markRims();
@@ -134,7 +143,10 @@ export class ScanSurfaceTree {
         out = add(out, unit([this.cornerNormals[v] ?? 0, this.cornerNormals[v + 1] ?? 0, this.cornerNormals[v + 2] ?? 0]), Math.max(0, weight));
       });
     }
-    return dot(sub(p, near.at), out) < 0 ? -near.distance : near.distance;
+    const side = dot(sub(p, near.at), out);
+    // In the folds of a noisy scan the nearest edge or corner looks past the point and says the wrong side.
+    if (!this.patch && ([0, 1, 2].some((k) => this.folded[this.corner(near.triangle, k)]) || Math.abs(side) < near.distance * norm(out) * SURE)) return this.winding(p) > 0.5 ? -near.distance : near.distance;
+    return side < 0 ? -near.distance : near.distance;
   }
 
   /** Places spread over the surface by area. */

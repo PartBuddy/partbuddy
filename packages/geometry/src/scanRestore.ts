@@ -179,10 +179,39 @@ function pieceAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, broken: Scan
         for (const i of points) inside[i] = same ? middle : field([origin[0] + (i % nx) * step, origin[1] + (Math.floor(i / nx) % ny) * step, origin[2] + Math.floor(i / (nx * ny)) * step]);
       }
   const grid: Grid = { origin, counts, layer: nx * ny, step, inside };
+  withoutSplinters(grid, cells);
   const fine = surfaceOf(grid, 0);
   const piece = { ...fine, index: MeshoptSimplifier.simplify(fine.index, fine.positions, 3, 0, SLACK, ['ErrorAbsolute'])[0] };
   const volume = volumeOf(piece);
   return volume > LEAST ? { piece, volume, join } : null;
+}
+
+/**
+ * Leaves of the piece only what hangs together with its thick places. Those are one region, so no part of what broke off is
+ * lost: whatever stands loose beside it is nowhere `THIN` thick, the noise between the scan and its image.
+ */
+function withoutSplinters({ origin, counts: [nx, ny, nz], layer, step, inside }: Grid, cells: Vec3[]): void {
+  const kept = new Uint8Array(inside.length);
+  const open: number[] = [];
+  const visit = (i: number) => {
+    if (kept[i] || (inside[i] ?? step) > 0) return;
+    kept[i] = 1;
+    open.push(i);
+  };
+  for (const cell of cells) {
+    const [x, y, z] = cell.map((value, axis) => Math.round((value - (origin[axis] ?? 0)) / step)) as Vec3;
+    visit(x + nx * y + layer * z);
+  }
+  for (let i = open.pop(); i !== undefined; i = open.pop()) {
+    const [x, y, z] = [i % nx, Math.floor(i / nx) % ny, Math.floor(i / layer)];
+    if (x > 0) visit(i - 1);
+    if (x < nx - 1) visit(i + 1);
+    if (y > 0) visit(i - nx);
+    if (y < ny - 1) visit(i + nx);
+    if (z > 0) visit(i - layer);
+    if (z < nz - 1) visit(i + layer);
+  }
+  for (let i = 0; i < inside.length; i += 1) if (!kept[i] && (inside[i] ?? step) <= 0) inside[i] = step;
 }
 
 /** The largest region of thick places that begins near the click; smaller ones there are roughness of the break. */
