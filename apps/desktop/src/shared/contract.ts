@@ -705,18 +705,27 @@ export const workStepSchema = z
 /** applied: part of the design; undone: Redo or "go back" brings it back; discarded: replaced for good. */
 export const workStepStateSchema = z.enum(['applied', 'undone', 'discarded']);
 
-/** One question of a round: 2 to 5 answers, the assistant's recommendation marked, one or several to pick. */
-export const roundQuestionSchema = z
-  .object({
-    header: z.string().max(24).optional(),
-    question: z.string().max(500),
-    options: z
-      .array(z.object({ label: z.string().max(60), detail: z.string().max(200).optional(), recommended: z.literal(true).optional() }).strict())
-      .min(2)
-      .max(5),
-    multiSelect: z.literal(true).optional(),
-  })
-  .strict();
+/** A size the user is to measure: its name, how to take it, and its unit. */
+export const measureSchema = z.object({ label: z.string().max(60), how: z.string().max(200), unit: z.string().max(8) }).strict();
+
+/**
+ * One question of a round: 2 to 5 answers, the assistant's recommendation marked, one or several to pick; or a
+ * measuring sheet, sizes with an empty field each.
+ */
+export const roundQuestionSchema = z.union([
+  z
+    .object({
+      header: z.string().max(24).optional(),
+      question: z.string().max(500),
+      options: z
+        .array(z.object({ label: z.string().max(60), detail: z.string().max(200).optional(), recommended: z.literal(true).optional() }).strict())
+        .min(2)
+        .max(5),
+      multiSelect: z.literal(true).optional(),
+    })
+    .strict(),
+  z.object({ header: z.string().max(24).optional(), question: z.string().max(500), measures: z.array(measureSchema).min(1).max(8) }).strict(),
+]);
 
 /** A round of questions or a plan of the assistant, shown as a card in the chat (M2a). */
 export const agentQuestionSchema = z.discriminatedUnion('kind', [

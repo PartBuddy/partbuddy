@@ -28,15 +28,20 @@ export const PLAN_TOOL = 'partbuddy_plan';
 const optionInput = z.object({ label: z.string().trim().min(1).max(60), detail: z.string().trim().max(200).optional(), recommended: z.boolean().optional() }).strict();
 /** Refusal of a single-choice question with more than one answer marked (audit R44): the card preselects them all. */
 export const ONE_RECOMMENDED = 'mark at most one answer as recommended, or set multiSelect when several can apply';
+/** Refusal of a question with both kinds of answer or none. */
+export const OPTIONS_OR_MEASURES = 'give each question either options (answers to pick) or measures (sizes the user measures)';
+const measureInput = z.object({ label: z.string().trim().min(1).max(60), how: z.string().trim().min(1).max(200), unit: z.string().trim().min(1).max(8).optional() }).strict();
 const questionInput = z
   .object({
     header: z.string().trim().max(24).optional(),
     question: z.string().trim().min(1).max(500),
-    options: z.array(optionInput).min(2).max(5),
+    options: z.array(optionInput).min(2).max(5).optional(),
+    measures: z.array(measureInput).min(1).max(8).optional(),
     multiSelect: z.boolean().optional(),
   })
   .strict()
-  .refine((entry) => entry.multiSelect === true || entry.options.filter((option) => option.recommended === true).length <= 1, { error: ONE_RECOMMENDED });
+  .refine((entry) => (entry.options === undefined) !== (entry.measures === undefined), { error: OPTIONS_OR_MEASURES })
+  .refine((entry) => entry.multiSelect === true || (entry.options ?? []).filter((option) => option.recommended === true).length <= 1, { error: ONE_RECOMMENDED });
 const askInput = z.object({ questions: z.array(questionInput).min(1).max(4) }).strict();
 
 const planInput = z
@@ -68,10 +73,12 @@ export function fitPlan(args: Record<string, unknown>): Record<string, unknown> 
 const askTool: UpstreamTool = {
   name: ASK_TOOL,
   description:
-    'Ask the user a round of 1 to 4 questions at once, shown as one card in PartBuddy\'s chat; each question has 2 to 5 ' +
-    'answers to pick from and a field for a different answer. Mark the answer you recommend with recommended (it is ' +
-    'preselected) and say why in its detail; every answer must work as it is, without anything typed, so for a value to ' +
-    'measure offer typical values and let the user type the exact one. Use multiSelect when several answers can apply. ' +
+    'Ask the user a round of 1 to 4 questions at once, shown as one card in PartBuddy\'s chat; each question has either ' +
+    'options, 2 to 5 answers to pick from and a field for a different answer, or measures. Mark the option you recommend with ' +
+    'recommended (it is preselected) and say why in its detail; every option must work as it is, without anything typed. ' +
+    'Use multiSelect when several options can apply. For sizes the user has to measure use measures: a sheet with an empty ' +
+    'field for each size. Never offer guessed or typical values for them, neither as options nor in the words of the sheet: ' +
+    'users confirm those unmeasured. ' +
     // audit R25: true on every route, whether research is on or not.
     'Ask what matters for the part and cannot be settled from the request, the picture, PartBuddy\'s tools or, where you ' +
     'may research, the web (what it attaches to and how, sizes of the objects involved, loads, cables and access, print ' +
@@ -104,9 +111,25 @@ const askTool: UpstreamTool = {
                 additionalProperties: false,
               },
             },
+            measures: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 8,
+              description: 'Instead of options: the sizes to measure, all of one object in one question.',
+              items: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string', maxLength: 60, description: 'The size, e.g. "Outer diameter at the rim".' },
+                  how: { type: 'string', maxLength: 200, description: 'Where and how to measure it, so that no other size can be meant, e.g. "Caliper across the outside, at the widest point". No expected value.' },
+                  unit: { type: 'string', maxLength: 8, description: 'Default "mm".' },
+                },
+                required: ['label', 'how'],
+                additionalProperties: false,
+              },
+            },
             multiSelect: { type: 'boolean', description: 'True when the user may pick several answers.' },
           },
-          required: ['question', 'options'],
+          required: ['question'],
           additionalProperties: false,
         },
       },
@@ -179,7 +202,7 @@ export const questionGuidance = (research: boolean): string => [
   `Your first ${ASK_TOOL} round offers 2 or 3 such concepts with their trade-offs, your recommendation marked.`,
   '2. Use: ask what decides the design and you cannot know: how it is used (loads, shocks and vibration, how often it is put',
   'on and taken off, buttons, ports, cables, viewing angle), where, and the real sizes of the user\'s own items' +
-    (research ? '; look up product data instead of asking for it.' : ' and of the products it is for.'),
+    (research ? ' (as measures); look up product data instead of asking for it.' : ' and of the products it is for (as measures).'),
   'One round per turn, up to four questions, until nothing that matters is open.',
   // audit R41: the material need not be PLA; how far an arm may bend is FLEX_GUIDANCE's (loop.ts).
   '3. Function check: before the plan, go through the part in use. Is it held securely under those loads, can it be put in',
@@ -301,7 +324,10 @@ export class Questions {
       return `[PartBuddy: the user wants the plan changed, as this message says. Show the changed plan with ${PLAN_TOOL} before you build; PartBuddy refuses changes in this turn.]`;
     }
     const asked = question.questions.map((entry) => `"${entry.question}"`).join(', ');
-    if (choice === 'answered') return `[PartBuddy: the user answered your questions ${asked} on the card; the message has one line per question.]`;
+    if (choice === 'answered') {
+      const sheet = question.questions.some((entry) => 'measures' in entry) ? ' A size without a number was not measured: never guess it, ask again or build what does not depend on it.' : '';
+      return `[PartBuddy: the user answered your questions ${asked} on the card; the message has one line per question.${sheet}]`;
+    }
     return `[PartBuddy: this message answers your questions ${asked}.]`;
   }
 
@@ -324,12 +350,16 @@ export class Questions {
       const questions = parsed.data.questions.map((entry) => ({
         ...(entry.header ? { header: entry.header } : {}),
         question: entry.question,
-        options: entry.options.map((option) => ({
-          label: option.label,
-          ...(option.detail ? { detail: option.detail } : {}),
-          ...(option.recommended ? { recommended: true as const } : {}),
-        })),
-        ...(entry.multiSelect ? { multiSelect: true as const } : {}),
+        ...(entry.measures
+          ? { measures: entry.measures.map((measure) => ({ label: measure.label, how: measure.how, unit: measure.unit ?? 'mm' })) }
+          : {
+              options: (entry.options ?? []).map((option) => ({
+                label: option.label,
+                ...(option.detail ? { detail: option.detail } : {}),
+                ...(option.recommended ? { recommended: true as const } : {}),
+              })),
+              ...(entry.multiSelect ? { multiSelect: true as const } : {}),
+            }),
       }));
       this.pending = { id, kind: 'ask', questions };
     } else {

@@ -1,11 +1,33 @@
 import type { AgentQuestion } from '../../../shared/contract';
+import { parseLength } from '../viewer/lengthInput';
 
 export type Round = Extract<AgentQuestion, { kind: 'ask' }>;
 
-/** The answer to each question as text: the picked labels, then what the user typed. */
-export function roundAnswers(round: Round, picks: number[][], other: string[]): string[] {
+export type ChoiceQuestion = Extract<Round['questions'][number], { options: unknown }>;
+export type MeasureQuestion = Extract<Round['questions'][number], { measures: unknown }>;
+
+/** Whether a typed size is no number above zero; an empty field is not wrong, it is not measured yet. */
+export function wrongSize(text: string): boolean {
+  return text.trim() !== '' && !(parseLength(text) > 0);
+}
+
+/** A measuring sheet as text, sizes left empty named as `blank`; empty while none is filled in or one is no number. */
+function sheetAnswer(entry: MeasureQuestion, sizes: string[], blank: string): string {
+  if (sizes.some(wrongSize) || sizes.every((size) => size.trim() === '')) return '';
+  return entry.measures
+    .map((measure, n) => {
+      const size = (sizes[n] ?? '').trim().replace(/\s*mm$/i, '');
+      return `${measure.label} ${size ? `${size} ${measure.unit}` : blank}`;
+    })
+    .join('; ');
+}
+
+/** The answer to each question as text: the picked labels, then what the user typed; `sizes` are the measured ones. */
+export function roundAnswers(round: Round, picks: number[][], other: string[], sizes: string[][] = [], blank = ''): string[] {
   return round.questions.map((entry, i) =>
-    [...(picks[i] ?? []).map((n) => entry.options[n]?.label ?? ''), other[i]?.trim() ?? ''].filter(Boolean).join(', '),
+    'measures' in entry
+      ? sheetAnswer(entry, sizes[i] ?? [], blank)
+      : [...(picks[i] ?? []).map((n) => entry.options[n]?.label ?? ''), other[i]?.trim() ?? ''].filter(Boolean).join(', '),
   );
 }
 

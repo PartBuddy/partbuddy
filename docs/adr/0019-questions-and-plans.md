@@ -37,6 +37,11 @@ answer. One "Answer" button sends all answers as the next message, one line per 
 turn, then shows its plan. A call with a single question outside a round is taken as a round of
 one; chats saved before keep loading.
 
+**Measuring sheet (2026-12-30).** A question may carry `measures` instead of answers: 1 to 8 sizes, each
+with where to take it and an empty field with its unit. Before, the model offered typical values with one
+preselected, which a user confirms without measuring. Nothing is filled in and no expected value is
+named; a size left empty is sent as "not measured" and the model is told not to guess it.
+
 **Flow held in code (2026-11-13, audit BC-18).** A plan answered without Go (Change, typed text,
 Cancel) keeps the changing tools refused for the turn that answers it; the user's next message frees
 them, so the user never depends on the model. Undo and redo are held only by an open question. A

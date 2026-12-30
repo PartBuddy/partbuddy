@@ -599,7 +599,7 @@ if (args[0] === '--version') {
     }
     // "phone holder" (question rounds, 2026-11-06): asks a round of two questions, then repeats
     // PartBuddy's note and the answer lines it got.
-    if (content.includes('phone holder') || content.includes('answered your questions')) {
+    if (content.includes('phone holder') || content.includes('mug') || content.includes('answered your questions')) {
       let reply;
       if (content.includes('answered your questions')) {
         reply = `Got ${content.includes('on the card') ? 'the card' : 'typed'} answers: ${content.slice(content.lastIndexOf(']') + 1).trim().replace(/\n/g, ' | ')}`;
@@ -607,7 +607,9 @@ if (args[0] === '--version') {
         const asked = await client.callTool({
           name: 'partbuddy_ask',
           arguments: {
-            questions: [
+            questions: content.includes('mug') ? [
+              { header: 'Mug', question: 'Which sizes does your mug have?', measures: [{ label: 'Outer diameter', how: 'Caliper across the outside, at the widest point' }, { label: 'Handle width', how: 'Across the handle, where the finger goes through' }] },
+            ] : [
               { header: 'Mounting', question: 'How is the holder fixed to the part?', options: [{ label: 'Clamp', detail: 'No drilling, holds on 3–8 mm', recommended: true }, { label: 'Screws' }] },
               { header: 'Openings', question: 'Which openings stay free?', options: [{ label: 'USB-C', recommended: true }, { label: 'Buttons' }, { label: 'Camera' }], multiSelect: true },
             ],

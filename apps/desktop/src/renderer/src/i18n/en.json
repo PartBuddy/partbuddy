@@ -422,7 +422,10 @@
       "send": "Answer",
       "incomplete": "Every question needs an answer.",
       "answered": "Answered",
-      "own": "Own value"
+      "own": "Own value",
+      "measureHint": "Leave empty what you cannot measure right now.",
+      "notMeasured": "not measured",
+      "wrongSize": "Enter a number above 0."
     },
     "planCard": {
       "title": "Plan",
