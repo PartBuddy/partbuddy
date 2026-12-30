@@ -14,6 +14,7 @@ import { BLOCK_GUIDANCE, BLOCK_TOOL } from './blockTool';
 import { STANDARD_GUIDANCE } from './standardTool';
 import { FACTS_GUIDANCE } from './factsTool';
 import { USE_GUIDANCE } from './useGuidance';
+import { TIPPING_GUIDANCE } from './tippingTool';
 import { PLACEHOLDER_GUIDANCE } from './placeholderTool';
 import { SCAN_GUIDANCE } from './scanTool';
 import { MECHANISM_GUIDANCE, MECHANISM_TOOL } from './mechanismTool';
@@ -91,6 +92,7 @@ export function rolePrompt(ownLoop: boolean, research: boolean): string {
     questionGuidance(research),
     FACTS_GUIDANCE,
     USE_GUIDANCE,
+    TIPPING_GUIDANCE,
     PLACEHOLDER_GUIDANCE,
     SCAN_GUIDANCE,
     FLEX_GUIDANCE,

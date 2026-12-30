@@ -80,6 +80,7 @@ import { longPath, SolidCraftSupervisor } from './solidcraft/supervisor';
 import { ChatArchive } from './chat/chatArchive';
 import { withFactsTool } from './agents/factsTool';
 import { ScanDesk, withScanTool } from './agents/scanTool';
+import { withTippingTool } from './agents/tippingTool';
 import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templatePrintFaces, templateSteps } from '../shared/templates';
 import { pictureFrame, testPieceSteps } from '../shared/testPieces';
@@ -900,12 +901,18 @@ if (!app.requestSingleInstanceLock()) {
       revision: async () => (await supervisor.history()).revision,
       pictures: showsPictures,
     };
+    const tippingTools = {
+      desk: scanDesk,
+      bodies: scanTools.bodies,
+      revision: scanTools.revision,
+      print: () => ({ nozzle: toolPrinter().nozzle, density: printProfiles.part().material.density }),
+    };
     const track = (upstream: UpstreamTools) =>
       review.tools(withAcceptTool(questions.tools(
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withRangeCheck(withFactsTool(withScanTool(upstream, scanTools), keepFacts), log), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
+              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withRangeCheck(withFactsTool(withTippingTool(withScanTool(upstream, scanTools), tippingTools), keepFacts), log), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
               const known = new Set(viewState?.bodies.map((body) => body.name));
               const unknown = bodies.filter((body) => !known.has(body));
               if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}`);

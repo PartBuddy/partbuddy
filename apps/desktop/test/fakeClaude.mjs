@@ -336,6 +336,15 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "Check the stand {json}": partbuddy_tipping with those arguments, and its answer.
+    if (content.includes('Check the stand ')) {
+      const input = JSON.parse(content.slice(content.indexOf('Check the stand ') + 'Check the stand '.length).trim());
+      const told = await client.callTool({ name: 'partbuddy_tipping', arguments: input });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: `Stand: ${(told.content ?? []).map((block) => block.text ?? '').join(' ')}` }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "Measure the bodies": SolidCraft's measure of every body, as it answers.
     if (content.includes('Measure the bodies')) {
       const measured = await client.callTool({ name: 'measure', arguments: {} });
