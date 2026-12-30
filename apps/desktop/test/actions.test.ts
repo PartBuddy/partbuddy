@@ -65,6 +65,14 @@ describe('actions at the selection (M1b-2)', () => {
     expect(commandOf({ action: 'move', body: 'B', points: [[15, 5, 5.5]], translate: [0, 0, 0], axis: [0, 0, 1], angle: 90 }).params).toEqual({ bodies: ['B'], translate: [0, 0, 0], axis: [0, 0, 1], angle: '90 deg', origin: [15, 5, 5.5] });
     expect(commandOf({ action: 'combineCut', body: 'B', tool: 'T', keep: true, points: [[0, 0, 0], [1, 1, 1]] })).toEqual({ command: 'solid.combine', params: { target: 'B', tools: ['T'], operation: 'cut', keep_tools: true } });
     expect(commandOf({ action: 'combineIntersect', body: 'B', tool: 'T', keep: false, points: [[0, 0, 0]] }).params).toMatchObject({ operation: 'intersect', keep_tools: false });
+    // The first body split along the second, which goes unless it is kept; the point is the spot picked on the second.
+    const split = { action: 'combineSplit' as const, body: 'B', tool: 'T', points: [[0, 0, 0], [15, 0, 0]] as [number, number, number][] };
+    expect(commandOf({ ...split, keep: true })).toEqual({ command: 'solid.split_body', params: { body: 'B', tool: { body: 'T', point: [15, 0, 0] }, tool_sheet: 'body' } });
+    expect(alternativesOf({ ...split, keep: true }).map((steps) => steps.map((step) => step.command))).toEqual([['solid.split_body']]);
+    expect(alternativesOf({ ...split, keep: false })[0]?.[1]).toEqual({ command: 'solid.remove', params: { bodies: ['T'] } });
+    // SolidCraft's own words: 0.48.1 splits by surfaces only, 0.77.0 on a body beside the first.
+    expect(refusalKind('invalid parameters for `solid.split_body`: `T` is not a surface body, so it cannot split as a whole')).toBe('needs073');
+    expect(refusalKind('`T` does not cut `B` through')).toBe('noSplit');
     expect(commandOf({ action: 'chamfer', body: 'B', points: [[1, 2, 3]], size: 0.5 })).toEqual({ command: 'solid.chamfer', params: { edges: [[1, 2, 3]], distance: '0.5 mm', body: 'B' } });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })).toEqual({
       command: 'solid.extrude',
@@ -235,18 +243,18 @@ describe('actions at the selection (M1b-2)', () => {
     // A body a joint moves is not laid down: the joint's slider moves it.
     expect(actionsFor(bodies, [faceAt(0)], new Set(['B']))).toEqual(['extrude', 'hole', 'shell', 'honeycomb', 'voronoi', 'mirror', 'mirrorCopy', 'patternLinear', 'repeat']);
     // One pick on each of two bodies: the second combined with the first.
-    expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
+    expect(actionsFor(bodies, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect', 'combineSplit']);
     // Two flat faces of two bodies: the second can also be put against the first, unless a joint moves it.
     const two = [...bodies.slice(0, 1), { name: 'D', model: { table: { faces: [face(true)] } } }] as unknown as BodyModel[];
-    expect(actionsFor(two, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect', 'alignFace']);
-    expect(actionsFor(two, [faceAt(0), { ...faceAt(0), body: 1 }], new Set(['D']))).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
+    expect(actionsFor(two, [faceAt(0), { ...faceAt(0), body: 1 }])).toEqual(['combineJoin', 'combineCut', 'combineIntersect', 'combineSplit', 'alignFace']);
+    expect(actionsFor(two, [faceAt(0), { ...faceAt(0), body: 1 }], new Set(['D']))).toEqual(['combineJoin', 'combineCut', 'combineIntersect', 'combineSplit']);
     expect(actionsFor(bodies, [faceAt(1)])).toEqual(['shell']);
     // A round face: its axis carries copies round it, alone; with another face it is only a shell's opening.
     expect(actionsFor(bodies, [faceAt(2)])).toEqual(['shell', 'patternCircular', 'repeat']);
     expect(actionsFor(bodies, [faceAt(2), faceAt(0)])).toEqual(['shell']);
     expect(actionsFor(bodies, [faceAt(0), faceAt(1)])).toEqual(['shell']);
     expect(actionsFor(bodies, [edge(), faceAt(0)])).toEqual([]);
-    expect(actionsFor(bodies, [edge(0), edge(1)])).toEqual(['combineJoin', 'combineCut', 'combineIntersect']);
+    expect(actionsFor(bodies, [edge(0), edge(1)])).toEqual(['combineJoin', 'combineCut', 'combineIntersect', 'combineSplit']);
     expect(actionsFor(bodies, [edge(0), edge(1), edge(0)])).toEqual([]);
     expect(actionsFor(bodies, [{ kind: 'vertex', body: 0, vertex: 0, point: [0, 0, 0] }])).toEqual([]);
   });

@@ -971,6 +971,7 @@
       "combineJoin": "Join",
       "combineCut": "Cut",
       "combineIntersect": "Intersect",
+      "combineSplit": "Split",
       "alignFace": "Put against"
     },
     "size": {
@@ -1016,6 +1017,7 @@
       "combineJoin": "Joins {tool} into {body}",
       "combineCut": "Cuts {tool} out of {body}",
       "combineIntersect": "Keeps only what {body} and {tool} share",
+      "combineSplit": "Splits {body} along the surface of {tool} into bodies of their own",
       "alignFace": "Turns and moves {tool} until the picked face lies against {body}, right where you clicked"
     },
     "fold": "Fold: show only the selection",
@@ -1030,6 +1032,8 @@
       "needs070": "This needs SolidCraft 0.70 or newer.",
       "noFeature": "This face belongs to no pocket, hole or boss SolidCraft can copy – click a face of the feature itself.",
       "copyOutside": "Not every copy lies on the part – use fewer copies, a smaller spacing or another direction.",
+      "needs073": "This needs SolidCraft 0.73 or newer.",
+      "noSplit": "The second body does not split the first – move it so it reaches into it or goes through it.",
       "other": "SolidCraft cannot build it like this – try another value.",
       "details": "Details"
     },

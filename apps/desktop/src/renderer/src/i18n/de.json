@@ -971,6 +971,7 @@
       "combineJoin": "Vereinen",
       "combineCut": "Abziehen",
       "combineIntersect": "Schnittmenge",
+      "combineSplit": "Teilen",
       "alignFace": "Anlegen"
     },
     "size": {
@@ -1016,6 +1017,7 @@
       "combineJoin": "Vereint {tool} mit {body}",
       "combineCut": "Zieht {tool} von {body} ab",
       "combineIntersect": "Behält nur, was {body} und {tool} gemeinsam haben",
+      "combineSplit": "Teilt {body} entlang der Oberfläche von {tool} in eigene Körper",
       "alignFace": "Dreht und schiebt {tool}, bis die gewählte Fläche an {body} anliegt – genau dort, wo du geklickt hast"
     },
     "fold": "Einklappen: nur die Auswahl zeigen",
@@ -1030,6 +1032,8 @@
       "needs070": "Dafür braucht es SolidCraft 0.70 oder neuer.",
       "noFeature": "Diese Fläche gehört zu keiner Tasche, keinem Loch und keinem Dom, den SolidCraft kopieren kann – klick eine Fläche des Merkmals an.",
       "copyOutside": "Nicht alle Kopien liegen auf dem Teil – nimm weniger Kopien, einen kleineren Abstand oder eine andere Richtung.",
+      "needs073": "Dafür braucht es SolidCraft 0.73 oder neuer.",
+      "noSplit": "Der zweite Körper teilt den ersten nicht – schieb ihn so, dass er in ihn hineinragt oder ihn durchdringt.",
       "other": "SolidCraft kann das so nicht bauen – probier einen anderen Wert.",
       "details": "Details"
     },
