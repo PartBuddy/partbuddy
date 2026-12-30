@@ -1829,6 +1829,15 @@
     "measuring": "Die Prüfung läuft noch. Überschneidungen, zu enge Spalte oder ein blockiertes Gelenk können noch dazukommen.",
     "unmeasured": "Nicht oder nicht vollständig gemessen: {what}. Befunde dazu können fehlen.",
     "unchecked": "Nicht auf Abstände geprüft (Netzkörper): {bodies}",
+    "loadsSkipped": {
+      "text": "Nicht geprüft, ob die Last quer zu den Lagen zieht: {features}. Seit dem Bauen verschoben, gedreht oder geändert – bitte selbst ansehen, wie das im Druck liegt.",
+      "boss": "{count, plural, one {Schraubdom} other {# Schraubdome}} an {body}",
+      "snapFit": "{count, plural, one {Schnapphaken} other {# Schnapphaken}} an {body}",
+      "snap": "{count, plural, one {Schnapphaken} other {# Schnapphaken}} an {body}",
+      "latch": "{count, plural, one {Schnappverschluss} other {# Schnappverschlüsse}} an {body}",
+      "hinge": "{count, plural, one {Scharnier} other {# Scharniere}} an {body}",
+      "other": "{count, plural, one {Merkmal} other {# Merkmale}} an {body}"
+    },
     "hidden": "Ausgeblendet, darum weder geprüft noch exportiert: {bodies}",
     "measure": {
       "clearance": "die Abstände zwischen den Teilen",

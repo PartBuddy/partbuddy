@@ -136,6 +136,26 @@ function useBodyList(): (bodies: readonly string[]) => string {
   };
 }
 
+const LOADED = ['boss', 'snapFit', 'snap', 'latch', 'hinge'] as const;
+
+/** Features PartBuddy built that the check could not hold against the layers, as they no longer lie where they were built. */
+export function SkippedLoads({ skipped }: { skipped: readonly { kind: string; body: string }[] }) {
+  const { t } = useTranslation();
+  const list = useBodyList();
+  const counts = new Map<string, { kind: (typeof LOADED)[number] | 'other'; body: string; count: number }>();
+  for (const { kind, body } of skipped) {
+    const known = LOADED.find((item) => item === kind) ?? 'other';
+    const key = JSON.stringify([known, body]);
+    counts.set(key, { kind: known, body, count: (counts.get(key)?.count ?? 0) + 1 });
+  }
+  if (counts.size === 0) return null;
+  return (
+    <p className="text-sm text-text-muted" data-testid="print-check-loads-skipped">
+      {t('check.loadsSkipped.text', { features: list([...counts.values()].map(({ kind, body, count }) => t(`check.loadsSkipped.${kind}`, { count, body }))) })}
+    </p>
+  );
+}
+
 /** `on` once it held for {@link PENDING_SHOWN_MS}; false at once when it ends. */
 function useLate(on: boolean): boolean {
   const [late, setLate] = useState(false);
@@ -637,6 +657,7 @@ export function PrintCheckChip() {
                 {t('check.unchecked', { bodies: bodyList(check.unchecked) })}
               </p>
             ) : null}
+            <SkippedLoads skipped={check.result.loadsSkipped ?? []} />
             {hidden.length > 0 ? (
               <p className="text-sm text-text-muted" data-testid="print-check-hidden">
                 {t('check.hidden', { bodies: bodyList(hidden) })}
