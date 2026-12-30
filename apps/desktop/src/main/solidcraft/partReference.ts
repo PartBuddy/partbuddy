@@ -1,8 +1,8 @@
-import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { execCli } from './execCli';
 import type { LibraryPart } from './standardParts';
 
 /**
@@ -192,8 +192,7 @@ export class RefusedPartError extends Error {}
 function runCli(env: NodeJS.ProcessEnv): CliRunner {
   return (program, args, timeoutMs, signal) =>
     new Promise<string>((done, fail) => {
-      // Argument array, no shell (architecture: security boundaries).
-      execFile(program, args, { env, windowsHide: true, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, ...(signal ? { signal } : {}) }, (error, stdout, stderr) => {
+      execCli(program, args, { env, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, ...(signal ? { signal } : {}) }, (error, stdout, stderr) => {
         const said = stderr.trim().replace(/^error:\s*/i, '').slice(0, 500);
         if (!error) done(stdout);
         else if (typeof error.code !== 'number' || error.killed) fail(new TransientCliError(error.killed ? `no answer within ${String(Math.round(timeoutMs / 1000))} s` : error.message));
