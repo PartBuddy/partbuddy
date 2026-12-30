@@ -77,9 +77,12 @@ young. Known limits:
 
 - Windows is the supported platform; the installer is not code-signed. Since 0.3.1 each release also
   carries a first experimental macOS build (unsigned dmg) that has not been tested on a real Mac yet.
-- Experimental Linux x86_64 AppImage packaging is available in the source tree; see the
-  [Linux build and test instructions](CONTRIBUTING.md#linux-experimental). SolidCraft is installed
-  separately. Broader desktop compatibility and AppImage updates still need real-world testing.
+- From 0.3.19 on, releases also carry an experimental AppImage for Linux x86_64; SolidCraft is installed
+  separately. Broader desktop compatibility and AppImage updates still need real-world testing. To build
+  it yourself, see the [Linux build and test instructions](CONTRIBUTING.md#linux-experimental).
+- 3D scans (PLY, STL, OBJ) are new in 0.3.19 and in beta: measure a scan, cut a pocket for it, rebuild it
+  or put back what broke off. Putting back has only been tried on scans broken on the computer, and no
+  pocket or glued piece has been test-printed yet; feedback from real scanners is welcome.
 - The ready-to-print light checks the part as designed, standing on its lowest point; supports,
   bridges and the orientation in detail stay with your slicer.
 - Hinges and guides the assistant builds are designed to print in one piece and are checked through
