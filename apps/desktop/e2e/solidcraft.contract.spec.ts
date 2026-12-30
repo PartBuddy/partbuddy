@@ -1554,7 +1554,7 @@ test('a circuit board\'s Gerber zip becomes a project: the board a bought part, 
   }
 });
 
-test('a STEP file becomes a project, meshes are inserted into it, converted to faces, and an open mesh is refused with its reason (B4)', async () => {
+test('a STEP file becomes a project, meshes are inserted into it, converted to faces, an open one closed first, and a lone sheet refused with its reason (B4)', async () => {
   test.setTimeout(240_000);
   const { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -1563,13 +1563,14 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
   const projects = join(work, 'projects');
   const outside = join(work, 'outside');
   mkdirSync(outside);
-  // A closed box of 20 × 10 × 5 mm as STL, and the same with two triangles missing.
+  // A closed box of 20 × 10 × 5 mm as STL, the same with two triangles missing, and one side of it alone.
   const v = [[0, 0, 0], [20, 0, 0], [20, 10, 0], [0, 10, 0], [0, 0, 5], [20, 0, 5], [20, 10, 5], [0, 10, 5]];
   const triangles = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
   const stl = (list: number[][]) =>
     `solid box\n${list.map((t) => `facet normal 0 0 0\nouter loop\n${t.map((i) => `vertex ${(v[i] ?? []).join(' ')}`).join('\n')}\nendloop\nendfacet`).join('\n')}\nendsolid box\n`;
   writeFileSync(join(outside, 'Deckel.stl'), stl(triangles));
   writeFileSync(join(outside, 'Kaputt.stl'), stl(triangles.slice(0, 10)));
+  writeFileSync(join(outside, 'Blatt.stl'), stl(triangles.slice(0, 2)));
   const env = {
     SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
     PARTBUDDY_SOLIDCRAFT_PORT: '7902',
@@ -1585,7 +1586,7 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
   const bodies = page.getByTestId('structure-body');
   const notice = page.getByTestId('notice');
   // The bridge as the renderer sees it, typed loosely because this file is compiled for Node.
-  type Bridge = { partbuddy: { design: { export(format: string): Promise<unknown>; insert(path?: string): Promise<unknown> } } };
+  type Bridge = { partbuddy: { design: { export(format: string): Promise<unknown>; insert(path?: string): Promise<unknown>; undo(): Promise<unknown> } } };
   const pick = (file: string) =>
     app.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
@@ -1656,13 +1657,22 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await expect(lid).not.toContainText('mesh', { timeout: 15_000 });
     await expect(lid.getByTestId('structure-convert')).toHaveCount(0);
 
-    // An open mesh stays a mesh; PartBuddy says why.
+    // An open mesh is closed first and says so (SolidCraft 0.77.0).
     await pick(join(outside, 'Kaputt.stl'));
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.insert());
     await expect(bodies).toHaveCount(3, { timeout: 30_000 });
     await bodies.filter({ hasText: 'Kaputt' }).getByTestId('structure-convert').click();
+    await expect(notice).toContainText('The mesh was open', { timeout: 30_000 });
+    await expect(bodies.filter({ hasText: 'Kaputt' })).not.toContainText('mesh', { timeout: 15_000 });
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.undo());
+    await expect(bodies.filter({ hasText: 'Kaputt' })).toContainText('mesh', { timeout: 15_000 });
+    // A lone sheet cannot be closed: it stays a mesh, and PartBuddy says why.
+    await pick(join(outside, 'Blatt.stl'));
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.insert());
+    await expect(bodies).toHaveCount(4, { timeout: 30_000 });
+    await bodies.filter({ hasText: 'Blatt' }).getByTestId('structure-convert').click();
     await expect(notice).toContainText('is not closed', { timeout: 30_000 });
-    await expect(bodies.filter({ hasText: 'Kaputt' })).toContainText('mesh');
+    await expect(bodies.filter({ hasText: 'Blatt' })).toContainText('mesh');
     // Its findings measured, the chat offers to have them fixed.
     await showAssistant(page);
     await expect(page.getByTestId('context-fixFindings')).toContainText(/Have \d+ findings? fixed/, { timeout: 30_000 });

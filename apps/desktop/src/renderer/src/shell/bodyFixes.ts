@@ -22,11 +22,10 @@ export function useRepairBody(): (body: string) => Promise<void> {
       });
 }
 
-/** "Convert to faces" a mesh body (B4, `mesh.convert`, closed meshes only), from the structure tree and the chat's buttons. */
+/** "Convert to faces" a mesh body (B4, `mesh.convert`, an open one closed first where SolidCraft can), from the structure tree and the chat's buttons. */
 export function useConvertMesh(): (body: string) => Promise<void> {
   const { t, i18n } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
-  const repair = useRepairBody();
   return (body) =>
     platform()
       .design.convertMesh(body)
@@ -35,10 +34,9 @@ export function useConvertMesh(): (body: string) => Promise<void> {
         if (result.ok) {
           const count = new Intl.NumberFormat(i18n.language);
           const reduced = result.reduced ? ` ${t('structure.convertReduced', { from: count.format(result.reduced.from), to: count.format(result.reduced.to), name: result.reduced.body })}` : '';
-          setNotice({ tone: 'success', text: t('structure.convertDone', { name: result.reduced?.body ?? body }) + reduced + (result.change === undefined ? '' : ` ${t('structure.convertChange', { change: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(result.change) })}`) });
-        } else if (result.reason === 'openMesh')
-          // The way on in the notice itself (audit SH-419): repair closes it, then it converts.
-          setNotice({ tone: 'warning', text: t('structure.openMesh', { name: body }), action: { label: t('structure.repair', { name: body }), testId: 'notice-repair', run: () => void repair(body) } });
+          const closed = result.closed ? ` ${t('structure.convertClosed')}` : '';
+          setNotice({ tone: result.closed ? 'warning' : 'success', text: t('structure.convertDone', { name: result.reduced?.body ?? body }) + closed + reduced + (result.change === undefined ? '' : ` ${t('structure.convertChange', { change: new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(result.change) })}`) });
+        } else if (result.reason === 'openMesh') setNotice({ tone: 'warning', text: t('structure.openMesh', { name: body }) });
         else setNotice(failureNotice(new Error(result.detail), t));
       })
       .catch((error: unknown) => {

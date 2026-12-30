@@ -202,7 +202,7 @@ const skippedLine = (features: NonNullable<PrintCheckReport['loadsSkipped']>) =>
 };
 /** Mesh bodies have no faces to measure: `inspect.clearance` leaves them out however it is called, so the way is to convert them. */
 const uncheckedLine = (bodies: readonly string[]) =>
-  `NOT measured for overlaps and gaps: ${bodies.map((name) => `"${name}"`).join(', ')}, mesh bod${bodies.length === 1 ? 'y' : 'ies'} SolidCraft does not measure. Convert ${bodies.length === 1 ? 'it' : 'them'} to faces (mesh.convert, closed meshes only) to have ${bodies.length === 1 ? 'it' : 'them'} measured; until then judge ${bodies.length === 1 ? 'its' : 'their'} fit yourself.`;
+  `NOT measured for overlaps and gaps: ${bodies.map((name) => `"${name}"`).join(', ')}, mesh bod${bodies.length === 1 ? 'y' : 'ies'} SolidCraft does not measure. Convert ${bodies.length === 1 ? 'it' : 'them'} to faces (mesh.convert, for an open mesh with repair: true) to have ${bodies.length === 1 ? 'it' : 'them'} measured; until then judge ${bodies.length === 1 ? 'its' : 'their'} fit yourself.`;
 /** What a clean check says nothing about (audit R3); the model must not pass the verdict on as more. */
 const NOT_CHECKED =
   'Not checked: how much load the part holds, the layer direction under load of anything not built with a PartBuddy block or mechanism (a hook, an arm or a lug you modelled yourself) and of the pegs of a plug joint (they print standing on the parting face, across the layers, and shear more easily: where they must carry, a bought pin), the fits and hole allowances you chose, details and text too fine to print, the size of bed-edge chamfers. Judge those yourself.';

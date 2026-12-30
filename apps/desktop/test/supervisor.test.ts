@@ -232,6 +232,48 @@ describe('SolidCraft supervisor', () => {
     expect(await supervisor.hardware()).toEqual([]);
   });
 
+  it('converts an open mesh once more with repair, and reduces a large one in its place (SolidCraft 0.75), or as a copy before', async () => {
+    const { supervisor, controlDir } = setup();
+    const fake = await startFake(controlDir);
+    supervisor.start();
+    await vi.waitFor(() => expect(supervisor.currentRevision()).not.toBeNull(), { timeout: 5000 });
+    const sent: string[] = [];
+    const note = (name: string, params: Record<string, unknown>) => sent.push(`${name} ${JSON.stringify(params)}`);
+    let [faces, open, copies, closable] = [12, true, false, true];
+    fake.answers['inspect.measure'] = () => ({ bodies: [{ name: 'Scan', faces, volume_mm3: open ? null : 1000 }] });
+    fake.answers['mesh.convert'] = (params) => {
+      note('convert', params);
+      if (open && !params.repair) throw new Error('mesh conversion: mesh must be closed and consistently oriented, with two triangles per edge');
+      if (open && !closable) throw new Error('mesh repair could not close the mesh: 3 open edges and 0 edges of more than two triangles are left');
+      return { created_bodies: [params.body] };
+    };
+    fake.answers['mesh.reduce'] = (params) => {
+      note('reduce', params);
+      return { created_bodies: copies ? ['Scan (2)'] : [] };
+    };
+    fake.answers['solid.remove'] = (params) => (note('remove', params), {});
+    fake.answers['edit.undo'] = () => (note('undo', {}), {});
+    const tolerance = '"tolerance":"0.05 mm"';
+
+    expect(await supervisor.convertMesh('Scan')).toEqual({ change: null, closed: true });
+    expect(sent.splice(0)).toEqual([`convert {"body":"Scan",${tolerance}}`, `convert {"body":"Scan",${tolerance},"repair":true}`]);
+    closable = false;
+    await expect(supervisor.convertMesh('Scan')).rejects.toThrow('could not close the mesh');
+    sent.splice(0);
+    // Large and closed: reduced under its own name.
+    [faces, open] = [30_000, false];
+    const reduce = 'reduce {"body":"Scan","triangle_count":20000,"replace_source":true}';
+    expect(await supervisor.convertMesh('Scan')).toEqual({ change: 0, reduced: { from: 30_000, to: 20_000, body: 'Scan' } });
+    expect(sent.splice(0)).toEqual([reduce, `convert {"body":"Scan",${tolerance}}`]);
+    copies = true;
+    expect(await supervisor.convertMesh('Scan')).toEqual({ change: 0, reduced: { from: 30_000, to: 20_000, body: 'Scan (2)' } });
+    expect(sent.splice(0)).toEqual([reduce, `convert {"body":"Scan (2)",${tolerance}}`, 'remove {"bodies":["Scan"]}']);
+    // It cannot be closed: the reduce is taken back.
+    open = true;
+    await expect(supervisor.convertMesh('Scan')).rejects.toThrow('could not close the mesh');
+    expect(sent.at(-1)).toBe('undo {}');
+  });
+
   describe('parts printed together in the export and to the slicer (audit G1, review of PR 366 S3, S4)', () => {
     const mark = { 'io.github.manuelstaggl.partbuddy.together.a': { joint: 'Hinge' } };
     const fixture = new URL('../../../packages/geometry/fixtures/cable-clip.3mf', import.meta.url);
