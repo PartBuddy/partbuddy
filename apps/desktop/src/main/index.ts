@@ -750,7 +750,9 @@ if (!app.requestSingleInstanceLock()) {
       if (!current || current.revision !== supervisor.currentRevision()?.revision || current.measuring) return null;
       return current.findings.map((finding) => ({ id: findingId(finding), text: findingLine(finding, current.nozzle) }));
     };
-    const review = new Review(log, () => assistant?.conversation().route === 'claude-code' && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings);
+    // The own loops drop the pictures of a tool's answer (loop.ts).
+    const showsPictures = () => assistant?.conversation().route === 'claude-code';
+    const review = new Review(log, () => showsPictures() && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings);
     const steps = new WorkLog({
       history: () => supervisor.history(),
       travel: (command, count) => supervisor.travel(command, count),
@@ -883,6 +885,7 @@ if (!app.requestSingleInstanceLock()) {
       cut: (body: string, stl: Uint8Array) => supervisor.cutPocket(body, stl, german ? 'Scan-Hülle' : 'Scan hull'),
       sketch: (request: ScanSketchRequest) => supervisor.addScanSketch(request, sectionName(request, german), german ? 'Nachbau' : 'Rebuild'),
       revision: async () => (await supervisor.history()).revision,
+      pictures: showsPictures,
     };
     const track = (upstream: UpstreamTools) =>
       review.tools(withAcceptTool(questions.tools(

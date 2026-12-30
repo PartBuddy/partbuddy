@@ -325,7 +325,7 @@ if (args[0] === '--version') {
       const input = JSON.parse(content.slice(content.indexOf('Ask the scan ') + 'Ask the scan '.length).trim());
       const told = await client.callTool({ name: 'partbuddy_scan', arguments: input });
       await client.close();
-      out({ type: 'assistant', message: { content: [{ type: 'text', text: `Scan: ${(told.content ?? []).map((block) => block.text ?? '').join(' ')}` }] } });
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: `Scan: ${(told.content ?? []).map((block) => block.text ?? `[${block.type} ${block.mimeType}, ${String(block.data?.length)}]`).join(' ')}` }] } });
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }

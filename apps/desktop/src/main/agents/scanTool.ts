@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { OPENINGS, POCKET_FITS, pocketClearance, type Opening, type PocketFit } from '../../shared/pocketFit';
-import { CONTROL_LIMIT, scanAnswers, type ScanAnswer, type ScanAsk, type ScanEntry, type ScanSketchRequest } from '../../shared/scan';
+import { CONTROL_LIMIT, SCAN_SIDES, scanAnswers, type ScanAnswer, type ScanAsk, type ScanEntry, type ScanSketchRequest } from '../../shared/scan';
 import { arcCircle, DEVIATION_FAR } from '@partbuddy/geometry';
 import type { ToolPrinter } from '../../shared/toolFit';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
@@ -19,6 +19,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('faces'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]).optional() }).strict(),
   z.object({ action: z.literal('section'), scan: z.string().max(200).optional(), axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
   z.object({ action: z.literal('sketch'), scan: z.string().max(200).optional(), axis: z.enum(['x', 'y', 'z']), at: z.number(), outlines: z.array(z.number().int().positive()).min(1).max(50).optional() }).strict(),
+  z.object({ action: z.literal('picture'), scan: z.string().max(200).optional(), side: z.enum(SCAN_SIDES).optional() }).strict(),
   z.object({ action: z.literal('restore'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]) }).strict(),
   z.object({ action: z.literal('deviation'), scan: z.string().max(200).optional(), body: z.string().min(1).max(200) }).strict(),
   z
@@ -33,11 +34,13 @@ const input = z.discriminatedUnion('action', [
     .strict(),
 ]);
 
-const scanTool: UpstreamTool = {
+/** `pictures`: whether the route shows the model a picture from a tool's answer (loop.ts `PICTURE_TOOLS`). */
+const scanTool = (pictures: boolean): UpstreamTool => ({
   name: SCAN_TOOL,
   description:
     'Read the 3D scans the user loaded into the project, and cut a pocket the scanned thing fits into. A scan is a template beside the design, not a body, and lies in the same coordinates (mm, Z up). ' +
     'action "list": every scan with its box, and whether its scale was checked. ' +
+    (pictures ? '"picture": what it looks like: all six sides and two corners in one sheet, or one `side` large, with a grid in mm to read places from. Look at it once before you cut sections. ' : '') +
     '"faces": its largest planes, cylinders, balls and cones with sizes and how far the scan strays from them; with point only the face there. ' +
     '"section": where a plane across axis at `at` mm meets it, as closed outlines of lines, arcs and circles in the other two coordinates, with the gaps that were not scanned; GUESSED curves follow no scan. ' +
     '"sketch": keeps that section as a sketch of the design to extrude, for an outline too free to draw with nominal sizes; outlines picks some by number. ' +
@@ -48,9 +51,10 @@ const scanTool: UpstreamTool = {
   inputSchema: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list', 'faces', 'section', 'sketch', 'deviation', 'restore', 'pocket'] },
+      action: { type: 'string', enum: ['list', ...(pictures ? ['picture'] : []), 'faces', 'section', 'sketch', 'deviation', 'restore', 'pocket'] },
       scan: { type: 'string', maxLength: 200, description: 'The scan by name or id; not needed when there is one.' },
       point: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'faces: a place on the scan. restore: a place on the broken surface, within 2 mm.' },
+      ...(pictures ? { side: { type: 'string', enum: [...SCAN_SIDES], description: 'picture: only this side, larger.' } } : {}),
       axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'section, sketch: the axis the plane stands across.' },
       at: { type: 'number', description: 'section, sketch: the place on that axis in mm.' },
       outlines: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 50, description: 'sketch: the outlines to take, by their number in the section; all without it.' },
@@ -62,7 +66,7 @@ const scanTool: UpstreamTool = {
     required: ['action'],
     additionalProperties: false,
   },
-};
+});
 
 /** Whether a call of the tool changes the design. */
 export const scanChanges = (args: Record<string, unknown>): boolean => args.action === 'pocket' || args.action === 'sketch';
@@ -112,6 +116,7 @@ export interface ScanToolOptions {
   cut: (body: string, stl: Uint8Array) => Promise<number | null>;
   sketch: (request: ScanSketchRequest) => Promise<{ sketch: string; profiles: number }>;
   revision: () => Promise<number>;
+  pictures: () => boolean;
 }
 
 const mm = (value: number) => String(Math.round(value * 100) / 100);
@@ -200,7 +205,7 @@ const NO_EVIDENCE =
   'then run the section close to the break on to them. Only if the user cannot give sizes and wants your proposal, draw one from its purpose, a photo or the part it fits, and call it a guess in its name and in your answer.';
 
 export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions): UpstreamTools {
-  const { scans, desk, printer, bodies, cut, sketch, revision: revisionNow } = options;
+  const { scans, desk, printer, bodies, cut, sketch, revision: revisionNow, pictures } = options;
   const find = (wanted: string | undefined): ScanEntry => {
     const all = scans();
     if (all.length === 0) throw new Error('The project has no 3D scan. The user loads one with "Load 3D scan" in the project menu.');
@@ -226,7 +231,19 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
   const putBackOf = async (scan: ScanEntry) => (await desk.ask({ ask: 'sizes' })).find((entry) => entry.id === scan.id)?.putBack ?? [];
   const putBackLine = (list: Box[]) => (list.length > 0 ? [`PUT BACK, not scanned: the scan within ${boxes(list)} was completed from the rest of the part. Never call a size from there scanned or measured.`] : []);
 
-  const run = async (args: z.infer<typeof input>): Promise<string> => {
+  const picture = async ({ scan: wanted, side }: Extract<z.infer<typeof input>, { action: 'picture' }>): Promise<ToolResult['content']> => {
+    if (!pictures()) throw new Error('This route shows no pictures; read the scan with "faces" and "section".');
+    const scan = find(wanted);
+    const image = await desk.ask({ ask: 'picture', scan: scan.id, ...(side ? { side } : {}) });
+    const text = [
+      `"${scan.name}" ${side ? `from the ${side}` : 'from all sides and two corners'}; the grid is in mm, X, Y and Z as in the design. Dark orange: the inside of the scan, seen through a hole or a side that was not scanned.`,
+      'It shows where features are; take sizes from "faces" and "section", not from the picture.',
+      ...putBackLine(await putBackOf(scan)),
+    ].join('\n');
+    return [{ type: 'text', text }, { type: 'image', data: Buffer.from(image).toString('base64'), mimeType: 'image/jpeg' }];
+  };
+
+  const run = async (args: Exclude<z.infer<typeof input>, { action: 'picture' }>): Promise<string> => {
     if (args.action === 'list') {
       const all = scans();
       if (all.length === 0) return 'The project has no 3D scan.';
@@ -308,13 +325,13 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
 
   return {
     instructions: () => upstream.instructions(),
-    listTools: async () => [...(await upstream.listTools()), scanTool],
+    listTools: async () => [...(await upstream.listTools()), scanTool(pictures())],
     callTool: async (name, args, callId): Promise<ToolResult> => {
       if (name !== SCAN_TOOL) return upstream.callTool(name, args, callId);
       const parsed = input.safeParse(args);
       if (!parsed.success) return { content: [{ type: 'text', text: `Invalid ${SCAN_TOOL} input: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ').slice(0, 500)}` }], isError: true };
       try {
-        return { content: [{ type: 'text', text: await run(parsed.data) }] };
+        return { content: parsed.data.action === 'picture' ? await picture(parsed.data) : [{ type: 'text', text: await run(parsed.data) }] };
       } catch (error) {
         return { content: [{ type: 'text', text: (error as Error).message.slice(0, 1000) }], isError: true };
       }

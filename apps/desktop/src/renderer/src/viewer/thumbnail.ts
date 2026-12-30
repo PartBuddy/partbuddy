@@ -1,6 +1,7 @@
 import {
   AmbientLight,
   Box3,
+  type Camera,
   DirectionalLight,
   LineBasicMaterial,
   LineSegments,
@@ -59,6 +60,21 @@ function pictureRenderer(): WebGLRenderer {
     renderer.setClearColor(0x000000, 0);
   }
   return renderer;
+}
+
+/** Draws other pictures with the same renderer; what `render` returns must be copied before the next one. */
+export function drawPicture({ width, height }: { width: number; height: number }, draw: (render: (scene: Scene, camera: Camera) => HTMLCanvasElement) => void): void {
+  const gl = pictureRenderer();
+  gl.setSize(width, height, false);
+  try {
+    draw((scene, camera) => {
+      gl.render(scene, camera);
+      return gl.domElement;
+    });
+  } finally {
+    gl.renderLists.dispose();
+    gl.setSize(THUMBNAIL_SIZE.width, THUMBNAIL_SIZE.height, false);
+  }
 }
 
 /**
