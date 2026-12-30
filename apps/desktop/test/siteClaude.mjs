@@ -210,8 +210,8 @@ if (args[0] === '--version') {
       await client?.callTool({ name: 'execute', arguments: { command: 'joint.limits', params: { joint: 'Lid hinge', min: 0, max: 180 } } });
       await client?.close();
       say(
-        'The box and its lid are built side by side, as they print, joined by a **print-in-place hinge**: five knuckles, a 5 mm pin and a **0.4 mm** gap everywhere, designed to print in one piece without support.\n\n' +
-          'Open **Moving parts** above the view and drag the slider to fold the lid. Its catch meets the front wall just before the lid is closed; the print check points at the place.',
+        'The box and its lid are built side by side, as they print, joined by a **print-in-place hinge**: five knuckles, a 5 mm pin and a **0.4 mm** gap everywhere, designed to print in one piece.\n\n' +
+          'Open **Moving parts** above the view and drag the slider to fold the lid. Its catch meets the front wall before the lid is closed; the print check points at the place.',
       );
     } else if (said === 'Build a pen cup') {
       for (const step of PEN_CUP) await client?.callTool({ name: 'execute', arguments: step });

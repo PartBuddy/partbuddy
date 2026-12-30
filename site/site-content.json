@@ -258,7 +258,7 @@
       "title": "Parts that move",
       "text": "Ask for a lid that folds or a carriage that slides. The assistant builds a print-in-place hinge or a dovetail guide with the gap your nozzle needs, and you move it with a slider or play the motion before anything is printed. Playing stops where two parts touch, and you can save it as a video or a GIF.",
       "shot": "motion",
-      "alt": "A shallow box whose lid stands half folded on its hinge, with the slider that moves it",
+      "alt": "A shallow box from behind, its lid half folded on the knuckles of a print-in-place hinge, with the slider that moves it",
       "size": "wide"
     },
     {
@@ -302,7 +302,7 @@
       "title": "Pin a note to the face",
       "text": "Click a face, edge or point and pin a note to it: “this edge R2 instead of R1”. The assistant reads it, the note follows its face through rebuilds, says so if it loses its place, and travels with the part’s file.",
       "shot": "notes",
-      "alt": "A cable clip with three numbered notes on its faces and edge, listed beside it"
+      "alt": "A cable clip with three numbered notes on its faces and edge"
     },
     {
       "title": "Versions you can compare",

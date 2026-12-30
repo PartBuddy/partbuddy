@@ -192,6 +192,19 @@ test('website pictures', async () => {
     const clear = page.getByTestId('live-changes').getByRole('button');
     if ((await clear.count()) > 0) await clear.last().click();
   };
+  /** Turns the view by a drag over this share of its width and height. */
+  const orbit = async (across: number, down: number) => {
+    const view = await page.getByTestId('viewport').boundingBox();
+    if (!view) throw new Error('viewport not visible');
+    const [x, y] = [view.x + view.width * 0.55, view.y + view.height * (down > 0 ? 0.8 : 0.93)];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + view.width * across, y + view.height * down, { steps: 10 });
+    await page.mouse.up();
+    await cameraSettled(page);
+  };
+  /** No focus ring in the picture. */
+  const blur = () => page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
   const send = async (text: string) => {
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -378,7 +391,7 @@ test('website pictures', async () => {
       await pickFace(page, FACE_GRID);
       // The face's panel opens bottom right: the clip goes beside it, and no focus ring round the view.
       await panBesideDock(350);
-      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
+      await blur();
       await shot('view');
       await page.keyboard.press('Escape');
     });
@@ -410,8 +423,18 @@ test('website pictures', async () => {
       await expect(page.getByTestId('structure-body')).toHaveCount(bodies + 1, { timeout: 30_000 });
       await page.keyboard.press('0');
       // No focus ring left on the Structure tab.
-      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
+      await blur();
+      // The lid would cover the board; the pictures after this one need it again.
+      const lid = page.getByTestId('structure-body').filter({ hasText: 'Lid' }).first();
+      await lid.hover();
+      await lid.getByRole('button', { name: 'Hide Lid' }).click();
+      await clearChanges();
+      await orbit(0, 0.12);
+      await blur();
       await shot('import');
+      await page.keyboard.press('0');
+      await lid.hover();
+      await lid.getByRole('button', { name: 'Show Lid' }).click();
     });
     await step('clarify', async () => {
       await send('Fit this housing to the circuit board');
@@ -650,13 +673,15 @@ test('website pictures', async () => {
       await page.getByTestId('scan-deviation').click();
       await expect(page.getByTestId('scan-deviation-result')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
-      await besidePanel(330);
+      await besidePanel(420);
       await clearChanges();
-      // The panel is taller than the view: scrolled until its figures stand in the website's crop (above y 688), without the bar.
+      // The panel is taller than the view: scrolled past its first buttons, so its figures stand in the website's crop
+      // (above y 688), and without the bar.
       await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
       await page.getByTestId('view-panels').evaluate((panels) => {
-        const column = panels as unknown as { scrollTop: number; querySelector(selector: string): { getBoundingClientRect(): { bottom: number } } | null };
-        column.scrollTop += Math.max(0, (column.querySelector('[data-testid="scan-deviation-result"]')?.getBoundingClientRect().bottom ?? 0) - 680);
+        const column = panels as unknown as { scrollTop: number; getBoundingClientRect(): { top: number }; querySelector(selector: string): { getBoundingClientRect(): { top: number } } | null };
+        const first = column.querySelector('[data-testid="scan-loose"]');
+        if (first) column.scrollTop += first.getBoundingClientRect().top - column.getBoundingClientRect().top - 14;
       });
       await shot('scan-deviation');
       await cdp.send('Emulation.setScrollbarsHidden', { hidden: false });
@@ -698,21 +723,21 @@ test('website pictures', async () => {
     await step('repeat', async () => {
       await design('Tray', [
         { command: 'solid.box', params: { length: 40, width: 100, height: 10, operation: 'new', body_name: 'Tray' } },
-        { command: 'solid.box', params: { length: 28, width: 17, height: 4, corner: [6, 6, 6], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
-        { command: 'solid.fillet', params: { edges: [[6, 6, 8], [6, 23, 8], [34, 6, 8], [34, 23, 8]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
+        { command: 'solid.box', params: { length: 28, width: 17, height: 4, corner: [6, 77, 6], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
+        { command: 'solid.fillet', params: { edges: [[6, 77, 8], [6, 94, 8], [34, 77, 8], [34, 94, 8]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
       ]);
       // From above, the row upright beside the dock.
       await page.keyboard.press('7');
       await cameraSettled(page);
-      await pan([0.6, 0.6], [0.32, 0.62], 100);
-      await page.mouse.click(...(await spotOf(page, [20, 14, 6])));
+      await pan([0.6, 0.6], [0.28, 0.66], 350);
+      await page.mouse.click(...(await spotOf(page, [20, 85, 6])));
       await openForm('action-repeat', 'action-repeat-way');
       await page.getByTestId('action-repeat-way').getByRole('button').click();
-      await page.getByRole('option', { name: '+Y' }).click();
+      await page.getByRole('option', { name: '−Y' }).click();
       await page.getByTestId('action-count').getByRole('textbox').fill('4');
       await page.getByTestId('action-count').getByRole('textbox').press('Tab');
       await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
-      await page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
+      await blur();
       await shot('repeat');
       await page.keyboard.press('Escape');
     });
@@ -833,7 +858,15 @@ test('website pictures', async () => {
       await page.mouse.up();
       await expect(page.getByTestId('joint-reset')).toBeEnabled({ timeout: 30_000 });
       await page.keyboard.press('f');
+      await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 90_000 });
       await page.waitForTimeout(2000);
+      await clearChanges();
+      // From behind on the right, where the hinge shows, and beside the slider's panel.
+      await page.keyboard.press('0');
+      await cameraSettled(page);
+      await orbit(-0.24, 0);
+      await pan([0.5, 0.93], [0.62, 0.86], 150);
+      await blur();
       await shot('motion');
     });
     await step('settings', async () => {

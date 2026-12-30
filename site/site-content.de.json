@@ -258,7 +258,7 @@
       "title": "Teile, die sich bewegen",
       "text": "Bitte um einen Deckel, der klappt, oder einen Schlitten, der gleitet. Der Assistent baut ein Print-in-Place-Scharnier oder eine Schwalbenschwanzführung mit dem Spalt, den deine Düse braucht, und du bewegst es mit einem Regler oder spielst die Bewegung ab, bevor etwas gedruckt wird. Das Abspielen stoppt, wo sich zwei Teile berühren, und du kannst es als Video oder GIF speichern.",
       "shot": "motion",
-      "alt": "Eine flache Box, deren Deckel halb aufgeklappt an seinem Scharnier steht, daneben der Regler zum Bewegen",
+      "alt": "Eine flache Box von hinten, ihr Deckel halb aufgeklappt an den Gliedern eines Print-in-Place-Scharniers, daneben der Regler zum Bewegen",
       "size": "wide"
     },
     {
@@ -302,7 +302,7 @@
       "title": "Eine Notiz an die Fläche heften",
       "text": "Klick eine Fläche, Kante oder Ecke an und heft eine Notiz daran: „diese Kante R2 statt R1“. Der Assistent liest sie, die Notiz folgt ihrer Fläche durch alle Neuaufbauten, sagt Bescheid, wenn sie ihren Platz verliert, und wandert mit der Datei des Teils.",
       "shot": "notes",
-      "alt": "Ein Kabelclip mit drei nummerierten Notizen an Flächen und Kante, daneben aufgelistet"
+      "alt": "Ein Kabelclip mit drei nummerierten Notizen an Flächen und Kante"
     },
     {
       "title": "Versionen zum Vergleichen",
