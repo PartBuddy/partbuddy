@@ -19,6 +19,9 @@ const KINDS: Record<string, ImportKind> = {
   '.sc': 'design',
   '.step': 'step',
   '.stp': 'step',
+  // Packed STEP, which SolidCraft unpacks itself (read by 0.77.0; the gzip double ending is taken whole, see extensionOf).
+  '.stpz': 'step',
+  '.step.gz': 'step',
   '.iges': 'step',
   '.igs': 'step',
   '.stl': 'mesh',
@@ -34,7 +37,7 @@ const KINDS: Record<string, ImportKind> = {
 /** The extensions of the open dialog, without the dot. */
 export const IMPORT_EXTENSIONS = {
   design: ['sc'],
-  step: ['step', 'stp', 'iges', 'igs'],
+  step: ['step', 'stp', 'stpz', 'step.gz', 'iges', 'igs'],
   mesh: ['stl', '3mf', 'obj'],
   board: ['kicad_pcb', 'zip'],
   package: ['partbuddy'],
@@ -44,13 +47,25 @@ export const IMPORT_EXTENSIONS = {
 /** Larger files are not parts for a 3D printer; SolidCraft would take minutes to read them. */
 export const MAX_IMPORT_BYTES = 512 * 1024 * 1024;
 
+/** The ending of a file as KINDS knows it: `.step.gz` whole, any other as Node names it. */
+const extensionOf = (file: string) => /\.step\.gz$/i.exec(file)?.[0] ?? extname(file);
+
 export function importKindOf(file: string): ImportKind | null {
-  return KINDS[extname(file).toLowerCase()] ?? null;
+  return KINDS[extensionOf(file).toLowerCase()] ?? null;
 }
 
 /** The name of a file without its extension, as the project or the component is called. */
 export function importName(file: string): string {
-  return basename(file, extname(file));
+  return basename(file, extensionOf(file));
+}
+
+/** What SolidCraft says it left out or put right while reading a file, from the answer of an insert or of `doc.open`; a word on a `hidden` body is left out. */
+export function warningsOf(result: unknown, hidden: readonly string[] = []): string[] {
+  const list = (result as { warnings?: unknown } | null | undefined)?.warnings;
+  return (Array.isArray(list) ? list : [])
+    .filter((entry): entry is string => typeof entry === 'string' && !hidden.some((name) => entry.includes(`'${name}'`)))
+    .slice(0, 50)
+    .map((entry) => entry.slice(0, 500));
 }
 
 /**

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
 import { useStudio } from '../state/store';
-import { failureNotice } from '../ui/failure';
+import { failureNotice, withWarnings } from '../ui/failure';
 
 /**
  * Runs a project action that switches the design (new, open, import, duplicate, trash): the
@@ -25,7 +25,10 @@ export function useProjectSwitch(): (work: () => Promise<unknown>) => void {
             const mesh = 'mesh' in result && result.mesh === true;
             // Its size as it came in, so a file in the wrong unit shows at once (audit D44).
             const size = 'size' in result && Array.isArray(result.size) ? ` ${t('project.importedSize', { size: (result.size as number[]).map((value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)).join(' × ') })}` : '';
-            useStudio.getState().setNotice(mesh ? { tone: 'info', text: t('project.importedMesh') + size } : { tone: 'success', text: t('project.imported') });
+            const warnings = 'warnings' in result && Array.isArray(result.warnings) ? (result.warnings as string[]) : [];
+            // What SolidCraft says of an imported design's file is on screen already (useMirror) and weighs more than the success.
+            if (useStudio.getState().connection.openWarnings) return;
+            useStudio.getState().setNotice(withWarnings(mesh ? { tone: 'info', text: t('project.importedMesh') + size } : { tone: 'success', text: t('project.imported') }, warnings, t));
           }
         })
         .catch((error: unknown) => {

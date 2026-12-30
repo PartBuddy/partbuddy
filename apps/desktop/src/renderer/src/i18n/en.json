@@ -2053,6 +2053,8 @@
     "exportPackage": "Save as project file (.partbuddy) …",
     "exportedPackage": "The project is saved as a .partbuddy file, with chat, versions and sketches.",
     "trashed": "“{name}” is in the recycle bin.",
+    "fileWarnings": "SolidCraft left out or put right something while reading the file; the details say what.",
+    "openWarnings": "SolidCraft reported something while opening this project, such as parts from a newer version; the details say what.",
     "importedMesh": "New project from the file; the original stays. A mesh has no dimensions to change: describe the change to the assistant, or convert it to faces in the structure.",
     "importedSize": "Size: {size} mm.",
     "untrashed": "“{name}” is back."

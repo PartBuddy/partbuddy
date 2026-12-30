@@ -6,6 +6,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 import type { ToolResult, UpstreamTool, UpstreamTools } from '../agents/gateProxy';
+import { warningsOf } from '../projects/importFile';
 import type { ControlRequester } from './mirror';
 
 /**
@@ -69,6 +70,8 @@ export class HeadlessEngine {
   private calls = 0;
   /** A change the listeners have not been told of, although its revision is recorded already. */
   private untold = false;
+  /** What SolidCraft said about the file it was started with. */
+  openWarnings: string[] = [];
   /** Requests that may change the design, counted as they are sent (see `changes`). */
   private sent = 0;
   private closed = false;
@@ -93,9 +96,15 @@ export class HeadlessEngine {
       args,
       // Since 0.52 tools/list gives only 8 core tools (find_commands, call_command, …); PartBuddy's assistant and policy use the full set.
       env: { ...Object.fromEntries(Object.entries(options.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string')), SOLIDCRAFT_MCP_ALL_TOOLS: '1' },
-      stderr: 'ignore',
+      // With `--in` SolidCraft says what it does not read of the file here ("<file>: warning: …", 0.77.0).
+      stderr: 'pipe',
       // The SDK closes the connection on a line over 10 MiB; a mirror of a converted mesh of 20 000 triangles is 11.4 MB.
       maxBufferSize: MAX_REPLY_BYTES,
+    });
+    let said = '';
+    // Read to the end, or a full pipe would stop SolidCraft; only what comes while it opens the file is kept.
+    transport.stderr?.on('data', (chunk: Buffer) => {
+      if (said.length < 100_000) said += chunk.toString('utf8');
     });
     const client = new Client({ name: 'partbuddy', version: '0.1.0' });
     await client.connect(transport);
@@ -104,6 +113,7 @@ export class HeadlessEngine {
       engine.shutdown('SolidCraft (headless) ended');
     };
     engine.last = await engine.revision();
+    if (options.design) engine.openWarnings = warningsOf({ warnings: [...said.matchAll(/: warning: (.+)/g)].map((match) => match[1]?.trim()) });
     return engine;
   }
 

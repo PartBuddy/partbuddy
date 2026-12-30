@@ -1556,7 +1556,9 @@ test('a circuit board\'s Gerber zip becomes a project: the board a bought part, 
 
 test('a STEP file becomes a project, meshes are inserted into it, converted to faces, an open one closed first, and a lone sheet refused with its reason (B4)', async () => {
   test.setTimeout(240_000);
-  const { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { gzipSync } = await import('node:zlib');
+  const { strFromU8, strToU8, unzipSync, zipSync } = await import('fflate');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-import-'));
@@ -1680,6 +1682,29 @@ test('a STEP file becomes a project, meshes are inserted into it, converted to f
     await page.getByTestId('context-fixFindings').click();
     await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toHaveValue(/^Fix these findings of the print check:\n- /);
     await page.screenshot({ path: test.info().outputPath('import-three-bodies.png') });
+
+    // A packed STEP file that names no length unit goes in, and the notice says what SolidCraft made of it (0.77.0).
+    const step = readFileSync(join(outside, 'Platine.step'), 'latin1');
+    writeFileSync(join(outside, 'Packung.step.gz'), gzipSync(Buffer.from(step.replace(/#\d+ ?= ?\([^;]*LENGTH_UNIT[^;]*;/, ''), 'latin1')));
+    await pick(join(outside, 'Packung.step.gz'));
+    await page.getByTestId('project-menu').click();
+    await page.getByTestId('project-insert').click();
+    await expect(notice).toContainText('Inserted Packung.step.gz', { timeout: 30_000 });
+    await page.getByTestId('notice-details').click();
+    await expect(page.getByTestId('notice-detail')).toContainText('names no length unit');
+
+    // A design of a newer SolidCraft opens, and PartBuddy passes on what this one does not read of it.
+    const saved = unzipSync(readFileSync(join(projects, 'Platine', 'Platine.sc')));
+    const document = JSON.parse(strFromU8(saved['document.json'] ?? new Uint8Array())) as { format: string };
+    document.format = 'solidcraft/9999';
+    writeFileSync(join(outside, 'Neuer.sc'), zipSync({ 'document.json': strToU8(JSON.stringify(document)), 'container.json': saved['container.json'] ?? new Uint8Array() }));
+    await pick(join(outside, 'Neuer.sc'));
+    await page.getByTestId('home-button').click();
+    await home.getByTestId('home-import').click();
+    await expect(name).toHaveText('Neuer', { timeout: 60_000 });
+    await expect(notice).toContainText('reported something while opening', { timeout: 30_000 });
+    await page.getByTestId('notice-details').click();
+    await expect(page.getByTestId('notice-detail')).toContainText('newer SolidCraft');
 
     // A file of another kind is refused before SolidCraft sees it.
     writeFileSync(join(outside, 'notes.txt'), 'x');

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { asksForUnit, boxSize, checkImportFile, createdBodies, insertIsLast, importKindOf, importName, insertCommand, surfacesBesideSolids } from '../src/main/projects/importFile';
+import { asksForUnit, boxSize, checkImportFile, createdBodies, insertIsLast, importKindOf, importName, insertCommand, surfacesBesideSolids, warningsOf } from '../src/main/projects/importFile';
 import { describeCommands, describeUserAction } from '../src/shared/stepPhrases';
 
 const folders: string[] = [];
@@ -24,6 +24,9 @@ describe('import files (B4)', () => {
     expect(importKindOf('x.exe')).toBeNull();
     expect(importKindOf('step')).toBeNull();
     expect(importName('Platinen/Platine v2.step')).toBe('Platine v2');
+    // Packed STEP (SolidCraft 0.77.0); any other .gz is no part.
+    expect(['x.stpZ', 'x.STEP.gz', 'x.tar.gz'].map(importKindOf)).toEqual(['step', 'step', null]);
+    expect(['Halter.v2.step.gz', 'Halter.stpZ'].map(importName)).toEqual(['Halter.v2', 'Halter']);
   });
 
   it('checks a picked or dropped file before SolidCraft reads it', () => {
@@ -49,6 +52,16 @@ describe('import files (B4)', () => {
     expect(describeCommands([{ command: 'file.insert_mesh', params: { path: 'Teile\\Platine.stl' } }])).toEqual([{ key: 'insertFile', values: { name: 'Platine.stl' } }]);
     expect(describeCommands([{ command: 'mesh.convert', params: { body: 'Platine' } }])).toEqual([{ key: 'convertMesh', values: { name: 'Platine' } }]);
     expect(describeUserAction({ kind: 'repairBody', body: 'Gehäuse' })).toEqual({ key: 'repairBody', values: { name: 'Gehäuse' } });
+  });
+});
+
+describe('what SolidCraft says about a file it read', () => {
+  it('keeps its warnings, but not those on surfaces hidden anyway', () => {
+    const warnings = ["solid 'Fill.1': imported as surfaces: the outer shell is not closed", '1 STL triangle(s) were left out', 7];
+    expect(warningsOf({ warnings })).toHaveLength(2);
+    expect(warningsOf({ warnings }, ['Fill.1'])).toEqual(['1 STL triangle(s) were left out']);
+    expect(warningsOf({ warnings: ['x'.repeat(900)] })[0]).toHaveLength(500);
+    expect(warningsOf(undefined)).toEqual([]);
   });
 });
 

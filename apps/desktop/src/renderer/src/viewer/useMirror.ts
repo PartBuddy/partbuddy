@@ -2,7 +2,9 @@ import { buildViewerModel, diffFaces, disposeViewerModel, type ViewerModel } fro
 import { Box3, Vector3 } from 'three';
 import { useEffect } from 'react';
 
-import type { MirroredSketch, MirrorRevision } from '../../../shared/contract';
+import i18n from 'i18next';
+
+import type { ConnectionStatus, MirroredSketch, MirrorRevision } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio, type BodyChanges, type BodyModel, type LiveChanges, type SketchChanges } from '../state/store';
 import type { ParseRequest, ParseResponse } from '../workers/protocol';
@@ -134,13 +136,15 @@ export function useMirror(): void {
       worker.postMessage(request);
     };
 
-    const offStatus = api.solidcraft.onStatus((status) => {
-      useStudio.getState().setConnection(status);
-    });
+    const connected = (status: ConnectionStatus) => {
+      const { connection, setConnection, setNotice } = useStudio.getState();
+      setConnection(status);
+      // Said once per opened design; the status comes again with every change.
+      if (status.openWarnings && status.openWarnings.join('\n') !== connection.openWarnings?.join('\n')) setNotice({ tone: 'warning', text: i18n.t('project.openWarnings'), detail: status.openWarnings.join('\n') });
+    };
+    const offStatus = api.solidcraft.onStatus(connected);
     const offRevision = api.mirror.onRevision(show);
-    void api.solidcraft.status().then((status) => {
-      useStudio.getState().setConnection(status);
-    });
+    void api.solidcraft.status().then(connected);
     void api.mirror.current().then((revision) => {
       if (revision && newest === 0) show(revision);
     });

@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { useProjectSwitch } from './projectSwitch';
-import { failureNotice } from '../ui/failure';
+import { failureNotice, withWarnings } from '../ui/failure';
 
 /** The kinds of file PartBuddy imports (B4); the main process checks them again. */
-const PROJECT_FILES = /\.(partbuddy|sc|step|stp|iges|igs|stl|3mf|obj|ply|kicad_pcb|zip)$/i;
-const INSERT_FILES = /\.(step|stp|iges|igs|stl|3mf|obj|ply|kicad_pcb|zip)$/i;
+const PROJECT_FILES = /\.(partbuddy|sc|step|stp|stpz|step\.gz|iges|igs|stl|3mf|obj|ply|kicad_pcb|zip)$/i;
+const INSERT_FILES = /\.(step|stp|stpz|step\.gz|iges|igs|stl|3mf|obj|ply|kicad_pcb|zip)$/i;
 
 export function importable(name: string): boolean {
   return PROJECT_FILES.test(name);
@@ -39,7 +39,7 @@ export function useFileImport(): { asProject: (path?: string) => void; intoDesig
         .design.insert(path)
         .then((result) => {
           // A scan says so itself once it is read (scan/useScans.ts).
-          if (result.inserted && !result.scan) setNotice({ tone: 'success', text: t('project.inserted', { name: result.name ?? '', count: result.bodies.length }) });
+          if (result.inserted && !result.scan) setNotice(withWarnings({ tone: 'success', text: t('project.inserted', { name: result.name ?? '', count: result.bodies.length }) }, result.warnings, t));
         })
         .catch((error: unknown) => {
           setNotice(failureNotice(error, t));

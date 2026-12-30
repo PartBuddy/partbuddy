@@ -2053,6 +2053,8 @@
     "exportPackage": "Als Projektdatei (.partbuddy) speichern …",
     "exportedPackage": "Das Projekt ist als .partbuddy-Datei gespeichert, mit Chat, Versionen und Skizzen.",
     "trashed": "„{name}“ liegt im Papierkorb.",
+    "fileWarnings": "SolidCraft hat beim Lesen der Datei etwas ausgelassen oder berichtigt; was, steht in den Details.",
+    "openWarnings": "SolidCraft hat beim Öffnen dieses Projekts etwas gemeldet, etwa Teile aus einer neueren Version; was, steht in den Details.",
     "importedMesh": "Neues Projekt aus der Datei, das Original bleibt. Ein Netz hat keine änderbaren Maße: Beschreib dem Assistenten die Änderung oder wandle es in der Struktur in Flächen um.",
     "importedSize": "Größe: {size} mm.",
     "untrashed": "„{name}“ ist wieder da."

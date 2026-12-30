@@ -77,3 +77,8 @@ export function showFailure(error: unknown, t: TFunction): void {
   console.warn('PartBuddy: an action failed', error);
   useStudio.getState().setNotice(failureNotice(error, t));
 }
+
+/** The notice of an import that worked, with what SolidCraft left out or put right in the file under "Details". */
+export function withWarnings(notice: Notice, warnings: readonly string[] | undefined, t: TFunction): Notice {
+  return warnings && warnings.length > 0 ? { ...notice, tone: 'warning', text: `${notice.text} ${t('project.fileWarnings')}`, detail: warnings.join('\n') } : notice;
+}
