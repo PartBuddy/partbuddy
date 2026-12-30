@@ -140,6 +140,7 @@ const GROUP_REASONS: Record<string, string> = {
   // audit S-27: SolidCraft's material is not the one the part is printed in.
   material:
     "sets SolidCraft's physical material, which is not the material the part is printed in: PartBuddy takes that from the print profile the user chose. Continue without it.",
+  engine: 'is not available in PartBuddy. list_commands {"filter": "…"} finds a command, and describe_command {"id": "solid.extrude"} gives its parameters.',
   // audit S-26: PartBuddy's parameter list, print check and export know one design, not configurations.
   config: 'works on configurations, which PartBuddy does not show: its parameters, print check and export see one design. Change sizes with set_parameter instead.',
   // 0.41.0: plugins are third-party code that runs inside SolidCraft, past every check of PartBuddy's.
@@ -492,7 +493,8 @@ export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   batch: ['coalesce_parameters', 'commands', 'delta', 'expect', 'profile', 'rollback', 'timings', 'verbose'],
   inspect_design: ['bodies', 'joints', 'measure', 'sketches', 'timeline'],
   measure: ['body', 'items', 'names_only', 'summary'],
-  body_topology: ['body', 'faces'],
+  // `edges` (a range of lengths) and `face_normal` only narrow what is read; in its schema by 0.77.0.
+  body_topology: ['body', 'edges', 'face_normal', 'faces'],
   set_parameter: ['comment', 'expression', 'name', 'unit', 'value'],
   check_parameters: ['bodies', 'report', 'set', 'summary'],
   screenshot: ['axes', 'camera', 'grid', 'height', 'source', 'view', 'width'],
