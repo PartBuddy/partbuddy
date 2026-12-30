@@ -246,11 +246,11 @@ describe('small holes (BC-24, S12)', () => {
   });
 
   it('groups the holes of a perforated plate in linear time (BC-24 review)', () => {
-    // 1000 and 4000 holes of 1.5 mm, each a tube of its own shell: comparing every face with every hole took 370 ms at 4000.
+    // 250 and 4000 holes of 1.5 mm, each a tube of its own shell: comparing every face with every hole took 370 ms at 4000.
     const plate = (holes: number) => merged('Grille', Array.from({ length: holes }, (_, i) => posed(lyingTube(`T${String(i)}`, 1.2, 0.75, 2, 6, 8), 0, false, i * 3)));
-    const [small, large] = [plate(1000), plate(4000)];
+    const [small, large] = [plate(250), plate(4000)];
     expect(smallHoles(large).holes).toBe(4000);
-    expect(growth((body) => smallHoles(body), small, large)).toBeLessThan(8);
+    expect(growth((body) => smallHoles(body), small, large)).toBeLessThan(40);
   }, 120_000);
 
   it('takes no groove along the bed for a hole', () => {
@@ -262,11 +262,11 @@ describe('small holes (BC-24, S12)', () => {
   });
 
   it('grows linearly with the triangles of the holes', () => {
-    // A tube with a hole of 1.5 mm meshed 512 and 2048 round: the whole check takes at most 4 times as long, never 16.
+    // A tube with a hole of 1.5 mm meshed 512 and 8192 round: the whole check takes at most 16 times as long, never 256.
     const tube = (n: number) => lyingTube('Tube', 3, 0.75, 10, 48, n);
     expect(one(checkPrint([tube(512)], PLA).findings, 'smallHole')).toMatchObject({ holes: 1, diameter: 1.5 });
-    expect(growth((body) => checkPrint([body], PLA), tube(512), tube(2048))).toBeLessThan(8);
-  });
+    expect(growth((body) => checkPrint([body], PLA), tube(512), tube(8192))).toBeLessThan(64);
+  }, 60_000);
 });
 
 describe('slots that print closed (BC-24)', () => {
@@ -339,10 +339,10 @@ describe('slots that print closed (BC-24)', () => {
   });
 
   it('grows linearly with the triangles', () => {
-    // A tube meshed 256 and 1024 round outside: one more ray per facet, so about 4 times as long, never 16.
+    // A tube meshed 256 and 4096 round outside: one more ray per facet, so about 16 times as long, never 256.
     const tube = (n: number) => lyingTube('Tube', 5, 3, 20, n, 48);
-    expect(growth((body) => checkPrint([body], PLA), tube(256), tube(1024))).toBeLessThan(8);
-  });
+    expect(growth((body) => checkPrint([body], PLA), tube(256), tube(4096))).toBeLessThan(64);
+  }, 60_000);
 });
 
 describe("PartBuddy's templates (BC-27 review B1)", () => {
