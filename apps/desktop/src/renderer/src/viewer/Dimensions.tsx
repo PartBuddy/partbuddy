@@ -20,6 +20,7 @@ import { keeps } from './section';
 import { refusalText } from './refusal';
 import { edgeLabel } from './viewState';
 import { TreeExtra } from '../shell/Tree';
+import { useShownName } from '../shell/shownName';
 import { passKey, TextField } from '../ui/Field';
 import { failureNotice } from '../ui/failure';
 
@@ -78,17 +79,18 @@ export function useDimensionMarks(): void {
 /** The label of a dimension: `40`, `Ø10`, `R2`, `30°`, and the formula when one drives it. */
 export function useMarkText(): (mark: DimensionMark) => { value: string; formula: string | null; name: string; label: string } {
   const { t, i18n } = useTranslation();
+  const shown = useShownName();
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   return (mark) => {
-    const shown = mark.value;
+    const amount = mark.value;
     const prefix = mark.kind === 'diameter' ? 'Ø' : mark.kind === 'radius' ? 'R' : '';
-    const value = `${prefix}${number.format(shown)}${mark.unit === 'deg' ? '°' : ''}`;
+    const value = `${prefix}${number.format(amount)}${mark.unit === 'deg' ? '°' : ''}`;
     // SolidCraft names its inputs in fixed English ("Wall thickness"); unknown ones stay as SolidCraft wrote them (A19b).
     // A second side's input is numbered ("Distance 2"): the word translated, the number kept.
     const [, word = mark.label, side] = /^(.*?)(?:\s+(\d+))?$/.exec(mark.label.trim()) ?? [];
     const key = `dimensions.label.${word.toLowerCase().replace(/\s+/g, '_')}`;
     const label = i18n.exists(key) ? `${t(key)}${side ? ` ${side}` : ''}` : mark.label;
-    return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${mark.feature.name} · ${label}`, label };
+    return { value, formula: PLAIN_NUMBER.test(mark.expression) ? null : mark.expression, name: `${shown(mark.feature.name)} · ${label}`, label };
   };
 }
 
