@@ -187,8 +187,8 @@ const distance = ({ origin, normal }: ScanPlane, centre: Float32Array, t: number
 const along = ({ normal }: ScanPlane, normals: Float32Array, t: number) =>
   (normals[t * 3] ?? 0) * normal[0] + (normals[t * 3 + 1] ?? 0) * normal[1] + (normals[t * 3 + 2] ?? 0) * normal[2];
 
-/** Pieces that hang together with less than a twentieth of the largest one's surface, and how many there are. */
-export function loosePieces({ positions, index }: ScanMesh, { area }: Facets): { triangles: Uint32Array; pieces: number } {
+/** What hangs together: each corner's piece by `root`, the surface of each, and the `largest`. */
+export function piecesOf({ positions, index }: ScanMesh, { area }: Facets): { root: (v: number) => number; sums: Map<number, number>; largest: number } {
   const parent = Int32Array.from({ length: positions.length / 3 }, (_, i) => i);
   const root = (v: number) => {
     let at = v;
@@ -208,9 +208,17 @@ export function loosePieces({ positions, index }: ScanMesh, { area }: Facets): {
     const piece = root(index[t * 3] ?? 0);
     sums.set(piece, (sums.get(piece) ?? 0) + (area[t] ?? 0));
   }
-  let largest = 0;
-  for (const sum of sums.values()) largest = Math.max(largest, sum);
-  const loose = new Set([...sums].filter(([, sum]) => sum < largest / 20).map(([piece]) => piece));
+  let largest = -1;
+  for (const [piece, sum] of sums) if (sum > (sums.get(largest) ?? -1)) largest = piece;
+  return { root, sums, largest };
+}
+
+/** Pieces that hang together with less than a twentieth of the largest one's surface, and how many there are. */
+export function loosePieces(mesh: ScanMesh, facets: Facets): { triangles: Uint32Array; pieces: number } {
+  const { index } = mesh;
+  const { area } = facets;
+  const { root, sums, largest } = piecesOf(mesh, facets);
+  const loose = new Set([...sums].filter(([, sum]) => sum < (sums.get(largest) ?? 0) / 20).map(([piece]) => piece));
   const triangles: number[] = [];
   for (let t = 0; t < area.length; t += 1) if (loose.has(root(index[t * 3] ?? 0))) triangles.push(t);
   return { triangles: Uint32Array.from(triangles), pieces: loose.size };
