@@ -43,7 +43,7 @@ for (const size of WIDTHS) {
       // German, as Manuel uses it: switched in the settings, which apply it at once.
       await page.getByTestId('settings').click();
       const dialog = page.getByTestId('settings-dialog');
-      await dialog.getByTestId('settings-language').getByText('Deutsch').click();
+      await dialog.getByTestId('settings-language').locator('select').selectOption('de');
       await expect(dialog.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
@@ -96,6 +96,23 @@ for (const size of WIDTHS) {
       await expect(page.getByTestId('question-card').last()).toBeVisible({ timeout: 30_000 });
       await settled();
       await shot('05-question-round');
+
+      // The measuring sheet: empty fields, a wrong size says so, one left empty goes as not measured.
+      await send('Something for my mug');
+      const sheet = page.getByTestId('question-card').last();
+      const answerButton = sheet.getByRole('button', { name: 'Antworten' });
+      await expect(sheet.getByTestId('measure-field')).toHaveCount(2, { timeout: 30_000 });
+      await expect(sheet.getByRole('textbox', { name: 'Outer diameter' })).toHaveValue('');
+      await expect(answerButton).toBeDisabled();
+      await sheet.getByRole('textbox', { name: 'Outer diameter' }).fill('viel');
+      await settled();
+      await shot('05b-measures-wrong');
+      await expect(answerButton).toBeDisabled();
+      await sheet.getByRole('textbox', { name: 'Outer diameter' }).fill('82,5');
+      await answerButton.click();
+      await expect(sheet.getByTestId('question-chosen')).toHaveText('Outer diameter 82,5 mm; Handle width nicht gemessen');
+      await settled();
+      await shot('05c-measures-answered');
 
       await send('Long answer please');
       await settled();
@@ -192,7 +209,7 @@ test('chat states without a working assistant', async () => {
       });
       await page.getByTestId('settings').click();
       const dialog = page.getByTestId('settings-dialog');
-      await dialog.getByTestId('settings-language').getByText('Deutsch').click();
+      await dialog.getByTestId('settings-language').locator('select').selectOption('de');
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId('assistant-notice')).toBeVisible({ timeout: 30_000 });

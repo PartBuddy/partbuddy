@@ -4,7 +4,7 @@ import type { ToolResult, UpstreamTools } from '../src/main/agents/gateProxy';
 import { decide } from '../src/main/agents/policy';
 import { ASSEMBLY_TOOL } from '../src/main/agents/assemblyTool';
 import { DESIGN_TOOL } from '../src/main/agents/designTool';
-import { ASK_TOOL, CANCELLED, fitPlan, NOT_GO, ONE_RECOMMENDED, PLAN_FIRST, PLAN_TOOL, Questions } from '../src/main/agents/questions';
+import { ASK_TOOL, CANCELLED, fitPlan, NOT_GO, ONE_RECOMMENDED, OPTIONS_OR_MEASURES, PLAN_FIRST, PLAN_TOOL, Questions } from '../src/main/agents/questions';
 import { STANDARD_TOOL } from '../src/main/agents/standardTool';
 import { VIEW_TOOL } from '../src/main/agents/viewContext';
 import { CHANGING_TOOLS } from '../src/main/agents/workLog';
@@ -105,6 +105,30 @@ describe('questions and plans (M2a)', () => {
     expect(two.content[0]?.text).toContain(ONE_RECOMMENDED);
     expect((await ask(2, false)).isError).toBe(true);
     for (const marked of [2, 3]) expect((await ask(marked, true)).isError).toBeUndefined();
+  });
+
+  it('shows a measuring sheet with empty fields and tells the model not to guess what was left empty', async () => {
+    const { events, questions, tools } = setup();
+    const measures = [{ label: 'Diameter', how: 'Across the rim' }, { label: 'Tilt', how: 'Against the table', unit: '°' }];
+    await tools.callTool(ASK_TOOL, { questions: [{ question: 'Your mug?', measures }] });
+    expect(events.at(-1)).toMatchObject({
+      question: { questions: [{ question: 'Your mug?', measures: [{ label: 'Diameter', how: 'Across the rim', unit: 'mm' }, { unit: '°' }] }] },
+    });
+    expect(questions.answer({ question: 'question-1', choice: 'answered' })).toContain('never guess it');
+    const options = [{ label: 'a' }, { label: 'b' }];
+    for (const question of [{ question: 'Both?', measures, options }, { question: 'None?' }]) {
+      expect((await tools.callTool(ASK_TOOL, { questions: [question] })).content[0]?.text).toContain(OPTIONS_OR_MEASURES);
+    }
+    // A value slipped in beside the size is refused, not shown.
+    expect((await tools.callTool(ASK_TOOL, { questions: [{ question: 'Q', measures: [{ ...measures[0], value: 80 }] }] })).isError).toBe(true);
+  });
+
+  it('writes a measuring sheet as text once a size is in and none is wrong', () => {
+    const round: Round = { id: 'q1', kind: 'ask', questions: [{ question: 'Mug?', measures: [{ label: 'Diameter', how: 'x', unit: 'mm' }, { label: 'Height', how: 'x', unit: 'mm' }] }] };
+    const said = (...sizes: string[]) => roundAnswers(round, [[]], [''], [sizes], 'not measured')[0];
+    expect(said('82,5 mm', '')).toBe('Diameter 82,5 mm; Height not measured');
+    expect(said('82.5', '95')).toBe('Diameter 82.5 mm; Height 95 mm');
+    for (const sizes of [[], ['', ' '], ['82', 'about 90'], ['0', '95']]) expect(said(...sizes)).toBe('');
   });
 
   it('refuses invalid input and a second open question', async () => {

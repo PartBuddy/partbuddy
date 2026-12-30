@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { MessageAnswer } from '../../../shared/contract';
 import { Button } from '../ui/Button';
 import { card } from './Fold';
-import { roundAnswers, roundMessage, type Round } from './round';
+import { roundAnswers, roundMessage, wrongSize, type ChoiceQuestion, type MeasureQuestion, type Round } from './round';
 import { selectedStatus, useAssistant, type ConversationItem } from './store';
 import { TextField } from '../ui/Field';
 import { Checkbox, Radio, RadioGroup } from '../ui/Choice';
@@ -117,7 +117,7 @@ export function QuestionCard({ item, ready, reason, answer, change }: Props) {
   );
 }
 
-type Option = Round['questions'][number]['options'][number];
+type Option = ChoiceQuestion['options'][number];
 
 /** An option's words, "(recommended)" after the one the assistant suggests, its detail below. */
 function OptionText({ option }: { option: Option }) {
@@ -138,12 +138,38 @@ function OptionText({ option }: { option: Option }) {
   );
 }
 
+/** The sizes to measure, each with where to take it and an empty field: never a value to nod through. */
+function MeasureFields({ entry, sizes, onChange }: { entry: MeasureQuestion; sizes: string[]; onChange: (sizes: string[]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-3">
+      {entry.measures.map((measure, n) => (
+        <TextField
+          key={n}
+          label={measure.label}
+          hint={measure.how}
+          unit={measure.unit}
+          value={sizes[n] ?? ''}
+          onChange={(text) => {
+            onChange(entry.measures.map((_, k) => (k === n ? text : (sizes[k] ?? ''))));
+          }}
+          error={wrongSize(sizes[n] ?? '') ? t('assistant.question.wrongSize') : undefined}
+          size="sm"
+          testId="measure-field"
+        />
+      ))}
+      <span className="text-xs text-text-muted">{t('assistant.question.measureHint')}</span>
+    </div>
+  );
+}
+
 /** The radio of a value of one's own. */
 const OWN = 'own';
 
 /**
  * A round of up to four questions (decided 2026-11-06, UI 2027 A15): the recommended answers come preselected and say
- * so, a question with multiSelect takes several, and each has a value of one's own beside its options. One button sends
+ * so, a question with multiSelect takes several, and each has a value of one's own beside its options. A question with
+ * measures is a sheet of empty fields (2026-12-30). One button sends
  * all answers as the next message; what was chosen stays under each question afterwards.
  */
 function RoundCard({ round, open, ready, reason, answer }: { round: Round; open: boolean; ready: boolean; reason: string | undefined; answer: Props['answer'] }) {
@@ -151,6 +177,7 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
   const baseId = useId();
   const [picks, setPicks] = useState<number[][]>(() =>
     round.questions.map((entry) => {
+      if ('measures' in entry) return [];
       const recommended = entry.options.flatMap((option, n) => (option.recommended ? [n] : []));
       return entry.multiSelect ? recommended : recommended.slice(0, 1);
     }),
@@ -158,7 +185,8 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
   const [other, setOther] = useState<string[]>(() => round.questions.map(() => ''));
   // One answer only: "own value" chosen without words yet.
   const [own, setOwn] = useState<boolean[]>(() => round.questions.map(() => false));
-  const answers = roundAnswers(round, picks, other);
+  const [sizes, setSizes] = useState<string[][]>(() => round.questions.map(() => []));
+  const answers = roundAnswers(round, picks, other, sizes, t('assistant.question.notMeasured'));
   const complete = answers.every((text) => text.length > 0);
   const setAt = <T,>(list: T[], i: number, value: T) => list.map((entry, n) => (n === i ? value : entry));
 
@@ -169,6 +197,29 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
       </Head>
       {round.questions.map((entry, i) => {
         const labelId = `${baseId}-q${String(i)}`;
+        if ('measures' in entry) {
+          return (
+            <div key={i} role="group" aria-labelledby={labelId} className="flex flex-col gap-2" data-testid="round-question">
+              {entry.header ? <span className="text-xs font-medium text-text-muted">{entry.header}</span> : null}
+              <p id={labelId} className="text-md font-semibold text-text">
+                {entry.question}
+              </p>
+              {open ? (
+                <MeasureFields
+                  entry={entry}
+                  sizes={sizes[i] ?? []}
+                  onChange={(next) => {
+                    setSizes(setAt(sizes, i, next));
+                  }}
+                />
+              ) : answers[i] ? (
+                <p className="text-sm text-text" data-testid="question-chosen">
+                  {answers[i]}
+                </p>
+              ) : null}
+            </div>
+          );
+        }
         const picked = picks[i] ?? [];
         const typed = other[i] ?? '';
         const ownField = (

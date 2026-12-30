@@ -415,7 +415,10 @@
       "send": "Antworten",
       "incomplete": "Jede Frage braucht eine Antwort.",
       "answered": "Beantwortet",
-      "own": "Eigener Wert"
+      "own": "Eigener Wert",
+      "measureHint": "Was du gerade nicht messen kannst, bleibt leer.",
+      "notMeasured": "nicht gemessen",
+      "wrongSize": "Eine Zahl über 0 eingeben."
     },
     "planCard": {
       "title": "Plan",
