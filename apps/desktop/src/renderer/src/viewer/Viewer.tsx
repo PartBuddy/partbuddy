@@ -935,7 +935,7 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
       }
       const { scanTool, treeSelection } = useStudio.getState();
       if (scanTool && scanTool !== 'lasso') {
-        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, onScan.point, scanTool, t));
+        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, { point: onScan.point, way: scanTool }, t));
         return;
       }
       if (onScan) {

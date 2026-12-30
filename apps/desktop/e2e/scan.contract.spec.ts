@@ -210,6 +210,15 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.getByTestId('scan-undo').click();
     await expect.poll(height).toBe(30);
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
+
+    // Without a click on a face it lies on its largest side, 40 by 30: 20 mm high again.
+    await page.getByTestId('scan-straight').click();
+    await expect.poll(height).toBe(20);
+    await cameraSettled(page);
+    await shot('straight');
+    await page.getByTestId('scan-undo').click();
+    await expect.poll(height).toBe(30);
+    await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
     await page.getByTestId('scan-reset').click();
     await expect.poll(files).toHaveLength(0);
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });

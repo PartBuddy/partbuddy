@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, finer, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, finer, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, straight, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -8,8 +8,8 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
 /**
  * Scans off the UI thread: millions of triangles take seconds to read and to build a search tree for. `read` keeps the
  * mesh here until it is dropped; `prepare` gives the view what it draws, once the unit is known. `table`, `loose` and
- * `lasso` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `undo` takes
- * the last `cut`, `stand` or `scale` back. `face` measures the face around a clicked place.
+ * `lasso` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `straight`
+ * without one, `undo` takes the last `cut`, `stand`, `straight` or `scale` back. `face` measures the face around a clicked place.
  * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
  * `deviation` measures how far it lies from the part rebuilt from it.
  * `sketch` turns a cut through the scan into lines and arcs. `faces` tells the assistant about the scan.
@@ -21,6 +21,7 @@ export type ScanCall =
   | { call: 'lasso'; scan: string; view: number[]; loop: [number, number][] }
   | { call: 'cut' | 'undo' | 'write'; scan: string }
   | { call: 'stand'; scan: string; point: [number, number, number]; way: 'down' | 'front' }
+  | { call: 'straight'; scan: string }
   | { call: 'face'; scan: string; point: [number, number, number] }
   | { call: 'scale'; scan: string; by: number }
   | { call: 'hull'; scan: string; clearance: number; opening: [number, number, number] | null }
@@ -55,6 +56,7 @@ export interface ScanAnswers {
   write: Uint8Array;
   /** Null where the clicked face cannot stand that way. */
   stand: ScanEdited | null;
+  straight: ScanEdited;
   /** Null where no plane, cylinder, sphere or cone fits. */
   face: (MeasuredFace & { designed: boolean }) | null;
   scale: ScanEdited;
@@ -189,6 +191,11 @@ async function answer(request: ScanCall): Promise<Answer> {
       const plane = planeAt(loaded.facets, request.point);
       const by: Matrix4 | null = plane && standing(loaded.mesh, plane, request.way);
       return by ? edit(loaded, movedScan(loaded.mesh, by)) : { result: null };
+    }
+    case 'straight': {
+      const loaded = loadedOf(request.scan);
+      loaded.facets ??= facetsOf(loaded.mesh);
+      return edit(loaded, movedScan(loaded.mesh, await straight(loaded.mesh, loaded.facets)));
     }
     case 'undo': {
       const loaded = loadedOf(request.scan);
