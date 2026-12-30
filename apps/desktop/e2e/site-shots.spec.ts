@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { launchApp, projectTab } from './launch';
+import { brokenBracketScan, leverScan } from './siteScans';
+import { cameraSettled, spotOf } from './view';
 
 // The pictures of the website (partbuddy.github.io), taken from the running app: English UI,
 // 1440 × 900 at device scale 2, light and dark, SolidCraft headless in its own folders, the scripted assistant of
@@ -59,7 +61,7 @@ const BOARD = [
   { command: 'solid.box', params: { length: 5, width: 5, height: 2, corner: [26, 30, 3.6], ...onBoard, name: 'Sensor' } },
 ];
 
-type Bridge = { partbuddy: { design: { insert(path?: string): Promise<unknown>; insertPart(part: unknown): Promise<{ body: string | null }> } } };
+type Bridge = { partbuddy: { project: { import(path: string): Promise<unknown> }; design: { insert(path?: string): Promise<unknown>; insertPart(part: unknown): Promise<{ body: string | null }> } } };
 type Shape = { tool: 'line' | 'rect' | 'circle' | 'dimension' | 'text'; from: [number, number]; to?: [number, number]; value?: string };
 // Two sheets (F9, F10): the side view bent with R 3, then a 40 mm plate with an Ø 8 hole and an
 // M3 hole on the free sheet, which the picture shows.
@@ -591,6 +593,107 @@ test('website pictures', async () => {
       await page.getByTestId('dialog-close').click();
       await expect(profiles).toHaveCount(0);
     });
+    // Release 0.3.19. The scans are computed (siteScans.ts); the website says so.
+    const design = async (title: string, commands: { command: string; params: Record<string, unknown> }[]) => {
+      const [script, file] = [join(work, `${title}.json`), join(work, `${title}.sc`)];
+      writeFileSync(script, JSON.stringify(commands));
+      execFileSync(CLI, ['run', script, '--save', file, '--quiet'], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
+      await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.project.import(path), file);
+      await expect(name).toHaveText(title, { timeout: 90_000 });
+      await expect(page.getByTestId('mesh-summary')).toContainText('bod', { timeout: 60_000 });
+      await page.getByTestId('viewport').hover();
+      await page.keyboard.press('0');
+      await cameraSettled(page);
+    };
+    const scan = async (title: string, ply: Buffer) => {
+      const file = join(work, `${title}.ply`);
+      writeFileSync(file, ply);
+      await projectTab(page, 'structure');
+      await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.design.insert(path), file);
+      await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+      await page.getByTestId('structure-scan').click();
+      if ((await page.getByTestId('notice-close').count()) > 0) await page.getByTestId('notice-close').click();
+      await cameraSettled(page);
+    };
+    await step('scan-deviation', async () => {
+      await fresh();
+      await scan('Test scan lever', leverScan(true));
+      await page.getByTestId('scan-section').click();
+      await expect(page.getByTestId('scan-cut')).toHaveAttribute('data-loops', '3');
+      await page.getByTestId('scan-cut-body').click();
+      await expect(page.getByTestId('notice')).toContainText('from the section', { timeout: 60_000 });
+      await page.getByTestId('notice-close').click();
+      await page.getByTestId('structure-scan').click();
+      await page.getByTestId('scan-deviation').click();
+      await expect(page.getByTestId('scan-deviation-result')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
+      await cameraSettled(page);
+      await shot('scan-deviation');
+    });
+    await step('scan-pocket', async () => {
+      await design('Lever holder', [
+        { command: 'solid.box', params: { length: 86, width: 46, height: 14, corner: [-24, -23, -4], operation: 'new', body_name: 'Holder' } },
+        { command: 'solid.fillet', params: { edges: [[-24, -23, 3], [62, -23, 3], [-24, 23, 3], [62, 23, 3]], radius: 5, body: 'Holder', name: 'Corners' } },
+      ]);
+      await scan('Test scan lever', leverScan(false));
+      await page.getByTestId('scan-control-skip').click();
+      await page.getByTestId('scan-pocket-hull').click();
+      await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
+      await page.getByTestId('scan-pocket-cut').click();
+      await expect(page.getByTestId('scan-room')).toHaveAttribute('data-state', 'free', { timeout: 120_000 });
+      await cameraSettled(page);
+      await shot('scan-pocket');
+    });
+    await step('scan-restore', async () => {
+      await fresh();
+      await scan('Test scan bracket', brokenBracketScan());
+      await page.getByTestId('scan-break').click();
+      // The view stands front right above: the broken face lies open to it.
+      await page.mouse.click(...(await spotOf(page, [14, 1, 11])));
+      await expect(page.getByTestId('scan-restore')).toContainText('Mirrored from the other side', { timeout: 60_000 });
+      await cameraSettled(page);
+      await shot('scan-restore');
+    });
+    await step('fit-test', async () => {
+      await design('Shelf peg', [
+        { command: 'solid.box', params: { length: 60, width: 40, height: 10, operation: 'new', body_name: 'Shelf' } },
+        { command: 'solid.cylinder', params: { diameter: 16.4, height: 10, base: [30, 20, 0], operation: 'cut', targets: ['Shelf'], name: 'Hole' } },
+        { command: 'solid.box', params: { length: 36, width: 40, height: 6, corner: [72, 0, 0], operation: 'new', body_name: 'Foot' } },
+        { command: 'solid.cylinder', params: { diameter: 16, height: 16, base: [90, 20, 6], operation: 'join', targets: ['Foot'], name: 'Peg' } },
+      ]);
+      // The wall of the hole and the side of the peg that look to the camera.
+      await page.mouse.click(...(await spotOf(page, [30 - 5.8, 20 + 5.8, 8])));
+      const peg = await spotOf(page, [90 + 5, 20 - 6.2, 14]);
+      await page.keyboard.down('Control');
+      await page.mouse.click(...peg);
+      await page.keyboard.up('Control');
+      await page.mouse.click(...peg, { button: 'right' });
+      await expect(page.getByTestId('menu-head')).toContainText('2 faces');
+      await page.getByTestId('view-menu-fit-test').hover();
+      await shot('fit-test');
+      await page.keyboard.press('Escape');
+    });
+    await step('repeat', async () => {
+      await design('Tray', [
+        { command: 'solid.box', params: { length: 110, width: 40, height: 10, operation: 'new', body_name: 'Tray' } },
+        { command: 'solid.box', params: { length: 18, width: 28, height: 7, corner: [7, 6, 3], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
+        { command: 'solid.fillet', params: { edges: [[7, 6, 6], [25, 6, 6], [7, 34, 6], [25, 34, 6]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
+      ]);
+      await page.mouse.click(...(await spotOf(page, [15, 22, 3])));
+      await page.getByTestId('action-repeat').click();
+      await page.getByTestId('action-count').getByRole('textbox').fill('4');
+      await page.getByTestId('action-count').getByRole('textbox').press('Tab');
+      await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+      await cameraSettled(page);
+      await shot('repeat');
+      await page.keyboard.press('Escape');
+    });
+    await step('measure-sheet', async () => {
+      await fresh();
+      await send('Build a holder for my mug');
+      await expect(page.getByTestId('question-card').getByTestId('measure-field')).toHaveCount(3, { timeout: 30_000 });
+      await shot('measure-sheet');
+    });
     // 0.2.0's main feature: a logo and a text on the wall holder's plate, each picked with its own
     // controls in the dock. The fox is Twemoji (CC-BY 4.0, test/fixtures/svg/twemoji-fox.LICENSE).
     const wallHolder = async () => {
@@ -618,15 +721,30 @@ test('website pictures', async () => {
       }).toPass({ timeout: 60_000, intervals: [500] });
       await panBesideDock();
     };
-    await step('logo', async () => {
+    // The fox flush in the plate, `width` mm wide: the form up to its preview.
+    const foxForm = async (width: number) => {
       await wallHolder();
       await pickFace(page, PLATE_FRONT);
       await page.getByTestId('block-tile-logo').click();
       await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(join(__dirname, '..', 'test', 'fixtures', 'svg', 'twemoji-fox.svg'));
       await page.getByTestId('block-mode').getByRole('button').click();
-      await page.getByRole('option', { name: 'Embossed' }).click();
-      await page.getByTestId('block-width').getByRole('textbox').fill('30');
-      await page.getByTestId('block-colours').click();
+      await page.getByRole('option', { name: 'Flush in colour' }).click();
+      await page.getByTestId('block-width').getByRole('textbox').fill(String(width));
+      await page.getByTestId('block-width').getByRole('textbox').press('Tab');
+    };
+    await step('svg-editor', async () => {
+      // Small enough that some of its parts are too fine for a 0.4 mm nozzle.
+      await foxForm(20);
+      await page.getByTestId('block-logo-adjust').click();
+      const editor = page.getByTestId('drawing-editor');
+      await expect(editor.getByTestId('editor-marks')).toBeAttached({ timeout: 30_000 });
+      await shot('svg-editor');
+      await editor.getByTestId('editor-cancel').click();
+      await expect(editor).toHaveCount(0);
+      await page.keyboard.press('Escape');
+    });
+    await step('logo', async () => {
+      await foxForm(30);
       // Three filaments: the fox's nearest colours merge, and the preview comes quicker.
       await page.getByTestId('block-colours-most').getByRole('button').click();
       await page.getByRole('option', { name: '3', exact: true }).click();

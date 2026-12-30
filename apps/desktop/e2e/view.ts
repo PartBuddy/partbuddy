@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+type Vec2 = [number, number];
 type Vec3 = [number, number, number];
 
 interface CameraWindow {
@@ -33,6 +34,22 @@ export async function cameraOf(page: Page): Promise<{ position: Vec3; target: Ve
     const target = state.controls.getTarget(scratch).toArray();
     return { position, target };
   });
+}
+
+/** Where a place of the model stands on the page, to click it. */
+export async function spotOf(page: Page, place: Vec3): Promise<Vec2> {
+  const spot = await page.evaluate((at) => {
+    interface Point { set(x: number, y: number, z: number): Point; project(camera: unknown): Point; x: number; y: number }
+    const browser = globalThis as unknown as { document: { querySelector(selector: string): { __r3f?: () => { camera: { position: { clone(): Point } } }; getBoundingClientRect(): { x: number; y: number; width: number; height: number } } | null } };
+    const canvas = browser.document.querySelector('[data-testid="viewport"] canvas');
+    const camera = canvas?.__r3f?.().camera;
+    if (!canvas || !camera) return null;
+    const rect = canvas.getBoundingClientRect();
+    const { x, y } = camera.position.clone().set(...at).project(camera);
+    return [rect.x + ((x + 1) / 2) * rect.width, rect.y + ((1 - y) / 2) * rect.height] as [number, number];
+  }, place);
+  if (!spot) throw new Error('no camera');
+  return spot;
 }
 
 /** What {@link watchWebGl} counted since it started. */
