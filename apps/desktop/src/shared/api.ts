@@ -1,4 +1,4 @@
-import type { ScanEntry } from './scan';
+import type { ScanControl, ScanEntry } from './scan';
 import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
@@ -361,6 +361,8 @@ export interface PartBuddyApi {
     remove(id: string): Promise<void>;
     /** Keeps the cleaned or turned scan as a PLY in millimetres, beside the scanner's file; null drops it again. */
     keep(id: string, ply: Uint8Array | null): Promise<void>;
+    /** Notes the control measure of a scan, or that there is none any more. */
+    control(id: string, control: ScanControl | null): Promise<void>;
     onChange(listener: (scans: ScanEntry[]) => void): () => void;
   };
   /** The assembly order of the open project (ADR 0026): set by the assistant, null without one. */

@@ -1055,12 +1055,14 @@
       "cut": "Remove",
       "keep": "Keep",
       "undo": "Step back",
-      "reset": "As scanned"
+      "reset": "As scanned",
+      "face": "Measure a face"
     },
     "hint": {
       "lasso": "Draw a loop around what should go. It counts through the whole scan.",
       "down": "Click the face the part should stand on.",
-      "front": "Click the face that should look to the front."
+      "front": "Click the face that should look to the front.",
+      "face": "Click a face. A second one gives the distance between them."
     },
     "marked": {
       "table": "Marked red: the table and everything below it ({triangles} triangles).",
@@ -1071,7 +1073,32 @@
       "table": "No table found. Use the lasso for what should go.",
       "loose": "The scan has no loose pieces.",
       "lasso": "Nothing of the scan lies inside the loop.",
-      "front": "This face looks up or down. Click one at the side."
+      "front": "This face looks up or down. Click one at the side.",
+      "face": "No plane, cylinder, ball or cone fits here."
+    },
+    "measure": "Measure",
+    "spread": "Spread {spread} mm",
+    "part": "Only {degrees}° of the way round was scanned: the diameter is unsure.",
+    "distance": "Distance {size} mm",
+    "angle": "{angle}° to each other",
+    "face": {
+      "plane": "Plane",
+      "cylinder": "{side, select, hollow {Hole} other {Cylinder}} Ø {size} mm",
+      "sphere": "{side, select, hollow {Hollow ball} other {Ball}} Ø {size} mm",
+      "cone": "{side, select, hollow {Inner cone} other {Cone}}, {size}° opening"
+    },
+    "control": {
+      "label": "Measured on the part",
+      "compare": "Compare",
+      "open": "Scale not checked. Measure a width or a diameter on the part with a caliper and click the same faces with \"Measure a face\".",
+      "skip": "Go on without",
+      "skipped": "Scale not checked: fits may be off.",
+      "checked": "Control measure fits: part {real} mm, scan {scan} mm.",
+      "left": "Control measure is off: part {real} mm, scan {scan} mm. The scan stayed as it was.",
+      "scaled": "Scan adjusted: from {scan} to {real} mm.",
+      "off": "The scan is {percent} % too {way, select, large {large} other {small}}: {scan} instead of {real} mm. If these are the same faces, bring the whole scan to the measured size.",
+      "scale": "Adjust the scan",
+      "leave": "Leave it"
     }
   },
   "structure": {

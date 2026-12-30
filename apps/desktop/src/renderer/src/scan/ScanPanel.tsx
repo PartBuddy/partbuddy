@@ -1,10 +1,11 @@
-import { IconArrowBackUp, IconLasso, IconLayersSubtract, IconRotate, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, type Icon } from '@tabler/icons-react';
+import { IconArrowBackUp, IconLasso, IconLayersSubtract, IconRotate, IconRulerMeasure, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, type Icon } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
 import { cutScan, leaveScanTools, markScan, resetScan, undoScan } from './actions';
+import { ScanFaces } from './ScanFaces';
 import { viewLink } from './ScanMeshes';
 
 /** The scan picked in the view or the tree, once it is read. */
@@ -57,11 +58,16 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
         {button('down', IconSquareArrowDown, () => take('down'), tool === 'down')}
         {button('front', IconSquareArrowLeft, () => take('front'), tool === 'front')}
       </section>
+      <section aria-label={t('scan.measure')} className="flex flex-col gap-1">
+        <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
+        {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
+      </section>
       {tool ? (
         <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
           {t(`scan.hint.${tool}`)}
         </p>
       ) : null}
+      <ScanFaces scan={scan} />
       {mark ? (
         <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-2" data-testid="scan-mark">
           <p className="text-xs text-text" role="status">

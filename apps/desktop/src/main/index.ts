@@ -1704,6 +1704,11 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
+    bridge.handle(invokeChannels.scanControl, ({ id, control }) => {
+      changeScan(scanFolder(), id, { control });
+      scansChanged();
+      return undefined;
+    });
     bridge.handle(invokeChannels.scanRemove, async ({ id }) => {
       await removeScan(scanFolder(), id, (file) => shell.trashItem(file));
       log('took a scan out of the project');

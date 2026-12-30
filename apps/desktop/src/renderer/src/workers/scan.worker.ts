@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { facetsOf, findTable, insideLoop, loosePieces, movedScan, parseScan, planeAt, ScanError, standing, withoutTriangles, writePly, type Facets, type ScanFormat, type ScanMesh } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, insideLoop, loosePieces, movedScan, parseScan, planeAt, ScanError, standing, withoutTriangles, writePly, type Facets, type ScanFace, type ScanFormat, type ScanMesh } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
@@ -8,7 +8,7 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
  * Scans off the UI thread: millions of triangles take seconds to read and to build a search tree for. `read` keeps the
  * mesh here until it is dropped; `prepare` gives the view what it draws, once the unit is known. `table`, `loose` and
  * `lasso` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `undo` takes
- * the last `cut` or `stand` back.
+ * the last `cut`, `stand` or `scale` back. `face` measures the face around a clicked place.
  */
 export type ScanCall =
   | { call: 'read'; scan: string; bytes: Uint8Array; format: ScanFormat }
@@ -17,14 +17,18 @@ export type ScanCall =
   | { call: 'lasso'; scan: string; view: number[]; loop: [number, number][] }
   | { call: 'cut' | 'undo' | 'write'; scan: string }
   | { call: 'stand'; scan: string; point: [number, number, number]; way: 'down' | 'front' }
+  | { call: 'face'; scan: string; point: [number, number, number] }
+  | { call: 'scale'; scan: string; by: number }
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
   corners: Float32Array;
   pieces?: number;
 }
-/** A changed scan; `undo`: whether an earlier state is left. */
-export type ScanEdited = PreparedScan & { undo: boolean; triangles: number };
+/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`. */
+export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true };
+/** A face of the scan and the places of its triangles' corners, to light it up. */
+export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array };
 export interface ScanAnswers {
   read: { size: [number, number, number]; triangles: number };
   prepare: ScanEdited;
@@ -38,6 +42,9 @@ export interface ScanAnswers {
   write: Uint8Array;
   /** Null where the clicked face cannot stand that way. */
   stand: ScanEdited | null;
+  /** Null where no plane, cylinder, sphere or cone fits. */
+  face: MeasuredFace | null;
+  scale: ScanEdited;
   drop: null;
 }
 export type ScanRequest = ScanCall & { id: number };
@@ -51,7 +58,7 @@ interface Loaded {
   /** Worked out with the first call that needs them. */
   facets: Facets | null;
   marked: Uint32Array | null;
-  earlier: ScanMesh[];
+  earlier: { mesh: ScanMesh; scaled: boolean }[];
 }
 const scans = new Map<string, Loaded>();
 
@@ -73,9 +80,9 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
   };
 }
 
-function edit(loaded: Loaded, mesh: ScanMesh): Answer {
+function edit(loaded: Loaded, mesh: ScanMesh, scaled = false): Answer {
   if (mesh.index.length === 0) throw new ScanError('empty');
-  loaded.earlier = [...loaded.earlier, loaded.mesh].slice(-UNDO);
+  loaded.earlier = [...loaded.earlier, { mesh: loaded.mesh, scaled }].slice(-UNDO);
   return show(loaded, mesh);
 }
 
@@ -85,7 +92,11 @@ function mark(loaded: Loaded, triangles: Uint32Array | undefined, pieces?: numbe
     return { result: null };
   }
   loaded.marked = triangles;
-  const { positions, index } = loaded.mesh;
+  const corners = cornersOf(loaded.mesh, triangles);
+  return { result: { corners, ...(pieces === undefined ? {} : { pieces }) }, transfer: [corners.buffer] };
+}
+
+function cornersOf({ positions, index }: ScanMesh, triangles: Uint32Array): Float32Array {
   const corners = new Float32Array(triangles.length * 9);
   triangles.forEach((t, i) => {
     for (let k = 0; k < 3; k += 1) {
@@ -93,7 +104,7 @@ function mark(loaded: Loaded, triangles: Uint32Array | undefined, pieces?: numbe
       corners.set(positions.subarray(v, v + 3), i * 9 + k * 3);
     }
   });
-  return { result: { corners, ...(pieces === undefined ? {} : { pieces }) }, transfer: [corners.buffer] };
+  return corners;
 }
 
 interface Answer {
@@ -145,7 +156,21 @@ function answer(request: ScanCall): Answer {
       const loaded = loadedOf(request.scan);
       const before = loaded.earlier.pop();
       if (!before) throw new Error('nothing to take back');
-      return show(loaded, before);
+      const { result, transfer } = show(loaded, before.mesh);
+      return { result: before.scaled ? { ...(result as ScanEdited), unscaled: true } : result, ...(transfer ? { transfer } : {}) };
+    }
+    case 'face': {
+      const loaded = loadedOf(request.scan);
+      loaded.facets ??= facetsOf(loaded.mesh);
+      const face = faceAt(loaded.mesh, loaded.facets, request.point);
+      if (!face) return { result: null };
+      const { triangles, ...rest } = face;
+      const corners = cornersOf(loaded.mesh, triangles);
+      return { result: { ...rest, corners }, transfer: [corners.buffer] };
+    }
+    case 'scale': {
+      const loaded = loadedOf(request.scan);
+      return edit(loaded, movedScan(loaded.mesh, new Matrix4().makeScale(request.by, request.by, request.by)), true);
     }
     case 'write': {
       const bytes = writePly(loadedOf(request.scan).mesh);

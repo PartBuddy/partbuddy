@@ -22,7 +22,7 @@ import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
-import { leaveScanTools, standScan } from '../scan/actions';
+import { leaveScanTools, measureFace, standScan } from '../scan/actions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
 import { samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
@@ -933,8 +933,8 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         return;
       }
       const { scanTool, treeSelection } = useStudio.getState();
-      if (scanTool === 'down' || scanTool === 'front') {
-        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void standScan(onScan.scan, onScan.point, scanTool, t);
+      if (scanTool && scanTool !== 'lasso') {
+        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : standScan(onScan.scan, onScan.point, scanTool, t));
         return;
       }
       if (onScan) {

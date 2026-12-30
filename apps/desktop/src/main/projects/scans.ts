@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promis
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 
-import { MAX_SCANS, scanEntrySchema, type MeshUnit, type ScanEntry } from '../../shared/scan';
+import { MAX_SCANS, scanEntrySchema, type MeshUnit, type ScanControl, type ScanEntry } from '../../shared/scan';
 
 /**
  * The scans of a project: a copy of each file as the scanner wrote it in the project's `scans` folder, with `scans.json`
@@ -61,9 +61,14 @@ export function findScan(folder: string, id: string): ScanEntry {
   return scan;
 }
 
-export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit }): ScanEntry[] {
+/** An entry as it is written: what is not set is left out. */
+function without({ control, edited, ...scan }: Omit<ScanEntry, 'control' | 'edited'> & { control?: ScanControl | null | undefined; edited?: boolean | undefined }): ScanEntry {
+  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(control ? { control } : {}) };
+}
+
+export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; control?: ScanControl | null }): ScanEntry[] {
   findScan(folder, id);
-  writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? { ...entry, ...change } : entry)));
+  writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, ...change }) : entry)));
   return readScans(folder);
 }
 
@@ -92,8 +97,9 @@ export async function keepEdited(folder: string, id: string, ply: Uint8Array | n
     folder,
     readScans(folder).map((scan) => {
       if (scan.id !== id) return scan;
-      const { id: same, name, format, unit } = scan;
-      return { id: same, name, format, unit, ...(ply ? { edited: true as const } : {}) };
+      // Brought to a measure and back again: the scale is as unknown as before.
+      const scaled = typeof scan.control === 'object' && scan.control.scaled === true;
+      return without({ ...scan, edited: ply !== null, control: ply === null && scaled ? null : scan.control });
     }),
   );
   if (!ply) await rm(file, { force: true });

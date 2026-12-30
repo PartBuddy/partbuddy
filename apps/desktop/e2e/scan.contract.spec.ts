@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 
 import { parseScan } from '../../../packages/geometry/src/scan';
 import { writePly } from '../../../packages/geometry/src/scanEdit';
-import { boxOnTable } from '../../../packages/geometry/src/testShapes';
+import { boxOnTable, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab } from './launch';
 import { cameraSettled } from './view';
 
@@ -177,6 +177,24 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.keyboard.press('Escape');
     await expect(mark).toHaveCount(0);
 
+    // The width between both side walls: the front one here, the back one after half a turn.
+    const control = page.getByTestId('scan-control');
+    await expect(control).toHaveAttribute('data-state', 'open');
+    await page.getByTestId('scan-face').click();
+    await page.mouse.click(x - 60, y + 20);
+    const measured = page.getByTestId('scan-panel').getByText('Plane');
+    await expect(measured).toHaveCount(1);
+    await page.mouse.click(x + 240, y + 60);
+    await expect(measured).toHaveCount(2);
+    // Neighbours stand square to each other: an angle, and no size to check.
+    await expect(page.getByTestId('scan-between')).toHaveText(/^(89|90)\.\d° to each other$/);
+    await expect(page.getByTestId('scan-control-real')).toHaveCount(0);
+    await shot('faces');
+    await page.keyboard.press('Escape');
+    await expect(measured).toHaveCount(0);
+    await page.getByTestId('scan-control-skip').click();
+    await expect(control).toHaveAttribute('data-state', 'skipped');
+
     // Stood on the side that looks to the front, 20 mm deep: the 30 mm tall box lies 20 mm high.
     await expect.poll(height).toBe(30);
     await page.getByTestId('scan-down').click();
@@ -193,6 +211,57 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await expect.poll(files).toHaveLength(0);
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     await expect(page.getByTestId('scan-reset')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a control measure finds a scan too large and brings it to size', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Zapfen.ply');
+  // A pin of 20.4 mm that is 20 mm in truth.
+  writeFileSync(file, writePly(wavySheet(160, 100, (u, v) => [10.2 * Math.cos(u * Math.PI * 2), 10.2 * Math.sin(u * Math.PI * 2), v * 40], false)));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7933',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const face = page.getByTestId('scan-panel').getByText(/^Cylinder Ø/);
+  const control = page.getByTestId('scan-control');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await page.getByTestId('structure-scan').click();
+    await page.getByTestId('notice-close').click();
+    await cameraSettled(page);
+    const canvas = await page.locator('[data-testid="viewport"] canvas').first().boundingBox();
+    if (!canvas) throw new Error('no canvas');
+    const click = async () => {
+      await page.getByTestId('scan-face').first().click();
+      await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    };
+    await click();
+    await expect(face).toHaveText(/20\.[34]\d mm/);
+    await page.getByTestId('scan-control-real').fill('20');
+    await page.getByTestId('scan-control-compare').click();
+    await expect(page.getByTestId('scan-control-off')).toContainText(/(1\.9|2\.0) % too large/);
+    await page.screenshot({ path: test.info().outputPath('control.png') });
+    await page.getByTestId('scan-control-scale').click();
+    await expect(control).toHaveText(/Scan adjusted: from 20\.[34]\d to 20\.00 mm/);
+    await click();
+    await expect(face).toHaveText(/(19\.9\d|20\.0\d) mm/);
+    // Taking the change of size back leaves the scale as unknown as it was.
+    await page.getByTestId('scan-undo').click();
+    await expect(control).toHaveAttribute('data-state', 'open');
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
