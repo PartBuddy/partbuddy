@@ -1,3 +1,5 @@
+import { strToU8, zipSync } from 'fflate';
+
 import type { ScanMesh } from './scan';
 import { surfaceOf } from './scanHull';
 import type { FaceTable } from './faceTable';
@@ -482,4 +484,19 @@ export function noisyLever(): ScanMesh {
     return (seed / 2147483647 - 0.5) * 0.08;
   };
   return { ...mesh, positions: mesh.positions.map((value) => value + noise()) };
+}
+
+/** The mesh of a block from the origin to `size`, as a 3MF writes it. */
+export function cube3mf(...size: [number] | Point): string {
+  const [x, y = x, z = x] = size;
+  const corners = Array.from({ length: 8 }, (_, i) => `<vertex x="${String(i & 1 ? x : 0)}" y="${String(i & 2 ? y : 0)}" z="${String(i & 4 ? z : 0)}"/>`);
+  const sides = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]] as const;
+  const triangles = sides.flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]).map(([a, b, c]) => `<triangle v1="${String(a)}" v2="${String(b)}" v3="${String(c)}"/>`);
+  return `<mesh><vertices>${corners.join('')}</vertices><triangles>${triangles.join('')}</triangles></mesh>`;
+}
+
+/** A 3MF of these objects and build items; `files`: more parts of the package. */
+export function model3mf(objects: string, items: string, unit = 'millimeter', files: Record<string, Uint8Array> = {}): Uint8Array {
+  const model = `<?xml version="1.0" encoding="UTF-8"?><model unit="${unit}" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06"><resources>${objects}</resources><build>${items}</build></model>`;
+  return zipSync({ '3D/3dmodel.model': strToU8(model), ...files });
 }

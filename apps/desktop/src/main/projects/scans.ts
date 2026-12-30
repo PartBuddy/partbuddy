@@ -43,12 +43,12 @@ function writeScans(folder: string, scans: ScanEntry[]): void {
 export async function addScan(folder: string, source: string): Promise<ScanEntry> {
   if (readScans(folder).length >= MAX_SCANS) throw new Error(`a project holds at most ${String(MAX_SCANS)} scans`);
   const extension = extname(source);
-  const scan = scanEntrySchema.parse({
+  const scan = without(scanEntrySchema.parse({
     id: `scan-${randomBytes(6).toString('hex')}`,
     name: basename(source, extension).trim().slice(0, 200) || 'Scan',
     format: extension.slice(1).toLowerCase(),
     unit: null,
-  });
+  }));
   await mkdir(join(folder, SCANS_FOLDER), { recursive: true });
   await copyFile(source, scanFile(folder, scan));
   writeScans(folder, [...readScans(folder), scan]);
@@ -61,9 +61,10 @@ export function findScan(folder: string, id: string): ScanEntry {
   return scan;
 }
 
-/** An entry as it is written: what is not set is left out. */
+/** An entry as it is written: what is not set is left out; a 3MF states its unit, so its scale is never open. */
 function without({ control, edited, ...scan }: Omit<ScanEntry, 'control' | 'edited'> & { control?: ScanControl | null | undefined; edited?: boolean | undefined }): ScanEntry {
-  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(control ? { control } : {}) };
+  const scale = control ?? (scan.format === '3mf' ? 'stated' : null);
+  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(scale ? { control: scale } : {}) };
 }
 
 export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; control?: ScanControl | null }): ScanEntry[] {

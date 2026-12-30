@@ -3,12 +3,14 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 
+import { parse3mf } from './scan3mf';
+
 /**
- * 3D scans: large open meshes a scanner wrote, read as they are. A scan is a template to measure and fit parts to; it
+ * 3D scans: large open meshes a scanner wrote, read as they are, or a downloaded model to rebuild. A scan is a template to measure and fit parts to; it
  * never becomes a body of the design (SolidCraft refuses open meshes, and the live view exports every body anew).
  */
 
-export const SCAN_FORMATS = ['ply', 'stl', 'obj'] as const;
+export const SCAN_FORMATS = ['ply', 'stl', 'obj', '3mf'] as const;
 export type ScanFormat = (typeof SCAN_FORMATS)[number];
 
 export interface ScanMesh {
@@ -29,7 +31,7 @@ export class ScanError extends Error {
 export function parseScan(bytes: Uint8Array, format: ScanFormat): ScanMesh {
   // The loaders read a whole buffer; a view into a larger one is copied out.
   const buffer = (bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer) as ArrayBuffer;
-  const parts = format === 'obj' ? objParts(new TextDecoder().decode(bytes)) : [format === 'ply' ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer)];
+  const parts = format === '3mf' ? parse3mf(bytes) : format === 'obj' ? objParts(new TextDecoder().decode(bytes)) : [format === 'ply' ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer)];
   const only = parts[0];
   if (format === 'ply' && only && !only.index && only.hasAttribute('position') && only.getAttribute('position').count > 0) throw new ScanError('points');
   const mesh = weld(parts);

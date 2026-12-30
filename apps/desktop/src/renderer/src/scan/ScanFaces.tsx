@@ -87,6 +87,10 @@ export function ScanFaces({ scan }: { scan: ScanModel }) {
             </Button>
           </div>
         </div>
+      ) : control === 'stated' ? (
+        <p className="px-1 text-xs text-text-muted" data-testid="scan-control" data-state="stated">
+          {t('scan.control.stated')}
+        </p>
       ) : typeof control === 'object' ? (
         <p className="px-1 text-xs text-text-muted tabular-nums" data-testid="scan-control" data-state="checked">
           {t(control.scaled ? 'scan.control.scaled' : Math.abs(control.scan / control.real - 1) > CONTROL_LIMIT ? 'scan.control.left' : 'scan.control.checked', { scan: number(control.scan), real: number(control.real) })}

@@ -353,7 +353,7 @@ export interface PartBuddyApi {
   /** The 3D scans of the open project: files beside the design, never bodies of it. */
   scans: {
     list(): Promise<ScanEntry[]>;
-    /** Loads a scan (PLY, STL, OBJ) into the open project; asks with the open dialog without a path. */
+    /** Loads a scan (PLY, STL, OBJ, 3MF) into the open project; asks with the open dialog without a path. */
     load(path?: string): Promise<{ loaded: boolean }>;
     read(id: string): Promise<Uint8Array>;
     /** Keeps the unit of a new scan: millimetres, or what the user says when `size` in them is an unlikely one. */

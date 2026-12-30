@@ -50,6 +50,17 @@ it('keeps an edited scan beside the file of the scanner and goes back to it', as
   expect(await read()).toBe('solid');
 });
 
+it('never asks for the scale of a 3MF, which states its unit', async () => {
+  const source = join(folder, 'a.3mf');
+  writeFileSync(source, 'zip');
+  const scan = await addScan(folder, source);
+  expect(scan).toMatchObject({ format: '3mf', control: 'stated' });
+  // Brought to a measured size and back again: what the file states holds once more.
+  await keepEdited(folder, scan.id, Buffer.from('ply'));
+  changeScan(folder, scan.id, { control: { scan: 20, real: 21, scaled: true } });
+  expect(await keepEdited(folder, scan.id, null)).toEqual([scan]);
+});
+
 it('leaves out entries of a list from elsewhere that name no scan of the project', () => {
   mkdirSync(join(folder, 'scans'));
   writeFileSync(join(folder, 'scans', 'scan-1.ply'), '');

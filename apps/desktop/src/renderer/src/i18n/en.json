@@ -1066,7 +1066,7 @@
     "title": "3D scans",
     "count": "{count, plural, one {# 3D scan} other {# 3D scans}}",
     "kind": "3D scan",
-    "load": "Load 3D scan …",
+    "load": "Load scan or model as template …",
     "loaded": "Loaded the scan \"{name}\": {size} mm, {triangles} triangles. It is a template to measure and is not printed.",
     "loading": "reading …",
     "error": "not readable",
@@ -1128,6 +1128,7 @@
       "label": "Measured on the part",
       "compare": "Compare",
       "open": "Scale not checked. Measure a width or a diameter on the part with a caliper and click the same faces with \"Measure a face\".",
+      "stated": "The file states its scale.",
       "skip": "Go on without",
       "skipped": "Scale not checked: fits may be off.",
       "checked": "Control measure fits: part {real} mm, scan {scan} mm.",
@@ -3150,8 +3151,8 @@
         "keywords": "insert, add, import, part, einfügen, hinzufügen"
       },
       "loadScan": {
-        "label": "Load a 3D scan",
-        "keywords": "scan, scanner, PLY, STL, OBJ, mesh, rebuild, template, load, 3D-Scan"
+        "label": "Load a scan or model as template",
+        "keywords": "scan, scanner, PLY, STL, OBJ, 3MF, mesh, download, rebuild, template, load, 3D-Scan"
       },
       "fromTemplate": {
         "label": "Start from a template",
