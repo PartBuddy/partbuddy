@@ -65,7 +65,7 @@ export function repeatsOf(scan: ScanSurfaceTree): Repeat[] {
 }
 
 /** Planes the part is alike on both sides of: pairs of places vote for the plane between them, the best are fitted. */
-function mirrorPlanes(scan: ScanSurfaceTree): { normal: Vec3; distance: number; like: number }[] {
+export function mirrorPlanes(scan: ScanSurfaceTree): { normal: Vec3; distance: number; like: number }[] {
   const next = random(3);
   const places = scan.sample(4000, 3);
   const votes = new Map<string, { count: number; normal: Vec3; high: number }>();

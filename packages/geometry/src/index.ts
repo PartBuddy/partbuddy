@@ -100,6 +100,7 @@ export { HULL_TRIANGLES, pocketRoom, scanHull, writeStl, type HullOptions, type 
 export { FAR as DEVIATION_FAR, scanDeviation, type ScanDeviation } from './scanDeviation';
 export { isPutBack, putBackBoxes, putBackOf, RESTORED, type PutBackBox } from './scanPutBack';
 export { restorations, type Restoration } from './scanRestore';
+export { straight } from './scanStraight';
 export { sectionOf, type ScanOutline } from './scanSection';
 export { arcCircle, curvePoints, sketchOf, type ScanCurve, type ScanSketch, type SketchLoop } from './scanSketch';
 export { betweenFaces, faceAt, mainFaces, openSide, type ScanFace, type ScanSurface } from './scanFace';

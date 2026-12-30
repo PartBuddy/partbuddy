@@ -1085,6 +1085,7 @@
       "table": "Tisch entfernen",
       "loose": "Lose Stücke entfernen",
       "lasso": "Mit Lasso entfernen",
+      "straight": "Von selbst gerade",
       "down": "Fläche nach unten",
       "front": "Fläche nach vorn",
       "cut": "Entfernen",
@@ -1111,6 +1112,7 @@
       "table": "Keine Tischfläche gefunden. Nimm das Lasso für das, was weg soll.",
       "loose": "Der Scan hat keine losen Stücke.",
       "lasso": "In der Schlinge liegt nichts vom Scan.",
+      "straight": "Am Scan ist nicht zu erkennen, wie er steht. Klick auf „Fläche nach unten“ und dann auf die Standfläche.",
       "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche.",
       "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel.",
       "cut": "Hier trifft die Ebene den Scan nicht."

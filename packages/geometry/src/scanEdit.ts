@@ -309,6 +309,11 @@ export function standing(mesh: ScanMesh, { normal }: ScanPlane, way: 'down' | 'f
   const turn = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(from, way === 'down' ? new Vector3(0, 0, -1) : new Vector3(0, -1, 0)));
   // A front that points straight back leaves the axis of the turn open: about Z, so the scan does not fall over.
   if (way === 'front') turn.makeRotationZ(-Math.PI / 2 - Math.atan2(from.y, from.x));
+  return onBed(mesh, turn);
+}
+
+/** `turn`, then the scan's middle to the origin and its lowest point onto the bed. */
+export function onBed(mesh: ScanMesh, turn: Matrix4): Matrix4 {
   const { min, max } = extent(mesh, turn);
   return new Matrix4().makeTranslation(-((min[0] ?? 0) + (max[0] ?? 0)) / 2, -((min[1] ?? 0) + (max[1] ?? 0)) / 2, -(min[2] ?? 0)).multiply(turn);
 }

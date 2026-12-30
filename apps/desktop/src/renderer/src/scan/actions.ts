@@ -95,12 +95,12 @@ export function undoScan(id: string, t: TFunction): Promise<void> {
   });
 }
 
-/** Turns the scan so the face at `point` lies on the bed or looks to the front. */
-export function standScan(id: string, point: [number, number, number], way: 'down' | 'front', t: TFunction): Promise<void> {
+/** Turns the scan so the face at `point` lies on the bed or looks to the front; without a point, straight by its own main faces. */
+export function standScan(id: string, by: { point: [number, number, number]; way: 'down' | 'front' } | null, t: TFunction): Promise<void> {
   return work(t, async () => {
-    const stood = await askScanWorker({ call: 'stand', scan: id, point, way });
+    const stood = await askScanWorker(by ? { call: 'stand', scan: id, ...by } : { call: 'straight', scan: id });
     if (!stood) {
-      useStudio.getState().setNotice({ tone: 'info', text: t('scan.nothing.front') });
+      useStudio.getState().setNotice({ tone: 'info', text: t(by ? 'scan.nothing.front' : 'scan.nothing.straight') });
       return;
     }
     await show(id, stood);

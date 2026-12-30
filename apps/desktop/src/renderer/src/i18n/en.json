@@ -1085,6 +1085,7 @@
       "table": "Remove the table",
       "loose": "Remove loose pieces",
       "lasso": "Remove with a lasso",
+      "straight": "Straight, on its own",
       "down": "Face to the bed",
       "front": "Face to the front",
       "cut": "Remove",
@@ -1111,6 +1112,7 @@
       "table": "No table found. Use the lasso for what should go.",
       "loose": "The scan has no loose pieces.",
       "lasso": "Nothing of the scan lies inside the loop.",
+      "straight": "Nothing on the scan tells how it stands. Click the face it should stand on.",
       "front": "This face looks up or down. Click one at the side.",
       "face": "No plane, cylinder, ball or cone fits here.",
       "cut": "The plane does not meet the scan here."
