@@ -144,7 +144,7 @@ if (args[0] === '--version') {
 
     // PartBuddy's notes and earlier messages can go along with the user's words, so each answer keys on
     // the phrase of the user's own that comes last.
-    const said = ['Research the', 'Make the snap opening', 'Build a cable clip', 'Build a case and a lid', 'Build a box with a hinged lid', 'Fit this housing', 'Build a pen cup', 'Build a holder for my mug']
+    const said = ['Research the', 'Make the snap opening', 'Build a cable clip', 'Build a case and a lid', 'Build a box with a hinged lid', 'Fit this housing', 'Build a pen cup', 'Make this holder fit my mug']
       .map((phrase) => [phrase, content.lastIndexOf(phrase)])
       .filter(([, at]) => at >= 0)
       .sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -217,10 +217,10 @@ if (args[0] === '--version') {
       await client?.callTool({ name: 'partbuddy_block', arguments: { block: 'text', body: 'Pen cup', point: [22.02, -27.22, 55], normal: [0.629, -0.777, 0], text: 'Anna', height: 16, mode: 'deboss' } });
       await client?.close();
       say('The pen cup is built: **Ø 70 × 100 mm** with a 3 mm wall, its rim rounded and its bed edge chamfered. **Anna** is engraved round the wall, 16 mm high, so it prints without support.');
-    } else if (said === 'Build a holder for my mug') {
+    } else if (said === 'Make this holder fit my mug') {
       await client?.callTool({ name: 'partbuddy_ask', arguments: { questions: MUG_ROUND } });
       await client?.close();
-      say('A holder that hangs under a shelf and takes the mug by its handle side. Before I build it I need three sizes of your mug.');
+      say('The holder has 40 mm between plate and lip, so your mug may need more room. Before I change it I need its sizes.');
     } else if (said === 'Fit this housing') {
       await client?.callTool({ name: 'partbuddy_ask', arguments: { questions: HOUSING_ROUND } });
       await client?.close();
