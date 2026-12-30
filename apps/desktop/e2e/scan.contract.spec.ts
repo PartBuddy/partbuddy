@@ -7,8 +7,8 @@ import { expect, test } from '@playwright/test';
 
 import { parseScan } from '../../../packages/geometry/src/scan';
 import { writePly } from '../../../packages/geometry/src/scanEdit';
-import { surfaceOf } from '../../../packages/geometry/src/scanHull';
-import { boxOnTable, cube3mf, model3mf, wavySheet } from '../../../packages/geometry/src/testShapes';
+import { surfaceOf, writeStl } from '../../../packages/geometry/src/scanHull';
+import { boxOnTable, cube3mf, drilledBlock, model3mf, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab, showAssistant } from './launch';
 import { cameraSettled } from './view';
 
@@ -532,6 +532,51 @@ test('a downloaded 3MF is loaded as a template in its own unit, without a questi
     await expect(page.getByTestId('scan-control')).toHaveAttribute('data-state', 'stated');
     await expect(page.getByTestId('scan-pocket-control')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('template.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the assistant reads the sizes of a designed model and where the rebuilt part misses its hole', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Platte.stl');
+  writeFileSync(file, writeStl(drilledBlock([40, 20, 5], 4, 32)));
+  const design = join(work, 'outside', 'Nachbau.sc');
+  const script = join(work, 'outside', 'block.json');
+  writeFileSync(script, JSON.stringify([{ command: 'solid.box', params: { length: 40, width: 20, height: 5, corner: [0, 0, 0], operation: 'new', body_name: 'Plate' } }]));
+  execFileSync(process.env.SOLIDCRAFT_CLI ?? 'C:/Program Files/SolidCraft/solidcraft-cli.exe', ['run', script, '--save', design], { windowsHide: true });
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7938',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { project: { import(path: string): Promise<unknown> } } }).partbuddy.project.import(path), design);
+    await projectTab(page, 'structure');
+    await expect(page.getByTestId('structure-body')).toHaveCount(1, { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { scans: { load(path: string): Promise<unknown> } } }).partbuddy.scans.load(path), file);
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    const ask = async (args: object) => {
+      await showAssistant(page);
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify(args)}`);
+      await page.keyboard.press('Enter');
+    };
+    await ask({ action: 'faces' });
+    await expect(page.getByText(/hole Ø 7\.9\d mm.*corners lie on about Ø 8(\.0\d)? mm/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/it was designed, not scanned/)).toBeVisible();
+    await ask({ action: 'deviation', body: 'Plate' });
+    await expect(page.getByText(/"Platte" against "Plate": 95 % within/)).toBeVisible({ timeout: 30_000 });
+    // Halfway down the hole that is not there yet.
+    await expect(page.getByText(/^-2\.\d+ mm at \[/).first()).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('designed.png') });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

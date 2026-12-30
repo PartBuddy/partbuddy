@@ -500,3 +500,28 @@ export function model3mf(objects: string, items: string, unit = 'millimeter', fi
   const model = `<?xml version="1.0" encoding="UTF-8"?><model unit="${unit}" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06"><resources>${objects}</resources><build>${items}</build></model>`;
   return zipSync({ '3D/3dmodel.model': strToU8(model), ...files });
 }
+
+/** A block from the origin with a hole of `radius` up through its middle, as a CAD program writes it: few, exact triangles, the hole of `facets` flats. */
+export function drilledBlock([x, y, z]: Point, radius: number, facets: number): ScanMesh {
+  // Where the rays from the hole's middle meet the side walls; the block's corners are rays of their own.
+  const corner = Math.atan2(y, x);
+  const angles = [...Array.from({ length: facets }, (_, i) => ((i + 0.5) / facets) * 2 * Math.PI), corner, Math.PI - corner, Math.PI + corner, 2 * Math.PI - corner].sort((a, b) => a - b);
+  const pitch = (2 * Math.PI) / facets;
+  const rim = angles.flatMap((angle) => {
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const wall = Math.min(x / 2 / Math.abs(c), y / 2 / Math.abs(s));
+    // On the flat between two corners of the hole.
+    const flat = (radius * Math.cos(pitch / 2)) / Math.cos(angle - Math.round(angle / pitch) * pitch);
+    return [[c * flat, s * flat], [c * wall, s * wall]] as [number, number][];
+  });
+  const positions = [0, z].flatMap((height) => rim.flatMap(([u, v]) => [u + x / 2, v + y / 2, height]));
+  const n = angles.length;
+  const index: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const [inner, outer, nextInner, nextOuter] = [i * 2, i * 2 + 1, ((i + 1) % n) * 2, ((i + 1) % n) * 2 + 1] as const;
+    const up = n * 2;
+    const quads = [[inner, nextInner, nextOuter, outer], [inner + up, outer + up, nextOuter + up, nextInner + up], [outer, nextOuter, nextOuter + up, outer + up], [inner, inner + up, nextInner + up, nextInner]] as const;
+    for (const [a, b, c, d] of quads) index.push(a, b, c, a, c, d);
+  }
+  return { positions: Float32Array.from(positions), index: Uint32Array.from(index), colors: null };
+}

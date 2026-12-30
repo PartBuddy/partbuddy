@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { faceAt, facetsOf, findTable, insideLoop, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch } from '@partbuddy/geometry';
+import { faceAt, facetsOf, findTable, finer, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, sketchOf, standing, withoutTriangles, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -56,7 +56,7 @@ export interface ScanAnswers {
   /** Null where the clicked face cannot stand that way. */
   stand: ScanEdited | null;
   /** Null where no plane, cylinder, sphere or cone fits. */
-  face: MeasuredFace | null;
+  face: (MeasuredFace & { designed: boolean }) | null;
   scale: ScanEdited;
   /** The corners of the triangles that follow the scan and of those closed over or filled, and the whole as an STL. */
   hull: { near: Float32Array; filled: Float32Array; stl: Uint8Array; step: number };
@@ -66,9 +66,9 @@ export interface ScanAnswers {
   restore: (Pick<Restoration, 'source' | 'join'> & { corners: Float32Array; stl: Uint8Array })[];
   complete: ScanEdited;
   /** The largest faces, without their triangles, and the side that was not scanned. */
-  faces: { faces: ReturnType<typeof mainFaces>; open: ReturnType<typeof openSide> };
+  faces: { faces: ReturnType<typeof mainFaces>; open: ReturnType<typeof openSide>; designed: boolean };
   /** The cut as closed loops of lines and arcs; `putBack`: the boxes of the outlines there that were not scanned. */
-  sketch: ScanSketch & { putBack: { min: [number, number]; max: [number, number] }[] };
+  sketch: ScanSketch & { designed: boolean; putBack: { min: [number, number]; max: [number, number] }[] };
   /** Null where the body lies nowhere near the scan. */
   deviation: ScanDeviation | null;
   drop: null;
@@ -81,6 +81,8 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 const UNDO = 5;
 interface Loaded {
   mesh: ScanMesh;
+  /** The mesh of a CAD program, not a scan. */
+  designed: boolean;
   /** Worked out with the first call that needs them. */
   facets: Facets | null;
   marked: Uint32Array | null;
@@ -150,13 +152,14 @@ async function answer(request: ScanCall): Promise<Answer> {
   switch (request.call) {
     case 'read': {
       const { mesh, parts } = request.format === '3mf' ? parseScan3mf(request.bytes, request.part) : { mesh: parseScan(request.bytes, request.format), parts: [] };
-      scans.set(request.scan, { mesh, facets: null, marked: null, restored: [], earlier: [] });
+      scans.set(request.scan, { mesh, designed: mesh.colors === null && isDesigned(mesh), facets: null, marked: null, restored: [], earlier: [] });
       return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3, parts } };
     }
     case 'prepare': {
       const loaded = loadedOf(request.scan);
       const { mesh } = loaded;
-      return show(loaded, request.scale === 1 ? mesh : { ...mesh, positions: mesh.positions.map((value) => value * request.scale) });
+      const scaled = request.scale === 1 ? mesh : { ...mesh, positions: mesh.positions.map((value) => value * request.scale) };
+      return show(loaded, loaded.designed ? finer(scaled) : scaled);
     }
     case 'table': {
       const loaded = loadedOf(request.scan);
@@ -200,7 +203,7 @@ async function answer(request: ScanCall): Promise<Answer> {
       if (!face) return { result: null };
       const { triangles, ...rest } = face;
       const corners = cornersOf(loaded.mesh, triangles);
-      return { result: { ...rest, corners, putBack: triangles.reduce((sum, t) => sum + Number(isPutBack(loaded.mesh, t)), 0) / triangles.length }, transfer: [corners.buffer] };
+      return { result: { ...rest, designed: loaded.designed, corners, putBack: triangles.reduce((sum, t) => sum + Number(isPutBack(loaded.mesh, t)), 0) / triangles.length }, transfer: [corners.buffer] };
     }
     case 'scale': {
       const loaded = loadedOf(request.scan);
@@ -224,7 +227,7 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'faces': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
-      return { result: { faces: mainFaces(loaded.mesh, loaded.facets, request.most), open: openSide(loaded.facets) } };
+      return { result: { faces: mainFaces(loaded.mesh, loaded.facets, request.most), open: openSide(loaded.facets), designed: loaded.designed } };
     }
     case 'restore': {
       const loaded = loadedOf(request.scan);
@@ -239,10 +242,10 @@ async function answer(request: ScanCall): Promise<Answer> {
       return edit(loaded, chosen.complete());
     }
     case 'sketch': {
-      const { mesh } = loadedOf(request.scan);
+      const { mesh, designed } = loadedOf(request.scan);
       const part = putBackOf(mesh);
       const putBack = part ? sectionOf(part, request.axis, request.at).filter(({ length }) => length > 1).map(({ points }) => ({ min: edge(points, Math.min), max: edge(points, Math.max) })) : [];
-      return { result: { ...sketchOf(sectionOf(mesh, request.axis, request.at)), putBack } };
+      return { result: { ...sketchOf(sectionOf(mesh, request.axis, request.at)), designed, putBack } };
     }
     case 'deviation': {
       const deviation = scanDeviation(loadedOf(request.scan).mesh, request, request.most);

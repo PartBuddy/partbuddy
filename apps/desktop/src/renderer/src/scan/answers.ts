@@ -24,9 +24,9 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
     case 'faces': {
       if (!ask.point) return askScanWorker({ call: 'faces', scan, most: FACES });
       const face = await askScanWorker({ call: 'face', scan, point: ask.point });
-      if (!face) return { faces: [], open: null };
-      const { surface, point, spread, hollow, round, putBack } = face;
-      return { faces: [{ surface, point, spread, hollow, round, putBack }], open: null };
+      if (!face) return { faces: [], open: null, designed: false };
+      const { surface, point, spread, hollow, round, putBack, designed } = face;
+      return { faces: [{ surface, point, spread, hollow, round, putBack }], open: null, designed };
     }
     case 'section': {
       const { loops, ...rest } = await askScanWorker({ call: 'sketch', scan, axis: AXES[ask.axis], at: ask.at });
