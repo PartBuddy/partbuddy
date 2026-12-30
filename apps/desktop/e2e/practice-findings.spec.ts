@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import type { PrintSettings } from '../src/shared/contract';
 import { launchApp } from './launch';
 import { converse } from './practice';
 
@@ -11,6 +12,8 @@ import { converse } from './practice';
 // Code, and the findings worked off in that turn without a word about them: fixed, or marked as not applicable with a
 // reason. A copy of the project opens in a test profile, never the user's own. It spends Claude usage, so it runs only
 // with PARTBUDDY_PRACTICE_FINDINGS set to the project folder; PARTBUDDY_PRACTICE_MESSAGE replaces the change asked for.
+// A turn that changes nothing gets no findings round and proves nothing, so the run then fails (30 December 2026: the
+// message named a body the project no longer had, and the run passed).
 const source = process.env.PARTBUDDY_PRACTICE_FINDINGS;
 test.skip(!source, 'spends Claude usage; set PARTBUDDY_PRACTICE_FINDINGS to a project folder');
 
@@ -56,6 +59,12 @@ test('practice: open findings are worked off without the user asking', async () 
   const report: Record<string, unknown> = { project: name };
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    // The printer the project is made for (a Bambu Lab H2S): on the default 256 mm bed most of its parts are too large.
+    await page.evaluate(async () => {
+      const { print } = (globalThis as unknown as { partbuddy: { print: { settings(): Promise<PrintSettings>; saveSettings(settings: PrintSettings): Promise<unknown> } } }).partbuddy;
+      const settings = await print.settings();
+      await print.saveSettings({ ...settings, printers: settings.printers.map((printer) => ({ ...printer, bed: [340, 320, 340] })) });
+    });
     await page.getByTestId('home-tile').filter({ hasText: name }).first().click();
     await expect(page.getByTestId('home-page')).toBeHidden({ timeout: 60_000 });
     await expect(page.getByTestId('agent-status')).toHaveAttribute('data-route', 'claude-code', { timeout: 60_000 });
@@ -63,7 +72,10 @@ test('practice: open findings are worked off without the user asking', async () 
     // The assistant starts its conversation for the project after it opened.
     await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeEnabled({ timeout: 300_000 });
     await page.screenshot({ path: join(out, 'before.png') });
-    report.turn = await converse(page, process.env.PARTBUDDY_PRACTICE_MESSAGE ?? 'Benenne den Körper „Brücke vorn“ in „Brücke“ um.', undefined);
+    const revision = () => page.getByTestId('viewer').getAttribute('data-revision');
+    const revisionBefore = await revision();
+    report.turn = await converse(page, process.env.PARTBUDDY_PRACTICE_MESSAGE ?? 'Benenne den Körper „Frontblende“ in „Blende vorn“ um.', undefined);
+    if ((await revision()) === revisionBefore) report.failure = 'the assistant changed nothing, so no findings round ran';
     report.notes = await page.getByTestId('review-note').allInnerTexts();
     report.after = await checkState(page);
     await page.getByTestId('print-check').click();
