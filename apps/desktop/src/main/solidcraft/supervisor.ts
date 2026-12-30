@@ -27,7 +27,7 @@ import { logoAt, planLogoMove } from './logoMove';
 import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
-import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, type InsertKind } from '../projects/importFile';
+import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, warningsOf, type InsertKind } from '../projects/importFile';
 import type { MeshUnit } from '../../shared/scan';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { filamentSlots, readParts } from '../projects/parts';
@@ -340,9 +340,10 @@ export class SolidCraftSupervisor {
    * a component named after the file. SolidCraft reads only its allowed folders, so the file is
    * copied into the cache first; the design keeps the geometry, not the path, so the copy goes
    * again afterwards. Returns the bodies the file brought and the size of the box around them (an STL or OBJ
-   * states no unit, so the size tells whether it was millimetres, audit D44); `units` for one that is not.
+   * states no unit, so the size tells whether it was millimetres, audit D44); `units` for one that is not; and what
+   * SolidCraft says it left out or put right (`warnings`).
    */
-  async insertFile(source: string, kind: InsertKind, units?: MeshUnit): Promise<{ bodies: string[]; size: [number, number, number] | null }> {
+  async insertFile(source: string, kind: InsertKind, units?: MeshUnit): Promise<{ bodies: string[]; size: [number, number, number] | null; warnings: string[] }> {
     await this.probing;
     const folder = join(this.options.cacheDir, `import-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
@@ -365,7 +366,7 @@ export class SolidCraftSupervisor {
         this.options.log(`hid ${String(surfaces.length)} construction surface(s) the file brought beside its part${hidden.failed ? ` – failed: ${hidden.failed.error}` : ''}`);
         await this.engine?.changed();
       }
-      return { bodies, size: statesNoUnit(source) ? boxSize(batch.results[1], bodies) : null };
+      return { bodies, size: statesNoUnit(source) ? boxSize(batch.results[1], bodies) : null, warnings: warningsOf(batch.results[0], surfaces) };
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
@@ -374,23 +375,19 @@ export class SolidCraftSupervisor {
   /**
    * Makes a new design file from a STEP, IGES or mesh file (B4: import as a new project) with
    * `solidcraft-cli run`, without touching the open design; the project opens it afterwards. Returns the size of the
-   * box around what it holds, as `insertFile`.
+   * box around what it holds and SolidCraft's warnings, as `insertFile`.
    */
-  async designFromFile(source: string, kind: InsertKind, target: string, units?: MeshUnit): Promise<[number, number, number] | null> {
+  async designFromFile(source: string, kind: InsertKind, target: string, units?: MeshUnit): Promise<{ size: [number, number, number] | null; warnings: string[] }> {
+    const [inserted, measured] = await this.designFromSteps([insertCommand(kind, source, units), { command: 'inspect.measure', params: {} }], target, true);
     if (kind === 'step') {
-      const surfaces = surfacesBesideSolids((await this.designFromSteps([insertCommand(kind, source, units), { command: 'inspect.measure', params: {} }], target, true)).at(-1));
+      const surfaces = surfacesBesideSolids(measured);
       if (surfaces.length > 0) {
         await this.designFromSteps([hideSurfaces(surfaces)], target, false, target);
         this.options.log(`hid ${String(surfaces.length)} construction surface(s) the file brought beside its part`);
       }
-      return null;
+      return { size: null, warnings: warningsOf(inserted, surfaces) };
     }
-    if (!statesNoUnit(source)) {
-      await this.designFromSteps([insertCommand(kind, source, units)], target);
-      return null;
-    }
-    const results = await this.designFromSteps([insertCommand(kind, source, units), { command: 'inspect.measure', params: {} }], target, true);
-    return boxSize(results.at(-1));
+    return { size: statesNoUnit(source) ? boxSize(measured) : null, warnings: warningsOf(inserted) };
   }
 
   /**
@@ -1540,6 +1537,7 @@ export class SolidCraftSupervisor {
     const status: ConnectionStatus = { state, owned: context.owned, mirror: this.mirrorState };
     if (state === 'connected') status.engine = this.engine?.isOpen ? 'headless' : 'window';
     if (state === 'connected' && this.engine?.isOpen && this.saveState) status.save = this.saveState;
+    if (state === 'connected' && this.engine?.isOpen && this.openWarnings.length > 0) status.openWarnings = this.openWarnings;
     if (context.endpoint) status.port = context.endpoint.port;
     if (context.documentId !== null) status.documentId = context.documentId;
     if (context.revision !== null) status.revision = context.revision;
@@ -1721,6 +1719,7 @@ export class SolidCraftSupervisor {
       engine = await start(undefined);
     }
     this.engine = engine;
+    this.openWarnings = engine.openWarnings;
     this.options.log(`started SolidCraft headless${design ? ' with the last design' : ''}`);
     this.engineLaunchedAt = launchedAt;
     return { launchedAt, headless: true };
@@ -1786,16 +1785,19 @@ export class SolidCraftSupervisor {
     return this.autosaving;
   }
 
-  /** One command in the headless engine; false (and logged) when SolidCraft refuses it or does not answer. */
-  private async inEngine(engine: HeadlessEngine, step: { command: string; params: Record<string, unknown> }): Promise<boolean> {
+  /** What SolidCraft said about the open design's file as it opened it: saved by a newer version, parts it does not read. */
+  private openWarnings: string[] = [];
+
+  /** One command in the headless engine, with its answer; null (and logged) when SolidCraft refuses it or does not answer. */
+  private async inEngine(engine: HeadlessEngine, step: { command: string; params: Record<string, unknown> }): Promise<{ result: unknown } | null> {
     try {
       const batch = await engine.requester.request<BatchResult>('engine.batch', { commands: [step], rollback: false }, 60_000);
-      if (!batch.failed) return true;
+      if (!batch.failed) return { result: batch.results[0] };
       this.options.log(`${step.command} failed in the running SolidCraft: ${batch.failed.error}; starting it again`);
     } catch (error) {
       this.options.log(`${step.command} failed in the running SolidCraft: ${(error as Error).message}; starting it again`);
     }
-    return false;
+    return null;
   }
 
   private async launch(): Promise<Launched> {
@@ -1813,7 +1815,8 @@ export class SolidCraftSupervisor {
       this.latest = null;
       this.savedAs = null;
       this.plannedName = null;
-      const kept = engine?.isOpen === true && (await this.inEngine(engine, { command: 'file.new', params: {} }));
+      this.openWarnings = [];
+      const kept = engine?.isOpen === true && (await this.inEngine(engine, { command: 'file.new', params: {} })) !== null;
       if (!kept) {
         this.engine = null;
         await engine?.close();
@@ -1830,7 +1833,9 @@ export class SolidCraftSupervisor {
       else this.designs?.forget();
       this.designFile = null;
       this.currentFile = null;
-      if (kept && (next === null || (await this.inEngine(engine, { command: 'doc.open', params: { path: next } })))) {
+      const opened = kept && next !== null ? await this.inEngine(engine, { command: 'doc.open', params: { path: next } }) : null;
+      if (kept && (next === null || opened)) {
+        this.openWarnings = warningsOf(opened?.result);
         this.designFile = next && this.designs?.holds(next) ? next : null;
         this.currentFile = next;
         this.options.log(`switched the project in the running SolidCraft${next ? '' : ' to a new design'}`);

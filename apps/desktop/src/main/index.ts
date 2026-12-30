@@ -58,7 +58,7 @@ import { commandOf } from './solidcraft/actions';
 import { findExecutable, programInBundle, systemEnvironment } from './solidcraft/discovery';
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
-import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, statesNoUnit, type ImportKind } from './projects/importFile';
+import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, statesNoUnit, warningsOf, type ImportKind } from './projects/importFile';
 import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan } from './projects/scans';
 import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
@@ -1784,6 +1784,7 @@ if (!app.requestSingleInstanceLock()) {
       // Always a copy, also of a design inside the project folder: importing never moves the original.
       let target: string;
       let size: [number, number, number] | null = null;
+      let warnings: string[] = [];
       const scan = await isScan(file, kind);
       if (kind === 'design') target = projectStore.importDesign(file);
       else if (kind === 'package') target = await importPackage(file, projectStore);
@@ -1798,9 +1799,10 @@ if (!app.requestSingleInstanceLock()) {
             // A board is bought, not printed: its bodies are placeholders from the start.
             const [inserted] = await supervisor.designFromSteps([insertCommand(kind, file)], target, true);
             writePlaceholders(dirname(target), createdBodies(inserted));
-          } else size = await supervisor.designFromFile(file, kind, target);
+            warnings = warningsOf(inserted);
+          } else ({ size, warnings } = await supervisor.designFromFile(file, kind, target));
           const unit = kind === 'mesh' && !scan ? await askUnit(file, size) : null;
-          if (unit && kind === 'mesh') size = await supervisor.designFromFile(file, kind, target, unit);
+          if (unit && kind === 'mesh') ({ size, warnings } = await supervisor.designFromFile(file, kind, target, unit));
         } catch (error) {
           rmSync(dirname(target), { recursive: true, force: true });
           throw error;
@@ -1809,7 +1811,7 @@ if (!app.requestSingleInstanceLock()) {
       await switchProject(() => Promise.resolve(target));
       log(kind === 'design' ? 'imported a design into a new project' : `made a new project from a ${scan ? 'scan' : kind} file`);
       if (scan) return { opened: true, imported: true, scan: true as const };
-      return { opened: true, imported: true, ...(kind === 'mesh' ? { mesh: true as const, ...(size ? { size } : {}) } : {}) };
+      return { opened: true, imported: true, ...(kind === 'mesh' ? { mesh: true as const, ...(size ? { size } : {}) } : {}), ...(warnings.length > 0 ? { warnings } : {}) };
     });
     // Tolerance assistant: test pieces for the printer in the settings draft, built beside the open design.
     const testPiecesDesign = async ({ nozzle, layer, holeShrink }: { nozzle: number; layer: number; holeShrink?: number | undefined }) => {
@@ -1911,6 +1913,7 @@ if (!app.requestSingleInstanceLock()) {
         return { inserted: true, name, bodies: [], scan: true as const };
       }
       let bodies: string[] = [];
+      let warnings: string[] = [];
       await steps.recordUser(describeUserAction({ kind: 'insertFile', name }), async () => {
         let inserted = await supervisor.insertFile(file, kind);
         const after = await supervisor.history();
@@ -1930,12 +1933,12 @@ if (!app.requestSingleInstanceLock()) {
           if (back.redo !== 1 || back.undo !== after.undo - 1) throw new Error(`${name} was not taken back as one step, so it was not inserted again in ${unit}`);
           inserted = await supervisor.insertFile(file, kind, unit);
         }
-        bodies = inserted.bodies;
+        ({ bodies, warnings } = inserted);
       });
       // A board is bought, not printed: the check, plate and export leave it out, and the case is built round it.
       if (kind === 'board' && bodies.length > 0) setPlaceholders(bodies, true);
       log(`inserted a ${kind} file into the design`);
-      return { inserted: true, name, bodies: bodies.slice(0, 500) };
+      return { inserted: true, name, bodies: bodies.slice(0, 500), ...(warnings.length > 0 ? { warnings } : {}) };
     });
     // Function blocks (F1): previewed like actions, built as one step of the work log.
     // The same limits for the nozzle in use as the assistant's blocks; the form says which size and why (refusal.ts).
