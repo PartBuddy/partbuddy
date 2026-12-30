@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BLOCK_KINDS, blockBodies, blockLimit, cutsThrough, defaultBlock, DEFAULT_PRINTER, hasSize, hookVector, limitSaid, logoFrom, materialProfiles, needsNormal, onRoundWall, planeAt, raisedBlock, roundLogo, roundText, wallOnto, sizesOf, snapStrain, stepsOf, textDepth, textStroke, throughReach, throughTrial, throughWall, type FeatureBlock } from '../src/shared/blocks';
+import { BLOCK_KINDS, blockBodies, blockLimit, cutsThrough, defaultBlock, DEFAULT_PRINTER, hasSize, hookVector, limitSaid, logoFrom, materialProfiles, needsNormal, onRoundWall, planeAt, raisedBlock, roundLogo, roundText, wallOnto, sizesOf, snapStrain, stepsOf, textDepth, textStroke, throughReach, throughTrial, throughWall, widthOnFace, type FeatureBlock } from '../src/shared/blocks';
 import { SNAP } from '../src/shared/mechanisms';
 import { ROOT_FIT, rootApplied, rootFillet, rootGrowth, rootOutcome, rootSteps } from '../src/shared/blocks';
 import { CLEARANCE, CLEARANCE_NORMAL, headRoom, pilotHole, printedThread } from '../src/shared/screwSizes';
@@ -395,6 +395,16 @@ describe('function blocks (F1)', () => {
     const block = { ...defaultBlock('logo', 'Body1', at, 'M3', [0, 0, 1]), name: 'x' };
     expect(featureBlockSchema.safeParse({ ...block, svg: '<svg><rect width="1" height="1"/><foreignObject/></svg>' }).success).toBe(false);
     expect(featureBlockSchema.parse({ ...block, svg: '<svg><rect width="1" height="1"/><text>hi</text></svg>' })).toMatchObject({ svg: expect.not.stringContaining('text') as string });
+  });
+
+  it('brings a drawing too large for its face down to nine tenths of it, and leaves one that fits', () => {
+    expect(widthOnFace(181, { width: 181, height: 181 }, [120, 80])).toBe(72);
+    expect(widthOnFace(200, { width: 200, height: 20 }, [120, 80])).toBe(108);
+    // Not wide but high: the height decides.
+    expect(widthOnFace(20, { width: 10, height: 100 }, [120, 80])).toBe(7.2);
+    expect(widthOnFace(20, { width: 100, height: 100 }, [120, 80])).toBe(20);
+    // A face whose size is not known limits nothing.
+    expect(widthOnFace(20, { width: 100, height: 100 }, [0, 0])).toBe(20);
   });
 
   it('builds a logo in colours: a coloured body per piece, later pieces cut from earlier ones, inlaid in a pocket', () => {

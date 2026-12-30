@@ -608,6 +608,13 @@ export function logoFrom(text: string): { svg: string; width: number | null; bac
   return { svg: drawingSvg(result.drawing, width ?? 100), width, backgrounds: result.drawing.skipped.backgrounds };
 }
 
+/** A logo `width` mm wide and as high as its drawing asks, brought down to nine tenths of a face it is too large for (mm). */
+export function widthOnFace(width: number, drawing: { width: number; height: number }, face: readonly [number, number]): number {
+  const height = (width * drawing.height) / (drawing.width || 1);
+  const scale = Math.min(face[0] / width, face[1] / (height || 1));
+  return scale >= 1 || !(scale > 0) ? width : Math.max(0.1, Math.floor(width * scale * 9) / 10);
+}
+
 export { DEFAULT_PRINTER };
 
 /**

@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { FileTrigger, ToggleButton } from 'react-aria-components';
 
 import { FIBRE_SHARE, ROOT_LEAST, snapLimit } from '../../../shared/mechanisms';
-import { BLOCK_KINDS, DEFAULT_PRINTER, blockLimit, defaultBlock, hasSize, limitRefusal, raisedBlock, strokesKnown, HOOK_DIRECTIONS, hookVector, logoFrom, needsNormal, sizesOf, snapStrain, textDepth, textStroke, type BlockKind, type BlockSize, type FeatureBlock } from '../../../shared/blocks';
+import { BLOCK_KINDS, DEFAULT_PRINTER, blockLimit, defaultBlock, hasSize, limitRefusal, raisedBlock, strokesKnown, HOOK_DIRECTIONS, hookVector, logoFrom, needsNormal, sizesOf, snapStrain, textDepth, textStroke, widthOnFace, type BlockKind, type BlockSize, type FeatureBlock } from '../../../shared/blocks';
 import { HEAD_ALLOWANCE, NUT_DIN_FLATS, THREAD_ALLOWANCE } from '../../../shared/screwSizes';
 import { fitClearance, holeRoom, type ToolPrinter } from '../../../shared/toolFit';
-import { drawingColours, drawingSvg, mergedColours, naturalWidth, parseDrawing, type Drawing, type DrawingProblem } from '../../../shared/svgDrawing';
+import { drawingColours, drawingSize, drawingSvg, mergedColours, naturalWidth, parseDrawing, type Drawing, type DrawingProblem } from '../../../shared/svgDrawing';
 import { DrawingDetailNote } from '../assistant/DrawingDetailNote';
 import { AdjustButton, DrawingEditor } from '../assistant/DrawingEditor';
 import { platform } from '../platform';
@@ -183,7 +183,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   const [fileProblem, setFileProblem] = useState<DrawingProblem | 'unreadable' | null>(null);
   const at = face ? `${face.body}\u0000${face.point.join(',')}\u0000${face.normal.join(',')}` : null;
   // Where the block sits on its face, from the face's middle; at first where it was clicked.
-  const { place, centre, controls: position } = useFacePosition({ bodies, picks, active: open, busy, testId: 'block' });
+  const { place, centre, toMiddle, controls: position } = useFacePosition({ bodies, picks, active: open, busy, testId: 'block' });
   // A row of holes: how many across and up, and how far apart, laid out evenly around the position.
   const [row, setRow] = useState<{ count: [number, number]; pitch: [number, number] }>({ count: [1, 1], pitch: [10, 10] });
   const faces = useFontFaces();
@@ -223,7 +223,9 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   const fullDrawing = logoFull ?? logoDrawing;
   const fullCount = useMemo(() => (fullDrawing ? drawingColours(fullDrawing).length : 0), [fullDrawing]);
   const [adjusting, setAdjusting] = useState(false);
-  // The width field shows a width taken from the detail warning by starting afresh.
+  // The width the file asks for, when the face is too small for it.
+  const [tooWide, setTooWide] = useState<number | null>(null);
+  // The width field shows a width it was not typed (from the file, the detail warning) by starting afresh.
   const [widened, setWidened] = useState(0);
   // A logo waits for its file.
   const waiting = block?.block === 'logo' && !block.svg;
@@ -269,8 +271,14 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
         const read = parseDrawing(logo.svg);
         setLogoFull(read.ok ? read.drawing : null);
         setBackdrop(logo.backgrounds > 0);
-        // The fields may have changed while the file was read; a file with a size in mm keeps it.
-        setBlock((current) => (current.block === 'logo' ? { ...current, svg: logo.svg, ...(logo.width ? { width: logo.width } : {}), name: file.name.replace(/\.svg$/i, '').slice(0, 200) } : current));
+        // A file with a size in mm keeps it unless the face is too small: past its edges an engraving cuts nothing and a raised logo hangs in the air.
+        const fit = (width: number) => (place && read.ok ? widthOnFace(width, drawingSize(read.drawing), place.size) : width);
+        const shrunk = logo.width !== null && fit(logo.width) < logo.width;
+        setTooWide(shrunk ? logo.width : null);
+        if (shrunk) toMiddle();
+        setWidened((n) => n + 1);
+        // The fields may have changed while the file was read.
+        setBlock((current) => (current.block === 'logo' ? { ...current, svg: logo.svg, width: fit(logo.width ?? current.width), name: file.name.replace(/\.svg$/i, '').slice(0, 200) } : current));
       },
       () => setFileProblem('unreadable'),
     );
@@ -491,6 +499,11 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                   {t('drawingDetail.backdrop')}
                 </p>
               ) : null}
+              {tooWide !== null && block.svg ? (
+                <p className="col-span-2 text-xs text-text-muted" data-testid="block-logo-shrunk">
+                  {t('blocks.logoShrunk', { width: tooWide })}
+                </p>
+              ) : null}
               {fileProblem ? (
                 <p className="col-span-2 text-xs text-danger" role="alert" data-testid="block-logo-problem">
                   {t(`blocks.logoProblems.${fileProblem}`)}
@@ -508,6 +521,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
                     // Everything read from the file before is stale: its colours, its backdrop, the width field.
                     setLogoFull(null);
                     setBackdrop(false);
+                    setTooWide(null);
                     setStatus(null);
                     setWidened((n) => n + 1);
                     setBlock({ ...block, svg, width });

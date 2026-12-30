@@ -5597,3 +5597,62 @@ test('a drawing adjusted in the form is built as adjusted, engraved and flush in
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+test('a drawing goes where the face was clicked last, and one too large for the face is brought onto it', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-large-svg-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7946',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  // Outlines only, 181 mm wide by the file's own size: a ring round the 20 mm box, far off every face of it.
+  // eslint-disable-next-line no-restricted-syntax -- the drawing's own stroke
+  const ring = '<svg xmlns="http://www.w3.org/2000/svg" width="200mm" height="200mm" viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="none" stroke="#000" stroke-width="1"/></svg>';
+  const value = (field: string) => page.getByTestId(field).getByRole('textbox').inputValue();
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    const box = await page.getByTestId('viewport').boundingBox();
+    if (!box) throw new Error('viewport not visible');
+    const clickAt = async (x: number, y: number) => {
+      await expect(async () => {
+        await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+        await expect(page.getByTestId('block-tile-logo')).toBeVisible({ timeout: 1500 });
+      }, 'a flat face of the box').toPass({ timeout: 30_000, intervals: [500] });
+    };
+    await clickAt(0.5, 0.4);
+    await page.getByTestId('block-tile-logo').click();
+    const first = [await value('block-x'), await value('block-y')];
+    await page.getByTestId('block-cancel').click();
+    // Another spot, the dock staying open: the place follows the click.
+    await clickAt(0.42, 0.4);
+    await page.getByTestId('block-tile-logo').click();
+    expect([await value('block-x'), await value('block-y')]).not.toEqual(first);
+
+    await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles({ name: 'ring.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(ring) });
+    await expect(page.getByTestId('block-logo-shrunk')).toContainText('181 mm');
+    expect(Number(await value('block-width'))).toBeLessThanOrEqual(18);
+    expect([await value('block-x'), await value('block-y')]).toEqual(['0', '0']);
+    await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    // Made too large by hand it is refused, not built beside the part.
+    await page.getByTestId('block-width').getByRole('textbox').fill('181');
+    await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'false', { timeout: 30_000 });
+    await expect(page.getByTestId('block-status')).toContainText('does not fit');
+    await expect(page.getByTestId('block-apply')).toBeDisabled();
+    await page.screenshot({ path: test.info().outputPath('large-svg.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

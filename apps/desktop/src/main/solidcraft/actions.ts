@@ -252,6 +252,18 @@ export function sheetNotes(lines: readonly string[], german: boolean): string[] 
   return [...notes.slice(0, NOTE_LINES - 1), german ? `… und ${String(rest)} weitere Zeilen (siehe Beschreibung im Teilen-Paket)` : `… and ${String(rest)} more lines (see the description in the sharing package)`];
 }
 
+/**
+ * SolidCraft's warning that a drawing went beside the part, or null: it builds such a logo, but the engraving cuts nothing
+ * or a raised piece hangs loose in the air (0.77.0, 2026-12-30). Only the drawing's own extrusion counts: a logo in colours
+ * cuts its pocket a fill at a time, and a fill lying on another one finds its place cut already.
+ * shortcut: a logo in colours beside the part is not noticed (its bodies are new ones); compare their boxes with the face if that turns up.
+ */
+export function missedPart(steps: readonly Step[], results: readonly unknown[] | undefined): string | null {
+  if (!steps.some((step) => step.command === 'sketch.insert_svg')) return null;
+  const warnings = (results ?? []).filter((_, i) => steps[i]?.command === 'solid.extrude').map((result) => (result as { warning?: unknown } | null | undefined)?.warning);
+  return warnings.find((warning): warning is string => typeof warning === 'string' && /removes no material|piece doesn't touch/.test(warning))?.slice(0, 300) ?? null;
+}
+
 /** The name SolidCraft gives a body's copy (0.62.0, as body.rename names): the first of "<name> (2)", "<name> (3)"… no body has. */
 export function copyName(body: string, names: readonly unknown[]): string {
   for (let n = 2; ; n += 1) if (!names.includes(`${body} (${String(n)})`)) return `${body} (${String(n)})`;
@@ -295,6 +307,8 @@ export class ActionService {
         true,
       );
       if (reply.failed?.index !== steps.length + 1) return { ok: false, error: (reply.failed?.error ?? 'SolidCraft did not build it').slice(0, 300) };
+      const missed = missedPart(steps, reply.results);
+      if (missed) return { ok: false, error: missed };
       return { ok: true, preview: new Uint8Array(await readFile(file)) };
     } finally {
       await rm(file, { force: true });

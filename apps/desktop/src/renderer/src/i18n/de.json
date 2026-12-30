@@ -2437,6 +2437,7 @@
       "snapFit": "Ein federnder Arm mit Rastnase, der auch stehend gedruckt hält. Das Gegenstück braucht eine Öffnung so tief wie die Nase.",
       "logo": "Eine SVG-Datei mittig am Punkt, so breit wie angegeben. Gebaut werden Flächen und Linien; Text vorher in Pfade umwandeln (Inkscape: Pfad › Objekt in Pfad)."
     },
+    "logoShrunk": "Laut Datei {width} mm breit – zu groß für diese Fläche, deshalb verkleinert und auf die Flächenmitte gesetzt.",
     "logoCentre": "Auf die Flächenmitte",
     "logoColours": "{count, plural, one {In eigener Farbe (Mehrfarbdruck)} other {Je Farbe ein Körper (# Farben, Mehrfarbdruck)}}",
     "logoInlaid": "{count, plural, one {# Farbe} other {# Farben}} mit je eigenem Filament",
