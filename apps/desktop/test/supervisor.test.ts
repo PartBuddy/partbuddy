@@ -274,6 +274,39 @@ describe('SolidCraft supervisor', () => {
     expect(sent.at(-1)).toBe('undo {}');
   });
 
+  it('sews an open part, then patches its holes by hand, and only then lets SolidCraft patch them, which domes a flat one (0.77.0)', async () => {
+    const { supervisor, controlDir } = setup();
+    const fake = await startFake(controlDir);
+    supervisor.start();
+    await vi.waitFor(() => expect(supervisor.currentRevision()).not.toBeNull(), { timeout: 5000 });
+    const holes = 'nothing sewn: the free edges bound holes (a loop of 3 edges around faces 1, 2, 3); patch them to close the part';
+    const corners = [[0, 0, 0], [10, 0, 0], [0, 10, 0]];
+    let [byHand, own, sews] = [true, true, false];
+    const sent: string[] = [];
+    fake.answers['body.repair'] = (params) => {
+      sent.push(params.patch_holes ? 'repair with patches' : 'sew');
+      if (params.patch_holes ? own : sews) return { repair: { closed: params.patch_holes === true } };
+      throw new Error(holes);
+    };
+    fake.answers['model.edges'] = () => ({ edges: corners.map((start, i) => { const end = corners[(i + 1) % 3] ?? []; return { name: `F${String(i)}`, start, end, mid: start.map((value, k) => (value + (end[k] ?? 0)) / 2) }; }) });
+    fake.answers['surface.patch'] = () => (sent.push('patch'), {});
+    fake.answers['surface.stitch'] = () => ({});
+    fake.answers['inspect.measure'] = () => ({ bodies: [{ name: 'Part', closed: byHand }] });
+    fake.answers['sketch.inspect'] = () => { throw new Error('no such sketch'); };
+
+    // Tried, then built.
+    expect(await supervisor.repairBody('Part')).toBe(true);
+    expect(sent.splice(0)).toEqual(['sew', 'patch', 'patch']);
+    byHand = false;
+    expect(await supervisor.repairBody('Part')).toBe(true);
+    expect(sent.splice(0)).toEqual(['sew', 'patch', 'repair with patches']);
+    own = false;
+    await expect(supervisor.repairBody('Part')).rejects.toThrow('bound holes');
+    // Sewn in part: better than before, but still open.
+    sews = true;
+    expect(await supervisor.repairBody('Part')).toBe(false);
+  });
+
   describe('parts printed together in the export and to the slicer (audit G1, review of PR 366 S3, S4)', () => {
     const mark = { 'io.github.manuelstaggl.partbuddy.together.a': { joint: 'Hinge' } };
     const fixture = new URL('../../../packages/geometry/fixtures/cable-clip.3mf', import.meta.url);

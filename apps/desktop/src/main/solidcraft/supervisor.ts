@@ -921,25 +921,31 @@ export class SolidCraftSupervisor {
   /**
    * Repairs an imported part (`body.repair`, audit S-25): sews free edges within SolidCraft's 0.2 mm and patches the holes
    * left, one undoable feature. True when the part is closed afterwards. SolidCraft refuses, with why, when nothing applies.
-   * SolidCraft 0.45 to 0.49.0 refuses `patch_holes` when nothing was sewn first ("nothing sewn: the free edges bound holes …;
-   * patch them to close the part"), and leaves some parts open: then the holes are patched by hand (patchHoles). Measured on
-   * the wall holder with one of its 29 faces taken out (23.11.2026, 0.49.0): body.repair closed 2, by hand 23, each at the
-   * part's volume (48 587 to 48 590 mm³); the 6 left miss a curved face SolidCraft does not patch.
+   * The gaps are sewn first (refused as "nothing sewn: the free edges bound holes …" when there are only holes), then the
+   * holes are patched by hand (patchHoles), and only what is left open goes to SolidCraft's own `patch_holes`: that one domes
+   * a flat hole. Measured on the wall holder with one of its 29 faces taken out (30.12.2026, 0.77.0): by hand each at the
+   * part's volume (48 587 to 48 590 mm³), `patch_holes` up to 0.8 % more, but it also closes curved holes; together all 29
+   * (0.49.0: 25).
    */
   async repairBody(body: string): Promise<boolean> {
     await this.probing;
-    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'body.repair', params: { body, patch_holes: true } }], rollback: false }, 10 * 60 * 1000);
-    const refused = reply.failed?.error ?? null;
-    if (refused !== null && !refused.includes('bound holes')) throw new Error(`body.repair failed: ${refused}`);
-    if (refused === null) {
-      await this.engine?.changed();
-      const repair = (reply.results[0] as { repair?: { closed?: unknown } } | undefined)?.repair;
-      this.options.log(`repaired the part "${body}": ${JSON.stringify(repair ?? null).slice(0, 500)}`);
-      if (repair?.closed === true) return true;
-    }
-    if (await this.patchHoles(body)) return true;
-    if (refused !== null) throw new Error(`body.repair failed: ${refused}`);
-    return false;
+    const sewn = await this.sewBody(body, false);
+    if (sewn.refused !== null && !sewn.refused.includes('bound holes')) throw new Error(`body.repair failed: ${sewn.refused}`);
+    if (sewn.closed || (await this.patchHoles(body))) return true;
+    const patched = await this.sewBody(body, true);
+    // Something was sewn, though not closed: the part is better than it was, and that is no failure.
+    if (patched.refused !== null && sewn.refused !== null) throw new Error(`body.repair failed: ${patched.refused}`);
+    return patched.closed;
+  }
+
+  /** One `body.repair`: whether the part is closed, or why SolidCraft refused. */
+  private async sewBody(body: string, patchHoles: boolean): Promise<{ closed: boolean; refused: string | null }> {
+    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'body.repair', params: { body, patch_holes: patchHoles } }], rollback: false }, 10 * 60 * 1000);
+    if (reply.failed) return { closed: false, refused: reply.failed.error };
+    await this.engine?.changed();
+    const repair = (reply.results[0] as { repair?: { closed?: unknown } } | undefined)?.repair;
+    this.options.log(`repaired the part "${body}": ${JSON.stringify(repair ?? null).slice(0, 500)}`);
+    return { closed: repair?.closed === true, refused: null };
   }
 
   /**
