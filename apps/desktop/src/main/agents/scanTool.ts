@@ -72,15 +72,19 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
 export const scanChanges = (args: Record<string, unknown>): boolean => args.action === 'pocket' || args.action === 'sketch';
 
 const WAIT_MS = 3 * 60 * 1000;
+const VIEW_GONE = "PartBuddy's view stopped unexpectedly and is loading again, so this was not worked out. The design is safe. Wait some seconds, then call again; if it stops once more at the same call, leave that call out and tell the user.";
 
 /** The questions to the view, which holds the scans' triangles, and its answers. */
 export class ScanDesk {
   private readonly open = new Map<number, { ask: ScanAsk; done: (result: unknown) => void; fail: (error: Error) => void; timer: NodeJS.Timeout }>();
   private last = 0;
+  /** The view's process ended, and the new one does not listen yet. */
+  private gone = false;
 
   constructor(private readonly send: (id: number, ask: ScanAsk) => void) {}
 
   ask<A extends ScanAsk>(ask: A): Promise<ScanAnswer<A['ask']>> {
+    if (this.gone) return Promise.reject(new Error(VIEW_GONE));
     this.last += 1;
     const id = this.last;
     return new Promise((done, fail) => {
@@ -91,6 +95,20 @@ export class ScanDesk {
       this.open.set(id, { ask, done: done as (result: unknown) => void, fail, timer });
       this.send(id, ask);
     });
+  }
+
+  /** Nothing asked so far will be answered, and the next question would get lost. */
+  viewGone(): void {
+    this.gone = true;
+    for (const { fail, timer } of this.open.values()) {
+      clearTimeout(timer);
+      fail(new Error(VIEW_GONE));
+    }
+    this.open.clear();
+  }
+
+  viewReady(): void {
+    this.gone = false;
   }
 
   answer(id: number, answer: { ok: true; result?: unknown } | { ok: false; message: string }): void {
@@ -311,7 +329,9 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     const revision = await cut(args.body, hull.stl);
     if (revision === null)
       throw new Error('SolidCraft did not cut the pocket in time and was started again; the design is as before. Cut it out of a simpler body, or tell the user to trim the scan to what the holder touches.');
-    const room = await desk.ask({ ask: 'room', scan: scan.id, body: args.body, clearance, revision });
+    const room = await desk.ask({ ask: 'room', scan: scan.id, body: args.body, clearance, revision }).catch((error: unknown) => {
+      throw new Error(`The pocket is cut, do not cut it again; only its room is not measured: ${(error as Error).message}`);
+    });
     const lines = [`Cut a pocket for "${scan.name}" out of "${args.body}", open to the ${args.opening}, ${mm(clearance)} mm of room per side wanted.`];
     if (!room) lines.push('The body lies nowhere near the scan, so nothing holds it: take the pocket back and build the body round the scan (action "list" gives its box).');
     else if (room.least < 0) lines.push(`Measured: the scan runs up to ${mm(-room.least)} mm into the body, ${String(room.tight)} triangles of it have too little room. Take the pocket back and give more clearance or another opening.`);

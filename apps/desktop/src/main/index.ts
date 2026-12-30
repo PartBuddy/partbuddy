@@ -262,8 +262,21 @@ function createWindow(): BrowserWindow {
   window.webContents.on('console-message', ({ level, message }) => {
     if (level === 'error') log(`interface error: ${message.slice(0, 4000)}`);
   });
+  // The window stays, but shows nothing until it is loaded again; not on and on when the start itself ends it.
+  let gone: number[] = [];
   window.webContents.on('render-process-gone', (_event, details) => {
     log(`interface process gone: ${details.reason} (exit code ${String(details.exitCode)})`);
+    if (details.reason === 'clean-exit') return;
+    const now = Date.now();
+    gone = [...gone.filter((at) => now - at < 60_000), now];
+    if (gone.length > 2) {
+      log('interface not loaded again: it stopped three times within a minute');
+      return;
+    }
+    // Not from within the event: the ended process is still being put away.
+    setImmediate(() => {
+      if (!window.isDestroyed()) window.webContents.reload();
+    });
   });
   window.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(rendererOrigin)) event.preventDefault();
@@ -1722,6 +1735,8 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
     };
     bridge.handle(invokeChannels.scanList, () => {
+      // Asked for once the view listens to the scan questions (useScans.ts).
+      scanDesk.viewReady();
       const folder = assemblyFolder();
       return folder ? readScans(folder) : [];
     });
@@ -2230,6 +2245,7 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow = createWindow();
     // Back from another window, perhaps SolidCraft with the same design.
     mainWindow.on('focus', () => void supervisor.lookElsewhere());
+    mainWindow.webContents.on('render-process-gone', () => scanDesk.viewGone());
     mainWindow.on('closed', () => {
       mainWindow = null;
     });

@@ -184,6 +184,26 @@ describe('partbuddy_scan', () => {
     expect((await call({ action: 'restore' })).failed).toBe(true);
   });
 
+  it('ends open questions at once when the view stops, and asks again only when the new one listens', async () => {
+    const sent: number[] = [];
+    const desk = new ScanDesk((id) => sent.push(id));
+    const open = desk.ask({ ask: 'sizes' });
+    desk.viewGone();
+    await expect(open).rejects.toThrow('loading again');
+    await expect(desk.ask({ ask: 'sizes' })).rejects.toThrow('call again');
+    expect(sent).toHaveLength(1);
+    desk.viewReady();
+    const next = desk.ask({ ask: 'sizes' });
+    desk.answer(2, { ok: true, result: [] });
+    await expect(next).resolves.toEqual([]);
+  });
+
+  it('says that the pocket is cut when only its room could not be measured', async () => {
+    const { cuts, call } = setup([PLUG], { hull: HULL });
+    expect(await call(pocket)).toMatchObject({ failed: true, text: expect.stringContaining('do not cut it again') as string });
+    expect(cuts).toEqual(['Holder']);
+  });
+
   it('counts as a change of the design only when it cuts or sketches', () => {
     expect(changesDesign(SCAN_TOOL, pocket)).toBe(true);
     expect(changesDesign(SCAN_TOOL, { action: 'sketch', axis: 'z', at: 5 })).toBe(true);

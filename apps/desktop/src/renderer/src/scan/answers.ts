@@ -59,7 +59,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
     case 'room': {
       const body = await mirrored(ask.body, ask.revision);
       const index = body?.model.geometry.index;
-      if (!body || !index) throw new Error('The pocket was cut, but the view did not show it in time, so its room is not measured.');
+      if (!body || !index) throw new Error('The view did not show the body in time.');
       const room = await askScanWorker({ call: 'room', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance: ask.clearance });
       return room && { least: room.least, low: room.low, tight: room.tight.length / 9 };
     }
