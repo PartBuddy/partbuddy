@@ -293,6 +293,9 @@ release candidate on 0.40.1 when a step touches it.
   `plane` in the frame of its component and `world_plane` in the design; `sketch.create` and `sketch.redefine` take world
   coordinates. PartBuddy reads the world one (`worldPlaneOf`). A join sketched from the design level onto a loaded part
   makes a body of its own; the cut goes in either way (0.77.0, checked 2026-12-30).
+- A part an assembly places more than once is listed in `component.list` under its first body only; `document.inspect`
+  names the others `<body> (<occurrence>/<occurrence>)`. To build on such a copy, activate its component with
+  `occurrence` and `path` (`activationOf`); every copy gets the feature (0.62.0 and 0.77.0, checked 2026-12-30).
 - The `solidcraft-cli` on the PATH of the home server is the installed version (0.40.1 since 2026-11-12);
   `solidcraft-cli commands` lists every command with its parameters.
 

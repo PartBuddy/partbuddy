@@ -86,6 +86,8 @@ describe('logo colour bodies', () => {
     const sketches = ['Sketch1', 'SVG-Logo Badge', 'SVG-Logo twemoji-fox 2', 'SVG-Logo Badge 2', 'Text facade'];
     expect(isLogoColourBody('Badge 1d71b8 1', sketches)).toBe(true);
     expect(isLogoColourBody('twemoji-fox ff8b00 12 (2)', sketches)).toBe(true);
+    // On the second copy of a part a loaded assembly places twice.
+    expect(isLogoColourBody('Badge 1d71b8 1 (Regal:1/Fuss:2)', sketches)).toBe(true);
     // A file named "Badge 2" names its bodies so, and its sketch is "SVG-Logo Badge 2" as a second "Badge" would be.
     expect(isLogoColourBody('Badge 2 1d71b8 1', sketches)).toBe(true);
     expect(isLogoColourBody('Body1', sketches)).toBe(false);

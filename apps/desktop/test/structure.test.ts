@@ -176,6 +176,12 @@ describe('standard parts the assistant inserted itself', () => {
     expect(hardwareOf(bought.slice(1, 2), undefined)).toEqual([{ count: 1, name: 'Hex nut M3', standard: 'ISO 4032 M3' }]);
   });
 
+  it('gives the further copies of a part placed more than once the colour of the first', () => {
+    const structure = structureOf({ bodies: [{ name: 'Badge ffd500 1', visible: true }, { name: 'Badge ffd500 1 (Regal:1/Fuss:2)', visible: true }] });
+    // eslint-disable-next-line no-restricted-syntax -- SolidCraft's answer holds the body's colour
+    expect(withColours(structure, { bodies: { 'Badge ffd500 1': { color: '#FFD500' } } }).bodies.map((body) => body.colour)).toEqual(['#ffd500', '#ffd500']);
+  });
+
   it('gives bodies the colour SolidCraft lists for them, as 0.40 answers appearance.list', () => {
     const structure = structureOf({ bodies: [{ name: 'Body1', visible: true }, { name: 'Badge ffd500', visible: true }] });
     // eslint-disable-next-line no-restricted-syntax -- SolidCraft's answer holds the body's colour

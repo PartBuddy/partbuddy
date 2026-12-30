@@ -55,7 +55,7 @@ async function hostOf(run: Run, design: Design, plane: SketchPlane) {
 /** The colour bodies of a logo ("<file name> <fill> <n>", also split pieces "… (2)") and the bodies around its middle. */
 function touched(design: Design, sketch: PlacedSketch): string[] {
   const base = sketch.name.slice(LOGO_PREFIX.length).replace(/ \d+$/, '');
-  const colour = (name: string) => name.startsWith(`${base} `) && /^[0-9a-f]{6} \d+( \(\d+\))?$/.test(name.slice(base.length + 1));
+  const colour = (name: string) => name.startsWith(`${base} `) && /^[0-9a-f]{6} \d+( \(\d+\))?( \([^()]+:\d+\))?$/.test(name.slice(base.length + 1));
   const named = bodiesOf(design).flatMap((body) => (typeof body.name === 'string' && colour(body.name) ? [body.name] : []));
   return [...new Set([...around(design, sketch.plane.origin), ...named])];
 }

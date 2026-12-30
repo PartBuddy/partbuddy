@@ -5,7 +5,7 @@ import { blockLimit, colourLayers, DEFAULT_PRINTER, limitSaid, planeAt, roundLog
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
 import type { FitPrinter } from '../../shared/designFit';
-import { componentOf } from '../solidcraft/actions';
+import { activated } from '../solidcraft/actions';
 import { planLogoMove, type Run, type Step } from '../solidcraft/logoMove';
 import { leastFloor, misplaced, reachOf, volumesOf, wallTrial } from './blockTool';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
@@ -264,8 +264,8 @@ async function placeDrawing(upstream: UpstreamTools, drawings: Drawings, args: R
   // Engraved or inlaid, it must leave plastic under it: the wall at its middle, measured on trial as for engraved text.
   // shortcut: one point, the logo's middle; a logo reaching over a thinner part of the wall passes. Measure under each piece if that turns up.
   // Built with the body's component active, as a block is (blockTool.ts): from the design level a logo built up on a loaded part became a body of its own.
-  const component = part ? 0 : componentOf((await run([{ command: 'component.list', params: {} }]))[0], body);
-  const wrap = (inner: Step[]): Step[] => (component === 0 ? inner : [{ command: 'component.activate', params: { component } }, ...inner, { command: 'component.activate', params: { component: 0 } }]);
+  const [listing] = part ? [undefined] : await run([{ command: 'component.list', params: {} }]);
+  const wrap = (inner: Step[]): Step[] => activated(listing, body, inner);
   const probe = part ? null : wallTrial(block);
   const tried = probe ? await reachOf(upstream, probe, wrap, callId) : undefined;
   const thick = tried?.wall[0];

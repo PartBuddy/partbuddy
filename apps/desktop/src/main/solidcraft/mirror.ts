@@ -138,7 +138,7 @@ export function withLogoGroups(groups: readonly string[][], bodies: readonly { n
     const host =
       hosts.find((body) => piece.faces.some((face) => within(face.centroid, body.box) && body.faces.some((other) => against(face, other)))) ??
       hosts.find((body) => box && within(box.min, body.box) && within(box.max, body.box));
-    const key = host ? `on ${host.name}` : `logo ${piece.name.replace(/ [0-9a-f]{6} \d+(?: \(\d+\))?$/, '')}`;
+    const key = host ? `on ${host.name}` : `logo ${piece.name.replace(/ [0-9a-f]{6} \d+(?: \(\d+\))?(?: \([^()]+:\d+\))?$/, '')}`;
     joined.set(key, [...(joined.get(key) ?? (host ? [host.name] : [])), piece.name]);
   }
   const all = groups.map((group) => [...group]);
@@ -536,7 +536,8 @@ export function withColours(structure: Structure, listing: unknown): Structure {
   return {
     ...structure,
     bodies: structure.bodies.map((body) => {
-      const colour = assigned[body.name]?.color;
+      // A further copy of a part placed more than once ("<body> (<occurrence>:2)") is listed under its first body only.
+      const colour = (assigned[body.name] ?? assigned[body.name.replace(/ \([^()]+:\d+\)$/, '')])?.color;
       return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour) ? { ...body, colour: colour.toLowerCase() } : body;
     }),
   };
