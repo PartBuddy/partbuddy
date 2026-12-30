@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
 import type { ScanMesh } from './scan';
@@ -112,10 +112,21 @@ export class ScanSurfaceTree {
     return [this.normals[t * 3] ?? 0, this.normals[t * 3 + 1] ?? 0, this.normals[t * 3 + 2] ?? 0];
   }
 
+  /** The way the surface faces round a corner, its triangles averaged: a single one of a noisy scan points anywhere. */
+  cornerNormal(v: number): Vec3 {
+    return unit([this.cornerNormals[v * 3] ?? 0, this.cornerNormals[v * 3 + 1] ?? 0, this.cornerNormals[v * 3 + 2] ?? 0]);
+  }
+
   near(p: Vec3, most = Infinity): { at: Vec3; distance: number; triangle: number } | null {
     const found = this.tree.closestPointToPoint(this.query.set(...p), this.hit, 0, most);
     // The search looks into its last leaf whatever the reach.
     return found && found.distance <= most ? { at: found.point.toArray(), distance: found.distance, triangle: found.faceIndex } : null;
+  }
+
+  /** The first triangle on the way from `p` along `way`. */
+  ahead(p: Vec3, way: Vec3): { distance: number; triangle: number } | null {
+    const hit = this.tree.raycastFirst(new Ray(new Vector3(...p), new Vector3(...way)), DoubleSide) as { distance: number; faceIndex: number } | null;
+    return hit && { distance: hit.distance, triangle: hit.faceIndex };
   }
 
   /** The distance to the surface, below zero inside. */
@@ -150,7 +161,7 @@ export class ScanSurfaceTree {
   }
 
   /** Places spread over the surface by area. */
-  sample(count: number, seed: number): Place[] {
+  sample(count: number, seed: number): (Place & { triangle: number })[] {
     const next = random(seed);
     const total = this.areas.at(-1) ?? 0;
     return Array.from({ length: count }, () => {
@@ -164,7 +175,7 @@ export class ScanSurfaceTree {
       let [u, v] = [next(), next()];
       if (u + v > 1) [u, v] = [1 - u, 1 - v];
       const [a, b, c] = this.corners(t);
-      return { p: add(add(add([0, 0, 0], a, 1 - u - v), b, u), c, v), n: this.normal(t) };
+      return { p: add(add(add([0, 0, 0], a, 1 - u - v), b, u), c, v), n: this.normal(t), triangle: t };
     });
   }
 

@@ -2,6 +2,8 @@ import { strToU8, zipSync } from 'fflate';
 
 import type { ScanMesh } from './scan';
 import { surfaceOf } from './scanHull';
+import { random, ScanSurfaceTree } from './scanSurface';
+import { dot, type Vec3 } from './scanVec';
 import type { FaceTable } from './faceTable';
 import { buildRenderMesh } from './renderMesh';
 import type { TaggedMesh } from './tagged3mf';
@@ -524,4 +526,32 @@ export function drilledBlock([x, y, z]: Point, radius: number, facets: number): 
     for (const [a, b, c, d] of quads) index.push(a, b, c, a, c, d);
   }
   return { positions: Float32Array.from(positions), index: Uint32Array.from(index), colors: null };
+}
+
+/** The distance to a solid, below zero inside: parts to scan from two sides. */
+export type Shape = (p: Vec3) => number;
+const boxAt = (middle: Vec3, half: Vec3): Shape => (p) => {
+  const d = p.map((value, k) => Math.abs(value - (middle[k] ?? 0)) - (half[k] ?? 0));
+  return Math.hypot(...d.map((value) => Math.max(value, 0))) + Math.min(0, Math.max(...d));
+};
+export const pin = (at: [number, number], radius: number, low: number, high: number): Shape => ([x, y, z]) => Math.max(Math.hypot(x - at[0], y - at[1]) - radius, low - z, z - high);
+
+export const bracket: Shape = (p) => Math.max(Math.min(boxAt([0, 0, -6], [18, 9, 2])(p), boxAt([15, 0, 0], [2.5, 9, 8])(p), pin([-8, 3], 3, -6, 4)(p)), -pin([4, -3], 2.6, -20, 20)(p));
+/** Flat: its back fits on its front nearly as well as where it belongs. */
+export const plate: Shape = (p) => Math.max(Math.min(boxAt([0, 0, 0], [20, 12, 2])(p), pin([-12, 5], 4, 0, 5)(p)), -pin([10, 4], 3, -9, 9)(p), -pin([4, -6], 2, -9, 9)(p));
+export const block = boxAt([0, 0, 0], [15, 10, 6]);
+
+export function solidMesh(shape: Shape, half: Vec3, step = 0.9): ScanMesh {
+  const origin = half.map((value) => -value - 0.037) as Vec3;
+  const counts = half.map((value) => Math.ceil((2 * value) / step) + 1) as Vec3;
+  const layer = counts[0] * counts[1];
+  const inside = Float32Array.from({ length: layer * counts[2] }, (_, i) => shape([origin[0] + (i % counts[0]) * step, origin[1] + (Math.floor(i / counts[0]) % counts[1]) * step, origin[2] + Math.floor(i / layer) * step]));
+  return surfaceOf({ origin, counts, layer, step, inside }, 0);
+}
+
+/** What a scanner looking at the part from `from` gets of it: the surface that does not face away, with noise. */
+export function scannedFrom(whole: ScanMesh, from: Vec3, seed: number): ScanMesh {
+  const tree = new ScanSurfaceTree(whole);
+  const next = random(seed);
+  return { ...whole, index: whole.index.filter((_, i) => dot(tree.cornerNormal(whole.index[i - (i % 3)] ?? 0), from) > -0.25), positions: whole.positions.map((value) => value + 0.06 * (next() - 0.5)) };
 }

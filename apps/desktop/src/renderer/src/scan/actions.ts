@@ -7,6 +7,7 @@ import { platform } from '../platform';
 import { useStudio, type BodyModel, type ScanCut, type ScanMark, type ScanRestore } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import type { ScanEdited } from '../workers/scan.worker';
+import { stopMerging } from './mergeWorker';
 import { scanGeometry } from './prepare';
 import { askScanWorker } from './worker';
 
@@ -24,11 +25,19 @@ function dropProposals(): void {
   useStudio.setState({ scanRestore: null });
 }
 
+/** Puts the other scan back to its own place; what is still worked out for it ends. */
+function dropMerge(): void {
+  if (useStudio.getState().scanMerge === null) return;
+  stopMerging();
+  useStudio.setState((state) => ({ scanMerge: null, scans: state.scans.map((scan) => (scan.placed ? { ...scan, placed: undefined } : scan)) }));
+}
+
 /** Takes the marks and measured faces off a scan and puts its tool away. */
 export function leaveScanTools(): void {
   const { scanMark, scanFaces } = useStudio.getState();
   dropHull();
   dropProposals();
+  dropMerge();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
   useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null });
@@ -37,7 +46,7 @@ export function leaveScanTools(): void {
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
 
 /** Runs one piece of work on a scan at a time; a failure shows as a notice. */
-async function work(t: TFunction, run: () => Promise<void>): Promise<void> {
+export async function work(t: TFunction, run: () => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
   try {
     await busy(run);
@@ -56,7 +65,7 @@ async function busy<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Shows an edited scan and keeps it with the project. */
-async function show(id: string, edited: ScanEdited): Promise<void> {
+export async function show(id: string, edited: ScanEdited): Promise<void> {
   const before = useStudio.getState().scans.find((scan) => scan.id === id);
   // Taken out, or another project opened, while the worker was at it.
   if (!before) return;
@@ -91,6 +100,7 @@ export function undoScan(id: string, t: TFunction): Promise<void> {
   return work(t, async () => {
     const undone = await askScanWorker({ call: 'undo', scan: id });
     await show(id, undone);
+    if (undone.unmerged !== undefined) useStudio.getState().setScanShown(undone.unmerged, true);
     if (undone.unscaled) await platform().scans.control(id, null);
   });
 }

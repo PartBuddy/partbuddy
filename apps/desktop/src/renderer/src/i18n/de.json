@@ -1079,6 +1079,33 @@
     "panel": "Scan {name} bearbeiten",
     "licence": "Heruntergeladen? Auch ein Nachbau unterliegt der Lizenz des Originals.",
     "clean": "Säubern",
+    "merge": {
+      "title": "Zwei Scans zusammenführen",
+      "with": "Zweiter Scan",
+      "lay": "„{name}“ anlegen",
+      "working": "Sucht, wie die Scans aufeinander passen, das dauert ein paar Sekunden …",
+      "joining": "Führt die Scans zusammen, das kann eine Minute dauern …",
+      "fit": "Versatz im Mittel {off} mm, neun von zehn Stellen unter {most} mm. {shared} % von „{name}“ sind in beiden Scans.",
+      "apart": "Hier haben die Scans keine gemeinsame Fläche.",
+      "problem": {
+        "little-shared": "In beiden Scans ist nur sehr wenig gemeinsam, die Lage ist deshalb unsicher. Scanne das Teil noch einmal von der Seite, oder leg die Lage mit drei Punkten fest.",
+        "slides": "Gemeinsam sind nur gerade oder runde Flächen, darauf können die Scans verrutschen. Miss danach die Dicke mit dem Messschieber nach, oder scanne noch einmal von der Seite.",
+        "apart": "Die Scans passen schlecht: Das Teil hat sich bewegt oder verbogen, oder einer hat einen anderen Maßstab. So zusammengeführt stimmt die Oberfläche nicht.",
+        "same-side": "Beide Scans zeigen fast dieselbe Seite. Sind es Vorder- und Rückseite, leg die Lage mit drei Punkten fest."
+      },
+      "several": "Das Teil passt in mehreren Lagen auf sich selbst.",
+      "none": "Keine Lage gefunden, in der die Scans zusammenpassen.",
+      "same": "Klick dieselben drei Stellen auf beiden Scans an.",
+      "first": "Punkt {number} von 3: Klick auf eine deutliche Ecke oder Bohrung an „{name}“.",
+      "second": "Punkt {number} von 3: Jetzt dieselbe Stelle an „{name}“, dem blauen Scan daneben.",
+      "again": "Von vorn",
+      "line": "Die drei Punkte liegen auf einer Linie. Nimm drei, die weit auseinander liegen.",
+      "join": "Zusammenführen",
+      "anyway": "Trotzdem zusammenführen",
+      "points": "Mit drei Punkten festlegen",
+      "cancel": "Abbrechen",
+      "done": "Zusammengeführt. „{name}“ ist ausgeblendet; „Schritt zurück“ trennt beide wieder.{count, plural, =0 {} one { # loser Splitter wurde weggelassen.} other { # lose Splitter wurden weggelassen.}}"
+    },
     "stand": "Hinstellen",
     "resetHint": "Verwirft Säubern und Hinstellen und zeigt wieder die Datei des Scanners.",
     "do": {
