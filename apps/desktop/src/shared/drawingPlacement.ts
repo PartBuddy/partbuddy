@@ -33,12 +33,13 @@ export function logoBase(name: string): string {
   return (name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Logo').slice(0, 60);
 }
 
-/** The sketch name of a new logo: a second "Badge" becomes "SVG-Logo Badge 2", since SolidCraft 0.44 refuses a name twice. */
+/** The sketch name of a new logo: a second "Badge" becomes "SVG-Logo Badge 2", since SolidCraft 0.44 refuses a name twice, since 0.77 in other letter case too. */
 export function uniqueLogoName(name: string, taken: readonly string[], prefix = LOGO_PREFIX): string {
   const first = `${prefix}${logoBase(name)}`;
-  if (!taken.includes(first)) return first;
+  const used = new Set(taken.map((entry) => entry.toLowerCase()));
+  if (!used.has(first.toLowerCase())) return first;
   let n = 2;
-  while (taken.includes(`${first} ${String(n)}`)) n++;
+  while (used.has(`${first} ${String(n)}`.toLowerCase())) n++;
   return `${first} ${String(n)}`;
 }
 

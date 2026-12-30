@@ -591,13 +591,14 @@ function overlapOf(result: unknown): { count: number; volume: number; unchecked:
 
 /**
  * `name`, or with a number where a feature or a sketch of the design is named by it already (as itself, or as its start
- * followed by a space and a mark, the way the mechanisms name their steps); `name` as it is when the design cannot be read.
+ * followed by a space and a mark, the way the mechanisms name their steps), whatever its letter case: SolidCraft 0.77 refuses a
+ * second sketch "thread" beside "Thread". `name` as it is when the design cannot be read.
  */
 export async function freeName(run: Run, name: string): Promise<string> {
   const [design] = await run([{ command: 'document.inspect', params: { timeline: 'summary' } }]).catch(() => []);
   const timeline = (design as { timeline?: unknown } | undefined)?.timeline;
-  const taken = (Array.isArray(timeline) ? (timeline as { name?: unknown }[]) : []).flatMap((entry) => (typeof entry.name === 'string' ? [entry.name] : []));
-  const used = (candidate: string) => taken.some((entry) => entry === candidate || entry.startsWith(`${candidate} `));
+  const taken = (Array.isArray(timeline) ? (timeline as { name?: unknown }[]) : []).flatMap((entry) => (typeof entry.name === 'string' ? [entry.name.toLowerCase()] : []));
+  const used = (candidate: string) => taken.some((entry) => entry === candidate.toLowerCase() || entry.startsWith(`${candidate.toLowerCase()} `));
   let free = name;
   for (let n = 2; used(free); n += 1) free = `${name} (${String(n)})`;
   return free;

@@ -2383,6 +2383,7 @@ describe('what the tool answers and what the guide checks (audit BC-15)', () => 
     const run = (names: string[]) => () => Promise.resolve([{ timeline: names.map((name, id) => ({ id, name })) }]);
     expect(await freeName(run(['Threaded insert']), 'Thread')).toBe('Thread');
     expect(await freeName(run(['Thread']), 'Thread')).toBe('Thread (2)');
+    expect(await freeName(run(['THREAD △', 'thread (2)']), 'Thread')).toBe('Thread (3)');
     expect(await freeName(() => Promise.reject(new Error('no answer')), 'Thread')).toBe('Thread');
   });
 
