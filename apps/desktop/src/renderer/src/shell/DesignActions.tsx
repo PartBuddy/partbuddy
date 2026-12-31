@@ -12,7 +12,7 @@ import { useAssistant, selectedStatus } from '../assistant/store';
 import { ExportConfirm } from '../print/ExportConfirm';
 import { SlicerLossConfirm, type SlicerLoss } from '../print/SlicerLossConfirm';
 import { asksBeforeExport } from '../print/report';
-import { platform } from '../platform';
+import { onceFilePicked, platform } from '../platform';
 import { useStudio, type ExportTarget } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
 import { VersionsDialog } from './VersionsDialog';
@@ -147,9 +147,11 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
 
   // A red ready-to-print check, or one still measuring or not fully measured, asks once before the export (M7, X-1); it does not stop it.
   const exportNow = (target: ExportTarget, discard = false) => {
-    // Writing and checking take seconds on a large part: the notice says it runs until the result replaces it.
+    // Writing and checking take seconds on a large part: the notice says it runs until the result replaces it. For a file
+    // only once the place is chosen, not behind the save dialog.
     const format = target.startsWith('slicer:') ? target.slice('slicer:'.length) : target === 'share' ? t('actions.sharePackage') : target.toUpperCase();
-    setNotice({ tone: 'progress', text: t('actions.exportingAs', { format }) });
+    const say = () => setNotice({ tone: 'progress', text: t('actions.exportingAs', { format }) });
+    if (target === 'share' || target.startsWith('slicer:')) say();
     void run(async () => {
       if (target.startsWith('slicer:')) {
         // To the slicer (B8): SolidCraft starts it with the printable bodies on their print faces.
@@ -165,7 +167,7 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
         const { folder, unverified } = await platform().design.share();
         return `${t('actions.share.done', { folder })}${unchecked(unverified)}${hidden()}`;
       }
-      const result = await platform().design.export(target as ExportFormat);
+      const result = await onceFilePicked(platform().design.export(target as ExportFormat), say);
       if (!result) return null;
       return { text: `${t('actions.exported', { file: result.file })}${unchecked(result.unverified)}${hidden()}`, reveal: true as const };
     }, { title: t('actions.exportFailed'), retry: () => exportNow(target, discard) });

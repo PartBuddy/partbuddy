@@ -447,7 +447,10 @@ for (const run of RUNS) {
       await step('notice-progress', async () => {
         await app.evaluate(({ ipcMain }) => {
           ipcMain.removeHandler('design:export');
-          ipcMain.handle('design:export', () => new Promise((resolve) => setTimeout(() => resolve(null), 6000)));
+          ipcMain.handle('design:export', (event) => {
+            event.sender.send('project:file-picked', null);
+            return new Promise((resolve) => setTimeout(() => resolve(null), 6000));
+          });
         });
         await page.getByTestId('export').click();
         await page.getByTestId('export-3mf').click();

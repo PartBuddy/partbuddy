@@ -107,12 +107,11 @@ const WAITS: { project: Waits<PartBuddyApi['project']>; design: Waits<PartBuddyA
 /** Without a path these ask for the file first. */
 const ASKS_FILE: readonly string[] = ['project.open', 'project.import', 'design.insert'];
 
-/** Once a file is chosen in the dialog of `work`; never when it is cancelled. */
-function filePicked(api: PartBuddyApi, work: Promise<unknown>): Promise<void> {
-  return new Promise((resolve) => {
-    const stop = api.project.onFilePicked(resolve);
-    work.then(stop, stop);
-  });
+/** Runs `then` once a file or a place is chosen in the dialog of `work`; never when it is cancelled. */
+export function onceFilePicked<T>(work: Promise<T>, then: () => void, api = platform()): Promise<T> {
+  const stop = api.project.onFilePicked(then);
+  work.then(stop, stop);
+  return work;
 }
 
 /** The bridge with its slow calls announced. */
@@ -124,7 +123,7 @@ function announced(api: PartBuddyApi): PartBuddyApi {
       if (what && run)
         group[call] = (...args) => {
           const work = run(...args);
-          return waiting(work, what, args[0] === undefined && ASKS_FILE.includes(`${name}.${call}`) ? filePicked(api, work) : undefined);
+          return waiting(work, what, args[0] === undefined && ASKS_FILE.includes(`${name}.${call}`) ? new Promise<void>((picked) => void onceFilePicked(work, picked, api).catch(() => undefined)) : undefined);
         };
     }
     return [name, group] as const;

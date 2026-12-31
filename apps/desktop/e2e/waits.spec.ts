@@ -110,6 +110,40 @@ test('a change to the part and a joint on its way are said until they are done',
   await expect(panel.getByTestId('joint-status')).not.toContainText('SolidCraft is moving the parts …');
 });
 
+test('an export is said only once its place is chosen, and not when cancelled', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  await fake.start();
+  const { app, page, controlDir } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('print-check')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 30_000 });
+  await app.evaluate(({ dialog }) => {
+    dialog.showSaveDialog = () => new Promise((resolve) => Object.assign(globalThis, { choose: (filePath: string) => resolve({ canceled: filePath === '', filePath }) }));
+  });
+  const choose = (path: string) => app.evaluate((_, value) => (globalThis as unknown as { choose: (path: string) => void }).choose(value), path);
+  const start = async () => {
+    await page.getByTestId('export').click();
+    await page.getByTestId('export-stl').click();
+    // A red print check asks first.
+    const go = page.getByTestId('export-confirm-go');
+    if (await go.isVisible().catch(() => false)) await go.click();
+    await page.waitForTimeout(1500);
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+  };
+  await start();
+  await choose('');
+  await page.waitForTimeout(700);
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  await start();
+  let write = () => {};
+  fake.held['file.export'] = new Promise<void>((resolve) => (write = resolve));
+  await choose(join(controlDir, 'clip.stl'));
+  await expect(page.getByTestId('notice')).toHaveText('Exporting STL …');
+  write();
+  await expect(page.getByTestId('notice')).toContainText('clip.stl');
+});
+
 test('a file to insert is waited for only once it is chosen', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
