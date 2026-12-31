@@ -388,7 +388,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       const percent = (share: number) => `${String(Math.round(share * 100))} %`;
       return [
         `"${scan.name}" against "${args.body}": 95 % within ${mm(usual)} mm, ${percent(within.tenth)} within 0.1 mm, ${percent(within.quarter)} within 0.25 mm, middle ${mm(middle)} mm; ${scaleOf(scan)}.`,
-        ...(apart > 0.005 ? [`${percent(apart)} of the scan lie more than ${String(DEVIATION_FAR)} mm away and are not counted: something not rebuilt, or not of the part.`] : []),
+        ...(apart > 0.005 ? [`${percent(apart)} of the scan lies more than ${String(DEVIATION_FAR)} mm away and is not counted: something not rebuilt, or not of the part.`] : []),
         ...(worst.length > 0 ? ['Off the most (+ the scan stands out: material is missing there; - the body is too large there):', ...worst.map((place) => `- ${place.off > 0 ? '+' : ''}${mm(place.off)} mm at ${at(place.at)}, ${place.area < 1 ? 'a spot' : `over ${String(Math.round(place.area))} mm²`} facing ${at(place.facing)}${putBack.some((box) => inBox(place.at, box)) ? ', PUT BACK' : ''}`)] : ['No place is off by 0.1 mm or more.']),
         ...putBackLine(putBack),
       ].join('\n');

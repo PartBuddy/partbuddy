@@ -1166,7 +1166,7 @@
       "upTo": "Fewer triangles, to within about {size} mm",
       "triangles": "{triangles} triangles",
       "working": "Making the scan smaller …",
-      "smaller": "{from} → {to} triangles. 95 % of the scan lie within {usual} mm, no place is more than {most} mm off.",
+      "smaller": "{from} → {to} triangles. 95 % of the scan lies within {usual} mm, no place is more than {most} mm off.",
       "save": "As {format}"
     },
     "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",
@@ -1276,7 +1276,7 @@
       "loops": "Outlines to take",
       "loop": "Outline {number}: {curves, plural, one {# curve} other {# curves}}{gaps, plural, =0 {} one {, # gap} other {, # gaps}}",
       "gaps": "Orange: {count, plural, one {a place} other {# places}} not scanned and closed, up to {size} mm wide. Check whether the outline is right there.",
-      "stray": "95 % of the scan lie within {usual} mm of the lines, at most {most} mm.",
+      "stray": "95 % of the scan lies within {usual} mm of the lines, at most {most} mm.",
       "from": "Body from",
       "to": "to",
       "sketch": "As a sketch",
@@ -1342,7 +1342,7 @@
       "show": "Show deviation",
       "mm": "{size} mm",
       "sides": "Red: the scan stands out of the part. Blue: it lies inside.",
-      "usual": "95 % of the scan lie within {usual} mm, {quarter} % within 0.25 mm.",
+      "usual": "95 % of the scan lies within {usual} mm, {quarter} % within 0.25 mm.",
       "far": "Grey: {share} % lie more than {far} mm away and are not counted.",
       "worst": "Largest deviations with their place",
       "apart": "\"{body}\" does not lie at the scan, so there is nothing to compare."
