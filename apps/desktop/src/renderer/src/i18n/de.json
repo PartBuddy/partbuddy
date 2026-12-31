@@ -1168,7 +1168,7 @@
     },
     "hint": {
       "lasso": "Zieh Schlingen um das, was weg soll, auch mehrere. Sie gelten durch den ganzen Scan hindurch.",
-      "loose": "Ist noch Fremdes übrig? Klick auf das Teil: Alles andere wird rot.",
+      "loose": "Ist noch Fremdes übrig? Klick auf das Teil: Alles andere wird rot. Ein Klick auf Rotes lässt es stehen.",
       "lassoOff": "Zieh eine Schlinge um das, was doch bleiben soll.",
       "turn": "Ansicht drehen: Leertaste halten und ziehen.",
       "down": "Klick auf die Fläche, auf der das Teil stehen soll.",
@@ -1189,7 +1189,7 @@
       "table": "Rot markiert: der Tisch und was lose darum liegt ({triangles} Dreiecke). Ist vom Teil nichts rot? Dann entfernen.",
       "loose": "Rot markiert: {count, plural, one {# loses Stück} other {# lose Stücke}} ({triangles} Dreiecke).",
       "lasso": "Rot markiert: {triangles} Dreiecke.",
-      "others": "Rot markiert: alles außer dem angeklickten Teil ({triangles} Dreiecke). Ist vom Teil nichts rot? Dann entfernen."
+      "others": "Rot markiert: alles außer dem angeklickten Teil ({triangles} Dreiecke). Gehört davon etwas zum Teil? Klick es an, dann bleibt es."
     },
     "fill": {
       "done": "{count, plural, one {# Loch gefüllt} other {# Löcher gefüllt}}, das breiteste {widest} mm. Das Grüne ist nicht gescannt: Vergleich es mit dem echten Teil, „Schritt zurück“ nimmt es weg.",

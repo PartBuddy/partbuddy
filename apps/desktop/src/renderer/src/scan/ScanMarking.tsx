@@ -121,12 +121,23 @@ function MarkBar({ scan, onto, setOnto }: { scan: ScanModel; onto: 'add' | 'off'
   const mark = useStudio((s) => s.scanMark);
   const busy = useStudio((s) => s.scanBusy);
   const turns = useStudio((s) => dragAction(s.navigation, 'left', NO_KEYS) !== null);
+  // A notice stands over the bar, not on it: its buttons were hidden for as long as "Loaded" was shown.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const { style } = document.documentElement;
+    const observer = new ResizeObserver(() => style.setProperty('--view-bar-room', `${String((bar.current?.offsetHeight ?? 0) + 12)}px`));
+    if (bar.current) observer.observe(bar.current);
+    return () => {
+      observer.disconnect();
+      style.removeProperty('--view-bar-room');
+    };
+  }, []);
   const cut = () => void cutScan(scan.id, t);
   useCommand('scan.cut', cut, { enabled: mark !== null && !busy });
   return (
     // Beside the scan's panel, which reaches down here in a low window.
     <div className="pointer-events-none absolute right-3 bottom-3 left-[calc(var(--spacing-menu)+1.5rem)] z-40 flex justify-center">
-      <div role="group" aria-label={t('scan.marking')} className="pointer-events-auto flex animate-fade-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2" data-view-overlay data-testid="scan-mark-bar">
+      <div ref={bar} role="group" aria-label={t('scan.marking')} className="pointer-events-auto flex animate-fade-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2" data-view-overlay data-testid="scan-mark-bar">
         {mark ? (
           <p className="px-1 text-sm text-text" role="status" data-testid="scan-mark">
             {t(`scan.marked.${mark.what}`, { triangles: new Intl.NumberFormat(i18n.language).format(mark.geometry.getAttribute('position').count / 3), count: mark.pieces ?? 0 })}

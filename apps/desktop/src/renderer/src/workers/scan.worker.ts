@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { allBut, beforeEdit, checkScan, faceAt, facetsOf, filledHoles, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, likelyTable, loosePieces, mainFaces, markedWith, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, tableAndRests, takenBack, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanBefore, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
+import { allBut, beforeEdit, checkScan, faceAt, facetsOf, filledHoles, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, keptPiece, leanOf, likelyTable, loosePieces, mainFaces, markedWith, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, tableAndRests, takenBack, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanBefore, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { FormAsk, ScanEntry } from '../../../shared/scan';
@@ -23,8 +23,8 @@ export type ScanCall =
   /** `onto`: what is found joins the triangles marked already, or is taken off them; without it the marking starts anew. */
   | { call: 'table' | 'loose'; scan: string; onto?: 'add' }
   | { call: 'lasso'; scan: string; view: number[]; loop: [number, number][]; onto?: 'add' | 'off' }
-  /** Everything but the part at `point`, in place of what is marked already. */
-  | { call: 'others'; scan: string; point: [number, number, number] }
+  /** Everything but the part at `point`, in place of what is marked already; with `onto` a piece marked so far is let be instead. */
+  | { call: 'others'; scan: string; point: [number, number, number]; onto?: 'add' }
   | { call: 'cut' | 'undo' | 'write'; scan: string }
   | { call: 'stand'; scan: string; point: [number, number, number]; way: 'down' | 'front' }
   | { call: 'straight'; scan: string }
@@ -64,6 +64,8 @@ export type SmoothWhere = { point: [number, number, number]; radius: number } | 
 export interface ScanMarked {
   corners: Float32Array;
   pieces?: number;
+  /** The clicked piece was marked and is no longer. */
+  kept?: true;
 }
 /** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with those scans; `putBack`: where it was completed. */
 export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string[]; putBack: PutBackBox[] };
@@ -271,7 +273,11 @@ async function answer(request: ScanCall): Promise<Answer> {
       loaded.facets ??= facetsOf(loaded.mesh);
       if (loaded.table === undefined) loaded.table = likelyTable(loaded.mesh, loaded.facets)?.triangles ?? null;
       const others = allBut(loaded.mesh, loaded.facets, request.point, loaded.table);
-      return mark(loaded, others, others.length === 0 ? 'add' : undefined);
+      const kept = request.onto && loaded.marked && keptPiece(loaded.mesh.index.length / 3, loaded.marked, others);
+      if (!kept) return mark(loaded, others, others.length === 0 ? 'add' : undefined);
+      loaded.marked = kept;
+      const corners = cornersOf(loaded.mesh, kept);
+      return { result: { corners, kept: true }, transfer: [corners.buffer] };
     }
     case 'lasso': {
       const loaded = loadedOf(request.scan);

@@ -1,7 +1,7 @@
 import { Triangle, Vector3 } from 'three';
 
 import type { ScanMesh } from './scan';
-import { piecesOf, withoutTriangles, type Facets } from './scanEdit';
+import { ownPieces, piecesOf, withoutTriangles, type Facets } from './scanEdit';
 
 /** `found` added to the triangles marked `before`, or taken off them; in the order of the mesh. */
 export function markedWith(count: number, before: Uint32Array | null, found: Uint32Array, how: 'add' | 'off'): Uint32Array {
@@ -17,7 +17,7 @@ export function markedWith(count: number, before: Uint32Array | null, found: Uin
 }
 
 /**
- * All but the piece at `point`. What stands on a `table` often hangs together with it in the scan: that comes off first,
+ * All but the piece at `point` and what is its own (`ownPieces`). What stands on a `table` often hangs together with it in the scan: that comes off first,
  * unless the point lies on the table itself, which then is the part.
  */
 export function allBut(mesh: ScanMesh, facets: Facets, point: readonly [number, number, number], table: Uint32Array | null): Uint32Array {
@@ -39,9 +39,17 @@ export function allBut(mesh: ScanMesh, facets: Facets, point: readonly [number, 
   for (const t of table ?? []) taken[t] = 1;
   const off = table !== null && !taken[clicked] ? table : new Uint32Array();
   if (off.length === 0) taken.fill(0);
-  const { root } = piecesOf(withoutTriangles(mesh, off), { ...facets, area: new Float32Array(count - off.length) });
+  const { root, sums } = piecesOf(withoutTriangles(mesh, off), { ...facets, area: facets.area.filter((_, t) => !taken[t]) });
   const part = root(index[clicked * 3] ?? 0);
-  const others: number[] = [];
-  for (let t = 0; t < count; t += 1) if (taken[t] || root(index[t * 3] ?? 0) !== part) others.push(t);
-  return Uint32Array.from(others);
+  const piece = Int32Array.from({ length: count }, (_, t) => (taken[t] ? -1 : root(index[t * 3] ?? 0)));
+  const own = ownPieces(facets, piece, sums, part).add(part);
+  return Uint32Array.from({ length: count }, (_, t) => t).filter((t) => !own.has(piece[t] ?? -1));
+}
+
+/** What is `marked` without the clicked piece, which `others` leaves out; null where that piece is not marked. */
+export function keptPiece(count: number, marked: Uint32Array, others: Uint32Array): Uint32Array | null {
+  const other = new Uint8Array(count);
+  for (const t of others) other[t] = 1;
+  const rest = marked.filter((t) => other[t]);
+  return (marked.length - rest.length) * 2 > count - others.length ? rest : null;
 }

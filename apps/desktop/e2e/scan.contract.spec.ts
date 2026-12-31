@@ -243,6 +243,11 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.mouse.click(...(await spotOf(page, [0, 0, 30])));
     await expect(mark).toContainText(/everything but the part you clicked/);
     await shot('part-clicked');
+    // A click on something red keeps it.
+    const others = await mark.textContent();
+    await page.mouse.click(...(await spotOf(page, [0, -10, 15])));
+    await expect(mark).toContainText(/^Marked red: [\d,]+ triangles\.$/);
+    expect(Number((await mark.textContent())?.replace(/\D/g, ''))).toBeLessThan(Number(others?.replace(/\D/g, '')));
     await page.keyboard.press('Escape');
     await expect(mark).toHaveCount(0);
     await page.keyboard.press('Escape');

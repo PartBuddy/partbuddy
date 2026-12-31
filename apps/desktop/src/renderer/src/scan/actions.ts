@@ -103,14 +103,14 @@ export async function checkScan(id: string): Promise<boolean> {
 
 /**
  * Marks what `table`, `loose` or a lasso would take away, beside what is marked already, or with `off` less of that; `others`,
- * all but the part clicked, instead of it. Nothing is changed until `cutScan`. After `loose` a click can name the part.
+ * all but the part clicked, instead of it, or without a marked piece clicked. Nothing is changed until `cutScan`. After `loose` a click can name the part.
  */
 export function markScan(id: string, call: { call: 'table' | 'loose' } | { call: 'others'; point: [number, number, number] } | { call: 'lasso'; view: number[]; loop: [number, number][]; onto: 'add' | 'off' }, t: TFunction): Promise<void> {
   return work(t, async () => {
     const { scanMark: before, scanTool } = useStudio.getState();
     if (!before && scanTool !== 'lasso' && scanTool !== 'loose') leaveScanTools();
     const { onto, ...rest } = { onto: 'add' as const, ...call };
-    const marked = await askScanWorker({ ...rest, scan: id, ...(before && call.call !== 'others' ? { onto } : {}) } as Extract<ScanCall, { call: 'table' | 'loose' | 'lasso' | 'others' }>);
+    const marked = await askScanWorker({ ...rest, scan: id, ...(before ? { onto } : {}) } as Extract<ScanCall, { call: 'table' | 'loose' | 'lasso' | 'others' }>);
     // Taken out, or discarded, while the worker was at it.
     if (useStudio.getState().scanMark !== before || !useStudio.getState().scans.some((scan) => scan.id === id)) return;
     if (!marked) {
@@ -121,7 +121,7 @@ export function markScan(id: string, call: { call: 'table' | 'loose' } | { call:
     dropMark();
     if (marked.corners.length === 0) return;
     // Marked in several ways: only how much it is can be said.
-    const what = before && before.what !== call.call && call.call !== 'others' ? 'lasso' : call.call;
+    const what = marked.kept || (before && before.what !== call.call && call.call !== 'others') ? 'lasso' : call.call;
     useStudio.setState({ scanMark: { scan: id, what, geometry: lit(marked.corners), pieces: marked.pieces ?? null } });
   });
 }
