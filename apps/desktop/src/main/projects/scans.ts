@@ -21,11 +21,12 @@ const editedFile = (folder: string, id: string) => join(folder, SCANS_FOLDER, `$
 /** The scans whose file is there; a project without any, or with a broken list, has none. */
 export function readScans(folder: string): ScanEntry[] {
   try {
-    const raw = JSON.parse(readFileSync(join(folder, SCANS_FOLDER, LIST), 'utf8')) as { scans?: unknown } | null;
+    const raw = JSON.parse(readFileSync(join(folder, SCANS_FOLDER, LIST), 'utf8')) as { scans?: unknown; hidden?: unknown } | null;
+    const hidden: unknown[] = Array.isArray(raw?.hidden) ? raw.hidden : [];
     return (Array.isArray(raw?.scans) ? (raw.scans as unknown[]) : [])
       .flatMap((entry) => {
         const parsed = scanEntrySchema.safeParse(entry);
-        return parsed.success && existsSync(scanFile(folder, parsed.data)) ? [parsed.data] : [];
+        return parsed.success && existsSync(scanFile(folder, parsed.data)) ? [{ ...parsed.data, ...(hidden.includes(parsed.data.id) ? { hidden: true as const } : {}) }] : [];
       })
       .slice(0, MAX_SCANS);
   } catch {
@@ -33,9 +34,10 @@ export function readScans(folder: string): ScanEntry[] {
   }
 }
 
+/** The hidden ones stand beside the list: an entry with a key it does not know is no scan to an older PartBuddy, which would drop it. */
 function writeScans(folder: string, scans: ScanEntry[]): void {
   const file = join(folder, SCANS_FOLDER, LIST);
-  writeFileSync(`${file}.tmp`, `${JSON.stringify({ schema: 1, scans }, null, 2)}\n`);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ schema: 1, scans: scans.map((scan) => ({ ...scan, hidden: undefined })), hidden: scans.flatMap(({ id, hidden }) => (hidden ? [id] : [])) }, null, 2)}\n`);
   renameSync(`${file}.tmp`, file);
 }
 
@@ -62,12 +64,12 @@ export function findScan(folder: string, id: string): ScanEntry {
 }
 
 /** An entry as it is written: what is not set is left out; a 3MF states its unit, so its scale is never open. */
-function without({ control, edited, ...scan }: Omit<ScanEntry, 'control' | 'edited'> & { control?: ScanControl | null | undefined; edited?: boolean | undefined }): ScanEntry {
+function without({ control, edited, hidden, ...scan }: Omit<ScanEntry, 'control' | 'edited' | 'hidden'> & { hidden?: boolean | undefined; control?: ScanControl | null | undefined; edited?: boolean | undefined }): ScanEntry {
   const scale = control ?? (scan.format === '3mf' ? 'stated' : null);
-  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(scale ? { control: scale } : {}) };
+  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(hidden ? { hidden: true as const } : {}), ...(scale ? { control: scale } : {}) };
 }
 
-export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; part?: number | 'all'; control?: ScanControl | null }): ScanEntry[] {
+export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; part?: number | 'all'; control?: ScanControl | null; hidden?: boolean }): ScanEntry[] {
   findScan(folder, id);
   writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, ...change }) : entry)));
   return readScans(folder);

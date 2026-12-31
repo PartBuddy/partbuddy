@@ -823,7 +823,8 @@ test('three scans of a part are laid on each other at once and become one', asyn
   mkdirSync(join(work, 'outside'));
   const whole = solidMesh(bracket, [20, 11, 10], 0.6);
   const sides = [['Oben', [0.1, 0.15, 0.98], new Matrix4()], ['Unten', [-0.1, 0.1, -0.98], new Matrix4().makeRotationX(2).setPosition(10, 40, 5)], ['Ende', [0.98, 0.1, -0.15], new Matrix4().makeRotationZ(1.3).setPosition(-60, 10, 5)]] as const;
-  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7942', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const start = () => launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7942', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  let launched = await start();
   const { page } = launched;
   const scans = page.getByTestId('structure-scan');
   try {
@@ -860,6 +861,20 @@ test('three scans of a part are laid on each other at once and become one', asyn
     for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'true');
     // Three scans again: the panel leads to merging them.
     await expect(steps).toHaveAttribute('data-step', 'merge');
+    // Merged again and opened anew, the merged ones stay hidden and nothing asks to merge them once more.
+    await page.getByTestId('scan-guide-tools').click();
+    await page.getByTestId('scan-guide-main').click();
+    await page.getByTestId('scan-merge-join').click({ timeout: 90_000 });
+    for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'false', { timeout: 90_000 });
+    await launched.close();
+    launched = await start();
+    const again = launched.page;
+    await projectTab(again, 'structure');
+    const kept = again.getByTestId('structure-scan');
+    for (const i of [0, 1, 2]) await expect(kept.nth(i)).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    for (const i of [1, 2]) await expect(kept.nth(i)).toHaveAttribute('data-visible', 'false');
+    await kept.first().click();
+    await expect(again.getByTestId('scan-panel')).toHaveAttribute('data-step', 'use', { timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

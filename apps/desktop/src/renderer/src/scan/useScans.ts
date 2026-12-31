@@ -99,7 +99,7 @@ export function useScans(): void {
           const edited = entry.edited ?? false;
           return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, download: false, edited, undo: false, putBack: [], control: entry.control };
         }),
-        scanHidden: scanHidden.filter((id) => ids.has(id)),
+        scanHidden: [...new Set([...scanHidden.filter((id) => ids.has(id)), ...added.flatMap(({ id, hidden }) => (hidden ? [id] : []))])],
         // What was done to a scan that is gone cannot be taken back.
         ...(scanGuide.did && !scanGuide.did.ids.every((id) => ids.has(id)) ? { scanGuide: { ...scanGuide, did: null } } : {}),
         scanChoices: useStudio.getState().scanChoices.filter((choice) => ids.has(choice.scan)),
@@ -108,6 +108,17 @@ export function useScans(): void {
     };
 
     const off = api.onChange(show);
+    // Joined into another or put out of sight: so it stays when the project is opened again.
+    const offShown = useStudio.subscribe((now, before) => {
+      if (now.scanHidden === before.scanHidden) return;
+      for (const { id } of before.scans) {
+        const hidden = now.scanHidden.includes(id);
+        if (hidden === before.scanHidden.includes(id) || !now.scans.some((scan) => scan.id === id)) continue;
+        void api.show(id, !hidden).catch((error: unknown) => {
+          console.warn('PartBuddy: whether a scan is shown was not kept', error);
+        });
+      }
+    });
     const offAsk = api.onAsk(({ id, ask }) => {
       void answerScan(ask)
         .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, message: (error instanceof Error ? error.message : String(error)).slice(0, 1000) }))
@@ -119,6 +130,7 @@ export function useScans(): void {
     return () => {
       live = false;
       off();
+      offShown();
       offAsk();
       for (const scan of useStudio.getState().scans) drop(scan);
       leaveScanTools();

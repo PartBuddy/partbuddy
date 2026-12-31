@@ -1835,6 +1835,10 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
+    bridge.handle(invokeChannels.scanShow, ({ id, shown }) => {
+      changeScan(scanFolder(), id, { hidden: !shown });
+      return undefined;
+    });
     bridge.handle(invokeChannels.scanKeep, async ({ id, ply }) => {
       const here = assemblyFolder();
       const home = here && readScans(here).some((scan) => scan.id === id) ? here : scanHomes.get(id);
