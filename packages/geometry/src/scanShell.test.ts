@@ -72,3 +72,14 @@ it('names the place where the wall has no room', () => {
 it('leaves a scan without a rim alone', () => {
   expect(scanShell(solidMesh((p) => Math.hypot(...p) - 5, [6, 6, 6], 0.8), { thickness: 2, side: 'in' })).toBeNull();
 });
+
+it('ends straight below the rim, however noisy that is', () => {
+  const made = scanShell(sheet(() => 0), { thickness: 4, side: 'in' });
+  if (!made) throw new Error('no wall');
+  const side: number[] = [];
+  const { positions } = made.mesh;
+  // The side at x 20, low down but above its lower edge.
+  for (let v = 0; v < positions.length; v += 3) if ((positions[v] ?? 0) > 18 && Math.abs(positions[v + 1] ?? 0) < 13 && (positions[v + 2] ?? 0) < -2 && (positions[v + 2] ?? 0) > -3.4) side.push(positions[v] ?? 0);
+  expect(side.length).toBeGreaterThan(100);
+  expect(Math.max(...side) - Math.min(...side)).toBeLessThan(0.3);
+});

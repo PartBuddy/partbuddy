@@ -3,7 +3,7 @@ import { calmNormals, facetsOf, loosePieces, withoutTriangles } from './scanEdit
 import { layered } from './scanHull';
 import { RESTORED } from './scanPutBack';
 import { ScanSurfaceTree } from './scanSurface';
-import { add, dot, norm, sub, unit, type Vec3 } from './scanVec';
+import { add, cross, dot, norm, sub, unit, type Vec3 } from './scanVec';
 
 /**
  * A wall behind a thin part scanned from one side only: everything nearer to the scan than the thickness, on the side
@@ -33,6 +33,8 @@ const POINTS = 200_000_000;
 const FAR = 1e3;
 /** What a scan without colours is painted beside what is put back: grey, as in the view. */
 const PLAIN = 0.4;
+/** Over so many rings of triangles the way the rim faces is averaged. */
+const CALM = 8;
 /** Places the wall is measured at. */
 const PLACES = 40_000;
 
@@ -57,6 +59,12 @@ export function scanShell(scan: ScanMesh, { thickness, side }: ShellOptions): Sc
 /** One number for a cell of a grid, some 100,000 cells wide each way. */
 const cellOf = (x: number, y: number, z: number) => ((x + 65_536) * 131_072 + y + 65_536) * 131_072 + z + 65_536;
 
+/** A place on the rim, and the way out of the surface there. */
+interface RimPlace {
+  p: Vec3;
+  out: Vec3;
+}
+
 /** An open scan, and how a point lies to it. */
 class Sheet {
   readonly open: boolean;
@@ -66,7 +74,9 @@ class Sheet {
   private readonly rimCorner: Uint8Array;
   private readonly rimSide: Uint8Array;
   /** Places close together along the rim, by cells. */
-  private rim = new Map<number, Vec3[]>();
+  private rim = new Map<number, RimPlace[]>();
+  /** For each rim corner, along the surface and away from it. */
+  private readonly outwards: Float32Array;
 
   constructor(private readonly scan: ScanMesh) {
     this.tree = new ScanSurfaceTree(scan, true);
@@ -87,6 +97,61 @@ class Sheet {
       this.rimCorner[Math.floor(key / count)] = this.rimCorner[key % count] = 1;
     }
     this.open = sides.size > 0;
+    this.calmRim();
+    this.outwards = this.wayOut();
+  }
+
+  /** The noise of the few triangles at the rim would fray the wall's side, the more the thicker it is: they face as those further in do. */
+  private calmRim(): void {
+    const { index } = this.scan;
+    let wide = this.normals;
+    for (let round = 0; round < CALM; round += 1) {
+      const next = new Float32Array(wide.length);
+      for (let i = 0; i < index.length; i += 3) {
+        const corners = [(index[i] ?? 0) * 3, (index[i + 1] ?? 0) * 3, (index[i + 2] ?? 0) * 3] as const;
+        for (let k = 0; k < 3; k += 1) {
+          const sum = (wide[corners[0] + k] ?? 0) + (wide[corners[1] + k] ?? 0) + (wide[corners[2] + k] ?? 0);
+          for (const v of corners) next[v + k] = (next[v + k] ?? 0) + sum;
+        }
+      }
+      // Kept short, or they grow past counting.
+      for (let v = 0; v < next.length; v += 3) next.set(unit([next[v] ?? 0, next[v + 1] ?? 0, next[v + 2] ?? 0]), v);
+      wide = next;
+    }
+    this.rimCorner.forEach((marked, v) => {
+      if (marked) this.normals.set(wide.subarray(v * 3, v * 3 + 3), v * 3);
+    });
+  }
+
+  /** Out of the surface at each rim corner, evened out over the rim round it. */
+  private wayOut(): Float32Array {
+    const { index } = this.tree;
+    const count = this.rimCorner.length;
+    const normalAt = (v: number): Vec3 => [this.normals[v * 3] ?? 0, this.normals[v * 3 + 1] ?? 0, this.normals[v * 3 + 2] ?? 0];
+    const sides: [number, number][] = [];
+    let ways = new Float32Array(count * 3);
+    this.rimSide.forEach((marked, i) => {
+      if (!marked) return;
+      const [a, b] = [index[i] ?? 0, index[i % 3 === 2 ? i - 2 : i + 1] ?? 0];
+      sides.push([a, b]);
+      const out = cross(sub(this.tree.at(b), this.tree.at(a)), unit(add(normalAt(a), normalAt(b))));
+      for (const v of [a, b]) for (const k of [0, 1, 2] as const) ways[v * 3 + k] = (ways[v * 3 + k] ?? 0) + out[k];
+    });
+    for (let round = 0; round < CALM; round += 1) {
+      const next = ways.slice();
+      for (const [a, b] of sides)
+        for (let k = 0; k < 3; k += 1) {
+          next[a * 3 + k] = (next[a * 3 + k] ?? 0) + (ways[b * 3 + k] ?? 0) / 2;
+          next[b * 3 + k] = (next[b * 3 + k] ?? 0) + (ways[a * 3 + k] ?? 0) / 2;
+        }
+      ways = next.map((value) => value / 2);
+    }
+    this.rimCorner.forEach((marked, v) => {
+      if (!marked) return;
+      const [way, n]: [Vec3, Vec3] = [[ways[v * 3] ?? 0, ways[v * 3 + 1] ?? 0, ways[v * 3 + 2] ?? 0], normalAt(v)];
+      ways.set(unit(add(way, n, -dot(way, n))), v * 3);
+    });
+    return ways;
   }
 
   box(): { low: Vec3; high: Vec3 } {
@@ -128,23 +193,32 @@ class Sheet {
     const { index } = this.tree;
     this.rimSide.forEach((marked, i) => {
       if (!marked) return;
-      const [a, b] = [this.tree.at(index[i] ?? 0), this.tree.at(index[i % 3 === 2 ? i - 2 : i + 1] ?? 0)];
+      const [from, to] = [index[i] ?? 0, index[i % 3 === 2 ? i - 2 : i + 1] ?? 0];
+      const [a, b] = [this.tree.at(from), this.tree.at(to)];
+      const [first, last] = [from, to].map((v): Vec3 => [this.outwards[v * 3] ?? 0, this.outwards[v * 3 + 1] ?? 0, this.outwards[v * 3 + 2] ?? 0]) as [Vec3, Vec3];
       const parts = Math.max(1, Math.ceil(norm(sub(b, a)) / (size / 6)));
       for (let k = 0; k < parts; k += 1) {
         const p = add(a, sub(b, a), k / parts);
+        const place = { p, out: unit(add(first, sub(last, first), k / parts)) };
         const key = cellOf(...(p.map((value) => Math.floor(value / size)) as Vec3));
         const list = this.rim.get(key);
-        if (list) list.push(p);
-        else this.rim.set(key, [p]);
+        if (list) list.push(place);
+        else this.rim.set(key, [place]);
       }
     });
   }
 
-  /** How far a place is from the rim, at most `size`. */
-  private toRim(p: Vec3, size: number): number {
-    let least = size;
+  /** The nearest place of the rim, if it is within `size`. */
+  private atRim(p: Vec3, size: number): (RimPlace & { far: number }) | null {
+    let least: (RimPlace & { far: number }) | null = null;
     const [x, y, z] = p.map((value) => Math.floor(value / size)) as Vec3;
-    for (let i = -1; i < 2; i += 1) for (let j = -1; j < 2; j += 1) for (let k = -1; k < 2; k += 1) for (const q of this.rim.get(cellOf(x + i, y + j, z + k)) ?? []) least = Math.min(least, norm(sub(q, p)));
+    for (let i = -1; i < 2; i += 1)
+      for (let j = -1; j < 2; j += 1)
+        for (let k = -1; k < 2; k += 1)
+          for (const place of this.rim.get(cellOf(x + i, y + j, z + k)) ?? []) {
+            const far = norm(sub(place.p, p));
+            if (far < (least?.far ?? size)) least = { ...place, far };
+          }
     return least;
   }
 
@@ -173,7 +247,9 @@ class Sheet {
       const height = dot(away, n) * way;
       // Along a crease the way there is not the way it faces; the distance still is the thickness.
       const far = onRim ? height : Math.sign(height) * norm(away);
-      const beside = onRim ? Math.sqrt(Math.max(0, dot(away, away) - height * height)) : -this.toRim(foot.at, soft);
+      // Under a noisy surface the nearest place is often one of the rim although the point is not past it.
+      const rim = this.atRim(foot.at, soft);
+      const beside = rim ? dot(sub(p, rim.p), rim.out) : -soft;
       return Math.max(-far, far - thickness, beside);
     };
     return [
@@ -205,14 +281,14 @@ class Sheet {
     let least: ScanShell['least'] = { thickness: Infinity, at: [0, 0, 0] };
     for (const { p } of this.tree.sample(PLACES, 11)) {
       // At the rim the way through leaves by the side.
-      if (this.toRim(p, rim) < rim) continue;
+      if (this.atRim(p, rim)) continue;
       const foot = this.foot(p, step);
       if (!foot) continue;
       const into: Vec3 = [foot.n[0] * way, foot.n[1] * way, foot.n[2] * way];
       const through = wall.ahead(add(p, into, step), into);
       if (!through || through.distance + step >= least.thickness) continue;
       // Out by the side after all, where the sheet curls towards its rim.
-      const beside = [step, 2 * step].some((past) => this.toRim(this.foot(add(p, into, through.distance + past), Infinity)?.at ?? p, rim) < step);
+      const beside = [step, 2 * step].some((past) => (this.atRim(this.foot(add(p, into, through.distance + past), Infinity)?.at ?? p, rim)?.far ?? rim) < step);
       if (!beside) least = { thickness: through.distance + step, at: p };
     }
     return least;
