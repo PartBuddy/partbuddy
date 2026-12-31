@@ -39,6 +39,16 @@ describe('holes of a scan', () => {
     expect(marked.filter((t) => tree.normal(t)[2] > 0.5).length).toBeGreaterThan(marked.length * 0.995);
   });
 
+  it('go on without a kink where the surface round them is no simple bend', () => {
+    const ring = solidMesh((p) => Math.hypot(Math.hypot(p[0], p[1]) - 12, p[2]) - 5, [19, 19, 7]);
+    const open = without(ring, [17, 0, 0], 4.5);
+    const filled = filledHoles(open, holesOf(open).holes);
+    const patch = [...filled.positions.slice(open.positions.length)];
+    const off = Array.from({ length: patch.length / 3 }, (_, v) => Math.abs(Math.hypot(Math.hypot(patch[v * 3] ?? 0, patch[v * 3 + 1] ?? 0) - 12, patch[v * 3 + 2] ?? 0) - 5));
+    // Only held by its rim, the patch cut 1.3 mm into the ring.
+    expect(Math.max(...off)).toBeLessThan(0.8);
+  });
+
   it('on a flat face and over an edge stay closed and near the part', () => {
     const mesh = solidMesh(block, [17, 12, 8]);
     const whole = new ScanSurfaceTree(mesh);
