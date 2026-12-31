@@ -1438,6 +1438,7 @@
     "invalid": "Type a length greater than 0",
     "discarded": "“{value}” discarded, {kept} stays",
     "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height",
+    "source": "Open source: {host}",
     "loading": "Loading parameters …",
     "loadFailed": "The parameters could not be read.",
     "refused": "SolidCraft cannot build this value. Try another one.",

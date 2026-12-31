@@ -1438,6 +1438,7 @@
     "invalid": "Eine Länge größer als 0 eingeben",
     "discarded": "„{value}“ verworfen, {kept} bleibt",
     "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers",
+    "source": "Quelle öffnen: {host}",
     "loading": "Parameter werden geladen …",
     "loadFailed": "Die Parameter ließen sich nicht lesen.",
     "refused": "SolidCraft kann diesen Wert nicht bauen. Versuch einen anderen.",

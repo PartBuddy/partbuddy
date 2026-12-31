@@ -257,7 +257,7 @@ function createWindow(): BrowserWindow {
   }
   // No remote content and no new windows in the privileged window (architecture: security).
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url);
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   // Errors of the interface land in the log too, or a white window leaves nothing to go on.
