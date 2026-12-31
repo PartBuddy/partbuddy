@@ -28,8 +28,8 @@ import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureB
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
 import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, warningsOf, type InsertKind } from '../projects/importFile';
-import type { MeshUnit, ScanSketchRequest } from '../../shared/scan';
-import { scanSketchSteps } from './scanSketch';
+import type { MeshUnit, ScanInsertRequest, ScanSketchRequest } from '../../shared/scan';
+import { scanInsertSteps, scanSketchSteps } from './scanSketch';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { isVersionCopy, nameInDesign, VERSION_COMPONENT } from '../projects/versionCompare';
 import { filamentSlots, readParts } from '../projects/parts';
@@ -938,6 +938,20 @@ export class SolidCraftSupervisor {
     if (reply.failed) throw new Error(reply.failed.error);
     const finished = reply.results[steps.findIndex((step) => step.command === 'sketch.finish')] as { profiles?: unknown } | undefined;
     return { sketch, body, profiles: count(finished?.profiles) };
+  }
+
+  /** Builds a drawer insert named after `name`, its sketches after `parts`; refused, nothing is left. */
+  async addScanInsert(request: ScanInsertRequest, name: string, parts: { block: string; pocket: string; grip: string }): Promise<{ body: string; revision: number }> {
+    await this.probing;
+    const structure = this.latest?.structure;
+    const taken = [...(structure?.features ?? []), ...(structure?.sketches ?? [])].map((entry) => entry.name);
+    const body = freeBodyName(name, this.bodyNames());
+    const free = (part: string) => freeBodyName(part, taken);
+    const commands = scanInsertSteps(request, body, { block: free(parts.block), pocket: free(parts.pocket), grip: free(parts.grip) });
+    const reply = await this.requester().request<BatchResult>('engine.batch', { commands, rollback: true }, 2 * 60 * 1000);
+    await this.engine?.changed();
+    if (reply.failed) throw new Error(reply.failed.error);
+    return { body, revision: (await this.history()).revision };
   }
 
   /**

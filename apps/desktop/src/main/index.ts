@@ -1837,6 +1837,22 @@ if (!app.requestSingleInstanceLock()) {
         return { ok: false, detail };
       }
     });
+    bridge.handle(invokeChannels.scanInsert, async (request) => {
+      assistantIdle();
+      const name = german ? 'Einlage' : 'Insert';
+      try {
+        let made = { body: name, revision: 0 };
+        await steps.recordUser(describeUserAction({ kind: 'scanInsert', name }), async () => {
+          made = await supervisor.addScanInsert(request, name, german ? { block: 'Einlage Block', pocket: 'Einlage Umriss', grip: 'Einlage Griffmulde' } : { block: 'Insert block', pocket: 'Insert outline', grip: 'Insert finger trough' });
+        }, true);
+        log(`built a drawer insert for ${String(request.pockets.length)} scan(s)`);
+        return { ok: true, ...made };
+      } catch (error) {
+        const detail = (error as Error).message.slice(0, 500);
+        log(`the drawer insert was refused: ${detail}`);
+        return { ok: false, detail };
+      }
+    });
     bridge.handle(invokeChannels.scanPiece, async ({ stl }) => {
       assistantIdle();
       const name = german ? 'Klebestück' : 'Glue-on piece';

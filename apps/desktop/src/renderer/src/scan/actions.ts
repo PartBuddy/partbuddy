@@ -1,12 +1,12 @@
-import { betweenFaces, DEVIATION_FAR, type Oversize, type SizeCheck } from '@partbuddy/geometry';
+import { betweenFaces, DEVIATION_FAR, insertPlan, type Oversize, type SizeCheck } from '@partbuddy/geometry';
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { TFunction } from 'i18next';
 
 import type { ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanCut, type ScanMark, type ScanRestore } from '../state/store';
+import { useStudio, type BodyModel, type ScanCut, type ScanInsert, type ScanMark, type ScanRestore } from '../state/store';
 import { failureNotice } from '../ui/failure';
-import type { ScanEdited, ScanSmaller } from '../workers/scan.worker';
+import type { ScanAnswers, ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
 import { scanGeometry } from './prepare';
 import { askScanWorker } from './worker';
@@ -40,7 +40,7 @@ export function leaveScanTools(): void {
   dropMerge();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
-  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null });
+  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null, scanInsert: null });
 }
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
@@ -386,5 +386,70 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
       return;
     }
     useStudio.setState({ scanRoom: { revision: after.revision, least: room.least, low: room.low, clearance, tight: room.tight.length > 0 ? lit(room.tight) : null } });
+  });
+}
+
+/** The scan's outline and those of `others` from above, laid out as a drawer insert; what was set before is kept. */
+export function outlineScans(id: string, others: string[], room: number, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const before = useStudio.getState().scanInsert;
+    if (!before) leaveScanTools();
+    const tools: ScanInsert['tools'] = [];
+    for (const scan of [id, ...others]) {
+      const outline = await askScanWorker({ call: 'outline', scan, room });
+      if (outline) tools.push({ ...outline, scan });
+    }
+    const { treeSelection, scans } = useStudio.getState();
+    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
+    const box = scans.find((scan) => scan.id === id)?.geometry?.boundingBox;
+    if (!box || tools[0]?.scan !== id) {
+      useStudio.getState().setNotice({ tone: 'info', text: t('scan.insert.none') });
+      return;
+    }
+    // Two thirds of the tool in the pocket: it lies fast and can still be taken hold of.
+    const rest = before ?? { size: null, grip: 0.5, height: null, gripDepth: null, depth: Math.max(3, Math.round(((box.max.z - box.min.z) * 2) / 3)) };
+    useStudio.setState({ scanInsert: { ...rest, room, tools, bottom: box.min.z } });
+  });
+}
+
+/** Left under the pocket and the troughs when no height is given (mm). */
+const FLOOR = 2;
+/** The insert as it would be built, with the sizes that were left open. */
+export function laidOut(insert: ScanInsert) {
+  const plan = insertPlan(insert.tools.map(({ curves }) => curves), insert);
+  const gripDepth = insert.gripDepth ?? insert.depth;
+  const deepest = Math.max(insert.depth, plan.grips.length > 0 ? gripDepth : 0);
+  const height = insert.height ?? deepest + FLOOR;
+  return { ...plan, gripDepth, height, floor: height - deepest };
+}
+
+/** Builds the insert, then measures the room every tool really has in it. */
+export function buildInsert(id: string, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const { scanInsert: insert } = useStudio.getState();
+    if (!insert) return;
+    const { corner, size, pockets, grips, offsets, gripDepth, height } = laidOut(insert);
+    const { bottom, depth, room: wanted, tools } = insert;
+    const made = await platform().scans.insert({ corner, size, bottom, height, depth, pockets, grips, gripDepth });
+    const { setNotice } = useStudio.getState();
+    if (!made.ok) {
+      setNotice({ tone: 'danger', text: t('scan.insert.refused'), detail: made.detail });
+      return;
+    }
+    leaveScanTools();
+    setNotice({ tone: 'success', text: t('scan.insert.built', { name: made.body }) });
+    const now = await mirrored(made.body, made.revision);
+    const index = now?.model.geometry.index;
+    if (!now || !index) return;
+    const rooms: NonNullable<ScanAnswers['room']>[] = [];
+    for (const [i, { scan }] of tools.entries()) {
+      // Near the floor: the troughs are often less deep than the pocket, and only the outline is there.
+      const found = await askScanWorker({ call: 'insertRoom', scan, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), at: bottom + depth * 0.1, offset: offsets[i] ?? [0, 0], room: wanted });
+      if (found) rooms.push(found);
+    }
+    const { treeSelection, model: after } = useStudio.getState();
+    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready' || rooms.length === 0) return;
+    const tight = rooms.flatMap(({ tight: corners }) => [...corners]);
+    useStudio.setState({ scanRoom: { insert: true, revision: after.revision, least: Math.min(...rooms.map(({ least }) => least)), low: Math.min(...rooms.map(({ low }) => low)), clearance: wanted, tight: tight.length > 0 ? lit(Float32Array.from(tight)) : null } });
   });
 }

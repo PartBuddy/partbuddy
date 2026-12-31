@@ -1309,6 +1309,29 @@
       "apart": "„{body}“ liegt nicht am Scan, es gibt kein Spiel zu messen.",
       "timeout": "SolidCraft hat die Tasche nicht rechtzeitig geschnitten und wurde neu gestartet. Dein Entwurf ist wie davor. Schneide Unnötiges vom Scan ab oder nimm mehr Spiel.",
       "refused": "Die Tasche ließ sich nicht aus „{body}“ schneiden."
+    },
+    "insert": {
+      "title": "Schubladeneinlage",
+      "make": "Umriss von oben",
+      "hint": "Leg das Werkzeug zuerst so hin, wie es in der Schublade liegen soll.",
+      "none": "Der Scan hat keinen Umriss von oben.",
+      "room": "Spiel je Seite",
+      "others": "Auch in die Einlage",
+      "beside": "Die anderen Scans bekommen ihren Platz daneben, mit derselben Tiefe. In der Ansicht bleiben sie, wo sie sind.",
+      "x": "Länge X",
+      "y": "Breite Y",
+      "height": "Höhe",
+      "depth": "Tiefe Fach",
+      "grip": "Griffmulde zum Herausnehmen",
+      "gripAt": "Lage",
+      "gripDepth": "Tiefe Mulde",
+      "left": "Es bleiben {wall} mm Rand und {floor} mm Boden.",
+      "thin": "Zu dünn zum Bauen: {wall} mm Rand, {floor} mm Boden. Nötig sind mindestens {least} mm.",
+      "weak": "Dünn: {wall} mm Rand, {floor} mm Boden. Ab {good} mm wird es stabil.",
+      "apart": "{count, plural, one {Ein Stück} other {# Stücke}} neben dem Werkzeug {count, plural, one {bleibt} other {bleiben}} weg. Entferne lose Stücke, oder führ die Scans zusammen.",
+      "build": "Einlage bauen",
+      "built": "„{name}“ gebaut. Das Spiel wird am Scan nachgemessen.",
+      "refused": "SolidCraft konnte die Einlage nicht bauen."
     }
   },
   "structure": {

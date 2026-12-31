@@ -147,6 +147,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.scanPocket]: { tool: 'partbuddy_scan' },
   [invokeChannels.scanSketch]: { tool: 'partbuddy_scan' },
   [invokeChannels.scanPiece]: { reason: 'the user chooses among the proposals by eye' },
+  [invokeChannels.scanInsert]: { reason: 'the assistant builds one with partbuddy_scan and its own sketches' },
   [invokeChannels.scanAnswer]: { reason: 'carries the view’s answers to partbuddy_scan' },
   [invokeChannels.scanKeep]: { reason: SCANS },
   [invokeChannels.scanSave]: { reason: FILES },

@@ -530,7 +530,7 @@ export function drilledBlock([x, y, z]: Point, radius: number, facets: number): 
 
 /** The distance to a solid, below zero inside: parts to scan from two sides. */
 export type Shape = (p: Vec3) => number;
-const boxAt = (middle: Vec3, half: Vec3): Shape => (p) => {
+export const boxAt = (middle: Vec3, half: Vec3): Shape => (p) => {
   const d = p.map((value, k) => Math.abs(value - (middle[k] ?? 0)) - (half[k] ?? 0));
   return Math.hypot(...d.map((value) => Math.max(value, 0))) + Math.min(0, Math.max(...d));
 };

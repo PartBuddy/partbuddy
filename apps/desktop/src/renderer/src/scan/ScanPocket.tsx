@@ -17,7 +17,6 @@ export function ScanPocket({ scan }: { scan: ScanModel }) {
   const { t, i18n } = useTranslation();
   const busy = useStudio((s) => s.scanBusy);
   const hull = useStudio((s) => s.scanHull);
-  const room = useStudio(currentRoom);
   const print = useStudio((s) => s.print);
   const model = useStudio((s) => s.model);
   const [opening, setOpening] = useState<Opening>('top');
@@ -98,16 +97,25 @@ export function ScanPocket({ scan }: { scan: ScanModel }) {
           {t('scan.pocket.working')}
         </p>
       ) : null}
-      {room ? (
-        <p
-          className={room.tight ? 'rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-text' : 'px-1 text-xs text-text-muted tabular-nums'}
-          role="status"
-          data-testid="scan-room"
-          data-state={room.tight ? 'tight' : 'free'}
-        >
-          {t(room.least < 0 ? 'scan.pocket.collides' : room.tight ? 'scan.pocket.tight' : 'scan.pocket.free', { least: number(Math.abs(room.least)), low: number(room.low), wanted: number(room.clearance) })}
-        </p>
-      ) : null}
+      <RoomNote insert={false} />
     </>
+  );
+}
+
+/** The room measured last: in a pocket cut into a body, or in a drawer insert. */
+export function RoomNote({ insert }: { insert: boolean }) {
+  const { t, i18n } = useTranslation();
+  const room = useStudio(currentRoom);
+  if (!room || (room.insert ?? false) !== insert) return null;
+  const number = (value: number) => new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  return (
+    <p
+      className={room.tight ? 'rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-text' : 'px-1 text-xs text-text-muted tabular-nums'}
+      role="status"
+      data-testid="scan-room"
+      data-state={room.tight ? 'tight' : 'free'}
+    >
+      {t(room.least < 0 ? 'scan.pocket.collides' : room.tight ? 'scan.pocket.tight' : 'scan.pocket.free', { least: number(Math.abs(room.least)), low: number(room.low), wanted: number(room.clearance) })}
+    </p>
   );
 }

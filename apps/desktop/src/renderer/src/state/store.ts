@@ -11,7 +11,7 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanSketch, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, InsertWish, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanSketch, ToolOutline, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry, Matrix4 } from 'three';
 import { create } from 'zustand';
 
@@ -113,6 +113,16 @@ export interface ScanMerge {
   joining: boolean;
   /** All shown scans at once: where each lies, null for one that finds no place or several; empty while it is worked out. */
   all?: { id: string; laid: ScanLaid | null }[];
+}
+/** A drawer insert laid out round the outlines of the selected scan and others; a height or size left null follows from the rest. */
+export interface ScanInsert extends InsertWish {
+  room: number;
+  tools: (ToolOutline & { scan: string })[];
+  /** Where the selected scan's underside is: the pocket's floor. */
+  bottom: number;
+  height: number | null;
+  depth: number;
+  gripDepth: number | null;
 }
 /** A cut through the selected scan as lines and arcs; `used`: which of its loops become the sketch. */
 export interface ScanCut {
@@ -475,8 +485,9 @@ interface StudioState {
   /** The fit hull of the selected scan, to look at before it is cut: what follows the scan, and what was closed or filled. */
   scanHull: { clearance: number; step: number; triangles: number; stl: Uint8Array; near: BufferGeometry; filled: BufferGeometry | null } | null;
   /** The room the scan has in the pocket cut last; `tight` marks where there is too little. Holds for the design of that `revision` only. */
-  scanRoom: { revision: number; least: number; low: number; clearance: number; tight: BufferGeometry | null } | null;
+  scanRoom: { revision: number; least: number; low: number; clearance: number; tight: BufferGeometry | null; /** Of a drawer insert, not of a pocket cut into a body. */ insert?: true } | null;
   scanCompared: ScanCompared | null;
+  scanInsert: ScanInsert | null;
   /** A scan is being worked on: its tools wait. */
   scanBusy: boolean;
   hover: Pick | null;
@@ -776,6 +787,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanFaces: [],
   scanHull: null,
   scanRoom: null,
+  scanInsert: null,
   scanCompared: null,
   scanBusy: false,
   hover: null,

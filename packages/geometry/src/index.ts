@@ -109,5 +109,6 @@ export { smallerScan, write3mf, type SmallerScan } from './scanExport';
 export { leanOf, straight } from './scanStraight';
 export { sectionOf, type ScanOutline } from './scanSection';
 export { arcCircle, curvePoints, sketchOf, type ScanCurve, type ScanSketch, type SketchLoop } from './scanSketch';
+export { insertPlan, insertRoom, toolOutline, type InsertPlan, type InsertWish, type ToolOutline } from './scanOutline';
 export { betweenFaces, faceAt, mainFaces, openSide, type ScanFace, type ScanSurface } from './scanFace';
 export { standingOf, tippingOf, type Standing, type StandingMesh, type Tipping } from './standing';

@@ -195,6 +195,7 @@ const api: PartBuddyApi = {
     pocket: (body, stl) => invoke(invokeChannels.scanPocket, { body, stl }),
     sketch: (request) => invoke(invokeChannels.scanSketch, request),
     piece: (stl) => invoke(invokeChannels.scanPiece, { stl }),
+    insert: (request) => invoke(invokeChannels.scanInsert, request),
     onChange: (listener) => subscribe(eventChannels.scansChanged, listener),
     onAsk: (listener) => subscribe(eventChannels.scanAsk, listener),
     answer: (id, answer) => invoke(invokeChannels.scanAnswer, { id, answer }),
