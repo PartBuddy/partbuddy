@@ -172,6 +172,8 @@ export const COMMANDS = [
   // Only the picked places of the bodies as a 3MF, to print and try the fit before the whole part (2026-12-30).
   command('selection.fitTest', 'selection', 'viewport', []),
   command('move.fine', 'selection', 'viewport', [['alt', 'drag']], mouse),
+  // What is marked on a 3D scan goes.
+  command('scan.cut', 'selection', 'viewport', [['del']]),
   // Structure
   command('tree.move', 'structure', 'tree', [['up'], ['down']], local),
   command('tree.ends', 'structure', 'tree', [['home'], ['end']], local),

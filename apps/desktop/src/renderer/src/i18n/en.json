@@ -1160,14 +1160,16 @@
       "down": "Face to the bed",
       "front": "Face to the front",
       "cut": "Remove",
-      "keep": "Keep",
+      "unmark": "Discard the marking",
       "undo": "Step back",
       "reset": "As scanned",
       "face": "Measure a face",
       "section": "Cut to a sketch"
     },
     "hint": {
-      "lasso": "Draw a loop around what should go. It counts through the whole scan.",
+      "lasso": "Draw loops around what should go, as many as you like. They count through the whole scan.",
+      "lassoOff": "Draw a loop around what should stay after all.",
+      "turn": "To turn the view, hold the space bar and drag.",
       "down": "Click the face the part should stand on.",
       "front": "Click the face that should look to the front.",
       "face": "Click a face. A second one gives the distance between them.",
@@ -1176,10 +1178,16 @@
       "smooth": "Click a burr or the bump of a marker. The reach must go past it. Edges stay.",
       "smoothLasso": "Draw a loop round the place, a little larger than the bump. Only what you see is smoothed, and edges stay."
     },
+    "marking": "Marking what should go",
+    "lasso": {
+      "label": "What the loop does",
+      "add": "Mark",
+      "off": "Unmark"
+    },
     "marked": {
       "table": "Marked red: the table and what lies loose round it ({triangles} triangles). Nothing red on the part? Then remove it.",
       "loose": "Marked red: {count, plural, one {# loose piece} other {# loose pieces}} ({triangles} triangles).",
-      "lasso": "Marked red: {triangles} triangles inside the loop."
+      "lasso": "Marked red: {triangles} triangles."
     },
     "fill": {
       "done": "{count, plural, one {Filled # hole} other {Filled # holes}}, the widest {widest} mm across. What is green was not scanned: compare it with the real part, \"Step back\" takes it away.",
@@ -3201,6 +3209,12 @@
       "fine": {
         "label": "Move finely",
         "keywords": "precise, handle, drag, fein verschieben"
+      }
+    },
+    "scan": {
+      "cut": {
+        "label": "Remove what is marked on the scan",
+        "keywords": "3D scan, lasso, table, turntable, delete, remove marked"
       }
     },
     "tree": {

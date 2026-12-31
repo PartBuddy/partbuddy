@@ -22,9 +22,10 @@ import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
-import { cutThrough, followForm, GLUE_GAP, leaveScanTools, measureFace, restoreScan, smoothScan, standScan } from '../scan/actions';
+import { cutThrough, dropMark, followForm, GLUE_GAP, leaveScanTools, measureFace, restoreScan, smoothScan, standScan } from '../scan/actions';
 import { clickPair } from '../scan/mergeActions';
-import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
+import { ScanMarking } from '../scan/ScanMarking';
+import { useSelectedScan } from '../scan/ScanPanel';
 import { ScanPartDialog } from '../scan/ScanPartDialog';
 import { ScanReading } from '../scan/ScanReading';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
@@ -735,7 +736,11 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
     // While measuring Esc drops the started points first, then ends the tool (B11); the measures stay until a later Esc
     // with nothing selected removes them (W5).
     const { measuring, measurePoints, dropMeasure, setMeasuring, measurements, clearMeasurements, selections, scanTool, scanMark, scanRestore, scanMerge } = useStudio.getState();
-    if (scanTool || scanMark || scanRestore || scanMerge) {
+    if (scanMark) {
+      dropMark();
+      return;
+    }
+    if (scanTool || scanRestore || scanMerge) {
       leaveScanTools();
       return;
     }
@@ -954,7 +959,9 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         if (onScan && scanTool === 'pairs') void clickPair(onScan.scan, onScan.point, t);
         return;
       }
-      if (scanTool && scanTool !== 'lasso' && scanTool !== 'smoothLasso' && scanTool !== 'pairs') {
+      // With the space bar held the lasso leaves the button to the view, not to picking.
+      if (scanTool === 'lasso' || scanTool === 'smoothLasso') return;
+      if (scanTool && scanTool !== 'pairs') {
         if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'form' ? followForm(onScan.scan, { point: onScan.point, axis: useStudio.getState().scanForm?.ask.axis ?? null }, t) : scanTool === 'smooth' ? smoothScan(onScan.scan, { point: onScan.point }, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, { point: onScan.point, way: scanTool }, t));
         return;
       }
@@ -1847,7 +1854,6 @@ export function Viewer() {
   useProjectViewData();
   useScans();
   const scan = useSelectedScan();
-  const lasso = useStudio((s) => s.scanTool === 'lasso' || s.scanTool === 'smoothLasso');
   const scanned = useStudio((s) => s.scans.some((scan) => scan.geometry !== null));
   const bodies = model.status === 'ready' ? model.bodies : NO_BODIES;
   // The first hover would build the pick trees (up to ~4 ms); build them body by body while the browser is idle.
@@ -1925,7 +1931,7 @@ export function Viewer() {
         <>
           <div className={`relative h-full w-full ${offline ? 'opacity-50 grayscale' : ''}`} data-testid="viewport">
             <Scene documentId={model.documentId} bodies={model.bodies} sketches={model.sketches} steps={steps} layout={layout} />
-            {lasso && scan ? <ScanLasso scan={scan} /> : null}
+            {scan ? <ScanMarking scan={scan} /> : null}
           </div>
           <div className={hud}>
             <ViewCube />

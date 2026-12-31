@@ -4,6 +4,7 @@ import { Button as AriaButton, Focusable } from 'react-aria-components';
 import { pressable } from '../ui/Button';
 import { fieldBox } from '../ui/Field';
 import { commandKeys, type CommandId } from '../commands/registry';
+import { useStudio } from '../state/store';
 import { Tip } from '../ui/Tooltip';
 import { ContextMenu, MENU_GROUPS, MenuHead, MenuItem, MenuSection, useContextMenu, useMenuGroupTitle, type MenuGroup } from '../ui/Menu';
 
@@ -141,6 +142,11 @@ function useRow(id: string) {
       if (event.target === event.currentTarget) setCurrent(id);
     },
   };
+}
+
+function marking(): boolean {
+  const { scanMark, scanTool } = useStudio.getState();
+  return scanMark !== null || scanTool === 'lasso';
 }
 
 const toParent = (row: HTMLElement) => row.parentElement?.closest('[role="group"]')?.previousElementSibling as HTMLElement | null | undefined;
@@ -461,8 +467,9 @@ export function TreeItem({
     };
     if (event.key === 'Enter') handled(onEnter ?? onSelect);
     else if (event.key === 'F2') handled(onRename);
-    // Delete runs the row's own delete (W4), as its menu row would; not while that says why it cannot.
-    else if (event.key === 'Delete' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) handled(actions?.find((action) => action.command === 'tree.delete' && action.reason === undefined)?.onAction);
+    // Delete runs the row's own delete (W4), as its menu row would; not while that says why it cannot. While places of a
+    // scan are being marked to go, the key takes those (`scan.cut`), not the scan itself.
+    else if (event.key === 'Delete' && !event.repeat && !marking() && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) handled(actions?.find((action) => action.command === 'tree.delete' && action.reason === undefined)?.onAction);
     else if (event.key === ' ') handled(onSpace);
     else if (event.key === 'ArrowRight' && expanded === false) handled(() => onExpand?.(true));
     else if (event.key === 'ArrowLeft' && expanded === true) handled(() => onExpand?.(false));
