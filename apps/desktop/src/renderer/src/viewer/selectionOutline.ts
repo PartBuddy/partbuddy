@@ -216,6 +216,12 @@ interface OcclusionComposite {
   neuralCompositerMaterial: ShaderMaterial | null;
 }
 
+/**
+ * How much deeper (pixels) the ring reaches into the face: the dark silhouette hull (silhouette.ts) reaches exactly as far
+ * past a rim as the ring's three fifths, and its smoothed edge showed as a dark hairline inside the ring of a bore.
+ */
+const HULL_COVER = 0.75;
+
 /** Runs a drawing between the composer's passes, without touching its buffers. */
 class MaskPass extends Pass {
   constructor(private readonly draw: (renderer: WebGLRenderer) => void) {
@@ -277,11 +283,11 @@ export class SelectionOutline extends Effect {
     });
   }
 
-  /** The ring's colours and its width in drawing-buffer pixels, three fifths of it inside the face. */
+  /** The ring's colours and its width in drawing-buffer pixels, three fifths of it (and HULL_COVER) inside the face. */
   configure(seen: Color, hidden: Color, width: number): void {
     (this.uniforms.get('seenColor')?.value as Color).copy(seen);
     (this.uniforms.get('hiddenColor')?.value as Color).copy(hidden);
-    (this.uniforms.get('radius') as Uniform).value = width * 0.6;
+    (this.uniforms.get('radius') as Uniform).value = width * 0.6 + HULL_COVER;
     (this.uniforms.get('outside') as Uniform).value = width * 0.4;
     maskUniforms.fringe.value = Math.round(width * 0.6);
     this.drawn = null;
