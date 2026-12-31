@@ -155,3 +155,62 @@ export function gifStudy(ways: readonly { joint: number; index: number; value: n
   });
   return { steps, keys };
 }
+
+/** A joint value the user drives. */
+export type JointHandle = Pick<JointPreview, 'joint' | 'index'>;
+
+/**
+ * What pulling at a body in the view drives (G4b): the values of the joint nearest to it (beyond two joints of a chain
+ * the one that moves fewer bodies), and for one that follows a motion link the value that drives it. None for a body
+ * no joint moves, or one the view cannot move.
+ */
+export function handlesOf(joints: Joint[], body: string): JointHandle[] {
+  const [nearest] = joints.filter((joint) => joint.axis && joint.origin && joint.bodies?.includes(body)).sort((a, b) => (a.bodies?.length ?? 0) - (b.bodies?.length ?? 0) || a.id - b.id);
+  return (nearest?.values ?? []).map((value, index) => {
+    let handle: JointHandle = { joint: nearest?.id ?? -1, index };
+    let link = value.follows;
+    // As many links as withFollowers goes along.
+    for (let round = 0; link && round < 8; round += 1) {
+      const { joint, index: at } = link;
+      handle = { joint, index: at };
+      link = joints.find((entry) => entry.id === joint)?.values[at]?.follows;
+    }
+    return handle;
+  });
+}
+
+/** A point of a body where the view shows it, and back to where the mirror has it. */
+export function posed(move: JointMove | undefined, point: Vec3): Vec3 {
+  return move ? (rotate(move.quaternion, point).map((value, i) => value + (move.position[i] ?? 0)) as Vec3) : point;
+}
+export function unposed(move: JointMove | undefined, point: Vec3): Vec3 {
+  if (!move) return point;
+  const [x, y, z, w] = move.quaternion;
+  return rotate([-x, -y, -z, w], point.map((value, i) => value - (move.position[i] ?? 0)) as Vec3);
+}
+
+/**
+ * The value within the range that brings the grabbed point nearest to the pointer: `off` is their distance on screen at
+ * a value. Searched from where the joint stands, so a turn follows the pointer round and does not jump to the far side
+ * of its circle where that looks as near.
+ */
+export function pullTo(off: (value: number) => number, from: number, [min, max]: [number, number]): { value: number; off: number } {
+  let value = Math.min(max, Math.max(min, from));
+  let best = off(value);
+  for (let step = 8; step > 0.01; ) {
+    const [low, high] = [Math.max(min, value - step), Math.min(max, value + step)];
+    const [offLow, offHigh] = [off(low), off(high)];
+    if (Math.min(offLow, offHigh) < best - 1e-9) {
+      value = offLow < offHigh ? low : high;
+      best = Math.min(offLow, offHigh);
+    } else step /= 2;
+  }
+  return { value, off: best };
+}
+
+/** A pulled value in the slider's steps; the ends of the way are met exactly. */
+export function pullStep(value: number, step: number, [min, max]: [number, number]): number {
+  if (value - min < 1e-6) return min;
+  if (max - value < 1e-6) return max;
+  return Math.min(max, Math.max(min, Math.round(value / step) * step));
+}

@@ -7,6 +7,7 @@ import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSIO
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
 import { launchApp, projectTab, showAssistant } from './launch';
+import { cameraSettled, spotOf } from './view';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -4964,6 +4965,24 @@ test('a hinge plays in the view, stops where SolidCraft found the parts touching
     await panel.getByTestId('joint-reset').click();
     await expect(panel.getByRole('slider', { name: 'Hinge' })).toHaveValue('0', { timeout: 30_000 });
     await expect(panel.getByTestId('joint-error')).toHaveCount(0);
+    // The flap itself, pulled down in the view (G4b): held just short of the touch, and driven there when it is let go.
+    await expect(panel.getByRole('slider', { name: 'Hinge' })).toBeEnabled({ timeout: 30_000 });
+    await cameraSettled(page);
+    const [x, y] = await spotOf(page, [70, 15, 4]);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 20, { steps: 8 });
+    await page.screenshot({ path: test.info().outputPath('hinge-pulled.png') });
+    await page.mouse.move(x, y + 300, { steps: 12 });
+    await expect.poll(shown).toBe(28);
+    await expect(stopped).toContainText('Flap and Base touch here: at 28.1°');
+    await page.screenshot({ path: test.info().outputPath('hinge-pulled-to-touch.png') });
+    await page.mouse.up();
+    await expect(panel.getByTestId('joint-value').locator('output')).toHaveText('28°', { timeout: 30_000 });
+    await expect(panel.getByTestId('joint-keep')).toHaveCount(0);
+    await page.getByTestId('print-check').click();
+    await expect(findings.locator('[data-kind="posed"]')).toContainText('Hinge stands at 28°', { timeout: 30_000 });
+    await expect(findings.locator('[data-kind="overlap"]')).toHaveCount(0);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true });

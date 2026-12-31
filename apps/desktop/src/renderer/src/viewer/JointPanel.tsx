@@ -10,6 +10,7 @@ import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
 import { SegmentedControl, SliderBar } from '../ui/Choice';
 import { canRecord, recordView, type Recording, type RecordingFault } from './recording';
+import { jointLink } from './JointDrag';
 import { gifStudy, playRange, playStep, TRAVEL_SECONDS, withFollowers, type JointPreview } from './jointPose';
 
 type JointValue = Joint['values'][number];
@@ -33,6 +34,9 @@ export function jointRange(value: JointValue): [number, number] {
   const open = value.unit === 'deg' ? 180 : 100;
   return [Math.min(value.limits?.[0] ?? -open, value.value), Math.max(value.limits?.[1] ?? open, value.value)];
 }
+
+/** What the check found in the way of a joint value moved alone. */
+const stopsOf = (stops: Blocked[], joint: Joint, value: JointValue) => stops.filter((stop) => stop.joint === joint.name && stop.unit === value.unit);
 
 /** A joint value that can play: the mirror gave its joint an axis, so its bodies move in the view, it has a way to go, and it is no follower of another value (a gear's mate moves with its driver). */
 export function playableValues(joints: Joint[]): { key: string; joint: Joint; index: number; value: JointValue; range: [number, number] }[] {
@@ -121,7 +125,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     const alone = play.length === 1 || order === 'inTurn';
     const targets = playable
       .filter((entry) => play.includes(entry.key))
-      .map((entry) => ({ ...entry, full: entry.range[1] - entry.range[0], ...playRange(entry.range, entry.value.value, alone ? stops.filter((stop) => stop.joint === entry.joint.name && stop.unit === entry.value.unit) : []) }));
+      .map((entry) => ({ ...entry, full: entry.range[1] - entry.range[0], ...playRange(entry.range, entry.value.value, alone ? stopsOf(stops, entry.joint, entry.value) : []) }));
     // The joints that played are gone (the assistant rebuilt them): nothing plays.
     if (targets.length === 0) {
       setPlay(null);
@@ -215,6 +219,38 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     else setPreview(null);
   };
 
+  // The part itself pulled in the view (JointDrag) moves as its slider does; the panel lends it its ways and its move.
+  useEffect(() => {
+    if (busy) return;
+    const show = (entry: JointPreview) => {
+      setPlay(null);
+      setPreview([...(useStudio.getState().jointPreview ?? []).filter((other) => !(other.joint === entry.joint && other.index === entry.index)), entry]);
+    };
+    jointLink.current = {
+      wayOf: ({ joint: id, index }) => {
+        const joint = joints.find((entry) => entry.id === id);
+        const value = joint?.values[index];
+        if (!joint || !value) return null;
+        const way = playRange(jointRange(value), value.value, stopsOf(stops, joint, value));
+        // A stop is known to the tenth: the part is held one before it, clear of what it meets.
+        const [min, max] = way.range;
+        return { ...way, range: [way.low ? Math.min(min + 0.1, value.value) : min, way.high ? Math.max(max - 0.1, value.value) : max], step: stepOf(value), value: value.value };
+      },
+      pull: (to, stop) => {
+        setStopped(stop ?? null);
+        show(to);
+      },
+      letGo: keep,
+      cancel: () => {
+        setStopped(null);
+        setPreview(null);
+      },
+    };
+    return () => {
+      jointLink.current = null;
+    };
+  });
+
   /** Records the view while the joints that play (or all of them) run once through their way, then asks where to save it. */
   const record = (keys: string[]) => {
     const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="viewport"] canvas');
@@ -230,7 +266,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     const alone = keys.length === 1 || order === 'inTurn';
     const ways = playable
       .filter((entry) => keys.includes(entry.key))
-      .map((entry) => ({ joint: entry.joint.id, index: entry.index, value: entry.value.value, range: playRange(entry.range, entry.value.value, alone ? stops.filter((stop) => stop.joint === entry.joint.name && stop.unit === entry.value.unit) : []).range }));
+      .map((entry) => ({ joint: entry.joint.id, index: entry.index, value: entry.value.value, range: playRange(entry.range, entry.value.value, alone ? stopsOf(stops, entry.joint, entry.value) : []).range }));
     const gif = ways.length > 0 ? gifStudy(ways, order === 'together') : undefined;
     const take = recordView(canvas, Math.min(MAX_RECORDING, once * (order === 'inTurn' ? keys.length : 1)) * 1000);
     recording.current = take;

@@ -56,6 +56,7 @@ import { animateCamera, upright, ViewCube, ViewCubeSync } from './ViewCube';
 import { edgeLookFor, gridStep, lineScaleFor, needsReframe, type EdgeLook } from './framing';
 import { pickBox, selectionBox, VIEW_DIRECTIONS, type PickArrays } from './camera';
 import { ViewTools } from './ViewTools';
+import { JointDrag } from './JointDrag';
 import { pickerLink, SelectionBarSync, ViewportControls } from './ViewportMenu';
 import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
@@ -1805,6 +1806,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <FrameDesign documentId={documentId} bodies={bodies} sketches={sketches} />
       <StandardViews bodies={bodies} shown={shown} sketches={sketches} />
       <CursorNavigation meshes={meshes} scanGroup={scanGroup} />
+      <JointDrag bodies={bodies} meshes={meshes} scanGroup={scanGroup} clickSlop={scene.clickSlop} />
       <SpaceMouseNavigation />
       <FollowChanges />
       <FocusRequest />

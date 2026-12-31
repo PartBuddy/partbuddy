@@ -2770,6 +2770,138 @@ test('the playback stops where the check found parts in the joint\'s way, and go
   expect(fake.joints[0]?.values[0]?.value).toBe(0);
 });
 
+test('a moving part is pulled in the view: it follows its joint, stops where parts touch, and the view still turns and picks (G4b)', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  hingedClips(fake);
+  // The clips lie on one another here and a ray meets the first one: that is the one that moves.
+  const [hinge] = fake.joints;
+  if (!hinge) throw new Error('no joint');
+  Object.assign(hinge, { a: 2, b: 1 });
+  fake.sweepStops.set(-180, { stopped_at: -28.07, stopped_by: { a: 'CableClip:1', b: 'Second clip:1', at: [10, 5, 2] } });
+  await fake.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+  await page.getByTestId('print-check').click();
+  const findings = page.getByTestId('print-check-panel');
+  await expect(findings.locator('[data-kind="blocked"]')).toContainText('touch at -28.1°');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(findings).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 45_000 });
+  await page.getByTestId('joints').click();
+  const panel = page.getByTestId('joint-panel');
+  const shown = async () => Number(await panel.getByTestId('joint-value').getAttribute('data-shown'));
+  const driven = () => fake?.joints[0]?.values[0]?.value;
+  const canvas = page.getByTestId('viewport').locator('canvas').first();
+  const cursor = () => canvas.evaluate((element) => (element as unknown as { style: { cursor: string } }).style.cursor);
+  await cameraSettled(page);
+  // A place of the part, found by the hand the pointer becomes over it.
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('no canvas');
+  const [middleX, middleY] = [box.x + box.width / 2, box.y + box.height / 2];
+  let [x, y] = [0, 0];
+  await expect(async () => {
+    for (const [dx, dy] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40], [80, 20], [-80, -20]] as const) {
+      await page.mouse.move(middleX + dx, middleY + dy);
+      // The hand of the place before may still show on a slow runner: long enough for this one's.
+      await page.waitForTimeout(700);
+      if ((await cursor()) !== 'grab') continue;
+      [x, y] = [middleX + dx, middleY + dy];
+      return;
+    }
+    throw new Error('no place of the part under the pointer');
+  }).toPass();
+  const pull = async (dx: number, dy: number) => {
+    // The part is back in its place on screen, not only in the state: pressed before that frame, the press misses it.
+    await expect(async () => {
+      await page.mouse.move(x + 1, y);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(300);
+      expect(await cursor()).toBe('grab');
+    }).toPass();
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 12 });
+  };
+  const camera = await cameraOf(page);
+  // Which way opens the hinge depends on where the part was taken: each way is a pull of its own until one does.
+  let way: [number, number] = [0, 0];
+  for (const [dx, dy] of [[0, 200], [200, 200], [200, 0], [200, -200], [0, -200], [-200, -200], [-200, 0], [-200, 200]] as const) {
+    way = [dx, dy];
+    await pull(dx, dy);
+    // A runner that draws a few frames a second takes its time to show it.
+    const opened = await expect.poll(shown, { timeout: 2000 }).toBe(-28).then(() => true, () => false);
+    if (opened) break;
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  }
+  // As far as the check found the way clear, short of the touch it names.
+  await expect.poll(shown).toBe(-28);
+  await expect(panel.getByTestId('joint-stopped')).toContainText('touch here: at −28.1°');
+  expect(await cursor()).toBe('grabbing');
+  expect(driven()).toBe(0);
+  await page.getByTestId('viewer').screenshot({ path: test.info().outputPath('joint-pulled.png') });
+  // Escape puts it back, and the rest of that press does nothing.
+  await page.keyboard.press('Escape');
+  await expect.poll(shown).toBe(0);
+  await expect(panel).toBeVisible();
+  await page.mouse.move(x + way[0] / 2, y + way[1] / 2, { steps: 4 });
+  await page.mouse.up();
+  expect(await shown()).toBe(0);
+  expect(driven()).toBe(0);
+  // Let go, SolidCraft is driven there, in the slider's whole degrees or to where the way ends.
+  await pull(...way);
+  await expect.poll(shown).toBe(-28);
+  await page.mouse.up();
+  await expect.poll(driven).toBe(-28);
+  await expect(panel.getByTestId('joint-error')).toHaveCount(0);
+  // The camera took no part in it (a press only moves the point the next turn goes round).
+  const still = await cameraOf(page);
+  still?.position.forEach((value, i) => {
+    expect(value).toBeCloseTo(camera?.position[i] ?? NaN, 6);
+  });
+  await panel.getByTestId('joint-reset').click();
+  await expect.poll(driven).toBe(0);
+  await expect(panel.getByRole('slider', { name: 'Hinge' })).toHaveValue('0');
+  // A click picks as before, and a drag beside the part turns the view.
+  await expect(panel.getByRole('slider', { name: 'Hinge' })).toBeEnabled();
+  await page.mouse.click(x, y);
+  await expect(page.getByTestId('selection-bar')).toBeVisible();
+  expect(driven()).toBe(0);
+  // The selection's card lies over the middle of the view: gone with it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('selection-bar')).toHaveCount(0);
+  // Low in the view, beside the part: no hand there.
+  let beside: [number, number] | null = null;
+  for (const [across, down] of [[0.08, 0.6], [0.15, 0.85], [0.9, 0.85], [0.92, 0.6]] as const) {
+    const [left, top] = [box.x + box.width * across, box.y + box.height * down];
+    await page.mouse.move(left, top);
+    await page.waitForTimeout(700);
+    const over = await page.evaluate(([at, from]) => (globalThis as unknown as { document: { elementFromPoint(x: number, y: number): { tagName: string } | null } }).document.elementFromPoint(at, from)?.tagName, [left, top] as const);
+    if (over === 'CANVAS' && (await cursor()) === '') beside = [left, top];
+    if (beside) break;
+  }
+  if (!beside) throw new Error('no free place in the view');
+  await page.mouse.down();
+  await page.mouse.move(beside[0] + 60, beside[1] + 20, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position.map(Math.round))).not.toBe(JSON.stringify(camera?.position.map(Math.round)));
+  expect(driven()).toBe(0);
+  // With the panel closed the part is no handle: a drag on it turns the view.
+  await page.getByTestId('joints').click();
+  await expect(panel).toHaveCount(0);
+  await cameraSettled(page);
+  const before = JSON.stringify((await cameraOf(page))?.position.map(Math.round));
+  await page.mouse.move(middleX, middleY);
+  expect(await cursor()).toBe('');
+  await page.mouse.down();
+  await page.mouse.move(middleX + 100, middleY, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => JSON.stringify((await cameraOf(page))?.position.map(Math.round))).not.toBe(before);
+  expect(driven()).toBe(0);
+});
+
 test('the joints playing are saved as a video file', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
