@@ -1538,6 +1538,10 @@ if (!app.requestSingleInstanceLock()) {
       log('started a new project');
       return undefined;
     });
+    /** The view says what runs only from here on, not behind the open dialog. */
+    const filePicked = () => {
+      bridge.emit(mainWindow?.webContents ?? null, eventChannels.filePicked, null);
+    };
     bridge.handle(invokeChannels.projectOpen, async () => {
       const options: Electron.OpenDialogOptions = {
         title: german ? 'Projekt öffnen' : 'Open project',
@@ -1548,6 +1552,7 @@ if (!app.requestSingleInstanceLock()) {
       const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
       const [file] = picked.filePaths;
       if (picked.canceled || !file) return { opened: false, imported: false };
+      filePicked();
       if (!file.toLowerCase().endsWith('.sc') || !existsSync(file) || !statSync(file).isFile()) throw new Error('not a SolidCraft design');
       // A design from elsewhere is copied into a project of its own; the original stays untouched.
       const imported = !projectStore.holds(file);
@@ -1694,7 +1699,9 @@ if (!app.requestSingleInstanceLock()) {
       };
       const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
       const [file] = picked.filePaths;
-      return picked.canceled || !file ? null : file;
+      if (picked.canceled || !file) return null;
+      filePicked();
+      return file;
     };
     // Several files come in one after the other. An answer the user gives for all of them holds for those named with the question.
     const answered = new Map<string, { response: number; files: Set<string> }>();

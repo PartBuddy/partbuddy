@@ -109,3 +109,29 @@ test('a change to the part and a joint on its way are said until they are done',
   await driven();
   await expect(panel.getByTestId('joint-status')).not.toContainText('SolidCraft is moving the parts …');
 });
+
+test('a file to insert is waited for only once it is chosen', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  let read = () => {};
+  fake.held['file.insert_step'] = new Promise<void>((resolve) => (read = resolve));
+  fake.answers['file.insert_step'] = () => ({ bodies: ['Bracket'] });
+  await fake.start();
+  const { app, page, controlDir } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  const file = join(controlDir, 'bracket.step');
+  writeFileSync(file, 'ISO-10303-21;');
+  // The dialog stands open until the test chooses the file.
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = () => new Promise((resolve) => Object.assign(globalThis, { choose: () => resolve({ canceled: false, filePaths: [path] }) }));
+  }, file);
+  await page.getByTestId('project-menu').click();
+  await page.getByTestId('project-insert').click();
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  await app.evaluate(() => (globalThis as unknown as { choose: () => void }).choose());
+  await expect(page.getByTestId('notice')).toHaveText('Importing the file …');
+  read();
+  await expect(page.getByTestId('notice')).toContainText('bracket.step');
+});

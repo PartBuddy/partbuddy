@@ -78,6 +78,27 @@ describe('what runs is said while it runs', () => {
     expect(notice()).toBeNull();
   });
 
+  it('says nothing while a file is still being chosen, or none is', async () => {
+    let pick = () => {};
+    const picked = new Promise<void>((resolve) => (pick = resolve));
+    const chosen = held();
+    const one = waiting(chosen.work, 'import', picked);
+    await vi.advanceTimersByTimeAsync(LONG_MS * 2);
+    expect(notice()).toBeNull();
+    pick();
+    await vi.advanceTimersByTimeAsync(SAY_MS);
+    expect(notice()).toEqual({ tone: 'progress', text: 'Importing the file …' });
+    chosen.finish();
+    await one;
+    expect(notice()).toBeNull();
+    const cancelled = held();
+    const two = waiting(cancelled.work, 'import', new Promise(() => {}));
+    cancelled.finish();
+    await two;
+    await vi.advanceTimersByTimeAsync(LONG_MS);
+    expect(notice()).toBeNull();
+  });
+
   it('gives an unread failure back, and leaves a newer notice alone', async () => {
     const failure = { tone: 'danger', text: 'Failed' } as const;
     useStudio.setState({ notice: failure });

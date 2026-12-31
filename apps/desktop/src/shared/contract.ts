@@ -1776,6 +1776,7 @@ export const eventContract = {
   [eventChannels.printChanged]: partPrintSchema,
   [eventChannels.assemblyChanged]: assemblyPlanSchema.nullable(),
   [eventChannels.scansChanged]: scanListSchema,
+  [eventChannels.filePicked]: z.null(),
   [eventChannels.scanAsk]: z.object({ id: z.number().int(), ask: scanAskSchema }).strict(),
   [eventChannels.printFacesChanged]: printFacesSchema,
   [eventChannels.printAcceptedChanged]: acceptedFindingsSchema,
