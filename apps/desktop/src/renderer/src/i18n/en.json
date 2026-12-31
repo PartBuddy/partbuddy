@@ -1246,6 +1246,35 @@
       "open": "\"{name}\" has no closed outline and cannot be extruded. Take another place or fewer outlines.",
       "refused": "SolidCraft could not take over the section. Take another place or fewer outlines."
     },
+    "form": {
+      "title": "Rebuild a free form",
+      "pick": "Click a grip or curved form",
+      "hint": "Click the side of a grip, a knob or another curved form. PartBuddy follows it both ways.",
+      "working": "Following the form, this takes a few seconds …",
+      "across": "Sections across",
+      "way": {
+        "own": "the form",
+        "0": "X",
+        "1": "Y",
+        "2": "Z"
+      },
+      "from": "From",
+      "to": "To",
+      "stops": {
+        "parts": "At one end the form splits or runs into another one. This way goes no further; build the rest separately.",
+        "step": "At one end the section jumps. What comes after it is a body of its own.",
+        "hole": "At one end the scan is open. \"Fill holes\" closes it, then the form goes on there.",
+        "ring": "The form runs in a circle. The body stays open at one place."
+      },
+      "bridged": "{count, plural, one {A bore or slot runs} other {# bores or slots run}} through the form. The body is closed there; cut them anew afterwards.",
+      "expected": "{rings} sections. 95 % of the scan should lie within {usual} mm of the body, the worst place {most} mm off.",
+      "build": "Build as a body",
+      "built": "Built \"{name}\". The colours show how far the scan lies from it.",
+      "nothing": "No closed outline runs round the form here. Click nearer its middle, choose another direction or fill the holes first.",
+      "short": "Too little is left between the two places. Take a longer stretch.",
+      "refused": "SolidCraft could not build a body from this. Take a shorter stretch or another direction.",
+      "timeout": "SolidCraft did not finish in time and was started again; the design is as before. Take a shorter stretch."
+    },
     "restore": {
       "title": "Restore what broke off",
       "pick": "Click the break",

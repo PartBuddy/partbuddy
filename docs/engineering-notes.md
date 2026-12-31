@@ -93,6 +93,24 @@ release candidate on 0.40.1 when a step touches it.
 - After `mesh.convert` the body's `feature` in `document.inspect` points at the conversion, so the
   feature type tells mesh (`MeshFeature`), imported (`BaseFeature`) and modelled bodies apart.
 
+### Free forms from a scan (0.77.0, checked 2026-12-31 with `solidcraft-cli run`)
+
+- `solid.loft` through closed `sketch.spline.fit_point {periodic: true}` sketches carries free forms: one smooth face and two flat
+  ends, which then take a bore, a cut and a fillet of the end edge (a real pliers grip), and a shell (an artificial one).
+  `scanFreeform.ts` works out the rings. 95 % of the scan lies within 0.10 and 0.12 mm of the two pliers grips as they were
+  followed from one click, 0.07 mm with one shortened by hand, and within 0.10 to 0.15 mm of an artificial bent grip with domed
+  ends and 0.05 mm of noise.
+- Its time grows fast: 10 rings of 16 points 0.2 s, 20 of 24 about 4 s, 20 of 32 about 10 s, 24 of 48 and 50 of 32 about a minute.
+- The loft meets every ring to 0.02 mm. Between rings it follows a natural cubic over the distance of their centres only
+  where the gaps are alike: a gap of 25 mm beside gaps of 1 mm swung 0.4 mm off. So rings are spread first, then added.
+- Rings that shrink to a fifth of the width were refused ("extremely small radius of curvature"). `tip: tangent` is
+  "not supported yet" with three sections or more, so a domed end is cut flat at a third of the width.
+- A loft folds over ("control net doubles back on itself") when the last rings are cuts that lean and run out through the
+  end face, or that have a notch from a bore beside them; `scanFreeform.ts` leaves both out, which also took a 40 s loft to 4 s.
+- Not used: `mesh.convert {method: reconstruct}` fits only planes, cylinders, cones, balls and tori, and refused the
+  artificial grip's mesh as not manifold after `mesh.reduce`; `surface.tspline` starts from one flat sheet whose points are
+  moved one group at a time (read from its description, not tried).
+
 ### Versions (0.40, checked 2026-11-05)
 
 - Saving an unchanged design writes the same bytes, so a hash tells whether a version is new.

@@ -1246,6 +1246,35 @@
       "open": "„{name}“ hat keinen geschlossenen Umriss und lässt sich nicht extrudieren. Nimm eine andere Stelle oder weniger Umrisse.",
       "refused": "SolidCraft konnte den Schnitt nicht übernehmen. Nimm eine andere Stelle oder weniger Umrisse."
     },
+    "form": {
+      "title": "Freiform nachbauen",
+      "pick": "Griff oder Wölbung anklicken",
+      "hint": "Klick seitlich auf einen Griff, einen Knauf oder eine andere geschwungene Form. PartBuddy folgt ihr in beide Richtungen.",
+      "working": "Folgt der Form, das dauert ein paar Sekunden …",
+      "across": "Querschnitte quer",
+      "way": {
+        "own": "zur Form",
+        "0": "zu X",
+        "1": "zu Y",
+        "2": "zu Z"
+      },
+      "from": "Von",
+      "to": "Bis",
+      "stops": {
+        "parts": "An einem Ende teilt sich die Form oder geht in eine andere über. Weiter trägt dieser Weg nicht; bau den Rest getrennt.",
+        "step": "An einem Ende springt der Querschnitt. Was dahinter kommt, ist ein eigener Körper.",
+        "hole": "An einem Ende ist der Scan offen. „Löcher füllen“ schließt ihn, dann geht es dort weiter.",
+        "ring": "Die Form läuft im Kreis. Der Körper bleibt an einer Stelle offen."
+      },
+      "bridged": "{count, plural, one {Eine Bohrung oder ein Schlitz läuft} other {# Bohrungen oder Schlitze laufen}} quer durch die Form. Der Körper ist dort geschlossen, schneid sie danach neu.",
+      "expected": "{rings} Querschnitte. 95 % des Scans liegen voraussichtlich höchstens {usual} mm neben dem Körper, die weiteste Stelle {most} mm.",
+      "build": "Als Körper bauen",
+      "built": "„{name}“ gebaut. Die Farben zeigen, wie weit der Scan daneben liegt.",
+      "nothing": "Hier läuft kein geschlossener Umriss um die Form. Klick weiter in die Mitte, wähl eine andere Richtung oder füll zuerst die Löcher.",
+      "short": "Zwischen den beiden Stellen bleibt zu wenig übrig. Nimm ein längeres Stück.",
+      "refused": "SolidCraft konnte daraus keinen Körper bauen. Nimm ein kürzeres Stück oder eine andere Richtung.",
+      "timeout": "SolidCraft wurde nicht rechtzeitig fertig und neu gestartet, der Entwurf ist wie vorher. Nimm ein kürzeres Stück."
+    },
     "restore": {
       "title": "Abgebrochenes ergänzen",
       "pick": "Bruchstelle anklicken",

@@ -1,7 +1,7 @@
 import { standingOf } from '@partbuddy/geometry';
 import { Box3 } from 'three';
 
-import type { ScanAsk } from '../../../shared/scan';
+import type { FormAsk, ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
 import { mirrored, offerRestore } from './actions';
 import { scanPicture } from './picture';
@@ -13,6 +13,9 @@ const FACES = 12;
 const LOOPS = 12;
 /** More than the panel lists: the assistant corrects them together instead of measuring again after each few. */
 const PLACES = 12;
+
+type FormOf = Extract<ScanAsk, { ask: 'freeform' }>['form'];
+const formAsk = ({ axis, ...rest }: FormOf): FormAsk => ({ ...rest, axis: axis === undefined ? null : AXES[axis] });
 
 /** Works out what the main process asks of a scan for the assistant (scanTool.ts): the triangles are only here. */
 export async function answerScan(ask: ScanAsk): Promise<unknown> {
@@ -59,10 +62,16 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       const body = await mirrored(ask.body, ask.revision);
       const index = body?.model.geometry.index;
       if (!body || !index) throw new Error('The view did not show the body in time; call again.');
-      const deviation = await askScanWorker({ call: 'deviation', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), most: PLACES });
+      const deviation = await askScanWorker({ call: 'deviation', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), most: PLACES, ...(ask.form ? { form: formAsk(ask.form) } : {}) });
       if (!deviation) return null;
       const { middle, usual, within, apart, worst } = deviation;
       return { middle, usual, within, apart, worst };
+    }
+    case 'freeform': {
+      const found = await askScanWorker({ call: 'freeform', scan, ...formAsk(ask.form) });
+      if (!found) return null;
+      const { rings, length, from, to, ends, bridged, usual, worst, designed } = found;
+      return { rings, length, from, to, ends, bridged, usual, worst: worst[0] ? { at: worst[0].at, off: worst[0].off } : null, designed };
     }
     case 'hull': {
       const { near, filled, stl, step } = await askScanWorker({ call: 'hull', scan, clearance: ask.clearance, opening: ask.opening });

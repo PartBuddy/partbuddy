@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
-import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
+import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
-import type { ScanEntry } from '../../../shared/scan';
+import type { FormAsk, ScanEntry } from '../../../shared/scan';
 import { buffersOf } from '../scan/buffers';
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
 
@@ -14,6 +14,7 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
  * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
  * `deviation` measures how far it lies from the part rebuilt from it.
  * `smaller` thins the scan out for `export`, which writes it for other programs; the scan here stays as it is.
+ * `freeform` follows a grip or another free form from a clicked place, as the rings to loft it through.
  * `sketch` turns a cut through the scan into lines and arcs. `faces` tells the assistant about the scan.
  */
 export type ScanCall =
@@ -36,7 +37,9 @@ export type ScanCall =
   /** Puts the proposal back that `restore` made last. */
   | { call: 'complete'; scan: string; proposal: number }
   | { call: 'sketch'; scan: string; axis: 0 | 1 | 2; at: number }
-  | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array; most?: number }
+  | ({ call: 'freeform'; scan: string } & FormAsk)
+  /** `form`: only of what that free form stands for. */
+  | { call: 'deviation'; scan: string; positions: Float32Array; index: Uint32Array; most?: number; form?: FormAsk }
   /** A copy of the scan, for the worker that joins two. */
   | { call: 'fill'; scan: string }
   | { call: 'mesh'; scan: string }
@@ -95,6 +98,8 @@ export interface ScanAnswers {
   faces: { faces: ReturnType<typeof mainFaces>; open: ReturnType<typeof openSide>; designed: boolean; lean: number };
   /** The cut as closed loops of lines and arcs; `putBack`: the boxes of the outlines there that were not scanned. */
   sketch: ScanSketch & { designed: boolean; putBack: { min: [number, number]; max: [number, number] }[] };
+  /** `corners`: the surface to expect. Null where no closed outline runs round the place, or too little is left of the stretch. */
+  freeform: (Pick<Freeform, 'rings' | 'length' | 'from' | 'to' | 'ends' | 'bridged'> & { corners: Float32Array; usual: number; worst: ScanDeviation['worst']; designed: boolean }) | null;
   /** Null where the body lies nowhere near the scan. */
   deviation: ScanDeviation | null;
   /** How many holes were filled and how wide the widest was (mm); null where there is none. `open`: a side that was not scanned stays open. */
@@ -139,6 +144,9 @@ interface Loaded {
   /** The scan thinned out last. */
   smaller: (SmallerScan & { within: number }) | null;
   earlier: ({ mesh: ScanMesh } & EditNote)[];
+  /** For its free forms, and the last of them. */
+  surface?: ScanSurfaceTree | undefined;
+  form?: { key: string; form: Freeform | null } | undefined;
 }
 const scans = new Map<string, Loaded>();
 
@@ -154,6 +162,8 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
   loaded.marked = null;
   loaded.restored = [];
   loaded.smaller = null;
+  loaded.surface = undefined;
+  loaded.form = undefined;
   const prepared = prepareScan(mesh);
   const { positions, normals, colors, tree } = prepared;
   return {
@@ -172,6 +182,17 @@ function edit(loaded: Loaded, mesh: ScanMesh, note: EditNote = {}): Answer {
 async function smallerOf(loaded: Loaded, within: number): Promise<SmallerScan> {
   if (loaded.smaller?.within !== within) loaded.smaller = { within, ...(await smallerScan(loaded.mesh, within)) };
   return loaded.smaller;
+}
+
+function formOf(loaded: Loaded, { point, axis, from, to, calm }: FormAsk): Freeform | null {
+  const key = JSON.stringify([point, axis, from, to, calm]);
+  if (loaded.form?.key !== key) {
+    const surface = (loaded.surface ??= new ScanSurfaceTree(loaded.mesh));
+    const near = surface.near(point, OFF_SCAN);
+    const options = { ...(axis === null ? {} : { axis }), ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }), ...(calm ? { calm } : {}) };
+    loaded.form = { key, form: near && freeformAt(surface, near.at, surface.cornerNormal(surface.corner(near.triangle, 0)), options) };
+  }
+  return loaded.form.form;
 }
 
 function mark(loaded: Loaded, triangles: Uint32Array | undefined, pieces?: number): Answer {
@@ -206,6 +227,8 @@ const edge = (points: [number, number][], most: typeof Math.min): [number, numbe
 
 /** Holes up to twice this wide (mm) are closed in a hull. */
 const BRIDGE = 6;
+/** A place named for a free form may lie this far (mm) off the scan. */
+const OFF_SCAN = 5;
 
 async function answer(request: ScanCall): Promise<Answer> {
   switch (request.call) {
@@ -344,8 +367,18 @@ async function answer(request: ScanCall): Promise<Answer> {
       const putBack = part ? sectionOf(part, request.axis, request.at).filter(({ length }) => length > 1).map(({ points }) => ({ min: edge(points, Math.min), max: edge(points, Math.max) })) : [];
       return { result: { ...sketchOf(sectionOf(mesh, request.axis, request.at)), designed, putBack } };
     }
+    case 'freeform': {
+      const loaded = loadedOf(request.scan);
+      const form = formOf(loaded, request);
+      if (!form) return { result: null };
+      const { rings, length, from, to, ends, bridged, mesh, off } = form;
+      const corners = cornersOf({ ...mesh, colors: null }, Uint32Array.from({ length: mesh.index.length / 3 }, (_, i) => i));
+      return { result: { rings, length, from, to, ends, bridged, corners, usual: off?.usual ?? 0, worst: off?.worst ?? [], designed: loaded.designed }, transfer: [corners.buffer] };
+    }
     case 'deviation': {
-      const deviation = scanDeviation(loadedOf(request.scan).mesh, request, request.most);
+      const loaded = loadedOf(request.scan);
+      const part = request.form && formOf(loaded, request.form)?.part;
+      const deviation = scanDeviation(part ? { positions: loaded.mesh.positions, index: part } : loaded.mesh, request, request.most);
       return { result: deviation, ...(deviation ? { transfer: [deviation.off.buffer] } : {}) };
     }
     case 'fill': {

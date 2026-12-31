@@ -1069,3 +1069,59 @@ test('a marker bump is smoothed by a click and by a loop, the whole scan lightly
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+test('a grip is followed from one click, lofted as a body in one step, and its distance from the scan shown', async () => {
+  test.setTimeout(150_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Griff.ply');
+  // 80 mm tall, an oval that leans over and swells, its two ends closed by the loft only: the scan is open there.
+  writeFileSync(file, writePly(wavySheet(160, 160, (u, v) => {
+    const wide = 10 + 2 * Math.sin(v * 7);
+    return [25 * v * v + wide * Math.cos(u * Math.PI * 2), 0.7 * wide * Math.sin(u * Math.PI * 2), v * 80];
+  }, false)));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7948',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const found = page.getByTestId('scan-form-found');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await page.getByTestId('structure-scan').click();
+    await page.getByTestId('notice-close').click();
+    await cameraSettled(page);
+    await page.getByTestId('scan-form').click();
+    const spot = await spotOf(page, [6, -7, 40]);
+    await page.mouse.click(...spot);
+    await expect(found).toBeVisible({ timeout: 30_000 });
+    expect(Number(await found.getAttribute('data-usual'))).toBeLessThan(0.1);
+    await shot('form');
+    // Only its upper part.
+    await page.getByTestId('scan-form-from').fill('30');
+    await page.getByTestId('scan-form-from').press('Enter');
+    await expect(page.getByTestId('scan-form-from')).toHaveValue(/^3[0-3]/);
+    await expect(page.getByTestId('scan-form-build')).toBeEnabled({ timeout: 30_000 });
+    await page.getByTestId('scan-form-build').click();
+    await expect(page.getByTestId('notice')).toContainText('Built "Free form"', { timeout: 60_000 });
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+    const result = page.getByTestId('scan-deviation-result');
+    await expect(result).toBeVisible({ timeout: 30_000 });
+    expect(Number(await result.getAttribute('data-usual'))).toBeLessThan(0.12);
+    await shot('built');
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
+    await expect(page.getByTestId('structure-body')).toHaveCount(0);
+    await expect(page.getByTestId('structure-sketch')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

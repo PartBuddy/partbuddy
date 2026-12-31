@@ -104,6 +104,27 @@ export const scanInsertResultSchema = z.discriminatedUnion('ok', [z.object({ ok:
 export type ScanInsertResult = z.infer<typeof scanInsertResultSchema>;
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
+/** A free form of the scan: the place clicked on it, the axis to cut across instead of its own course, and the stretch of it in mm. */
+export interface FormAsk {
+  point: [number, number, number];
+  axis: 0 | 1 | 2 | null;
+  from?: number | undefined;
+  to?: number | undefined;
+  /** Fewer sections, spread evenly: for a form SolidCraft refused. */
+  calm?: boolean | undefined;
+}
+const ringsSchema = z.array(z.object({ origin: vec3, x: vec3, y: vec3, points: z.array(point2).min(8).max(64) }).strict()).min(3).max(50);
+/** A free form of a scan as the rings to loft a body through, each on its own plane (geometry's scanFreeform.ts). */
+export const scanFreeformSchema = z.object({ rings: ringsSchema }).strict();
+/** Which free form is meant: a place on it, the axis to cut across instead of its own course, and the stretch of it in mm. */
+const formAskSchema = z.object({ point: vec3, axis: z.enum(['x', 'y', 'z']).optional(), from: z.number().optional(), to: z.number().optional(), calm: z.literal(true).optional() }).strict();
+export type ScanFreeformRequest = z.infer<typeof scanFreeformSchema>;
+/** `timeout`: SolidCraft had to be ended, the design then is as before. */
+export const scanFreeformResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), body: z.string(), revision: z.number() }).strict(),
+  z.object({ ok: z.literal(false), reason: z.enum(['timeout', 'refused']), detail: z.string().max(500) }).strict(),
+]);
+export type ScanFreeformResult = z.infer<typeof scanFreeformResultSchema>;
 export const SCAN_SIDES = ['front', 'right', 'back', 'left', 'top', 'bottom'] as const;
 export type ScanSide = (typeof SCAN_SIDES)[number];
 /** What the assistant's tool asks of the view, which holds the scans' triangles (main/agents/scanTool.ts). */
@@ -114,7 +135,8 @@ export const scanAskSchema = z.discriminatedUnion('ask', [
   z.object({ ask: z.literal('faces'), scan: scanIdSchema, point: vec3.optional() }).strict(),
   z.object({ ask: z.literal('section'), scan: scanIdSchema, axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
   /** `revision`: the design's the body is measured in, which the view may show a moment later. */
-  z.object({ ask: z.literal('deviation'), scan: scanIdSchema, body: z.string().max(200), revision: z.number() }).strict(),
+  z.object({ ask: z.literal('deviation'), scan: scanIdSchema, body: z.string().max(200), revision: z.number(), /** Only of what this free form stands for. */ form: formAskSchema.optional() }).strict(),
+  z.object({ ask: z.literal('freeform'), scan: scanIdSchema, form: formAskSchema }).strict(),
   /** The scan drawn from one side, or a sheet of all. */
   z.object({ ask: z.literal('picture'), scan: scanIdSchema, side: z.enum(SCAN_SIDES).optional() }).strict(),
   /** Looks for what broke off at `at` and shows the proposals to the user. */
@@ -131,6 +153,8 @@ const surfaceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('sphere'), origin: vec3, radius: z.number() }),
   z.object({ kind: z.literal('cone'), origin: vec3, axis: vec3, half: z.number() }),
 ]);
+/** Why a free form is followed no further (geometry's `FreeformEnd`). */
+const FORM_ENDS = ['ends', 'parts', 'step', 'hole', 'ring', 'cut'] as const;
 export const scanAnswers = {
   standing: z.object({ base: z.array(point2).min(1), bottom: z.number(), bodies: z.array(z.object({ centre: vec3, volume: z.number().positive(), surface: z.number().positive() })).min(1).max(50) }),
   /** `putBack`: where what broke off was put back, so the scan there was never scanned. */
@@ -150,6 +174,9 @@ export const scanAnswers = {
     designed: z.boolean(),
     putBack: z.array(z.object({ min: point2, max: point2 })),
   }),
+  freeform: z
+    .object({ rings: ringsSchema, length: z.number(), from: z.number(), to: z.number(), ends: z.tuple([z.enum(FORM_ENDS), z.enum(FORM_ENDS)]), bridged: z.array(z.object({ from: z.number(), to: z.number() })).max(50), usual: z.number(), worst: z.object({ at: vec3, off: z.number() }).nullable(), designed: z.boolean() })
+    .nullable(),
   restore: z
     .array(z.object({ source: z.union([z.object({ kind: z.literal('mirror') }), z.object({ kind: z.literal('turn'), count: z.number().nullable() })]), share: z.number(), min: vec3, max: vec3 }))
     .max(3),

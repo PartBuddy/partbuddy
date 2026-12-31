@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Plane, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
 import type { ScanMesh } from './scan';
@@ -127,6 +127,20 @@ export class ScanSurfaceTree {
   ahead(p: Vec3, way: Vec3): { distance: number; triangle: number } | null {
     const hit = this.tree.raycastFirst(new Ray(new Vector3(...p), new Vector3(...way)), DoubleSide) as { distance: number; faceIndex: number } | null;
     return hit && { distance: hit.distance, triangle: hit.faceIndex };
+  }
+
+  /** The triangles a plane may meet. */
+  crossing(o: Vec3, d: Vec3): number[] {
+    const plane = new Plane(new Vector3(...d), -dot(o, d));
+    const found: number[] = [];
+    this.tree.shapecast({
+      intersectsBounds: (box) => plane.intersectsBox(box),
+      intersectsRange: (offset, count) => {
+        for (let t = offset; t < offset + count; t += 1) found.push(t);
+        return false;
+      },
+    });
+    return found;
   }
 
   /** The distance to the surface, below zero inside. */

@@ -11,14 +11,14 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, InsertWish, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanShell, ScanSketch, ToolOutline, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, Freeform, InsertWish, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanShell, ScanSketch, ToolOutline, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry, Matrix4 } from 'three';
 import { create } from 'zustand';
 
 import type { SnapKind } from '../viewer/measure';
 
 import type { AssemblyPlan } from '../../../shared/assembly';
-import type { ScanControl } from '../../../shared/scan';
+import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { apartAccepted, type AcceptedFinding } from '../../../shared/acceptedFindings';
 import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
 
@@ -89,8 +89,8 @@ export interface ScanModel {
   placed?: Matrix4 | undefined;
 }
 
-/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front, to measure or to cut through, the place where something broke off, or one to smooth. */
-export type ScanTool = 'lasso' | 'down' | 'front' | 'face' | 'cut' | 'break' | 'pairs' | 'smooth' | 'smoothLasso';
+/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front, to measure or to cut through, the place where something broke off, one to smooth, or a free form to rebuild. */
+export type ScanTool = 'lasso' | 'down' | 'front' | 'face' | 'cut' | 'break' | 'pairs' | 'smooth' | 'smoothLasso' | 'form';
 /** Proposals for what broke off at `at`, `gap` mm away from the break; `chosen` is shown. */
 export interface ScanRestore {
   at: Vec3;
@@ -130,6 +130,13 @@ export interface ScanCut {
   at: number;
   sketch: ScanSketch;
   used: boolean[];
+}
+/** A free form followed from a clicked place: the stretch of it to build, the surface to expect and how far the scan lies from it. */
+export interface ScanForm {
+  scan: string;
+  ask: FormAsk;
+  form: { rings: Freeform['rings']; length: number; from: number; to: number; ends: Freeform['ends']; bridged: Freeform['bridged']; usual: number; worst: ScanDeviation['worst'] };
+  geometry: BufferGeometry;
 }
 /** A 3MF with several parts, whose template is still to be chosen. */
 export interface ScanChoice {
@@ -479,6 +486,7 @@ interface StudioState {
   scanMark: ScanMark | null;
   scanCut: ScanCut | null;
   scanRestore: ScanRestore | null;
+  scanForm: ScanForm | null;
   scanMerge: ScanMerge | null;
   /** Up to two measured faces of the selected scan. */
   scanFaces: { face: Omit<ScanFace, 'triangles'>; geometry: BufferGeometry }[];
@@ -787,6 +795,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanMark: null,
   scanCut: null,
   scanRestore: null,
+  scanForm: null,
   scanMerge: null,
   scanFaces: [],
   scanHull: null,
