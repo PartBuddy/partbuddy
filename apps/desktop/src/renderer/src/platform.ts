@@ -63,7 +63,7 @@ const WAITS: { project: Waits<PartBuddyApi['project']>; design: Waits<PartBuddyA
     setPlaceholder: 'change',
     goToStep: 'change',
     // Read before the question what a deletion takes along.
-    dependents: 'change',
+    dependents: 'dependents',
     insert: 'import',
     insertPart: 'insertPart',
     convertMesh: 'convert',
