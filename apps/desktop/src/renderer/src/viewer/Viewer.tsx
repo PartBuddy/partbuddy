@@ -491,8 +491,12 @@ export function SectionPlaneMark({ index, plane, others, bodies, color, dark }: 
   );
 }
 
-/** Explosion lines: dashed, along each part's own move out, from where it sat on its counterpart to where it stands now. */
-function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targets: Map<string, Pose>; color: ViewerColors['edge'] }) {
+/**
+ * Explosion lines: dashed, along each part's own move out, from where the side it joins by sat on its counterpart to where
+ * that side is now. From middle to middle a tall part's line began in the air above what it stands on. In the dimensions'
+ * blue: in the edges' colour they read as edges, and were gone on a dark background.
+ */
+function ExplosionLines({ bodies, targets, color, dash }: { bodies: BodyModel[]; targets: Map<string, Pose>; color: ViewerColors['dimension']; dash: number }) {
   const shot = useShotScale();
   const lines = useMemo(
     () =>
@@ -502,7 +506,10 @@ function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targe
         const from = new Vector3(...(pose.from ?? [0, 0, 0]));
         const to = new Vector3(...pose.position);
         if (from.distanceTo(to) < 0.01) return [];
-        const centre = new Box3().setFromBufferAttribute(body.model.geometry.getAttribute('position') as BufferAttribute).getCenter(new Vector3());
+        const box = new Box3().setFromBufferAttribute(body.model.geometry.getAttribute('position') as BufferAttribute);
+        const out = to.clone().sub(from).normalize();
+        const half = box.getSize(new Vector3()).multiplyScalar(0.5);
+        const centre = box.getCenter(new Vector3()).addScaledVector(out, -(Math.abs(out.x) * half.x + Math.abs(out.y) * half.y + Math.abs(out.z) * half.z));
         return [{ key: `${body.name}-${String(i)}`, points: [centre.clone().add(from).toArray(), centre.clone().add(to).toArray()] as [ExplodeVec, ExplodeVec] }];
       }),
     [bodies, targets],
@@ -510,7 +517,7 @@ function ExplosionLines({ bodies, targets, color }: { bodies: BodyModel[]; targe
   return (
     <>
       {lines.map((line) => (
-        <Line key={line.key} points={line.points} color={color} lineWidth={shot} dashed dashSize={2} gapSize={1.5} raycast={noRaycast} />
+        <Line key={line.key} points={line.points} color={color} lineWidth={1.5 * shot} dashed dashSize={dash} gapSize={dash * 0.75} raycast={noRaycast} />
       ))}
     </>
   );
@@ -1738,7 +1745,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           dimmed={active.length > 0 && !active.includes(body.name)}
           // A picture larger than the view keeps the lines as wide as on screen (B13).
           lineScale={lineScale * shotScale(capture)}
-          edgeLook={capture || moved ? FULL_EDGES : edgeLook}
+          edgeLook={capture || (moved && !exploded) ? FULL_EDGES : edgeLook}
         />
       ))}
       {/* A scan has no place on the plate, in the exploded view or in the assembly. */}
@@ -1760,7 +1767,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
         <SectionPlaneMark key={String(i)} index={i} plane={plane} others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())} bodies={bodies} color={colors.sectionPlane} dark={dark} />
       ))}
       {bare ? null : <SectionHandle bodies={bodies} colors={colors} />}
-      {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.edge} /> : null}
+      {exploded ? <ExplosionLines bodies={bodies} targets={targets} color={colors.dimension} dash={radius * 0.02} /> : null}
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {bare ? null : (
         <>
