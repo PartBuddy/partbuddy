@@ -115,6 +115,8 @@ export function HomePage() {
   const run = useProjectSwitch();
   // The template SolidCraft is building: its tile says so, and the others wait (audit P-02).
   const [building, setBuilding] = useState<TemplateId | null>(null);
+  // The project being opened: its tile says so.
+  const [opening, setOpening] = useState<string | null>(null);
   // Seconds since the build began, under the tiles beside "Cancel" (HO-060): SolidCraft says nothing on the way, so time it is.
   const [buildSeconds, setBuildSeconds] = useState(0);
   useEffect(() => {
@@ -235,7 +237,12 @@ export function HomePage() {
       setHomeOpen(false);
       return;
     }
-    run(() => api.openFolder(project.folder));
+    run(() => {
+      setOpening(project.folder);
+      return api.openFolder(project.folder).finally(() => {
+        setOpening(null);
+      });
+    });
   };
   // A new project whose first message is the question; it goes once the project's conversation is loaded. Pressed
   // with nothing typed, the button leads to the field.
@@ -328,6 +335,7 @@ export function HomePage() {
             project={project}
             list={layout === 'list'}
             open={current?.folder === project.folder}
+            opening={opening === project.folder}
             ready={ready}
             reason={notReady}
             when={relativeTime(project.modified, now, i18n.language) ?? t('home.justNow')}
@@ -636,6 +644,8 @@ interface TileProps {
   list: boolean;
   /** The project open in the work area. */
   open: boolean;
+  /** It is on its way there. */
+  opening: boolean;
   /** SolidCraft runs without a window: opening and the open project's rename and delete can switch the design. */
   ready: boolean;
   /** Why not, while not ready. */
@@ -684,7 +694,7 @@ function TileMenu({ menu, trigger, label, testId, open, ready, reason, onAction 
  * menu (right click anywhere on it, the menu key or Shift+F10 on the tile). F2 renames, Ctrl+D duplicates, Delete
  * moves it to the recycle bin.
  */
-function TileItem({ project, list, open, ready, reason, when, onOpen, onFavorite, onAction }: TileProps) {
+function TileItem({ project, list, open, opening, ready, reason, when, onOpen, onFavorite, onAction }: TileProps) {
   const { t } = useTranslation();
   const tile = useRef<HTMLButtonElement>(null);
   const dots = useRef<HTMLButtonElement>(null);
@@ -713,7 +723,7 @@ function TileItem({ project, list, open, ready, reason, when, onOpen, onFavorite
       data-menu-open={menuOpen || undefined}
       onContextMenu={menu.onContextMenu}
     >
-      <ProjectTile project={project} list={list} open={open} disabled={!ready} reason={reason} when={when} menu={menu} tileRef={tile} onKeys={keys} onOpen={onOpen} />
+      <ProjectTile project={project} list={list} open={open} opening={opening} disabled={!ready} reason={reason} when={when} menu={menu} tileRef={tile} onKeys={keys} onOpen={onOpen} />
       <span className={`flex gap-hairline ${list ? '' : 'absolute top-2 right-2 rounded-md border border-border bg-surface-raised p-hairline shadow-1'}`}>
         <IconToggle label={t('home.favorite', { name: project.name })} isSelected={project.favorite} onChange={onFavorite} data-testid="home-tile-favorite">
           {project.favorite ? <IconStarFilled className="size-icon-sm" aria-hidden /> : <IconStar className="size-icon-sm" aria-hidden />}
@@ -764,6 +774,7 @@ function ProjectTile({
   project,
   list,
   open,
+  opening,
   disabled,
   reason,
   when,
@@ -775,6 +786,7 @@ function ProjectTile({
   project: ProjectEntry;
   list: boolean;
   open: boolean;
+  opening: boolean;
   disabled: boolean;
   reason: string;
   when: string;
@@ -794,7 +806,7 @@ function ProjectTile({
   );
   const meta = (
     <>
-      <span className="truncate text-sm text-text-muted tabular-nums">{when}</span>
+      {opening ? <Busy label={t('home.opening')} /> : <span className="truncate text-sm text-text-muted tabular-nums">{when}</span>}
       {open ? (
         <span className={badgeClass('neutral', true)} data-testid="home-tile-open-now">
           {t('home.openNow')}

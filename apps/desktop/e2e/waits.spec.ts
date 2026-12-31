@@ -1,0 +1,94 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test } from '@playwright/test';
+
+import { FakeSolidCraft } from '../test/fakeSolidCraft';
+import { launchApp, lookAgain, projectTab, type LaunchedApp } from './launch';
+
+// What runs is said where the user looks, not only greyed out (Manuel, 31.12.2026): one call per area whose answer is
+// held back here until the test lets it go.
+
+let launched: LaunchedApp | null = null;
+let fake: FakeSolidCraft | null = null;
+
+test.afterEach(async () => {
+  await launched?.close();
+  await fake?.stop();
+  launched = null;
+  fake = null;
+});
+
+/** Answers `channel` only once the returned function is called. */
+async function hold({ app }: LaunchedApp, channel: string, answer?: unknown): Promise<() => Promise<void>> {
+  await app.evaluate(
+    ({ ipcMain }, [name, result]) => {
+      ipcMain.removeHandler(name as string);
+      ipcMain.handle(name as string, () => new Promise((resolve) => Object.assign(globalThis, { letGo: () => resolve(result) })));
+    },
+    [channel, answer],
+  );
+  return () => app.evaluate(() => (globalThis as unknown as { letGo: () => void }).letGo());
+}
+
+test('opening a project is said on its tile and in the notice', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-waits-'));
+  mkdirSync(join(work, 'projects', 'Wall holder'), { recursive: true });
+  writeFileSync(join(work, 'projects', 'Wall holder', 'Wall holder.sc'), 'design');
+  try {
+    launched = await launchApp({ work, env: { PARTBUDDY_START_PAGE: '1' } });
+    const { app, page } = launched;
+    const letGo = await hold(launched, 'project:open-folder', { opened: true });
+    const tile = page.getByTestId('home-tile');
+    await expect(tile).toBeVisible();
+    const status = await page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { status: () => Promise<object> } } }).partbuddy.solidcraft.status());
+    await app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('solidcraft:status-changed', state), { ...status, state: 'connected', engine: 'headless' });
+    await expect(tile).not.toHaveAttribute('aria-disabled', 'true');
+    await tile.click();
+    await expect(tile).toContainText('Opening …');
+    await expect(page.getByTestId('notice')).toHaveText('Opening the project …');
+    await expect(page.getByTestId('notice')).toHaveText('Opening the project … This can take a while.');
+    await page.screenshot({ path: test.info().outputPath('opening.png') });
+    await letGo();
+    await expect(page.getByTestId('home-page')).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a change to the part and a joint on its way are said until they are done', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  fake.bodies = ['CableClip', 'Second clip'];
+  fake.joints = [{ id: 9, name: 'Hinge', type: 'revolute', values: [{ name: 'angle', unit: 'deg', value: 0, limits: [-180, 0] }] }];
+  await fake.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+
+  const changed = await hold(launched, 'design:rename-body');
+  await projectTab(page, 'structure');
+  const body = page.getByTestId('structure').getByRole('treeitem', { name: 'Second clip' });
+  await body.focus();
+  await page.keyboard.press('F2');
+  await page.getByTestId('tree-rename').fill('Clip');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('notice')).toHaveText('SolidCraft is working on the part …');
+  await page.screenshot({ path: test.info().outputPath('changing.png') });
+  await changed();
+  await expect(page.getByTestId('notice')).toHaveText('Done.');
+
+  const driven = await hold(launched, 'design:drive-joint');
+  await page.getByTestId('joints').click();
+  const panel = page.getByTestId('joint-panel');
+  await panel.getByRole('slider', { name: 'Hinge' }).focus();
+  await page.keyboard.press('Home');
+  await expect(panel.getByTestId('joint-status')).toContainText('SolidCraft is moving the parts …');
+  await page.screenshot({ path: test.info().outputPath('joint.png') });
+  await driven();
+  await expect(panel.getByTestId('joint-status')).not.toContainText('SolidCraft is moving the parts …');
+});

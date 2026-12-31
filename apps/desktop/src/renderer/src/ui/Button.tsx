@@ -208,7 +208,7 @@ export interface IconButtonProps extends Omit<AriaButtonProps, 'className' | 'ar
 }
 
 /** An icon-only button with its name as tooltip, the keys as caps below and, when locked, why (Figma, Linear). */
-export function IconButton({ command, label, tooltip, disabledReason, size = 'sm', tone = 'quiet', tooltipPlacement, className, isDisabled, ...props }: IconButtonProps) {
+export function IconButton({ command, label, tooltip, disabledReason, size = 'sm', tone = 'quiet', tooltipPlacement, className, isDisabled, children, ...props }: IconButtonProps) {
   const { name, ariaKeys: keys } = useCommandName(command, label);
   const locked = Boolean(isDisabled && disabledReason);
   return (
@@ -218,7 +218,9 @@ export function IconButton({ command, label, tooltip, disabledReason, size = 'sm
         {...props}
         {...iconProps(disabledReason, isDisabled, keys)}
         className={`${iconButtonClass(size, tone, locked)} ${className ?? ''}`}
-      />
+      >
+        {composeRenderProps(children, (content, { isPending }) => (isPending ? <IconLoader2 className="size-icon animate-spin" aria-hidden /> : content))}
+      </AriaButton>
     </Tip>
   );
 }

@@ -10,7 +10,8 @@ import { platform } from '../platform';
 import { useStudio, type StudioPrintCheck, type Unmeasured } from '../state/store';
 import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 import { Banner, ErrorState, type Tone } from '../ui/Feedback';
-import { checkNow, lateOn, PENDING_SHOWN_MS } from './report';
+import { checkNow } from './report';
+import { useLate } from './useLate';
 import { Button, IconButton } from '../ui/Button';
 import { Select } from '../ui/Choice';
 import { DialogClose } from '../ui/Dialog';
@@ -174,22 +175,6 @@ function RestedJoints({ joints }: { joints: NonNullable<PrintCheck['rested']> })
       {t('check.rested', { joint, value: amount(value, unit) })}
     </p>
   ));
-}
-
-/** `on` once it held for {@link PENDING_SHOWN_MS}; false at once when it ends. */
-function useLate(on: boolean): boolean {
-  const [late, setLate] = useState(false);
-  const [follow] = useState(() => lateOn(PENDING_SHOWN_MS, setLate));
-  useEffect(() => {
-    follow(on);
-  }, [follow, on]);
-  useEffect(
-    () => () => {
-      follow(false);
-    },
-    [follow],
-  );
-  return on && late;
 }
 
 

@@ -196,7 +196,8 @@
         "unsupported": "Dieses System kann die Ansicht nicht als Video aufnehmen.",
         "empty": "Die Aufnahme enthielt kein Bild. Bitte noch einmal aufnehmen.",
         "failed": "Die Aufnahme ist fehlgeschlagen. Bitte noch einmal aufnehmen."
-      }
+      },
+      "driving": "SolidCraft bewegt die Teile …"
     },
     "hintShort": "Klicken wählt · Ziehen dreht · Rechtsziehen verschiebt · Mausrad zoomt",
     "hintNavigation": "Klick: wählen · {rotate}: drehen · {pan}: verschieben · {zoom}: zoomen",
@@ -1262,10 +1263,10 @@
       "working": "Folgt der Form, das dauert ein paar Sekunden …",
       "across": "Querschnitte quer",
       "way": {
-        "own": "zur Form",
         "0": "zu X",
         "1": "zu Y",
-        "2": "zu Z"
+        "2": "zu Z",
+        "own": "zur Form"
       },
       "from": "Von",
       "to": "Bis",
@@ -2438,7 +2439,8 @@
         "normal": "A bis Z",
         "reversed": "Z bis A"
       }
-    }
+    },
+    "opening": "Wird geöffnet …"
   },
   "versions": {
     "title": "Versionen",
@@ -3600,5 +3602,27 @@
   "present": {
     "title": "Präsentation",
     "hint": "{end} beendet · {pause} hält an · {shot} kopiert ein Bild"
+  },
+  "waiting": {
+    "assistant": "Der Assistent wird eingerichtet …",
+    "change": "SolidCraft arbeitet am Teil …",
+    "chat": "Das Gespräch wird geladen …",
+    "convert": "Das Netz wird umgewandelt …",
+    "create": "Das Projekt wird angelegt …",
+    "delete": "Das Projekt kommt in den Papierkorb …",
+    "dimensions": "SolidCraft liest die Maße …",
+    "done": "Fertig.",
+    "duplicate": "Das Projekt wird kopiert …",
+    "import": "Die Datei wird importiert …",
+    "insertPart": "Das Normteil wird eingefügt …",
+    "long": "Das kann etwas dauern.",
+    "note": "Die Notiz wird gespeichert …",
+    "open": "Das Projekt wird geöffnet …",
+    "redo": "Der Schritt wird wiederholt …",
+    "repair": "Der Körper wird repariert …",
+    "solidcraft": "SolidCraft wird geöffnet …",
+    "stop": "Der Assistent wird angehalten …",
+    "template": "Die Vorlage wird gebaut …",
+    "undo": "Der Schritt wird rückgängig gemacht …"
   }
 }

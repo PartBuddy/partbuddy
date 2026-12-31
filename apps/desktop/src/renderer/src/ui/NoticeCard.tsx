@@ -1,4 +1,4 @@
-import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleX, IconDownload, IconInfoCircle, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleX, IconInfoCircle, IconLoader2, IconX } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
@@ -29,7 +29,7 @@ const icons: Record<Notice['tone'], ReactNode> = {
   info: <IconInfoCircle className="mt-px size-icon shrink-0 text-accent-text" aria-hidden />,
   warning: <IconAlertTriangle className="mt-px size-icon shrink-0 text-warning" aria-hidden />,
   danger: <IconCircleX className="mt-px size-icon shrink-0 text-danger" aria-hidden />,
-  progress: <IconDownload className="mt-px size-icon shrink-0 text-accent-text" aria-hidden />,
+  progress: <IconLoader2 className="mt-px size-icon shrink-0 animate-spin text-accent-text motion-reduce:animate-none" aria-hidden />,
 };
 
 /** A text button inside a notice: in the text colour, the full row height as its target. */
