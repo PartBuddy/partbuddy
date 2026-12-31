@@ -57,7 +57,8 @@ PartBuddy is a preview for Windows 10 and 11. The AppImage for Linux is experime
 - **Build around real parts.** Import STEP, IGES, STL, 3MF and OBJ, for example a circuit board to
   build a housing around, and seat standard screws, nuts, washers, pins and bearings.
 - **Start from a 3D scan or a downloaded model (beta).** Load a scan (PLY, STL, OBJ) or a download (also
-  3MF) beside your design: measure it, cut a pocket it fits into, or rebuild it as clean CAD.
+  3MF) beside your design: measure it, cut a pocket or a drawer insert it fits into, or rebuild it as
+  clean CAD, a grip or knob as one smooth body.
 - **Pull it apart, watch it go together.** For prints of several parts: an exploded view, the
   assembly played step by step, and the parts laid out on the plate of your printer.
 - **Research with sources.** The assistant can search the web for data sheets and dimensions and
@@ -83,9 +84,11 @@ young. Known limits:
 - From 0.3.19 on, releases also carry an experimental AppImage for Linux x86_64; SolidCraft is installed
   separately. Broader desktop compatibility and AppImage updates still need real-world testing. To build
   it yourself, see the [Linux build and test instructions](CONTRIBUTING.md#linux-experimental).
-- 3D scans are in beta. From 0.3.20 on, PartBuddy also merges two scans of a part, reads scans that hold
-  only points, says what a scan lacks, fills holes and saves a scan as STL or 3MF. Merging can leave the two
-  sides slightly shifted, so check the thickness with a caliper when PartBuddy warns. Putting back what broke
+- 3D scans are in beta. From 0.3.20 on, PartBuddy also merges scans of a part, reads scans that hold
+  only points, says what a scan lacks, fills holes, smooths burrs, adds a wall to a thin scan, rebuilds free
+  forms and saves a scan as STL or 3MF. Merging can leave the two sides slightly shifted, so check the
+  thickness with a caliper when PartBuddy warns. Free forms are rebuilt one at a time, with flat ends. The
+  wall has only been tried on half of a real scan, not on a part scanned from one side. Putting back what broke
   off has only been tried on scans broken on the computer, and no pocket or glued piece has been test-printed
   yet; feedback from real scanners is welcome.
 - Downloaded models as templates (STL, OBJ, from 0.3.20 on also 3MF) are new too: rebuilding one with the
