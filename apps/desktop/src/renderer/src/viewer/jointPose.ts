@@ -119,17 +119,21 @@ function multiply([ax, ay, az, aw]: Quaternion, [bx, by, bz, bw]: Quaternion): Q
   return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz];
 }
 
+/** A stop is known to the tenth: half of that a value kept at it may lie beyond. */
+const READ = 0.05 + 1e-9;
+
 /**
  * The range a joint plays in, cut to where the check found parts in its way (`joint.sweep`, ADR
  * 0027): a stop on the way to a limit below the value ends the range there, one above likewise.
- * `low` and `high` are the stops the range now ends at, if any.
+ * `low` and `high` are the stops the range now ends at, if any. The check ran from `rest` (shared/printPose.ts): a stop the
+ * value already stands beyond does not end its range.
  */
-export function playRange<Stop extends { at: number; limit: number }>([min, max]: [number, number], value: number, stops: readonly Stop[]): { range: [number, number]; low?: Stop; high?: Stop } {
+export function playRange<Stop extends { at: number; limit: number }>([min, max]: [number, number], value: number, stops: readonly Stop[], rest = value): { range: [number, number]; low?: Stop; high?: Stop } {
   let low: Stop | undefined;
   let high: Stop | undefined;
   for (const stop of stops) {
-    if (stop.limit < value && stop.at >= min && (!low || stop.at > low.at)) low = stop;
-    if (stop.limit > value && stop.at <= max && (!high || stop.at < high.at)) high = stop;
+    if (stop.limit < rest && stop.at >= min && stop.at <= value + READ && (!low || stop.at > low.at)) low = stop;
+    if (stop.limit > rest && stop.at <= max && stop.at >= value - READ && (!high || stop.at < high.at)) high = stop;
   }
   return { range: [low ? Math.min(low.at, value) : min, high ? Math.max(high.at, value) : max], ...(low ? { low } : {}), ...(high ? { high } : {}) };
 }
@@ -182,6 +186,12 @@ export function handlesOf(joints: Joint[], body: string): JointHandle[] {
 /** A point of a body where the view shows it. */
 export function posed(move: JointMove | undefined, point: Vec3): Vec3 {
   return move ? (rotate(move.quaternion, point).map((value, i) => value + (move.position[i] ?? 0)) as Vec3) : point;
+}
+
+/** The way back: a point of the moved body, to where it was before the move. */
+export function unposed(move: JointMove, point: Vec3): Vec3 {
+  const [x, y, z, w] = move.quaternion;
+  return rotate([-x, -y, -z, w], point.map((value, i) => value - (move.position[i] ?? 0)) as Vec3);
 }
 
 /**

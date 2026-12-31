@@ -4837,7 +4837,7 @@ test('a hinge the assistant joined moves with its slider and goes back to as des
     await page.waitForTimeout(1500);
     await page.screenshot({ path: test.info().outputPath('hinge-folded.png') });
     await page.getByTestId('print-check').click();
-    await expect(findings.locator('[data-kind="posed"]')).toContainText('Hinge stands at -180°, not as designed', { timeout: 30_000 });
+    await expect(findings.getByTestId('print-check-rested')).toContainText('Hinge stands at -180°', { timeout: 30_000 });
     // Escape reaches the findings only once they have the focus: again until they are gone.
     await expect(async () => {
       await page.keyboard.press('Escape');
@@ -5007,7 +5007,7 @@ test('a hinge plays in the view, stops where SolidCraft found the parts touching
     await expect(panel.getByTestId('joint-value').locator('output')).toHaveText('28.1°', { timeout: 30_000 });
     await expect(panel.getByTestId('joint-keep')).toHaveCount(0);
     await page.getByTestId('print-check').click();
-    await expect(findings.locator('[data-kind="posed"]')).toContainText('Hinge stands at 28.1°', { timeout: 30_000 });
+    await expect(findings.getByTestId('print-check-rested')).toContainText('Hinge stands at 28.1°', { timeout: 30_000 });
     await expect(async () => {
       await page.keyboard.press('Escape');
       await expect(findings).toBeHidden({ timeout: 1000 });
@@ -5031,7 +5031,7 @@ test('a hinge plays in the view, stops where SolidCraft found the parts touching
     await expect(panel.getByTestId('joint-value').locator('output')).toHaveText('28°', { timeout: 30_000 });
     await expect(panel.getByTestId('joint-keep')).toHaveCount(0);
     await page.getByTestId('print-check').click();
-    await expect(findings.locator('[data-kind="posed"]')).toContainText('Hinge stands at 28°', { timeout: 30_000 });
+    await expect(findings.getByTestId('print-check-rested')).toContainText('Hinge stands at 28°', { timeout: 30_000 });
     await expect(findings.locator('[data-kind="overlap"]')).toHaveCount(0);
   } finally {
     await launched.close();
@@ -5073,6 +5073,77 @@ test('a hinge whose knuckles start above the bed carries them on webs at 45°: o
     await expect(findings.locator('[data-kind="overhang"]')).toHaveCount(0);
     await expect(findings.locator('[data-kind="blocked"], [data-kind="overlap"], [data-kind="thinWall"]')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('case-hinge.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a box closed on its hinge is checked and exported for printing as open as it was built, and stays closed', async () => {
+  test.setTimeout(180_000);
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { strFromU8, unzipSync } = await import('fflate');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-pose-'));
+  const env = { PARTBUDDY_CACHE_DIR: join(work, 'cache'), PARTBUDDY_PROJECTS_DIR: join(work, 'projects'), PARTBUDDY_START_PAGE: '1', PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e', PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]) };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { app, page } = launched;
+  type Bridge = { partbuddy: { design: { export(format: string): Promise<unknown> } } };
+  const exported = async (name: string) => {
+    const file = join(work, name);
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });
+    }, file);
+    await page.evaluate((format) => (globalThis as unknown as Bridge).partbuddy.design.export(format), name.split('.').at(-1) ?? '');
+    return readFileSync(file);
+  };
+  /** Where the corners and the objects of a 3MF lie. */
+  const places = (file: Buffer) => [...strFromU8(unzipSync(file)['3D/3dmodel.model'] ?? new Uint8Array()).matchAll(/<vertex [^>]*>|transform="[^"]*"/g)].flatMap(([text]) => (text.match(/-?\d+(\.\d+)?(e-?\d+)?/gi) ?? []).map(Number));
+  /** The largest difference between two files' corners. */
+  const apart = (a: number[], b: number[]) => (a.length === b.length ? a.reduce((most, value, i) => Math.max(most, Math.abs(value - (b[i] ?? NaN))), 0) : Infinity);
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByTestId('home-page').locator('[data-template="hingedBox"]').click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 60_000 });
+    if (!(await page.getByTestId('joint-panel').isVisible())) await page.getByTestId('joints').click({ timeout: 30_000 });
+    const slider = page.getByTestId('joint-panel').getByRole('slider', { name: 'Hinge' });
+    await expect(slider).toHaveValue('0', { timeout: 30_000 });
+    const findings = page.getByTestId('print-check-panel');
+    /** The kinds the finished check names. */
+    const check = async (rested: number) => {
+      await page.getByTestId('print-check').click();
+      await expect(findings.getByTestId('print-check-rested')).toHaveCount(rested, { timeout: 30_000 });
+      await page.waitForTimeout(1500);
+      await expect(findings.getByTestId('print-check-measuring')).toHaveCount(0, { timeout: 60_000 });
+      const kinds = await findings.getByTestId('check-finding').evaluateAll((rows) => rows.map((row) => (row as unknown as LooseElement).getAttribute('data-kind')));
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(findings).toBeHidden({ timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+      return kinds;
+    };
+    const open = { check: await check(0), mesh: places(await exported('open.3mf')), stl: await exported('open.stl'), step: await exported('open.step') };
+    expect(open.mesh.length).toBeGreaterThan(100);
+
+    await slider.focus();
+    await page.keyboard.press('End');
+    await expect(slider).toHaveValue('180', { timeout: 30_000 });
+    await expect(slider).toBeEnabled({ timeout: 30_000 });
+    // The same findings as open, and that it stands closed.
+    expect(await check(1)).toEqual(open.check);
+    const revision = await page.getByTestId('connection-status').getAttribute('data-revision');
+    expect(apart(places(await exported('closed.3mf')), open.mesh)).toBeLessThan(1e-3);
+    expect((await exported('closed.stl')).length).toBe(open.stl.length);
+    // STEP keeps the pose of the model.
+    const cartesian = (file: Buffer) => file.toString('utf8').match(/CARTESIAN_POINT[^;]*/g)?.join() ?? '';
+    expect(cartesian(await exported('closed.step'))).not.toBe(cartesian(open.step));
+    // The joint stands closed as before, and the exports left no undo step: the first one takes back the closing itself.
+    await page.waitForTimeout(1500);
+    await expect(slider).toHaveValue('180');
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-revision', revision ?? '');
+    await page.getByTestId('undo').click();
+    await expect(slider).toHaveValue('0', { timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -5733,7 +5804,7 @@ test('a hinge between bodies that are components already moves as a whole: its k
     // in separate pieces, and they would cut into the turned flap.
     await page.getByTestId('print-check').click();
     const findings = page.getByTestId('print-check-panel');
-    await expect(findings.locator('[data-kind="posed"]')).toHaveCount(1, { timeout: 30_000 });
+    await expect(findings.getByTestId('print-check-rested')).toHaveCount(1, { timeout: 30_000 });
     await expect(findings.locator('[data-kind="feature"], [data-kind="overlap"]')).toHaveCount(0);
   } finally {
     await launched.close();

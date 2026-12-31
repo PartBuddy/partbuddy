@@ -1557,6 +1557,8 @@ export const printCheckReportSchema = z
     unchecked: z.array(bodyName).max(40).optional(),
     /** Loaded features PartBuddy built whose entry no longer fits their body: not looked at for the load across the layers. */
     loadsSkipped: z.array(z.object({ kind: z.string().min(1).max(40), body: bodyName }).strict()).max(40).optional(),
+    /** Joints that stand elsewhere in the design, but are checked and exported for printing as designed (shared/printPose.ts). */
+    rested: z.array(z.object({ joint: z.string().max(200), value: finite, unit: z.enum(['deg', 'mm']) }).strict()).max(40).optional(),
     /** The hints turned off in the print settings (BC-24) or with their design rule: not looked for, so the note does not claim them. */
     off: z.array(z.enum(PRINT_HINTS)).max(PRINT_HINTS.length).optional(),
     /**

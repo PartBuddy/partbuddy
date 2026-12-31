@@ -2612,8 +2612,7 @@ test('the view\'s panels scroll at 1024 × 640 and their scrollbar can be dragge
 test('a joint moves with its slider and goes back to as designed (ADR 0027)', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
-  fake.bodies = ['CableClip', 'Second clip'];
-  fake.joints = [{ id: 9, name: 'Hinge', type: 'revolute', values: [{ name: 'angle', unit: 'deg', value: 0, limits: [-180, 0] }] }];
+  hingedClips(fake);
   // On its way to the lower limit the second clip meets the first.
   fake.sweepStops.set(-180, { stopped_at: -28.07, stopped_by: { a: 'Second clip:1', b: 'CableClip:1', at: [10, 5, 2] } });
   await fake.start();
@@ -2628,7 +2627,7 @@ test('a joint moves with its slider and goes back to as designed (ADR 0027)', as
   await page.getByTestId('print-check').click();
   const findings = page.getByTestId('print-check-panel');
   await expect(findings.locator('[data-kind="blocked"]')).toContainText('Hinge: Second clip and CableClip touch at -28.1° – the joint does not reach its limit of -180°');
-  await expect(findings.locator('[data-kind="posed"]')).toHaveCount(0);
+  await expect(findings.getByTestId('print-check-rested')).toHaveCount(0);
   // Escape reaches the findings only once they have the focus: again until they are gone.
   await expect(async () => {
     await page.keyboard.press('Escape');
@@ -2639,10 +2638,12 @@ test('a joint moves with its slider and goes back to as designed (ADR 0027)', as
   await page.keyboard.press('Home');
   await expect.poll(() => fake?.joints[0]?.values[0]?.value).toBe(-180);
   await expect(slider()).toHaveValue('-180');
-  // Left at the limit, the design is exported like that, and the light says so.
+  // Left at the limit, the design is still checked and printed as designed, and the check says so without a finding.
   await page.getByTestId('print-check').click();
-  await expect(findings.locator('[data-kind="posed"]')).toContainText('Hinge stands at -180°, not as designed');
-  await expect(findings.locator('[data-kind="blocked"]')).toHaveCount(0);
+  await expect(findings.getByTestId('print-check-rested')).toContainText('Hinge stands at -180°. It is checked and exported for printing (3MF, STL, slicer) as designed');
+  await expect(findings.locator('[data-kind="posed"]')).toHaveCount(0);
+  // The run is that of the design, wherever the slider stands.
+  await expect(findings.locator('[data-kind="blocked"]')).toHaveCount(1);
   // Escape reaches the findings only once they have the focus: again until they are gone.
   await expect(async () => {
     await page.keyboard.press('Escape');
@@ -2722,7 +2723,7 @@ test('a joint plays in the view only, keeps its position when asked and stays as
   await expect(panel.getByTestId('joint-view-only')).toHaveCount(0);
   await page.getByTestId('print-check').click();
   const findings = page.getByTestId('print-check-panel');
-  await expect(findings.locator('[data-kind="posed"]')).toContainText(`Hinge stands at ${String(reads)}°`);
+  await expect(findings.getByTestId('print-check-rested')).toContainText(`Hinge stands at ${String(reads)}°`);
   await expect(async () => {
     await page.keyboard.press('Escape');
     await expect(findings).toBeHidden({ timeout: 1000 });
@@ -3081,11 +3082,11 @@ test('a gear\'s mate follows its driver in the panel, the playback and what is k
   const reads = fake.joints[0]?.values[0]?.value ?? 0;
   await expect.poll(() => fake?.joints[1]?.values[0]?.value).toBeCloseTo(-0.5 * reads);
   await expect(panel.getByTestId('joint-keep')).toHaveCount(0);
-  // The light names the driver as posed, not the mate as well.
+  // The check names the driver as moved, not the mate as well.
   await page.getByTestId('print-check').click();
   const findings = page.getByTestId('print-check-panel');
-  await expect(findings.locator('[data-kind="posed"]')).toHaveCount(1);
-  await expect(findings.locator('[data-kind="posed"]')).toContainText('Small axle stands at');
+  await expect(findings.getByTestId('print-check-rested')).toHaveCount(1);
+  await expect(findings.getByTestId('print-check-rested')).toContainText('Small axle stands at');
   await expect(async () => {
     await page.keyboard.press('Escape');
     await expect(findings).toBeHidden({ timeout: 1000 });

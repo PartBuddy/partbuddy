@@ -167,7 +167,7 @@
     "joints": {
       "title": "Moving parts",
       "reset": "Back to the designed position",
-      "hint": "Drag a moving part in the view or use its slider: let go, and it stays there, and is checked and exported like that. Playing moves the view only.",
+      "hint": "Drag a moving part in the view or use its slider: let go, and it stays there. It is still checked and printed as designed. Playing moves the view only.",
       "failed": "SolidCraft did not move the joint: {reason}",
       "play": "Play {name}",
       "follows": "{name} (follows {driver}, coupled in the view only)",
@@ -2121,6 +2121,7 @@
     "measuring": "The check is still running. Overlaps, gaps that are too tight or a blocked joint may still turn up.",
     "unmeasured": "Not measured, or not all of it: {what}. Findings there may be missing.",
     "unchecked": "Not checked for gaps (mesh bodies): {bodies}",
+    "rested": "{joint} stands at {value}. It is checked and exported for printing (3MF, STL, slicer) as designed; STEP keeps the pose of the model.",
     "loadsSkipped": {
       "text": "Not checked whether the load pulls across the layers: {features}. Moved, turned or changed since it was built – please check for yourself how this lies in the print.",
       "boss": "{count, plural, one {screw boss} other {# screw bosses}} on {body}",

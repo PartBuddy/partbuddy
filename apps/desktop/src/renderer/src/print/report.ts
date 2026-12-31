@@ -20,7 +20,7 @@ const HALF_TURN = 190;
 const WHOLE_TURN = 370;
 
 /**
- * The joint runs to measure: every value from where it stands to each of its limits, `index` its place in the joint.
+ * The joint runs to measure: every value from where it stands in the print to each of its limits, `index` its place in the joint.
  * A side without a limit is run too (audit H-04, `free`): an angle as far as a turn, a distance as far as `reach`, past
  * which the moving parts lie clear of every other (no distance is run without one). At most {@link MOST_RUNS}; `more`
  * when there were more, which the check then says it did not measure.
@@ -140,6 +140,7 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
     ...(more.unchecked && more.unchecked.length > 0 ? { unchecked: more.unchecked.slice(0, 40) } : {}),
     ...(more.off && more.off.length > 0 ? { off: more.off } : {}),
     ...(result.loadsSkipped ? { loadsSkipped: result.loadsSkipped.slice(0, 40) } : {}),
+    ...(result.rested ? { rested: result.rested.slice(0, 40) } : {}),
     ...(more.problem ? { problem: more.problem.slice(0, 300) } : {}),
     ...(more.inserts && more.inserts.length > 0 ? { inserts: more.inserts.slice(0, 200) } : {}),
     ...(bodies.length > 0 ? { bodies: bodies.slice(0, 40) } : {}),

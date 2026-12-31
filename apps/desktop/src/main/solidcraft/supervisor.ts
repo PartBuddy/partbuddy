@@ -12,12 +12,13 @@ import type { UpstreamTools } from '../agents/gateProxy';
 import { joinPieces } from '../print/pieces3mf';
 import { filamentsShort, writeSlicerFile, type Losses } from '../print/slicerProject';
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
+import { restMoves } from '../../shared/printPose';
 import { layStl } from './layStl';
 import { ControlClient, ControlError } from './controlClient';
 import { execCli } from './execCli';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
 import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
-import { ActionService, flatNormal, type ActionPreview, type ExplodedBody, type FitPiece, type GifStudy } from './actions';
+import { ActionService, flatNormal, type ActionPreview, type ExplodedBody, type FitPiece, type GifStudy, type JointDrive } from './actions';
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
 import { DimensionService, type DimensionTarget, type ProbeResult } from './dimensions';
@@ -279,7 +280,7 @@ export class SolidCraftSupervisor {
   /**
    * Exports every visible, printed body to `destination`, a file the user picked in the save dialog.
    * A 3MF or STL holds each body on its print face (`faces`, by body, as the print check lays it), turned as
-   * SolidCraft's slicer export turns it, and follows round faces at `quality: 'fine'` (audit D21, D22, S-23); an STL
+   * SolidCraft's slicer export turns it, with every joint as designed (shared/printPose.ts), and follows round faces at `quality: 'fine'` (audit D21, D22, S-23); an STL
    * is one mesh, so it lays its body only when it holds one piece. STEP stays as designed, for other CAD programs.
    * SolidCraft writes into the cache folder only (its allowed folders); PartBuddy copies the file
    * from there, so the user may save anywhere without widening what SolidCraft may write.
@@ -323,22 +324,19 @@ export class SolidCraftSupervisor {
    * Exports `bodies` to `path` (a file in the cache folder) and reads, in the same batch, the normal of each body's
    * print face among `faces`: by body, the direction that goes down on the bed. A print face that is no flat face of
    * its body any more is left out and logged; the body then lies as designed, as SolidCraft's slicer export lays it.
+   * For printing the joints are as designed while it is written, and stand as they stood afterwards; STEP keeps them.
    */
   private async exportLaid(path: string, format: ExportFormat, bodies: readonly string[], faces: Readonly<Record<string, string>>): Promise<Record<string, [number, number, number]>> {
     const laid = bodies.filter((body) => faces[body]);
     const quality = format === 'step' ? {} : { quality: EXPORT_QUALITY };
-    const reply = await this.requester().request<BatchResult>(
-      'engine.batch',
-      { commands: [{ command: 'file.export', params: { path, format, bodies, ...quality } }, ...laid.map((body) => ({ command: 'model.faces', params: { body } }))], rollback: false, allow_paths: [this.options.cacheDir] },
-      10 * 60 * 1000,
-    );
+    const reply = await this.actions.atRest([{ command: 'file.export', params: { path, format, bodies, ...quality } }, ...laid.map((body) => ({ command: 'model.faces', params: { body } }))], format === 'step' ? [] : this.rest());
     if (reply.failed?.command === 'file.export') throw new Error(`export failed: ${reply.failed.error}`);
     // The file is written; a print face that cannot be read leaves its body (and those after it) as designed.
     if (reply.failed) this.options.log(`the print faces of ${laid.slice(reply.failed.index - 1).join(', ')} could not be read (${reply.failed.error}); exported as designed`);
     const downs: Record<string, [number, number, number]> = {};
     laid.forEach((body, i) => {
       if (reply.failed && i + 1 >= reply.failed.index) return;
-      const normal = flatNormal(reply.results[i + 1], faces[body] ?? '');
+      const normal = flatNormal(reply.results?.[i + 1], faces[body] ?? '');
       if (normal) downs[body] = normal;
       else this.options.log(`the print face of "${body}" is no flat face of it any more; it is exported as it lies`);
     });
@@ -448,17 +446,22 @@ export class SolidCraftSupervisor {
     if (!existsSync(target)) throw new Error('SolidCraft wrote no picture');
   }
 
-  /** The size of each printed body (F5), from `inspect.measure`; null where SolidCraft gave none. */
+  /** The size of each printed body (F5) as it is exported, from `inspect.measure`; null where SolidCraft gave none. */
   async bodySizes(): Promise<{ name: string; size: [number, number, number] | null }[]> {
     const { bodies } = await this.printedBodies();
     if (bodies.length === 0) return [];
-    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'inspect.measure', params: { bodies } }], rollback: false }, 60_000);
-    return bodies.map((name) => ({ name, size: reply.failed ? null : boxSize(reply.results[0], [name]) }));
+    const reply = await this.actions.atRest([{ command: 'inspect.measure', params: { bodies } }], this.rest());
+    return bodies.map((name) => ({ name, size: reply.failed ? null : boxSize(reply.results?.[0], [name]) }));
   }
 
   /** Mirrors the open revision once more, e.g. after a body was marked or unmarked as a placeholder. */
   remirror(): void {
     this.scheduler.refresh();
+  }
+
+  /** The joints to drive for the print pose, as last mirrored. */
+  private rest(): JointDrive[] {
+    return restMoves(this.latest?.structure.joints ?? []);
   }
 
   /** Every body of the design as last mirrored, hidden ones included. */
@@ -675,10 +678,11 @@ export class SolidCraftSupervisor {
     const { bodies, unverified } = await this.printedBodies();
     if (bodies.length === 0) throw new Error('the design has no body to print');
     // SolidCraft also lays every body on the bed by itself, which takes a print-in-place hinge apart (audit G1): with
-    // such a group PartBuddy writes the file for any slicer, the group as one object.
+    // such a group PartBuddy writes the file for any slicer, the group as one object. So it does with a joint away from
+    // as designed: SolidCraft would send the bodies as they stand.
     const groups = this.groupsAmong(bodies);
-    if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id))) {
-      if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so the parts printed together cannot be opened in it`);
+    if (groups.length > 0 || this.rest().length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id))) {
+      if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so ${groups.length > 0 ? 'the parts printed together' : 'parts whose joint is moved'} cannot be opened in it`);
       return { name: found.name, unverified, ...(await this.openOwnFile(found.program, bodies, groups, faces, discard)) };
     }
     const reply = await this.requester().request<BatchResult>(
@@ -1399,14 +1403,14 @@ export class SolidCraftSupervisor {
     await this.engine?.changed();
   }
 
-  /** Where parts stop each joint value on its way to a limit (ADR 0027, `joint.sweep`); the design stays as it is. */
+  /** Where parts stop each joint value on its way to a limit (ADR 0027, `joint.sweep`), the other joints as designed; the design stays as it is. */
   sweepJoints(sweeps: JointSweep[]): Promise<JointSweepResult> {
-    return this.trial('joint sweep', () => this.actions.sweepJoints(sweeps, (line) => this.options.log(line)));
+    return this.trial('joint sweep', () => this.actions.sweepJoints(sweeps, (line) => this.options.log(line), this.rest()));
   }
 
-  /** Overlaps and gaps narrower than `gap` between the bodies (F2, `inspect.clearance`). */
+  /** Overlaps and gaps narrower than `gap` between the bodies as they print (F2, `inspect.clearance`). */
   clearance(bodies: string[], gap: number): Promise<ClearanceResult> {
-    return this.trial('clearance', () => this.actions.clearance(bodies, gap));
+    return this.trial('clearance', () => this.actions.clearance(bodies, gap, this.rest()));
   }
 
   /**
