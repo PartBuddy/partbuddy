@@ -3,9 +3,10 @@
  * parameters (`parameters.move` only orders them, `browser.group` takes bodies, sketches and construction), so
  * the group leads the comment in brackets, as the assistant is told to write it: "[Monitor] Ultrawide-Höhe".
  * The assistant's fit mark may stand before it ("[auto 3×line] [Druck] Wand"). A bracket with a digit is never
- * a group: a range ("[50..90]", "[50-90]"), a size ("[M3] Schraubenloch") or the fit mark itself.
+ * a group: a range ("[50..90]", "[50-90]"), a size ("[M3] Schraubenloch") or the fit mark itself; nor is "[assumed]"
+ * (designFit.ts), which may stand before the group too.
  */
-const GROUP = /^(\s*(?:\[auto\s[^\]]*\]\s*)?)\[([^[\]\d]{1,40})\]\s*/i;
+const GROUP = /^(\s*(?:\[(?:auto\s[^\]]*|assumed)\]\s*)*)\[(?!assumed\])([^[\]\d]{1,40})\]\s*/i;
 
 /** The group of the sizes PartBuddy fits to the printer (`[auto …]`); the panel shows it last. */
 export const PRINT_GROUP = 'Druck';

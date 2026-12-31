@@ -1,9 +1,9 @@
-import { withoutFitMark } from '../../../shared/designFit';
+import { withoutAssumed, withoutFitMark } from '../../../shared/designFit';
 import { PRINT_GROUP, groupOf, withoutGroup } from '../../../shared/parameterGroup';
 
-/** The comment without its group, its range and the assistant's fit mark, which the panel shows on their own. */
+/** The comment without its group, its range and the assistant's marks (fitted, assumed), which the panel shows on their own. */
 export function commentText(comment: string): string {
-  return withoutFitMark(withoutGroup(comment).replace(/\s*\[[^\]]*\.\.[^\]]*\]\s*/, ' '));
+  return withoutAssumed(withoutFitMark(withoutGroup(comment).replace(/\s*\[[^\]]*\.\.[^\]]*\]\s*/, ' ')));
 }
 
 /** The row's label: the comment up to its first semicolon ("Outer length; the hinge is 40 mm" → "Outer length"). */

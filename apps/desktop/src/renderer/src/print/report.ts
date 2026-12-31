@@ -155,6 +155,7 @@ export function reportOf(result: PrintCheck, nozzle: number, revision: number, b
       if (finding.kind === 'screwBlocked') return { kind: finding.kind, severity: finding.severity, body: finding.body, diameter: finding.diameter, from: finding.from, places: [] };
       if (finding.kind === 'separate' || finding.kind === 'fused' || finding.kind === 'open' || finding.kind === 'noFaces' || finding.kind === 'faceLost') return { ...finding, bodies: finding.bodies.slice(0, 20) };
       if (finding.kind === 'leftOut') return { ...finding, features: finding.features.slice(0, 40) };
+      if (finding.kind === 'assumed') return { ...finding, parameters: finding.parameters.slice(0, 40) };
       const places = finding.places.slice(0, 20).map((place) => ({ body: place.body, faces: place.faces.slice(0, 40) }));
       switch (finding.kind) {
         case 'thinWall':

@@ -102,6 +102,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.designOpenInSolidCraft]: { reason: 'opens SolidCraft’s own window for the user' },
   [invokeChannels.designProbeDimension]: { reason: PREVIEW },
   [invokeChannels.designApplyDimension]: { tool: 'set_parameter' },
+  [invokeChannels.designConfirmParameter]: { reason: 'the user vouches for a size the assistant assumed; the assistant cannot do that itself' },
   [invokeChannels.designPreviewAction]: { reason: PREVIEW },
   [invokeChannels.designApplyAction]: { command: 'solid.fillet' },
   [invokeChannels.designPaperTemplate]: { reason: FILES },

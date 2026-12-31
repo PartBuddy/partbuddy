@@ -10,7 +10,7 @@ import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { parseLength } from '../viewer/lengthInput';
 import { LooseDimensions } from '../viewer/Dimensions';
-import { fitMarkOf } from '../../../shared/designFit';
+import { fitMarkOf, isAssumed } from '../../../shared/designFit';
 import { rangeOf } from '../../../shared/parameterGroup';
 import { commentText, groupParameters, labelOf, sourceOf } from './parameterRange';
 import { TreeEmpty, TreeExtra, TreeFolder, TreeItem, TreeSection } from './Tree';
@@ -116,7 +116,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
     box.current?.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
   };
   // Comment, name, range and formula show in the row's tooltip, on hover and on focus; the row stays one line (Label · Value · Unit).
-  const tip = [note, label === parameter.name ? null : t('parameters.formulaName', { name: parameter.name }), fitMarkOf(parameter.comment) ? t('parameters.fitted') : null, range ? t('parameters.range', { min: format(range.min), max: format(range.max), unit: parameter.unit }) : null, parameter.editable ? null : `= ${parameter.expression}`, parameter.editable ? null : t('parameters.formulaHint')]
+  const tip = [note, label === parameter.name ? null : t('parameters.formulaName', { name: parameter.name }), isAssumed(parameter.comment) ? t('parameters.assumedHint') : null, fitMarkOf(parameter.comment) ? t('parameters.fitted') : null, range ? t('parameters.range', { min: format(range.min), max: format(range.max), unit: parameter.unit }) : null, parameter.editable ? null : `= ${parameter.expression}`, parameter.editable ? null : t('parameters.formulaHint')]
     .filter(Boolean)
     .join('\n');
 
@@ -140,6 +140,11 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
         </span>
         {/* Marks in the right column, before the value: a favourite, a formula (audit SH-450, SH-451). */}
         {parameter.favorite ? <IconStarFilled className="size-icon-sm shrink-0 text-warning" aria-hidden /> : null}
+        {isAssumed(parameter.comment) ? (
+          <span className="shrink-0 rounded-sm border border-warning-border bg-warning-subtle px-1 text-xs text-warning" data-testid="parameter-assumed">
+            {t('parameters.assumed')}
+          </span>
+        ) : null}
         {source ? (
           <a
             href={source.url}

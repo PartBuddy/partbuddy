@@ -9,7 +9,8 @@ import { z } from 'zod';
  * names, or the feature or joint). A finding that also names a body nobody accepted it for comes back whole.
  *
  * Only warnings (Manuel, 2026-12-12): a finding that blocks printing is never left out, and one that gets worse than it was
- * when accepted (`worst`) counts again. In a night run a wall accepted at 0.5 mm stayed accepted at 0.1 mm.
+ * when accepted (`worst`) counts again. In a night run a wall accepted at 0.5 mm stayed accepted at 0.1 mm. Assumed sizes
+ * are never left out either: only the user confirms them (2026-12-31).
  */
 export const acceptedFindingSchema = z
   .object({
@@ -40,7 +41,7 @@ function kindOf(finding: AnyFinding): string {
 
 /** What the finding is about: the bodies it names, else its feature, joint or features. */
 export function subjectsOf(finding: AnyFinding): string[] {
-  const own = finding as AnyFinding & { body?: unknown; bodies?: unknown; places?: unknown; feature?: unknown; joint?: unknown; features?: unknown };
+  const own = finding as AnyFinding & { body?: unknown; bodies?: unknown; places?: unknown; feature?: unknown; joint?: unknown; features?: unknown; parameters?: unknown };
   const names = new Set<string>();
   const add = (value: unknown) => {
     if (typeof value === 'string' && value !== '') names.add(value);
@@ -52,6 +53,9 @@ export function subjectsOf(finding: AnyFinding): string[] {
   add(own.joint);
   add(own.feature);
   if (Array.isArray(own.features)) own.features.forEach(add);
+  if (Array.isArray(own.parameters)) own.parameters.forEach((parameter: { name?: unknown }) => {
+    add(parameter.name);
+  });
   return [...names].sort();
 }
 
@@ -103,9 +107,12 @@ export function acceptedOf(finding: AnyFinding, reason: string): AcceptedFinding
   return { kind: kindOf(finding), severity: finding.severity, subjects: subjectsOf(finding).slice(0, 40), reason, ...(worst === undefined ? {} : { worst }) };
 }
 
-/** The entries that together cover every subject of the finding; none when one subject is not covered, or it blocks printing. */
+/** Whether the finding may be left out at all: not one that blocks printing, nor assumed sizes, which only the user confirms. */
+export const canAccept = (finding: AnyFinding): boolean => finding.severity !== 'block' && finding.kind !== 'assumed';
+
+/** The entries that together cover every subject of the finding; none when one subject is not covered, or it cannot be accepted. */
 function covering(finding: AnyFinding, accepted: readonly AcceptedFinding[]): AcceptedFinding[] {
-  if (finding.severity === 'block') return [];
+  if (!canAccept(finding)) return [];
   const kind = kindOf(finding);
   const subjects = subjectsOf(finding);
   const same = accepted.filter((entry) => entry.kind === kind && entry.severity === finding.severity && noWorse(finding, entry));

@@ -227,6 +227,8 @@ export interface PartBuddyApi {
     probeDimension(probe: DimensionProbe): Promise<DimensionProbeResult>;
     /** Sets the parameter a probe found. */
     applyDimension(apply: DimensionApply): Promise<void>;
+    /** The user says an assumed size is right as it is: it loses its mark, the value stays (2026-12-31). */
+    confirmParameter(request: { parameter: string; label?: string | undefined }): Promise<void>;
     /** Builds an action (fillet, chamfer, extrude, hole, shell) on trial for the ghost preview. */
     previewAction(action: DesignAction): Promise<ActionPreviewResult>;
     applyAction(action: DesignAction): Promise<void>;

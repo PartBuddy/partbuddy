@@ -45,7 +45,9 @@ export const TOOL_NOTES = [
     '`recomputed` in the reply: 0 means no feature ' +
     'follows the change. A comment that says ' +
     'where a value comes from must be true: "measured" only for a value the user measured and gave you; a value from a ' +
-    'drawing, a datasheet or your own estimate says so.',
+    'drawing, a datasheet or your own estimate says so. A size a joint depends on (what the part holds, plugs into or is ' +
+    'screwed to) that nobody measured and you did not look up ends its comment with [assumed], as "[Holder] Phone depth ' +
+    '[assumed]": the print check stays yellow over it until the user confirms or measures it. Only the user takes the mark away.',
   // Decided 2026-11-14: a design came back with 88 parameters, clearances and allowances among them, in one flat list.
   '- Which parameters: make parameters only for the sizes the user would really change: the main dimensions, the sizes of ' +
     'what the part holds or fits (a monitor, a board) and the wall thickness; about 8 to 15 for a part, fewer for a small ' +

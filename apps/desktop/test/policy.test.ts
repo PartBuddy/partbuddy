@@ -352,7 +352,7 @@ describe('tool policy: new parameters keep the rules of toolNotes.ts (groups, no
 });
 
 describe('tool policy: parameter names (audit R17)', () => {
-  const design = (params: { name: string }[] | null, isError = false) => {
+  const design = (params: { name: string; comment?: string }[] | null, isError = false) => {
     const calls: string[] = [];
     // Answers as SolidCraft 0.40.1's parameters.list does (measured): user and feature inputs alike.
     const callTool = (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
@@ -419,6 +419,21 @@ describe('tool policy: parameter names (audit R17)', () => {
     // The reason of the read goes along, such as an open plan that holds every change.
     if (!failing.allow) expect(failing.reason).toBe('PartBuddy could not read the design\'s parameters to check the name "wand": The user has not answered your plan yet.');
     expect((await decideParameterNames(design(null).callTool, 'set_parameter', { name: 'wand', value: 3 })).allow).toBe(false);
+  });
+
+  it('refuses to take the mark of an assumed size away, alone and in a batch (2026-12-31)', async () => {
+    const { callTool } = design([{ name: 'tiefe', comment: '[Halter] Tiefe [assumed]' }, { name: 'wand', comment: 'Wand' }]);
+    const allowed = async (name: string, args: Record<string, unknown>) => (await decideParameterNames(callTool, name, args)).allow;
+    expect(await decideParameterNames(callTool, 'execute', { command: 'parameters.comment', params: { name: 'tiefe', comment: '[Halter] Tiefe; gemessen' } })).toEqual({
+      allow: false,
+      reason: '"tiefe" is marked [assumed], and only the user takes that mark away: keep [assumed] in the comment. Ask the user to measure the size, or to confirm it in the print check.',
+    });
+    expect(await allowed('set_parameter', { name: 'tiefe', value: 9, comment: 'Tiefe' })).toBe(false);
+    expect(await allowed('batch', { commands: [{ command: 'parameters.change', params: { name: 'tiefe', expression: '9 mm', comment: '' } }] })).toBe(false);
+    // A new value keeps the comment and with it the mark; a reworded comment may keep it too.
+    expect(await allowed('set_parameter', { name: 'tiefe', value: 9 })).toBe(true);
+    expect(await allowed('execute', { command: 'parameters.comment', params: { name: 'tiefe', comment: '[Halter] Handytiefe [assumed]' } })).toBe(true);
+    expect(await allowed('execute', { command: 'parameters.comment', params: { name: 'wand', comment: 'Wandstärke' } })).toBe(true);
   });
 
   it('holds in the gate proxy: a misspelt name never reaches SolidCraft', async () => {

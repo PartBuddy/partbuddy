@@ -1096,6 +1096,13 @@ export class SolidCraftSupervisor {
     await this.engine?.changed();
   }
 
+  /** The user confirmed an assumed size: its mark goes, the value stays. */
+  async confirmParameter(parameter: string): Promise<void> {
+    await this.probing;
+    await this.dimensions.confirm(parameter);
+    await this.engine?.changed();
+  }
+
   /** The user parameters of the design for the parameter panel; reading changes nothing. */
   async parameters(): Promise<DesignParameter[]> {
     await this.probing;

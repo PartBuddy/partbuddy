@@ -1,4 +1,4 @@
-import { withinTurn, type PrintFinding, type PrintStatus } from '@partbuddy/geometry';
+import { withinTurn, type AssumedSize, type PrintFinding, type PrintStatus } from '@partbuddy/geometry';
 import { IconAlertCircle, IconAlertTriangle, IconArrowBackUp, IconChevronDown, IconCircleCheck, IconCircleDashed, IconCircleCheckFilled, IconCircleMinus, IconInfoCircle, IconLoader2, IconRefresh, IconSparkles, IconZoomScan } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,7 @@ import { checkNow, lateOn, PENDING_SHOWN_MS } from './report';
 import { Button, IconButton } from '../ui/Button';
 import { Select } from '../ui/Choice';
 import { DialogClose } from '../ui/Dialog';
-import { rawMessage } from '../ui/failure';
+import { failureNotice, rawMessage } from '../ui/failure';
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { useCommand } from '../commands/useCommand';
 import { FindingNumber } from './FindingNumber';
@@ -106,6 +106,8 @@ export function useFindingText(): (finding: PrintFinding) => string {
         return t(finding.free ? 'check.finding.blockedFree' : 'check.finding.blocked', { joint: finding.joint, a: finding.bodies[0], b: finding.bodies[1], at: amount(finding.free && finding.unit === 'deg' ? withinTurn(finding.at) : finding.at, finding.unit), limit: amount(finding.limit, finding.unit) });
       case 'leftOut':
         return t(finding.rolledBack ? 'check.finding.rolledBack' : 'check.finding.suppressed', { count: finding.features.length, features: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(finding.features.slice(0, 3)), more: Math.max(0, finding.features.length - 3) });
+      case 'assumed':
+        return t('check.finding.assumed', { count: finding.parameters.length });
       case 'posed':
         return t('check.finding.posed', { joint: finding.joint, value: amount(finding.value, finding.unit) });
     }
@@ -119,7 +121,7 @@ export function useFindingText(): (finding: PrintFinding) => string {
 export function useLackingLines(): (unmeasured: readonly Unmeasured[], confirm?: boolean) => string[] {
   const { t, i18n } = useTranslation();
   return (unmeasured, confirm = false) => {
-    const measures = unmeasured.filter((what) => what === 'clearance' || what === 'joints');
+    const measures = unmeasured.filter((what) => what === 'clearance' || what === 'joints' || what === 'parameters');
     const what = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(measures.map((measure) => t(`check.measure.${measure}`)));
     const own = unmeasured.filter((item) => item === 'mirror' || item === 'check').map((item) => t(`check.lacking.${item}`));
     return [...(measures.length > 0 ? [t(confirm ? 'check.confirm.unmeasured' : 'check.unmeasured', { what })] : []), ...own];
@@ -179,6 +181,37 @@ function splitFinding(text: string): [string, string | null] {
   return at > 0 ? [text.slice(0, at), text.slice(at + 2)] : [text, null];
 }
 
+/** The assumed sizes, each with its value and the user's word that it is right as it is; a wrong one is changed in the parameters. */
+function AssumedSizes({ sizes }: { sizes: readonly AssumedSize[] }) {
+  const { t, i18n } = useTranslation();
+  const setNotice = useStudio((s) => s.setNotice);
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
+  return (
+    <ul className="flex flex-col gap-1">
+      {sizes.map(({ name, label, value, unit }) => (
+        <li key={name} className="flex items-center gap-2 text-sm text-text" data-testid="check-assumed" data-name={name}>
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="tabular-nums">{`${number.format(value)}${unit === 'deg' ? '°' : ` ${unit}`}`}</span>
+          <Button
+            size="sm"
+            aria-label={`${t('check.confirmSize')}: ${label}`}
+            onPress={() => {
+              void platform()
+                .design.confirmParameter({ parameter: name, label })
+                .catch((error: unknown) => {
+                  setNotice(failureNotice(error, t));
+                });
+            }}
+            data-testid="check-confirm-size"
+          >
+            {t('check.confirmSize')}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * One finding (target picture `druckpruefung.webp`): its tone's sign, what is wrong in the text tone and the rest quiet
  * below; "Show on the model" for a finding with a place (pointed at or focused, it lights the faces up) and for one
@@ -225,6 +258,7 @@ function FindingRow({ finding, mark, onAsk }: { finding: PrintFinding; mark: num
             </>
           ) : null}
         </p>
+        {finding.kind === 'assumed' ? <AssumedSizes sizes={finding.parameters} /> : null}
         {faces > 0 ? <p className="text-xs text-text-muted tabular-nums">{t('check.faces', { count: faces })}</p> : null}
         <div className="mt-1 flex flex-wrap gap-2">
           {located?.box || named.length > 0 ? (

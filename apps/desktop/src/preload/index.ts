@@ -104,6 +104,7 @@ const api: PartBuddyApi = {
     openInSolidCraft: () => invoke(invokeChannels.designOpenInSolidCraft),
     probeDimension: (probe) => invoke(invokeChannels.designProbeDimension, probe),
     applyDimension: (apply) => invoke(invokeChannels.designApplyDimension, apply),
+    confirmParameter: (request) => invoke(invokeChannels.designConfirmParameter, request),
     previewAction: (action) => invoke(invokeChannels.designPreviewAction, action),
     paperTemplate: (request) => invoke(invokeChannels.designPaperTemplate, request),
     fitTest: (request) => invoke(invokeChannels.designFitTest, request),

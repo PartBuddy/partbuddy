@@ -208,7 +208,7 @@ export class FakeSolidCraft {
             return { completed: index, results, failed: { index, command: step.command, error: (error as Error).message } };
           }
         }
-        if (commands.some((step) => ['parameters.change', 'body.rename', 'browser.visibility', 'joint.drive', 'timeline.roll_to', 'timeline.suppress', 'timeline.rename', 'timeline.delete', 'solid.remove'].includes(step.command))) {
+        if (commands.some((step) => ['parameters.change', 'parameters.comment', 'body.rename', 'browser.visibility', 'joint.drive', 'timeline.roll_to', 'timeline.suppress', 'timeline.rename', 'timeline.delete', 'solid.remove'].includes(step.command))) {
           setTimeout(() => {
             this.change();
           }, 0);
@@ -310,6 +310,12 @@ export class FakeSolidCraft {
         parameter.value = value;
         if (typeof params.comment === 'string') parameter.comment = params.comment;
         return { name: parameter.name, value, recomputed: parameter.used_by.length };
+      }
+      case 'parameters.comment': {
+        const parameter = this.parameters.find((entry) => entry.name === params.name);
+        if (!parameter) throw new Error(`no parameter ${String(params.name)}`);
+        parameter.comment = String(params.comment);
+        return { name: parameter.name, comment: parameter.comment };
       }
       case 'body.rename': {
         const at = this.bodies.indexOf(String(params.body));

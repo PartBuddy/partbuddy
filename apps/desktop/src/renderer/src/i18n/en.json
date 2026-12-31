@@ -1466,6 +1466,8 @@
     "askDraft": "Make parameters for the important sizes of this part.",
     "invalid": "Type a length greater than 0",
     "discarded": "“{value}” discarded, {kept} stays",
+    "assumed": "assumed",
+    "assumedHint": "Assumed by the assistant, not measured. A new value or \"It is right\" in the print check settles it.",
     "fitted": "Chosen by the assistant, follows the printer's nozzle and layer height",
     "source": "Open source: {host}",
     "loading": "Loading parameters …",
@@ -2131,7 +2133,8 @@
     "hidden": "Hidden, so neither checked nor exported: {bodies}",
     "measure": {
       "clearance": "the gaps between the parts",
-      "joints": "the travel of the joints"
+      "joints": "the travel of the joints",
+      "parameters": "assumed sizes"
     },
     "lacking": {
       "mirror": "The view could not read the newest state; it is not checked.",
@@ -2165,6 +2168,7 @@
       "holesOffset": "The {diameter} mm holes in {a} and {b} are {offset} mm off one line – a screw through both does not pass",
       "blocked": "{joint}: {a} and {b} touch at {at} – the joint does not reach its limit of {limit}",
       "blockedFree": "{joint}: {a} and {b} touch at {at} – the joint has no limit that way and stops there",
+      "assumed": "{count, plural, one {# size is only assumed} other {# sizes are only assumed}}: please measure and enter it under Parameters, or confirm it here",
       "posed": "{joint} stands at {value}, not as designed – the part is exported and checked the way it stands",
       "smallHole": "{count, plural, one {A hole under {minimum} mm across ({diameter} mm)} other {# holes under {minimum} mm across, the smallest {diameter} mm}}: holes that small close up or come out under size – drill them out after printing",
       "thinPin": "{count, plural, one {A pin or post under {minimum} mm ({diameter} mm)} other {# pins or posts under {minimum} mm, the thinnest {diameter} mm}}: parts this thin break off – thicken them, tie them in or use bought pins",
@@ -2202,6 +2206,7 @@
     },
     "findings": "Findings",
     "fix": "Have it fixed",
+    "confirmSize": "It is right",
     "fixHint": "Puts the finding into the assistant's input as a request.",
     "recheck": "Check again",
     "passed": {
