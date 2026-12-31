@@ -243,7 +243,7 @@
       "alt": "The menu of two picked faces with the entry for a fit test"
     },
     {
-      "title": "Measure instead of guess",
+      "title": "Measure instead of guessing",
       "text": "When sizes of your own things matter, the assistant shows a sheet with empty fields and says where the caliper goes. What you leave empty counts as not measured.",
       "shot": "measure-sheet",
       "alt": "A question of the assistant with empty fields for sizes and where to measure them"
