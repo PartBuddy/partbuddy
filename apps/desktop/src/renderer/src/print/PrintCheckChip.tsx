@@ -540,9 +540,11 @@ export function PrintCheckChip() {
   const bodyList = useBodyList();
   const findingText = useFindingText();
   const connected = useStudio((s) => s.connection.state === 'connected');
+  // Nothing to judge without a body (a project with only scans or sketches): no green "ready to print".
+  const empty = useStudio((s) => s.model.status === 'ready' && s.model.structure.bodies.length === 0);
   // Read out are the states it ends in, not "checking" after every step.
   const [said, setSaid] = useState('');
-  if (check && !check.measuring && said !== state.label) setSaid(state.label);
+  if (check && !empty && !check.measuring && said !== state.label) setSaid(state.label);
   // The command search opens the popover too (A8).
   const [panelOpen, setPanelOpen] = useState(false);
   useCommand(
@@ -550,11 +552,11 @@ export function PrintCheckChip() {
     () => {
       setPanelOpen(true);
     },
-    { enabled: !connected ? 'reasons.notConnected' : check ? true : 'reasons.noCheck' },
+    { enabled: !connected ? 'reasons.notConnected' : empty ? 'reasons.noBody' : check ? true : 'reasons.noCheck' },
   );
   // While the popover is open the findings with a place stand as numbered marks on the model (W6).
   const setCheckOpen = useStudio((s) => s.setCheckOpen);
-  const marking = panelOpen && check !== null && connected;
+  const marking = panelOpen && check !== null && connected && !empty;
   useEffect(() => {
     setCheckOpen(marking);
   }, [marking, setCheckOpen]);
@@ -565,7 +567,7 @@ export function PrintCheckChip() {
     [setCheckOpen],
   );
   // Without SolidCraft the check would tell of a part it cannot see now (usability U-24).
-  if (!check || !connected) return null;
+  if (!check || !connected || empty) return null;
   const marks = markNumbers(findings);
   const close = () => {
     setPanelOpen(false);

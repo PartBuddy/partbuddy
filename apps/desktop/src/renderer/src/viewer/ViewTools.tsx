@@ -788,7 +788,7 @@ export function ViewTools() {
             aria-label={t('viewer.views.selection')}
             aria-keyshortcuts={keysOf('view.selection')}
             {...lockedProps(t('reasons.pickPlace'), !picked)}
-            className={picked ? tool : `${iconButtonClass('md', 'quiet', true)} ${wide}`}
+            className={picked ? barTool : `${iconButtonClass('md', 'quiet', true)} ${wide}`}
             onPress={fit('selection')}
             data-slot="selection"
           >
@@ -843,7 +843,7 @@ export function ViewTools() {
             onChange={(all) => {
               setDimensions(all ? 'all' : 'feature');
             }}
-            className={dimensions === 'off' ? `${iconButtonClass('md', 'quiet', true)} ${wide}` : tool}
+            className={dimensions === 'off' ? `${iconButtonClass('md', 'quiet', true)} ${wide}` : barTool}
             data-testid="dimensions-all"
             data-slot="dimensions-all"
           >
