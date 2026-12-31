@@ -20,7 +20,7 @@ const place = (id: string, placed: Matrix4 | undefined) => {
 
 /** As `work`; ended by the user it says nothing, failed it puts the merge away. */
 const merging = (t: TFunction, run: () => Promise<void>) =>
-  work(t, async () => {
+  work(t, 'merge', async () => {
     try {
       await run();
     } catch (error) {

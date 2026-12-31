@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanCut, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep } from '../state/store';
+import { useStudio, type BodyModel, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
@@ -67,18 +67,18 @@ export function noteDone(step: ScanStep, scan: string): void {
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
 
-/** Runs one piece of work on a scan at a time; a failure shows as a notice. */
-export async function work(t: TFunction, run: () => Promise<void>): Promise<void> {
+/** Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice. */
+export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
   try {
-    await busy(run);
+    await busy(doing, run);
   } catch (error) {
     useStudio.getState().setNotice(failureNotice(error, t));
   }
 }
 
-async function busy<T>(run: () => Promise<T>): Promise<T> {
-  useStudio.setState({ scanBusy: true });
+async function busy<T>(scanDoing: ScanDoing, run: () => Promise<T>): Promise<T> {
+  useStudio.setState({ scanBusy: true, scanDoing });
   try {
     return await run();
   } finally {
@@ -115,7 +115,7 @@ export async function checkScan(id: string): Promise<void> {
  * all but the part clicked, instead of it, or without a marked piece clicked. Nothing is changed until `cutMarked`. After `loose` a click can name the part.
  */
 export function markScan(id: string, call: { call: 'table' | 'loose' } | { call: 'others'; point: [number, number, number] } | { call: 'lasso'; view: number[]; loop: [number, number][]; onto: 'add' | 'off' }, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'mark', async () => {
     const { scanMark: before, scanTool } = useStudio.getState();
     if (!before && scanTool !== 'lasso' && scanTool !== 'loose') leaveScanTools();
     const { onto, ...rest } = { onto: 'add' as const, ...call };
@@ -141,7 +141,7 @@ export function markScan(id: string, call: { call: 'table' | 'loose' } | { call:
 
 /** The same for the guided panel, in several scans at once. */
 export function markScans(ids: string[], call: 'table' | 'loose', t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'mark', async () => {
     leaveScanTools();
     const parts: ScanMark['parts'] = [];
     let pieces = 0;
@@ -158,7 +158,7 @@ export function markScans(ids: string[], call: 'table' | 'loose', t: TFunction):
 
 /** Takes away what is marked, in one scan after the other. */
 export function cutMarked(t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'cut', async () => {
     const { scanTool, scanMark, treeSelection: before } = useStudio.getState();
     const parts = scanMark?.parts ?? [];
     try {
@@ -178,7 +178,7 @@ export function cutMarked(t: TFunction): Promise<void> {
 /** What the scan comes to with about `within` mm to spare; null when it failed. */
 export async function shrinkScan(id: string, within: number, t: TFunction): Promise<ScanSmaller | null> {
   let made: ScanSmaller | null = null;
-  await work(t, async () => {
+  await work(t, 'shrink', async () => {
     made = await askScanWorker({ call: 'smaller', scan: id, within });
   });
   return made;
@@ -186,7 +186,7 @@ export async function shrinkScan(id: string, within: number, t: TFunction): Prom
 
 /** Saves the scan where the user says, thinned out to `within` mm unless that is 0. */
 export function saveScan(id: string, within: number, format: 'stl' | '3mf', t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'save', async () => {
     const saved = await platform().scans.save(id, format, await askScanWorker({ call: 'export', scan: id, within, format }));
     if (saved) useStudio.getState().setNotice({ tone: 'success', text: t('actions.exported', { file: saved.file }) });
   });
@@ -194,7 +194,7 @@ export function saveScan(id: string, within: number, format: 'stl' | '3mf', t: T
 
 /** Closes the holes of the scan as the surface round them bends; what is filled is green and counts as not scanned. */
 export function fillScan(id: string, t: TFunction, number: (value: number) => string): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'fill', async () => {
     leaveScanTools();
     const { edited, holes, widest, open } = await askScanWorker({ call: 'fill', scan: id });
     if (edited) {
@@ -207,7 +207,7 @@ export function fillScan(id: string, t: TFunction, number: (value: number) => st
 }
 
 export function undoScan(id: string, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'undo', async () => {
     const undone = await askScanWorker({ call: 'undo', scan: id });
     await show(id, undone);
     setGuide({ did: null });
@@ -219,7 +219,7 @@ export function undoScan(id: string, t: TFunction): Promise<void> {
 /** Turns the scan so the face at `point` lies on the bed or looks to the front; without a point, straight by its own main faces. */
 export function standScan(id: string, by: { point: [number, number, number]; way: 'down' | 'front' } | null, t: TFunction): Promise<void> {
   let turned = false;
-  return work(t, async () => {
+  return work(t, 'stand', async () => {
     const stood = await askScanWorker(by ? { call: 'stand', scan: id, ...by } : { call: 'straight', scan: id });
     if (!stood) {
       useStudio.getState().setNotice({ tone: 'info', text: t(by ? 'scan.nothing.front' : 'scan.nothing.straight') });
@@ -249,7 +249,7 @@ export function dropFaces(): void {
 
 /** Measures the face at `point`, beside the one measured before; a third starts anew. */
 export function measureFace(id: string, point: [number, number, number], t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'face', async () => {
     const found = await askScanWorker({ call: 'face', scan: id, point });
     // Put away while the worker was at it.
     if (useStudio.getState().scanTool !== 'face') return;
@@ -268,19 +268,19 @@ export function measureFace(id: string, point: [number, number, number], t: TFun
 
 /** Brings the scan to a size measured on the real part, by what is taken to make it too large. */
 export function rightSizeScan(id: string, { scan, real }: SizeCheck, { layer, scale, told }: Oversize, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'size', async () => {
     await show(id, await askScanWorker({ call: 'scale', scan: id, layer, scale }));
     await platform().scans.control(id, { scan, real, scaled: true, ...(layer === 0 ? {} : { layer }), ...(told ? { told, scale } : {}) });
   });
 }
 
 export function noteControl(id: string, control: ScanControl, t: TFunction): Promise<void> {
-  return work(t, () => platform().scans.control(id, control));
+  return work(t, 'size', () => platform().scans.control(id, control));
 }
 
 /** Back to the scanner's file. */
 export function resetScan(id: string, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'undo', async () => {
     leaveScanTools();
     await platform().scans.keep(id, null);
   });
@@ -288,7 +288,7 @@ export function resetScan(id: string, t: TFunction): Promise<void> {
 
 /** Works out the fit hull of a scan and shows it; nothing is cut yet. */
 export function hullScan(id: string, clearance: number, opening: [number, number, number], t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'hull', async () => {
     leaveScanTools();
     const { near, filled, stl, step } = await askScanWorker({ call: 'hull', scan: id, clearance, opening });
     // Another scan picked, or none, while the worker was at it.
@@ -300,7 +300,7 @@ export function hullScan(id: string, clearance: number, opening: [number, number
 
 /** Shows the cut through the scan at `at` mm on an axis (0 x, 1 y, 2 z). */
 export function cutThrough(id: string, axis: 0 | 1 | 2, at: number, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'section', async () => {
     const sketch = await askScanWorker({ call: 'sketch', scan: id, axis, at });
     if (useStudio.getState().scanTool !== 'cut') return;
     if (sketch.loops.length === 0) useStudio.getState().setNotice({ tone: 'info', text: t('scan.nothing.cut') });
@@ -312,7 +312,7 @@ export function cutThrough(id: string, axis: 0 | 1 | 2, at: number, t: TFunction
 export const GLUE_GAP = 0.2;
 /** Works out what broke off at the clicked place, and shows the likeliest piece. */
 export function restoreScan(id: string, at: [number, number, number], gap: number, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'restore', async () => {
     if (!(await propose(id, at, gap))) useStudio.getState().setNotice({ tone: 'info', text: t('scan.restore.nothing') });
   });
 }
@@ -324,7 +324,7 @@ export async function offerRestore(id: string, at: [number, number, number]): Pr
   useStudio.setState({ treeSelection: { kind: 'scan', id }, scanTool: 'break', measuring: false });
   setGuide({ open: true, tools: true, tool: 'restore' });
   useStudio.getState().setScanShown(id, true);
-  const shown = await busy(() => propose(id, at, GLUE_GAP)).catch((error: unknown) => {
+  const shown = await busy('restore', () => propose(id, at, GLUE_GAP)).catch((error: unknown) => {
     leaveScanTools();
     throw error;
   });
@@ -354,7 +354,7 @@ async function propose(id: string, at: [number, number, number], gap: number): P
 
 /** Puts the chosen piece back into the scan, as the template for a whole spare part. */
 export function completeScan(id: string, proposal: number, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'complete', async () => {
     await show(id, await askScanWorker({ call: 'complete', scan: id, proposal }));
     useStudio.getState().setNotice({ tone: 'success', text: t('scan.restore.completed') });
   });
@@ -362,7 +362,7 @@ export function completeScan(id: string, proposal: number, t: TFunction): Promis
 
 /** Takes the chosen piece into the design as a body to print and glue on. */
 export function insertPiece(t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'piece', async () => {
     const { scanRestore } = useStudio.getState();
     const chosen = scanRestore?.proposals[scanRestore.chosen];
     if (!chosen) return;
@@ -380,7 +380,7 @@ export function insertPiece(t: TFunction): Promise<void> {
 const AXIS_NAMES = ['x', 'y', 'z'] as const;
 /** Keeps the loops chosen as a sketch of the design; `extrude`: as a body between two places on the axis too. */
 export function keepCut(cut: ScanCut, extrude: { from: number; to: number } | null, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'sketch', async () => {
     const loops = cut.sketch.loops.filter((_, i) => cut.used[i]).map((loop) => loop.curves);
     const kept = await platform().scans.sketch({ axis: AXIS_NAMES[cut.axis], at: cut.at, loops, extrude });
     const { setNotice } = useStudio.getState();
@@ -396,7 +396,7 @@ export function keepCut(cut: ScanCut, extrude: { from: number; to: number } | nu
 
 /** Follows the free form at a clicked place and shows the surface it would become; nothing is built yet. */
 export function followForm(id: string, ask: FormAsk, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'form', async () => {
     const found = await askScanWorker({ call: 'freeform', scan: id, ...ask });
     // Put away while the worker was at it.
     if (useStudio.getState().scanTool !== 'form') return;
@@ -412,7 +412,7 @@ export function followForm(id: string, ask: FormAsk, t: TFunction): Promise<void
 
 /** Has the free form shown lofted as a body, then shows how far the scan lies from it. */
 export function buildForm(t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'build', async () => {
     const { scanForm } = useStudio.getState();
     if (!scanForm) return;
     const { scan, form } = scanForm;
@@ -441,7 +441,7 @@ export function buildForm(t: TFunction): Promise<void> {
 const SCALES = [0.1, 0.25, 0.5, 1, 2] as const;
 /** Colours the scan by how far it lies from `body`. */
 export function compareScan(id: string, body: string, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'compare', async () => {
     leaveScanTools();
     const { model } = useStudio.getState();
     const found = model.status === 'ready' ? model.bodies.find((entry) => entry.name === body) : undefined;
@@ -491,7 +491,7 @@ export function mirrored(name: string, revision: number): Promise<BodyModel | un
 
 /** Cuts the hull shown out of a body, then measures the room the scan really has in it. */
 export function cutPocket(id: string, body: string, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'pocket', async () => {
     const { scanHull: hull } = useStudio.getState();
     if (!hull) return;
     const { clearance } = hull;
@@ -517,7 +517,7 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
 
 /** The scan's outline and those of `others` from above, laid out as a drawer insert; what was set before is kept. */
 export function outlineScans(id: string, others: string[], room: number, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'outline', async () => {
     const before = useStudio.getState().scanInsert;
     if (!before) leaveScanTools();
     const tools: ScanInsert['tools'] = [];
@@ -551,7 +551,7 @@ export function laidOut(insert: ScanInsert) {
 
 /** Builds the insert, then measures the room every tool really has in it. */
 export function buildInsert(id: string, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'insert', async () => {
     const { scanInsert: insert } = useStudio.getState();
     if (!insert) return;
     const { corner, size, pockets, grips, offsets, gripDepth, height } = laidOut(insert);
@@ -582,7 +582,7 @@ export function buildInsert(id: string, t: TFunction): Promise<void> {
 
 /** Gives a scan of one side a wall; the new surface is green and counts as not scanned. */
 export function shellScan(id: string, thickness: number, side: 'in' | 'out', t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'shell', async () => {
     leaveScanTools();
     const made = await askScanWorker({ call: 'shell', scan: id, thickness, side });
     if (!made) {
@@ -597,7 +597,7 @@ export function shellScan(id: string, thickness: number, side: 'in' | 'out', t: 
 
 /** Smooths round a clicked place, inside a loop, or the whole scan a little (null), and says how far the surface moved. The tool stays for the next place. */
 export function smoothScan(id: string, where: { point: [number, number, number] } | { view: number[]; loop: [number, number][] } | null, t: TFunction): Promise<void> {
-  return work(t, async () => {
+  return work(t, 'smooth', async () => {
     const { scanTool, scanSmooth } = useStudio.getState();
     const made = await askScanWorker({ call: 'smooth', scan: id, where: where && 'point' in where ? { ...where, radius: scanSmooth } : where });
     if (!made) {

@@ -91,6 +91,9 @@ export interface ScanModel {
   aside?: Matrix4 | undefined;
 }
 
+/** What a step on a scan does, for the line that says so while it runs (scan/ScanReading.tsx). */
+export type ScanDoing = 'mark' | 'cut' | 'shrink' | 'save' | 'fill' | 'undo' | 'stand' | 'face' | 'size' | 'hull' | 'section' | 'restore' | 'complete' | 'piece' | 'sketch' | 'form' | 'build' | 'compare' | 'pocket' | 'outline' | 'insert' | 'shell' | 'smooth' | 'merge';
+
 /** What the guided scan panel leads through; after them the scan is ready to be used. */
 export const SCAN_STEPS = ['clean', 'merge', 'fill', 'stand'] as const;
 export type ScanStep = (typeof SCAN_STEPS)[number];
@@ -526,6 +529,8 @@ interface StudioState {
   scanWall: ScanShell['least'] | null;
   /** A scan is being worked on: its tools wait. */
   scanBusy: boolean;
+  /** What is done to it, or was last: the words of `scan.working`. */
+  scanDoing: ScanDoing;
   hover: Pick | null;
   /** The latest picked element; the dimension field and the HUD belong to it. */
   selection: Pick | null;
@@ -832,6 +837,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanWall: null,
   scanCompared: null,
   scanBusy: false,
+  scanDoing: 'mark',
   hover: null,
   selection: null,
   selections: [],
