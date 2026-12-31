@@ -145,6 +145,8 @@ export class SolidCraftSupervisor {
   private launchedBefore = false;
   /** When the running headless engine's process started: a project switch keeps it, so a crash soon after the switch still restarts (U-24). */
   private engineLaunchedAt: number | null = null;
+  /** The version of the SolidCraft PartBuddy runs; unknown, no mesh of the view is kept (meshCache.ts). */
+  private engineVersion: string | undefined;
   /** The file the open design was last opened from or saved to; the chat is kept next to it. */
   private currentFile: string | null = null;
   /** Set by openInSolidCraft(): the next launch opens this file in the SolidCraft window. */
@@ -194,7 +196,7 @@ export class SolidCraftSupervisor {
     this.designs = options.designsDir && options.projectsDir ? new ProjectStore(options.projectsDir, options.designsDir, options.newPartName) : null;
     this.scheduler = new MirrorScheduler(
       () => {
-        if (this.engine?.isOpen) return mirrorActiveDesign(this.engine.requester, cacheDir, this.partChecks);
+        if (this.engine?.isOpen) return mirrorActiveDesign(this.engine.requester, cacheDir, this.partChecks, this.engineVersion);
         const client = this.client;
         if (!client?.isOpen) return Promise.reject(new Error('not connected'));
         return mirrorActiveDesign(client, cacheDir, this.partChecks);
@@ -1789,6 +1791,7 @@ export class SolidCraftSupervisor {
     this.openWarnings = engine.openWarnings;
     this.options.log(`started SolidCraft headless${design ? ' with the last design' : ''}`);
     this.engineLaunchedAt = launchedAt;
+    this.engineVersion = version ?? undefined;
     return { launchedAt, headless: true };
   }
 
