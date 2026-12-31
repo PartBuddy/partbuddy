@@ -392,7 +392,9 @@ export function ToleranceAssistant({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-text-subtle">{t('print.tolerance.applyHint')}</p>
+                  <p className="text-xs text-text-subtle" data-testid="tolerance-apply-hint">
+                    {t(read ? 'print.tolerance.applyHint' : 'print.tolerance.noReadings')}
+                  </p>
                 )}
               </div>
             )}

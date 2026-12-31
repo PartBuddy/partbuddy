@@ -14,6 +14,7 @@ export type FailureKind =
   | 'tooLarge'
   | 'packageTooLarge'
   | 'unknownFile'
+  | 'ownProject'
   | 'network'
   | 'refused'
   | 'unknown';
@@ -32,6 +33,7 @@ const KINDS: [FailureKind, RegExp][] = [
   ['packageTooLarge', /project package is larger than/i],
   ['tooLarge', /larger than \d+ ?MB/i],
   ['unknownFile', /cannot import this kind of file|not a PartBuddy project package|holds no design|not a binary STL|3MF (model )?has no/i],
+  ['ownProject', /opens as a project of its own/i],
   ['network', /ENOTFOUND|ETIMEDOUT|ECONNRESET|fetch failed/i],
   ['refused', /SolidCraft|refused|failed:/i],
 ];
