@@ -23,6 +23,8 @@ const SEEDS = 2;
 const STRAY = { least: 0.08, most: 0.35 } as const;
 /** The whole scan is smoothed over patches this many triangles wide, and no corner is moved further than this (mm). */
 const WHOLE = { wide: 5, most: 0.1, rounds: 30 } as const;
+/** Single triangles that lean this far (15°), half of them, from those round them show the scanner's noise, not the part. */
+const NOISY = Math.cos((15 * Math.PI) / 180);
 /** How much less a patch says that tells another way than the triangle faces (1 less the cosine). */
 const ALIKE = 0.08;
 /** Corners are moved until none goes on by this much (mm), or so many times. */
@@ -170,7 +172,13 @@ function calmFacing(mesh: ScanMesh): Float32Array {
   return facing;
 }
 
-/** The way each of the triangles should face, three numbers each, by the patches of `radius` round it. `fine`: told by single triangles, which keeps small shapes but takes a low bump for noise. */
+/** Whether the single triangles face anywhere: most patches would then find nothing to follow, and the noise would stay. */
+function noisy({ normal }: Facets, facing: Float32Array): boolean {
+  const along = Float32Array.from({ length: normal.length / 3 }, (_, t) => (normal[t * 3] ?? 0) * (facing[t * 3] ?? 0) + (normal[t * 3 + 1] ?? 0) * (facing[t * 3 + 1] ?? 0) + (normal[t * 3 + 2] ?? 0) * (facing[t * 3 + 2] ?? 0)).sort();
+  return (along[along.length >> 1] ?? 1) < NOISY;
+}
+
+/** The way each of the triangles should face, three numbers each, by the patches of `radius` round it. `fine`: told by single triangles, which keeps small shapes but takes a low bump for noise; not where they are all noise. */
 function smoothNormals(mesh: ScanMesh, facets: Facets, triangles: Uint32Array, radius: number, fine: boolean): Float32Array {
   const { centre } = facets;
   const facing = calmFacing(mesh);
@@ -200,7 +208,7 @@ function smoothNormals(mesh: ScanMesh, facets: Facets, triangles: Uint32Array, r
     }
     for (const t of seen) seed(t);
   }
-  const fit = new PatchFit(centre, fine ? facets.normal : facing, facets.area, radius);
+  const fit = new PatchFit(centre, fine && !noisy(facets, facing) ? facets.normal : facing, facets.area, radius);
   const middles = new Float32Array(seeds.size * 3);
   const turns = new Float64Array(seeds.size * 12);
   const shares = new Float64Array(seeds.size);
