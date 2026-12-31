@@ -211,7 +211,10 @@ export const CHECKED_WAYS: Record<string, string> = {
     `"tappedHole" (M${String(TAPPED_FROM)} and larger), "insertSeat" (a heat-set insert) or "nutTrap"; or partbuddy_mechanism {"kind": "screw"} for two parts screwed together. ` +
     'An opening that holds no screw (a cable, a vent) is cut from a sketch with solid.extrude {"operation": "cut"}.',
   'solid.thread':
-    `is cosmetic unless modeled, and printed threads under M${String(TAPPED_FROM)} strip. Use partbuddy_block {"block": "tappedHole"} (M${String(TAPPED_FROM)} and larger) or {"block": "insertSeat"} for a screw, or partbuddy_mechanism {"kind": "lid"} for a container that screws shut.`,
+    `is cosmetic unless modeled, and printed threads under M${String(TAPPED_FROM)} strip. Use partbuddy_block {"block": "tappedHole"} (M${String(TAPPED_FROM)} and larger) or {"block": "insertSeat"} for a screw, or partbuddy_mechanism {"kind": "lid"} for a container that screws shut. ` +
+    // Tried on SolidCraft 0.77.0 (2026-12-31): an M12 × 1.5 bolt, right-handed, its core 10.2 mm.
+    'An outside thread on a round pin is cut with solid.coil: {"axis": "Z", "base": [x, y, one pitch below the thread], "diameter": the pin\'s, "section": "triangle", "section_position": "inside", "section_size": 0.7 × pitch, "pitch": the pitch, "height": the thread\'s length and two pitches, "operation": "cut", "targets": [the body]}, right-handed unless "clockwise" is true. ' +
+    'Never guess its pitch: read it off a section of the scan along the axis where the ridges show there, else ask the user for it (ridges counted over a length, or a pitch gauge).',
   'plastic.boss':
     'is an injection-moulding boss (draft and wall from SolidCraft\'s plastic rules) with no seat for an insert. Use partbuddy_block {"block": "boss"}, which sizes the boss and its seat from the insert and stands it straight for printing.',
   'plastic.snap_fit':

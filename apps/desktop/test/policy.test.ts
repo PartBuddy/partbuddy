@@ -522,6 +522,10 @@ describe('tool policy: raw commands PartBuddy builds itself are refused with the
     }
     expect(reasonOf('execute', { command: 'solid.hole', params: { position: [10, 10, 20], thread: 'M3', modeled: true } })).toContain('"insertSeat"');
     expect(reasonOf('execute', { command: 'solid.thread', params: { face: [0, 5, 2] } })).toContain('{"kind": "lid"}');
+    // An outside thread has a way that is open, and its pitch is measured or asked for.
+    const outside = reasonOf('execute', { command: 'solid.thread', params: { face: [0, 5, 2], modeled: true } });
+    expect(outside).toMatch(/outside thread.*solid\.coil.*Never guess its pitch.*ask the user/s);
+    expect(decide('execute', { command: 'solid.coil', params: { axis: 'Z', base: [0, 0, -1.5], diameter: 12, section: 'triangle', section_position: 'inside', section_size: 1.05, pitch: 1.5, height: 23, operation: 'cut', targets: ['Bolt'] } })).toMatchObject({ allow: true });
   });
 
   it("refuses SolidCraft's injection-moulding rules, and keeps the plastic commands PartBuddy has no block for (audit S-12)", () => {
