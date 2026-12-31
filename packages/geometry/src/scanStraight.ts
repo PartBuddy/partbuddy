@@ -48,6 +48,12 @@ export async function straight(mesh: ScanMesh, facets: Facets): Promise<Matrix4>
   return upright(mesh, facets, [a, b, cross(a, b)], total);
 }
 
+/** How far (degrees) a scan leans from standing straight, along whichever axes it lies nearest. */
+export async function leanOf(mesh: ScanMesh, facets: Facets): Promise<number> {
+  const { elements } = await straight(mesh, facets);
+  return Math.max(...[0, 1, 2].map((row) => (Math.acos(Math.min(1, Math.max(...[0, 4, 8].map((column) => Math.abs(elements[row + column] ?? 0))))) * 180) / Math.PI));
+}
+
 /** The area that looks along `d`, its mean direction, and the area that leans a little more. */
 function gathered({ normal }: Pick<Facets, 'normal'>, area: Float32Array, d: Vec3, within = ALIKE): { inside: number; ring: number; mean: Vec3 } {
   let [inside, ring, x, y, z] = [0, 0, 0, 0, 0];

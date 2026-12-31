@@ -100,10 +100,10 @@ describe('partbuddy_scan', () => {
 
   it('gives the rules for a rebuild with the first sizes, not with every face', async () => {
     const face = { surface: { kind: 'plane', origin: [0, 0, 0], normal: [0, 0, 1] }, point: [0, 0, 0], spread: 0.02, hollow: false, round: 360, putBack: 0 };
-    const plane = (normal: number[]) => ({ ...face, surface: { kind: 'plane', origin: [0, 0, 0], normal }, area: 500 });
-    const askew = async (...normals: number[][]) => (await setup([PLUG], { faces: { faces: normals.map(plane), open: null, designed: false } }).call({ action: 'faces' })).text.includes('stands askew by about 2.9°');
-    expect(await askew([0.05, 0, 0.99875], [0.99875, 0, -0.05])).toBe(true);
-    expect(await askew([0, 0, 1], [1, 0, 0], [0.05, 0, 0.99875])).toBe(false);
+    const askew = async (lean?: number) => (await setup([PLUG], { faces: { faces: [face], open: null, designed: false, lean } }).call({ action: 'faces' })).text.includes('stands askew by about 2.5°');
+    expect(await askew(2.46)).toBe(true);
+    expect(await askew(0.9)).toBe(false);
+    expect(await askew()).toBe(false);
     const { call } = setup([PLUG], { faces: { faces: [face], open: null, designed: false } });
     expect((await call({ action: 'faces' })).text).toContain('ask with ' + ASK_TOOL + ' only for the sizes a fit depends on');
     expect((await call({ action: 'faces', point: [0, 0, 0] })).text).not.toContain('To rebuild');

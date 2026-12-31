@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { ScanMesh } from './scan';
 import { facetsOf, movedScan } from './scanEdit';
-import { straight } from './scanStraight';
-import { boxOnTable, noisyLever, wavySheet } from './testShapes';
+import { leanOf, straight } from './scanStraight';
+import { boxOnTable, noisyLever, solidMesh, wavySheet } from './testShapes';
 
 const tilt = new Matrix4().makeRotationX(0.7).multiply(new Matrix4().makeRotationY(-0.4)).multiply(new Matrix4().makeRotationZ(1.1)).setPosition(5, -30, 12);
 const box = (mesh: ScanMesh) =>
@@ -67,5 +67,18 @@ describe('standing a scan straight on its own', () => {
     expect(elements[0]).toBeCloseTo(1, 3);
     expect(elements[5]).toBeCloseTo(1, 3);
     expect(elements[10]).toBeCloseTo(1, 3);
+  });
+
+  it('tells how far a moulded part leans, and nothing of its drafted walls when it stands straight', async () => {
+    // A block of 40 × 24 × 20 mm whose walls all lean inwards by 3.3°: most of its faces lean, the part does not.
+    const draft = Math.tan((3.3 * Math.PI) / 180);
+    const block = solidMesh(([x, y, z]) => Math.max(Math.abs(x) - 20 + draft * (z + 10), Math.abs(y) - 12 + draft * (z + 10), Math.abs(z) - 10), [23, 15, 13], 0.8);
+    const leaning = async (degrees: number) => {
+      const mesh = movedScan(block, new Matrix4().makeRotationX((degrees * Math.PI) / 180));
+      return leanOf(mesh, facetsOf(mesh));
+    };
+    expect(await leaning(0)).toBeLessThan(0.3);
+    expect(Math.abs((await leaning(2.5)) - 2.5)).toBeLessThan(0.3);
+    expect(await leaning(90)).toBeLessThan(0.3);
   });
 });

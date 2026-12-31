@@ -172,19 +172,10 @@ function faceLine({ surface, point, spread, round, hollow, area, putBack }: Face
 }
 
 /**
- * How far (degrees) the part stands askew, null when it does not: most of its faces lean a little from every axis. A part
- * built straight into such a scan is off by a millimetre at its ends, which looks like many wrong sizes.
+ * From so many degrees on the scan stands askew. A part built straight into such a scan is off by a millimetre at its ends,
+ * which looks like many wrong sizes.
  */
-function leanOf(faces: Face[]): number | null {
-  const leans = faces.flatMap(({ surface, round, area = 0 }) => {
-    const way = surface.kind === 'plane' ? surface.normal : surface.kind === 'cylinder' && round >= 150 ? surface.axis : null;
-    const lean = way && (Math.acos(Math.min(1, Math.max(...way.map(Math.abs)))) * 180) / Math.PI;
-    return lean !== null && lean < 8 ? [{ lean, area }] : [];
-  });
-  const sum = (list: typeof leans) => list.reduce((all, { area }) => all + area, 0);
-  const askew = leans.filter(({ lean }) => lean > 1);
-  return askew.length > 1 && sum(askew) > sum(leans) * 0.7 ? askew.reduce((all, { lean, area }) => all + lean * area, 0) / sum(askew) : null;
-}
+const ASKEW = 1;
 
 type Section = ScanAnswer<'section'>;
 function curveText(curve: Section['loops'][number]['curves'][number]): string {
@@ -305,10 +296,9 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       ].join('\n');
     }
     if (args.action === 'faces') {
-      const { faces, open, designed } = await desk.ask({ ask: 'faces', scan: scan.id, ...(args.point ? { point: args.point } : {}) });
+      const { faces, open, designed, lean = 0 } = await desk.ask({ ask: 'faces', scan: scan.id, ...(args.point ? { point: args.point } : {}) });
       if (faces.length === 0) return args.point ? 'No plane, cylinder, ball or cone fits there.' : 'No plane, cylinder, ball or cone fits the scan: it is a free form and cannot be rebuilt from sizes. Offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
-      const lean = args.point ? null : leanOf(faces);
-      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan, designed)}.`, ...faces.map((face) => faceLine(face, designed)), ...putBackLine(await putBackOf(scan)), ...(open ? [`NOT SCANNED: about ${String(Math.round(open.area))} mm² of the part facing ${at(open.facing)}. How far it reaches there is not known from this scan, whatever a section closes with: ask the user for that size.`] : []), ...(lean === null ? [] : [`The scan stands askew by about ${String(Math.round(lean * 10) / 10)}°: before you build, ask the user to stand it up on a flat face ("Face to the bed", "Face to the front" on the selected scan), then read the faces again.`]), designed ? NOTE_DESIGNED : NOTE, ...(args.point ? [] : [designed ? REBUILD_DESIGNED : REBUILD])].join('\n');
+      return [`Faces of "${scan.name}", largest first; ${scaleOf(scan, designed)}.`, ...faces.map((face) => faceLine(face, designed)), ...putBackLine(await putBackOf(scan)), ...(open ? [`NOT SCANNED: about ${String(Math.round(open.area))} mm² of the part facing ${at(open.facing)}. How far it reaches there is not known from this scan, whatever a section closes with: ask the user for that size.`] : []), ...(lean < ASKEW ? [] : [`The scan stands askew by about ${String(Math.round(lean * 10) / 10)}° as a whole, which is not one part of it leaning against another: ask the user to press "Straight, on its own" on the selected scan (German: "Von selbst gerade") and read the faces again, or, when it is to stay as it lies, build the part upright and lean the finished body by that much.`]), designed ? NOTE_DESIGNED : NOTE, ...(args.point ? [] : [designed ? REBUILD_DESIGNED : REBUILD])].join('\n');
     }
     if (args.action === 'section' || args.action === 'sketch') {
       const { loops, stray, usual, putBack, designed } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
