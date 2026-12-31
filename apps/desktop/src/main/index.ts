@@ -86,7 +86,7 @@ import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNo
 import { templateAssembly, templatePrintFaces, templateSteps } from '../shared/templates';
 import { pictureFrame, testPieceSteps } from '../shared/testPieces';
 import { sketchNote } from './agents/sketchNote';
-import { photoFile, photoNote } from './agents/photoNote';
+import { photoNote, writePhoto } from './agents/photoNote';
 import { drawingNote, Drawings, withDrawings } from './agents/drawingTool';
 import { playbackOrder } from '../shared/assembly';
 import { parseDrawing } from '../shared/svgDrawing';
@@ -1022,10 +1022,7 @@ if (!app.requestSingleInstanceLock()) {
       const project = supervisor.projectFile();
       if (!project || !projectStore.holds(project)) return null;
       try {
-        const file = photoFile(dirname(project), when, index);
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, png);
-        return file;
+        return writePhoto(dirname(project), when, index, png);
       } catch (error) {
         log(`photo not kept: ${(error as Error).message}`);
         return null;

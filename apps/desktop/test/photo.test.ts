@@ -1,9 +1,10 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { userEvent } from '../src/main/agents/assistant';
-import { photoFile, photoNote } from '../src/main/agents/photoNote';
+import { photoFile, photoNote, writePhoto } from '../src/main/agents/photoNote';
 import { decide } from '../src/main/agents/policy';
 import { agentEventSchema, agentMessageSchema, storedChatItemSchema } from '../src/shared/contract';
 
@@ -36,6 +37,20 @@ describe('a photo for the assistant (F6)', () => {
     photoNote([file]);
     expect(decide('execute', { command: 'canvas.insert', params: { path: file, plane: 'XY', width: 120 } })).toEqual({ allow: true });
     expect(decide('batch', { commands: [{ command: 'canvas.insert', params: { path: file } }] })).toEqual({ allow: true });
+  });
+
+  it('keeps the photos of two messages from the same second', () => {
+    const project = mkdtempSync(join(tmpdir(), 'partbuddy-photo-'));
+    try {
+      const when = new Date(2026, 10, 6, 9, 5, 7);
+      const files = [writePhoto(project, when, 0, png(10)), writePhoto(project, when, 0, png(11)), writePhoto(project, when, 1, png(12))];
+      expect(new Set(files).size).toBe(3);
+      expect(files.map((file) => readFileSync(file).length)).toEqual([10, 11, 12]);
+      photoNote(files);
+      for (const path of files) expect(decide('execute', { command: 'canvas.insert', params: { path } })).toEqual({ allow: true });
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('refuses any other file for a canvas', () => {
