@@ -12,10 +12,12 @@ const PLUG: ScanEntry = { id: 'scan-a1', name: 'Plug', format: 'ply', unit: 'mm'
 
 const SIZE = { id: 'scan-a1', min: [0, 0, 0], max: [40, 20, 30], triangles: 1000 };
 
-function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unknown>>, cut: number | null = 7, putBack: unknown[] = [], pictures = true) {
+function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unknown>>, cut: number | null = 7, putBack: unknown[] = [], pictures = true, refusals = 0) {
+  let refused = 0;
   const asked: ScanAsk[] = [];
   const cuts: string[] = [];
   const sketches: ScanSketchRequest[] = [];
+  const forms: string[] = [];
   const desk: ScanDesk = new ScanDesk((id, ask) => {
     if (ask.ask !== 'sizes') asked.push(ask);
     desk.answer(id, ask.ask === 'sizes' ? { ok: true, result: [{ ...SIZE, putBack }] } : ask.ask in answers ? { ok: true, result: answers[ask.ask] } : { ok: false, message: 'still being read' });
@@ -33,6 +35,14 @@ function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unkno
       sketches.push(request);
       return Promise.resolve({ sketch: 'Section Z 5', profiles: request.loops.length });
     },
+    freeform: (_, name) => {
+      forms.push(name);
+      if (refused < refusals) {
+        refused += 1;
+        return Promise.reject(new Error('folds over'));
+      }
+      return Promise.resolve(cut === null ? null : { body: name, revision: cut });
+    },
     revision: () => Promise.resolve(9),
     pictures: () => pictures,
   });
@@ -40,7 +50,7 @@ function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unkno
     const result = await tools.callTool(SCAN_TOOL, args);
     return { text: String(result.content[0]?.text), failed: result.isError === true, image: result.content[1] };
   };
-  return { tools, asked, cuts, sketches, call };
+  return { tools, asked, cuts, sketches, forms, call };
 }
 
 const HULL = { stl: new Uint8Array(200), step: 0.4, filled: 0.12 };
@@ -222,7 +232,53 @@ describe('partbuddy_scan', () => {
     expect(cuts).toEqual(['Holder']);
   });
 
-  it('counts as a change of the design only when it cuts or sketches', () => {
+  const ring = (z: number) => ({ origin: [0, 0, z], x: [1, 0, 0], y: [0, 1, 0], points: Array.from({ length: 16 }, (_, k) => [10 * Math.cos((k * Math.PI) / 8), 6 * Math.sin((k * Math.PI) / 8)]) });
+  const FORM = { rings: [ring(5), ring(20), ring(45)], length: 60, from: 5, to: 45, ends: ['cut', 'parts'], bridged: [{ from: 20, to: 28 }], usual: 0.09, worst: { at: [4, 5, 6], off: -0.4 }, designed: false };
+  const OFF = { middle: 0, usual: 0.11, within: { tenth: 0.9, quarter: 1 }, apart: 0, worst: [{ at: [1, 2, 3], off: -0.35, area: 4, facing: [0, 0, 1] }] };
+  const grip = { action: 'freeform', point: [10, 0, 20], from: 5 };
+
+  it('says where a free form ends and what to expect, and builds nothing without a name for it', async () => {
+    const { asked, forms, call } = setup([PLUG], { freeform: FORM });
+    const { text, failed } = await call(grip);
+    expect(failed).toBe(false);
+    expect(asked).toEqual([{ ask: 'freeform', scan: 'scan-a1', form: { point: [10, 0, 20], from: 5 } }]);
+    expect(text).toContain('at 5 mm: round [0, 0, 5], facing [0, 0, -1], 20 by 12 mm; cut there as asked');
+    expect(text).toContain('it splits there');
+    expect(text).toContain('A bore or slot runs through it at 20 to 28 mm');
+    expect(text).toContain('the worst place -0.4 mm at [4, 5, 6]');
+    expect(text).toContain('Nothing is built yet. Expected: 95 % of the scan within 0.09 mm');
+    expect(forms).toEqual([]);
+  });
+
+  it('lofts a named free form and measures only its own part of the scan', async () => {
+    const { asked, forms, call } = setup([PLUG], { freeform: FORM, deviation: OFF });
+    const { text } = await call({ ...grip, body: 'Grip' });
+    expect(forms).toEqual(['Grip']);
+    expect(asked.at(-1)).toEqual({ ask: 'deviation', scan: 'scan-a1', body: 'Grip', revision: 7, form: { point: [10, 0, 20], from: 5 } });
+    expect(text).toContain('Measured: 95 % of this part of the scan within 0.11 mm of the body, the worst place -0.35 mm at [1, 2, 3]');
+  });
+
+  it('takes calmer sections where SolidCraft refuses the first, and says what to change when it refuses those too', async () => {
+    const once = setup([PLUG], { freeform: FORM, deviation: OFF }, 7, [], true, 1);
+    expect((await once.call({ ...grip, body: 'Grip' })).text).toContain('Lofted "Grip"');
+    expect(once.asked.slice(1)).toMatchObject([{ ask: 'freeform', form: { calm: true } }, { ask: 'deviation', form: { calm: true } }]);
+    const twice = await setup([PLUG], { freeform: FORM }, 7, [], true, 2).call({ ...grip, body: 'Grip' });
+    expect(twice).toMatchObject({ failed: true, text: expect.stringMatching(/shorten the stretch.*folds over/) as string });
+  });
+
+  it('lofts nothing where no outline closes, while the scale is open, or when SolidCraft takes too long', async () => {
+    const none = setup([PLUG], { freeform: null });
+    expect((await none.call({ ...grip, body: 'Grip' })).text).toContain('No closed outline');
+    const open = setup([{ id: PLUG.id, name: PLUG.name, format: PLUG.format, unit: PLUG.unit }], { freeform: FORM });
+    expect(await open.call({ ...grip, body: 'Grip' })).toMatchObject({ failed: true, text: expect.stringContaining('was not checked') as string });
+    expect([...none.forms, ...open.forms]).toEqual([]);
+    expect(await setup([PLUG], { freeform: FORM }, null).call({ ...grip, body: 'Grip' })).toMatchObject({ failed: true, text: expect.stringContaining('as before') as string });
+    expect(await setup([PLUG], { freeform: FORM }).call({ ...grip, body: 'Grip' })).toMatchObject({ failed: true, text: expect.stringContaining('do not build it again') as string });
+  });
+
+  it('counts as a change of the design only when it cuts, sketches or lofts', () => {
+    expect(changesDesign(SCAN_TOOL, { ...grip, body: 'Grip' })).toBe(true);
+    expect(changesDesign(SCAN_TOOL, grip)).toBe(false);
     expect(changesDesign(SCAN_TOOL, pocket)).toBe(true);
     expect(changesDesign(SCAN_TOOL, { action: 'sketch', axis: 'z', at: 5 })).toBe(true);
     expect(changesDesign(SCAN_TOOL, { action: 'deviation', body: 'Holder' })).toBe(false);

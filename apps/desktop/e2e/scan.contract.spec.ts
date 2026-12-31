@@ -1138,6 +1138,13 @@ test('a grip is followed from one click, lofted as a body in one step, and its d
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
     await expect(page.getByTestId('structure-body')).toHaveCount(0);
     await expect(page.getByTestId('structure-sketch')).toHaveCount(0);
+    // The same through the assistant's tool, from the place read on the section.
+    await page.getByTestId('structure-scan').click();
+    await page.getByTestId('scan-control-skip').click();
+    await showAssistant(page);
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify({ action: 'freeform', point: [6, -7, 40], from: 30, body: 'Handle' })}`);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/Lofted "Handle"[^]*Measured: 95 % of this part of the scan within 0\.(0\d|1[01]?) mm/)).toBeVisible({ timeout: 60_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
