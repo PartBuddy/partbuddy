@@ -69,6 +69,14 @@ describe('standing a scan straight on its own', () => {
     expect(elements[10]).toBeCloseTo(1, 3);
   });
 
+  it('does not set a part that lies on its two grips on its flat back edge', async () => {
+    // A plate of 80 × 36 × 6 mm on two balls: its underside touches nothing, its back edge is the largest flat place it could stand on.
+    const pad = solidMesh(([x, y, z]) => Math.min(Math.max(Math.abs(x) - 40, Math.abs(y) - 18, Math.abs(z) - 3), Math.hypot(Math.abs(x) - 26, y + 10, z + 2) - 14), [43, 27, 19], 0.8);
+    const [x, , z] = (await stood(movedScan(pad, new Matrix4().makeRotationX(0.02)))).map(long);
+    expect(x).toBeCloseTo(80, 0);
+    expect(z).toBeCloseTo(28, 0);
+  });
+
   it('tells how far a moulded part leans, and nothing of its drafted walls when it stands straight', async () => {
     // A block of 40 × 24 × 20 mm whose walls all lean inwards by 3.3°: most of its faces lean, the part does not.
     const draft = Math.tan((3.3 * Math.PI) / 180);
