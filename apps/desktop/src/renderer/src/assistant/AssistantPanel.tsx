@@ -66,6 +66,7 @@ import { AdjustButton, DrawingEditor } from './DrawingEditor';
 import { drawingFacts, type DrawingProblem } from '../../../shared/svgDrawing';
 import { useChatScroll } from './useChatScroll';
 import { ConnectionAction } from '../shell/ConnectionStatus';
+import { useShownLayout } from '../shell/layout';
 import { labelOf } from '../shell/parameterRange';
 import { card } from './Fold';
 import { SourceCard } from './SourceCard';
@@ -795,16 +796,18 @@ export function AssistantPanel() {
   // Once per request, as soon as the composer takes text: a new project's composer opens locked until its design is ready.
   // The start page gives the focus back to its own button as it closes: only after that.
   const homeOpen = useStudio((s) => s.homeOpen);
+  // Folded, the composer takes no focus: the request opens the panel a moment later (App.tsx).
+  const chatShown = useShownLayout().shown.assistant.open;
   // A new project locks the composer once more while it loads, which drops the focus: within a few seconds of the
   // request the focus comes back each time the composer takes text again.
   const focusedFor = useRef<{ serial: number; at: number }>({ serial: 0, at: 0 });
   useEffect(() => {
-    if (!request || (request.what !== 'parameters' && request.what !== 'describe') || !writable || homeOpen) return;
+    if (!request || (request.what !== 'parameters' && request.what !== 'describe') || !writable || homeOpen || !chatShown) return;
     const now = Date.now();
     if (focusedFor.current.serial === request.serial && now - focusedFor.current.at > 8000) return;
     if (focusedFor.current.serial !== request.serial) focusedFor.current = { serial: request.serial, at: now };
     composer.current?.focus();
-  }, [request, writable, homeOpen]);
+  }, [request, writable, homeOpen, chatShown]);
   // Offers outside the chat (status bar, command search) fill the input as the chat's own buttons do (UI 2027, A9).
   useEffect(() => {
     const onAsk = (event: Event) => {

@@ -364,6 +364,8 @@ export interface PartBuddyApi {
     /** Keeps the chosen `part` and the unit of a new scan: millimetres, or what the user says when `size` in them is an unlikely one. */
     settleUnit(id: string, size: [number, number, number], part?: ScanEntry['part']): Promise<ScanEntry>;
     rename(id: string, name: string): Promise<void>;
+    /** Notes whether the view shows the scan, for the next time the project is opened. */
+    show(id: string, shown: boolean): Promise<void>;
     /** Takes a scan out of the project; its file goes to the recycle bin. */
     remove(id: string): Promise<void>;
     /** Keeps the cleaned or turned scan as a PLY in millimetres, beside the scanner's file; null drops it again. */

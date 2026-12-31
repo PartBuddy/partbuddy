@@ -37,6 +37,8 @@ export const scanEntrySchema = z
     /** It was cleaned or turned: `<id>.edited.ply`, in millimetres, is shown in place of the scanner's file. */
     edited: z.literal(true).optional(),
     control: scanControlSchema.optional(),
+    /** The user hid it, or it was joined into another scan. */
+    hidden: z.literal(true).optional(),
     /** Of a 3MF with several parts: the chosen one by its place in the file, or all of them. */
     part: scanPartSchema.optional(),
   })

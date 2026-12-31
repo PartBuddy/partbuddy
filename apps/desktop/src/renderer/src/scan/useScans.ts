@@ -70,7 +70,7 @@ export function useScans(): void {
         if (!wanted()) return;
         setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles, download: designed || entry.format === '3mf', putBack: prepared.putBack });
         // The panel says what to do next, from the start again with every scan that comes.
-        if (entry.unit === null) setGuide({ open: true, at: null });
+        if (entry.unit === null) setGuide({ open: true, at: null, done: [], skipped: [] });
         await checkScan(entry.id);
         if (entry.unit === null && wanted()) {
           const text = t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) });
@@ -86,7 +86,7 @@ export function useScans(): void {
 
     const show = (entries: ScanEntry[]) => {
       if (!live) return;
-      const { scans: before, scanHidden } = useStudio.getState();
+      const { scans: before, scanHidden, scanGuide } = useStudio.getState();
       const ids = new Set(entries.map((entry) => entry.id));
       // One that is back as it was scanned is read anew.
       const stays = (scan: ScanModel) => entries.some((entry) => entry.id === scan.id && (entry.edited ?? false) >= scan.edited);
@@ -99,13 +99,26 @@ export function useScans(): void {
           const edited = entry.edited ?? false;
           return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, download: false, edited, undo: false, putBack: [], control: entry.control };
         }),
-        scanHidden: scanHidden.filter((id) => ids.has(id)),
+        scanHidden: [...new Set([...scanHidden.filter((id) => ids.has(id)), ...added.flatMap(({ id, hidden }) => (hidden ? [id] : []))])],
+        // What was done to a scan that is gone cannot be taken back.
+        ...(scanGuide.did && !scanGuide.did.ids.every((id) => ids.has(id)) ? { scanGuide: { ...scanGuide, did: null } } : {}),
         scanChoices: useStudio.getState().scanChoices.filter((choice) => ids.has(choice.scan)),
       });
       for (const entry of added) void load(entry);
     };
 
     const off = api.onChange(show);
+    // Joined into another or put out of sight: so it stays when the project is opened again.
+    const offShown = useStudio.subscribe((now, before) => {
+      if (now.scanHidden === before.scanHidden) return;
+      for (const { id } of before.scans) {
+        const hidden = now.scanHidden.includes(id);
+        if (hidden === before.scanHidden.includes(id) || !now.scans.some((scan) => scan.id === id)) continue;
+        void api.show(id, !hidden).catch((error: unknown) => {
+          console.warn('PartBuddy: whether a scan is shown was not kept', error);
+        });
+      }
+    });
     const offAsk = api.onAsk(({ id, ask }) => {
       void answerScan(ask)
         .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, message: (error instanceof Error ? error.message : String(error)).slice(0, 1000) }))
@@ -117,6 +130,7 @@ export function useScans(): void {
     return () => {
       live = false;
       off();
+      offShown();
       offAsk();
       for (const scan of useStudio.getState().scans) drop(scan);
       leaveScanTools();

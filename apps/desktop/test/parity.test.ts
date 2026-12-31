@@ -144,6 +144,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.scanRead]: { reason: SCANS },
   [invokeChannels.scanSettleUnit]: { reason: SCANS },
   [invokeChannels.scanRename]: { reason: SCANS },
+  [invokeChannels.scanShow]: { reason: SCANS },
   [invokeChannels.scanRemove]: { reason: SCANS },
   [invokeChannels.scanPocket]: { tool: 'partbuddy_scan' },
   [invokeChannels.scanSketch]: { tool: 'partbuddy_scan' },

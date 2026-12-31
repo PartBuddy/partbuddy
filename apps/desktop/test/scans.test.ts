@@ -50,6 +50,17 @@ it('keeps an edited scan beside the file of the scanner and goes back to it', as
   expect(await read()).toBe('solid');
 });
 
+it('keeps which scans are hidden, beside the list so an older version still reads every entry', async () => {
+  const source = join(folder, 'a.ply');
+  writeFileSync(source, 'ply');
+  const [scan, other] = [await addScan(folder, source), await addScan(folder, source)];
+  expect(changeScan(folder, scan.id, { hidden: true })).toEqual([{ ...scan, hidden: true }, other]);
+  expect(await keepEdited(folder, scan.id, Buffer.from('ply'))).toEqual([{ ...scan, edited: true, hidden: true }, other]);
+  const list = JSON.parse(readFileSync(join(folder, 'scans', 'scans.json'), 'utf8')) as unknown;
+  expect(list).toEqual({ schema: 1, scans: [{ ...scan, edited: true }, other], hidden: [scan.id] });
+  expect(changeScan(folder, scan.id, { hidden: false })).toEqual([{ ...scan, edited: true }, other]);
+});
+
 it('never asks for the scale of a 3MF, which states its unit', async () => {
   const source = join(folder, 'a.3mf');
   writeFileSync(source, 'zip');

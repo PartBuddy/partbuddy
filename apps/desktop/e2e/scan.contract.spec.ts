@@ -316,14 +316,14 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.getByRole('button', { name: 'Fit' }).first().click();
     await cameraSettled(page);
 
-    // The front wall and the right one beside it.
+    // The front wall and the top beside it: in a narrow window the right wall is seen edge-on.
     const control = page.getByTestId('scan-control');
     await scanTool(page, 'face');
     await expect(control).toHaveAttribute('data-state', 'open');
     await page.mouse.click(...(await spotOf(page, [0, -10, 15])));
     const measured = page.getByTestId('scan-panel').getByText('Plane');
     await expect(measured).toHaveCount(1);
-    await page.mouse.click(...(await spotOf(page, [20, 0, 15])));
+    await page.mouse.click(...(await spotOf(page, [0, 0, 30])));
     await expect(measured).toHaveCount(2);
     // Neighbours stand square to each other: an angle, and no size to check.
     await expect(page.getByTestId('scan-between')).toHaveText(/^(89|90)\.\d° to each other$/);
@@ -786,6 +786,8 @@ test('two scans of a part from both sides are laid on each other and become one,
     }
     await load(files.slice(2));
     await scans.first().click();
+    // In a narrow window the notice lies over the scans clicked below.
+    await page.getByTestId('notice-close').click();
     await scanTool(page, 'merge');
     await page.getByTestId('scan-merge').click();
     await expect(panel).toContainText('fits on itself in several ways', { timeout: 60_000 });
@@ -823,7 +825,8 @@ test('three scans of a part are laid on each other at once and become one', asyn
   mkdirSync(join(work, 'outside'));
   const whole = solidMesh(bracket, [20, 11, 10], 0.6);
   const sides = [['Oben', [0.1, 0.15, 0.98], new Matrix4()], ['Unten', [-0.1, 0.1, -0.98], new Matrix4().makeRotationX(2).setPosition(10, 40, 5)], ['Ende', [0.98, 0.1, -0.15], new Matrix4().makeRotationZ(1.3).setPosition(-60, 10, 5)]] as const;
-  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7942', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const start = () => launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7942', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  let launched = await start();
   const { page } = launched;
   const scans = page.getByTestId('structure-scan');
   try {
@@ -858,6 +861,22 @@ test('three scans of a part are laid on each other at once and become one', asyn
     await scanTools(page);
     await page.getByTestId('scan-undo').click();
     for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'true');
+    // Three scans again: the panel leads to merging them.
+    await expect(steps).toHaveAttribute('data-step', 'merge');
+    // Merged again and opened anew, the merged ones stay hidden and nothing asks to merge them once more.
+    await page.getByTestId('scan-guide-tools').click();
+    await page.getByTestId('scan-guide-main').click();
+    await page.getByTestId('scan-merge-join').click({ timeout: 90_000 });
+    for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'false', { timeout: 90_000 });
+    await launched.close();
+    launched = await start();
+    const again = launched.page;
+    await projectTab(again, 'structure');
+    const kept = again.getByTestId('structure-scan');
+    for (const i of [0, 1, 2]) await expect(kept.nth(i)).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    for (const i of [1, 2]) await expect(kept.nth(i)).toHaveAttribute('data-visible', 'false');
+    await kept.first().click();
+    await expect(again.getByTestId('scan-panel')).toHaveAttribute('data-step', 'use', { timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -1044,11 +1063,118 @@ test('the guided steps find two scans in one file of points, merge them, fill th
     // Closed it stays away, a click on the scan in the list brings it back where it was.
     await page.getByTestId('scan-guide-close').click();
     await expect(panel).toHaveCount(0);
+    // In a narrow window the chat, opened for the scan, folded the list.
+    await projectTab(page, 'structure');
     await scan.click();
     await expect(panel).toHaveAttribute('data-step', 'use');
     await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(page.getByTestId('scan-undo')).toHaveCount(0, { timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a step taken back or a scan begun anew takes the guided panel along, and another project hears nothing of the one before', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  const projects = join(work, 'projects');
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Kiste.ply');
+  writeFileSync(file, writePly(boxOnTable()));
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7943', PARTBUDDY_PROJECTS_DIR: projects } });
+  const { page } = launched;
+  const panel = page.getByTestId('scan-panel');
+  const main = page.getByTestId('scan-guide-main');
+  const cleaned = async () => {
+    await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
+    await main.click();
+    await expect(page.getByTestId('scan-guide-drop')).toBeVisible();
+    await main.click();
+  };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await cleaned();
+    await expect(panel).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
+    // One step back from the end is the last step, not the first.
+    await main.click();
+    await expect(panel).toHaveAttribute('data-step', 'use');
+    await page.getByTestId('scan-guide-back').click();
+    await expect(panel).toHaveAttribute('data-step', 'stand');
+    // Taken back among the tools: the table is there again, and the panel asks about it.
+    await scanTools(page);
+    await page.getByTestId('scan-undo').click();
+    await page.getByTestId('scan-guide-tools').click();
+    await cleaned();
+    await expect(panel).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
+    // As it was scanned: from the start again, with nothing to take back.
+    await scanTools(page);
+    await page.getByTestId('scan-reset').click();
+    await page.getByTestId('scan-guide-tools').click();
+    await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
+    await expect(panel).toHaveAttribute('data-step', 'clean');
+    await expect(page.getByTestId('scan-guide-undo')).toHaveCount(0);
+    // Another project is opened while the table goes.
+    while (await page.getByTestId('notice-close').count()) await page.getByTestId('notice-close').first().click();
+    const [scan = ''] = readdirSync(join(projects, 'Kiste', 'scans')).filter((entry) => entry.endsWith('.ply'));
+    await cleaned();
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { project: { create(): Promise<void> } } }).partbuddy.project.create());
+    await expect(page.getByTestId('structure-scan')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+    // An edit that is still being written then goes to the project it was made in.
+    const written = [...writePly(boxOnTable())];
+    await page.evaluate(([id, ply]) => (globalThis as unknown as { partbuddy: { scans: { keep(id: string, ply: Uint8Array): Promise<void> } } }).partbuddy.scans.keep(id as string, Uint8Array.from(ply as number[])), [scan.replace('.ply', ''), written]);
+    expect(readFileSync(join(projects, 'Kiste', 'scans', scan.replace('.ply', '.edited.ply'))).length).toBe(written.length);
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the guided panel is worked with the keys alone and keeps the focus from step to step', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Kiste.ply');
+  writeFileSync(file, writePly(boxOnTable()));
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7944', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const panel = page.getByTestId('scan-panel');
+  const main = page.getByTestId('scan-guide-main');
+  const step = page.getByTestId('scan-guide-step');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
+    await main.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('scan-guide-drop')).toBeVisible();
+    await expect(step).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('scan-guide-drop')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(main).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(panel).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
+    await expect(step).toBeFocused();
+    // Among the tools too, where a tool's settings take the place of the list.
+    await page.getByTestId('scan-guide-tools').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('scan-tool-section').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('scan-cut')).toBeVisible();
+    await expect(page.getByTestId('scan-guide-tool')).toBeFocused();
+    await expect(panel.getByText('Click the place on the scan to cut through.')).toHaveCount(1);
+    await expect(page.getByTestId('scan-cut-from')).not.toHaveValue(/^-0\b(?!\.)/);
+    // Who goes on in the view is not called back.
+    await page.locator('[data-testid="viewport"] canvas').first().click({ position: { x: 600, y: 500 } });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('scan-guide-tool')).not.toBeFocused();
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

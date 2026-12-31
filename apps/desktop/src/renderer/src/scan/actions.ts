@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep } from '../state/store';
+import { SCAN_STEPS, useStudio, type BodyModel, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
@@ -60,19 +60,28 @@ export function setGuide(change: Partial<ScanGuideState>): void {
 }
 
 /** Tells the guided panel what was just done to a scan, by whichever tool, so it can offer to take it back. */
-export function noteDone(step: ScanStep, scan: string): void {
+function noteDone(step: ScanStep, scan: string): void {
   const { did, done } = useStudio.getState().scanGuide;
   setGuide({ did: { step, ids: did?.step === step ? [...did.ids, scan] : [scan] }, done: [...new Set([...done, step])] });
 }
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
 
-/** Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice. */
+/** The scan was taken out, or another project opened, while something was worked out for it. */
+export class ScanGone extends Error {}
+
+/** Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice, unless the project it belongs to is no longer open. */
 export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
+  const open = () => {
+    const { model } = useStudio.getState();
+    return model.status === 'ready' ? model.documentId : null;
+  };
+  const project = open();
   try {
     await busy(doing, run);
   } catch (error) {
+    if (error instanceof ScanGone || open() !== project) return;
     useStudio.getState().setNotice(failureNotice(error, t));
   }
 }
@@ -86,17 +95,20 @@ async function busy<T>(scanDoing: ScanDoing, run: () => Promise<T>): Promise<T> 
   }
 }
 
-/** Shows an edited scan and keeps it with the project. */
-export async function show(id: string, edited: ScanEdited): Promise<void> {
+/** Shows an edited scan and keeps it with the project; `step`: the one of the guided panel it did. */
+export async function show(id: string, edited: ScanEdited, step: ScanStep | null = null): Promise<void> {
   const before = useStudio.getState().scans.find((scan) => scan.id === id);
-  // Taken out, or another project opened, while the worker was at it.
-  if (!before) return;
+  if (!before) throw new ScanGone();
   const { undo, triangles, putBack } = edited;
   useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id ? { ...scan, geometry: scanGeometry(edited), undo, triangles, putBack, edited: true, check: undefined } : scan)) }));
   before.geometry?.dispose();
   leaveScanTools();
   await platform().scans.keep(id, await askScanWorker({ call: 'write', scan: id }));
+  if (!useStudio.getState().scans.some((scan) => scan.id === id)) throw new ScanGone();
   void checkScan(id);
+  // After an edit of another kind, taking back would take that one back and not what the panel names.
+  if (step) noteDone(step, id);
+  else setGuide({ did: null });
 }
 
 /** Looks what the scan as it is now lacks, for the guided panel. */
@@ -164,8 +176,7 @@ export function cutMarked(t: TFunction): Promise<void> {
     try {
       for (const [i, { scan }] of parts.entries()) {
         useStudio.setState({ scanCutting: { n: i + 1, count: parts.length } });
-        await show(scan, await askScanWorker({ call: 'cut', scan }));
-        noteDone('clean', scan);
+        await show(scan, await askScanWorker({ call: 'cut', scan }), 'clean');
       }
     } finally {
       useStudio.setState({ scanCutting: null });
@@ -197,10 +208,7 @@ export function fillScan(id: string, t: TFunction, number: (value: number) => st
   return work(t, 'fill', async () => {
     leaveScanTools();
     const { edited, holes, widest, open } = await askScanWorker({ call: 'fill', scan: id });
-    if (edited) {
-      await show(id, edited);
-      noteDone('fill', id);
-    }
+    if (edited) await show(id, edited, 'fill');
     const rest = open ? ` ${t('scan.fill.open')}` : '';
     useStudio.getState().setNotice({ tone: edited ? 'success' : 'info', text: `${edited ? t('scan.fill.done', { count: holes, widest: number(widest) }) : t('scan.nothing.holes')}${rest}` });
   });
@@ -208,9 +216,12 @@ export function fillScan(id: string, t: TFunction, number: (value: number) => st
 
 export function undoScan(id: string, t: TFunction): Promise<void> {
   return work(t, 'undo', async () => {
+    const { did, done } = useStudio.getState().scanGuide;
     const undone = await askScanWorker({ call: 'undo', scan: id });
     await show(id, undone);
-    setGuide({ did: null });
+    // The panel stands again where that was still to do.
+    const { step } = undone;
+    if (step) setGuide({ at: SCAN_STEPS.indexOf(step), done: done.filter((entry) => entry !== step), did: did?.step === step && did.ids.length > 1 ? { step, ids: did.ids.slice(0, -1) } : null });
     for (const other of undone.unmerged ?? []) useStudio.getState().setScanShown(other, true);
     if (undone.unscaled) await platform().scans.control(id, null);
   });
@@ -225,8 +236,7 @@ export function standScan(id: string, by: { point: [number, number, number]; way
       useStudio.getState().setNotice({ tone: 'info', text: t(by ? 'scan.nothing.front' : 'scan.nothing.straight') });
       return;
     }
-    await show(id, stood);
-    noteDone('stand', id);
+    await show(id, stood, 'stand');
     turned = true;
   }).then(() => {
     // Once the panel is as tall again as it stays: the part goes beside it.
@@ -283,6 +293,8 @@ export function resetScan(id: string, t: TFunction): Promise<void> {
   return work(t, 'undo', async () => {
     leaveScanTools();
     await platform().scans.keep(id, null);
+    // As it came: what it needs is looked for anew.
+    setGuide({ at: null, did: null, done: [], skipped: [] });
   });
 }
 

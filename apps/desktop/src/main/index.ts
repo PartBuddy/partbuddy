@@ -1767,9 +1767,16 @@ if (!app.requestSingleInstanceLock()) {
       if (!folder) throw new Error('no project is open, so there are no scans');
       return folder;
     };
-    const scansChanged = () => {
+    /** Where each scan the view was told of lies: an edit still being written when another project is opened belongs to the one before. */
+    const scanHomes = new Map<string, string>();
+    const listScans = () => {
       const folder = assemblyFolder();
-      bridge.emit(mainWindow?.webContents ?? null, eventChannels.scansChanged, folder ? readScans(folder) : []);
+      const scans = folder ? readScans(folder) : [];
+      for (const { id } of scans) if (folder) scanHomes.set(id, folder);
+      return scans;
+    };
+    const scansChanged = () => {
+      bridge.emit(mainWindow?.webContents ?? null, eventChannels.scansChanged, listScans());
     };
     const loadScan = async (file: string) => {
       if (!assemblyFolder()) await supervisor.keepAsProject(importName(file));
@@ -1781,8 +1788,7 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.scanList, () => {
       // Asked for once the view listens to the scan questions (useScans.ts).
       scanDesk.viewReady();
-      const folder = assemblyFolder();
-      return folder ? readScans(folder) : [];
+      return listScans();
     });
     bridge.handle(invokeChannels.scanLoad, async ({ path }) => {
       let files = path ? [path] : [];
@@ -1829,8 +1835,14 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
+    bridge.handle(invokeChannels.scanShow, ({ id, shown }) => {
+      changeScan(scanFolder(), id, { hidden: !shown });
+      return undefined;
+    });
     bridge.handle(invokeChannels.scanKeep, async ({ id, ply }) => {
-      await keepEdited(scanFolder(), id, ply);
+      const here = assemblyFolder();
+      const home = here && readScans(here).some((scan) => scan.id === id) ? here : scanHomes.get(id);
+      await keepEdited(home ?? scanFolder(), id, ply);
       log(ply ? 'kept a cleaned or turned scan' : 'a scan is back as it was scanned');
       scansChanged();
       return undefined;
