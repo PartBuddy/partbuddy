@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
 import { boughtParts, mirrorActiveDesign, MirrorScheduler, printGroupsOf, viewChords, withLogoGroups, type ControlRequester, type PartChecks } from '../src/main/solidcraft/mirror';
+import { keepMeshes, readMesh } from '../src/main/solidcraft/meshCache';
 import type { PartReference } from '../src/main/solidcraft/partReference';
 
 describe('mirroring while the design changes', () => {
@@ -26,6 +27,101 @@ describe('mirroring while the design changes', () => {
       expect(mirrored.revision).toBe(1);
     } finally {
       rmSync(cache, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('meshes kept while a body stays as it is', () => {
+  const cache = () => mkdtempSync(join(tmpdir(), 'partbuddy-mirror-'));
+  /** Two boxes; `area` is what tells a changed body, `exported` what was meshed. */
+  function boxes() {
+    const area: Record<string, number> = { A: 600, B: 600 };
+    const exported: string[] = [];
+    let revision = 1;
+    let between: (() => void) | undefined;
+    const answer = ({ command, params }: { command: string; params: { body?: string; bodies?: string[]; path?: string } }): unknown => {
+      const face = (name: string) => ({ index: 0, name: 'F1:+z', surface_type: 'plane', area: area[name], centroid: [0, 0, 0], point: [0, 0, 0], plane_normal: [0, 0, 1], cylinder: null, exact: true });
+      if (command === 'document.revision') return { document_id: 'doc', revision };
+      if (command === 'document.inspect') return { name: 'Part', bodies: [{ name: 'A' }, { name: 'B' }], sketches: [] };
+      if (command === 'inspect.measure') return { bodies: (params.bodies ?? []).map((name) => ({ name, area_mm2: area[name], bbox: { min: [0, 0, 0], max: [10, 10, 10] } })) };
+      if (command === 'model.faces') return { body: params.body, faces: [face(params.body ?? '')] };
+      if (command === 'file.export') {
+        const [name = ''] = params.bodies ?? [];
+        exported.push(name);
+        writeFileSync(params.path ?? '', `${name} ${String(area[name])}`);
+      }
+      return {};
+    };
+    const client: ControlRequester = {
+      request: <T,>(_method: string, params?: Record<string, unknown>): Promise<T> => {
+        const commands = (params?.commands ?? []) as Parameters<typeof answer>[0][];
+        const results = commands.map(answer);
+        if (commands[0]?.command === 'inspect.measure') between?.();
+        return Promise.resolve({ results } as T);
+      },
+    };
+    const meshes = async (dir: string, version?: string) => (await mirrorActiveDesign(client, dir, undefined, version)).bodies.map((body) => Buffer.from(body.mesh).toString());
+    const change = (name: string, to: number) => {
+      area[name] = to;
+      revision += 1;
+    };
+    return { meshes, exported, change, during: (run: (() => void) | undefined) => (between = run) };
+  }
+
+  it('meshes only the body that changed, and none of them after a switch back', async () => {
+    const dir = cache();
+    try {
+      const { meshes, exported, change } = boxes();
+      expect(await meshes(dir, '0.77.0')).toEqual(['A 600', 'B 600']);
+      change('B', 700);
+      expect(await meshes(dir, '0.77.0')).toEqual(['A 600', 'B 700']);
+      change('B', 600);
+      expect(await meshes(dir, '0.77.0')).toEqual(['A 600', 'B 600']);
+      expect(exported).toEqual(['A', 'B', 'B']);
+      // Another SolidCraft meshes anew, and an unknown one always.
+      await meshes(dir, '0.78.0');
+      await meshes(dir);
+      expect(exported).toHaveLength(7);
+      expect(readdirSync(dir)).toEqual(['meshes']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('takes no kept mesh for a body that changes while the mirror reads', async () => {
+    const dir = cache();
+    try {
+      const { meshes, change, during } = boxes();
+      await meshes(dir, '0.77.0');
+      during(() => {
+        during(undefined);
+        change('A', 900);
+      });
+      expect(await meshes(dir, '0.77.0')).toEqual(['A 900', 'B 600']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('drops the longest unused meshes over the limit', async () => {
+    const dir = cache();
+    try {
+      for (const key of ['one', 'two', 'three']) {
+        const file = join(dir, key);
+        writeFileSync(file, Buffer.alloc(40));
+        await keepMeshes(dir, [{ key, file }], 1000);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      // Used again, the oldest stays.
+      await readMesh(dir, 'one');
+      const file = join(dir, 'four');
+      writeFileSync(file, Buffer.alloc(40));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await keepMeshes(dir, [{ key: 'four', file }], 100);
+      expect(await readMesh(dir, 'two')).toBeNull();
+      expect(await readMesh(dir, 'four')).toHaveLength(40);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

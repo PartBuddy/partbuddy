@@ -7,6 +7,7 @@ import type { Joint, MirroredBody, MirroredSketch, MirrorRevision, Structure } f
 import { isLogoColourBody } from '../../shared/drawingPlacement';
 import { TOGETHER_KEY } from '../../shared/mechanisms';
 import { cliBeside, findExecutable, systemEnvironment } from './discovery';
+import { keepMeshes, meshKey, readMesh } from './meshCache';
 import { cliReferences, faceCount, faceSteps, sameShape, shapeOf, type PartReference, type ReferenceReader, type ReferenceState } from './partReference';
 import { libraryPartOf, type LibraryPart } from './standardParts';
 
@@ -605,9 +606,10 @@ function measuredBoxes(measured: unknown): Map<string, Box> {
  * Mirrors the active design (ADR 0004): one `engine.batch` with `document.revision`, then
  * `model.faces` and a face-tagged 3MF export per visible body, then `sketch.inspect` per visible
  * or active sketch (issue #21). Exports go only into the disposable cache folder; `allow_paths`
- * makes SolidCraft refuse any other path.
+ * makes SolidCraft refuse any other path. With the SolidCraft `version`, a body that is as it was is
+ * not exported again: its mesh is kept (meshCache.ts).
  */
-export async function mirrorActiveDesign(client: ControlRequester, cacheDir: string, checks: PartChecks = standaloneChecks(cacheDir)): Promise<MirrorRevision> {
+export async function mirrorActiveDesign(client: ControlRequester, cacheDir: string, checks: PartChecks = standaloneChecks(cacheDir), version?: string): Promise<MirrorRevision> {
   const started = performance.now();
   await mkdir(cacheDir, { recursive: true });
   // The revision before anything is read: a change while this runs makes the scheduler mirror once
@@ -626,28 +628,45 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
     .filter((body) => body.visible !== false && typeof body.name === 'string' && body.name !== '')
     .map((body) => body.name as string);
 
-  // The bodies' sizes for their chords; without them each body keeps SolidCraft's standard quality.
+  // The bodies' sizes for their chords; without them each body keeps SolidCraft's standard quality. With their faces, which
+  // body is as it was.
+  const facesOf = (name: string) => ({ command: 'model.faces', params: { body: name } });
+  let faceTables: unknown[] = [];
   const measured = bodies.length === 0
     ? undefined
     : await client
-        .request<BatchResult>('engine.batch', { commands: [{ command: 'inspect.measure', params: { bodies } }], rollback: false }, 60_000)
-        .then((reply) => (reply.failed ? undefined : reply.results[0]))
+        .request<BatchResult>('engine.batch', { commands: [{ command: 'inspect.measure', params: { bodies } }, ...(version ? bodies.map(facesOf) : [])], rollback: false }, 60_000)
+        .then((reply) => {
+          if (reply.failed) return undefined;
+          faceTables = reply.results.slice(1);
+          return reply.results[0];
+        })
         .catch((error: unknown) => {
           checks.log(`body sizes not read for the view's meshes (${(error as Error).message}); standard quality`);
           return undefined;
         });
   const chords = viewChords(measured);
+  const measures = new Map(((measured as { bodies?: { name?: unknown }[] } | undefined)?.bodies ?? []).map((body) => [body.name, body]));
+  const keys = bodies.map((name, i) => {
+    const [chord, faces] = [chords.get(name), faceTables[i]];
+    return version && chord !== undefined && faces ? meshKey(version, chord, measures.get(name), faces) : null;
+  });
+  const kept = await Promise.all(keys.map((key) => (key ? readMesh(cacheDir, key) : Promise.resolve(null))));
 
   const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const files = bodies.map((_, i) => join(cacheDir, `mirror-${stamp}-${i}.3mf`));
   const commands: { command: string; params: Record<string, unknown> }[] = [{ command: 'document.revision', params: {} }];
+  const facesAt: number[] = [];
   bodies.forEach((name, i) => {
+    facesAt.push(commands.length);
+    commands.push(facesOf(name));
+    if (kept[i]) return;
     commands.push(
-      { command: 'model.faces', params: { body: name } },
       { command: 'file.export', params: { path: files[i], format: '3mf-tagged', bodies: [name], ...(chords.has(name) ? { chord: chords.get(name) } : { quality: 'standard' }) } },
     );
   });
   const sketches = sketchesToMirror(inspect);
+  const sketchesAt = commands.length;
   for (const sketch of sketches) commands.push({ command: 'sketch.inspect', params: { sketch: sketch.id } });
   // Standard parts are told by their components (`boughtParts`).
   commands.push({ command: 'component.list', params: {} });
@@ -669,7 +688,10 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
     if (typeof head?.document_id !== 'string' || typeof head.revision !== 'number') {
       throw new Error('document.revision returned no revision');
     }
-    const tail = 1 + bodies.length * 2 + sketches.length;
+    // The design changed between the two reads: a kept mesh may be of the body as it was, so all are made anew.
+    const asRead = bodies.map((_, i) => JSON.stringify(batch.results[facesAt[i] ?? -1]) === JSON.stringify(faceTables[i]));
+    if (kept.some((mesh, i) => mesh && !asRead[i])) return await mirrorActiveDesign(client, cacheDir, checks);
+    const tail = sketchesAt + sketches.length;
     const joints = jointsOf(batch.results[tail + 2], batch.results[tail]);
     // Parts are printed together only where a hinge joins them, so the marks are read only in a design with joints, and
     // that one read serves the standard parts too (review of PR #366, K8). A read that fails leaves every body on its own bed.
@@ -689,11 +711,19 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
     const structure = withColours({ ...structureOf(inspect), standardParts, ...(placeholders.length > 0 ? { placeholders: placeholders.slice(0, 500) } : {}), ...(pendingParts.length > 0 ? { pendingParts } : {}) }, batch.results[tail + 1]);
     const mirrored: MirroredBody[] = [];
     for (const [i, name] of bodies.entries()) {
-      const faces = faceTableFromModelFaces(batch.results[1 + i * 2], name, designName);
+      const faces = faceTableFromModelFaces(batch.results[facesAt[i] ?? -1], name, designName);
       const file = files[i];
       if (!file) continue;
-      mirrored.push({ name, mesh: new Uint8Array(await readFile(file)), faces });
+      mirrored.push({ name, mesh: kept[i] ?? new Uint8Array(await readFile(file)), faces });
     }
+    const fresh = bodies.flatMap((_, i) => {
+      const [key, file] = [keys[i], files[i]];
+      return key && file && !kept[i] && asRead[i] ? [{ key, file }] : [];
+    });
+    // A full or locked folder costs only the time saved next time.
+    await keepMeshes(cacheDir, fresh).catch((error: unknown) => {
+      checks.log(`the view's meshes were not kept: ${(error as Error).message}`);
+    });
     const printGroups = withLogoGroups(
       together,
       mirrored.map((body) => ({ name: body.name, faces: body.faces.faces })),
@@ -705,7 +735,7 @@ export async function mirrorActiveDesign(client: ControlRequester, cacheDir: str
       revision: typeof startRevision === 'number' ? Math.min(startRevision, head.revision) : head.revision,
       designName,
       bodies: mirrored,
-      sketches: mirrorSketches(batch.results.slice(1 + bodies.length * 2), sketches),
+      sketches: mirrorSketches(batch.results.slice(sketchesAt), sketches),
       structure: { ...structure, ...(joints.length > 0 ? { joints } : {}), ...(printGroups.length > 0 ? { printGroups } : {}) },
       history: { undo: count(inspect.undo), redo: count(inspect.redo) },
       mirrorMs: Math.round(performance.now() - started),
