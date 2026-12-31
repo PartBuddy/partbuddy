@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScanMesh } from './scan';
 import { alignByPoints, alignScans, fitOf, moving, ScanSide } from './scanAlign';
 import { movedScan } from './scanEdit';
-import { mergeScans } from './scanMerge';
+import { alignAll, joinScans, mergeScans } from './scanMerge';
 import { ScanSurfaceTree } from './scanSurface';
 import { norm, sub, type Vec3 } from './scanVec';
 import { block, bracket, solidMesh, pin, plate, scannedFrom, wavySheet, type Shape } from './testShapes';
@@ -52,6 +52,37 @@ describe('two scans of one part', { timeout: 120_000 }, () => {
     const [only, ...others] = alignScans(top, new ScanSide(movedScan(under.scan, new Matrix4().makeTranslation(0.4, -0.2, 0.3).multiply(HOME))));
     expect(others).toEqual([]);
     expect(only && norm([(only.motion.elements[12]) + 0.4, only.motion.elements[13] - 0.2, only.motion.elements[14] + 0.3])).toBeLessThan(0.05);
+  });
+
+  it('lays several scans on each other in turn, leaves out one of another part, and joins the rest', () => {
+    const { whole, top, under } = halves(bracket, [20, 11, 10]);
+    // The end alone, seen from there, has little in common with the top: the others have to lie first.
+    const away = new Matrix4().makeRotationZ(1.3).setPosition(-60, 10, 5);
+    const end = new ScanSide(movedScan(scannedFrom(whole, [0.98, 0.1, -0.15], 13), away));
+    const [first, second, other] = alignAll([top, under, end, new ScanSide(scannedFrom(solidMesh(pin([0, 0], 5, -5, 5), [7, 7, 7], 1.5), [0.1, 0.2, 0.97], 3))]);
+    if (!first || !second) throw new Error('not all laid');
+    expect(other).toBeNull();
+    expect(astray(first.motion, under)).toBeLessThan(0.05);
+    const back = away.clone().invert();
+    expect(Math.max(...end.places.map(({ p }) => norm(sub(moving(second.motion).to(p), moving(back).to(p)))))).toBeLessThan(0.05);
+
+    const { mesh } = joinScans([top.scan, movedScan(under.scan, first.motion), movedScan(end.scan, second.motion)]);
+    const [original, joined] = [new ScanSurfaceTree(whole), new ScanSurfaceTree(mesh)];
+    expect(Math.max(...joined.sample(3000, 1).map(({ p }) => original.near(p)?.distance ?? Infinity))).toBeLessThan(0.55);
+    expect(Math.max(...original.sample(3000, 2).map(({ p }) => joined.near(p)?.distance ?? Infinity))).toBeLessThan(0.55);
+    expect(openEdges(mesh)).toBeLessThan(20);
+  });
+
+  it('draws a wide part as finely as its scan is', () => {
+    // 400 × 240 mm in squares of 2 mm, both sides 12 mm apart: some 24 million grid points at a time were the most before.
+    const side = (up: 1 | -1) => wavySheet(200, 120, (u, v) => [u * 400, v * 240, up * 6 + 3 * Math.sin(u * 9) * Math.sin(v * 7)], up < 0);
+    const { mesh } = joinScans([side(1), side(-1)]);
+    const triangles = mesh.index.length / 3;
+    expect(triangles).toBeGreaterThan(2 * 2 * 200 * 120 * 0.8);
+    expect(triangles).toBeLessThan(2 * 2 * 200 * 120 * 1.3);
+    const surface = new ScanSurfaceTree(mesh);
+    const off = Array.from({ length: 500 }, (_, i) => [((i * 37) % 97) / 100 + 0.01, ((i * 53) % 89) / 100 + 0.05] as const).map(([u, v]) => surface.near([u * 400, v * 240, 6 + 3 * Math.sin(u * 9) * Math.sin(v * 7)])?.distance ?? Infinity);
+    expect(Math.max(...off)).toBeLessThan(0.1);
   });
 
   it('ends a blade at its edge, where each scan runs on past it', () => {

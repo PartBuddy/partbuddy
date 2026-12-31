@@ -1093,8 +1093,8 @@
       "unsure": "The two scans in the file are merged but may have slid a little. Check the thickness with a caliper; \"Step back\" undoes it."
     },
     "merge": {
-      "title": "Merge two scans",
-      "with": "Second scan",
+      "title": "Merge scans",
+      "with": "Other scan",
       "lay": "Lay \"{name}\" on it",
       "working": "Looks how the scans fit on each other, some seconds …",
       "joining": "Joins the scans, this can take a minute …",
@@ -1117,7 +1117,14 @@
       "anyway": "Merge all the same",
       "points": "Set with three points",
       "cancel": "Cancel",
-      "done": "Merged. \"{name}\" is hidden; \"Step back\" takes both apart again.{count, plural, =0 {} one { # loose splinter was left out.} other { # loose splinters were left out.}}"
+      "done": "Merged. \"{name}\" is hidden; \"Step back\" takes both apart again.{count, plural, =0 {} one { # loose splinter was left out.} other { # loose splinters were left out.}}",
+      "layAll": "Lay all {count} others on it",
+      "workingAll": "Lays the scans on each other one by one, this may take some minutes …",
+      "one": "\"{name}\" fits, off by {off} mm in the middle.",
+      "oneSlides": "\"{name}\" fits, off by {off} mm in the middle, but may slide. Check the thickness with callipers afterwards.",
+      "oneLeft": "\"{name}\" finds no single place and is left over. Lay it on its own afterwards, with three points.",
+      "joinAll": "Merge {count} scans",
+      "doneAll": "Merged {count} scans. The others are hidden; \"Step back\" takes them apart again."
     },
     "export": {
       "title": "Save a copy",

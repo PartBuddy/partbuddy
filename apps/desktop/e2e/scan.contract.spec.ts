@@ -634,6 +634,44 @@ test('two scans of a part from both sides are laid on each other and become one,
   }
 });
 
+test('three scans of a part are laid on each other at once and become one', async () => {
+  test.setTimeout(240_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const whole = solidMesh(bracket, [20, 11, 10], 0.6);
+  const sides = [['Oben', [0.1, 0.15, 0.98], new Matrix4()], ['Unten', [-0.1, 0.1, -0.98], new Matrix4().makeRotationX(2).setPosition(10, 40, 5)], ['Ende', [0.98, 0.1, -0.15], new Matrix4().makeRotationZ(1.3).setPosition(-60, 10, 5)]] as const;
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7942', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const scans = page.getByTestId('structure-scan');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    for (const [i, [name, from, pose]] of sides.entries()) {
+      const path = join(work, 'outside', `${name}.ply`);
+      writeFileSync(path, writePly(movedScan(scannedFrom(whole, [...from], 5 + 4 * i), pose)));
+      await page.evaluate((file) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(file), path);
+      await expect(scans).toHaveCount(i + 1, { timeout: 30_000 });
+      await expect(scans.nth(i)).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    }
+    await scans.first().click();
+    await page.getByTestId('scan-merge-all').click();
+    const laid = page.getByTestId('scan-merge-one');
+    await expect(laid).toHaveCount(2, { timeout: 90_000 });
+    for (const one of await laid.all()) expect(Number(await one.getAttribute('data-off'))).toBeLessThan(0.05);
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath('laid.png') });
+    await page.getByTestId('scan-merge-join').click();
+    await expect(page.getByTestId('notice')).toContainText('Merged 3 scans', { timeout: 90_000 });
+    for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'false');
+    await page.screenshot({ path: test.info().outputPath('merged.png') });
+    await page.getByTestId('scan-undo').click();
+    for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'true');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a downloaded 3MF is loaded as a template in its own unit, without a question for its scale', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
   const file = join(work, 'Halter.3mf');

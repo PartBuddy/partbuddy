@@ -42,16 +42,16 @@ export type ScanCall =
   /** The two scans a file holds side by side. */
   | { call: 'halves'; scan: string }
   | { call: 'check'; scan: string }
-  /** Takes what the scan and `other`, or its own halves, were joined to. */
-  | { call: 'merged'; scan: string; other?: string; mesh: ScanMesh }
+  /** Takes what the scan and `others`, or its own halves, were joined to. */
+  | { call: 'merged'; scan: string; others?: string[]; mesh: ScanMesh }
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
   corners: Float32Array;
   pieces?: number;
 }
-/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with that scan; `putBack`: where it was completed. */
-export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string; putBack: PutBackBox[] };
+/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with those scans; `putBack`: where it was completed. */
+export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string[]; putBack: PutBackBox[] };
 /** A face of the scan and the places of its triangles' corners, to light it up. */
 export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array; /** The share of it that was put back, not scanned. */ putBack: number };
 export interface ScanAnswers {
@@ -330,7 +330,7 @@ async function answer(request: ScanCall): Promise<Answer> {
       return { result: checkScan(loaded.mesh, loaded.facets) };
     }
     case 'merged':
-      return edit(loadedOf(request.scan), request.mesh, request.other === undefined ? {} : { unmerged: request.other });
+      return edit(loadedOf(request.scan), request.mesh, request.others === undefined ? {} : { unmerged: request.others });
     case 'smaller': {
       const { mesh, usual, most } = await smallerOf(loadedOf(request.scan), request.within);
       return { result: { triangles: mesh.index.length / 3, usual, most } };

@@ -141,7 +141,7 @@ export function undoScan(id: string, t: TFunction): Promise<void> {
   return work(t, async () => {
     const undone = await askScanWorker({ call: 'undo', scan: id });
     await show(id, undone);
-    if (undone.unmerged !== undefined) useStudio.getState().setScanShown(undone.unmerged, true);
+    for (const other of undone.unmerged ?? []) useStudio.getState().setScanShown(other, true);
     if (undone.unscaled) await platform().scans.control(id, null);
   });
 }
