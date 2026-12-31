@@ -1,5 +1,5 @@
 import { IconArrowLeft, IconChevronRight, IconCircleCheck, IconMessage, IconPointer, IconScanCube, IconX } from '@tabler/icons-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 import { Matrix4 } from 'three';
@@ -57,6 +57,27 @@ function useRoom(): void {
   }, []);
 }
 
+/** Keeps the keyboard's and a screen reader's place in the panel when the button just pressed goes with its step: on what stands there now. */
+function useKeptFocus() {
+  const now = useRef<HTMLDivElement>(null);
+  const inside = useRef(false);
+  useEffect(() => {
+    if (inside.current && document.activeElement === document.body) now.current?.focus({ preventScroll: true });
+  });
+  return {
+    now,
+    panel: {
+      onFocus: () => {
+        inside.current = true;
+      },
+      // Not heard for an element taken out of the page, only when the user goes elsewhere.
+      onBlur: ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
+        inside.current = currentTarget.contains(relatedTarget);
+      },
+    },
+  };
+}
+
 /** Leads all scans of the project through what they need, one step at a time; every tool stays reachable below. */
 export function ScanGuide() {
   const { t, i18n } = useTranslation();
@@ -87,6 +108,7 @@ export function ScanGuide() {
   const after = (step: number) => [1, 2, 3].find((next) => next > step && has(next)) ?? 4;
 
   useRoom();
+  const { now, panel } = useKeptFocus();
   // The tools end with the scan they work on.
   useEffect(() => leaveScanTools, [scan?.id]);
   useAside(!tools && !merge && at !== null && at < 2 && count > 1 ? scans : []);
@@ -297,7 +319,7 @@ export function ScanGuide() {
   const under = busy || cutting !== null || (at === null && looking);
 
   return (
-    <section aria-label={t('scan.guide.title')} aria-busy={busy} className="pointer-events-auto flex w-menu-wide animate-pop-in flex-col rounded-lg border border-border bg-surface-raised shadow-2" data-view-overlay data-testid="scan-panel" data-step={at === null ? 'looking' : (step ?? 'use')}>
+    <section {...panel} aria-label={t('scan.guide.title')} aria-busy={busy} className="pointer-events-auto flex w-menu-wide animate-pop-in flex-col rounded-lg border border-border bg-surface-raised shadow-2" data-view-overlay data-testid="scan-panel" data-step={at === null ? 'looking' : (step ?? 'use')}>
       <header className="flex items-center gap-2 py-2 pr-2 pl-3">
         <IconScanCube className="size-icon shrink-0 text-text-muted" aria-hidden />
         <h3 className="flex-1 text-md font-semibold text-text">{t('scan.guide.title')}</h3>
@@ -320,7 +342,7 @@ export function ScanGuide() {
         })}
       </ol>
       {tools ? null : (
-        <div className="flex flex-col gap-3 border-t border-border p-3" data-testid="scan-guide-step">
+        <div ref={now} tabIndex={-1} className="flex flex-col gap-3 border-t border-border p-3 outline-none" data-testid="scan-guide-step">
           {did && way !== 'none' ? (
             <p className="flex items-center gap-1 text-sm text-text-muted" data-testid="scan-guide-did">
               <IconCircleCheck className="size-icon-sm shrink-0 text-success" aria-hidden />
@@ -367,7 +389,11 @@ export function ScanGuide() {
           {t('scan.guide.tools')}
           {tools && count > 1 ? <span className="min-w-0 truncate text-text-muted">{scan.name}</span> : null}
         </Button>
-        {tools ? <ScanTools scan={scan} /> : null}
+        {tools ? (
+          <div ref={now} tabIndex={-1} className="outline-none" data-testid="scan-guide-tool">
+            <ScanTools scan={scan} />
+          </div>
+        ) : null}
       </div>
     </section>
   );

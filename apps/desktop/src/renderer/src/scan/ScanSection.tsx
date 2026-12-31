@@ -9,7 +9,8 @@ import { cutThrough, keepCut } from './actions';
 
 const AXES = ['0', '1', '2'] as const;
 type Axis = 0 | 1 | 2;
-const round = (value: number) => Math.round(value * 100) / 100;
+/** Never -0, which would be shown as such. */
+const round = (value: number) => Math.round(value * 100) / 100 || 0;
 
 /** A cut through the scan as lines and arcs: its gaps shown, its loops chosen, then kept as a sketch or a body. */
 export function ScanSection({ scan }: { scan: ScanModel }) {
@@ -36,7 +37,6 @@ export function ScanSection({ scan }: { scan: ScanModel }) {
   );
   return (
     <div className="flex flex-col gap-2 px-1" data-testid="scan-cut" data-loops={loops.length} data-gaps={gaps.length}>
-      <p className="text-xs text-text-muted">{t('scan.hint.cut')}</p>
       <SegmentedControl aria-label={t('scan.cut.axis')} value={AXES[axis]} isDisabled={busy} options={AXES.map((id) => ({ id, label: t(`scan.cut.across.${id}`), testId: `scan-cut-axis-${id}` }))} onChange={(id) => show(Number(id) as Axis)} />
       <NumberField label={t('scan.cut.at')} size="sm" unit="mm" value={round(cut.at)} step={0.5} isDisabled={busy} onChange={(at) => Number.isFinite(at) && show(axis, at)} formatOptions={{ maximumFractionDigits: 2 }} inputTestId="scan-cut-at" />
       {loops.length > 0 ? (

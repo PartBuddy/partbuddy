@@ -1131,6 +1131,52 @@ test('a step taken back or a scan begun anew takes the guided panel along, and a
   }
 });
 
+test('the guided panel is worked with the keys alone and keeps the focus from step to step', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Kiste.ply');
+  writeFileSync(file, writePly(boxOnTable()));
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7944', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const panel = page.getByTestId('scan-panel');
+  const main = page.getByTestId('scan-guide-main');
+  const step = page.getByTestId('scan-guide-step');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
+    await main.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('scan-guide-drop')).toBeVisible();
+    await expect(step).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('scan-guide-drop')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(main).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(panel).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
+    await expect(step).toBeFocused();
+    // Among the tools too, where a tool's settings take the place of the list.
+    await page.getByTestId('scan-guide-tools').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('scan-tool-section').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('scan-cut')).toBeVisible();
+    await expect(page.getByTestId('scan-guide-tool')).toBeFocused();
+    await expect(panel.getByText('Click the place on the scan to cut through.')).toHaveCount(1);
+    await expect(page.getByTestId('scan-cut-from')).not.toHaveValue(/^-0\b(?!\.)/);
+    // Who goes on in the view is not called back.
+    await page.locator('[data-testid="viewport"] canvas').first().click({ position: { x: 700, y: 500 } });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('scan-guide-tool')).not.toBeFocused();
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a drawer insert is built round the outlines of two tools, its room measured, one step to undo', async () => {
   test.setTimeout(300_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
