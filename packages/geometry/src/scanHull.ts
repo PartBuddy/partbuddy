@@ -1,5 +1,6 @@
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Quaternion, Ray, Vector3 } from 'three';
+import { triTable } from 'three/examples/jsm/objects/MarchingCubes.js';
 import { MeshBVH } from 'three-mesh-bvh';
 
 import { crossingCorners } from './meshCrossings';
@@ -300,13 +301,22 @@ const CELLS = Array.from({ length: 256 }, (_, mask) =>
   }),
 );
 
+/** The edges of a cell as `triTable` counts them, written as in `CELLS`. */
+const EDGES = [1, 11, 19, 2, 37, 47, 55, 38, 4, 13, 31, 22];
+/** The same by marching cubes: a quarter of the triangles for the same surface, closed as well, but where walls touch four may share an edge. */
+export const CUBES = Array.from({ length: 256 }, (_, mask) => {
+  // The table goes round a cell's floor, so the corners 2 and 3, and 6 and 7, are swapped.
+  const at = 16 * ((mask & 0x33) | ((mask & 0x44) << 1) | ((mask & 0x88) >> 1));
+  return Array.from(triTable.subarray(at, triTable.indexOf(-1, at)), (edge) => EDGES[edge] ?? 0).reverse(); // Turned to look out, as in `CELLS`.
+});
+
 /** The surface where the hull ends, `grow` mm further out. */
 export function surfaceOf({ inside, layer, ...grid }: Grid, grow: number): ScanMesh {
   return layered(grid, (z) => inside.subarray(z * layer, (z + 1) * layer), grow);
 }
 
 /** The same from a grid too large to hold: its layers are asked for one after the other, each once. */
-export function layered({ counts: [nx, ny, nz], origin, step }: Pick<Grid, 'counts' | 'origin' | 'step'>, layerAt: (z: number) => Float32Array, grow = 0): ScanMesh {
+export function layered({ counts: [nx, ny, nz], origin, step }: Pick<Grid, 'counts' | 'origin' | 'step'>, layerAt: (z: number) => Float32Array, grow = 0, cells = CELLS): ScanMesh {
   const layer = nx * ny;
   const corner = [0, 1, nx, nx + 1];
   const positions: number[] = [];
@@ -315,16 +325,35 @@ export function layered({ counts: [nx, ny, nz], origin, step }: Pick<Grid, 'coun
   let lower = new Int32Array(layer * 8).fill(-1);
   let upper = new Int32Array(layer * 8).fill(-1);
   let [under, over] = [layerAt(0), layerAt(0)];
+  // Per row of a layer the first and the last point inside: most cells of a large grid lie far off the surface.
+  const spanOf = (values: Float32Array) => {
+    const span = new Int32Array(ny * 2);
+    for (let y = 0; y < ny; y += 1) {
+      let [first, end] = [nx, -1];
+      for (let i = y * nx; i < (y + 1) * nx; i += 1)
+        if ((values[i] ?? FAR) - grow <= 0) {
+          if (first === nx) first = i - y * nx;
+          end = i - y * nx;
+        }
+      span[y * 2] = first;
+      span[y * 2 + 1] = end;
+    }
+    return span;
+  };
+  let below: Int32Array;
+  let above = spanOf(over);
   const inside = (i: number, k: number) => ((k & 4 ? over : under)[i + (corner[k & 3] ?? 0)] ?? FAR) - grow;
   const at = (i: number, k: number) => Math.max(-2 * step, Math.min(2 * step, inside(i, k)));
   for (let z = 0; z < nz - 1; z += 1) {
     [under, over] = [over, layerAt(z + 1)];
-    for (let y = 0; y < ny - 1; y += 1)
-      for (let x = 0; x < nx - 1; x += 1) {
+    [below, above] = [above, spanOf(over)];
+    for (let y = 0; y < ny - 1; y += 1) {
+      const [first, end] = [Math.min(below[y * 2] ?? 0, below[y * 2 + 2] ?? 0, above[y * 2] ?? 0, above[y * 2 + 2] ?? 0), Math.max(below[y * 2 + 1] ?? 0, below[y * 2 + 3] ?? 0, above[y * 2 + 1] ?? 0, above[y * 2 + 3] ?? 0)];
+      for (let x = Math.max(0, first - 1); x <= Math.min(nx - 2, end); x += 1) {
         const i = x + nx * y;
         let mask = 0;
         for (let k = 0; k < 8; k += 1) if (inside(i, k) <= 0) mask |= 1 << k;
-        for (const edge of CELLS[mask] ?? []) {
+        for (const edge of cells[mask] ?? []) {
           const from = edge >> 3;
           const to = edge & 7;
           const slots = from & 4 ? upper : lower;
@@ -346,6 +375,7 @@ export function layered({ counts: [nx, ny, nz], origin, step }: Pick<Grid, 'coun
           index.push(made);
         }
       }
+    }
     [lower, upper] = [upper, lower];
     upper.fill(-1);
   }

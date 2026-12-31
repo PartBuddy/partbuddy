@@ -3,7 +3,7 @@ import type { Matrix4 } from 'three';
 import type { ScanMesh } from './scan';
 import { AGREES, alignScans, fitOf, RIM, ScanSide, type Alignment, type ScanFit } from './scanAlign';
 import { calmNormals, facetsOf, loosePieces, movedScan, withoutTriangles } from './scanEdit';
-import { surfaceThrough, type Samples } from './scanField';
+import { surfaceThrough, withMiddles, type Samples } from './scanField';
 import { add, sub, type Vec3 } from './scanVec';
 
 /**
@@ -57,12 +57,18 @@ function averaged(side: ScanSide, others: ScanSide[]): Samples {
   }
   const list = (of: (v: number) => Vec3) => Float32Array.from(kept.flatMap(of));
   const { colors } = scan;
-  return {
+  const place = new Map(kept.map((v, i) => [v, i]));
+  const index: number[] = [];
+  for (let i = 0; i < scan.index.length; i += 3) {
+    const corners = [0, 1, 2].flatMap((k) => place.get(scan.index[i + k] ?? 0) ?? []);
+    if (corners.length === 3) index.push(...corners);
+  }
+  return withMiddles({
     points: Float32Array.from(points),
     normals: list(facing),
     colors: colors && list((v) => [colors[v * 3] ?? 0, colors[v * 3 + 1] ?? 0, colors[v * 3 + 2] ?? 0]),
     weights: Float32Array.from(kept, (v) => AT_RIM + (rim[v] ?? RIM) / RIM),
-  };
+  }, index);
 }
 
 /**
@@ -107,5 +113,5 @@ function together(scans: ScanMesh[]): ScanMesh {
 /** The grid that gives the surface as many triangles as the scan has for it. */
 export function stepFor(scan: ScanMesh): number {
   const { area } = facetsOf(scan);
-  return Math.max(0.1, 2.9 * Math.sqrt(area.reduce((sum, value) => sum + value, 0) / area.length));
+  return Math.max(0.1, 1.5 * Math.sqrt(area.reduce((sum, value) => sum + value, 0) / area.length));
 }

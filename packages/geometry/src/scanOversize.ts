@@ -1,7 +1,7 @@
 import type { ScanMesh } from './scan';
 import { calmNormals, facetsOf, loosePieces, withoutTriangles } from './scanEdit';
 import type { ScanFace } from './scanFace';
-import { surfaceThrough } from './scanField';
+import { surfaceThrough, withMiddles } from './scanField';
 import { filledHoles, holesOf } from './scanHoles';
 import { stepFor } from './scanMerge';
 import { dot, sub } from './scanVec';
@@ -80,7 +80,9 @@ export function rightSized(mesh: ScanMesh, { layer, scale }: Pick<Oversize, 'lay
       normals.set(facing(v), i * 3);
     });
     const list = (of: Float32Array, under: number) => normals.map((n, i) => (of[(used[Math.floor(i / 3)] ?? 0) * 3 + (i % 3)] ?? 0) - under * n);
-    made = surfaceThrough([{ points: list(positions, layer), normals, colors: colors && list(colors, 0) }], stepFor(mesh));
+    const place = new Uint32Array(positions.length / 3);
+    used.forEach((v, i) => (place[v] = i));
+    made = surfaceThrough([withMiddles({ points: list(positions, layer), normals, colors: colors && list(colors, 0) }, mesh.index.map((v) => place[v] ?? 0))], stepFor(mesh));
     // Drawn through narrow creases it leaves crumbs and tiny gaps: a scan without either stays so.
     if (loosePieces(mesh, facetsOf(mesh)).pieces === 0) made = withoutTriangles(made, loosePieces(made, facetsOf(made)).triangles);
     const before = holesOf(mesh);

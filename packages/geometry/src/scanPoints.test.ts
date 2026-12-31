@@ -16,6 +16,8 @@ describe('a scan of points', () => {
   it('gets a surface through them, open where none are', () => {
     const { bytes, part } = pointsPly(60_000);
     const mesh = parseScan(bytes, 'ply');
+    // Three million points gave nine million triangles once, too many to work with.
+    expect(mesh.index.length / 3).toBeLessThan(60_000 * 1.1);
     const made = new ScanSurfaceTree(mesh);
     const off = (from: ScanSurfaceTree, to: ScanSurfaceTree) => from.sample(4000, 7).map(({ p }) => to.near(p)?.distance ?? Infinity).sort((a, b) => a - b);
     const [stray, missed] = [off(made, part), off(part, made)];
