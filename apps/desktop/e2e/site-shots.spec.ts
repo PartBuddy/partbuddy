@@ -489,10 +489,10 @@ test('website pictures', async () => {
       await page.getByTestId('explode').click();
       await page.getByTestId('explode-panel').getByRole('slider').focus();
       await page.keyboard.press('End');
-      // The view is not fitted to the parts apart; a little farther away they all show.
+      // The view is not fitted to the parts apart; far enough away they all stand in the website's wide tile.
       const view = await page.getByTestId('viewport').boundingBox();
       if (view) await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
-      await page.mouse.wheel(0, 400);
+      await page.mouse.wheel(0, 1000);
       await page.waitForTimeout(1000);
       await shot('explode');
       await page.getByTestId('explode').click();
