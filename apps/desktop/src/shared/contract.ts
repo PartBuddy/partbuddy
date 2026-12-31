@@ -1525,6 +1525,7 @@ export const printFindingSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('blocked'), severity: findingSeveritySchema, joint: z.string().max(200), bodies: z.tuple([bodyName, bodyName]), at: finite, limit: finite, unit: z.enum(['deg', 'mm']), free: z.literal(true).optional(), places: findingPlacesSchema }).strict(),
   z.object({ kind: z.literal('posed'), severity: findingSeveritySchema, joint: z.string().max(200), value: finite, unit: z.enum(['deg', 'mm']) }).strict(),
   z.object({ kind: z.literal('leftOut'), severity: findingSeveritySchema, rolledBack: z.boolean(), features: z.array(z.string().max(200)).min(1).max(40) }).strict(),
+  z.object({ kind: z.literal('assumed'), severity: findingSeveritySchema, parameters: z.array(z.object({ name: z.string().max(200), label: z.string().max(500), value: finite, unit: z.string().max(20) }).strict()).min(1).max(40) }).strict(),
 ]);
 export const printCheckReportSchema = z
   .object({
@@ -1541,7 +1542,7 @@ export const printCheckReportSchema = z
     /** True for the mesh check sent ahead while SolidCraft still measures clearance and joints; the full check follows. */
     measuring: z.boolean().optional(),
     /** What SolidCraft could not measure for this check, or not all of (its measure failed, joint runs past 40): the check then says nothing of it. */
-    unmeasured: z.array(z.enum(['clearance', 'joints'])).max(2).optional(),
+    unmeasured: z.array(z.enum(['clearance', 'joints', 'parameters'])).max(3).optional(),
     /** Mesh bodies whose clearance SolidCraft does not measure: the check says nothing of them until they are converted to faces. */
     unchecked: z.array(bodyName).max(40).optional(),
     /** Loaded features PartBuddy built whose entry no longer fits their body: not looked at for the load across the layers. */
@@ -1655,6 +1656,7 @@ export const invokeContract = {
   [invokeChannels.designOpenInSolidCraft]: { request: none, response: none },
   [invokeChannels.designProbeDimension]: { request: dimensionProbeSchema, response: dimensionProbeResultSchema },
   [invokeChannels.designApplyDimension]: { request: dimensionApplySchema, response: none },
+  [invokeChannels.designConfirmParameter]: { request: dimensionApplySchema.pick({ parameter: true, label: true }), response: none },
   [invokeChannels.designPreviewAction]: { request: designActionSchema, response: actionPreviewSchema },
   [invokeChannels.designApplyAction]: { request: designActionSchema, response: none },
   // A paper template 1:1 of the picked flat face's body, seen onto that face; the PDF's file name once it opened.

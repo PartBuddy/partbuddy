@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { DESIGN_HINTS } from '@partbuddy/geometry';
+import { DESIGN_HINTS, withAssumed } from '@partbuddy/geometry';
 
 import { CheckTold, printCheckNote } from '../src/main/print/printCheckNote';
 import { printNote } from '../src/main/print/printProfiles';
@@ -238,6 +238,17 @@ describe('the ready-to-print check as the assistant reads it (M7)', () => {
     expect(note).toContain('warning: the timeline is rolled back: features "Fillet0", "Fillet1"');
     expect(note).toContain('and 32 more come after its marker');
     expect(note).not.toContain('reports');
+  });
+
+  it('names the sizes that are only assumed, and says when they could not be read (2026-12-31)', () => {
+    const size = { name: 'tiefe', label: 'Handytiefe', value: 8, unit: 'mm' };
+    const report = reportOf(withAssumed({ status: 'ready', findings: [] }, [size]), 0.4, 1);
+    expect(printCheckReportSchema.safeParse(report).success).toBe(true);
+    expect(report.status).toBe('warn');
+    expect(printCheckNote(report)).toContain('warning: "tiefe" (Handytiefe, 8 mm) is only assumed, and the part may not fit.');
+    expect(withAssumed({ status: 'ready', findings: [] }, []).status).toBe('ready');
+    const unread = printCheckNote(reportOf({ status: 'ready', findings: [] }, 0.4, 1, [], { unmeasured: ['parameters'] }));
+    expect(unread).toContain('sizes still marked [assumed]. Measure it yourself (parameters.list)');
   });
 
   it('names the body that rests on an edge and has no face on the bed', () => {

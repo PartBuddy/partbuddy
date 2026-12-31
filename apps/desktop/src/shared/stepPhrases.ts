@@ -40,6 +40,8 @@ export const STEP_PHRASE_KEYS = [
   'move',
   'parameter',
   'dimension',
+  // An assumed size the user confirmed in the print check.
+  'confirmSize',
   'editFeature',
   'deleteFeature',
   // A body taken out from the marker on, by the user or the assistant (A16).
@@ -354,6 +356,7 @@ export function describeToolCall(tool: string, args: Params): StepPhrase[] {
 export function describeUserAction(
   action:
     | { kind: 'dimension'; parameter: string; value: number }
+    | { kind: 'confirmSize'; parameter: string }
     | { kind: 'action'; action: 'fillet' | 'chamfer' | 'extrude' | 'hole' | 'shell'; size: number; count: number; depth?: number | undefined }
     | { kind: 'rollTo'; position: number | 'end' }
     | { kind: 'suppress'; suppressed: boolean }
@@ -377,6 +380,8 @@ export function describeUserAction(
       return { key: 'jointMove', values: { name: action.name.slice(0, 60), value: `${String(round(action.value))}${action.unit === 'deg' ? '°' : ' mm'}` } };
     case 'dimension':
       return { key: 'dimension', values: { name: action.parameter.slice(0, 60), value: round(action.value) } };
+    case 'confirmSize':
+      return { key: 'confirmSize', values: { name: action.parameter.slice(0, 60) } };
     case 'rollTo':
       return action.position === 'end' ? { key: 'rollToEnd', values: {} } : { key: 'rollTo', values: { position: action.position } };
     case 'suppress':
@@ -477,6 +482,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     move: '{count, plural, one {Body moved} other {# bodies moved}}',
     parameter: 'Parameter {name} = {value}',
     dimension: '{name} set to {value} mm',
+    confirmSize: '{name} confirmed',
     editFeature: 'Feature {feature} changed',
     deleteFeature: '{count, plural, one {Feature deleted} other {# features deleted}}',
     removeBody: '{name} deleted',
@@ -559,6 +565,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     move: '{count, plural, one {Körper verschoben} other {# Körper verschoben}}',
     parameter: 'Parameter {name} = {value}',
     dimension: '{name} auf {value} mm gesetzt',
+    confirmSize: '{name} bestätigt',
     editFeature: 'Feature {feature} geändert',
     deleteFeature: '{count, plural, one {Feature gelöscht} other {# Features gelöscht}}',
     removeBody: '{name} gelöscht',

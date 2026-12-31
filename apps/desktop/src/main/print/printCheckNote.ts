@@ -154,6 +154,8 @@ export function findingLine(finding: Finding, nozzle: number): string {
       return finding.rolledBack
         ? `- ${tag}: the timeline is rolled back: ${names(finding.features)} come after its marker, so they are not in the part as checked and exported. Roll it forward (timeline.roll_to) unless that is meant.`
         : `- ${tag}: ${names(finding.features)} ${finding.features.length === 1 ? 'is' : 'are'} suppressed, so not in the part as checked and exported; a suppressed feature that failed is not fixed. Switching it on again is the user's choice in the timeline: tell them, or delete it if it is not wanted.`;
+    case 'assumed':
+      return `- ${tag}: ${finding.parameters.map((size) => `${JSON.stringify(size.name)} (${size.label}, ${String(size.value)} ${size.unit})`).join(', ')} ${finding.parameters.length === 1 ? 'is' : 'are'} only assumed, and the part may not fit. Ask the user to measure (partbuddy_ask with measures) or to confirm in the print check; you cannot take the mark [assumed] away yourself.`;
     case 'posed':
       return `- ${tag}: joint ${JSON.stringify(finding.joint)} stands at ${String(finding.value)} ${finding.unit}, not at 0 as designed; the design is exported and checked as it stands. Drive it back with joint.drive unless that is meant.`;
   }
@@ -181,16 +183,19 @@ const offLine = (report: PrintCheckReport) => (report.off && report.off.length >
 const MEASURED = {
   clearance: 'bodies that overlap or come closer than the push fit, or than the print-in-place gap where they print as one piece and move',
   joints: 'joints that stop before a limit, or within a turn or as far as the parts reach where they have none',
+  parameters: 'sizes still marked [assumed]',
 };
+type Measure = keyof typeof MEASURED;
+const MEASURE_WITH: Record<Measure, string> = { clearance: 'inspect.clearance', joints: 'joint.sweep', parameters: 'parameters.list' };
 /** A measure as the note names it: the loads across the layers come with the clearance, unless that hint is off. */
-const measuredName = (report: PrintCheckReport, what: 'clearance' | 'joints') => (what === 'clearance' && !report.off?.includes('layerLoad') ? `${MEASURED.clearance}, ${LAYER_LOAD_NAME}` : MEASURED[what]);
+const measuredName = (report: PrintCheckReport, what: Measure) => (what === 'clearance' && !report.off?.includes('layerLoad') ? `${MEASURED.clearance}, ${LAYER_LOAD_NAME}` : MEASURED[what]);
 /** What the model is to do while the measures are out; partbuddy_view itself says only that they are coming, or a small model calls it in circles. */
 const FETCH_FULL = 'call partbuddy_view for the full check before you call the part done';
 const preliminaryLine = (report: PrintCheckReport, view: boolean) =>
   `Preliminary: clearance and joints still being measured (${measuredName(report, 'clearance')}, ${measuredName(report, 'joints')}); ${view ? 'the full check will be here in a moment' : FETCH_FULL}.`;
 /** A measure that failed is said, never read as "nothing found" (audit H-05). */
-const unmeasuredLine = (report: PrintCheckReport, failed: readonly ('clearance' | 'joints')[]) =>
-  `NOT measured, or not all of it (SolidCraft's measure failed or did not finish every pair in its time, or there were more than 200 joint runs): ${failed.map((what) => MEASURED[what]).join(', ')}. Measure it yourself (${failed.map((what) => (what === 'clearance' ? 'inspect.clearance' : 'joint.sweep')).join(', ')}) before you call the part done.${
+const unmeasuredLine = (report: PrintCheckReport, failed: readonly Measure[]) =>
+  `NOT measured, or not all of it (SolidCraft's measure failed or did not finish every pair in its time, or there were more than 200 joint runs): ${failed.map((what) => MEASURED[what]).join(', ')}. Measure it yourself (${failed.map((what) => MEASURE_WITH[what]).join(', ')}) before you call the part done.${
     failed.includes('clearance') && !report.off?.includes('layerLoad') ? ` Not looked for either, as it comes with the clearance: ${LAYER_LOAD_NAME}. Judge that yourself.` : ''
   }`;
 /** A feature the loads across the layers could not be held against: named, never read as lying right. */
@@ -272,7 +277,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
     '[PartBuddy: ready-to-print check of the part as it is now (each body lying on its print face when it has one, else as designed along +Z on its own lowest point; overhangs by angle only):';
   const failed = report.unmeasured ?? [];
   const preliminary = [...(report.measuring ? [preliminaryLine(report, view)] : []), ...(failed.length > 0 ? [unmeasuredLine(report, failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : []), ...(report.loadsSkipped ? [skippedLine(report.loadsSkipped)] : [])];
-  const measured = (['clearance', 'joints'] as const).filter((what) => !failed.includes(what)).map((what) => `, ${measuredName(report, what)}`).join('');
+  const measured = (['clearance', 'joints', 'parameters'] as const).filter((what) => !failed.includes(what)).map((what) => `, ${measuredName(report, what)}`).join('');
   if (report.findings.length === 0)
     return [`${head} nothing found ${report.measuring ? `so far (${checkedMesh(report)})` : `in what it checks (${checkedMesh(report)}${measured})`}.`, ...acceptedLine(report), ...preliminary, ...measureLines(report), `${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
   // An assembly whose parts do not go together or move is no finished part, though each piece prints (audit H-12).

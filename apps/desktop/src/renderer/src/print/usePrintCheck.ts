@@ -1,13 +1,17 @@
 import { assembledBodies } from '../../../shared/assembly';
 import { HINT_RULE, PRINT_HINTS } from '../../../shared/contract';
 import { isLogoColourBody, isLogoPartBody } from '../../../shared/drawingPlacement';
-import { pocketsAsPrinted, withClearance, withLayerLoads, withMotion, type PrintCheck, type PrintedPocket } from '@partbuddy/geometry';
+import { pocketsAsPrinted, withAssumed, withClearance, withLayerLoads, withMotion, type PrintCheck, type PrintedPocket } from '@partbuddy/geometry';
 import { useEffect } from 'react';
 
+import { isAssumed } from '../../../shared/designFit';
 import { platform } from '../platform';
+import { labelOf } from '../shell/parameterRange';
 import { useStudio } from '../state/store';
 import { checkRequestOf, type CheckRequest, type CheckResponse } from './checkBodies';
 import { fitsOf, jointRuns, reachOf, reportOf, sweepInBlocks } from './report';
+
+type Measure = 'clearance' | 'joints' | 'parameters';
 
 /** Quiet time after a revision before the check runs, so a burst of steps is checked once. */
 const CHECK_DELAY_MS = 250;
@@ -140,7 +144,7 @@ export function usePrintCheck(): void {
       useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: preliminary, ...(measuring ? { measuring } : {}) });
       // The pockets for bought parts as they lie in the print, for the list of what to put in and when (main/print/insertList.ts).
       let inserts: PrintedPocket[] = [];
-      const report = (final: typeof result, pending = false, unmeasured: ('clearance' | 'joints')[] = [], unchecked: string[] = []) => {
+      const report = (final: typeof result, pending = false, unmeasured: Measure[] = [], unchecked: string[] = []) => {
         const more = { ...(inserts.length > 0 ? { inserts } : {}), ...(off.length > 0 ? { off } : {}), ...(pending ? { measuring: true } : {}), ...(unmeasured.length > 0 ? { unmeasured } : {}), ...(unchecked.length > 0 ? { unchecked } : {}), ...(measures.problem ? { problem: measures.problem } : {}) };
         void platform()
           .print.reportCheck(reportOf(final, print.printer.nozzle, model.revision, measures.bodies, more))
@@ -158,11 +162,20 @@ export function usePrintCheck(): void {
       // What SolidCraft measures exactly. The mesh check shows at once; the light takes the measures
       // when they come, if nothing changed. A measure that fails leaves its findings out.
       // A measure that fails leaves its findings out, and the check says that it does.
-      const failed: ('clearance' | 'joints')[] = [];
+      const failed: Measure[] = [];
       // Mesh bodies SolidCraft leaves out of the clearance: named, as nothing is known of them.
       let unchecked: string[] = [];
       const measure = async (): Promise<PrintCheck> => {
         let final = result;
+        // Sizes of a joint still marked as assumed (2026-12-31): read first, as they take no measuring.
+        const parameters = await platform()
+          .design.parameters()
+          .catch((error: unknown) => {
+            console.warn('PartBuddy: reading the assumed sizes failed', error);
+            return null;
+          });
+        if (parameters) final = withAssumed(final, parameters.filter((parameter) => isAssumed(parameter.comment)).map(({ name, comment, value, unit }) => ({ name, label: labelOf(comment) || name, value, unit })));
+        else failed.push('parameters');
         // Several parts (F2): overlaps, gaps under the push fit for this nozzle, and under the print-in-place gap
         // between parts printed as one piece that move.
         const fits = fitsOf(print, model.structure);
@@ -215,7 +228,7 @@ export function usePrintCheck(): void {
         .catch((error: unknown) => {
           // Whatever went wrong, the light must not stay on "still measuring": nothing measured is said as such.
           console.warn('PartBuddy: measuring clearance and joints failed', error);
-          failed.splice(0, failed.length, ...(parts.length >= 2 ? (['clearance'] as const) : []), ...(joints.length > 0 ? (['joints'] as const) : []));
+          failed.splice(0, failed.length, 'parameters', ...(parts.length >= 2 ? (['clearance'] as const) : []), ...(joints.length > 0 ? (['joints'] as const) : []));
           return preliminary;
         })
         .then((final) => {

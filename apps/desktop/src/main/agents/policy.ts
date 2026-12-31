@@ -7,7 +7,7 @@
 import type { JsonSchemaValidator } from '@modelcontextprotocol/server';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 
-import { fitMarkOf } from '../../shared/designFit';
+import { fitMarkOf, isAssumed } from '../../shared/designFit';
 import { TAPPED_FROM } from '../../shared/mechanisms';
 import { groupOf, PRINT_GROUP } from '../../shared/parameterGroup';
 import { METADATA_PREFIX } from '../notes/noteRecord';
@@ -557,12 +557,19 @@ export function decide(name: string, args: Record<string, unknown>): ToolDecisio
  */
 // shortcut: a parameters.rename step earlier in the same batch is not followed, so its new name is refused; follow it when the assistant batches renames.
 export function namesToChange(name: string, args: Record<string, unknown>): string[] {
+  return parameterCalls(name, args).names;
+}
+
+/** What a call does to the parameters that exist: the names it sets a value of, and the comments it writes. */
+function parameterCalls(name: string, args: Record<string, unknown>): { names: string[]; comments: { name: string; comment: string }[] } {
   const added = new Set<string>();
   const names: string[] = [];
+  const comments: { name: string; comment: string }[] = [];
   const visit = (tool: string, params: Record<string, unknown>): void => {
     const command = tool === 'execute' ? commandId(params.command) : tool;
     const inner = tool === 'execute' ? objectOr(params.params) : params;
     const named = typeof inner.name === 'string' ? inner.name.trim() : null;
+    if (named !== null && typeof inner.comment === 'string' && ['set_parameter', 'parameters.change', 'parameters.comment'].includes(command)) comments.push({ name: named, comment: inner.comment });
     if (command === 'batch') {
       for (const step of Array.isArray(params.commands) ? (params.commands as unknown[]) : []) {
         const { command: stepCommand, id, params: stepParams } = objectOr(step);
@@ -580,7 +587,7 @@ export function namesToChange(name: string, args: Record<string, unknown>): stri
     }
   };
   visit(name, args);
-  return names;
+  return { names, comments };
 }
 
 /** Names a dimension makes with a value `name = expression` (sketch.dimension, sketch.draw.dimensioned), up to two levels deep. */
@@ -599,23 +606,39 @@ function dimensionNames(params: Record<string, unknown>, depth = 0): string[] {
  * with the names it has. It reads them with `parameters.list`, which changes nothing and, unlike
  * `inspect_design`, lists the features' own inputs (`d1`) too (measured with 0.40.1). When that read
  * fails, the call is refused with the reason rather than let through unchecked.
+ * A comment that would drop the mark of an assumed size is refused too: only the user takes it away (2026-12-31).
+ * shortcut: deleting the parameter and adding it again, or undo, still gets round the mark; follow the names of the
+ * conversation's marked sizes if a model does that.
  */
 export async function decideParameterNames(callTool: UpstreamTools['callTool'], name: string, args: Record<string, unknown>): Promise<ToolDecision> {
-  const names = namesToChange(name, args);
-  if (names.length === 0) return { allow: true };
+  const { names, comments } = parameterCalls(name, args);
+  if (names.length === 0 && comments.length === 0) return { allow: true };
   let known: string[];
+  let assumed: string[];
   try {
     const result: ToolResult = await callTool('execute', { command: 'parameters.list', params: {} });
     const text = result.content.find((part) => part.type === 'text')?.text;
     if (result.isError || typeof text !== 'string') throw new Error(typeof text === 'string' ? text.slice(0, 300) : 'SolidCraft gave no answer');
     const list = objectOr(JSON.parse(text)).parameters;
     if (!Array.isArray(list)) throw new Error('the answer names no parameters');
-    known = list.map((entry) => objectOr(entry).name).filter((entry): entry is string => typeof entry === 'string').map((entry) => entry.trim());
+    const nameOf = (entry: unknown) => objectOr(entry).name;
+    known = list.map(nameOf).filter((entry): entry is string => typeof entry === 'string').map((entry) => entry.trim());
+    assumed = list.flatMap((entry) => {
+      const { name: marked, comment } = objectOr(entry);
+      return typeof marked === 'string' && typeof comment === 'string' && isAssumed(comment) ? [marked.trim()] : [];
+    });
   } catch (error) {
-    return refuse(`PartBuddy could not read the design's parameters to check the name ${JSON.stringify(names[0])}: ${(error as Error).message}`);
+    return refuse(`PartBuddy could not read the design's parameters to check the name ${JSON.stringify(names[0] ?? comments[0]?.name)}: ${(error as Error).message}`);
   }
   const missing = names.find((entry) => !known.includes(entry));
-  if (missing === undefined) return { allow: true };
+  if (missing === undefined) {
+    const cleared = comments.find((entry) => assumed.includes(entry.name) && !isAssumed(entry.comment));
+    if (!cleared) return { allow: true };
+    return refuse(
+      `${JSON.stringify(cleared.name)} is marked [assumed], and only the user takes that mark away: keep [assumed] in the comment. ` +
+        'Ask the user to measure the size, or to confirm it in the print check.',
+    );
+  }
   const list = known.slice(0, 60).join(', ') + (known.length > 60 ? ', …' : '');
   return refuse(
     `There is no parameter ${JSON.stringify(missing)}: setting it would make a new parameter and change nothing in the design. The parameters are: ` +

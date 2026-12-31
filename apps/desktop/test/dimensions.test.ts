@@ -57,6 +57,9 @@ function boxEngine(values: Record<string, number>, extra: Parameter[] = []) {
               working[name] = Number.parseFloat(String(expression));
             results.push({ name: step.params.name });
             break;
+          case 'parameters.comment':
+            results.push({ name: step.params.name });
+            break;
           case 'model.edges':
             results.push(edges(working));
             break;
@@ -296,6 +299,18 @@ describe('dimension field: direct where unambiguous (M1b)', () => {
     // A size without the mark keeps its comment untouched.
     await service.apply('d1', 41, 1);
     expect(calls.at(-1)?.commands[0]?.params).not.toHaveProperty('comment');
+  });
+
+  it('takes the mark of an assumed size away when the user sets or confirms it, not when it is refitted', async () => {
+    const { service, calls } = boxEngine({ d1: 40, d2: 20, d3: 10 }, [{ ...param('tiefe', 8), comment: '[Halter] Tiefe [assumed]' }, { ...param('halb', 4, 'tiefe / 2'), comment: 'Halb [assumed]' }]);
+    await service.apply('tiefe', 9, 1);
+    expect(calls.at(-1)?.commands).toEqual([{ command: 'parameters.change', params: { name: 'tiefe', expression: '9 mm', comment: '[Halter] Tiefe' } }]);
+    await service.apply('tiefe', 9, 1, true);
+    expect(calls.at(-1)?.commands[0]?.params).not.toHaveProperty('comment');
+    // A formula cannot be set, but confirmed.
+    await service.confirm('halb');
+    expect(calls.at(-1)?.commands).toEqual([{ command: 'parameters.comment', params: { name: 'halb', comment: 'Halb' } }]);
+    await expect(service.confirm('d1')).rejects.toThrow(/not marked as assumed/);
   });
 
   it('measures the edge nearest the pick when two faces meet more than once', () => {

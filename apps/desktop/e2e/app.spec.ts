@@ -1114,6 +1114,32 @@ async function rowTip(page: Page, row: Locator): Promise<string> {
   return (await tip.innerText()).trim();
 }
 
+test('an assumed size keeps the print check yellow until the user confirms it', async () => {
+  const { app, fake: solidcraft } = await connectedApp();
+  const { page } = app;
+  const user = { source: 'user' as const, error: null, favorite: false, unit: 'mm', used_by: [] };
+  solidcraft.parameters = [
+    { ...user, name: 'tiefe', expression: '8.5 mm', value: 8.5, comment: '[Halter] Handytiefe [assumed]' },
+    { ...user, name: 'breite', expression: '40 mm', value: 40, comment: '[Halter] Breite' },
+  ];
+  solidcraft.change();
+  const light = page.getByTestId('print-check');
+  await expect(light).toHaveAttribute('data-status', 'warn', { timeout: 15_000 });
+  await projectTab(page, 'parameters');
+  await expect(page.locator('[data-testid="parameter"][data-name="tiefe"]').getByTestId('parameter-assumed')).toHaveText('assumed');
+  await expect(page.getByTestId('parameter-assumed')).toHaveCount(1);
+  await light.click();
+  const finding = page.locator('[data-testid="check-finding"][data-kind="assumed"]');
+  await expect(finding).toContainText('1 size is only assumed');
+  await expect(finding.getByTestId('check-assumed')).toHaveText(/Handytiefe8.5 mm/);
+  expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('check-assumed.png') });
+  await finding.getByRole('button', { name: 'It is right: Handytiefe' }).click();
+  await expect(finding).toHaveCount(0, { timeout: 15_000 });
+  expect(solidcraft.parameters.map((parameter) => parameter.comment)).toEqual(['[Halter] Handytiefe', '[Halter] Breite']);
+  await expect(page.getByTestId('parameter-assumed')).toHaveCount(0);
+});
+
 test('the parameter panel lists the design parameters and changes a length with a preview first', async () => {
   const { app, fake: solidcraft } = await connectedApp();
   const { page } = app;

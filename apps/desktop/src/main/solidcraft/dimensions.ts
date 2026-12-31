@@ -2,7 +2,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { DesignParameter } from '../../shared/contract';
-import { fitMarkOf, withoutFitMark } from '../../shared/designFit';
+import { fitMarkOf, isAssumed, withoutAssumed, withoutFitMark } from '../../shared/designFit';
 import type { ControlRequester } from './mirror';
 
 /**
@@ -67,6 +67,11 @@ const KEPT_PROBES = 20;
 const NUDGE = 0.05;
 /** Plain numbers with an optional length unit; formulas are the designer's intent and stay untouched. */
 const PLAIN_NUMBER = /^\s*-?\d+(?:\.\d+)?\s*(?:mm)?\s*$/;
+/** A comment as the window takes it (contract.ts); a mark beyond the cut moves to the front, or the check would miss it. */
+const shortComment = (comment: string) => {
+  const cut = comment.slice(0, 500);
+  return isAssumed(comment) && !isAssumed(cut) ? `[assumed] ${cut}`.slice(0, 500) : cut;
+};
 /** Names the contract accepts (letters, digits, underscore). */
 const PARAMETER_NAME = /^[\p{L}_][\p{L}\p{N}_]{0,99}$/u;
 
@@ -422,7 +427,7 @@ export class DimensionService {
         expression: raw.expression.slice(0, 500),
         value: raw.value,
         unit: raw.unit.slice(0, 20),
-        comment: typeof raw.comment === 'string' ? raw.comment.slice(0, 500) : '',
+        comment: typeof raw.comment === 'string' ? shortComment(raw.comment) : '',
         favorite: raw.favorite === true,
         error: typeof raw.error === 'string' && raw.error !== '' ? raw.error.slice(0, 500) : null,
         usedBy: Array.isArray(raw.used_by) ? raw.used_by.length : 0,
@@ -465,9 +470,19 @@ export class DimensionService {
     this.live = '';
     const known = (await this.parameters()).find((entry) => entry.name === parameter);
     if (!known || known.unit !== 'mm' || !PLAIN_NUMBER.test(known.expression)) throw new Error(`${parameter} is not a plain length parameter`);
-    // A size the user sets is theirs from now on: it loses the assistant's mark, and a printer change no longer moves it.
-    const comment = !keepFitMark && typeof known.comment === 'string' && fitMarkOf(known.comment) ? { comment: withoutFitMark(known.comment) } : {};
+    // A size the user sets is theirs from now on: it loses the assistant's marks, so a printer change no longer moves it and
+    // it is no longer assumed.
+    const comment = !keepFitMark && typeof known.comment === 'string' && (fitMarkOf(known.comment) || isAssumed(known.comment)) ? { comment: withoutAssumed(withoutFitMark(known.comment)) } : {};
     const reply = await this.batch([{ command: 'parameters.change', params: { name: parameter, expression: mm(value * factor), ...comment } }], true);
     if (reply.failed) throw new Error(`SolidCraft refused the value: ${reply.failed.error}`);
+  }
+
+  /** The user says an assumed size is right as it is: only the mark goes, so a formula or an angle can be confirmed too. */
+  async confirm(parameter: string): Promise<void> {
+    this.live = '';
+    const known = (await this.parameters()).find((entry) => entry.name === parameter);
+    if (typeof known?.comment !== 'string' || !isAssumed(known.comment)) throw new Error(`${parameter} is not marked as assumed`);
+    const reply = await this.batch([{ command: 'parameters.comment', params: { name: parameter, comment: withoutAssumed(known.comment) } }], true);
+    if (reply.failed) throw new Error(`SolidCraft refused the comment: ${reply.failed.error}`);
   }
 }

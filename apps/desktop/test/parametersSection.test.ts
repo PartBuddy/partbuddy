@@ -34,6 +34,11 @@ describe('parameter panel: groups and labels (decided 2026-11-14)', () => {
     expect(groupOf('[50-90] Länge')).toBeNull();
     expect(groupOf('[auto 5×layer] [Druck] Bodenstärke')).toBe('Druck');
     expect(commentText('[auto 5×layer] [Druck] Bodenstärke')).toBe('Bodenstärke');
+    // The mark of an assumed size is no group, wherever it stands, and never shows as text.
+    expect(groupOf('[assumed] Tiefe')).toBeNull();
+    expect(groupOf('[assumed] [Halter] Tiefe')).toBe('Halter');
+    expect(commentText('[assumed] [Halter] Tiefe')).toBe('Tiefe');
+    expect(labelOf('[Halter] Tiefe; laut Foto [assumed]')).toBe('Tiefe');
     expect(groupOf('[ ] Leer')).toBeNull();
     expect(commentText('[Monitor] Ultrawide-Höhe [300..400] [auto 3×line]')).toBe('Ultrawide-Höhe');
     expect(labelOf('[Box] Outer length of box and lid; the hinge is 40 mm long [54..200]')).toBe('Outer length of box and lid');

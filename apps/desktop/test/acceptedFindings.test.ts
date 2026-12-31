@@ -105,6 +105,17 @@ describe('findings marked as not applicable', () => {
     expect(kept).toEqual([{ kind: 'thinWall.floor', severity: 'warn', subjects: ['Deckel'], reason: 'Dünn gewollt', worst: -0.4 }]);
   });
 
+  it('never leaves assumed sizes out: only the user confirms them (2026-12-31)', async () => {
+    const assumed: PrintCheckReport['findings'][number] = { kind: 'assumed', severity: 'warn', parameters: [{ name: 'tiefe', label: 'Tiefe', value: 8, unit: 'mm' }] };
+    expect(findingId(assumed)).toBe('assumed/warn: tiefe');
+    expect(apartAccepted([assumed], [acceptedOf(assumed, 'passt schon')])).toEqual({ open: [assumed], status: 'warn', accepted: [] });
+    const upstream: UpstreamTools = { instructions: () => undefined, listTools: () => Promise.resolve([]), callTool: () => Promise.resolve({ content: [] }) };
+    const tools = withAcceptTool(upstream, () => Promise.resolve([assumed]), { accept: () => { throw new Error('marked'); } }, () => undefined);
+    const refused = await tools.callTool(ACCEPT_TOOL, { findings: [{ id: 'assumed/warn: tiefe', reason: 'passt schon' }] });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain('Only the user confirms them');
+  });
+
   it('gives each finding its id in partbuddy_view, and says how many are left out', () => {
     const report: PrintCheckReport = { status: 'warn', findings: [floor], nozzle: 0.4, revision: 3, accepted: 2 };
     const note = printCheckNote(report, true);

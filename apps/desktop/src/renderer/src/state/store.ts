@@ -45,7 +45,7 @@ function withoutAccepted(check: StudioPrintCheck | null, accepted: readonly Acce
   const apart = apartAccepted(check.result.findings, accepted);
   return apart.accepted.length === 0 ? check : { ...check, result: { status: apart.status, findings: apart.open }, accepted: apart.accepted };
 }
-export type Unmeasured = 'clearance' | 'joints' | 'mirror' | 'check';
+export type Unmeasured = 'clearance' | 'joints' | 'parameters' | 'mirror' | 'check';
 
 /**
  * Faces lit on one body; `tone` and `since` only for a change since a version (W6b): material added (or a new body) or

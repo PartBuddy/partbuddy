@@ -1466,6 +1466,8 @@
     "askDraft": "Lege Parameter für die wichtigen Maße dieses Teils an.",
     "invalid": "Eine Länge größer als 0 eingeben",
     "discarded": "„{value}“ verworfen, {kept} bleibt",
+    "assumed": "angenommen",
+    "assumedHint": "Vom Assistenten angenommen, nicht gemessen. Ein neuer Wert oder „Stimmt so“ in der Druckprüfung hebt das auf.",
     "fitted": "Vom Assistenten gewählt, folgt Düse und Schichthöhe des Druckers",
     "source": "Quelle öffnen: {host}",
     "loading": "Parameter werden geladen …",
@@ -2131,7 +2133,8 @@
     "hidden": "Ausgeblendet, darum weder geprüft noch exportiert: {bodies}",
     "measure": {
       "clearance": "die Abstände zwischen den Teilen",
-      "joints": "die Wege der Gelenke"
+      "joints": "die Wege der Gelenke",
+      "parameters": "angenommene Maße"
     },
     "lacking": {
       "mirror": "Die Ansicht konnte den neuesten Stand nicht lesen; er ist nicht geprüft.",
@@ -2165,6 +2168,7 @@
       "holesOffset": "Die {diameter}-mm-Löcher in {a} und {b} liegen {offset} mm neben einer Linie – eine Schraube geht nicht durch beide",
       "blocked": "{joint}: {a} und {b} stoßen bei {at} aneinander – das Gelenk erreicht seine Grenze von {limit} nicht",
       "blockedFree": "{joint}: {a} und {b} stoßen bei {at} aneinander – das Gelenk hat in diese Richtung keine Grenze und bleibt dort stehen",
+      "assumed": "{count, plural, one {# Maß ist nur angenommen} other {# Maße sind nur angenommen}}: bitte nachmessen und unter Parameter eintragen, oder hier bestätigen",
       "posed": "{joint} steht auf {value}, nicht wie konstruiert – exportiert und geprüft wird diese Stellung",
       "smallHole": "{count, plural, one {Eine Bohrung unter {minimum} mm ({diameter} mm)} other {# Bohrungen unter {minimum} mm, die kleinste {diameter} mm}}: So kleine Bohrungen wachsen zu oder werden zu klein – nach dem Druck aufbohren",
       "thinPin": "{count, plural, one {Ein Zapfen oder Steg unter {minimum} mm ({diameter} mm)} other {# Zapfen oder Stege unter {minimum} mm, der dünnste {diameter} mm}}: So dünne, frei stehende Teile brechen leicht ab – dicker machen, anbinden oder Stift einsetzen",
@@ -2202,6 +2206,7 @@
     },
     "findings": "Befunde",
     "fix": "Beheben lassen",
+    "confirmSize": "Stimmt so",
     "fixHint": "Schreibt den Befund als Auftrag ins Eingabefeld des Assistenten.",
     "recheck": "Erneut prüfen",
     "passed": {

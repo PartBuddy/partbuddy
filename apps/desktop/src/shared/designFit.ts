@@ -90,6 +90,20 @@ export function fitMarkOf(comment: string): FitMark | null {
   return count > 0 && Number.isFinite(count) ? { count, unit: (match[2] ?? '').toLowerCase() as FitUnit } : null;
 }
 
+/**
+ * "[Halter] Tiefe [assumed]": a size of a joint nobody measured or looked up (2026-12-31). The print check stays yellow
+ * over it until the user confirms or sets it; the assistant writes the mark and cannot take it away (policy.ts).
+ */
+const ASSUMED = /\[assumed\]/gi;
+
+export function isAssumed(comment: string): boolean {
+  return comment.search(ASSUMED) >= 0;
+}
+
+export function withoutAssumed(comment: string): string {
+  return comment.replace(ASSUMED, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /** The comment without the mark, as the parameter table shows it. */
 export function withoutFitMark(comment: string): string {
   return comment.replace(MARK, ' ').replace(/\s+/g, ' ').trim();

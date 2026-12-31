@@ -11,7 +11,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeIm
 import { invokeChannels, eventChannels } from '../shared/channels';
 import type { AssemblyPlan } from '../shared/assembly';
 import { DESIGN_DEFAULTS, HINT_DEFAULTS, type AgentEvent, type ExportFormat, type PartPrint, type PrintCheckReport, type PrintSettings, type ViewState } from '../shared/contract';
-import { refit, withoutFitMark } from '../shared/designFit';
+import { refit, withoutAssumed, withoutFitMark } from '../shared/designFit';
 import { withoutGroup } from '../shared/parameterGroup';
 import { AgentService } from './agents/agentService';
 import { AppearanceSettings } from './appearance';
@@ -1291,7 +1291,7 @@ if (!app.requestSingleInstanceLock()) {
               log(`no bought parts in the sharing package: ${(error as Error).message}`);
               return [];
             }),
-          parameters: parameters.map((parameter) => ({ name: parameter.name, value: parameter.value, unit: parameter.unit, comment: withoutFitMark(withoutGroup(parameter.comment).replace(/\s*\[[^\]]*\.\.[^\]]*\]\s*/, ' ')) || null })),
+          parameters: parameters.map((parameter) => ({ name: parameter.name, value: parameter.value, unit: parameter.unit, comment: withoutAssumed(withoutFitMark(withoutGroup(parameter.comment).replace(/\s*\[[^\]]*\.\.[^\]]*\]\s*/, ' '))) || null })),
           use: chats?.partUse() ?? '',
           material: print.material.name,
           layer: print.printer.layer,
@@ -1328,6 +1328,12 @@ if (!app.requestSingleInstanceLock()) {
       assistantIdle();
       await steps.recordUser(describeUserAction({ kind: 'dimension', parameter: label ?? parameter, value: value * factor }), () => supervisor.applyDimension(parameter, value, factor));
       log('changed a dimension directly');
+      return undefined;
+    });
+    bridge.handle(invokeChannels.designConfirmParameter, async ({ parameter, label }) => {
+      assistantIdle();
+      await steps.recordUser(describeUserAction({ kind: 'confirmSize', parameter: label ?? parameter }), () => supervisor.confirmParameter(parameter));
+      log('the user confirmed an assumed size');
       return undefined;
     });
     bridge.handle(invokeChannels.designPreviewAction, async (action) => {

@@ -150,7 +150,16 @@ export type PrintFinding =
   /** A joint stands away from the position as designed, and the design is exported as it stands. */
   | { kind: 'posed'; severity: FindingSeverity; joint: string; value: number; unit: JointUnit }
   /** Features that build material but are not in the part as checked and exported: suppressed, or after the timeline's marker. */
-  | { kind: 'leftOut'; severity: FindingSeverity; rolledBack: boolean; features: string[] };
+  | { kind: 'leftOut'; severity: FindingSeverity; rolledBack: boolean; features: string[] }
+  /** Sizes of a joint the assistant only assumed, neither measured nor looked up: yellow until the user confirms or sets them. */
+  | { kind: 'assumed'; severity: FindingSeverity; parameters: AssumedSize[] };
+
+export interface AssumedSize {
+  name: string;
+  label: string;
+  value: number;
+  unit: string;
+}
 
 export type JointUnit = 'deg' | 'mm';
 
@@ -1654,6 +1663,13 @@ export function withMotion(check: PrintCheck, measured: MeasuredMotion): PrintCh
     }
   }
   findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  return { ...check, status: statusOf(findings), findings };
+}
+
+/** The check with the sizes still marked as assumed; as it is while there are none. */
+export function withAssumed(check: PrintCheck, parameters: AssumedSize[]): PrintCheck {
+  if (parameters.length === 0) return check;
+  const findings: PrintFinding[] = [...check.findings, { kind: 'assumed', severity: 'warn', parameters }];
   return { ...check, status: statusOf(findings), findings };
 }
 
