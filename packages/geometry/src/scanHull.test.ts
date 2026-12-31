@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { parseScan, type ScanMesh } from './scan';
 import { facetsOf, findTable, withoutTriangles } from './scanEdit';
-import { HULL_TRIANGLES, pocketRoom, scanHull, writeStl } from './scanHull';
+import { CUBES, HULL_TRIANGLES, layered, pocketRoom, scanHull, writeStl } from './scanHull';
 import { crossingCorners } from './meshCrossings';
+import { random } from './scanSurface';
 import { boxOnTable, noisyLever } from './testShapes';
 
 /** Edges that do not lie between exactly two triangles which run along them opposite ways. */
@@ -33,6 +34,18 @@ function room(scan: ScanMesh, hull: ScanMesh): number[] {
   const tree = new MeshBVH(geometry);
   return [...new Set(scan.index)].map((v) => tree.closestPointToPoint(new Vector3().fromArray(scan.positions, v * 3))?.distance ?? 0).sort((a, b) => a - b);
 }
+
+it('draws a closed surface that looks out by marching cubes, however the grid lies', () => {
+  const size = 24;
+  const next = random(7);
+  const field = Array.from({ length: size }, (_, z) => Float32Array.from({ length: size * size }, (_value, i) => ([i % size, Math.floor(i / size), z].some((at) => at === 0 || at === size - 1) ? 1 : next() - 0.5)));
+  const mesh = layered({ origin: [0, 0, 0], counts: [size, size, size], step: 1 }, (z) => field[z] ?? new Float32Array(), 0, CUBES);
+  expect(openEdges(mesh)).toBe(0);
+  const corner = (i: number) => new Vector3().fromArray(mesh.positions, (mesh.index[i] ?? 0) * 3);
+  let volume = 0;
+  for (let i = 0; i < mesh.index.length; i += 3) volume += corner(i).dot(corner(i + 1).cross(corner(i + 2))) / 6;
+  expect(volume).toBeGreaterThan(size ** 3 / 4);
+});
 
 describe('scanHull', () => {
   const full = boxOnTable();

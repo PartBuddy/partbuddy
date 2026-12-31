@@ -1,5 +1,5 @@
 import type { ScanMesh } from './scan';
-import { layered } from './scanHull';
+import { CUBES, layered } from './scanHull';
 import { add, dot, sub, unit, type Vec3 } from './scanVec';
 
 /**
@@ -17,15 +17,30 @@ export interface Samples {
   weights?: Float32Array;
 }
 
+/** The samples at a mesh's corners and in the middle of its triangles, `index`: the corners alone are too few for a grid as fine as the mesh. */
+export function withMiddles({ points, normals, colors, weights }: Samples, index: ArrayLike<number>): Samples {
+  const more = (list: Float32Array, wide: number, of: (values: [number, number, number]) => number) => {
+    const all = new Float32Array(list.length + (index.length / 3) * wide);
+    all.set(list);
+    for (let i = 0, at = list.length; i < index.length; i += 3) for (let k = 0; k < wide; k += 1, at += 1) all[at] = of([0, 1, 2].map((c) => list[(index[i + c] ?? 0) * wide + k] ?? 0) as [number, number, number]);
+    return all;
+  };
+  const mean = ([a, b, c]: [number, number, number]) => (a + b + c) / 3;
+  const facing = more(normals, 3, mean);
+  for (let i = normals.length; i < facing.length; i += 3) facing.set(unit([facing[i] ?? 0, facing[i + 1] ?? 0, facing[i + 2] ?? 0]), i);
+  return { points: more(points, 3, mean), normals: facing, colors: colors && more(colors, 3, mean), ...(weights ? { weights: more(weights, 1, (values) => Math.min(...values)) } : {}) };
+}
+
 /** How far a point reaches, in steps: the walls that end its reach within the part lie at least 2.5 away, what is kept at most 2.45. */
 const REACH = 3;
 /** The most grid points worked out at once, over all scans: each takes 40 bytes. A layer has no more, so a part as wide as 600 by 400 mm is drawn to 0.25 mm. */
-const AT_ONCE = 4_000_000;
+const AT_ONCE = 12_000_000;
+/** The most grid points in one layer. */
+const WIDEST = 2_000_000;
 /** Two scans whose surfaces lean less than 60° against each other show the same one. */
 const SAME = 0.5;
 /** What a scan without colours is painted beside one with: grey, as in the view. */
 const PLAIN = 0.4;
-const PLACES = [-3, -2, -1, 0, 1, 2, 3];
 
 /** The planes round the grid points of some layers, as one scan says them. */
 interface Planes {
@@ -52,19 +67,22 @@ export function surfaceThrough(given: Samples[], wanted: number): ScanMesh {
   const size = high.map((value, k) => value - (low[k] ?? 0));
   const longest = size.indexOf(Math.max(...size));
   const axes = [1, 2, 3].map((k) => (longest + k) % 3) as Vec3;
-  const step = Math.max(wanted, Math.sqrt(((size[axes[0]] ?? 0) * (size[axes[1]] ?? 0)) / (AT_ONCE / 2)));
+  const step = Math.max(wanted, Math.sqrt(((size[axes[0]] ?? 0) * (size[axes[1]] ?? 0)) / WIDEST));
   const [along, over, up] = axes;
   const pad = REACH + 2;
   const origin = axes.map((k) => (low[k] ?? 0) - pad * step) as Vec3;
   const counts = axes.map((k) => Math.ceil((size[k] ?? 0) / step) + 2 * pad + 1) as Vec3;
   const layer = counts[0] * counts[1];
-  const scans = given.map((samples) => ({ ...samples, order: byLayer(samples.points, axes[2], origin[2], step, counts[2]) }));
+  const scans = given.map((samples) => ({ ...samples, order: byLayer(samples.points, axes[2], origin[2], step, counts[2], inRows(samples.points, axes[1], origin[1], step, counts[1])) }));
   const deep = Math.max(1, Math.min(counts[2], Math.floor(AT_ONCE / layer / given.length)));
   const planes = given.map((): Planes => ({ nearest: new Float32Array(layer * deep), who: new Int32Array(layer * deep), height: new Float32Array(layer * deep), weight: new Float32Array(layer * deep), normal: new Float32Array(layer * deep * 3), middle: new Float32Array(layer * deep * 3) }));
   const field = new Float32Array(layer * deep);
 
-  /** Every grid point of the layers from `from` on that a point of the scan reaches. */
-  const reached = ({ points, normals, order: { start, list } }: (typeof scans)[number], from: number, use: (at: number, v: number, far: number, height: number, a: number, b: number, c: number) => void) => {
+  /**
+   * What the points of a scan say to every grid point of the layers from `from` on that they reach: first which is nearest,
+   * then the planes of all. In one loop, as calls for each of a billion pairs take most of the time.
+   */
+  const reach = ({ points, normals, weights, order: { start, list } }: (typeof scans)[number], { nearest, who, height, weight, normal, middle }: Planes, from: number, looking: boolean) => {
     for (let i = start[Math.max(0, from - REACH)] ?? 0; i < (start[Math.min(counts[2], from + deep + REACH)] ?? 0); i += 1) {
       const v = list[i] ?? 0;
       const p = ((points[v * 3 + along] ?? 0) - origin[0]) / step;
@@ -73,17 +91,44 @@ export function surfaceThrough(given: Samples[], wanted: number): ScanMesh {
       const n = normals[v * 3 + along] ?? 0;
       const m = normals[v * 3 + over] ?? 0;
       const o = normals[v * 3 + up] ?? 0;
-      const [x, y, z] = [Math.round(p), Math.round(q), Math.round(r)];
-      for (const k of PLACES) {
-        if (z + k < from || z + k >= from + deep) continue;
+      const own = weights?.[v] ?? 1;
+      const [y, z] = [Math.round(q), Math.round(r)];
+      for (let k = Math.max(-REACH, from - z); k <= REACH && z + k < from + deep; k += 1) {
         const c = z + k - r;
-        for (const j of PLACES) {
+        for (let j = -REACH; j <= REACH; j += 1) {
           const b = y + j - q;
-          const row = x + counts[0] * (y + j) + layer * (z + k - from);
-          for (const h of PLACES) {
-            const a = x + h - p;
+          const wide = REACH * REACH - b * b - c * c;
+          if (wide < 0) continue;
+          const half = Math.sqrt(wide);
+          const row = counts[0] * (y + j) + layer * (z + k - from);
+          const end = Math.floor(p + half);
+          for (let x = Math.ceil(p - half); x <= end; x += 1) {
+            const at = row + x;
+            const a = x - p;
             const far = a * a + b * b + c * c;
-            if (far <= REACH * REACH) use(row + h, v, far, a * n + b * m + c * o, a, b, c);
+            if (looking) {
+              if (far < (nearest[at] ?? 0)) {
+                nearest[at] = far;
+                who[at] = v;
+              }
+              continue;
+            }
+            // Only points that face as the nearest one does have a say: across an edge or a thin wall the others look another way.
+            const w = (who[at] ?? 0) * 3;
+            const alike = n * (normals[w + along] ?? 0) + m * (normals[w + over] ?? 0) + o * (normals[w + up] ?? 0);
+            if (alike <= 0) continue;
+            const share = Math.exp(-1.5 * far) * alike * alike * own;
+            height[at] = (height[at] ?? 0) + share * (a * n + b * m + c * o) * step;
+            weight[at] = (weight[at] ?? 0) + share;
+            // Which way it lies matters only beside another scan.
+            if (planes.length === 1) continue;
+            const slot = at * 3;
+            normal[slot] = (normal[slot] ?? 0) + share * n;
+            normal[slot + 1] = (normal[slot + 1] ?? 0) + share * m;
+            normal[slot + 2] = (normal[slot + 2] ?? 0) + share * o;
+            middle[slot] = (middle[slot] ?? 0) - share * a;
+            middle[slot + 1] = (middle[slot + 1] ?? 0) - share * b;
+            middle[slot + 2] = (middle[slot + 2] ?? 0) - share * c;
           }
         }
       }
@@ -91,32 +136,11 @@ export function surfaceThrough(given: Samples[], wanted: number): ScanMesh {
   };
   const workOut = (from: number) => {
     scans.forEach((scan, s) => {
-      const { nearest, who, height, weight, normal, middle } = planes[s] as Planes;
-      nearest.fill(Infinity);
-      height.fill(0);
-      weight.fill(0);
-      normal.fill(0);
-      middle.fill(0);
-      reached(scan, from, (at, v, far) => {
-        if (far >= (nearest[at] ?? 0)) return;
-        nearest[at] = far;
-        who[at] = v;
-      });
-      // Only points that face as the nearest one does have a say: across an edge or a thin wall the others look another way.
-      reached(scan, from, (at, v, far, above, a, b, c) => {
-        const w = (who[at] ?? 0) * 3;
-        const alike = (scan.normals[v * 3] ?? 0) * (scan.normals[w] ?? 0) + (scan.normals[v * 3 + 1] ?? 0) * (scan.normals[w + 1] ?? 0) + (scan.normals[v * 3 + 2] ?? 0) * (scan.normals[w + 2] ?? 0);
-        if (alike <= 0) return;
-        const share = Math.exp(-1.5 * far) * alike * alike * (scan.weights?.[v] ?? 1);
-        height[at] = (height[at] ?? 0) + share * above * step;
-        weight[at] = (weight[at] ?? 0) + share;
-        // Which way it lies matters only beside another scan.
-        if (planes.length === 1) return;
-        for (let k = 0; k < 3; k += 1) normal[at * 3 + k] = (normal[at * 3 + k] ?? 0) + share * (scan.normals[v * 3 + (axes[k] ?? 0)] ?? 0);
-        middle[at * 3] = (middle[at * 3] ?? 0) - share * a;
-        middle[at * 3 + 1] = (middle[at * 3 + 1] ?? 0) - share * b;
-        middle[at * 3 + 2] = (middle[at * 3 + 2] ?? 0) - share * c;
-      });
+      const own = planes[s] as Planes;
+      own.nearest.fill(Infinity);
+      for (const list of [own.height, own.weight, own.normal, own.middle]) list.fill(0);
+      reach(scan, own, from, true);
+      reach(scan, own, from, false);
     });
     // Out of reach of every point counts as outside; the walls that makes lie away from the points and are left out below.
     const [only, ...more] = planes;
@@ -126,7 +150,7 @@ export function surfaceThrough(given: Samples[], wanted: number): ScanMesh {
   const drawn = layered({ origin, counts, step }, (z) => {
     if (z < first || z >= first + deep) workOut((first = z));
     return field.slice((z - first) * layer, (z - first + 1) * layer);
-  });
+  }, 0, CUBES);
   const placed = new Float32Array(drawn.positions.length);
   for (let i = 0; i < placed.length; i += 1) placed[i - (i % 3) + (axes[i % 3] ?? 0)] = drawn.positions[i] ?? 0;
   return beside({ ...drawn, positions: placed }, given, low, step);
@@ -176,8 +200,11 @@ function beside(drawn: ScanMesh, given: Samples[], low: Vec3, step: number): Sca
   return { positions: Float32Array.from({ length: from.length * 3 }, (_, i) => drawn.positions[(from[Math.floor(i / 3)] ?? 0) * 3 + (i % 3)] ?? 0), index: Uint32Array.from(index), colors };
 }
 
-/** The scan's points in the order of the layers they lie in, and where each layer's begin. */
-function byLayer(points: Float32Array, axis: number, origin: number, step: number, layers: number): { start: Int32Array; list: Int32Array } {
+/** The points row by row: worked out in that order, those near each other in the grid's memory come together, which is twice as fast. */
+const inRows = (...by: [points: Float32Array, axis: number, origin: number, step: number, rows: number]) => byLayer(...by).list;
+
+/** The scan's points in the order of the layers they lie in, and where each layer's begin; within one as `given`. */
+function byLayer(points: Float32Array, axis: number, origin: number, step: number, layers: number, given?: Int32Array): { start: Int32Array; list: Int32Array } {
   const count = points.length / 3;
   const start = new Int32Array(layers + 1);
   const of = (v: number) => Math.round(((points[v * 3 + axis] ?? 0) - origin) / step);
@@ -185,7 +212,8 @@ function byLayer(points: Float32Array, axis: number, origin: number, step: numbe
   for (let z = 0; z < layers; z += 1) start[z + 1] = (start[z + 1] ?? 0) + (start[z] ?? 0);
   const next = start.slice();
   const list = new Int32Array(count);
-  for (let v = 0; v < count; v += 1) {
+  for (let i = 0; i < count; i += 1) {
+    const v = given?.[i] ?? i;
     const z = of(v);
     list[next[z] ?? 0] = v;
     next[z] = (next[z] ?? 0) + 1;
