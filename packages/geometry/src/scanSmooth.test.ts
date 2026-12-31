@@ -75,18 +75,29 @@ it('leaves an edge where it is', () => {
   expect(off(made?.mesh ?? scan, place, edge)).toBeLessThan(0.06);
 });
 
+/** How far the corners stray from the bent sheet. */
+const spread = (mesh: ScanMesh) => {
+  let sum = 0;
+  for (let v = 0; v < mesh.positions.length; v += 3) sum += edge([mesh.positions[v] ?? 0, mesh.positions[v + 1] ?? 0, mesh.positions[v + 2] ?? 0]) ** 2;
+  return Math.sqrt((sum * 3) / mesh.positions.length);
+};
+
 it('takes the noise off a whole scan, not its edges, and says how far it went', () => {
   const scan = bent(false);
   const made = smoothAll(scan, facetsOf(scan));
-  const spread = (mesh: ScanMesh) => {
-    let sum = 0;
-    for (let v = 0; v < mesh.positions.length; v += 3) sum += edge([mesh.positions[v] ?? 0, mesh.positions[v + 1] ?? 0, mesh.positions[v + 2] ?? 0]) ** 2;
-    return Math.sqrt((sum * 3) / mesh.positions.length);
-  };
   expect(spread(made.mesh)).toBeLessThan(spread(scan) / 2);
   expect(off(made.mesh, facetsOf(scan).area.keys(), edge)).toBeLessThan(0.05);
   const moved = Math.max(...Array.from({ length: scan.positions.length / 3 }, (_, v) => Math.hypot(...[0, 1, 2].map((k) => (made.mesh.positions[v * 3 + k] ?? 0) - (scan.positions[v * 3 + k] ?? 0)))));
   expect(made.most).toBeCloseTo(moved, 4);
+  expect(made.most).toBeLessThanOrEqual(0.1);
+});
+
+it('takes it off where the noise is so strong that single triangles face anywhere', () => {
+  const calm = bent(false);
+  let seed = 7;
+  const scan = { ...calm, positions: calm.positions.map((value) => value + ((seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647 - 0.5) * 0.24) };
+  const made = smoothAll(scan, facetsOf(scan));
+  expect(spread(made.mesh)).toBeLessThan(spread(scan) / 2);
   expect(made.most).toBeLessThanOrEqual(0.1);
 });
 
