@@ -87,7 +87,22 @@ export async function launchApp(
   const page = await app.firstWindow();
   // The runner's desktop is 1024 × 768 and Windows shrinks the window to it: PARTBUDDY_E2E_WINDOW=1024x768 shows a test as it runs there.
   const size = process.env.PARTBUDDY_E2E_WINDOW?.split('x').map(Number);
-  if (size?.length === 2) await app.evaluate(({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0]?.setSize(width ?? 0, height ?? 0), size);
+  if (size?.length === 2) {
+    const [width = 0, height = 0] = size;
+    const resize = (to: [number, number]) => app.evaluate(({ BrowserWindow }, [w, h]) => {
+      const [window] = BrowserWindow.getAllWindows();
+      // Its least width is 1024 with the frame, more than the runner's desktop leaves the page.
+      window?.setMinimumSize(0, 0);
+      window?.setSize(w, h);
+    }, to);
+    const inner = () => page.evaluate(() => [(globalThis as unknown as { innerWidth: number }).innerWidth, (globalThis as unknown as { innerHeight: number }).innerHeight] as [number, number]);
+    // The page came out 16 px wider than asked (1040 for 1024, 31 December 2026), enough to turn a click that misses on the runner into a hit.
+    await resize([width, height]);
+    await page.waitForTimeout(300);
+    const [w, h] = await inner();
+    await resize([2 * width - w, 2 * height - h]);
+    await expect.poll(inner).toEqual([width, height]);
+  }
   return {
     app,
     page,
