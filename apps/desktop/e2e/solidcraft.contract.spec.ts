@@ -5100,6 +5100,8 @@ test('a box closed on its hinge is checked and exported for printing as open as 
   };
   /** Where the corners and the objects of a 3MF lie. */
   const places = (file: Buffer) => [...strFromU8(unzipSync(file)['3D/3dmodel.model'] ?? new Uint8Array()).matchAll(/<vertex [^>]*>|transform="[^"]*"/g)].flatMap(([text]) => (text.match(/-?\d+(\.\d+)?(e-?\d+)?/gi) ?? []).map(Number));
+  /** Where the corners of a binary STL lie: 50 bytes a triangle after the header, the corners behind its normal. */
+  const corners = (file: Buffer) => Array.from({ length: file.readUInt32LE(80) * 9 }, (_, i) => file.readFloatLE(84 + Math.floor(i / 9) * 50 + 12 + (i % 9) * 4));
   /** The largest difference between two files' corners. */
   const apart = (a: number[], b: number[]) => (a.length === b.length ? a.reduce((most, value, i) => Math.max(most, Math.abs(value - (b[i] ?? NaN))), 0) : Infinity);
   try {
@@ -5123,8 +5125,9 @@ test('a box closed on its hinge is checked and exported for printing as open as 
       }).toPass({ timeout: 15_000 });
       return kinds;
     };
-    const open = { check: await check(0), mesh: places(await exported('open.3mf')), stl: await exported('open.stl'), step: await exported('open.step') };
+    const open = { check: await check(0), mesh: places(await exported('open.3mf')), stl: corners(await exported('open.stl')), step: await exported('open.step') };
     expect(open.mesh.length).toBeGreaterThan(100);
+    expect(open.stl.length).toBeGreaterThan(100);
 
     await slider.focus();
     await page.keyboard.press('End');
@@ -5134,7 +5137,7 @@ test('a box closed on its hinge is checked and exported for printing as open as 
     expect(await check(1)).toEqual(open.check);
     const revision = await page.getByTestId('connection-status').getAttribute('data-revision');
     expect(apart(places(await exported('closed.3mf')), open.mesh)).toBeLessThan(1e-3);
-    expect((await exported('closed.stl')).length).toBe(open.stl.length);
+    expect(apart(corners(await exported('closed.stl')), open.stl)).toBeLessThan(1e-3);
     // STEP keeps the pose of the model.
     const cartesian = (file: Buffer) => file.toString('utf8').match(/CARTESIAN_POINT[^;]*/g)?.join() ?? '';
     expect(cartesian(await exported('closed.step'))).not.toBe(cartesian(open.step));
