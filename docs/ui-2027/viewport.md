@@ -1971,8 +1971,9 @@ Läufen je zur Hälfte mit alter und neuer Sehne (SL-1).
 | gross500k | 1 | 65,8 | 15,6 | 8,5 | 12,2 | 0,1 | 0,4 | 26,9 |
 
 - Alle Modelle drehen am Bildtakt; die alten Ausreißer (housing und gross500k, p95 bis 30 ms) traten nicht mehr auf.
-- *Offen:* gross500k (STL, 500.000 Dreiecke) öffnete in zwei von drei Läufen nicht innerhalb von 5 Minuten, einmal nach 109 s;
-  im Dezember waren es 7–41 s. Das Einlesen allein dauert in `solidcraft-cli` unter 1 s. Ursache nicht untersucht.
+- gross500k (STL, 500.000 Dreiecke) öffnete in zwei von drei Läufen nicht innerhalb von 5 Minuten, einmal nach 109 s: kein Fehler
+  der App, der Messlauf beantwortete die Frage „Bauteil oder Scan?“ nicht (ab 5 MB, seit #858). Beantwortet öffnet die Datei in
+  6,7 / 7,5 / 9,8 s (UHD, drei Läufe).
 
 ## Nachtrag W5 (Viewport-Bedienung)
 
