@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, sectionOf, smallerScan, sketchOf, standing, straight, toolOutline, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
+import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -50,7 +50,10 @@ export type ScanCall =
   | { call: 'insertRoom'; scan: string; positions: Float32Array; index: Uint32Array; at: number; offset: [number, number]; room: number }
   /** Makes an open scan a closed wall. */
   | ({ call: 'shell'; scan: string } & ShellOptions)
+  /** Smooths what lies round a place or inside a loop drawn over the view, or all of it a little. */
+  | { call: 'smooth'; scan: string; where: SmoothWhere }
   | { call: 'drop'; scan: string };
+export type SmoothWhere = { point: [number, number, number]; radius: number } | { view: number[]; loop: [number, number][] } | null;
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
   corners: Float32Array;
@@ -103,6 +106,8 @@ export interface ScanAnswers {
   merged: ScanEdited;
   outline: ToolOutline | null;
   insertRoom: ScanAnswers['room'];
+  /** `most`: the furthest any place was moved, in mm. Null where there is nothing of the scan. */
+  smooth: { edited: ScanEdited; most: number } | null;
   /** Null for a scan without a rim. */
   shell: { edited: ScanEdited; least: ScanShell['least'] } | null;
   drop: null;
@@ -295,6 +300,19 @@ async function answer(request: ScanCall): Promise<Answer> {
       if (!room) return { result: null };
       const tight = cornersOf(mesh, room.tight);
       return { result: { ...room, tight }, transfer: [tight.buffer] };
+    }
+    case 'smooth': {
+      const loaded = loadedOf(request.scan);
+      loaded.facets ??= facetsOf(loaded.mesh);
+      const { mesh, facets } = loaded;
+      const { where } = request;
+      const place = !where ? null : 'point' in where ? trianglesRound(mesh, facets, where.point, where.radius) : seenInside(mesh, facets, where.view, where.loop);
+      // As wide as a circle of that area; over a large place, patches of 8 mm tell enough.
+      const round = place ? Math.sqrt(place.reduce((sum, t) => sum + (facets.area[t] ?? 0), 0) / Math.PI) : 0;
+      const made = place ? smoothPlace(mesh, facets, place, where && 'point' in where ? where.radius : Math.max(1, Math.min(8, round))) : smoothAll(mesh, facets);
+      if (!made) return { result: null };
+      const { result, transfer } = edit(loaded, made.mesh);
+      return { result: { edited: result as ScanEdited, most: made.most }, ...(transfer ? { transfer } : {}) };
     }
     case 'shell': {
       const loaded = loadedOf(request.scan);

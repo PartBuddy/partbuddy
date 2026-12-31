@@ -1159,7 +1159,9 @@
       "front": "Click the face that should look to the front.",
       "face": "Click a face. A second one gives the distance between them.",
       "cut": "Click the place on the scan to cut through.",
-      "break": "Click the middle of the broken face."
+      "break": "Click the middle of the broken face.",
+      "smooth": "Click a burr or the bump of a marker. The reach must go past it. Edges stay.",
+      "smoothLasso": "Draw a loop round the place, a little larger than the bump. Only what you see is smoothed, and edges stay."
     },
     "marked": {
       "table": "Marked red: the table and everything below it ({triangles} triangles).",
@@ -1178,7 +1180,8 @@
       "front": "This face looks up or down. Click one at the side.",
       "face": "No plane, cylinder, ball or cone fits here.",
       "cut": "The plane does not meet the scan here.",
-      "holes": "The scan has no holes to fill."
+      "holes": "The scan has no holes to fill.",
+      "smooth": "There is too little of the scan here to smooth."
     },
     "measure": "Measure",
     "spread": "Spread {spread} mm",
@@ -1346,6 +1349,15 @@
       "working": "Working out the wall, this can take half a minute …",
       "least": "Closed; “Save a copy” writes it for printing. Its rim aside, the thinnest place is {least} mm, marked 1 in the view. Green was not scanned.",
       "closed": "The scan has no open rim and needs no wall."
+    },
+    "smooth": {
+      "title": "Smooth",
+      "size": "Reach round the click",
+      "click": "Click a place",
+      "loop": "Circle a place",
+      "all": "Whole scan, lightly",
+      "allHint": "Takes off the scanner’s noise. No place moves by more than 0.1 mm.",
+      "done": "Smoothed. No place of the surface moved by more than {most, number, ::.00} mm; “Step back” takes it back."
     }
   },
   "structure": {

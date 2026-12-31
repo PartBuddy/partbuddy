@@ -1159,7 +1159,9 @@
       "front": "Klick auf die Fläche, die nach vorn zeigen soll.",
       "face": "Klick auf eine Fläche. Eine zweite gibt den Abstand dazwischen.",
       "cut": "Klick auf die Stelle am Scan, durch die geschnitten wird.",
-      "break": "Klick mitten auf die Bruchfläche."
+      "break": "Klick mitten auf die Bruchfläche.",
+      "smooth": "Klick auf einen Grat oder Markerbuckel. Der Umkreis muss über ihn hinausreichen. Kanten bleiben stehen.",
+      "smoothLasso": "Zieh eine Schlinge um die Stelle, etwas größer als der Buckel. Nur was du siehst, wird geglättet, Kanten bleiben stehen."
     },
     "marked": {
       "table": "Rot markiert: der Tisch und alles darunter ({triangles} Dreiecke).",
@@ -1178,7 +1180,8 @@
       "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche.",
       "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel.",
       "cut": "Hier trifft die Ebene den Scan nicht.",
-      "holes": "Der Scan hat keine Löcher zum Füllen."
+      "holes": "Der Scan hat keine Löcher zum Füllen.",
+      "smooth": "Hier ist zu wenig vom Scan zum Glätten."
     },
     "measure": "Messen",
     "spread": "Streuung {spread} mm",
@@ -1346,6 +1349,15 @@
       "working": "Die Wand wird gerechnet, das kann eine halbe Minute dauern …",
       "least": "Geschlossen und druckbar unter „Ausgeben“. Vom Rand abgesehen ist die dünnste Stelle {least} mm, in der Ansicht mit 1 markiert. Grün ist nicht gescannt.",
       "closed": "Der Scan hat keinen offenen Rand und braucht keine Wand."
+    },
+    "smooth": {
+      "title": "Glätten",
+      "size": "Umkreis um den Klick",
+      "click": "Stelle anklicken",
+      "loop": "Stelle umfahren",
+      "all": "Ganzen Scan leicht",
+      "allHint": "Nimmt das Rauschen des Scanners weg. Keine Stelle bewegt sich um mehr als 0,1 mm.",
+      "done": "Geglättet. Die Fläche hat sich an keiner Stelle um mehr als {most, number, ::.00} mm bewegt; „Schritt zurück“ nimmt es zurück."
     }
   },
   "structure": {

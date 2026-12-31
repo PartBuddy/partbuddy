@@ -468,3 +468,19 @@ export function shellScan(id: string, thickness: number, side: 'in' | 'out', t: 
     if (treeSelection?.kind === 'scan' && treeSelection.id === id) useStudio.setState({ scanWall: made.least });
   });
 }
+
+/** Smooths round a clicked place, inside a loop, or the whole scan a little (null), and says how far the surface moved. The tool stays for the next place. */
+export function smoothScan(id: string, where: { point: [number, number, number] } | { view: number[]; loop: [number, number][] } | null, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const { scanTool, scanSmooth } = useStudio.getState();
+    const made = await askScanWorker({ call: 'smooth', scan: id, where: where && 'point' in where ? { ...where, radius: scanSmooth } : where });
+    if (!made) {
+      useStudio.getState().setNotice({ tone: 'info', text: t('scan.nothing.smooth') });
+      return;
+    }
+    await show(id, made.edited);
+    const { treeSelection, setNotice } = useStudio.getState();
+    if (where && treeSelection?.kind === 'scan' && treeSelection.id === id) useStudio.setState({ scanTool });
+    setNotice({ tone: 'success', text: t('scan.smooth.done', { most: made.most }) });
+  });
+}
