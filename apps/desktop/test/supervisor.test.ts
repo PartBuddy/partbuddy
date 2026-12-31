@@ -360,6 +360,10 @@ describe('SolidCraft supervisor', () => {
       };
       return { supervisor, fake, asked };
     };
+    /** The lid turned over to 180° in SolidCraft. */
+    const closed = (fake: Awaited<ReturnType<typeof startFake>>) => {
+      fake.answers['joint.list'] = () => ({ joints: [{ id: 20, name: 'Hinge', type: 'revolute', a: 3, b: 5, frame_a: { origin: [0, 0, 0], z: [0, 1, 0] }, values: [{ unit: 'deg', value: 180, limits: [0, 180] }] }] });
+    };
     const model = (file: string) => strFromU8(unzipSync(readFileSync(file))['3D/3dmodel.model'] ?? new Uint8Array());
     const child = (event: 'spawn' | 'error') => {
       const program = Object.assign(new EventEmitter(), { unref: vi.fn() }) as unknown as ChildProcess;
@@ -384,10 +388,7 @@ describe('SolidCraft supervisor', () => {
 
     it('writes the files for printing with the lid as designed when it stands closed, and the STEP as it stands', async () => {
       const { supervisor, fake } = await started({ program: null });
-      const joint = supervisor.currentRevision()?.structure.joints?.[0];
-      if (!joint?.values[0]) throw new Error('no joint');
-      Object.assign(joint, { origin: [0, 0, 0], axis: [0, 1, 0], bodies: ['Lid'] });
-      joint.values[0].value = 180;
+      closed(fake);
       const ran: unknown[] = [];
       fake.answers['joint.drive'] = (params) => {
         ran.push(params);
@@ -404,6 +405,23 @@ describe('SolidCraft supervisor', () => {
       expect(downs.Lid).toEqual([0, 0, 1]);
       await supervisor.exportDesign('step', join(target, 'closed.step'));
       expect(ran).toEqual([]);
+    });
+
+    it('takes a lid closed just now as designed too, before the view has mirrored it closed', async () => {
+      const { supervisor, fake } = await started({ program: null });
+      closed(fake);
+      const ran: unknown[] = [];
+      fake.answers['joint.drive'] = (params) => {
+        ran.push(params);
+        return {};
+      };
+      const target = mkdtempSync(join(tmpdir(), 'partbuddy-export-'));
+      cleanups.push(() => {
+        rmSync(target, { recursive: true, force: true });
+      });
+      expect(supervisor.currentRevision()?.structure.joints?.[0]?.values[0]?.value).toBe(0);
+      await supervisor.exportDesign('3mf', join(target, 'closed.3mf'));
+      expect(ran).toEqual([{ joint: 20, index: 0, value: 0, quiet: true }]);
     });
 
     it('writes the file for the slicer itself, the hinge as one piece laid on its print face, and starts the slicer on it', async () => {
