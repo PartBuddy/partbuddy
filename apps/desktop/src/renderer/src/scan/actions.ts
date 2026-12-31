@@ -1,5 +1,5 @@
 import { betweenFaces, DEVIATION_FAR, insertPlan, type Oversize, type SizeCheck } from '@partbuddy/geometry';
-import { BufferAttribute, BufferGeometry } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Sphere } from 'three';
 import type { TFunction } from 'i18next';
 
 import type { FormAsk, ScanControl } from '../../../shared/scan';
@@ -65,7 +65,13 @@ function noteDone(step: ScanStep, scan: string): void {
   setGuide({ did: { step, ids: did?.step === step ? [...did.ids, scan] : [scan] }, done: [...new Set([...done, step])] });
 }
 
-const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
+/** With its box and sphere: three works the sphere out while it draws, which held the window up for half a second over a marked table. */
+function lit(corners: Float32Array): BufferGeometry {
+  const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
+  geometry.boundingBox = new Box3().setFromArray(corners);
+  geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
+  return geometry;
+}
 
 /** The scan was taken out, or another project opened, while something was worked out for it. */
 export class ScanGone extends Error {}
