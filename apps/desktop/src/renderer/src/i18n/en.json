@@ -1070,6 +1070,15 @@
     "load": "Load scan or model as template …",
     "loaded": "Loaded the scan \"{name}\": {size} mm, {triangles} triangles. It is a template to measure and is not printed.",
     "loading": "reading …",
+    "reading": {
+      "title": "Reading the 3D scan \"{name}\" …",
+      "next": "{count, plural, one {# more scan follows.} other {# more scans follow.}}",
+      "hint": "Large scans take half a minute or longer. You can go on working meanwhile."
+    },
+    "working": {
+      "title": "Working on the scan …",
+      "hint": "On a large scan a step takes half a minute or longer. The scan tools are locked until then."
+    },
     "error": "not readable",
     "failed": "The scan \"{name}\" could not be read:",
     "points": "\"{name}\" holds only points without directions (normals), so no surface can be made of them. Export the scan as a mesh in the scanner''s software, or as a PLY with normals.",

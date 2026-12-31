@@ -4817,6 +4817,56 @@ test('a file dragged over the window says where it goes, and one without a place
   await expect(page.getByTestId('notice')).toHaveText(/PartBuddy imports STEP/);
 });
 
+test('while scans are read the view says which one and how many follow, over a shown one as a line', async () => {
+  launched = await launchApp();
+  const { app, page } = launched;
+  // The files are held back: each read waits until the test lets it go.
+  await app.evaluate(({ ipcMain }) => {
+    const held: (() => void)[] = [];
+    Object.assign(globalThis, { held });
+    const ply = ['ply', 'format ascii 1.0', 'element vertex 4', 'property float x', 'property float y', 'property float z', 'element face 4', 'property list uchar int vertex_indices', 'end_header', '0 0 0', '20 0 0', '0 20 0', '0 0 20', '3 0 2 1', '3 0 1 3', '3 1 2 3', '3 0 3 2', ''].join('\n');
+    ipcMain.removeHandler('scan:list');
+    ipcMain.handle('scan:list', () => ['front', 'back', 'side'].map((name, i) => ({ id: `scan-${String(i)}`, name, format: 'ply', unit: 'mm' })));
+    ipcMain.removeHandler('scan:read');
+    ipcMain.handle('scan:read', () => new Promise((done) => held.push(() => { done(new TextEncoder().encode(ply)); })));
+  });
+  const letGo = async () => {
+    await expect.poll(() => app.evaluate(() => (globalThis as unknown as { held: unknown[] }).held.length)).toBe(1);
+    await app.evaluate(() => (globalThis as unknown as { held: (() => void)[] }).held.pop()?.());
+  };
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  fake.bodies = [];
+  await fake.start();
+  await lookAgain(page);
+  const reading = page.getByTestId('scan-reading');
+  await expect(reading).toContainText('Reading the 3D scan "front" …');
+  await expect(reading).toContainText('2 more scans follow.');
+  await expect(reading).toContainText('half a minute');
+  await expect(page.getByTestId('viewport')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('reading-card.png') });
+  await letGo();
+  await expect(reading).toContainText('Reading the 3D scan "back" …');
+  await expect(reading).toContainText('1 more scan follows.');
+  await expect(reading).not.toContainText('half a minute');
+  await expect(page.getByTestId('viewport')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('reading-line.png') });
+  await letGo();
+  await expect(reading).toHaveText('Reading the 3D scan "side" …');
+  await letGo();
+  await expect(reading).toHaveCount(0);
+  // A step on a scan says so too, not only greys its tools: keeping the edited scan is held back.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('scan:keep');
+    ipcMain.handle('scan:keep', () => new Promise<void>((done) => (globalThis as unknown as { held: (() => void)[] }).held.push(done)));
+  });
+  await page.getByTestId('scans').getByText('front').click();
+  await page.getByTestId('scan-straight').click();
+  await expect(reading).toContainText('Working on the scan …');
+  await page.screenshot({ path: test.info().outputPath('working-line.png') });
+  await letGo();
+  await expect(reading).toHaveCount(0);
+});
+
 test('several files dropped at once all go into the project, and one that cannot is named (B4)', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-drop-'));
   const files = ['side-1.ply', 'notes.txt', 'side-2.ply', 'side-3.ply'].map((name) => join(work, name));
