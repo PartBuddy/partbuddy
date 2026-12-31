@@ -62,6 +62,8 @@ export class ScanSide {
   readonly places: Place[];
   /** Fewer, with calm normals. */
   readonly calm: Place[];
+  /** Per corner the neighbour furthest from the rim. */
+  private inner: Int32Array | null = null;
 
   constructor(readonly scan: ScanMesh) {
     this.tree = new ScanSurfaceTree(scan);
@@ -79,6 +81,39 @@ export class ScanSide {
   covers(p: Vec3, n: Vec3, most: number, rim: number): boolean {
     const near = this.tree.near(p, most);
     return near !== null && dot(this.facing(near.triangle), n) > -0.2 && Math.min(...[0, 1, 2].map((k) => this.rim[this.tree.corner(near.triangle, k)] ?? 0)) > rim;
+  }
+
+  /**
+   * Whether a corner near this scan's rim lies past an outer edge of the part: a scanner sees its rim at a flat angle, and
+   * draws the surface on beyond the edge there. The other scan has the far side of the edge, and the corner lies in front of
+   * that. What each has further in tells an outer edge, where it lies behind the other, from an inner corner.
+   */
+  past(v: number, other: ScanSide): boolean {
+    const [here, within] = [this.tree.at(v), this.inland(v)];
+    const near = other.tree.near(here, RIM);
+    if (!near) return false;
+    const beyond = other.inland(other.tree.corner(near.triangle, 0));
+    const [n, m] = [this.tree.cornerNormal(within), other.tree.cornerNormal(beyond)];
+    const [p, q] = [this.tree.at(within), other.tree.at(beyond)];
+    return dot(n, m) < 0.5 && dot(sub(q, p), n) < 0 && dot(sub(p, q), m) < 0 && Math.max(dot(sub(here, q), m), dot(sub(here, near.at), other.facing(near.triangle))) > BESIDE;
+  }
+
+  /** The corner some two millimetres further in from the rim. */
+  private inland(v: number): number {
+    if (!this.inner) {
+      const inner = Int32Array.from({ length: this.rim.length }, (_, i) => i);
+      const better = (a: number, b: number) => {
+        if ((this.rim[b] ?? 0) > (this.rim[inner[a] ?? a] ?? 0)) inner[a] = b;
+      };
+      this.scan.index.forEach((a, i) => {
+        const b = this.scan.index[i % 3 === 2 ? i - 2 : i + 1] ?? a;
+        better(a, b);
+        better(b, a);
+      });
+      this.inner = inner;
+    }
+    for (let step = 0, next = this.inner[v] ?? v; step < 20 && next !== v; step += 1) [v, next] = [next, this.inner[next] ?? next];
+    return v;
   }
 
   /** The place of this scan opposite `p`, facing as `n` does and no further than `most`, none past its rim; `rim` is how far inside the scan it lies. */

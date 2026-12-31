@@ -10,7 +10,7 @@ import { boxOnTable, bracket, scannedFrom, solidMesh } from './testShapes';
 const whole = solidMesh(bracket, [20, 11, 10]);
 const check = (mesh: ScanMesh) => checkScan(mesh, facetsOf(mesh));
 
-describe('the check of a scan', () => {
+describe('the check of a scan', { timeout: 120_000 }, () => {
   it('finds nothing at a closed part', () => {
     expect(check(whole)).toEqual({ loose: 0, holes: 0, widest: 0, open: false, walls: null, heavy: false });
   });

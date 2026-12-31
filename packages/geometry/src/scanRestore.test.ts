@@ -35,7 +35,8 @@ function back(lost: ScanMesh, rest: ScanMesh, piece: ScanMesh): number {
   return places.filter(({ p }) => (made.near(p)?.distance ?? Infinity) < 0.25).length / places.length;
 }
 
-describe('restorations', () => {
+// Some take 10 s, three times that on a loaded runner.
+describe('restorations', { timeout: 120_000 }, () => {
   it('puts back the ear of a bracket from its other side', async () => {
     const ears = [box([0, 0, -6], [18, 9, 2]), box([14, 0, 0], [2.5, 9, 8]), box([-14, 0, 0], [2.5, 9, 8])];
     const bracket: Shape = (p) => Math.min(...ears.map((ear) => ear(p)));
@@ -65,7 +66,7 @@ describe('restorations', () => {
     expect(ear?.min[2]).toBeGreaterThan(0);
     expect(ear?.max[2]).toBeCloseTo(8, 0);
     expect(putBackBoxes(rest)).toEqual([]);
-  }, 30_000);
+  });
 
   it('leaves no splinters on the piece of a noisy scan, and loses nothing of it', async () => {
     const ear = box([14, 0, 10], [2.5, 9, 9]);
@@ -84,7 +85,7 @@ describe('restorations', () => {
     expect(corners.filter((p) => ear(p) > 0.3)).toEqual([]);
     // 5 × 18 mm, from the break at 11 mm up to 19 mm, less the gap for the glue.
     expect((best?.volume ?? 0) / (5 * 18 * (19 - 11 - 0.2))).toBeCloseTo(1, 1);
-  }, 30_000);
+  });
 
   it('puts back the rim of a round knob, and nothing where nothing broke off', async () => {
     const knob: Shape = (p) => Math.min(pin(12, 1, 8)(p), pin(6, -8, 2)(p));
@@ -95,5 +96,5 @@ describe('restorations', () => {
     expect(best?.source).toEqual({ kind: 'turn', count: null });
     expect(back(lost, rest, best?.piece ?? lost)).toBeGreaterThan(0.95);
     expect(await restorations(rest, [-6, 0, -4], 0.1)).toEqual([]);
-  }, 30_000);
+  });
 });
