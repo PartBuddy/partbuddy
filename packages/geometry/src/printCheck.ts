@@ -2219,14 +2219,19 @@ function shellCorners(bodies: readonly DesignBody[]): PrintFinding | null {
     const positions = model.geometry.getAttribute('position').array;
     if (!bvh || !index) return tally;
     const ray = new Ray();
-    /** How thick the material is straight in from a facet, up to `most`; null where the far side does not face back. */
-    const depth = (t: number, most: number, back: boolean) => {
+    /**
+     * How thick the material is straight in from a facet, up to `most`; null where the far side does not face back. On a
+     * fillet square to its `axis`: the slivers at its ends lean along it, and their own normal left through the end face
+     * close by. Which slivers there are changes with the chord and with any size of the body (cable clip, 64 to 80 mm).
+     */
+    const depth = (t: number, most: number, axis?: Vector3) => {
       const { normal, centroid } = triangle(positions, index, t);
       if (!normal) return null;
+      if (axis) normal.addScaledVector(axis, -normal.dot(axis)).normalize();
       ray.origin.copy(centroid).addScaledVector(normal, -EPSILON);
       ray.direction.copy(normal).negate();
       const hit = bvh.raycastFirst(ray, DoubleSide, 0, most);
-      if (!hit?.face || (back && hit.face.normal.dot(normal) > -0.9)) return null;
+      if (!hit?.face || (!axis && hit.face.normal.dot(normal) > -0.9)) return null;
       return hit.distance + EPSILON;
     };
     // Per convex fillet: the thinnest wall of the flat faces it runs into smoothly, over all their facets. One facet beside
@@ -2247,21 +2252,23 @@ function shellCorners(bodies: readonly DesignBody[]): PrintFinding | null {
     for (let t = 0; t < index.length / 3; t += 1) {
       const face = model.triangleFaces[t] ?? 0;
       if (!flats.has(face)) continue;
-      const thick = depth(t, SHELL_WALL, true);
+      const thick = depth(t, SHELL_WALL);
       if (thick !== null) wallOf.set(face, Math.min(wallOf.get(face) ?? Infinity, thick));
     }
     const beside = new Map<number, number>();
     for (const [fillet, besideFlats] of flatsOf) {
       const thick = Math.min(...besideFlats.map((flat) => wallOf.get(flat) ?? Infinity));
-      if (thick < Infinity) beside.set(fillet, thick);
+      // Rounded no more than the wall is thick, a corner cannot thin, however sharp its inside.
+      if (thick < (faces[fillet]?.cylinder?.radius ?? 0)) beside.set(fillet, thick);
     }
     if (beside.size === 0) return tally;
     const least = new Map<number, number>();
     for (let t = 0; t < index.length / 3; t += 1) {
       const face = model.triangleFaces[t] ?? 0;
       const nominal = beside.get(face);
-      if (nominal === undefined) continue;
-      const thick = depth(t, nominal, false) ?? nominal;
+      const cylinder = faces[face]?.cylinder;
+      if (nominal === undefined || !cylinder) continue;
+      const thick = depth(t, nominal, new Vector3(...cylinder.axis).normalize()) ?? nominal;
       least.set(face, Math.min(least.get(face) ?? Infinity, thick));
     }
     for (const [face, thick] of least) {
@@ -2275,7 +2282,7 @@ function shellCorners(bodies: readonly DesignBody[]): PrintFinding | null {
   });
   if (corners === 0) return null;
   const found = locate(bodies.map(({ body }) => body), tallies, 0);
-  return { kind: 'shellCorner', severity: 'warn', corners, thickness: round(thinnest), wall: round(wall), radius: round(radius), inner: round(Math.max(0, radius - wall)), places: found.places, box: found.box };
+  return { kind: 'shellCorner', severity: 'warn', corners, thickness: round(thinnest), wall: round(wall), radius: round(radius), inner: round(radius - wall), places: found.places, box: found.box };
 }
 
 /**
