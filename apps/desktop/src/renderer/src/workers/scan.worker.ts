@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
+import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -84,7 +84,7 @@ export interface ScanAnswers {
   restore: (Pick<Restoration, 'source' | 'join'> & { corners: Float32Array; stl: Uint8Array })[];
   complete: ScanEdited;
   /** The largest faces, without their triangles, and the side that was not scanned. */
-  faces: { faces: ReturnType<typeof mainFaces>; open: ReturnType<typeof openSide>; designed: boolean };
+  faces: { faces: ReturnType<typeof mainFaces>; open: ReturnType<typeof openSide>; designed: boolean; lean: number };
   /** The cut as closed loops of lines and arcs; `putBack`: the boxes of the outlines there that were not scanned. */
   sketch: ScanSketch & { designed: boolean; putBack: { min: [number, number]; max: [number, number] }[] };
   /** Null where the body lies nowhere near the scan. */
@@ -281,7 +281,7 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'faces': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
-      return { result: { faces: mainFaces(loaded.mesh, loaded.facets, request.most), open: openSide(loaded.facets), designed: loaded.designed } };
+      return { result: { faces: mainFaces(loaded.mesh, loaded.facets, request.most), open: openSide(loaded.facets), designed: loaded.designed, lean: loaded.designed ? 0 : await leanOf(loaded.mesh, loaded.facets) } };
     }
     case 'restore': {
       const loaded = loadedOf(request.scan);

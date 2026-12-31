@@ -127,6 +127,8 @@ export const scanAnswers = {
     faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional(), putBack: z.number() })).max(50),
     open: z.object({ facing: vec3, area: z.number() }).nullable(),
     designed: z.boolean(),
+    /** How far (degrees) the whole scan leans from standing straight. */
+    lean: z.number().optional(),
   }),
   section: z.object({
     loops: z.array(z.object({ curves: z.array(sketchCurveSchema).max(1500), gaps: z.array(z.object({ from: point2, to: point2, length: z.number() })).max(500) })).max(50),

@@ -106,7 +106,7 @@ export { layerSides, oversizeOf, rightSized, type Oversize, type SizeCheck } fro
 export { alignAll, joinScans, mergeScans, type MergedScan } from './scanMerge';
 export { restorations, type Restoration } from './scanRestore';
 export { smallerScan, write3mf, type SmallerScan } from './scanExport';
-export { straight } from './scanStraight';
+export { leanOf, straight } from './scanStraight';
 export { sectionOf, type ScanOutline } from './scanSection';
 export { arcCircle, curvePoints, sketchOf, type ScanCurve, type ScanSketch, type SketchLoop } from './scanSketch';
 export { betweenFaces, faceAt, mainFaces, openSide, type ScanFace, type ScanSurface } from './scanFace';
