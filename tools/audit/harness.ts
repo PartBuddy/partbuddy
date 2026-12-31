@@ -12,6 +12,7 @@ import type { UpstreamTools } from '../../apps/desktop/src/main/agents/gateProxy
 import { withMechanismTool } from '../../apps/desktop/src/main/agents/mechanismTool';
 import { HeadlessEngine } from '../../apps/desktop/src/main/solidcraft/headless';
 import { mirrorActiveDesign } from '../../apps/desktop/src/main/solidcraft/mirror';
+import type { IntentEntry } from '../../apps/desktop/src/shared/intent';
 import {
   buildRenderMesh,
   buildViewerModel,
@@ -127,6 +128,8 @@ export interface Audit {
   tool(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }>;
   /** Every batch the PartBuddy tools sent to SolidCraft so far, in order. */
   sent: { rollback: boolean; commands: Step[] }[];
+  /** What the builds wrote down for intent.json, in order. */
+  intent: IntentEntry[];
   /** All visible bodies through the app's own mirror (3mf-tagged + model.faces), with SolidCraft's and the mesh's measures. */
   measure(): Promise<{ bodies: MeasuredBody[]; check(profile: PrintCheckProfile): PrintCheck }>;
   /** Writes result.json (what the case measured) and the commands sent, and exports the design as STL and .sc. */
@@ -142,6 +145,8 @@ export async function openAudit(name: string, nozzle = 0.4): Promise<Audit> {
   mkdirSync(dir, { recursive: true });
   const engine = await HeadlessEngine.start({ cli: CLI, allowPaths: [dir], env: { ...process.env, TEMP: LONG_TEMP, TMP: LONG_TEMP } });
   const sent: Audit['sent'] = [];
+  const intent: IntentEntry[] = [];
+  const keep = (entries: IntentEntry[]) => void intent.push(...entries);
   const logged: UpstreamTools = {
     ...engine.tools,
     callTool: (tool, args, callId) => {
@@ -149,7 +154,7 @@ export async function openAudit(name: string, nozzle = 0.4): Promise<Audit> {
       return engine.tools.callTool(tool, args, callId);
     },
   };
-  const tools = withMechanismTool(withBlockTool(logged), () => nozzle);
+  const tools = withMechanismTool(withBlockTool(logged, undefined, undefined, undefined, keep), () => nozzle, undefined, undefined, undefined, undefined, undefined, keep);
   const batch = async (commands: Step[]): Promise<unknown[]> => {
     const reply = await engine.requester.request<{ results?: unknown[]; failed?: { index: number; command: string; error: string } }>('engine.batch', { commands });
     if (reply.failed) throw new Error(`step ${String(reply.failed.index)} ${reply.failed.command}: ${reply.failed.error}`);
@@ -159,6 +164,7 @@ export async function openAudit(name: string, nozzle = 0.4): Promise<Audit> {
     dir,
     batch,
     sent,
+    intent,
     tool: async (tool, args) => {
       const result = await tools.callTool(tool, args, undefined);
       const text = result.content.find((part) => part.type === 'text')?.text;

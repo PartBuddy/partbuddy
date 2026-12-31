@@ -20,7 +20,10 @@ afterEach(() => folders.splice(0).forEach((path) => rmSync(path, { recursive: tr
 const bore = (feature: number, x: number): IntentFace => ({ name: `F${String(feature)}:bore:side`, centroid: [x, 0, 7], area: 75, cylinder: { axis: [0, 0, -1] } });
 const post = (feature: number): IntentFace => ({ name: `F${String(feature)}:post:side:0`, centroid: [0, 0, 14], area: 200, cylinder: { axis: [0, 0, 1] } });
 const plate = (...faces: IntentFace[]): IntentBody => ({ name: 'Plate', faces: [{ name: 'F1:+z', centroid: [0, 0, 10], area: 2000, planeNormal: [0, 0, 1] }, ...faces] });
-const entry = (faces: string[], body = 'Plate'): IntentEntry => ({ kind: 'boss', body, faces, at: [0, 0, 10], axis: [0, 0, 1], sizes: { height: 8 }, role: { load: 'tension' } });
+const entry = (faces: string[], body = 'Plate'): IntentEntry => ({
+  ...{ kind: 'boss', body, faces, at: [0, 0, 10], axis: [0, 0, 1], sizes: { height: 8 }, role: { load: 'tension' } },
+  marks: faces.map((tag) => ({ face: `${tag}:side:0`, at: [0, 0, 14], area: 200, line: [0, 0, 1] })),
+});
 
 describe('what a build is for', () => {
   it('gives every block kind a load', () => {
@@ -62,6 +65,48 @@ describe('what a build is for', () => {
     expect(followDesign(undone, [plate(post(4))])).toEqual(intent);
     expect(followDesign(intent, [{ ...plate(post(4)), name: 'Tray' }]).entries[0]?.body).toBe('Tray');
     expect(followDesign(intent, [])).toEqual({ entries: [], undone: [entry(['F4:post'])] });
+  });
+
+  // An arm with its back towards -y, as SolidCraft lists it; `place` and `way` stand it elsewhere.
+  type Point = [number, number, number];
+  const quarter = ([x, y, z]: Point): Point => [z + 5, x - 3, y + 2];
+  const quarterWay = ([x, y, z]: Point): Point => [z, x, y];
+  const arm = (place = (p: Point) => p, way = (v: Point) => v, area = 50): IntentBody =>
+    plate(
+      { name: 'F5:arm:back', centroid: place([20, 0, 16]), area: 60, planeNormal: way([0, -1, 0]) },
+      { name: 'F5:arm:side', centroid: place([22.5, 1, 16]), area: 20, planeNormal: way([1, 0, 0]) },
+      { name: 'F5:arm:top', centroid: place([20, 1, 22]), area, planeNormal: way([0, 0, 1]) },
+    );
+  const hook = (body = arm()) =>
+    followDesign({ entries: [{ kind: 'snapFit', body: 'Plate', faces: ['F5:arm'], at: [20, 1, 10], axis: [0, 0, 1], sizes: {}, role: { load: 'bend', direction: [0, 1, 0] } }], undone: [] }, [body]);
+
+  it('carries place, axis and direction along when all faces move as one, and back again on undo', () => {
+    const built = hook();
+    expect(built.entries[0]?.marks).toHaveLength(3);
+    expect(followDesign(built, [arm()])).toEqual(built);
+    const turned = followDesign(built, [arm(quarter, quarterWay)]);
+    expect(turned.entries[0]).toMatchObject({ at: [15, 17, 3], axis: [1, 0, 0], role: { direction: [0, 0, 1] } });
+    expect(followDesign(turned, [arm()])).toEqual(built);
+    // Out of the design meanwhile, it comes back where it lies then.
+    expect(followDesign(followDesign(built, [plate()]), [arm(quarter, quarterWay)])).toEqual(turned);
+  });
+
+  it('leaves the place when a face changed its size, and follows from there', () => {
+    const longer = followDesign(hook(), [arm(undefined, undefined, 70)]);
+    expect(longer.entries[0]).toMatchObject({ at: [20, 1, 10], marks: [{ area: 70 }, { area: 60 }, { area: 20 }] });
+    expect(followDesign(longer, [arm(quarter, quarterWay, 70)]).entries[0]).toMatchObject({ at: [15, 17, 3], axis: [1, 0, 0] });
+    // Mirrored is no motion: the sizes are the same, the arm bends the other way.
+    const mirror = ([x, y, z]: Point): Point => [x, y, -z];
+    expect(followDesign(hook(), [arm(mirror, mirror)]).entries[0]).toMatchObject({ at: [20, 1, 10], axis: [0, 0, 1] });
+  });
+
+  it('follows a bore whose faces all lie on one line, and leaves what lies beside that line', () => {
+    const seat = (x: number, way: Point): IntentBody => plate({ ...bore(2, x), cylinder: { axis: way } });
+    const planned = plannedBlock({ block: 'insertSeat', body: 'Plate', point: [0, 0, 10], size: 'M3', diameter: 4, depth: 6.7 });
+    const built = { entries: builtEntries(planned, [seat(0, [0, 0, -1])], new Set([2])), undone: [] };
+    expect(followDesign(built, [seat(9, [0, -1, 0])]).entries[0]).toMatchObject({ at: [9, 3, 7], axis: [0, 1, 0], role: { pocketTop: [9, 3, 7] } });
+    const beside = { ...built, entries: built.entries.map((one) => ({ ...one, at: [1, 0, 10] as Point })) };
+    expect(followDesign(beside, [seat(9, [0, -1, 0])]).entries[0]).toMatchObject({ at: [1, 0, 10], axis: [0, 0, 1] });
   });
 });
 

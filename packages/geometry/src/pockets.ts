@@ -11,7 +11,7 @@ export interface InsertPocket {
   kind: string;
   body: string;
   sizes: Record<string, number | string>;
-  /** The middle of its opening, mm, as built. */
+  /** The middle of its opening, mm; the app carries it along when the faces move. */
   top: Vec3;
   /** Out of the opening. */
   axis: Vec3;
@@ -62,10 +62,10 @@ export function taggedBox(body: PrintCheckBody, tags: readonly string[]): Box3 |
 
 /**
  * How each pocket prints, for the list of parts to put in. A pocket is closed when material of its own piece (its body,
- * or a body printed in one piece with it) lies just over the middle of its opening. A pocket whose place as built no
- * longer lies at its faces (the feature was moved since) is left out: no line rather than a wrong layer.
+ * or a body printed in one piece with it) lies just over the middle of its opening. A pocket whose place no longer lies
+ * at its faces (it moved and changed its size in one step) is left out: no line rather than a wrong layer.
  * shortcut: a cover that leaves the middle of the opening free (a ring, a slot) reads as open, and a pocket moved less
- * than its own size passes with its old place; take the opening's outline from the pocket's faces if such covers come up.
+ * than its own size while it changed passes with its old place; take the opening's outline from the pocket's faces if such covers come up.
  */
 export function pocketsAsPrinted(pockets: readonly InsertPocket[], bodies: readonly PrintCheckBody[]): PrintedPocket[] {
   const downs = printDowns(bodies);

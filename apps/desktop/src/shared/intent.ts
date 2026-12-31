@@ -6,6 +6,10 @@
  * that made it, keeps those names through a body rename, and gives an undone feature's number to no later one
  * (measured on 0.62.0). So an entry whose tags are on no body is undone or deleted and moves to `undone`, from where a
  * redo brings it back; the body name follows the faces. A hidden body is not mirrored, so its entries wait there too.
+ *
+ * Place and axis follow the faces too: a body moved or turned, a joint driven or a parameter changed leaves the faces of a
+ * feature their full names, areas and distances to 1e-14 (measured on 0.77.0, tools/audit/cases/feature-place.case.ts),
+ * so the one rigid motion that carries all of them (`marks`) carries the entry.
  */
 
 import { z } from 'zod';
@@ -38,18 +42,24 @@ export type Load = (typeof LOADS)[number];
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 
+/** A face of the feature as it lay when `at` and `axis` were last right; `line` is its normal, or its axis when round. */
+const markSchema = z.object({ face: z.string().min(1), at: vec3, area: z.number(), line: vec3.optional() });
+type Mark = z.infer<typeof markSchema>;
+
 export const intentEntrySchema = z.object({
   /** The block or mechanism that built it. */
   kind: z.string().min(1).max(40),
   body: z.string().min(1).max(200),
   faces: z.array(z.string().min(1).max(100)).min(1).max(2000),
-  /** The place in the model as it was built, in mm. */
+  /** The place in the model, in mm: as built, carried along by {@link followDesign}. */
   at: vec3,
   /** Of length 1: out of the face the feature is on, or along its line. */
   axis: vec3,
   /** The sizes it was built with, mm unless a word. */
   sizes: z.record(z.string(), z.union([z.number(), z.string()])),
   role: z.object({ load: z.enum(LOADS), direction: vec3.optional(), pocketTop: vec3.optional() }),
+  /** Its widest faces; an entry from before 0.3.20 gets them with the next revision. */
+  marks: z.array(markSchema).optional(),
 });
 export type IntentEntry = z.infer<typeof intentEntrySchema>;
 export type Intent = { entries: IntentEntry[]; undone: IntentEntry[] };
@@ -62,10 +72,13 @@ export type IntentBody = { name: string; faces: readonly IntentFace[] };
 
 export const faceTag = (name: string) => name.split(':').slice(0, 2).join(':');
 
-const unit = (v: Vec3): Vec3 => {
-  const length = Math.hypot(...v) || 1;
-  return v.map((value) => Math.round((value / length) * 1e6) / 1e6 + 0) as Vec3;
-};
+const fine = (v: Vec3): Vec3 => v.map((value) => Math.round(value * 1e6) / 1e6 + 0) as Vec3;
+const scaled = (v: Vec3, by: number): Vec3 => [v[0] * by, v[1] * by, v[2] * by];
+const exactUnit = (v: Vec3): Vec3 => scaled(v, 1 / (Math.hypot(...v) || 1));
+const unit = (v: Vec3): Vec3 => fine(exactUnit(v));
+const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const along = (a: Vec3, direction: Vec3, by: number): Vec3 => a.map((value, k) => Math.round((value + (direction[k] ?? 0) * by) * 1000) / 1000 + 0) as Vec3;
 const apart = (a: Vec3, b: Vec3) => Math.hypot(...minus(a, b));
@@ -84,6 +97,73 @@ function axisOf(faces: readonly IntentFace[], at: Vec3, raised: boolean): Vec3 |
   return flat?.planeNormal ? unit(flat.planeNormal) : null;
 }
 
+/** As many faces as say how a feature moved; a text has hundreds. */
+const MARKS = 24;
+const markOf = (face: IntentFace): Mark => {
+  const line = face.planeNormal ?? face.cylinder?.axis;
+  return { face: face.name, at: fine(face.centroid), area: face.area, ...(line ? { line: unit(line) } : {}) };
+};
+const marksOf = (faces: readonly IntentFace[]): Mark[] => [...faces].sort((a, b) => b.area - a.area).slice(0, MARKS).map(markOf);
+
+/** Under this (mm, or the tip of a unit vector) nothing moved: a mark is rounded to 1e-6. */
+const STILL = 1e-5;
+/** How far (mm) a face may lie off the motion of the others. */
+const RIGID = 1e-3;
+/** By how much of its area a face may differ and still be the same. */
+const SAME_AREA = 1e-3;
+
+/**
+ * The entry carried along with its faces. When they did not all keep their size and distances (a boss made higher, a hole
+ * through a deeper plate) nothing says which of them the place belongs to: it stays, and the print check looks whether it
+ * still fits.
+ */
+function carried(entry: IntentEntry, faces: ReadonlyMap<string, IntentFace | null>): IntentEntry {
+  const tags = new Set(entry.faces);
+  const asNow = (): IntentEntry => ({ ...entry, marks: marksOf([...faces.values()].flatMap((face) => (face && tags.has(faceTag(face.name)) ? [face] : []))) });
+  const old = entry.marks ?? [];
+  const now = old.flatMap((mark) => {
+    const face = faces.get(mark.face);
+    return face && Math.abs(face.area - mark.area) <= SAME_AREA * mark.area && !mark.line === !(face.planeNormal ?? face.cylinder) ? [markOf(face)] : [];
+  });
+  const [a, b] = [old[0], now[0]];
+  if (!a || !b || now.length < old.length) return asNow();
+  const off = (one: readonly Vec3[], other: readonly Vec3[]) => Math.max(...one.map((v, i) => apart(v, other[i] ?? v)));
+  const places = (marks: readonly Mark[]) => marks.flatMap((mark) => [mark.at, ...(mark.line ? [mark.line] : [])]);
+  if (off(places(old), places(now)) < STILL) return entry;
+
+  // The turn from two directions that do not run together: from the first face to the others, and the faces' lines.
+  const ways = (marks: readonly Mark[], from: Vec3) => marks.flatMap((mark) => [minus(mark.at, from), ...(mark.line ? [mark.line] : [])]);
+  const [before, after] = [ways(old, a.at), ways(now, b.at)];
+  const most = (length: (v: Vec3) => number) => before.reduce((best, v, i) => (length(v) > length(before[best] ?? v) ? i : best), 0);
+  const first = most((v) => Math.hypot(...v));
+  const main = exactUnit(before[first] ?? [0, 0, 0]);
+  const aside = (v: Vec3) => Math.hypot(...cross(main, v));
+  const second = most(aside);
+  let [side, sideNow] = [before[second] ?? main, after[second] ?? main];
+  const { direction, pocketTop } = entry.role;
+  if (aside(side) < RIGID) {
+    // Everything on one line (a bore, a boss): how far it spun about that line is not to be seen, and matters to nothing on it.
+    const rest = [minus(entry.at, a.at), entry.axis, ...(direction ? [direction] : []), ...(pocketTop ? [minus(pocketTop, a.at)] : [])];
+    if (Math.hypot(...main) === 0 || rest.some((v) => aside(v) > RIGID)) return asNow();
+    const across = (v: Vec3): Vec3 => cross(v, Math.abs(v[0]) < 0.9 * Math.hypot(...v) ? [1, 0, 0] : [0, 1, 0]);
+    [side, sideNow] = [across(main), across(after[first] ?? main)];
+  }
+  const frame = (x: Vec3, y: Vec3): Vec3[] => {
+    const [along, up] = [exactUnit(x), exactUnit(cross(x, y))];
+    return [along, cross(up, along), up];
+  };
+  const [was, is] = [frame(main, side), frame(after[first] ?? main, sideNow)];
+  const turn = (v: Vec3): Vec3 => was.reduce<Vec3>((sum, way, k) => plus(sum, scaled(is[k] ?? way, dot(way, v))), [0, 0, 0]);
+  if (off(before.map(turn), after) > RIGID) return asNow();
+  const place = (v: Vec3) => fine(plus(b.at, turn(minus(v, a.at))));
+  return {
+    ...asNow(),
+    at: place(entry.at),
+    axis: unit(turn(entry.axis)),
+    role: { ...entry.role, ...(direction ? { direction: unit(turn(direction)) } : {}), ...(pocketTop ? { pocketTop: place(pocketTop) } : {}) },
+  };
+}
+
 /** The planned entries with the faces the build made (`features`, its timeline numbers); one that made none is left out. */
 export function builtEntries(planned: readonly PlannedEntry[], bodies: readonly IntentBody[], features: ReadonlySet<number>): IntentEntry[] {
   return planned.flatMap((entry) => {
@@ -98,7 +178,7 @@ export function builtEntries(planned: readonly PlannedEntry[], bodies: readonly 
     if (!axis) return [];
     // A boss holds its insert at its top, not at its foot.
     const role = entry.kind === 'boss' ? { ...entry.role, pocketTop: along(at, axis, Number(entry.sizes.height)) } : entry.role;
-    return [{ ...entry, at, axis, role, faces: [...new Set(faces.map((face) => faceTag(face.name)))] }];
+    return [{ ...entry, at, axis, role, faces: [...new Set(faces.map((face) => faceTag(face.name)))], marks: marksOf(faces) }];
   });
 }
 
@@ -110,16 +190,22 @@ export function builtEntries(planned: readonly PlannedEntry[], bodies: readonly 
 export const UNDONE_LIMIT = 200;
 
 /**
- * The entries as the design is now: in `entries` those whose faces are on a body, on that body; the rest in `undone`.
+ * The entries as the design is now: in `entries` those whose faces are on a body, on that body and where it lies; the rest
+ * in `undone`.
  * `dropped` gets what no longer fits there: a hidden body that comes back would miss it without a word.
  */
 export function followDesign(intent: Intent, bodies: readonly IntentBody[], dropped: (entries: readonly IntentEntry[]) => void = () => undefined): Intent {
   const next: Intent = { entries: [], undone: [] };
-  const tags = bodies.map((body) => ({ name: body.name, tags: new Set(body.faces.map((face) => faceTag(face.name))) }));
+  const tags = bodies.map((body) => {
+    // A name two faces share says of neither how it moved.
+    const faces = new Map<string, IntentFace | null>();
+    for (const face of body.faces) faces.set(face.name, faces.has(face.name) ? null : face);
+    return { name: body.name, tags: new Set(body.faces.map((face) => faceTag(face.name))), faces };
+  });
   for (const entry of [...intent.entries, ...intent.undone]) {
     const holds = (body: (typeof tags)[number]) => entry.faces.some((tag) => body.tags.has(tag));
     const body = tags.find((other) => other.name === entry.body && holds(other)) ?? tags.find(holds);
-    if (body) next.entries.push({ ...entry, body: body.name });
+    if (body) next.entries.push({ ...carried(entry, body.faces), body: body.name });
     else next.undone.push(entry);
   }
   const cut = next.undone.splice(UNDONE_LIMIT);
