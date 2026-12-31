@@ -42,7 +42,7 @@ import { CHANGED_OUTSIDE, HeadlessEngine, safeDesignFileName } from './headless'
 import { MINIMUM_VERSION, readVersion, supportOf } from './engineVersion';
 import { supervisorMachine, type DiscoveryResult, type Launched, type SupervisorActor, type SupervisorEvent } from './machine';
 import type { DesignHistory } from '../agents/workLog';
-import { boughtParts, count, hardwareOf, mirrorActiveDesign, MirrorScheduler, type BatchResult, type BoughtPart, type ControlRequester, type PartChecks } from './mirror';
+import { boughtParts, count, hardwareOf, jointsOf, mirrorActiveDesign, MirrorScheduler, type BatchResult, type BoughtPart, type ControlRequester, type PartChecks } from './mirror';
 import { edgesOf, holeLoops } from './holeLoops';
 
 /** How closely `mesh.convert` rebuilds a mesh: SolidCraft's default, said and passed on purpose (audit S-28). */
@@ -329,7 +329,7 @@ export class SolidCraftSupervisor {
   private async exportLaid(path: string, format: ExportFormat, bodies: readonly string[], faces: Readonly<Record<string, string>>): Promise<Record<string, [number, number, number]>> {
     const laid = bodies.filter((body) => faces[body]);
     const quality = format === 'step' ? {} : { quality: EXPORT_QUALITY };
-    const reply = await this.actions.atRest([{ command: 'file.export', params: { path, format, bodies, ...quality } }, ...laid.map((body) => ({ command: 'model.faces', params: { body } }))], format === 'step' ? [] : this.rest());
+    const reply = await this.actions.atRest([{ command: 'file.export', params: { path, format, bodies, ...quality } }, ...laid.map((body) => ({ command: 'model.faces', params: { body } }))], format === 'step' ? [] : await this.rest());
     if (reply.failed?.command === 'file.export') throw new Error(`export failed: ${reply.failed.error}`);
     // The file is written; a print face that cannot be read leaves its body (and those after it) as designed.
     if (reply.failed) this.options.log(`the print faces of ${laid.slice(reply.failed.index - 1).join(', ')} could not be read (${reply.failed.error}); exported as designed`);
@@ -450,7 +450,7 @@ export class SolidCraftSupervisor {
   async bodySizes(): Promise<{ name: string; size: [number, number, number] | null }[]> {
     const { bodies } = await this.printedBodies();
     if (bodies.length === 0) return [];
-    const reply = await this.actions.atRest([{ command: 'inspect.measure', params: { bodies } }], this.rest());
+    const reply = await this.actions.atRest([{ command: 'inspect.measure', params: { bodies } }], await this.rest());
     return bodies.map((name) => ({ name, size: reply.failed ? null : boxSize(reply.results?.[0], [name]) }));
   }
 
@@ -459,9 +459,11 @@ export class SolidCraftSupervisor {
     this.scheduler.refresh();
   }
 
-  /** The joints to drive for the print pose, as last mirrored. */
-  private rest(): JointDrive[] {
-    return restMoves(this.latest?.structure.joints ?? []);
+  /** The joints to drive for the print pose, read as they stand now: right after a joint is moved the mirror still has its old value. */
+  private async rest(): Promise<JointDrive[]> {
+    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'component.list', params: {} }, { command: 'joint.list', params: {} }], rollback: false }, 60_000);
+    if (reply.failed) throw new Error(`the joints could not be read: ${reply.failed.error}`);
+    return restMoves(jointsOf(reply.results[1], reply.results[0]));
   }
 
   /** Every body of the design as last mirrored, hidden ones included. */
@@ -681,7 +683,7 @@ export class SolidCraftSupervisor {
     // such a group PartBuddy writes the file for any slicer, the group as one object. So it does with a joint away from
     // as designed: SolidCraft would send the bodies as they stand.
     const groups = this.groupsAmong(bodies);
-    if (groups.length > 0 || this.rest().length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id))) {
+    if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id)) || (await this.rest()).length > 0) {
       if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so ${groups.length > 0 ? 'the parts printed together' : 'parts whose joint is moved'} cannot be opened in it`);
       return { name: found.name, unverified, ...(await this.openOwnFile(found.program, bodies, groups, faces, discard)) };
     }
@@ -1405,12 +1407,12 @@ export class SolidCraftSupervisor {
 
   /** Where parts stop each joint value on its way to a limit (ADR 0027, `joint.sweep`), the other joints as designed; the design stays as it is. */
   sweepJoints(sweeps: JointSweep[]): Promise<JointSweepResult> {
-    return this.trial('joint sweep', () => this.actions.sweepJoints(sweeps, (line) => this.options.log(line), this.rest()));
+    return this.trial('joint sweep', async () => this.actions.sweepJoints(sweeps, (line) => this.options.log(line), await this.rest()));
   }
 
   /** Overlaps and gaps narrower than `gap` between the bodies as they print (F2, `inspect.clearance`). */
   clearance(bodies: string[], gap: number): Promise<ClearanceResult> {
-    return this.trial('clearance', () => this.actions.clearance(bodies, gap, this.rest()));
+    return this.trial('clearance', async () => this.actions.clearance(bodies, gap, await this.rest()));
   }
 
   /**
