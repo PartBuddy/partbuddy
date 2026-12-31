@@ -10,8 +10,8 @@ import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import type { NestRequest, NestResponse } from '../workers/nest.worker';
 import { suggestAssembly, type PartBox } from './assemblyOrder';
-import { explodeTraces, fitDistance, playbackPoses, type Box } from './explode';
-import { clearOfCovers, type Cover } from './framing';
+import { explodeTraces, fitsUndrawn, playbackPoses, playedBoxes, playShot, type Box } from './explode';
+import { fitBoxes, freeRegions, type Region } from './framing';
 import { jointPoses } from './jointPose';
 import type { NestResult } from './nesting';
 import { platePieces } from './platePieces';
@@ -212,31 +212,29 @@ export function useTargetPoses(bodies: BodyModel[], steps: PlayStep[], layout: P
 
 /** Plate and playback look from the front, above: the bed and each step read best that way. */
 const OVERVIEW = new Vector3(0.45, -0.8, 0.75).normalize();
+const BELOW = new Vector3(0.45, -0.8, -0.75).normalize();
 
 /**
- * Looks at a box from the overview direction and fits it. A sphere, not fitToBox: camera-controls
+ * Looks at the boxes from the overview direction and fits them. A sphere, not fitToBox: camera-controls
  * turns a box fit to the nearest axis, which flattened the plate into a front view.
  */
-function frameBox(controls: CameraControls, box: Box3, direction: Vector3 = OVERVIEW, bottom = 0, covers: Cover[] = []): void {
-  const sphere = box.getBoundingSphere(new Sphere());
-  const centre = box.getCenter(new Vector3());
+function frameBoxes(controls: CameraControls, boxes: readonly Box3[], direction: Vector3 = OVERVIEW, covers: readonly Region[] = overlays([])): void {
   const animate = !reducedMotion();
   upright(controls);
-  void controls.setFocalOffset(0, 0, 0, animate);
   const camera = controls.camera as PerspectiveCamera;
   if (!camera.isPerspectiveCamera) {
-    const from = centre.clone().addScaledVector(direction, sphere.radius * 4 + 1);
-    void controls.setLookAt(from.x, from.y, from.z, centre.x, centre.y, centre.z, animate);
+    const sphere = boxes.reduce((all, box) => all.union(box), new Box3()).getBoundingSphere(new Sphere());
+    const from = sphere.center.clone().addScaledVector(direction, sphere.radius * 4 + 1);
+    void controls.setFocalOffset(0, 0, 0, animate);
+    void controls.setLookAt(from.x, from.y, from.z, sphere.center.x, sphere.center.y, sphere.center.z, animate);
     void controls.fitToSphere(sphere, animate);
     return;
   }
-  // A little room around the parts for the cube and the view buttons over the corners, and `bottom`
-  // (a share of the view's height) kept free below for a panel over the view.
-  const distance = clearOfCovers(camera, box, centre, direction, (fitDistance(camera, box, centre, direction) * 1.08) / (1 - bottom), covers);
-  const from = centre.clone().addScaledVector(direction, distance);
-  void controls.setLookAt(from.x, from.y, from.z, centre.x, centre.y, centre.z, animate);
-  // A positive focal offset lifts the camera's view, so the parts sit up in the free part above the panel.
-  void controls.setFocalOffset(0, bottom * distance * Math.tan((camera.fov * Math.PI) / 360), 0, animate);
+  const { target, distance, aside } = fitBoxes(camera, boxes, direction, freeRegions(covers));
+  const from = target.clone().addScaledVector(direction, distance);
+  void controls.setLookAt(from.x, from.y, from.z, target.x, target.y, target.z, animate);
+  // The focal offset moves the camera aside and keeps the parts as the pivot; its y points down.
+  void controls.setFocalOffset(aside[0], -aside[1], 0, animate);
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -308,26 +306,27 @@ export function PlaybackClock({ count }: { count: number }) {
   return null;
 }
 
-/** Room kept around the buttons over the view (px), so a part does not end up under one. */
-const COVER_GAP = 32;
+/** Room kept around the buttons (px). */
+const COVER_GAP = 20;
 /** The corner of the axes at the bottom left (px, from the corner). */
-const AXES_SIZE = 124;
+const AXES_SIZE = 104;
 
-/** The regions of the view the toolbar, the cube with its camera switch and the axes cover now, for the framing to keep clear. */
-function overlayCovers(): Cover[] {
+/** What covers the view now, for the framing to keep clear of: the axes, the toolbar, the cube and the panels named. */
+function overlays(panels: readonly string[]): Region[] {
   const view = document.querySelector('[data-testid="viewport"]')?.getBoundingClientRect();
   if (!view || view.width <= 0 || view.height <= 0) return [];
-  const around = (r: DOMRect): Cover => ({
-    minX: ((r.left - COVER_GAP - view.left) / view.width) * 2 - 1,
-    maxX: ((r.right + COVER_GAP - view.left) / view.width) * 2 - 1,
-    minY: 1 - ((r.bottom + COVER_GAP - view.top) / view.height) * 2,
-    maxY: 1 - ((r.top - COVER_GAP - view.top) / view.height) * 2,
+  const region = (left: number, top: number, right: number, bottom: number): Region => ({
+    minX: ((left - COVER_GAP - view.left) / view.width) * 2 - 1,
+    maxX: ((right + COVER_GAP - view.left) / view.width) * 2 - 1,
+    minY: 1 - ((bottom + COVER_GAP - view.top) / view.height) * 2,
+    maxY: 1 - ((top - COVER_GAP - view.top) / view.height) * 2,
   });
-  const covers = [document.querySelector('[data-testid="view-tools"]'), document.querySelector('[data-testid="view-cube-tools"]')?.parentElement]
+  const elements = ['view-tools', ...panels].map((id) => document.querySelector(`[data-testid="${id}"]`));
+  return [document.querySelector('[data-testid="view-cube-tools"]')?.parentElement, ...elements]
     .filter((element): element is Element => element != null)
-    .map((element) => around(element.getBoundingClientRect()));
-  covers.push({ minX: -1, maxX: -1 + (AXES_SIZE / view.width) * 2, minY: -1, maxY: -1 + (AXES_SIZE / view.height) * 2 });
-  return covers;
+    .map((element) => element.getBoundingClientRect())
+    .map((r) => region(r.left, r.top, r.right, r.bottom))
+    .concat(region(view.left, view.bottom - AXES_SIZE, view.left + AXES_SIZE, view.bottom));
 }
 
 /**
@@ -340,13 +339,9 @@ export function ExplodeCamera({ bodies, targets }: { bodies: BodyModel[]; target
   useEffect(() => {
     if (!controls) return;
     const timer = setTimeout(() => {
-      const box = new Box3();
-      for (const [name, own] of boxes) {
-        const offset = new Vector3(...(targets.get(name)?.position ?? REST.position));
-        box.union(new Box3(new Vector3(...own.min).add(offset), new Vector3(...own.max).add(offset)));
-      }
+      const parts = [...boxes].map(([name, own]) => new Box3(new Vector3(...own.min), new Vector3(...own.max)).translate(new Vector3(...(targets.get(name)?.position ?? REST.position))));
       // Keeps the direction the user looks from, fitted to the parts' corners.
-      if (!box.isEmpty()) frameBox(controls, box, controls.camera.position.clone().sub(controls.getTarget(new Vector3())).normalize(), 0, overlayCovers());
+      if (parts.length > 0) frameBoxes(controls, parts, controls.camera.position.clone().sub(controls.getTarget(new Vector3())).normalize(), overlays(['explode-panel']));
     }, 300);
     return () => {
       clearTimeout(timer);
@@ -355,34 +350,24 @@ export function ExplodeCamera({ bodies, targets }: { bodies: BodyModel[]; target
   return null;
 }
 
-/** The share of the way a part starts out that the playback's framing covers (Rollwagen, 11.12.2026: the whole way left the placed model a quarter of the view wide). */
-const PLAY_FRAMED = 0.5;
-
-/** Turns the camera to the step that plays: the moving part, where it comes from and what it joins. */
+/**
+ * Frames the playback section by section (`playSection`): everything in view during it and where its parts come in
+ * from. Framed per step, the view jumped from step to step and cut off the parts already placed (Manuel 10.12.2026);
+ * framed once for all, a base of flat boards was a tenth of the view (Rollwagen, 12.12.2026).
+ */
 export function PlaybackCamera({ steps, bodies }: { steps: PlayStep[]; bodies: BodyModel[] }) {
   const controls = useThree((state) => state.controls) as CameraControls | null;
   const boxes = useBodyBoxes(bodies);
-  // One framing for the whole playback, over every part assembled and where each step starts it: framed
-  // per step, the view jumped from step to step and cut off the parts already placed (Manuel 10.12.2026).
+  const position = useStudio((s) => s.playback?.position ?? 0);
+  const { first, built } = playShot(steps, position);
   useEffect(() => {
     if (!controls) return;
-    const box = new Box3();
-    const add = (name: string, [x = 0, y = 0, z = 0]: readonly number[] = []) => {
-      const own = boxes.get(name);
-      // A part comes in from the edge of the view: only part of the way it starts out is framed, or the placed parts stay small.
-      if (own) box.union(new Box3(new Vector3(...own.min), new Vector3(...own.max)).translate(new Vector3(x, y, z).multiplyScalar(PLAY_FRAMED)));
-    };
-    for (const name of boxes.keys()) add(name);
-    steps.forEach((step, k) => {
-      const start = playbackPoses(steps, boxes, k);
-      for (const name of step.bodies) add(name, start.get(name)?.offset);
-    });
-    if (box.isEmpty()) return;
-    // The player over the bottom of the view; its height, or about a fifth before it is laid out.
-    const panel = document.querySelector('[data-testid="assembly-panel"]')?.getBoundingClientRect().height ?? 0;
-    const view = document.querySelector('[data-testid="viewport"]')?.getBoundingClientRect().height ?? 0;
-    frameBox(controls, box, OVERVIEW, view > 0 && panel > 0 ? Math.min(0.4, (panel + 24) / view) : 0.2);
-  }, [controls, steps, boxes]);
+    const parts = playedBoxes(steps, boxes, { first, built }).map((box) => new Box3(new Vector3(...box.min), new Vector3(...box.max)));
+    if (parts.length === 0) return;
+    // A step that fits what the model does not hold (castors under the base) shows the side it goes on.
+    const below = fitsUndrawn(steps, first) && (steps[first]?.direction[2] ?? 0) > 0;
+    frameBoxes(controls, parts, below ? BELOW : OVERVIEW, overlays(['assembly-panel']));
+  }, [controls, steps, boxes, first, built]);
   return null;
 }
 
@@ -396,7 +381,7 @@ export function PlateBed({ bed, colors }: { bed: [number, number, number]; color
   const [width, depth] = bed;
   useEffect(() => {
     if (!controls) return;
-    frameBox(controls, new Box3(new Vector3(0, 0, 0), new Vector3(width, depth, Math.min(bed[2], 30))));
+    frameBoxes(controls, [new Box3(new Vector3(0, 0, 0), new Vector3(width, depth, Math.min(bed[2], 30)))]);
   }, [controls, width, depth, bed]);
   const outline: Vec3[] = [
     [0, 0, 0.05],

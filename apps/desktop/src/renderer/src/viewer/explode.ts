@@ -1,5 +1,3 @@
-import { Vector3, type Box3 } from 'three';
-
 import type { PlayStep } from '../../../shared/assembly';
 
 /**
@@ -14,15 +12,6 @@ export interface Box {
   min: Vec3;
   max: Vec3;
 }
-
-/** How far a part moves out per millimetre of its own extent along its direction, at full explosion. */
-export const SPREAD = 1.4;
-
-/**
- * The same for the assembly playback: a part comes in from closer than the explosion puts it, so the
- * whole playback, framed once, keeps the parts large (Manuel 10.12.2026).
- */
-export const PLAY_SPREAD = 0.8;
 
 const unit = (v: Vec3): Vec3 => {
   const length = Math.hypot(...v) || 1;
@@ -40,33 +29,68 @@ function union(boxes: readonly (Box | undefined)[]): Box | null {
   return result;
 }
 
-/** The extent of a box along a unit direction. */
-const extentAlong = (box: Box, d: Vec3) => Math.abs(d[0]) * (box.max[0] - box.min[0]) + Math.abs(d[1]) * (box.max[1] - box.min[1]) + Math.abs(d[2]) * (box.max[2] - box.min[2]);
+const plus = (a: Vec3, b: Vec3, factor = 1): Vec3 => [a[0] + b[0] * factor, a[1] + b[1] * factor, a[2] + b[2] * factor];
+const shifted = (box: Box, by: Vec3): Box => ({ min: plus(box.min, by), max: plus(box.max, by) });
+
+/** How far a box reaches along a unit direction, and how far against it. */
+const reach = (box: Box, d: Vec3): number => [0, 1, 2].reduce((sum, i) => sum + Math.max((d[i] ?? 0) * (box.min[i] ?? 0), (d[i] ?? 0) * (box.max[i] ?? 0)), 0);
+const back = (box: Box, d: Vec3): number => -reach(box, [-d[0], -d[1], -d[2]]);
 
 /** Whether two boxes overlap seen along a unit direction, so one would run into the other on its way out. */
 const inTheWay = (a: Box, b: Box, d: Vec3) => [0, 1, 2].every((i) => Math.abs(d[i] ?? 0) >= 0.5 || ((a.min[i] ?? 0) < (b.max[i] ?? 0) && (b.min[i] ?? 0) < (a.max[i] ?? 0)));
 
+/** The gap between parts pulled apart: a share of the whole assembly's diagonal. */
+function gapOf(boxes: ReadonlyMap<string, Box>): number {
+  const all = union([...boxes.values()]);
+  return all ? Math.hypot(all.max[0] - all.min[0], all.max[1] - all.min[1], all.max[2] - all.min[2]) * 0.08 : 5;
+}
+
+/** How far `moved` goes along `out` until it stands clear of everything on that way, at least `least`. */
+const clearance = (moved: readonly Box[], others: readonly Box[], out: Vec3, gap: number, least: number): number =>
+  Math.max(least, ...moved.flatMap((box) => others.filter((other) => inTheWay(box, other, out)).map((other) => reach(other, out) - back(box, out) + gap)));
+
+/** What stands in place when step `k` plays: the parts of the steps before it, without a sub-assembly that waits outside for its own step. */
+function standing(steps: readonly PlayStep[], k: number, joins: ReadonlyMap<string, number>): string[] {
+  const step = steps[k];
+  if (!step) return [];
+  const waits = (body: string, group: string | null) => group !== step.group && (joins.get(body) ?? -1) > k;
+  const names = steps.slice(0, k).flatMap((earlier) => earlier.bodies.filter((body) => !waits(body, earlier.group)));
+  return [...new Set([...names, ...(step.target === null ? [] : [step.target])])].filter((body) => !step.bodies.includes(body));
+}
+
+/** The last step that joins each body onto something. */
+const lastJoins = (steps: readonly PlayStep[]): Map<string, number> => new Map(steps.flatMap((step, k) => (step.target === null ? [] : step.bodies.map((body): [string, number] => [body, k]))));
+
+const boxesOf = (names: readonly string[], boxes: ReadonlyMap<string, Box>, offsets?: ReadonlyMap<string, Vec3>): Box[] =>
+  names.flatMap((name) => {
+    const box = boxes.get(name);
+    return box ? [shifted(box, offsets?.get(name) ?? [0, 0, 0])] : [];
+  });
+
 /**
- * How far each step's part travels, in mm: its own extent along the direction plus a gap, added on
- * top of an earlier step of its group that goes the same way and stands in its way, so a lid clears
- * the board beneath it. Parts side by side (four towers set on a base) do not stack: stacked, they
- * flew metres away (Manuel 10.12.2026). The first part of each group (no target) stays.
+ * How far each step's part starts out from its place in the playback, in mm: until it is clear of what
+ * stands on its way, and no farther. By its own length, a tower on short pegs came in from a metre up and
+ * the framing left the model small (Rollwagen, 12.12.2026). The first part of each group (no target) stays.
  */
 export function travel(steps: readonly PlayStep[], boxes: ReadonlyMap<string, Box>): number[] {
-  const all = union([...boxes.values()]);
-  const gap = all ? Math.hypot(all.max[0] - all.min[0], all.max[1] - all.min[1], all.max[2] - all.min[2]) * 0.08 : 5;
-  const done: { group: string | null; d: Vec3; box: Box; total: number }[] = [];
-  return steps.map((step) => {
+  // Asked for in every frame of the playback, for the same steps.
+  const known = travels.get(steps);
+  if (known?.boxes === boxes) return known.distances;
+  const gap = gapOf(boxes);
+  const joins = lastJoins(steps);
+  const distances = steps.map((step, k) => {
     if (step.target === null) return 0;
     const d = unit(step.direction);
-    const moved = union(step.bodies.map((body) => boxes.get(body)));
-    const own = moved ? extentAlong(moved, d) : 0;
-    const below = done.filter((earlier) => earlier.group === step.group && earlier.d[0] * d[0] + earlier.d[1] * d[1] + earlier.d[2] * d[2] > 0.95 && moved !== null && inTheWay(earlier.box, moved, d));
-    const total = Math.max(0, ...below.map((earlier) => earlier.total)) + own + gap;
-    if (moved) done.push({ group: step.group, d, box: moved, total });
-    return total;
+    return clearance(boxesOf(step.bodies, boxes), boxesOf(standing(steps, k, joins), boxes), [-d[0], -d[1], -d[2]], gap, gap);
   });
+  travels.set(steps, { boxes, distances });
+  return distances;
 }
+const travels = new WeakMap<readonly PlayStep[], { boxes: ReadonlyMap<string, Box>; distances: number[] }>();
+
+const SIDES: readonly Vec3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1]];
+/** A part leaves by an open side when that way is at most this share of the way it slides in. */
+const SHORTER = 0.5;
 
 /** Where each body stands at `amount` from 0 (assembled) to 1 (fully apart): every step's part backs out against its direction. */
 export function explodeAlong(steps: readonly PlayStep[], boxes: ReadonlyMap<string, Box>, amount: number): Map<string, Vec3> {
@@ -75,52 +99,80 @@ export function explodeAlong(steps: readonly PlayStep[], boxes: ReadonlyMap<stri
 
 /**
  * Where each body stands exploded (`offset`), and where its own last move out began (`from`): carried
- * with the part it is joined to, then backed out. The explosion lines draw only that last move, along
- * its axis; drawn from the assembled place they crossed the whole scene (Manuel 10.12.2026).
+ * with the parts it sits on, then backed out until it is clear of the parts already out. A panel slid
+ * in along its whole length leaves by the open side it lies on instead: out along its slide, every long part
+ * went the same way and they stood in front of each other (Rollwagen, 12.12.2026). The explosion lines draw
+ * only the last move; drawn from the assembled place they crossed the whole scene (Manuel 10.12.2026).
  */
 export function explodeTraces(steps: readonly PlayStep[], boxes: ReadonlyMap<string, Box>, amount: number): Map<string, { offset: Vec3; from: Vec3 }> {
-  const factor = Math.min(1, Math.max(0, amount)) * SPREAD;
-  const distances = travel(steps, boxes);
+  const factor = Math.min(1, Math.max(0, amount));
+  const gap = gapOf(boxes);
+  const slides = travel(steps, boxes);
+  const joins = lastJoins(steps);
   const offsets = new Map<string, Vec3>();
   const starts = new Map<string, Vec3>();
+  // Upwards twice as far: seen from above at a slant, what is lifted a little still hides the floor it stood on.
+  const gapTo = (out: Vec3) => (out[2] > 0.5 ? 2 * gap : gap);
   steps.forEach((step, k) => {
-    const d = unit(step.direction);
-    const distance = (distances[k] ?? 0) * factor;
-    // A part goes with what it is joined to, then backs out of it: left behind, a base's side part
-    // floated beside the board that had moved away (Manuel 10.12.2026).
-    const [bx, by, bz] = offsets.get(anchorOf(step, steps, boxes) ?? '') ?? [0, 0, 0];
+    const stands = standing(steps, k, joins);
+    const carried = carriedBy(step, steps, boxes, stands, offsets);
     for (const body of step.bodies) {
-      const [x, y, z] = offsets.get(body) ?? [0, 0, 0];
-      starts.set(body, [x + bx, y + by, z + bz]);
-      offsets.set(body, [x + bx - d[0] * distance, y + by - d[1] * distance, z + bz - d[2] * distance]);
+      const start = plus(offsets.get(body) ?? [0, 0, 0], carried);
+      starts.set(body, start);
+      offsets.set(body, start);
     }
+    if (step.target === null) return;
+    const d = unit(step.direction);
+    const moved = boxesOf(step.bodies, boxes, offsets);
+    const others = boxesOf(stands, boxes, offsets);
+    let out: Vec3 = [-d[0], -d[1], -d[2]];
+    // Carried out that way already, a part needs no gap of its own: towers side by side go up equally far.
+    let distance = clearance(moved, others, out, gapTo(out), Math.max(0, gapTo(out) - carried[0] * out[0] - carried[1] * out[1] - carried[2] * out[2]));
+    // Open: nothing beside the part, where it sits, reaches farther out on that side.
+    const placed = boxesOf(step.bodies, boxes);
+    const around = boxesOf(stands, boxes);
+    const open = (side: Vec3) => placed.every((box) => around.every((other) => !inTheWay(box, other, side) || reach(other, side) <= reach(box, side) + 0.5));
+    for (const side of SIDES) {
+      const aside = clearance(moved, others, side, gapTo(side), gapTo(side));
+      if (aside <= (slides[k] ?? 0) * SHORTER && aside < distance && open(side)) [out, distance] = [side, aside];
+    }
+    for (const body of step.bodies) offsets.set(body, plus(offsets.get(body) ?? [0, 0, 0], out, distance));
   });
-  return new Map([...offsets].map(([body, offset]) => [body, { offset, from: starts.get(body) ?? [0, 0, 0] }]));
+  // Everything in proportion: halfway out each part is halfway between its place and where it stands fully apart.
+  return new Map([...offsets].map(([body, offset]) => [body, { offset: plus([0, 0, 0], offset, factor), from: plus([0, 0, 0], starts.get(body) ?? [0, 0, 0], factor) }]));
 }
 
-/** The gap between two boxes in mm, 0 where they touch or overlap. */
-const apart = (a: Box, b: Box) => Math.hypot(...[0, 1, 2].map((i) => Math.max(0, (a.min[i] ?? 0) - (b.max[i] ?? 0), (b.min[i] ?? 0) - (a.max[i] ?? 0))));
+/** Whether two boxes touch, within half a millimetre. */
+const touches = (a: Box, b: Box) => [0, 1, 2].every((i) => Math.min(a.max[i] ?? 0, b.max[i] ?? 0) - Math.max(a.min[i] ?? 0, b.min[i] ?? 0) >= -0.5);
 
-/** The body a step's part is joined to: its target, or of a target sub-assembly the body nearest the part. */
-function anchorOf(step: PlayStep, steps: readonly PlayStep[], boxes: ReadonlyMap<string, Box>): string | null {
-  if (step.target === null || boxes.has(step.target)) return step.target;
-  const moved = union(step.bodies.map((body) => boxes.get(body)));
-  const members = steps.filter((other) => other.group === step.target).flatMap((other) => other.bodies);
-  const centre = (box: Box) => [0, 1, 2].map((i) => ((box.min[i] ?? 0) + (box.max[i] ?? 0)) / 2);
-  let best: string | null = null;
-  let nearest: [number, number] = [Infinity, Infinity];
-  for (const body of members) {
-    const box = boxes.get(body);
-    if (!box || !moved) continue;
-    // Touching bodies tie at no gap; the one whose middle is nearest carries the part.
-    const [a, b] = [centre(box), centre(moved)];
-    const score: [number, number] = [apart(box, moved), Math.hypot(...[0, 1, 2].map((i) => (a[i] ?? 0) - (b[i] ?? 0)))];
-    if (score[0] < nearest[0] - 1e-6 || (Math.abs(score[0] - nearest[0]) <= 1e-6 && score[1] < nearest[1])) {
-      nearest = score;
-      best = body;
-    }
-  }
-  return best;
+/**
+ * How far a step's part is carried out by what it touches in its place, its target or not: along each axis with the one
+ * that went farthest, or not at all between two that went opposite ways. A panel between two towers, joined to the
+ * right one by name, flew off to the right with it.
+ */
+function carriedBy(step: PlayStep, steps: readonly PlayStep[], boxes: ReadonlyMap<string, Box>, placed: readonly string[], offsets: ReadonlyMap<string, Vec3>): Vec3 {
+  if (step.target === null) return [0, 0, 0];
+  const moved = boxesOf(step.bodies, boxes);
+  const target = boxes.has(step.target) ? [step.target] : steps.filter((other) => other.group === step.target).flatMap((other) => other.bodies);
+  const touching = [...new Set([...target, ...placed])].filter((body) => boxesOf([body], boxes).some((box) => moved.some((own) => touches(own, box))));
+  // Touching nothing, it goes with its target.
+  const ways = (touching.length > 0 ? touching : target.slice(0, 1)).map((body): Vec3 => offsets.get(body) ?? [0, 0, 0]);
+  const along = (axis: 0 | 1 | 2) => {
+    const [least, most] = [Math.min(0, ...ways.map((way) => way[axis])), Math.max(0, ...ways.map((way) => way[axis]))];
+    return least < 0 && most > 0 ? 0 : least + most;
+  };
+  return [along(0), along(1), along(2)];
+}
+
+/**
+ * Whether step `k` only fits something the model does not hold (bought castors screwed under the base): it adds
+ * parts its assembly already has, so nothing moves in it.
+ */
+export function fitsUndrawn(steps: readonly PlayStep[], k: number): boolean {
+  const step = steps[k];
+  if (!step || step.target !== null || !steps.slice(0, k).some((earlier) => earlier.group === step.group)) return false;
+  const before = new Set(steps.slice(0, k).flatMap((earlier) => earlier.bodies));
+  return step.bodies.every((body) => before.has(body));
 }
 
 /** Where a body stands at a moment of the playback, and whether it is there yet. */
@@ -142,15 +194,49 @@ export function playbackPoses(steps: readonly PlayStep[], boxes: ReadonlyMap<str
     const remaining = 1 - Math.min(1, Math.max(0, p - k));
     // Smooth start and stop of each move.
     const eased = remaining * remaining * (3 - 2 * remaining);
-    const distance = (distances[k] ?? 0) * PLAY_SPREAD * eased;
+    const distance = (distances[k] ?? 0) * eased;
     for (const body of step.bodies) {
       const pose = poses.get(body) ?? { offset: [0, 0, 0], visible: false };
       pose.offset = [pose.offset[0] - d[0] * distance, pose.offset[1] - d[1] * distance, pose.offset[2] - d[2] * distance];
-      pose.visible ||= p >= k;
+      // At rest on the end of a step only what is placed shows: the next part hung in the air beside it, as if it were the step's.
+      pose.visible ||= p > k || (k === 0 && p === 0);
       poses.set(body, pose);
     }
   });
   return poses;
+}
+
+/** The section the playback's camera frames at position `p`, and whether it is at rest on its end: then it comes closer to what is built. */
+export function playShot(steps: readonly PlayStep[], p: number): { first: number; built: boolean } {
+  const first = playSection(steps, activeStep(p, steps.length));
+  return { first, built: p > first && Number.isInteger(p) && (p >= steps.length || playSection(steps, p) !== first) };
+}
+
+/** The first step of the section step `k` belongs to: a sub-assembly, the main assembly, or a step that fits what the model does not hold. */
+export function playSection(steps: readonly PlayStep[], k: number): number {
+  let first = Math.max(0, k);
+  while (first > 0 && !fitsUndrawn(steps, first) && !fitsUndrawn(steps, first - 1) && steps[first - 1]?.group === steps[first]?.group) first -= 1;
+  return first;
+}
+
+/** The share of the way a part comes in that the playback's framing covers: it enters from the edge of the view, or the placed parts stay small. */
+const PLAY_FRAMED = 0.5;
+
+/** The boxes in view during a section: all that stands or waits there and each part on its way in, or only what stands at its end. */
+export function playedBoxes(steps: readonly PlayStep[], boxes: ReadonlyMap<string, Box>, { first, built }: { first: number; built: boolean }): Box[] {
+  const played = steps.map((_, k) => k).filter((k) => playSection(steps, k) === first);
+  const end = first + played.length;
+  // Between its start and its end only the parts of its own steps move.
+  const stand = (built ? [end] : [first, end]).flatMap((p) => [...playbackPoses(steps, boxes, p)].filter(([, pose]) => pose.visible).flatMap(([body, pose]) => boxesOf([body], boxes, new Map([[body, pose.offset]]))));
+  if (built) return stand;
+  const coming = played.flatMap((k) => {
+    const [from, to] = [playbackPoses(steps, boxes, k), playbackPoses(steps, boxes, k + 1)];
+    return (steps[k]?.bodies ?? []).flatMap((body) => {
+      const [start, rest]: [Vec3, Vec3] = [from.get(body)?.offset ?? [0, 0, 0], to.get(body)?.offset ?? [0, 0, 0]];
+      return boxesOf([body], boxes, new Map([[body, plus(rest, plus(start, rest, -1), PLAY_FRAMED)]]));
+    });
+  });
+  return [...stand, ...coming];
 }
 
 /**
@@ -160,30 +246,4 @@ export function playbackPoses(steps: readonly PlayStep[], boxes: ReadonlyMap<str
 export function activeStep(p: number, count: number): number {
   if (count === 0 || p < 0) return -1;
   return Math.min(count - 1, Math.max(0, Math.ceil(p - 1e-6) - 1));
-}
-
-/**
- * How far from `centre` along `direction` a perspective camera must stand to see all eight corners of
- * the box: tighter than the bounding sphere, which left a long, flat scene small in the middle of the
- * view (assembly playback, Manuel 10.12.2026).
- */
-export function fitDistance(camera: { fov: number; aspect: number; up: Vector3 }, box: Box3, centre: Vector3, direction: Vector3): number {
-  const forward = direction.clone().normalize().negate();
-  const right = forward.clone().cross(camera.up).normalize();
-  if (right.lengthSq() < 1e-9) right.set(1, 0, 0);
-  const up = right.clone().cross(forward).normalize();
-  const tanV = Math.tan((camera.fov * Math.PI) / 360);
-  const tanH = tanV * camera.aspect;
-  let distance = 1;
-  for (const x of [box.min.x, box.max.x]) {
-    for (const y of [box.min.y, box.max.y]) {
-      for (const z of [box.min.z, box.max.z]) {
-        const v = new Vector3(x, y, z).sub(centre);
-        // A corner nearer the camera (positive along -forward) needs it farther back.
-        const depth = v.dot(forward);
-        distance = Math.max(distance, Math.abs(v.dot(right)) / tanH - depth, Math.abs(v.dot(up)) / tanV - depth);
-      }
-    }
-  }
-  return distance;
 }

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { PlayStep } from '../../../shared/assembly';
 import { useStudio } from '../state/store';
-import { activeStep } from './explode';
+import { activeStep, fitsUndrawn } from './explode';
 import { IconButton } from '../ui/Button';
 import { Slider } from '../ui/Choice';
 import { badgeClass } from '../ui/Feedback';
@@ -88,8 +88,10 @@ export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: '
               data-active={String(k === current)}
             >
               <span className="w-5 shrink-0 text-right text-xs tabular-nums text-text-subtle">{k + 1}</span>
-              <span className="min-w-0 flex-1 truncate">{step.name}</span>
+              {/* The step that plays reads in full. */}
+              <span className={`min-w-0 flex-1 ${k === current ? '' : 'truncate'}`}>{step.name}</span>
               {step.group ? <span className={badgeClass()}>{step.group}</span> : null}
+              {fitsUndrawn(steps, k) ? <span className={badgeClass()}>{t('assembly.undrawn')}</span> : null}
             </button>
           </li>
         ))}

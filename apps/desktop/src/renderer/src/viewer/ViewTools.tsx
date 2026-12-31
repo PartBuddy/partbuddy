@@ -720,7 +720,7 @@ export function ViewTools() {
   useCommand(
     'view.explode',
     () => {
-      setExplode(useStudio.getState().explode === null ? 0.6 : null);
+      setExplode(useStudio.getState().explode === null ? 1 : null);
     },
     { enabled: parts > 1 || 'reasons.twoBodies' },
   );
@@ -946,7 +946,7 @@ export function ViewTools() {
                   aria-label={t('viewer.explode.title')}
                   isSelected={explode !== null}
                   onChange={(on) => {
-                    setExplode(on ? 0.6 : null);
+                    setExplode(on ? 1 : null);
                   }}
                   className={barTool}
                   data-testid="explode"
@@ -962,7 +962,7 @@ export function ViewTools() {
               icon: <IconArrowsSplit2 className="size-icon-sm" aria-hidden />,
               selected: explode !== null,
               run: () => {
-                setExplode(explode === null ? 0.6 : null);
+                setExplode(explode === null ? 1 : null);
               },
             },
           } satisfies Slot,
