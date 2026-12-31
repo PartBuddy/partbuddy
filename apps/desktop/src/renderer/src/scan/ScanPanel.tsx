@@ -89,7 +89,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
             {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
           </section>
-          {tool && tool !== 'cut' && tool !== 'pairs' ? (
+          {tool && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' ? (
             <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
               {t(`scan.hint.${tool}`)}
             </p>

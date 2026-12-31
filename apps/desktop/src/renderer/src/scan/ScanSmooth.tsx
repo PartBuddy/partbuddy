@@ -26,6 +26,11 @@ export function ScanSmooth({ scan, take }: { scan: ScanModel; take: (tool: ScanT
         <NumberField label={t('scan.smooth.size')} size="sm" unit="mm" value={size} minValue={1} maxValue={15} step={0.5} isDisabled={busy} onChange={(value) => Number.isFinite(value) && useStudio.setState({ scanSmooth: value })} formatOptions={{ maximumFractionDigits: 1 }} className="px-1" inputTestId="scan-smooth-size" />
       ) : null}
       {pick('smoothLasso', 'loop', IconLasso)}
+      {tool === 'smooth' || tool === 'smoothLasso' ? (
+        <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-smooth-hint">
+          {t(`scan.hint.${tool}`)}
+        </p>
+      ) : null}
       <Button size="sm" isDisabled={busy} tooltip={t('scan.smooth.allHint')} onPress={() => void smoothScan(scan.id, null, t)} className="justify-start" data-testid="scan-smooth-all">
         <IconEraser className="size-icon-sm" aria-hidden />
         {t('scan.smooth.all')}
