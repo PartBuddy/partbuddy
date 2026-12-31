@@ -114,7 +114,7 @@ function recorder(app: ElectronApplication, page: Page, report: Report, dir: str
     if (clipped.length) report.clipped[name] = clipped;
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   };
-  const step = async (name: string, run: () => Promise<void>) => {
+  const step = async (name: string, run: () => Promise<unknown>) => {
     try {
       await run();
       await shot(name);
@@ -150,7 +150,8 @@ async function toGerman(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-async function pick(page: Page, kind: 'face' | 'edge'): Promise<void> {
+/** Picks a face or an edge near the middle of the view and tells where it was clicked. */
+async function pick(page: Page, kind: 'face' | 'edge'): Promise<[number, number]> {
   const box = await page.getByTestId('viewport').boundingBox();
   if (!box) throw new Error('viewport not visible');
   const bar = page.getByTestId('selection-bar');
@@ -163,7 +164,8 @@ async function pick(page: Page, kind: 'face' | 'edge'): Promise<void> {
       await page.keyboard.press('Escape');
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
       await page.waitForTimeout(kind === 'face' ? 250 : 50);
-      if ((await bar.count()) > 0 && (await bar.getAttribute('data-kind')) === kind) return;
+      // The bar may go between two reads when the click picked nothing.
+      if ((await bar.getAttribute('data-kind', { timeout: 100 }).catch(() => null)) === kind) return [box.x + box.width * x, box.y + box.height * y];
     }
   }
   throw new Error(`no ${kind} found`);
@@ -233,6 +235,24 @@ async function failFor(app: ElectronApplication, channel: string, windowMs: numb
   );
 }
 
+/** The next call on `channel` gets this answer, the ones after it the real handler's again: a state that takes another program to reach. */
+async function answerOnce(app: ElectronApplication, channel: string, answer: unknown): Promise<void> {
+  await app.evaluate(
+    ({ ipcMain }, { channel: name, answer: reply }) => {
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers;
+      const original = handlers.get(name);
+      if (!original) throw new Error(`no handler for ${name}`);
+      ipcMain.removeHandler(name);
+      ipcMain.handle(name, () => {
+        ipcMain.removeHandler(name);
+        ipcMain.handle(name, original as Parameters<typeof ipcMain.handle>[1]);
+        return reply;
+      });
+    },
+    { channel, answer },
+  );
+}
+
 /** Drags files over the chat's input and, with `drop`, lets go of them there (as in the contract test). */
 async function dragOnComposer(page: Page, file: { name: string; type: string; data: number[] }, kinds: string[]): Promise<void> {
   await page.getByTestId('composer').getByRole('textbox').first().evaluate(
@@ -274,10 +294,6 @@ for (const run of RUNS) {
       // Startseite.
       const home = page.getByTestId('home-page');
       await step('home-empty', () => expect(home).toBeVisible());
-      await step('home-sort', async () => {
-        await home.getByTestId('home-sort').click();
-        await expect(page.getByTestId('home-sort-option').first()).toBeVisible();
-      });
       await step('tooltip-home-new', () => hover(home.getByTestId('home-new')));
       for (const id of ['housing', 'hingedBox']) {
         if ((await home.count()) === 0) await page.getByTestId('home-button').click();
@@ -290,6 +306,11 @@ for (const run of RUNS) {
       await step('home-projects', async () => {
         await page.getByTestId('home-button').click();
         await expect(home.getByTestId('home-tile')).not.toHaveCount(0);
+      });
+      // There is an order to choose only once there are projects.
+      await step('home-sort', async () => {
+        await home.getByTestId('home-sort').click();
+        await expect(page.getByTestId('home-sort-option').first()).toBeVisible();
       });
       await step('home-tile-hover', () => hover(home.getByTestId('home-tile').first()));
       await step('home-tile-menu', async () => {
@@ -414,6 +435,14 @@ for (const run of RUNS) {
         // The slicers are read when the menu opens: both pictures show them once they are there.
         await page.getByTestId('export-slicer').first().waitFor({ timeout: 5000 }).catch(() => undefined);
       });
+      // Parts the slicer's project had are gone from the design: asked before they are lost there too.
+      await step('slicer-loss', async () => {
+        await answerOnce(app, 'design:slicers', [{ id: 'audit', name: 'Bambu Studio' }]);
+        await answerOnce(app, 'design:send-to-slicer', { name: 'Bambu Studio', unverified: [], lost: { painted: ['Deckel'], dropped: ['Griff'] } });
+        await page.getByTestId('export').click();
+        await page.getByTestId('export-slicer').first().click();
+        await expect(page.getByTestId('slicer-loss')).toBeVisible();
+      });
       // An export that takes a while shows its progress until the result replaces it (UI 2027, A5).
       await step('notice-progress', async () => {
         await app.evaluate(({ ipcMain }) => {
@@ -429,6 +458,16 @@ for (const run of RUNS) {
       await expect(page.locator('[data-testid="notice-card"][data-tone="progress"]')).toHaveCount(0, { timeout: 15_000 }).catch(() => undefined);
       await step('save-state', () => hover(page.getByTestId('save-state')));
       await step('connection-tooltip', () => hover(page.getByTestId('connection-status')));
+      await step('command-search', async () => {
+        await page.keyboard.press('Control+k');
+        await page.getByTestId('command-search-input').fill(run.lang === 'de' ? 'Schnitt' : 'Section');
+        await expect(page.getByTestId('command-search-row').first()).toBeVisible();
+      });
+      await step('command-search-empty', async () => {
+        await page.keyboard.press('Control+k');
+        await page.getByTestId('command-search-input').fill('zzzz');
+        await expect(page.getByTestId('command-search-empty')).toBeVisible();
+      });
       await step('notice-toast', async () => {
         await emit(app, 'updates:state-changed', { state: 'available', version: '0.4.0' });
         await expect(page.getByTestId('notice')).toBeVisible({ timeout: 5000 });
@@ -638,7 +677,18 @@ for (const run of RUNS) {
         await dragOnComposer(page, { name: 'thin-bar.svg', type: 'image/svg+xml', data: svg }, ['dragover', 'drop']);
         await expect(page.getByTestId('drawing-detail')).toBeVisible({ timeout: 10_000 });
       });
+      await step('composer-drawing', () => expect(page.getByTestId('composer-drawing')).toBeVisible());
+      await step('drawing-editor', async () => {
+        await page.getByTestId('composer-drawing-adjust').click();
+        await expect(page.getByTestId('drawing-editor')).toBeVisible();
+        await page.waitForTimeout(500);
+      });
       await page.getByTestId('composer-drawing-remove').click().catch(() => undefined);
+      await step('chat-history', async () => {
+        await page.getByTestId('chat-history').click();
+        await expect(page.getByRole('menu')).toBeVisible();
+      });
+      await step('tooltip-chat-new', () => hover(page.getByTestId('chat-new')));
       await step('chat-resizer-hover', () => hover(page.getByTestId('chat-resizer')));
       await step('chat-resizer-focus', async () => {
         // Keyboard first, so the focus ring shows (focus-visible).
@@ -690,6 +740,10 @@ for (const run of RUNS) {
       await page.keyboard.press('0').catch(() => undefined);
       await page.waitForTimeout(800);
       await step('view-tools-tooltip', () => hover(page.getByTestId('section')));
+      await step('saved-views', async () => {
+        await page.getByTestId('saved-views').click();
+        await expect(page.getByTestId('saved-views-menu')).toBeVisible();
+      });
       await step('display-menu', async () => {
         await page.getByTestId('display-mode').click();
         await expect(page.getByRole('menu')).toBeVisible();
@@ -740,6 +794,25 @@ for (const run of RUNS) {
       });
       await page.getByTestId('dock-hint-ok').click().catch(() => undefined);
       await step('face-selected', () => pick(page, 'face'));
+      await step('context-buttons', async () => {
+        await pick(page, 'face');
+        await hover(page.getByTestId('context-buttons').getByRole('button').first());
+        await expect(page.getByRole('tooltip').first()).toBeVisible();
+      });
+      await step('print-face', async () => {
+        await pick(page, 'face');
+        const button = page.getByTestId('action-print-face');
+        await button.scrollIntoViewIfNeeded();
+        await hover(button);
+        await expect(page.getByRole('tooltip').first()).toBeVisible();
+      });
+      await step('view-menu', async () => {
+        await pick(page, 'face');
+        const at = await page.getByTestId('viewport').boundingBox();
+        if (!at) throw new Error('viewport not visible');
+        await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: 'right' });
+        await expect(page.getByTestId('view-menu')).toBeVisible();
+      });
       await step('hud-actions', async () => {
         await pick(page, 'face');
         await page.getByTestId('hud-actions').click();
@@ -766,16 +839,45 @@ for (const run of RUNS) {
         await page.getByTestId('block-font').locator('button').first().click();
         await page.waitForTimeout(400);
       });
+      // A text built on the picked face, then picked itself: its own panel instead of the face's.
+      await step('logo-panel', async () => {
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await pick(page, 'face');
+        await page.getByTestId('action-block').click();
+        await page.getByTestId('block-tile-text').click();
+        await page.getByTestId('block-text').getByRole('textbox').fill('PB');
+        await page.getByTestId('block-apply').click();
+        await projectTab(page, 'structure');
+        await expect(page.getByText('Text PB', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+        const box = await page.getByTestId('viewport').boundingBox();
+        if (!box) throw new Error('viewport not visible');
+        const shown = async () => (await page.getByTestId('logo-picked').count()) > 0;
+        for (let y = 0.3; y <= 0.7 && !(await shown()); y += 0.02) {
+          for (let x = 0.3; x <= 0.7 && !(await shown()); x += 0.01) {
+            await page.keyboard.press('Escape');
+            await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+            await page.waitForTimeout(40);
+          }
+        }
+        await expect(page.getByTestId('logo-picked')).toBeVisible();
+      });
+      await page.keyboard.press('Escape');
+      await page.getByTestId('undo').click().catch(() => undefined);
+      await page.waitForTimeout(2000);
       await step('part-panel', async () => {
-        // The standard part offers itself on a hole wall: click across the view until one is picked.
+        // The standard part offers itself on a hole wall: the slot in the housing's lug, right of the middle in the home view.
+        await page.keyboard.press('Escape');
+        await page.getByTestId('view-home').click();
+        await page.waitForTimeout(1200);
         const box = await page.getByTestId('viewport').boundingBox();
         if (!box) throw new Error('viewport not visible');
         const found = async () => (await page.getByTestId('action-part').count()) > 0;
-        for (let y = 0.3; y <= 0.7 && !(await found()); y += 0.04) {
-          for (let x = 0.25; x <= 0.75 && !(await found()); x += 0.02) {
+        for (let y = 0.6; y <= 0.78 && !(await found()); y += 0.008) {
+          for (let x = 0.7; x <= 0.9 && !(await found()); x += 0.008) {
             await page.keyboard.press('Escape');
             await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-            await page.waitForTimeout(80);
+            await page.waitForTimeout(40);
           }
         }
         if (!(await found())) throw new Error('no hole wall picked: action-part did not show');
@@ -826,6 +928,13 @@ for (const run of RUNS) {
       await page.keyboard.press('Escape');
 
       // Struktur, Parameter, Notizen, Zeitleiste.
+      await step('tree-row-tooltip', async () => {
+        await projectTab(page, 'structure');
+        const row = page.getByTestId('structure-body').first();
+        await row.hover();
+        await hover(row.getByRole('button', { name: /ausblenden|Hide/ }));
+        await expect(page.getByRole('tooltip').first()).toBeVisible();
+      });
       await step('tree-context-menu', async () => {
         await projectTab(page, 'structure');
         await page.getByTestId('structure-body').first().click({ button: 'right' });
@@ -956,6 +1065,27 @@ for (const run of RUNS) {
         await page.getByTestId('joints').click();
         await expect(page.getByTestId('joint-panel')).toBeVisible();
       });
+      // The lid itself, pulled in the view and held there for the picture; Escape puts it back.
+      await step('joint-pulled', async () => {
+        const box = await page.getByTestId('viewport').boundingBox();
+        if (!box) throw new Error('viewport not visible');
+        const cursor = () => page.getByTestId('viewport').locator('canvas').first().evaluate((canvas) => canvas.style.cursor);
+        for (let y = 0.3; y <= 0.7; y += 0.08) {
+          for (let x = 0.3; x <= 0.7; x += 0.08) {
+            const [left, top] = [box.x + box.width * x, box.y + box.height * y];
+            await page.mouse.move(left, top);
+            await page.waitForTimeout(150);
+            if ((await cursor()) !== 'grab') continue;
+            await page.mouse.down();
+            await page.mouse.move(left - 60, top - 90, { steps: 8 });
+            if ((await cursor()) === 'grabbing') return;
+            await page.mouse.up();
+          }
+        }
+        throw new Error('no moving part under the pointer');
+      });
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
       await page.getByTestId('joints').click().catch(() => undefined);
       // Back to the housing: its conversation comes back from the file, behind the line of the earlier session.
       await step('chat-earlier-session', async () => {
