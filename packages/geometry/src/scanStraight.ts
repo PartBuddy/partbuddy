@@ -24,6 +24,8 @@ const LEAST_FACES = 0.15;
 const LEAST_MIRROR = 0.6;
 /** A foot with less than this share of the surface is none: the part then lies on its broad side. */
 const LEAST_FOOT = 0.02;
+/** A foot with less than this does not turn over a scan that stands straight already: a gamepad has a flat back edge too. */
+const GOOD_FOOT = 0.1;
 
 interface Way {
   d: Vec3;
@@ -201,7 +203,8 @@ function upright(mesh: ScanMesh, facets: Facets, axes: [Vec3, Vec3, Vec3], total
   const most = Math.max(...feet);
   const largest = sides.reduce((best, d, i) => ((feet[i] ?? 0) > most * 0.9 && (best < 0 || d[2] < (sides[best]?.[2] ?? 0)) ? i : best), -1);
   const short = [0, 2, 4].reduce((best, side) => (long(side) < long(best) ? side : best));
-  const down = most > total * LEAST_FOOT ? largest : short + Number((sides[short]?.[2] ?? 0) > 0);
+  const now = most < total * GOOD_FOOT ? sides.findIndex((d) => d[2] < -ALIKE) : -1;
+  const down = now >= 0 ? now : most > total * LEAST_FOOT ? largest : short + Number((sides[short]?.[2] ?? 0) > 0);
   const [p = 0, q = 0] = [0, 2, 4].filter((side) => side !== (down & ~1));
   const wide = long(p) > long(q) * 1.02 ? [p] : long(q) > long(p) * 1.02 ? [q] : [p, q];
   const low = sides[down] ?? [0, 0, -1];
