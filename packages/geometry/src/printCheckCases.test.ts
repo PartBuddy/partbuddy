@@ -346,7 +346,7 @@ describe('slots that print closed (BC-24)', () => {
 });
 
 describe("PartBuddy's templates (BC-27 review B1)", () => {
-  // templates.faces.json: templateSteps of each template built with SolidCraft 0.40.1 (apps/desktop/test/templateFixtures.test.ts),
+  // templates.faces.json: templateSteps of each template built with SolidCraft 0.77.0 (apps/desktop/test/templateFixtures.test.ts),
   // the bodies it names on their print faces and in their print-in-place groups; standard parts are left out as in the app.
   const tables = JSON.parse(readFileSync(new URL('templates.faces.json', fixture), 'utf8')) as Record<string, FaceTable & { printFace?: string; group?: string }>;
   const ids = [...new Set(Object.keys(tables).map((key) => key.split('/')[0] ?? ''))];

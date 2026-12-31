@@ -338,10 +338,11 @@ function wallHolder(printer: ToolPrinter): Step[] {
     { command: 'solid.chamfer', params: { edges: [[0, 49, 25], [50, 49, 25]], distance: '3 mm', name: 'Lip corners' } },
     { command: 'solid.fillet', params: { edges: [[25, 52, 0]], radius: '5 mm', name: 'Outer bend' } },
     { command: 'solid.fillet', params: { edges: [[25, 46, 25], [25, 52, 25], [25, 6, 100]], radius: '1.2 mm', name: 'Soft edges' } },
-    // A slot in the floor: water runs out, a cable can pass.
-    { command: 'solid.box', params: { length: 'plate_width * 0.4', width: '6 mm', height: 'wall + 2 mm', corner: ['plate_width * 0.3', 'wall + hook_width / 2 - 3 mm', '-1 mm'], operation: 'cut', name: 'Floor slot' } },
-    { command: 'solid.cylinder', params: { diameter: '6 mm', height: 'wall + 2 mm', base: ['plate_width * 0.3', 'wall + hook_width / 2', '-1 mm'], operation: 'cut', name: 'Floor slot end 1' } },
-    { command: 'solid.cylinder', params: { diameter: '6 mm', height: 'wall + 2 mm', base: ['plate_width * 0.7', 'wall + hook_width / 2', '-1 mm'], operation: 'cut', name: 'Floor slot end 2' } },
+    // A slot in the floor: water runs out, a cable can pass. Drawn as one outline: put together from a box and two cylinders,
+    // the round end on top as it prints came in two faces, and the print check read 2 mm² of it as an overhang.
+    { command: 'sketch.create', params: { plane: 'XY', project_edges: false, name: 'Floor slot' } },
+    { command: 'sketch.slot.center_to_center', params: { p0: ['plate_width * 0.3', 'wall + hook_width / 2'], p1: ['plate_width * 0.7', 'wall + hook_width / 2'], width: '6 mm' } },
+    { command: 'solid.extrude', params: { distance: 'wall', operation: 'cut', targets: ['Wall holder'], name: 'Floor slot' } },
     // On its side, as the hook rule asks: the load then runs along the layers round both bends (audit T29: it stood as
     // drawn, the layers across the bend at the plate).
     { command: 'body.print_face', params: { body: 'Wall holder', point: [0, 3, 50] } },
