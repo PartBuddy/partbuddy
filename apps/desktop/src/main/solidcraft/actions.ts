@@ -7,6 +7,7 @@ import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, Measu
 /** A motion study for a GIF, as the joint panel builds it (jointPose.ts gifStudy). */
 export type GifStudy = NonNullable<VideoSave['gif']>;
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
+import type { restMoves } from '../../shared/printPose';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { LIP, snapHold } from '../../shared/mechanisms';
 import type { ControlRequester } from './mirror';
@@ -397,6 +398,10 @@ export function copyName(body: string, names: readonly unknown[]): string {
   for (let n = 2; ; n += 1) if (!names.includes(`${body} (${String(n)})`)) return `${body} (${String(n)})`;
 }
 
+/** A joint value to drive before a read (`restMoves` of shared/printPose.ts). */
+export type JointDrive = ReturnType<typeof restMoves>[number];
+const drivesOf = (rest: readonly JointDrive[]): Step[] => rest.map((move) => ({ command: 'joint.drive', params: { ...move, quiet: true } }));
+
 export class ActionService {
   constructor(
     private readonly engine: () => ControlRequester,
@@ -405,6 +410,21 @@ export class ActionService {
 
   private batch(commands: Step[], rollback: boolean): Promise<BatchReply> {
     return this.engine().request<BatchReply>('engine.batch', { commands, rollback, allow_paths: [this.cacheDir] }, 10 * 60 * 1000);
+  }
+
+  /**
+   * The commands with the joints driven to `rest` first (the print pose, shared/printPose.ts), all taken back in the same
+   * batch: the joints stand where they stood, without an undo step. A file written on the way stays. `failed` counts
+   * from the first of `commands`; without joints to drive it is a plain batch.
+   */
+  async atRest(commands: Step[], rest: readonly JointDrive[]): Promise<BatchReply> {
+    if (rest.length === 0) return this.batch(commands, false);
+    const reply = await this.batch([...drivesOf(rest), ...commands, UNDO_ALL], true);
+    const at = (reply.failed?.index ?? Infinity) - rest.length;
+    if (at < 0) throw new Error(`the joints could not be put as designed: ${reply.failed?.error ?? ''}`);
+    if (!reply.failed || at > commands.length) throw new Error('the joints put as designed were not taken back');
+    const results = (reply.results ?? []).slice(rest.length, rest.length + commands.length);
+    return at === commands.length ? { results } : { results, failed: { ...reply.failed, index: at } };
   }
 
   /** Builds the action on trial and exports the body for the ghost; SolidCraft's refusal comes back as text. */
@@ -641,10 +661,10 @@ export class ActionService {
    * the window each check left undo steps and a new revision, which was mirrored and checked again without end (audit
    * X-1, contract test "stays quiet").
    */
-  async sweepJoints(sweeps: JointSweep[], log: (line: string) => void = () => undefined): Promise<JointSweepResult> {
+  async sweepJoints(sweeps: JointSweep[], log: (line: string) => void = () => undefined, rest: readonly JointDrive[] = []): Promise<JointSweepResult> {
     if (sweeps.length === 0) return [];
     const budget = sweepBudget(sweeps.length);
-    const reply = await this.batch(sweeps.map((sweep) => ({ command: 'joint.sweep', params: { ...sweep, budget_s: budget } })), false);
+    const reply = await this.atRest(sweeps.map((sweep) => ({ command: 'joint.sweep', params: { ...sweep, budget_s: budget } })), rest);
     if (reply.failed) throw new Error(reply.failed.error);
     const stops = sweeps.map((_, i) => sweepStopOf(reply.results?.[i]));
     let tried = 0;
@@ -660,7 +680,7 @@ export class ActionService {
       }
       const poses = snapPoses(stop.stoppedAt, sweep.to, unit);
       const drive = (value: number) => ({ command: 'joint.drive', params: { joint: sweep.joint, index: sweep.index, value, quiet: true } });
-      const steps = [...poses.flatMap((value) => [drive(value), { command: 'inspect.interference', params: {} }]), UNDO_ALL];
+      const steps = [...drivesOf(rest), ...poses.flatMap((value) => [drive(value), { command: 'inspect.interference', params: {} }]), UNDO_ALL];
       const what = `joint ${String(sweep.joint)} value ${String(sweep.index)}: ${stop.a} meets ${stop.b} at ${String(stop.stoppedAt)} on the way to ${String(sweep.to)}`;
       const posed = await this.batch(steps, true);
       if (posed.failed?.index !== steps.length - 1) {
@@ -668,7 +688,7 @@ export class ActionService {
         log(`Warning: ${what}: the snap fit could not be tried (${why}); the stop is reported`);
         continue;
       }
-      const depths = poses.map((_, k) => overlapDepth(posed.results?.[k * 2 + 1]));
+      const depths = poses.map((_, k) => overlapDepth(posed.results?.[rest.length + k * 2 + 1]));
       const passing = depths.slice(0, -1);
       // Not free at the limit: the stop stands, as before.
       if (depths.at(-1) !== 0) continue;
@@ -688,21 +708,21 @@ export class ActionService {
 
   /**
    * Overlaps and gaps narrower than `gap` between bodies (`inspect.clearance`, plan step F2). Mesh
-   * bodies are not measured; SolidCraft lists them as unchecked, and the check says so.
+   * bodies are not measured; SolidCraft lists them as unchecked, and the check says so. Measured with the joints at `rest`.
    */
-  async clearance(bodies: string[], gap: number): Promise<ClearanceResult> {
+  async clearance(bodies: string[], gap: number, rest: readonly JointDrive[] = []): Promise<ClearanceResult> {
     // One part has no pair to measure; its screw holes are still checked below.
-    const reply = bodies.length >= 2 ? await this.batch([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], false) : { results: [{}] };
+    const reply = bodies.length >= 2 ? await this.atRest([{ command: 'inspect.clearance', params: { bodies, clearance: gap } }], rest) : { results: [{}] };
     if (reply.failed) throw new Error(reply.failed.error);
-    const measuredPairs = await this.withIntended(clearanceOf(reply.results?.[0]), reply.results?.[0]);
+    const measuredPairs = await this.withIntended(clearanceOf(reply.results?.[0]), reply.results?.[0], rest);
     const found = bodies.length >= 2 && (await this.sweepsSkipPairs()) ? { ...measuredPairs, incomplete: true as const } : measuredPairs;
-    const screwBlocked = await this.screwReach(bodies).catch((error: unknown) => {
+    const screwBlocked = await this.screwReach(bodies, rest).catch((error: unknown) => {
       console.warn('PartBuddy: checking that a driver reaches the screws failed', error);
       return [];
     });
     const measured = screwBlocked.length > 0 ? { ...found, screwBlocked } : found;
     // Screw holes only (up to an M12's clearance); a SolidCraft before 0.49 has no hole_stacks, and the clearance stands without it.
-    const stacks = await this.batch([{ command: 'inspect.hole_stacks', params: { bodies, diameters: [[1, SCREW_HOLE_MAX]] } }], false).catch((error: unknown) => {
+    const stacks = await this.atRest([{ command: 'inspect.hole_stacks', params: { bodies, diameters: [[1, SCREW_HOLE_MAX]] } }], rest).catch((error: unknown) => {
       console.warn('PartBuddy: finding holes that line up failed', error);
       return null;
     });
@@ -715,7 +735,7 @@ export class ActionService {
    * The overlaps of pairs declared intended (SolidCraft 0.77), which `inspect.clearance` lists apart and without a box.
    * Printed parts must not overlap, whoever meant it, so each is read again with `inspect.interference`.
    */
-  private async withIntended(found: ClearanceResult, result: unknown): Promise<ClearanceResult> {
+  private async withIntended(found: ClearanceResult, result: unknown, rest: readonly JointDrive[]): Promise<ClearanceResult> {
     const { intended } = (result ?? {}) as { intended?: unknown };
     const steps = (Array.isArray(intended) ? (intended as Record<string, unknown>[]).slice(0, 100) : []).flatMap((item) => {
       const a = name(item.a);
@@ -723,7 +743,7 @@ export class ActionService {
       return a && b && typeof item.volume_mm3 === 'number' ? [{ command: 'inspect.interference', params: { bodies: [a, b] } }] : [];
     });
     if (steps.length === 0) return found;
-    const reply = await this.batch(steps, false);
+    const reply = await this.atRest(steps, rest);
     if (reply.failed) throw new Error(reply.failed.error);
     const read = steps.map((_, i) => clearanceOf({ overlaps: (reply.results?.[i] as { interferences?: unknown } | undefined)?.interferences }).overlaps);
     return { ...found, overlaps: [...found.overlaps, ...read.flat()], ...(read.some((pair) => pair.length === 0) ? { incomplete: true as const } : {}) };
@@ -741,17 +761,17 @@ export class ActionService {
   }
 
   /** The screw holes of the bodies a driver cannot reach for the body itself (screwReachSteps); a failed check names none. */
-  private async screwReach(bodies: string[]): Promise<NonNullable<ClearanceResult['screwBlocked']>> {
-    const listed = await this.batch([{ command: 'inspect.holes', params: {} }, { command: 'joint.list', params: {} }], false);
+  private async screwReach(bodies: string[], rest: readonly JointDrive[]): Promise<NonNullable<ClearanceResult['screwBlocked']>> {
+    const listed = await this.atRest([{ command: 'inspect.holes', params: {} }, { command: 'joint.list', params: {} }], rest);
     if (listed.failed) throw new Error(listed.failed.error);
     const holes = screwReachSteps(listed.results?.[0], bodies, listed.results?.[1]);
-    const blocked = screwBlockedOf(holes, await this.reach(holes.map((hole) => ({ step: hole.step, against: hole.axis }))));
+    const blocked = screwBlockedOf(holes, await this.reach(holes.map((hole) => ({ step: hole.step, against: hole.axis })), rest));
     // Right at the rim of a through hole it is mostly a nut's pocket: the screw comes from the other end, if that is free.
     const pockets = blocked.flatMap((found) => {
       const far = found.from < 0.01 ? holes.find((hole) => hole.body === found.body && hole.at === found.at)?.far : undefined;
       return far ? [{ found, far }] : [];
     });
-    const ends = await this.reach(pockets.map(({ far }) => far));
+    const ends = await this.reach(pockets.map(({ far }) => far), rest);
     const free = pockets.filter(({ found }, i) => ends[i] !== undefined && screwBlockedOf([found], [ends[i]]).length === 0).map(({ found }) => found);
     return blocked.filter((found) => !free.includes(found));
   }
@@ -761,11 +781,11 @@ export class ActionService {
    * another body lies flush on the hole, SolidCraft may take the way into the hole for the free one (0.77.0, measured on a
    * trolley with peg holes): such a check runs again with `flip`. A hole it cannot measure is undefined and stops no other.
    */
-  private async reach(checks: readonly { step: Step; against: Vec3 }[]): Promise<unknown[]> {
+  private async reach(checks: readonly { step: Step; against: Vec3 }[], rest: readonly JointDrive[]): Promise<unknown[]> {
     const run = async (steps: readonly Step[]): Promise<unknown[]> => {
       const out: unknown[] = [];
       while (out.length < steps.length) {
-        const reply = await this.batch(steps.slice(out.length), false);
+        const reply = await this.atRest(steps.slice(out.length), rest);
         if (!reply.failed) return [...out, ...(reply.results ?? [])];
         console.warn('PartBuddy: a screw hole could not be checked', reply.failed.error);
         out.push(...(reply.results ?? []).slice(0, reply.failed.index), undefined);

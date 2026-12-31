@@ -362,6 +362,30 @@ describe('SolidCraft supervisor', () => {
       expect(model(join(target, 'laid.3mf'))).toContain('<item objectid="5" transform="-1 0 0 0 1 0 0 0 -1 0 0 15"/>\n<item objectid="4" transform="-1 0 0 0 1 0 0 0 -1 0 0 25"/>');
     });
 
+    it('writes the files for printing with the lid as designed when it stands closed, and the STEP as it stands', async () => {
+      const { supervisor, fake } = await started({ program: null });
+      const joint = supervisor.currentRevision()?.structure.joints?.[0];
+      if (!joint?.values[0]) throw new Error('no joint');
+      Object.assign(joint, { origin: [0, 0, 0], axis: [0, 1, 0], bodies: ['Lid'] });
+      joint.values[0].value = 180;
+      const ran: unknown[] = [];
+      fake.answers['joint.drive'] = (params) => {
+        ran.push(params);
+        return {};
+      };
+      const target = mkdtempSync(join(tmpdir(), 'partbuddy-export-'));
+      cleanups.push(() => {
+        rmSync(target, { recursive: true, force: true });
+      });
+      const { downs } = await supervisor.exportDesign('3mf', join(target, 'closed.3mf'), { Lid: 'F1:+z' });
+      expect(ran.splice(0)).toEqual([{ joint: 20, index: 0, value: 0, quiet: true }]);
+      // Written though the batch was taken back, and the print face read in the same pose.
+      expect(model(join(target, 'closed.3mf'))).toContain('name="Box + Lid"');
+      expect(downs.Lid).toEqual([0, 0, 1]);
+      await supervisor.exportDesign('step', join(target, 'closed.step'));
+      expect(ran).toEqual([]);
+    });
+
     it('writes the file for the slicer itself, the hinge as one piece laid on its print face, and starts the slicer on it', async () => {
       const { supervisor, fake, asked } = await started({ program: process.execPath });
       vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));

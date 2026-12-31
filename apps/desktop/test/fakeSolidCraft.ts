@@ -197,6 +197,7 @@ export class FakeSolidCraft {
         await Promise.all(commands.flatMap((step) => this.held[step.command] ?? []));
         const allowed = (params.allow_paths as string[] | undefined) ?? [];
         const before = this.parameters.map((entry) => ({ ...entry }));
+        const joints = structuredClone(this.joints);
         const results: unknown[] = [];
         for (const [index, step] of commands.entries()) {
           try {
@@ -204,7 +205,10 @@ export class FakeSolidCraft {
           } catch (error) {
             // SolidCraft answers a failed step inside the batch result, not as a protocol error; with
             // rollback it undoes the steps before it.
-            if (params.rollback === true) this.parameters = before;
+            if (params.rollback === true) {
+              this.parameters = before;
+              this.joints = joints;
+            }
             return { completed: index, results, failed: { index, command: step.command, error: (error as Error).message } };
           }
         }

@@ -5,10 +5,12 @@ import { pocketsAsPrinted, withAssumed, withClearance, withLayerLoads, withMotio
 import { useEffect } from 'react';
 
 import { isAssumed } from '../../../shared/designFit';
+import { printValue, restsInPrint } from '../../../shared/printPose';
 import { platform } from '../platform';
 import { labelOf } from '../shell/parameterRange';
 import { useStudio } from '../state/store';
 import { checkRequestOf, type CheckRequest, type CheckResponse } from './checkBodies';
+import { asPrinted, asShown, builtAsPrinted, printPoses } from './printPose';
 import { fitsOf, jointRuns, reachOf, reportOf, sweepInBlocks } from './report';
 
 type Measure = 'clearance' | 'joints' | 'parameters';
@@ -114,7 +116,10 @@ export function usePrintCheck(): void {
       // Bodies printed as one piece (a print-in-place hinge) stand on one bed: the first body's name names the group.
       const groupOf = (name: string) => model.structure.printGroups?.find((group) => group.includes(name))?.[0];
       const assembled = assembledBodies(assembly);
-      const printed = model.bodies.filter((body) => !standard.has(body.name)).map((body) => ({ ...body, printFace: printFaces[body.name], group: groupOf(body.name), assembled: assembled.has(body.name) }));
+      // Checked as they print: every joint as designed, wherever it stands (shared/printPose.ts).
+      const poses = printPoses(model.structure.joints);
+      const bodies = asPrinted(model.bodies, poses);
+      const printed = bodies.filter((body) => !standard.has(body.name)).map((body) => ({ ...body, printFace: printFaces[body.name], group: groupOf(body.name), assembled: assembled.has(body.name) }));
       // The hints the user turned off in the print settings (BC-24), or whose design rule is off for this part, are not looked for.
       const off = PRINT_HINTS.filter((hint) => {
         const rule = HINT_RULE[hint];
@@ -131,8 +136,14 @@ export function usePrintCheck(): void {
       const { result, measures } = await job.done;
       if (stale) return;
       // A value that follows another through a motion link (a gear) is neither swept nor posed on its own: its driver is.
-      const joints = (model.structure.joints ?? []).map((joint) => ({ ...joint, values: joint.values.map((value, index) => ({ ...value, index })).filter((value) => !value.follows) })).filter((joint) => joint.values.length > 0);
-      // A joint left away from "as designed" needs no measuring, so it shows at once: with a lid closed onto its
+      const driven = (model.structure.joints ?? []).map((joint) => ({ ...joint, values: joint.values.map((value, index) => ({ ...value, index })).filter((value) => !value.follows) })).filter((joint) => joint.values.length > 0);
+      const joints = driven.map((joint) => ({ ...joint, values: joint.values.map((value) => ({ ...value, value: printValue(joint, value) })) }));
+      const motion = {
+        // Named as posed only where it prints that way; a joint whose limits leave out 0 rests at a limit and is not.
+        joints: joints.filter((joint) => !restsInPrint(joint)),
+        rested: driven.flatMap((joint) => joint.values.flatMap((value) => (Math.abs(value.value - printValue(joint, value)) > 1e-3 ? [{ joint: joint.name, value: value.value, unit: value.unit }] : []))),
+      };
+      // That a joint stands away from "as designed" needs no measuring, so it shows at once: with a lid closed onto its
       // box SolidCraft's measures took longer than a look at the list (practice run 2026-11-10).
       // A logo's colour pieces sit in the part on purpose; measuring them, SolidCraft took minutes
       // for a logo of many pieces and held up every trial after it.
@@ -140,8 +151,8 @@ export function usePrintCheck(): void {
       const parts = printed.filter((body) => !isLogoColourBody(body.name, sketches));
       // One part too: SolidCraft checks its screw holes for a driver's way (2026-12-12).
       const measuring = parts.length >= 1 || joints.length > 0;
-      const preliminary = joints.length > 0 ? withMotion(result, { joints, stops: [] }) : result;
-      useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: preliminary, ...(measuring ? { measuring } : {}) });
+      const preliminary = joints.length > 0 ? withMotion(result, { ...motion, stops: [] }) : result;
+      useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: asShown(preliminary, poses), ...(measuring ? { measuring } : {}) });
       // The pockets for bought parts as they lie in the print, for the list of what to put in and when (main/print/insertList.ts).
       let inserts: PrintedPocket[] = [];
       const report = (final: typeof result, pending = false, unmeasured: Measure[] = [], unchecked: string[] = []) => {
@@ -154,11 +165,11 @@ export function usePrintCheck(): void {
           .catch(() => undefined);
       };
       if (!measuring) {
-        report(result);
+        report(preliminary);
         return;
       }
       // The mesh check goes ahead at once: the assistant reads it with its tool's answer, marked as preliminary.
-      report(result, true);
+      report(preliminary, true);
       // What SolidCraft measures exactly. The mesh check shows at once; the light takes the measures
       // when they come, if nothing changed. A measure that fails leaves its findings out.
       // A measure that fails leaves its findings out, and the check says that it does.
@@ -193,15 +204,16 @@ export function usePrintCheck(): void {
             });
           if (measured) final = withClearance(final, measured, fits.push, fits.inPlace);
           // With the measure come the loads PartBuddy wrote down as it built (intent.json): told where they cross the layers (BC-24).
-          if (measured?.loads && !off.includes('layerLoad')) final = withLayerLoads(final, measured.loads, printed);
-          if (measured?.inserts) inserts = pocketsAsPrinted(measured.inserts, printed);
+          const { loads, inserts: pockets } = builtAsPrinted(measured ?? {}, poses);
+          if (loads && !off.includes('layerLoad')) final = withLayerLoads(final, loads, printed);
+          if (pockets) inserts = pocketsAsPrinted(pockets, printed);
           if (!measured || measured.incomplete) failed.push('clearance');
           unchecked = measured?.unchecked ?? [];
         }
-        // Parts that move (ADR 0027): every joint value runs from where it stands to its limits, and as far as it can go where it has none.
+        // Parts that move (ADR 0027): every joint value runs from where it prints to its limits, and as far as it can go where it has none.
         if (joints.length > 0) {
           // The box round all bodies only for a distance without a limit: 20 ms for 250 000 triangles.
-          const reach = joints.some((joint) => joint.values.some((value) => value.unit === 'mm' && (value.limits ?? [null]).includes(null))) ? reachOf(model.bodies) : 0;
+          const reach = joints.some((joint) => joint.values.some((value) => value.unit === 'mm' && (value.limits ?? [null]).includes(null))) ? reachOf(bodies) : 0;
           const { sweeps, more } = jointRuns(joints, reach);
           if (more) failed.push('joints');
           // SolidCraft takes a limited number of runs per call: block after block.
@@ -219,7 +231,7 @@ export function usePrintCheck(): void {
             const stop = stopped[i];
             return stop && stop !== 'unmeasured' ? [{ joint: sweep.name, unit: sweep.unit, to: sweep.to, ...(sweep.free ? { free: true } : {}), ...stop }] : [];
           });
-          final = withMotion(final, { joints, stops });
+          final = withMotion(final, { ...motion, stops });
         }
         return final;
       };
@@ -234,7 +246,7 @@ export function usePrintCheck(): void {
         .then((final) => {
           if (stale) return;
           // The light says it too: a measure that failed is no green (audit X-1).
-          useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: final, ...(failed.length > 0 ? { unmeasured: failed } : {}), ...(unchecked.length > 0 ? { unchecked } : {}) });
+          useStudio.getState().setPrintCheck({ documentId: model.documentId, revision: model.revision, result: asShown(final, poses), ...(failed.length > 0 ? { unmeasured: failed } : {}), ...(unchecked.length > 0 ? { unchecked } : {}) });
           report(final, false, failed, unchecked);
         });
     };

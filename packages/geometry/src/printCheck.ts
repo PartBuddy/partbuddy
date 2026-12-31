@@ -147,7 +147,7 @@ export type PrintFinding =
    * limit on that side, and `limit` is only where the run was to end (audit H-04).
    */
   | ({ kind: 'blocked'; severity: FindingSeverity; joint: string; bodies: [string, string]; at: number; limit: number; unit: JointUnit; free?: true } & Located)
-  /** A joint stands away from the position as designed, and the design is exported as it stands. */
+  /** A joint stands away from the position as designed and is exported as it stands: one the print pose cannot take back ({@link PrintCheck.rested}). */
   | { kind: 'posed'; severity: FindingSeverity; joint: string; value: number; unit: JointUnit }
   /** Features that build material but are not in the part as checked and exported: suppressed, or after the timeline's marker. */
   | { kind: 'leftOut'; severity: FindingSeverity; rolledBack: boolean; features: string[] }
@@ -163,9 +163,18 @@ export interface AssumedSize {
 
 export type JointUnit = 'deg' | 'mm';
 
+/** A joint and where it stands in the design, though it prints as designed. */
+export interface RestedJoint {
+  joint: string;
+  value: number;
+  unit: JointUnit;
+}
+
 /** A joint value as it stands, and where a sweep towards a limit stopped because two parts touched. */
 export interface MeasuredMotion {
   joints: { name: string; values: { unit: JointUnit; value: number }[] }[];
+  /** Joints left away from the position as designed, taken back to it for the check and the files for printing. */
+  rested?: RestedJoint[];
   stops: { joint: string; unit: JointUnit; to: number; stoppedAt: number; a: string; b: string; at: [number, number, number]; free?: boolean }[];
 }
 
@@ -174,6 +183,8 @@ export interface PrintCheck {
   findings: PrintFinding[];
   /** Loaded features {@link withLayerLoads} could not match to their body, so did not look at. */
   loadsSkipped?: { kind: string; body: string }[];
+  /** Joints that stand elsewhere in the design: checked and exported for printing as designed, so said but no finding. */
+  rested?: RestedJoint[];
 }
 
 /**
@@ -1647,7 +1658,7 @@ const bodyOf = (occurrence: string) => occurrence.replace(/:\d+$/, '');
 
 /**
  * Adds the motion of the joints (ADR 0027) to the check: a joint that parts stop before its limit,
- * and a joint left away from the position as designed. Both print, so both are warnings.
+ * and one that prints away from the position as designed. Both print, so both are warnings.
  */
 export function withMotion(check: PrintCheck, measured: MeasuredMotion): PrintCheck {
   const findings: PrintFinding[] = [...check.findings];
@@ -1663,7 +1674,8 @@ export function withMotion(check: PrintCheck, measured: MeasuredMotion): PrintCh
     }
   }
   findings.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-  return { ...check, status: statusOf(findings), findings };
+  const rested = (measured.rested ?? []).map((joint) => ({ ...joint, value: round(joint.value, 1) }));
+  return { ...check, status: statusOf(findings), findings, ...(rested.length > 0 ? { rested } : {}) };
 }
 
 /** The check with the sizes still marked as assumed; as it is while there are none. */

@@ -167,7 +167,7 @@
     "joints": {
       "title": "Bewegliche Teile",
       "reset": "Zur konstruierten Stellung",
-      "hint": "Ziehe ein bewegliches Teil in der Ansicht oder nimm seinen Regler: Losgelassen bleibt es dort stehen und wird so geprüft und exportiert. Abspielen bewegt nur die Ansicht.",
+      "hint": "Ziehe ein bewegliches Teil in der Ansicht oder nimm seinen Regler: Losgelassen bleibt es dort stehen. Geprüft und gedruckt wird trotzdem die Stellung wie konstruiert. Abspielen bewegt nur die Ansicht.",
       "failed": "SolidCraft hat das Gelenk nicht bewegt: {reason}",
       "play": "{name} abspielen",
       "follows": "{name} (folgt {driver}, nur in der Ansicht gekoppelt)",
@@ -2121,6 +2121,7 @@
     "measuring": "Die Prüfung läuft noch. Überschneidungen, zu enge Spalte oder ein blockiertes Gelenk können noch dazukommen.",
     "unmeasured": "Nicht oder nicht vollständig gemessen: {what}. Befunde dazu können fehlen.",
     "unchecked": "Nicht auf Abstände geprüft (Netzkörper): {bodies}",
+    "rested": "{joint} steht auf {value}. Geprüft und für den Druck exportiert (3MF, STL, Slicer) wird die Stellung wie konstruiert, STEP bleibt, wie das Modell steht.",
     "loadsSkipped": {
       "text": "Nicht geprüft, ob die Last quer zu den Lagen zieht: {features}. Seit dem Bauen verschoben, gedreht oder geändert – bitte selbst ansehen, wie das im Druck liegt.",
       "boss": "{count, plural, one {Schraubdom} other {# Schraubdome}} an {body}",

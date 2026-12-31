@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Label, Slider, SliderOutput } from 'react-aria-components';
 
 import type { Joint } from '../../../shared/contract';
+import { printValue } from '../../../shared/printPose';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
@@ -125,7 +126,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     const alone = play.length === 1 || order === 'inTurn';
     const targets = playable
       .filter((entry) => play.includes(entry.key))
-      .map((entry) => ({ ...entry, full: entry.range[1] - entry.range[0], ...playRange(entry.range, entry.value.value, alone ? stopsOf(stops, entry.joint, entry.value) : []) }));
+      .map((entry) => ({ ...entry, full: entry.range[1] - entry.range[0], ...playRange(entry.range, entry.value.value, alone ? stopsOf(stops, entry.joint, entry.value) : [], printValue(entry.joint, entry.value)) }));
     // The joints that played are gone (the assistant rebuilt them): nothing plays.
     if (targets.length === 0) {
       setPlay(null);
@@ -231,7 +232,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
         const joint = joints.find((entry) => entry.id === id);
         const value = joint?.values[index];
         if (!joint || !value) return null;
-        const way = playRange(jointRange(value), value.value, stopsOf(stops, joint, value));
+        const way = playRange(jointRange(value), value.value, stopsOf(stops, joint, value), printValue(joint, value));
         // A stop is known to the tenth: the part is held one before it, clear of what it meets.
         const [min, max] = way.range;
         return { ...way, range: [way.low ? Math.min(min + 0.1, value.value) : min, way.high ? Math.max(max - 0.1, value.value) : max], step: stepOf(value), value: value.value };
@@ -266,7 +267,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     const alone = keys.length === 1 || order === 'inTurn';
     const ways = playable
       .filter((entry) => keys.includes(entry.key))
-      .map((entry) => ({ joint: entry.joint.id, index: entry.index, value: entry.value.value, range: playRange(entry.range, entry.value.value, alone ? stopsOf(stops, entry.joint, entry.value) : []).range }));
+      .map((entry) => ({ joint: entry.joint.id, index: entry.index, value: entry.value.value, range: playRange(entry.range, entry.value.value, alone ? stopsOf(stops, entry.joint, entry.value) : [], printValue(entry.joint, entry.value)).range }));
     const gif = ways.length > 0 ? gifStudy(ways, order === 'together') : undefined;
     const take = recordView(canvas, Math.min(MAX_RECORDING, once * (order === 'inTurn' ? keys.length : 1)) * 1000);
     recording.current = take;

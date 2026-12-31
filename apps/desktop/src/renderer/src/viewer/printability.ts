@@ -2,6 +2,7 @@ import { laidBodies, overhangLimits, OVERHANG_LIMITS, Overhang, minimumFloor, mi
 import { useEffect, useMemo, useState } from 'react';
 
 import { overhangMapOf } from '../print/bodyMeasures';
+import { asPrinted, printPoses } from '../print/printPose';
 import { useStudio, type BodyModel } from '../state/store';
 import { WALL_FADE, wallTint } from './wallTint';
 
@@ -78,13 +79,13 @@ export function useWallTints(bodies: readonly BodyModel[], classes: readonly (Ui
   // Which bodies are coloured, as a key: new findings bring new classes, but must not start the measuring over.
   const coloured = classes.map((entry) => (entry ? 1 : 0)).join('');
   useEffect(() => {
-    const todo = bodies.flatMap((body, i) => (coloured[i] === '1' && measuredWalls.get(body.model)?.key !== keys[i] ? [i] : []));
+    const todo = laid.flatMap((body, i) => (coloured[i] === '1' && measuredWalls.get(body.model)?.key !== keys[i] ? [i] : []));
     let [at, ms, idle] = [0, 0, 0];
     let run: Generator<undefined, WallThickness> | null = null;
     const work = (deadline: IdleDeadline) => {
       while (at < todo.length && deadline.timeRemaining() > 0) {
         const i = todo[at] ?? 0;
-        const body = bodies[i];
+        const body = laid[i];
         if (!body) break;
         run ??= wallThickness(body.model, { nozzle, layer }, WALL_FADE, downs[i]);
         const start = performance.now();
@@ -101,11 +102,11 @@ export function useWallTints(bodies: readonly BodyModel[], classes: readonly (Ui
     };
     if (todo.length > 0) idle = requestIdleCallback(work);
     return () => cancelIdleCallback(idle);
-  }, [bodies, coloured, downs, keys, nozzle, layer]);
+  }, [laid, coloured, downs, keys, nozzle, layer]);
   return useMemo(
     () => {
       const minima = [minimumWall(nozzle), minimumFloor(layer)] as const;
-      return bodies.map((body, i) => {
+      return laid.map((body, i) => {
         const measuredBody = measuredWalls.get(body.model);
         if (!classes[i] || !measuredBody || measuredBody.key !== keys[i]) return null;
         const { thickness, floor } = measuredBody.walls;
@@ -114,15 +115,17 @@ export function useWallTints(bodies: readonly BodyModel[], classes: readonly (Ui
     },
     // `measured` counts the bodies done: their walls are in the WeakMap, not in state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bodies, classes, keys, measured],
+    [laid, classes, keys, measured],
   );
 }
 
-/** The bodies as the print check lays them: on their print face, a print-in-place piece on one bed. */
+/** The bodies as the print check lays them: every joint as designed, on their print face, a print-in-place piece on one bed. */
 function useLaidBodies(bodies: readonly BodyModel[]): (BodyModel & { printFace: string | undefined; group: string | undefined })[] {
   const printFaces = useStudio((s) => s.printFaces);
   const groups = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.printGroups : undefined));
-  return useMemo(() => bodies.map((body) => ({ ...body, printFace: printFaces[body.name], group: groups?.find((group) => group.includes(body.name))?.[0] })), [bodies, printFaces, groups]);
+  const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
+  const printed = useMemo(() => asPrinted(bodies, printPoses(joints)), [bodies, joints]);
+  return useMemo(() => printed.map((body) => ({ ...body, printFace: printFaces[body.name], group: groups?.find((group) => group.includes(body.name))?.[0] })), [printed, printFaces, groups]);
 }
 
 /** The classes of the bodies on screen while the printability colours are on; empty while off. */

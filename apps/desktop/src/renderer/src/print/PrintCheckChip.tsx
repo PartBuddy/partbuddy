@@ -1,4 +1,4 @@
-import { withinTurn, type AssumedSize, type PrintFinding, type PrintStatus } from '@partbuddy/geometry';
+import { withinTurn, type AssumedSize, type PrintCheck, type PrintFinding, type PrintStatus } from '@partbuddy/geometry';
 import { IconAlertCircle, IconAlertTriangle, IconArrowBackUp, IconChevronDown, IconCircleCheck, IconCircleDashed, IconCircleCheckFilled, IconCircleMinus, IconInfoCircle, IconLoader2, IconRefresh, IconSparkles, IconZoomScan } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,12 +31,19 @@ const TONE: Record<PrintStatus, keyof typeof CHIP> = { ready: 'success', warn: '
 /** Checking without a finding: the dashed frame in the strong border, the plain one read faint on the light title bar (#766 review). */
 const CHECKING = 'border-dashed border-border-strong bg-surface text-text-muted';
 
+/** A joint value as the check words it. */
+function useAmount(): (value: number, unit: 'deg' | 'mm') => string {
+  const { i18n } = useTranslation();
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  return (value, unit) => `${number.format(value)}${unit === 'deg' ? '°' : ' mm'}`;
+}
+
 /** One finding in words, with the numbers that matter. */
 export function useFindingText(): (finding: PrintFinding) => string {
   const { t, i18n } = useTranslation();
   const nozzle = useStudio((s) => s.print?.printer.nozzle ?? 0.4);
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
-  const amount = (value: number, unit: 'deg' | 'mm') => `${number.format(value)}${unit === 'deg' ? '°' : ' mm'}`;
+  const amount = useAmount();
   // Gaps to the thousandth, like the fits of the print profile: a push fit of 0.075 mm does not read 0.08.
   const gap = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
   return (finding) => {
@@ -156,6 +163,17 @@ export function SkippedLoads({ skipped }: { skipped: readonly { kind: string; bo
       {t('check.loadsSkipped.text', { features: list([...counts.values()].map(({ kind, body, count }) => t(`check.loadsSkipped.${kind}`, { count, body }))) })}
     </p>
   );
+}
+
+/** Joints that stand elsewhere in the design: checked and printed as designed all the same, so said without a colour. */
+function RestedJoints({ joints }: { joints: NonNullable<PrintCheck['rested']> }) {
+  const { t } = useTranslation();
+  const amount = useAmount();
+  return joints.map(({ joint, value, unit }, i) => (
+    <p key={`${joint}-${String(i)}`} className="text-sm text-text-muted" data-testid="print-check-rested">
+      {t('check.rested', { joint, value: amount(value, unit) })}
+    </p>
+  ));
 }
 
 /** `on` once it held for {@link PENDING_SHOWN_MS}; false at once when it ends. */
@@ -670,6 +688,7 @@ export function PrintCheckChip() {
               </ul>
             ) : null}
             {check.accepted && check.accepted.length > 0 ? <AcceptedList accepted={check.accepted} /> : null}
+            <RestedJoints joints={check.result.rested ?? []} />
             <PassedList findings={findings} overhang={overhang} />
             {check.measuring && open !== 'measuring' ? (
               <p role="status" className="flex items-start gap-2 text-sm text-text-muted" data-testid="print-check-measuring">

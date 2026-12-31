@@ -205,6 +205,9 @@ const skippedLine = (features: NonNullable<PrintCheckReport['loadsSkipped']>) =>
   const rest = features.length > 8 ? ` and ${String(features.length - 8)} more` : '';
   return `NOT checked for the load across the layers: ${String(features.length)} ${one ? 'feature' : 'features'} PartBuddy built (${named}${rest}); ${one ? 'its' : 'their'} place or direction no longer matches the body (moved, turned or changed since the build). Judge yourself how ${one ? 'it lies' : 'they lie'} in the print.`;
 };
+/** Joints left elsewhere: no fault of the part, but the model must know which pose the check and the files show. */
+const restedLine = (joints: NonNullable<PrintCheckReport['rested']>) =>
+  `Checked and exported for printing (3MF, STL, slicer) with every joint as designed, though in the design ${joints.map(({ joint, value, unit }) => `${JSON.stringify(joint)} stands at ${String(value)} ${unit}`).join(', ')}. That is no fault; only STEP keeps the pose as it stands.`;
 /** Mesh bodies have no faces to measure: `inspect.clearance` leaves them out however it is called, so the way is to convert them. */
 const uncheckedLine = (bodies: readonly string[]) =>
   `NOT measured for overlaps and gaps: ${bodies.map((name) => `"${name}"`).join(', ')}, mesh bod${bodies.length === 1 ? 'y' : 'ies'} SolidCraft does not measure. Convert ${bodies.length === 1 ? 'it' : 'them'} to faces (mesh.convert, for an open mesh with repair: true) to have ${bodies.length === 1 ? 'it' : 'them'} measured; until then judge ${bodies.length === 1 ? 'its' : 'their'} fit yourself.`;
@@ -276,7 +279,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
   const head =
     '[PartBuddy: ready-to-print check of the part as it is now (each body lying on its print face when it has one, else as designed along +Z on its own lowest point; overhangs by angle only):';
   const failed = report.unmeasured ?? [];
-  const preliminary = [...(report.measuring ? [preliminaryLine(report, view)] : []), ...(failed.length > 0 ? [unmeasuredLine(report, failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : []), ...(report.loadsSkipped ? [skippedLine(report.loadsSkipped)] : [])];
+  const preliminary = [...(report.measuring ? [preliminaryLine(report, view)] : []), ...(failed.length > 0 ? [unmeasuredLine(report, failed)] : []), ...((report.unchecked ?? []).length > 0 ? [uncheckedLine(report.unchecked ?? [])] : []), ...(report.loadsSkipped ? [skippedLine(report.loadsSkipped)] : []), ...(report.rested ? [restedLine(report.rested)] : [])];
   const measured = (['clearance', 'joints', 'parameters'] as const).filter((what) => !failed.includes(what)).map((what) => `, ${measuredName(report, what)}`).join('');
   if (report.findings.length === 0)
     return [`${head} nothing found ${report.measuring ? `so far (${checkedMesh(report)})` : `in what it checks (${checkedMesh(report)}${measured})`}.`, ...acceptedLine(report), ...preliminary, ...measureLines(report), `${NOT_CHECKED}${designLine(report)}${offLine(report)}]`].join('\n');
@@ -304,7 +307,7 @@ export function printCheckNote(report: PrintCheckReport, view = false): string {
  */
 /** Every finding with its faces and numbers, not the lines shown: a change in the thirteenth finding is a change. */
 function verdictOf(report: PrintCheckReport): string {
-  return JSON.stringify([report.status, report.measuring === true, report.unmeasured ?? [], report.unchecked ?? [], report.loadsSkipped ?? [], report.findings, report.omitted ?? 0, report.accepted ?? 0]);
+  return JSON.stringify([report.status, report.measuring === true, report.unmeasured ?? [], report.unchecked ?? [], report.loadsSkipped ?? [], report.rested ?? [], report.findings, report.omitted ?? 0, report.accepted ?? 0]);
 }
 
 export class CheckTold {

@@ -7,6 +7,7 @@ import { Box3, BufferAttribute, Group, type PerspectiveCamera, Quaternion, Spher
 
 import { playbackOrder, type AssemblyPlan, type PlayStep } from '../../../shared/assembly';
 import { platform } from '../platform';
+import { asPrinted, printPoses } from '../print/printPose';
 import { useStudio, type BodyModel } from '../state/store';
 import type { NestRequest, NestResponse } from '../workers/nest.worker';
 import { suggestAssembly, type PartBox } from './assemblyOrder';
@@ -132,8 +133,11 @@ export function usePlateLayout(bodies: BodyModel[], open: boolean, bed: [number,
   const faces = useStudio((s) => s.printFaces);
   const standard = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.standardParts : undefined));
   const groups = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.printGroups : undefined));
+  const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));
   const [layout, setLayout] = useState<PlateLayout>({ status: 'computing', result: null, poses: new Map() });
-  const inputs = useMemo(() => (open ? platePieces(bodies, groups ?? [], faces, standard) : []), [bodies, faces, groups, open, standard]);
+  // Laid out as they print: every joint as designed.
+  const rest = useMemo(() => printPoses(joints), [joints]);
+  const inputs = useMemo(() => (open ? platePieces(asPrinted(bodies, rest), groups ?? [], faces, standard) : []), [bodies, faces, groups, open, rest, standard]);
   useEffect(() => {
     if (!open || !bed || inputs.length === 0) return;
     const worker = new Worker(new URL('../workers/nest.worker.ts', import.meta.url), { type: 'module' });
@@ -157,7 +161,11 @@ export function usePlateLayout(bodies: BodyModel[], open: boolean, bed: [number,
         const input = inputs.find((entry) => entry.name === placement.id);
         if (!input) continue;
         const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), placement.angle).multiply(input.quaternion);
-        for (const member of input.members) poses.set(member, { position: [placement.x, placement.y, -input.floor], quaternion: turn.clone(), plate: placement.plate });
+        for (const member of input.members) {
+          const move = rest.get(member) ?? REST;
+          const at = new Vector3(...move.position).applyQuaternion(turn);
+          poses.set(member, { position: [placement.x + at.x, placement.y + at.y, at.z - input.floor], quaternion: turn.clone().multiply(new Quaternion(...move.quaternion)), plate: placement.plate });
+        }
       }
       // A part that does not fit is each of its bodies, so the view marks them all.
       const misfits = response.result.misfits.flatMap((misfit) => (inputs.find((entry) => entry.name === misfit.id)?.members ?? [misfit.id]).map((id) => ({ ...misfit, id })));
@@ -171,7 +179,7 @@ export function usePlateLayout(bodies: BodyModel[], open: boolean, bed: [number,
     return () => {
       worker.terminate();
     };
-  }, [inputs, open, bed]);
+  }, [inputs, open, bed, rest]);
   return layout.input === inputs ? layout : COMPUTING;
 }
 
