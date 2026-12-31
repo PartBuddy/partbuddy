@@ -55,9 +55,56 @@ describe('cleaning a scan', () => {
     expect(taken && [...taken].sort((a, b) => a - b)).toEqual(Array.from({ length: index.length / 3 - things }, (_, i) => things + i));
   });
 
+  /** A box of 40 × 40 × 60 with noise, on a table that holds `share` of the surface, with `below` of it seen under the table; or alone and closed. */
+  const scene = (share: number, noise = 0.05, wave = 0, below = 0) => {
+    const [positions, index]: [number[], number[]] = [[], []];
+    let seed = 7;
+    const off = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 2147483647 - 0.5) * 2 * noise;
+    };
+    const sheet = (n: number, m: number, at: (u: number, v: number) => Vec3) => {
+      const first = positions.length / 3;
+      for (let j = 0; j <= m; j += 1) for (let i = 0; i <= n; i += 1) positions.push(...at(i, j).map((value) => value + off()));
+      for (let j = 0; j < m; j += 1)
+        for (let i = 0; i < n; i += 1) {
+          const q = first + j * (n + 1) + i;
+          index.push(q, q + 1, q + n + 2, q, q + n + 2, q + n + 1);
+        }
+    };
+    sheet(40, 40, (u, v) => [u - 20, v - 20, 60]);
+    sheet(40, 60, (u, v) => [u - 20, -20, v]);
+    sheet(40, 60, (u, v) => [20 - u, 20, v]);
+    sheet(40, 60, (u, v) => [20, u - 20, v]);
+    sheet(40, 60, (u, v) => [-20, 20 - u, v]);
+    if (share === 0) sheet(40, 40, (u, v) => [u - 20, 20 - v, 0]);
+    const thing = index.length / 3;
+    const surface = (11_200 * share) / (1 - share - below);
+    const side = Math.round(Math.sqrt(surface));
+    if (share > 0) sheet(side, side, (u, v) => [u - side / 2, v - side / 2, wave * Math.sin(u / 25) * Math.cos(v / 30)]);
+    const table = index.length / 3 - thing;
+    if (below > 0) sheet(side, Math.max(1, Math.round((surface * below) / share / side)), (u, v) => [u - side / 2, side / 2, -6 - v]);
+    const mesh = movedScan({ positions: Float32Array.from(positions), index: Uint32Array.from(index), colors: null }, tilt);
+    const taken = findTable(mesh, facetsOf(mesh), 100)?.triangles ?? new Uint32Array();
+    return { thing: taken.filter((t) => t < thing).length / thing, table: taken.filter((t) => t >= thing && t < thing + table).length / table };
+  };
+
+  it.each([0.12, 0.3, 0.6].flatMap((share) => [[0.05, 0], [0.3, 0], [0.05, 0.2]].flatMap(([noise = 0, wave = 0]) => [0, 0.04, 0.08].map((below) => [share, noise, wave, below] as const))))(
+    'finds a table of %f of the surface, noise %f mm, bent by %f mm, with %f seen below it',
+    (share, noise, wave, below) => {
+      const taken = scene(share, noise, wave, below);
+      expect(taken.table).toBeGreaterThan(0.9);
+      expect(taken.thing).toBeLessThan(0.03);
+    },
+  );
+
+  it.each([0.05, 0.3])('does not take the flat underside of a part for a table, noise %f mm', (noise) => {
+    expect(scene(0, noise).thing).toBe(0);
+  });
+
   it('takes the table away and leaves the box', () => {
     const facets = facetsOf(scan);
-    const table = findTable(facets, 145);
+    const table = findTable(scan, facets, 145);
     expect(table).not.toBeNull();
     const rest = withoutTriangles(scan, table?.triangles ?? new Uint32Array());
     const back = movedScan(rest, tilt.clone().invert());
@@ -65,11 +112,11 @@ describe('cleaning a scan', () => {
     expect(table?.triangles.length).toBeGreaterThan(18_300);
     expect(rest.index.length / 3).toBeGreaterThan(6_900);
     expect(size(back)[2]?.[1]).toBeCloseTo(30, 0);
-    expect(findTable({ centre: new Float32Array(), normal: new Float32Array(), area: new Float32Array() }, 1)).toBeNull();
+    expect(findTable({ positions: new Float32Array(), index: new Uint32Array(), colors: null }, { centre: new Float32Array(), normal: new Float32Array(), area: new Float32Array() }, 1)).toBeNull();
   });
 
   it('finds the crumb', () => {
-    const table = findTable(facetsOf(scan), 145);
+    const table = findTable(scan, facetsOf(scan), 145);
     const rest = withoutTriangles(scan, table?.triangles ?? new Uint32Array());
     const box = { ...rest, index: rest.index };
     const { triangles, pieces } = loosePieces(box, facetsOf(box));

@@ -135,12 +135,34 @@ function* random(): Generator<number, never> {
 /** Triangles whose normal is within this of a plane's belong to it: a scanner's noise tilts small ones by 20° and more. */
 const ALONG = Math.cos((35 * Math.PI) / 180);
 
+/** Each triangle's normal, evened out with those round its corners: noise tilts the small triangles of a table by more than `ALONG`. */
+function smoothedNormals({ positions, index }: ScanMesh, { normal, area }: Facets): Float32Array {
+  // Plain loops: this goes over millions of triangles.
+  const sums = new Float64Array(positions.length);
+  for (let i = 0; i < index.length; i += 1) {
+    const [v, t] = [(index[i] ?? 0) * 3, Math.floor(i / 3)];
+    for (let k = 0; k < 3; k += 1) sums[v + k] = (sums[v + k] ?? 0) + (normal[t * 3 + k] ?? 0) * (area[t] ?? 0);
+  }
+  const smoothed = new Float32Array(normal.length);
+  for (let t = 0; t < area.length; t += 1) {
+    const [a, b, c] = [(index[t * 3] ?? 0) * 3, (index[t * 3 + 1] ?? 0) * 3, (index[t * 3 + 2] ?? 0) * 3];
+    const at = (k: number) => (sums[a + k] ?? 0) + (sums[b + k] ?? 0) + (sums[c + k] ?? 0);
+    const [x, y, z] = [at(0), at(1), at(2)];
+    const length = Math.sqrt(x * x + y * y + z * z) || 1;
+    smoothed[t * 3] = x / length;
+    smoothed[t * 3 + 1] = y / length;
+    smoothed[t * 3 + 2] = z / length;
+  }
+  return smoothed;
+}
+
 /**
- * The table a thing was scanned on: the plane that holds the most surface with everything else on one side of it.
- * Gives the triangles of it and of what lies below; null where no plane holds a tenth of the surface.
+ * The table a thing was scanned on: the plane that faces the thing and holds the most surface, with next to nothing behind it.
+ * The thing's own flat underside faces away from it and is none. Gives the triangles of the table and of what lies below.
  */
-export function findTable(facets: Facets, diagonal: number): { plane: ScanPlane; triangles: Uint32Array } | null {
-  const { centre, normal, area } = facets;
+export function findTable(mesh: ScanMesh, facets: Facets, diagonal: number): { plane: ScanPlane; triangles: Uint32Array } | null {
+  const { centre, area } = facets;
+  const normal = smoothedNormals(mesh, facets);
   const count = area.length;
   const next = random();
   const draw = () => next.next().value;
@@ -163,13 +185,17 @@ export function findTable(facets: Facets, diagonal: number): { plane: ScanPlane;
   const sample = Uint32Array.from({ length: 3000 }, pick);
   const band = Math.max(0.15, diagonal * 0.002);
   const p = (t: number) => new Vector3().fromArray(centre, t * 3);
+  const one = () => sample[Math.floor(draw() * sample.length)] ?? 0;
   let best: { origin: Vector3; normal: Vector3; hits: number } | null = null;
-  for (let round = 0; round < 600; round += 1) {
-    const [a, b, c] = [pick(), pick(), pick()];
+  // Three hits on a table of a twentieth come once in 8,000 draws, so most draws are dropped at a glance: their normals disagree.
+  for (let round = 0; round < 30_000; round += 1) {
+    const [a, b, c] = [one(), one(), one()];
     const origin = p(a);
     const n = p(b).sub(origin).cross(p(c).sub(origin));
     if (n.lengthSq() === 0) continue;
     n.normalize();
+    const tilts = [a, b, c].map((t) => n.x * (normal[t * 3] ?? 0) + n.y * (normal[t * 3 + 1] ?? 0) + n.z * (normal[t * 3 + 2] ?? 0));
+    if (!tilts.every((cosine) => cosine > ALONG) && !tilts.every((cosine) => cosine < -ALONG)) continue;
     let hits = 0;
     let facing = 0;
     let above = 0;
@@ -183,10 +209,9 @@ export function findTable(facets: Facets, diagonal: number): { plane: ScanPlane;
         if (Math.abs(cosine) > ALONG) [hits, facing] = [hits + 1, facing + Math.sign(cosine)];
       }
     }
-    // One side holds next to nothing: a plane through the middle of a thing is no table. Below a turntable a scanner sees its
-    // rim and clamps too (5 to 6 % in raw scans of 2026-12-31): then it has to be large, and to face the thing.
-    const turntable = hits > sample.length * 0.4 && (above >= below ? facing : -facing) > hits * 0.9;
-    if (Math.min(above, below) > sample.length * (turntable ? 0.1 : 0.02) || hits <= (best?.hits ?? sample.length * 0.1)) continue;
+    const faces = (above >= below ? facing : -facing) > hits * 0.8;
+    // Behind a turntable a scanner sees its rim and clamps too, 5 to 6 % in raw scans of 2026-12-31.
+    if (!faces || Math.min(above, below) > sample.length * 0.1 || hits <= (best?.hits ?? sample.length * 0.04)) continue;
     best = { origin, normal: above >= below ? n : n.negate(), hits };
   }
   if (!best) return null;
@@ -259,7 +284,7 @@ export function loosePieces(mesh: ScanMesh, facets: Facets): { triangles: Uint32
  */
 export function mayStandOnTable(mesh: ScanMesh, facets: Facets): boolean {
   const { min, max } = extent(mesh, new Matrix4());
-  const table = findTable(facets, Math.hypot(...max.map((value, axis) => value - (min[axis] ?? 0))));
+  const table = findTable(mesh, facets, Math.hypot(...max.map((value, axis) => value - (min[axis] ?? 0))));
   if (!table) return false;
   const facing = table.triangles.reduce((sum, t) => sum + (facets.area[t] ?? 0) * along(table.plane, facets.normal, t), 0);
   return facing > 0.4 * facets.area.reduce((sum, value) => sum + value, 0);
@@ -271,7 +296,7 @@ const SMALL = 0.25;
 
 /** All that is not the scanned thing: the table, what lies loose without it, and the clamps and torn rim round a turntable. Null where there is no table. */
 export function tableAndRests(mesh: ScanMesh, facets: Facets, diagonal: number): Uint32Array | null {
-  const table = findTable(facets, diagonal);
+  const table = findTable(mesh, facets, diagonal);
   if (!table) return null;
   const { centre, area } = facets;
   const { origin } = table.plane;
