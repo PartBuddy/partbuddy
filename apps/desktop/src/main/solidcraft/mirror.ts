@@ -573,11 +573,12 @@ export function withColours(structure: Structure, listing: unknown): Structure {
 }
 
 /**
- * How finely the view's meshes follow curved faces: SolidCraft's standard quality is a chord of 2e-4 of each body's size,
- * which meshed a 10 mm screw at 2 µm (35k triangles); small bodies get 0.01 mm instead, a third to a fifth of the
- * triangles (B16 measurement, docs/ui-2027/viewport.md). Exports for printing keep their own quality.
+ * How finely the view's meshes follow curved faces: SolidCraft's standard quality is a chord of 2e-4 of each body's size.
+ * That meshed a 10 mm screw at 2 µm (35k triangles), so small bodies get 0.01 mm instead, a third to a fifth of the
+ * triangles, and left the bores of a 120 mm part with visible corners, so larger ones get half the chord (B16 and SL-1
+ * measurements, docs/ui-2027/viewport.md). Exports for printing keep their own quality.
  */
-const VIEW_CHORD = { share: 2e-4, minMm: 0.01, maxMm: 1000 };
+const VIEW_CHORD = { share: 1e-4, minMm: 0.01, maxMm: 1000 };
 
 /** Each body's chord in mm by name, from the boxes `inspect.measure` gives; a body without a box is left out. */
 export function viewChords(measured: unknown): Map<string, number> {

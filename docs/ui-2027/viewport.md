@@ -1930,6 +1930,50 @@ nicht mehr an den Dreiecken. Ursache des einen langen Bildes zu Beginn des Drehe
 (r ≈ 0,2 mm) bekommen bei 0,01 mm nur wenige Segmente; Vorschauen beim Ziehen exportieren weiter fein; das lange Bild
 bei ~600 Draw Calls auf der UHD.
 
+### Nachtrag SL-1: rundere Bohrungsränder (31.12.2026)
+
+- *Ursache:* Der eckige Rand am Wandhalter kommt vom relativen Teil der Sehne, nicht vom Mindestwert: 2·10⁻⁴ von 123 mm
+  sind rund 0,025 mm. Der geplante kleinere Mindestwert (0,003 mm) ändert dort nichts.
+- *Verworfen:* Mindestwert 0,003 mm. screws25 kam auf 89k → 258k Dreiecke (2,9-fach), sep200 auf 232k → 845k (3,6-fach),
+  vereinbart war höchstens das 1,5-Fache.
+- *Lösung:* der relative Teil halbiert, 1·10⁻⁴, der Mindestwert bleibt 0,01 mm. Feiner werden nur Körper über 50 mm.
+  `EXPORT_QUALITY` unverändert.
+- *Dreiecke:* screws25 und sep200 gleich. Wandhalter 19k → 32k (1,67-fach), housing 87k → 131k (1,5-fach), hingedBox
+  67k → 89k, sign 11k → 15k; eine Vase Ø 200 × 300 mm 23k → 44k (1,9-fach). Diese Zahlen und die von oben stammen aus
+  `solidcraft-cli` (STL je Körper).
+- *Öffnen* (alt/neu/neu/alt auf der UHD, je ein Lauf auf der Quadro): screws25 5,4–5,7 → 5,5–5,8 s, sep200 11,5–12,0 →
+  11,6–11,8 s, housing 6,8–6,9 → 6,8–7,3 s, Wandhalter 3,1–3,2 → 3,3–3,5 s. Drehen auf beiden Karten am Bildtakt (p95 15,6 ms).
+- *Bewertung* (blind A/B, 14 Bildpaare): In den vier Paaren „Bohrung/Senkung nah von hinten“ gewinnt die neue Fassung, schon
+  in Originalgröße sichtbar (Treue 3 → 4). In den zehn übrigen, auch Bohrung nah von vorn, ist kein Unterschied zu sehen.
+- *Offen:* Die kleinen Innenkreise bleiben vergrößert leicht eckig.
+
+### Nachtrag SL-7: Aufwachbild auf der UHD, geschlossen (31.12.2026)
+
+- Das langsame erste Bild nach Leerlauf (150–520 ms im Dezember) tritt nicht mehr auf: 11–27 ms in jeder UHD-Messung, so viel
+  wie das Bild direkt danach. Eine eigene Probe mit 50 ms bis 4 s Ruhe zeigt dasselbe, 14–18 ms.
+- Warum es verschwand, ist nicht belegt. Seit den alten Messungen wechselte Electron von 45.3.2 auf 45.6.1; der
+  Intel-Treiber ist heute 32.0.101.7088, der damalige wurde nicht notiert. Kommt es wieder, zeigt die Probe über einen eigenen
+  leeren WebGL-Kontext, ob die Karte oder das Zeichnen wartet.
+
+### Nachtrag B4-1: UHD-Zeilen mit mehr Läufen (31.12.2026)
+
+UHD 770, Stufe Automatisch, alle Läufe am selben Tag bei 66 Hz; Spalten wie „Messung nach B4“. Die drei Vorlagen mit vier
+Läufen je zur Hälfte mit alter und neuer Sehne (SL-1).
+
+| Modell | Läufe | fps | p95 ms | GPU-ms Drehen | Hover ms | Pick ms/Bew. | Pick max ms | Arbeit ms/Bew. |
+|---|---|---|---|---|---|---|---|---|
+| wallHolder | 4 | 66 | 15,6 | 4,4–4,6 | 11,4–17,4 | 0,2 | 0,3–0,4 | 15,1–22,5 |
+| sign | 3 | 65,8–66 | 15,5–15,6 | 4,3–5,1 | 9,8–11,1 | 0,3–0,4 | 0,6–0,7 | 32,7–50,6 |
+| housing | 4 | 65,8–66 | 15,6 | 6,8–7,8 | 11,7–21,7 | 0,3 | 1–1,3 | 22,8–26,9 |
+| hingedBox | 4 | 65,6–66 | 15,5–15,6 | 6,1–6,5 | 10,7–14,5 | 0,4 | 0,6–0,8 | 46,6–55 |
+| fluxclick | 3 | 65,8–66 | 15,6 | 5,5–5,6 | 10,2–11 | 0,4 | 0,7–1 | 29–36,9 |
+| gross100k | 3 | 65,6–66 | 15,6 | 5,7 | 10,4–18,6 | 0,1 | 0,2–0,3 | 14,7–30,4 |
+| gross500k | 1 | 65,8 | 15,6 | 8,5 | 12,2 | 0,1 | 0,4 | 26,9 |
+
+- Alle Modelle drehen am Bildtakt; die alten Ausreißer (housing und gross500k, p95 bis 30 ms) traten nicht mehr auf.
+- *Offen:* gross500k (STL, 500.000 Dreiecke) öffnete in zwei von drei Läufen nicht innerhalb von 5 Minuten, einmal nach 109 s;
+  im Dezember waren es 7–41 s. Das Einlesen allein dauert in `solidcraft-cli` unter 1 s. Ursache nicht untersucht.
+
 ## Nachtrag W5 (Viewport-Bedienung)
 
 - **B11 Messen:** Umschalter „Abstand | Winkel“ im Messpanel. Winkel = drei Klicks (Punkt, Scheitel, Punkt), Wert am

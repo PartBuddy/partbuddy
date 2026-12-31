@@ -33,9 +33,9 @@ describe('mirroring while the design changes', () => {
 describe('chords of the view meshes', () => {
   const box = (name: string, max: number[]) => ({ name, bbox: { min: [0, 0, 0], max } });
 
-  it('keeps 2e-4 of a large body and never goes under 0.01 mm for a small one', () => {
+  it('takes 1e-4 of a large body and never goes under 0.01 mm for a small one', () => {
     const chords = viewChords({ bodies: [box('Plate', [300, 400, 0]), box('Screw', [5.5, 5.5, 11]), box('Huge', [1e8, 0, 0])] });
-    expect(chords.get('Plate')).toBeCloseTo(0.1);
+    expect(chords.get('Plate')).toBeCloseTo(0.05);
     expect(chords.get('Screw')).toBe(0.01);
     expect(chords.get('Huge')).toBe(1000);
   });
