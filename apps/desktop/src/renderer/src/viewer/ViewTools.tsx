@@ -10,6 +10,7 @@ import { runCommand, useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
 import { ScanPanel, useSelectedScan } from '../scan/ScanPanel';
 import { JointPanel, playableValues } from './JointPanel';
+import { CameraSections } from './CubeTools';
 import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
 import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
 import { usePrintabilityLimits } from './printability';
@@ -75,7 +76,7 @@ function DisplayModeMenu() {
   );
 }
 
-/** The five display modes, one chosen: in the bar's menu and in the 3D view's menu. */
+/** The five display modes, one chosen, and the camera's settings: in the bar's menu and in the 3D view's menu. */
 export function DisplayModeList() {
   const { t } = useTranslation();
   const mode = useStudio((s) => s.displayMode);
@@ -95,6 +96,7 @@ export function DisplayModeList() {
       {DISPLAY_MODES.map((id) => (
         <MenuItem key={id} id={id} label={t(`viewer.display.${id}`)} command={`view.display.${id}`} />
       ))}
+      <CameraSections />
     </Menu>
   );
 }

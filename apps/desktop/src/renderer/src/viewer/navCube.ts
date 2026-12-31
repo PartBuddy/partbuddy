@@ -77,3 +77,54 @@ export function faceFacing(rotation: Mat3, face: CubeFace): boolean {
   // The face's outward normal is the third column of its placement; turned into the view, +Z points at the viewer.
   return at(mul(rotation, FACES[face].position), 8) > 1e-3;
 }
+
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Vec3): Vec3 => {
+  const length = Math.hypot(...a);
+  return a.map((value) => value / length) as Vec3;
+};
+const turn = (rotation: Mat3, a: Vec3): Vec3 => [0, 1, 2].map((r) => at(rotation, r * 3) * a[0] + at(rotation, r * 3 + 1) * a[1] + at(rotation, r * 3 + 2) * a[2]) as Vec3;
+
+/** A flat piece of the drawn cube in world axes: its centre, its outward normal, its own "right", and its size in px. */
+export interface CubePart {
+  /** The view it stands for, as {@link cellDirection}. */
+  direction: Vec3;
+  centre: Vec3;
+  normal: Vec3;
+  right: Vec3;
+  width: number;
+  height: number;
+}
+
+/** The CSS transform that lays an element, centred in the cube, on a part; `push` moves the cube back, as {@link faceTransform} does. */
+export function partTransform(rotation: Mat3, { centre, normal, right }: Pick<CubePart, 'centre' | 'normal' | 'right'>, push: number): string {
+  const [x, y, z, p] = [turn(rotation, right), turn(rotation, cross(right, normal)), turn(rotation, normal), turn(rotation, centre)];
+  const list = [x[0], -x[1], x[2], 0, y[0], -y[1], y[2], 0, z[0], -z[1], z[2], 0, p[0], -p[1], p[2] - push, 1];
+  return `matrix3d(${list.map((value) => (Math.abs(value) < 1e-9 ? 0 : Number(value.toFixed(6)))).join(',')})`;
+}
+
+/** The bevels of a cube `size` px wide: the twelve edges and eight corners, cut `chamfer` px deep. */
+export function bevels(size: number, chamfer: number): CubePart[] {
+  const half = size / 2;
+  const parts: CubePart[] = [];
+  for (const x of [-1, 0, 1]) {
+    for (const y of [-1, 0, 1]) {
+      for (const z of [-1, 0, 1]) {
+        const direction: Vec3 = [x, y, z];
+        const sides = direction.filter((value) => value !== 0).length;
+        const normal = sides > 0 ? unit(direction) : direction;
+        if (sides === 2) {
+          const right = direction.map((value) => (value === 0 ? 1 : 0)) as Vec3;
+          parts.push({ direction, normal, right, centre: direction.map((value) => value * (half - chamfer / 2)) as Vec3, width: size - 2 * chamfer, height: chamfer * Math.SQRT2 });
+        } else if (sides === 3) {
+          const up = unit([-x, -y, 2 * z]);
+          const [width, height] = [chamfer * Math.SQRT2, chamfer * Math.SQRT2 * (Math.sqrt(3) / 2)];
+          // The element's middle lies a sixth of its height above the triangle's centre of gravity.
+          const centre = direction.map((value, i) => value * (half - (2 * chamfer) / 3) + (at(up, i) * height) / 6) as Vec3;
+          parts.push({ direction, normal, right: cross(up, normal), centre, width, height });
+        }
+      }
+    }
+  }
+  return parts;
+}

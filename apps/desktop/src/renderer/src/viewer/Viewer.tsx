@@ -1945,7 +1945,7 @@ export function Viewer() {
       ) : null}
       {/* One column at the top left: view tools first, then what the view reports; nothing overlaps at any width. */}
       {/* Room on the right for the view cube's card (its width, set by ViewCube) and a gap, so the tools never run under it. */}
-      <div className={`pointer-events-none absolute inset-0 flex flex-col items-start gap-2 p-3 pr-[calc(var(--view-cube-room,170px)+20px)] ${presenting ? 'hidden' : ''}`}>
+      <div className={`pointer-events-none absolute inset-0 flex flex-col items-start gap-2 p-3 pr-[calc(var(--view-cube-room,132px)+20px)] ${presenting ? 'hidden' : ''}`}>
         {model.status === 'ready' && (model.bodies.length > 0 || model.sketches.length > 0 || scanned) ? <ViewTools /> : null}
         {connection.state === 'connected' && connection.mirror === 'rebuilding' ? (
           <div className="rounded-md bg-surface-raised px-2 py-1 shadow-2">

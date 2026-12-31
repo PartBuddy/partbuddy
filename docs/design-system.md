@@ -150,13 +150,14 @@ brought it to the level of Onshape and Fusion:
   lines. Nothing in the view selects text when dragged.
 * View cube: the CubeNavigationAid of Bentley's iTwin.js AppUI (MIT, `viewer/navCube.ts`,
   notice in `navCube.LICENSE`), chosen by Manuel on 2026-11-07 over drei's cube, three-viewport-gizmo
-  and a Codex design. Its look since 2026-12-12 follows the target picture "Karte" Manuel chose: the
-  cube and the row under it (start view, camera follows, projection) share one card like the view
-  tools' bar; flat faces in `viewer-cube-face` with a fixed light from above, thin bevel bands
-  (`viewer-cube-rim`), darker corner chamfers (`viewer-cube-corner`), a hairline round each face
-  (`viewer-cube-line`), the names in sentence case, semibold (HTML over the canvas, so always
-  crisp); each face has 3 × 3 cells for corners, edges and centre that light up in the accent and
-  turn the view.
+  and a Codex design. Its look since 2026-12-31 is the "fine solid" Manuel chose in place of the card: a
+  sharp-edged cube of 80 px without a box round it, in the greys of the part (`viewer-cube-face-lit` to
+  `-dim` by a fixed light from above), its edges a fine line (`viewer-cube-edge-*`, `viewer-cube-line`), a
+  soft shadow under it (`viewer-cube-shadow`), the names in sentence case (HTML over the canvas, so always
+  crisp); each face has 3 × 3 cells for corners, edges and centre that light up in the accent
+  (`viewer-cube-hot`, `-hot-face`) and turn the view. The start view, the projection and "camera follows"
+  stand left of it only while the pointer or the keyboard focus is on them or the cube; the "Display" menu
+  always holds them, as a finger cannot hover. In a contrast theme it is drawn in that theme's colours.
 * World axes: red X and green Y through the origin, an axis triad in the lower left, the view cube
   in the upper right. View tools as one horizontal bar at the top left, above the live chips, so
   nothing overlaps at narrow widths; menus open below it.
