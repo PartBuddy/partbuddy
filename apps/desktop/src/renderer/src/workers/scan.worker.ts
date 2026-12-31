@@ -68,7 +68,8 @@ export interface ScanAnswers {
   write: Uint8Array;
   /** Null where the clicked face cannot stand that way. */
   stand: ScanEdited | null;
-  straight: ScanEdited;
+  /** Null where it stands straight already. */
+  straight: ScanEdited | null;
   smaller: ScanSmaller;
   export: Uint8Array;
   /** Null where no plane, cylinder, sphere or cone fits. */
@@ -236,7 +237,9 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'straight': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
-      return edit(loaded, movedScan(loaded.mesh, await straight(loaded.mesh, loaded.facets)));
+      const by = await straight(loaded.mesh, loaded.facets);
+      const still = new Matrix4().elements.every((value, i) => Math.abs((by.elements[i] ?? 0) - value) < 0.001);
+      return still ? { result: null } : edit(loaded, movedScan(loaded.mesh, by));
     }
     case 'undo': {
       const loaded = loadedOf(request.scan);

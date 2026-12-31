@@ -17,7 +17,14 @@ export function ScanDeviation({ scan }: { scan: ScanModel }) {
   const compared = useStudio(currentDeviation);
   const [picked, setPicked] = useState<string | null>(null);
   const bodies = model.status === 'ready' ? model.bodies.map((body) => body.name).filter((name) => !model.structure.standardParts?.includes(name)) : [];
-  const body = picked !== null && bodies.includes(picked) ? picked : bodies[0];
+  // The part rebuilt is as large as the scan; a holder built round it is not.
+  const box = scan.geometry?.boundingBox;
+  const unlike = (name: string) => {
+    const own = model.status === 'ready' ? model.bodies.find((entry) => entry.name === name)?.model.geometry : undefined;
+    if (own && !own.boundingBox) own.computeBoundingBox();
+    return box && own?.boundingBox ? box.min.distanceTo(own.boundingBox.min) + box.max.distanceTo(own.boundingBox.max) : Infinity;
+  };
+  const body = picked !== null && bodies.includes(picked) ? picked : bodies.toSorted((a, b) => unlike(a) - unlike(b))[0];
   // Nothing rebuilt yet, nothing to compare.
   if (body === undefined) return null;
   const number = (value: number, signed = false) => new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2, ...(signed ? { signDisplay: 'exceptZero' } : {}) }).format(value);
