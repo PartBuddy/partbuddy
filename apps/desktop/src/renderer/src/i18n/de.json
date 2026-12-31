@@ -3629,6 +3629,7 @@
     "convert": "Das Netz wird umgewandelt …",
     "create": "Das Projekt wird angelegt …",
     "delete": "Das Projekt kommt in den Papierkorb …",
+    "dependents": "SolidCraft prüft, was daran hängt …",
     "dimensions": "SolidCraft liest die Maße …",
     "done": "Fertig.",
     "duplicate": "Das Projekt wird kopiert …",

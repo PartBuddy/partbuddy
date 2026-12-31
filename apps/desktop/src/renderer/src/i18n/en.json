@@ -3629,6 +3629,7 @@
     "convert": "Converting the mesh …",
     "create": "Creating the project …",
     "delete": "Moving the project to the recycle bin …",
+    "dependents": "SolidCraft checks what depends on it …",
     "dimensions": "SolidCraft is reading the dimensions …",
     "done": "Done.",
     "duplicate": "Copying the project …",

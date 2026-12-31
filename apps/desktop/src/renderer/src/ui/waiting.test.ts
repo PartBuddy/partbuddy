@@ -29,6 +29,18 @@ describe('what runs is said while it runs', () => {
     vi.useRealTimers();
   });
 
+  it('does not say "Done." once it is read what a deletion takes along: nothing is deleted yet', async () => {
+    const { work, finish } = held();
+    Object.assign(globalThis, { window: { partbuddy: { design: { dependents: () => work } } } });
+    const { platform } = await import('../platform');
+    const read = platform().design.dependents(1);
+    await vi.advanceTimersByTimeAsync(SAY_MS);
+    expect(notice()?.tone).toBe('progress');
+    finish();
+    await read;
+    expect(notice()).toBeNull();
+  });
+
   it('says nothing of quick work', async () => {
     const { work, finish } = held();
     const done = waiting(work, 'change');

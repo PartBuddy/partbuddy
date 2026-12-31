@@ -4,7 +4,7 @@ import { useStudio, type Notice } from '../state/store';
 import { noticeDuration } from './NoticeCard';
 
 /** What the app waits for: the words of `waiting.<what>` in the language files. */
-export type Wait = 'assistant' | 'chat' | 'change' | 'convert' | 'create' | 'delete' | 'duplicate' | 'dimensions' | 'import' | 'insertPart' | 'note' | 'open' | 'redo' | 'repair' | 'solidcraft' | 'stop' | 'template' | 'undo';
+export type Wait = 'assistant' | 'chat' | 'change' | 'convert' | 'create' | 'delete' | 'dependents' | 'duplicate' | 'dimensions' | 'import' | 'insertPart' | 'note' | 'open' | 'redo' | 'repair' | 'solidcraft' | 'stop' | 'template' | 'undo';
 
 /** What runs is said after half a second, that it may take a while after five. */
 export const SAY_MS = 500;
