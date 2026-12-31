@@ -12,12 +12,12 @@ const check = (mesh: ScanMesh) => checkScan(mesh, facetsOf(mesh));
 
 describe('the check of a scan', { timeout: 120_000 }, () => {
   it('finds nothing at a closed part', () => {
-    expect(check(whole)).toEqual({ loose: 0, holes: 0, widest: 0, open: false, walls: null, heavy: false });
+    expect(check(whole)).toEqual({ table: false, loose: 0, holes: 0, widest: 0, open: false, walls: null, heavy: false });
   });
 
   it('counts the crumbs and sees the side that is missing', () => {
     expect(check(scannedFrom(whole, [0.1, 0.15, 0.98], 5)).open).toBe(true);
-    expect(check(boxOnTable()).loose).toBe(1);
+    expect(check(boxOnTable())).toMatchObject({ loose: 1, table: true });
   });
 
   it('sees the wall twice where a file holds two scans that do not lie on each other, and takes them apart', () => {

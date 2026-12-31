@@ -92,7 +92,7 @@ export async function checkScan(id: string): Promise<boolean> {
   });
   // One edited meanwhile is checked again.
   useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id && scan.geometry === geometry ? { ...scan, check } : scan)) }));
-  return check !== null && (check.loose > 0 || check.holes > 0 || check.open || check.walls !== null || check.heavy);
+  return check !== null && (check.table || check.loose > 0 || check.holes > 0 || check.open || check.walls !== null || check.heavy);
 }
 
 /** Marks what `table`, `loose` or a lasso would take away; nothing is changed until `cutScan`. */

@@ -1091,6 +1091,10 @@
     "check": {
       "title": "Scan-Check",
       "good": "Scan-Check: keine Löcher, keine losen Stücke, keine doppelte Wand.",
+      "table": "Steht das Teil noch auf einem Tisch oder Drehteller? Nimm ihn zuerst weg.",
+      "next": "Auch „{name}“ steht noch auf dem Tisch oder Drehteller.",
+      "goOn": "Weiter zu diesem Scan",
+      "sides": "{count, plural, one {Noch ein Scan} other {Noch # Scans}} im Projekt. Zeigen sie andere Seiten desselben Teils, führ sie erst zusammen: Dabei schließen sich viele Löcher.",
       "found": "Der Scan-Check hat etwas gefunden: Klick den Scan an.",
       "halves": "In der Datei stecken zwei Scans, die {apart} mm auseinander liegen: Die Wand ist doppelt.",
       "walls": "Die Wand ist stellenweise doppelt, {apart} mm auseinander, und lässt sich nicht trennen. Lade die Scans einzeln und führe sie hier zusammen.",
@@ -1127,6 +1131,7 @@
       "points": "Mit drei Punkten festlegen",
       "cancel": "Abbrechen",
       "done": "Zusammengeführt. „{name}“ ist ausgeblendet; „Schritt zurück“ trennt beide wieder.{count, plural, =0 {} one { # loser Splitter wurde weggelassen.} other { # lose Splitter wurden weggelassen.}}",
+      "fitAll": "Aufeinanderlegen",
       "layAll": "Alle {count} anderen anlegen",
       "workingAll": "Legt die Scans nacheinander aufeinander, das kann einige Minuten dauern …",
       "one": "„{name}“ passt, Versatz im Mittel {off} mm.",
@@ -1213,9 +1218,9 @@
     "control": {
       "label": "Am Teil gemessen",
       "compare": "Vergleichen",
-      "open": "Maßstab nicht geprüft. Miss mit dem Messschieber eine Breite oder einen Durchmesser am Teil und klick mit „Fläche messen“ dieselben Flächen an.",
+      "open": "Maßstab ungeprüft: Passungen können danebenliegen. Du kannst trotzdem weitermachen. Wer es genau braucht, misst am Teil eine Breite mit dem Messschieber und klickt mit „Fläche messen“ dieselben Flächen an.",
       "stated": "Maßstab steht in der Datei.",
-      "skip": "Ohne Kontrollmaß weiter",
+      "skip": "Ohne Messen weiter",
       "skipped": "Maßstab ungeprüft: Passungen können danebenliegen.",
       "checked": "Kontrollmaß passt: Teil {real} mm, Scan {scan} mm.",
       "left": "Kontrollmaß weicht ab: Teil {real} mm, Scan {scan} mm. Der Scan blieb, wie er war.",
@@ -1318,7 +1323,6 @@
     },
     "pocket": {
       "title": "Tasche",
-      "control": "Prüf zuerst den Maßstab mit einem Kontrollmaß oder geh oben ohne weiter.",
       "opening": "Einschieben",
       "from": {
         "top": "Von oben",
