@@ -2721,6 +2721,7 @@
     "base": "{part} als Basis",
     "undrawn": "Nicht im Modell",
     "fromAssistant": "Reihenfolge vom Assistenten festgelegt",
+    "fromTemplate": "Reihenfolge der Vorlage",
     "suggested": "Reihenfolge aus der Geometrie vorgeschlagen: Kontakt, von unten nach oben, Verbindungselemente zuletzt"
   },
   "plate": {

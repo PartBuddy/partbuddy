@@ -14,6 +14,7 @@
  * (0.40.0-rc.4), so no occurrence id has to be read first.
  */
 
+import type { AssemblyPlan } from './assembly';
 import { printInPlaceGap, type FitPrinter } from './designFit';
 import { DEFAULT_PRINTER, drawnHole, type ToolPrinter } from './toolFit';
 import { hingeDiameter, hingeProblem, hingeSteps, lipSteps, pinDiameter, printTogether, slideSteps, type HingeSpec } from './mechanisms';
@@ -481,4 +482,22 @@ export function templateSteps(id: TemplateId, german = false, printer: ToolPrint
 /** The print faces a template's script sets, by body and a point on the face: PartBuddy keeps them for its plate view as well. */
 export function templatePrintFaces(id: TemplateId, german = false, printer: ToolPrinter = DEFAULT_PRINTER): { body: string; point: [number, number, number] }[] {
   return templateSteps(id, german, printer).flatMap((step) => (step.command === 'body.print_face' ? [{ body: step.params.body as string, point: step.params.point as [number, number, number] }] : []));
+}
+
+/**
+ * The assembly order of a template whose parts are put together after printing, under the names of its bodies: the lid
+ * lies on the housing as assembled, so the print check takes the two as apart on purpose.
+ */
+export function templateAssembly(id: TemplateId, german = false): AssemblyPlan | null {
+  if (id !== 'housing') return null;
+  const [housing, lid] = german ? ['Gehäuse', 'Deckel'] : ['Housing', 'Lid'];
+  return {
+    version: 1,
+    source: 'template',
+    groups: [],
+    steps: [
+      { name: german ? `${housing} als Basis` : `${housing} as the base`, part: housing, target: null, direction: [0, 0, -1] },
+      { name: german ? `${lid} auf ${housing}` : `${lid} onto ${housing}`, part: lid, target: housing, direction: [0, 0, -1] },
+    ],
+  };
 }

@@ -43,8 +43,8 @@ export const assemblyGroupSchema = z
 export const assemblyPlanSchema = z
   .object({
     version: z.literal(1),
-    /** Who decided the order: the assistant while designing, or the geometry proposal. */
-    source: z.enum(['assistant', 'suggested']),
+    /** Who decided the order: the assistant while designing, the template the project began with, or the geometry proposal. */
+    source: z.enum(['assistant', 'template', 'suggested']),
     groups: z.array(assemblyGroupSchema).max(100),
     steps: z.array(assemblyStepSchema).min(1).max(500),
   })
@@ -124,8 +124,8 @@ export function playbackOrder(plan: AssemblyPlan): PlayStep[] {
   return played.filter((step) => step.bodies.length > 0);
 }
 
-/** The bodies the assistant's assembly order puts together, so printed apart on purpose; a proposal from the geometry says nothing of intent. */
+/** The bodies the assembly order of the assistant or of a template puts together, so printed apart on purpose; a proposal from the geometry says nothing of intent. */
 export function assembledBodies(plan: AssemblyPlan | null): Set<string> {
-  if (plan?.source !== 'assistant') return new Set();
+  if (plan === null || plan.source === 'suggested') return new Set();
   return new Set(playbackOrder(plan).flatMap((step) => (step.target === null ? step.bodies : [...step.bodies, step.target])));
 }

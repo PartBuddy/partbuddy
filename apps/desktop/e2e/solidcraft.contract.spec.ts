@@ -2893,8 +2893,10 @@ test('a template from the start page becomes a project whose sizes are its param
     await expect(page.locator('[data-testid="timeline-feature"][data-state="ok"]').first()).toBeVisible();
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
     await page.getByTestId('print-check').click();
-    // Assembled, the lid lies on the housing: the light says so, and nothing else.
-    await expect(page.getByTestId('print-check-panel')).toContainText('Housing and Lid are separate bodies');
+    // Assembled, the lid lies on the housing: the template's assembly order says so, and the light is green.
+    await expect(page.getByTestId('print-check-panel')).toBeVisible();
+    await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await expect(page.locator('[data-testid="check-finding"]')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('template-housing.png') });
     await page.keyboard.press('Escape');
 

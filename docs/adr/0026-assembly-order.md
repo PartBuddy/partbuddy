@@ -27,7 +27,7 @@ designs the parts (what clips into what, which way a lid goes on), the geometry 
 guess it, and joints would force a component structure onto designs that do not need one.
 
 * Schema (`apps/desktop/src/shared/assembly.ts`, Zod, part of the IPC contract): `version: 1`,
-  `source` (`assistant` or `suggested`), `groups` (sub-assemblies with their `parent`, nested to any
+  `source` (`assistant`, `template` or `suggested`), `groups` (sub-assemblies with their `parent`, nested to any
   depth, no loops) and `steps` with `name`, `part` (a body or a group), `target` (what it joins
   onto), `direction` (the way the part moves into place, model space, Z up) and `group`.
 * Kept as `assembly.json` in the project folder, written through a temporary file. A missing or
@@ -35,6 +35,7 @@ guess it, and joints would force a component structure onto designs that do not 
 * The assistant sets it with the PartBuddy tool `partbuddy_assembly` (both routes, never forwarded
   to SolidCraft). PartBuddy checks it against the schema and the bodies of the design and answers
   with the names it knows when a part is unknown.
+* A template whose parts are put together after printing writes its order with the project (2026-12-31).
 * Without an order the view proposes one from the bodies' boxes: the largest of the lowest parts is
   the base; then parts that touch what is placed, a part inside another first, bottom up; standard
   parts and very small parts last. Each step joins the part it touches most, from above when it

@@ -84,6 +84,7 @@ describe('assemblyPlanSchema', () => {
     const bodies = assembledBodies({ ...plan, steps: [...plan.steps, { name: 'Onto the stand', part: 'Base', target: 'Stand', direction: [0, 0, -1] }] });
     for (const body of ['Base', 'Pin', 'Leaf', 'Stand']) expect(bodies.has(body), body).toBe(true);
     expect(assembledBodies({ ...plan, source: 'suggested' }).size).toBe(0);
+    expect(assembledBodies({ ...plan, source: 'template' }).has('Pin')).toBe(true);
     expect(assembledBodies(null).size).toBe(0);
   });
 });

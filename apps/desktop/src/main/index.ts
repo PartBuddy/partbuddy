@@ -83,7 +83,7 @@ import { withFactsTool } from './agents/factsTool';
 import { ScanDesk, withScanTool } from './agents/scanTool';
 import { withTippingTool } from './agents/tippingTool';
 import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
-import { templatePrintFaces, templateSteps } from '../shared/templates';
+import { templateAssembly, templatePrintFaces, templateSteps } from '../shared/templates';
 import { pictureFrame, testPieceSteps } from '../shared/testPieces';
 import { sketchNote } from './agents/sketchNote';
 import { photoFile, photoNote } from './agents/photoNote';
@@ -1991,6 +1991,8 @@ if (!app.requestSingleInstanceLock()) {
       } finally {
         if (templateBuild === build) templateBuild = null;
       }
+      const order = templateAssembly(template, german);
+      if (order) writeAssembly(dirname(target), order);
       await switchProject(() => Promise.resolve(target));
       // A part the template lays down for printing (the stop on its top) lies so on the plate as well.
       for (const { body, point } of templatePrintFaces(template, german, toolPrinter())) {

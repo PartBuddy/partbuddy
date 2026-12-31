@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box3, BufferAttribute, Group, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from 'three';
 
-import { playbackOrder, type PlayStep } from '../../../shared/assembly';
+import { playbackOrder, type AssemblyPlan, type PlayStep } from '../../../shared/assembly';
 import { platform } from '../platform';
 import { useStudio, type BodyModel } from '../state/store';
 import type { NestRequest, NestResponse } from '../workers/nest.worker';
@@ -56,10 +56,10 @@ export function useBodyBoxes(bodies: BodyModel[]): Map<string, Box> {
 }
 
 /**
- * The assembly order as it plays: the assistant's (ADR 0026), cut to the bodies that exist, or the
+ * The assembly order as it plays: the assistant's or the template's (ADR 0026), cut to the bodies that exist, or the
  * one proposed from the geometry when there is none or none of its parts exist any more.
  */
-export function usePlaySteps(bodies: BodyModel[]): { steps: PlayStep[]; source: 'assistant' | 'suggested' } {
+export function usePlaySteps(bodies: BodyModel[]): { steps: PlayStep[]; source: AssemblyPlan['source'] } {
   const { t } = useTranslation();
   const stored = useStudio((s) => s.assembly);
   const standard = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.standardParts : undefined));
@@ -75,7 +75,7 @@ export function usePlaySteps(bodies: BodyModel[]): { steps: PlayStep[]; source: 
       const rest = bodies.filter((body) => !named.has(body.name));
       if (steps.length > 0) {
         const extra = rest.map((body): PlayStep => ({ name: t('assembly.join', { part: body.name, target: steps[0]?.bodies[0] ?? '' }), bodies: [body.name], target: steps[0]?.bodies[0] ?? null, direction: [0, 0, -1], group: null }));
-        return { steps: [...steps, ...extra], source: 'assistant' };
+        return { steps: [...steps, ...extra], source: stored.source };
       }
     }
     const parts: PartBox[] = bodies.map((body) => ({ name: body.name, ...(boxes.get(body.name) ?? { min: [0, 0, 0], max: [0, 0, 0] }), standard: standard?.includes(body.name) ?? false }));

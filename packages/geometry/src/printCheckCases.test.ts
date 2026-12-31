@@ -364,7 +364,10 @@ describe("PartBuddy's templates (BC-27 review B1)", () => {
     for (const profile of [PLA, { ...PLA, nozzle: 0.6, layer: 0.3 }, { ...PLA, overhang: 40 }]) {
       expect(kinds(checkPrint(bodies, profile).findings).filter((kind) => kind === 'smallHole' || kind === 'narrowGap'), `${id} ${JSON.stringify(profile)}`).toEqual([]);
     }
-    // The housing's one warning stays the lid lying on it (solidcraft.contract.spec.ts, sharing package).
-    if (id === 'housing') expect(kinds(checkPrint(bodies, PLA).findings)).toEqual(['separate']);
+    // The housing's one warning is the lid lying on it, and its assembly order (templateAssembly) says that is on purpose.
+    if (id === 'housing') {
+      expect(kinds(checkPrint(bodies, PLA).findings)).toEqual(['separate']);
+      expect(checkPrint(bodies.map((body) => ({ ...body, assembled: true })), PLA)).toMatchObject({ status: 'ready', findings: [] });
+    }
   }, 60_000);
 });
