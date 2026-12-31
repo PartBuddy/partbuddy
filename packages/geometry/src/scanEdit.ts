@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, SRGBColorSpace, Color, Vector3 } from 'three';
+import { Box3, Matrix4, Quaternion, SRGBColorSpace, Color, Vector3 } from 'three';
 
 import type { ScanMesh } from './scan';
 import { add, cross, sub, unit } from './scanVec';
@@ -267,14 +267,49 @@ export function piecesOf({ positions, index }: ScanMesh, { area }: Facets): { ro
   return { root, sums, largest };
 }
 
-/** Pieces that hang together with less than a twentieth of the largest one's surface, and how many there are; `whole`: the scan is one piece. */
+/** From this share of the thing's surface on a loose piece may be its own. */
+const OWN = 0.01;
+
+/**
+ * Loose pieces that are the thing's own: a stick's cap whose dark stem no scanner saw floats over it. They are no splinters,
+ * and lie nearer to the thing than they are wide (9 and 11 mm in raw scans of 2026-12-31; what is left of a turntable 24 mm and more).
+ * `piece` tells the piece of each triangle, or -1 for one that is gone.
+ */
+export function ownPieces({ centre }: Facets, piece: Int32Array, sums: Map<number, number>, largest: number): Set<number> {
+  const whole = sums.get(largest) ?? 0;
+  const own = new Set<number>();
+  for (const [id, sum] of sums) {
+    if (id === largest || sum < whole * OWN || sum >= whole / 20) continue;
+    const box = new Box3();
+    const at = new Vector3();
+    piece.forEach((entry, t) => {
+      if (entry === id) box.expandByPoint(at.fromArray(centre, t * 3));
+    });
+    const middle = box.getCenter(new Vector3());
+    const half = box.getSize(at).lengthSq() / 4;
+    for (let t = 0; t < piece.length; t += 1) {
+      if (piece[t] !== largest) continue;
+      const away = ((centre[t * 3] ?? 0) - middle.x) ** 2 + ((centre[t * 3 + 1] ?? 0) - middle.y) ** 2 + ((centre[t * 3 + 2] ?? 0) - middle.z) ** 2;
+      if (away >= half) continue;
+      own.add(id);
+      break;
+    }
+  }
+  return own;
+}
+
+/** Pieces that hang together with less than a twentieth of the largest one's surface and are not its own, and how many there are; `whole`: the scan is one piece. */
 export function loosePieces(mesh: ScanMesh, facets: Facets): { triangles: Uint32Array; pieces: number; whole: boolean } {
   const { index } = mesh;
   const { area } = facets;
   const { root, sums, largest } = piecesOf(mesh, facets);
-  const loose = new Set([...sums].filter(([, sum]) => sum < (sums.get(largest) ?? 0) / 20).map(([piece]) => piece));
+  const piece = Int32Array.from(area, (_, t) => root(index[t * 3] ?? 0));
+  const own = ownPieces(facets, piece, sums, largest);
+  const loose = new Set([...sums].filter(([id, sum]) => sum < (sums.get(largest) ?? 0) / 20 && !own.has(id)).map(([id]) => id));
   const triangles: number[] = [];
-  for (let t = 0; t < area.length; t += 1) if (loose.has(root(index[t * 3] ?? 0))) triangles.push(t);
+  piece.forEach((id, t) => {
+    if (loose.has(id)) triangles.push(t);
+  });
   return { triangles: Uint32Array.from(triangles), pieces: loose.size, whole: sums.size < 2 };
 }
 
@@ -313,10 +348,15 @@ export function tableAndRests(mesh: ScanMesh, facets: Facets, diagonal: number):
   const pieces = Int32Array.from(kept, (_, i) => root(rest.index[i * 3] ?? 0));
   kept.forEach((t, i) => inmost.set(pieces[i] ?? 0, Math.min(inmost.get(pieces[i] ?? 0) ?? Infinity, out(t))));
   const whole = sums.get(largest) ?? 0;
+  const piece = new Int32Array(area.length).fill(-1);
+  kept.forEach((t, i) => {
+    piece[t] = pieces[i] ?? 0;
+  });
+  const own = ownPieces(facets, piece, sums, largest);
   return Uint32Array.from([...table.triangles, ...kept.filter((_, i) => {
-    const piece = pieces[i] ?? 0;
-    const share = (sums.get(piece) ?? 0) / whole;
-    return share < 1 / 20 || (share < SMALL && (inmost.get(piece) ?? 0) > OUT * reach);
+    const id = pieces[i] ?? 0;
+    const share = (sums.get(id) ?? 0) / whole;
+    return (share < 1 / 20 && !own.has(id)) || (share < SMALL && (inmost.get(id) ?? 0) > OUT * reach);
   })]);
 }
 

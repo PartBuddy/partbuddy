@@ -7,7 +7,8 @@ import { NoticeCard, noticeDuration } from '../ui/NoticeCard';
 
 /**
  * How far the 3D view ends from the right and the bottom of the area the notice sits in: the notice stands at the
- * bottom right of the view, clear of the chat beside it and of the timeline under it (axe target-size).
+ * bottom right of the view, clear of the chat beside it and of the timeline under it (axe target-size). A bar along the
+ * view's bottom adds its height as `--view-bar-room` (ScanMarking.tsx).
  */
 function useViewInset(region: RefObject<HTMLDivElement | null>, active: boolean): { right: number; bottom: number } {
   const [inset, setInset] = useState({ right: 0, bottom: 0 });
@@ -102,7 +103,7 @@ export function Toast() {
       data-react-aria-top-layer="true"
       ref={region}
       className="pointer-events-none absolute left-0 z-30 flex justify-end p-3"
-      style={{ right: inset.right, bottom: inset.bottom }}
+      style={{ right: inset.right, bottom: `calc(${String(inset.bottom)}px + var(--view-bar-room, 0px))` }}
     >
       {notice && !presenting ? (
         <div
