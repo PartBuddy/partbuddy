@@ -9,10 +9,11 @@
 - **A wall for a thin scan (beta):** where only one side was scanned, PartBuddy adds the thickness you name and marks the thinnest place. So far tried on half of a real scan, not on a part that was really scanned from one side only.
 - **Downloaded models as templates:** load a 3MF in its own unit and pick which of its parts you mean. The assistant rebuilds such a model with round sizes, as its designer most likely typed them, and reminds you that the licence of the original still counts. Rebuilding has not been tried on a real download yet.
 - **Scans in and out:** scans that hold only points work when they come with normals. Save a scan as STL or 3MF, on wish with fewer triangles, or take an even layer off one that came out too large.
+- **Several files at once:** drop several scans or parts together, and all of them go into the project. A file that does not load is named, the others still come in.
 - **Pull parts along their joint:** while "Moving parts" is open, drag a lid or a slide right in the view. The exploded view now shows every part of a large assembly and sits tighter.
 - **Will it tip over?** For a stand or a holder that stands free, the assistant works out how far it may lean before it falls, and which way.
 - **Where a size comes from:** a parameter taken from a data sheet links to its source in its row. One that nobody measured or looked up is marked as assumed, and the print check stays yellow until you confirm it.
-- **A clearer print check:** features that were moved or turned stay in the check, countersunk screws are no longer called out of reach when nothing is in the way, and the housing and wall holder templates open without a yellow hint. A lid you closed to look at it is still checked and exported for printing as designed.
+- **A clearer print check:** features that were moved or turned stay in the check, countersunk screws are no longer called out of reach when nothing is in the way, rounded corners are no longer called too thin when they are not, and the housing and wall holder templates open without a yellow hint. A lid you closed to look at it is still checked and exported for printing as designed.
 - **Named after your part:** a new part with a bought screw in it is no longer saved under the name of the screw.
 
 None of the scan results has been test-printed yet. Tell us what works with your scanner and what does not.
