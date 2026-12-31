@@ -1,7 +1,7 @@
 import { Box3, Sphere, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { clearOfCovers, gridStep, needsReframe } from '../src/renderer/src/viewer/framing';
+import { fitBoxes, freeRegions, gridStep, needsReframe } from '../src/renderer/src/viewer/framing';
 
 const sphere = (x: number, y: number, z: number, radius: number) => new Sphere(new Vector3(x, y, z), radius);
 
@@ -72,22 +72,54 @@ describe('edgeLookFor', () => {
   });
 });
 
-describe('clearOfCovers', () => {
-  const camera = { fov: 50, aspect: 1, up: new Vector3(0, 0, 1) };
-  const box = new Box3(new Vector3(-100, -100, -100), new Vector3(100, 100, 100));
-  const from = new Vector3(0, -1, 0);
-  const corner = { minX: 0.5, maxX: 1, minY: 0.5, maxY: 1 };
-
-  it('keeps the distance when nothing is covered or the box is clear', () => {
-    expect(clearOfCovers(camera, box, new Vector3(), from, 1000, [])).toBe(1000);
-    expect(clearOfCovers(camera, box, new Vector3(), from, 1000, [corner])).toBe(1000);
+describe('freeRegions', () => {
+  it('leaves the view beside or below a cover in a corner, and only below one across the middle', () => {
+    const cube = { minX: 0.5, maxX: 1, minY: 0.4, maxY: 1 };
+    const bar = { minX: -0.8, maxX: 0.4, minY: 0.9, maxY: 1 };
+    expect(freeRegions([cube, bar])).toEqual([
+      { minX: -0.95, maxX: 0.95, minY: -0.95, maxY: 0.4 },
+      { minX: -0.95, maxX: 0.5, minY: -0.95, maxY: 0.9 },
+    ]);
   });
 
-  it('backs off until the box leaves the covered corner, but not without end', () => {
-    const near = clearOfCovers(camera, box, new Vector3(), from, 300, [corner]);
-    expect(near).toBeGreaterThan(300);
-    expect(near).toBeLessThanOrEqual(300 * 1.4 + 1e-6);
-    // The whole view covered: stops at the limit instead of running away.
-    expect(clearOfCovers(camera, box, new Vector3(), from, 300, [{ minX: -1, maxX: 1, minY: -1, maxY: 1 }])).toBeCloseTo(420);
+  it('gives the whole view where nothing usable is left', () => {
+    expect(freeRegions([{ minX: -1, maxX: 1, minY: -1, maxY: 1 }])).toEqual([{ minX: -0.95, maxX: 0.95, minY: -0.95, maxY: 0.95 }]);
+  });
+});
+
+describe('fitBoxes', () => {
+  const camera = { fov: 90, aspect: 1, up: new Vector3(0, 0, 1) };
+  const from = new Vector3(1, 0, 0);
+  const whole = [{ minX: -1, maxX: 1, minY: -1, maxY: 1 }];
+  const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
+  /** Where the corners of the boxes show, in view coordinates. */
+  const shown = (boxes: Box3[], fit: ReturnType<typeof fitBoxes>) =>
+    boxes.flatMap((b) => [b.min.x, b.max.x].flatMap((x) => [b.min.y, b.max.y].flatMap((y) => [b.min.z, b.max.z].map((z) => {
+      const depth = fit.distance - (x - fit.target.x);
+      return [(y - fit.target.y - fit.aside[0]) / depth, (z - fit.target.z - fit.aside[1]) / depth] as const;
+    }))));
+
+  it('stands back just far enough to see every corner', () => {
+    // Seen from +X at 90 degrees: the near corners (x = 1) sit 1 off the axis, so 1 + 1 back from the centre.
+    const { distance, aside } = fitBoxes(camera, [box], from, whole);
+    expect(distance).toBeCloseTo(2);
+    expect(Math.hypot(...aside)).toBeCloseTo(0);
+    // A wide view needs no more room sideways; the height decides.
+    expect(fitBoxes({ ...camera, aspect: 2 }, [box], from, whole).distance).toBeCloseTo(2);
+  });
+
+  it('fits what the parts cover, not the empty corners of their common box, into the free region', () => {
+    const parts = [box, new Box3(new Vector3(-9, 5, 0), new Vector3(-8, 6, 1))];
+    const region = { minX: -1, maxX: 0.5, minY: -0.6, maxY: 0.9 };
+    const points = shown(parts, fitBoxes(camera, parts, from, [region]));
+    expect(Math.min(...points.map(([x]) => x))).toBeCloseTo(region.minX);
+    expect(Math.max(...points.map(([x]) => x))).toBeCloseTo(region.maxX);
+    expect(points.every(([, y]) => y >= region.minY && y <= region.maxY)).toBe(true);
+  });
+
+  it('takes the region that shows the parts largest', () => {
+    const flat = [new Box3(new Vector3(-1, -4, -1), new Vector3(1, 4, 1))];
+    const [below, beside] = [{ minX: -1, maxX: 1, minY: -1, maxY: 0.2 }, { minX: -1, maxX: 0.3, minY: -1, maxY: 1 }];
+    expect(fitBoxes(camera, flat, from, [beside, below]).distance).toBeCloseTo(fitBoxes(camera, flat, from, [below]).distance);
   });
 });

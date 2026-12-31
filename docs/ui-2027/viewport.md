@@ -2447,6 +2447,21 @@ anderen zurücktreten, die Kamera lässt das Modell klein, und „Rollen von unt
 Kaufteile ohne Körper). Spielt die Montage durch, braucht ein so großes Modell mehrere Minuten, weil jedes Bild
 höchstens 0,1 s weiterzählt.
 
+### Nachtrag ROL-1: Explosion, Hervorhebung, Bildausschnitt (31.12.2026)
+
+- *Ursachen:* Jedes Teil fuhr das 1,4-Fache seiner eigenen Länge aus, auch ein Turm auf 7-mm-Zapfen. Die Kamera rahmte
+  den gemeinsamen Kasten aller Teile und Startplätze, dessen Ecken leer sind. Am Ende eines Schritts war das Teil des
+  nächsten schon zu sehen.
+- *Explosion* (`explode.ts`): Ein Teil fährt so weit, bis es frei steht, und geht mit allem mit, was es berührt. Lange
+  Einschübe an einer offenen Seite gehen dorthin hinaus. Der Regler beginnt ganz auseinander.
+- *Montage:* Das Teil des Schritts hat Tönung und Umriss der Auswahl, die anderen treten nur noch zu 35 % zurück. Die
+  Kamera rahmt je Bauabschnitt die Teile selbst in die größte freie Fläche (`framing.ts` `fitBoxes`) und geht am Ende
+  eines Abschnitts näher heran. Ein Schritt mit Kaufteilen ohne Körper zeigt die Unterseite, färbt die Teile mit
+  Schraublöchern und trägt „Nicht im Modell“.
+- *Bewertung* (blind A/B, Runde 2, T/K/D/L, `main` → neu): Schritte 2, 7, 9, 11, 15 und 16 hell und dunkel von 1–4 auf
+  4–5, alle Werte mindestens 4. Explosion hell 2/2/2/3 → 3/3/3/4, dunkel 2/2/2/2 → 3/3/3/4: Ziel nicht erreicht.
+  Der Sockel links hinten ist verdeckt, der links vorn fast; die Teile ballen sich rechts, die Schublade steht abseits.
+
 ## Ansichtswürfel in einer Karte (30.12.2026)
 
 Zielbild „Karte“ (Manuel, 12.12.2026): Würfel, Startansicht, „Kamera folgt“ und Projektion liegen in einer gerahmten Karte

@@ -73,7 +73,8 @@ import { NotePins } from '../notes/NotePins';
 import { FindingMarks } from './FindingMarks';
 import { useDepthCue, useScreenDashes } from './lineLook';
 import { DimensionMarks, useDimensionMarks } from './Dimensions';
-import { activeStep, type Vec3 as ExplodeVec } from './explode';
+import { activeStep, fitsUndrawn, type Vec3 as ExplodeVec } from './explode';
+import { hasScrewHole } from './holeWall';
 import { Animator, ExplodeCamera, PlateBed, PlaybackCamera, PlaybackClock, usePlateLayout, usePlaySteps, useProjectViewData, useTargetPoses, type PlateLayout, type Pose } from './motion';
 import { MoveFields, MoveHandle } from './MoveHandle';
 
@@ -116,7 +117,7 @@ const scene = {
   // Mixed as CSS mixes and set back by the tone curve (`selectionFill`): mixed linearly it read grey-lavender (review of #718).
   selectionTint: 0.4,
   // Parts outside the assembly step that plays move this far toward the background (audit B-22).
-  dimmedTint: 0.6,
+  dimmedTint: 0.35,
   // Hover and selection fade in and out over this long, at once under reduced motion (audit M-12).
   colorFadeMs: 120,
   // See-through faces in the X-ray display mode.
@@ -253,7 +254,11 @@ function Body({
   // The geometry whose colours are on screen; a new one is painted at once, not faded in from black.
   const painted = useRef<BodyModel['model'] | null>(null);
   const paper = mode === 'hiddenEdges';
-  const base = useMemo(() => (paper ? colors.paper.clone() : own ? new Color(own) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0), [paper, own, colors, dimmed]);
+  const plays = emphasis === 'active';
+  const base = useMemo(() => {
+    const color = (paper ? colors.paper.clone() : own ? new Color(own) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0);
+    return plays ? selectionFill(color, colors.selection, scene.selectionTint) : color;
+  }, [paper, own, colors, dimmed, plays]);
 
   // Hover and selection tint the face in the shader (faceTint.ts); the outline drawn around it carries the strong colour.
   const uniforms = useRef(faceTintUniforms());
@@ -311,8 +316,9 @@ function Body({
       }
     }
     const target = new Float32Array(attribute.array.length);
-    // A part that does not fit the bed is tinted; a part picked in the tree gets an outline only, and
-    // the step that plays stands out by the others stepping back (audit B-22).
+    // A part that does not fit the bed is tinted; a part picked in the tree gets an outline only. The step that plays
+    // has the selection's tint and outline too: the others stepping back alone (audit B-22) did not tell which part it
+    // was where the placed ones are pale anyway (Rollwagen, 12.12.2026).
     const whole = emphasis === 'misfit' ? base.clone().lerp(colors.misfit, 0.6) : null;
     const tinted = new Color();
     // Set back by the tone curve, so lit faces show the legend's violet, not a paler one (`beforeTone`).
@@ -357,7 +363,7 @@ function Body({
       cancelAnimationFrame(frame);
     };
   }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate, printClasses, wallTints]);
-  const edge = picked ? colors.selection : colors.edge;
+  const edge = picked || plays ? colors.selection : colors.edge;
 
   const clipping = planes;
   const cut = planes.length > 0;
@@ -431,7 +437,7 @@ function Body({
             />
           ))
         : null}
-      {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked ? lineScale * 1.6 : Math.max(lineScale, SILHOUETTE_MIN_SCALE)} /> : null}
+      {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked || plays ? lineScale * 1.6 : Math.max(lineScale, SILHOUETTE_MIN_SCALE)} /> : null}
       {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
       {/* Faint edges are not drawn at all: at opacity 0 they still wrote depth and left stripes on far-out walls (Rollwagen, 11.12.2026). */}
       {mode === 'shaded' || fade === 0 || (!picked && mode === 'shadedEdges' && fade * edgeLook.opacity < MIN_EDGE_OPACITY) ? null : mode === 'wireframe' ? (
@@ -1627,7 +1633,13 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const bed = useStudio((s) => s.print?.printer.bed ?? null);
   // Select the step number, not a list: a new list on every read would loop (React #185).
   const playing = useStudio((s) => (s.playback ? activeStep(s.playback.position, steps.length) : -1));
-  const active = steps[playing]?.bodies ?? [];
+  // Castors screwed under a base the model holds without them: only the parts with holes for them stand out.
+  const active = useMemo(() => {
+    const step = steps[playing];
+    if (!step) return [];
+    const holed = fitsUndrawn(steps, playing) ? bodies.filter((body) => step.bodies.includes(body.name) && hasScrewHole(body.model, step.direction)).map((body) => body.name) : [];
+    return holed.length > 0 ? holed : step.bodies;
+  }, [steps, playing, bodies]);
   const misfits = plateOpen ? (layout.result?.misfits.map((entry) => entry.id) ?? []) : [];
   const meshes = useRef<(Mesh | null)[]>([]);
   const register = useCallback((index: number, mesh: Mesh | null) => {

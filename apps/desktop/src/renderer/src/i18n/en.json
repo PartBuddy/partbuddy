@@ -2651,6 +2651,7 @@
     "stepOf": "Step {step} of {steps}",
     "join": "{part} onto {target}",
     "base": "{part} as the base",
+    "undrawn": "Not in the model",
     "fromAssistant": "Order set by the assistant",
     "suggested": "Order proposed from the geometry: contact, bottom up, fasteners last"
   },
