@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commentText, groupParameters, labelOf } from '../src/renderer/src/shell/parameterRange';
+import { commentText, groupParameters, labelOf, sourceOf } from '../src/renderer/src/shell/parameterRange';
 import { groupOf, rangeOf, withoutGroup } from '../src/shared/parameterGroup';
 
 describe('parameter panel: the range in a comment', () => {
@@ -38,6 +38,18 @@ describe('parameter panel: groups and labels (decided 2026-11-14)', () => {
     expect(commentText('[Monitor] Ultrawide-Höhe [300..400] [auto 3×line]')).toBe('Ultrawide-Höhe');
     expect(labelOf('[Box] Outer length of box and lid; the hinge is 40 mm long [54..200]')).toBe('Outer length of box and lid');
     expect(labelOf('')).toBe('');
+  });
+
+  it('finds the web address a value comes from after the label, and nothing else (the comment comes from the file)', () => {
+    expect(sourceOf('[Board] Length; data sheet https://www.maker.com/a.pdf?x=1;y=2 [54..200]')).toEqual({ url: 'https://www.maker.com/a.pdf?x=1;y=2', host: 'maker.com' });
+    expect(sourceOf('Länge; Datenblatt (http://maker.com/a).')?.url).toBe('http://maker.com/a');
+    expect(sourceOf('Länge; https://de.wikipedia.org/wiki/Foo_(bar), gemessen')?.url).toBe('https://de.wikipedia.org/wiki/Foo_(bar)');
+    // A link that shows another name before the @ is named by the host it goes to.
+    expect(sourceOf('Länge; https://maker.com@example.org/')?.host).toBe('example.org');
+    for (const comment of ['', 'Länge', 'Länge; die Scheibe misst 40 mm', 'Länge; javascript:alert(1)', 'Länge; file:///etc/hosts', 'Länge; https://', 'https://maker.com ohne Label'])
+      expect(sourceOf(comment)).toBeNull();
+    // Cut off by the list's limit: the address may lack its end.
+    expect(sourceOf(`Länge; https://maker.com/${'a'.repeat(600)}`.slice(0, 500))).toBeNull();
   });
 
   it('puts favourites first, the groups in their order, the ungrouped last, and folds formulas away', () => {

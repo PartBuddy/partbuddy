@@ -1290,7 +1290,7 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   const user = { source: 'user' as const, error: null, favorite: false, used_by: [], unit: 'mm' };
   solidcraft.parameters = [
     { ...user, name: 'uw_h', expression: '370 mm', value: 370, comment: '[Monitor] Ultrawide-Höhe [300..400]' },
-    { ...user, name: 'uw_w', expression: '1229.5 mm', value: 1229.5, comment: '[Monitor] Ultrawide-Breite' },
+    { ...user, name: 'uw_w', expression: '1229.5 mm', value: 1229.5, comment: '[Monitor] Ultrawide-Breite; Datenblatt https://maker.example/uw.pdf' },
     { ...user, name: 'vesa_w', expression: '100 mm', value: 100, comment: '[Monitor] VESA-Plattenbreite' },
     { ...user, name: 'vesa_mid', expression: 'vesa_w / 2', value: 50, comment: '[Monitor] VESA-Mitte' },
     { ...user, name: 'pin_gap', expression: '42.5 mm', value: 42.5, comment: '[Gelenk] Gelenkbolzen-Abstand' },
@@ -1308,7 +1308,10 @@ test('the parameter panel groups many parameters, folds formulas and keeps every
   // Each value shows its unit, as in the target picture ("80 mm"); an angle its °.
   await expect(panel.locator('[data-testid="parameter"][data-name="uw_h"]')).toContainText('370 mm');
   await expect(panel.locator('[data-testid="parameter"][data-name="tilt"]')).toHaveAccessibleName('Neigung 12°');
-  await expect(panel.locator('[data-testid="parameter"][data-name="uw_w"]')).toHaveAccessibleName('Ultrawide-Breite 1229.5 mm');
+  await expect(panel.locator('[data-testid="parameter"][data-name="uw_w"]')).toHaveAccessibleName('Ultrawide-Breite Open source: maker.example 1229.5 mm');
+  // Only the value with a source has its link.
+  await expect(panel.getByTestId('parameter-source')).toHaveCount(1);
+  await expect(panel.getByRole('link', { name: 'Open source: maker.example' })).toHaveAttribute('href', 'https://maker.example/uw.pdf');
   const label = panel.locator('[data-testid="parameter"][data-name="pin_gap"] span').first();
   await expect(label).toHaveText('Gelenkbolzen-Abstand');
   expect(await label.evaluate((element: { scrollHeight: number; clientHeight: number; scrollWidth: number; clientWidth: number }) => element.scrollWidth <= element.clientWidth)).toBe(true);

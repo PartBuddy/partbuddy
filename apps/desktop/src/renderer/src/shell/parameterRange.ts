@@ -11,6 +11,23 @@ export function labelOf(comment: string): string {
   return commentText(comment).split(';')[0]?.trim() ?? '';
 }
 
+/** Where the panel's list cuts a comment (contract.ts): an address that runs up to there may lack its end. */
+const COMMENT_MAX = 500;
+
+/**
+ * The page a value comes from, as the assistant writes it after the label ("Depth; data sheet https://…"), with the
+ * host a link names it by; null without one. The comment comes from the file, so only web addresses count.
+ */
+export function sourceOf(comment: string): { url: string; host: string } | null {
+  const [, ...rest] = commentText(comment).split(';');
+  const found = /\bhttps?:\/\/[^\s<>"]+/i.exec(rest.join(';'))?.[0];
+  if (!found || (comment.length >= COMMENT_MAX && comment.endsWith(found))) return null;
+  // Punctuation of the sentence is not the address; a closing bracket is, when it was opened there ("…/Foo_(bar)").
+  const address = found.replace(/[.,;:!?]+$/, '');
+  const url = URL.parse(address.includes('(') ? address : address.replace(/\).*$/, ''));
+  return url ? { url: url.href, host: url.hostname.replace(/^www\./, '') } : null;
+}
+
 interface Listed {
   comment: string;
   favorite: boolean;

@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconMathFunction, IconSparkles, IconStarFilled, IconVariable } from '@tabler/icons-react';
+import { IconAlertCircle, IconExternalLink, IconMathFunction, IconSparkles, IconStarFilled, IconVariable } from '@tabler/icons-react';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -12,13 +12,13 @@ import { parseLength } from '../viewer/lengthInput';
 import { LooseDimensions } from '../viewer/Dimensions';
 import { fitMarkOf } from '../../../shared/designFit';
 import { rangeOf } from '../../../shared/parameterGroup';
-import { commentText, groupParameters, labelOf } from './parameterRange';
+import { commentText, groupParameters, labelOf, sourceOf } from './parameterRange';
 import { TreeEmpty, TreeExtra, TreeFolder, TreeItem, TreeSection } from './Tree';
 import { TextField } from '../ui/Field';
 import { Slider } from '../ui/Choice';
 import { failureNotice, rawMessage } from '../ui/failure';
 import { EmptyState, ErrorState, Skeleton } from '../ui/Feedback';
-import { Button } from '../ui/Button';
+import { Button, iconButtonClass } from '../ui/Button';
 
 const PREVIEW_DELAY_MS = 250;
 
@@ -103,6 +103,7 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
   const note = commentText(parameter.comment);
   // The plain label ("Ultrawide-Höhe"); the name formulas use shows on hover (decided 2026-11-14).
   const label = labelOf(parameter.comment) || parameter.name;
+  const source = sourceOf(parameter.comment);
   const invalid = editing && !valid ? t('parameters.invalid') : null;
   // SolidCraft's refusal is English and technical: the row says what it means, the console keeps the text (audit SH-460).
   const hint = (problem === null ? null : t('parameters.refused')) ?? invalid ?? (outside ? t('parameters.outside', { min: format(outside.min), max: format(outside.max) }) : null);
@@ -139,6 +140,22 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
         </span>
         {/* Marks in the right column, before the value: a favourite, a formula (audit SH-450, SH-451). */}
         {parameter.favorite ? <IconStarFilled className="size-icon-sm shrink-0 text-warning" aria-hidden /> : null}
+        {source ? (
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t('parameters.source', { host: source.host })}
+            // Opening the source is not opening the value.
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+            }}
+            className={iconButtonClass('sm')}
+            data-testid="parameter-source"
+          >
+            <IconExternalLink className="size-icon-sm" aria-hidden />
+          </a>
+        ) : null}
         {parameter.editable ? null : <IconMathFunction className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />}
         {editing ? (
           <TextField
