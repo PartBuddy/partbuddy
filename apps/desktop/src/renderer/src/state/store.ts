@@ -11,7 +11,7 @@ export type DraggedDimension = DimensionHandle & {
   label?: string;
   testId?: string;
 };
-import type { FindingBox, InsertWish, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanSketch, ToolOutline, ViewerModel } from '@partbuddy/geometry';
+import type { FindingBox, InsertWish, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanShell, ScanSketch, ToolOutline, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry, Matrix4 } from 'three';
 import { create } from 'zustand';
 
@@ -488,6 +488,8 @@ interface StudioState {
   scanRoom: { revision: number; least: number; low: number; clearance: number; tight: BufferGeometry | null; /** Of a drawer insert, not of a pocket cut into a body. */ insert?: true } | null;
   scanCompared: ScanCompared | null;
   scanInsert: ScanInsert | null;
+  /** The thinnest place of the wall just given to the selected scan: mm, and where. */
+  scanWall: ScanShell['least'] | null;
   /** A scan is being worked on: its tools wait. */
   scanBusy: boolean;
   hover: Pick | null;
@@ -788,6 +790,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanHull: null,
   scanRoom: null,
   scanInsert: null,
+  scanWall: null,
   scanCompared: null,
   scanBusy: false,
   hover: null,

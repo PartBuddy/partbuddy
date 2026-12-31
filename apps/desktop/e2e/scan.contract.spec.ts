@@ -965,3 +965,43 @@ test('a drawer insert is built round the outlines of two tools, its room measure
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+test('a scan of one side gets a wall, its thinnest place named, and one step takes it back', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const made = join(work, 'outside', 'Blende.ply');
+  writeFileSync(made, writePly(wavySheet(80, 60, (u, v) => [u * 40, v * 30, 4 * Math.sin(u * 3) * Math.sin(v * 3)], false)));
+  // PARTBUDDY_E2E_SCAN_FILE: a real scan of one side instead.
+  const file = process.env.PARTBUDDY_E2E_SCAN_FILE ?? made;
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7943', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    const scan = page.getByTestId('structure-scan');
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    await scan.click();
+    const least = page.getByTestId('scan-shell-least');
+    await page.getByTestId('scan-shell-thickness').fill('2.4');
+    await page.keyboard.press('Tab');
+    await cameraSettled(page);
+    await shot('sheet');
+    await page.getByTestId('scan-shell-make').click();
+    await expect(least).toBeVisible({ timeout: 90_000 });
+    test.info().annotations.push({ type: 'one wall', description: (await least.textContent()) ?? '' });
+    await expect(page.getByTestId('scan-wall-mark')).toBeVisible();
+    // Closed: the scan check has nothing left to name.
+    await expect(page.getByTestId('scan-check')).toContainText('no holes', { timeout: 30_000 });
+    await cameraSettled(page);
+    await shot('wall');
+    await page.getByTestId('scan-undo').click();
+    await expect(least).toHaveCount(0);
+    await expect(page.getByTestId('scan-shell-make')).toBeVisible({ timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, toolOutline, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
+import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, sectionOf, smallerScan, sketchOf, standing, straight, toolOutline, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -48,6 +48,8 @@ export type ScanCall =
   /** The scan from above, `room` mm wider, for a drawer insert; `insertRoom` measures the room it got there, cut at `at`. */
   | { call: 'outline'; scan: string; room: number }
   | { call: 'insertRoom'; scan: string; positions: Float32Array; index: Uint32Array; at: number; offset: [number, number]; room: number }
+  /** Makes an open scan a closed wall. */
+  | ({ call: 'shell'; scan: string } & ShellOptions)
   | { call: 'drop'; scan: string };
 /** Triangles marked to go: the places of their corners, to draw over the scan, and how many separate pieces they are where counted. */
 export interface ScanMarked {
@@ -101,6 +103,8 @@ export interface ScanAnswers {
   merged: ScanEdited;
   outline: ToolOutline | null;
   insertRoom: ScanAnswers['room'];
+  /** Null for a scan without a rim. */
+  shell: { edited: ScanEdited; least: ScanShell['least'] } | null;
   drop: null;
 }
 export type ScanRequest = ScanCall & { id: number };
@@ -291,6 +295,13 @@ async function answer(request: ScanCall): Promise<Answer> {
       if (!room) return { result: null };
       const tight = cornersOf(mesh, room.tight);
       return { result: { ...room, tight }, transfer: [tight.buffer] };
+    }
+    case 'shell': {
+      const loaded = loadedOf(request.scan);
+      const shell = scanShell(loaded.mesh, request);
+      if (!shell) return { result: null };
+      const { result, transfer } = edit(loaded, shell.mesh);
+      return { result: { edited: result as ScanEdited, least: shell.least }, ...(transfer ? { transfer } : {}) };
     }
     case 'faces': {
       const loaded = loadedOf(request.scan);
