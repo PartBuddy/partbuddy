@@ -13,5 +13,6 @@
 - **Kippt es um?** Bei einem Ständer oder Halter, der frei steht, rechnet der Assistent aus, wie weit er sich neigen darf, bevor er fällt, und wohin.
 - **Woher ein Maß kommt:** Ein Parameter aus einem Datenblatt verlinkt in seiner Zeile auf die Quelle. Eines, das niemand gemessen oder nachgeschlagen hat, ist als angenommen markiert, und die Druckprüfung bleibt gelb, bis du es bestätigst.
 - **Klarere Druckprüfung:** Verschobene oder gedrehte Merkmale bleiben in der Prüfung, Senkschrauben gelten nicht mehr als unerreichbar, wenn nichts im Weg ist, und die Vorlagen Gehäuse und Wandhalter öffnen ohne gelben Hinweis. Ein Deckel, den du zum Anschauen zugeklappt hast, wird trotzdem wie konstruiert geprüft und zum Drucken exportiert.
+- **Nach deinem Teil benannt:** Ein neues Teil mit einer gekauften Schraube wird nicht mehr unter dem Namen der Schraube gespeichert.
 
 Keines der Scan-Ergebnisse ist bisher probegedruckt. Sag uns, was mit deinem Scanner klappt und was nicht.

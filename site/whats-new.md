@@ -13,5 +13,6 @@
 - **Will it tip over?** For a stand or a holder that stands free, the assistant works out how far it may lean before it falls, and which way.
 - **Where a size comes from:** a parameter taken from a data sheet links to its source in its row. One that nobody measured or looked up is marked as assumed, and the print check stays yellow until you confirm it.
 - **A clearer print check:** features that were moved or turned stay in the check, countersunk screws are no longer called out of reach when nothing is in the way, and the housing and wall holder templates open without a yellow hint. A lid you closed to look at it is still checked and exported for printing as designed.
+- **Named after your part:** a new part with a bought screw in it is no longer saved under the name of the screw.
 
 None of the scan results has been test-printed yet. Tell us what works with your scanner and what does not.
