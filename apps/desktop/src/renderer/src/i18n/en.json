@@ -747,6 +747,12 @@
       "untitled": "No request",
       "started": "New chat started",
       "date": "{date, date, short} {date, time, short}"
+    },
+    "scan": {
+      "goesWith": "Scan \"{name}\" goes along",
+      "remove": "Do not send the scan along",
+      "defaultText": "Look at this scan and ask me what should come of it.",
+      "line": "3D scan \"{name}\", {size} mm. {filled, plural, =0 {Nothing on it was added.} one {One place was filled, not scanned.} other {# places were filled, not scanned.}} {scale, select, open {Its scale was not measured on the real part.} other {Its scale is checked.}}"
     }
   },
   "live": {
@@ -1465,8 +1471,12 @@
         "stand": "Stood up"
       },
       "use": {
-        "title": "The scan is ready",
-        "heavy": "{triangles} triangles are a lot: saved smaller, it is easier to use elsewhere."
+        "title": "What would you like to do with it?",
+        "heavy": "{triangles} triangles are a lot: saved smaller, it is easier to use elsewhere.",
+        "chat": "Hand it to the chat",
+        "chatHint": "There you say what should come of it. Nothing is sent by itself.",
+        "noChat": "This still needs an AI. You set it up in the chat.",
+        "setUp": "Set up the AI"
       },
       "why": {
         "merge": "This needs a second scan in the project.",
