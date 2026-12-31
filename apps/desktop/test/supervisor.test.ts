@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -230,6 +230,26 @@ describe('SolidCraft supervisor', () => {
     expect(await supervisor.exportDesign('stl', join(target, 'd.stl'))).toMatchObject({ unverified: ['Nut'] });
     expect(exported().at(-1)).toEqual(['CableClip', 'Nut']);
     expect(await supervisor.hardware()).toEqual([]);
+  });
+
+  it('names the project of a new part after a printed body, never after a bought screw in it', async () => {
+    const saves = async (structure: Partial<MirrorRevision['structure']>) => {
+      const { supervisor, revisions, controlDir, cacheDir } = setup();
+      const fake = await startFake(controlDir);
+      fake.bodies = ['Body1', 'SHCS M3x12', 'Wall hook'];
+      supervisor.start();
+      await vi.waitFor(() => expect(revisions).toHaveLength(1), { timeout: 5000 });
+      const [latest] = revisions;
+      if (!latest) throw new Error('no revision');
+      const revision = { documentId: latest.documentId, revision: 1 };
+      const engine = { isOpen: true, changes: 0, current: () => revision, revision: () => Promise.resolve(revision), save: () => Promise.resolve(), close: () => Promise.resolve() };
+      const projects = join(cacheDir, 'projects');
+      Object.assign(supervisor as unknown as Record<string, unknown>, { engine, designs: new ProjectStore(projects, join(cacheDir, 'designs'), 'Part'), latest: { ...latest, designName: 'Untitled', structure: { ...latest.structure, ...structure } } });
+      return basename((await supervisor.keepAsProject('')) ?? '');
+    };
+    expect(await saves({ standardParts: ['SHCS M3x12'] })).toBe('Wall hook.sc');
+    // Not yet held against its part, as right after it was put in; and nothing else with a name of its own.
+    expect(await saves({ standardParts: ['Wall hook'], pendingParts: ['SHCS M3x12'] })).toBe('Part.sc');
   });
 
   it('converts an open mesh once more with repair, and reduces a large one in its place (SolidCraft 0.75), or as a copy before', async () => {
