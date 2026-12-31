@@ -44,6 +44,7 @@ describe('design rules in the print note (decided 2026-11-07)', () => {
     const note = printNote(profiles.part());
     for (const marker of Object.values(MARKERS).flat()) expect(note).toContain(marker);
     expect(note).toContain('Sizes the user names are fixed: build them exactly');
+    expect(note).toContain('offering the size as measured and the usual one, and build what they pick; never change it on your own');
     expect(note).toContain('name what you added on your own, what you did for material and print time and the sizes you snapped in one short line');
     expect(note).toContain('walls and ribs to whole lines of 0.45 mm (0.9, 1.35, 1.8, 2.25 mm)');
     expect(note).toContain('to whole layers of 0.2 mm (0.6, 0.8, 1, 1.2 mm)');

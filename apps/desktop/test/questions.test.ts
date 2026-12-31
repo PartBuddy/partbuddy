@@ -115,7 +115,9 @@ describe('questions and plans (M2a)', () => {
     expect(events.at(-1)).toMatchObject({
       question: { questions: [{ question: 'Your mug?', measures: [{ label: 'Diameter', how: 'Across the rim', unit: 'mm' }, { unit: '°' }] }] },
     });
-    expect(questions.answer({ question: 'question-1', choice: 'answered' })).toContain('never guess it');
+    const note = questions.answer({ question: 'question-1', choice: 'answered' });
+    expect(note).toContain('never guess it');
+    expect(note).toContain('never rounded on your own');
     const options = [{ label: 'a' }, { label: 'b' }];
     for (const question of [{ question: 'Both?', measures, options }, { question: 'None?' }]) {
       expect((await tools.callTool(ASK_TOOL, { questions: [question] })).content[0]?.text).toContain(OPTIONS_OR_MEASURES);
