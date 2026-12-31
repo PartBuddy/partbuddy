@@ -218,8 +218,7 @@ const BELOW = new Vector3(0.45, -0.8, -0.75).normalize();
  * Looks at the boxes from the overview direction and fits them. A sphere, not fitToBox: camera-controls
  * turns a box fit to the nearest axis, which flattened the plate into a front view.
  */
-function frameBoxes(controls: CameraControls, boxes: readonly Box3[], direction: Vector3 = OVERVIEW, covers: readonly Region[] = overlays([])): void {
-  const animate = !reducedMotion();
+export function frameBoxes(controls: CameraControls, boxes: readonly Box3[], direction: Vector3 = OVERVIEW, covers: readonly Region[] = overlays([]), animate = !reducedMotion()): void {
   upright(controls);
   const camera = controls.camera as PerspectiveCamera;
   if (!camera.isPerspectiveCamera) {
@@ -312,7 +311,7 @@ const COVER_GAP = 20;
 const AXES_SIZE = 104;
 
 /** What covers the view now, for the framing to keep clear of: the axes, the toolbar, the cube and the panels named. */
-function overlays(panels: readonly string[]): Region[] {
+export function overlays(panels: readonly string[]): Region[] {
   const view = document.querySelector('[data-testid="viewport"]')?.getBoundingClientRect();
   if (!view || view.width <= 0 || view.height <= 0) return [];
   const region = (left: number, top: number, right: number, bottom: number): Region => ({
