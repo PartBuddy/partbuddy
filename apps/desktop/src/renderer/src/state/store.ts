@@ -43,7 +43,7 @@ export type StudioPrintCheck = {
 function withoutAccepted(check: StudioPrintCheck | null, accepted: readonly AcceptedFinding[]): StudioPrintCheck | null {
   if (!check) return null;
   const apart = apartAccepted(check.result.findings, accepted);
-  return apart.accepted.length === 0 ? check : { ...check, result: { status: apart.status, findings: apart.open }, accepted: apart.accepted };
+  return apart.accepted.length === 0 ? check : { ...check, result: { ...check.result, status: apart.status, findings: apart.open }, accepted: apart.accepted };
 }
 export type Unmeasured = 'clearance' | 'joints' | 'parameters' | 'mirror' | 'check';
 

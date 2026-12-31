@@ -1,3 +1,4 @@
+import type { PrintCheck } from '@partbuddy/geometry';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +9,7 @@ import type { PrintCheckReport } from '../src/shared/contract';
 import type { UpstreamTools } from '../src/main/agents/gateProxy';
 import { ACCEPT_TOOL, AcceptedKeeper, withAcceptTool } from '../src/main/print/acceptedFindings';
 import { printCheckNote } from '../src/main/print/printCheckNote';
+import { useStudio } from '../src/renderer/src/state/store';
 
 type Finding = PrintCheckReport['findings'][number];
 
@@ -114,6 +116,14 @@ describe('findings marked as not applicable', () => {
     const refused = await tools.callTool(ACCEPT_TOOL, { findings: [{ id: 'assumed/warn: tiefe', reason: 'passt schon' }] });
     expect(refused.isError).toBe(true);
     expect(refused.content[0]?.text).toContain('Only the user confirms them');
+  });
+
+  it('still says what was not checked and which pose prints once a finding is left out', () => {
+    const wall = { kind: 'thinWall', severity: 'warn', floor: true, thickness: 0.4, minimum: 0.8, area: 10, places: [{ body: 'Deckel', faces: ['F'] }], box: null } as const;
+    const notes = { loadsSkipped: [{ kind: 'boss', body: 'Dose' }], rested: [{ joint: 'Scharnier', value: 180, unit: 'deg' as const }] };
+    useStudio.getState().setPrintCheck({ documentId: 'd', revision: 3, result: { status: 'warn', findings: [wall], ...notes } as unknown as PrintCheck });
+    useStudio.getState().setAcceptedFindings([acceptedOf(floor, 'so gewollt')]);
+    expect(useStudio.getState().printCheck?.result).toEqual({ status: 'ready', findings: [], ...notes });
   });
 
   it('gives each finding its id in partbuddy_view, and says how many are left out', () => {
