@@ -292,6 +292,8 @@ test('viewport baseline', async () => {
       open: async (page: Page, launched: LaunchedApp) => {
         await launched.app.evaluate(({ dialog }, file) => {
           dialog.showOpenDialog = (() => Promise.resolve({ canceled: false, filePaths: [file] }));
+          // From 5 MB on the app asks whether an STL is a part or a scan: a part, or the run waits for an answer that never comes.
+          dialog.showMessageBox = (() => Promise.resolve({ response: 0, checkboxChecked: false }));
         }, path);
         await page.getByTestId('home-page').getByTestId('home-import').click();
       },
