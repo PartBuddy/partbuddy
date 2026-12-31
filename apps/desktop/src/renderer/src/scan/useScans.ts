@@ -120,7 +120,7 @@ export function useScans(): void {
       offAsk();
       for (const scan of useStudio.getState().scans) drop(scan);
       leaveScanTools();
-      useStudio.setState({ scans: [], scanHidden: [], scanHover: null, scanChoices: [], scanGuide: GUIDE_START });
+      useStudio.setState({ scans: [], scanHidden: [], scanHover: null, scanChoices: [], scanGuide: GUIDE_START, scanForChat: null });
     };
   }, [documentId, t, i18n.language]);
 }

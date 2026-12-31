@@ -1,4 +1,5 @@
 import {
+  IconScanCube,
   IconAlertTriangle,
   IconArrowDown,
   IconArrowRight,
@@ -30,12 +31,13 @@ import {
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { Vector3 } from 'three';
 import { Button as AriaButton, Form, ProgressBar, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
 
 import { MAX_PHOTOS, type MessageAnswer, type Selection } from '../../../shared/contract';
 import type { OutgoingDrawingMessage } from '../../../shared/api';
 import { platform } from '../platform';
-import { useStudio } from '../state/store';
+import { useStudio, type ScanModel } from '../state/store';
 import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState';
 import { Button, IconButton, lockedProps, pressable, textActionClass } from '../ui/Button';
 import { TextTip, Tip, TipArrow, TipContent, tipTextClass, TOOLTIP_OFFSET, tooltipClass } from '../ui/Tooltip';
@@ -707,6 +709,13 @@ function joinQueued(waiting: Outgoing, next: Outgoing): Outgoing {
   return { ...(pictures ? next : waiting), text: `${waiting.text}\n\n${next.text}`, selections: next.selections.length > 0 ? next.selections : waiting.selections };
 }
 
+/** What the assistant should know of a scan before it asks: its name, size, what was filled and whether its scale was checked. */
+function scanLine({ name, geometry, putBack, control }: ScanModel, t: TFunction, language: string): string {
+  const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+  const size = geometry?.boundingBox?.getSize(new Vector3()).toArray().map((value) => number.format(value)).join(' × ') ?? '';
+  return t('assistant.scan.line', { name, size, filled: putBack.length, scale: control === undefined || control === 'skipped' ? 'open' : 'checked' });
+}
+
 function picturesIn(data: DataTransfer | null): File[] {
   return [...(data?.files ?? [])].filter((file) => file.type.startsWith('image/'));
 }
@@ -827,7 +836,9 @@ export function AssistantPanel() {
   // An SVG drawing (logo, outline) whose shapes go along exactly; it takes the photo's place.
   const [drawing, setDrawing] = useState<OutgoingDrawing | null>(null);
   const [adjusting, setAdjusting] = useState(false);
-  const empty = draft.trim() === '' && !sketch && photos.length === 0 && !drawing;
+  // A scan handed over from its panel: what is known about it goes as a line of the message, its triangles stay here.
+  const scan = useStudio((s) => s.scans.find(({ id, geometry }) => id === s.scanForChat && geometry !== null) ?? null);
+  const empty = draft.trim() === '' && !sketch && photos.length === 0 && !drawing && !scan;
   const sendReason = waitReason ?? (empty ? t('reasons.writeFirst') : null);
   const [drawingProblem, setDrawingProblem] = useState<DrawingProblem | 'unreadable' | null>(null);
   const takeDrawing = (next: OutgoingDrawing | { problem: DrawingProblem | 'unreadable' }) => {
@@ -893,7 +904,7 @@ export function AssistantPanel() {
   }, [queued, ready]);
   const send = () => {
     // A short undo, view or export command runs at once, without a model turn (issue #446).
-    const command = !sketch && photos.length === 0 && !drawing ? localCommand(draft) : null;
+    const command = !sketch && photos.length === 0 && !drawing && !scan ? localCommand(draft) : null;
     if (command) {
       setDraft('');
       // The design actions and the view tools carry it out, as their buttons and keys do.
@@ -901,8 +912,9 @@ export function AssistantPanel() {
       return;
     }
     // A sketch, a photo or a drawing alone is a message too: build a part from it.
-    const text = draft.trim() || (drawing ? t('assistant.drawing.defaultText') : photos.length > 0 ? t('assistant.photo.defaultText') : sketch ? t('assistant.sketch.defaultText') : '');
-    if (!text || !(ready || (busy && connected))) return;
+    const words = draft.trim() || (scan ? t('assistant.scan.defaultText') : drawing ? t('assistant.drawing.defaultText') : photos.length > 0 ? t('assistant.photo.defaultText') : sketch ? t('assistant.sketch.defaultText') : '');
+    if (!words || !(ready || (busy && connected))) return;
+    const text = scan ? `${words}\n\n${scanLine(scan, t, i18n.language)}` : words;
     const message: Outgoing = {
       text,
       selections,
@@ -922,6 +934,7 @@ export function AssistantPanel() {
     setPhotos([]);
     setPhotoFailed(null);
     setDrawing(null);
+    useStudio.setState({ scanForChat: null });
     if (ready) {
       deliver(message);
       return;
@@ -1245,6 +1258,17 @@ export function AssistantPanel() {
                 }}
                 data-testid="composer-selection-remove"
               >
+                <IconX className="size-icon-sm" aria-hidden />
+              </IconButton>
+            </span>
+          ) : null}
+          {scan ? (
+            <span className={`${chip} self-start pr-hairline pl-2`} data-testid="composer-scan">
+              <IconScanCube className="size-icon-sm shrink-0 text-text-subtle" aria-hidden />
+              <TextTip label={scanLine(scan, t, i18n.language)}>
+                <span className={`truncate ${tipTextClass}`}>{t('assistant.scan.goesWith', { name: scan.name })}</span>
+              </TextTip>
+              <IconButton label={t('assistant.scan.remove')} onPress={() => useStudio.setState({ scanForChat: null })} data-testid="composer-scan-remove">
                 <IconX className="size-icon-sm" aria-hidden />
               </IconButton>
             </span>

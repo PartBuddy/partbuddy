@@ -1,9 +1,10 @@
-import { IconArrowLeft, IconChevronRight, IconCircleCheck, IconPointer, IconScanCube, IconX } from '@tabler/icons-react';
+import { IconArrowLeft, IconChevronRight, IconCircleCheck, IconMessage, IconPointer, IconScanCube, IconX } from '@tabler/icons-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 import { Matrix4 } from 'three';
 
+import { selectedStatus, useAssistant } from '../assistant/store';
 import { useCommand } from '../commands/useCommand';
 import { useLayout } from '../shell/layout';
 import { SCAN_STEPS, useStudio, type ScanModel, type ScanStep } from '../state/store';
@@ -70,6 +71,7 @@ export function ScanGuide() {
   /** The user marks what should go by hand: the step ends when they say so. */
   const [self, setSelf] = useState(false);
   const selected = useSelectedScan();
+  const chat = useAssistant((s) => ['ready', 'busy'].includes(selectedStatus(s.state).state));
   const shown = shownOf(all, hidden);
   const reading = all.filter((scan) => scan.status === 'loading').length;
   // A downloaded model is no scan of the part: nothing to clean or join.
@@ -269,6 +271,21 @@ export function ScanGuide() {
           {scan.check?.walls ? <p className="text-sm text-text">{t('scan.check.walls', { apart: number(scan.check.walls.apart, 2) })}</p> : null}
           {scan.check?.open ? <p className="text-sm text-text-muted">{t('scan.fill.open')}</p> : null}
           {scan.check?.heavy ? <p className="text-sm text-text-muted">{t('scan.guide.use.heavy', { triangles: number(scan.triangles) })}</p> : null}
+          <Button
+            variant="primary"
+            isDisabled={!chat}
+            disabledReason={t('scan.guide.use.noChat')}
+            onPress={() => {
+              useStudio.setState({ scanForChat: scan.id });
+              useStudio.getState().requestAssistant('describe');
+            }}
+            data-testid="scan-guide-chat"
+          >
+            <IconMessage className="size-icon-sm" aria-hidden />
+            {t('scan.guide.use.chat')}
+          </Button>
+          <p className="text-sm text-text-muted">{t(chat ? 'scan.guide.use.chatHint' : 'scan.guide.use.noChat')}</p>
+          {chat ? null : quiet(t('scan.guide.use.setUp'), () => useStudio.getState().requestAssistant('describe'), 'setup')}
           <ScanExport key={scan.geometry?.uuid} scan={scan} />
         </>
       ),

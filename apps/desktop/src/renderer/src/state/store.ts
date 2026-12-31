@@ -504,6 +504,8 @@ interface StudioState {
   scanTool: ScanTool | null;
   scanMark: ScanMark | null;
   scanGuide: ScanGuideState;
+  /** The scan that goes with the next message to the assistant. */
+  scanForChat: string | null;
   /** Which of how many scans what is marked is being taken off. */
   scanCutting: { n: number; count: number } | null;
   scanCut: ScanCut | null;
@@ -816,6 +818,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanTool: null,
   scanMark: null,
   scanGuide: GUIDE_START,
+  scanForChat: null,
   scanCutting: null,
   scanCut: null,
   scanRestore: null,

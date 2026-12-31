@@ -994,7 +994,7 @@ test('the guided steps find two scans in one file of points, merge them, fill th
   writeFileSync(made, ['ply', 'format ascii 1.0', `element vertex ${String(lines.length)}`, ...['x', 'y', 'z', 'nx', 'ny', 'nz'].map((name) => `property float ${name}`), 'end_header', ...lines, ''].join('\n'));
   // PARTBUDDY_E2E_SCAN_FILE: a real file of the kind instead.
   const file = process.env.PARTBUDDY_E2E_SCAN_FILE ?? made;
-  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7941', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7941', PARTBUDDY_PROJECTS_DIR: join(work, 'projects'), PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e', PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]) } });
   const { page } = launched;
   const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
   try {
@@ -1029,6 +1029,18 @@ test('the guided steps find two scans in one file of points, merge them, fill th
     await expect(panel).toHaveAttribute('data-step', 'use');
     await expect(page.getByTestId('scan-save-stl')).toBeVisible();
     await shot('ready');
+    // Handed to the chat it waits there for the user's words; nothing is sent by itself.
+    await page.getByTestId('scan-guide-chat').click();
+    const along = page.getByTestId('composer-scan');
+    await expect(along).toContainText('Punkte');
+    await expect(page.getByTestId('composer').getByRole('textbox')).toBeFocused();
+    const chat = page.getByTestId('assistant-panel');
+    await expect(chat.getByText(/3D scan "Punkte",/)).toHaveCount(0);
+    await shot('handed-over');
+    await page.keyboard.type('A holder for the wall');
+    await page.keyboard.press('Enter');
+    await expect(chat.getByText(/A holder for the wall/).first()).toContainText(/3D scan "Punkte", [\d.]+ × [\d.]+ × [\d.]+ mm\..*not measured/s);
+    await expect(along).toHaveCount(0);
     // Closed it stays away, a click on the scan in the list brings it back where it was.
     await page.getByTestId('scan-guide-close').click();
     await expect(panel).toHaveCount(0);

@@ -747,6 +747,12 @@
       "untitled": "Ohne Anfrage",
       "started": "Neuer Chat begonnen",
       "date": "{date, date, short} {date, time, short}"
+    },
+    "scan": {
+      "goesWith": "Scan „{name}“ geht mit",
+      "remove": "Scan nicht mitgeben",
+      "defaultText": "Sieh dir diesen Scan an und frag mich, was daraus entstehen soll.",
+      "line": "3D-Scan „{name}“, {size} mm. {filled, plural, =0 {Nichts daran ist ergänzt.} one {Eine Stelle ist gefüllt, nicht gescannt.} other {# Stellen sind gefüllt, nicht gescannt.}} {scale, select, open {Der Maßstab ist nicht nachgemessen.} other {Der Maßstab ist geprüft.}}"
     }
   },
   "live": {
@@ -1465,8 +1471,12 @@
         "stand": "Hingestellt"
       },
       "use": {
-        "title": "Der Scan ist fertig",
-        "heavy": "{triangles} Dreiecke sind viel: Verkleinert gespeichert lässt er sich leichter weiterverwenden."
+        "title": "Was möchtest du damit machen?",
+        "heavy": "{triangles} Dreiecke sind viel: Verkleinert gespeichert lässt er sich leichter weiterverwenden.",
+        "chat": "An den Chat übergeben",
+        "chatHint": "Dort sagst du, was daraus entstehen soll. Es wird nichts von selbst abgeschickt.",
+        "noChat": "Dafür fehlt noch eine KI. Du richtest sie im Chat ein.",
+        "setUp": "KI einrichten"
       },
       "why": {
         "merge": "Dafür braucht es einen zweiten Scan im Projekt.",
