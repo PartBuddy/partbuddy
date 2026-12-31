@@ -2,7 +2,7 @@ import { withMotion, type PrintCheck } from '@partbuddy/geometry';
 import { describe, expect, it } from 'vitest';
 
 import { printCheckNote } from '../src/main/print/printCheckNote';
-import { gifStudy, handlesOf, jointMove, jointPoses, playRange, playStep, posed, pullStep, pullTo, rotate, unposed, withFollowers } from '../src/renderer/src/viewer/jointPose';
+import { gifStudy, handlesOf, jointMove, jointPoses, playRange, playStep, posed, pullStep, pullTo, rotate, withFollowers } from '../src/renderer/src/viewer/jointPose';
 import { snapSpan, sweepStopOf } from '../src/main/solidcraft/actions';
 
 import { boughtAmong, componentsWithBodies, hardwareOf, jointsOf, partCandidates, structureOf, withColours } from '../src/main/solidcraft/mirror';
@@ -384,11 +384,6 @@ describe('a joint followed in the view while its slider is dragged (ADR 0027, G4
     // In the slider's steps, the ends met exactly.
     expect(pullStep(-27.4, 1, [-28.05, 0])).toBe(-27);
     expect(pullStep(-28.05, 1, [-28.05, 0])).toBe(-28.05);
-    const move = jointMove(hinge, 0, -37);
-    if (!move) throw new Error('no move');
-    unposed(move, posed(move, [3, 4, 5])).forEach((value, i) => {
-      expect(value).toBeCloseTo(i + 3);
-    });
   });
 
   it('turns the playback into a looping motion study for a GIF: in turn or together, from where each value stands', () => {

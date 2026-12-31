@@ -6,7 +6,7 @@ import { Raycaster, Vector2, Vector3, type Group, type Mesh } from 'three';
 
 import { scanMeshes } from '../scan/ScanMeshes';
 import { useStudio, type BodyModel } from '../state/store';
-import { handlesOf, jointPoses, posed, pullStep, pullTo, unposed, type JointHandle, type JointPreview } from './jointPose';
+import { handlesOf, jointPoses, posed, pullStep, pullTo, type JointHandle, type JointPreview } from './jointPose';
 import { keeps, useSectionPlanes } from './section';
 
 type Vec3 = [number, number, number];
@@ -57,13 +57,14 @@ export function JointDrag({ bodies, meshes, scanGroup, clickSlop }: { bodies: Bo
     const dom = gl.domElement;
     let grab: { x: number; y: number; body: string; point: Vec3; handles: JointHandle[]; pulled: JointPreview | null } | null = null;
     const raycaster = new Raycaster();
-    // The part under the pointer as drawn, also while the joints stand elsewhere in the view.
+    // The part under the pointer as drawn, and the point as the mirror has it: read from where the part is drawn, which is
+    // on its way back for a moment after Escape or a reset.
     const hitAt = (clientX: number, clientY: number): { body: number; point: Vec3 } | null => {
       const rect = dom.getBoundingClientRect();
       raycaster.setFromCamera(new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2), camera);
       const hit = raycaster.intersectObjects([...meshes.current.filter((mesh): mesh is Mesh => mesh !== null), ...scanMeshes(scanGroup)], false).find((entry) => keeps(planes, entry.point));
       const { body } = (hit?.object.userData ?? {}) as { body?: number };
-      return hit && body !== undefined ? { body, point: hit.point.toArray() } : null;
+      return hit && body !== undefined ? { body, point: hit.object.worldToLocal(hit.point).toArray() } : null;
     };
     const poseOf = (body: string, preview: JointPreview[]) => jointPoses(joints, preview).get(body);
     const previews = () => useStudio.getState().jointPreview ?? [];
@@ -78,12 +79,12 @@ export function JointDrag({ bodies, meshes, scanGroup, clickSlop }: { bodies: Bo
     };
     const onDown = (event: PointerEvent) => {
       const { measuring, scanTool, scanMark } = useStudio.getState();
-      if (grab || event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || measuring || scanTool || scanMark) return;
+      if (event.target !== dom || grab || event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || measuring || scanTool || scanMark) return;
       const hit = hitAt(event.clientX, event.clientY);
       const body = hit ? bodies[hit.body]?.name : undefined;
       const handles = body ? handlesOf(joints, body) : [];
       if (!hit || !body || handles.length === 0) return;
-      grab = { x: event.clientX, y: event.clientY, body, point: unposed(poseOf(body, previews()), hit.point), handles, pulled: null };
+      grab = { x: event.clientX, y: event.clientY, body, point: hit.point, handles, pulled: null };
       // Before the camera controls hear of the press: they leave it alone.
       controls.enabled = false;
       dom.setPointerCapture(event.pointerId);
@@ -138,14 +139,15 @@ export function JointDrag({ bodies, meshes, scanGroup, clickSlop }: { bodies: Bo
       event.stopPropagation();
       drop();
     };
-    // Capture: ahead of the camera controls and the Picker.
-    dom.addEventListener('pointerdown', onDown, true);
+    // Capture: ahead of the camera controls and the Picker; the press on the window, ahead of the navigation too, which
+    // would set the point the view turns about (CursorNavigation).
+    window.addEventListener('pointerdown', onDown, true);
     dom.addEventListener('pointermove', onMove, true);
     dom.addEventListener('pointerup', onUp, true);
     dom.addEventListener('pointercancel', drop, true);
     return () => {
       drop();
-      dom.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointerdown', onDown, true);
       dom.removeEventListener('pointermove', onMove, true);
       dom.removeEventListener('pointerup', onUp, true);
       dom.removeEventListener('pointercancel', drop, true);

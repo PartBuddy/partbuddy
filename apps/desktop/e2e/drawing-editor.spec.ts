@@ -27,6 +27,8 @@ test('a drawing is adjusted before it goes along', async () => {
     await page.getByTestId('composer-photo-input').setInputFiles(fixture('twemoji-fox.svg'));
     const thumbnail = page.getByTestId('composer-drawing').locator('img');
     const before = await thumbnail.getAttribute('src');
+    // What is too fine is measured a moment later, and its note moves the button up: a click just then missed it (CI, 31.12.2026).
+    await expect(page.getByTestId('drawing-detail')).toBeVisible();
     await page.getByTestId('composer-drawing-adjust').click();
     await expect(stage).toBeFocused();
     const parts = Number(await stage.getAttribute('data-parts'));

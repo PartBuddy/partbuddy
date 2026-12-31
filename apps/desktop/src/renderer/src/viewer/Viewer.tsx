@@ -1302,6 +1302,8 @@ function CursorNavigation({ meshes, scanGroup }: { meshes: MeshList; scanGroup: 
       }
     };
     const onDown = (event: PointerEvent) => {
+      // The press pulls a moving part (JointDrag): the camera has no part in it.
+      if (!controls.enabled) return;
       assign(event);
       const button = BUTTONS[event.button];
       // Only at rest: camera-controls moves the camera when the pivot changes during a transition.
