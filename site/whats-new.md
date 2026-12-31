@@ -2,7 +2,7 @@
 ## What's new
 
 <!-- shot: scan-deviation -->
-- **Scans get ready with fewer clicks (beta):** after loading, PartBuddy says what a scan lacks, each point with its button. One click marks a turntable with its clamps and splinters, and it goes when you say so. Holes are filled as the surface round them bends, a scan stands up straight on its own, and burrs and the bumps of scan markers are smoothed while edges stay. What was filled is green, so it never passes for scanned.
+- **Scans get ready with fewer clicks (beta):** after loading, PartBuddy says what a scan lacks and names the next step, each point with its button. One click marks a turntable with its clamps and splinters, and it goes when you say so. Holes are filled as the surface round them bends, a scan stands up straight on its own, and burrs and the bumps of scan markers are smoothed while edges stay. What was filled is green, so it never passes for scanned.
 - **Both sides in one scan (beta):** join two or more scans of the same part. PartBuddy finds how they lie on each other, shows it first and says how far they are apart. Parts that look the same from several sides need three places clicked on both. The two sides can end up slightly shifted, so check the thickness with a caliper when PartBuddy warns.
 - **Rebuild a free form (beta):** click a grip or a knob on the scan and PartBuddy follows its outline and builds one smooth body with sketches you can edit, then shows how far it is off. The assistant can do it too. It makes one form at a time, with flat ends; a figure with limbs takes several.
 - **A drawer insert for your tool (beta):** the outline of a scanned tool becomes a flat insert, with the room you ask for, a trough for your fingers and places for more tools.
