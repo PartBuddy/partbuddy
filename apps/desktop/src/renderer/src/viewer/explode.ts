@@ -88,6 +88,9 @@ export function travel(steps: readonly PlayStep[], boxes: ReadonlyMap<string, Bo
 }
 const travels = new WeakMap<readonly PlayStep[], { boxes: ReadonlyMap<string, Box>; distances: number[] }>();
 
+/** How far up a tall part goes at least, as a share of its height. */
+const TALL_LIFT = 2;
+
 const SIDES: readonly Vec3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1]];
 /** A part leaves by an open side when that way is at most this share of the way it slides in. */
 const SHORTER = 0.5;
@@ -113,8 +116,12 @@ export function explodeTraces(steps: readonly PlayStep[], boxes: ReadonlyMap<str
   const starts = new Map<string, Vec3>();
   // Upwards twice as far: seen from above at a slant, what is lifted a little still hides the floor it stood on.
   const gapTo = (out: Vec3) => (out[2] > 0.5 ? 2 * gap : gap);
+  // A tall part hides what stands behind it until it hangs well over it (the trolley's towers and their rear feet).
+  const least = (out: Vec3, moved: readonly Box[]) => (out[2] > 0.5 ? Math.max(gapTo(out), ...moved.map((box) => (box.max[2] - box.min[2]) * TALL_LIFT)) : gapTo(out));
   steps.forEach((step, k) => {
-    const stands = standing(steps, k, joins);
+    // A sub-assembly comes apart by itself: what it goes into later is not in its way.
+    const own = step.group !== null && step.bodies.some((body) => (joins.get(body) ?? -1) > k && steps[joins.get(body) ?? -1]?.group !== step.group) ? new Set(steps.filter((other) => other.group === step.group).flatMap((other) => other.bodies)) : null;
+    const stands = standing(steps, k, joins).filter((body) => !own || own.has(body));
     const carried = carriedBy(step, steps, boxes, stands, offsets);
     for (const body of step.bodies) {
       const start = plus(offsets.get(body) ?? [0, 0, 0], carried);
@@ -127,7 +134,7 @@ export function explodeTraces(steps: readonly PlayStep[], boxes: ReadonlyMap<str
     const others = boxesOf(stands, boxes, offsets);
     let out: Vec3 = [-d[0], -d[1], -d[2]];
     // Carried out that way already, a part needs no gap of its own: towers side by side go up equally far.
-    let distance = clearance(moved, others, out, gapTo(out), Math.max(0, gapTo(out) - carried[0] * out[0] - carried[1] * out[1] - carried[2] * out[2]));
+    let distance = clearance(moved, others, out, gapTo(out), Math.max(0, least(out, moved) - carried[0] * out[0] - carried[1] * out[1] - carried[2] * out[2]));
     // Open: nothing beside the part, where it sits, reaches farther out on that side.
     const placed = boxesOf(step.bodies, boxes);
     const around = boxesOf(stands, boxes);
@@ -145,6 +152,14 @@ export function explodeTraces(steps: readonly PlayStep[], boxes: ReadonlyMap<str
 /** Whether two boxes touch, within half a millimetre. */
 const touches = (a: Box, b: Box) => [0, 1, 2].every((i) => Math.min(a.max[i] ?? 0, b.max[i] ?? 0) - Math.max(a.min[i] ?? 0, b.min[i] ?? 0) >= -0.5);
 
+/** How much two touching boxes share: the area of the face they meet in, or of the largest side of what they overlap in. */
+function shared(a: Box, b: Box): number {
+  const [, middle = 0, longest = 0] = [0, 1, 2].map((i) => Math.max(0, Math.min(a.max[i] ?? 0, b.max[i] ?? 0) - Math.max(a.min[i] ?? 0, b.min[i] ?? 0))).sort((x, y) => x - y);
+  return middle * longest;
+}
+/** What a part meets in less than this share of its largest contact does not carry it: a tower reached 8 mm over the rear foot and left its own. */
+const BARELY = 0.25;
+
 /**
  * How far a step's part is carried out by what it touches in its place, its target or not: along each axis with the one
  * that went farthest, or not at all between two that went opposite ways. A panel between two towers, joined to the
@@ -154,14 +169,19 @@ function carriedBy(step: PlayStep, steps: readonly PlayStep[], boxes: ReadonlyMa
   if (step.target === null) return [0, 0, 0];
   const moved = boxesOf(step.bodies, boxes);
   const target = boxes.has(step.target) ? [step.target] : steps.filter((other) => other.group === step.target).flatMap((other) => other.bodies);
-  const touching = [...new Set([...target, ...placed])].filter((body) => boxesOf([body], boxes).some((box) => moved.some((own) => touches(own, box))));
+  const near = [...new Set([...target, ...placed])].filter((body) => boxesOf([body], boxes).some((box) => moved.some((own) => touches(own, box))));
+  const area = (body: string) => Math.max(...boxesOf([body], boxes).flatMap((box) => moved.map((own) => shared(own, box))));
+  const most = Math.max(...near.map(area));
+  const touching = near.filter((body) => area(body) >= most * BARELY);
   // Touching nothing, it goes with its target.
   const ways = (touching.length > 0 ? touching : target.slice(0, 1)).map((body): Vec3 => offsets.get(body) ?? [0, 0, 0]);
   const along = (axis: 0 | 1 | 2) => {
     const [least, most] = [Math.min(0, ...ways.map((way) => way[axis])), Math.max(0, ...ways.map((way) => way[axis]))];
     return least < 0 && most > 0 ? 0 : least + most;
   };
-  return [along(0), along(1), along(2)];
+  // Slid in sideways, it stays down with the floor it lies on, though the walls beside it went up.
+  const level = Math.abs(unit(step.direction)[2]) < 0.5 ? Math.max(0, Math.min(...ways.map((way) => way[2]))) : along(2);
+  return [along(0), along(1), level];
 }
 
 /**

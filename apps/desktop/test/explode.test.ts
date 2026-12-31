@@ -118,6 +118,35 @@ describe('exploded view of a cabinet slid together (Rollwagen, 12.12.2026)', () 
     for (const a of at) for (const b of at) if (a.name < b.name) expect([0, 1, 2].some((i) => (a.min[i] ?? 0) >= (b.max[i] ?? 0) || (b.min[i] ?? 0) >= (a.max[i] ?? 0)), `${a.name} and ${b.name}`).toBe(true);
   });
 
+  it('lifts the tall walls high enough to see the floor behind them, and leaves the drawer down on it', () => {
+    expect(out.get('Left')?.[2]).toBeGreaterThanOrEqual(2 * 286);
+    expect(out.get('Drawer')?.[2]).toBeCloseTo(0);
+  });
+
+  it('takes a drawer apart by itself: the cabinet it goes into later is not in its halves\' way', () => {
+    const halves = new Map(cabinet);
+    halves.delete('Drawer');
+    halves.set('Drawer front', { min: [30, 10, 14], max: [270, 250, 200] });
+    halves.set('Drawer back', { min: [30, 250, 14], max: [270, 490, 200] });
+    const steps = [...plan.slice(0, 4), step('Front half', ['Drawer front'], null, down, 'Drawer'), step('Back half', ['Drawer back'], 'Drawer front', [0, -1, 0], 'Drawer'), step('Drawer in', ['Drawer front', 'Drawer back'], 'Front', [0, 1, 0])];
+    const apart = explodeAlong(steps, halves, 1);
+    // One gap between them, not the depth of the cabinet.
+    expect((apart.get('Drawer back')?.[1] ?? 0) - (apart.get('Drawer front')?.[1] ?? 0)).toBeLessThan(80);
+  });
+
+  it('keeps a part over the one it stands on, not over one it only just reaches', () => {
+    const feet = new Map<string, Box>([
+      ['Board', { min: [0, 0, 0], max: [300, 600, 14] }],
+      ['Front foot', { min: [300, 0, 0], max: [400, 300, 14] }],
+      ['Back foot', { min: [300, 300, 0], max: [400, 600, 14] }],
+      ['Front tower', { min: [300, 0, 14], max: [400, 308, 300] }],
+    ]);
+    const steps = [step('Board', ['Board'], null, down), step('Front', ['Front foot'], 'Board', [-1, 0, 0]), step('Back', ['Back foot'], 'Front foot', [0, -1, 0]), step('Tower', ['Front tower'], 'Front foot', down)];
+    const stood = explodeAlong(steps, feet, 1);
+    expect(stood.get('Back foot')?.[1]).toBeGreaterThan(0);
+    expect(stood.get('Front tower')?.slice(0, 2)).toEqual(stood.get('Front foot')?.slice(0, 2));
+  });
+
   it('keeps the way a part goes in for the playback: the panel comes from above, clear of everything', () => {
     expect(travel(plan, cabinet)[3]).toBeGreaterThan(290);
     expect(playbackPoses(plan, cabinet, 3).get('Front')?.offset[1]).toBeCloseTo(0);

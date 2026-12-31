@@ -2570,6 +2570,18 @@ höchstens 0,1 s weiterzählt.
   4–5, alle Werte mindestens 4. Explosion hell 2/2/2/3 → 3/3/3/4, dunkel 2/2/2/2 → 3/3/3/4: Ziel nicht erreicht.
   Der Sockel links hinten ist verdeckt, der links vorn fast; die Teile ballen sich rechts, die Schublade steht abseits.
 
+### Nachtrag ROL-1: Explosion, zweiter Durchgang (31.12.2026)
+
+- *Ursachen:* Die hintere Schubladenhälfte wich dem ganzen Wagen aus, obwohl die Schublade erst später hineinkommt. Die
+  Türme hingen knapp über dem Boden und verdeckten, was dahinter liegt. Ein Turm, der 8 mm über den hinteren Sockel
+  ragt, ging mit diesem mit statt mit seinem eigenen.
+- *Jetzt* (`explode.ts`): Eine Untergruppe geht für sich auseinander. Hohe Teile fahren das Doppelte ihrer Höhe hoch. Ein
+  Teil bleibt über dem, worauf es steht, die Schublade unten auf ihrem Boden. Die Führungslinien beginnen an der Fügefläche und haben das Blau der Maße.
+- *Sichtbar* (aus den Kästen der Teile gerechnet): Sockel links hinten 33 → 89 %, Fachboden hinten 22 → 97 %.
+- *Bewertung* (blind A/B gegen den Stand davor, Runde 3, T/K/D/L): hell 2/2/2/3 → 4/4/4/3, dunkel 2/2/2/2 → 4/4/4/3.
+- *Offen, abgelegt:* Lesbarkeit 3, hell in drei Runden unverändert. Die Linien der hinteren Teile sind verdeckt, die der
+  Schublade läuft über beide Fachböden. Bilder mit Software-Zeichnung aufgenommen, nicht mit Grafikkarte.
+
 ## Ansichtswürfel in einer Karte (30.12.2026)
 
 Zielbild „Karte“ (Manuel, 12.12.2026): Würfel, Startansicht, „Kamera folgt“ und Projektion liegen in einer gerahmten Karte
