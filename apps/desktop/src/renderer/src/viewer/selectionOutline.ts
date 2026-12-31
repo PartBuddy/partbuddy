@@ -91,6 +91,7 @@ uniform float cameraNear;
 uniform float cameraFar;
 uniform bool ortho;
 uniform vec2 depthScale;
+uniform int fringe;
 varying float vViewZ;
 centroid varying float vInsideZ;
 float sceneViewZ(ivec2 at) {
@@ -107,8 +108,18 @@ void main() {
     ivec2 y = ivec2(0, 2);
     slope = min(slope, 0.25 * (abs(sceneViewZ(at + x) - sceneViewZ(at - x)) + abs(sceneViewZ(at + y) - sceneViewZ(at - y))));
   }
-  float tolerance = 0.0005 * abs(vInsideZ) + 2.0 * slope;
-  gl_FragColor = vec4(vInsideZ >= sceneZ - tolerance ? 1.0 : 0.0, 1.0, 0.0, 1.0);
+  // The farthest around: the edge line on a rim covers the face behind it, and a face that just
+  // turns away at a silhouette, or a bore's wall below its rim from behind, still shows as a line of even width.
+  ivec2 right = ivec2(fringe, 0);
+  ivec2 up = ivec2(0, fringe);
+  ivec2 rise = ivec2(int(0.7 * float(fringe) + 0.5));
+  ivec2 fall = ivec2(rise.x, -rise.y);
+  float farZ = min(sceneZ, min(min(sceneViewZ(at + right), sceneViewZ(at - right)), min(sceneViewZ(at + up), sceneViewZ(at - up))));
+  farZ = min(farZ, min(min(sceneViewZ(at + rise), sceneViewZ(at - rise)), min(sceneViewZ(at + fall), sceneViewZ(at - fall))));
+  // The slope counts for the face's front only. Its back lies behind the wall it bounds: past a bore's rim the slope let the
+  // tube through by a pixel here and three there, and the ring stepped and doubled (SL-2).
+  float tolerance = 0.0005 * abs(vInsideZ) + (gl_FrontFacing ? 2.0 * slope : 0.0);
+  gl_FragColor = vec4(vInsideZ >= farZ - tolerance ? 1.0 : 0.0, 1.0, 0.0, 1.0);
 }
 `;
 
@@ -119,6 +130,8 @@ const maskUniforms = {
   ortho: { value: false },
   // Scene depth pixels per mask pixel: 1, but more for the small square mask of the seen share.
   depthScale: { value: new Vector2(1, 1) },
+  // How far (pixels) a face counts as seen beside what covers it: as wide as the ring's inner part.
+  fringe: { value: 2 },
 };
 
 /** All faces in the mask share it; both sides, without a depth test, the brightest value wins. */
@@ -270,6 +283,8 @@ export class SelectionOutline extends Effect {
     (this.uniforms.get('hiddenColor')?.value as Color).copy(hidden);
     (this.uniforms.get('radius') as Uniform).value = width * 0.6;
     (this.uniforms.get('outside') as Uniform).value = width * 0.4;
+    maskUniforms.fringe.value = Math.round(width * 0.6);
+    this.drawn = null;
   }
 
   /** The scene whose depth the mask is tested against, and the camera that draws it. */

@@ -72,7 +72,19 @@ describe('SelectionOutline mask depth', () => {
   it('tests the depth at the centroid: on a face seen edge-on the pixel centre lies outside it (UI 2027 SL-3)', () => {
     expect(outlineMaskMaterial.vertexShader).toContain('centroid varying float vInsideZ;');
     expect(outlineMaskMaterial.fragmentShader).toContain('centroid varying float vInsideZ;');
-    expect(outlineMaskMaterial.fragmentShader).toMatch(/vInsideZ >= sceneZ - tolerance/);
+    expect(outlineMaskMaterial.fragmentShader).toMatch(/vInsideZ >= farZ - tolerance/);
+  });
+
+  it('gives a face\'s back a fringe of even width instead of the slope: a bore\'s tube behind the plate stepped its ring (UI 2027 SL-2)', () => {
+    expect(outlineMaskMaterial.fragmentShader).toContain('gl_FrontFacing ? 2.0 * slope : 0.0');
+    const ring = new SelectionOutline();
+    const color = new MeshBasicMaterial().color;
+    const fringe = (width: number) => {
+      ring.configure(color, color, width);
+      return outlineMaskMaterial.uniforms.fringe?.value as number;
+    };
+    // The ring's 2.5 CSS px at 100, 125 and 200 % scaling.
+    expect([2.5, 3.125, 5].map(fringe)).toEqual([2, 2, 3]);
   });
 });
 

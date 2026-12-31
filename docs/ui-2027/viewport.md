@@ -2460,6 +2460,41 @@ Lauf) liegt nur dort und ist nicht eingecheckt.
   `main` noch rechts unten neben der Bohrung, nah und vorn-schräg; mit der Korrektur sind sie vorn-schräg und nah
   dunkel weg, nah hell bleibt ein blasses. Blind keine Szene schlechter; Bohrung nah auf beiden 4/4/4/3 (stufiger Ring, SL-2).
 
+### SL-2: gleichmäßiger Ring am Bohrungsrand (31.12.2026)
+
+- *Ursache:* Die Neigungstoleranz der Maske galt auch für Rückseiten. Hinter dem Bohrungsrand ließ sie die Röhre mal
+  einen, mal drei Pixel weit als sichtbar durch; der Ring wurde stufig, breiter und doppelt.
+- *Lösung* ([selectionOutline.ts](../../apps/desktop/src/renderer/src/viewer/selectionOutline.ts)): Die Neigung zählt nur
+  noch für die Vorderseite. Beide Seiten bekommen dafür einen Saum fester Breite, so breit wie der innere Teil des Rings
+  (`fringe`): Verglichen wird mit der fernsten Szenentiefe auf acht Punkten ringsum. Ganz ohne Saum verloren die Fläche
+  von der Seite und die Bohrung von hinten ihr Blau.
+- *Bewertung* (blind A/B gegen `main` vom selben Tag, 125 % Skalierung, T/K/D/L, hell und dunkel gleich): Bohrung
+  4/4/4/3 → 4/4/4/4, Bohrung nah 3/4/3/3 → 4/4/3/4, hingedBox 4/4/3/3 → 4/4/3/4, hingedBox nah und Fläche unverändert
+  4/4/3/4 und 4/5/4/4. Die übrigen Szenen weichen um höchstens 6 Pixel ab und wurden nicht neu bewertet.
+- *Bildzeit* (Quadro, Auswahl aktiv, wallHolder und hingedBox, alt/neu/neu/alt): fps 65,8–66 → 66, p95 15,5–15,6 →
+  15,6 ms, Drehen 3,9–5,4 → 3,8–4,2 ms, Ruhe 6,1–8 → 5,8–7,3 ms, Überfahren 3,8–9 → 1,9–6,9 ms. Im Rauschen. Auf der
+  UHD 770 nicht gemessen; die Maske liest dort bis zu acht Tiefenwerte je Pixel der gewählten Fläche mehr.
+- *Offen:* Dunkle Haarlinien zwischen Ring und Füllung am rechten Innenrand der Bohrung; ein kleiner Haken am Fuß des
+  Scharnierbogens (auch auf `main`). Dichte 3 kommt nicht vom Ring: nah füllt eine graue Fläche das Bild, bei der
+  hingedBox verdeckt die Maßkarte einen Teil der gewählten Fläche.
+
+### SL-4: verdeckter Umriss im Dunkeln, keine Änderung
+
+- Am 12.12.2026 blind drei Mischungen zur Körperfarbe verglichen: 0,6 (`main`) gewinnt in drei von vier Szenen gegen
+  0,45 („etwas zu schwach“) und 0,75 („grau, zu hell“). Die Urteile „zu blass“ (nach #790) und „zu hell“ (nach #762)
+  passen zu den Nachbarstufen. In der Seitenansicht lag 0,45 vorn (4/4/4/4 gegen 4/4/4/3).
+- *Widerspruch:* hingedBox von unten bekam am 12.12. 4/4/4/4, am 31.12. auf unveränderter Stufe 4/3/4/3.
+- Verdeckte Bohrungsellipsen lassen sich weiter als Senkungen auf der sichtbaren Seite lesen; schwächer oder gestrichelt
+  bräuchte die Maske ihre inneren Ränder als eigene Linien.
+
+### SL-6: Oberkante der Vorderfläche von unten, keine Änderung
+
+- Der Wechsel zwischen sichtbar und verdeckt trat am 31.12.2026 auf `main` nicht auf: Die Kante stand in allen
+  Wiederholungen kräftig, hell wie dunkel. Warum sie am 08.12. wechselte, ist nicht belegt.
+- *Vermutung widerlegt:* Die gemerkte Maske (ihr Schlüssel lässt Linienstärken aus) ist nicht der Grund. Mit Linienstärken
+  im Schlüssel und mit in jedem Bild neu gezeichneter Maske weichen die Bilder um höchstens 3 von 255 Stufen ab.
+- Gewechselt hat sie nur in einem verworfenen Versuch zu SL-2 ohne Saum.
+
 ## Montageansicht am Rollwagen (ROL-1, 12.12.2026)
 
 An einer Kopie des Projekts mit 16 Schritten fotografiert. Behoben: Die Schrittliste scrollte nicht mit, am Ende stand
