@@ -5,6 +5,7 @@ import { Matrix4 } from 'three';
 import type { FormAsk, ScanEntry } from '../../../shared/scan';
 import { buffersOf } from '../scan/buffers';
 import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
+import type { ScanStep } from '../state/store';
 
 /**
  * Scans off the UI thread: millions of triangles take seconds to read and to build a search tree for. `read` keeps the
@@ -67,8 +68,8 @@ export interface ScanMarked {
   /** The clicked piece was marked and is no longer. */
   kept?: true;
 }
-/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with those scans; `putBack`: where it was completed. */
-export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string[]; putBack: PutBackBox[] };
+/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with those scans; `step`: the one of the guided panel it did; `putBack`: where it was completed. */
+export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string[]; step?: ScanStep; putBack: PutBackBox[] };
 /** A face of the scan and the places of its triangles' corners, to light it up. */
 export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array; /** The share of it that was put back, not scanned. */ putBack: number };
 export interface ScanAnswers {
@@ -131,7 +132,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 /** How many edits that keep a copy of the triangles or corners can be taken back; one that moved few corners keeps only those and does not count. */
 const UNDO = 5;
 /** What taking an edit back has to tell besides the scan. */
-type EditNote = Pick<ScanEdited, 'unscaled' | 'unmerged'>;
+type EditNote = Pick<ScanEdited, 'unscaled' | 'unmerged' | 'step'>;
 /** The scan thinned out: how many triangles are left, and how far (mm) it then lies off, for 95 % of its corners and at the worst. */
 export interface ScanSmaller {
   triangles: number;
@@ -287,21 +288,21 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'cut': {
       const loaded = loadedOf(request.scan);
       if (!loaded.marked?.length) throw new Error('nothing is marked to take away');
-      return edit(loaded, withoutTriangles(loaded.mesh, loaded.marked));
+      return edit(loaded, withoutTriangles(loaded.mesh, loaded.marked), { step: 'clean' });
     }
     case 'stand': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
       const plane = planeAt(loaded.facets, request.point);
       const by: Matrix4 | null = plane && standing(loaded.mesh, plane, request.way);
-      return by ? edit(loaded, movedScan(loaded.mesh, by)) : { result: null };
+      return by ? edit(loaded, movedScan(loaded.mesh, by), { step: 'stand' }) : { result: null };
     }
     case 'straight': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
       const by = await straight(loaded.mesh, loaded.facets);
       const still = new Matrix4().elements.every((value, i) => Math.abs((by.elements[i] ?? 0) - value) < 0.001);
-      return still ? { result: null } : edit(loaded, movedScan(loaded.mesh, by));
+      return still ? { result: null } : edit(loaded, movedScan(loaded.mesh, by), { step: 'stand' });
     }
     case 'undo': {
       const loaded = loadedOf(request.scan);
@@ -410,7 +411,7 @@ async function answer(request: ScanCall): Promise<Answer> {
       const { holes, open } = holesOf(loaded.mesh);
       const told = { holes: holes.length, widest: holes[0]?.width ?? 0, open: open > 0 };
       if (holes.length === 0) return { result: { edited: null, ...told } };
-      const { result, transfer } = edit(loaded, filledHoles(loaded.mesh, holes));
+      const { result, transfer } = edit(loaded, filledHoles(loaded.mesh, holes), { step: 'fill' });
       return { result: { edited: result as ScanEdited, ...told }, ...(transfer ? { transfer } : {}) };
     }
     case 'mesh': {
@@ -431,7 +432,7 @@ async function answer(request: ScanCall): Promise<Answer> {
       return { result: checkScan(loaded.mesh, loaded.facets) };
     }
     case 'merged':
-      return edit(loadedOf(request.scan), request.mesh, request.others === undefined ? {} : { unmerged: request.others });
+      return edit(loadedOf(request.scan), request.mesh, request.others === undefined ? { step: 'clean' } : { unmerged: request.others, step: 'merge' });
     case 'smaller': {
       const { mesh, usual, most } = await smallerOf(loadedOf(request.scan), request.within);
       return { result: { triangles: mesh.index.length / 3, usual, most } };

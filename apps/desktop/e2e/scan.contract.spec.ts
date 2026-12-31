@@ -858,6 +858,8 @@ test('three scans of a part are laid on each other at once and become one', asyn
     await scanTools(page);
     await page.getByTestId('scan-undo').click();
     for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'true');
+    // Three scans again: the panel leads to merging them.
+    await expect(steps).toHaveAttribute('data-step', 'merge');
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -1049,6 +1051,65 @@ test('the guided steps find two scans in one file of points, merge them, fill th
     await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(page.getByTestId('scan-undo')).toHaveCount(0, { timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a step taken back or a scan begun anew takes the guided panel along, and another project hears nothing of the one before', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  const projects = join(work, 'projects');
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Kiste.ply');
+  writeFileSync(file, writePly(boxOnTable()));
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7943', PARTBUDDY_PROJECTS_DIR: projects } });
+  const { page } = launched;
+  const panel = page.getByTestId('scan-panel');
+  const main = page.getByTestId('scan-guide-main');
+  const cleaned = async () => {
+    await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
+    await main.click();
+    await expect(page.getByTestId('scan-guide-drop')).toBeVisible();
+    await main.click();
+  };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await cleaned();
+    await expect(panel).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
+    // One step back from the end is the last step, not the first.
+    await main.click();
+    await expect(panel).toHaveAttribute('data-step', 'use');
+    await page.getByTestId('scan-guide-back').click();
+    await expect(panel).toHaveAttribute('data-step', 'stand');
+    // Taken back among the tools: the table is there again, and the panel asks about it.
+    await scanTools(page);
+    await page.getByTestId('scan-undo').click();
+    await page.getByTestId('scan-guide-tools').click();
+    await cleaned();
+    await expect(panel).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
+    // As it was scanned: from the start again, with nothing to take back.
+    await scanTools(page);
+    await page.getByTestId('scan-reset').click();
+    await page.getByTestId('scan-guide-tools').click();
+    await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
+    await expect(panel).toHaveAttribute('data-step', 'clean');
+    await expect(page.getByTestId('scan-guide-undo')).toHaveCount(0);
+    // Another project is opened while the table goes.
+    while (await page.getByTestId('notice-close').count()) await page.getByTestId('notice-close').first().click();
+    const [scan = ''] = readdirSync(join(projects, 'Kiste', 'scans')).filter((entry) => entry.endsWith('.ply'));
+    await cleaned();
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { project: { create(): Promise<void> } } }).partbuddy.project.create());
+    await expect(page.getByTestId('structure-scan')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('notice')).toHaveCount(0);
+    // An edit that is still being written then goes to the project it was made in.
+    const written = [...writePly(boxOnTable())];
+    await page.evaluate(([id, ply]) => (globalThis as unknown as { partbuddy: { scans: { keep(id: string, ply: Uint8Array): Promise<void> } } }).partbuddy.scans.keep(id as string, Uint8Array.from(ply as number[])), [scan.replace('.ply', ''), written]);
+    expect(readFileSync(join(projects, 'Kiste', 'scans', scan.replace('.ply', '.edited.ply'))).length).toBe(written.length);
+    await expect(page.getByTestId('notice')).toHaveCount(0);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

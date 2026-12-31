@@ -123,11 +123,12 @@ export function ScanGuide() {
   };
   const back = () => {
     setGuide({ did: null });
-    go([2, 1, 0].find((before) => before < (at ?? 0) && has(before)) ?? 0);
+    go([3, 2, 1, 0].find((before) => before < (at ?? 0) && has(before)) ?? 0);
   };
   const takeBack = async () => {
     if (!did) return;
-    for (const id of [...did.ids].reverse()) await undoScan(id, t);
+    // The worker keeps only the last few edits of a scan.
+    for (const id of [...did.ids].reverse()) if (useStudio.getState().scans.some((entry) => entry.id === id && entry.undo)) await undoScan(id, t);
     setGuide({ did: null });
     go(SCAN_STEPS.indexOf(did.step), { done: done.filter((entry) => entry !== did.step) });
   };
