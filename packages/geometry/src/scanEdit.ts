@@ -49,6 +49,28 @@ export function facetsOf({ positions, index }: ScanMesh): Facets {
   return { centre, normal, area };
 }
 
+/** What brings a scan back to before an edit: the scan itself, or where the edit moved few corners, only where those were. */
+export type ScanBefore = { mesh: ScanMesh } | { corners: Uint32Array; places: Float32Array };
+
+export function beforeEdit(before: ScanMesh, after: ScanMesh): ScanBefore {
+  if (after.index !== before.index || after.colors !== before.colors) return { mesh: before };
+  const corners: number[] = [];
+  for (let v = 0; v < before.positions.length / 3; v += 1)
+    if ([0, 1, 2].some((k) => before.positions[v * 3 + k] !== after.positions[v * 3 + k])) corners.push(v);
+  // A corner by number takes four numbers' room instead of three; near that the scan itself is as small.
+  if (corners.length * 6 > before.positions.length) return { mesh: before };
+  return { corners: Uint32Array.from(corners), places: Float32Array.from(corners.flatMap((v) => [...before.positions.subarray(v * 3, v * 3 + 3)])) };
+}
+
+export function takenBack(now: ScanMesh, before: ScanBefore): ScanMesh {
+  if ('mesh' in before) return before.mesh;
+  const positions = now.positions.slice();
+  before.corners.forEach((v, i) => {
+    positions.set(before.places.subarray(i * 3, i * 3 + 3), v * 3);
+  });
+  return { ...now, positions };
+}
+
 /** The plane through `triangles` with the least squares of their distances, weighted by area, and the spread about it. */
 export function fitPlane({ centre, normal, area }: Facets, triangles: ArrayLike<number>): (ScanPlane & { spread: number }) | null {
   let weight = 0;
