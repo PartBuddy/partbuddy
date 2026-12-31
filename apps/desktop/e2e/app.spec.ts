@@ -4255,6 +4255,11 @@ test('the tolerance assistant reads the test pieces into the material in place o
   await expect(assistant.getByTestId('tolerance-save')).toBeVisible();
   await assistant.getByTestId('tolerance-next').click();
   await expect(assistant).toHaveAttribute('data-step', 'results');
+  // Nothing read: the preview says that nothing changes.
+  await assistant.getByTestId('tolerance-next').click();
+  await expect(assistant.getByTestId('tolerance-apply-hint')).toContainText('nothing changes');
+  await assistant.getByTestId('tolerance-back').click();
+  await expect(assistant).toHaveAttribute('data-step', 'results');
   const pick = async (testId: string, option: string) => {
     await assistant.getByTestId(testId).getByRole('button').click();
     await page.getByRole('option', { name: option, exact: true }).click();

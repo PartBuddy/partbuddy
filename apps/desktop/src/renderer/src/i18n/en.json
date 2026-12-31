@@ -1938,6 +1938,7 @@
       "before": "Before",
       "after": "New",
       "applyHint": "Apply writes the values into the material and saves them.",
+      "noReadings": "Without readings nothing changes. Enter them in the step “Results”.",
       "apply": "Apply",
       "problem": {
         "fit": "{fit}: not a step of the comb.",
@@ -3335,6 +3336,7 @@
       "tooLarge": "The file is larger than 512 MB. Choose a smaller one.",
       "packageTooLarge": "A project package can hold at most 4 GB. Take scans that are no longer needed out of the original project, then export it again.",
       "unknownFile": "PartBuddy cannot read this file. STEP, IGES, STL, 3MF, OBJ, circuit boards (KiCad, Gerber zip) and PartBuddy projects work.",
+      "ownProject": "A SolidCraft design or PartBuddy project cannot go into the open design. In the project menu, choose “Import as new project …”.",
       "network": "No connection to the internet. Check it and try again.",
       "refused": "SolidCraft refused the step. Try another value or ask the assistant.",
       "unknown": "Try again. If it keeps failing, the log file helps."
