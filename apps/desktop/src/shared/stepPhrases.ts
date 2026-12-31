@@ -55,6 +55,7 @@ export const STEP_PHRASE_KEYS = [
   'convertMesh',
   'scanPocket',
   'scanSketch',
+  'scanFreeform',
   'scanPiece',
   'scanInsert',
   // A standard part seated in a hole (B7).
@@ -325,6 +326,7 @@ export function describeToolCall(tool: string, args: Params): StepPhrase[] {
   // PartBuddy's own tool builds a mechanism from many commands: one line names it.
   // A function block the assistant built from the standard tables: one line names it.
   if (tool === 'partbuddy_scan' && args.action === 'sketch') return [{ key: 'scanSketch', values: { name: `${text(args.axis, '?').toUpperCase()} ${String(args.at)}`.slice(0, 60) } }];
+  if (tool === 'partbuddy_scan' && args.action === 'freeform') return [{ key: 'scanFreeform', values: { name: text(args.body, '?').slice(0, 60) } }];
   if (tool === 'partbuddy_scan') return [{ key: 'scanPocket', values: { name: text(args.body, '?').slice(0, 60) } }];
   if (tool === 'partbuddy_block') {
     // Sizes only as the call gave them: the block assumes none (audit R15), and a call without them is refused.
@@ -359,7 +361,7 @@ export function describeUserAction(
     | { kind: 'removeBody'; body: string }
     | { kind: 'insertFile'; name: string }
     | { kind: 'repairBody' | 'convertMesh' | 'scanPocket'; body: string }
-    | { kind: 'standardPart' | 'scanSketch' | 'scanPiece' | 'scanInsert'; name: string }
+    | { kind: 'standardPart' | 'scanSketch' | 'scanFreeform' | 'scanPiece' | 'scanInsert'; name: string }
     | { kind: 'printFace'; cleared: boolean }
     | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
     | { kind: 'mirror' }
@@ -391,6 +393,7 @@ export function describeUserAction(
       return { key: action.kind, values: { name: action.body.slice(0, 60) } };
     case 'standardPart':
     case 'scanSketch':
+    case 'scanFreeform':
     case 'scanPiece':
     case 'scanInsert':
       return { key: action.kind, values: { name: action.name.slice(0, 60) } };
@@ -489,6 +492,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     scanPiece: 'Took in the missing piece of the scan: {name}',
     scanInsert: 'Built a drawer insert from the scan: {name}',
     scanSketch: 'Took a cut through the scan: {name}',
+    scanFreeform: 'Built a free form from the scan: {name}',
     standardPart: 'Standard part {name} seated',
     printFace: 'Print face set',
     printFaceCleared: 'Print face cleared',
@@ -570,6 +574,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     scanPiece: 'Fehlendes Stück des Scans übernommen: {name}',
     scanInsert: 'Schubladeneinlage aus dem Scan gebaut: {name}',
     scanSketch: 'Schnitt durch den Scan übernommen: {name}',
+    scanFreeform: 'Freiform aus dem Scan gebaut: {name}',
     standardPart: 'Normteil {name} eingesetzt',
     printFace: 'Druckfläche festgelegt',
     printFaceCleared: 'Druckfläche zurückgesetzt',

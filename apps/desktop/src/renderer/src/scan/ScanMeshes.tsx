@@ -5,7 +5,7 @@ import { useEffect, useMemo, type RefObject } from 'react';
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane, Quaternion, Vector3 } from 'three';
 
 import { FindingNumber } from '../print/FindingNumber';
-import { currentDeviation, currentRoom, shownScans, useStudio, type ScanCompared, type ScanCut, type ScanInsert } from '../state/store';
+import { currentDeviation, currentRoom, shownScans, useStudio, type ScanCompared, type ScanCut, type ScanForm, type ScanInsert } from '../state/store';
 import { laidOut } from './actions';
 import type { ViewerColors } from '../viewer/useTokenColors';
 
@@ -73,6 +73,15 @@ function insertLines(insert: ScanInsert): Record<'cuts' | 'block', [number, numb
   return lines;
 }
 
+/** Drawn so much larger than they are, the rings stand out of the scan's noise, and the form still hides their far side. */
+const CLEAR = 1.03;
+/** The rings of a free form as ends of line segments. */
+const ringLines = ({ form }: ScanForm): Vector3[] =>
+  form.rings.flatMap(({ origin, x, y, points }) => {
+    const places = points.map(([u, v]) => new Vector3(...origin).addScaledVector(new Vector3(...x), u * CLEAR).addScaledVector(new Vector3(...y), v * CLEAR));
+    return places.flatMap((place, i) => [place, places[(i + 1) % places.length] ?? place]);
+  });
+
 /** The scans in the 3D view: in their own colours, or in the scan colour, so none passes for a part. */
 export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerColors; planes: Plane[]; group: RefObject<Group | null>; opacity: number }) {
   const scans = useStudio((s) => s.scans);
@@ -83,6 +92,8 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const hull = useStudio((s) => s.scanHull);
   const cut = useStudio((s) => s.scanCut);
   const piece = useStudio((s) => s.scanRestore?.proposals[s.scanRestore.chosen]?.geometry);
+  const form = useStudio((s) => s.scanForm);
+  const rings = useMemo(() => (form ? ringLines(form) : null), [form]);
   const merge = useStudio((s) => s.scanMerge);
   const lines = useMemo(() => (cut ? cutLines(cut) : null), [cut]);
   const wall = useStudio((s) => s.scanWall);
@@ -156,6 +167,14 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
           ) : null,
         )
       : null}
+    {form && rings ? (
+      <>
+        <mesh geometry={form.geometry} raycast={noRaycast} name="scan-form">
+          <meshBasicMaterial color={colors.selection} transparent opacity={0.45} side={DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
+        </mesh>
+        <Line points={rings} segments color={colors.selection} lineWidth={2} raycast={noRaycast} />
+      </>
+    ) : null}
     {piece ? (
       <mesh geometry={piece} raycast={noRaycast} name="scan-piece">
         <meshStandardMaterial color={GREEN} flatShading roughness={0.9} metalness={0} clippingPlanes={planes} clipIntersection />

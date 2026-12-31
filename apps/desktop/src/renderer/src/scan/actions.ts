@@ -2,7 +2,7 @@ import { betweenFaces, DEVIATION_FAR, insertPlan, type Oversize, type SizeCheck 
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { TFunction } from 'i18next';
 
-import type { ScanControl } from '../../../shared/scan';
+import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type ScanCut, type ScanInsert, type ScanMark, type ScanRestore } from '../state/store';
 import { failureNotice } from '../ui/failure';
@@ -25,6 +25,11 @@ function dropProposals(): void {
   useStudio.setState({ scanRestore: null });
 }
 
+function dropForm(): void {
+  useStudio.getState().scanForm?.geometry.dispose();
+  useStudio.setState({ scanForm: null });
+}
+
 /** Puts the other scan back to its own place; what is still worked out for it ends. */
 function dropMerge(): void {
   if (useStudio.getState().scanMerge === null) return;
@@ -37,6 +42,7 @@ export function leaveScanTools(): void {
   const { scanMark, scanFaces } = useStudio.getState();
   dropHull();
   dropProposals();
+  dropForm();
   dropMerge();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
@@ -318,25 +324,74 @@ export function keepCut(cut: ScanCut, extrude: { from: number; to: number } | nu
   });
 }
 
+/** Follows the free form at a clicked place and shows the surface it would become; nothing is built yet. */
+export function followForm(id: string, ask: FormAsk, t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const found = await askScanWorker({ call: 'freeform', scan: id, ...ask });
+    // Put away while the worker was at it.
+    if (useStudio.getState().scanTool !== 'form') return;
+    if (!found) {
+      useStudio.getState().setNotice({ tone: 'info', text: t(ask.from === undefined ? 'scan.form.nothing' : 'scan.form.short') });
+      return;
+    }
+    const { corners, ...form } = found;
+    dropForm();
+    useStudio.setState({ scanForm: { scan: id, ask, form, geometry: lit(corners) } });
+  });
+}
+
+/** Has the free form shown lofted as a body, then shows how far the scan lies from it. */
+export function buildForm(t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const { scanForm } = useStudio.getState();
+    if (!scanForm) return;
+    const { scan, form } = scanForm;
+    let { ask } = scanForm;
+    let built = await platform().scans.freeform({ rings: form.rings });
+    if (!built.ok && built.reason === 'refused') {
+      const calm = await askScanWorker({ call: 'freeform', scan, ...ask, calm: true });
+      if (calm) {
+        ask = { ...ask, calm: true };
+        built = await platform().scans.freeform({ rings: calm.rings });
+      }
+    }
+    const { setNotice } = useStudio.getState();
+    if (!built.ok) {
+      setNotice(built.reason === 'timeout' ? { tone: 'warning', text: t('scan.form.timeout') } : { tone: 'danger', text: t('scan.form.refused'), detail: built.detail });
+      return;
+    }
+    leaveScanTools();
+    setNotice({ tone: 'success', text: t('scan.form.built', { name: built.body }) });
+    const body = await mirrored(built.body, built.revision);
+    if (body) await compare(scan, body, t, ask);
+  });
+}
+
 const SCALES = [0.1, 0.25, 0.5, 1, 2] as const;
 /** Colours the scan by how far it lies from `body`. */
 export function compareScan(id: string, body: string, t: TFunction): Promise<void> {
   return work(t, async () => {
     leaveScanTools();
     const { model } = useStudio.getState();
-    const geometry = model.status === 'ready' ? model.bodies.find((entry) => entry.name === body)?.model.geometry : undefined;
-    if (model.status !== 'ready' || !geometry?.index) return;
-    const deviation = await askScanWorker({ call: 'deviation', scan: id, positions: Float32Array.from(geometry.getAttribute('position').array), index: Uint32Array.from(geometry.index.array) });
-    const { treeSelection } = useStudio.getState();
-    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
-    if (!deviation) {
-      useStudio.getState().setNotice({ tone: 'info', text: t('scan.deviation.apart', { body }) });
-      return;
-    }
-    // Most of the scan inside the scale, so the colours tell its places apart.
-    const scale = SCALES.find((entry) => entry >= deviation.usual) ?? DEVIATION_FAR;
-    useStudio.setState({ scanCompared: { scan: id, body, revision: model.revision, scale, deviation } });
+    const found = model.status === 'ready' ? model.bodies.find((entry) => entry.name === body) : undefined;
+    if (found) await compare(id, found, t);
   });
+}
+
+/** `form`: measures only what that free form stands for. */
+async function compare(id: string, { name: body, model: { geometry } }: BodyModel, t: TFunction, form?: FormAsk): Promise<void> {
+  const { model } = useStudio.getState();
+  if (model.status !== 'ready' || !geometry.index) return;
+  const deviation = await askScanWorker({ call: 'deviation', scan: id, positions: Float32Array.from(geometry.getAttribute('position').array), index: Uint32Array.from(geometry.index.array), ...(form ? { form } : {}) });
+  const { treeSelection } = useStudio.getState();
+  if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
+  if (!deviation) {
+    useStudio.getState().setNotice({ tone: 'info', text: t('scan.deviation.apart', { body }) });
+    return;
+  }
+  // Most of the scan inside the scale, so the colours tell its places apart.
+  const scale = SCALES.find((entry) => entry >= deviation.usual) ?? DEVIATION_FAR;
+  useStudio.setState({ scanCompared: { scan: id, body, revision: model.revision, scale, deviation } });
 }
 
 /** How long the view may take to show a cut body. */

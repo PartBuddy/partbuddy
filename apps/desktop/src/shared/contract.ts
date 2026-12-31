@@ -4,7 +4,7 @@ import { eventChannels, invokeChannels, type EventChannel, type InvokeChannel } 
 import { keptSketchSchema, sketchStateSchema } from './sketch';
 import { drawingSvg, naturalWidth, parseDrawing } from './svgDrawing';
 import { assemblyPlanSchema } from './assembly';
-import { MAX_HULL_BYTES, MAX_PIECE_BYTES, pieceResultSchema, pocketResultSchema, scanAnswerSchema, scanAskSchema, scanControlSchema, scanEntrySchema, scanIdSchema, scanInsertResultSchema, scanInsertSchema, scanListSchema, scanSettleSchema, scanSketchResultSchema, scanSketchSchema } from './scan';
+import { MAX_HULL_BYTES, MAX_PIECE_BYTES, pieceResultSchema, pocketResultSchema, scanAnswerSchema, scanAskSchema, scanControlSchema, scanEntrySchema, scanFreeformResultSchema, scanFreeformSchema, scanIdSchema, scanInsertResultSchema, scanInsertSchema, scanListSchema, scanSettleSchema, scanSketchResultSchema, scanSketchSchema } from './scan';
 import { acceptedFindingSchema, acceptedFindingsSchema } from './acceptedFindings';
 import { LOGO_DEPTH_MAX, LOGO_WIDTH_MAX } from './drawingPlacement';
 import { BLOCK_SIZES } from './screwSizes';
@@ -1719,6 +1719,7 @@ export const invokeContract = {
     request: z.object({ stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_PIECE_BYTES, 'not a piece') }).strict(),
     response: pieceResultSchema,
   },
+  [invokeChannels.scanFreeform]: { request: scanFreeformSchema, response: scanFreeformResultSchema },
   [invokeChannels.scanSketch]: { request: scanSketchSchema, response: scanSketchResultSchema },
   [invokeChannels.scanInsert]: { request: scanInsertSchema, response: scanInsertResultSchema },
   [invokeChannels.scanAnswer]: { request: scanAnswerSchema, response: none },

@@ -22,7 +22,7 @@ import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
-import { cutThrough, GLUE_GAP, leaveScanTools, measureFace, restoreScan, smoothScan, standScan } from '../scan/actions';
+import { cutThrough, followForm, GLUE_GAP, leaveScanTools, measureFace, restoreScan, smoothScan, standScan } from '../scan/actions';
 import { clickPair } from '../scan/mergeActions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanPartDialog } from '../scan/ScanPartDialog';
@@ -954,7 +954,7 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         return;
       }
       if (scanTool && scanTool !== 'lasso' && scanTool !== 'smoothLasso' && scanTool !== 'pairs') {
-        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'smooth' ? smoothScan(onScan.scan, { point: onScan.point }, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, { point: onScan.point, way: scanTool }, t));
+        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'form' ? followForm(onScan.scan, { point: onScan.point, axis: useStudio.getState().scanForm?.ask.axis ?? null }, t) : scanTool === 'smooth' ? smoothScan(onScan.scan, { point: onScan.point }, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, { point: onScan.point, way: scanTool }, t));
         return;
       }
       if (onScan) {

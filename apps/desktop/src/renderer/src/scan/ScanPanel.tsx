@@ -10,6 +10,7 @@ import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
 import { ScanInsert } from './ScanInsert';
+import { ScanFreeform } from './ScanFreeform';
 import { ScanMerge } from './ScanMerge';
 import { ScanPocket } from './ScanPocket';
 import { ScanRestore } from './ScanRestore';
@@ -89,7 +90,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
             {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
           </section>
-          {tool && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' ? (
+          {tool && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' && tool !== 'form' ? (
             <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
               {t(`scan.hint.${tool}`)}
             </p>
@@ -105,6 +106,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             }, tool === 'cut')}
             {tool === 'cut' ? <ScanSection scan={scan} /> : null}
           </section>
+          <ScanFreeform scan={scan} />
           <ScanRestore scan={scan} />
           <ScanDeviation scan={scan} />
           {/* One at a time: the panel is as tall as the view already. */}

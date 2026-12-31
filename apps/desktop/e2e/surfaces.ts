@@ -74,6 +74,7 @@ export const SURFACES: Surface[] = [
   { area: '3D-Ansicht', name: '3D-Scan: Ausgeben', file: 'scan/ScanExport.tsx', open: 'K Scan', states: 'alle Dreiecke, wird verkleinert, verkleinert', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Teil einer 3MF wählen (Dialog)', file: 'scan/ScanPartDialog.tsx', open: 'A Vorlage laden', states: 'mehrere Teile', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Schubladeneinlage', file: 'scan/ScanInsert.tsx', open: 'K Scan', states: 'Umriss, Rand oder Boden zu dünn, mehrere Scans, nachgemessen', steps: [] },
+  { area: '3D-Ansicht', name: '3D-Scan: Freiform', file: 'scan/ScanFreeform.tsx', open: 'K Scan', states: 'Hinweis, wird verfolgt, Vorschau mit Strecke, endet vorher', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Schnitt', file: 'scan/ScanSection.tsx', open: 'K Scan', states: 'Umrisse, Lücken, nichts getroffen', steps: [] },
   { area: '3D-Ansicht', name: 'Logo/Text-Panel', file: 'viewer/LogoPanel.tsx', open: 'K Logo', states: 'Formular', steps: [] },
   { area: '3D-Ansicht', name: 'Normteil-Panel', file: 'viewer/PartPanel.tsx', open: 'K Aktion', states: 'Formular', steps: ['part-panel'] },

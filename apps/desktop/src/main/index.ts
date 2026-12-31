@@ -1853,6 +1853,22 @@ if (!app.requestSingleInstanceLock()) {
         return { ok: false, detail };
       }
     });
+    bridge.handle(invokeChannels.scanFreeform, async (request) => {
+      assistantIdle();
+      try {
+        const name = german ? 'Freiform' : 'Free form';
+        const built: { made: { body: string; revision: number } | null } = { made: null };
+        await steps.recordUser(describeUserAction({ kind: 'scanFreeform', name }), async () => {
+          built.made = await supervisor.addScanFreeform(request, name);
+        }, true);
+        log(`lofted a free form of a scan through ${String(request.rings.length)} rings${built.made === null ? ': not in time' : ''}`);
+        return built.made ? { ok: true, ...built.made } : { ok: false, reason: 'timeout', detail: '' };
+      } catch (error) {
+        const detail = (error as Error).message.slice(0, 500);
+        log(`the free form of a scan was refused: ${detail}`);
+        return { ok: false, reason: 'refused', detail };
+      }
+    });
     bridge.handle(invokeChannels.scanPiece, async ({ stl }) => {
       assistantIdle();
       const name = german ? 'Klebestück' : 'Glue-on piece';

@@ -28,8 +28,9 @@ import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureB
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
 import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, warningsOf, type InsertKind } from '../projects/importFile';
-import type { MeshUnit, ScanInsertRequest, ScanSketchRequest } from '../../shared/scan';
+import type { MeshUnit, ScanFreeformRequest, ScanInsertRequest, ScanSketchRequest } from '../../shared/scan';
 import { scanInsertSteps, scanSketchSteps } from './scanSketch';
+import { scanFreeformSteps } from './scanFreeform';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { isVersionCopy, nameInDesign, VERSION_COMPONENT } from '../projects/versionCompare';
 import { filamentSlots, readParts } from '../projects/parts';
@@ -952,6 +953,32 @@ export class SolidCraftSupervisor {
     await this.engine?.changed();
     if (reply.failed) throw new Error(reply.failed.error);
     return { body, revision: (await this.history()).revision };
+  }
+
+  /**
+   * Lofts a body through the rings of a free form of a scan; refused, nothing is left. Null when SolidCraft did not finish
+   * in time (20 rings take 3 to 12 s): it is ended and started again, and the design is as before.
+   */
+  async addScanFreeform(request: ScanFreeformRequest, name: string, limit = 3 * 60 * 1000): Promise<{ body: string; revision: number } | null> {
+    await this.probing;
+    await this.saveNow();
+    const engine = this.engine;
+    const structure = this.latest?.structure;
+    const taken = [...(structure?.features ?? []), ...(structure?.sketches ?? [])].map((entry) => entry.name);
+    const body = freeBodyName(name, [...taken, ...this.bodyNames()]);
+    const sketches = request.rings.reduce<string[]>((all, _, i) => [...all, freeBodyName(`${body} ${String(i + 1)}`, [...taken, ...all])], []);
+    const until = Date.now() + limit;
+    try {
+      const reply = await this.requester().request<BatchResult>('engine.batch', { commands: scanFreeformSteps(request, sketches, body), rollback: true }, limit);
+      await this.engine?.changed();
+      if (reply.failed) throw new Error(reply.failed.error);
+      return { body, revision: (await this.history()).revision };
+    } catch (error) {
+      if (Date.now() < until) throw error;
+      this.options.log(`a free form was not lofted within ${String(limit / 1000)} s${engine ? ': SolidCraft is ended and started again' : ''}`);
+      await engine?.kill();
+      return null;
+    }
   }
 
   /**
