@@ -62,6 +62,21 @@ test('opening a project is said on its tile and in the notice', async () => {
   }
 });
 
+test('changing the model is said until the assistant has it', async () => {
+  launched = await launchApp();
+  const { page } = launched;
+  const chip = page.getByTestId('agent-status');
+  await chip.click();
+  const model = page.getByTestId('agent-menu').getByTestId('model-option').filter({ hasText: 'Sonnet 9' });
+  await expect(model).toBeVisible();
+  const state = await page.evaluate(() => (globalThis as unknown as { partbuddy: { agent: { status: () => Promise<unknown> } } }).partbuddy.agent.status());
+  const changed = await hold(launched, 'agent:choose-model', state);
+  await model.click();
+  await expect(page.getByTestId('notice')).toHaveText('Setting up the assistant …');
+  await changed();
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+});
+
 test('a change to the part and a joint on its way are said until they are done', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
