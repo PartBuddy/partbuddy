@@ -41,6 +41,8 @@ const BEYOND = 20;
 const FAR = 1e3;
 /** Taken off first (mm): next to no folds, and a sixteenth of the triangles left for the places where coarser steps fold. */
 const FIRST = 0.03;
+/** How far the simplifier may go off in all (mm), tried one after the other. */
+const SLACKS = [FIRST, 0.06, 0.12, 0.2, 0.35];
 
 /** How coarse the grid has to be for a box of this size. */
 export function hullStep(size: Vec3, { clearance, bridge }: Pick<HullOptions, 'clearance' | 'bridge'>): number {
@@ -63,10 +65,13 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
   // Fewer triangles cost accuracy: the bound grows until SolidCraft can cut with the result, and the hull with it, so what
   // the simplifier may take off is given first and the clearance is kept.
   let mesh: ScanMesh | null = null;
-  for (const slack of [FIRST, 0.06, 0.12, 0.2, 0.35]) {
+  for (const slack of SLACKS) {
     const fine = surfaceOf(grid, slack / 2);
     // Drawn out before it is simplified: long triangles stretched afterwards would run through one another.
     if (opening) fine.positions = pulled(fine.positions, grid);
+    // Mending the folds takes most of the time and only adds triangles: a bound that is too tight without it is left at once.
+    const rough = fewerOf(fine.positions, fine.index, FIRST);
+    if (slack !== SLACKS.at(-1) && (slack > FIRST ? fewerOf(fine.positions, rough, slack - FIRST) : rough).length / 3 > HULL_TRIANGLES) continue;
     const some = simplified(fine.positions, fine.index, FIRST, 4 * grid.step) ?? fine.index;
     const fewer = slack > FIRST && some.length / 3 > HULL_TRIANGLES ? simplified(fine.positions, some, slack - FIRST, 4 * grid.step, HULL_TRIANGLES) : some;
     mesh = { ...fine, index: fewer ?? some };
@@ -77,8 +82,13 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
   return { mesh: compact(movedScan(mesh, turn.invert())), step: grid.step, filled };
 }
 
+/** The triangles `index` made fewer, each at most `slack` mm off; the corners marked in `kept` stay. */
+function fewerOf(positions: Float32Array, index: Uint32Array, slack: number, kept = new Uint8Array(positions.length / 3)): Uint32Array {
+  return MeshoptSimplifier.simplifyWithAttributes(index, positions, 3, new Float32Array(kept.length), 1, [0], kept, 0, slack, ['ErrorAbsolute'])[0];
+}
+
 /**
- * The triangles `index` made fewer, each at most `slack` mm off. The simplifier folds a noisy wall over itself in places, and
+ * The same without folds. The simplifier folds a noisy wall over itself in places, and
  * SolidCraft refuses to cut with a surface that runs through itself: round such a place the mesh stays as it was. Null when
  * more than `most` are left.
  */
@@ -86,14 +96,32 @@ function simplified(positions: Float32Array, index: Uint32Array, slack: number, 
   const kept = new Uint8Array(positions.length / 3);
   let made = index;
   for (let round = 0; round < 8; round += 1) {
-    [made] = MeshoptSimplifier.simplifyWithAttributes(index, positions, 3, new Float32Array(kept.length), 1, [0], kept, 0, slack, ['ErrorAbsolute']);
+    made = fewerOf(positions, index, slack, kept);
     if (made.length / 3 > most) return null;
     const crossing = [...crossingCorners({ positions, index: made })];
     if (crossing.length === 0) return made;
-    for (let v = 0; v < kept.length; v += 1)
-      if (!kept[v] && crossing.some((c) => Math.hypot((positions[v * 3] ?? 0) - (positions[c * 3] ?? 0), (positions[v * 3 + 1] ?? 0) - (positions[c * 3 + 1] ?? 0), (positions[v * 3 + 2] ?? 0) - (positions[c * 3 + 2] ?? 0)) < around)) kept[v] = 1;
+    keepRound(positions, crossing, around, kept);
   }
   return made;
+}
+
+/** Marks in `kept` every corner nearer than `around` to one of `places`, which are looked up by boxes of that size: there may be thousands. */
+function keepRound(positions: Float32Array, places: number[], around: number, kept: Uint8Array): void {
+  const at = (v: number, axis: number) => positions[v * 3 + axis] ?? 0;
+  const boxOf = (v: number, axis: number) => Math.floor(at(v, axis) / around);
+  const boxes = new Map<string, number[]>();
+  for (const c of places)
+    for (let i = 0; i < 27; i += 1) {
+      const key = `${String(boxOf(c, 0) + (i % 3) - 1)},${String(boxOf(c, 1) + (Math.floor(i / 3) % 3) - 1)},${String(boxOf(c, 2) + Math.floor(i / 9) - 1)}`;
+      const box = boxes.get(key);
+      if (box) box.push(c);
+      else boxes.set(key, [c]);
+    }
+  for (let v = 0; v < kept.length; v += 1) {
+    if (kept[v]) continue;
+    const near = boxes.get(`${String(boxOf(v, 0))},${String(boxOf(v, 1))},${String(boxOf(v, 2))}`);
+    if (near?.some((c) => Math.hypot(at(v, 0) - at(c, 0), at(v, 1) - at(c, 1), at(v, 2) - at(c, 2)) < around)) kept[v] = 1;
+  }
 }
 
 /** The triangles whose middle lies further than `reach` from the scan; with an opening, what lies above the scan is the way out and none of them. */
