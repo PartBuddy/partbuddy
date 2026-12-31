@@ -628,12 +628,22 @@ if (args[0] === '--version') {
       let reply;
       if (content.includes('answered your questions')) {
         reply = `Got ${content.includes('on the card') ? 'the card' : 'typed'} answers: ${content.slice(content.lastIndexOf(']') + 1).trim().replace(/\n/g, ' | ')}`;
+        const told = (words) => new RegExp(`PartBuddy ${words} (\\w+) = `).exec(content)?.[1];
+        if (told('has already set')) reply += `; set ${told('has already set')}; not set ${told('could not set')}`;
       } else {
+        if (content.includes('that fits')) {
+          for (const params of [{ name: 'tiefe', expression: '8.5 mm', comment: '[Halter] Handytiefe [assumed]' }, { name: 'breite', expression: 'tiefe * 9', comment: '[Halter] Handybreite [assumed]' }]) {
+            const added = await client.callTool({ name: 'execute', arguments: { command: 'parameters.add', params } });
+            if (added.isError) process.stderr.write(`parameters.add: ${JSON.stringify(added.content)}\n`);
+          }
+        }
         const asked = await client.callTool({
           name: 'partbuddy_ask',
           arguments: {
             questions: content.includes('mug') ? [
               { header: 'Mug', question: 'Which sizes does your mug have?', measures: [{ label: 'Outer diameter', how: 'Caliper across the outside, at the widest point' }, { label: 'Handle width', how: 'Across the handle, where the finger goes through' }] },
+            ] : content.includes('phone holder that fits') ? [
+              { header: 'Phone', question: 'Which sizes does your phone have?', measures: [{ label: 'Depth', how: 'Across the edge, with its case', parameter: 'tiefe' }, { label: 'Width', how: 'Across the front', parameter: 'breite' }, { label: 'Height', how: 'Along the side' }] },
             ] : [
               { header: 'Mounting', question: 'How is the holder fixed to the part?', options: [{ label: 'Clamp', detail: 'No drilling, holds on 3–8 mm', recommended: true }, { label: 'Screws' }] },
               { header: 'Openings', question: 'Which openings stay free?', options: [{ label: 'USB-C', recommended: true }, { label: 'Buttons' }, { label: 'Camera' }], multiSelect: true },

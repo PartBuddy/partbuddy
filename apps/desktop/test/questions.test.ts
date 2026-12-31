@@ -4,14 +4,14 @@ import type { ToolResult, UpstreamTools } from '../src/main/agents/gateProxy';
 import { decide } from '../src/main/agents/policy';
 import { ASSEMBLY_TOOL } from '../src/main/agents/assemblyTool';
 import { DESIGN_TOOL } from '../src/main/agents/designTool';
-import { ASK_TOOL, CANCELLED, fitPlan, NOT_GO, ONE_RECOMMENDED, OPTIONS_OR_MEASURES, PLAN_FIRST, PLAN_TOOL, Questions } from '../src/main/agents/questions';
+import { ASK_TOOL, CANCELLED, fitPlan, NOT_GO, ONE_RECOMMENDED, OPTIONS_OR_MEASURES, PARAMETER_IN_MM, PLAN_FIRST, PLAN_TOOL, Questions } from '../src/main/agents/questions';
 import { STANDARD_TOOL } from '../src/main/agents/standardTool';
 import { VIEW_TOOL } from '../src/main/agents/viewContext';
 import { SCAN_TOOL } from '../src/main/agents/scanTool';
 import { CHANGING_TOOLS } from '../src/main/agents/workLog';
 import { STANDARD_TOPICS } from '../src/shared/standards';
 import { agentEventSchema, agentMessageSchema, storedChatItemSchema, type AgentEvent, type AgentQuestion } from '../src/shared/contract';
-import { roundAnswers, roundMessage, type Round } from '../src/renderer/src/assistant/round';
+import { measuredSizes, roundAnswers, roundMessage, type Round } from '../src/renderer/src/assistant/round';
 import { reduce, type ConversationItem } from '../src/renderer/src/assistant/store';
 
 function setup() {
@@ -124,6 +124,36 @@ describe('questions and plans (M2a)', () => {
     }
     // A value slipped in beside the size is refused, not shown.
     expect((await tools.callTool(ASK_TOOL, { questions: [{ question: 'Q', measures: [{ ...measures[0], value: 80 }] }] })).isError).toBe(true);
+  });
+
+  it('hands out measured sizes only for the parameters the open sheet named, and tells the model what was set', async () => {
+    const { questions, tools } = setup();
+    const measures = [{ label: 'Depth', how: 'x', parameter: 'tiefe' }, { label: 'Width', how: 'x' }, { label: 'Height', how: 'x', parameter: 'höhe' }];
+    await tools.callTool(ASK_TOOL, { questions: [{ question: 'Colour?', options: [{ label: 'a' }, { label: 'b' }] }, { question: 'Phone?', measures }] });
+    const sizes = [{ question: 0, measure: 0, value: 1 }, { question: 1, measure: 0, value: 8.2 }, { question: 1, measure: 1, value: 70 }];
+    expect(questions.measured({ question: 'question-0', choice: 'answered', sizes })).toEqual([]);
+    expect(questions.measured({ question: 'question-1', choice: 'answered', sizes })).toEqual([{ parameter: 'tiefe', label: 'Depth', value: 8.2 }]);
+    const note = questions.answer({ question: 'question-1', choice: 'answered', sizes }, [
+      { parameter: 'tiefe', label: 'Depth', value: 8.2 },
+      { parameter: 'höhe', label: 'Height', value: 150, error: 'höhe is not a plain length parameter' },
+    ]);
+    expect(note).toContain('already set tiefe = 8.2 mm: do not set it again');
+    expect(note).toContain('could not set höhe = 150 mm (höhe is not a plain length parameter)');
+    expect(questions.measured({ question: 'question-1', choice: 'answered', sizes })).toEqual([]);
+  });
+
+  it('refuses a sheet that would set an angle or one parameter twice', async () => {
+    const size = { label: 'Depth', how: 'x', parameter: 'tiefe' };
+    for (const measures of [[{ ...size, unit: '°' }], [size, { ...size, label: 'Width' }]]) {
+      const refused = await setup().tools.callTool(ASK_TOOL, { questions: [{ question: 'Phone?', measures }] });
+      expect(refused.content[0]?.text).toContain(PARAMETER_IN_MM);
+    }
+  });
+
+  it('sends the measured lengths of the sizes that belong to a parameter', () => {
+    const sheet = { question: 'Phone?', measures: [{ label: 'Depth', how: 'x', unit: 'mm', parameter: 'tiefe' }, { label: 'Width', how: 'x', unit: 'mm' }, { label: 'Height', how: 'x', unit: 'mm', parameter: 'hoehe' }] };
+    const round: Round = { id: 'q1', kind: 'ask', questions: [{ question: 'Colour?', options: [{ label: 'a' }, { label: 'b' }] }, sheet] };
+    expect(measuredSizes(round, [[], ['8,2 mm', '70', '']])).toEqual([{ question: 1, measure: 0, value: 8.2 }]);
   });
 
   it('writes a measuring sheet as text once a size is in and none is wrong', () => {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { AgentEvent, AgentQuestion, MessageAnswer } from '../../shared/contract';
+import { parameterNameSchema, type AgentEvent, type AgentQuestion, type MessageAnswer } from '../../shared/contract';
 import { STANDARD_TOPICS } from '../../shared/standards';
 import { ASSEMBLY_TOOL } from './assemblyTool';
 import { DESIGN_TOOL } from './designTool';
@@ -30,7 +30,12 @@ const optionInput = z.object({ label: z.string().trim().min(1).max(60), detail: 
 export const ONE_RECOMMENDED = 'mark at most one answer as recommended, or set multiSelect when several can apply';
 /** Refusal of a question with both kinds of answer or none. */
 export const OPTIONS_OR_MEASURES = 'give each question either options (answers to pick) or measures (sizes the user measures)';
-const measureInput = z.object({ label: z.string().trim().min(1).max(60), how: z.string().trim().min(1).max(200), unit: z.string().trim().min(1).max(8).optional() }).strict();
+/** Refusal of a sheet that would set an angle, or one parameter twice. */
+export const PARAMETER_IN_MM = 'parameter only for a size in mm, and each parameter for one size only';
+const measureInput = z
+  .object({ label: z.string().trim().min(1).max(60), how: z.string().trim().min(1).max(200), unit: z.string().trim().min(1).max(8).optional(), parameter: parameterNameSchema.optional() })
+  .strict()
+  .refine((measure) => measure.parameter === undefined || (measure.unit ?? 'mm') === 'mm', { error: PARAMETER_IN_MM });
 const questionInput = z
   .object({
     header: z.string().trim().max(24).optional(),
@@ -42,7 +47,13 @@ const questionInput = z
   .strict()
   .refine((entry) => (entry.options === undefined) !== (entry.measures === undefined), { error: OPTIONS_OR_MEASURES })
   .refine((entry) => entry.multiSelect === true || (entry.options ?? []).filter((option) => option.recommended === true).length <= 1, { error: ONE_RECOMMENDED });
-const askInput = z.object({ questions: z.array(questionInput).min(1).max(4) }).strict();
+const askInput = z
+  .object({ questions: z.array(questionInput).min(1).max(4) })
+  .strict()
+  .refine(({ questions }) => {
+    const names = questions.flatMap((entry) => (entry.measures ?? []).flatMap((measure) => measure.parameter ?? []));
+    return new Set(names).size === names.length;
+  }, { error: PARAMETER_IN_MM });
 
 const planInput = z
   .object({
@@ -122,6 +133,13 @@ const askTool: UpstreamTool = {
                   label: { type: 'string', maxLength: 60, description: 'The size, e.g. "Outer diameter at the rim".' },
                   how: { type: 'string', maxLength: 200, description: 'Where and how to measure it, so that no other size can be meant, e.g. "Caliper across the outside, at the widest point". No expected value.' },
                   unit: { type: 'string', maxLength: 8, description: 'Default "mm".' },
+                  parameter: {
+                    type: 'string',
+                    maxLength: 100,
+                    description:
+                      'Name of the length parameter in the design that is exactly this size, e.g. one marked [assumed]: PartBuddy sets it to the measured value. ' +
+                      'Leave it out when the parameter adds a clearance or is a formula, and set it yourself after the answer.',
+                  },
                 },
                 required: ['label', 'how'],
                 additionalProperties: false,
@@ -231,6 +249,25 @@ const SHOWN = 'PartBuddy shows this to the user with buttons. End your turn now 
 // audit R16: the plan's answer names the standards, so a part that needs one does not go ahead from memory.
 const STANDARD_REMINDER = `If the part has one of the kinds ${STANDARD_TOOL} covers (${STANDARD_TOPICS.join(', ')}) and you have not read it, read it before you build.`;
 
+/** A measured length for a parameter of the design; `error` says why PartBuddy could not set it. */
+export interface MeasuredSize {
+  parameter: string;
+  label: string;
+  value: number;
+  error?: string;
+}
+
+/** What became of the measured sizes, told to the model: one not set stays its job, and its mark [assumed] stays. */
+function measuredNote(sizes: readonly MeasuredSize[]): string {
+  const list = (some: readonly MeasuredSize[]) => some.map((size) => `${size.parameter} = ${String(size.value)} mm${size.error ? ` (${size.error.slice(0, 200)})` : ''}`).join(', ');
+  const set = sizes.filter((size) => size.error === undefined);
+  const failed = sizes.filter((size) => size.error !== undefined);
+  return [
+    set.length > 0 ? ` PartBuddy has already set ${list(set)}: do not set ${set.length === 1 ? 'it' : 'them'} again, check that the part still builds with ${set.length === 1 ? 'it' : 'them'}.` : '',
+    failed.length > 0 ? ` PartBuddy could not set ${list(failed)}: bring the design to the measured size yourself; a mark [assumed] stays until the user confirms it in the print check.` : '',
+  ].join('');
+}
+
 export class Questions {
   private pending: AgentQuestion | null = null;
   private sequence = 0;
@@ -302,11 +339,25 @@ export class Questions {
     }
   }
 
+  /** The measured sizes of this answer that belong to a parameter: only those the open question itself asked for. */
+  measured(answer?: MessageAnswer): MeasuredSize[] {
+    const question = this.pending;
+    if (question?.kind !== 'ask' || answer?.question !== question.id || answer.choice !== 'answered') return [];
+    return question.questions.flatMap((entry, i) =>
+      'measures' in entry
+        ? entry.measures.flatMap((measure, n) => {
+            const size = answer.sizes?.find((one) => one.question === i && one.measure === n);
+            return measure.parameter && size ? [{ parameter: measure.parameter, label: measure.label, value: size.value }] : [];
+          })
+        : [],
+    );
+  }
+
   /**
    * The note for the user's next message, which answers the open question or plan; a button press
-   * names the choice, typed text is the answer itself. Closes the question.
+   * names the choice, typed text is the answer itself. Closes the question. `sizes`: what became of the `measured` ones.
    */
-  answer(answer?: MessageAnswer): string | null {
+  answer(answer?: MessageAnswer, sizes: readonly MeasuredSize[] = []): string | null {
     // The turn that answered the plan is over: this message frees the design again.
     this.hold = null;
     const question = this.pending;
@@ -326,7 +377,7 @@ export class Questions {
     const asked = question.questions.map((entry) => `"${entry.question}"`).join(', ');
     if (choice === 'answered') {
       const sheet = question.questions.some((entry) => 'measures' in entry) ? ' A size without a number was not measured: never guess it, ask again or build what does not depend on it. One just off a usual size (7.94, so 8 mm?) is a question too before you build on it, never rounded on your own.' : '';
-      return `[PartBuddy: the user answered your questions ${asked} on the card; the message has one line per question.${sheet}]`;
+      return `[PartBuddy: the user answered your questions ${asked} on the card; the message has one line per question.${sheet}${measuredNote(sizes)}]`;
     }
     return `[PartBuddy: this message answers your questions ${asked}.]`;
   }
@@ -351,7 +402,7 @@ export class Questions {
         ...(entry.header ? { header: entry.header } : {}),
         question: entry.question,
         ...(entry.measures
-          ? { measures: entry.measures.map((measure) => ({ label: measure.label, how: measure.how, unit: measure.unit ?? 'mm' })) }
+          ? { measures: entry.measures.map((measure) => ({ label: measure.label, how: measure.how, unit: measure.unit ?? 'mm', ...(measure.parameter ? { parameter: measure.parameter } : {}) })) }
           : {
               options: (entry.options ?? []).map((option) => ({
                 label: option.label,

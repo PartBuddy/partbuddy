@@ -893,6 +893,53 @@ test('a round of questions comes with the recommendation picked and answers in o
   }
 });
 
+test('a size measured on the sheet goes into its parameter and is no longer assumed', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-measured-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7919',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    // The test double adds "tiefe" (8.5 mm) and "breite" (a formula), both assumed, and asks for them on a sheet (test/fakeClaude.mjs).
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('I need a phone holder that fits');
+    await page.getByRole('button', { name: 'Send' }).click();
+    const card = page.getByTestId('question-card');
+    await expect(card.getByTestId('measure-field')).toHaveCount(3, { timeout: 30_000 });
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('Round shown; building waits for the answers.');
+    const row = (name: string) => page.locator(`[data-testid="parameter"][data-name="${name}"]`);
+    await projectTab(page, 'parameters');
+    // Formulas sit in a group of their own, folded at first.
+    await page.getByRole('treeitem', { name: /^Computed/ }).click();
+    await expect(page.getByTestId('parameter-assumed')).toHaveCount(2);
+    await card.getByRole('textbox').nth(0).fill('8,2');
+    await card.getByRole('textbox').nth(1).fill('71');
+    await card.getByRole('button', { name: 'Answer' }).click();
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('Got the card answers: Depth 8,2 mm; Width 71 mm; Height not measured; set tiefe; not set breite', { timeout: 30_000 });
+    await expect(row('tiefe')).toContainText('8.2');
+    await expect(row('tiefe').getByTestId('parameter-assumed')).toHaveCount(0);
+    // A formula is never overwritten: its size stays assumed.
+    await expect(row('breite')).toContainText('73.8');
+    await expect(row('breite').getByTestId('parameter-assumed')).toHaveCount(1);
+    await page.screenshot({ path: test.info().outputPath('measured-size.png') });
+  } catch (error) {
+    await page.screenshot({ path: test.info().outputPath('measured-failed.png') }).catch(() => undefined);
+    throw error;
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('the user\'s Claude Code builds a part in SolidCraft through the gate proxy', async () => {
   // Uses the installed Claude Code with the user's own subscription; opt in separately with
   // PARTBUDDY_E2E_CLAUDE=1, because it spends subscription usage. SolidCraft runs as an own
