@@ -228,17 +228,16 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await scan.click();
     await page.getByTestId('notice-close').click();
 
-    // The table is marked first and goes only on the user's word; then what is left lying about.
+    // The table and what lies about are marked first and go only on the user's word.
     await page.getByTestId('scan-table').click();
-    await expect(mark).toContainText(/the table and everything below it/);
+    await expect(mark).toContainText(/the table and what lies loose round it/);
     await shot('table-marked');
     await page.getByTestId('scan-mark-cut').click();
     await expect(mark).toHaveCount(0);
     await expect.poll(files).toHaveLength(1);
     await page.getByTestId('scan-loose').click();
-    await expect(mark).toContainText(/loose piece/);
-    await page.getByTestId('scan-mark-cut').click();
-    await expect(mark).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toContainText(/no loose pieces/);
+    await page.getByTestId('notice-close').click();
     await page.getByRole('button', { name: 'Fit' }).first().click();
     await cameraSettled(page);
     await shot('cleaned');
