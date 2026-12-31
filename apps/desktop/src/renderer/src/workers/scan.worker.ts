@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
+import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, halvesOf, holesOf, insideLoop, isDesigned, isPutBack, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, sectionOf, smallerScan, sketchOf, standing, straight, withoutTriangles, write3mf, writePly, writeStl, type Facets, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanSketch, type SmallerScan } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { ScanEntry } from '../../../shared/scan';
@@ -27,7 +27,8 @@ export type ScanCall =
   | { call: 'face'; scan: string; point: [number, number, number] }
   | { call: 'smaller'; scan: string; within: number }
   | { call: 'export'; scan: string; within: number; format: 'stl' | '3mf' }
-  | { call: 'scale'; scan: string; by: number }
+  /** Takes an even layer off the surface, and brings it to scale. */
+  | { call: 'scale'; scan: string; layer: number; scale: number }
   | { call: 'hull'; scan: string; clearance: number; opening: [number, number, number] | null }
   | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
   | { call: 'faces'; scan: string; most: number }
@@ -260,7 +261,7 @@ async function answer(request: ScanCall): Promise<Answer> {
     }
     case 'scale': {
       const loaded = loadedOf(request.scan);
-      return edit(loaded, movedScan(loaded.mesh, new Matrix4().makeScale(request.by, request.by, request.by)), { unscaled: true });
+      return edit(loaded, rightSized(loaded.mesh, request), { unscaled: true });
     }
     case 'hull': {
       const { mesh, step, filled: closed } = await scanHull(loadedOf(request.scan).mesh, { clearance: request.clearance, opening: request.opening, bridge: BRIDGE });

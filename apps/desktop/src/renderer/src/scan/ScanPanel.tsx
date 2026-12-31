@@ -88,7 +88,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
               {t(`scan.hint.${tool}`)}
             </p>
           ) : null}
-          <ScanFaces scan={scan} />
+          <ScanFaces key={`faces-${scan.geometry?.uuid ?? ''}`} scan={scan} />
           <section aria-label={t('scan.cut.title')} className="flex flex-col gap-2">
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.cut.title')}</h4>
             {button('section', IconVectorSpline, () => {

@@ -1209,8 +1209,17 @@
       "left": "Control measure is off: part {real} mm, scan {scan} mm. The scan stayed as it was.",
       "scaled": "Scan adjusted: from {scan} to {real} mm.",
       "off": "The scan is {percent} % too {way, select, large {large} other {small}}: {scan} instead of {real} mm. If these are the same faces, bring the whole scan to the measured size.",
-      "scale": "Adjust the scan",
-      "leave": "Leave it"
+      "scale": "Adjust the scale",
+      "leave": "Leave it",
+      "layer": "The scan measures {scan} here instead of {real} mm. One size alone does not tell why. Assumed is that {side, select, more {{layer} mm a side are too much all round} other {{layer} mm a side are missing all round}}; as a wrong scale it would be {percent} % too {way, select, large {large} other {small}}. A second size at least two and a half times as long makes sure.",
+      "both": "From both sizes: {side, select, more {the surface has {layer} mm a side too much} other {the surface lacks {layer} mm a side}}, and the scale {way, select, right {is right} large {is {percent} % too large} other {is {percent} % too small}}.",
+      "alike": "The second size is too much like the first in length to tell the two apart.",
+      "twisted": "The two sizes do not go together. Check that you measured the same faces on the part.",
+      "move": "Move the surface",
+      "right": "Put the scan right",
+      "working": "Draws the surface anew, some seconds …",
+      "moved": "Surface moved {side, select, more {in} other {out}} by {layer} mm a side, so {scan} mm become {real}. That it is a layer and not the scale is assumed.",
+      "righted": "Put right by two sizes: surface {side, select, more {in} other {out}} by {layer} mm a side, the scale {way, select, right {was right} large {was {percent} % too large} other {was {percent} % too small}}."
     },
     "cut": {
       "title": "Section",

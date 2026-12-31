@@ -10,9 +10,9 @@ import { parseScan, parseScan3mf } from '../../../packages/geometry/src/scan';
 import { movedScan, writePly } from '../../../packages/geometry/src/scanEdit';
 import { surfaceOf, writeStl } from '../../../packages/geometry/src/scanHull';
 import { ScanSurfaceTree } from '../../../packages/geometry/src/scanSurface';
-import { boxOnTable, bracket, cube3mf, drilledBlock, solidMesh, model3mf, plate, scannedFrom, wavySheet } from '../../../packages/geometry/src/testShapes';
+import { boxOnTable, bracket, cube3mf, drilledBlock, pin, solidMesh, model3mf, plate, scannedFrom, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab, showAssistant } from './launch';
-import { cameraSettled, spotOf } from './view';
+import { cameraOf, cameraSettled, spotOf } from './view';
 
 test.skip(process.env.PARTBUDDY_E2E_SOLIDCRAFT !== '1', 'needs SolidCraft; set PARTBUDDY_E2E_SOLIDCRAFT=1');
 
@@ -302,6 +302,65 @@ test('a control measure finds a scan too large and brings it to size', async () 
     // Taking the change of size back leaves the scale as unknown as it was.
     await page.getByTestId('scan-undo').click();
     await expect(control).toHaveAttribute('data-state', 'open');
+    // Without a second size an even layer is assumed, and said to be.
+    await click();
+    await page.getByTestId('scan-control-real').fill('20');
+    await page.getByTestId('scan-control-compare').click();
+    await expect(page.getByTestId('scan-control-off')).toContainText('0.20 mm a side are too much');
+    await page.getByTestId('scan-control-layer').click();
+    await expect(control).toContainText(/moved in by 0\.2\d mm a side.*assumed/, { timeout: 30_000 });
+    await click();
+    await expect(face).toHaveText(/(19\.9\d|20\.0\d) mm/);
+    await page.getByTestId('scan-undo').click();
+    await expect(control).toHaveAttribute('data-state', 'open');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('two sizes tell the scale of a scan from a layer on its surface, and put it right', async () => {
+  test.setTimeout(120_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Absatz.ply');
+  // A pin of 8 mm on one of 40 mm, scanned with 0.2 mm too much all round and 1 % too large.
+  const shape = (p: [number, number, number]) => Math.min(pin([0, 0], 20, -10, 0)(p), pin([0, 0], 4, -5, 14)(p)) - 0.2;
+  writeFileSync(file, writePly(movedScan(solidMesh(shape, [23, 23, 17], 0.6), new Matrix4().makeScale(1.01, 1.01, 1.01))));
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7943', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const off = page.getByTestId('scan-control-off');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await page.getByTestId('structure-scan').click();
+    await page.getByTestId('notice-close').click();
+    await cameraSettled(page);
+    const camera = await cameraOf(page);
+    if (!camera) throw new Error('no camera');
+    const way = Math.atan2(camera.position[1], camera.position[0]);
+    await page.getByTestId('scan-face').first().click();
+    const compare = async (radius: number, z: number, real: string) => {
+      await page.mouse.click(...(await spotOf(page, [radius * Math.cos(way), radius * Math.sin(way), z])));
+      await expect(page.getByTestId('scan-panel').getByText(/^Cylinder Ø/)).toBeVisible();
+      await page.getByTestId('scan-control-real').fill(real);
+      await page.getByTestId('scan-control-compare').click();
+    };
+    await compare(4.25, 8, '8');
+    await expect(off).toContainText('One size alone does not tell why');
+    await compare(20.4, -6, '40');
+    await expect(off).toContainText('From both sizes');
+    await page.screenshot({ path: test.info().outputPath('both.png') });
+    expect(Number(await off.getAttribute('data-layer'))).toBeCloseTo(0.2, 1);
+    expect(Number(await off.getAttribute('data-scale'))).toBeCloseTo(1.01, 2);
+    await page.getByTestId('scan-control-layer').click();
+    await expect(page.getByTestId('scan-control')).toContainText('Put right by two sizes', { timeout: 30_000 });
+    await page.getByTestId('scan-face').first().click();
+    await page.mouse.click(...(await spotOf(page, [4 * Math.cos(way), 4 * Math.sin(way), 8])));
+    await expect(page.getByTestId('scan-panel').getByText(/^Cylinder Ø (7\.9\d|8\.0\d) mm/)).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('right.png') });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

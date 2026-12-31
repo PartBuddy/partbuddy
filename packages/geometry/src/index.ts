@@ -102,6 +102,7 @@ export { checkScan, halvesOf, type ScanCheck } from './scanCheck';
 export { filledHoles, holesOf, type ScanHole } from './scanHoles';
 export { isPutBack, putBackBoxes, putBackOf, RESTORED, type PutBackBox } from './scanPutBack';
 export { alignByPoints, alignScans, fitOf, ScanSide, type Alignment, type ScanFit } from './scanAlign';
+export { layerSides, oversizeOf, rightSized, type Oversize, type SizeCheck } from './scanOversize';
 export { alignAll, joinScans, mergeScans, type MergedScan } from './scanMerge';
 export { restorations, type Restoration } from './scanRestore';
 export { smallerScan, write3mf, type SmallerScan } from './scanExport';

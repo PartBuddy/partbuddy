@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, SRGBColorSpace, Color, Vector3 } from 'three';
 
 import type { ScanMesh } from './scan';
+import { add, cross, sub, unit } from './scanVec';
 
 /**
  * Cleaning a scan and standing it up. Every function names triangles by their number in `mesh.index` and leaves the mesh
@@ -338,6 +339,23 @@ function extent({ positions, index }: ScanMesh, turn: Matrix4): { min: number[];
     });
   }
   return { min, max };
+}
+
+/** The way the surface faces round each corner, by area and with its neighbours: the tiny triangles of a noisy scan face anywhere. */
+export function calmNormals({ positions, index }: ScanMesh): (v: number) => Vec3 {
+  const at = (list: ArrayLike<number>, v: number): Vec3 => [list[v * 3] ?? 0, list[v * 3 + 1] ?? 0, list[v * 3 + 2] ?? 0];
+  let sums = new Float64Array(positions.length);
+  for (const round of [0, 1]) {
+    const next = new Float64Array(positions.length);
+    for (let i = 0; i < index.length; i += 3) {
+      const corners = [index[i] ?? 0, index[i + 1] ?? 0, index[i + 2] ?? 0] as const;
+      const [a, b, c] = corners.map((v) => at(round === 0 ? positions : sums, v)) as [Vec3, Vec3, Vec3];
+      const own = round === 0 ? cross(sub(b, a), sub(c, a)) : add(add(a, b), c);
+      for (const v of corners) for (const k of [0, 1, 2] as const) next[v * 3 + k] = (next[v * 3 + k] ?? 0) + own[k];
+    }
+    sums = next;
+  }
+  return (v) => unit(at(sums, v));
 }
 
 export function movedScan(mesh: ScanMesh, by: Matrix4): ScanMesh {

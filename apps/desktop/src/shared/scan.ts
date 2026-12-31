@@ -15,10 +15,11 @@ export const UNIT_MM: Record<MeshUnit, number> = { mm: 1, in: 25.4, cm: 10, m: 1
 export const scanIdSchema = z.string().regex(/^scan-[a-z0-9]{1,24}$/);
 /**
  * The control measure: a size the user took on the real part and the same one in the scan, in mm; `scaled` when the scan
- * was then brought to it. `skipped`: the user goes on without, and the scale stays unchecked. `stated`:
+ * was then brought to it: by an even `layer` (mm a side) taken off its surface where there is one, else by its scale. `told`: two
+ * sizes told how much of each it was, the `scale` with the layer; without it that was assumed from one. `skipped`: the user goes on without, and the scale stays unchecked. `stated`:
  * the file names its unit (a 3MF), so there is nothing to check.
  */
-export const scanControlSchema = z.union([z.object({ scan: z.number().positive(), real: z.number().positive(), scaled: z.literal(true).optional() }).strict(), z.literal('skipped'), z.literal('stated')]);
+export const scanControlSchema = z.union([z.object({ scan: z.number().positive(), real: z.number().positive(), scaled: z.literal(true).optional(), layer: z.number().optional(), told: z.literal(true).optional(), scale: z.number().positive().optional() }).strict(), z.literal('skipped'), z.literal('stated')]);
 export type ScanControl = z.infer<typeof scanControlSchema>;
 /** From this share on a scan's scale is off rather than its surface noisy. */
 export const CONTROL_LIMIT = 0.005;
