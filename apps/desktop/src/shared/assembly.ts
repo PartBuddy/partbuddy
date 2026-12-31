@@ -124,6 +124,9 @@ export function playbackOrder(plan: AssemblyPlan): PlayStep[] {
   return played.filter((step) => step.bodies.length > 0);
 }
 
+/** Whether a stored order still plays with these bodies beside it: a template knows only its own, so a part the user added (a board in the housing) would go in after the lid. */
+export const playsStored = (plan: AssemblyPlan, added: readonly string[]): boolean => plan.source !== 'template' || added.length === 0;
+
 /** The bodies the assembly order of the assistant or of a template puts together, so printed apart on purpose; a proposal from the geometry says nothing of intent. */
 export function assembledBodies(plan: AssemblyPlan | null): Set<string> {
   if (plan === null || plan.source === 'suggested') return new Set();

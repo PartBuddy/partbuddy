@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box3, BufferAttribute, Group, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from 'three';
 
-import { playbackOrder, type AssemblyPlan, type PlayStep } from '../../../shared/assembly';
+import { playbackOrder, playsStored, type AssemblyPlan, type PlayStep } from '../../../shared/assembly';
 import { platform } from '../platform';
 import { asPrinted, printPoses } from '../print/printPose';
 import { useStudio, type BodyModel } from '../state/store';
@@ -58,7 +58,7 @@ export function useBodyBoxes(bodies: BodyModel[]): Map<string, Box> {
 
 /**
  * The assembly order as it plays: the assistant's or the template's (ADR 0026), cut to the bodies that exist, or the
- * one proposed from the geometry when there is none or none of its parts exist any more.
+ * one proposed from the geometry when there is none, none of its parts exist any more or parts were added to a template.
  */
 export function usePlaySteps(bodies: BodyModel[]): { steps: PlayStep[]; source: AssemblyPlan['source'] } {
   const { t } = useTranslation();
@@ -74,7 +74,7 @@ export function usePlaySteps(bodies: BodyModel[]): { steps: PlayStep[]; source: 
       // Bodies the assistant's order does not name yet join at the end, from above.
       const named = new Set(steps.flatMap((step) => step.bodies));
       const rest = bodies.filter((body) => !named.has(body.name));
-      if (steps.length > 0) {
+      if (steps.length > 0 && playsStored(stored, rest.map((body) => body.name).filter((name) => !standard?.includes(name)))) {
         const extra = rest.map((body): PlayStep => ({ name: t('assembly.join', { part: body.name, target: steps[0]?.bodies[0] ?? '' }), bodies: [body.name], target: steps[0]?.bodies[0] ?? null, direction: [0, 0, -1], group: null }));
         return { steps: [...steps, ...extra], source: stored.source };
       }

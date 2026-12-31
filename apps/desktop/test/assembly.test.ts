@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assembledBodies, assemblyPlanSchema, playbackOrder, type AssemblyPlan } from '../src/shared/assembly';
+import { assembledBodies, assemblyPlanSchema, playbackOrder, playsStored, type AssemblyPlan } from '../src/shared/assembly';
 import { joiningDirection, suggestAssembly, type PartBox } from '../src/renderer/src/viewer/assemblyOrder';
 
 const label = (part: string, target: string | null) => (target ? `${part} onto ${target}` : part);
@@ -85,6 +85,8 @@ describe('assemblyPlanSchema', () => {
     for (const body of ['Base', 'Pin', 'Leaf', 'Stand']) expect(bodies.has(body), body).toBe(true);
     expect(assembledBodies({ ...plan, source: 'suggested' }).size).toBe(0);
     expect(assembledBodies({ ...plan, source: 'template' }).has('Pin')).toBe(true);
+    // A board put into the housing template goes in before the lid, not after it: the geometry orders them anew.
+    expect([playsStored({ ...plan, source: 'template' }, []), playsStored({ ...plan, source: 'template' }, ['Circuit board']), playsStored(plan, ['Circuit board'])]).toEqual([true, false, true]);
     expect(assembledBodies(null).size).toBe(0);
   });
 });
