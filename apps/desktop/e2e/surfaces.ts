@@ -67,7 +67,7 @@ export const SURFACES: Surface[] = [
   { area: '3D-Ansicht', name: 'Funktionsbausteine', file: 'viewer/BlockPanel.tsx', open: 'K Aktion', states: 'Kacheln, Formular, Fehler', steps: ['block-panel', 'block-screw-hole'] },
   { area: '3D-Ansicht', name: 'Schrift-Auswahl (ComboBox)', file: 'viewer/FontChoice.tsx', open: 'K / Tippen', states: 'offen, gefiltert', steps: ['block-text-font'] },
   { area: '3D-Ansicht', name: '3D-Scan: Tasche (Auswahllisten)', file: 'scan/ScanPocket.tsx', open: 'K Scan', states: 'Maßstab offen, Hülle, zu grob, kein Körper, nachgemessen', steps: [] },
-  { area: '3D-Ansicht', name: '3D-Scan: Scan-Check', file: 'scan/ScanCheck.tsx', open: 'K Scan', states: 'nichts gefunden, Doppelwand, lose Stücke, Löcher, offene Seite, zu viele Dreiecke', steps: [] },
+  { area: '3D-Ansicht', name: '3D-Scan: geführtes Fenster', file: 'scan/ScanGuide.tsx', open: 'K Scan', states: 'sucht, Tisch gefunden, rot markiert, selbst markieren, nichts gefunden, zusammenführen, Löcher, hinstellen, fertig, alle Werkzeuge', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: zwei zusammenführen', file: 'scan/ScanMerge.tsx', open: 'K zwei Scans', states: 'Auswahl ab drei Scans, angelegt, Warnung, drei Punkte', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Abweichung', file: 'scan/ScanDeviation.tsx', open: 'K Scan', states: 'Farbkarte, Liste, liegt daneben', steps: [] },
   { area: '3D-Ansicht', name: '3D-Scan: Ausgeben', file: 'scan/ScanExport.tsx', open: 'K Scan', states: 'alle Dreiecke, wird verkleinert, verkleinert', steps: [] },

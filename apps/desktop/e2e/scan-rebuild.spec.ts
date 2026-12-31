@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 
 import { launchApp, projectTab } from './launch';
 import { converse } from './practice';
+import { scanTool } from './scanTools';
 
 /**
  * Has the assistant rebuild a scanned part, with the real SolidCraft, and measures the result by the deviation map.
@@ -29,6 +30,7 @@ test('the assistant rebuilds a scanned part', async () => {
     await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), scan);
     await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 90_000 });
     await page.getByTestId('structure-scan').click();
+    await scanTool(page, 'face');
     await page.getByTestId('scan-control-skip').click();
     // A rebuild takes some hundred calls in one turn. What was built by then is measured even when the turn does not end.
     const turn = await converse(page, process.env.PARTBUDDY_SCAN_REBUILD_ASK ?? 'Rebuild the scanned part.', undefined, 45 * 60 * 1000).catch((error: unknown) => ({ failed: String(error) }));
@@ -36,6 +38,7 @@ test('the assistant rebuilds a scanned part', async () => {
     await projectTab(page, 'structure');
     await page.screenshot({ path: join(out, 'built.png') });
     await page.getByTestId('structure-scan').click();
+    await scanTool(page, 'compare');
     await page.getByTestId('scan-deviation').click();
     await expect(page.getByTestId('scan-deviation-result')).toBeVisible({ timeout: 60_000 });
     writeFileSync(join(out, 'deviation.txt'), await page.getByTestId('scan-deviation-result').innerText());

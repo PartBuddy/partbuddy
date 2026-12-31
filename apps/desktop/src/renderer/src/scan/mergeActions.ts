@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 
 import { useStudio, type ScanLaid, type ScanMerge } from '../state/store';
 import { buffersOf } from './buffers';
-import { leaveScanTools, show, work } from './actions';
+import { leaveScanTools, noteDone, show, work } from './actions';
 import { askMergeWorker, MergeStopped } from './mergeWorker';
 import { askScanWorker } from './worker';
 
@@ -117,6 +117,7 @@ export function joinHalves(id: string, t: TFunction): Promise<void> {
     const [first, second] = halves;
     const { mesh, fit } = await askMergeWorker({ call: 'halves', first, second }, [...buffersOf(first), ...buffersOf(second)]);
     await show(id, await askScanWorker({ call: 'merged', scan: id, mesh }, buffersOf(mesh)));
+    noteDone('clean', id);
     // Two scans of the same side are as good here as front and back.
     const sure = fit.problem === null || fit.problem === 'same-side';
     useStudio.getState().setNotice({ tone: sure ? 'success' : 'warning', text: t(sure ? 'scan.check.joined' : 'scan.check.unsure') });
@@ -136,6 +137,7 @@ export function joinScans(id: string, t: TFunction): Promise<void> {
     // Past this point it cannot be ended: the scan takes the new surface.
     const merged = await askScanWorker({ call: 'merged', scan: id, others, mesh }, buffersOf(mesh));
     await show(id, merged);
+    noteDone('merge', id);
     for (const one of others) useStudio.getState().setScanShown(one, false);
     useStudio.getState().setNotice({ tone: 'success', text: all ? t('scan.merge.doneAll', { count: others.length + 1 }) : t('scan.merge.done', { name: scans.find((scan) => scan.id === other)?.name ?? '', count: splinters }) });
   });

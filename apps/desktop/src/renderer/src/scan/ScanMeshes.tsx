@@ -142,11 +142,11 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
         </span>
       </Html>
     ) : null}
-    {mark ? (
-      <mesh geometry={mark.geometry} raycast={noRaycast} name="scan-mark">
+    {mark?.parts.map(({ scan, geometry }) => (
+      <mesh key={scan} geometry={geometry} raycast={noRaycast} name="scan-mark" {...poseOf(scans.find(({ id }) => id === scan)?.aside)}>
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />
       </mesh>
-    ) : null}
+    ))}
     {lines
       ? ([[lines.used, colors.selection, 2.5], [lines.left, colors.scan, 1.5], [lines.gaps, colors.overhangBorderline, 4]] as const).map(([points, color, width], i) =>
           points.length > 0 ? <Line key={i} points={points} segments color={color} lineWidth={width} depthTest={false} renderOrder={3 + i} raycast={noRaycast} /> : null,
@@ -186,13 +186,13 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
       </mesh>
     ))}
     <group ref={group} name="scans">
-      {shown.map(({ id, geometry: own, placed }) => {
+      {shown.map(({ id, geometry: own, placed, aside }) => {
         const mapped = map !== null && id === compared?.scan;
         const geometry = mapped ? map : own;
         // The one that is laid on the other is told apart by its colour.
         const coloured = geometry.hasAttribute('color') && !placed;
         return (
-          <mesh key={id} geometry={geometry} userData={{ scan: id }} {...poseOf(placed)}>
+          <mesh key={id} geometry={geometry} userData={{ scan: id }} {...poseOf(placed ?? aside)}>
             {/* Both sides: a scan is open, and its inside shows through its holes. */}
             <meshStandardMaterial
               key={`${String(planes.length)}-${String(coloured)}-${String(opacity < 1)}`}

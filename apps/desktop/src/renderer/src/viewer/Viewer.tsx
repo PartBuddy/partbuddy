@@ -954,9 +954,17 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         if (end) useStudio.getState().measureAt(end);
         return;
       }
-      const { scanTool, treeSelection, scanMerge } = useStudio.getState();
+      const { scanTool, scanMark, treeSelection, scanMerge } = useStudio.getState();
       if (scanMerge) {
         if (onScan && scanTool === 'pairs') void clickPair(onScan.scan, onScan.point, t);
+        return;
+      }
+      // The tools work in the scan's own coordinates, not where it is shown beside the others.
+      const aside = useStudio.getState().scans.find(({ id }) => id === onScan?.scan)?.aside;
+      if (onScan && aside) onScan = { ...onScan, point: new Vector3(...onScan.point).applyMatrix4(aside.clone().invert()).toArray() };
+      // What the guided panel marked can be let be with a click, in any of the scans.
+      if (scanMark?.guided && !scanTool) {
+        if (onScan) void markScan(onScan.scan, { call: 'others', point: onScan.point }, t);
         return;
       }
       // With the space bar held the lasso leaves the button to the view, not to picking.
@@ -1106,7 +1114,10 @@ function LogoOutline({ color }: { color: Color }) {
 
 function boxOf(bodies: BodyModel[], sketches: MirroredSketch[], scans: ScanModel[]): Box3 {
   const box = new Box3();
-  for (const { geometry, placed } of scans) if (geometry?.boundingBox) box.union(placed ? geometry.boundingBox.clone().applyMatrix4(placed) : geometry.boundingBox);
+  for (const { geometry, placed, aside } of scans) {
+    const pose = placed ?? aside;
+    if (geometry?.boundingBox) box.union(pose ? geometry.boundingBox.clone().applyMatrix4(pose) : geometry.boundingBox);
+  }
   for (const body of bodies) {
     if (body.model.geometry.boundingBox) box.union(body.model.geometry.boundingBox);
   }

@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanCut, type ScanInsert, type ScanRestore } from '../state/store';
+import { useStudio, type BodyModel, type ScanCut, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
@@ -39,7 +39,7 @@ function dropMerge(): void {
 
 /** Lets everything be that was marked to go; the lasso stays. */
 export function dropMark(): void {
-  useStudio.getState().scanMark?.geometry.dispose();
+  for (const { geometry } of useStudio.getState().scanMark?.parts ?? []) geometry.dispose();
   useStudio.setState({ scanMark: null });
 }
 
@@ -53,6 +53,16 @@ export function leaveScanTools(): void {
   dropMark();
   for (const { geometry } of scanFaces) geometry.dispose();
   useStudio.setState({ scanTool: null, scanFaces: [], scanCut: null, scanCompared: null, scanInsert: null, scanWall: null });
+}
+
+export function setGuide(change: Partial<ScanGuideState>): void {
+  useStudio.setState(({ scanGuide }) => ({ scanGuide: { ...scanGuide, ...change } }));
+}
+
+/** Tells the guided panel what was just done to a scan, by whichever tool, so it can offer to take it back. */
+export function noteDone(step: ScanStep, scan: string): void {
+  const { did, done } = useStudio.getState().scanGuide;
+  setGuide({ did: { step, ids: did?.step === step ? [...did.ids, scan] : [scan] }, done: [...new Set([...done, step])] });
 }
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
@@ -89,8 +99,8 @@ export async function show(id: string, edited: ScanEdited): Promise<void> {
   void checkScan(id);
 }
 
-/** Looks what the scan as it is now lacks, for its panel; true when something was found. */
-export async function checkScan(id: string): Promise<boolean> {
+/** Looks what the scan as it is now lacks, for the guided panel. */
+export async function checkScan(id: string): Promise<void> {
   const geometry = useStudio.getState().scans.find((scan) => scan.id === id)?.geometry;
   const check = await askScanWorker({ call: 'check', scan: id }).catch((error: unknown) => {
     console.warn('PartBuddy: the scan was not checked', error);
@@ -98,19 +108,18 @@ export async function checkScan(id: string): Promise<boolean> {
   });
   // One edited meanwhile is checked again.
   useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id && scan.geometry === geometry ? { ...scan, check } : scan)) }));
-  return check !== null && (check.table || check.loose > 0 || check.holes > 0 || check.open || check.walls !== null || check.heavy);
 }
 
 /**
  * Marks what `table`, `loose` or a lasso would take away, beside what is marked already, or with `off` less of that; `others`,
- * all but the part clicked, instead of it, or without a marked piece clicked. Nothing is changed until `cutScan`. After `loose` a click can name the part.
+ * all but the part clicked, instead of it, or without a marked piece clicked. Nothing is changed until `cutMarked`. After `loose` a click can name the part.
  */
 export function markScan(id: string, call: { call: 'table' | 'loose' } | { call: 'others'; point: [number, number, number] } | { call: 'lasso'; view: number[]; loop: [number, number][]; onto: 'add' | 'off' }, t: TFunction): Promise<void> {
   return work(t, async () => {
     const { scanMark: before, scanTool } = useStudio.getState();
     if (!before && scanTool !== 'lasso' && scanTool !== 'loose') leaveScanTools();
     const { onto, ...rest } = { onto: 'add' as const, ...call };
-    const marked = await askScanWorker({ ...rest, scan: id, ...(before ? { onto } : {}) } as Extract<ScanCall, { call: 'table' | 'loose' | 'lasso' | 'others' }>);
+    const marked = await askScanWorker({ ...rest, scan: id, ...(before?.parts.some(({ scan }) => scan === id) ? { onto } : {}) } as Extract<ScanCall, { call: 'table' | 'loose' | 'lasso' | 'others' }>);
     // Taken out, or discarded, while the worker was at it.
     if (useStudio.getState().scanMark !== before || !useStudio.getState().scans.some((scan) => scan.id === id)) return;
     if (!marked) {
@@ -118,21 +127,51 @@ export function markScan(id: string, call: { call: 'table' | 'loose' } | { call:
       return;
     }
     if (call.call === 'loose') useStudio.setState({ scanTool: 'loose', measuring: false });
-    dropMark();
-    if (marked.corners.length === 0) return;
+    for (const part of before?.parts ?? []) if (part.scan === id) part.geometry.dispose();
+    const parts = [...(before?.parts ?? []).filter(({ scan }) => scan !== id), ...(marked.corners.length > 0 ? [{ scan: id, geometry: lit(marked.corners) }] : [])];
+    if (parts.length === 0) {
+      useStudio.setState({ scanMark: null });
+      return;
+    }
     // Marked in several ways: only how much it is can be said.
     const what = marked.kept || (before && before.what !== call.call && call.call !== 'others') ? 'lasso' : call.call;
-    useStudio.setState({ scanMark: { scan: id, what, geometry: lit(marked.corners), pieces: marked.pieces ?? null } });
+    useStudio.setState({ scanMark: { parts, what, pieces: marked.pieces ?? null, ...(before?.guided ? { guided: true } : {}) } });
   });
 }
 
-export function cutScan(id: string, t: TFunction): Promise<void> {
+/** The same for the guided panel, in several scans at once. */
+export function markScans(ids: string[], call: 'table' | 'loose', t: TFunction): Promise<void> {
   return work(t, async () => {
-    const { scanTool } = useStudio.getState();
-    await show(id, await askScanWorker({ call: 'cut', scan: id }));
+    leaveScanTools();
+    const parts: ScanMark['parts'] = [];
+    let pieces = 0;
+    for (const scan of ids) {
+      const marked = await askScanWorker({ call, scan });
+      if (!marked || marked.corners.length === 0) continue;
+      parts.push({ scan, geometry: lit(marked.corners) });
+      pieces += marked.pieces ?? 0;
+    }
+    if (parts.length > 0) useStudio.setState({ scanMark: { parts, what: call, pieces, guided: true } });
+    else useStudio.getState().setNotice({ tone: 'info', text: t(`scan.nothing.${call}`) });
+  });
+}
+
+/** Takes away what is marked, in one scan after the other. */
+export function cutMarked(t: TFunction): Promise<void> {
+  return work(t, async () => {
+    const { scanTool, scanMark, treeSelection: before } = useStudio.getState();
+    const parts = scanMark?.parts ?? [];
+    try {
+      for (const [i, { scan }] of parts.entries()) {
+        useStudio.setState({ scanCutting: { n: i + 1, count: parts.length } });
+        await show(scan, await askScanWorker({ call: 'cut', scan }));
+        noteDone('clean', scan);
+      }
+    } finally {
+      useStudio.setState({ scanCutting: null });
+    }
     // The lasso stays for what is to go next.
-    const { treeSelection } = useStudio.getState();
-    if (scanTool === 'lasso' && treeSelection?.kind === 'scan' && treeSelection.id === id) useStudio.setState({ scanTool });
+    if (scanTool === 'lasso' && useStudio.getState().treeSelection === before) useStudio.setState({ scanTool });
   });
 }
 
@@ -158,7 +197,10 @@ export function fillScan(id: string, t: TFunction, number: (value: number) => st
   return work(t, async () => {
     leaveScanTools();
     const { edited, holes, widest, open } = await askScanWorker({ call: 'fill', scan: id });
-    if (edited) await show(id, edited);
+    if (edited) {
+      await show(id, edited);
+      noteDone('fill', id);
+    }
     const rest = open ? ` ${t('scan.fill.open')}` : '';
     useStudio.getState().setNotice({ tone: edited ? 'success' : 'info', text: `${edited ? t('scan.fill.done', { count: holes, widest: number(widest) }) : t('scan.nothing.holes')}${rest}` });
   });
@@ -168,6 +210,7 @@ export function undoScan(id: string, t: TFunction): Promise<void> {
   return work(t, async () => {
     const undone = await askScanWorker({ call: 'undo', scan: id });
     await show(id, undone);
+    setGuide({ did: null });
     for (const other of undone.unmerged ?? []) useStudio.getState().setScanShown(other, true);
     if (undone.unscaled) await platform().scans.control(id, null);
   });
@@ -175,6 +218,7 @@ export function undoScan(id: string, t: TFunction): Promise<void> {
 
 /** Turns the scan so the face at `point` lies on the bed or looks to the front; without a point, straight by its own main faces. */
 export function standScan(id: string, by: { point: [number, number, number]; way: 'down' | 'front' } | null, t: TFunction): Promise<void> {
+  let turned = false;
   return work(t, async () => {
     const stood = await askScanWorker(by ? { call: 'stand', scan: id, ...by } : { call: 'straight', scan: id });
     if (!stood) {
@@ -182,7 +226,11 @@ export function standScan(id: string, by: { point: [number, number, number]; way
       return;
     }
     await show(id, stood);
-    useStudio.getState().requestView('fit');
+    noteDone('stand', id);
+    turned = true;
+  }).then(() => {
+    // Once the panel is as tall again as it stays: the part goes beside it.
+    if (turned) useStudio.getState().requestView('fit');
   });
 }
 
@@ -274,6 +322,7 @@ export async function offerRestore(id: string, at: [number, number, number]): Pr
   if (useStudio.getState().scanBusy) throw new Error('The user is just working on the scan; try again in a moment.');
   leaveScanTools();
   useStudio.setState({ treeSelection: { kind: 'scan', id }, scanTool: 'break', measuring: false });
+  setGuide({ open: true, tools: true, tool: 'restore' });
   useStudio.getState().setScanShown(id, true);
   const shown = await busy(() => propose(id, at, GLUE_GAP)).catch((error: unknown) => {
     leaveScanTools();
@@ -382,6 +431,7 @@ export function buildForm(t: TFunction): Promise<void> {
       return;
     }
     leaveScanTools();
+    setGuide({ tool: 'compare' });
     setNotice({ tone: 'success', text: t('scan.form.built', { name: built.body }) });
     const body = await mirrored(built.body, built.revision);
     if (body) await compare(scan, body, t, ask);

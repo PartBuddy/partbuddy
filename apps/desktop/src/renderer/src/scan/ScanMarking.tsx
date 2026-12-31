@@ -1,13 +1,13 @@
 import { IconLasso, IconLassoOff, IconTrash } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Matrix4 } from 'three';
 
-import { useCommand } from '../commands/useCommand';
 import { useStudio, type ScanModel } from '../state/store';
 import { Button } from '../ui/Button';
 import { SegmentedControl } from '../ui/Choice';
 import { dragAction } from '../viewer/navigation';
-import { cutScan, dropMark, markScan, smoothScan } from './actions';
+import { cutMarked, dropMark, markScan, smoothScan } from './actions';
 import { viewLink } from './ScanMeshes';
 
 /** Marking what should go, in the 3D view itself: the loop drawn there, and the bar that answers what is marked. */
@@ -19,7 +19,7 @@ export function ScanMarking({ scan }: { scan: ScanModel }) {
   return (
     <>
       {lasso ? <Loop scan={scan} onto={mark ? onto : 'add'} /> : null}
-      {mark || tool === 'lasso' || tool === 'loose' ? <MarkBar scan={scan} onto={onto} setOnto={setOnto} /> : null}
+      {(mark && !mark.guided) || tool === 'lasso' || tool === 'loose' ? <MarkBar onto={onto} setOnto={setOnto} /> : null}
     </>
   );
 }
@@ -63,7 +63,8 @@ function Loop({ scan, onto }: { scan: ScanModel; onto: 'add' | 'off' }) {
     const onUp = (event: PointerEvent) => {
       if (event.button !== 0) return;
       const drawn = loop;
-      const world = viewLink.matrix?.().toArray();
+      const { aside } = useStudio.getState().scans.find(({ id }) => id === scan.id) ?? {};
+      const world = viewLink.matrix?.().multiply(aside ?? new Matrix4()).toArray();
       draw([]);
       // A click or a tiny scribble encloses nothing.
       if (!world || drawn.length < 3) return;
@@ -114,7 +115,7 @@ function Loop({ scan, onto }: { scan: ScanModel; onto: 'add' | 'off' }) {
 }
 
 /** What is marked, however it was, and the answer to it: nothing goes before "Remove". */
-function MarkBar({ scan, onto, setOnto }: { scan: ScanModel; onto: 'add' | 'off'; setOnto: (onto: 'add' | 'off') => void }) {
+function MarkBar({ onto, setOnto }: { onto: 'add' | 'off'; setOnto: (onto: 'add' | 'off') => void }) {
   const { t, i18n } = useTranslation();
   const tool = useStudio((s) => s.scanTool);
   const lasso = tool === 'lasso';
@@ -132,15 +133,13 @@ function MarkBar({ scan, onto, setOnto }: { scan: ScanModel; onto: 'add' | 'off'
       style.removeProperty('--view-bar-room');
     };
   }, []);
-  const cut = () => void cutScan(scan.id, t);
-  useCommand('scan.cut', cut, { enabled: mark !== null && !busy });
   return (
-    // Beside the scan's panel, which reaches down here in a low window.
-    <div className="pointer-events-none absolute right-3 bottom-3 left-[calc(var(--spacing-menu)+1.5rem)] z-40 flex justify-center">
+    // Beside the scan panel, which reaches down here in a low window.
+    <div className="pointer-events-none absolute right-3 bottom-3 left-[calc(var(--spacing-menu-wide)+1.5rem)] z-40 flex justify-center">
       <div ref={bar} role="group" aria-label={t('scan.marking')} className="pointer-events-auto flex animate-fade-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2" data-view-overlay data-testid="scan-mark-bar">
         {mark ? (
           <p className="px-1 text-sm text-text" role="status" data-testid="scan-mark">
-            {t(`scan.marked.${mark.what}`, { triangles: new Intl.NumberFormat(i18n.language).format(mark.geometry.getAttribute('position').count / 3), count: mark.pieces ?? 0 })}
+            {t(`scan.marked.${mark.what}`, { triangles: new Intl.NumberFormat(i18n.language).format(mark.parts.reduce((sum, { geometry }) => sum + geometry.getAttribute('position').count, 0) / 3), count: mark.pieces ?? 0 })}
           </p>
         ) : null}
         {lasso || tool === 'loose' ? (
@@ -167,7 +166,7 @@ function MarkBar({ scan, onto, setOnto }: { scan: ScanModel; onto: 'add' | 'off'
             <Button size="sm" onPress={dropMark} data-testid="scan-mark-cancel">
               {t('scan.do.unmark')}
             </Button>
-            <Button size="sm" variant="primary" isDisabled={busy} onPress={cut} data-testid="scan-mark-cut">
+            <Button size="sm" variant="primary" isDisabled={busy} onPress={() => void cutMarked(t)} data-testid="scan-mark-cut">
               <IconTrash className="size-icon-sm" aria-hidden />
               {t('scan.do.cut')}
             </Button>

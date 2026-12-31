@@ -1084,23 +1084,12 @@
     "empty": "\"{name}\" holds no surface that can be read.",
     "remove": "Remove scan",
     "removed": "Removed the scan \"{name}\"; its file is in the recycle bin.",
-    "panel": "Edit the scan {name}",
     "licence": "Downloaded? A rebuild stays under the licence of the original.",
-    "clean": "Clean",
     "check": {
-      "title": "Scan check",
-      "good": "Scan check: no holes, no loose pieces, no double wall.",
-      "table": "Does the part still stand on a table or turntable? Take that away first.",
-      "next": "\"{name}\" still stands on the table or turntable too.",
-      "goOn": "Go on to that scan",
-      "sides": "{count, plural, one {One more scan} other {# more scans}} in the project. If they show other sides of the same part, join them first: that closes many of the holes.",
-      "found": "The scan check found something: click the scan.",
       "halves": "The file holds two scans that lie {apart} mm apart: the wall is there twice.",
       "walls": "The wall is there twice in places, {apart} mm apart, and does not come apart. Load the scans one by one and merge them here.",
       "loose": "{count, plural, one {# loose piece} other {# loose pieces}} beside the part.",
-      "show": "Show",
       "holes": "{count, plural, one {# hole, {widest} mm wide.} other {# holes, the widest {widest} mm.}}",
-      "heavy": "{triangles} triangles: every step takes longer. \"Save a copy\" can save it with fewer, to load that instead.",
       "joined": "The two scans in the file are merged, the wall is there only once. \"Step back\" undoes it.",
       "unsure": "The two scans in the file are merged but may have slid a little. Check the thickness with a caliper; \"Step back\" undoes it."
     },
@@ -1149,12 +1138,8 @@
       "smaller": "{from} → {to} triangles. 95 % of the scan lie within {usual} mm, no place is more than {most} mm off.",
       "save": "As {format}"
     },
-    "stand": "Stand it up",
     "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",
     "do": {
-      "table": "Remove the table or turntable",
-      "loose": "Remove loose pieces",
-      "lasso": "Remove with a lasso",
       "straight": "Straight, on its own",
       "fill": "Fill holes",
       "down": "Face to the bed",
@@ -1410,6 +1395,111 @@
       "all": "Whole scan, lightly",
       "allHint": "Takes off the scanner’s noise. No place moves by more than 0.1 mm.",
       "done": "Smoothed. No place of the surface moved by more than {most, number, ::.00} mm; “Step back” takes it back."
+    },
+    "guide": {
+      "title": "Prepare the scan",
+      "close": "Close the panel",
+      "count": "{count, plural, one {# scan} other {# scans}}",
+      "from": "from {count} scans",
+      "step": {
+        "clean": "Clean",
+        "merge": "Merge",
+        "fill": "Fill holes",
+        "stand": "Stand up"
+      },
+      "state": {
+        "done": "done",
+        "now": "now",
+        "working": "running",
+        "open": "open",
+        "skipped": "skipped",
+        "none": "nothing to do"
+      },
+      "back": "Back",
+      "skip": "Skip",
+      "drop": "Discard",
+      "undo": "Undo",
+      "tools": "All tools",
+      "turn": "You can keep turning the view meanwhile.",
+      "clean": {
+        "looking": "PartBuddy is looking for a table, a turntable and loose pieces",
+        "lookingIn": "{count, plural, one {In one scan} other {In # scans}}",
+        "found": "{found, plural, one {One scan still has the table or turntable in it.} other {{found} of {count} scans still have the table or turntable in them.}}",
+        "foundAll": "All {count} scans still have the table or turntable in them.",
+        "do": "Remove the table",
+        "loose": "Remove loose pieces",
+        "bySelf": "Mark it myself",
+        "marked": "Everything red goes.",
+        "ask": "Is any of the part itself red? Click it, and it stays.",
+        "working": "Removing what is red",
+        "of": "Scan {n} of {count}",
+        "nothing": "No table and no turntable found.",
+        "nothingMore": "Still something there that should not be? Click your part, and the rest is marked.",
+        "self": "What should go?",
+        "selfMore": "Click your part, and everything else is marked. Or draw a loop around what should go.",
+        "fine": "Looks good, go on",
+        "click": "Click the part",
+        "lasso": "Mark with a lasso"
+      },
+      "merge": {
+        "found": "You have {count} scans.",
+        "more": "Do they show the same part from different sides? Then PartBuddy makes one of them."
+      },
+      "fill": {
+        "more": "PartBuddy puts smooth lids on them, it does not know the real shape. What is filled turns green.",
+        "working": "Filling the holes",
+        "looking": "PartBuddy is looking the scan through"
+      },
+      "stand": {
+        "found": "Is the part the right way up?",
+        "more": "If not, PartBuddy sets it straight. Only you can see which side is up.",
+        "yes": "Yes, go on",
+        "do": "Stand it straight",
+        "self": "Click the underside",
+        "working": "Turning the part"
+      },
+      "did": {
+        "clean": "Cleaned",
+        "merge": "Scans merged",
+        "fill": "Holes filled",
+        "stand": "Stood up"
+      },
+      "use": {
+        "title": "The scan is ready",
+        "heavy": "{triangles} triangles are a lot: saved smaller, it is easier to use elsewhere."
+      },
+      "why": {
+        "merge": "This needs a second scan in the project.",
+        "shell": "Only a part scanned from one side gets a wall."
+      },
+      "group": {
+        "clean": "Clean",
+        "place": "Position",
+        "check": "Measure",
+        "rebuild": "Rebuild",
+        "use": "Use"
+      },
+      "tool": {
+        "table": "Remove table",
+        "loose": "Loose pieces",
+        "lasso": "Lasso",
+        "fill": "Fill holes",
+        "smooth": "Smooth a place",
+        "smoothAll": "Smooth it all",
+        "merge": "Merge",
+        "straight": "Set straight",
+        "down": "Face down",
+        "front": "Face front",
+        "face": "Measure a face",
+        "compare": "Check rebuild",
+        "section": "Section",
+        "form": "Free form",
+        "restore": "Restore a break",
+        "shell": "Give it a wall",
+        "pocket": "Pocket",
+        "insert": "Drawer insert",
+        "export": "Export"
+      }
     }
   },
   "structure": {

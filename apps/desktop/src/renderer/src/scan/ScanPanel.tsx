@@ -1,16 +1,16 @@
-import { IconArrowBackUp, IconBoxAlignBottom, IconCircleDashedCheck, IconLasso, IconLayersSubtract, IconRotate, IconRulerMeasure, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, IconVectorSpline, type Icon } from '@tabler/icons-react';
+import { IconArrowBackUp, IconArrowLeft, IconBoxAlignBottom, IconBoxModel2, IconCircleDashedCheck, IconDownload, IconEraser, IconLasso, IconLayersSubtract, IconLayersUnion, IconPointer, IconPuzzle, IconRotate, IconRulerMeasure, IconSquareArrowDown, IconSquareArrowLeft, IconStack2, IconTableMinus, IconTemperature, IconTool, IconVectorSpline, IconWaveSine, type Icon } from '@tabler/icons-react';
 import { useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { useStudio, type ScanModel, type ScanTool } from '../state/store';
+import { useStudio, type ScanModel, type ScanTool, type ScanToolView } from '../state/store';
 import { Button } from '../ui/Button';
-import { cutThrough, fillScan, leaveScanTools, markScan, resetScan, standScan, undoScan } from './actions';
-import { ScanCheck } from './ScanCheck';
+import { cutThrough, fillScan, leaveScanTools, markScan, resetScan, setGuide, smoothScan, standScan, undoScan } from './actions';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
-import { ScanInsert } from './ScanInsert';
 import { ScanFreeform } from './ScanFreeform';
+import { ScanInsert } from './ScanInsert';
 import { ScanMerge } from './ScanMerge';
 import { ScanPocket } from './ScanPocket';
 import { ScanRestore } from './ScanRestore';
@@ -26,116 +26,148 @@ export function useSelectedScan(): ScanModel | null {
   });
 }
 
-/** Cleaning the selected scan and standing it up: each step shows what it takes away before it does. */
-export function ScanPanel({ scan }: { scan: ScanModel }) {
+/** Selects a scan for the tools, which work on the selected one. At once: leaving the scan before ends its tools, not the next one's. */
+export function pickScan(id: string): void {
+  const { treeSelection, selectInTree } = useStudio.getState();
+  if (treeSelection?.kind === 'scan' && treeSelection.id === id) return;
+  flushSync(() => selectInTree({ kind: 'scan', id }));
+}
+
+/** Takes up a tool of the view, or puts it away when it is in hand. */
+export function takeScanTool(next: ScanTool): void {
+  const { scanTool } = useStudio.getState();
+  leaveScanTools();
+  if (scanTool !== next) useStudio.setState({ scanTool: next, measuring: false });
+}
+
+type Doing = 'table' | 'loose' | 'lasso' | 'fill' | 'smoothAll' | 'straight' | 'down' | 'front';
+const GROUPS: [string, [Doing | ScanToolView, Icon][]][] = [
+  ['clean', [['table', IconTableMinus], ['loose', IconLayersSubtract], ['lasso', IconLasso], ['fill', IconCircleDashedCheck], ['smooth', IconPointer], ['smoothAll', IconEraser]]],
+  ['place', [['merge', IconLayersUnion], ['straight', IconBoxAlignBottom], ['down', IconSquareArrowDown], ['front', IconSquareArrowLeft]]],
+  ['check', [['face', IconRulerMeasure], ['compare', IconTemperature]]],
+  ['rebuild', [['section', IconVectorSpline], ['form', IconWaveSine], ['restore', IconPuzzle], ['shell', IconStack2]]],
+  ['use', [['pocket', IconBoxModel2], ['insert', IconTool], ['export', IconDownload]]],
+];
+
+/** Every tool on its own, for what the guided steps leave open. One that has settings shows them in place of the others. */
+export function ScanTools({ scan }: { scan: ScanModel }) {
   const { t, i18n } = useTranslation();
+  const view = useStudio((s) => s.scanGuide.tool);
   const tool = useStudio((s) => s.scanTool);
   const mark = useStudio((s) => s.scanMark);
   const busy = useStudio((s) => s.scanBusy);
-  const restoring = useStudio((s) => s.scanTool === 'break' || s.scanRestore !== null);
-  const inserting = useStudio((s) => s.scanInsert !== null);
   const merging = useStudio((s) => s.scanMerge !== null);
-  // The tools end with the selection.
-  useEffect(() => leaveScanTools, [scan.id]);
-  const take = (next: ScanTool) => {
-    leaveScanTools();
-    if (tool !== next) useStudio.setState({ scanTool: next, measuring: false });
+  const lone = useStudio((s) => s.scans.filter(({ status }) => status === 'ready').length < 2);
+  useEffect(() => {
+    // The first cut goes through the middle, to have something to look at.
+    const box = scan.geometry?.boundingBox;
+    if (view === 'section' && tool === 'cut' && useStudio.getState().scanCut === null && box) void cutThrough(scan.id, 2, Math.round((box.min.z + box.max.z) * 50) / 100, t);
+  }, [view, tool, scan.id, scan.geometry, t]);
+  const doing: Record<Doing, () => void> = {
+    table: () => void markScan(scan.id, { call: 'table' }, t),
+    loose: () => (tool === 'loose' ? useStudio.setState({ scanTool: null }) : void markScan(scan.id, { call: 'loose' }, t)),
+    lasso: () => (mark ? useStudio.setState({ scanTool: tool === 'lasso' ? null : 'lasso' }) : takeScanTool('lasso')),
+    fill: () => void fillScan(scan.id, t, (value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)),
+    smoothAll: () => void smoothScan(scan.id, null, t),
+    straight: () => void standScan(scan.id, null, t),
+    down: () => takeScanTool('down'),
+    front: () => takeScanTool('front'),
   };
-  const button = (id: string, Glyph: Icon, onPress: () => void, active = false) => (
-    <Button size="sm" variant={active ? 'primary' : 'secondary'} isDisabled={busy} aria-pressed={active} onPress={onPress} className="justify-start" data-testid={`scan-${id}`}>
-      <Glyph className="size-icon-sm" aria-hidden />
-      {t(`scan.do.${id}`)}
-    </Button>
-  );
+  const press = (id: Doing | ScanToolView) => {
+    pickScan(scan.id);
+    if (id in doing) {
+      doing[id as Doing]();
+      return;
+    }
+    leaveScanTools();
+    setGuide({ tool: id as ScanToolView });
+    if (id === 'face') takeScanTool('face');
+    if (id === 'section') takeScanTool('cut');
+  };
+  const missing: Partial<Record<Doing | ScanToolView, string>> = {
+    ...(lone ? { merge: t('scan.guide.why.merge') } : {}),
+    ...(scan.check?.open ? {} : { shell: t('scan.guide.why.shell') }),
+  };
+  const again = (next: ScanTool, key: string, Glyph: Icon) =>
+    tool === next ? null : (
+      <Button size="sm" isDisabled={busy} onPress={() => takeScanTool(next)} className="justify-start" data-testid={`scan-${key}`}>
+        <Glyph className="size-icon-sm" aria-hidden />
+        {t(`scan.do.${key}`)}
+      </Button>
+    );
+  const settings: Record<ScanToolView, () => React.ReactNode> = {
+    smooth: () => <ScanSmooth scan={scan} take={takeScanTool} />,
+    merge: () => <ScanMerge scan={scan} />,
+    face: () => (
+      <>
+        {again('face', 'face', IconRulerMeasure)}
+        <ScanFaces key={`faces-${scan.geometry?.uuid ?? ''}`} scan={scan} />
+      </>
+    ),
+    compare: () => <ScanDeviation scan={scan} />,
+    section: () => (
+      <>
+        {again('cut', 'section', IconVectorSpline)}
+        {tool === 'cut' ? <ScanSection scan={scan} /> : null}
+      </>
+    ),
+    form: () => <ScanFreeform scan={scan} />,
+    restore: () => <ScanRestore scan={scan} />,
+    shell: () => <ScanShell scan={scan} />,
+    pocket: () => <ScanPocket scan={scan} />,
+    insert: () => <ScanInsert scan={scan} />,
+    // A changed scan starts over.
+    export: () => <ScanExport key={scan.geometry?.uuid} scan={scan} />,
+  };
   return (
-    <div
-      role="group"
-      aria-label={t('scan.panel', { name: scan.name })}
-      aria-busy={busy}
-      className="pointer-events-auto flex w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
-      data-view-overlay
-      data-testid="scan-panel"
-    >
-      <span className="flex min-w-0 items-center gap-1 px-1 text-sm font-menu-heading text-text">
-        <IconScanCube className="size-icon-sm shrink-0" aria-hidden />
-        <span className="truncate">{scan.name}</span>
-      </span>
-      {/* Alone while two scans are laid on each other: the panel must not lie over what is clicked there. */}
-      {merging ? <ScanMerge scan={scan} /> : (
-        <>
-          {mark ? null : <ScanCheck scan={scan} />}
-          {scan.download ? (
-            <p className="px-1 text-xs text-text-muted" data-testid="scan-licence">
-              {t('scan.licence')}
-            </p>
-          ) : null}
-          <section aria-label={t('scan.clean')} className="flex flex-col gap-1">
-            <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.clean')}</h4>
-            {button('table', IconTableMinus, () => void markScan(scan.id, { call: 'table' }, t))}
-            {button('loose', IconLayersSubtract, () => (tool === 'loose' ? useStudio.setState({ scanTool: null }) : void markScan(scan.id, { call: 'loose' }, t)), tool === 'loose')}
-            {button('lasso', IconLasso, () => (mark ? useStudio.setState({ scanTool: tool === 'lasso' ? null : 'lasso' }) : take('lasso')), tool === 'lasso')}
-            {button('fill', IconCircleDashedCheck, () => void fillScan(scan.id, t, (value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)))}
-          </section>
-          <ScanMerge scan={scan} />
-          <ScanShell scan={scan} />
-          <ScanSmooth scan={scan} take={take} />
-          <section aria-label={t('scan.stand')} className="flex flex-col gap-1">
-            <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.stand')}</h4>
-            {button('straight', IconBoxAlignBottom, () => void standScan(scan.id, null, t))}
-            {button('down', IconSquareArrowDown, () => take('down'), tool === 'down')}
-            {button('front', IconSquareArrowLeft, () => take('front'), tool === 'front')}
-          </section>
-          <section aria-label={t('scan.measure')} className="flex flex-col gap-1">
-            <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
-            {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
-          </section>
-          {tool && tool !== 'lasso' && tool !== 'loose' && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' && tool !== 'form' ? (
-            <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
-              {t(`scan.hint.${tool}`)}
-            </p>
-          ) : null}
-          <ScanFaces key={`faces-${scan.geometry?.uuid ?? ''}`} scan={scan} />
-          <section aria-label={t('scan.cut.title')} className="flex flex-col gap-2">
-            <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.cut.title')}</h4>
-            {button('section', IconVectorSpline, () => {
-              take('cut');
-              // The first cut goes through the middle, to have something to look at.
-              const box = scan.geometry?.boundingBox;
-              if (tool !== 'cut' && box) void cutThrough(scan.id, 2, Math.round((box.min.z + box.max.z) * 50) / 100, t);
-            }, tool === 'cut')}
-            {tool === 'cut' ? <ScanSection scan={scan} /> : null}
-          </section>
-          <ScanFreeform scan={scan} />
-          <ScanRestore scan={scan} />
-          <ScanDeviation scan={scan} />
-          {/* One at a time: the panel is as tall as the view already. */}
-          {tool === 'cut' || restoring ? null : <ScanInsert scan={scan} />}
-          {tool === 'cut' || restoring || inserting ? null : (
-            <section aria-label={t('scan.pocket.title')} className="flex flex-col gap-2">
-              <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.pocket.title')}</h4>
-              <ScanPocket scan={scan} />
-            </section>
+    <div className="flex flex-col gap-2 pt-1">
+      {view ? (
+        <div className="flex flex-col gap-2">
+          {/* Alone while two scans are laid on each other: that has its own way out. */}
+          {merging ? null : (
+            <Button size="sm" variant="quiet" onPress={() => { leaveScanTools(); setGuide({ tool: null }); }} className="self-start" data-testid="scan-tools-back">
+              <IconArrowLeft className="size-icon-sm" aria-hidden />
+              {t('scan.guide.tools')}
+            </Button>
           )}
-          {/* A changed scan starts over. */}
-          {tool === 'cut' || restoring ? null : <ScanExport key={scan.geometry?.uuid} scan={scan} />}
-          {scan.undo || scan.edited ? (
-            <div className="flex flex-wrap gap-1 border-t border-border pt-2">
-              {scan.undo ? (
-                <Button size="sm" variant="quiet" isDisabled={busy} onPress={() => void undoScan(scan.id, t)} data-testid="scan-undo">
-                  <IconArrowBackUp className="size-icon-sm" aria-hidden />
-                  {t('scan.do.undo')}
+          {settings[view]()}
+        </div>
+      ) : (
+        GROUPS.map(([group, entries]) => (
+          <section key={group} aria-label={t(`scan.guide.group.${group}`)}>
+            <h4 className="px-2 text-xs font-medium text-text-subtle">{t(`scan.guide.group.${group}`)}</h4>
+            <div className="grid grid-cols-2">
+              {entries.map(([id, Glyph]) => (
+                <Button key={id} size="sm" variant={tool === id ? 'primary' : 'quiet'} isDisabled={busy || id in missing} disabledReason={missing[id]} {...(id === 'lasso' || id === 'loose' || id === 'down' || id === 'front' ? { 'aria-pressed': tool === id } : {})} onPress={() => press(id)} className="justify-start" data-testid={`scan-tool-${id}`}>
+                  <Glyph className="size-icon-sm" aria-hidden />
+                  {t(`scan.guide.tool.${id}`)}
                 </Button>
-              ) : null}
-              {scan.edited ? (
-                <Button size="sm" variant="quiet" isDisabled={busy} tooltip={t('scan.resetHint')} onPress={() => void resetScan(scan.id, t)} data-testid="scan-reset">
-                  <IconRotate className="size-icon-sm" aria-hidden />
-                  {t('scan.do.reset')}
-                </Button>
-              ) : null}
+              ))}
             </div>
-          ) : null}
-        </>
+          </section>
+        ))
       )}
+      {tool === 'down' || tool === 'front' || tool === 'face' || tool === 'cut' || tool === 'break' ? (
+        <p className="px-2 text-xs text-text-muted" role="status" data-testid="scan-hint">
+          {t(`scan.hint.${tool}`)}
+        </p>
+      ) : null}
+      {(scan.undo || scan.edited) && !merging ? (
+        <div className="flex flex-wrap gap-1 border-t border-border pt-2">
+          {scan.undo ? (
+            <Button size="sm" variant="quiet" isDisabled={busy} onPress={() => void undoScan(scan.id, t)} data-testid="scan-undo">
+              <IconArrowBackUp className="size-icon-sm" aria-hidden />
+              {t('scan.do.undo')}
+            </Button>
+          ) : null}
+          {scan.edited ? (
+            <Button size="sm" variant="quiet" isDisabled={busy} tooltip={t('scan.resetHint')} onPress={() => void resetScan(scan.id, t)} data-testid="scan-reset">
+              <IconRotate className="size-icon-sm" aria-hidden />
+              {t('scan.do.reset')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

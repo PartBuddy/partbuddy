@@ -8,7 +8,7 @@ import { MAX_EXTRA_SECTIONS, treeBodies, useStudio, type DisplayMode, type Secti
 import { LOCAL_COMMAND_EVENT, type LocalCommand } from '../assistant/localCommand';
 import { runCommand, useCommand } from '../commands/useCommand';
 import { CadIcon } from '../ui/CadIcon';
-import { ScanPanel, useSelectedScan } from '../scan/ScanPanel';
+import { ScanGuide } from '../scan/ScanGuide';
 import { JointPanel, playableValues } from './JointPanel';
 import { CameraSections } from './CubeTools';
 import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
@@ -644,7 +644,7 @@ export function ViewTools() {
     setDisplayMode('wireframe');
   });
   const measuring = useStudio((s) => s.measuring);
-  const scan = useSelectedScan();
+  const scan = useStudio((s) => s.scanGuide.open && s.scans.some(({ status }) => status === 'ready'));
   const setMeasuring = useStudio((s) => s.setMeasuring);
   const printability = useStudio((s) => s.printability);
   // The sides of a change since a version being shown (W6b), joined so the selector stays a string.
@@ -1159,7 +1159,7 @@ export function ViewTools() {
         >
           {printability ? <PrintabilityLegend /> : null}
           {shownTones ? <ChangeLegend tones={shownTones.split(',') as ('added' | 'removed')[]} since={shownSince} /> : null}
-          {scan ? <ScanPanel key={scan.id} scan={scan} /> : null}
+          {scan ? <ScanGuide /> : null}
           {measuring ? <MeasurePanel /> : null}
           {section ? <SectionPanel section={section} /> : null}
           {explode !== null && parts > 1 ? <ExplodePanel amount={explode} /> : null}
