@@ -11,7 +11,7 @@ function carriesFiles(event: DragEvent): boolean {
 }
 
 /**
- * Dropping a file onto the window (B4): on the start page it becomes a new project; in the work
+ * Dropping files onto the window (B4): on the start page the first becomes a new project and the others go into it; in the work
  * area a STEP, IGES, STL, 3MF or OBJ file is inserted into the open design and a SolidCraft design
  * opens as a project of its own. While a file is dragged over the window, a note says which.
  */
@@ -52,15 +52,16 @@ export function FileDrop() {
       setDragging(false);
       setOverChat(false);
       if (taken) return;
-      const file = event.dataTransfer?.files[0];
-      if (!file) return;
-      const path = platform().project.pathOfFile(file);
-      if (!importable(file.name) || !path) {
-        useStudio.getState().setNotice({ tone: 'danger', text: t(importable(file.name) ? 'project.dropNoPath' : 'project.dropUnknown') });
+      const files = [...(event.dataTransfer?.files ?? [])].map((file) => ({ name: file.name, path: platform().project.pathOfFile(file) }));
+      if (files.length === 0) return;
+      const first = files.find(({ name, path }) => importable(name) && path);
+      if (!first) {
+        useStudio.getState().setNotice({ tone: 'danger', text: t(files.some(({ name }) => importable(name)) ? 'project.dropNoPath' : 'project.dropUnknown') });
         return;
       }
-      if (!useStudio.getState().homeOpen && insertable(file.name)) intoDesign(path);
-      else asProject(path);
+      // What cannot be inserted is refused one by one, and named.
+      if (!useStudio.getState().homeOpen && files.some(({ name, path }) => insertable(name) && path)) intoDesign(files.map(({ path, name }) => path || name));
+      else asProject(first.path, files.filter((file) => file !== first).map(({ path, name }) => path || name));
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);

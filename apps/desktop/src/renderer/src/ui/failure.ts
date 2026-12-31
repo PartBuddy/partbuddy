@@ -15,6 +15,7 @@ export type FailureKind =
   | 'packageTooLarge'
   | 'unknownFile'
   | 'ownProject'
+  | 'tooManyScans'
   | 'network'
   | 'refused'
   | 'unknown';
@@ -34,6 +35,7 @@ const KINDS: [FailureKind, RegExp][] = [
   ['tooLarge', /larger than \d+ ?MB/i],
   ['unknownFile', /cannot import this kind of file|not a PartBuddy project package|holds no design|not a binary STL|3MF (model )?has no/i],
   ['ownProject', /opens as a project of its own/i],
+  ['tooManyScans', /holds at most \d+ scans/i],
   ['network', /ENOTFOUND|ETIMEDOUT|ECONNRESET|fetch failed/i],
   ['refused', /SolidCraft|refused|failed:/i],
 ];
@@ -80,6 +82,13 @@ export function failureNotice(error: unknown, t: TFunction, options: FailureOpti
 export function showFailure(error: unknown, t: TFunction): void {
   console.warn('PartBuddy: an action failed', error);
   useStudio.getState().setNotice(failureNotice(error, t));
+}
+
+/** Shows how one of several files fared: a failure stays named, beside the next one, until the notice is closed. */
+export function noticeOfSeveral(notice: Notice): void {
+  const { notice: before, setNotice } = useStudio.getState();
+  if (before?.tone !== 'danger') setNotice(notice);
+  else if (notice.tone === 'danger') setNotice({ ...notice, text: `${before.text} ${notice.text}`, detail: [before.detail, notice.detail].filter(Boolean).join('\n').slice(0, 2000) });
 }
 
 /** The notice of an import that worked, with what SolidCraft left out or put right in the file under "Details". */

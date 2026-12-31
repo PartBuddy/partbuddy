@@ -4817,6 +4817,38 @@ test('a file dragged over the window says where it goes, and one without a place
   await expect(page.getByTestId('notice')).toHaveText(/PartBuddy imports STEP/);
 });
 
+test('several files dropped at once all go into the project, and one that cannot is named (B4)', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-drop-'));
+  const files = ['side-1.ply', 'notes.txt', 'side-2.ply', 'side-3.ply'].map((name) => join(work, name));
+  for (const file of files) writeFileSync(file, 'x');
+  try {
+    launched = await launchApp({ work });
+    const { app, page } = launched;
+    await expect(page.getByTestId('connection-status')).toBeVisible();
+    // SolidCraft's part is left out: what the window asks for is what is tested.
+    await app.evaluate(({ ipcMain }) => {
+      const asked: string[] = [];
+      (globalThis as unknown as { asked: string[] }).asked = asked;
+      ipcMain.removeHandler('design:insert');
+      ipcMain.handle('design:insert', (_event, { path }: { path: string }) => {
+        if (path.endsWith('.txt')) throw new Error('PartBuddy cannot import this kind of file');
+        asked.push(path);
+        return { inserted: true, name: path, bodies: [], scan: true };
+      });
+    });
+    // Files picked in a field have a place on disk, as ones dragged from the Explorer.
+    await page.evaluate("document.body.append(Object.assign(document.createElement('input'), { type: 'file', multiple: true, id: 'picked' }))");
+    await page.locator('#picked').setInputFiles(files);
+    await page.evaluate("{ const data = new DataTransfer(); for (const file of document.getElementById('picked').files) data.items.add(file); window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true })); }");
+    await expect(page.getByTestId('notice')).toContainText('Not inserted: notes.txt.');
+    expect(await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)).toEqual(files.filter((file) => file.endsWith('.ply')));
+  } finally {
+    await launched?.close();
+    launched = null;
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('PartBuddy starts on the start page with the projects, which searches and closes again (B3)', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-home-'));
   const projects = join(work, 'projects');

@@ -22,6 +22,7 @@ describe('failures, notices and states (UI 2027, A5/A7)', () => {
     expect(failureKind('PartBuddy cannot import this kind of file')).toBe('unknownFile');
     expect(failureKind('a SolidCraft design or project package opens as a project of its own')).toBe('ownProject');
     expect(failureKind('SolidCraft refused it: fillet radius too large')).toBe('refused');
+    expect(failureKind('a project holds at most 20 scans')).toBe('tooManyScans');
     expect(failureKind('something odd')).toBe('unknown');
   });
 

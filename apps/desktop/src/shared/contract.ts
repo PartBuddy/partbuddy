@@ -268,7 +268,8 @@ export const projectOpenResultSchema = z.object({ opened: z.boolean(), imported:
  * Import (B4): a file the user dropped onto the window, or none to ask with the open dialog. The
  * main process checks the path (absolute, an existing file of a known kind, not too large).
  */
-export const importRequestSchema = z.object({ path: z.string().min(1).max(1000).optional() }).strict();
+/** `others`: the files that come after this one, for an answer that holds for all of them. */
+export const importRequestSchema = z.object({ path: z.string().min(1).max(1000).optional(), others: z.array(z.string().max(1000)).max(10_000).optional() }).strict();
 /** A new project from a template (F3), named in the user's language. */
 export const templateRequestSchema = z.object({ template: z.enum(TEMPLATE_IDS), name: z.string().trim().min(1).max(80) }).strict();
 /** A file inserted into the open design: its name and the bodies it brought, or `scan` for a 3D scan beside it; nothing when cancelled. */
@@ -1714,7 +1715,7 @@ export const invokeContract = {
   // The project's assembly order (ADR 0026); null when the assistant has not set one.
   [invokeChannels.assemblyGet]: { request: none, response: assemblyPlanSchema.nullable() },
   [invokeChannels.scanList]: { request: none, response: scanListSchema },
-  [invokeChannels.scanLoad]: { request: importRequestSchema, response: z.object({ loaded: z.boolean() }).strict() },
+  [invokeChannels.scanLoad]: { request: importRequestSchema, response: z.object({ loaded: z.boolean(), /** Of several files the ones that were not loaded. */ refused: z.array(z.object({ name: z.string().max(255), why: z.string().max(500) }).strict()).max(100) }).strict() },
   [invokeChannels.scanRead]: { request: z.object({ id: scanIdSchema }).strict(), response: z.instanceof(Uint8Array) },
   [invokeChannels.scanSettleUnit]: { request: scanSettleSchema, response: scanEntrySchema },
   [invokeChannels.scanRename]: { request: z.object({ id: scanIdSchema, name: scanEntrySchema.shape.name }).strict(), response: none },

@@ -140,6 +140,58 @@ test('a scan is shown and measured beside an empty design, kept with the project
   }
 });
 
+test('several scans dropped at once all come in, a question is asked once for all, and what does not come in is named', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scans-'));
+  mkdirSync(join(work, 'outside'));
+  const dome = parseScan(domePly(240), 'ply');
+  const tiny = writePly(movedScan(dome, new Matrix4().makeScale(0.01, 0.01, 0.01)));
+  const stl = writeStl(dome);
+  const files = Object.entries({ 'large-1.stl': stl, 'large-2.stl': stl, 'broken.ply': Buffer.from('ply\nformat ascii 1.0\nelement vertex 0\nproperty float x\nproperty float y\nproperty float z\nend_header\n'), 'notes.txt': Buffer.from('x'), 'tiny-1.ply': tiny, 'tiny-2.ply': tiny }).map(([name, bytes]) => {
+    writeFileSync(join(work, 'outside', name), bytes);
+    return join(work, 'outside', name);
+  });
+  const launched = await launchApp({
+    isolated: false,
+    work,
+    env: {
+      SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+      PARTBUDDY_SOLIDCRAFT_PORT: '7931',
+      PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+      PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+      PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+    },
+  });
+  const { page, app } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    // A 3D scan, and in metres: both for all the others too.
+    await app.evaluate(({ dialog }) => {
+      const asked: string[] = [];
+      (globalThis as unknown as { asked: string[] }).asked = asked;
+      dialog.showMessageBox = ((_window: unknown, { title }: { title: string }) => {
+        asked.push(title);
+        return Promise.resolve({ response: title === 'Part or scan?' ? 1 : 3, checkboxChecked: true });
+      }) as never;
+    });
+    // Files picked in a field have a place on disk, as ones dragged from the Explorer.
+    await page.evaluate("document.body.append(Object.assign(document.createElement('input'), { type: 'file', multiple: true, id: 'picked' }))");
+    await page.locator('#picked').setInputFiles(files);
+    await page.evaluate("{ const data = new DataTransfer(); for (const file of document.getElementById('picked').files) data.items.add(file); window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true })); }");
+    const scans = page.getByTestId('structure-scan');
+    await expect(scans).toHaveCount(5, { timeout: 60_000 });
+    await expect(page.locator('[data-testid="structure-scan"][data-status="ready"]')).toHaveCount(4, { timeout: 90_000 });
+    await expect(page.locator('[data-testid="structure-scan"][data-status="error"]')).toHaveCount(1);
+    await expect(page.getByTestId('notice')).toContainText('Not inserted: notes.txt.');
+    await expect(page.getByTestId('notice')).toContainText('broken');
+    expect(await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)).toEqual(['Part or scan?', 'Unit of the file']);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a scan loses its table and its crumbs, stands on the face clicked, and goes back to how it was scanned', async () => {
   test.setTimeout(180_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));

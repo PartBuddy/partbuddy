@@ -149,7 +149,8 @@ export interface PartBuddyApi {
      * Makes a new project from a file (B4): a SolidCraft design is copied, a STEP, IGES, STL, 3MF
      * or OBJ file is inserted into a new design. Asks with the open dialog when no path is given.
      */
-    import(path?: string): Promise<ProjectOpenResult>;
+    /** `others`: the files that are inserted after it. */
+    import(path?: string, others?: string[]): Promise<ProjectOpenResult>;
     /** A new project from a template (F3), opened; `name` is the template's name in the user's language. */
     fromTemplate(template: TemplateId, name: string): Promise<ProjectOpenResult>;
     /** Stops the template being built (HO-060): `fromTemplate` then answers `opened: false` and leaves no project behind. */
@@ -281,7 +282,7 @@ export interface PartBuddyApi {
     /** Renames a body (structure tree); SolidCraft refuses a name another body has. */
     renameBody(body: string, name: string): Promise<void>;
     /** Inserts a STEP, IGES, STL, 3MF or OBJ file into the open design (B4); asks when no path is given. */
-    insert(path?: string): Promise<InsertResult>;
+    insert(path?: string, others?: string[]): Promise<InsertResult>;
     /** Converts a mesh body to faces (B4). */
     convertMesh(body: string): Promise<RepairResult>;
     /** Repairs an imported part that is open (`body.repair`, audit S-25). */
@@ -356,7 +357,7 @@ export interface PartBuddyApi {
   scans: {
     list(): Promise<ScanEntry[]>;
     /** Loads a scan (PLY, STL, OBJ, 3MF) into the open project; asks with the open dialog without a path. */
-    load(path?: string): Promise<{ loaded: boolean }>;
+    load(path?: string): Promise<{ loaded: boolean; refused: { name: string; why: string }[] }>;
     read(id: string): Promise<Uint8Array>;
     /** Keeps the chosen `part` and the unit of a new scan: millimetres, or what the user says when `size` in them is an unlikely one. */
     settleUnit(id: string, size: [number, number, number], part?: ScanEntry['part']): Promise<ScanEntry>;
