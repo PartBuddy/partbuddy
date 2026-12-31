@@ -9,7 +9,7 @@ import { failureNotice } from '../ui/failure';
 import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
 import { scanGeometry } from './prepare';
-import { askScanWorker } from './worker';
+import { askScanWorker, endScanWorker, ScanGone } from './worker';
 
 /** Takes the fit hull and the measured room off the view. */
 export function dropHull(): void {
@@ -73,9 +73,6 @@ function lit(corners: Float32Array): BufferGeometry {
   return geometry;
 }
 
-/** The scan was taken out, or another project opened, while something was worked out for it. */
-export class ScanGone extends Error {}
-
 /** Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice, unless the project it belongs to is no longer open. */
 export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
@@ -84,25 +81,43 @@ export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<vo
     return model.status === 'ready' ? model.documentId : null;
   };
   const project = open();
+  const { scanGuide: before } = useStudio.getState();
   try {
     await busy(doing, run);
+    if (open() !== project) return;
+    // The panel, or the tool in it, was put away meanwhile: what was worked out for it would stay in the view with nothing to take it off.
+    const { open: shown, tool } = useStudio.getState().scanGuide;
+    if ((before.open && !shown) || (before.tool !== null && tool === null)) leaveScanTools();
   } catch (error) {
     if (error instanceof ScanGone || open() !== project) return;
     useStudio.getState().setNotice(failureNotice(error, t));
   }
 }
 
+/** The last piece of work begun; one of a project closed since no longer says when the scans are free. */
+let turn = 0;
+
 async function busy<T>(scanDoing: ScanDoing, run: () => Promise<T>): Promise<T> {
+  turn += 1;
+  const mine = turn;
   useStudio.setState({ scanBusy: true, scanDoing });
   try {
     return await run();
   } finally {
-    useStudio.setState({ scanBusy: false });
+    if (turn === mine) useStudio.setState({ scanBusy: false });
   }
 }
 
-/** Shows an edited scan and keeps it with the project; `step`: the one of the guided panel it did. */
-export async function show(id: string, edited: ScanEdited, step: ScanStep | null = null): Promise<void> {
+/** Ends what is worked out for the scans of a project that is closed: the next one's need not wait for it. */
+export function endWork(): void {
+  turn += 1;
+  endScanWorker();
+  leaveScanTools();
+  useStudio.setState({ scanBusy: false, scanCutting: null });
+}
+
+/** Shows an edited scan and keeps it with the project; `step`: the one of the guided panel it did, `joined`: the scans it holds now. */
+export async function show(id: string, edited: ScanEdited, step: ScanStep | null = null, joined: string[] = []): Promise<void> {
   const before = useStudio.getState().scans.find((scan) => scan.id === id);
   if (!before) throw new ScanGone();
   const { undo, triangles, putBack } = edited;
@@ -110,6 +125,8 @@ export async function show(id: string, edited: ScanEdited, step: ScanStep | null
   before.geometry?.dispose();
   leaveScanTools();
   await platform().scans.keep(id, await askScanWorker({ call: 'write', scan: id }));
+  // Even where another project was opened meanwhile: with the joined scan kept and these shown, joining would be offered again.
+  for (const one of joined) await platform().scans.show(one, false);
   if (!useStudio.getState().scans.some((scan) => scan.id === id)) throw new ScanGone();
   void checkScan(id);
   // After an edit of another kind, taking back would take that one back and not what the panel names.
@@ -181,6 +198,8 @@ export function cutMarked(t: TFunction): Promise<void> {
     const parts = scanMark?.parts ?? [];
     try {
       for (const [i, { scan }] of parts.entries()) {
+        // Taken out while the one before was at it.
+        if (!useStudio.getState().scans.some(({ id }) => id === scan)) continue;
         useStudio.setState({ scanCutting: { n: i + 1, count: parts.length } });
         await show(scan, await askScanWorker({ call: 'cut', scan }), 'clean');
       }
