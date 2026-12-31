@@ -1,19 +1,22 @@
 /**
  * How many times longer `run(large)` takes than `run(small)`: the speed tests hold how the time grows with
- * the mesh, never seconds. After a warm-up the two are timed in turn, so a busy machine slows both alike, and
- * the fastest of five rounds counts. A round repeats a quick run until it lasts 20 ms: below that the clock
- * and the scheduler, not the check, decide a ratio of milliseconds (a funnel at 5 mm takes under one).
+ * the mesh, never seconds. The time is what this thread spent on the processor, not the clock on the wall: on
+ * a busy machine the thread waits, and a wait that hit only the large run read as growth (31 instead of 5,
+ * pull request 936). Load still slows the processor itself, so the two are timed in turn after a warm-up and
+ * the fastest of five rounds counts. A round repeats a quick run until it lasts 100 ms: Windows counts
+ * processor time in steps of 16 ms.
  */
 export function growth<T>(run: (input: T) => unknown, small: T, large: T): number {
   const time = (input: T, calls: number) => {
-    const start = performance.now();
+    const start = process.threadCpuUsage();
     for (let call = 0; call < calls; call += 1) run(input);
-    return (performance.now() - start) / calls;
+    const { user, system } = process.threadCpuUsage(start);
+    return (user + system) / 1000 / calls;
   };
-  // Doubling the calls until a round lasts 20 ms is the warm-up too.
+  // Doubling the calls until a round lasts 100 ms is the warm-up too.
   const callsFor = (input: T) => {
     let calls = 1;
-    while (time(input, calls) * calls < 20) calls *= 2;
+    while (time(input, calls) * calls < 100) calls *= 2;
     return calls;
   };
   const [smallCalls, largeCalls] = [callsFor(small), callsFor(large)];
