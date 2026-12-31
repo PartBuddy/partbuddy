@@ -32,7 +32,7 @@ import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSync
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Vector3 } from 'three';
-import { Button as AriaButton, Form, ProgressBar, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, Form, ProgressBar, TextArea, TextField, TooltipTrigger } from 'react-aria-components';
 
 import { MAX_PHOTOS, type MessageAnswer, type Selection } from '../../../shared/contract';
 import type { OutgoingDrawingMessage } from '../../../shared/api';
@@ -40,7 +40,7 @@ import { platform } from '../platform';
 import { useStudio, type ScanModel } from '../state/store';
 import { selectionLabel, selectionName, selectionsOf } from '../viewer/viewState';
 import { Button, IconButton, lockedProps, pressable, textActionClass } from '../ui/Button';
-import { TextTip, Tip, TipArrow, TipContent, tipTextClass, TOOLTIP_OFFSET, tooltipClass } from '../ui/Tooltip';
+import { TextTip, Tip, TipArrow, TipContent, TipSurface, tipTextClass, TOOLTIP_OFFSET, tooltipClass } from '../ui/Tooltip';
 import { Dialog } from '../ui/Dialog';
 import { NumberField } from '../ui/Field';
 import { Busy, ErrorState } from '../ui/Feedback';
@@ -1534,10 +1534,10 @@ export function AssistantPanel() {
                     <IconArrowUp className="size-icon" aria-hidden />
                   </AriaButton>
                 )}
-                <Tooltip placement="top" offset={TOOLTIP_OFFSET} className={tooltipClass}>
+                <TipSurface placement="top" offset={TOOLTIP_OFFSET} className={tooltipClass}>
                   <TipArrow />
                   {busy ? <TipContent label={t('assistant.queued.sendHint')} /> : <TipContent label={t('assistant.sendHint')} command="composer.send" reason={sendReason ?? undefined} />}
-                </Tooltip>
+                </TipSurface>
               </TooltipTrigger>
             )}
           </div>
