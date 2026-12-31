@@ -267,28 +267,29 @@ export function piecesOf({ positions, index }: ScanMesh, { area }: Facets): { ro
   return { root, sums, largest };
 }
 
-/** Pieces that hang together with less than a twentieth of the largest one's surface, and how many there are. */
-export function loosePieces(mesh: ScanMesh, facets: Facets): { triangles: Uint32Array; pieces: number } {
+/** Pieces that hang together with less than a twentieth of the largest one's surface, and how many there are; `whole`: the scan is one piece. */
+export function loosePieces(mesh: ScanMesh, facets: Facets): { triangles: Uint32Array; pieces: number; whole: boolean } {
   const { index } = mesh;
   const { area } = facets;
   const { root, sums, largest } = piecesOf(mesh, facets);
   const loose = new Set([...sums].filter(([, sum]) => sum < (sums.get(largest) ?? 0) / 20).map(([piece]) => piece));
   const triangles: number[] = [];
   for (let t = 0; t < area.length; t += 1) if (loose.has(root(index[t * 3] ?? 0))) triangles.push(t);
-  return { triangles: Uint32Array.from(triangles), pieces: loose.size };
+  return { triangles: Uint32Array.from(triangles), pieces: loose.size, whole: sums.size < 2 };
 }
 
 /**
- * Whether a scan may still hold the table it stood on: a plane that faces the thing and has two fifths of all there is. A
+ * The table a scan may still hold, or null: a plane that faces the thing and has two fifths of all there is. A
  * wide plate scanned from above looks the same, so this is a question to the user and not a fact.
  */
-export function mayStandOnTable(mesh: ScanMesh, facets: Facets): boolean {
+export function likelyTable(mesh: ScanMesh, facets: Facets): ReturnType<typeof findTable> {
   const { min, max } = extent(mesh, new Matrix4());
   const table = findTable(mesh, facets, Math.hypot(...max.map((value, axis) => value - (min[axis] ?? 0))));
-  if (!table) return false;
+  if (!table) return null;
   const facing = table.triangles.reduce((sum, t) => sum + (facets.area[t] ?? 0) * along(table.plane, facets.normal, t), 0);
-  return facing > 0.4 * facets.area.reduce((sum, value) => sum + value, 0);
+  return facing > 0.4 * facets.area.reduce((sum, value) => sum + value, 0) ? table : null;
 }
+export const mayStandOnTable = (mesh: ScanMesh, facets: Facets): boolean => likelyTable(mesh, facets) !== null;
 
 /** A piece at least this share of the table's radius out from its middle, and this much smaller than the thing, is the table's own. */
 const OUT = 0.7;

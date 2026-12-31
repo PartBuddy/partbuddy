@@ -235,9 +235,18 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.getByTestId('scan-mark-cut').click();
     await expect(mark).toHaveCount(0);
     await expect.poll(files).toHaveLength(1);
+    // The made-up box is five sheets that lie side by side, none of them small: nothing is marked, a click on one marks the rest.
     await page.getByTestId('scan-loose').click();
-    await expect(page.getByTestId('notice')).toContainText(/no loose pieces/);
-    await page.getByTestId('notice-close').click();
+    await expect(page.getByTestId('scan-hint')).toContainText('Click the part');
+    await expect(mark).toHaveCount(0);
+    await cameraSettled(page);
+    await page.mouse.click(...(await spotOf(page, [0, 0, 30])));
+    await expect(mark).toContainText(/everything but the part you clicked/);
+    await shot('part-clicked');
+    await page.keyboard.press('Escape');
+    await expect(mark).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('scan-hint')).toHaveCount(0);
     await page.getByRole('button', { name: 'Fit' }).first().click();
     await cameraSettled(page);
     await shot('cleaned');

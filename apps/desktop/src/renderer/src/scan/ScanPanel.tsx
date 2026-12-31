@@ -72,7 +72,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
           <section aria-label={t('scan.clean')} className="flex flex-col gap-1">
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.clean')}</h4>
             {button('table', IconTableMinus, () => void markScan(scan.id, { call: 'table' }, t))}
-            {button('loose', IconLayersSubtract, () => void markScan(scan.id, { call: 'loose' }, t))}
+            {button('loose', IconLayersSubtract, () => (tool === 'loose' ? useStudio.setState({ scanTool: null }) : void markScan(scan.id, { call: 'loose' }, t)), tool === 'loose')}
             {button('lasso', IconLasso, () => (mark ? useStudio.setState({ scanTool: tool === 'lasso' ? null : 'lasso' }) : take('lasso')), tool === 'lasso')}
             {button('fill', IconCircleDashedCheck, () => void fillScan(scan.id, t, (value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)))}
           </section>
@@ -89,7 +89,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
             {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
           </section>
-          {tool && tool !== 'lasso' && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' && tool !== 'form' ? (
+          {tool && tool !== 'lasso' && tool !== 'loose' && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' && tool !== 'form' ? (
             <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
               {t(`scan.hint.${tool}`)}
             </p>
