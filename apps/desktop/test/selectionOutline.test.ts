@@ -68,6 +68,14 @@ describe('SelectionOutline mask', () => {
   });
 });
 
+describe('SelectionOutline mask depth', () => {
+  it('tests the depth at the centroid: on a face seen edge-on the pixel centre lies outside it (UI 2027 SL-3)', () => {
+    expect(outlineMaskMaterial.vertexShader).toContain('centroid varying float vInsideZ;');
+    expect(outlineMaskMaterial.fragmentShader).toContain('centroid varying float vInsideZ;');
+    expect(outlineMaskMaterial.fragmentShader).toMatch(/vInsideZ >= sceneZ - tolerance/);
+  });
+});
+
 describe('SelectionOutline occlusion lift', () => {
   const composite = 'uniform sampler2D tDiffuse;\nvoid main() {\n  float finalAo = 0.5;\n  finalAo = mix(finalAo, 1.0, fogFactor);\n}';
 

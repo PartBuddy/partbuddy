@@ -65,11 +65,16 @@ export function faceGeometry(positions: ArrayLike<number>, index: ArrayLike<numb
   return geometry;
 }
 
+// The depth twice: as usual for its slope, and at the centroid for the test. With MSAA a pixel only partly on a triangle
+// runs at its centre, outside the triangle; on a face seen edge-on (a bore's tube behind the plate) the depth carried out
+// there landed in front of the plate, and the ring drew a dotted line of crumbs along it (UI 2027 SL-3).
 const maskVertex = /* glsl */ `
 varying float vViewZ;
+centroid varying float vInsideZ;
 void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   vViewZ = mvPosition.z;
+  vInsideZ = mvPosition.z;
   gl_Position = projectionMatrix * mvPosition;
 }
 `;
@@ -87,6 +92,7 @@ uniform float cameraFar;
 uniform bool ortho;
 uniform vec2 depthScale;
 varying float vViewZ;
+centroid varying float vInsideZ;
 float sceneViewZ(ivec2 at) {
   float depth = texelFetch(sceneDepth, at, 0).r;
   return ortho ? orthographicDepthToViewZ(depth, cameraNear, cameraFar) : perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
@@ -96,13 +102,13 @@ void main() {
   float sceneZ = sceneViewZ(at);
   float slope = fwidth(vViewZ);
   // Only where the face turns away is its slope worth checking (four more reads; a large face seen flat costs none).
-  if (slope > 0.001 * abs(vViewZ)) {
+  if (slope > 0.001 * abs(vInsideZ)) {
     ivec2 x = ivec2(2, 0);
     ivec2 y = ivec2(0, 2);
     slope = min(slope, 0.25 * (abs(sceneViewZ(at + x) - sceneViewZ(at - x)) + abs(sceneViewZ(at + y) - sceneViewZ(at - y))));
   }
-  float tolerance = 0.0005 * abs(vViewZ) + 2.0 * slope;
-  gl_FragColor = vec4(vViewZ >= sceneZ - tolerance ? 1.0 : 0.0, 1.0, 0.0, 1.0);
+  float tolerance = 0.0005 * abs(vInsideZ) + 2.0 * slope;
+  gl_FragColor = vec4(vInsideZ >= sceneZ - tolerance ? 1.0 : 0.0, 1.0, 0.0, 1.0);
 }
 `;
 
