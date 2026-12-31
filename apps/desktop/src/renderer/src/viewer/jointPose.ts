@@ -179,14 +179,9 @@ export function handlesOf(joints: Joint[], body: string): JointHandle[] {
   });
 }
 
-/** A point of a body where the view shows it, and back to where the mirror has it. */
+/** A point of a body where the view shows it. */
 export function posed(move: JointMove | undefined, point: Vec3): Vec3 {
   return move ? (rotate(move.quaternion, point).map((value, i) => value + (move.position[i] ?? 0)) as Vec3) : point;
-}
-export function unposed(move: JointMove | undefined, point: Vec3): Vec3 {
-  if (!move) return point;
-  const [x, y, z, w] = move.quaternion;
-  return rotate([-x, -y, -z, w], point.map((value, i) => value - (move.position[i] ?? 0)) as Vec3);
 }
 
 /**

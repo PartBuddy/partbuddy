@@ -2816,9 +2816,22 @@ test('a moving part is pulled in the view: it follows its joint, stops where par
     }
     throw new Error('no place of the part under the pointer');
   }).toPass();
+  /** Whether every body is drawn exactly in its place: after Escape the part glides back over several frames. */
+  const atHome = () =>
+    page.evaluate(() => {
+      interface Node3 { isMesh?: boolean; userData: { body?: number }; matrixWorld: { elements: number[] } }
+      const view = (globalThis as unknown as { document: { querySelector(selector: string): { __r3f?: () => { scene: { traverse(visit: (node: Node3) => void): void } } } | null } }).document.querySelector('[data-testid="viewport"] canvas');
+      const places: number[][] = [];
+      view?.__r3f?.().scene.traverse((node) => {
+        if (node.isMesh && node.userData.body !== undefined) places.push(node.matrixWorld.elements);
+      });
+      return places.length > 0 && places.every((place) => place.every((value, i) => value === (i % 5 === 0 ? 1 : 0)));
+    });
   const pull = async (dx: number, dy: number) => {
-    // The part is back in its place on screen, not only in the state: pressed before that frame, the press misses it.
+    // Still 0.06° away, the clip that rests lies a hair in front where the two coincide: the press then takes that one, which
+    // no joint moves, and turns the view (CI, 31.12.2026).
     await expect(async () => {
+      expect(await atHome()).toBe(true);
       await page.mouse.move(x + 1, y);
       await page.mouse.move(x, y);
       await page.waitForTimeout(300);
@@ -2859,11 +2872,8 @@ test('a moving part is pulled in the view: it follows its joint, stops where par
   await page.mouse.up();
   await expect.poll(driven).toBe(-28);
   await expect(panel.getByTestId('joint-error')).toHaveCount(0);
-  // The camera took no part in it (a press only moves the point the next turn goes round).
-  const still = await cameraOf(page);
-  still?.position.forEach((value, i) => {
-    expect(value).toBeCloseTo(camera?.position[i] ?? NaN, 6);
-  });
+  // The camera took no part in it, nor the point the next turn goes round.
+  expect(await cameraOf(page)).toEqual(camera);
   await panel.getByTestId('joint-reset').click();
   await expect.poll(driven).toBe(0);
   await expect(panel.getByRole('slider', { name: 'Hinge' })).toHaveValue('0');
