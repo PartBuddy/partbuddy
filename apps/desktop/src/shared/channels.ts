@@ -167,6 +167,7 @@ export const eventChannels = {
   printChanged: 'print:changed',
   assemblyChanged: 'assembly:changed',
   scansChanged: 'scan:changed',
+  filePicked: 'project:file-picked',
   scanAsk: 'scan:ask',
   printFacesChanged: 'design:print-faces-changed',
   printAcceptedChanged: 'print:accepted-changed',

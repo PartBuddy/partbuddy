@@ -7,7 +7,7 @@ import { Button as AriaButton, MenuTrigger } from 'react-aria-components';
 import type { ProjectInfo } from '../../../shared/contract';
 import { beforeProjectSwitch } from '../assistant/useAssistantBridge';
 import { useCommand } from '../commands/useCommand';
-import { platform, revealKey } from '../platform';
+import { onceFilePicked, platform, revealKey } from '../platform';
 import { useStudio } from '../state/store';
 import { Button } from '../ui/Button';
 import { useFileImport } from './fileImport';
@@ -120,11 +120,9 @@ export function ProjectMenu({ designName }: { designName: string }) {
 
 /** Reports how writing a project package (P3) went; a cancelled save dialog says nothing. */
 export function exportProject(work: Promise<{ saved: boolean }>, t: TFunction): void {
-  useStudio.getState().setNotice({ tone: 'progress', text: t('actions.exporting') });
-  void work
+  onceFilePicked(work, () => useStudio.getState().setNotice({ tone: 'progress', text: t('actions.exporting') }))
     .then((result) => {
       if (result.saved) useStudio.getState().setNotice({ tone: 'success', text: t('project.exportedPackage') });
-      else useStudio.getState().setNotice(null);
     })
     .catch((error: unknown) => {
       useStudio.getState().setNotice(failureNotice(error, t));

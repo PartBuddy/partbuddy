@@ -1177,6 +1177,10 @@ if (!app.requestSingleInstanceLock()) {
       await steps.userHistory('redo', () => supervisor.redo());
       return undefined;
     });
+    /** The view says what runs only from here on, not behind the open dialog. */
+    const filePicked = () => {
+      bridge.emit(mainWindow?.webContents ?? null, eventChannels.filePicked, null);
+    };
     // The file of the last export, for "Show in folder" in the notice (usability U-07); only a path PartBuddy wrote itself.
     let lastExport: string | null = null;
     bridge.handle(invokeChannels.designRevealExport, () => {
@@ -1194,6 +1198,7 @@ if (!app.requestSingleInstanceLock()) {
       const options = { title: german ? 'Exportieren' : 'Export', defaultPath: join(folder, `${name}.${format}`), filters: [EXPORT_FILTERS[format]] };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
+      filePicked();
       // Saved first when the design moved since its last save, so the faces read are the design's as it is now.
       await supervisor.saveNow();
       await readSavedFaces().catch((error: unknown) => {
@@ -1218,6 +1223,7 @@ if (!app.requestSingleInstanceLock()) {
       const options = { title: 'Video', defaultPath: join(folder, `${name}.${format}`), filters };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
+      filePicked();
       if (gif && choice.filePath.toLowerCase().endsWith('.gif')) {
         await supervisor.motionGif(gif, choice.filePath);
         log(`saved the joints' playback as a GIF of ${String(gif.steps + 1)} frames`);
@@ -1236,6 +1242,7 @@ if (!app.requestSingleInstanceLock()) {
       const options = { title: german ? 'Bildschirmfoto speichern' : 'Save picture', defaultPath: join(folder, `${name}.png`), filters: [{ name: 'PNG', extensions: ['png'] }] };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
+      filePicked();
       writeFileSync(choice.filePath, png);
       log(`saved a picture of the view, ${String(png.length)} bytes`);
       return { file: basename(choice.filePath) };
@@ -1548,6 +1555,7 @@ if (!app.requestSingleInstanceLock()) {
       const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
       const [file] = picked.filePaths;
       if (picked.canceled || !file) return { opened: false, imported: false };
+      filePicked();
       if (!file.toLowerCase().endsWith('.sc') || !existsSync(file) || !statSync(file).isFile()) throw new Error('not a SolidCraft design');
       // A design from elsewhere is copied into a project of its own; the original stays untouched.
       const imported = !projectStore.holds(file);
@@ -1611,11 +1619,6 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.projectExportPackage, async ({ folder }) => {
       const target = targetOf(folder);
       if (!target.design) throw new Error('the design has no project yet');
-      if (target.open) {
-        chatArchive.flush();
-        printProfiles.flush();
-        await supervisor.saveNow();
-      }
       const name = basename(target.design, '.sc');
       const options: Electron.SaveDialogOptions = {
         title: german ? 'Projekt exportieren' : 'Export project',
@@ -1624,6 +1627,12 @@ if (!app.requestSingleInstanceLock()) {
       };
       const picked = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (picked.canceled || !picked.filePath) return { saved: false };
+      filePicked();
+      if (target.open) {
+        chatArchive.flush();
+        printProfiles.flush();
+        await supervisor.saveNow();
+      }
       await exportPackage(target.design, picked.filePath, app.getVersion());
       log('exported a project package');
       return { saved: true };
@@ -1694,7 +1703,9 @@ if (!app.requestSingleInstanceLock()) {
       };
       const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
       const [file] = picked.filePaths;
-      return picked.canceled || !file ? null : file;
+      if (picked.canceled || !file) return null;
+      filePicked();
+      return file;
     };
     // Several files come in one after the other. An answer the user gives for all of them holds for those named with the question.
     const answered = new Map<string, { response: number; files: Set<string> }>();
@@ -2023,6 +2034,7 @@ if (!app.requestSingleInstanceLock()) {
       const options = { title: name, defaultPath: join(projects, `${name}.3mf`), filters: [EXPORT_FILTERS['3mf']] };
       const choice = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
       if (choice.canceled || !choice.filePath) return null;
+      filePicked();
       await supervisor.designFromSteps(steps, choice.filePath);
       log('saved the test pieces as 3MF');
       return { file: basename(choice.filePath), slicer: null };

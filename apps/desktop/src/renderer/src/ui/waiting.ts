@@ -34,19 +34,27 @@ function say(wait: { text: string }): void {
 /**
  * Says in the notice what runs while `work` takes longer than half a second; greying a button out says nothing (Manuel,
  * 31.12.2026). Whoever started the work reports how it went, and that notice takes the place of this one.
+ * With `begin` the time runs only once that has come: while the user looks for a file, nothing runs.
  */
-export function waiting<T>(work: Promise<T>, what: Wait): Promise<T> {
+export function waiting<T>(work: Promise<T>, what: Wait, begin?: Promise<unknown>): Promise<T> {
   const wait = { text: i18next.t(`waiting.${what}`) };
-  const start = setTimeout(() => {
-    said.push(wait);
-    say(wait);
-  }, SAY_MS);
-  const long = setTimeout(() => {
-    wait.text = `${wait.text} ${i18next.t('waiting.long')}`;
-    // Closed by the user, or another action has the notice by now: it stays as it is.
-    if (said.at(-1) === wait && ours !== null && useStudio.getState().notice === ours) say(wait);
-  }, LONG_MS);
+  let [ended, start, long]: [boolean, ReturnType<typeof setTimeout> | undefined, ReturnType<typeof setTimeout> | undefined] = [false, undefined, undefined];
+  const run = () => {
+    if (ended) return;
+    start = setTimeout(() => {
+      said.push(wait);
+      say(wait);
+    }, SAY_MS);
+    long = setTimeout(() => {
+      wait.text = `${wait.text} ${i18next.t('waiting.long')}`;
+      // Closed by the user, or another action has the notice by now: it stays as it is.
+      if (said.at(-1) === wait && ours !== null && useStudio.getState().notice === ours) say(wait);
+    }, LONG_MS);
+  };
+  if (begin) void begin.then(run);
+  else run();
   const over = (done: boolean) => {
+    ended = true;
     clearTimeout(start);
     clearTimeout(long);
     const at = said.indexOf(wait);

@@ -6,7 +6,7 @@ import { Label, Slider, SliderOutput } from 'react-aria-components';
 
 import type { Joint } from '../../../shared/contract';
 import { printValue } from '../../../shared/printPose';
-import { platform } from '../platform';
+import { onceFilePicked, platform } from '../platform';
 import { useLate } from '../print/useLate';
 import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
@@ -84,7 +84,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
   const pending = useRef(new Set<string>());
   /** The recording that runs, and what became of the last one. */
   const recording = useRef<Recording | null>(null);
-  const [video, setVideo] = useState<{ state: 'recording' | 'saving' | 'cancelled' } | { state: 'saved'; file: string } | { state: 'failed'; fault: RecordingFault } | null>(null);
+  const [video, setVideo] = useState<{ state: 'recording' | 'choosing' | 'saving' | 'cancelled' } | { state: 'saved'; file: string } | { state: 'failed'; fault: RecordingFault } | null>(null);
   /** The touch the playback stopped at. */
   const [stopped, setStopped] = useState<Blocked | null>(null);
   const check = useStudio((s) => s.printCheck);
@@ -278,8 +278,9 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
       .then((taken) => {
         recording.current = null;
         if (!taken) return undefined;
-        setVideo({ state: 'saving' });
-        return platform().design.saveVideo({ ...taken, ...(gif ? { gif } : {}) });
+        // Nothing to say while the save dialog stands open.
+        setVideo({ state: 'choosing' });
+        return onceFilePicked(platform().design.saveVideo({ ...taken, ...(gif ? { gif } : {}) }), () => setVideo({ state: 'saving' }));
       })
       .then(
         (result) => {
@@ -299,7 +300,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
   const number = new Intl.NumberFormat(i18n.language);
   const all = playable.map((entry) => entry.key);
   const allPlaying = play !== null && all.every((key) => play.includes(key));
-  const recordingNow = video?.state === 'recording' || video?.state === 'saving';
+  const recordingNow = video?.state === 'recording' || video?.state === 'choosing' || video?.state === 'saving';
   // Shown in the view only, and not on its way to SolidCraft: the user says what becomes of it.
   const inViewOnly = !playing && !busy && shownAway().length > 0;
 
@@ -486,7 +487,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
         {playing && play.length > 1 && order === 'together' ? <p data-testid="joint-unchecked">{t('viewer.joints.unchecked')}</p> : null}
         {driving ? <Busy label={t('viewer.joints.driving')} /> : null}
         {inViewOnly ? <p data-testid="joint-view-only">{t('viewer.joints.viewOnly')}</p> : null}
-        {video ? (
+        {video && video.state !== 'choosing' ? (
           <p className={video.state === 'failed' ? 'text-danger' : ''} data-testid="joint-video" data-state={video.state}>
             {video.state === 'saved' ? t('actions.exported', { file: video.file }) : video.state === 'failed' ? t(`viewer.joints.video.${video.fault}`) : t(`viewer.joints.video.${video.state}`)}
           </p>

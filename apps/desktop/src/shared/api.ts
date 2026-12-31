@@ -151,6 +151,8 @@ export interface PartBuddyApi {
      */
     /** `others`: the files that are inserted after it. */
     import(path?: string, others?: string[]): Promise<ProjectOpenResult>;
+    /** A file or a place to save was chosen in the dialog of a call (`import`, `design.export` …): only now is there something to wait for. */
+    onFilePicked(listener: () => void): () => void;
     /** A new project from a template (F3), opened; `name` is the template's name in the user's language. */
     fromTemplate(template: TemplateId, name: string): Promise<ProjectOpenResult>;
     /** Stops the template being built (HO-060): `fromTemplate` then answers `opened: false` and leaves no project behind. */

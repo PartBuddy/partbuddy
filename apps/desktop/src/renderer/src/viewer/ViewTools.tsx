@@ -379,8 +379,10 @@ async function shoot(action: 'copy' | 'save', t: TFunction): Promise<void> {
       await platform().design.copyImage(png);
       setNotice({ tone: 'success', text: t('screenshot.copied') });
     } else {
+      // The picture is taken; what is left is the user's choice of a place.
+      setNotice(null);
       const saved = await platform().design.saveImage(png);
-      setNotice(saved ? { tone: 'success', text: t('actions.exported', { file: saved.file }) } : null);
+      if (saved) setNotice({ tone: 'success', text: t('actions.exported', { file: saved.file }) });
     }
   } catch (error) {
     console.warn('PartBuddy: the screenshot failed', error);

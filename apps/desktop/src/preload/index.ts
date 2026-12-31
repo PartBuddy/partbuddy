@@ -60,6 +60,7 @@ const api: PartBuddyApi = {
     list: () => invoke(invokeChannels.projectList),
     openFolder: (folder) => invoke(invokeChannels.projectOpenFolder, { folder }),
     import: (path, others) => invoke(invokeChannels.projectImport, path === undefined ? {} : { path, others }),
+    onFilePicked: (listener) => subscribe(eventChannels.filePicked, () => listener()),
     fromTemplate: (template, name) => invoke(invokeChannels.projectFromTemplate, { template, name }),
     cancelTemplate: () => invoke(invokeChannels.projectCancelTemplate),
     pathOfFile: (file) => webUtils.getPathForFile(file),

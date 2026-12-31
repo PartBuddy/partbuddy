@@ -104,13 +104,27 @@ const WAITS: { project: Waits<PartBuddyApi['project']>; design: Waits<PartBuddyA
   agent: { select: 'assistant', signOut: 'assistant', chooseModel: 'assistant', allowApiBilling: 'assistant', stop: 'stop' },
 };
 
+/** Without a path these ask for the file first. */
+const ASKS_FILE: readonly string[] = ['project.open', 'project.import', 'design.insert'];
+
+/** Runs `then` once a file or a place is chosen in the dialog of `work`; never when it is cancelled. */
+export function onceFilePicked<T>(work: Promise<T>, then: () => void, api = platform()): Promise<T> {
+  const stop = api.project.onFilePicked(then);
+  work.then(stop, stop);
+  return work;
+}
+
 /** The bridge with its slow calls announced. */
 function announced(api: PartBuddyApi): PartBuddyApi {
   const groups = Object.entries(WAITS).map(([name, waits]) => {
     const group = { ...api[name as keyof typeof WAITS] } as Record<string, (...args: unknown[]) => Promise<unknown>>;
     for (const [call, what] of Object.entries<Wait | null>(waits)) {
       const run = group[call];
-      if (what && run) group[call] = (...args) => waiting(run(...args), what);
+      if (what && run)
+        group[call] = (...args) => {
+          const work = run(...args);
+          return waiting(work, what, args[0] === undefined && ASKS_FILE.includes(`${name}.${call}`) ? new Promise<void>((picked) => void onceFilePicked(work, picked, api).catch(() => undefined)) : undefined);
+        };
     }
     return [name, group] as const;
   });

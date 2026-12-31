@@ -6,7 +6,7 @@ import { Button as AriaButton, Heading } from 'react-aria-components';
 import { FIT_KINDS, layerFitsNozzle, type FitKind, type MaterialProfile, type PrinterProfile, type Slicer } from '../../../shared/contract';
 import { testPieceSizes } from '../../../shared/testPieces';
 import { applyReadings, FIT_STEPS, HOLE_SIZES, OVERHANG_STEPS, type ToleranceReadings } from '../../../shared/tolerances';
-import { platform } from '../platform';
+import { onceFilePicked, platform } from '../platform';
 import { Button, pressable } from '../ui/Button';
 import { Select } from '../ui/Choice';
 import { AlertDialog, Dialog } from '../ui/Dialog';
@@ -110,10 +110,13 @@ export function ToleranceAssistant({
   const result = applyReadings(material, readings, printer.nozzle);
 
   const exportPieces = (slicer: string | null) => {
-    setStatus({ state: 'working' });
-    setExporting(slicer ?? '');
-    platform()
-      .print.exportTestPieces({ nozzle: printer.nozzle, layer: printer.layer, holeShrink: material.holeShrink, slicer })
+    const say = () => {
+      setStatus({ state: 'working' });
+      setExporting(slicer ?? '');
+    };
+    // To a file only once its place is chosen, not behind the save dialog.
+    if (slicer) say();
+    onceFilePicked(platform().print.exportTestPieces({ nozzle: printer.nozzle, layer: printer.layer, holeShrink: material.holeShrink, slicer }), say)
       .then((done) => {
         setStatus(done ? { state: 'done', text: done.slicer ? t('print.tolerance.opened', { name: done.slicer }) : t('print.tolerance.saved', { file: done.file ?? '' }) } : null);
       })
