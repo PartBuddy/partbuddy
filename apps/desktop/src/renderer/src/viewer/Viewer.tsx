@@ -1195,12 +1195,13 @@ function centrePivot(controls: CameraControls, animate: boolean): void {
 
 /**
  * Fits the box into the view, in the direction the user looks from. The scan panel is tall enough to hide part of the
- * scan it works on: while it is open, the box goes beside it and its scroll bar (in perspective; otherwise in the middle).
+ * scan it works on: while it is open, the box goes beside it and its scroll bar (in perspective; otherwise in the middle),
+ * never below it: the panel grows with the next step or measurement.
  */
 function fitView(controls: CameraControls, box: Box3, animate: boolean): void {
   if (document.querySelector('[data-testid="scan-panel"]')) {
     const direction = controls.getPosition(new Vector3()).sub(controls.getTarget(new Vector3())).normalize();
-    frameBoxes(controls, [box], direction, overlays(['view-panels']), animate);
+    frameBoxes(controls, [box], direction, overlays(['view-panels'], true), animate);
     return;
   }
   centrePivot(controls, animate);

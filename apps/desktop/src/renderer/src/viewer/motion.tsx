@@ -319,7 +319,7 @@ const COVER_GAP = 20;
 const AXES_SIZE = 104;
 
 /** What covers the view now, for the framing to keep clear of: the axes, the toolbar, the cube and the panels named. */
-export function overlays(panels: readonly string[]): Region[] {
+export function overlays(panels: readonly string[], grow = false): Region[] {
   const view = document.querySelector('[data-testid="viewport"]')?.getBoundingClientRect();
   if (!view || view.width <= 0 || view.height <= 0) return [];
   const region = (left: number, top: number, right: number, bottom: number): Region => ({
@@ -328,11 +328,11 @@ export function overlays(panels: readonly string[]): Region[] {
     minY: 1 - ((bottom + COVER_GAP - view.top) / view.height) * 2,
     maxY: 1 - ((top - COVER_GAP - view.top) / view.height) * 2,
   });
-  const elements = ['view-tools', ...panels].map((id) => document.querySelector(`[data-testid="${id}"]`));
-  return [document.querySelector('#view-cube'), ...elements]
-    .filter((element): element is Element => element != null)
-    .map((element) => element.getBoundingClientRect())
+  const rects = (selectors: string[]) => selectors.flatMap((selector) => document.querySelector(selector)?.getBoundingClientRect() ?? []);
+  const named = (id: string) => `[data-testid="${id}"]`;
+  return rects(['#view-cube', named('view-tools')])
     .map((r) => region(r.left, r.top, r.right, r.bottom))
+    .concat(rects(panels.map(named)).map((r) => region(r.left, r.top, r.right, grow ? view.bottom : r.bottom)))
     .concat(region(view.left, view.bottom - AXES_SIZE, view.left + AXES_SIZE, view.bottom));
 }
 

@@ -6,7 +6,7 @@ import { Matrix4 } from 'three';
 
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { useCommand } from '../commands/useCommand';
-import { useLayout } from '../shell/layout';
+import { BOTH_PANELS_FROM, resolveLayout, useLayout } from '../shell/layout';
 import { SCAN_STEPS, useStudio, type ScanModel, type ScanStep } from '../state/store';
 import { Button, IconButton, textActionClass } from '../ui/Button';
 import { Busy } from '../ui/Feedback';
@@ -47,12 +47,15 @@ function useAside(scans: ScanModel[]): void {
 /** Folds the chat in a narrow window while the panel is open, and unfolds it after. */
 function useRoom(): void {
   useEffect(() => {
-    const { panels, setOpen } = useLayout.getState();
-    if (window.innerWidth >= NARROW || !panels.assistant.open) return;
-    setOpen('assistant', false, window.innerWidth);
+    const layout = useLayout.getState();
+    // As the window shows it: a chat it had folded already must not take the tree's place afterwards.
+    if (window.innerWidth >= NARROW || !resolveLayout(layout, window.innerWidth).assistant.open) return;
+    layout.setOpen('assistant', false, window.innerWidth);
     return () => {
       const now = useLayout.getState();
-      if (!now.panels.assistant.open) now.setOpen('assistant', true, window.innerWidth);
+      // Nor may it push out the project panel, opened meanwhile where there is room for one only.
+      const taken = window.innerWidth < BOTH_PANELS_FROM && now.panels.project.open;
+      if (!now.panels.assistant.open && !taken) now.setOpen('assistant', true, window.innerWidth);
     };
   }, []);
 }

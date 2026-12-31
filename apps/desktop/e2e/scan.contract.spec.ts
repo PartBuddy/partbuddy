@@ -316,14 +316,14 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.getByRole('button', { name: 'Fit' }).first().click();
     await cameraSettled(page);
 
-    // The front wall and the right one beside it.
+    // The front wall and the top beside it: in a narrow window the right wall is seen edge-on.
     const control = page.getByTestId('scan-control');
     await scanTool(page, 'face');
     await expect(control).toHaveAttribute('data-state', 'open');
     await page.mouse.click(...(await spotOf(page, [0, -10, 15])));
     const measured = page.getByTestId('scan-panel').getByText('Plane');
     await expect(measured).toHaveCount(1);
-    await page.mouse.click(...(await spotOf(page, [20, 0, 15])));
+    await page.mouse.click(...(await spotOf(page, [0, 0, 30])));
     await expect(measured).toHaveCount(2);
     // Neighbours stand square to each other: an angle, and no size to check.
     await expect(page.getByTestId('scan-between')).toHaveText(/^(89|90)\.\d° to each other$/);
@@ -786,6 +786,8 @@ test('two scans of a part from both sides are laid on each other and become one,
     }
     await load(files.slice(2));
     await scans.first().click();
+    // In a narrow window the notice lies over the scans clicked below.
+    await page.getByTestId('notice-close').click();
     await scanTool(page, 'merge');
     await page.getByTestId('scan-merge').click();
     await expect(panel).toContainText('fits on itself in several ways', { timeout: 60_000 });
@@ -1061,6 +1063,8 @@ test('the guided steps find two scans in one file of points, merge them, fill th
     // Closed it stays away, a click on the scan in the list brings it back where it was.
     await page.getByTestId('scan-guide-close').click();
     await expect(panel).toHaveCount(0);
+    // In a narrow window the chat, opened for the scan, folded the list.
+    await projectTab(page, 'structure');
     await scan.click();
     await expect(panel).toHaveAttribute('data-step', 'use');
     await scanTools(page);
@@ -1168,7 +1172,7 @@ test('the guided panel is worked with the keys alone and keeps the focus from st
     await expect(panel.getByText('Click the place on the scan to cut through.')).toHaveCount(1);
     await expect(page.getByTestId('scan-cut-from')).not.toHaveValue(/^-0\b(?!\.)/);
     // Who goes on in the view is not called back.
-    await page.locator('[data-testid="viewport"] canvas').first().click({ position: { x: 700, y: 500 } });
+    await page.locator('[data-testid="viewport"] canvas').first().click({ position: { x: 600, y: 500 } });
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('scan-guide-tool')).not.toBeFocused();
   } finally {
