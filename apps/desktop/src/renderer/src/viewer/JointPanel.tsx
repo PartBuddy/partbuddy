@@ -7,9 +7,11 @@ import { Label, Slider, SliderOutput } from 'react-aria-components';
 import type { Joint } from '../../../shared/contract';
 import { printValue } from '../../../shared/printPose';
 import { platform } from '../platform';
+import { useLate } from '../print/useLate';
 import { useStudio } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
 import { SegmentedControl, SliderBar } from '../ui/Choice';
+import { Busy } from '../ui/Feedback';
 import { canRecord, recordView, type Recording, type RecordingFault } from './recording';
 import { jointLink } from './JointDrag';
 import { gifStudy, playRange, playStep, TRAVEL_SECONDS, withFollowers, type JointPreview } from './jointPose';
@@ -68,6 +70,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
   const { t, i18n } = useTranslation();
   const playable = useMemo(() => playableValues(joints), [joints]);
   const [busy, setBusy] = useState(false);
+  const driving = useLate(busy);
   const [error, setError] = useState<string | null>(null);
   const play = useStudio((s) => s.jointPlay);
   const setPlay = useStudio((s) => s.setJointPlay);
@@ -481,6 +484,7 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
           </Button>
         ) : null}
         {playing && play.length > 1 && order === 'together' ? <p data-testid="joint-unchecked">{t('viewer.joints.unchecked')}</p> : null}
+        {driving ? <Busy label={t('viewer.joints.driving')} /> : null}
         {inViewOnly ? <p data-testid="joint-view-only">{t('viewer.joints.viewOnly')}</p> : null}
         {video ? (
           <p className={video.state === 'failed' ? 'text-danger' : ''} data-testid="joint-video" data-state={video.state}>

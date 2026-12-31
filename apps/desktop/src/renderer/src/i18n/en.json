@@ -196,7 +196,8 @@
         "unsupported": "This system cannot record the view as a video.",
         "empty": "The recording held no picture. Please record again.",
         "failed": "The recording failed. Please record again."
-      }
+      },
+      "driving": "SolidCraft is moving the parts …"
     },
     "hintShort": "Click selects · drag orbits · right-drag pans · scroll zooms",
     "hintNavigation": "Click: select · {rotate}: orbit · {pan}: pan · {zoom}: zoom",
@@ -1267,10 +1268,10 @@
       "working": "Following the form, this takes a few seconds …",
       "across": "Sections across",
       "way": {
-        "own": "the form",
         "0": "X",
         "1": "Y",
-        "2": "Z"
+        "2": "Z",
+        "own": "the form"
       },
       "from": "From",
       "to": "To",
@@ -2442,7 +2443,8 @@
         "normal": "A to Z",
         "reversed": "Z to A"
       }
-    }
+    },
+    "opening": "Opening …"
   },
   "versions": {
     "title": "Versions",
@@ -3604,5 +3606,27 @@
   "present": {
     "title": "Present",
     "hint": "{end} ends · {pause} pauses · {shot} copies a picture"
+  },
+  "waiting": {
+    "assistant": "Setting up the assistant …",
+    "change": "SolidCraft is working on the part …",
+    "chat": "Loading the conversation …",
+    "convert": "Converting the mesh …",
+    "create": "Creating the project …",
+    "delete": "Moving the project to the recycle bin …",
+    "dimensions": "SolidCraft is reading the dimensions …",
+    "done": "Done.",
+    "duplicate": "Copying the project …",
+    "import": "Importing the file …",
+    "insertPart": "Inserting the standard part …",
+    "long": "This can take a while.",
+    "note": "Saving the note …",
+    "open": "Opening the project …",
+    "redo": "Redoing the step …",
+    "repair": "Repairing the body …",
+    "solidcraft": "Opening SolidCraft …",
+    "stop": "Stopping the assistant …",
+    "template": "Building the template …",
+    "undo": "Undoing the step …"
   }
 }
