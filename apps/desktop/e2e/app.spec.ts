@@ -2805,7 +2805,8 @@ test('a moving part is pulled in the view: it follows its joint, stops where par
   await expect(async () => {
     for (const [dx, dy] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40], [80, 20], [-80, -20]] as const) {
       await page.mouse.move(middleX + dx, middleY + dy);
-      await page.waitForTimeout(150);
+      // The hand of the place before may still show on a slow runner: long enough for this one's.
+      await page.waitForTimeout(700);
       if ((await cursor()) !== 'grab') continue;
       [x, y] = [middleX + dx, middleY + dy];
       return;
@@ -2813,18 +2814,27 @@ test('a moving part is pulled in the view: it follows its joint, stops where par
     throw new Error('no place of the part under the pointer');
   }).toPass();
   const pull = async (dx: number, dy: number) => {
-    await page.mouse.move(x, y);
+    // The part is back in its place on screen, not only in the state: pressed before that frame, the press misses it.
+    await expect(async () => {
+      await page.mouse.move(x + 1, y);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(300);
+      expect(await cursor()).toBe('grab');
+    }).toPass();
     await page.mouse.down();
     await page.mouse.move(x + dx, y + dy, { steps: 12 });
   };
   const camera = await cameraOf(page);
-  // Which way opens the hinge depends on where the part was taken: the pointer goes round until one does.
+  // Which way opens the hinge depends on where the part was taken: each way is a pull of its own until one does.
   let way: [number, number] = [0, 0];
-  await pull(0, 200);
   for (const [dx, dy] of [[0, 200], [200, 200], [200, 0], [200, -200], [0, -200], [-200, -200], [-200, 0], [-200, 200]] as const) {
     way = [dx, dy];
-    await page.mouse.move(x + dx, y + dy, { steps: 6 });
-    if ((await shown()) === -28) break;
+    await pull(dx, dy);
+    // A runner that draws a few frames a second takes its time to show it.
+    const opened = await expect.poll(shown, { timeout: 2000 }).toBe(-28).then(() => true, () => false);
+    if (opened) break;
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
   }
   // As far as the check found the way clear, short of the touch it names.
   await expect.poll(shown).toBe(-28);
@@ -2867,7 +2877,7 @@ test('a moving part is pulled in the view: it follows its joint, stops where par
   for (const [across, down] of [[0.08, 0.6], [0.15, 0.85], [0.9, 0.85], [0.92, 0.6]] as const) {
     const [left, top] = [box.x + box.width * across, box.y + box.height * down];
     await page.mouse.move(left, top);
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(700);
     const over = await page.evaluate(([at, from]) => (globalThis as unknown as { document: { elementFromPoint(x: number, y: number): { tagName: string } | null } }).document.elementFromPoint(at, from)?.tagName, [left, top] as const);
     if (over === 'CANVAS' && (await cursor()) === '') beside = [left, top];
     if (beside) break;
