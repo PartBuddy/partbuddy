@@ -921,6 +921,8 @@ test('a size measured on the sheet goes into its parameter and is no longer assu
     // Formulas sit in a group of their own, folded at first.
     await page.getByRole('treeitem', { name: /^Computed/ }).click();
     await expect(page.getByTestId('parameter-assumed')).toHaveCount(2);
+    // A window under 1280 px folded the assistant for the project panel; the card is there again with it.
+    await showAssistant(page);
     await card.getByRole('textbox').nth(0).fill('8,2');
     await card.getByRole('textbox').nth(1).fill('71');
     await card.getByRole('button', { name: 'Answer' }).click();
@@ -930,6 +932,7 @@ test('a size measured on the sheet goes into its parameter and is no longer assu
     // A formula is never overwritten: its size stays assumed.
     await expect(row('breite')).toContainText('73.8');
     await expect(row('breite').getByTestId('parameter-assumed')).toHaveCount(1);
+    await projectTab(page, 'parameters');
     await page.screenshot({ path: test.info().outputPath('measured-size.png') });
   } catch (error) {
     await page.screenshot({ path: test.info().outputPath('measured-failed.png') }).catch(() => undefined);
@@ -3134,8 +3137,8 @@ test('a sharing package holds 3MF, STEP, four pictures and a description of the 
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByTestId('home-page').locator('[data-template="housing"]').click();
     await expect(page.getByTestId('mesh-summary')).toContainText('6 bodies', { timeout: 30_000 });
-    // The lid lying on the housing is the light's one warning.
-    await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'warn', { timeout: 30_000 });
+    // The lid lies on the housing on purpose (#954): nothing to warn of.
+    await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     // Measured first: until then the export asks (audit X-1).
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 60_000 });
     await page.getByTestId('export').click();
@@ -5100,6 +5103,8 @@ test('a box closed on its hinge is checked and exported for printing as open as 
   };
   /** Where the corners and the objects of a 3MF lie. */
   const places = (file: Buffer) => [...strFromU8(unzipSync(file)['3D/3dmodel.model'] ?? new Uint8Array()).matchAll(/<vertex [^>]*>|transform="[^"]*"/g)].flatMap(([text]) => (text.match(/-?\d+(\.\d+)?(e-?\d+)?/gi) ?? []).map(Number));
+  /** Where the corners of a binary STL lie: 50 bytes a triangle after the header, the corners behind its normal. */
+  const corners = (file: Buffer) => Array.from({ length: file.readUInt32LE(80) * 9 }, (_, i) => file.readFloatLE(84 + Math.floor(i / 9) * 50 + 12 + (i % 9) * 4));
   /** The largest difference between two files' corners. */
   const apart = (a: number[], b: number[]) => (a.length === b.length ? a.reduce((most, value, i) => Math.max(most, Math.abs(value - (b[i] ?? NaN))), 0) : Infinity);
   try {
@@ -5123,8 +5128,9 @@ test('a box closed on its hinge is checked and exported for printing as open as 
       }).toPass({ timeout: 15_000 });
       return kinds;
     };
-    const open = { check: await check(0), mesh: places(await exported('open.3mf')), stl: await exported('open.stl'), step: await exported('open.step') };
+    const open = { check: await check(0), mesh: places(await exported('open.3mf')), stl: corners(await exported('open.stl')), step: await exported('open.step') };
     expect(open.mesh.length).toBeGreaterThan(100);
+    expect(open.stl.length).toBeGreaterThan(100);
 
     await slider.focus();
     await page.keyboard.press('End');
@@ -5134,7 +5140,7 @@ test('a box closed on its hinge is checked and exported for printing as open as 
     expect(await check(1)).toEqual(open.check);
     const revision = await page.getByTestId('connection-status').getAttribute('data-revision');
     expect(apart(places(await exported('closed.3mf')), open.mesh)).toBeLessThan(1e-3);
-    expect((await exported('closed.stl')).length).toBe(open.stl.length);
+    expect(apart(corners(await exported('closed.stl')), open.stl)).toBeLessThan(1e-3);
     // STEP keeps the pose of the model.
     const cartesian = (file: Buffer) => file.toString('utf8').match(/CARTESIAN_POINT[^;]*/g)?.join() ?? '';
     expect(cartesian(await exported('closed.step'))).not.toBe(cartesian(open.step));
