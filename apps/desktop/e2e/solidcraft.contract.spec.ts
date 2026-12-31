@@ -921,6 +921,8 @@ test('a size measured on the sheet goes into its parameter and is no longer assu
     // Formulas sit in a group of their own, folded at first.
     await page.getByRole('treeitem', { name: /^Computed/ }).click();
     await expect(page.getByTestId('parameter-assumed')).toHaveCount(2);
+    // A window under 1280 px folded the assistant for the project panel; the card is there again with it.
+    await showAssistant(page);
     await card.getByRole('textbox').nth(0).fill('8,2');
     await card.getByRole('textbox').nth(1).fill('71');
     await card.getByRole('button', { name: 'Answer' }).click();
@@ -930,6 +932,7 @@ test('a size measured on the sheet goes into its parameter and is no longer assu
     // A formula is never overwritten: its size stays assumed.
     await expect(row('breite')).toContainText('73.8');
     await expect(row('breite').getByTestId('parameter-assumed')).toHaveCount(1);
+    await projectTab(page, 'parameters');
     await page.screenshot({ path: test.info().outputPath('measured-size.png') });
   } catch (error) {
     await page.screenshot({ path: test.info().outputPath('measured-failed.png') }).catch(() => undefined);
@@ -3134,8 +3137,8 @@ test('a sharing package holds 3MF, STEP, four pictures and a description of the 
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByTestId('home-page').locator('[data-template="housing"]').click();
     await expect(page.getByTestId('mesh-summary')).toContainText('6 bodies', { timeout: 30_000 });
-    // The lid lying on the housing is the light's one warning.
-    await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'warn', { timeout: 30_000 });
+    // The lid lies on the housing on purpose (#954): nothing to warn of.
+    await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     // Measured first: until then the export asks (audit X-1).
     await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-measuring', 'true', { timeout: 60_000 });
     await page.getByTestId('export').click();

@@ -1065,14 +1065,15 @@ test('a marker bump is smoothed by a click and by a loop, the whole scan lightly
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
     await expect(page.getByTestId('scan-undo')).toBeVisible();
     if (file === made) {
-      // Place after place: every one of them can be taken back, more than the five whole copies kept.
+      // Place after place: every one of them can be taken back, more than the five whole copies kept. All on the half of
+      // the sheet the scan's panel leaves free in a window 1024 px wide: under it a click pressed the panel's button instead.
       const idle = async () => {
         await page.waitForTimeout(500);
         await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
       };
       await page.getByTestId('scan-smooth-click').click();
       for (let i = 0; i < 6; i += 1) {
-        await page.mouse.click(...(await spotOf(page, [10 + i * 3, 15, 0])));
+        await page.mouse.click(...(await spotOf(page, [19 + i * 3, 15, 0])));
         await idle();
       }
       let steps = 0;
