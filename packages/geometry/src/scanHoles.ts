@@ -1,10 +1,11 @@
 import type { ScanMesh } from './scan';
 import { RESTORED } from './scanPutBack';
-import { across, add, dot, norm, solve, sub, unit, type Vec3 } from './scanVec';
+import { across, add, cross, dot, norm, solve, sub, unit, type Vec3 } from './scanVec';
 
 /**
- * The holes of a scan, and their filling: a patch as fine as the rim, bent as the surface round the hole goes on. What is
- * filled was not scanned, so it has the colour of what was put back (scanPutBack.ts) and is told to the assistant as that.
+ * The holes of a scan, and their filling: a patch as fine as the rim, bent as the surface round the hole goes on, or eased
+ * into it where that is no simple bend. What is filled was not scanned, so it has the colour of what was put back
+ * (scanPutBack.ts) and is told to the assistant as that.
  */
 
 export interface ScanHole {
@@ -21,6 +22,10 @@ export interface ScanHole {
 const OPEN = 1.2;
 /** The most steps round a rim: more only make more triangles. */
 const STEPS = 400;
+/** So many waves round a patch still ease it into its surroundings; more would follow the noise of its rim. */
+const WAVES = 8;
+/** A paraboloid the surroundings stray from by less than so many times their noise is what is missing: easing would only add the noise of the rim. */
+const NOISE = 3;
 /** What a scan without colours is painted beside what was filled. */
 const PLAIN = 0.4;
 
@@ -87,12 +92,16 @@ export function filledHoles(mesh: ScanMesh, holes: ScanHole[]): ScanMesh {
   const around = neighbours(mesh);
   const positions = [...mesh.positions];
   const index = [...mesh.index];
+  const beside = besideRims(mesh, holes);
   for (const hole of holes) {
-    const { rings, places } = disk(mesh, hole, around);
+    const { rings, places, polar, met } = disk(mesh, hole, around);
+    const from = index.length;
     const first = positions.length / 3;
     for (const place of places) positions.push(...place);
     const numbered = [hole.rim, ...rings.slice(1).map((ring) => ring.map((k) => first + k))];
     for (let k = 1; k < numbered.length; k += 1) stitch(numbered[k - 1] ?? [], numbered[k] ?? [], index, k === 1 ? anglesOf(mesh, hole.rim) : null);
+    const outside = [...new Set(hole.rim.flatMap((v) => beside.get(v) ?? []))].flatMap((t) => [...mesh.index.subarray(t * 3, t * 3 + 3)]);
+    if (!met) eased(positions, [...index.slice(from), ...outside], hole.rim, first, polar);
   }
   const colors = new Float32Array(positions.length);
   if (mesh.colors) colors.set(mesh.colors);
@@ -113,7 +122,7 @@ function anglesOf(mesh: ScanMesh, rim: number[]): number[] {
 }
 
 /** The places within a hole, on rings that get smaller towards its middle; `rings` number them, the first stands for the rim. */
-function disk(mesh: ScanMesh, hole: ScanHole, around: Map<number, number[]>): { rings: number[][]; places: Vec3[] } {
+function disk(mesh: ScanMesh, hole: ScanHole, around: Map<number, number[]>): { rings: number[][]; places: Vec3[]; polar: [number, number][]; met: boolean } {
   const { rim } = hole;
   const angles = anglesOf(mesh, rim);
   const corners = rim.map((v) => placeOf(mesh, v));
@@ -123,6 +132,7 @@ function disk(mesh: ScanMesh, hole: ScanHole, around: Map<number, number[]>): { 
   const heights = corners.map((p) => bend.height(p));
   const step = (2 * Math.PI) / Math.min(STEPS, Math.max(6, rim.length));
   const places: Vec3[] = [];
+  const polar: [number, number][] = [];
   const rings: number[][] = [[]];
   for (let radius = 1 - step * 0.9; ; radius -= step * 0.9) {
     const middle = radius < step * 0.6;
@@ -141,12 +151,84 @@ function disk(mesh: ScanMesh, hole: ScanHole, around: Map<number, number[]>): { 
           all += weight;
         });
         even = [even[0] / all, even[1] / all, even[2] / all];
+        polar.push([r, at]);
         places.push(add(even, bend.up, bend.height(even) - height / all));
         return places.length - 1;
       }),
     );
-    if (middle) return { rings, places };
+    if (middle) return { rings, places, polar, met: bend.met };
   }
+}
+
+/** The triangles at each corner of the rims. */
+function besideRims({ index }: ScanMesh, holes: ScanHole[]): Map<number, number[]> {
+  const beside = new Map<number, number[]>(holes.flatMap(({ rim }) => rim.map((v) => [v, []])));
+  index.forEach((v, i) => beside.get(v)?.push(Math.floor(i / 3)));
+  return beside;
+}
+
+/** The shapes a patch is eased by, none of which moves its rim: waves round it times bows from its rim to its middle. */
+function shapesAt(r: number, at: number, waves: number): number[] {
+  const shapes: number[] = [];
+  const x = 2 * r * r - 1;
+  for (let wave = 0; wave <= waves; wave += 1) {
+    const high = (1 - r * r) * r ** wave;
+    // Legendre's polynomials: powers would be too much alike to be told apart.
+    for (const bow of [1, x, (3 * x * x - 1) / 2, (5 * x * x * x - 3 * x) / 2]) {
+      shapes.push(high * bow * Math.cos(wave * at));
+      if (wave > 0) shapes.push(high * bow * Math.sin(wave * at));
+    }
+  }
+  return shapes;
+}
+
+/**
+ * Eases a patch into the surface round it, so that it goes on without a kink and bends as little as it can: the smooth filling
+ * of Liepa (2003), here by a few even shapes, which is quick and leaves the noise of the rim behind. `triangles`: the
+ * patch's and those outside at its rim; its own places start at `first`, and `polar` says where on the disk they lie.
+ */
+function eased(positions: number[], triangles: number[], rim: number[], first: number, polar: [number, number][]): void {
+  const waves = Math.min(WAVES, Math.floor(rim.length / 4));
+  const shapes = polar.map(([r, at]) => shapesAt(r, at, waves));
+  const count = shapes[0]?.length ?? 0;
+  const place = (v: number): Vec3 => [positions[v * 3] ?? 0, positions[v * 3 + 1] ?? 0, positions[v * 3 + 2] ?? 0];
+  // How much each corner stands out of those round it (cotangent weights): in the shapes first, then in the places.
+  const rows = new Map<number, { row: Float64Array; area: number }>();
+  for (const v of [...rim, ...polar.map((_, i) => first + i)]) rows.set(v, { row: new Float64Array(count + 3), area: 0 });
+  const pull = (v: number, by: number, weight: number) => {
+    const line = rows.get(v);
+    if (!line) return;
+    const [own, other] = [shapes[v - first], shapes[by - first]];
+    if (own || other) for (let k = 0; k < count; k += 1) line.row[k] = (line.row[k] ?? 0) + weight * ((other?.[k] ?? 0) - (own?.[k] ?? 0));
+    sub(place(by), place(v)).forEach((value, k) => (line.row[count + k] = (line.row[count + k] ?? 0) + weight * value));
+  };
+  for (let i = 0; i < triangles.length; i += 3)
+    for (let k = 0; k < 3; k += 1) {
+      const [a, b, c] = [triangles[i + k] ?? 0, triangles[i + ((k + 1) % 3)] ?? 0, triangles[i + ((k + 2) % 3)] ?? 0];
+      const [x, y] = [sub(place(b), place(a)), sub(place(c), place(a))];
+      const twice = norm(cross(x, y)) || 1e-12;
+      const weight = Math.max(-3, Math.min(8, dot(x, y) / twice)) / 2;
+      pull(b, c, weight);
+      pull(c, b, weight);
+      const line = rows.get(a);
+      if (line) line.area += twice / 6;
+    }
+  const matrix = Array.from({ length: count }, () => new Array<number>(count).fill(0));
+  const right = [0, 1, 2].map(() => new Array<number>(count).fill(0));
+  for (const { row, area } of rows.values())
+    matrix.forEach((line, k) => {
+      const own = (row[k] ?? 0) / (area || 1e-12);
+      if (own === 0) return;
+      for (let j = k; j < count; j += 1) line[j] = (line[j] ?? 0) + own * (row[j] ?? 0);
+      right.forEach((side, axis) => (side[k] = (side[k] ?? 0) - own * (row[count + axis] ?? 0)));
+    });
+  // Brought to one size, and held a little where a small patch cannot tell two shapes apart.
+  const size = matrix.map((line, k) => Math.sqrt(line[k] ?? 0) || 1);
+  const even = matrix.map((line, k) => line.map((value, j) => (j < k ? (matrix[j]?.[k] ?? 0) : value) / ((size[k] ?? 1) * (size[j] ?? 1)) + (j === k ? 1e-6 : 0)));
+  right.forEach((side, axis) => {
+    const much = solve(even, side.map((value, k) => value / (size[k] ?? 1)));
+    if (much) shapes.forEach((shape, i) => { const at = (first + i) * 3 + axis; positions[at] = shape.reduce((sum, value, k) => sum + (value * (much[k] ?? 0)) / (size[k] ?? 1), positions[at] ?? 0); });
+  });
 }
 
 /** Joins two rings with triangles; `angles` where the outer one is the rim, whose corners lie unevenly. */
@@ -179,8 +261,22 @@ function neighbours({ index }: ScanMesh): Map<number, number[]> {
   return around;
 }
 
-/** How the surface round a hole bends over it: a paraboloid through a band of a sixth of its width; flat where none fits. */
-function bendAt(mesh: ScanMesh, hole: ScanHole, around: Map<number, number[]>): { up: Vec3; height: (p: Vec3) => number } {
+/** How far places stand out of those round them along `up`: a scanner's noise, in mm. */
+function noiseAlong(mesh: ScanMesh, places: Set<number>, around: Map<number, number[]>, up: Vec3): number {
+  let [sum, count] = [0, 0];
+  for (const v of places) {
+    const beside = around.get(v) ?? [];
+    // At the rim those beyond are missing.
+    if (beside.length < 4) continue;
+    const mean = beside.reduce((all, u) => all + dot(sub(placeOf(mesh, u), placeOf(mesh, v)), up), 0) / beside.length;
+    sum += mean ** 2 / (1 + 1 / beside.length);
+    count += 1;
+  }
+  return Math.sqrt(sum / (count || 1));
+}
+
+/** How the surface round a hole bends over it: a paraboloid through a band of a sixth of its width, flat where none fits; `met` where only noise strays from it. */
+function bendAt(mesh: ScanMesh, hole: ScanHole, around: Map<number, number[]>): { up: Vec3; height: (p: Vec3) => number; met: boolean } {
   const reach = 0.65 * hole.width;
   const band = new Set(hole.rim);
   for (const v of band) for (const next of around.get(v) ?? []) if (band.size < 20_000 && norm(sub(placeOf(mesh, next), hole.centre)) < reach) band.add(next);
@@ -203,5 +299,6 @@ function bendAt(mesh: ScanMesh, hole: ScanHole, around: Map<number, number[]>): 
   const height = (p: Vec3) => (fit ? terms(p).reduce((sum, value, k) => sum + value * (fit[k] ?? 0), 0) : 0);
   const strays = Math.sqrt(places.reduce((sum, p) => sum + (height(p) - dot(p, up)) ** 2, 0) / places.length);
   // Round an edge or a corner no paraboloid says what is missing.
-  return fit && strays < hole.width * 0.05 ? { up, height: (p) => height(sub(p, hole.centre)) } : { up, height: () => 0 };
+  if (!fit || strays > hole.width * 0.05) return { up, height: () => 0, met: false };
+  return { up, height: (p) => height(sub(p, hole.centre)), met: strays < NOISE * noiseAlong(mesh, band, around, up) };
 }
