@@ -75,7 +75,7 @@ import { useDepthCue, useScreenDashes } from './lineLook';
 import { DimensionMarks, useDimensionMarks } from './Dimensions';
 import { activeStep, fitsUndrawn, type Vec3 as ExplodeVec } from './explode';
 import { hasScrewHole } from './holeWall';
-import { Animator, ExplodeCamera, PlateBed, PlaybackCamera, PlaybackClock, usePlateLayout, usePlaySteps, useProjectViewData, useTargetPoses, type PlateLayout, type Pose } from './motion';
+import { Animator, ExplodeCamera, frameBoxes, overlays, PlateBed, PlaybackCamera, PlaybackClock, usePlateLayout, usePlaySteps, useProjectViewData, useTargetPoses, type PlateLayout, type Pose } from './motion';
 import { MoveFields, MoveHandle } from './MoveHandle';
 
 import { PlateBar } from './PlateBar';
@@ -1088,15 +1088,18 @@ function LogoOutline({ color }: { color: Color }) {
   return <Line points={Array.from(outline)} segments color={color} lineWidth={scene.activeSketchWidth} raycast={noRaycast} />;
 }
 
-function boundsOf(bodies: BodyModel[], sketches: MirroredSketch[], scans: ScanModel[] = []): Sphere {
+function boxOf(bodies: BodyModel[], sketches: MirroredSketch[], scans: ScanModel[]): Box3 {
   const box = new Box3();
   for (const { geometry, placed } of scans) if (geometry?.boundingBox) box.union(placed ? geometry.boundingBox.clone().applyMatrix4(placed) : geometry.boundingBox);
   for (const body of bodies) {
     if (body.model.geometry.boundingBox) box.union(body.model.geometry.boundingBox);
   }
   for (const sketch of sketches) sketchBox(sketch, box);
-  return box.isEmpty() ? new Sphere() : box.getBoundingSphere(new Sphere());
+  return box;
 }
+
+const sphereOf = (box: Box3) => box.getBoundingSphere(new Sphere());
+const boundsOf = (...shown: Parameters<typeof boxOf>) => sphereOf(boxOf(...shown));
 
 /**
  * Frames the design when a document first shows something, then keeps it in view while it grows
@@ -1112,7 +1115,7 @@ function FrameDesign({ documentId, bodies, sketches }: { documentId: string; bod
   // before this one, so a framing here would undo theirs when the controls arrive or change meanwhile.
   const framedElsewhere = useStudio((s) => s.viewMode === 'plate' || s.playback !== null);
   const scans = useStudio((s) => s.scans);
-  const bounds = useMemo(() => boundsOf(bodies, sketches, scans), [bodies, sketches, scans]);
+  const box = useMemo(() => boxOf(bodies, sketches, scans), [bodies, sketches, scans]);
   const framing = useRef<{ documentId: string | null; framed: Sphere | null; userMoved: boolean; controls: CameraControls | null }>({
     documentId: null,
     framed: null,
@@ -1137,11 +1140,12 @@ function FrameDesign({ documentId, bodies, sketches }: { documentId: string; bod
 
   useEffect(() => {
     // An empty box gives a sphere of radius -1 (a sketch without curves yet): nothing to frame.
+    const bounds = sphereOf(box);
     if (!controls || bounds.radius <= 0) return;
     const state = framing.current;
     if (state.documentId !== documentId) {
       framing.current = { documentId, framed: bounds.clone(), userMoved: false, controls };
-      if (!framedElsewhere) lookFrom(controls, scene.viewDirection, bounds, false);
+      if (!framedElsewhere) lookFrom(controls, scene.viewDirection, box, false);
       return;
     }
     // A new camera (the canvas swaps its default one for ours right after mounting) has another
@@ -1151,10 +1155,9 @@ function FrameDesign({ documentId, bodies, sketches }: { documentId: string; bod
     // Following changes moves the camera on its own; a user who moved it keeps their view.
     if (framedElsewhere || state.userMoved || follow || !(newCamera || needsReframe(state.framed, bounds))) return;
     state.framed = bounds.clone();
-    centrePivot(controls, !newCamera && animateCamera());
-    void controls.fitToSphere(bounds, !newCamera && animateCamera());
+    fitView(controls, box, !newCamera && animateCamera());
     keepView(controls);
-  }, [controls, documentId, bounds, follow, framedElsewhere]);
+  }, [controls, documentId, box, follow, framedElsewhere]);
   return null;
 }
 
@@ -1163,14 +1166,29 @@ function centrePivot(controls: CameraControls, animate: boolean): void {
   void controls.setFocalOffset(0, 0, 0, animate);
 }
 
+/**
+ * Fits the box into the view, in the direction the user looks from. The scan panel is tall enough to hide part of the
+ * scan it works on: while it is open, the box goes beside it and its scroll bar (in perspective; otherwise in the middle).
+ */
+function fitView(controls: CameraControls, box: Box3, animate: boolean): void {
+  if (document.querySelector('[data-testid="scan-panel"]')) {
+    const direction = controls.getPosition(new Vector3()).sub(controls.getTarget(new Vector3())).normalize();
+    frameBoxes(controls, [box], direction, overlays(['view-panels']), animate);
+    return;
+  }
+  centrePivot(controls, animate);
+  void controls.fitToSphere(sphereOf(box), animate);
+}
+
 /** Looks at the design from `direction` and fits it into the view, in either projection. */
-function lookFrom(controls: CameraControls, direction: [number, number, number], bounds: Sphere, animate: boolean): void {
+function lookFrom(controls: CameraControls, direction: [number, number, number], box: Box3, animate: boolean): void {
+  const bounds = sphereOf(box);
   const d = new Vector3(...direction).normalize().multiplyScalar(bounds.radius * 4.2);
   const { x, y, z } = bounds.center;
   upright(controls);
   centrePivot(controls, animate);
   void controls.setLookAt(x + d.x, y + d.y, z + d.z, x, y, z, animate);
-  void controls.fitToSphere(bounds, animate);
+  fitView(controls, box, animate);
   keepView(controls);
 }
 
@@ -1205,14 +1223,13 @@ function StandardViews({ bodies, shown, sketches }: { bodies: BodyModel[]; shown
   // Fit frames what is in the view: an isolated body fills it.
   const scans = useStudio((s) => s.scans);
   const scanHidden = useStudio((s) => s.scanHidden);
-  const bounds = useMemo(() => boundsOf(shown, sketches, shownScans({ scans, scanHidden })), [shown, sketches, scans, scanHidden]);
+  const all = useMemo(() => boxOf(shown, sketches, shownScans({ scans, scanHidden })), [shown, sketches, scans, scanHidden]);
   const done = useRef(0);
   useEffect(() => {
-    if (!controls || !request || request.serial === done.current || bounds.radius <= 0) return;
+    if (!controls || !request || request.serial === done.current || all.isEmpty()) return;
     done.current = request.serial;
     if (request.view === 'fit') {
-      centrePivot(controls, animateCamera());
-      void controls.fitToSphere(bounds, animateCamera());
+      fitView(controls, all, animateCamera());
     } else if (request.view === 'selection') {
       const { selections: picks, treeSelection } = useStudio.getState();
       const whole = treeBodies(treeSelection);
@@ -1236,11 +1253,11 @@ function StandardViews({ bodies, shown, sketches }: { bodies: BodyModel[]; shown
       centrePivot(controls, animateCamera());
       // A sphere keeps the direction the user looks from (a box fit turns to the nearest axis).
       if (box) void controls.fitToSphere(new Box3(new Vector3(...box.min), new Vector3(...box.max)).getBoundingSphere(new Sphere()), animateCamera());
-      else void controls.fitToSphere(bounds, animateCamera());
+      else void controls.fitToSphere(sphereOf(all), animateCamera());
     } else {
-      lookFrom(controls, request.view === 'iso' ? scene.viewDirection : VIEW_DIRECTIONS[request.view], bounds, animateCamera());
+      lookFrom(controls, request.view === 'iso' ? scene.viewDirection : VIEW_DIRECTIONS[request.view], all, animateCamera());
     }
-  }, [controls, request, bounds, bodies]);
+  }, [controls, request, all, bodies]);
   return null;
 }
 

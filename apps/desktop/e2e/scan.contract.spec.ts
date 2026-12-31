@@ -205,14 +205,14 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.keyboard.press('Escape');
     await expect(mark).toHaveCount(0);
 
-    // The width between both side walls: the front one here, the back one after half a turn.
+    // The front wall and the right one beside it.
     const control = page.getByTestId('scan-control');
     await expect(control).toHaveAttribute('data-state', 'open');
     await page.getByTestId('scan-face').click();
-    await page.mouse.click(x - 60, y + 20);
+    await page.mouse.click(...(await spotOf(page, [0, -10, 15])));
     const measured = page.getByTestId('scan-panel').getByText('Plane');
     await expect(measured).toHaveCount(1);
-    await page.mouse.click(x + 240, y + 60);
+    await page.mouse.click(...(await spotOf(page, [20, 0, 15])));
     await expect(measured).toHaveCount(2);
     // Neighbours stand square to each other: an angle, and no size to check.
     await expect(page.getByTestId('scan-between')).toHaveText(/^(89|90)\.\d° to each other$/);
@@ -227,7 +227,7 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await expect.poll(height).toBe(30);
     await page.getByTestId('scan-down').click();
     await expect(page.getByTestId('scan-hint')).toContainText('should stand on');
-    await page.mouse.click(x - 60, y + 20);
+    await page.mouse.click(...(await spotOf(page, [0, -10, 15])));
     await expect(page.getByTestId('scan-hint')).toHaveCount(0);
     await expect.poll(height).toBe(20);
     await cameraSettled(page);
