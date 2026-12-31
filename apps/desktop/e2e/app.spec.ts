@@ -2414,10 +2414,18 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
   );
   expect(sizes).toHaveLength(9);
   expect(Math.min(...sizes.flat())).toBeGreaterThanOrEqual(24);
-  // One card with the start view and the projection (target picture "Karte", 12.12.2026): the row lies inside the cube's card.
-  const card = await page.locator('#view-cube').boundingBox();
-  const row = await page.getByTestId('view-cube-tools').boundingBox();
-  expect(card && row && row.x >= card.x && row.x + row.width <= card.x + card.width && row.y + row.height <= card.y + card.height).toBe(true);
+  // No card (Manuel, 31.12.2026): the buttons are out of sight at rest, come with the pointer on the cube or the keyboard
+  // on them, and hang clear of the cube and the view tools.
+  const buttons = page.getByTestId('view-cube-tools');
+  await expect(buttons).toHaveCSS('opacity', '0');
+  await page.locator('#view-cube [data-face="front"] [data-centre]').hover();
+  await expect(buttons).toHaveCSS('opacity', '1');
+  const cube = await page.locator('#view-cube').boundingBox();
+  const row = await buttons.boundingBox();
+  const bar = await page.getByTestId('view-tools').boundingBox();
+  expect(cube && row && bar && row.x + row.width <= cube.x && row.y >= bar.y + bar.height).toBe(true);
+  await page.locator('footer').click({ position: { x: 2, y: 2 } });
+  await expect(buttons).toHaveCSS('opacity', '0');
   // The start view looks at a corner: no triangles to neighbouring faces, no quarter turns.
   await expect(page.getByTestId('cube-turnUp')).toBeHidden();
   // A face names itself and its key.
@@ -2527,14 +2535,32 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
   await expect(page.getByTestId('cube-turnLeft')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#view-cube [data-face="top"] [data-centre]')).toBeFocused();
-  // The projection is a choice of two beside it; the new camera keeps the quarter turn.
+  // The projection beside it; the new camera keeps the quarter turn.
   await page.getByTestId('projection').click();
   await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
   await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
   expect((await look())[2]).toBeGreaterThan(0.999);
-  await page.getByTestId('projection-perspective').click();
+  await page.getByTestId('projection').click();
   await expect(page.getByTestId('projection')).not.toHaveAttribute('data-selected', 'true');
   await expect.poll(async () => (await up())[0] ?? 0).toBeGreaterThan(0.999);
+  // By keyboard the buttons show themselves.
+  await page.getByTestId('view-home').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('projection')).toBeFocused();
+  await expect(buttons).toHaveCSS('opacity', '1');
+  // Always in the "Display" menu, for a finger that cannot hover.
+  await page.getByTestId('display-mode').click();
+  await expect(page.getByTestId('menu-home')).toBeVisible();
+  await page.getByTestId('menu-follow').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('follow-changes')).toHaveAttribute('data-selected', 'true');
+  await page.getByTestId('display-mode').click();
+  await page.getByTestId('menu-orthographic').click();
+  await expect(page.getByTestId('projection')).toHaveAttribute('data-selected', 'true');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('projection').click();
+  await expect(page.getByTestId('projection')).not.toHaveAttribute('data-selected', 'true');
+  await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
 test('the view tools keep one row at 1024 px and put what does not fit under "More" (UI 2027, B6)', async () => {

@@ -275,12 +275,15 @@
   --cs-viewer-sketch: #4338ca;
   --cs-viewer-sketch-constrained: #2a3038;
   --cs-viewer-sketch-construction: #b45309;
-  /* The view cube (target picture "Karte", 12.12.2026): flat faces a tone under the card, bevel bands a shade darker,
-     corners darker still, a hairline round each face (B6). */
-  --cs-viewer-cube-face: var(--cs-color-surface-sunken);
-  --cs-viewer-cube-rim: color-mix(in oklab, var(--cs-color-surface-sunken), var(--cs-color-text) 8%);
-  --cs-viewer-cube-corner: color-mix(in oklab, var(--cs-color-border), var(--cs-color-border-strong) 25%);
-  --cs-viewer-cube-line: color-mix(in oklab, var(--cs-color-border), var(--cs-color-border-strong) 35%);
+  /* The view cube, a fine solid in the greys of the part (Manuel, 31.12.2026): `-lit` faces the light, `-dim` turns away. */
+  --cs-viewer-cube-face-lit: #ffffff;
+  --cs-viewer-cube-face-dim: #a9a8a3;
+  --cs-viewer-cube-edge-lit: #cfceca;
+  --cs-viewer-cube-edge-dim: #9b9a95;
+  --cs-viewer-cube-line: rgb(20 20 18 / 0.13);
+  --cs-viewer-cube-shadow: rgb(20 20 18 / 0.28);
+  --cs-viewer-cube-hot: color-mix(in oklab, var(--cs-color-accent) 24%, transparent);
+  --cs-viewer-cube-hot-face: color-mix(in oklab, var(--cs-color-accent) 16%, #ffffff);
 
   /* Elevation */
   --cs-shadow-1: 0 1px 2px rgb(20 20 18 / 0.08), 0 2px 8px rgb(20 20 18 / 0.1);
@@ -367,11 +370,14 @@
     --cs-viewer-sketch: #8b9cf7;
     --cs-viewer-sketch-constrained: #e3e6ea;
     --cs-viewer-sketch-construction: #f0a85a;
-    /* Dark: faces lifted off the card, bands and lines lighter than the face, as in the target picture "Karte" (B6). */
-    --cs-viewer-cube-face: color-mix(in oklab, var(--cs-color-surface-raised), white 7%);
-    --cs-viewer-cube-rim: #3f3f3d;
-    --cs-viewer-cube-corner: #5f5e5a;
-    --cs-viewer-cube-line: #5b5a57;
+    --cs-viewer-cube-face-lit: #5a5a57;
+    --cs-viewer-cube-face-dim: #2b2b29;
+    --cs-viewer-cube-edge-lit: #8b8a86;
+    --cs-viewer-cube-edge-dim: #4a4a47;
+    --cs-viewer-cube-line: transparent;
+    --cs-viewer-cube-shadow: rgb(0 0 0 / 0.55);
+    --cs-viewer-cube-hot: color-mix(in oklab, var(--cs-color-accent) 55%, transparent);
+    --cs-viewer-cube-hot-face: color-mix(in oklab, var(--cs-color-accent) 55%, #3a3a38);
     --cs-shadow-1: 0 0 0 1px var(--cs-color-border), 0 4px 12px rgb(0 0 0 / 0.4);
     --cs-shadow-2: 0 0 0 1px var(--cs-color-border), 0 8px 24px rgb(0 0 0 / 0.45);
     --cs-shadow-3: 0 0 0 1px var(--cs-color-border), 0 24px 64px rgb(0 0 0 / 0.55);
@@ -455,11 +461,14 @@
   --cs-viewer-sketch: #8b9cf7;
   --cs-viewer-sketch-constrained: #e3e6ea;
   --cs-viewer-sketch-construction: #f0a85a;
-  /* Dark: faces lifted off the card, bands and lines lighter than the face, as in the target picture "Karte" (B6). */
-  --cs-viewer-cube-face: color-mix(in oklab, var(--cs-color-surface-raised), white 7%);
-  --cs-viewer-cube-rim: #3f3f3d;
-  --cs-viewer-cube-corner: #5f5e5a;
-  --cs-viewer-cube-line: #5b5a57;
+  --cs-viewer-cube-face-lit: #5a5a57;
+  --cs-viewer-cube-face-dim: #2b2b29;
+  --cs-viewer-cube-edge-lit: #8b8a86;
+  --cs-viewer-cube-edge-dim: #4a4a47;
+  --cs-viewer-cube-line: transparent;
+  --cs-viewer-cube-shadow: rgb(0 0 0 / 0.55);
+  --cs-viewer-cube-hot: color-mix(in oklab, var(--cs-color-accent) 55%, transparent);
+  --cs-viewer-cube-hot-face: color-mix(in oklab, var(--cs-color-accent) 55%, #3a3a38);
   --cs-shadow-1: 0 0 0 1px var(--cs-color-border), 0 4px 12px rgb(0 0 0 / 0.4);
   --cs-shadow-2: 0 0 0 1px var(--cs-color-border), 0 8px 24px rgb(0 0 0 / 0.45);
   --cs-shadow-3: 0 0 0 1px var(--cs-color-border), 0 24px 64px rgb(0 0 0 / 0.55);

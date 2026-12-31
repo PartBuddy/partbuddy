@@ -1,0 +1,80 @@
+/* The view cube as a fine-edged solid (CubeSolid.tsx); its colours are the `viewer-cube-*` tokens. */
+.cube-part {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+/* Holds a light face off the light background where no bevel shows. */
+.cube-face {
+  box-shadow: inset 0 0 0 1px var(--cs-viewer-cube-line);
+}
+.cube-shadow {
+  background: radial-gradient(closest-side, var(--cs-viewer-cube-shadow), transparent);
+}
+/* The light on a part is an inline colour: what lights up goes over it. */
+.cube-face[data-hot] {
+  background: var(--cs-viewer-cube-hot-face) !important;
+}
+.cube-edge[data-hot],
+.cube-corner[data-hot] {
+  background: var(--cs-color-accent) !important;
+}
+.cube-edge[data-hot] {
+  z-index: 1;
+}
+/* A corner lights on its three faces, an edge as one bar along its whole length. */
+.cube-cell:is([data-cell='-1,-1'], [data-cell='-1,1'], [data-cell='1,-1'], [data-cell='1,1'])[data-hot] {
+  background: var(--cs-viewer-cube-hot);
+}
+/* The buttons beside the cube: with the pointer or the keyboard on it or on them, and a moment longer on the way there. */
+.cube-on-hover {
+  opacity: 0;
+  transition: opacity 120ms 400ms;
+}
+.cube:hover .cube-on-hover,
+.cube:has(:focus-visible) .cube-on-hover {
+  opacity: 1;
+  transition-delay: 0s;
+}
+/* A finger has no hovering: no unseen button may take its tap; the "Display" menu holds them all. */
+@media (hover: none) {
+  .cube:not(:has(:focus-visible)) .cube-on-hover {
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cube-on-hover {
+    transition-duration: 0s;
+  }
+}
+/* A contrast theme drops shadows and backgrounds: plain faces with drawn edges in its own colours. */
+@media (forced-colors: active) {
+  .cube-part,
+  .cube-cell,
+  .cube-name {
+    forced-color-adjust: none;
+  }
+  .cube-name {
+    color: CanvasText;
+  }
+  .cube-cell[data-centre][data-hot] ~ .cube-name {
+    color: HighlightText;
+  }
+  .cube-shadow {
+    display: none;
+  }
+  .cube-face {
+    background: Canvas !important;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  .cube-edge,
+  .cube-corner {
+    background: CanvasText !important;
+  }
+  .cube-part[data-hot],
+  .cube-cell[data-hot]:not([data-centre]) {
+    background: Highlight !important;
+  }
+}

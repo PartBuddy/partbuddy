@@ -2602,3 +2602,21 @@ wie die Werkzeugleiste; flache Flächen, Namen in normaler Schreibung, Hover als
 - *Leistung* (Quadro, Stufe Ausgewogen, `main`/Karte im Wechsel, je drei Läufe): 65–66 Bilder/s beide, p95 15,6 ms
   (Karte zweimal bis 16,7), Zeichenzeit Wandhalter 2,1–3,2 / 2,1–2,5 ms, Gehäuse 2,9–3,7 / 2,9–3,9 ms. Ruhebild und
   Öffnen streuen auf beiden Ständen gleich.
+
+## Nachtrag Würfel ohne Karte (31.12.2026)
+
+Manuel hat aus drei Richtungen A »Feiner Körper« gewählt; das hebt die Karte (#857) auf.
+
+- *Aussehen* (`V/CubeSolid.tsx`, `V/viewCube.css`): scharfkantiger Würfel, 80 px, ohne Karte, in den Grautönen des
+  Bauteils mit festem Licht von oben und weichem Bodenschatten. Die Farben stehen in den Tokens `--cs-viewer-cube-*`; die
+  vier Tokens der Karte sind entfallen. Der Würfel ist in jeder Fensterbreite gleich groß.
+- *Zeichnen:* Jedes Teil trägt die Perspektive selbst. In einem gemeinsamen 3D-Raum schneidet der Browser die Teile
+  aneinander und zeichnet die Schnitte ausgefranst.
+- *Knöpfe* (`V/CubeTools.tsx`): Startansicht, Projektion und »Kamera folgt« stehen links neben dem Würfel unter der
+  Werkzeugleiste, sichtbar beim Überfahren und bei Tastaturfokus. Alle drei stehen immer im Menü »Darstellung«, weil Touch
+  kein Überfahren kennt; dort nehmen die unsichtbaren Knöpfe auch keinen Tipp an.
+- *Projektion* ist ein Umschalter (an = orthografisch) statt der Wahl »Persp | Ortho«.
+- *Platz:* `--view-cube-room` ist immer 132 px (die Karte war breit angelegt breiter, schmal 130 px).
+- *Kontrastdesign:* Flächen, Kanten, Schrift und Markierung in den Farben des Designs.
+- *Geprüft* (Software-Rendering): hell und dunkel bei 1920 px, 1280 px mit beiden Seitenleisten, Skalierung 125 % (hell)
+  und 150 % (dunkel), Kontrastdesign. Nicht geprüft: Grafikkarte, echtes Touchgerät.

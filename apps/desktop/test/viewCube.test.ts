@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cellDirection, FACE_ORDER, faceFacing, faceOn, faceTransform, neighbour, viewRotation, type Mat3 } from '../src/renderer/src/viewer/navCube';
+import { bevels, cellDirection, FACE_ORDER, faceFacing, faceOn, faceTransform, neighbour, viewRotation, type Mat3 } from '../src/renderer/src/viewer/navCube';
 
 const I: Mat3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -27,6 +27,20 @@ describe('view cube cells', () => {
     const all = new Set<string>();
     for (const face of FACE_ORDER) for (const column of [-1, 0, 1] as const) for (const row of [-1, 0, 1] as const) all.add(cellDirection(face, column, row).join(','));
     expect(all.size).toBe(26);
+  });
+});
+
+describe('view cube bevels', () => {
+  it('cuts twelve edges and eight corners that end on the faces', () => {
+    const parts = bevels(80, 5);
+    expect(parts.filter((part) => part.direction.includes(0))).toHaveLength(12);
+    expect(parts.filter((part) => !part.direction.includes(0))).toHaveLength(8);
+    for (const { centre, normal, right, height, direction } of parts) {
+      // Down the part, square to its normal and its right: its lower rim lies in a face, 40 px from the middle.
+      const down = [right[1] * normal[2] - right[2] * normal[1], right[2] * normal[0] - right[0] * normal[2], right[0] * normal[1] - right[1] * normal[0]];
+      const rim = centre.map((value, i) => Math.abs(value + ((down[i] ?? 0) * height) / 2));
+      expect(Math.max(...rim)).toBeCloseTo(direction.includes(0) ? 40 : 37.5, 5);
+    }
   });
 });
 

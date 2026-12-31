@@ -752,7 +752,7 @@ for (const run of RUNS) {
         await page.getByTestId('projection').click();
         await page.waitForTimeout(800);
       });
-      await page.getByTestId('projection-perspective').click().catch(() => undefined);
+      await page.getByTestId('projection').click().catch(() => undefined);
       await step('section-panel', async () => {
         await page.getByTestId('section').click();
         await expect(page.getByTestId('section-panel')).toBeVisible();

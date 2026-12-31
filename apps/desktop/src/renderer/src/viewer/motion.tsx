@@ -329,7 +329,7 @@ export function overlays(panels: readonly string[]): Region[] {
     maxY: 1 - ((top - COVER_GAP - view.top) / view.height) * 2,
   });
   const elements = ['view-tools', ...panels].map((id) => document.querySelector(`[data-testid="${id}"]`));
-  return [document.querySelector('[data-testid="view-cube-tools"]')?.parentElement, ...elements]
+  return [document.querySelector('#view-cube'), ...elements]
     .filter((element): element is Element => element != null)
     .map((element) => element.getBoundingClientRect())
     .map((r) => region(r.left, r.top, r.right, r.bottom))
