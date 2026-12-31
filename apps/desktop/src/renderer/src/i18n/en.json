@@ -1139,7 +1139,7 @@
     "stand": "Stand it up",
     "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",
     "do": {
-      "table": "Remove the table",
+      "table": "Remove the table or turntable",
       "loose": "Remove loose pieces",
       "lasso": "Remove with a lasso",
       "straight": "Straight, on its own",
@@ -1164,7 +1164,7 @@
       "smoothLasso": "Draw a loop round the place, a little larger than the bump. Only what you see is smoothed, and edges stay."
     },
     "marked": {
-      "table": "Marked red: the table and everything below it ({triangles} triangles).",
+      "table": "Marked red: the table and what lies loose round it ({triangles} triangles). Nothing red on the part? Then remove it.",
       "loose": "Marked red: {count, plural, one {# loose piece} other {# loose pieces}} ({triangles} triangles).",
       "lasso": "Marked red: {triangles} triangles inside the loop."
     },

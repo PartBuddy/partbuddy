@@ -171,16 +171,22 @@ export function findTable(facets: Facets, diagonal: number): { plane: ScanPlane;
     if (n.lengthSq() === 0) continue;
     n.normalize();
     let hits = 0;
+    let facing = 0;
     let above = 0;
     let below = 0;
     for (const t of sample) {
       const d = ((centre[t * 3] ?? 0) - origin.x) * n.x + ((centre[t * 3 + 1] ?? 0) - origin.y) * n.y + ((centre[t * 3 + 2] ?? 0) - origin.z) * n.z;
       if (d > band) above += 1;
       else if (d < -band) below += 1;
-      else if (Math.abs((normal[t * 3] ?? 0) * n.x + (normal[t * 3 + 1] ?? 0) * n.y + (normal[t * 3 + 2] ?? 0) * n.z) > ALONG) hits += 1;
+      else {
+        const cosine = (normal[t * 3] ?? 0) * n.x + (normal[t * 3 + 1] ?? 0) * n.y + (normal[t * 3 + 2] ?? 0) * n.z;
+        if (Math.abs(cosine) > ALONG) [hits, facing] = [hits + 1, facing + Math.sign(cosine)];
+      }
     }
-    // One side holds next to nothing: a plane through the middle of a thing is no table.
-    if (Math.min(above, below) > sample.length * 0.02 || hits <= (best?.hits ?? sample.length * 0.1)) continue;
+    // One side holds next to nothing: a plane through the middle of a thing is no table. Below a turntable a scanner sees its
+    // rim and clamps too (5 to 6 % in raw scans of 2026-12-31): then it has to be large, and to face the thing.
+    const turntable = hits > sample.length * 0.4 && (above >= below ? facing : -facing) > hits * 0.9;
+    if (Math.min(above, below) > sample.length * (turntable ? 0.1 : 0.02) || hits <= (best?.hits ?? sample.length * 0.1)) continue;
     best = { origin, normal: above >= below ? n : n.negate(), hits };
   }
   if (!best) return null;
@@ -245,6 +251,35 @@ export function loosePieces(mesh: ScanMesh, facets: Facets): { triangles: Uint32
   const triangles: number[] = [];
   for (let t = 0; t < area.length; t += 1) if (loose.has(root(index[t * 3] ?? 0))) triangles.push(t);
   return { triangles: Uint32Array.from(triangles), pieces: loose.size };
+}
+
+/** A piece at least this share of the table's radius out from its middle, and this much smaller than the thing, is the table's own. */
+const OUT = 0.7;
+const SMALL = 0.25;
+
+/** All that is not the scanned thing: the table, what lies loose without it, and the clamps and torn rim round a turntable. Null where there is no table. */
+export function tableAndRests(mesh: ScanMesh, facets: Facets, diagonal: number): Uint32Array | null {
+  const table = findTable(facets, diagonal);
+  if (!table) return null;
+  const { centre, area } = facets;
+  const { origin } = table.plane;
+  /** How far out a triangle lies from the table's middle, along the table. */
+  const out = (t: number) => Math.sqrt(Math.max(0, [0, 1, 2].reduce((sum, k) => sum + ((centre[t * 3 + k] ?? 0) - (origin[k] ?? 0)) ** 2, 0) - distance(table.plane, centre, t) ** 2));
+  const reach = Math.sqrt(table.triangles.reduce((sum, t) => sum + (area[t] ?? 0), 0) / Math.PI);
+  const rest = withoutTriangles(mesh, table.triangles);
+  const taken = new Uint8Array(area.length);
+  for (const t of table.triangles) taken[t] = 1;
+  const kept = Uint32Array.from({ length: area.length }, (_, t) => t).filter((t) => !taken[t]);
+  const { root, sums, largest } = piecesOf(rest, { ...facets, area: Float32Array.from(kept, (t) => area[t] ?? 0) });
+  const inmost = new Map<number, number>();
+  const pieces = Int32Array.from(kept, (_, i) => root(rest.index[i * 3] ?? 0));
+  kept.forEach((t, i) => inmost.set(pieces[i] ?? 0, Math.min(inmost.get(pieces[i] ?? 0) ?? Infinity, out(t))));
+  const whole = sums.get(largest) ?? 0;
+  return Uint32Array.from([...table.triangles, ...kept.filter((_, i) => {
+    const piece = pieces[i] ?? 0;
+    const share = (sums.get(piece) ?? 0) / whole;
+    return share < 1 / 20 || (share < SMALL && (inmost.get(piece) ?? 0) > OUT * reach);
+  })]);
 }
 
 /** The triangles whose centre lies inside `loop` on screen, through the whole scan; `view` maps the world to -1…1. */

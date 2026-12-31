@@ -1139,7 +1139,7 @@
     "stand": "Hinstellen",
     "resetHint": "Verwirft Säubern und Hinstellen und zeigt wieder die Datei des Scanners.",
     "do": {
-      "table": "Tisch entfernen",
+      "table": "Tisch oder Drehteller entfernen",
       "loose": "Lose Stücke entfernen",
       "lasso": "Mit Lasso entfernen",
       "straight": "Von selbst gerade",
@@ -1164,7 +1164,7 @@
       "smoothLasso": "Zieh eine Schlinge um die Stelle, etwas größer als der Buckel. Nur was du siehst, wird geglättet, Kanten bleiben stehen."
     },
     "marked": {
-      "table": "Rot markiert: der Tisch und alles darunter ({triangles} Dreiecke).",
+      "table": "Rot markiert: der Tisch und was lose darum liegt ({triangles} Dreiecke). Ist vom Teil nichts rot? Dann entfernen.",
       "loose": "Rot markiert: {count, plural, one {# loses Stück} other {# lose Stücke}} ({triangles} Dreiecke).",
       "lasso": "Rot markiert: {triangles} Dreiecke in der Schlinge."
     },
