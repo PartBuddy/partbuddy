@@ -26,6 +26,7 @@ import { cutThrough, followForm, GLUE_GAP, leaveScanTools, measureFace, restoreS
 import { clickPair } from '../scan/mergeActions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanPartDialog } from '../scan/ScanPartDialog';
+import { ScanReading } from '../scan/ScanReading';
 import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
 import { currentDeviation, samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
 import { Busy } from '../ui/Feedback';
@@ -1952,6 +1953,7 @@ export function Viewer() {
           </div>
         ) : null}
         <ConnectionNotice />
+        <ScanReading />
         <LiveBar />
       </div>
     </main>

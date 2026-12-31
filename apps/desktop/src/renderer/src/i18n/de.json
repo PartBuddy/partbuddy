@@ -1070,6 +1070,15 @@
     "load": "Scan oder Modell als Vorlage laden …",
     "loaded": "Scan „{name}“ geladen: {size} mm, {triangles} Dreiecke. Er ist eine Vorlage zum Messen und wird nicht gedruckt.",
     "loading": "wird gelesen …",
+    "reading": {
+      "title": "3D-Scan „{name}“ wird gelesen …",
+      "next": "{count, plural, one {Danach folgt noch # Scan.} other {Danach folgen noch # Scans.}}",
+      "hint": "Große Scans brauchen dafür eine halbe Minute oder länger. Du kannst inzwischen weiterarbeiten."
+    },
+    "working": {
+      "title": "Der Scan wird bearbeitet …",
+      "hint": "Bei großen Scans dauert ein Schritt eine halbe Minute oder länger. So lange sind die Scan-Werkzeuge gesperrt."
+    },
     "error": "nicht lesbar",
     "failed": "Der Scan „{name}“ ließ sich nicht lesen:",
     "points": "„{name}“ enthält nur Punkte ohne Richtung (Normalen), daraus lässt sich keine Fläche bilden. Exportiere den Scan in der Scanner-Software als Netz (Mesh) oder als PLY mit Normalen.",
