@@ -489,6 +489,29 @@ describe('the clearance between bodies as SolidCraft measures it (F2)', () => {
     expect(asked.slice(-2).map((params) => params.edge)).toEqual([[34.6, 0, -1.8], [54.6, 0, -1.8]]);
   });
 
+  it('takes no channel open along its side for a screw hole', async () => {
+    // Measured with SolidCraft 0.77.0 on the cable clip: its 12 mm channel, open 9 mm wide at the top, over the plate. The
+    // second hole has the same plate in its way but a full circle, in two edges, at one end.
+    const channel = (x: number) => ({ body: 'CableClip', center: [x, 10, 12], axis: [0, -1, 0], diameter: 12, depth: 20, through: true });
+    const arc = (x: number, y: number, length: number, up = -1) => ({ start: [x - 6, y, 12], mid: [x, y, 12 + 6 * up], end: [x + 6, y, 12], length });
+    const answers: Record<string, unknown> = {
+      'inspect.holes': { holes: [channel(0), channel(40)] },
+      'inspect.socket_reach': { clear: false, blocked: [{ body: 'CableClip', from_mm: 0 }] },
+      'model.edges': { edges: [arc(0, 10, 27.5), arc(0, -10, 27.5), arc(40, 10, 27.5), arc(40, -10, 18.85), arc(40, -10, 18.85, 1)] },
+    };
+    const requester: ControlRequester = {
+      request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+        const results = (params.commands as { command: string }[]).map((step) => answers[step.command] ?? {});
+        return Promise.resolve({ completed: results.length, results } as T);
+      },
+    };
+    const measure = async () => (await new ActionService(() => requester, tmpdir()).clearance(['CableClip', 'Other'], 0.2)).screwBlocked?.map((hole) => hole.at);
+    expect(await measure()).toEqual([[40, 10, 12]]);
+    // Without its edges a hole stays reported.
+    answers['model.edges'] = {};
+    expect(await measure()).toEqual([[0, 10, 12], [40, 10, 12]]);
+  });
+
   it('takes no bore on a hinge\'s line for a screw hole: its pin is in it', () => {
     // The website's hinged box: the lid's knuckles bored along x on the hinge line y 41.8, z 3; one screw hole in its top.
     const holes = { holes: [{ body: 'Lid', center: [6, 41.8, 3], axis: [1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 41.8, 3], axis: [-1, 0, 0], diameter: 3.8 }, { body: 'Lid', center: [30, 60, 4], axis: [0, 0, 1], diameter: 3.4 }] };

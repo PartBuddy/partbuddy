@@ -773,7 +773,15 @@ export class ActionService {
     });
     const ends = await this.reach(pockets.map(({ far }) => far), rest);
     const free = pockets.filter(({ found }, i) => ends[i] !== undefined && screwBlockedOf([found], [ends[i]]).length === 0).map(({ found }) => found);
-    return blocked.filter((found) => !free.includes(found));
+    const left = blocked.filter((found) => !free.includes(found));
+    // A bore open along its side (a cable clip's channel) takes no screw: its rim is no full circle at either end.
+    const names = [...new Set(left.map((found) => found.body))];
+    const read = names.length > 0 ? await this.atRest(names.map((body) => ({ command: 'model.edges', params: { body } })), rest) : undefined;
+    return left.filter((found) => {
+      const edges = read?.results?.[names.indexOf(found.body)];
+      const hole = holes.find((item) => item.body === found.body && item.at === found.at);
+      return !hole?.rims.every((rim) => openRim(edges, rim, hole.axis));
+    });
   }
 
   /**
@@ -809,6 +817,7 @@ export class ActionService {
  * Other bodies do not count: a lid over an insert seat is where the screw comes through. Checked headless with
  * SolidCraft 0.62.0: a hole 3.5 mm from a wall clear, one under an overhang blocked 9 mm above its rim.
  * shortcut: a through hole a wall touches right at its rim passes as a nut's pocket when its other end is free.
+ * shortcut: a screw's slot open to the part's edge passes as a channel; tell them apart by the bore's depth if one turns up.
  */
 const SCREW_REACH = 30;
 const SCREW_TOOL = 1.7;
@@ -828,7 +837,7 @@ interface ListedHole {
   stages?: unknown;
 }
 
-/** A screw hole with its socket check from the side it was drilled from, and from the other end of a through hole (`far`). */
+/** A screw hole with its socket check from the side it was drilled from, and from the other end of a through hole (`far`); `rims` are its circles there. */
 interface ScrewHole {
   body: string;
   diameter: number;
@@ -836,6 +845,12 @@ interface ScrewHole {
   axis: Vec3;
   step: Step;
   far?: { step: Step; against: Vec3 };
+  rims: Rim[];
+}
+
+interface Rim {
+  center: Vec3;
+  diameter: number;
 }
 
 /**
@@ -865,10 +880,27 @@ export function screwReachSteps(result: unknown, bodies: readonly string[], join
     const rim = size(stages[0]?.diameter, hole.countersink?.diameter, hole.counterbore?.diameter);
     const end = size(stages.at(-1)?.end_diameter, stages.at(-1)?.diameter);
     const far = hole.through === true && typeof hole.depth === 'number' ? { step: check(hole.depth, end), against: [-axis[0], -axis[1], -axis[2]] as Vec3 } : undefined;
-    out.push({ body, diameter, at: center, axis, step: check(0, rim), ...(far ? { far } : {}) });
+    const exit = far ? [{ center: center.map((value, i) => value + (axis[i] ?? 0) * (hole.depth as number)) as Vec3, diameter: end }] : [];
+    out.push({ body, diameter, at: center, axis, step: check(0, rim), ...(far ? { far } : {}), rims: [{ center, diameter: rim }, ...exit] });
     if (out.length >= SCREW_HOLES) break;
   }
   return out;
+}
+
+/**
+ * Whether a hole's rim is an arc with a gap, from a `model.edges` answer: the edges whose start, middle and end lie on the
+ * circle add up to less than it. No edge found there says nothing, so the hole stays a screw's.
+ */
+function openRim(result: unknown, { center, diameter }: Rim, axis: Vec3): boolean {
+  const edges = (result as { edges?: unknown } | null | undefined)?.edges;
+  const onRim = (point: unknown) => {
+    if (!isVec(point)) return false;
+    const off = point.map((value, i) => value - (center[i] ?? 0)) as Vec3;
+    return Math.abs(off[0] * axis[0] + off[1] * axis[1] + off[2] * axis[2]) < 0.01 && Math.abs(Math.hypot(...off) - diameter / 2) < 0.01;
+  };
+  const around = (Array.isArray(edges) ? (edges as { start?: unknown; mid?: unknown; end?: unknown; length?: unknown }[]) : [])
+    .reduce((sum, edge) => sum + (typeof edge.length === 'number' && [edge.start, edge.mid, edge.end].every(onRim) ? edge.length : 0), 0);
+  return around > 0 && around < 0.98 * Math.PI * diameter;
 }
 
 /** The lines the revolute joints of a `joint.list` answer turn about, at rest (frame_a: origin and z). */
