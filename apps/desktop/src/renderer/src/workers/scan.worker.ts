@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { checkScan, faceAt, facetsOf, filledHoles, findTable, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
+import { beforeEdit, checkScan, faceAt, facetsOf, filledHoles, findTable, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, takenBack, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanBefore, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { FormAsk, ScanEntry } from '../../../shared/scan';
@@ -121,7 +121,7 @@ export type ScanRequest = ScanCall & { id: number };
 export type ScanResponse = { id: number; ok: true; result: ScanAnswers[ScanCall['call']] } | { id: number; ok: false; message: string; reason: ScanError['reason'] | null };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
-/** How many edits can be taken back: each keeps a copy of the triangles or corners. */
+/** How many edits that keep a copy of the triangles or corners can be taken back; one that moved few corners keeps only those and does not count. */
 const UNDO = 5;
 /** What taking an edit back has to tell besides the scan. */
 type EditNote = Pick<ScanEdited, 'unscaled' | 'unmerged'>;
@@ -143,7 +143,7 @@ interface Loaded {
   restored: Restoration[];
   /** The scan thinned out last. */
   smaller: (SmallerScan & { within: number }) | null;
-  earlier: ({ mesh: ScanMesh } & EditNote)[];
+  earlier: ({ before: ScanBefore } & EditNote)[];
   /** For its free forms, and the last of them. */
   surface?: ScanSurfaceTree | undefined;
   form?: { key: string; form: Freeform | null } | undefined;
@@ -174,7 +174,9 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
 
 function edit(loaded: Loaded, mesh: ScanMesh, note: EditNote = {}): Answer {
   if (mesh.index.length === 0) throw new ScanError('empty');
-  loaded.earlier = [...loaded.earlier, { mesh: loaded.mesh, ...note }].slice(-UNDO);
+  loaded.earlier.push({ before: beforeEdit(loaded.mesh, mesh), ...note });
+  const copies = loaded.earlier.flatMap(({ before }, i) => ('mesh' in before ? [i] : []));
+  loaded.earlier.splice(0, (copies.at(-UNDO - 1) ?? -1) + 1);
   return show(loaded, mesh);
 }
 
@@ -281,10 +283,10 @@ async function answer(request: ScanCall): Promise<Answer> {
     }
     case 'undo': {
       const loaded = loadedOf(request.scan);
-      const before = loaded.earlier.pop();
-      if (!before) throw new Error('nothing to take back');
-      const { mesh, ...note } = before;
-      const { result, transfer } = show(loaded, mesh);
+      const last = loaded.earlier.pop();
+      if (!last) throw new Error('nothing to take back');
+      const { before, ...note } = last;
+      const { result, transfer } = show(loaded, takenBack(loaded.mesh, before));
       return { result: { ...(result as ScanEdited), ...note }, ...(transfer ? { transfer } : {}) };
     }
     case 'face': {

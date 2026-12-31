@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera } from 'three';
 import { expect, it } from 'vitest';
 
 import type { ScanMesh } from './scan';
-import { facetsOf } from './scanEdit';
+import { beforeEdit, facetsOf, movedScan, takenBack } from './scanEdit';
 import { seenInside, smoothAll, smoothPlace, trianglesRound } from './scanSmooth';
 import { type Vec3 } from './scanVec';
 import { solidMesh, wavySheet } from './testShapes';
@@ -45,6 +45,26 @@ it.each([
   // Nothing outside of the place moved.
   const inside = new Set([...place].flatMap((t) => [0, 1, 2].map((k) => scan.index[t * 3 + k])));
   expect(made.mesh.positions.every((value, i) => inside.has(Math.floor(i / 3)) || value === scan.positions[i])).toBe(true);
+});
+
+it('keeps only the corners it moved to take one place after the other back, and the scan where all moved', () => {
+  let scan = sheet((x, y) => [x, y, bump(Math.hypot(x - 6, y)) + bump(Math.hypot(x + 6, y))]);
+  const start = scan;
+  const steps = [[6, 0, 0.3], [-6, 0, 0.3], [6, 1, 0.2]].map((click) => {
+    const facets = facetsOf(scan);
+    const made = smoothPlace(scan, facets, trianglesRound(scan, facets, click as Vec3, 3), 3);
+    if (!made) throw new Error('nothing smoothed');
+    const before = beforeEdit(scan, made.mesh);
+    if ('mesh' in before) throw new Error('kept the whole scan');
+    expect(before.corners.length).toBeLessThan(scan.positions.length / 3 / 10);
+    scan = made.mesh;
+    return before;
+  });
+  expect(scan.positions).not.toEqual(start.positions);
+  for (const before of steps.reverse()) scan = takenBack(scan, before);
+  expect(scan.positions).toEqual(start.positions);
+  const turned = movedScan(start, new Matrix4().makeRotationX(1));
+  expect(takenBack(turned, beforeEdit(start, turned))).toBe(start);
 });
 
 it('leaves an edge where it is', () => {

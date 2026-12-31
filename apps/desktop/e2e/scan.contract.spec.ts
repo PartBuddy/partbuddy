@@ -1064,6 +1064,24 @@ test('a marker bump is smoothed by a click and by a loop, the whole scan lightly
     await page.getByTestId('scan-undo').click();
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
     await expect(page.getByTestId('scan-undo')).toBeVisible();
+    if (file === made) {
+      // Place after place: every one of them can be taken back, more than the five whole copies kept.
+      const idle = async () => {
+        await page.waitForTimeout(500);
+        await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+      };
+      await page.getByTestId('scan-smooth-click').click();
+      for (let i = 0; i < 6; i += 1) {
+        await page.mouse.click(...(await spotOf(page, [10 + i * 3, 15, 0])));
+        await idle();
+      }
+      let steps = 0;
+      for (; steps < 20 && (await page.getByTestId('scan-undo').count()) > 0; steps += 1) {
+        await page.getByTestId('scan-undo').click();
+        await idle();
+      }
+      expect(steps).toBe(8);
+    }
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
