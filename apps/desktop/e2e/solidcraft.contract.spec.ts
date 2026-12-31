@@ -2135,8 +2135,10 @@ test('a standard screw is seated in a hole as a counterpart that is neither expo
     }, join(work, 'Box.step'));
     await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.export('step'));
     const step = readFileSync(join(work, 'Box.step'), 'utf8');
-    expect(step).toContain('Body1');
+    expect(step.match(/MANIFOLD_SOLID_BREP\('[^']*'/g)).toEqual(["MANIFOLD_SOLID_BREP('Body1'"]);
     expect(step).not.toContain('SHCS');
+    // The export saved the new part as a project: the screw does not name it.
+    await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 15_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

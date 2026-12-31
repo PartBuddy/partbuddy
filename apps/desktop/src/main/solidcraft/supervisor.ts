@@ -288,7 +288,7 @@ export class SolidCraftSupervisor {
   async exportDesign(format: ExportFormat, destination: string, faces: Readonly<Record<string, string>> = {}): Promise<{ unverified: string[]; downs: Record<string, [number, number, number]> }> {
     const { bodies, unverified } = await this.printedBodies();
     if (bodies.length === 0) throw new Error('the design has no body to export');
-    // The file keeps the name the user chose: STEP and 3MF carry it as the part's name.
+    // The file keeps the name the user chose: STEP carries it as the part's name, or the design's once that has components (0.77.0).
     const folder = join(this.options.cacheDir, `export-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
     const temp = join(folder, `${safeDesignFileName(basename(destination).replace(/\.[^.]*$/, ''))}.${format}`);
@@ -1824,7 +1824,10 @@ export class SolidCraftSupervisor {
     const latest = this.latest;
     const named = this.savedAs && this.savedAs.documentId === latest?.documentId ? this.savedAs.file : null;
     const hasContent = anyway || (latest?.bodies.length ?? 0) > 0 || (latest?.sketches.length ?? 0) > 0;
-    const file = designs.autosaveTarget(this.designFile ?? named, latest?.designName ?? '', latest?.bodies.map((body) => body.name) ?? [], hasContent, this.plannedName);
+    // A bought screw names no project: a new part saved with one in it was called "SHCS M3x12", on the start page and as the product in its STEP.
+    const bought = new Set([...(latest?.structure.standardParts ?? []), ...(latest?.structure.pendingParts ?? [])]);
+    const bodies = latest?.bodies.map((body) => body.name).filter((name) => !bought.has(name)) ?? [];
+    const file = designs.autosaveTarget(this.designFile ?? named, latest?.designName ?? '', bodies, hasContent, this.plannedName);
     if (!file) return this.autosaving;
     // The project is chosen once: saves that follow quickly must not each make a new one.
     if (!this.designFile && designs.holds(file)) {
