@@ -132,6 +132,22 @@ describe('cleaning a scan', () => {
     const inside = insideLoop(facetsOf(flat), view.elements, [[0.5, -0.1], [0.7, -0.1], [0.7, 0.1], [0.5, 0.1]]);
     expect(size(withoutTriangles({ ...flat, index: flat.index.filter((_, i) => inside.includes(Math.floor(i / 3))) }, new Uint32Array()))[0]?.[0]).toBeGreaterThan(24);
   });
+
+  it('follows a loop that bends in and crosses itself', () => {
+    const count = 4000;
+    const centre = Float32Array.from({ length: count * 3 }, (_, i) => (i % 3 === 2 ? 0 : Math.sin(i * 12.9898) * 0.99));
+    const facets = { centre, normal: new Float32Array(count * 3), area: new Float32Array(count) };
+    // A star drawn in one line: its middle is enclosed twice and stays out.
+    const star = Array.from({ length: 5 }, (_, i) => [0.9 * Math.sin((i * 4 * Math.PI) / 5), 0.9 * Math.cos((i * 4 * Math.PI) / 5)] as const);
+    const crossed = (x: number, y: number) => star.filter(([ax, ay], i) => {
+      const [bx, by] = star[(i + 4) % 5] ?? [0, 0];
+      return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax;
+    }).length % 2 === 1;
+    const wanted = Array.from({ length: count }, (_, t) => t).filter((t) => crossed(centre[t * 3] ?? 0, centre[t * 3 + 1] ?? 0));
+    const found = [...insideLoop(facets, new Matrix4().elements, star)];
+    expect(found).toEqual(wanted);
+    expect(found.length).toBeGreaterThan(400);
+  });
 });
 
 describe('standing a scan up', () => {

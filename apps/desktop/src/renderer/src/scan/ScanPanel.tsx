@@ -1,10 +1,10 @@
 import { IconArrowBackUp, IconBoxAlignBottom, IconCircleDashedCheck, IconLasso, IconLayersSubtract, IconRotate, IconRulerMeasure, IconScanCube, IconSquareArrowDown, IconSquareArrowLeft, IconTableMinus, IconVectorSpline, type Icon } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
-import { cutScan, cutThrough, fillScan, leaveScanTools, markScan, resetScan, smoothScan, standScan, undoScan } from './actions';
+import { cutThrough, fillScan, leaveScanTools, markScan, resetScan, standScan, undoScan } from './actions';
 import { ScanCheck } from './ScanCheck';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
@@ -17,7 +17,6 @@ import { ScanRestore } from './ScanRestore';
 import { ScanSection } from './ScanSection';
 import { ScanShell } from './ScanShell';
 import { ScanSmooth } from './ScanSmooth';
-import { viewLink } from './ScanMeshes';
 
 /** The scan picked in the view or the tree, once it is read. */
 export function useSelectedScan(): ScanModel | null {
@@ -64,22 +63,6 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
       {/* Alone while two scans are laid on each other: the panel must not lie over what is clicked there. */}
       {merging ? <ScanMerge scan={scan} /> : (
         <>
-          {/* Above all: what is marked waits for an answer, and the panel is taller than most windows. */}
-          {mark ? (
-            <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-2" data-testid="scan-mark">
-              <p className="text-xs text-text" role="status">
-                {t(`scan.marked.${mark.what}`, { triangles: new Intl.NumberFormat(i18n.language).format(mark.geometry.getAttribute('position').count / 3), count: mark.pieces ?? 0 })}
-              </p>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" onPress={leaveScanTools} data-testid="scan-mark-cancel">
-                  {t('scan.do.keep')}
-                </Button>
-                <Button size="sm" variant="primary" isDisabled={busy} onPress={() => void cutScan(scan.id, t)} data-testid="scan-mark-cut">
-                  {t('scan.do.cut')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
           {mark ? null : <ScanCheck scan={scan} />}
           {scan.download ? (
             <p className="px-1 text-xs text-text-muted" data-testid="scan-licence">
@@ -90,7 +73,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.clean')}</h4>
             {button('table', IconTableMinus, () => void markScan(scan.id, { call: 'table' }, t))}
             {button('loose', IconLayersSubtract, () => void markScan(scan.id, { call: 'loose' }, t))}
-            {button('lasso', IconLasso, () => take('lasso'), tool === 'lasso')}
+            {button('lasso', IconLasso, () => (mark ? useStudio.setState({ scanTool: tool === 'lasso' ? null : 'lasso' }) : take('lasso')), tool === 'lasso')}
             {button('fill', IconCircleDashedCheck, () => void fillScan(scan.id, t, (value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)))}
           </section>
           <ScanMerge scan={scan} />
@@ -106,7 +89,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
             {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
           </section>
-          {tool && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' && tool !== 'form' ? (
+          {tool && tool !== 'lasso' && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' && tool !== 'form' ? (
             <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
               {t(`scan.hint.${tool}`)}
             </p>
@@ -153,47 +136,6 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
           ) : null}
         </>
       )}
-    </div>
-  );
-}
-
-/** Lies over the 3D view while the lasso is on: a drag draws the loop, letting go marks what it encloses, or smooths it. */
-export function ScanLasso({ scan }: { scan: ScanModel }) {
-  const { t } = useTranslation();
-  const [points, setPoints] = useState<[number, number][]>([]);
-  const area = useRef<HTMLDivElement>(null);
-  const place = (event: React.PointerEvent): [number, number] => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return [event.clientX - rect.left, event.clientY - rect.top];
-  };
-  return (
-    <div
-      ref={area}
-      className="absolute inset-0 cursor-crosshair touch-none"
-      data-testid="scan-lasso-area"
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        setPoints([place(event)]);
-      }}
-      onPointerMove={(event) => {
-        if (points.length > 0) setPoints([...points, place(event)]);
-      }}
-      onPointerCancel={() => setPoints([])}
-      onPointerUp={() => {
-        const rect = area.current?.getBoundingClientRect();
-        const view = viewLink.matrix?.();
-        setPoints([]);
-        // A click or a tiny scribble encloses nothing.
-        if (!rect || !view || points.length < 3) return;
-        const loop = points.map(([x, y]): [number, number] => [(x / rect.width) * 2 - 1, 1 - (y / rect.height) * 2]);
-        if (useStudio.getState().scanTool === 'smoothLasso') void smoothScan(scan.id, { view: view.toArray(), loop }, t);
-        else void markScan(scan.id, { call: 'lasso', view: view.toArray(), loop }, t);
-      }}
-    >
-      <svg className="size-full" aria-hidden>
-        <polygon points={points.map((point) => point.join(',')).join(' ')} style={{ fill: 'color-mix(in srgb, var(--cs-viewer-removed) 20%, transparent)', stroke: 'var(--cs-viewer-removed)', strokeWidth: 1.5 }} />
-      </svg>
     </div>
   );
 }

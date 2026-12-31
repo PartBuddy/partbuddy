@@ -1160,14 +1160,16 @@
       "down": "Fläche nach unten",
       "front": "Fläche nach vorn",
       "cut": "Entfernen",
-      "keep": "Behalten",
+      "unmark": "Markierung verwerfen",
       "undo": "Schritt zurück",
       "reset": "Wie gescannt",
       "face": "Fläche messen",
       "section": "Schnitt als Skizze"
     },
     "hint": {
-      "lasso": "Zieh eine Schlinge um das, was weg soll. Es gilt durch den ganzen Scan hindurch.",
+      "lasso": "Zieh Schlingen um das, was weg soll, auch mehrere. Sie gelten durch den ganzen Scan hindurch.",
+      "lassoOff": "Zieh eine Schlinge um das, was doch bleiben soll.",
+      "turn": "Ansicht drehen: Leertaste halten und ziehen.",
       "down": "Klick auf die Fläche, auf der das Teil stehen soll.",
       "front": "Klick auf die Fläche, die nach vorn zeigen soll.",
       "face": "Klick auf eine Fläche. Eine zweite gibt den Abstand dazwischen.",
@@ -1176,10 +1178,16 @@
       "smooth": "Klick auf einen Grat oder Markerbuckel. Der Umkreis muss über ihn hinausreichen. Kanten bleiben stehen.",
       "smoothLasso": "Zieh eine Schlinge um die Stelle, etwas größer als der Buckel. Nur was du siehst, wird geglättet, Kanten bleiben stehen."
     },
+    "marking": "Markieren, was weg soll",
+    "lasso": {
+      "label": "Was die Schlinge tut",
+      "add": "Markieren",
+      "off": "Abwählen"
+    },
     "marked": {
       "table": "Rot markiert: der Tisch und was lose darum liegt ({triangles} Dreiecke). Ist vom Teil nichts rot? Dann entfernen.",
       "loose": "Rot markiert: {count, plural, one {# loses Stück} other {# lose Stücke}} ({triangles} Dreiecke).",
-      "lasso": "Rot markiert: {triangles} Dreiecke in der Schlinge."
+      "lasso": "Rot markiert: {triangles} Dreiecke."
     },
     "fill": {
       "done": "{count, plural, one {# Loch gefüllt} other {# Löcher gefüllt}}, das breiteste {widest} mm. Das Grüne ist nicht gescannt: Vergleich es mit dem echten Teil, „Schritt zurück“ nimmt es weg.",
@@ -3201,6 +3209,12 @@
       "fine": {
         "label": "Fein verschieben",
         "keywords": "Griff, präzise, langsam, move, precise"
+      }
+    },
+    "scan": {
+      "cut": {
+        "label": "Markiertes vom Scan entfernen",
+        "keywords": "3D-Scan, Lasso, Tisch, Drehteller, löschen, scan, remove marked"
       }
     },
     "tree": {

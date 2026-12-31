@@ -319,25 +319,34 @@ export function tableAndRests(mesh: ScanMesh, facets: Facets, diagonal: number):
   })]);
 }
 
+/** A loop's edges are looked up by the row of the screen a triangle lies in, of so many over the loop's height. */
+const ROWS = 1024;
+
 /** The triangles whose centre lies inside `loop` on screen, through the whole scan; `view` maps the world to -1…1. */
 export function insideLoop({ centre }: Facets, view: ArrayLike<number>, loop: readonly (readonly [number, number])[]): Uint32Array {
-  const m = (i: number) => view[i] ?? 0;
+  const [xx = 0, xy = 0, , xw = 0, yx = 0, yy = 0, , yw = 0, zx = 0, zy = 0, , zw = 0, ox = 0, oy = 0, , ow = 0] = Array.from(view);
   const [left, right] = [Math.min(...loop.map(([x]) => x)), Math.max(...loop.map(([x]) => x))];
   const [low, high] = [Math.min(...loop.map(([, y]) => y)), Math.max(...loop.map(([, y]) => y))];
+  const rowOf = (y: number) => Math.min(ROWS - 1, Math.floor(((y - low) / (high - low)) * ROWS));
+  const rows: (readonly [number, number, number, number])[][] = Array.from({ length: ROWS }, () => []);
+  loop.forEach(([ax, ay], i) => {
+    const [bx, by] = loop[(i + 1) % loop.length] ?? [ax, ay];
+    // A level edge is never crossed.
+    if (ay !== by) for (let row = rowOf(Math.min(ay, by)); row <= rowOf(Math.max(ay, by)); row += 1) rows[row]?.push([ax, ay, bx, by]);
+  });
   const triangles: number[] = [];
-  for (let t = 0; t < centre.length / 3; t += 1) {
-    const [x = 0, y = 0, z = 0] = [centre[t * 3], centre[t * 3 + 1], centre[t * 3 + 2]];
-    const w = m(3) * x + m(7) * y + m(11) * z + m(15);
+  for (let at = 0; at < centre.length; at += 3) {
+    const x = centre[at] ?? 0;
+    const y = centre[at + 1] ?? 0;
+    const z = centre[at + 2] ?? 0;
+    const w = xw * x + yw * y + zw * z + ow;
     if (w <= 0) continue;
-    const sx = (m(0) * x + m(4) * y + m(8) * z + m(12)) / w;
-    const sy = (m(1) * x + m(5) * y + m(9) * z + m(13)) / w;
+    const sx = (xx * x + yx * y + zx * z + ox) / w;
+    const sy = (xy * x + yy * y + zy * z + oy) / w;
     if (sx < left || sx > right || sy < low || sy > high) continue;
     let inside = false;
-    for (let i = 0, j = loop.length - 1; i < loop.length; j = i, i += 1) {
-      const [[ax, ay], [bx, by]] = [loop[i] ?? [0, 0], loop[j] ?? [0, 0]];
-      if (ay > sy !== by > sy && sx < ((bx - ax) * (sy - ay)) / (by - ay) + ax) inside = !inside;
-    }
-    if (inside) triangles.push(t);
+    for (const [ax, ay, bx, by] of rows[rowOf(sy)] ?? []) if (ay > sy !== by > sy && sx < ((bx - ax) * (sy - ay)) / (by - ay) + ax) inside = !inside;
+    if (inside) triangles.push(at / 3);
   }
   return Uint32Array.from(triangles);
 }

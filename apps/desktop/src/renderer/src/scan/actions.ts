@@ -4,9 +4,9 @@ import type { TFunction } from 'i18next';
 
 import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanCut, type ScanInsert, type ScanMark, type ScanRestore } from '../state/store';
+import { useStudio, type BodyModel, type ScanCut, type ScanInsert, type ScanRestore } from '../state/store';
 import { failureNotice } from '../ui/failure';
-import type { ScanAnswers, ScanEdited, ScanSmaller } from '../workers/scan.worker';
+import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
 import { scanGeometry } from './prepare';
 import { askScanWorker } from './worker';
@@ -37,16 +37,22 @@ function dropMerge(): void {
   useStudio.setState((state) => ({ scanMerge: null, scans: state.scans.map((scan) => (scan.placed ? { ...scan, placed: undefined } : scan)) }));
 }
 
+/** Lets everything be that was marked to go; the lasso stays. */
+export function dropMark(): void {
+  useStudio.getState().scanMark?.geometry.dispose();
+  useStudio.setState({ scanMark: null });
+}
+
 /** Takes the marks and measured faces off a scan and puts its tool away. */
 export function leaveScanTools(): void {
-  const { scanMark, scanFaces } = useStudio.getState();
+  const { scanFaces } = useStudio.getState();
   dropHull();
   dropProposals();
   dropForm();
   dropMerge();
-  scanMark?.geometry.dispose();
+  dropMark();
   for (const { geometry } of scanFaces) geometry.dispose();
-  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null, scanInsert: null, scanWall: null });
+  useStudio.setState({ scanTool: null, scanFaces: [], scanCut: null, scanCompared: null, scanInsert: null, scanWall: null });
 }
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
@@ -95,24 +101,35 @@ export async function checkScan(id: string): Promise<boolean> {
   return check !== null && (check.table || check.loose > 0 || check.holes > 0 || check.open || check.walls !== null || check.heavy);
 }
 
-/** Marks what `table`, `loose` or a lasso would take away; nothing is changed until `cutScan`. */
-export function markScan(id: string, call: { call: 'table' | 'loose' } | { call: 'lasso'; view: number[]; loop: [number, number][] }, t: TFunction): Promise<void> {
+/** Marks what `table`, `loose` or a lasso would take away, beside what is marked already, or with `off` less of that; nothing is changed until `cutScan`. */
+export function markScan(id: string, call: { call: 'table' | 'loose' } | { call: 'lasso'; view: number[]; loop: [number, number][]; onto: 'add' | 'off' }, t: TFunction): Promise<void> {
   return work(t, async () => {
-    leaveScanTools();
-    const marked = await askScanWorker({ ...call, scan: id });
-    if (!useStudio.getState().scans.some((scan) => scan.id === id)) return;
+    const { scanMark: before, scanTool } = useStudio.getState();
+    if (!before && scanTool !== 'lasso') leaveScanTools();
+    const { onto, ...rest } = { onto: 'add' as const, ...call };
+    const marked = await askScanWorker({ ...rest, scan: id, ...(before ? { onto } : {}) } as Extract<ScanCall, { call: 'table' | 'loose' | 'lasso' }>);
+    // Taken out, or discarded, while the worker was at it.
+    if (useStudio.getState().scanMark !== before || !useStudio.getState().scans.some((scan) => scan.id === id)) return;
     if (!marked) {
       useStudio.getState().setNotice({ tone: 'info', text: t(`scan.nothing.${call.call}`) });
       return;
     }
-    const geometry = lit(marked.corners);
-    const scanMark: ScanMark = { scan: id, what: call.call, geometry, pieces: marked.pieces ?? null };
-    useStudio.setState({ scanMark });
+    dropMark();
+    if (marked.corners.length === 0) return;
+    // Marked in several ways: only how much it is can be said.
+    const what = before && before.what !== call.call ? 'lasso' : call.call;
+    useStudio.setState({ scanMark: { scan: id, what, geometry: lit(marked.corners), pieces: marked.pieces ?? null } });
   });
 }
 
 export function cutScan(id: string, t: TFunction): Promise<void> {
-  return work(t, async () => show(id, await askScanWorker({ call: 'cut', scan: id })));
+  return work(t, async () => {
+    const { scanTool } = useStudio.getState();
+    await show(id, await askScanWorker({ call: 'cut', scan: id }));
+    // The lasso stays for what is to go next.
+    const { treeSelection } = useStudio.getState();
+    if (treeSelection?.kind === 'scan' && treeSelection.id === id) useStudio.setState({ scanTool });
+  });
 }
 
 /** What the scan comes to with about `within` mm to spare; null when it failed. */

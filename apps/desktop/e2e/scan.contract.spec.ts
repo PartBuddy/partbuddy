@@ -247,14 +247,58 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     if (!canvas) throw new Error('no canvas');
     const [x, y] = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2];
     await page.getByTestId('scan-lasso').click();
-    await page.mouse.move(x - 60, y - 60);
-    await page.mouse.down();
-    for (const [dx, dy] of [[60, -60], [60, 60], [-60, 60]] as const) await page.mouse.move(x + dx, y + dy, { steps: 4 });
-    await page.mouse.up();
-    await expect(mark).toContainText(/inside the loop/);
+    /** A square loop, `half` to each side of its middle, and how many triangles are marked then. */
+    const loop = async (dx: number, half: number) => {
+      const before = (await mark.count()) > 0 ? await mark.textContent() : null;
+      await page.mouse.move(x + dx - half, y - half);
+      await page.mouse.down();
+      for (const [i, j] of [[1, -1], [1, 1], [-1, 1]] as const) await page.mouse.move(x + dx + i * half, y + j * half, { steps: 4 });
+      await page.mouse.up();
+      await expect(mark).toContainText(/^Marked red: [\d,]+ triangles\.$/);
+      if (before !== null) await expect(mark).not.toHaveText(before);
+      return Number((await mark.textContent())?.replace(/\D/g, ''));
+    };
+    const first = await loop(-20, 30);
+    // A second loop adds, one that unmarks takes off.
+    const both = await loop(40, 30);
+    expect(both).toBeGreaterThan(first);
     await shot('lasso');
+    await page.getByTestId('scan-lasso-onto').getByText('Unmark').click();
+    expect(await loop(40, 30)).toBeLessThan(both);
+    // The view still moves: the right button pans, and the left one turns with the space bar held; what is marked stays.
+    const drag = async (button: 'left' | 'right') => {
+      const from = await cameraOf(page);
+      await page.mouse.move(x, y);
+      await page.mouse.down({ button });
+      await page.mouse.move(x + 50, y + 20, { steps: 5 });
+      await page.mouse.up({ button });
+      await cameraSettled(page);
+      expect(await cameraOf(page)).not.toEqual(from);
+    };
+    const kept = await mark.textContent();
+    await drag('right');
+    await page.keyboard.down('Space');
+    await drag('left');
+    await page.keyboard.up('Space');
+    await expect(mark).toHaveText(kept ?? '');
+    // Esc lets everything be, and then puts the lasso away.
     await page.keyboard.press('Escape');
     await expect(mark).toHaveCount(0);
+    await expect(page.getByTestId('scan-lasso-area')).toBeAttached();
+    // The Delete key takes what is marked, not the scan whose row has the focus.
+    await loop(0, 30);
+    await scan.focus();
+    await page.keyboard.press('Delete');
+    await expect(mark).toHaveCount(0);
+    await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
+    await page.keyboard.press('Delete');
+    await expect(scan).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('scan-lasso-area')).toHaveCount(0);
+    await page.getByTestId('scan-undo').click();
+    await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
+    await page.getByRole('button', { name: 'Fit' }).first().click();
+    await cameraSettled(page);
 
     // The front wall and the right one beside it.
     const control = page.getByTestId('scan-control');
