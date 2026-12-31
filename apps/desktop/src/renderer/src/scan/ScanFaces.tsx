@@ -1,4 +1,4 @@
-import { betweenFaces } from '@partbuddy/geometry';
+import { betweenFaces, layerSides, oversizeOf, type SizeCheck } from '@partbuddy/geometry';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,16 +7,20 @@ import { CONTROL_LIMIT } from '../../../shared/scan';
 import { useStudio, type ScanModel } from '../state/store';
 import { Button } from '../ui/Button';
 import { NumberField } from '../ui/Field';
-import { noteControl, scaleScan } from './actions';
+import { dropFaces, noteControl, rightSizeScan } from './actions';
 
-/** What the clicked faces measure, and the control measure: the one check of a scan's scale. */
+/** So little (mm of layer, share of scale) two sizes show of a scan that is right. */
+const RIGHT = { layer: 0.03, scale: 0.002 };
+
+/** What the clicked faces measure, and the control measure: the one check of a scan's size. A second, long one tells its scale from a layer on its surface. */
 export function ScanFaces({ scan }: { scan: ScanModel }) {
   const { t, i18n } = useTranslation();
   const faces = useStudio((s) => s.scanFaces);
   const busy = useStudio((s) => s.scanBusy);
   const [real, setReal] = useState(Number.NaN);
-  // The size that was compared and is off: the question whether to bring the scan to it.
-  const [off, setOff] = useState<{ scan: number; real: number } | null>(null);
+  // The size that was compared and is off: the question whether to bring the scan to it. `before`: another one compared earlier.
+  const [off, setOff] = useState<{ size: SizeCheck; before: SizeCheck | null } | null>(null);
+  const [last, setLast] = useState<SizeCheck | null>(null);
   const number = (value: number, digits = 2) => new Intl.NumberFormat(i18n.language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
   const [first, second] = faces.map((entry) => entry.face);
   const between = first && second ? betweenFaces(first, second) : null;
@@ -26,13 +30,26 @@ export function ScanFaces({ scan }: { scan: ScanModel }) {
   const [asked, setAsked] = useState(size);
   if (asked !== size) {
     setAsked(size);
-    setOff(null);
+    // The faces are put away with the question, for a second size.
+    if (size !== undefined) setOff(null);
   }
   const compare = () => {
-    if (size === undefined || !(real > 0)) return;
-    if (Math.abs(size / real - 1) > CONTROL_LIMIT) setOff({ scan: size, real });
-    else void noteControl(scan.id, { scan: size, real }, t);
+    if (size === undefined || !first || !(real > 0)) return;
+    const now = { scan: size, real, sides: layerSides(first, second) };
+    const before = last && Math.abs(last.scan / size - 1) > 0.01 ? last : null;
+    setLast(now);
+    const both = before && oversizeOf(now, before);
+    const right = both && typeof both === 'object' ? Math.abs(both.layer) < RIGHT.layer && Math.abs(both.scale - 1) < RIGHT.scale : !before && Math.abs(size / real - 1) <= CONTROL_LIMIT;
+    if (right) void noteControl(scan.id, { scan: size, real }, t);
+    else {
+      setOff({ size: now, before });
+      setReal(Number.NaN);
+      dropFaces();
+    }
   };
+  const two = off?.before ? oversizeOf(off.size, off.before) : null;
+  const found = off && (two && typeof two === 'object' ? two : oversizeOf(off.size));
+  const percent = (scale: number) => ({ percent: number(Math.abs(scale - 1) * 100, 1), way: Math.abs(scale - 1) < 0.0005 ? 'right' : scale > 1 ? 'large' : 'small' });
   const { control } = scan;
   return (
     <>
@@ -73,18 +90,35 @@ export function ScanFaces({ scan }: { scan: ScanModel }) {
           </Button>
         </div>
       ) : null}
-      {off ? (
-        <div className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-subtle p-2" data-testid="scan-control-off">
-          <p className="text-xs text-text" role="status">
-            {t('scan.control.off', { percent: number(Math.abs(off.scan / off.real - 1) * 100, 1), way: off.scan > off.real ? 'large' : 'small', scan: number(off.scan), real: number(off.real) })}
+      {off && found && typeof found === 'object' ? (
+        <div className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-text" data-testid="scan-control-off" data-layer={found.layer.toFixed(3)} data-scale={found.scale.toFixed(4)}>
+          <p role="status">
+            {two === 'twisted'
+              ? t('scan.control.twisted')
+              : t(found.told ? 'scan.control.both' : found.layer === 0 ? 'scan.control.off' : 'scan.control.layer', {
+                  ...percent(found.told ? found.scale : off.size.scan / off.size.real),
+                  scan: number(off.size.scan),
+                  real: number(off.size.real),
+                  layer: number(Math.abs(found.layer)),
+                  side: found.layer > 0 ? 'more' : 'less',
+                })}
           </p>
+          {two === 'alike' ? <p>{t('scan.control.alike')}</p> : null}
+          {busy ? <p role="status">{t('scan.control.working')}</p> : null}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" isDisabled={busy} onPress={() => void noteControl(scan.id, off, t).then(() => setOff(null))} data-testid="scan-control-leave">
+            <Button size="sm" isDisabled={busy} onPress={() => void noteControl(scan.id, { scan: off.size.scan, real: off.size.real }, t).then(() => setOff(null))} data-testid="scan-control-leave">
               {t('scan.control.leave')}
             </Button>
-            <Button size="sm" variant="primary" isDisabled={busy} onPress={() => void scaleScan(scan.id, off.scan, off.real, t)} data-testid="scan-control-scale">
-              {t('scan.control.scale')}
-            </Button>
+            {two === 'twisted' || found.told ? null : (
+              <Button size="sm" variant={found.layer === 0 ? 'primary' : 'secondary'} isDisabled={busy} onPress={() => void rightSizeScan(scan.id, off.size, { layer: 0, scale: off.size.scan / off.size.real, told: false }, t)} data-testid="scan-control-scale">
+                {t('scan.control.scale')}
+              </Button>
+            )}
+            {two === 'twisted' || (found.layer === 0 && !found.told) ? null : (
+              <Button size="sm" variant="primary" isDisabled={busy} onPress={() => void rightSizeScan(scan.id, off.size, found, t)} data-testid="scan-control-layer">
+                {t(found.told ? 'scan.control.right' : 'scan.control.move')}
+              </Button>
+            )}
           </div>
         </div>
       ) : control === 'stated' ? (
@@ -93,7 +127,7 @@ export function ScanFaces({ scan }: { scan: ScanModel }) {
         </p>
       ) : typeof control === 'object' ? (
         <p className="px-1 text-xs text-text-muted tabular-nums" data-testid="scan-control" data-state="checked">
-          {t(control.scaled ? 'scan.control.scaled' : Math.abs(control.scan / control.real - 1) > CONTROL_LIMIT ? 'scan.control.left' : 'scan.control.checked', { scan: number(control.scan), real: number(control.real) })}
+          {t(control.told ? 'scan.control.righted' : control.layer !== undefined ? 'scan.control.moved' : control.scaled ? 'scan.control.scaled' : Math.abs(control.scan / control.real - 1) > CONTROL_LIMIT ? 'scan.control.left' : 'scan.control.checked', { scan: number(control.scan), real: number(control.real), layer: number(Math.abs(control.layer ?? 0)), side: (control.layer ?? 0) >= 0 ? 'more' : 'less', ...percent(control.scale ?? 1) })}
         </p>
       ) : (
         <div className="flex gap-1 rounded-md border border-warning-border bg-warning-subtle p-2 text-xs text-text" data-testid="scan-control" data-state={control ?? 'open'}>

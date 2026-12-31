@@ -1209,8 +1209,17 @@
       "left": "Kontrollmaß weicht ab: Teil {real} mm, Scan {scan} mm. Der Scan blieb, wie er war.",
       "scaled": "Scan angepasst: von {scan} auf {real} mm.",
       "off": "Der Scan ist {percent} % zu {way, select, large {groß} other {klein}}: {scan} statt {real} mm. Sind es dieselben Flächen, bring den ganzen Scan auf das gemessene Maß.",
-      "scale": "Scan anpassen",
-      "leave": "So lassen"
+      "scale": "Maßstab anpassen",
+      "leave": "So lassen",
+      "layer": "Der Scan misst hier {scan} statt {real} mm. Ein Maß allein verrät nicht, woran das liegt. Angenommen wird, dass {side, select, more {rundum {layer} mm je Seite zu viel sind} other {rundum {layer} mm je Seite fehlen}}; als falscher Maßstab wäre er {percent} % zu {way, select, large {groß} other {klein}}. Sicher wird es mit einem zweiten Maß, das mindestens zweieinhalbmal so lang ist.",
+      "both": "Aus beiden Maßen: Auf der Fläche {side, select, more {sind {layer} mm je Seite zu viel} other {fehlen {layer} mm je Seite}}, und der Maßstab {way, select, right {stimmt} large {ist {percent} % zu groß} other {ist {percent} % zu klein}}.",
+      "alike": "Das zweite Maß ist dem ersten in der Länge zu ähnlich, um beides zu unterscheiden.",
+      "twisted": "Die beiden Maße passen nicht zusammen. Prüf, ob du am Teil dieselben Flächen gemessen hast.",
+      "move": "Fläche versetzen",
+      "right": "Scan berichtigen",
+      "working": "Die Fläche wird neu gezogen, das dauert ein paar Sekunden …",
+      "moved": "Fläche um {layer} mm je Seite nach {side, select, more {innen} other {außen}} versetzt, damit aus {scan} mm {real} werden. Dass es am Auftrag liegt und nicht am Maßstab, ist angenommen.",
+      "righted": "Nach zwei Maßen berichtigt: Fläche {layer} mm je Seite nach {side, select, more {innen} other {außen}}, Maßstab {way, select, right {stimmte} large {war {percent} % zu groß} other {war {percent} % zu klein}}."
     },
     "cut": {
       "title": "Schnitt",

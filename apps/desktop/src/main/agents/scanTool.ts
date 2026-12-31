@@ -145,6 +145,9 @@ function scaleOf({ control }: ScanEntry, designed = false): string {
   if (control === undefined) return 'scale NOT checked against the real part';
   if (control === 'skipped') return 'scale not checked, the user went on without: say that fits may be off';
   if (control === 'stated') return 'scale stated by the file (a 3MF names its unit)';
+  const layer = control.layer === undefined ? '' : `surface moved by ${mm(-control.layer)} mm a side`;
+  if (control.told) return `size put right by two sizes the user measured: ${layer || 'surface not moved'}, scale divided by ${String(Math.round((control.scale ?? 1) * 10_000) / 10_000)}`;
+  if (layer) return `${layer} to meet the ${mm(control.real)} mm the user measured; that it is an even layer and not the scale is ASSUMED from this one size`;
   if (control.scaled) return `scale brought to the ${mm(control.real)} mm the user measured`;
   return Math.abs(control.scan / control.real - 1) > CONTROL_LIMIT ? `scale off: ${mm(control.scan)} mm in the scan for ${mm(control.real)} mm on the part, left so by the user` : 'scale checked with a caliper';
 }

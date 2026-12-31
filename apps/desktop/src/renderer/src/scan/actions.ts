@@ -1,4 +1,4 @@
-import { betweenFaces, DEVIATION_FAR } from '@partbuddy/geometry';
+import { betweenFaces, DEVIATION_FAR, type Oversize, type SizeCheck } from '@partbuddy/geometry';
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { TFunction } from 'i18next';
 
@@ -166,6 +166,12 @@ function sameFace(a: Face, b: Face): boolean {
   return a.surface.kind === b.surface.kind && angle === undefined && distance < 0.1 && Math.abs(radiusOf(a) - radiusOf(b)) < 0.1;
 }
 
+/** Takes the measured faces off, so the next one is measured on its own; the tool stays. */
+export function dropFaces(): void {
+  for (const { geometry } of useStudio.getState().scanFaces) geometry.dispose();
+  useStudio.setState({ scanFaces: [] });
+}
+
 /** Measures the face at `point`, beside the one measured before; a third starts anew. */
 export function measureFace(id: string, point: [number, number, number], t: TFunction): Promise<void> {
   return work(t, async () => {
@@ -185,11 +191,11 @@ export function measureFace(id: string, point: [number, number, number], t: TFun
   });
 }
 
-/** Brings the scan to the size measured on the real part. */
-export function scaleScan(id: string, scan: number, real: number, t: TFunction): Promise<void> {
+/** Brings the scan to a size measured on the real part, by what is taken to make it too large. */
+export function rightSizeScan(id: string, { scan, real }: SizeCheck, { layer, scale, told }: Oversize, t: TFunction): Promise<void> {
   return work(t, async () => {
-    await show(id, await askScanWorker({ call: 'scale', scan: id, by: real / scan }));
-    await platform().scans.control(id, { scan, real, scaled: true });
+    await show(id, await askScanWorker({ call: 'scale', scan: id, layer, scale }));
+    await platform().scans.control(id, { scan, real, scaled: true, ...(layer === 0 ? {} : { layer }), ...(told ? { told, scale } : {}) });
   });
 }
 

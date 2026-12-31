@@ -2,9 +2,9 @@ import type { Matrix4 } from 'three';
 
 import type { ScanMesh } from './scan';
 import { AGREES, alignScans, fitOf, RIM, ScanSide, type Alignment, type ScanFit } from './scanAlign';
-import { facetsOf, loosePieces, movedScan, withoutTriangles } from './scanEdit';
+import { calmNormals, facetsOf, loosePieces, movedScan, withoutTriangles } from './scanEdit';
 import { surfaceThrough, type Samples } from './scanField';
-import { add, cross, sub, unit, type Vec3 } from './scanVec';
+import { add, sub, type Vec3 } from './scanVec';
 
 /**
  * Aligned scans of a part as one mesh. Where several have the surface they are averaged, each fading out towards its rim, so no
@@ -65,23 +65,6 @@ function averaged(side: ScanSide, others: ScanSide[]): Samples {
   };
 }
 
-/** The way the surface faces round each corner, by area and with its neighbours: the tiny triangles of a noisy scan face anywhere. */
-function calmNormals({ positions, index }: ScanMesh): (v: number) => Vec3 {
-  const at = (list: ArrayLike<number>, v: number): Vec3 => [list[v * 3] ?? 0, list[v * 3 + 1] ?? 0, list[v * 3 + 2] ?? 0];
-  let sums = new Float64Array(positions.length);
-  for (const round of [0, 1]) {
-    const next = new Float64Array(positions.length);
-    for (let i = 0; i < index.length; i += 3) {
-      const corners = [index[i] ?? 0, index[i + 1] ?? 0, index[i + 2] ?? 0] as const;
-      const [a, b, c] = corners.map((v) => at(round === 0 ? positions : sums, v)) as [Vec3, Vec3, Vec3];
-      const own = round === 0 ? cross(sub(b, a), sub(c, a)) : add(add(a, b), c);
-      for (const v of corners) for (const k of [0, 1, 2] as const) next[v * 3 + k] = (next[v * 3 + k] ?? 0) + own[k];
-    }
-    sums = next;
-  }
-  return (v) => unit(at(sums, v));
-}
-
 /**
  * Lays each scan of a part on those that already lie, the first one stays: what fits at once, then what only now has enough in
  * common with the others, last what fits but may slide. Null for one that finds no place, or several.
@@ -122,7 +105,7 @@ function together(scans: ScanMesh[]): ScanMesh {
 }
 
 /** The grid that gives the surface as many triangles as the scan has for it. */
-function stepFor(scan: ScanMesh): number {
+export function stepFor(scan: ScanMesh): number {
   const { area } = facetsOf(scan);
   return Math.max(0.1, 2.9 * Math.sqrt(area.reduce((sum, value) => sum + value, 0) / area.length));
 }
