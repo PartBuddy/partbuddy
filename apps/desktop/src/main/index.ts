@@ -1696,8 +1696,18 @@ if (!app.requestSingleInstanceLock()) {
       const [file] = picked.filePaths;
       return picked.canceled || !file ? null : file;
     };
+    // Several files come in one after the other. An answer the user gives for all of them holds for those named with the question.
+    const answered = new Map<string, { response: number; files: Set<string> }>();
+    const askOnce = async (question: string, file: string, others: readonly string[], options: Electron.MessageBoxOptions): Promise<number> => {
+      const before = answered.get(question);
+      if (before?.files.delete(file)) return before.response;
+      const all: Electron.MessageBoxOptions = others.length > 0 ? { ...options, checkboxLabel: german ? 'Gilt für alle übrigen Dateien' : 'The same for all other files' } : options;
+      const { response, checkboxChecked } = mainWindow ? await dialog.showMessageBox(mainWindow, all) : await dialog.showMessageBox(all);
+      if (others.length > 0 && checkboxChecked) answered.set(question, { response, files: new Set(others) });
+      return response;
+    };
     // An STL or OBJ states no unit and SolidCraft reads millimetres: one of an unlikely size is asked about (audit D44).
-    const askUnit = async (file: string, size: [number, number, number] | null, scan = false): Promise<MeshUnit | null> => {
+    const askUnit = async (file: string, size: [number, number, number] | null, others: readonly string[], scan?: string): Promise<MeshUnit | null> => {
       let bed: [number, number, number] = [256, 256, 256];
       try {
         bed = printProfiles.part().printer.bed;
@@ -1722,13 +1732,12 @@ if (!app.requestSingleInstanceLock()) {
         cancelId: 0,
         noLink: true,
       };
-      const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options);
-      const unit = MESH_UNITS[response] ?? 'mm';
+      const unit = MESH_UNITS[await askOnce(scan === undefined ? 'unit' : 'scan-unit', scan ?? file, others, options)] ?? 'mm';
       log(`an imported mesh measured ${shown} mm; the user said it is in ${unit}`);
       return unit === 'mm' ? null : unit;
     };
     // A large STL or OBJ may be a part or a 3D scan, and only the user knows which.
-    const isScan = async (file: string, kind: ImportKind): Promise<boolean> => {
+    const isScan = async (file: string, kind: ImportKind, others: readonly string[]): Promise<boolean> => {
       if (kind !== 'mesh' || !maybeScan(file)) return kind === 'scan';
       const options: Electron.MessageBoxOptions = {
         type: 'question',
@@ -1742,8 +1751,7 @@ if (!app.requestSingleInstanceLock()) {
         cancelId: 0,
         noLink: true,
       };
-      const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options);
-      return response === 1;
+      return (await askOnce('scan', file, others, options)) === 1;
     };
     // The scans of the open project: files beside the design, shown and measured by the view, unknown to SolidCraft.
     const scanFolder = (): string => {
@@ -1769,29 +1777,43 @@ if (!app.requestSingleInstanceLock()) {
       return folder ? readScans(folder) : [];
     });
     bridge.handle(invokeChannels.scanLoad, async ({ path }) => {
-      let file = path;
-      if (!file) {
+      let files = path ? [path] : [];
+      if (!path) {
         const options: Electron.OpenDialogOptions = {
-          title: german ? 'Scan oder Modell als Vorlage laden' : 'Load scan or model as template',
+          title: german ? 'Scans oder Modelle als Vorlage laden' : 'Load scans or models as templates',
           defaultPath: app.getPath('documents'),
-          properties: ['openFile'],
+          properties: ['openFile', 'multiSelections'],
           filters: [{ name: german ? '3D-Scan oder Modell (PLY, STL, OBJ, 3MF)' : '3D scan or model (PLY, STL, OBJ, 3MF)', extensions: [...SCAN_EXTENSIONS] }],
         };
         const picked = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-        if (picked.canceled || !picked.filePaths[0]) return { loaded: false };
-        file = picked.filePaths[0];
+        if (picked.canceled || picked.filePaths.length === 0) return { loaded: false, refused: [] };
+        files = picked.filePaths;
       }
-      const kind = checkImportFile(file);
-      if (kind !== 'scan' && kind !== 'mesh') throw new Error('not a scan: PartBuddy reads PLY, STL, OBJ and 3MF');
-      await loadScan(file);
-      return { loaded: true };
+      const refused: { name: string; why: string }[] = [];
+      for (const file of files) {
+        try {
+          if (!['scan', 'mesh'].includes(checkImportFile(file))) throw new Error('not a scan: PartBuddy reads PLY, STL, OBJ and 3MF');
+          await loadScan(file);
+        } catch (error) {
+          if (files.length === 1) throw error;
+          // The others are still loaded.
+          refused.push({ name: basename(file).slice(0, 255), why: (error as Error).message.slice(0, 500) });
+        }
+      }
+      return { loaded: refused.length < files.length, refused: refused.slice(0, 100) };
     });
     bridge.handle(invokeChannels.scanRead, ({ id }) => readScanFile(scanFolder(), id));
+    // One question after the other: the answer to the first may hold for all scans loaded with it.
+    let settled = Promise.resolve();
     bridge.handle(invokeChannels.scanSettleUnit, async ({ id, size, part }) => {
       const folder = scanFolder();
-      const scan = findScan(folder, id);
-      // The question stays open for as long as the user takes: the folder is the one it was asked for.
-      if (scan.unit === null) changeScan(folder, id, { unit: (await askUnit(`${scan.name}.${scan.format}`, size, true)) ?? 'mm', ...(part === undefined ? {} : { part }) });
+      const settle = settled.then(async () => {
+        const scan = findScan(folder, id);
+        // The question stays open for as long as the user takes: the folder is the one it was asked for.
+        if (scan.unit === null) changeScan(folder, id, { unit: (await askUnit(`${scan.name}.${scan.format}`, size, readScans(folder).flatMap((other) => (other.unit === null && other.id !== id ? [other.id] : [])), id)) ?? 'mm', ...(part === undefined ? {} : { part }) });
+      });
+      settled = settle.catch(() => undefined);
+      await settle;
       return findScan(folder, id);
     });
     bridge.handle(invokeChannels.scanRename, ({ id, name }) => {
@@ -1916,7 +1938,7 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
-    bridge.handle(invokeChannels.projectImport, async ({ path }) => {
+    bridge.handle(invokeChannels.projectImport, async ({ path, others = [] }) => {
       const file = path ?? (await pickImport(false));
       if (!file) return { opened: false, imported: false };
       const kind = checkImportFile(file);
@@ -1924,7 +1946,7 @@ if (!app.requestSingleInstanceLock()) {
       let target: string;
       let size: [number, number, number] | null = null;
       let warnings: string[] = [];
-      const scan = await isScan(file, kind);
+      const scan = await isScan(file, kind, others);
       if (kind === 'design') target = projectStore.importDesign(file);
       else if (kind === 'package') target = await importPackage(file, projectStore);
       else {
@@ -1940,7 +1962,7 @@ if (!app.requestSingleInstanceLock()) {
             writePlaceholders(dirname(target), createdBodies(inserted));
             warnings = warningsOf(inserted);
           } else ({ size, warnings } = await supervisor.designFromFile(file, kind, target));
-          const unit = kind === 'mesh' && !scan ? await askUnit(file, size) : null;
+          const unit = kind === 'mesh' && !scan ? await askUnit(file, size, others) : null;
           if (unit && kind === 'mesh') ({ size, warnings } = await supervisor.designFromFile(file, kind, target, unit));
         } catch (error) {
           rmSync(dirname(target), { recursive: true, force: true });
@@ -2042,14 +2064,14 @@ if (!app.requestSingleInstanceLock()) {
       log(`made a new project from the template ${template}`);
       return { opened: true, imported: false };
     });
-    bridge.handle(invokeChannels.designInsert, async ({ path }) => {
+    bridge.handle(invokeChannels.designInsert, async ({ path, others = [] }) => {
       assistantIdle();
       const file = path ?? (await pickImport(true));
       if (!file) return { inserted: false, name: null, bodies: [] };
       const kind = checkImportFile(file);
       if (kind === 'design' || kind === 'package') throw new Error('a SolidCraft design or project package opens as a project of its own');
       const name = basename(file).slice(0, 255);
-      if ((await isScan(file, kind)) || kind === 'scan') {
+      if ((await isScan(file, kind, others)) || kind === 'scan') {
         await loadScan(file);
         return { inserted: true, name, bodies: [], scan: true as const };
       }
@@ -2058,7 +2080,7 @@ if (!app.requestSingleInstanceLock()) {
       await steps.recordUser(describeUserAction({ kind: 'insertFile', name }), async () => {
         let inserted = await supervisor.insertFile(file, kind);
         const after = await supervisor.history();
-        const unit = kind === 'mesh' ? await askUnit(file, inserted.size) : null;
+        const unit = kind === 'mesh' ? await askUnit(file, inserted.size, others) : null;
         if (unit) {
           // The design keeps the millimetre mesh and not the unit, so the file goes in again in the unit the user named.
           // Only the insert is taken back: while the question was open the assistant or the user may have changed the design.

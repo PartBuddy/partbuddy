@@ -8,12 +8,12 @@ import { failureNotice, withWarnings } from '../ui/failure';
 /**
  * Runs a project action that switches the design (new, open, import, duplicate, trash): the
  * conversation is saved first, the start page closes once the next project is open, and a failure
- * shows as a notice. Shared by the project menu and the start page (B2, B3).
+ * shows as a notice. `then` runs once the next project is open. Shared by the project menu and the start page (B2, B3).
  */
-export function useProjectSwitch(): (work: () => Promise<unknown>) => void {
+export function useProjectSwitch(): (work: () => Promise<unknown>, then?: () => void) => void {
   const { t, i18n } = useTranslation();
   return useCallback(
-    (work: () => Promise<unknown>) => {
+    (work: () => Promise<unknown>, then?: () => void) => {
       void beforeProjectSwitch()
         .then(work)
         .then((result) => {
@@ -31,6 +31,7 @@ export function useProjectSwitch(): (work: () => Promise<unknown>) => void {
             useStudio.getState().setNotice(withWarnings(mesh ? { tone: 'info', text: t('project.importedMesh') + size } : { tone: 'success', text: t('project.imported') }, warnings, t));
           }
         })
+        .then(then)
         .catch((error: unknown) => {
           useStudio.getState().setNotice(failureNotice(error, t));
         });

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { UNIT_MM, type ScanEntry } from '../../../shared/scan';
 import { platform } from '../platform';
 import { useStudio, type ScanModel } from '../state/store';
-import { failureNotice } from '../ui/failure';
+import { failureNotice, noticeOfSeveral } from '../ui/failure';
 import { checkScan, leaveScanTools } from './actions';
 import { answerScan } from './answers';
 import { scanGeometry } from './prepare';
@@ -36,13 +36,22 @@ export function useScans(): void {
     let live = true;
     const number = (value: number, digits = 0) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: digits }).format(value);
 
+    // One file after the other: three of 80 MB at once would all lie in memory while the first is read.
+    let reading: Promise<unknown> = Promise.resolve();
+
     const load = async (entry: ScanEntry) => {
       // Whether the scan is still wanted: another project or a removal may come while it is read.
       const wanted = () => live && useStudio.getState().scans.some((scan) => scan.id === entry.id);
       try {
-        const read = async (part: ScanEntry['part']) => {
+        const readNow = async (part: ScanEntry['part']) => {
+          if (!wanted()) return null;
           const bytes = await api.read(entry.id);
           return wanted() ? askScanWorker({ call: 'read', scan: entry.id, bytes, format: entry.edited ? 'ply' : entry.format, ...(part === undefined ? {} : { part }) }, [bytes.buffer as ArrayBuffer]) : null;
+        };
+        const read = (part: ScanEntry['part']) => {
+          const next = reading.then(() => readNow(part));
+          reading = next.catch(() => undefined);
+          return next;
         };
         let { part } = entry;
         let found = await read(part);
@@ -63,13 +72,13 @@ export function useScans(): void {
         const lacking = await checkScan(entry.id);
         if (entry.unit === null && wanted()) {
           const loaded = t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) });
-          useStudio.getState().setNotice({ tone: 'success', text: lacking ? `${loaded} ${t('scan.check.found')}` : loaded });
+          noticeOfSeveral({ tone: 'success', text: lacking ? `${loaded} ${t('scan.check.found')}` : loaded });
         }
       } catch (error) {
         if (!wanted()) return;
         setScan(entry.id, { status: 'error' });
         const reason = error instanceof ScanFailure ? error.reason : null;
-        useStudio.getState().setNotice(reason ? { tone: 'danger', text: t(`scan.${reason}`, { name: entry.name }) } : failureNotice(error, t, { title: t('scan.failed', { name: entry.name }) }));
+        noticeOfSeveral(reason ? { tone: 'danger', text: t(`scan.${reason}`, { name: entry.name }) } : failureNotice(error, t, { title: t('scan.failed', { name: entry.name }) }));
       }
     };
 
