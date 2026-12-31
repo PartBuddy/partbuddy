@@ -38,6 +38,8 @@ export const HULL_TRIANGLES = 9_000;
 /** How far the cutter reaches out of the opening, so a holder higher than the scan stays open. */
 const BEYOND = 20;
 const FAR = 1e3;
+/** Taken off first (mm): next to no folds, and a sixteenth of the triangles left for the places where coarser steps fold. */
+const FIRST = 0.03;
 
 /** How coarse the grid has to be for a box of this size. */
 export function hullStep(size: Vec3, { clearance, bridge }: Pick<HullOptions, 'clearance' | 'bridge'>): number {
@@ -60,11 +62,13 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
   // Fewer triangles cost accuracy: the bound grows until SolidCraft can cut with the result, and the hull with it, so what
   // the simplifier may take off is given first and the clearance is kept.
   let mesh: ScanMesh | null = null;
-  for (const slack of [0.03, 0.06, 0.12, 0.2, 0.35]) {
+  for (const slack of [FIRST, 0.06, 0.12, 0.2, 0.35]) {
     const fine = surfaceOf(grid, slack / 2);
     // Drawn out before it is simplified: long triangles stretched afterwards would run through one another.
     if (opening) fine.positions = pulled(fine.positions, grid);
-    mesh = { ...fine, index: simplified(fine, slack, 4 * grid.step) };
+    const some = simplified(fine.positions, fine.index, FIRST, 4 * grid.step) ?? fine.index;
+    const fewer = slack > FIRST && some.length / 3 > HULL_TRIANGLES ? simplified(fine.positions, some, slack - FIRST, 4 * grid.step, HULL_TRIANGLES) : some;
+    mesh = { ...fine, index: fewer ?? some };
     if (mesh.index.length / 3 <= HULL_TRIANGLES) break;
   }
   if (!mesh || mesh.index.length === 0) throw new Error('the scan gives no hull');
@@ -73,19 +77,20 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
 }
 
 /**
- * The mesh with fewer triangles, at most `slack` mm off. The simplifier folds a noisy wall over itself in places, and SolidCraft
- * refuses to cut with a surface that runs through itself: round such a place the mesh stays as fine as it was.
+ * The triangles `index` made fewer, each at most `slack` mm off. The simplifier folds a noisy wall over itself in places, and
+ * SolidCraft refuses to cut with a surface that runs through itself: round such a place the mesh stays as it was. Null when
+ * more than `most` are left.
  */
-function simplified({ positions, index }: ScanMesh, slack: number, around: number): Uint32Array {
+function simplified(positions: Float32Array, index: Uint32Array, slack: number, around: number, most = Infinity): Uint32Array | null {
   const kept = new Uint8Array(positions.length / 3);
   let made = index;
-  for (let reach = around; reach <= 8 * around; reach *= 2) {
+  for (let round = 0; round < 8; round += 1) {
     [made] = MeshoptSimplifier.simplifyWithAttributes(index, positions, 3, new Float32Array(kept.length), 1, [0], kept, 0, slack, ['ErrorAbsolute']);
-    if (made.length / 3 > HULL_TRIANGLES) return made;
+    if (made.length / 3 > most) return null;
     const crossing = [...crossingCorners({ positions, index: made })];
     if (crossing.length === 0) return made;
     for (let v = 0; v < kept.length; v += 1)
-      if (!kept[v] && crossing.some((c) => Math.hypot((positions[v * 3] ?? 0) - (positions[c * 3] ?? 0), (positions[v * 3 + 1] ?? 0) - (positions[c * 3 + 1] ?? 0), (positions[v * 3 + 2] ?? 0) - (positions[c * 3 + 2] ?? 0)) < reach)) kept[v] = 1;
+      if (!kept[v] && crossing.some((c) => Math.hypot((positions[v * 3] ?? 0) - (positions[c * 3] ?? 0), (positions[v * 3 + 1] ?? 0) - (positions[c * 3 + 1] ?? 0), (positions[v * 3 + 2] ?? 0) - (positions[c * 3 + 2] ?? 0)) < around)) kept[v] = 1;
   }
   return made;
 }

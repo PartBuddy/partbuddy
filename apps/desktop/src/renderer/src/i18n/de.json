@@ -1167,6 +1167,7 @@
       "table": "Keine Tischfläche gefunden. Nimm das Lasso für das, was weg soll.",
       "loose": "Der Scan hat keine losen Stücke.",
       "lasso": "In der Schlinge liegt nichts vom Scan.",
+      "straight": "Der Scan steht schon gerade.",
       "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche.",
       "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel.",
       "cut": "Hier trifft die Ebene den Scan nicht.",

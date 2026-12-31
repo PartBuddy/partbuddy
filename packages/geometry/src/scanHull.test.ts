@@ -83,6 +83,21 @@ describe('scanHull', () => {
     expect(Math.max(...heights)).toBeLessThan(1.5);
   });
 
+  it('keeps the room round a rough scan, where the simplifier folds the wall', async () => {
+    const lever = noisyLever();
+    let seed = 5;
+    const rough = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 2147483647 - 0.5) * 0.2;
+    };
+    const scan = { ...lever, positions: lever.positions.map((value) => value * 1.4 + rough()) };
+    const { mesh } = await scanHull(scan, { clearance: 0.4, opening: [0, 0, 1], bridge: 6 });
+    expect(mesh.index.length / 3).toBeLessThan(HULL_TRIANGLES);
+    expect(crossingCorners(mesh).size).toBe(0);
+    // 0.03 mm when the places kept fine had left only the coarsest step to the rest.
+    expect(room(scan, mesh)[0]).toBeGreaterThan(0.2);
+  }, 120_000);
+
   it('measures the room in what was cut, and where the thing runs into it', async () => {
     const { mesh } = await scanHull(box, { clearance: 0.4, opening: null, bridge: 6 });
     const good = pocketRoom(box, { ...mesh, index: mesh.index.slice().reverse() }, 0.4);

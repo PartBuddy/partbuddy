@@ -151,7 +151,7 @@ export function standScan(id: string, by: { point: [number, number, number]; way
   return work(t, async () => {
     const stood = await askScanWorker(by ? { call: 'stand', scan: id, ...by } : { call: 'straight', scan: id });
     if (!stood) {
-      useStudio.getState().setNotice({ tone: 'info', text: t('scan.nothing.front') });
+      useStudio.getState().setNotice({ tone: 'info', text: t(by ? 'scan.nothing.front' : 'scan.nothing.straight') });
       return;
     }
     await show(id, stood);

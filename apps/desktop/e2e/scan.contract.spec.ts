@@ -241,6 +241,9 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await expect.poll(height).toBe(20);
     await cameraSettled(page);
     await shot('straight');
+    // Once more it says so, and leaves no step to take back.
+    await page.getByTestId('scan-straight').click();
+    await expect(page.getByTestId('notice')).toHaveText('The scan stands straight already.');
     await page.getByTestId('scan-undo').click();
     await expect.poll(height).toBe(30);
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
