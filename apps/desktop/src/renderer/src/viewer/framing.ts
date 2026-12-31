@@ -71,20 +71,21 @@ const LEAST_FREE = 0.35;
 
 /**
  * The regions left free by what covers the view (toolbar, panels, cube, axes): a cover in a corner leaves the view beside
- * it or the view below (above) it, one across the middle only the latter. The whole view where nothing usable is left.
+ * it or the view below (above) it, one across the middle the latter and what is wide enough on either side. The whole view where nothing usable is left.
  */
 export function freeRegions(covers: readonly Region[]): Region[] {
   const whole: Region = { minX: RIM - 1, maxX: 1 - RIM, minY: RIM - 1, maxY: 1 - RIM };
+  const usable = ({ minX, maxX, minY, maxY }: Region) => maxX - minX >= 2 * LEAST_FREE && maxY - minY >= 2 * LEAST_FREE;
   let regions = [whole];
   for (const cover of covers) {
     regions = regions.flatMap((region) => {
       const level = cover.minY + cover.maxY > 0 ? { ...region, maxY: Math.min(region.maxY, cover.minY) } : { ...region, minY: Math.max(region.minY, cover.maxY) };
-      if (cover.minX < 0 && cover.maxX > 0) return [level];
-      return [level, cover.minX >= 0 ? { ...region, maxX: Math.min(region.maxX, cover.minX) } : { ...region, minX: Math.max(region.minX, cover.maxX) }];
+      const left = { ...region, maxX: Math.min(region.maxX, cover.minX) };
+      const right = { ...region, minX: Math.max(region.minX, cover.maxX) };
+      return [level, ...(cover.maxX > 0 ? [left] : []), ...(cover.minX < 0 ? [right] : [])].filter(usable);
     });
   }
-  const usable = regions.filter((region) => region.maxX - region.minX >= 2 * LEAST_FREE && region.maxY - region.minY >= 2 * LEAST_FREE);
-  return usable.length > 0 ? usable : [whole];
+  return regions.length > 0 ? regions : [whole];
 }
 
 /**

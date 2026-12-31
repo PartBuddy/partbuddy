@@ -82,6 +82,11 @@ describe('freeRegions', () => {
     ]);
   });
 
+  it('leaves the view beside a tall panel that reaches past the middle of a narrow one', () => {
+    // The scan panel in a window of 1024 × 768 with the project panel open.
+    expect(freeRegions([{ minX: -1, maxX: 0.05, minY: -0.6, maxY: 0.9 }])).toEqual([{ minX: 0.05, maxX: 0.95, minY: -0.95, maxY: 0.95 }]);
+  });
+
   it('gives the whole view where nothing usable is left', () => {
     expect(freeRegions([{ minX: -1, maxX: 1, minY: -1, maxY: 1 }])).toEqual([{ minX: -0.95, maxX: 0.95, minY: -0.95, maxY: 0.95 }]);
   });
