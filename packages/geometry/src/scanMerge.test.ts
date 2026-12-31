@@ -7,7 +7,7 @@ import { movedScan } from './scanEdit';
 import { mergeScans } from './scanMerge';
 import { ScanSurfaceTree } from './scanSurface';
 import { norm, sub, type Vec3 } from './scanVec';
-import { block, bracket, solidMesh, pin, plate, scannedFrom, type Shape } from './testShapes';
+import { block, bracket, solidMesh, pin, plate, scannedFrom, wavySheet, type Shape } from './testShapes';
 
 const POSE = new Matrix4().makeRotationAxis(new Vector3(0.3, -0.8, 0.5).normalize(), 2.1).setPosition(40, -25, 60);
 const HOME = POSE.clone().invert();
@@ -52,6 +52,16 @@ describe('two scans of one part', { timeout: 120_000 }, () => {
     const [only, ...others] = alignScans(top, new ScanSide(movedScan(under.scan, new Matrix4().makeTranslation(0.4, -0.2, 0.3).multiply(HOME))));
     expect(others).toEqual([]);
     expect(only && norm([(only.motion.elements[12]) + 0.4, only.motion.elements[13] - 0.2, only.motion.elements[14] + 0.3])).toBeLessThan(0.05);
+  });
+
+  it('ends a blade at its edge, where each scan runs on past it', () => {
+    // Both sides of a wedge with its edge at x = 10, each drawn on for 1.2 mm.
+    const side = (up: 1 | -1) => new ScanSide(wavySheet(40, 60, (u, v) => [up > 0 ? u * 11.2 : 11.2 - u * 11.2, v * 20, up * 0.35 * (10 - (up > 0 ? u * 11.2 : 11.2 - u * 11.2))], false));
+    const { mesh } = mergeScans(side(1), side(-1), new Matrix4(), true);
+    const far = [...new Set(mesh?.index)].map((v) => mesh?.positions[v * 3] ?? 0);
+    // Where the blade is thinner than the grid is wide, it is not drawn.
+    expect(Math.max(...far)).toBeGreaterThan(9);
+    expect(Math.max(...far)).toBeLessThan(10.4);
   });
 
   // Only the straight walls of the block are in both scans: along them it stays loose, which is said.

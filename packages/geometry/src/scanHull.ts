@@ -301,21 +301,29 @@ const CELLS = Array.from({ length: 256 }, (_, mask) =>
 );
 
 /** The surface where the hull ends, `grow` mm further out. */
-export function surfaceOf({ inside, counts: [nx, ny, nz], origin, step, layer }: Grid, grow: number): ScanMesh {
-  const corner = [0, 1, nx, nx + 1, layer, layer + 1, layer + nx, layer + nx + 1];
+export function surfaceOf({ inside, layer, ...grid }: Grid, grow: number): ScanMesh {
+  return layered(grid, (z) => inside.subarray(z * layer, (z + 1) * layer), grow);
+}
+
+/** The same from a grid too large to hold: its layers are asked for one after the other, each once. */
+export function layered({ counts: [nx, ny, nz], origin, step }: Pick<Grid, 'counts' | 'origin' | 'step'>, layerAt: (z: number) => Float32Array, grow = 0): ScanMesh {
+  const layer = nx * ny;
+  const corner = [0, 1, nx, nx + 1];
   const positions: number[] = [];
   const index: number[] = [];
   // The places made on the edges that start in the lower and in the upper layer of a row of cells: seven ways per point.
   let lower = new Int32Array(layer * 8).fill(-1);
   let upper = new Int32Array(layer * 8).fill(-1);
-  const at = (i: number) => Math.max(-2 * step, Math.min(2 * step, (inside[i] ?? FAR) - grow));
+  let [under, over] = [layerAt(0), layerAt(0)];
+  const inside = (i: number, k: number) => ((k & 4 ? over : under)[i + (corner[k & 3] ?? 0)] ?? FAR) - grow;
+  const at = (i: number, k: number) => Math.max(-2 * step, Math.min(2 * step, inside(i, k)));
   for (let z = 0; z < nz - 1; z += 1) {
+    [under, over] = [over, layerAt(z + 1)];
     for (let y = 0; y < ny - 1; y += 1)
       for (let x = 0; x < nx - 1; x += 1) {
         const i = x + nx * y;
-        const base = i + layer * z;
         let mask = 0;
-        for (let k = 0; k < 8; k += 1) if ((inside[base + (corner[k] ?? 0)] ?? FAR) <= grow) mask |= 1 << k;
+        for (let k = 0; k < 8; k += 1) if (inside(i, k) <= 0) mask |= 1 << k;
         for (const edge of CELLS[mask] ?? []) {
           const from = edge >> 3;
           const to = edge & 7;
@@ -323,8 +331,8 @@ export function surfaceOf({ inside, counts: [nx, ny, nz], origin, step, layer }:
           const slot = (i + (corner[from & 3] ?? 0)) * 8 + (to - from);
           let made = slots[slot] ?? -1;
           if (made < 0) {
-            const a = at(base + (corner[from] ?? 0));
-            const b = at(base + (corner[to] ?? 0));
+            const a = at(i, from);
+            const b = at(i, to);
             // Never quite on a grid point: triangles without an area are no surface.
             const w = Math.max(0.02, Math.min(0.98, a / (a - b)));
             made = positions.length / 3;
