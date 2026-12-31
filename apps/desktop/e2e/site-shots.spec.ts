@@ -203,6 +203,21 @@ test('website pictures', async () => {
     await page.mouse.up();
     await cameraSettled(page);
   };
+  /**
+   * The scan's panel is taller than the view: scrolled so the lower edge of this part of it stands at `bottom`, inside the
+   * website's crop whatever sections are added above it, and pictured without the bar.
+   */
+  const panelShot = async (file: string, part: string, bottom: number) => {
+    await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
+    await page.getByTestId(part).evaluate((element, y) => {
+      type Box = { getBoundingClientRect(): { bottom: number }; closest(selector: string): { scrollTop: number } | null };
+      const box = element as unknown as Box;
+      const column = box.closest('[data-testid="view-panels"]');
+      if (column) column.scrollTop += box.getBoundingClientRect().bottom - y;
+    }, bottom);
+    await shot(file);
+    await cdp.send('Emulation.setScrollbarsHidden', { hidden: false });
+  };
   /** No focus ring in the picture. */
   const blur = () => page.evaluate(() => (globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.());
   const send = async (text: string) => {
@@ -664,7 +679,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('scan-room')).toHaveAttribute('data-state', 'free', { timeout: 120_000 });
       await besidePanel(800);
       await clearChanges();
-      await shot('scan-pocket');
+      await panelShot('scan-pocket', 'scan-room', 790);
     });
     await step('scan-deviation', async () => {
       await fresh();
@@ -680,16 +695,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
       await besidePanel(420);
       await clearChanges();
-      // The panel is taller than the view: scrolled past its first buttons, so its figures stand in the website's crop
-      // (above y 688), and without the bar.
-      await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
-      await page.getByTestId('view-panels').evaluate((panels) => {
-        const column = panels as unknown as { scrollTop: number; getBoundingClientRect(): { top: number }; querySelector(selector: string): { getBoundingClientRect(): { top: number } } | null };
-        const first = column.querySelector('[data-testid="scan-loose"]');
-        if (first) column.scrollTop += first.getBoundingClientRect().top - column.getBoundingClientRect().top - 14;
-      });
-      await shot('scan-deviation');
-      await cdp.send('Emulation.setScrollbarsHidden', { hidden: false });
+      await panelShot('scan-deviation', 'scan-deviation-result', 686);
     });
     await step('scan-restore', async () => {
       await fresh();
@@ -699,7 +705,7 @@ test('website pictures', async () => {
       await page.mouse.click(...(await spotOf(page, [14, 1, 11])));
       await expect(page.getByTestId('scan-restore')).toContainText('Mirrored from the other side', { timeout: 60_000 });
       await besidePanel();
-      await shot('scan-restore');
+      await panelShot('scan-restore', 'scan-restore', 790);
     });
     await step('fit-test', async () => {
       await design('Shelf peg', [
