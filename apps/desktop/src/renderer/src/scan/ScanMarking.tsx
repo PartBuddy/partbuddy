@@ -19,7 +19,7 @@ export function ScanMarking({ scan }: { scan: ScanModel }) {
   return (
     <>
       {lasso ? <Loop scan={scan} onto={mark ? onto : 'add'} /> : null}
-      {mark || tool === 'lasso' ? <MarkBar scan={scan} onto={onto} setOnto={setOnto} /> : null}
+      {mark || tool === 'lasso' || tool === 'loose' ? <MarkBar scan={scan} onto={onto} setOnto={setOnto} /> : null}
     </>
   );
 }
@@ -116,7 +116,8 @@ function Loop({ scan, onto }: { scan: ScanModel; onto: 'add' | 'off' }) {
 /** What is marked, however it was, and the answer to it: nothing goes before "Remove". */
 function MarkBar({ scan, onto, setOnto }: { scan: ScanModel; onto: 'add' | 'off'; setOnto: (onto: 'add' | 'off') => void }) {
   const { t, i18n } = useTranslation();
-  const lasso = useStudio((s) => s.scanTool === 'lasso');
+  const tool = useStudio((s) => s.scanTool);
+  const lasso = tool === 'lasso';
   const mark = useStudio((s) => s.scanMark);
   const busy = useStudio((s) => s.scanBusy);
   const turns = useStudio((s) => dragAction(s.navigation, 'left', NO_KEYS) !== null);
@@ -131,10 +132,10 @@ function MarkBar({ scan, onto, setOnto }: { scan: ScanModel; onto: 'add' | 'off'
             {t(`scan.marked.${mark.what}`, { triangles: new Intl.NumberFormat(i18n.language).format(mark.geometry.getAttribute('position').count / 3), count: mark.pieces ?? 0 })}
           </p>
         ) : null}
-        {lasso ? (
+        {lasso || tool === 'loose' ? (
           <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
-            {t(mark && onto === 'off' ? 'scan.hint.lassoOff' : 'scan.hint.lasso')}
-            {turns ? ` ${t('scan.hint.turn')}` : ''}
+            {t(!lasso ? 'scan.hint.loose' : mark && onto === 'off' ? 'scan.hint.lassoOff' : 'scan.hint.lasso')}
+            {lasso && turns ? ` ${t('scan.hint.turn')}` : ''}
           </p>
         ) : null}
         {mark ? (

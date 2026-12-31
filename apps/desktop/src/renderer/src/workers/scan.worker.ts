@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { beforeEdit, checkScan, faceAt, facetsOf, filledHoles, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, loosePieces, mainFaces, markedWith, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, tableAndRests, takenBack, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanBefore, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
+import { allBut, beforeEdit, checkScan, faceAt, facetsOf, filledHoles, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, leanOf, likelyTable, loosePieces, mainFaces, markedWith, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, tableAndRests, takenBack, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanBefore, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { FormAsk, ScanEntry } from '../../../shared/scan';
@@ -8,8 +8,8 @@ import { prepareScan, scanSize, type PreparedScan } from '../scan/prepare';
 
 /**
  * Scans off the UI thread: millions of triangles take seconds to read and to build a search tree for. `read` keeps the
- * mesh here until it is dropped; `prepare` gives the view what it draws, once the unit is known. `table`, `loose` and
- * `lasso` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `straight`
+ * mesh here until it is dropped; `prepare` gives the view what it draws, once the unit is known. `table`, `loose`,
+ * `lasso` and `others` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `straight`
  * without one, `undo` takes the last `cut`, `stand`, `straight` or `scale` back. `face` measures the face around a clicked place.
  * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
  * `deviation` measures how far it lies from the part rebuilt from it.
@@ -23,6 +23,8 @@ export type ScanCall =
   /** `onto`: what is found joins the triangles marked already, or is taken off them; without it the marking starts anew. */
   | { call: 'table' | 'loose'; scan: string; onto?: 'add' }
   | { call: 'lasso'; scan: string; view: number[]; loop: [number, number][]; onto?: 'add' | 'off' }
+  /** Everything but the part at `point`, in place of what is marked already. */
+  | { call: 'others'; scan: string; point: [number, number, number] }
   | { call: 'cut' | 'undo' | 'write'; scan: string }
   | { call: 'stand'; scan: string; point: [number, number, number]; way: 'down' | 'front' }
   | { call: 'straight'; scan: string }
@@ -73,8 +75,10 @@ export interface ScanAnswers {
   prepare: ScanEdited;
   /** Null where nothing is found; what was marked before stays. */
   table: ScanMarked | null;
+  /** Null where the scan is one piece; none marked where the others are all large. */
   loose: ScanMarked | null;
   lasso: ScanMarked | null;
+  others: ScanMarked | null;
   cut: ScanEdited;
   undo: ScanEdited;
   /** The scan as a PLY, to keep with the project. */
@@ -140,6 +144,8 @@ interface Loaded {
   /** Worked out with the first call that needs them. */
   facets: Facets | null;
   marked: Uint32Array | null;
+  /** The table it may stand on, once a click asked for it. */
+  table?: Uint32Array | null | undefined;
   /** The last proposals for what broke off. */
   restored: Restoration[];
   /** The scan thinned out last. */
@@ -161,6 +167,7 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
   loaded.mesh = mesh;
   loaded.facets = null;
   loaded.marked = null;
+  loaded.table = undefined;
   loaded.restored = [];
   loaded.smaller = null;
   loaded.surface = undefined;
@@ -200,7 +207,7 @@ function formOf(loaded: Loaded, { point, axis, from, to, calm }: FormAsk): Freef
 
 function mark(loaded: Loaded, triangles: Uint32Array | undefined, onto: 'add' | 'off' | undefined, pieces?: number): Answer {
   if (!onto) loaded.marked = null;
-  if (!triangles || triangles.length === 0) return { result: null };
+  if (!triangles || (triangles.length === 0 && pieces === undefined)) return { result: null };
   loaded.marked = markedWith(loaded.mesh.index.length / 3, loaded.marked, triangles, onto ?? 'add');
   const corners = cornersOf(loaded.mesh, loaded.marked);
   return { result: { corners, ...(pieces === undefined ? {} : { pieces }) }, transfer: [corners.buffer] };
@@ -256,8 +263,15 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'loose': {
       const loaded = loadedOf(request.scan);
       loaded.facets ??= facetsOf(loaded.mesh);
-      const { triangles, pieces } = loosePieces(loaded.mesh, loaded.facets);
-      return mark(loaded, triangles, request.onto, pieces);
+      const { triangles, pieces, whole } = loosePieces(loaded.mesh, loaded.facets);
+      return mark(loaded, whole ? undefined : triangles, request.onto, pieces);
+    }
+    case 'others': {
+      const loaded = loadedOf(request.scan);
+      loaded.facets ??= facetsOf(loaded.mesh);
+      if (loaded.table === undefined) loaded.table = likelyTable(loaded.mesh, loaded.facets)?.triangles ?? null;
+      const others = allBut(loaded.mesh, loaded.facets, request.point, loaded.table);
+      return mark(loaded, others, others.length === 0 ? 'add' : undefined);
     }
     case 'lasso': {
       const loaded = loadedOf(request.scan);

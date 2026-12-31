@@ -98,14 +98,14 @@ export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pocke
 export { finer, isDesigned } from './scanCad';
 export { type ScanPart } from './scan3mf';
 export { parseScan, parseScan3mf, SCAN_FORMATS, ScanError, type ScanFormat, type ScanMesh } from './scan';
-export { beforeEdit, facetsOf, findTable, fitPlane, insideLoop, loosePieces, movedScan, planeAt, standing, tableAndRests, takenBack, withoutTriangles, writePly, type Facets, type ScanBefore, type ScanPlane } from './scanEdit';
+export { beforeEdit, facetsOf, findTable, fitPlane, insideLoop, likelyTable, loosePieces, movedScan, planeAt, standing, tableAndRests, takenBack, withoutTriangles, writePly, type Facets, type ScanBefore, type ScanPlane } from './scanEdit';
 export { HULL_TRIANGLES, pocketRoom, scanHull, writeStl, type HullOptions, type PocketRoom, type ScanHull } from './scanHull';
 export { FAR as DEVIATION_FAR, scanDeviation, type ScanDeviation } from './scanDeviation';
 export { checkScan, halvesOf, type ScanCheck } from './scanCheck';
 export { filledHoles, holesOf, type ScanHole } from './scanHoles';
 export { isPutBack, putBackBoxes, putBackOf, RESTORED, type PutBackBox } from './scanPutBack';
 export { alignByPoints, alignScans, fitOf, ScanSide, type Alignment, type ScanFit } from './scanAlign';
-export { markedWith } from './scanMark';
+export { allBut, markedWith } from './scanMark';
 export { layerSides, oversizeOf, rightSized, type Oversize, type SizeCheck } from './scanOversize';
 export { alignAll, joinScans, mergeScans, type MergedScan } from './scanMerge';
 export { restorations, type Restoration } from './scanRestore';

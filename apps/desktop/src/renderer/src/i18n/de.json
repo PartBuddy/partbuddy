@@ -1168,6 +1168,7 @@
     },
     "hint": {
       "lasso": "Zieh Schlingen um das, was weg soll, auch mehrere. Sie gelten durch den ganzen Scan hindurch.",
+      "loose": "Ist noch Fremdes übrig? Klick auf das Teil: Alles andere wird rot.",
       "lassoOff": "Zieh eine Schlinge um das, was doch bleiben soll.",
       "turn": "Ansicht drehen: Leertaste halten und ziehen.",
       "down": "Klick auf die Fläche, auf der das Teil stehen soll.",
@@ -1187,7 +1188,8 @@
     "marked": {
       "table": "Rot markiert: der Tisch und was lose darum liegt ({triangles} Dreiecke). Ist vom Teil nichts rot? Dann entfernen.",
       "loose": "Rot markiert: {count, plural, one {# loses Stück} other {# lose Stücke}} ({triangles} Dreiecke).",
-      "lasso": "Rot markiert: {triangles} Dreiecke."
+      "lasso": "Rot markiert: {triangles} Dreiecke.",
+      "others": "Rot markiert: alles außer dem angeklickten Teil ({triangles} Dreiecke). Ist vom Teil nichts rot? Dann entfernen."
     },
     "fill": {
       "done": "{count, plural, one {# Loch gefüllt} other {# Löcher gefüllt}}, das breiteste {widest} mm. Das Grüne ist nicht gescannt: Vergleich es mit dem echten Teil, „Schritt zurück“ nimmt es weg.",
@@ -1197,6 +1199,7 @@
       "table": "Keine Tischfläche gefunden. Nimm das Lasso für das, was weg soll.",
       "loose": "Der Scan hat keine losen Stücke.",
       "lasso": "In der Schlinge liegt nichts vom Scan.",
+      "others": "Hier hängt alles zusammen. Nimm das Lasso für das, was weg soll.",
       "straight": "Der Scan steht schon gerade.",
       "front": "Diese Fläche zeigt nach oben oder unten. Klick auf eine Seitenfläche.",
       "face": "Hier passt keine Ebene, kein Zylinder, keine Kugel und kein Kegel.",

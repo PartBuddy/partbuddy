@@ -101,23 +101,27 @@ export async function checkScan(id: string): Promise<boolean> {
   return check !== null && (check.table || check.loose > 0 || check.holes > 0 || check.open || check.walls !== null || check.heavy);
 }
 
-/** Marks what `table`, `loose` or a lasso would take away, beside what is marked already, or with `off` less of that; nothing is changed until `cutScan`. */
-export function markScan(id: string, call: { call: 'table' | 'loose' } | { call: 'lasso'; view: number[]; loop: [number, number][]; onto: 'add' | 'off' }, t: TFunction): Promise<void> {
+/**
+ * Marks what `table`, `loose` or a lasso would take away, beside what is marked already, or with `off` less of that; `others`,
+ * all but the part clicked, instead of it. Nothing is changed until `cutScan`. After `loose` a click can name the part.
+ */
+export function markScan(id: string, call: { call: 'table' | 'loose' } | { call: 'others'; point: [number, number, number] } | { call: 'lasso'; view: number[]; loop: [number, number][]; onto: 'add' | 'off' }, t: TFunction): Promise<void> {
   return work(t, async () => {
     const { scanMark: before, scanTool } = useStudio.getState();
-    if (!before && scanTool !== 'lasso') leaveScanTools();
+    if (!before && scanTool !== 'lasso' && scanTool !== 'loose') leaveScanTools();
     const { onto, ...rest } = { onto: 'add' as const, ...call };
-    const marked = await askScanWorker({ ...rest, scan: id, ...(before ? { onto } : {}) } as Extract<ScanCall, { call: 'table' | 'loose' | 'lasso' }>);
+    const marked = await askScanWorker({ ...rest, scan: id, ...(before && call.call !== 'others' ? { onto } : {}) } as Extract<ScanCall, { call: 'table' | 'loose' | 'lasso' | 'others' }>);
     // Taken out, or discarded, while the worker was at it.
     if (useStudio.getState().scanMark !== before || !useStudio.getState().scans.some((scan) => scan.id === id)) return;
     if (!marked) {
       useStudio.getState().setNotice({ tone: 'info', text: t(`scan.nothing.${call.call}`) });
       return;
     }
+    if (call.call === 'loose') useStudio.setState({ scanTool: 'loose', measuring: false });
     dropMark();
     if (marked.corners.length === 0) return;
     // Marked in several ways: only how much it is can be said.
-    const what = before && before.what !== call.call ? 'lasso' : call.call;
+    const what = before && before.what !== call.call && call.call !== 'others' ? 'lasso' : call.call;
     useStudio.setState({ scanMark: { scan: id, what, geometry: lit(marked.corners), pieces: marked.pieces ?? null } });
   });
 }
@@ -128,7 +132,7 @@ export function cutScan(id: string, t: TFunction): Promise<void> {
     await show(id, await askScanWorker({ call: 'cut', scan: id }));
     // The lasso stays for what is to go next.
     const { treeSelection } = useStudio.getState();
-    if (treeSelection?.kind === 'scan' && treeSelection.id === id) useStudio.setState({ scanTool });
+    if (scanTool === 'lasso' && treeSelection?.kind === 'scan' && treeSelection.id === id) useStudio.setState({ scanTool });
   });
 }
 

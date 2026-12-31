@@ -146,7 +146,7 @@ function useRow(id: string) {
 
 function marking(): boolean {
   const { scanMark, scanTool } = useStudio.getState();
-  return scanMark !== null || scanTool === 'lasso';
+  return scanMark !== null || scanTool === 'lasso' || scanTool === 'loose';
 }
 
 const toParent = (row: HTMLElement) => row.parentElement?.closest('[role="group"]')?.previousElementSibling as HTMLElement | null | undefined;

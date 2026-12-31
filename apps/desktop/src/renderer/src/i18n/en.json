@@ -1168,6 +1168,7 @@
     },
     "hint": {
       "lasso": "Draw loops around what should go, as many as you like. They count through the whole scan.",
+      "loose": "Is there still something else left? Click the part: everything else turns red.",
       "lassoOff": "Draw a loop around what should stay after all.",
       "turn": "To turn the view, hold the space bar and drag.",
       "down": "Click the face the part should stand on.",
@@ -1187,7 +1188,8 @@
     "marked": {
       "table": "Marked red: the table and what lies loose round it ({triangles} triangles). Nothing red on the part? Then remove it.",
       "loose": "Marked red: {count, plural, one {# loose piece} other {# loose pieces}} ({triangles} triangles).",
-      "lasso": "Marked red: {triangles} triangles."
+      "lasso": "Marked red: {triangles} triangles.",
+      "others": "Marked red: everything but the part you clicked ({triangles} triangles). Nothing of the part red? Then remove it."
     },
     "fill": {
       "done": "{count, plural, one {Filled # hole} other {Filled # holes}}, the widest {widest} mm across. What is green was not scanned: compare it with the real part, \"Step back\" takes it away.",
@@ -1197,6 +1199,7 @@
       "table": "No table found. Use the lasso for what should go.",
       "loose": "The scan has no loose pieces.",
       "lasso": "Nothing of the scan lies inside the loop.",
+      "others": "Everything hangs together here. Use the lasso for what should go.",
       "straight": "The scan stands straight already.",
       "front": "This face looks up or down. Click one at the side.",
       "face": "No plane, cylinder, ball or cone fits here.",

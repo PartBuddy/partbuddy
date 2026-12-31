@@ -90,7 +90,7 @@ export interface ScanModel {
 }
 
 /** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front, to measure or to cut through, the place where something broke off, one to smooth, or a free form to rebuild. */
-export type ScanTool = 'lasso' | 'down' | 'front' | 'face' | 'cut' | 'break' | 'pairs' | 'smooth' | 'smoothLasso' | 'form';
+export type ScanTool = 'lasso' | 'loose' | 'down' | 'front' | 'face' | 'cut' | 'break' | 'pairs' | 'smooth' | 'smoothLasso' | 'form';
 /** Proposals for what broke off at `at`, `gap` mm away from the break; `chosen` is shown. */
 export interface ScanRestore {
   at: Vec3;
@@ -148,7 +148,7 @@ export interface ScanChoice {
 /** Triangles of a scan marked to be taken away. */
 export interface ScanMark {
   scan: string;
-  what: 'table' | 'loose' | 'lasso';
+  what: 'table' | 'loose' | 'lasso' | 'others';
   geometry: BufferGeometry;
   pieces: number | null;
 }
