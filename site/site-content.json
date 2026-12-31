@@ -17,9 +17,9 @@
       "title": "Scan it. Build the part that fits.",
       "text": "Load a 3D scan beside your design and work from the real thing: measure it, cut a pocket it fits into, rebuild it as clean CAD, or put back a piece that broke off.",
       "points": [
-        "PLY, STL and OBJ, cleaned, stood on a face and checked for scale with a caliper",
+        "PLY, STL, OBJ and 3MF, cleaned, holes filled, stood up straight and checked for scale with a caliper",
         "Click a face of the scan for its size",
-        "Sections through the scan become sketches and bodies with clean lines and arcs",
+        "Sections become sketches and bodies with clean lines and arcs, a grip or knob one smooth body",
         "A colour map shows how far your rebuilt part is off, and where",
         "The assistant reads scans too"
       ],
@@ -27,7 +27,7 @@
       "alt": "A computer-generated test scan coloured by its distance to the rebuilt body, with a scale and the largest deviations numbered",
       "beta": {
         "label": "New, beta",
-        "text": "Scans are new and still in beta. Putting back a broken piece has so far only been tried on scans broken on the computer. Tell us what works with your scanner and what does not."
+        "text": "Scans are new and still in beta. Putting back a broken piece has so far only been tried on scans broken on the computer, and no scan result has been test-printed yet. Tell us what works with your scanner and what does not."
       },
       "more": [
         {
@@ -353,7 +353,7 @@
   "roadmap": {
     "today": [
       "Design with an assistant in real CAD",
-      "3D scans as templates: measure, cut a pocket, rebuild, put back what broke off",
+      "3D scans as templates: merge, fill holes, measure, cut a pocket or a drawer insert, rebuild, put back what broke off",
       "SVG drawings flush in a second colour, adjusted in a small editor",
       "Repeat a feature by a click, split a body, print a fit test of only one place",
       "Shape it yourself: mirror, pattern, combine, move and turn, face against face",
