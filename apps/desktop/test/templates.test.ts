@@ -4,7 +4,8 @@ import { templateRequestSchema } from '../src/shared/contract';
 import { commentText } from '../src/renderer/src/shell/parameterRange';
 import { TEXT_STROKE } from '../src/shared/blocks';
 import { rangeOf } from '../src/shared/parameterGroup';
-import { TEMPLATE_IDS, germanFeatureName, templatePrintFaces, templateSteps } from '../src/shared/templates';
+import { assembledBodies, assemblyPlanSchema } from '../src/shared/assembly';
+import { TEMPLATE_IDS, germanFeatureName, templateAssembly, templatePrintFaces, templateSteps } from '../src/shared/templates';
 import { wallSizes } from '../src/shared/wallMount';
 
 /** The geometry fields whose text is an expression over the design's parameters. */
@@ -191,6 +192,15 @@ describe('templates with moving parts', () => {
     expect(templatePrintFaces('sign')).toEqual([]);
     // The rail and its groove are as long as the base.
     expect(templateSteps('slideStop').filter((step) => step.command === 'solid.extrude').map((step) => step.params.distance)).toEqual(['length', 'length']);
+  });
+
+  it('puts the lid onto the housing, by the names of their bodies in either language', () => {
+    for (const german of [false, true]) {
+      const plan = assemblyPlanSchema.parse(templateAssembly('housing', german));
+      const built = templateSteps('housing', german).map((step) => step.params.body_name).filter(Boolean);
+      expect([...assembledBodies(plan)]).toEqual(built);
+    }
+    expect(templateAssembly('hingedBox')).toBeNull();
   });
 
   it('builds its moving parts for the printer in use: gaps of its nozzle, a barrel two lines round the bore (audit T28, BC-10 open)', () => {

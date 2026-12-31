@@ -2721,6 +2721,7 @@
     "base": "{part} as the base",
     "undrawn": "Not in the model",
     "fromAssistant": "Order set by the assistant",
+    "fromTemplate": "Order of the template",
     "suggested": "Order proposed from the geometry: contact, bottom up, fasteners last"
   },
   "plate": {

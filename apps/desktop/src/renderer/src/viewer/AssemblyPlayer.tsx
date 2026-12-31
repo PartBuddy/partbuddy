@@ -1,7 +1,7 @@
 import { IconPlayerPause, IconPlayerPlay, IconPlayerTrackNext, IconPlayerTrackPrev } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
-import type { PlayStep } from '../../../shared/assembly';
+import type { AssemblyPlan, PlayStep } from '../../../shared/assembly';
 import { useStudio } from '../state/store';
 import { activeStep, fitsUndrawn } from './explode';
 import { IconButton } from '../ui/Button';
@@ -17,7 +17,7 @@ const reveal = (step: HTMLElement | null) => step?.scrollIntoView({ block: 'near
  * Sub-assemblies play first, then go into the main assembly. Docked at the bottom in place of the
  * selection dock (nothing is picked while it plays).
  */
-export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: 'assistant' | 'suggested' }) {
+export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: AssemblyPlan['source'] }) {
   const { t } = useTranslation();
   const playback = useStudio((s) => s.playback);
   const setPlayback = useStudio((s) => s.setPlayback);
@@ -97,7 +97,7 @@ export function AssemblyPlayer({ steps, source }: { steps: PlayStep[]; source: '
         ))}
       </ol>
       <p className="px-1 text-xs text-text-subtle" data-testid="assembly-source" data-source={source}>
-        {t(source === 'assistant' ? 'assembly.fromAssistant' : 'assembly.suggested')}
+        {t(source === 'assistant' ? 'assembly.fromAssistant' : source === 'template' ? 'assembly.fromTemplate' : 'assembly.suggested')}
       </p>
     </div>
   );
