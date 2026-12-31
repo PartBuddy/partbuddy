@@ -13,17 +13,16 @@ export interface SmallerScan {
   most: number;
 }
 
-/** The scan with as few triangles as go with about `within` mm; how far it really lies off is measured at every corner. */
+/** The scan with as few triangles as go with about `within` mm; the corners left move to where the surface is met best, and how far it really lies off is measured at every corner of the scan. */
 export async function smallerScan(scan: ScanMesh, within: number): Promise<SmallerScan> {
   await MeshoptSimplifier.ready;
-  const mesh = { ...scan, index: MeshoptSimplifier.simplify(scan.index, scan.positions, 3, 0, within, ['ErrorAbsolute'])[0] };
+  const [index, positions] = [scan.index.slice(), scan.positions.slice()];
+  const [left] = MeshoptSimplifier.simplifyWithUpdate(index, positions, 3, new Float32Array(0), 0, [], null, 0, within, ['ErrorAbsolute']);
   // What a tiny scan would vanish into is no scan any more.
-  if (mesh.index.length === 0) return { mesh: scan, usual: 0, most: 0 };
+  if (left === 0) return { mesh: scan, usual: 0, most: 0 };
+  const mesh = { ...scan, positions, index: index.slice(0, left) };
   const tree = new ScanSurfaceTree(mesh);
-  // The corners that stayed are where they were.
-  const stayed = new Uint8Array(scan.positions.length / 3);
-  for (const v of mesh.index) stayed[v] = 1;
-  const seen = stayed.slice();
+  const seen = new Uint8Array(scan.positions.length / 3);
   const off: number[] = [];
   for (const v of scan.index) {
     if (seen[v]) continue;
@@ -31,8 +30,7 @@ export async function smallerScan(scan: ScanMesh, within: number): Promise<Small
     off.push(tree.near([scan.positions[v * 3] ?? 0, scan.positions[v * 3 + 1] ?? 0, scan.positions[v * 3 + 2] ?? 0])?.distance ?? 0);
   }
   const sorted = Float64Array.from(off).sort();
-  const beyond = Math.ceil(0.05 * (off.length + stayed.reduce((sum, value) => sum + value, 0)));
-  return { mesh, usual: sorted[sorted.length - beyond] ?? 0, most: sorted.at(-1) ?? 0 };
+  return { mesh, usual: sorted[sorted.length - Math.ceil(0.05 * off.length)] ?? 0, most: sorted.at(-1) ?? 0 };
 }
 
 const HEAD = '<?xml version="1.0" encoding="UTF-8"?>';

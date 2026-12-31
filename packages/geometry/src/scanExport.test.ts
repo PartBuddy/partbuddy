@@ -10,6 +10,7 @@ describe('giving a scan to other programs', () => {
   const lever = noisyLever();
 
   it('makes it smaller and says how far off it really is', async () => {
+    const before = structuredClone(lever);
     const [fine, coarse] = [await smallerScan(lever, 0.05), await smallerScan(lever, 0.2)];
     expect(fine.mesh.index.length).toBeLessThan(lever.index.length);
     expect(coarse.mesh.index.length).toBeLessThan(fine.mesh.index.length / 2);
@@ -20,8 +21,10 @@ describe('giving a scan to other programs', () => {
       expect(off.filter((value) => value <= usual + 1e-6).length / off.length).toBeGreaterThanOrEqual(0.95);
       expect(usual).toBeLessThan(most);
     }
-    expect(fine.usual).toBeLessThan(0.05);
-    expect(coarse.usual).toBeLessThan(0.2);
+    // The corners left move: where they stay put, as many triangles lie 0.047 and 0.064 mm off.
+    expect(fine.usual).toBeLessThan(0.04);
+    expect(coarse.usual).toBeLessThan(0.056);
+    expect(lever).toEqual(before);
   });
 
   it('writes a 3MF that reads back as the same mesh, without the corners cut away', () => {
