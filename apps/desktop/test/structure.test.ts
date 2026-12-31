@@ -2,7 +2,7 @@ import { withMotion, type PrintCheck } from '@partbuddy/geometry';
 import { describe, expect, it } from 'vitest';
 
 import { printCheckNote } from '../src/main/print/printCheckNote';
-import { gifStudy, jointMove, jointPoses, playRange, playStep, rotate, withFollowers } from '../src/renderer/src/viewer/jointPose';
+import { gifStudy, handlesOf, jointMove, jointPoses, playRange, playStep, posed, pullStep, pullTo, rotate, unposed, withFollowers } from '../src/renderer/src/viewer/jointPose';
 import { snapSpan, sweepStopOf } from '../src/main/solidcraft/actions';
 
 import { boughtAmong, componentsWithBodies, hardwareOf, jointsOf, partCandidates, structureOf, withColours } from '../src/main/solidcraft/mirror';
@@ -357,6 +357,39 @@ describe('a joint followed in the view while its slider is dragged (ADR 0027, G4
     expect(playRange([-180, 0], 0, [])).toEqual({ range: [-180, 0] });
   });
 
+  it('pulls a part by the joint nearest to it, and one that follows by its driver (G4b)', () => {
+    const [hinge, slide] = jointsOf(listing, components);
+    if (!hinge || !slide) throw new Error('no joints');
+    expect(handlesOf([hinge, slide], 'Flap')).toEqual([{ joint: 9, index: 0 }]);
+    expect(handlesOf([hinge, slide], 'Latch')).toEqual([{ joint: 10, index: 0 }]);
+    expect(handlesOf([hinge, slide], 'Base')).toEqual([]);
+    const mate = { ...slide, values: slide.values.map((value) => ({ ...value, follows: { joint: 9, index: 0, ratio: -0.5, offset: 0 } })) };
+    expect(handlesOf([hinge, mate], 'Latch')).toEqual([{ joint: 9, index: 0 }]);
+  });
+
+  it('brings the grabbed point to the pointer along the joint\'s way and holds it at the ends (G4b)', () => {
+    const [hinge] = jointsOf(listing, components);
+    if (!hinge) throw new Error('no joint');
+    // Seen along the axis: the screen is the xz plane. The grabbed point is 20 mm out from the hinge at x 41, z 4.
+    const to = (x: number, z: number, from: number, range: [number, number]) =>
+      pullTo((value) => {
+        const [px, , pz] = posed(jointPoses([hinge], [{ joint: 9, index: 0, value }]).get('Flap'), [61, 15, 4]);
+        return Math.hypot(px - x, pz - z);
+      }, from, range).value;
+    expect(to(41, 24, 0, [-180, 0])).toBeCloseTo(-90, 1);
+    expect(to(21, 5, -90, [-180, 0])).toBeCloseTo(-177.1, 0);
+    // Pulled past a stop it stays there, and comes back with the pointer.
+    expect(to(21, 5, 0, [-28, 0])).toBe(-28);
+    expect(to(61, 0, -28, [-28, 0])).toBe(0);
+    // In the slider's steps, the ends met exactly.
+    expect(pullStep(-27.4, 1, [-28.05, 0])).toBe(-27);
+    expect(pullStep(-28.05, 1, [-28.05, 0])).toBe(-28.05);
+    const move = jointMove(hinge, 0, -37);
+    if (!move) throw new Error('no move');
+    unposed(move, posed(move, [3, 4, 5])).forEach((value, i) => {
+      expect(value).toBeCloseTo(i + 3);
+    });
+  });
 
   it('turns the playback into a looping motion study for a GIF: in turn or together, from where each value stands', () => {
     const hinge = { joint: 9, index: 0, value: 0, range: [-90, 90] as [number, number] };

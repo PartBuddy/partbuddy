@@ -167,7 +167,7 @@
     "joints": {
       "title": "Bewegliche Teile",
       "reset": "Zur konstruierten Stellung",
-      "hint": "Abspielen bewegt nur die Ansicht. Regler loslassen stellt das Teil um – so wird es geprüft und exportiert.",
+      "hint": "Ziehe ein bewegliches Teil in der Ansicht oder nimm seinen Regler: Losgelassen bleibt es dort stehen und wird so geprüft und exportiert. Abspielen bewegt nur die Ansicht.",
       "failed": "SolidCraft hat das Gelenk nicht bewegt: {reason}",
       "play": "{name} abspielen",
       "follows": "{name} (folgt {driver}, nur in der Ansicht gekoppelt)",
