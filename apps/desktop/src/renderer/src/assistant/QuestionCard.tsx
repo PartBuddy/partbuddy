@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { MessageAnswer } from '../../../shared/contract';
 import { Button } from '../ui/Button';
 import { card } from './Fold';
-import { roundAnswers, roundMessage, wrongSize, type ChoiceQuestion, type MeasureQuestion, type Round } from './round';
+import { measuredSizes, roundAnswers, roundMessage, wrongSize, type ChoiceQuestion, type MeasureQuestion, type Round } from './round';
 import { selectedStatus, useAssistant, type ConversationItem } from './store';
 import { TextField } from '../ui/Field';
 import { Checkbox, Radio, RadioGroup } from '../ui/Choice';
@@ -322,7 +322,8 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
               isDisabled={!ready || !complete}
               disabledReason={reason ?? t('assistant.question.incomplete')}
               onPress={() => {
-                answer(roundMessage(round, answers), { question: round.id, choice: 'answered' });
+                const measured = measuredSizes(round, sizes);
+                answer(roundMessage(round, answers), { question: round.id, choice: 'answered', ...(measured.length > 0 ? { sizes: measured } : {}) });
               }}
             >
               <IconCheck className="size-icon-sm" aria-hidden />

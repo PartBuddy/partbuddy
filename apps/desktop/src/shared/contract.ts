@@ -712,8 +712,9 @@ export const workStepSchema = z
 /** applied: part of the design; undone: Redo or "go back" brings it back; discarded: replaced for good. */
 export const workStepStateSchema = z.enum(['applied', 'undone', 'discarded']);
 
-/** A size the user is to measure: its name, how to take it, and its unit. */
-export const measureSchema = z.object({ label: z.string().max(60), how: z.string().max(200), unit: z.string().max(8) }).strict();
+export const parameterNameSchema = z.string().regex(/^[\p{L}_][\p{L}\p{N}_]{0,99}$/u);
+/** A size the user is to measure: its name, how to take it, its unit, and the length parameter PartBuddy sets to it. */
+export const measureSchema = z.object({ label: z.string().max(60), how: z.string().max(200), unit: z.string().max(8), parameter: parameterNameSchema.optional() }).strict();
 
 /**
  * One question of a round: 2 to 5 answers, the assistant's recommendation marked, one or several to pick; or a
@@ -739,8 +740,17 @@ export const agentQuestionSchema = z.discriminatedUnion('kind', [
   z.object({ id: z.string().max(40), kind: z.literal('ask'), questions: z.array(roundQuestionSchema).min(1).max(4) }).strict(),
   z.object({ id: z.string().max(40), kind: z.literal('plan'), summary: z.string().max(300), steps: z.array(z.string().max(200)).min(1).max(12) }).strict(),
 ]);
-/** How the user answered a card: go / cancel on a plan, or "answered" when a round was sent with its button. */
-export const messageAnswerSchema = z.object({ question: z.string().min(1).max(40), choice: z.enum(['go', 'cancel', 'answered']) }).strict();
+/**
+ * How the user answered a card: go / cancel on a plan, or "answered" when a round was sent with its button. `sizes`: the
+ * measured lengths in mm that belong to a parameter, by the place of their question and measure in the round.
+ */
+export const messageAnswerSchema = z
+  .object({
+    question: z.string().min(1).max(40),
+    choice: z.enum(['go', 'cancel', 'answered']),
+    sizes: z.array(z.object({ question: z.number().int().min(0).max(3), measure: z.number().int().min(0).max(7), value: z.number().positive() }).strict()).max(32).optional(),
+  })
+  .strict();
 
 /** Chats saved before rounds (2026-11-06) hold one question with its options; read them as a round of one. */
 function roundOfOne(value: unknown): unknown {
@@ -888,7 +898,7 @@ export const dimensionProbeResultSchema = z.discriminatedUnion('mode', [
 ]);
 export const dimensionApplySchema = z
   .object({
-    parameter: z.string().regex(/^[\p{L}_][\p{L}\p{N}_]{0,99}$/u),
+    parameter: parameterNameSchema,
     value: length,
     factor: factorSchema,
     /** What the probe called the dimension ("Box1 · Length"), for the work log. */

@@ -34,7 +34,7 @@ import { PrintFaceKeeper, readAssembly, readPlaceholders, resolvePrintFaces, wit
 import { IntentKeeper, insertPocketsOf, layerLoadsOf, type KeepIntent } from './projects/intent';
 import { withPlaceholderTool } from './agents/placeholderTool';
 import { withPrintFaces } from './agents/printFaceWatch';
-import { Questions } from './agents/questions';
+import { Questions, type MeasuredSize } from './agents/questions';
 import { Review } from './agents/review';
 import { AcceptedKeeper, withAcceptTool } from './print/acceptedFindings';
 import { apartAccepted, findingId, type AcceptedFinding } from '../shared/acceptedFindings';
@@ -1070,6 +1070,19 @@ if (!app.requestSingleInstanceLock()) {
       await keepVersion('assistant', text.replace(/\s+/g, ' ').slice(0, 120), true).catch((error: unknown) => {
         log(`no version before the request: ${(error as Error).message}`);
       });
+      // Sizes measured on the sheet go into their parameters before the assistant hears of them; it never does so while one works.
+      const busy = agent.state().agents.some((status) => status.state === 'busy');
+      const measured: MeasuredSize[] = [];
+      for (const size of questions.measured(answer)) {
+        try {
+          if (busy) throw new Error('the assistant was still working');
+          await steps.recordUser(describeUserAction({ kind: 'dimension', parameter: size.label, value: size.value }), () => supervisor.applyDimension(size.parameter, size.value, 1));
+          measured.push(size);
+        } catch (error) {
+          log(`measured size not set: ${(error as Error).message}`);
+          measured.push({ ...size, error: (error as Error).message });
+        }
+      }
       const conversation = agent.conversation();
       const sentAt = new Date();
       // The check as the last turn's tool answers told it goes not again in full with this message (issue #446); it is still
@@ -1087,7 +1100,7 @@ if (!app.requestSingleInstanceLock()) {
         // The printer and material (M7), once per conversation and again after a change.
         profileNote.take(conversation.route, conversation.fresh, printNote(printProfiles.part(), printProfiles.settings().materials)),
         checkKnown ? null : checkLine,
-        questions.answer(answer),
+        questions.answer(answer, measured),
         steps.takeNote(),
         notesService.selectionNote(selections ?? []),
         sketch ? sketchNote(sketchElements) : null,
