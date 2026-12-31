@@ -261,6 +261,11 @@ test('website pictures', async () => {
 
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 90_000 });
+    // The title bar keeps clear of the window buttons by the real window's width, which the emulation leaves as it is: in
+    // a smaller window the bar lost its name and search words (2026-12-30). The room it takes now stays.
+    await page.getByTestId('title-bar').evaluate((bar: { style: { paddingRight: string } }) => {
+      bar.style.paddingRight = (globalThis as unknown as { getComputedStyle: (element: unknown) => { paddingRight: string } }).getComputedStyle(bar).paddingRight;
+    });
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
     await page.waitForTimeout(500);
     const size = await page.evaluate(() => {
