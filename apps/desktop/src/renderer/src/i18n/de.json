@@ -1332,6 +1332,20 @@
       "build": "Einlage bauen",
       "built": "„{name}“ gebaut. Das Spiel wird am Scan nachgemessen.",
       "refused": "SolidCraft konnte die Einlage nicht bauen."
+    },
+    "shell": {
+      "title": "Wandstärke",
+      "hint": "Ein dünnes Teil, nur von einer Seite gescannt, bekommt eine Wand und lässt sich dann drucken.",
+      "thickness": "Dicke",
+      "side": "Seite",
+      "in": "Nach innen",
+      "out": "Nach außen",
+      "sides": "Innen ist die Rückseite der gescannten Fläche.",
+      "holes": "Löcher bleiben offen, mit Wand rundherum. Füll zuerst, was kein Loch sein soll.",
+      "make": "Wand geben",
+      "working": "Die Wand wird gerechnet, das kann eine halbe Minute dauern …",
+      "least": "Geschlossen und druckbar unter „Ausgeben“. Vom Rand abgesehen ist die dünnste Stelle {least} mm, in der Ansicht mit 1 markiert. Grün ist nicht gescannt.",
+      "closed": "Der Scan hat keinen offenen Rand und braucht keine Wand."
     }
   },
   "structure": {

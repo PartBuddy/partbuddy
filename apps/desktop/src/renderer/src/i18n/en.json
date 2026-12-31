@@ -1332,6 +1332,20 @@
       "build": "Build the insert",
       "built": "Built “{name}”. Its room is now measured against the scan.",
       "refused": "SolidCraft could not build the insert."
+    },
+    "shell": {
+      "title": "Wall thickness",
+      "hint": "A thin part scanned from one side only gets a wall, and can then be printed.",
+      "thickness": "Thickness",
+      "side": "Side",
+      "in": "Inwards",
+      "out": "Outwards",
+      "sides": "Inwards is behind the scanned surface.",
+      "holes": "Holes stay open, with a wall round them. First fill what should be no hole.",
+      "make": "Give it a wall",
+      "working": "Working out the wall, this can take half a minute …",
+      "least": "Closed; “Save a copy” writes it for printing. Its rim aside, the thinnest place is {least} mm, marked 1 in the view. Green was not scanned.",
+      "closed": "The scan has no open rim and needs no wall."
     }
   },
   "structure": {

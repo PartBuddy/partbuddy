@@ -85,6 +85,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const piece = useStudio((s) => s.scanRestore?.proposals[s.scanRestore.chosen]?.geometry);
   const merge = useStudio((s) => s.scanMerge);
   const lines = useMemo(() => (cut ? cutLines(cut) : null), [cut]);
+  const wall = useStudio((s) => s.scanWall);
   const insert = useStudio((s) => s.scanInsert);
   const planned = useMemo(() => (insert ? insertLines(insert) : null), [insert]);
   const compared = useStudio(currentDeviation);
@@ -123,6 +124,13 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
         </Html>
       );
     })}
+    {wall ? (
+      <Html position={wall.at} zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+        <span className="absolute -translate-x-1/2 -translate-y-1/2" data-testid="scan-wall-mark">
+          <FindingNumber number={1} severity="warn" pin />
+        </span>
+      </Html>
+    ) : null}
     {mark ? (
       <mesh geometry={mark.geometry} raycast={noRaycast} name="scan-mark">
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />

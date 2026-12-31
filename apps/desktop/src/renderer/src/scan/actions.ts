@@ -40,7 +40,7 @@ export function leaveScanTools(): void {
   dropMerge();
   scanMark?.geometry.dispose();
   for (const { geometry } of scanFaces) geometry.dispose();
-  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null, scanInsert: null });
+  useStudio.setState({ scanTool: null, scanMark: null, scanFaces: [], scanCut: null, scanCompared: null, scanInsert: null, scanWall: null });
 }
 
 const lit = (corners: Float32Array) => new BufferGeometry().setAttribute('position', new BufferAttribute(corners, 3));
@@ -451,5 +451,20 @@ export function buildInsert(id: string, t: TFunction): Promise<void> {
     if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready' || rooms.length === 0) return;
     const tight = rooms.flatMap(({ tight: corners }) => [...corners]);
     useStudio.setState({ scanRoom: { insert: true, revision: after.revision, least: Math.min(...rooms.map(({ least }) => least)), low: Math.min(...rooms.map(({ low }) => low)), clearance: wanted, tight: tight.length > 0 ? lit(Float32Array.from(tight)) : null } });
+  });
+}
+
+/** Gives a scan of one side a wall; the new surface is green and counts as not scanned. */
+export function shellScan(id: string, thickness: number, side: 'in' | 'out', t: TFunction): Promise<void> {
+  return work(t, async () => {
+    leaveScanTools();
+    const made = await askScanWorker({ call: 'shell', scan: id, thickness, side });
+    if (!made) {
+      useStudio.getState().setNotice({ tone: 'info', text: t('scan.shell.closed') });
+      return;
+    }
+    await show(id, made.edited);
+    const { treeSelection } = useStudio.getState();
+    if (treeSelection?.kind === 'scan' && treeSelection.id === id) useStudio.setState({ scanWall: made.least });
   });
 }

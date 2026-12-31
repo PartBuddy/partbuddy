@@ -14,6 +14,7 @@ import { ScanMerge } from './ScanMerge';
 import { ScanPocket } from './ScanPocket';
 import { ScanRestore } from './ScanRestore';
 import { ScanSection } from './ScanSection';
+import { ScanShell } from './ScanShell';
 import { viewLink } from './ScanMeshes';
 
 /** The scan picked in the view or the tree, once it is read. */
@@ -75,6 +76,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             {button('fill', IconCircleDashedCheck, () => void fillScan(scan.id, t, (value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)))}
           </section>
           <ScanMerge scan={scan} />
+          <ScanShell scan={scan} />
           <section aria-label={t('scan.stand')} className="flex flex-col gap-1">
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.stand')}</h4>
             {button('straight', IconBoxAlignBottom, () => void standScan(scan.id, null, t))}
