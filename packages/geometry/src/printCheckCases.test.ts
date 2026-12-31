@@ -213,7 +213,7 @@ describe('small holes (BC-24, S12)', () => {
   });
 
   // Reads every fixture: a loaded runner took over the 5 s default once.
-  it('finds a pin under 3 mm, and no hole, fillet or slot as one (audit MG-25)', { timeout: 30_000 }, () => {
+  it('finds a pin under 3 mm, and no hole, fillet or slot as one (audit MG-25)', () => {
     // Every SolidCraft body the tests hold, of every set with its faces.
     const sets = new Set(readdirSync(fixture).filter((file) => file.endsWith('.faces.json')).map((file) => file.slice(0, -'.faces.json'.length)));
     const names = readdirSync(fixture).filter((file) => file.endsWith('.3mf') && sets.has(file.slice(0, file.indexOf('-')))).map((file) => [file.slice(0, file.indexOf('-')), file.slice(file.indexOf('-') + 1, -4)] as const)

@@ -71,7 +71,7 @@ describe('scanHull', () => {
     expect(mesh.index.length / 3).toBeLessThanOrEqual(HULL_TRIANGLES);
     const distances = room(scan, mesh);
     expect(distances[Math.floor(distances.length / 100)]).toBeGreaterThan(0.3);
-  }, 30_000);
+  });
 
   it('is solid where the thing stood and was not scanned, and says which triangles follow no scan', async () => {
     const { mesh, filled } = await scanHull(box, { clearance: 0.4, opening: [0, 0, 1], bridge: 6 });
