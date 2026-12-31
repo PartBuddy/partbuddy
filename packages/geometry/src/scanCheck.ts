@@ -2,12 +2,14 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three
 import { MeshBVH } from 'three-mesh-bvh';
 
 import type { ScanMesh } from './scan';
-import { loosePieces, piecesOf, withoutTriangles, type Facets } from './scanEdit';
+import { loosePieces, mayStandOnTable, piecesOf, withoutTriangles, type Facets } from './scanEdit';
 import { holesOf } from './scanHoles';
 import { random } from './scanSurface';
 
 /** What a beginner cannot see at a scan: holes, crumbs, a wall that is there twice, and whether it gets too large to work with. */
 export interface ScanCheck {
+  /** It may still hold the table it stood on (`mayStandOnTable`). */
+  table: boolean;
   /** Loose pieces, as `loosePieces` counts them. */
   loose: number;
   holes: number;
@@ -27,11 +29,12 @@ const OFF = 0.1;
 const BETWEEN = 1.5;
 /** Folds of a noisy scan give less than this share. */
 const TWICE = 0.03;
-const HEAVY = 1_500_000;
+/** At 1.9 million triangles a step took at most 5 s (2026-12-31). */
+const HEAVY = 2_500_000;
 
 export function checkScan(mesh: ScanMesh, facets: Facets): ScanCheck {
   const { holes, open } = holesOf(mesh);
-  return { loose: loosePieces(mesh, facets).pieces, holes: holes.length, widest: holes[0]?.width ?? 0, open: open > 0, walls: wallsOf(mesh, facets), heavy: mesh.index.length / 3 > HEAVY };
+  return { table: mayStandOnTable(mesh, facets), loose: loosePieces(mesh, facets).pieces, holes: holes.length, widest: holes[0]?.width ?? 0, open: open > 0, walls: wallsOf(mesh, facets), heavy: mesh.index.length / 3 > HEAVY };
 }
 
 /** From outside a part no way away from it leads out through its surface again right away, unless the surface is there twice. */

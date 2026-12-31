@@ -64,7 +64,23 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
       {/* Alone while two scans are laid on each other: the panel must not lie over what is clicked there. */}
       {merging ? <ScanMerge scan={scan} /> : (
         <>
-          <ScanCheck scan={scan} />
+          {/* Above all: what is marked waits for an answer, and the panel is taller than most windows. */}
+          {mark ? (
+            <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-2" data-testid="scan-mark">
+              <p className="text-xs text-text" role="status">
+                {t(`scan.marked.${mark.what}`, { triangles: new Intl.NumberFormat(i18n.language).format(mark.geometry.getAttribute('position').count / 3), count: mark.pieces ?? 0 })}
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button size="sm" onPress={leaveScanTools} data-testid="scan-mark-cancel">
+                  {t('scan.do.keep')}
+                </Button>
+                <Button size="sm" variant="primary" isDisabled={busy} onPress={() => void cutScan(scan.id, t)} data-testid="scan-mark-cut">
+                  {t('scan.do.cut')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {mark ? null : <ScanCheck scan={scan} />}
           {scan.download ? (
             <p className="px-1 text-xs text-text-muted" data-testid="scan-licence">
               {t('scan.licence')}
@@ -119,21 +135,6 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
           )}
           {/* A changed scan starts over. */}
           {tool === 'cut' || restoring ? null : <ScanExport key={scan.geometry?.uuid} scan={scan} />}
-          {mark ? (
-            <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-2" data-testid="scan-mark">
-              <p className="text-xs text-text" role="status">
-                {t(`scan.marked.${mark.what}`, { triangles: new Intl.NumberFormat(i18n.language).format(mark.geometry.getAttribute('position').count / 3), count: mark.pieces ?? 0 })}
-              </p>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" onPress={leaveScanTools} data-testid="scan-mark-cancel">
-                  {t('scan.do.keep')}
-                </Button>
-                <Button size="sm" variant="primary" isDisabled={busy} onPress={() => void cutScan(scan.id, t)} data-testid="scan-mark-cut">
-                  {t('scan.do.cut')}
-                </Button>
-              </div>
-            </div>
-          ) : null}
           {scan.undo || scan.edited ? (
             <div className="flex flex-wrap gap-1 border-t border-border pt-2">
               {scan.undo ? (

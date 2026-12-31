@@ -70,6 +70,8 @@ export function useScans(): void {
         if (!wanted()) return;
         setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles, download: designed || entry.format === '3mf', putBack: prepared.putBack });
         const lacking = await checkScan(entry.id);
+        // Its panel says what to do next; what the user picked meanwhile stays.
+        if (lacking && entry.unit === null && wanted() && useStudio.getState().treeSelection === null) useStudio.getState().selectInTree({ kind: 'scan', id: entry.id });
         if (entry.unit === null && wanted()) {
           const loaded = t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) });
           noticeOfSeveral({ tone: 'success', text: lacking ? `${loaded} ${t('scan.check.found')}` : loaded });

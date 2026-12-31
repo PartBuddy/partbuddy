@@ -27,12 +27,6 @@ export function ScanPocket({ scan }: { scan: ScanModel }) {
   // SolidCraft cuts solids only: a mesh body is converted first, a bought part is not cut.
   const bodies = model.status === 'ready' ? model.structure.bodies.filter((body) => bodyKindOf(body, model.structure.features) !== 'mesh' && !model.structure.standardParts?.includes(body.name)).map((body) => body.name) : [];
   const body = picked !== null && bodies.includes(picked) ? picked : bodies[0];
-  if (scan.control === undefined)
-    return (
-      <p className="px-1 text-xs text-text-muted" data-testid="scan-pocket-control">
-        {t('scan.pocket.control')}
-      </p>
-    );
   return (
     <>
       <div className="flex flex-col gap-2 px-1">
@@ -58,6 +52,11 @@ export function ScanPocket({ scan }: { scan: ScanModel }) {
           }}
         />
         <p className="text-xs text-text-muted tabular-nums">{t('scan.pocket.room', { room: number(clearance) })}</p>
+        {scan.control === undefined || scan.control === 'skipped' ? (
+          <p className="text-xs text-text-muted" data-testid="scan-pocket-control">
+            {t('scan.control.skipped')}
+          </p>
+        ) : null}
       </div>
       {hull ? (
         <div className="flex flex-col gap-2 rounded-md bg-surface-sunken p-2" data-testid="scan-hull" data-triangles={hull.triangles}>

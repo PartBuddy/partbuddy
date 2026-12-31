@@ -148,7 +148,7 @@ const at = (point: readonly number[]) => `[${point.map(mm).join(', ')}]`;
 
 function scaleOf({ control }: ScanEntry, designed = false): string {
   if (control === undefined && designed) return 'read in the unit its size makes likely, as the file names none';
-  if (control === undefined) return 'scale NOT checked against the real part';
+  if (control === undefined) return 'scale NOT checked against the real part: say that fits may be off';
   if (control === 'skipped') return 'scale not checked, the user went on without: say that fits may be off';
   if (control === 'stated') return 'scale stated by the file (a 3MF names its unit)';
   const layer = control.layer === undefined ? '' : `surface moved by ${mm(-control.layer)} mm a side`;
@@ -280,13 +280,6 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     return found[0];
   };
 
-  const checked = (scan: ScanEntry): void => {
-    if (scan.control === undefined)
-      throw new Error(
-        `The scale of "${scan.name}" was not checked, and no scan is sure of it. Ask the user to select the scan and compare one caliper size with "Measure a face", or to press "Go on without" there; then call again.`,
-      );
-  };
-
   /** Said with every reading, so nothing put back passes for scanned. */
   const putBackOf = async (scan: ScanEntry) => (await desk.ask({ ask: 'sizes' })).find((entry) => entry.id === scan.id)?.putBack ?? [];
   const putBackLine = (list: Box[]) => (list.length > 0 ? [`PUT BACK, not scanned: the scan within ${boxes(list)} was completed from the rest of the part, or filled over a hole. Never call a size from there scanned or measured.`] : []);
@@ -342,7 +335,6 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
         ...(found.bridged.length > 0 ? [`A bore or slot runs through it at ${found.bridged.map((gap) => `${mm(gap.from)} to ${mm(gap.to)} mm`).join(', ')}: the body is closed there, cut it afterwards.`] : []),
       ];
       if (body === undefined) return [...lines, `Nothing is built yet. Expected: 95 % of the scan within ${mm(found.usual)} mm of the body${found.worst ? `, the worst place ${mm(found.worst.off)} mm at ${at(found.worst.at)}` : ''}; ${scaleOf(scan, found.designed)}. Where it is much off near an end, shorten the stretch there; then call again with \`body\`.`, ...putBackLine(await putBackOf(scan))].join('\n');
-      if (!found.designed) checked(scan);
       let measured: typeof form & { calm?: true } = form;
       const loft = async () => {
         try {
@@ -372,12 +364,11 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       const { loops, stray, usual, putBack, designed } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
       if (loops.length === 0) return `No closed outline of "${scan.name}" lies at ${args.axis} ${mm(args.at)}.`;
       if (args.action === 'sketch') {
-        if (!designed) checked(scan);
         const wrong = args.outlines?.find((n) => n > loops.length);
         if (wrong !== undefined) throw new Error(`No outline ${String(wrong)} there: the section has ${String(loops.length)}.`);
         const taken = loops.filter((_, i) => args.outlines?.includes(i + 1) ?? true);
         const kept = await sketch({ axis: args.axis, at: args.at, loops: taken.map((loop) => loop.curves), extrude: null });
-        return `Kept as the sketch "${kept.sketch}", ${String(kept.profiles)} closed profile(s) to extrude${kept.profiles === 0 ? ': the outlines do not close; take another place or fewer outlines' : ''}. Its sizes are as ${designed ? 'read from the mesh' : 'scanned'}, not nominal.${putBack.length > 0 ? ' Part of it was put back, not scanned.' : ''}`;
+        return `Kept as the sketch "${kept.sketch}", ${String(kept.profiles)} closed profile(s) to extrude${kept.profiles === 0 ? ': the outlines do not close; take another place or fewer outlines' : ''}. Its sizes are as ${designed ? 'read from the mesh' : 'scanned'}, not nominal; ${scaleOf(scan, designed)}.${putBack.length > 0 ? ' Part of it was put back, not scanned.' : ''}`;
       }
       const plane = ['x', 'y', 'z'].filter((axis) => axis !== args.axis).join(', ');
       return [
@@ -402,7 +393,6 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
         ...putBackLine(putBack),
       ].join('\n');
     }
-    checked(scan);
     const clearance = args.clearance ?? pocketClearance(args.fit ?? 'fitting', printer());
     const hull = await desk.ask({ ask: 'hull', scan: scan.id, clearance, opening: [...OPENINGS[args.opening]] });
     const revision = await cut(args.body, hull.stl);

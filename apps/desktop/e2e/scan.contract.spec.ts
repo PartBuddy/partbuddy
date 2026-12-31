@@ -334,11 +334,13 @@ test('a control measure finds a scan too large and brings it to size', async () 
     await page.getByTestId('structure-scan').click();
     await page.getByTestId('notice-close').click();
     await cameraSettled(page);
-    const canvas = await page.locator('[data-testid="viewport"] canvas').first().boundingBox();
-    if (!canvas) throw new Error('no canvas');
+    // The part stands beside the panel, not in the middle of the view.
+    const camera = await cameraOf(page);
+    if (!camera) throw new Error('no camera');
+    const way = Math.atan2(camera.position[1], camera.position[0]);
     const click = async () => {
       await page.getByTestId('scan-face').first().click();
-      await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+      await page.mouse.click(...(await spotOf(page, [10.2 * Math.cos(way), 10.2 * Math.sin(way), 20])));
     };
     await click();
     await expect(face).toHaveText(/20\.[34]\d mm/);
@@ -449,9 +451,10 @@ test('a cut through a scan becomes a sketch, and a body as tall as the scan', as
     await expect(page.getByTestId('scan-cut-at')).toHaveValue('20');
     await shot('cut');
     // Another place by a click on the scan.
-    const canvas = await page.locator('[data-testid="viewport"] canvas').first().boundingBox();
-    if (!canvas) throw new Error('no canvas');
-    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2 - 60);
+    const camera = await cameraOf(page);
+    if (!camera) throw new Error('no camera');
+    const way = Math.atan2(camera.position[1], camera.position[0]);
+    await page.mouse.click(...(await spotOf(page, [10 * Math.cos(way), 10 * Math.sin(way), 28])));
     await expect(page.getByTestId('scan-cut-at')).not.toHaveValue('20');
     await page.getByTestId('scan-cut-sketch').click();
     await expect(page.getByTestId('notice')).toContainText(/"Section Z [\d.]+" is now a sketch/);
@@ -485,7 +488,7 @@ test('a cut through a scan becomes a sketch, and a body as tall as the scan', as
   }
 });
 
-test('a pocket is cut for a scan and its room measured, one step to undo; without the check of the scale it asks first', async () => {
+test('a pocket is cut for a scan and its room measured, one step to undo; that its scale is not checked stays said', async () => {
   test.setTimeout(180_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
   mkdirSync(join(work, 'outside'));
@@ -516,15 +519,12 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
     await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     await scan.click();
-    for (const tool of ['scan-table', 'scan-loose']) {
-      await page.getByTestId(tool).click();
-      await expect(mark).toBeVisible();
-      await page.getByTestId('scan-mark-cut').click();
-      await expect(mark).toHaveCount(0);
-    }
+    await page.getByTestId('scan-check-table-do').click();
+    await expect(mark).toBeVisible();
+    await page.getByTestId('scan-mark-cut').click();
+    await expect(mark).toHaveCount(0);
     await expect(page.getByTestId('scan-pocket-control')).toBeVisible();
     await expect(page.getByTestId('scan-licence')).toHaveCount(0);
-    await page.getByTestId('scan-control-skip').click();
     await page.getByTestId('scan-pocket-hull').click();
     await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
     await cameraSettled(page);
@@ -556,7 +556,7 @@ test('a pocket is cut for a scan and its room measured, one step to undo; withou
     await say(`Check the stand ${JSON.stringify({ bodies: ['Holder'], loads: [{ what: 'weight', grams: 1000, at: [80, 0, 40] }] })}`);
     await expect(page.getByText(/Stand: .*empty: tips at 53\.1°.*with weight \(1000 g\): FALLS OVER on level ground, towards \[1, 0\]/s)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'list' });
-    await expect(page.getByText(/"Kiste" \(scan-[a-z0-9]+\): from .*scale not checked/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/"Kiste" \(scan-[a-z0-9]+\): from .*scale NOT checked/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'faces' });
     await expect(page.getByText(/Faces of "Kiste", largest first/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'picture' });

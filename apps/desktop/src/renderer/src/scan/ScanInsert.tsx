@@ -27,7 +27,6 @@ export function ScanInsert({ scan }: { scan: ScanModel }) {
     <NumberField label={t(`scan.insert.${key}`)} size="sm" unit="mm" value={Math.round(value * 100) / 100} minValue={least} maxValue={most} step={step} isDisabled={busy} onChange={(next) => Number.isFinite(next) && onChange(next)} formatOptions={{ maximumFractionDigits: 2 }} className="min-w-0 flex-1" stepper={false} inputTestId={`scan-insert-${key}`} />
   );
   const body = () => {
-    if (scan.control === undefined) return <p className="px-1 text-xs text-text-muted">{t('scan.pocket.control')}</p>;
     if (!insert)
       return (
         <>

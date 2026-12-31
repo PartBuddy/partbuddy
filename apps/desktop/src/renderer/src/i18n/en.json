@@ -1091,6 +1091,10 @@
     "check": {
       "title": "Scan check",
       "good": "Scan check: no holes, no loose pieces, no double wall.",
+      "table": "Does the part still stand on a table or turntable? Take that away first.",
+      "next": "\"{name}\" still stands on the table or turntable too.",
+      "goOn": "Go on to that scan",
+      "sides": "{count, plural, one {One more scan} other {# more scans}} in the project. If they show other sides of the same part, join them first: that closes many of the holes.",
       "found": "The scan check found something: click the scan.",
       "halves": "The file holds two scans that lie {apart} mm apart: the wall is there twice.",
       "walls": "The wall is there twice in places, {apart} mm apart, and does not come apart. Load the scans one by one and merge them here.",
@@ -1127,6 +1131,7 @@
       "points": "Set with three points",
       "cancel": "Cancel",
       "done": "Merged. \"{name}\" is hidden; \"Step back\" takes both apart again.{count, plural, =0 {} one { # loose splinter was left out.} other { # loose splinters were left out.}}",
+      "fitAll": "Lay on each other",
       "layAll": "Lay all {count} others on it",
       "workingAll": "Lays the scans on each other one by one, this may take some minutes …",
       "one": "\"{name}\" fits, off by {off} mm in the middle.",
@@ -1213,9 +1218,9 @@
     "control": {
       "label": "Measured on the part",
       "compare": "Compare",
-      "open": "Scale not checked. Measure a width or a diameter on the part with a caliper and click the same faces with \"Measure a face\".",
+      "open": "Scale not checked: fits may be off. You can go on all the same. To be exact, measure a width on the part with a caliper and click the same faces with \"Measure a face\".",
       "stated": "The file states its scale.",
-      "skip": "Go on without",
+      "skip": "Go on without measuring",
       "skipped": "Scale not checked: fits may be off.",
       "checked": "Control measure fits: part {real} mm, scan {scan} mm.",
       "left": "Control measure is off: part {real} mm, scan {scan} mm. The scan stayed as it was.",
@@ -1318,7 +1323,6 @@
     },
     "pocket": {
       "title": "Pocket",
-      "control": "Check the scale with a control measure first, or go on without above.",
       "opening": "Goes in",
       "from": {
         "top": "From the top",

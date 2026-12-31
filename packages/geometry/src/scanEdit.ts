@@ -253,6 +253,18 @@ export function loosePieces(mesh: ScanMesh, facets: Facets): { triangles: Uint32
   return { triangles: Uint32Array.from(triangles), pieces: loose.size };
 }
 
+/**
+ * Whether a scan may still hold the table it stood on: a plane that faces the thing and has two fifths of all there is. A
+ * wide plate scanned from above looks the same, so this is a question to the user and not a fact.
+ */
+export function mayStandOnTable(mesh: ScanMesh, facets: Facets): boolean {
+  const { min, max } = extent(mesh, new Matrix4());
+  const table = findTable(facets, Math.hypot(...max.map((value, axis) => value - (min[axis] ?? 0))));
+  if (!table) return false;
+  const facing = table.triangles.reduce((sum, t) => sum + (facets.area[t] ?? 0) * along(table.plane, facets.normal, t), 0);
+  return facing > 0.4 * facets.area.reduce((sum, value) => sum + value, 0);
+}
+
 /** A piece at least this share of the table's radius out from its middle, and this much smaller than the thing, is the table's own. */
 const OUT = 0.7;
 const SMALL = 0.25;

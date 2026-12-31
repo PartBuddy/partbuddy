@@ -80,10 +80,9 @@ describe('partbuddy_scan', () => {
     expect(text).toContain('12 % of the hull');
   });
 
-  it('cuts nothing while the scale is open, the body unknown, or SolidCraft out of time', async () => {
-    const open = setup([{ id: PLUG.id, name: PLUG.name, format: PLUG.format, unit: PLUG.unit }], { hull: HULL });
-    expect(await open.call(pocket)).toMatchObject({ failed: true, text: expect.stringContaining('was not checked') as string });
-    expect(open.asked).toEqual([]);
+  it('cuts with an unchecked scale and says so, and nothing with the body unknown, or SolidCraft out of time', async () => {
+    const open = setup([{ id: PLUG.id, name: PLUG.name, format: PLUG.format, unit: PLUG.unit }], { hull: HULL, room: { least: 0.21, low: 0.38, tight: 0 } });
+    expect(await open.call(pocket)).toMatchObject({ failed: false, text: expect.stringContaining('scale NOT checked') as string });
     expect((await setup([PLUG], { hull: HULL }).call({ ...pocket, body: 'Lid' })).text).toContain('Bodies of the design: Holder');
     expect(await setup([PLUG], { hull: HULL }, null).call(pocket)).toMatchObject({ failed: true, text: expect.stringContaining('as before') as string });
   });
@@ -137,14 +136,14 @@ describe('partbuddy_scan', () => {
     expect((await setup([model], { section: { ...SECTION, designed: true } }).call({ action: 'section', axis: 'z', at: 5 })).text).toContain('designed model, not a scan');
   });
 
-  it('keeps the outlines asked for as a sketch, once the scale is settled', async () => {
+  it('keeps the outlines asked for as a sketch', async () => {
     const { call, sketches } = setup([PLUG], { section: SECTION });
     expect((await call({ action: 'sketch', axis: 'z', at: 5, outlines: [2] })).text).toContain('"Section Z 5", 1 closed profile(s)');
     expect(sketches).toEqual([{ axis: 'z', at: 5, loops: [SECTION.loops[1]?.curves], extrude: null }]);
     expect(await call({ action: 'sketch', axis: 'z', at: 5, outlines: [3] })).toMatchObject({ failed: true, text: 'No outline 3 there: the section has 2.' });
     const open = setup([{ id: PLUG.id, name: PLUG.name, format: PLUG.format, unit: PLUG.unit }], { section: SECTION });
-    expect((await open.call({ action: 'sketch', axis: 'z', at: 5 })).text).toContain('was not checked');
-    expect(open.sketches).toEqual([]);
+    expect((await open.call({ action: 'sketch', axis: 'z', at: 5 })).text).toContain('scale NOT checked');
+    expect(open.sketches).toHaveLength(1);
   });
 
   it('says how far the rebuilt body is off, and where material is missing or too much', async () => {
@@ -266,12 +265,10 @@ describe('partbuddy_scan', () => {
     expect(twice).toMatchObject({ failed: true, text: expect.stringMatching(/shorten the stretch.*folds over/) as string });
   });
 
-  it('lofts nothing where no outline closes, while the scale is open, or when SolidCraft takes too long', async () => {
+  it('lofts nothing where no outline closes, or when SolidCraft takes too long', async () => {
     const none = setup([PLUG], { freeform: null });
     expect((await none.call({ ...grip, body: 'Grip' })).text).toContain('No closed outline');
-    const open = setup([{ id: PLUG.id, name: PLUG.name, format: PLUG.format, unit: PLUG.unit }], { freeform: FORM });
-    expect(await open.call({ ...grip, body: 'Grip' })).toMatchObject({ failed: true, text: expect.stringContaining('was not checked') as string });
-    expect([...none.forms, ...open.forms]).toEqual([]);
+    expect(none.forms).toEqual([]);
     expect(await setup([PLUG], { freeform: FORM }, null).call({ ...grip, body: 'Grip' })).toMatchObject({ failed: true, text: expect.stringContaining('as before') as string });
     expect(await setup([PLUG], { freeform: FORM }).call({ ...grip, body: 'Grip' })).toMatchObject({ failed: true, text: expect.stringContaining('do not build it again') as string });
   });
