@@ -2483,7 +2483,8 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await look())[2] ?? 0).toBeGreaterThan(0.999);
   await cameraSettled(page);
-  await expect(aligned).toHaveCount(1);
+  // The top, not still the front's mark from before a slow frame: the arrows are hidden during the turn and take no focus.
+  await expect(page.locator('#view-cube [data-aligned] [data-face="top"] [data-centre][tabindex="0"]')).toHaveCount(1);
   await expect(turnUp).toBeFocused();
   // Round to the quarter turn: Space turns the part counter-clockwise, so the right (+X) becomes the screen's top.
   await page.keyboard.press('ArrowLeft');
