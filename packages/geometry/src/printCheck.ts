@@ -1500,7 +1500,7 @@ export interface FeatureLoad {
   body: string;
   /** `tension`: a screw driven in along `axis` (a boss); `bend`: an arm along `axis` bending to `direction`; `shear`: a pin along `axis`, loaded across it. */
   load: LayerLoad;
-  /** Where it was built, mm. */
+  /** Where it lies, mm: as built, carried along by the app when its faces move. */
   at: [number, number, number];
   axis: [number, number, number];
   direction?: [number, number, number] | undefined;
@@ -1525,12 +1525,13 @@ const AS_BUILT = Math.cos((5 * Math.PI) / 180);
 const tagOf = (name: string) => name.split(':').slice(0, 2).join(':');
 
 /**
- * The faces of a feature on its body as it is now, or null when the entry no longer fits it: place and axis are as
- * built, and a parameter change, a moved body or a turned feature leaves them behind. It fits when faces with its tags
- * are there, its place lies in the box round them, and one of them still runs as built: a cylinder along the axis (a
- * boss, a pin), or a flat face across the way an arm bends (its back). An entry that does not fit makes no finding.
- * shortcut: a feature moved or turned is then not looked at at all, and one moved less than its own size along a
- * straight line passes with its old place; read place and axis off the tagged faces when the app records how.
+ * The faces of a feature on its body as it is now, or null when the entry no longer fits it: the app carries place and
+ * axis along with a feature that moved or turned as a whole (`followDesign`, shared/intent.ts), but not with one that also
+ * changed its size. It fits when faces with its tags are there, its place lies in the box round them, and one of them still
+ * runs as built: a cylinder along the axis (a boss, a pin), or a flat face across the way an arm bends (its back). An
+ * entry that does not fit makes no finding.
+ * shortcut: a feature moved and changed in one step is not looked at, and one moved less than its own size while it changed
+ * passes with its old place; tell which face the place belongs to when that comes up.
  */
 function featureFaces(body: PrintCheckBody, entry: FeatureLoad): { names: string[]; box: Box3 } | null {
   const tags = new Set(entry.faces);
@@ -1569,7 +1570,7 @@ function featureFaces(body: PrintCheckBody, entry: FeatureLoad): { names: string
  *   A boss standing is not told though the screw then pulls across its layers: it is how every guide prints a boss,
  *   and no measurement was found that says otherwise.
  * One finding per kind of load. A feature its entry no longer fits ({@link featureFaces}) is named in `loadsSkipped`, whichever
- * way it was built: its axis is as built, so it cannot say how the feature lies now. Not seen at all: the pegs of a plug joint, anything
+ * way it was built: its axis cannot say how the feature lies now. Not seen at all: the pegs of a plug joint, anything
  * built without a block or mechanism, loads other than the one a feature is built for, and how much load there is at all.
  */
 export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[], bodies: readonly PrintCheckBody[]): PrintCheck {
@@ -1591,7 +1592,7 @@ export function withLayerLoads(check: PrintCheck, loads: readonly FeatureLoad[],
       const body = bodies[b];
       // An open shell prints nothing, and a body without faces has none to hold the entry against: both are findings of their own.
       if (!body || body.model.openEdges > 0 || body.model.table.faces.length === 0) continue;
-      const feature = `${entry.kind} ${entry.at.join()}`;
+      const feature = `${entry.kind} ${entry.at.map((value) => round(value, 3)).join()}`;
       const own = featureFaces(body, entry);
       if (!own) {
         skipped.set(feature, { kind: entry.kind, body: body.name });

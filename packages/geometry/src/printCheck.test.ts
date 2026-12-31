@@ -581,6 +581,9 @@ describe('loads across the layers (BC-24)', () => {
     const bodies = [rod('F1:-x'), rod('F1:-x', 'Lid')];
     expect(skipped([pin('Rod', ['F7:x']), pin('Lid', ['F7:x'])], bodies)).toHaveLength(1);
     expect(skipped([pin('Rod'), pin('Lid', ['F7:x'])], bodies)).toBeUndefined();
+    // Carried along with its body (shared/intent.ts), one side may lie a rounding step beside the other.
+    const beside = pin('Lid', ['F7:x']);
+    expect(skipped([pin('Rod'), { ...beside, at: [beside.at[0] + 1e-6, beside.at[1], beside.at[2]] }], bodies)).toBeUndefined();
     // Also when the side that fits lies right and makes no finding.
     expect(skipped([pin('Rod'), pin('Lid', ['F7:x'])], [rod(), rod(undefined, 'Lid')])).toBeUndefined();
     // The joints are checked after it and keep what it skipped.
