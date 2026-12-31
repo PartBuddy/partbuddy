@@ -25,6 +25,8 @@ const WALLHOLDER = 'wallholder';
 const EDGES = 'edges';
 const DETAIL = 'detail';
 const DESIGN = ['sharp', 'radii', 'roots', 'slopes', 'corners'];
+// Bodies meshed as finely as the app's view does (mm), not at the standard quality: slivers at the ends of the fillets.
+const CHORDS = { ShellAfterFine: 0.02 };
 const DEFAULT_CLI =
   process.platform === 'win32'
     ? 'C:\\Program Files\\SolidCraft\\solidcraft-cli.exe'
@@ -77,7 +79,7 @@ try {
     for (const body of bodies) {
       script.commands.push(
         { command: 'model.faces', params: { body } },
-        { command: 'file.export', params: { path: join(outDir, `${set}-${body}.3mf`), format: '3mf-tagged', bodies: [body], quality: 'standard' } },
+        { command: 'file.export', params: { path: join(outDir, `${set}-${body}.3mf`), format: '3mf-tagged', bodies: [body], ...(CHORDS[body] ? { chord: CHORDS[body] } : { quality: 'standard' }) } },
       );
     }
     const scriptPath = join(work, `${set}.json`);

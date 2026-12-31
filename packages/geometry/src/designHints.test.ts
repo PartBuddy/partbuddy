@@ -275,6 +275,8 @@ describe('shell corners rounded outside only (shellCorner)', () => {
     ['ShellBefore', false],
     // 1 mm outside on a 2 mm wall: the corner grows a little, never thins.
     ['ShellAfterSmall', false],
+    // The same, meshed as finely as the view: slivers at the ends of the fillets lean along them (cable clip, 80 mm long).
+    ['ShellAfterFine', false],
     // No shell: a rounded block.
     ['SolidRound', false],
     // Practice run 11: rounded before shelling (2.7 mm wall, 3.15 mm outside), and a groove inside leaves 1.25 mm all
