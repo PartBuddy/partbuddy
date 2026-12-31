@@ -2518,7 +2518,13 @@ Lauf) liegt nur dort und ist nicht eingecheckt.
 - *Bildzeit* (Quadro, Auswahl aktiv, wallHolder und hingedBox, alt/neu/neu/alt): fps 65,8–66 → 66, p95 15,5–15,6 →
   15,6 ms, Drehen 3,9–5,4 → 3,8–4,2 ms, Ruhe 6,1–8 → 5,8–7,3 ms, Überfahren 3,8–9 → 1,9–6,9 ms. Im Rauschen. Auf der
   UHD 770 nicht gemessen; die Maske liest dort bis zu acht Tiefenwerte je Pixel der gewählten Fläche mehr.
-- *Offen:* Dunkle Haarlinien zwischen Ring und Füllung am rechten Innenrand der Bohrung; ein kleiner Haken am Fuß des
+- *Nachtrag Haarlinien:* Die dunklen Haarlinien zwischen Ring und Füllung am rechten Innenrand der Bohrung zeichnet die
+  Hülle der Silhouette (`silhouette.ts`): Ohne sie sind sie weg, ohne Kanten, Verdeckung oder Ring bleiben sie. Die Hülle
+  ragt 1,5 px in die Bohrung, genau so weit wie der innere Teil des Rings (2,5 × 0,6); ihr geglätteter Rand schaute hervor.
+  Der Ring reicht jetzt innen 0,75 Gerätepixel weiter (`HULL_COVER`). Blind A/B: Bohrung nah hell und dunkel Klarheit 3 → 4,
+  ein gestrichelter Rest bleibt; alle anderen Szenen unverändert 4/4/4/4, die Fläche und ihre Ansicht von unten knapp
+  lieber mit dem schmaleren Ring. Nur Quadro bei 125 %, Bildzeit nicht gemessen (gleich viele Abtastungen).
+- *Offen:* ein kleiner Haken am Fuß des
   Scharnierbogens (auch auf `main`). Dichte 3 kommt nicht vom Ring: nah füllt eine graue Fläche das Bild, bei der
   hingedBox verdeckt die Maßkarte einen Teil der gewählten Fläche.
 
