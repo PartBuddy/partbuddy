@@ -3309,7 +3309,7 @@ test('a photo goes to the assistant as a picture with its note and is kept in th
     await expect(page.getByTestId('message-attachment')).toHaveCount(3);
     await expect(page.getByTestId('message-photo').last()).toHaveText('With 2 photos');
     await expect(() => {
-      expect(readdirSync(join(projects, project ?? '', 'photos')).filter((name) => /^photo-\d{8}-\d{6}(-2)?\.png$/.test(name))).toHaveLength(3);
+      expect(readdirSync(join(projects, project ?? '', 'photos')).filter((name) => /^photo-\d{8}-\d{6}(-\d)?\.png$/.test(name))).toHaveLength(3);
     }).toPass({ timeout: 10_000 });
     await page.screenshot({ path: test.info().outputPath('photos-sent.png') });
   } finally {

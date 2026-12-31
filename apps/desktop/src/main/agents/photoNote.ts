@@ -1,4 +1,5 @@
-import { isAbsolute, join, resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 /**
  * Photo import (plan step F6): photos of a real object go to the assistant as pictures and are
@@ -30,6 +31,21 @@ export function photoFile(project: string, when: Date, index = 0): string {
   const day = `${String(when.getFullYear())}${pad(when.getMonth() + 1)}${pad(when.getDate())}`;
   const time = `${pad(when.getHours())}${pad(when.getMinutes())}${pad(when.getSeconds())}`;
   return join(project, 'photos', `photo-${day}-${time}${index > 0 ? `-${String(index + 1)}` : ''}.png`);
+}
+
+/** Writes a photo to its place in the project; a photo of another message from the same second stays, and this one takes the next free number. */
+export function writePhoto(project: string, when: Date, index: number, png: Uint8Array): string {
+  for (let number = index; ; number += 1) {
+    const file = photoFile(project, when, number);
+    mkdirSync(dirname(file), { recursive: true });
+    try {
+      writeFileSync(file, png, { flag: 'wx' });
+      return file;
+    } catch (error) {
+      // PHOTO_FILE knows numbers up to 9.
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || number >= 8) throw error;
+    }
+  }
 }
 
 /**
