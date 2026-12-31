@@ -1,4 +1,4 @@
-import type { ScanSketchRequest } from '../../shared/scan';
+import type { ScanInsertRequest, ScanSketchRequest } from '../../shared/scan';
 
 type Step = { command: string; params: Record<string, unknown> };
 
@@ -27,4 +27,14 @@ export function scanSketchSteps({ axis, at, loops, extrude }: ScanSketchRequest,
   steps.push({ command: 'sketch.finish', params: {} });
   if (extrude && body !== null) steps.push({ command: 'solid.extrude', params: { sketch, distance: extrude.to - extrude.from, start_offset: along > 0 ? extrude.from - at : at - extrude.to, operation: 'new', body_name: body } });
   return steps;
+}
+
+/** The commands of a drawer insert: a block, the tools' outlines and the finger troughs cut into it from above, each from a sketch of its own. */
+export function scanInsertSteps({ corner: [x, y], size: [w, l], bottom, height, depth, pockets, grips, gripDepth }: ScanInsertRequest, body: string, names: { block: string; pocket: string; grip: string }): Step[] {
+  const top = bottom + depth;
+  const rim = [[x, y], [x + w, y], [x + w, y + l], [x, y + l]] as [number, number][];
+  const block = rim.map((from, i) => ({ kind: 'line' as const, from, to: rim[(i + 1) % 4] ?? from }));
+  const cut = (loops: ScanInsertRequest['pockets'], deep: number, sketch: string): Step[] =>
+    loops.length === 0 ? [] : [...scanSketchSteps({ axis: 'z', at: top - deep, loops, extrude: null }, sketch, null), { command: 'solid.extrude', params: { sketch, distance: deep, operation: 'cut', targets: [body] } }];
+  return [...scanSketchSteps({ axis: 'z', at: top - height, loops: [block], extrude: { from: top - height, to: top } }, names.block, body), ...cut(pockets, depth, names.pocket), ...cut(grips, gripDepth, names.grip)];
 }

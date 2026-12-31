@@ -90,6 +90,19 @@ export const scanSketchResultSchema = z.discriminatedUnion('ok', [
 ]);
 export type ScanSketchResult = z.infer<typeof scanSketchResultSchema>;
 
+const loops2 = z.array(z.array(sketchCurveSchema).min(1).max(1500)).max(MAX_SCANS);
+/**
+ * A flat insert the scanned tools drop into: a block of `size` from `corner` on, `height` mm tall, with a pocket `depth` deep
+ * whose floor is at `bottom`, and troughs for the fingers. Something is left under both.
+ */
+export const scanInsertSchema = z
+  .object({ corner: point2, size: z.tuple([z.number().positive().max(2000), z.number().positive().max(2000)]), bottom: z.number(), height: z.number().positive().max(500), depth: z.number().positive(), pockets: loops2.min(1), grips: loops2, gripDepth: z.number().positive() })
+  .strict()
+  .refine(({ height, depth, grips, gripDepth }) => height > depth && (grips.length === 0 || height > gripDepth), 'no floor is left');
+export type ScanInsertRequest = z.infer<typeof scanInsertSchema>;
+export const scanInsertResultSchema = z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), body: z.string(), revision: z.number() }).strict(), z.object({ ok: z.literal(false), detail: z.string().max(500) }).strict()]);
+export type ScanInsertResult = z.infer<typeof scanInsertResultSchema>;
+
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 export const SCAN_SIDES = ['front', 'right', 'back', 'left', 'top', 'bottom'] as const;
 export type ScanSide = (typeof SCAN_SIDES)[number];

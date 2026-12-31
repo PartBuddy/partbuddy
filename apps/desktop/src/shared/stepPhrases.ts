@@ -56,6 +56,7 @@ export const STEP_PHRASE_KEYS = [
   'scanPocket',
   'scanSketch',
   'scanPiece',
+  'scanInsert',
   // A standard part seated in a hole (B7).
   'standardPart',
   // The face a body lies on in the slicer (B8).
@@ -358,7 +359,7 @@ export function describeUserAction(
     | { kind: 'removeBody'; body: string }
     | { kind: 'insertFile'; name: string }
     | { kind: 'repairBody' | 'convertMesh' | 'scanPocket'; body: string }
-    | { kind: 'standardPart' | 'scanSketch' | 'scanPiece'; name: string }
+    | { kind: 'standardPart' | 'scanSketch' | 'scanPiece' | 'scanInsert'; name: string }
     | { kind: 'printFace'; cleared: boolean }
     | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
     | { kind: 'mirror' }
@@ -391,6 +392,7 @@ export function describeUserAction(
     case 'standardPart':
     case 'scanSketch':
     case 'scanPiece':
+    case 'scanInsert':
       return { key: action.kind, values: { name: action.name.slice(0, 60) } };
     case 'printFace':
       return { key: action.cleared ? 'printFaceCleared' : 'printFace', values: {} };
@@ -485,6 +487,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     convertMesh: 'Converted {name} to faces',
     scanPocket: 'Cut a pocket for the scan out of {name}',
     scanPiece: 'Took in the missing piece of the scan: {name}',
+    scanInsert: 'Built a drawer insert from the scan: {name}',
     scanSketch: 'Took a cut through the scan: {name}',
     standardPart: 'Standard part {name} seated',
     printFace: 'Print face set',
@@ -565,6 +568,7 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     convertMesh: '{name} in Flächen umgewandelt',
     scanPocket: 'Tasche für den Scan aus {name} geschnitten',
     scanPiece: 'Fehlendes Stück des Scans übernommen: {name}',
+    scanInsert: 'Schubladeneinlage aus dem Scan gebaut: {name}',
     scanSketch: 'Schnitt durch den Scan übernommen: {name}',
     standardPart: 'Normteil {name} eingesetzt',
     printFace: 'Druckfläche festgelegt',

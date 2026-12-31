@@ -893,3 +893,75 @@ test('the scan check finds two scans in one file of points, and merges them', as
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+test('a drawer insert is built round the outlines of two tools, its room measured, one step to undo', async () => {
+  test.setTimeout(300_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const made = (name: string, mesh: Parameters<typeof writePly>[0]) => {
+    const path = join(work, 'outside', name);
+    writeFileSync(path, writePly(mesh));
+    return path;
+  };
+  // PARTBUDDY_E2E_SCAN_FILE: a real scan of a tool instead of the first.
+  const files = [process.env.PARTBUDDY_E2E_SCAN_FILE ?? made('Winkel.ply', solidMesh(bracket, [20, 11, 10], 0.6)), made('Platte.ply', solidMesh(plate, [22, 14, 7], 0.6))];
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7942', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const scan = page.getByTestId('structure-scan');
+  const body = page.getByTestId('structure-body');
+  const room = page.getByTestId('scan-room');
+  const plan = page.getByTestId('scan-insert');
+  const left = page.getByTestId('scan-insert-left');
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    for (const [i, file] of files.entries()) {
+      await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+      await expect(scan.nth(i)).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    }
+    await scan.first().click();
+    if (process.env.PARTBUDDY_E2E_SCAN_FILE) {
+      await page.getByTestId('scan-straight').click();
+      await expect(page.getByTestId('scan-undo')).toBeVisible({ timeout: 60_000 });
+    }
+    await page.getByTestId('scan-control-skip').click();
+    await page.getByTestId('scan-insert-outline').click();
+    await expect(plan).toBeVisible({ timeout: 60_000 });
+    await expect(left).toHaveAttribute('data-state', 'good');
+    await cameraSettled(page);
+    await shot('outline');
+    // An insert smaller than its pocket is not built.
+    const wide = await page.getByTestId('scan-insert-x').inputValue();
+    await page.getByTestId('scan-insert-x').fill('20');
+    await page.keyboard.press('Tab');
+    await expect(left).toHaveAttribute('data-state', 'thin');
+    await expect(page.getByTestId('scan-insert-build')).toBeDisabled();
+    await page.getByTestId('scan-insert-x').fill(wide);
+    await page.keyboard.press('Tab');
+    await expect(left).toHaveAttribute('data-state', 'good');
+    await page.getByTestId('scan-insert-build').click();
+    await expect(room).toBeVisible({ timeout: 120_000 });
+    test.info().annotations.push({ type: 'one tool', description: (await room.textContent()) ?? '' });
+    await expect(room).toHaveAttribute('data-state', 'free');
+    await expect(body).toHaveCount(1);
+    await shot('built');
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
+    await expect(body).toHaveCount(0);
+
+    // Both side by side.
+    await page.getByTestId('scan-insert-outline').click();
+    await expect(plan).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('scan-insert-other').click();
+    await expect(page.getByText('equally deep')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('scan-insert-build').click();
+    await expect(room).toBeVisible({ timeout: 120_000 });
+    test.info().annotations.push({ type: 'two tools', description: (await room.textContent()) ?? '' });
+    await expect(room).toHaveAttribute('data-state', 'free');
+    await expect(body).toHaveCount(1);
+    await shot('both');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

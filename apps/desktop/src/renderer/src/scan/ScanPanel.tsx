@@ -9,6 +9,7 @@ import { ScanCheck } from './ScanCheck';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
+import { ScanInsert } from './ScanInsert';
 import { ScanMerge } from './ScanMerge';
 import { ScanPocket } from './ScanPocket';
 import { ScanRestore } from './ScanRestore';
@@ -30,6 +31,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
   const mark = useStudio((s) => s.scanMark);
   const busy = useStudio((s) => s.scanBusy);
   const restoring = useStudio((s) => s.scanTool === 'break' || s.scanRestore !== null);
+  const inserting = useStudio((s) => s.scanInsert !== null);
   const merging = useStudio((s) => s.scanMerge !== null);
   // The tools end with the selection.
   useEffect(() => leaveScanTools, [scan.id]);
@@ -102,7 +104,8 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
           <ScanRestore scan={scan} />
           <ScanDeviation scan={scan} />
           {/* One at a time: the panel is as tall as the view already. */}
-          {tool === 'cut' || restoring ? null : (
+          {tool === 'cut' || restoring ? null : <ScanInsert scan={scan} />}
+          {tool === 'cut' || restoring || inserting ? null : (
             <section aria-label={t('scan.pocket.title')} className="flex flex-col gap-2">
               <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.pocket.title')}</h4>
               <ScanPocket scan={scan} />

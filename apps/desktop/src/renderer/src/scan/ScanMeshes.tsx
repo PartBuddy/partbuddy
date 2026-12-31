@@ -5,7 +5,8 @@ import { useEffect, useMemo, type RefObject } from 'react';
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, type Group, type Mesh, type Plane, Quaternion, Vector3 } from 'three';
 
 import { FindingNumber } from '../print/FindingNumber';
-import { currentDeviation, currentRoom, shownScans, useStudio, type ScanCompared, type ScanCut } from '../state/store';
+import { currentDeviation, currentRoom, shownScans, useStudio, type ScanCompared, type ScanCut, type ScanInsert } from '../state/store';
+import { laidOut } from './actions';
 import type { ViewerColors } from '../viewer/useTokenColors';
 
 const noRaycast = () => null;
@@ -54,6 +55,24 @@ function cutLines({ axis, at, sketch, used }: ScanCut): Record<'used' | 'left' |
   return lines;
 }
 
+/** A drawer insert to be: the pockets and troughs at its upper rim, and the block round them. */
+function insertLines(insert: ScanInsert): Record<'cuts' | 'block', [number, number, number][]> {
+  const { corner, size, pockets, grips, height } = laidOut(insert);
+  const top = insert.bottom + insert.depth;
+  const lines: ReturnType<typeof insertLines> = { cuts: [], block: [] };
+  for (const curve of [...pockets, ...grips].flat()) {
+    const points = curvePoints(curve);
+    for (let k = 1; k < points.length; k += 1) lines.cuts.push([...(points[k - 1] ?? [0, 0]), top], [...(points[k] ?? [0, 0]), top]);
+  }
+  const rim = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([i, j]) => [corner[0] + i * size[0], corner[1] + j * size[1]] as const);
+  rim.forEach((from, i) => {
+    const to = rim[(i + 1) % 4] ?? from;
+    for (const z of [top, top - height]) lines.block.push([...from, z], [...to, z]);
+    lines.block.push([...from, top], [...from, top - height]);
+  });
+  return lines;
+}
+
 /** The scans in the 3D view: in their own colours, or in the scan colour, so none passes for a part. */
 export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerColors; planes: Plane[]; group: RefObject<Group | null>; opacity: number }) {
   const scans = useStudio((s) => s.scans);
@@ -66,6 +85,8 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
   const piece = useStudio((s) => s.scanRestore?.proposals[s.scanRestore.chosen]?.geometry);
   const merge = useStudio((s) => s.scanMerge);
   const lines = useMemo(() => (cut ? cutLines(cut) : null), [cut]);
+  const insert = useStudio((s) => s.scanInsert);
+  const planned = useMemo(() => (insert ? insertLines(insert) : null), [insert]);
   const compared = useStudio(currentDeviation);
   const tight = useStudio((s) => currentRoom(s)?.tight);
   const get = useThree((state) => state.get);
@@ -112,6 +133,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
           points.length > 0 ? <Line key={i} points={points} segments color={color} lineWidth={width} depthTest={false} renderOrder={3 + i} raycast={noRaycast} /> : null,
         )
       : null}
+    {planned ? ([[planned.block, colors.scan, 1.5], [planned.cuts, colors.selection, 2.5]] as const).map(([points, color, width], i) => <Line key={`insert-${String(i)}`} points={points} segments color={color} lineWidth={width} depthTest={false} renderOrder={3 + i} raycast={noRaycast} />) : null}
     {tight ? (
       <mesh geometry={tight} raycast={noRaycast} name="scan-tight">
         <meshBasicMaterial color={colors.removed} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={planes} clipIntersection />

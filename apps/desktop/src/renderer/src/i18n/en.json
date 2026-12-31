@@ -1309,6 +1309,29 @@
       "apart": "\"{body}\" does not lie at the scan, so there is no room to measure.",
       "timeout": "SolidCraft did not cut the pocket in time and was started again. Your design is as it was. Trim what the scan does not need or take more room.",
       "refused": "The pocket could not be cut out of \"{body}\"."
+    },
+    "insert": {
+      "title": "Drawer insert",
+      "make": "Outline from above",
+      "hint": "First lay the tool the way it should lie in the drawer.",
+      "none": "The scan has no outline from above.",
+      "room": "Room per side",
+      "others": "Also in the insert",
+      "beside": "The other scans get their place beside it, equally deep. In the view they stay where they are.",
+      "x": "Length X",
+      "y": "Width Y",
+      "height": "Height",
+      "depth": "Pocket depth",
+      "grip": "Finger trough to take it out",
+      "gripAt": "Position",
+      "gripDepth": "Trough depth",
+      "left": "That leaves a rim of {wall} mm and a floor of {floor} mm.",
+      "thin": "Too thin to build: rim {wall} mm, floor {floor} mm. It takes at least {least} mm.",
+      "weak": "Thin: rim {wall} mm, floor {floor} mm. From {good} mm on it is sturdy.",
+      "apart": "{count, plural, one {One piece} other {# pieces}} beside the tool {count, plural, one {is} other {are}} left out. Remove loose pieces, or merge the scans.",
+      "build": "Build the insert",
+      "built": "Built “{name}”. Its room is now measured against the scan.",
+      "refused": "SolidCraft could not build the insert."
     }
   },
   "structure": {

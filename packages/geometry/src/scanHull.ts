@@ -192,7 +192,7 @@ function fillRings({ inside, counts, step }: Grid): void {
 }
 
 /** The squared distance in grid steps from every point to the nearest marked one (Felzenszwalb and Huttenlocher). */
-function squares(marked: Uint8Array, [nx, ny, nz]: Vec3): Float32Array {
+export function squares(marked: Uint8Array, [nx, ny, nz]: Vec3): Float32Array {
   const field = new Float32Array(marked.length);
   for (let i = 0; i < field.length; i += 1) field[i] = marked[i] ? 0 : 1e10;
   const longest = Math.max(nx, ny, nz);
@@ -232,7 +232,7 @@ function squares(marked: Uint8Array, [nx, ny, nz]: Vec3): Float32Array {
 }
 
 /** Every point reached from the grid's corner over points that are `free`. */
-function flood([nx, ny, nz]: Vec3, free: (i: number) => boolean): Uint8Array {
+export function flood([nx, ny, nz]: Vec3, free: (i: number) => boolean): Uint8Array {
   const total = nx * ny * nz;
   const reached = new Uint8Array(total);
   const queue = new Int32Array(total);
