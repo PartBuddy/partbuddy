@@ -49,7 +49,7 @@ it('draws a closed surface that looks out by marching cubes, however the grid li
 
 describe('scanHull', () => {
   const full = boxOnTable();
-  const table = withoutTriangles(full, findTable(facetsOf(full), 145)?.triangles ?? new Uint32Array());
+  const table = withoutTriangles(full, findTable(full, facetsOf(full), 145)?.triangles ?? new Uint32Array());
   // The box of 40 × 20 × 30 alone, open below; the crumb is its last 18 triangles.
   const box: ScanMesh = { ...table, index: table.index.slice(0, -54) };
 
