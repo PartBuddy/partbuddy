@@ -43,9 +43,11 @@ test('opening a project is said on its tile and in the notice', async () => {
     const tile = page.getByTestId('home-tile');
     await expect(tile).toBeVisible();
     const status = await page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { status: () => Promise<object> } } }).partbuddy.solidcraft.status());
-    await app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('solidcraft:status-changed', state), { ...status, state: 'connected', engine: 'headless' });
-    await expect(tile).not.toHaveAttribute('aria-disabled', 'true');
-    await tile.click();
+    // No SolidCraft runs here, and the app keeps saying so: told again until the click got through.
+    await expect(async () => {
+      await app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('solidcraft:status-changed', state), { ...status, state: 'connected', engine: 'headless' });
+      await tile.click({ timeout: 1000 });
+    }).toPass({ timeout: 45_000 });
     await expect(tile).toContainText('Opening …');
     await expect(page.getByTestId('notice')).toHaveText('Opening the project …');
     await expect(page.getByTestId('notice')).toHaveText('Opening the project … This can take a while.');
