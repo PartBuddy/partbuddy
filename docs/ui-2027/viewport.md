@@ -2438,6 +2438,28 @@ Lauf) liegt nur dort und ist nicht eingecheckt.
   4/4/4/4 (nachgemessen: der erste Befund hatte die helle Szene übertragen); von hinten nah 3/3/3/4 → 4/4/4/4 (beide).
   Der Abstand der Leiste zum Ring wächst von hinten nah auf etwa 120 px; der Gutachter hält das für vertretbar.
 
+### SL-3: Krümel neben dem Ring
+
+- *Ursache, belegt:* Ein Diagnose-Build zeigte die Maske selbst (`.lokal/p2-2026-12-12/diag3`, `*-diag2`). An den
+  Krümeln (Bohrung nah, rechts unten, vier „+“ im Abstand von 8 px) meldet sie *sichtbar* (Rot) mitten im verdeckten Teil
+  der Bohrungsröhre hinter der Platte. Der sichtbare Ring legt um jeden solchen Pixel ein „+“: Das sind die vier
+  Kreuz-Abtastungen seines äußeren Teils. Die Stellen liegen auf der Röhrenkante, die die Kamera genau streift. Dort
+  bedeckt die Röhre einen Pixel nur teilweise, und mit MSAA läuft der Shader am Pixelmittelpunkt, außerhalb des Dreiecks.
+  Die dorthin hochgerechnete Tiefe lag vor der Platte. Der verdeckte Ring ist es nicht: Der sichtbare Anteil der Bohrung
+  liegt bei etwa 0,76, sein Gewicht ist dort 0.
+- *Lösung* ([selectionOutline.ts](../../apps/desktop/src/renderer/src/viewer/selectionOutline.ts)): Die Maske vergleicht
+  die Tiefe am Schwerpunkt der bedeckten Teilpixel (`centroid varying`). Die Neigung für die Toleranz kommt weiter aus der
+  gewöhnlich interpolierten Tiefe, deren Ableitungen verlässlich sind.
+- *Fotos:* An den Krümelstellen ist die Helligkeit 0 bis −3 statt −9 bis −14. Alle anderen Szenen sind bildgleich
+  (höchstens 8 Pixel; „Fläche“ wackelt wie immer mit der Kamerafahrt).
+- *Bewertung* (blind A/B, eine Runde, `main` → neu): Bohrung nah 4/4/3/4 → 4/4/4/4 (hell und dunkel), vorn-schräg
+  4/4/4/4 → 4/4/4/4 (neu „einen Hauch glatter“).
+- *Bildzeit* (Quadro, `PARTBUDDY_BASELINE_SELECT=1`, wallHolder und hingedBox, alt/neu/neu/alt): fps 65,6–66 → 65,8–66,
+  p95 15,6–15,9 → 15,6–15,7 ms, GPU-ms Drehen 4,6–6 → 3–6,2, Ruhe 4,1–7,7 → 7,2–8, Hover 3–9,4 → 2,2–8,5. Im Band.
+- *Nachgeprüft am 31.12.2026* auf `main` d6cc2d27 bei 125 % Skalierung (`.lokal/ring-2026-12-31`): Die „+“ stehen auf
+  `main` noch rechts unten neben der Bohrung, nah und vorn-schräg; mit der Korrektur sind sie vorn-schräg und nah
+  dunkel weg, nah hell bleibt ein blasses. Blind keine Szene schlechter; Bohrung nah auf beiden 4/4/4/3 (stufiger Ring, SL-2).
+
 ## Montageansicht am Rollwagen (ROL-1, 12.12.2026)
 
 An einer Kopie des Projekts mit 16 Schritten fotografiert. Behoben: Die Schrittliste scrollte nicht mit, am Ende stand
