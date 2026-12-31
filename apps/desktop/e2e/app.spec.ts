@@ -2838,7 +2838,8 @@ test('one click plays the joints one after the other as the check ran them, toge
   const shown = (name: string) => async () => Number(await panel.getByTestId('joint-value').filter({ has: page.getByRole('slider', { name }) }).getAttribute('data-shown'));
   // One after the other is the way the check ran them: the hinge goes first, the slide waits where it stands.
   await expect(panel.getByTestId('joint-order-in-turn')).toHaveAttribute('aria-checked', 'true');
-  await expect.poll(shown('Hinge')).toBeLessThan(-5);
+  // On a loaded runner no picture was drawn for 15 s, so the hinge stood at 0 (2026-12-31).
+  await expect.poll(shown('Hinge'), { timeout: 30_000 }).toBeLessThan(-5);
   expect(await shown('Slide')()).toBe(0);
   await expect(panel.getByTestId('joint-unchecked')).toHaveCount(0);
   // Together, both move at once, and the panel says that touches are not checked that way.
