@@ -1,12 +1,12 @@
 import { IconPrinter } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button as AriaButton, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button as AriaButton, TooltipTrigger } from 'react-aria-components';
 
 import { platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { buttonClass } from '../ui/Button';
-import { TipArrow, TOOLTIP_OFFSET, tooltipClass } from '../ui/Tooltip';
+import { TipArrow, TipSurface, TOOLTIP_OFFSET, tooltipClass } from '../ui/Tooltip';
 import { failureNotice } from '../ui/failure';
 
 /** The one picked flat face a print face can go on, with its body; null otherwise. A standard part is bought, not printed. */
@@ -56,10 +56,10 @@ export function PrintFaceButton({ bodies, picks, busy }: { bodies: BodyModel[]; 
         <IconPrinter className="size-icon-sm" aria-hidden />
         {t('printFace.action')}
       </AriaButton>
-      <Tooltip placement="top" offset={TOOLTIP_OFFSET} className={tooltipClass}>
+      <TipSurface placement="top" offset={TOOLTIP_OFFSET} className={tooltipClass}>
         <TipArrow />
         {t('printFace.hint')}
-      </Tooltip>
+      </TipSurface>
     </TooltipTrigger>
   );
 }

@@ -2564,6 +2564,23 @@ test('the view cube has 24 px zones, a home view and the projection beside it (U
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
+test('a tooltip leaves the page when Shift+Tab takes the focus out of the view tools', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await page.locator('footer').click({ position: { x: 2, y: 2 } });
+  // The focus passes the bar's first tool on its way out: the first tooltip lost the end of its fade and stayed, unseen.
+  await page.keyboard.press('Tab');
+  await page.getByTestId('dimensions').focus();
+  const dimensions = page.getByRole('tooltip').filter({ hasText: 'Dimensions' });
+  await expect(dimensions).toHaveCount(1);
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId('dimensions')).not.toBeFocused();
+  await expect(dimensions).toHaveCount(0);
+  await page.locator('footer').click({ position: { x: 2, y: 2 } });
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
+
 test('the view tools keep one row at 1024 px and put what does not fit under "More" (UI 2027, B6)', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });

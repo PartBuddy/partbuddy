@@ -1,6 +1,6 @@
-import type { DOMAttributes, ReactElement, ReactNode } from 'react';
+import { useContext, useEffect, useState, type DOMAttributes, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tooltip as AriaTooltip, Focusable, OverlayArrow, TooltipTrigger, type FocusableElement, type TooltipProps } from 'react-aria-components';
+import { Tooltip as AriaTooltip, Focusable, OverlayArrow, TooltipTrigger, TooltipTriggerStateContext, type FocusableElement, type TooltipProps } from 'react-aria-components';
 
 import type { CommandId } from '../commands/registry';
 import { KeyHint } from './KeyHint';
@@ -99,15 +99,37 @@ export interface TipProps extends Omit<TooltipProps, 'children' | 'className' | 
   isDisabled?: boolean;
 }
 
+/** Longer than a tooltip takes to fade out (ms). */
+const FADED_MS = 300;
+
+/**
+ * The tooltip's surface, taken out of the page once it has faded. React Aria (react-aria-components 1.22.1) loses the end
+ * of the fade when the focus passes two controls at once, as Shift+Tab does leaving a toolbar: the tooltip then stayed in
+ * the page for good, unseen but still there for a screen reader.
+ */
+export function TipSurface(props: TooltipProps) {
+  const open = useContext(TooltipTriggerStateContext)?.isOpen === true;
+  const [there, setThere] = useState(open);
+  if (open && !there) setThere(true);
+  useEffect(() => {
+    if (open) return;
+    const timer = setTimeout(() => setThere(false), FADED_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [open]);
+  return there ? <AriaTooltip {...props} /> : null;
+}
+
 /** A tooltip for one control, shown on hover after a short delay and on keyboard focus at once. */
 export function Tip({ children, label, command, reason, delay = TOOLTIP_DELAY, isDisabled, offset = TOOLTIP_OFFSET, placement, ...props }: TipProps) {
   return (
     <TooltipTrigger delay={delay} closeDelay={0} isDisabled={isDisabled ?? false}>
       {children}
-      <AriaTooltip offset={offset} placement={placement ?? 'top'} {...props} className={tooltipClass}>
+      <TipSurface offset={offset} placement={placement ?? 'top'} {...props} className={tooltipClass}>
         <TipArrow />
         <TipContent label={label} command={command} reason={reason} />
-      </AriaTooltip>
+      </TipSurface>
     </TooltipTrigger>
   );
 }
