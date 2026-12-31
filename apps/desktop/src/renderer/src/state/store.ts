@@ -87,7 +87,26 @@ export interface ScanModel {
   check?: ScanCheck | null | undefined;
   /** Where the view shows it while it is laid on another scan. */
   placed?: Matrix4 | undefined;
+  /** Where the view shows it beside the others until they are joined; its own coordinates stay as they are. */
+  aside?: Matrix4 | undefined;
 }
+
+/** What the guided scan panel leads through; after them the scan is ready to be used. */
+export const SCAN_STEPS = ['clean', 'merge', 'fill', 'stand'] as const;
+export type ScanStep = (typeof SCAN_STEPS)[number];
+/** The scan tools with settings of their own. */
+export type ScanToolView = 'smooth' | 'merge' | 'face' | 'compare' | 'section' | 'form' | 'restore' | 'shell' | 'pocket' | 'insert' | 'export';
+/** The guided scan panel: the step it is at (null: still to be found, 4: all done), what was done last and to which scans, and whether it lists all tools or shows one. */
+export interface ScanGuideState {
+  open: boolean;
+  at: number | null;
+  done: ScanStep[];
+  skipped: ScanStep[];
+  did: { step: ScanStep; ids: string[] } | null;
+  tools: boolean;
+  tool: ScanToolView | null;
+}
+export const GUIDE_START: ScanGuideState = { open: false, at: null, done: [], skipped: [], did: null, tools: false, tool: null };
 
 /** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front, to measure or to cut through, the place where something broke off, one to smooth, or a free form to rebuild. */
 export type ScanTool = 'lasso' | 'loose' | 'down' | 'front' | 'face' | 'cut' | 'break' | 'pairs' | 'smooth' | 'smoothLasso' | 'form';
@@ -145,11 +164,11 @@ export interface ScanChoice {
   parts: ScanPart[];
   done: (part: number | 'all') => void;
 }
-/** Triangles of a scan marked to be taken away. */
+/** Triangles marked to be taken away, by scan; `guided`: the guided panel asks about them. */
 export interface ScanMark {
-  scan: string;
+  parts: { scan: string; geometry: BufferGeometry }[];
+  guided?: true;
   what: 'table' | 'loose' | 'lasso' | 'others';
-  geometry: BufferGeometry;
   pieces: number | null;
 }
 
@@ -484,6 +503,9 @@ interface StudioState {
   setScanHover: (hover: StudioState['scanHover']) => void;
   scanTool: ScanTool | null;
   scanMark: ScanMark | null;
+  scanGuide: ScanGuideState;
+  /** Which of how many scans what is marked is being taken off. */
+  scanCutting: { n: number; count: number } | null;
   scanCut: ScanCut | null;
   scanRestore: ScanRestore | null;
   scanForm: ScanForm | null;
@@ -793,6 +815,8 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   scanTool: null,
   scanMark: null,
+  scanGuide: GUIDE_START,
+  scanCutting: null,
   scanCut: null,
   scanRestore: null,
   scanForm: null,
@@ -811,7 +835,8 @@ export const useStudio = create<StudioState>()((set, get) => ({
   treeSelection: null,
   selectInTree: (treeSelection) => {
     // The tree picks whole parts; a face selection from before would point elsewhere.
-    set({ treeSelection, selection: null, selections: [] });
+    // A scan picked is one to work on: its panel opens.
+    set(({ scanGuide }) => ({ treeSelection, selection: null, selections: [], ...(treeSelection?.kind === 'scan' && !scanGuide.open ? { scanGuide: { ...scanGuide, open: true } } : {}) }));
   },
   changes: null,
   changeGlow: 0,

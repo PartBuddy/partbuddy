@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 
 import { UNIT_MM, type ScanEntry } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type ScanModel } from '../state/store';
+import { GUIDE_START, useStudio, type ScanModel } from '../state/store';
 import { failureNotice, noticeOfSeveral } from '../ui/failure';
-import { checkScan, leaveScanTools } from './actions';
+import { checkScan, leaveScanTools, setGuide } from './actions';
 import { answerScan } from './answers';
 import { scanGeometry } from './prepare';
 import { askScanWorker, ScanFailure } from './worker';
@@ -69,12 +69,12 @@ export function useScans(): void {
         const prepared = await askScanWorker({ call: 'prepare', scan: entry.id, scale: entry.edited ? 1 : UNIT_MM[unit] });
         if (!wanted()) return;
         setScan(entry.id, { status: 'ready', geometry: scanGeometry(prepared), triangles, download: designed || entry.format === '3mf', putBack: prepared.putBack });
-        const lacking = await checkScan(entry.id);
-        // Its panel says what to do next; what the user picked meanwhile stays.
-        if (lacking && entry.unit === null && wanted() && useStudio.getState().treeSelection === null) useStudio.getState().selectInTree({ kind: 'scan', id: entry.id });
+        // The panel says what to do next, from the start again with every scan that comes.
+        if (entry.unit === null) setGuide({ open: true, at: null });
+        await checkScan(entry.id);
         if (entry.unit === null && wanted()) {
-          const loaded = t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) });
-          noticeOfSeveral({ tone: 'success', text: lacking ? `${loaded} ${t('scan.check.found')}` : loaded });
+          const text = t('scan.loaded', { name: entry.name, size: size.map((value) => number(value * UNIT_MM[unit], 1)).join(' × '), triangles: number(triangles) });
+          noticeOfSeveral({ tone: 'success', text });
         }
       } catch (error) {
         if (!wanted()) return;
@@ -120,7 +120,7 @@ export function useScans(): void {
       offAsk();
       for (const scan of useStudio.getState().scans) drop(scan);
       leaveScanTools();
-      useStudio.setState({ scans: [], scanHidden: [], scanHover: null, scanChoices: [] });
+      useStudio.setState({ scans: [], scanHidden: [], scanHover: null, scanChoices: [], scanGuide: GUIDE_START });
     };
   }, [documentId, t, i18n.language]);
 }

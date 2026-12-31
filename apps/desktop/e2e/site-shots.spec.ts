@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import { launchApp, projectTab } from './launch';
+import { scanTool } from './scanTools';
 import { brokenBracketScan, leverScan } from './siteScans';
 import { cameraSettled, spotOf } from './view';
 
@@ -662,6 +663,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
       await page.getByTestId('structure-scan').click();
       if ((await page.getByTestId('notice-close').count()) > 0) await page.getByTestId('notice-close').click();
+      await scanTool(page, 'face');
       await page.getByTestId('scan-control-skip').click();
       await cameraSettled(page);
     };
@@ -673,6 +675,7 @@ test('website pictures', async () => {
         { command: 'solid.fillet', params: { edges: [[-24, -23, 3], [62, -23, 3], [-24, 23, 3], [62, 23, 3]], radius: 5, body: 'Holder', name: 'Corners' } },
       ]);
       await scan('Test scan lever', leverScan(false));
+      await scanTool(page, 'pocket');
       await page.getByTestId('scan-pocket-hull').click();
       await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
       await page.getByTestId('scan-pocket-cut').click();
@@ -684,12 +687,13 @@ test('website pictures', async () => {
     await step('scan-deviation', async () => {
       await fresh();
       await scan('Test scan lever', leverScan(true));
-      await page.getByTestId('scan-section').click();
+      await scanTool(page, 'section');
       await expect(page.getByTestId('scan-cut')).toHaveAttribute('data-loops', '3');
       await page.getByTestId('scan-cut-body').click();
       await expect(page.getByTestId('notice')).toContainText('from the section', { timeout: 60_000 });
       await page.getByTestId('notice-close').click();
       await page.getByTestId('structure-scan').click();
+      await scanTool(page, 'compare');
       await page.getByTestId('scan-deviation').click();
       await expect(page.getByTestId('scan-deviation-result')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
@@ -700,6 +704,7 @@ test('website pictures', async () => {
     await step('scan-restore', async () => {
       await fresh();
       await scan('Test scan bracket', brokenBracketScan());
+      await scanTool(page, 'restore');
       await page.getByTestId('scan-break').click();
       // The view stands front right above: the broken face lies open to it.
       await page.mouse.click(...(await spotOf(page, [14, 1, 11])));

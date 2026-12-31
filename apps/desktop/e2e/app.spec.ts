@@ -11,6 +11,7 @@ import { MATERIAL_CATALOG } from '../src/shared/materialCatalog';
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
 import { forceRenderError } from './crash';
 import { countViewportPixels } from './pixels';
+import { scanTool } from './scanTools';
 import { cameraOf, cameraSettled, watchWebGl } from './view';
 import { launchApp, lookAgain, projectTab, showAssistant, type LaunchedApp } from './launch';
 
@@ -4919,7 +4920,7 @@ test('while scans are read the view says which one and how many follow, over a s
     ipcMain.handle('scan:keep', () => new Promise<void>((done) => (globalThis as unknown as { held: (() => void)[] }).held.push(done)));
   });
   await page.getByTestId('scans').getByText('front').click();
-  await page.getByTestId('scan-straight').click();
+  await scanTool(page, 'straight');
   await expect(reading).toContainText('Working on the scan …');
   await page.screenshot({ path: test.info().outputPath('working-line.png') });
   await letGo();

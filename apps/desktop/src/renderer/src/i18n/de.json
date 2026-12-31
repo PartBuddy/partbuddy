@@ -1084,23 +1084,12 @@
     "empty": "„{name}“ enthält keine lesbare Fläche.",
     "remove": "Scan entfernen",
     "removed": "Scan „{name}“ entfernt; die Datei liegt im Papierkorb.",
-    "panel": "Scan {name} bearbeiten",
     "licence": "Heruntergeladen? Auch ein Nachbau unterliegt der Lizenz des Originals.",
-    "clean": "Säubern",
     "check": {
-      "title": "Scan-Check",
-      "good": "Scan-Check: keine Löcher, keine losen Stücke, keine doppelte Wand.",
-      "table": "Steht das Teil noch auf einem Tisch oder Drehteller? Nimm ihn zuerst weg.",
-      "next": "Auch „{name}“ steht noch auf dem Tisch oder Drehteller.",
-      "goOn": "Weiter zu diesem Scan",
-      "sides": "{count, plural, one {Noch ein Scan} other {Noch # Scans}} im Projekt. Zeigen sie andere Seiten desselben Teils, führ sie erst zusammen: Dabei schließen sich viele Löcher.",
-      "found": "Der Scan-Check hat etwas gefunden: Klick den Scan an.",
       "halves": "In der Datei stecken zwei Scans, die {apart} mm auseinander liegen: Die Wand ist doppelt.",
       "walls": "Die Wand ist stellenweise doppelt, {apart} mm auseinander, und lässt sich nicht trennen. Lade die Scans einzeln und führe sie hier zusammen.",
       "loose": "{count, plural, one {# loses Stück} other {# lose Stücke}} neben dem Teil.",
-      "show": "Zeigen",
       "holes": "{count, plural, one {# Loch, {widest} mm breit.} other {# Löcher, das breiteste {widest} mm.}}",
-      "heavy": "{triangles} Dreiecke: Jeder Schritt dauert länger. Unter „Ausgeben“ kannst du ihn verkleinert speichern und neu laden.",
       "joined": "Die beiden Scans aus der Datei sind zusammengeführt, die Wand ist nicht mehr doppelt. „Schritt zurück“ nimmt es zurück.",
       "unsure": "Die beiden Scans aus der Datei sind zusammengeführt, können aber leicht verrutscht sein. Miss die Dicke mit dem Messschieber nach; „Schritt zurück“ nimmt es zurück."
     },
@@ -1149,12 +1138,8 @@
       "smaller": "{from} → {to} Dreiecke. 95 % des Scans liegen höchstens {usual} mm daneben, keine Stelle mehr als {most} mm.",
       "save": "Als {format}"
     },
-    "stand": "Hinstellen",
     "resetHint": "Verwirft Säubern und Hinstellen und zeigt wieder die Datei des Scanners.",
     "do": {
-      "table": "Tisch oder Drehteller entfernen",
-      "loose": "Lose Stücke entfernen",
-      "lasso": "Mit Lasso entfernen",
       "straight": "Von selbst gerade",
       "fill": "Löcher füllen",
       "down": "Fläche nach unten",
@@ -1410,6 +1395,111 @@
       "all": "Ganzen Scan leicht",
       "allHint": "Nimmt das Rauschen des Scanners weg. Keine Stelle bewegt sich um mehr als 0,1 mm.",
       "done": "Geglättet. Die Fläche hat sich an keiner Stelle um mehr als {most, number, ::.00} mm bewegt; „Schritt zurück“ nimmt es zurück."
+    },
+    "guide": {
+      "title": "Scan vorbereiten",
+      "close": "Fenster schließen",
+      "count": "{count, plural, one {# Scan} other {# Scans}}",
+      "from": "aus {count} Scans",
+      "step": {
+        "clean": "Säubern",
+        "merge": "Zusammenführen",
+        "fill": "Löcher füllen",
+        "stand": "Hinstellen"
+      },
+      "state": {
+        "done": "erledigt",
+        "now": "jetzt dran",
+        "working": "läuft",
+        "open": "offen",
+        "skipped": "übersprungen",
+        "none": "nichts zu tun"
+      },
+      "back": "Zurück",
+      "skip": "Überspringen",
+      "drop": "Verwerfen",
+      "undo": "Rückgängig",
+      "tools": "Alle Werkzeuge",
+      "turn": "Du kannst die Ansicht dabei weiter drehen.",
+      "clean": {
+        "looking": "PartBuddy sucht nach Tisch, Drehteller und losen Stücken",
+        "lookingIn": "{count, plural, one {In einem Scan} other {In # Scans}}",
+        "found": "{found, plural, one {In einem Scan ist der Tisch oder Drehteller mit drauf.} other {In {found} von {count} Scans ist der Tisch oder Drehteller mit drauf.}}",
+        "foundAll": "In allen {count} Scans ist der Tisch oder Drehteller mit drauf.",
+        "do": "Tisch entfernen",
+        "loose": "Lose Stücke entfernen",
+        "bySelf": "Selbst markieren",
+        "marked": "Alles Rote kommt weg.",
+        "ask": "Ist vom Teil selbst etwas rot? Klick es an, dann bleibt es.",
+        "working": "Das Rote wird entfernt",
+        "of": "Scan {n} von {count}",
+        "nothing": "Kein Tisch und kein Drehteller gefunden.",
+        "nothingMore": "Ist trotzdem etwas zu viel drauf? Klick auf dein Teil, dann wird der Rest markiert.",
+        "self": "Was soll weg?",
+        "selfMore": "Klick auf dein Teil, dann wird alles andere markiert. Oder umfahre mit dem Lasso, was weg soll.",
+        "fine": "Passt, weiter",
+        "click": "Teil anklicken",
+        "lasso": "Mit Lasso markieren"
+      },
+      "merge": {
+        "found": "Du hast {count} Scans.",
+        "more": "Zeigen sie dasselbe Teil von verschiedenen Seiten? Dann macht PartBuddy einen daraus."
+      },
+      "fill": {
+        "more": "PartBuddy setzt glatte Deckel darauf, die echte Form kennt es nicht. Gefülltes wird grün.",
+        "working": "Die Löcher werden gefüllt",
+        "looking": "PartBuddy sieht den Scan durch"
+      },
+      "stand": {
+        "found": "Steht das Teil richtig herum?",
+        "more": "Wenn nicht, richtet PartBuddy es gerade aus. Wo oben ist, siehst nur du.",
+        "yes": "Ja, weiter",
+        "do": "Gerade hinstellen",
+        "self": "Unterseite anklicken",
+        "working": "Das Teil wird gedreht"
+      },
+      "did": {
+        "clean": "Gesäubert",
+        "merge": "Scans zusammengeführt",
+        "fill": "Löcher gefüllt",
+        "stand": "Hingestellt"
+      },
+      "use": {
+        "title": "Der Scan ist fertig",
+        "heavy": "{triangles} Dreiecke sind viel: Verkleinert gespeichert lässt er sich leichter weiterverwenden."
+      },
+      "why": {
+        "merge": "Dafür braucht es einen zweiten Scan im Projekt.",
+        "shell": "Eine Wand bekommt nur ein Teil, das von einer Seite gescannt ist."
+      },
+      "group": {
+        "clean": "Säubern",
+        "place": "Ausrichten",
+        "check": "Messen",
+        "rebuild": "Nachbauen",
+        "use": "Verwenden"
+      },
+      "tool": {
+        "table": "Tisch entfernen",
+        "loose": "Lose Stücke",
+        "lasso": "Lasso",
+        "fill": "Löcher füllen",
+        "smooth": "Stelle glätten",
+        "smoothAll": "Alles glätten",
+        "merge": "Zusammenführen",
+        "straight": "Gerade stellen",
+        "down": "Fläche nach unten",
+        "front": "Fläche nach vorn",
+        "face": "Fläche messen",
+        "compare": "Nachbau prüfen",
+        "section": "Schnitt",
+        "form": "Freiform",
+        "restore": "Bruch ergänzen",
+        "shell": "Wand geben",
+        "pocket": "Tasche",
+        "insert": "Einlage",
+        "export": "Ausgeben"
+      }
     }
   },
   "structure": {

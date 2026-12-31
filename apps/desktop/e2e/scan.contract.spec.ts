@@ -12,6 +12,7 @@ import { surfaceOf, writeStl } from '../../../packages/geometry/src/scanHull';
 import { ScanSurfaceTree } from '../../../packages/geometry/src/scanSurface';
 import { boxOnTable, bracket, cube3mf, drilledBlock, pin, solidMesh, model3mf, plate, scannedFrom, wavySheet } from '../../../packages/geometry/src/testShapes';
 import { launchApp, projectTab, showAssistant } from './launch';
+import { scanTool, scanTools } from './scanTools';
 import { cameraOf, cameraSettled, spotOf } from './view';
 
 test.skip(process.env.PARTBUDDY_E2E_SOLIDCRAFT !== '1', 'needs SolidCraft; set PARTBUDDY_E2E_SOLIDCRAFT=1');
@@ -76,6 +77,7 @@ test('a scan is shown and measured beside an empty design, kept with the project
     const [project = ''] = readdirSync(projects).filter((entry) => entry === 'Dom');
     expect(readdirSync(join(projects, project, 'scans')).filter((entry) => entry.endsWith('.ply'))).toHaveLength(1);
     await page.getByTestId('notice-close').click();
+    await page.getByTestId('scan-guide-close').click();
 
     // Measured from one place on the scan to another.
     const canvas = page.locator('[data-testid="viewport"] canvas').first();
@@ -110,6 +112,7 @@ test('a scan is shown and measured beside an empty design, kept with the project
       await page.getByTestId('notice-close').click();
       return readFileSync(target);
     };
+    await scanTool(page, 'export');
     const size = page.getByTestId('scan-export-size');
     expect((await saveTo('stl')).readUInt32LE(80)).toBe(2 * side * side);
     await page.getByTestId('scan-export-0.1').click();
@@ -229,14 +232,14 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await page.getByTestId('notice-close').click();
 
     // The table and what lies about are marked first and go only on the user's word.
-    await page.getByTestId('scan-table').click();
+    await scanTool(page, 'table');
     await expect(mark).toContainText(/the table and what lies loose round it/);
     await shot('table-marked');
     await page.getByTestId('scan-mark-cut').click();
     await expect(mark).toHaveCount(0);
     await expect.poll(files).toHaveLength(1);
     // The made-up box is five sheets that lie side by side, none of them small: nothing is marked, a click on one marks the rest.
-    await page.getByTestId('scan-loose').click();
+    await scanTool(page, 'loose');
     await expect(page.getByTestId('scan-hint')).toContainText('Click the part');
     await expect(mark).toHaveCount(0);
     await cameraSettled(page);
@@ -257,10 +260,8 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await shot('cleaned');
 
     // A lasso round the middle marks, Esc lets it be.
-    const canvas = await page.locator('[data-testid="viewport"] canvas').first().boundingBox();
-    if (!canvas) throw new Error('no canvas');
-    const [x, y] = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2];
-    await page.getByTestId('scan-lasso').click();
+    const [x, y] = await spotOf(page, [0, -10, 15]);
+    await scanTool(page, 'lasso');
     /** A square loop, `half` to each side of its middle, and how many triangles are marked then. */
     const loop = async (dx: number, half: number) => {
       const before = (await mark.count()) > 0 ? await mark.textContent() : null;
@@ -309,6 +310,7 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
     await expect(scan).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('scan-lasso-area')).toHaveCount(0);
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
     await page.getByRole('button', { name: 'Fit' }).first().click();
@@ -316,8 +318,8 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
 
     // The front wall and the right one beside it.
     const control = page.getByTestId('scan-control');
+    await scanTool(page, 'face');
     await expect(control).toHaveAttribute('data-state', 'open');
-    await page.getByTestId('scan-face').click();
     await page.mouse.click(...(await spotOf(page, [0, -10, 15])));
     const measured = page.getByTestId('scan-panel').getByText('Plane');
     await expect(measured).toHaveCount(1);
@@ -334,28 +336,31 @@ test('a scan loses its table and its crumbs, stands on the face clicked, and goe
 
     // Stood on the side that looks to the front, 20 mm deep: the 30 mm tall box lies 20 mm high.
     await expect.poll(height).toBe(30);
-    await page.getByTestId('scan-down').click();
+    await scanTool(page, 'down');
     await expect(page.getByTestId('scan-hint')).toContainText('should stand on');
     await page.mouse.click(...(await spotOf(page, [0, -10, 15])));
     await expect(page.getByTestId('scan-hint')).toHaveCount(0);
     await expect.poll(height).toBe(20);
     await cameraSettled(page);
     await shot('stood');
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect.poll(height).toBe(30);
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
 
     // Without a click on a face it lies on its largest side, 40 by 30: 20 mm high again.
-    await page.getByTestId('scan-straight').click();
+    await scanTool(page, 'straight');
     await expect.poll(height).toBe(20);
     await cameraSettled(page);
     await shot('straight');
     // Once more it says so, and leaves no step to take back.
-    await page.getByTestId('scan-straight').click();
+    await scanTool(page, 'straight');
     await expect(page.getByTestId('notice')).toHaveText('The scan stands straight already.');
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect.poll(height).toBe(30);
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false');
+    await scanTools(page);
     await page.getByTestId('scan-reset').click();
     await expect.poll(files).toHaveLength(0);
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
@@ -397,7 +402,7 @@ test('a control measure finds a scan too large and brings it to size', async () 
     if (!camera) throw new Error('no camera');
     const way = Math.atan2(camera.position[1], camera.position[0]);
     const click = async () => {
-      await page.getByTestId('scan-face').first().click();
+      await scanTool(page, 'face');
       await page.mouse.click(...(await spotOf(page, [10.2 * Math.cos(way), 10.2 * Math.sin(way), 20])));
     };
     await click();
@@ -411,6 +416,7 @@ test('a control measure finds a scan too large and brings it to size', async () 
     await click();
     await expect(face).toHaveText(/(19\.9\d|20\.0\d) mm/);
     // Taking the change of size back leaves the scale as unknown as it was.
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(control).toHaveAttribute('data-state', 'open');
     // Without a second size an even layer is assumed, and said to be.
@@ -422,6 +428,7 @@ test('a control measure finds a scan too large and brings it to size', async () 
     await expect(control).toContainText(/moved in by 0\.2\d mm a side.*assumed/, { timeout: 30_000 });
     await click();
     await expect(face).toHaveText(/(19\.9\d|20\.0\d) mm/);
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(control).toHaveAttribute('data-state', 'open');
   } finally {
@@ -452,7 +459,7 @@ test('two sizes tell the scale of a scan from a layer on its surface, and put it
     const camera = await cameraOf(page);
     if (!camera) throw new Error('no camera');
     const way = Math.atan2(camera.position[1], camera.position[0]);
-    await page.getByTestId('scan-face').first().click();
+    await scanTool(page, 'face');
     const compare = async (radius: number, z: number, real: string) => {
       await page.mouse.click(...(await spotOf(page, [radius * Math.cos(way), radius * Math.sin(way), z])));
       await expect(page.getByTestId('scan-panel').getByText(/^Cylinder Ø/)).toBeVisible();
@@ -468,7 +475,7 @@ test('two sizes tell the scale of a scan from a layer on its surface, and put it
     expect(Number(await off.getAttribute('data-scale'))).toBeCloseTo(1.01, 2);
     await page.getByTestId('scan-control-layer').click();
     await expect(page.getByTestId('scan-control')).toContainText('Put right by two sizes', { timeout: 30_000 });
-    await page.getByTestId('scan-face').first().click();
+    await scanTool(page, 'face');
     await page.mouse.click(...(await spotOf(page, [4 * Math.cos(way), 4 * Math.sin(way), 8])));
     await expect(page.getByTestId('scan-panel').getByText(/^Cylinder Ø (7\.9\d|8\.0\d) mm/)).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('right.png') });
@@ -504,7 +511,7 @@ test('a cut through a scan becomes a sketch, and a body as tall as the scan', as
     await page.getByTestId('structure-scan').click();
     await page.getByTestId('notice-close').click();
     await cameraSettled(page);
-    await page.getByTestId('scan-section').click();
+    await scanTool(page, 'section');
     await expect(cut).toHaveAttribute('data-loops', '1');
     await expect(page.getByTestId('scan-cut-at')).toHaveValue('20');
     await shot('cut');
@@ -518,7 +525,7 @@ test('a cut through a scan becomes a sketch, and a body as tall as the scan', as
     await expect(page.getByTestId('notice')).toContainText(/"Section Z [\d.]+" is now a sketch/);
     await expect(page.getByTestId('structure-sketch')).toHaveCount(1);
     await page.getByTestId('structure-scan').click();
-    await page.getByTestId('scan-section').click();
+    await scanTool(page, 'section');
     await expect(cut).toHaveAttribute('data-loops', '1');
     // 1 mm short of the scan's top, for the map to find.
     await page.getByTestId('scan-cut-to').fill('39');
@@ -528,6 +535,7 @@ test('a cut through a scan becomes a sketch, and a body as tall as the scan', as
     await shot('body');
     // The pin's body lies in the scan's noise of 0.04 mm.
     await page.getByTestId('structure-scan').click();
+    await scanTool(page, 'compare');
     await page.getByTestId('scan-deviation').click();
     const result = page.getByTestId('scan-deviation-result');
     await expect(result).toBeVisible();
@@ -577,12 +585,14 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     await scan.click();
-    await page.getByTestId('scan-check-table-do').click();
+    await scanTool(page, 'table');
     await expect(mark).toBeVisible();
     await page.getByTestId('scan-mark-cut').click();
     await expect(mark).toHaveCount(0);
+    await scanTool(page, 'pocket');
     await expect(page.getByTestId('scan-pocket-control')).toBeVisible();
     await expect(page.getByTestId('scan-licence')).toHaveCount(0);
+    await scanTool(page, 'pocket');
     await page.getByTestId('scan-pocket-hull').click();
     await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
     await cameraSettled(page);
@@ -665,6 +675,7 @@ test('what broke off a scan is proposed from its other side, comes in as a piece
     await scan.click();
     await page.getByTestId('notice-close').click();
     await cameraSettled(page);
+    await scanTool(page, 'restore');
     await page.getByTestId('scan-break').click();
     await expect(page.getByTestId('scan-hint')).toHaveText(/broken face/);
     // The view stands front right above: the broken face lies open to it.
@@ -747,11 +758,13 @@ test('two scans of a part from both sides are laid on each other and become one,
     await load(files.slice(0, 2));
     await scans.first().click();
     const panel = page.getByTestId('scan-merge-panel');
+    await scanTool(page, 'merge');
     await page.getByTestId('scan-merge').click();
     // Ended while it is at it, nothing is changed and the scans are still there.
     await page.getByTestId('scan-merge-cancel').click();
     await expect(panel).toHaveCount(0);
     await expect(page.getByTestId('scan-merge')).toBeEnabled({ timeout: 10_000 });
+    await scanTool(page, 'merge');
     await page.getByTestId('scan-merge').click();
     await expect(page.getByTestId('scan-merge-fit')).toBeVisible({ timeout: 60_000 });
     expect(Number(await page.getByTestId('scan-merge-fit').getAttribute('data-off'))).toBeLessThan(0.05);
@@ -761,6 +774,7 @@ test('two scans of a part from both sides are laid on each other and become one,
     await expect(scans.nth(1)).toHaveAttribute('data-visible', 'false');
     await shot('merged');
     // One step takes both apart again.
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(scans.nth(1)).toHaveAttribute('data-visible', 'true');
     await expect(page.getByTestId('scan-undo')).toHaveCount(0);
@@ -772,6 +786,7 @@ test('two scans of a part from both sides are laid on each other and become one,
     }
     await load(files.slice(2));
     await scans.first().click();
+    await scanTool(page, 'merge');
     await page.getByTestId('scan-merge').click();
     await expect(panel).toContainText('fits on itself in several ways', { timeout: 60_000 });
     await cameraSettled(page);
@@ -821,8 +836,16 @@ test('three scans of a part are laid on each other at once and become one', asyn
       await expect(scans).toHaveCount(i + 1, { timeout: 30_000 });
       await expect(scans.nth(i)).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     }
-    await scans.first().click();
-    await page.getByTestId('scan-merge-all').click();
+    // A crumb goes first; then the guided steps go on to merging by themselves, with the scans beside each other until then.
+    const steps = page.getByTestId('scan-panel');
+    await expect(page.getByTestId('scan-guide-say')).toContainText('loose piece', { timeout: 30_000 });
+    await page.getByTestId('scan-guide-main').click();
+    await expect(page.getByTestId('scan-guide-drop')).toBeVisible();
+    await page.getByTestId('scan-guide-main').click();
+    await expect(steps).toHaveAttribute('data-step', 'merge', { timeout: 30_000 });
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath('beside.png') });
+    await page.getByTestId('scan-guide-main').click();
     const laid = page.getByTestId('scan-merge-one');
     await expect(laid).toHaveCount(2, { timeout: 90_000 });
     for (const one of await laid.all()) expect(Number(await one.getAttribute('data-off'))).toBeLessThan(0.05);
@@ -832,6 +855,7 @@ test('three scans of a part are laid on each other at once and become one', asyn
     await expect(page.getByTestId('notice')).toContainText('Merged 3 scans', { timeout: 90_000 });
     for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'false');
     await page.screenshot({ path: test.info().outputPath('merged.png') });
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     for (const i of [1, 2]) await expect(scans.nth(i)).toHaveAttribute('data-visible', 'true');
   } finally {
@@ -867,6 +891,7 @@ test('a downloaded 3MF is loaded as a template in its own unit, without a questi
     await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
     await expect(page.getByTestId('scan-parts')).toHaveCount(0);
     await page.getByTestId('structure-scan').click();
+    await scanTool(page, 'face');
     await expect(page.getByTestId('scan-control')).toHaveAttribute('data-state', 'stated');
     await expect(page.getByTestId('scan-pocket-control')).toHaveCount(0);
     await expect(page.getByTestId('scan-licence')).toHaveText('Downloaded? A rebuild stays under the licence of the original.');
@@ -941,15 +966,16 @@ test('a hole of a scan is filled green, and one step takes it away', async () =>
     const scan = page.getByTestId('structure-scan');
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     await scan.click();
-    await page.getByTestId('scan-fill').click();
+    await scanTool(page, 'fill');
     await expect(page.getByTestId('notice')).toContainText('Filled 1 hole,', { timeout: 30_000 });
     await cameraSettled(page);
     await page.screenshot({ path: test.info().outputPath('filled.png') });
-    await page.getByTestId('scan-fill').click();
+    await scanTool(page, 'fill');
     await expect(page.getByTestId('notice')).toContainText('no holes');
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(page.getByTestId('scan-undo')).toHaveCount(0);
-    await page.getByTestId('scan-fill').click();
+    await scanTool(page, 'fill');
     await expect(page.getByTestId('notice')).toContainText('Filled 1 hole,', { timeout: 30_000 });
   } finally {
     await launched.close();
@@ -957,7 +983,7 @@ test('a hole of a scan is filled green, and one step takes it away', async () =>
   }
 });
 
-test('the scan check finds two scans in one file of points, and merges them', async () => {
+test('the guided steps find two scans in one file of points, merge them, fill the holes and end with saving', async () => {
   test.setTimeout(240_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
   mkdirSync(join(work, 'outside'));
@@ -977,26 +1003,40 @@ test('the scan check finds two scans in one file of points, and merges them', as
     await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
     const scan = page.getByTestId('structure-scan');
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
-    await expect(page.getByTestId('notice')).toContainText('The scan check found something', { timeout: 30_000 });
-    await scan.click();
-    await expect(page.getByTestId('scan-check-walls')).toContainText('two scans');
+    // The panel comes by itself and starts with what is wrong.
+    const panel = page.getByTestId('scan-panel');
+    const say = page.getByTestId('scan-guide-say');
+    await expect(say).toContainText('two scans', { timeout: 30_000 });
+    await expect(panel).toHaveAttribute('data-step', 'clean');
     await cameraSettled(page);
     await shot('found');
-    await page.getByTestId('scan-check-walls-do').click();
+    await page.getByTestId('scan-guide-main').click();
     await expect(page.getByTestId('notice')).toContainText('The two scans in the file are merged', { timeout: 120_000 });
-    await expect(page.getByTestId('scan-check')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('scan-check-walls')).toHaveCount(0);
+    await expect(panel).toHaveAttribute('data-step', /fill|stand/, { timeout: 30_000 });
     await shot('merged');
-    if (await page.getByTestId('scan-check-holes-do').count()) {
-      await page.getByTestId('scan-check-holes-do').click();
+    if ((await panel.getAttribute('data-step')) === 'fill') {
+      await page.getByTestId('scan-guide-main').click();
       await expect(page.getByTestId('notice')).toContainText('Filled', { timeout: 30_000 });
-      await expect(page.getByTestId('scan-check')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('scan-check-holes')).toHaveCount(0);
+      await expect(panel).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
       await shot('filled');
-      await page.getByTestId('scan-undo').click();
+      // Taken back, the step is there again.
+      await page.getByTestId('scan-guide-undo').click();
+      await expect(panel).toHaveAttribute('data-step', 'fill', { timeout: 30_000 });
+      await page.getByTestId('scan-guide-skip').click();
     }
+    await expect(say).toContainText('right way up');
+    await page.getByTestId('scan-guide-main').click();
+    await expect(panel).toHaveAttribute('data-step', 'use');
+    await expect(page.getByTestId('scan-save-stl')).toBeVisible();
+    await shot('ready');
+    // Closed it stays away, a click on the scan in the list brings it back where it was.
+    await page.getByTestId('scan-guide-close').click();
+    await expect(panel).toHaveCount(0);
+    await scan.click();
+    await expect(panel).toHaveAttribute('data-step', 'use');
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
-    await expect(page.getByTestId('scan-check-walls')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('scan-undo')).toHaveCount(0, { timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -1031,10 +1071,12 @@ test('a drawer insert is built round the outlines of two tools, its room measure
     }
     await scan.first().click();
     if (process.env.PARTBUDDY_E2E_SCAN_FILE) {
-      await page.getByTestId('scan-straight').click();
+      await scanTool(page, 'straight');
       await expect(page.getByTestId('scan-undo')).toBeVisible({ timeout: 60_000 });
     }
+    await scanTool(page, 'face');
     await page.getByTestId('scan-control-skip').click();
+    await scanTool(page, 'insert');
     await page.getByTestId('scan-insert-outline').click();
     await expect(plan).toBeVisible({ timeout: 60_000 });
     await expect(left).toHaveAttribute('data-state', 'good');
@@ -1059,6 +1101,7 @@ test('a drawer insert is built round the outlines of two tools, its room measure
     await expect(body).toHaveCount(0);
 
     // Both side by side.
+    await scanTool(page, 'insert');
     await page.getByTestId('scan-insert-outline').click();
     await expect(plan).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('scan-insert-other').click();
@@ -1094,6 +1137,7 @@ test('a scan of one side gets a wall, its thinnest place named, and one step tak
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
     await scan.click();
     const least = page.getByTestId('scan-shell-least');
+    await scanTool(page, 'shell');
     await page.getByTestId('scan-shell-thickness').fill('2.4');
     await page.keyboard.press('Tab');
     await cameraSettled(page);
@@ -1102,10 +1146,11 @@ test('a scan of one side gets a wall, its thinnest place named, and one step tak
     await expect(least).toBeVisible({ timeout: 90_000 });
     test.info().annotations.push({ type: 'one wall', description: (await least.textContent()) ?? '' });
     await expect(page.getByTestId('scan-wall-mark')).toBeVisible();
-    // Closed: the scan check has nothing left to name.
-    await expect(page.getByTestId('scan-check')).toContainText('no holes', { timeout: 30_000 });
+    // Closed: no wall is offered any more.
+    await expect(page.getByTestId('scan-shell-make')).toHaveCount(0, { timeout: 30_000 });
     await cameraSettled(page);
     await shot('wall');
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(least).toHaveCount(0);
     await expect(page.getByTestId('scan-shell-make')).toBeVisible({ timeout: 30_000 });
@@ -1144,6 +1189,7 @@ test('a marker bump is smoothed by a click and by a loop, the whole scan lightly
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
     await scan.click();
     await cameraSettled(page);
+    await scanTool(page, 'smooth');
     await page.getByTestId('scan-smooth-click').click();
     await page.getByTestId('scan-smooth-size').fill('4');
     await page.keyboard.press('Tab');
@@ -1167,9 +1213,10 @@ test('a marker bump is smoothed by a click and by a loop, the whole scan lightly
       expect(await moved('circled')).toBeGreaterThan(0.25);
       await shot('circled');
     }
-    await page.getByTestId('scan-smooth-all').click();
+    await scanTool(page, 'smoothAll');
     await expect(async () => expect(await moved('all')).toBeLessThanOrEqual(0.1)).toPass({ timeout: 60_000 });
     await shot('all');
+    await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
     await expect(page.getByTestId('scan-undo')).toBeVisible();
@@ -1180,6 +1227,7 @@ test('a marker bump is smoothed by a click and by a loop, the whole scan lightly
         await page.waitForTimeout(500);
         await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
       };
+      await scanTool(page, 'smooth');
       await page.getByTestId('scan-smooth-click').click();
       for (let i = 0; i < 6; i += 1) {
         await page.mouse.click(...(await spotOf(page, [19 + i * 3, 15, 0])));
@@ -1187,6 +1235,7 @@ test('a marker bump is smoothed by a click and by a loop, the whole scan lightly
       }
       let steps = 0;
       for (; steps < 20 && (await page.getByTestId('scan-undo').count()) > 0; steps += 1) {
+        await scanTools(page);
         await page.getByTestId('scan-undo').click();
         await idle();
       }
@@ -1227,6 +1276,7 @@ test('a grip is followed from one click, lofted as a body in one step, and its d
     await page.getByTestId('structure-scan').click();
     await page.getByTestId('notice-close').click();
     await cameraSettled(page);
+    await scanTool(page, 'form');
     await page.getByTestId('scan-form').click();
     const spot = await spotOf(page, [6, -7, 40]);
     await page.mouse.click(...spot);
@@ -1250,6 +1300,7 @@ test('a grip is followed from one click, lofted as a body in one step, and its d
     await expect(page.getByTestId('structure-sketch')).toHaveCount(0);
     // The same through the assistant's tool, from the place read on the section.
     await page.getByTestId('structure-scan').click();
+    await scanTool(page, 'face');
     await page.getByTestId('scan-control-skip').click();
     await showAssistant(page);
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify({ action: 'freeform', point: [6, -7, 40], from: 30, body: 'Handle' })}`);
