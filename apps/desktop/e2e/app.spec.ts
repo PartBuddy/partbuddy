@@ -2580,6 +2580,39 @@ test('the view tools keep one row at 1024 px and put what does not fit under "Mo
   await expect(page.getByTestId('view-plate')).toBeVisible();
 });
 
+test('a picked place leaves each named view tool the room of its name', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await windowSize(app, 2000, 1000);
+  const tools = page.getByTestId('view-tools');
+  await expect(tools).toHaveAttribute('data-words', 'true');
+  // Off they had the room; on (a place picked, dimensions shown) they shrank to the symbol and their names ran into their neighbours.
+  await expect(async () => {
+    await page.getByTestId('viewport').click();
+    await expect(page.getByTestId('selected-face')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 45_000 });
+  await page.getByTestId('dimensions').click();
+  await expect(tools).toHaveAttribute('data-words', 'true');
+  for (const slot of ['selection', 'dimensions-all']) {
+    const button = tools.locator(`[data-slot="${slot}"]`);
+    await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    expect(await button.evaluate((element: { scrollWidth: number; clientWidth: number }) => element.scrollWidth - element.clientWidth), slot).toBeLessThanOrEqual(0);
+  }
+});
+
+test('a design without a body gets no print verdict', async () => {
+  const { app, fake: solidcraft } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('print-check')).toBeVisible({ timeout: 20_000 });
+  solidcraft.bodies = [];
+  solidcraft.change();
+  await expect(page.getByTestId('viewer')).toHaveAttribute('data-revision', '2');
+  await expect(page.getByTestId('print-check')).toHaveCount(0);
+  // The export says why it waits.
+  await expect(await hoverTip(page, page.getByTestId('export'))).toContainText('No body to export yet');
+});
+
 test('the view\'s panels scroll at 1024 × 640 and their scrollbar can be dragged', async () => {
   const { app } = await connectedApp();
   const { page } = app;
