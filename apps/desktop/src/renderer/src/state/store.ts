@@ -111,6 +111,8 @@ export interface ScanMerge {
   /** The places clicked in turn on the selected and on the other scan, each in its own scan's coordinates; null while none are asked for. */
   clicks: Vec3[] | null;
   joining: boolean;
+  /** All shown scans at once: where each lies, null for one that finds no place or several; empty while it is worked out. */
+  all?: { id: string; laid: ScanLaid | null }[];
 }
 /** A cut through the selected scan as lines and arcs; `used`: which of its loops become the sketch. */
 export interface ScanCut {

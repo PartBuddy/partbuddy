@@ -7,7 +7,7 @@ import { leaveScanTools, show, work } from './actions';
 import { askMergeWorker, MergeStopped } from './mergeWorker';
 import { askScanWorker } from './worker';
 
-/** Joining the selected scan with a second one of the same part: laid on each other first, joined only when the user says so. */
+/** Joining the selected scan with others of the same part: laid on each other first, joined only when the user says so. */
 
 type Vec3 = [number, number, number];
 
@@ -49,6 +49,24 @@ export function layScan(id: string, other: string, t: TFunction): Promise<void> 
     // Put away before there was a worker to end.
     if (useStudio.getState().scanMerge === null) return;
     lay(other, await askMergeWorker({ call: 'align', first, second }, [...buffersOf(first), ...buffersOf(second)]));
+  });
+}
+
+/** Lays all the others on the selected one, each on what lies already. */
+export function layAll(id: string, others: string[], t: TFunction): Promise<void> {
+  return merging(t, async () => {
+    const [other] = others;
+    if (other === undefined) return;
+    leaveScanTools();
+    useStudio.setState({ scanMerge: { other, laid: null, clicks: null, joining: false, all: [] }, measuring: false });
+    const scans = [];
+    for (const scan of [id, ...others]) scans.push(await askScanWorker({ call: 'mesh', scan }));
+    // Put away before there was a worker to end.
+    if (useStudio.getState().scanMerge === null) return;
+    const found = await askMergeWorker({ call: 'alignAll', scans }, scans.flatMap(buffersOf));
+    const all = others.map((one, i) => ({ id: one, laid: found[i] ?? null }));
+    for (const one of all) if (one.laid) place(one.id, new Matrix4().fromArray(one.laid.motion));
+    setMerge({ all });
   });
 }
 
@@ -110,14 +128,15 @@ export function joinScans(id: string, t: TFunction): Promise<void> {
   return merging(t, async () => {
     const { scanMerge, scans } = useStudio.getState();
     const [laid] = scanMerge?.laid ?? [];
-    if (!scanMerge || !laid) return;
-    const { other } = scanMerge;
+    if (!scanMerge || (!laid && !scanMerge.all)) return;
+    const { other, all } = scanMerge;
+    const others = all ? all.filter((one) => one.laid).map((one) => one.id) : [other];
     setMerge({ joining: true });
-    const { mesh, splinters } = await askMergeWorker({ call: 'join', motion: laid.motion });
+    const { mesh, splinters } = laid ? await askMergeWorker({ call: 'join', motion: laid.motion }) : await askMergeWorker({ call: 'joinAll', motions: (all ?? []).map((one) => one.laid && one.laid.motion) });
     // Past this point it cannot be ended: the scan takes the new surface.
-    const merged = await askScanWorker({ call: 'merged', scan: id, other, mesh }, buffersOf(mesh));
+    const merged = await askScanWorker({ call: 'merged', scan: id, others, mesh }, buffersOf(mesh));
     await show(id, merged);
-    useStudio.getState().setScanShown(other, false);
-    useStudio.getState().setNotice({ tone: 'success', text: t('scan.merge.done', { name: scans.find((scan) => scan.id === other)?.name ?? '', count: splinters }) });
+    for (const one of others) useStudio.getState().setScanShown(one, false);
+    useStudio.getState().setNotice({ tone: 'success', text: all ? t('scan.merge.doneAll', { count: others.length + 1 }) : t('scan.merge.done', { name: scans.find((scan) => scan.id === other)?.name ?? '', count: splinters }) });
   });
 }

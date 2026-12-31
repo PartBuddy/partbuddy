@@ -1093,8 +1093,8 @@
       "unsure": "Die beiden Scans aus der Datei sind zusammengeführt, können aber leicht verrutscht sein. Miss die Dicke mit dem Messschieber nach; „Schritt zurück“ nimmt es zurück."
     },
     "merge": {
-      "title": "Zwei Scans zusammenführen",
-      "with": "Zweiter Scan",
+      "title": "Scans zusammenführen",
+      "with": "Anderer Scan",
       "lay": "„{name}“ anlegen",
       "working": "Sucht, wie die Scans aufeinander passen, das dauert ein paar Sekunden …",
       "joining": "Führt die Scans zusammen, das kann eine Minute dauern …",
@@ -1117,7 +1117,14 @@
       "anyway": "Trotzdem zusammenführen",
       "points": "Mit drei Punkten festlegen",
       "cancel": "Abbrechen",
-      "done": "Zusammengeführt. „{name}“ ist ausgeblendet; „Schritt zurück“ trennt beide wieder.{count, plural, =0 {} one { # loser Splitter wurde weggelassen.} other { # lose Splitter wurden weggelassen.}}"
+      "done": "Zusammengeführt. „{name}“ ist ausgeblendet; „Schritt zurück“ trennt beide wieder.{count, plural, =0 {} one { # loser Splitter wurde weggelassen.} other { # lose Splitter wurden weggelassen.}}",
+      "layAll": "Alle {count} anderen anlegen",
+      "workingAll": "Legt die Scans nacheinander aufeinander, das kann einige Minuten dauern …",
+      "one": "„{name}“ passt, Versatz im Mittel {off} mm.",
+      "oneSlides": "„{name}“ passt, Versatz im Mittel {off} mm, kann aber verrutschen. Miss danach die Dicke mit dem Messschieber nach.",
+      "oneLeft": "„{name}“ findet keine eindeutige Lage und bleibt übrig. Leg ihn danach einzeln an, mit drei Punkten.",
+      "joinAll": "{count} Scans zusammenführen",
+      "doneAll": "{count} Scans zusammengeführt. Die anderen sind ausgeblendet; „Schritt zurück“ trennt sie wieder."
     },
     "export": {
       "title": "Ausgeben",
