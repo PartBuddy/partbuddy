@@ -22,7 +22,7 @@ import type { PlayStep } from '../../../shared/assembly';
 import type { MirroredSketch } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { useScans } from '../scan/useScans';
-import { cutThrough, GLUE_GAP, leaveScanTools, measureFace, restoreScan, standScan } from '../scan/actions';
+import { cutThrough, GLUE_GAP, leaveScanTools, measureFace, restoreScan, smoothScan, standScan } from '../scan/actions';
 import { clickPair } from '../scan/mergeActions';
 import { ScanLasso, useSelectedScan } from '../scan/ScanPanel';
 import { ScanPartDialog } from '../scan/ScanPartDialog';
@@ -946,8 +946,8 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         if (onScan && scanTool === 'pairs') void clickPair(onScan.scan, onScan.point, t);
         return;
       }
-      if (scanTool && scanTool !== 'lasso' && scanTool !== 'pairs') {
-        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, { point: onScan.point, way: scanTool }, t));
+      if (scanTool && scanTool !== 'lasso' && scanTool !== 'smoothLasso' && scanTool !== 'pairs') {
+        if (onScan && treeSelection?.kind === 'scan' && treeSelection.id === onScan.scan) void (scanTool === 'face' ? measureFace(onScan.scan, onScan.point, t) : scanTool === 'smooth' ? smoothScan(onScan.scan, { point: onScan.point }, t) : scanTool === 'break' ? restoreScan(onScan.scan, onScan.point, GLUE_GAP, t) : scanTool === 'cut' ? cutThrough(onScan.scan, useStudio.getState().scanCut?.axis ?? 2, onScan.point[useStudio.getState().scanCut?.axis ?? 2], t) : standScan(onScan.scan, { point: onScan.point, way: scanTool }, t));
         return;
       }
       if (onScan) {
@@ -1837,7 +1837,7 @@ export function Viewer() {
   useProjectViewData();
   useScans();
   const scan = useSelectedScan();
-  const lasso = useStudio((s) => s.scanTool === 'lasso');
+  const lasso = useStudio((s) => s.scanTool === 'lasso' || s.scanTool === 'smoothLasso');
   const scanned = useStudio((s) => s.scans.some((scan) => scan.geometry !== null));
   const bodies = model.status === 'ready' ? model.bodies : NO_BODIES;
   // The first hover would build the pick trees (up to ~4 ms); build them body by body while the browser is idle.

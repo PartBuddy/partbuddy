@@ -89,8 +89,8 @@ export interface ScanModel {
   placed?: Matrix4 | undefined;
 }
 
-/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front, to measure or to cut through, or the place where something broke off. */
-export type ScanTool = 'lasso' | 'down' | 'front' | 'face' | 'cut' | 'break' | 'pairs';
+/** What a drag or click in the view does to the selected scan: draw a loop round what goes, or pick the face to stand on, to turn to the front, to measure or to cut through, the place where something broke off, or one to smooth. */
+export type ScanTool = 'lasso' | 'down' | 'front' | 'face' | 'cut' | 'break' | 'pairs' | 'smooth' | 'smoothLasso';
 /** Proposals for what broke off at `at`, `gap` mm away from the break; `chosen` is shown. */
 export interface ScanRestore {
   at: Vec3;
@@ -488,6 +488,8 @@ interface StudioState {
   scanRoom: { revision: number; least: number; low: number; clearance: number; tight: BufferGeometry | null; /** Of a drawer insert, not of a pocket cut into a body. */ insert?: true } | null;
   scanCompared: ScanCompared | null;
   scanInsert: ScanInsert | null;
+  /** How far round a click the scan is smoothed, in mm. */
+  scanSmooth: number;
   /** The thinnest place of the wall just given to the selected scan: mm, and where. */
   scanWall: ScanShell['least'] | null;
   /** A scan is being worked on: its tools wait. */
@@ -790,6 +792,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   scanHull: null,
   scanRoom: null,
   scanInsert: null,
+  scanSmooth: 4,
   scanWall: null,
   scanCompared: null,
   scanBusy: false,

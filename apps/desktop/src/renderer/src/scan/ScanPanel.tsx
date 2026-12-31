@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useStudio, type ScanModel, type ScanTool } from '../state/store';
 import { Button } from '../ui/Button';
-import { cutScan, cutThrough, fillScan, leaveScanTools, markScan, resetScan, standScan, undoScan } from './actions';
+import { cutScan, cutThrough, fillScan, leaveScanTools, markScan, resetScan, smoothScan, standScan, undoScan } from './actions';
 import { ScanCheck } from './ScanCheck';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
@@ -15,6 +15,7 @@ import { ScanPocket } from './ScanPocket';
 import { ScanRestore } from './ScanRestore';
 import { ScanSection } from './ScanSection';
 import { ScanShell } from './ScanShell';
+import { ScanSmooth } from './ScanSmooth';
 import { viewLink } from './ScanMeshes';
 
 /** The scan picked in the view or the tree, once it is read. */
@@ -77,6 +78,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
           </section>
           <ScanMerge scan={scan} />
           <ScanShell scan={scan} />
+          <ScanSmooth scan={scan} take={take} />
           <section aria-label={t('scan.stand')} className="flex flex-col gap-1">
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.stand')}</h4>
             {button('straight', IconBoxAlignBottom, () => void standScan(scan.id, null, t))}
@@ -87,7 +89,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
             <h4 className="px-1 text-xs font-medium text-text-subtle">{t('scan.measure')}</h4>
             {button('face', IconRulerMeasure, () => take('face'), tool === 'face')}
           </section>
-          {tool && tool !== 'cut' && tool !== 'pairs' ? (
+          {tool && tool !== 'cut' && tool !== 'pairs' && tool !== 'smooth' && tool !== 'smoothLasso' ? (
             <p className="px-1 text-xs text-text-muted" role="status" data-testid="scan-hint">
               {t(`scan.hint.${tool}`)}
             </p>
@@ -152,7 +154,7 @@ export function ScanPanel({ scan }: { scan: ScanModel }) {
   );
 }
 
-/** Lies over the 3D view while the lasso is on: a drag draws the loop, letting go marks what it encloses. */
+/** Lies over the 3D view while the lasso is on: a drag draws the loop, letting go marks what it encloses, or smooths it. */
 export function ScanLasso({ scan }: { scan: ScanModel }) {
   const { t } = useTranslation();
   const [points, setPoints] = useState<[number, number][]>([]);
@@ -182,7 +184,8 @@ export function ScanLasso({ scan }: { scan: ScanModel }) {
         // A click or a tiny scribble encloses nothing.
         if (!rect || !view || points.length < 3) return;
         const loop = points.map(([x, y]): [number, number] => [(x / rect.width) * 2 - 1, 1 - (y / rect.height) * 2]);
-        void markScan(scan.id, { call: 'lasso', view: view.toArray(), loop }, t);
+        if (useStudio.getState().scanTool === 'smoothLasso') void smoothScan(scan.id, { view: view.toArray(), loop }, t);
+        else void markScan(scan.id, { call: 'lasso', view: view.toArray(), loop }, t);
       }}
     >
       <svg className="size-full" aria-hidden>

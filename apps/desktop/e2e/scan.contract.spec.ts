@@ -1005,3 +1005,67 @@ test('a scan of one side gets a wall, its thinnest place named, and one step tak
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 });
+
+test('a marker bump is smoothed by a click and by a loop, the whole scan lightly, and how far it moved is said', async () => {
+  test.setTimeout(240_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const made = join(work, 'outside', 'Marker.ply');
+  writeFileSync(made, writePly(wavySheet(160, 120, (u, v) => [u * 40, v * 30, Math.min(Math.hypot(u * 40 - 12, v * 30 - 15), Math.hypot(u * 40 - 28, v * 30 - 15)) < 2.5 ? 0.3 : 0], false)));
+  // PARTBUDDY_E2E_SCAN_FILE and _AT (x,y,z): a real scan and a place on it instead.
+  const file = process.env.PARTBUDDY_E2E_SCAN_FILE ?? made;
+  const at = (process.env.PARTBUDDY_E2E_SCAN_AT ?? '12,15,0.3').split(',').map(Number) as [number, number, number];
+  const launched = await launchApp({ isolated: false, work, env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7944', PARTBUDDY_PROJECTS_DIR: join(work, 'projects') } });
+  const { page } = launched;
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const notice = page.getByTestId('notice');
+  /** The next message of how far the surface moved, in mm. */
+  const moved = async (type: string) => {
+    await expect(notice).toContainText('No place of the surface moved by more than', { timeout: 60_000 });
+    const text = (await notice.textContent()) ?? '';
+    test.info().annotations.push({ type: `spot ${type}`, description: text });
+    await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+    return Number(/more than ([\d.]+) mm/.exec(text)?.[1]);
+  };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    const scan = page.getByTestId('structure-scan');
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    await scan.click();
+    await cameraSettled(page);
+    await page.getByTestId('scan-smooth-click').click();
+    await page.getByTestId('scan-smooth-size').fill('4');
+    await page.keyboard.press('Tab');
+    await shot('before');
+    await page.mouse.click(...(await spotOf(page, at)));
+    const clicked = await moved('clicked');
+    // The bump is 0.3 mm high, and the noise lies on it.
+    if (file === made) expect(clicked).toBeGreaterThan(0.25);
+    if (file === made) expect(clicked).toBeLessThan(0.45);
+    // The tool stays for the next bump.
+    await expect(page.getByTestId('scan-smooth-click')).toHaveAttribute('aria-pressed', 'true');
+    await shot('clicked');
+    if (file === made) {
+      await page.getByTestId('scan-smooth-loop').click();
+      await expect(page.getByTestId('scan-lasso-area')).toBeVisible();
+      const round = await Promise.all(Array.from({ length: 13 }, (_, i) => spotOf(page, [28 + 4 * Math.cos((i / 6) * Math.PI), 15 + 4 * Math.sin((i / 6) * Math.PI), 0])));
+      await page.mouse.move(...(round[0] ?? [0, 0]));
+      await page.mouse.down();
+      for (const spot of round) await page.mouse.move(...spot);
+      await page.mouse.up();
+      expect(await moved('circled')).toBeGreaterThan(0.25);
+      await shot('circled');
+    }
+    await page.getByTestId('scan-smooth-all').click();
+    await expect(async () => expect(await moved('all')).toBeLessThanOrEqual(0.1)).toPass({ timeout: 60_000 });
+    await shot('all');
+    await page.getByTestId('scan-undo').click();
+    await expect(page.getByTestId('scan-panel')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+    await expect(page.getByTestId('scan-undo')).toBeVisible();
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
