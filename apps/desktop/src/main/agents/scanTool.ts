@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { OPENINGS, POCKET_FITS, pocketClearance, type Opening, type PocketFit } from '../../shared/pocketFit';
-import { CONTROL_LIMIT, SCAN_SIDES, scanAnswers, type ScanAnswer, type ScanAsk, type ScanEntry, type ScanSketchRequest } from '../../shared/scan';
+import { CONTROL_LIMIT, SCAN_SIDES, scanAnswers, type ScanAnswer, type ScanAsk, type ScanEntry, type ScanFreeformRequest, type ScanSketchRequest } from '../../shared/scan';
 import { arcCircle, DEVIATION_FAR } from '@partbuddy/geometry';
 import type { ToolPrinter } from '../../shared/toolFit';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
@@ -22,6 +22,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('picture'), scan: z.string().max(200).optional(), side: z.enum(SCAN_SIDES).optional() }).strict(),
   z.object({ action: z.literal('restore'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]) }).strict(),
   z.object({ action: z.literal('deviation'), scan: z.string().max(200).optional(), body: z.string().min(1).max(200) }).strict(),
+  z.object({ action: z.literal('freeform'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]), axis: z.enum(['x', 'y', 'z']).optional(), from: z.number().optional(), to: z.number().optional(), body: z.string().min(1).max(100).optional() }).strict(),
   z
     .object({
       action: z.literal('pocket'),
@@ -44,6 +45,7 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
     '"faces": its largest planes, cylinders, balls and cones with sizes and how far the scan strays from them; with point only the face there. ' +
     '"section": where a plane across axis at `at` mm meets it, as closed outlines of lines, arcs and circles in the other two coordinates, with the gaps that were not scanned; GUESSED curves follow no scan. ' +
     '"sketch": keeps that section as a sketch of the design to extrude, for an outline too free to draw with nominal sizes; outlines picks some by number. ' +
+    '"freeform": follows a grip, a knob or another curved form both ways from a point on its side, square to its own course or across `axis`, and says where and why it ends and how far the scan would lie off; `from` and `to` (mm along it) take a stretch. With `body` it lofts that as a new solid of this name, one step to undo. ' +
     '"deviation": how far the scan lies from the rebuilt `body`: what 95 % lie within, and the places that are off the most. ' +
     '"restore": ONLY when the user asked to have a missing or broken-off part put back: looks from a point on the break for its form in the rest of the part and shows the user up to three proposals; the user picks, you cannot. ' +
     '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. ' +
@@ -51,14 +53,16 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
   inputSchema: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list', ...(pictures ? ['picture'] : []), 'faces', 'section', 'sketch', 'deviation', 'restore', 'pocket'] },
+      action: { type: 'string', enum: ['list', ...(pictures ? ['picture'] : []), 'faces', 'section', 'sketch', 'freeform', 'deviation', 'restore', 'pocket'] },
       scan: { type: 'string', maxLength: 200, description: 'The scan by name or id; not needed when there is one.' },
-      point: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'faces: a place on the scan. restore: a place on the broken surface, within 2 mm.' },
+      point: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'faces: a place on the scan. freeform: a place on the side of the form, within 5 mm. restore: a place on the broken surface, within 2 mm.' },
       ...(pictures ? { side: { type: 'string', enum: [...SCAN_SIDES], description: 'picture: only this side, larger.' } } : {}),
-      axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'section, sketch: the axis the plane stands across.' },
+      axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'section, sketch: the axis the plane stands across. freeform: only where its own course does not work.' },
+      from: { type: 'number', description: 'freeform: where the stretch begins, in mm along the form.' },
+      to: { type: 'number', description: 'freeform: where it ends.' },
       at: { type: 'number', description: 'section, sketch: the place on that axis in mm.' },
       outlines: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 50, description: 'sketch: the outlines to take, by their number in the section; all without it.' },
-      body: { type: 'string', maxLength: 200, description: 'pocket: the body to cut. deviation: the body rebuilt from the scan.' },
+      body: { type: 'string', maxLength: 200, description: 'pocket: the body to cut. deviation: the body rebuilt from the scan. freeform: the name of the new body; without it nothing is built.' },
       opening: { type: 'string', enum: Object.keys(OPENINGS), description: 'pocket: the side the thing goes in from.' },
       fit: { type: 'string', enum: Object.keys(POCKET_FITS), description: "pocket: tight, fitting (default) or loose: the material's clamp, push or slide fit plus an extra for the scan." },
       clearance: { type: 'number', minimum: 0.1, maximum: 3, description: 'pocket: room per side in mm instead of a fit, when the user names one.' },
@@ -69,7 +73,7 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
 });
 
 /** Whether a call of the tool changes the design. */
-export const scanChanges = (args: Record<string, unknown>): boolean => args.action === 'pocket' || args.action === 'sketch';
+export const scanChanges = (args: Record<string, unknown>): boolean => args.action === 'pocket' || args.action === 'sketch' || (args.action === 'freeform' && args.body !== undefined);
 
 const WAIT_MS = 3 * 60 * 1000;
 const VIEW_GONE = "PartBuddy's view stopped unexpectedly and is loading again, so this was not worked out. The design is safe. Wait some seconds, then call again; if it stops once more at the same call, leave that call out and tell the user.";
@@ -133,6 +137,8 @@ export interface ScanToolOptions {
   bodies: () => string[];
   cut: (body: string, stl: Uint8Array) => Promise<number | null>;
   sketch: (request: ScanSketchRequest) => Promise<{ sketch: string; profiles: number }>;
+  /** Null when SolidCraft did not finish in time. */
+  freeform: (request: ScanFreeformRequest, name: string) => Promise<{ body: string; revision: number } | null>;
   revision: () => Promise<number>;
   pictures: () => boolean;
 }
@@ -190,11 +196,16 @@ const CURVES = 60;
 function outlineLine({ curves, gaps }: Section['loops'][number], i: number): string {
   const guessed = gaps.length > 0 ? `, ${String(gaps.length)} gap(s) closed by guess: ${gaps.slice(0, 12).map((gap) => `${mm(gap.length)} mm from ${at(gap.from)} to ${at(gap.to)}`).join(', ')}` : '';
   const shown = curves.slice(0, CURVES).map(curveText).join('; ');
-  return `- outline ${String(i + 1)}, ${String(curves.length)} curve(s)${guessed}: ${shown}${curves.length > CURVES ? `; and ${String(curves.length - CURVES)} more: a free form` : ''}`;
+  return `- outline ${String(i + 1)}, ${String(curves.length)} curve(s)${guessed}: ${shown}${curves.length > CURVES ? `; and ${String(curves.length - CURVES)} more: a free form, which "freeform" builds` : ''}`;
 }
 
 const NOTE = 'Sizes are measured on the scan. Holes, press fits and threads need the caliper or the standard size: ask the user.';
 const NOTE_DESIGNED = 'This is a designed model, not a scan: its flat faces are exact, and round ones are made of flats, so a circle reads a little small.';
+
+const FREE_FORM =
+  'A free form (a grip, a knob, a limb: few faces fit, or a section of very many curves) is built with "freeform": first without `body`, from a point on its side taken from a section or the picture, then with `body` for the stretch that fits. ' +
+  'Build the straight core of a mixed part from sizes and each free form with "freeform" and join them with solid.combine before bores and fillets; a form stops short of what it meets, so first extrude its flat end some millimetres into the core. ' +
+  'Where a form splits, build each branch as one of its own. Only where that gives nothing, say so and offer to print the mesh as it is (inserted as a part) or to use it with "pocket".';
 
 /**
  * With the first sizes read, not in the role prompt: only a rebuild needs them. The question tool is named here (questions.ts
@@ -207,7 +218,7 @@ const REBUILD =
   'Settle every other size yourself, the nominal one next to the scan, and never list them in a question: the plan names the main ones as assumptions the user can correct. ' +
   'Build where the scan lies, from sketches, extrusions and holes with the main sizes as parameters; say what was not scanned (gaps) instead of inventing it. ' +
   'After building, call "deviation", correct what is off by more than 0.25 mm unless a confirmed size explains it, measure again, and report the last numbers. ' +
-  'A free form (a grip, a figure: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
+  FREE_FORM;
 
 /** The same for the mesh of a CAD program, mostly a download: nothing strays, so the sizes its designer typed can be read back. */
 const REBUILD_DESIGNED =
@@ -218,12 +229,31 @@ const REBUILD_DESIGNED =
   'Ask with partbuddy_ask only when the user wants something changed and its size is not clear; the plan names the main sizes as assumptions the user can correct. ' +
   'Build where the model lies, from sketches, extrusions and holes with the main sizes as parameters, fillets and chamfers last. ' +
   'After building, call "deviation" and correct every place that is off by more than 0.1 mm, unless you rounded that size or the user changed it; measure again, and tell the user the last numbers and which sizes you rounded, and once that a rebuild of someone else\'s model stays under the licence of the original. ' +
-  'A free form (a figure, an organic shape: few faces fit, or a section of very many curves) is not rebuilt: say so, and offer to insert the same file as a part and print it as it is, or to use it with "pocket".';
+  FREE_FORM;
 
 type Box = { min: readonly number[]; max: readonly number[] };
 /** More boxes than breaks anyone mends: the rest are the largest one's splinters. */
 const boxes = (list: Box[]) => list.slice(0, 6).map(({ min, max }) => `${at(min)} to ${at(max)}`).join('; ') + (list.length > 6 ? `; and ${String(list.length - 6)} smaller places` : '');
 const inBox = (point: readonly number[], { min, max }: Box) => point.every((value, axis) => value >= (min[axis] ?? 0) - 0.3 && value <= (max[axis] ?? 0) + 0.3);
+
+type Form = NonNullable<ScanAnswer<'freeform'>>;
+const FORM_ENDS: Record<Form['ends'][number], string> = {
+  ends: 'the form ends there',
+  parts: 'it splits there or runs into something wider',
+  step: 'its section jumps there: what follows is a body of its own',
+  hole: 'the scan is open there: the user can close it with "Fill holes"',
+  ring: 'it runs in a circle and is cut open there',
+  cut: 'cut there as asked',
+};
+/** One end of the form: its place, size and way, for what is joined to it. */
+function formEnd(form: Form, last: boolean): string {
+  const ring = form.rings.at(last ? -1 : 0);
+  if (!ring) return '';
+  const { origin, x, y, points } = ring;
+  const wide = (k: 0 | 1) => mm(Math.max(...points.map((point) => point[k])) - Math.min(...points.map((point) => point[k])));
+  const out = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]].map((value) => (last ? value : -value));
+  return `- at ${mm(last ? form.to : form.from)} mm: round ${at(origin)}, facing ${at(out)}, ${wide(0)} by ${wide(1)} mm; ${FORM_ENDS[form.ends[last ? 1 : 0]]}`;
+}
 
 type Proposal = ScanAnswer<'restore'>[number];
 function sourceText({ source }: Proposal): string {
@@ -235,7 +265,7 @@ const NO_EVIDENCE =
   'then run the section close to the break on to them. Only if the user cannot give sizes and wants your proposal, draw one from its purpose, a photo or the part it fits, and call it a guess in its name and in your answer.';
 
 export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions): UpstreamTools {
-  const { scans, desk, printer, bodies, cut, sketch, revision: revisionNow, pictures } = options;
+  const { scans, desk, printer, bodies, cut, sketch, freeform, revision: revisionNow, pictures } = options;
   const find = (wanted: string | undefined): ScanEntry => {
     const all = scans();
     if (all.length === 0) throw new Error('The project has no 3D scan. The user loads a scan or a downloaded model (PLY, STL, OBJ, 3MF) with "Load scan or model as template" in the project menu.');
@@ -297,8 +327,46 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     }
     if (args.action === 'faces') {
       const { faces, open, designed, lean = 0 } = await desk.ask({ ask: 'faces', scan: scan.id, ...(args.point ? { point: args.point } : {}) });
-      if (faces.length === 0) return args.point ? 'No plane, cylinder, ball or cone fits there.' : 'No plane, cylinder, ball or cone fits the scan: it is a free form and cannot be rebuilt from sizes. Offer to print its mesh as it is (an STL from the scanner\'s software, inserted as a part) or to use it with "pocket".';
+      if (faces.length === 0) return args.point ? 'No plane, cylinder, ball or cone fits there.' : 'No plane, cylinder, ball or cone fits the scan. ' + FREE_FORM;
       return [`Faces of "${scan.name}", largest first; ${scaleOf(scan, designed)}.`, ...faces.map((face) => faceLine(face, designed)), ...putBackLine(await putBackOf(scan)), ...(open ? [`NOT SCANNED: about ${String(Math.round(open.area))} mm² of the part facing ${at(open.facing)}. How far it reaches there is not known from this scan, whatever a section closes with: ask the user for that size.`] : []), ...(lean < ASKEW ? [] : [`The scan stands askew by about ${String(Math.round(lean * 10) / 10)}° as a whole, which is not one part of it leaning against another: ask the user to press "Straight, on its own" on the selected scan (German: "Von selbst gerade") and read the faces again, or, when it is to stay as it lies, build the part upright and lean the finished body by that much.`]), designed ? NOTE_DESIGNED : NOTE, ...(args.point ? [] : [designed ? REBUILD_DESIGNED : REBUILD])].join('\n');
+    }
+    if (args.action === 'freeform') {
+      const { point, axis, from, to, body } = args;
+      const form = { point, ...(axis ? { axis } : {}), ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) };
+      const found = await desk.ask({ ask: 'freeform', scan: scan.id, form });
+      if (!found) return 'No closed outline runs round the form there, or the stretch is too short: take a point on its side nearer the middle, name an `axis` across which it is closed, or a longer stretch. A hole in the scan has to be filled first ("Fill holes" in the scan\'s panel).';
+      const lines = [
+        `Free form of "${scan.name}", ${mm(found.length)} mm long; the stretch from ${mm(found.from)} to ${mm(found.to)} mm:`,
+        formEnd(found, false),
+        formEnd(found, true),
+        ...(found.bridged.length > 0 ? [`A bore or slot runs through it at ${found.bridged.map((gap) => `${mm(gap.from)} to ${mm(gap.to)} mm`).join(', ')}: the body is closed there, cut it afterwards.`] : []),
+      ];
+      if (body === undefined) return [...lines, `Nothing is built yet. Expected: 95 % of the scan within ${mm(found.usual)} mm of the body${found.worst ? `, the worst place ${mm(found.worst.off)} mm at ${at(found.worst.at)}` : ''}; ${scaleOf(scan, found.designed)}. Where it is much off near an end, shorten the stretch there; then call again with \`body\`.`, ...putBackLine(await putBackOf(scan))].join('\n');
+      if (!found.designed) checked(scan);
+      let measured: typeof form & { calm?: true } = form;
+      const loft = async () => {
+        try {
+          return await freeform({ rings: found.rings }, body);
+        } catch (error) {
+          const calm = await desk.ask({ ask: 'freeform', scan: scan.id, form: { ...form, calm: true } });
+          if (!calm) throw error;
+          measured = { ...form, calm: true };
+          return freeform({ rings: calm.rings }, body);
+        }
+      };
+      const built = await loft().catch((error: unknown) => {
+        throw new Error(`SolidCraft refused the loft and the design is as before; shorten the stretch where the form changes most, or take another point or axis: ${(error as Error).message}`);
+      });
+      if (!built) throw new Error('SolidCraft did not finish the loft in time and was started again; the design is as before. Take a shorter stretch.');
+      const off = await desk.ask({ ask: 'deviation', scan: scan.id, body: built.body, revision: built.revision, form: measured }).catch((error: unknown) => {
+        throw new Error(`"${built.body}" is built, do not build it again; only its distance from the scan is not measured: ${(error as Error).message}`);
+      });
+      return [
+        `Lofted "${built.body}"; one undo takes it back. Its ends are flat and square to its course: where the part ends slanted or rounded, extrude that end a little and cut or fillet it.`,
+        ...lines,
+        off ? `Measured: 95 % of this part of the scan within ${mm(off.usual)} mm of the body${off.worst[0] ? `, the worst place ${mm(off.worst[0].off)} mm at ${at(off.worst[0].at)}` : ''}; ${scaleOf(scan, found.designed)}.` : 'The body lies nowhere near the scan: take it back.',
+        ...putBackLine(await putBackOf(scan)),
+      ].join('\n');
     }
     if (args.action === 'section' || args.action === 'sketch') {
       const { loops, stray, usual, putBack, designed } = await desk.ask({ ask: 'section', scan: scan.id, axis: args.axis, at: args.at });
@@ -314,7 +382,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       const plane = ['x', 'y', 'z'].filter((axis) => axis !== args.axis).join(', ');
       return [
         `"${scan.name}" at ${args.axis} ${mm(args.at)}, places as [${plane}] in mm, largest outline first; 95 % of the scan within ${mm(usual)} mm of it, at most ${mm(stray)} mm off; ${scaleOf(scan, designed)}.`,
-        ...(usual > 0.25 ? ['Too little was scanned here for a sure outline, or it is a free form: take no sizes from it, cut elsewhere.'] : []),
+        ...(usual > 0.25 ? ['Too little was scanned here for a sure outline, or it is a free form: take no sizes from it, cut elsewhere or use "freeform".'] : []),
         ...(putBack.length > 0 ? [`PUT BACK, not scanned: the curves within ${boxes(putBack)}. Never call a size from there scanned or measured.`] : []),
         ...loops.map(outlineLine),
         designed ? NOTE_DESIGNED : NOTE,

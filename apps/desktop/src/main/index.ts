@@ -62,7 +62,7 @@ import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
 import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, warningsOf, type ImportKind } from './projects/importFile';
 import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan } from './projects/scans';
-import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit, type ScanSketchRequest } from '../shared/scan';
+import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit, type ScanFreeformRequest, type ScanSketchRequest } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
 import { readViews, writeViews } from './projects/views';
@@ -899,6 +899,7 @@ if (!app.requestSingleInstanceLock()) {
       bodies: () => supervisor.bodyNames(),
       cut: (body: string, stl: Uint8Array) => supervisor.cutPocket(body, stl, german ? 'Scan-Hülle' : 'Scan hull'),
       sketch: (request: ScanSketchRequest) => supervisor.addScanSketch(request, sectionName(request, german), german ? 'Nachbau' : 'Rebuild'),
+      freeform: (request: ScanFreeformRequest, name: string) => supervisor.addScanFreeform(request, name),
       revision: async () => (await supervisor.history()).revision,
       pictures: showsPictures,
     };
