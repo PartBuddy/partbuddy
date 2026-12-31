@@ -4,7 +4,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
-    // As in apps/desktop: a test of 0.7 s ran past vitest's 5 s on a loaded runner (#869).
-    testTimeout: 30_000,
+    // Only a guard against a hang: two CI runs side by side take three to four times as long, and scan
+    // tests of 5 to 15 s ran past 30 s (#930, #931).
+    testTimeout: 120_000,
   },
 });
