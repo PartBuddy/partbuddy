@@ -4938,7 +4938,7 @@ test('while scans are read the view says which one and how many follow, over a s
   });
   await page.getByTestId('scans').getByText('front').click();
   await scanTool(page, 'straight');
-  await expect(reading).toContainText('Working on the scan …');
+  await expect(reading).toContainText('Standing the scan up …');
   await page.screenshot({ path: test.info().outputPath('working-line.png') });
   await letGo();
   await expect(reading).toHaveCount(0);

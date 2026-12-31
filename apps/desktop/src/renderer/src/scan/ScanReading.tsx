@@ -34,11 +34,12 @@ export function ScanReading() {
   const choices = useStudio((s) => s.scanChoices);
   const shown = useStudio((s) => s.model.status === 'ready' && (s.model.bodies.length > 0 || s.model.sketches.length > 0)) || scans.some((scan) => scan.geometry !== null);
   const working = useLongStep();
+  const doing = useStudio((s) => s.scanDoing);
   const panel = useSelectedScan() !== null;
   // Read one after the other, in this order (useScans.ts).
   const [now, ...next] = scans.filter((scan) => scan.status === 'loading' && !choices.some((choice) => choice.scan === scan.id));
   if (!now && !working) return null;
-  const label = now ? t('scan.reading.title', { name: now.name }) : t('scan.working.title');
+  const label = now ? t('scan.reading.title', { name: now.name }) : t(`scan.working.${doing}`);
   const more = next.length > 0 ? <p className="text-sm text-text-muted">{t('scan.reading.next', { count: next.length })}</p> : null;
   // In the free part of the view: beside the panel of a selected scan, over the notices at the bottom right.
   if (shown) {
