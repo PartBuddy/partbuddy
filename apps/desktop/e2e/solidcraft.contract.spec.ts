@@ -2911,7 +2911,8 @@ test('a template from the start page becomes a project whose sizes are its param
       await home.locator(`[data-template="${id}"]`).click();
       await expect(page.getByTestId('design-name')).toHaveText(name, { timeout: 30_000 });
       await expect(page.getByTestId('mesh-summary')).toContainText(bodies, { timeout: 30_000 });
-      await expect(page.getByTestId('print-check')).not.toHaveAttribute('data-status', 'block', { timeout: 30_000 });
+      // Ready to print with nothing found: a template shows no yellow hint of its own.
+      await expect(page.getByTestId('print-check')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
       await expect(page.locator('[data-testid="timeline-feature"][data-state="ok"]').first()).toBeVisible();
       await expect(page.locator('[data-testid="timeline-feature"][data-state="error"]')).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath(`template-${id}.png`) });
