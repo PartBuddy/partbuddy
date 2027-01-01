@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 import { Matrix4 } from 'three';
 
-import { selectedStatus, useAssistant } from '../assistant/store';
+import { hasBuilt, selectedStatus, useAssistant } from '../assistant/store';
 import { useCommand } from '../commands/useCommand';
 import { BOTH_PANELS_FROM, resolveLayout, useLayout } from '../shell/layout';
 import { SCAN_STEPS, useStudio, type ScanModel, type ScanStep } from '../state/store';
@@ -63,6 +63,26 @@ function useRoom(): void {
   }, []);
 }
 
+function closeGuide(): void {
+  leaveScanTools();
+  setGuide({ open: false });
+  // Back to the middle, once the panel is gone.
+  useStudio.getState().requestView('fit');
+}
+
+/** Closes the panel where its steps are through once the assistant begins to build, so the part is seen; opened again meanwhile it stays. */
+function useGivesWay(resting: boolean): void {
+  useEffect(
+    () =>
+      resting
+        ? useAssistant.subscribe(({ items }, before) => {
+            if (items !== before.items && hasBuilt(items) && !hasBuilt(before.items)) closeGuide();
+          })
+        : undefined,
+    [resting],
+  );
+}
+
 /** Keeps the keyboard's and a screen reader's place in the panel when the button just pressed goes with its step: on what stands there now. */
 function useKeptFocus() {
   const now = useRef<HTMLDivElement>(null);
@@ -118,6 +138,7 @@ export function ScanGuide() {
   // The tools end with the scan they work on.
   useEffect(() => leaveScanTools, [scan?.id]);
   useAside(!tools && !merge && at !== null && at < 2 && count > 1 ? scans : []);
+  useGivesWay(at === SCAN_STEPS.length && !tools && !busy);
   useCommand('scan.cut', () => void cutMarked(t), { enabled: mark !== null && !busy });
 
   // Where to begin, once everything is read and looked at; and on from a step that has nothing left to do.
@@ -142,12 +163,6 @@ export function ScanGuide() {
     leaveScanTools();
     setSelf(false);
     setGuide({ at: to, ...change });
-  };
-  const close = () => {
-    leaveScanTools();
-    setGuide({ open: false });
-    // Back to the middle, once the panel is gone.
-    useStudio.getState().requestView('fit');
   };
   const back = () => {
     setGuide({ did: null });
@@ -330,7 +345,7 @@ export function ScanGuide() {
         <IconScanCube className="size-icon shrink-0 text-text-muted" aria-hidden />
         <h3 className="flex-1 text-md font-semibold text-text">{t('scan.guide.title')}</h3>
         <span className="text-sm text-text-muted">{all.length > shown.length && reading === 0 ? t('scan.guide.from', { count: all.length }) : t('scan.guide.count', { count: all.length })}</span>
-        <IconButton label={t('scan.guide.close')} onPress={close} data-testid="scan-guide-close">
+        <IconButton label={t('scan.guide.close')} onPress={closeGuide} data-testid="scan-guide-close">
           <IconX className="size-icon-sm" aria-hidden />
         </IconButton>
       </header>

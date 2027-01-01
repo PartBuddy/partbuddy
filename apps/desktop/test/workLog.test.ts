@@ -4,7 +4,7 @@ import type { ToolResult, UpstreamTools } from '../src/main/agents/gateProxy';
 import { addedToHistory, phrasesText, WorkLog, type DesignHistory } from '../src/main/agents/workLog';
 import { agentEventSchema, type AgentEvent } from '../src/shared/contract';
 import { describeToolCall, describeUserAction } from '../src/shared/stepPhrases';
-import { reduce, type ConversationItem } from '../src/renderer/src/assistant/store';
+import { hasBuilt, reduce, type ConversationItem } from '../src/renderer/src/assistant/store';
 
 /**
  * A design with SolidCraft's linear undo history: every change pushes one entry, a change after
@@ -214,5 +214,16 @@ describe('step cards in the conversation', () => {
     expect(items.map((item) => item.kind)).toEqual(['user', 'step', 'tool']);
     expect(items[1]).toMatchObject({ state: 'undone', current: false });
     expect(items[2]).toMatchObject({ step: 'step-1', ok: true });
+  });
+
+  it("tells whether the assistant built since the user's last message, not what the user did or an earlier session", () => {
+    const step = { id: 'step-1', source: 'assistant' as const, phrases: [{ key: 'mirror' as const, values: {} }], documentId: 'd', revision: 2, depth: 1 };
+    const asked = reduce([], { type: 'user', text: 'Build it' });
+    expect(hasBuilt(asked)).toBe(false);
+    expect(hasBuilt(reduce(asked, { type: 'step', step: { ...step, source: 'user' } }))).toBe(false);
+    const built = reduce(asked, { type: 'step', step });
+    expect(hasBuilt(built)).toBe(true);
+    expect(hasBuilt(built.map((item) => (item.kind === 'step' ? { ...item, archived: true } : item)))).toBe(false);
+    expect(hasBuilt(reduce(built, { type: 'user', text: 'Higher' }))).toBe(false);
   });
 });
