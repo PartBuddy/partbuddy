@@ -6,7 +6,7 @@ import type { ChatGptAccount } from '../src/main/chatgpt/account';
 import { MAX_STEPS, ROUNDS_DETAIL, ROUNDS_NOTE } from '../src/main/agents/loop';
 import { ChatGptAgent, endedSilently, usageFromHeaders } from '../src/main/chatgpt/chatgptAgent';
 import type { TurnReview } from '../src/main/agents/review';
-import type { AgentEvent, AgentKind, AgentStatus } from '../src/shared/contract';
+import type { AgentEvent, AgentKind, AgentStatus, ModelChoice, PhaseChoices } from '../src/shared/contract';
 
 const sse = (events: Record<string, unknown>[]) =>
   new Response(events.map((event) => `event: ${String(event.type)}\ndata: ${JSON.stringify(event)}\n\n`).join(''), {
@@ -40,7 +40,7 @@ function fakeOpenAI(firstTool: string) {
       return Promise.resolve(
         Response.json({
           models: [
-            { slug: 'gpt-5-test', display_name: 'GPT Test', visibility: 'list', context_window: 272000, default_reasoning_level: 'medium', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'high' }] },
+            { slug: 'gpt-5-test', display_name: 'GPT Test', visibility: 'list', context_window: 272000, default_reasoning_level: 'medium', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'high' }, { effort: 'ultra' }, { effort: 'persistent' }] },
             { slug: 'gpt-hidden', visibility: 'hide' },
             { slug: 'gpt-mini', display_name: 'GPT Mini', visibility: 'list', supported_reasoning_levels: [] },
           ],
@@ -78,7 +78,7 @@ function fakeOpenAI(firstTool: string) {
 }
 
 /** `answer` stands in for OpenAI's answers to the turn's requests; the model list stays the fake's. */
-function setup(firstTool = 'measure', answer?: typeof fetch, review?: TurnReview) {
+function setup(firstTool = 'measure', answer?: typeof fetch, review?: TurnReview, stored?: { choice: ModelChoice; phases: PhaseChoices }) {
   const openai = fakeOpenAI(firstTool);
   const calls: string[] = [];
   const events: AgentEvent[] = [];
@@ -104,7 +104,8 @@ function setup(firstTool = 'measure', answer?: typeof fetch, review?: TurnReview
     event: (event) => events.push(event),
     changed: () => undefined,
     log: () => undefined,
-    choices: { get: () => null, set: () => undefined },
+    choices: { get: () => stored?.choice ?? null, set: () => undefined },
+    ...(stored ? { phases: { phases: () => stored.phases, setPhase: () => undefined } } : {}),
     ...(review ? { review } : {}),
     fetch: answer ? (((url: string | URL, init?: RequestInit) => (String(url).endsWith('/models') ? openai.fetchFn(url, init) : answer(url, init))) as typeof fetch) : openai.fetchFn,
   });
@@ -143,6 +144,25 @@ describe('ChatGPT agent', () => {
     await agent.chooseModel({ model: 'gpt-mini', effort: 'high' }, false);
     expect(agent.status()).toMatchObject({ model: 'gpt-mini' });
     expect(agent.status().effort).toBeUndefined();
+  });
+
+  it.each(['ultra', 'persistent'])('neither offers nor sends Codex\'s own mode "%s", kept from before or asked for', async (effort) => {
+    const kept = { model: 'gpt-5-test', effort };
+    for (const phases of [{}, { plan: kept, build: kept, review: kept }]) {
+      const { agent, openai, events } = setup('measure', undefined, undefined, { choice: kept, phases });
+      const status = await agent.refresh();
+      expect(status.models?.flatMap((model) => model.efforts)).toEqual(['low', 'medium', 'high']);
+      expect(status.effort).toBe('medium');
+      expect(Object.values(status.phases ?? {}).map((step) => step?.effort)).not.toContain(effort);
+      await agent.send('Hello');
+      await vi.waitFor(() => expect(events.some((e) => e.type === 'done')).toBe(true));
+      await agent.chooseModel(kept, false);
+      expect(agent.status().effort).toBe('medium');
+      await agent.send('Again');
+      await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toHaveLength(2));
+      expect(openai.bodies.length).toBeGreaterThan(1);
+      for (const body of openai.bodies) expect(body).toMatchObject({ reasoning: { effort: 'medium' } });
+    }
   });
 
   it('sends a picture as an image part along with the message (kept for the photo import)', async () => {
