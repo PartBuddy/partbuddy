@@ -188,6 +188,11 @@ export const REFUSED_COMMANDS: Record<string, string> = {
   'assembly.intended_contact.add': INTENDED_REASON,
   'assembly.clash_review.set': INTENDED_REASON,
   'assembly.drag_scope': WINDOW_REASON,
+  // 0.79.0: the print check finds a part by its placement's name "<part>:<n>" (printCheck.ts `bodyOf`).
+  'occurrence.rename': 'renames one placement of a part, and the print check no longer finds the part by it. Rename the part itself with component.rename.',
+  // Saved without an undo step, so PartBuddy's step back would not take it back.
+  'browser.name_order': WINDOW_REASON,
+  'sketch.snap.hold': WINDOW_REASON,
   'sketch.snap.next': WINDOW_REASON,
   'sketch.snap.previous': WINDOW_REASON,
   'sketch.line.segment_kind': WINDOW_REASON,
@@ -272,7 +277,10 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
   'assembly.propagate': ['path', 'root'],
   'motion.load_case': ['output_path'],
   'motion.simulate': ['output_path'],
+  'motion.motor_check': ['output_path'],
   'frame.profile_file.inspect': ['path'],
+  // An object with the file's `path` inside.
+  'frame.member': ['profile_file'],
   'inspect.compare_picture': ['reference'],
 };
 

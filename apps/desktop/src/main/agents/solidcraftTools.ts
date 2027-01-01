@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
@@ -26,6 +28,8 @@ export class SolidCraftTools implements UpstreamTools {
   async connect(): Promise<void> {
     if (this.client) return;
     const cli = cliBeside(this.options.solidcraftExe);
+    // SolidCraft leaves out an allowed folder that does not exist yet, for as long as it runs.
+    mkdirSync(this.options.allowPath, { recursive: true });
     const transport = new StdioClientTransport({
       command: cli,
       args: ['mcp', '--connect', `127.0.0.1:${this.options.port}`, '--allow-path', this.options.allowPath],

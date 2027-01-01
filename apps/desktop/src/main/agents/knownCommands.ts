@@ -61,11 +61,15 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * T-spline commands, solid.living_hinge, inspect.check_body, body.mass, model.select and the clash decisions
  * (assembly.intended_contact and clash_review). policy.ts refuses the ones that declare an overlap intended, the window
  * commands among the new sketch and assembly ones and parameters.group, and the file of frame.profile_file.inspect.
+ * 0.79.0 (1304, read on 2027-01-01) adds twelve in these groups and removes none: the read-only inspect.value_at,
+ * inspect.section.curves, inspect.undercuts, canvas.check_dimensions, timeline.inspect_pick and motion.motor_check (its
+ * `output_path` is refused), the display switches body.visual_style, browser.see_through and browser.toggle_bodies, and
+ * sketch.snap.hold, browser.name_order and occurrence.rename, which policy.ts refuses.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.77.0';
+export const KNOWN_COMMANDS_VERSION = '0.79.0';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -176,6 +180,8 @@ assembly.clash_review.set assembly.clash_review.save_check assembly.clash_review
 browser.swap_visibility browser.expand_visible assembly.drag_scope solid.convert_blend timeline.use_rebuilt parameters.group.create
 parameters.group.rename parameters.group.delete parameters.group.assign inspect.distance_to_body appearance.identification_color model.select
 inspect.section.measure
+body.visual_style browser.name_order browser.see_through browser.toggle_bodies canvas.check_dimensions inspect.section.curves
+inspect.undercuts inspect.value_at motion.motor_check occurrence.rename sketch.snap.hold timeline.inspect_pick
 `
     .split(/\s+/)
     .filter(Boolean),
