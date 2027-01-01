@@ -273,7 +273,11 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
                 if (event.ctrlKey || event.metaKey) keep();
                 else if (first) open(first);
                 else if (assistantReady) ask();
-              } else if (event.key !== 'Escape' || !words) event.continuePropagation();
+              } else if (event.key === 'Escape' && !words) {
+                // Keys typed in a field never reach the command that lets go of the face.
+                event.preventDefault();
+                select(null);
+              } else if (event.key !== 'Escape') event.continuePropagation();
             }}
           />
           {waiting ? <p className="text-xs text-text-muted" role="status" data-testid="hud-actions-wait">{waiting}</p> : null}

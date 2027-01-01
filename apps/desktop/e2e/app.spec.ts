@@ -629,7 +629,13 @@ test("a face's tools take the chat's place in a narrow window and give it back",
   // An edge has its tools in the view: the chat comes back for it too.
   await page.mouse.click(at.x, at.y);
   await expect(page.getByTestId('panel-assistant')).toBeHidden();
-  await pickEdge(page);
+  // A face met on the way makes the view wider, so the spots are looked for with the chat there again.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
+  await pickEdge(page, async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('panel-assistant')).toBeVisible();
+  });
   await expect(page.getByTestId('panel-assistant')).toBeVisible();
 });
 
@@ -2159,8 +2165,8 @@ test('the view switches display modes and opens a section with its own controls'
   await expect(panel).toHaveCount(0);
 });
 
-/** Clicks across the middle of the part until an edge is picked. */
-async function pickEdge(page: Page): Promise<{ x: number; y: number }> {
+/** Clicks across the middle of the part until an edge is picked; `letGo` puts the view back after a face. */
+async function pickEdge(page: Page, letGo?: () => Promise<void>): Promise<{ x: number; y: number }> {
   await cameraSettled(page);
   const view = await page.getByTestId('viewport').boundingBox();
   if (!view) throw new Error('viewport not visible');
@@ -2168,7 +2174,9 @@ async function pickEdge(page: Page): Promise<{ x: number; y: number }> {
   for (let x = view.x + view.width * 0.2; x < view.x + view.width * 0.8; x += 3) {
     const at = { x, y: view.y + view.height / 2 };
     await page.mouse.click(at.x, at.y);
-    if ((await bar.count()) > 0 && (await bar.getAttribute('data-kind')) === 'edge') return at;
+    const kind = (await bar.count()) > 0 ? await bar.getAttribute('data-kind') : null;
+    if (kind === 'edge') return at;
+    if (kind !== null) await letGo?.();
   }
   throw new Error('no edge on the middle row');
 }
