@@ -72,10 +72,11 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
     if (opening) fine.positions = pulled(fine.positions, grid);
     // Mending the folds takes most of the time and only adds triangles: a bound that is too tight without it is left at once.
     const rough = fewerOf(fine.positions, fine.index, FIRST);
-    if (slack !== SLACKS.at(-1) && (slack > FIRST ? fewerOf(fine.positions, rough, slack - FIRST) : rough).length / 3 > HULL_TRIANGLES) continue;
-    const some = simplified(fine.positions, fine.index, FIRST, 4 * grid.step) ?? fine.index;
+    const tried = slack > FIRST ? fewerOf(fine.positions, rough, slack - FIRST) : rough;
+    if (slack !== SLACKS.at(-1) && tried.length / 3 > HULL_TRIANGLES) continue;
+    const some = simplified(fine.positions, fine.index, rough, FIRST, 4 * grid.step) ?? fine.index;
     // The last bound is taken whatever it leaves: a few more triangles than wanted, not hundreds of thousands.
-    const fewer = slack > FIRST && some.length / 3 > HULL_TRIANGLES ? simplified(fine.positions, some, slack - FIRST, 4 * grid.step, slack === SLACKS.at(-1) ? Infinity : HULL_TRIANGLES) : some;
+    const fewer = slack > FIRST && some.length / 3 > HULL_TRIANGLES ? simplified(fine.positions, some, some === rough ? tried : null, slack - FIRST, 4 * grid.step, slack === SLACKS.at(-1) ? Infinity : HULL_TRIANGLES) : some;
     mesh = { ...fine, index: fewer ?? some };
     if (mesh.index.length / 3 <= HULL_TRIANGLES) break;
   }
@@ -91,14 +92,14 @@ function fewerOf(positions: Float32Array, index: Uint32Array, slack: number, kep
 
 /**
  * The same without folds. The simplifier folds a noisy wall over itself in places, and
- * SolidCraft refuses to cut with a surface that runs through itself: round such a place the mesh stays as it was. Null when
- * more than `most` are left.
+ * SolidCraft refuses to cut with a surface that runs through itself: round such a place the mesh stays as it was. `first` is
+ * what the simplifier makes of it with nothing kept, where that is known. Null when more than `most` are left.
  */
-function simplified(positions: Float32Array, index: Uint32Array, slack: number, around: number, most = Infinity): Uint32Array | null {
+function simplified(positions: Float32Array, index: Uint32Array, first: Uint32Array | null, slack: number, around: number, most = Infinity): Uint32Array | null {
   const kept = new Uint8Array(positions.length / 3);
   let made = index;
   for (let round = 0; round < 8; round += 1) {
-    made = fewerOf(positions, index, slack, kept);
+    made = (round === 0 && first) || fewerOf(positions, index, slack, kept);
     if (made.length / 3 > most) return null;
     const crossing = [...crossingCorners({ positions, index: made })];
     if (crossing.length === 0) return made;
