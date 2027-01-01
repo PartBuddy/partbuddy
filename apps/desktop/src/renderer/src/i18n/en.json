@@ -805,7 +805,7 @@
     "slots": "Set the colour and filament of each slot there:",
     "slot": "Slot {slot, number}",
     "slotNoColour": "No colour of its own",
-    "slotsSaved": "Your saved slicer project keeps its filament slots. The part needs:",
+    "slotsSaved": "Your saved slicer project keeps its filament slots. Check the slot of new bodies there. The part needs:",
     "uncheckedParts": "Included as printed parts, as PartBuddy cannot tell standard parts without solidcraft-cli: {bodies}.",
     "slicerLoss": {
       "title": "The slicer project would lose work",

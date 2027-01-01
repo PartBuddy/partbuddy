@@ -72,6 +72,12 @@ function OwnColour({ from, onTry, onKeep, onSettle }: { from: string | undefined
   const { t } = useTranslation();
   // In HSB, so the hue stays when the shade is black or grey.
   const [draft, setDraft] = useState(() => parseColor(from ?? START).toFormat('hsb'));
+  // A palette colour, Reset or Undo moves the fields along; what is dragged here comes back as it is and keeps its hue.
+  const [seen, setSeen] = useState(from);
+  if (from !== seen) {
+    setSeen(from);
+    if ((from ?? START) !== hexOf(draft)) setDraft(parseColor(from ?? START).toFormat('hsb'));
+  }
   const move = (colour: Color) => {
     setDraft(colour);
     onTry(hexOf(colour));

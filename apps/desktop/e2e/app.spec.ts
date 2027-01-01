@@ -2373,6 +2373,22 @@ test('bodies get a colour at their dot, several at once, and lose it again', asy
   await popover.getByTestId('colour-reset').click();
   await expect.poll(colours).toEqual(['', '']);
   expect(solidcraft.colours.size).toBe(0);
+
+  // The own colour's fields follow the palette and Reset, so the same value can be given again.
+  await popover.getByTestId('colour-own-toggle').click();
+  await hex.fill('#123456');
+  await hex.press('Enter');
+  await expect.poll(() => solidcraft.colours.get('CableClip')).toBe('#123456');
+  await palette.getByRole('option', { name: 'Orange' }).click();
+  await expect(hex).toHaveValue(/^#d9541e$/i);
+  await hex.fill('#123456');
+  await hex.press('Enter');
+  await expect.poll(() => solidcraft.colours.get('CableClip')).toBe('#123456');
+  await popover.getByTestId('colour-reset').click();
+  await expect.poll(() => solidcraft.colours.size).toBe(0);
+  await hex.fill('#123456');
+  await hex.press('Enter');
+  await expect.poll(() => solidcraft.colours.get('CableClip')).toBe('#123456');
 });
 /* eslint-enable no-restricted-syntax */
 

@@ -465,6 +465,19 @@ describe('SolidCraft supervisor', () => {
       expect(settings).toContain('<metadata key="name" value="Box + Lid"/><metadata key="extruder" value="1"/>');
     });
 
+    it('names no slots for a slicer that reads none from the file', async () => {
+      const { supervisor, fake } = await started({ program: process.execPath });
+      const project = mkdtempSync(join(tmpdir(), 'partbuddy-project-'));
+      cleanups.push(() => {
+        rmSync(project, { recursive: true, force: true });
+      });
+      Object.assign(supervisor as unknown as Record<string, unknown>, { designFile: join(project, 'Case.sc') });
+      writeFileSync(join(project, 'parts.json'), JSON.stringify({ parts: { Loose: { quantity: 1, printed: 0, filament: 'PETG', note: '' } } }));
+      fake.answers['file.slicers'] = () => ({ slicers: [{ id: 'prusa', name: 'PrusaSlicer', program: process.execPath }] });
+      vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));
+      expect(await supervisor.sendToSlicer('prusa')).toEqual({ name: 'PrusaSlicer', unverified: [] });
+    });
+
     it('says when the slicer cannot be started instead of reporting it opened', async () => {
       const missing = await started({ program: join(tmpdir(), 'no-such-slicer.exe') });
       await expect(missing.supervisor.sendToSlicer('bambu')).rejects.toThrow('this slicer is not installed');

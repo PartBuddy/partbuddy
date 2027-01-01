@@ -805,7 +805,7 @@
     "slots": "Stell dort je Platz Farbe und Filament ein:",
     "slot": "Platz {slot, number}",
     "slotNoColour": "Ohne eigene Farbe",
-    "slotsSaved": "Dein gespeichertes Slicer-Projekt behält seine Filamentplätze. Das Teil braucht:",
+    "slotsSaved": "Dein gespeichertes Slicer-Projekt behält seine Filamentplätze. Prüf dort bei neuen Körpern den Platz. Das Teil braucht:",
     "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy ohne solidcraft-cli keine Normteile erkennt: {bodies}.",
     "slicerLoss": {
       "title": "Im Slicer geht etwas verloren",

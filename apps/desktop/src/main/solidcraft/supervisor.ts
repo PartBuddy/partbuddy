@@ -697,7 +697,9 @@ export class SolidCraftSupervisor {
     const groups = this.groupsAmong(bodies);
     if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id)) || (await this.rest()).length > 0) {
       if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so ${groups.length > 0 ? 'the parts printed together' : 'parts whose joint is moved'} cannot be opened in it`);
-      return { name: found.name, unverified, ...(await this.openOwnFile(found.program, bodies, groups, faces, discard)) };
+      const { needs, saved, ...sent } = await this.openOwnFile(found.program, bodies, groups, faces, discard);
+      // The slots stand in the file as Bambu Studio and OrcaSlicer write them; no other slicer reads them, so none is named there.
+      return { name: found.name, unverified, ...sent, ...(needs && OWN_FILE_SLICERS.has(found.id) ? { needs, saved } : {}) };
     }
     const reply = await this.requester().request<BatchResult>(
       'engine.batch',
