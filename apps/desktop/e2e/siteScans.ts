@@ -23,13 +23,15 @@ function scanOf(from: Vec3, to: Vec3, step: number, rough: number, distance: (p:
 const box = ([x, y, z]: Vec3, [mx, my, mz]: Vec3, [hx, hy, hz]: Vec3) => Math.max(Math.abs(x - mx) - hx, Math.abs(y - my) - hy, Math.abs(z - mz) - hz);
 const ball = ([x, y, z]: Vec3, [mx, my, mz]: Vec3, radius: number) => Math.hypot(x - mx, y - my, z - mz) - radius;
 
-/** A lever of 69 × 32 × 12 mm with a hole in each end; `worn`: its top chipped at the small end and dented at the large one, a bump on its side. */
+/** A lever of 69 × 32 × 12 mm with a hole in each end; `worn`: its top chipped at the small end and dented at the large one, a bump on its side.
+ * The whole one lies 4 mm up, on the floor of the pocket in its holder. */
 export function leverScan(worn: boolean): Buffer {
   const [large, small, reach] = [16, 9, 44];
   const slope = (large - small) / reach;
   const across = Math.sqrt(1 - slope * slope);
-  return scanOf([-17.5, -17.5, -1.5], [54.5, 17.5, 13.5], 0.6, 0.04, (p) => {
-    const [x, y, z] = [p[0], Math.abs(p[1]), p[2]];
+  const up = worn ? 0 : 4;
+  return scanOf([-17.5, -17.5, up - 1.5], [54.5, 17.5, up + 13.5], 0.6, 0.04, (p) => {
+    const [x, y, z] = [p[0], Math.abs(p[1]), p[2] - up];
     const along = across * x - slope * y;
     const outline = along < 0 ? Math.hypot(x, y) - large : along > across * reach ? Math.hypot(x - reach, y) - small : slope * x + across * y - large;
     const lever = Math.max(outline, Math.abs(z - 6) - 6, 6 - Math.hypot(x, y), 3.5 - Math.hypot(x - reach, y));

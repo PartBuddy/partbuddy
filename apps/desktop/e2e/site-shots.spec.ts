@@ -677,8 +677,8 @@ test('website pictures', async () => {
     };
     await step('scan-pocket', async () => {
       await design('Lever holder', [
-        { command: 'solid.box', params: { length: 86, width: 46, height: 14, corner: [-24, -23, -4], operation: 'new', body_name: 'Holder' } },
-        { command: 'solid.fillet', params: { edges: [[-24, -23, 3], [62, -23, 3], [-24, 23, 3], [62, 23, 3]], radius: 5, body: 'Holder', name: 'Corners' } },
+        { command: 'solid.box', params: { length: 86, width: 46, height: 14, corner: [-24, -23, 0], operation: 'new', body_name: 'Holder' } },
+        { command: 'solid.fillet', params: { edges: [[-24, -23, 7], [62, -23, 7], [-24, 23, 7], [62, 23, 7]], radius: 5, body: 'Holder', name: 'Corners' } },
       ]);
       await scan('Test scan lever', leverScan(false));
       await scanTool(page, 'pocket');
