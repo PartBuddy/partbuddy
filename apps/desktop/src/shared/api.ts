@@ -54,6 +54,7 @@ import type {
   MessageAnswer,
   TimelineCommand,
   VisibilityCommand,
+  ColourCommand,
   Selection,
   EarlierChat,
   StoredChat,
@@ -283,6 +284,8 @@ export interface PartBuddyApi {
     visibility(command: VisibilityCommand): Promise<void>;
     /** Renames a body (structure tree); SolidCraft refuses a name another body has. */
     renameBody(body: string, name: string): Promise<void>;
+    /** Gives bodies a colour or takes it away (structure tree); one undo step for all of them. */
+    colour(command: ColourCommand): Promise<void>;
     /** Inserts a STEP, IGES, STL, 3MF or OBJ file into the open design (B4); asks when no path is given. */
     insert(path?: string, others?: string[]): Promise<InsertResult>;
     /** Converts a mesh body to faces (B4). */

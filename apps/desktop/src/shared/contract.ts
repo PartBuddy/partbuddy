@@ -1237,6 +1237,9 @@ export const visibilityCommandSchema = z
   .strict()
   .refine((command) => command.bodies.length + command.sketches.length > 0, 'nothing to show or hide');
 
+/** A colour for bodies; null takes theirs away, so they show in the theme's again. */
+export const colourCommandSchema = z.object({ bodies: z.array(bodyName).min(1).max(500), colour: z.string().regex(/^#[0-9a-f]{6}$/).nullable() }).strict();
+
 /** Photos that go along with one message; four of about 3 MB stay well inside a request. */
 export const MAX_PHOTOS = 4;
 /** The PNG signature, and at most 4 MB: the sketch pad writes about 50 KB, a photo scaled to 1568 px about 3 MB. */
@@ -1749,6 +1752,7 @@ export const invokeContract = {
   [invokeChannels.chatSave]: { request: chatSaveSchema, response: none },
   [invokeChannels.designVisibility]: { request: visibilityCommandSchema, response: none },
   [invokeChannels.designRenameBody]: { request: z.object({ body: bodyName, name: bodyName }).strict(), response: none },
+  [invokeChannels.designColour]: { request: colourCommandSchema, response: none },
   [invokeChannels.designInsert]: { request: importRequestSchema, response: insertResultSchema },
   [invokeChannels.designRepair]: { request: repairRequestSchema, response: repairResultSchema },
   [invokeChannels.designRepairBody]: { request: repairRequestSchema, response: repairBodyResultSchema },
@@ -1875,6 +1879,7 @@ export type JointSweepResult = z.infer<typeof jointSweepResultSchema>;
 export type TimelineCommand = z.infer<typeof timelineCommandSchema>;
 export type Dependents = z.infer<typeof dependentsSchema>;
 export type VisibilityCommand = z.infer<typeof visibilityCommandSchema>;
+export type ColourCommand = z.infer<typeof colourCommandSchema>;
 export type NoteView = z.infer<typeof noteViewSchema>;
 export type DimensionMark = z.infer<typeof dimensionMarkSchema>;
 export type NotesState = z.infer<typeof notesStateSchema>;

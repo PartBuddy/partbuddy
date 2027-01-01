@@ -87,6 +87,9 @@ export class FakeSolidCraft {
   bodies = ['CableClip'];
   /** Bodies and sketch ids `browser.visibility` hid. */
   hidden = new Set<string | number>();
+  /** The colours `appearance.assign` gave bodies, and what they were before each of its steps, for Undo. */
+  colours = new Map<string, string>();
+  private coloursBefore: Map<string, string>[] = [];
   /** Sketches as `document.inspect` lists them; each inspects as the fixture sketch. */
   sketches: { id: number; name: string; visible: boolean }[] = [];
   activeSketch: number | null = null;
@@ -224,7 +227,7 @@ export class FakeSolidCraft {
             return { completed: index, results, failed: { index, command: step.command, error: (error as Error).message } };
           }
         }
-        if (commands.some((step) => ['parameters.change', 'parameters.comment', 'body.rename', 'browser.visibility', 'joint.drive', 'timeline.roll_to', 'timeline.suppress', 'timeline.rename', 'timeline.delete', 'solid.remove'].includes(step.command))) {
+        if (commands.some((step) => ['parameters.change', 'parameters.comment', 'body.rename', 'appearance.assign', 'browser.visibility', 'joint.drive', 'timeline.roll_to', 'timeline.suppress', 'timeline.rename', 'timeline.delete', 'solid.remove'].includes(step.command))) {
           setTimeout(() => {
             this.change();
           }, 0);
@@ -313,8 +316,19 @@ export class FakeSolidCraft {
         return { moved: true, values: [value] };
       }
       case 'appearance.list':
-        // No body has a colour of its own here.
-        return { bodies: {}, components: [], faces: [], in_design: [] };
+        return { bodies: Object.fromEntries([...this.colours].map(([name, color]) => [name, { color, name: 'Custom', opacity: 1 }])), components: [], faces: [], in_design: [] };
+      // One undo step for all its bodies; without a colour it clears theirs (run with SolidCraft 0.79.0 on 2027-01-01).
+      case 'appearance.assign': {
+        const bodies = params.bodies as string[];
+        if (bodies.some((name) => !this.bodies.includes(name))) throw new Error('invalid parameters for `appearance.assign`: `bodies` must list existing bodies');
+        this.coloursBefore.push(new Map(this.colours));
+        for (const name of bodies) {
+          if (typeof params.color === 'string') this.colours.set(name, params.color);
+          else this.colours.delete(name);
+        }
+        this.undoDepth++;
+        return { appearance: null, bodies, components: [], faces: [] };
+      }
       case 'parameters.list':
         return { count: this.parameters.length, cycles: [], parameters: this.parameters };
       case 'parameters.change': {
@@ -392,6 +406,7 @@ export class FakeSolidCraft {
         if ((undo ? this.undoDepth : this.redoDepth) === 0) throw new Error(`nothing to ${undo ? 'undo' : 'redo'}`);
         this.undoDepth += undo ? -1 : 1;
         this.redoDepth += undo ? 1 : -1;
+        if (undo) this.colours = this.coloursBefore.pop() ?? this.colours;
         // The window reports the step as a change, after the answer.
         setTimeout(() => {
           this.change();

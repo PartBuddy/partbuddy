@@ -59,6 +59,7 @@ const WAITS: { project: Waits<PartBuddyApi['project']>; design: Waits<PartBuddyA
     timeline: 'change',
     visibility: 'change',
     renameBody: 'change',
+    colour: 'change',
     setPrintFace: 'change',
     setPlaceholder: 'change',
     goToStep: 'change',

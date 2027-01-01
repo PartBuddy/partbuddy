@@ -2295,6 +2295,87 @@ test('the navigation of another program moves the view with its buttons, and the
   expect((await drag('middle', true)).target).toBeGreaterThan(0.1);
 });
 
+/* eslint-disable no-restricted-syntax -- filament colours as the design stores them */
+test('bodies get a colour at their dot, several at once, and lose it again', async () => {
+  launched = await launchApp();
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  const solidcraft = fake;
+  solidcraft.bodies = ['CableClip', 'Second clip'];
+  await solidcraft.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+  await projectTab(page, 'structure');
+  const tree = page.getByRole('tree', { name: 'Structure' });
+  const rows = tree.getByTestId('structure-body');
+  const dots = tree.getByTestId('structure-body-colour');
+  const popover = page.getByTestId('body-colour');
+  const colours = async () => Promise.all((await dots.all()).map((dot) => dot.getAttribute('data-colour')));
+
+  // One body by its dot; the panel stays open for the next try.
+  await dots.first().click();
+  await expect(popover.getByRole('heading', { name: 'CableClip' })).toBeVisible();
+  await popover.getByTestId('colour-palette').getByRole('option', { name: 'Orange' }).click();
+  await expect.poll(() => solidcraft.colours.get('CableClip')).toBe('#d9541e');
+  await expect.poll(colours).toEqual(['#d9541e', '']);
+  await expect(popover.getByTestId('colour-used').getByRole('option', { name: 'Orange' })).toHaveAttribute('aria-selected', 'true');
+  await expect(popover).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('colour-one.png') });
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+
+  // Both by the keyboard alone: Ctrl adds the second row, the row's menu opens the colours, the arrows choose.
+  await rows.first().focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Control+Enter');
+  await expect(tree.locator('[data-testid="structure-body"][aria-selected="true"]')).toHaveCount(2);
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Colour …' }).press('Enter');
+  await expect(popover.getByRole('heading', { name: '2 bodies' })).toBeVisible();
+  const palette = popover.getByTestId('colour-palette');
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(palette.locator(':focus')).toHaveCount(1, { timeout: 200 });
+  }).toPass({ timeout: 5000 });
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect.poll(colours).toEqual(['#9bbf3b', '#9bbf3b']);
+  const steps = solidcraft.undoDepth;
+
+  // The same colour again is no step; an own one is, once per release.
+  await page.keyboard.press('Enter');
+  await popover.getByTestId('colour-own-toggle').click();
+  const hex = popover.getByTestId('colour-hex');
+  await hex.fill('#123456');
+  await hex.press('Enter');
+  await expect.poll(colours).toEqual(['#123456', '#123456']);
+  expect(solidcraft.undoDepth).toBe(steps + 1);
+  await page.screenshot({ path: test.info().outputPath('colour-own.png') });
+  const shades = popover.getByTestId('colour-own').locator('.react-aria-ColorArea, [role="group"]').first();
+  const box = await shades.boundingBox();
+  if (!box) throw new Error('no field of shades');
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 10, box.y + 10, { steps: 6 });
+  // Shown while it is dragged, before the design has it.
+  await expect.poll(async () => (await colours())[0]).not.toBe('#123456');
+  expect(solidcraft.colours.get('CableClip')).toBe('#123456');
+  await page.mouse.up();
+  await expect.poll(() => solidcraft.undoDepth).toBe(steps + 2);
+
+  // One Undo takes both back, and Reset leaves none.
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await page.keyboard.press('Control+Z');
+  await expect.poll(colours).toEqual(['#123456', '#123456']);
+  await dots.first().click();
+  await popover.getByTestId('colour-reset').click();
+  await expect.poll(colours).toEqual(['', '']);
+  expect(solidcraft.colours.size).toBe(0);
+});
+/* eslint-enable no-restricted-syntax */
+
 test('a left drag in the Fusion navigation frames whole bodies: rightwards what lies inside, leftwards what it touches (UI 2027, B14)', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });

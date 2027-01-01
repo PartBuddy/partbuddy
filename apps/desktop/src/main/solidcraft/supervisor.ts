@@ -19,7 +19,7 @@ import type { BodyMove } from '../../shared/scan';
 import { ControlClient, ControlError } from './controlClient';
 import { execCli } from './execCli';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
-import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
+import type { ClearanceResult, ColourCommand, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
 import { ActionService, flatNormal, type ActionPreview, type ExplodedBody, type FitPiece, type GifStudy, type JointDrive } from './actions';
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
@@ -1713,6 +1713,11 @@ export class SolidCraftSupervisor {
   /** Renames a body (the user's structure tree). */
   renameBody(body: string, name: string): Promise<void> {
     return this.run({ command: 'body.rename', params: { body, name } });
+  }
+
+  /** Gives bodies a colour; without one SolidCraft clears theirs (0.79.0). */
+  colour({ bodies, colour }: ColourCommand): Promise<void> {
+    return this.run({ command: 'appearance.assign', params: { bodies, color: colour } });
   }
 
   /** Shows or hides bodies and sketches; the mirror shows only visible ones. */

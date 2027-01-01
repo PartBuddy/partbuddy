@@ -1,9 +1,10 @@
-import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPolygon, IconPrinter, IconPrinterOff, IconScanCube, IconShoppingCart, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
+import { IconBox, IconCircleCheck, IconCircleDashed, IconEye, IconEyeCheck, IconEyeOff, IconFocus2, IconFileImport, IconZoomScan, IconPencil, IconPencilPlus, IconNut, IconPalette, IconPolygon, IconPrinter, IconPrinterOff, IconScanCube, IconShoppingCart, IconSparkles, IconTransform, IconTool, IconTrash } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton } from 'react-aria-components';
 import { Box3, Vector3 } from 'three';
 
+import { BodyColour, useShownColours } from './BodyColour';
 import { bodyKindOf } from './bodyKinds';
 import { useConvertMesh, useRepairBody } from './bodyFixes';
 import { useFileImport } from './fileImport';
@@ -131,6 +132,9 @@ export function StructurePanel() {
   const { parts, save } = useParts(ready?.documentId ?? null, printable);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Whose colour is being picked, and for which bodies: a change of the design clears the faces picked in the view.
+  const [colouring, setColouring] = useState<{ body: string; bodies: string[] } | null>(null);
+  const shownColour = useShownColours();
   const [renamingSketch, setRenamingSketch] = useState<number | null>(null);
   const findings = useStudio((s) => s.printCheck?.result.findings);
   // Hiding is a view action (B8); SolidCraft's visibility decides what is printed ("Don't print").
@@ -180,6 +184,18 @@ export function StructurePanel() {
   // Bodies with a face, edge or vertex selected in the view.
   const pickedInView = new Set(picks.map((pick) => model.bodies[pick.body]?.name));
 
+  const isPicked = (name: string) => treeBodies(treeSelection).includes(name) || pickedInView.has(name);
+  // Only what is printed has a colour to choose; a bought part comes as it is.
+  const used = [...new Set(bodies.flatMap((body) => (printable.includes(body.name) && body.colour ? [body.colour] : [])))];
+  const openColour = (name: string) => {
+    setColouring({ body: name, bodies: isPicked(name) ? printable.filter(isPicked) : [name] });
+  };
+  const pickBody = (name: string, adding: boolean) => {
+    const before = adding ? treeBodies(treeSelection) : [];
+    const names = before.includes(name) ? before.filter((entry) => entry !== name) : [...before, name];
+    selectInTree(names.length > 1 ? { kind: 'bodies', names } : names[0] === undefined ? null : { kind: 'body', name: names[0] });
+  };
+
   const fail = (error: unknown) => {
     setNotice(failureNotice(error, t));
   };
@@ -219,7 +235,7 @@ export function StructurePanel() {
   return (
     // What the part is made of first, sketches last (decided 2026-11-14).
     <>
-      <Tree label={t('structure.title')} first="section:bodies" testId="structure">
+      <Tree label={t('structure.title')} first="section:bodies" several testId="structure">
         <TreeSection
           id="section:bodies"
           testId="bodies"
@@ -270,6 +286,7 @@ export function StructurePanel() {
               ...(standard
                 ? []
                 : [
+                    { id: 'colour', group: 'edit', label: t('structure.colour.menu'), icon: <IconPalette className="size-icon-sm" aria-hidden />, onAction: () => openColour(body.name) } satisfies TreeAction,
                     {
                       id: 'printed',
                       group: 'structure',
@@ -362,11 +379,11 @@ export function StructurePanel() {
                   id={`body:${body.name}`}
                   // The name says what the row shows, its kind too (WCAG 2.5.3 label in name, usability U-27).
                   label={`${standard ? `${body.name} ${t('structure.standardPart')}` : kind === 'mesh' ? `${body.name} ${t('structure.mesh')}` : body.name}${body.visible || standard ? '' : ` ${t('structure.notPrinted')}`}`}
-                  selected={treeBodies(treeSelection).includes(body.name) || pickedInView.has(body.name)}
+                  selected={isPicked(body.name)}
                   dimmed={!shown}
                   expanded={open}
                   onExpand={(next) => setExpanded(next ? body.name : null)}
-                  onSelect={() => selectInTree(item)}
+                  onSelect={(adding) => pickBody(body.name, adding)}
                   onOpen={() => focus(item)}
                   onSpace={flip}
                   onRename={() => setRenaming(body.name)}
@@ -400,14 +417,25 @@ export function StructurePanel() {
                   {standard || kind === 'mesh' ? ' ' : null}
                   {/* The kind fades with a hidden body's name (re-review B8). */}
                   {standard || kind === 'mesh' ? <span className={`shrink-0 text-sm font-normal ${shown ? 'text-text-muted' : 'text-text-subtle'}`}>{t(standard ? 'structure.standardPart' : 'structure.mesh')}</span> : null}
-                  {/* A body's own colour (a colour of a logo for a multi-colour print), as the slicer gets its filament. */}
                   {body.visible || standard ? null : (
                     <>
                       {' '}
                       <span className="shrink-0 text-sm font-normal text-text-muted">{t('structure.notPrinted')}</span>
                     </>
                   )}
-                  {body.colour ? <span className="size-dot shrink-0 rounded-full border border-border-strong" style={{ background: body.colour }} title={body.colour} data-testid="structure-body-colour" /> : null}
+                  {standard ? null : (
+                    <BodyColour
+                      body={body.name}
+                      colour={shownColour(body)}
+                      bodies={colouring?.body === body.name ? colouring.bodies : [body.name]}
+                      used={used}
+                      isOpen={colouring?.body === body.name}
+                      onOpenChange={(next) => {
+                        if (next) openColour(body.name);
+                        else setColouring(null);
+                      }}
+                    />
+                  )}
                   {kind === 'mesh' && !standard ? <ConvertButton body={body.name} /> : null}
                   {kind === 'imported' && !standard && openBodies.has(body.name) ? <RepairButton body={body.name} /> : null}
                   {standard ? null : <PrintedToggle body={body.name} note={note} onChange={keep} />}

@@ -544,6 +544,8 @@ export interface StudioState {
   /** A whole body (by name) or sketch (by id) picked in the structure tree, or bodies a frame took; lit in the view. */
   treeSelection: TreeSelection | null;
   selectInTree: (item: TreeSelection | null) => void;
+  /** A colour being tried on bodies (null: none of their own), shown until the design has it or refused it. */
+  colourTrial: { bodies: string[]; colour: string | null } | null;
   changes: LiveChanges | null;
   /**
    * How strongly the faces the latest step changed are tinted, 0 to 1: a short glow after each
@@ -852,6 +854,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     // A scan picked is one to work on: its panel opens.
     set(({ scanGuide }) => ({ treeSelection, selection: null, selections: [], ...(treeSelection?.kind === 'scan' && !scanGuide.open ? { scanGuide: { ...scanGuide, open: true } } : {}) }));
   },
+  colourTrial: null,
   changes: null,
   changeGlow: 0,
   setChangeGlow: (changeGlow) => {
@@ -868,13 +871,13 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set({ model, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) });
+    set({ model, colourTrial: null, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) });
   },
   showRevision: (model, changes, named, latency) => {
     // The save that names a design and changes nothing on it (B2) keeps what the user selected;
     // anything else starts without a selection.
     const hidden = sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] };
-    set(named ? { model, latency, ...hidden } : { model, changes, latency, hover: null, selection: null, selections: [], ...hidden });
+    set(named ? { model, latency, colourTrial: null, ...hidden } : { model, changes, colourTrial: null, latency, hover: null, selection: null, selections: [], ...hidden });
   },
   markGhost: null,
   setMarkGhost: (markGhost) => {

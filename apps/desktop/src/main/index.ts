@@ -2368,6 +2368,12 @@ if (!app.requestSingleInstanceLock()) {
       log('renamed a body');
       return undefined;
     });
+    bridge.handle(invokeChannels.designColour, async (command) => {
+      assistantIdle();
+      await supervisor.colour(command);
+      log('coloured bodies');
+      return undefined;
+    });
     bridge.handle(invokeChannels.designVisibility, async (command) => {
       // Visibility decides what is mirrored, checked and exported, like a change of the design (audit G7).
       assistantIdle();
