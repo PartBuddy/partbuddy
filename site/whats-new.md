@@ -9,6 +9,7 @@
 - **Smooth a scan (beta):** click a burr or the bump of a scan marker, and it goes while edges stay. Or take the noise off the whole scan, a very noisy one too, with no place moved by more than 0.1 mm.
 - **Rebuild a free form (beta):** click a grip or a knob on the scan and PartBuddy follows its outline and builds one smooth body with sketches you can edit, then shows how far it is off. The assistant can do it too. It makes one form at a time, with flat ends; a figure with limbs takes several.
 - **A drawer insert for your tool (beta):** the outline of a scanned tool becomes a flat insert, with the room you ask for, a trough for your fingers and places for more tools.
+- **A pocket for a large scan, sooner (beta):** the hull for a pocket is worked out two to four times faster, with the same result. A merged scan of 1.6 million triangles now takes about a minute.
 - **A wall for a thin scan (beta):** where only one side was scanned, PartBuddy adds the thickness you name and marks the thinnest place. So far tried on half of a real scan, not on a part that was really scanned from one side only.
 - **Downloaded models as templates:** load a 3MF in its own unit and pick which of its parts you mean. The assistant rebuilds such a model with round sizes, as its designer most likely typed them, and reminds you that the licence of the original still counts. Rebuilding has not been tried on a real download yet.
 - **Scans in and out:** scans that hold only points work when they come with normals; clouds of millions of points are read in about half the time and come out with a quarter of the triangles. Save a scan as STL or 3MF, on wish with fewer triangles, which now lie closer to the scan, or take an even layer off one that came out too large.
@@ -17,8 +18,9 @@
 - **Will it tip over?** For a stand or a holder that stands free, the assistant works out how far it may lean before it falls, and which way.
 - **See what runs:** when an action takes longer than half a second, a notice at the bottom right says what runs, and after five seconds that it can take a while. Work on a scan names its step too, such as "Smoothing the scan …". The names of the view tools no longer run into each other.
 - **A finer view cube:** it stands in the corner without a card, and its buttons show when you point at it. Orthographic is now a switch; the "Display" menu always has it.
-- **Where a size comes from:** a parameter taken from a data sheet links to its source in its row. One that nobody measured or looked up is marked as assumed, and the print check stays yellow until you confirm it.
+- **Where a size comes from:** a parameter taken from a data sheet links to its source in its row. One that nobody measured or looked up is marked as assumed, and the print check stays yellow until you confirm it. A size you fill in on the measuring sheet goes into its parameter, which then no longer counts as assumed.
 - **A clearer print check:** features that were moved or turned stay in the check, countersunk screws are no longer called out of reach when nothing is in the way, rounded corners are no longer called too thin when they are not, and the housing and wall holder templates open without a yellow hint. Without a body there is no print light. A lid you closed to look at it is still checked and exported for printing as designed.
 - **Named after your part:** a new part with a bought screw in it is no longer saved under the name of the screw.
+- **No photo gets lost:** two messages with a photo sent within the same second no longer share one file; before, the second photo replaced the first.
 
 None of the scan results has been test-printed yet. Tell us what works with your scanner and what does not.
