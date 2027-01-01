@@ -178,6 +178,9 @@ function PhaseSection({ status }: { status: AgentStatus }) {
   );
 }
 
+/** More levels than this do not fit side by side in the menu (GPT-6.3 lists seven): they become a list. */
+const EFFORTS_IN_A_ROW = 5;
+
 /**
  * Model and effort of the selected route (B1, decided 2026-11-05): only what the plan offers, in
  * effect from the next answer, also in a running conversation; "Keep for new chats" stores it.
@@ -221,7 +224,19 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
           </Radio>
         ))}
       </RadioGroup>
-      {pinned && current.efforts.length > 0 ? (
+      {pinned && current.efforts.length > EFFORTS_IN_A_ROW ? (
+        <Select
+          label={t('assistant.effort.title')}
+          value={effort ?? ''}
+          items={current.efforts.map((value) => ({ id: value, label: effortLabel(t, value) }))}
+          onChange={(value) => {
+            choose({ model: current.id, effort: value });
+          }}
+          className="px-2"
+          testId="effort-select"
+          itemTestId="effort-option"
+        />
+      ) : pinned && current.efforts.length > 0 ? (
         <div className="flex flex-col gap-1 px-2">
           <span id={effortId} className="text-xs font-medium text-text-muted">
             {t('assistant.effort.title')}
