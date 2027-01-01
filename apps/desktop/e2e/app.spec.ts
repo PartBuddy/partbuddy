@@ -13,7 +13,7 @@ import { forceRenderError } from './crash';
 import { countViewportPixels } from './pixels';
 import { scanTool } from './scanTools';
 import { cameraOf, cameraSettled, watchWebGl } from './view';
-import { launchApp, lookAgain, projectTab, showAssistant, type LaunchedApp } from './launch';
+import { holdStatus, launchApp, lookAgain, projectTab, showAssistant, type LaunchedApp } from './launch';
 
 /**
  * What axe finds against WCAG 2.2 AA, in `include` or the whole window. Dialogs, menus and the chat
@@ -789,8 +789,7 @@ test('a new chat puts the conversation away with an undo, earlier chats bring on
  * window is told it runs headless, with the state it has otherwise.
  */
 async function asHeadless(app: LaunchedApp): Promise<void> {
-  const status = await app.page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { status: () => Promise<object> } } }).partbuddy.solidcraft.status());
-  await app.app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('solidcraft:status-changed', state), { ...status, engine: 'headless' });
+  await holdStatus(app, { engine: 'headless' });
   await expect(app.page.getByTestId('versions-button')).not.toHaveAttribute('aria-disabled', 'true');
 }
 
@@ -981,10 +980,11 @@ test('versions: a list by day beside the chosen one, compare, name in place, res
   await dialog.getByTestId('version-compare').click();
   await dialog.getByTestId('version-change-show').click();
   await expect(dialog).toBeHidden();
-  await expect.poll(() => countViewportPixels(page, '--cs-viewer-changed', 30)).toBeGreaterThan(100);
-  // The view says what the colour means, here only material added (W6b).
+  // The view says what the colour means, here only material added (W6b). Read before the picture: the light goes out
+  // after 6 s, and a busy runner took longer than that for the picture alone (run 53147442088).
   await expect(page.getByTestId('version-shown-legend')).toContainText('added or changed');
   await expect(page.getByTestId('version-shown-removed')).toHaveCount(0);
+  await expect.poll(() => countViewportPixels(page, '--cs-viewer-changed', 30)).toBeGreaterThan(100);
 });
 
 test('versions: a failed read says so and reads again, an empty list says what to do (UI 2027, A18)', async () => {

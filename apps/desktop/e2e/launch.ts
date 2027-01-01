@@ -130,6 +130,27 @@ export async function lookAgain(page: Page): Promise<void> {
 }
 
 /**
+ * From now on the window is told `patch` with every connection status, the app's own ones included. A status sent once
+ * is replaced by the next real one a moment later, and then a button greys out again between two steps of a test.
+ */
+export async function holdStatus({ app, page }: LaunchedApp, patch: { state?: string; engine?: string }): Promise<void> {
+  const status = await page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { status: () => Promise<object> } } }).partbuddy.solidcraft.status());
+  await app.evaluate(
+    ({ BrowserWindow }, [now, held]) => {
+      const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+      if (!contents) throw new Error('no window');
+      const send = contents.send.bind(contents);
+      contents.send = (channel: string, ...args: unknown[]) => {
+        if (channel === 'solidcraft:status-changed') send(channel, { ...(args[0] as object), ...held });
+        else send(channel, ...args);
+      };
+      contents.send('solidcraft:status-changed', now);
+    },
+    [status, patch] as const,
+  );
+}
+
+/**
  * Opens a tab of the project panel (UI 2027, A10). A window under 1280 px keeps one panel open, the assistant at
  * first (a runner's window may be that narrow): the project's rail opens it there.
  */
