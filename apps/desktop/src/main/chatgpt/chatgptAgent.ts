@@ -293,7 +293,9 @@ export class ChatGptAgent implements AgentBackend {
           continue;
         }
         // A changing turn that ended without the review goes back to the model once (review.ts), with rounds left for it.
-        const back = signal.aborted || repeatsItself({ steps }) || steps.length > MAX_STEPS - 2 ? null : (this.options.review?.due() ?? null);
+        const roundsLeft = !repeatsItself({ steps }) && steps.length <= MAX_STEPS - 2;
+        if (roundsLeft) await this.options.review?.settled(() => signal.aborted);
+        const back = signal.aborted || !roundsLeft ? null : (this.options.review?.due() ?? null);
         if (!back) break;
         // The send-back line in the chat (review.ts) closes the first pass's words; the second pass gets its own bubble.
         this.history.push({ role: 'user', content: back });
@@ -301,7 +303,8 @@ export class ChatGptAgent implements AgentBackend {
         step = this.steps()?.review ?? step;
         this.options.changed();
       }
-      this.context = contextAfter(steps, this.models?.find((model) => model.id === step?.model)?.context) ?? this.context;
+      // Stopped while the check was waited for, perhaps by a new conversation, which has no context yet.
+      if (!signal.aborted) this.context = contextAfter(steps, this.models?.find((model) => model.id === step?.model)?.context) ?? this.context;
       this.options.log(tokensLine('ChatGPT', turnTokens(steps)));
       this.options.log(roundsLine('ChatGPT', steps));
       if (repeatsItself({ steps })) {

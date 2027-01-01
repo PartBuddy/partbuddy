@@ -8,6 +8,7 @@ import { agentStatusSchema, type AgentEvent, type AgentStatus, type ModelChoice 
 import { choiceStatus } from '../src/main/agents/modelChoice';
 import { AcpError, failureOf, modelsOfSession, TurnText } from '../src/main/agents/acp';
 import type { UpstreamTools } from '../src/main/agents/gateProxy';
+import type { TurnReview } from '../src/main/agents/review';
 import { agentFile, findOpenCode, OpenCodeAgent, prepareFolder, supportedVersion, terminalSignIn } from '../src/main/agents/openCode';
 
 const cleanups: (() => unknown)[] = [];
@@ -130,7 +131,7 @@ describe('OpenCode route (issue 489)', () => {
 });
 
 describe('OpenCode agent with a fake OpenCode', { timeout: 30_000 }, () => {
-  function setup(env: Record<string, string> = {}, startSignIn?: () => Promise<void>) {
+  function setup(env: Record<string, string> = {}, startSignIn?: () => Promise<void>, review?: TurnReview) {
     const workDir = mkdtempSync(join(tmpdir(), 'partbuddy-opencode-'));
     const traceFile = join(workDir, 'trace');
     const calls: string[] = [];
@@ -154,6 +155,7 @@ describe('OpenCode agent with a fake OpenCode', { timeout: 30_000 }, () => {
         choices: { get: () => kept.choice, set: (_route, choice) => (kept.choice = choice) },
         log: () => undefined,
         ...(startSignIn ? { startSignIn } : {}),
+        ...(review ? { review } : {}),
       },
       { status: (status) => statuses.push(status), event: (event) => events.push(event) },
     );
@@ -184,6 +186,19 @@ describe('OpenCode agent with a fake OpenCode', { timeout: 30_000 }, () => {
     await agent.newConversation();
     expect(trace().at(-1)).toBe('session/delete');
     expect(agent.freshConversation()).toBe(true);
+  });
+
+  it('ends a turn only once the running check was waited for (review.ts)', async () => {
+    let release: () => void = () => undefined;
+    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null };
+    const { agent, events, ended } = setup({}, undefined, review);
+    await agent.refresh();
+    await agent.send('Look at it', [], null, [new Uint8Array([1, 2, 3])], 'photo');
+    await expect.poll(() => events.some((event) => event.type === 'text'), { timeout: 10_000 }).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(events.some((event) => event.type === 'done')).toBe(false);
+    release();
+    expect(await ended()).toMatchObject({ ok: true });
   });
 
   it('switches model and effort before the turn, and keeps them for new chats when asked', async () => {

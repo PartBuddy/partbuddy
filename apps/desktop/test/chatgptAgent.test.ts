@@ -220,6 +220,7 @@ describe('ChatGPT agent', () => {
   it('sends a turn that ended without the review back to the model once, and ends it once (review.ts)', async () => {
     const asked: string[] = [];
     const review: TurnReview = {
+      settled: () => Promise.resolve(),
       due: () => {
         asked.push('due');
         return asked.length === 1 ? '[PartBuddy: review now]' : null;
@@ -237,6 +238,19 @@ describe('ChatGPT agent', () => {
     expect(events.filter((e) => e.type === 'user')).toHaveLength(1);
     // No separator in the text: the send-back line of the review (store.ts) closes the first bubble.
     expect(events.filter((e) => e.type === 'textDelta').map((e) => (e as { text: string }).text).join('')).toBe('Volume: 4000 mm³Volume: 4000 mm³');
+  });
+
+  it('ends a turn only once the running check was waited for (review.ts)', async () => {
+    let release: () => void = () => undefined;
+    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null };
+    const { agent, events } = setup('measure', undefined, review);
+    await agent.refresh();
+    await agent.send('Make it taller');
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'textDelta')).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(events.some((e) => e.type === 'done')).toBe(false);
+    release();
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toEqual([expect.objectContaining({ ok: true })]));
   });
 
   it('does not offer gated tools, and a call of one never reaches SolidCraft (audit S-04)', async () => {
