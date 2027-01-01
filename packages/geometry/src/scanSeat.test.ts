@@ -52,6 +52,17 @@ describe('a scanned thing in its holder', () => {
     if (seat) expect(Math.abs(boxOf(movedScan(pin, seat.motion)).min.z + 26)).toBeLessThan(0.8);
   });
 
+  it('slides into a pocket cut with 0.4 mm of room, from a little beside and askew', () => {
+    // The phone stands 30 mm deep in a block, its floor at -30.
+    const pocket = solidMesh((p) => Math.max(block(p, [0, 0, -17.5], [38, 15, 17.5]), -block(p, [0, 0, 0], [30.4, 4.4, 30])), [40, 17, 37], 0.5);
+    for (const [up, point] of [[[0, 1, 0], [0, 0, 32]], [[0, 1, 0], [4, 3, 38]], [[0.06, 1, 0.1], [-3, 2, 36]], [[0, 1, -0.17], [2, -4, 30]]] as [[number, number, number], [number, number, number]][]) {
+      const seat = seatScan(phone, pocket, { up, front: [0, 0, 1], point });
+      const laid = seat && boxOf(movedScan(phone, seat.motion));
+      expect(laid?.min.z, `${String(up)} ${String(point)}`).toBeLessThan(-29);
+      expect(seat?.least).toBeGreaterThan(-0.25);
+    }
+  });
+
   it('is not seated where the holder is not, nor by two ways that are one', () => {
     expect(seatScan(phone, stand, { ...wish, point: [0, 90, 42] })).toBeNull();
     expect(() => seatScan(phone, stand, { up: [0, 1, 0], front: [0, 1, 0], point: [0, 0, 0] })).toThrow('two different ways');

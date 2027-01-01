@@ -107,8 +107,9 @@ export interface ScanAnswers {
   hull: { near: Float32Array; filled: Float32Array; stl: Uint8Array; step: number };
   /** `tight`: the corners of the scan's triangles with too little room. Null where the body lies nowhere near the scan. */
   room: { least: number; low: number; tight: Float32Array } | null;
-  /** `pose` as `lay` takes it. Null where it comes to rest nowhere near. */
+  /** The place by its number in `poses`, and the share of the scan the body holds there. Null where it fits in none. */
   fits: { motion: number; held: number } | null;
+  /** `pose` as `lay` takes it. Null where it comes to rest nowhere near. */
   seat: (Omit<Seat, 'motion'> & { pose: number[] }) | null;
   /** What may have broken off at the clicked place: each piece's corners to show, and the piece as an STL. */
   restore: (Pick<Restoration, 'source' | 'join'> & { corners: Float32Array; stl: Uint8Array })[];

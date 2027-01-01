@@ -39,11 +39,17 @@ const known = ({ faces }: Pick<ScanFollows, 'faces'>, { bodies }: Mirrored) => {
   return faces.some(({ name }) => names.has(name));
 };
 
-/** The body the scan was fitted to is there, but changed so much that it does not tell where the scan belongs. */
-export function isLost({ follows }: Pick<ScanModel, 'follows'>): boolean {
+/** No body shown tells where the scan that was fitted to one belongs: that one is gone, or changed too much. */
+function untold({ follows }: Pick<ScanModel, 'follows'>): boolean {
   const { model } = useStudio.getState();
   if (!follows || follows.seated !== undefined || model.status !== 'ready' || model.structure.bodies.some(({ visible }) => !visible)) return false;
-  return (motionOf(follows, model)?.agree ?? 0) < Math.min(TELLING, follows.faces.length) && known(follows, model);
+  return (motionOf(follows, model)?.agree ?? 0) < Math.min(TELLING, follows.faces.length);
+}
+
+/** The body the scan was fitted to is there, but changed so much that it does not tell where the scan belongs. */
+export function isLost(scan: Pick<ScanModel, 'follows'>): boolean {
+  const { model } = useStudio.getState();
+  return untold(scan) && model.status === 'ready' && scan.follows !== undefined && known(scan.follows, model);
 }
 
 /** Where the scan belongs in the design as it is; null while the view cannot tell, and it stays. */
@@ -113,7 +119,7 @@ function adrift(): ScanModel | undefined {
   const { model, scans } = useStudio.getState();
   if (model.status !== 'ready') return undefined;
   const turned = model.structure.features.some(({ type, suppressed, rolledBack }) => type === 'MoveFeature' && !suppressed && !rolledBack);
-  return scans.find((scan) => scan.status === 'ready' && scan.geometry && looked.get(scan.geometry) !== model.revision && (scan.follows ? isLost(scan) : turned));
+  return scans.find((scan) => scan.status === 'ready' && scan.geometry && looked.get(scan.geometry) !== model.revision && (scan.follows ? untold(scan) && (turned || isLost(scan)) : turned));
 }
 
 /** The places the last steps of the timeline may have taken a scan to that lay at `from`, the nearest first. */
@@ -158,7 +164,7 @@ async function find(scan: ScanModel): Promise<void> {
       await platform().scans.follow(id, { faces, at });
       await shownWhen(({ scans }) => (scans.some((entry) => entry.id === id && !entry.follows?.at?.every((value, i) => value === at[i])) ? undefined : true));
       told.delete(id);
-    } else if (follows && !told.has(id)) {
+    } else if (isLost(scan) && !told.has(id)) {
       told.add(id);
       now.setNotice({ tone: 'warning', text: i18n.t('scan.lost', { name: scan.name }) });
     }

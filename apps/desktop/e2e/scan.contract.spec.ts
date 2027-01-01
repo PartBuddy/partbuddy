@@ -779,6 +779,98 @@ test('a holder built askew round a scan stands on the table by itself once the a
   }
 });
 
+test('a scan finds its pocket again when one answer turned and reshaped the holder, and says so when it cannot', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Klotz.ply');
+  writeFileSync(file, writePly(solidMesh(([x, y, z]) => Math.max(Math.abs(x) - 15, Math.abs(y) - 10, Math.abs(z) - 6), [17, 12, 8])));
+  const design = join(work, 'outside', 'Halter.sc');
+  const script = join(work, 'outside', 'holder.json');
+  const box = ([x = 0, y = 0, z = 0]: number[], [length = 0, width = 0, height = 0]: number[], operation: string) => ({ command: 'solid.box', params: { length, width, height, corner: [x, y, z], operation, ...(operation === 'new' ? { body_name: 'Holder' } : {}) } });
+  writeFileSync(script, JSON.stringify([box([-25, -20, -20], [50, 40, 30], 'new')]));
+  execFileSync(process.env.SOLIDCRAFT_CLI ?? 'C:/Program Files/SolidCraft/solidcraft-cli.exe', ['run', script, '--save', design], { windowsHide: true });
+  const launched = await launchApp({
+    isolated: false,
+    work,
+    env: {
+      SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+      PARTBUDDY_SOLIDCRAFT_PORT: '7936',
+      PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+      PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+      PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+    },
+  });
+  const { page } = launched;
+  const scan = page.getByTestId('structure-scan');
+  const shot = async (name: string) => {
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  };
+  type Bridge = { partbuddy: { project: { import(path: string): Promise<unknown> }; design: { insert(path: string): Promise<unknown>; undo(): Promise<void> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.project.import(path), design);
+    await projectTab(page, 'structure');
+    await expect(page.getByTestId('structure-body')).toHaveCount(1, { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.design.insert(path), file);
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await page.getByTestId('scan-guide-close').click();
+    const answers = page.getByText(/^(Scan|Steps): /);
+    const ask = async (text: string) => {
+      await showAssistant(page);
+      const before = await answers.count();
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
+      await page.keyboard.press('Enter');
+      await expect(answers).toHaveCount(before + 1, { timeout: 120_000 });
+      await expect(page.getByTestId('composer-stop')).toBeHidden({ timeout: 60_000 });
+      return (await answers.last().textContent()) ?? '';
+    };
+    const steps = async (commands: object[]) => { expect(await ask(`Run the steps ${JSON.stringify(commands)}`)).toBe('Steps: done'); };
+    const list = () => ask('Ask the scan {"action":"list"}');
+    const lies = async () => (/from \[(.*?)\] to \[(.*?)\] mm/.exec(await list())?.slice(1).join(', ') ?? '').split(', ').map((value) => Math.round(Number(value)) + 0);
+    const turn = (axis: number[], translate: number[]) => ({ command: 'solid.move', params: { bodies: ['Holder'], translate, axis, angle: '90 deg', origin: [0, 0, 0] } });
+    const home = [-15, -10, -6, 15, 10, 6];
+    expect(await lies()).toEqual(home);
+    expect(await ask('Ask the scan {"action":"pocket","body":"Holder","opening":"top","stands":"elsewhere"}')).toMatch(/Measured: at least 0\.\d+ mm of room/);
+
+    // No face is left as it was: the pocket is cut wider and every side set back, and the holder turned.
+    await steps([box([-16, -11, -7], [32, 22, 40], 'cut'), box([-24, -19, -19], [48, 38, 28], 'intersect'), turn([1, 0, 0], [100, 0, 0])]);
+    const first = [85, -6, -10, 115, 6, 10];
+    await expect.poll(lies, { timeout: 60_000 }).toEqual(first);
+    await shot('turned');
+
+    // The sides keep their names but not their sizes, and the holder is turned on: (x, y, z) goes to (-y, x, z).
+    const notch = (x: number, z: number) => box([x, -10, z], [6, 30, 6], 'cut');
+    await steps([notch(75, -20), notch(119, 14), box([83.5, -40, -11.5], [33, 47.5, 23], 'cut'), turn([0, 0, 1], [0, 0, 0])]);
+    const second = [-6, 85, -10, 6, 115, 10];
+    await expect.poll(lies, { timeout: 60_000 }).toEqual(second);
+    expect(await list()).not.toContain('LOST');
+
+    // The pocket filled and the holder turned: it fits nowhere, so it stays where it was, and both are told.
+    await steps([box([-9, 83, -12], [17, 34, 24], 'join'), box([-20, 75, 14], [30, 6, 6], 'cut'), box([-20, 119, -20], [30, 6, 6], 'cut'), turn([0, 1, 0], [0, 0, 50])]);
+    await expect(page.getByTestId('notice')).toContainText('no longer shows where it sits', { timeout: 60_000 });
+    expect(await list()).toContain('LOST');
+    expect(await lies()).toEqual(second);
+    await shot('lost');
+    for (let i = 0; i < 4 && (await list()).includes('LOST'); i += 1) await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.undo());
+    expect(await list()).not.toContain('LOST');
+    expect(await lies()).toEqual(second);
+
+    // Asked to put it into the finished pocket, the assistant says only roughly where: it sinks onto the pocket's floor, and nothing is built.
+    await steps([{ ...turn([0, 1, 0], [0, 0, 0]), params: { ...turn([0, 1, 0], [0, 0, 0]).params, angle: '-90 deg' } }]);
+    expect(await ask('Ask the scan {"action":"seat","body":"Holder","up":[0,0,1],"front":[0,-1,0],"point":[1,101,3],"stands":"elsewhere"}')).toContain('now sits in "Holder"');
+    const [x = 0, y = 0, z = 0, , , top] = await lies();
+    expect([x + 10, y - 85, z + 7.5].every((off) => Math.abs(off) <= 2)).toBe(true);
+    expect(top).toBeLessThan(6);
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+    await shot('seated');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a scanned thing is shown sitting in a stand without a pocket, goes along with it, and is taken out again', async () => {
   test.setTimeout(180_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
