@@ -1117,6 +1117,14 @@ test('a step taken back or a scan begun anew takes the guided panel along, and a
     await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
     await expect(panel).toHaveAttribute('data-step', 'clean');
     await expect(page.getByTestId('scan-guide-undo')).toHaveCount(0);
+    // Put away while the table is looked for: nothing is marked once it is found, with no panel to answer it.
+    await main.click();
+    await page.getByTestId('scan-guide-close').click();
+    await expect(panel).toHaveCount(0);
+    await page.waitForTimeout(3000);
+    await page.getByTestId('structure-scan').click();
+    await expect(page.getByTestId('scan-guide-say')).toContainText('table', { timeout: 30_000 });
+    await expect(page.getByTestId('scan-guide-drop')).toHaveCount(0);
     // Another project is opened while the table goes.
     while (await page.getByTestId('notice-close').count()) await page.getByTestId('notice-close').first().click();
     const [scan = ''] = readdirSync(join(projects, 'Kiste', 'scans')).filter((entry) => entry.endsWith('.ply'));
@@ -1128,6 +1136,8 @@ test('a step taken back or a scan begun anew takes the guided panel along, and a
     const written = [...writePly(boxOnTable())];
     await page.evaluate(([id, ply]) => (globalThis as unknown as { partbuddy: { scans: { keep(id: string, ply: Uint8Array): Promise<void> } } }).partbuddy.scans.keep(id as string, Uint8Array.from(ply as number[])), [scan.replace('.ply', ''), written]);
     expect(readFileSync(join(projects, 'Kiste', 'scans', scan.replace('.ply', '.edited.ply'))).length).toBe(written.length);
+    await page.evaluate((id) => (globalThis as unknown as { partbuddy: { scans: { show(id: string, shown: boolean): Promise<void> } } }).partbuddy.scans.show(id, false), scan.replace('.ply', ''));
+    expect((JSON.parse(readFileSync(join(projects, 'Kiste', 'scans', 'scans.json'), 'utf8')) as { hidden: string[] }).hidden).toEqual([scan.replace('.ply', '')]);
     await expect(page.getByTestId('notice')).toHaveCount(0);
   } finally {
     await launched.close();

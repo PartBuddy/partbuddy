@@ -1835,14 +1835,16 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
+    const scanHome = (id: string): string => {
+      const here = assemblyFolder();
+      return (here && readScans(here).some((scan) => scan.id === id) ? here : scanHomes.get(id)) ?? scanFolder();
+    };
     bridge.handle(invokeChannels.scanShow, ({ id, shown }) => {
-      changeScan(scanFolder(), id, { hidden: !shown });
+      changeScan(scanHome(id), id, { hidden: !shown });
       return undefined;
     });
     bridge.handle(invokeChannels.scanKeep, async ({ id, ply }) => {
-      const here = assemblyFolder();
-      const home = here && readScans(here).some((scan) => scan.id === id) ? here : scanHomes.get(id);
-      await keepEdited(home ?? scanFolder(), id, ply);
+      await keepEdited(scanHome(id), id, ply);
       log(ply ? 'kept a cleaned or turned scan' : 'a scan is back as it was scanned');
       scansChanged();
       return undefined;

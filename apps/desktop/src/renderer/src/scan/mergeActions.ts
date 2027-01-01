@@ -5,7 +5,7 @@ import { useStudio, type ScanLaid, type ScanMerge } from '../state/store';
 import { buffersOf } from './buffers';
 import { leaveScanTools, show, work } from './actions';
 import { askMergeWorker, MergeStopped } from './mergeWorker';
-import { askScanWorker } from './worker';
+import { askScanWorker, ScanGone } from './worker';
 
 /** Joining the selected scan with others of the same part: laid on each other first, joined only when the user says so. */
 
@@ -24,7 +24,7 @@ const merging = (t: TFunction, run: () => Promise<void>) =>
     try {
       await run();
     } catch (error) {
-      if (error instanceof MergeStopped) return;
+      if (error instanceof MergeStopped || error instanceof ScanGone) return;
       leaveScanTools();
       throw error;
     }
@@ -135,7 +135,7 @@ export function joinScans(id: string, t: TFunction): Promise<void> {
     const { mesh, splinters } = laid ? await askMergeWorker({ call: 'join', motion: laid.motion }) : await askMergeWorker({ call: 'joinAll', motions: (all ?? []).map((one) => one.laid && one.laid.motion) });
     // Past this point it cannot be ended: the scan takes the new surface.
     const merged = await askScanWorker({ call: 'merged', scan: id, others, mesh }, buffersOf(mesh));
-    await show(id, merged, 'merge');
+    await show(id, merged, 'merge', others);
     for (const one of others) useStudio.getState().setScanShown(one, false);
     useStudio.getState().setNotice({ tone: 'success', text: all ? t('scan.merge.doneAll', { count: others.length + 1 }) : t('scan.merge.done', { name: scans.find((scan) => scan.id === other)?.name ?? '', count: splinters }) });
   });
