@@ -876,7 +876,8 @@ test('three scans of a part are laid on each other at once and become one', asyn
     for (const i of [0, 1, 2]) await expect(kept.nth(i)).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
     for (const i of [1, 2]) await expect(kept.nth(i)).toHaveAttribute('data-visible', 'false');
     await kept.first().click();
-    await expect(again.getByTestId('scan-panel')).toHaveAttribute('data-step', 'use', { timeout: 30_000 });
+    // Joined, but not stood up yet: that is where it goes on.
+    await expect(again.getByTestId('scan-panel')).toHaveAttribute('data-step', 'stand', { timeout: 30_000 });
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

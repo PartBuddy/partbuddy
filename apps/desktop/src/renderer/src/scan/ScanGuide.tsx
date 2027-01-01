@@ -22,6 +22,9 @@ const NARROW = 1440;
 
 const shownOf = (scans: ScanModel[], hidden: string[]) => scans.filter((scan) => scan.status === 'ready' && !hidden.includes(scan.id));
 
+/** Stood up, its lowest point lies on the bed; a scanner's own zero is anywhere. Nothing else tells after the project was closed. */
+const onBed = ({ geometry }: ScanModel) => Math.abs(geometry?.boundingBox?.min.z ?? 1) < 0.01;
+
 /** Shows scans that are not joined yet beside each other on the grid; they stay where their files put them. */
 function useAside(scans: ScanModel[]): void {
   const key = scans.map(({ id, geometry }) => `${id} ${geometry?.uuid ?? ''}`).join();
@@ -120,7 +123,7 @@ export function ScanGuide() {
   // Where to begin, once everything is read and looked at; and on from a step that has nothing left to do.
   const still = !busy && !merge && !mark && !tool;
   const nothing = tables.length === 0 && loose.length === 0 && !halves;
-  const start = !nothing ? 0 : has(1) ? 1 : holes > 0 ? 2 : count === 0 || scan?.edited ? 4 : 3;
+  const start = !nothing ? 0 : has(1) ? 1 : holes > 0 ? 2 : count === 0 || (scan?.edited && onBed(scan)) ? 4 : 3;
   const over = at === 0 ? did?.step === 'clean' && nothing && !self : at !== null && at < 3 && !has(at);
   const next = looking || !still ? null : at === null ? start : over ? after(at) : null;
   useEffect(() => {
