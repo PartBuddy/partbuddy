@@ -20,6 +20,9 @@ release candidate on 0.40.1 when a step touches it.
   `spawn({ windowsHide })` is ignored. Windows of SolidCraft cannot be placed off screen in tests.
 - `--allow-path` with a folder that does not exist yet is ignored silently: create the folder first.
   Headless, only `--allow-path` folders count, so PartBuddy exports into its cache and copies.
+  Since 0.79 an MCP server without `--allow-path` may use every folder. With it the limit holds, headless and
+  with `--connect`, for tools and for `file.*` in a batch; if none of its folders exists, it allows none of the
+  user's folders rather than all (0.79.0, checked 2027-01-01). The folder of a design opened or saved there counts as allowed too.
 - A headless design takes the file's name only when it is saved, without telling: request
   `engine.revision()` right after naming. Saving raises the revision.
 - `engine.batch` and `describe_command` do not exist in `solidcraft-cli run`.

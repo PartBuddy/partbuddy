@@ -144,6 +144,7 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     ['canvas.insert', 'path'],
     ['canvas.decal', 'path'],
     ['component.insert_design', 'path'],
+    ['component.insert_design', 'document'],
     ['component.relink', 'path'],
     ['component.extract', 'path'],
     ['component.replace_with_link', 'path'],
@@ -161,8 +162,12 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     ['assembly.propagate', 'root'],
     ['motion.load_case', 'output_path'],
     ['motion.simulate', 'output_path'],
+    ['motion.motor_check', 'output_path'],
     ['frame.profile_file.inspect', 'path'],
+    ['frame.member', 'profile_file'],
     ['inspect.compare_picture', 'reference'],
+    ['inspect.compare_picture', 'overlay'],
+    ['inspect.parameter_variants', 'export'],
   ];
 
   it('refuses a file argument in any form: a list, a text that looks like a curve id, an object', () => {
@@ -193,7 +198,16 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     expect(execute('inspect.interference', { exclude_pairs: [['A', 'B']] })).toEqual({ allow: true });
   });
 
+  it('lets the measuring commands of SolidCraft 0.79 through and refuses those PartBuddy cannot follow', () => {
+    for (const command of ['inspect.value_at', 'inspect.section.curves', 'inspect.undercuts', 'canvas.check_dimensions', 'timeline.inspect_pick', 'body.visual_style', 'browser.see_through', 'browser.toggle_bodies']) {
+      expect(execute(command, { body: 'Box' }), command).toEqual({ allow: true });
+    }
+    for (const command of ['occurrence.rename', 'browser.name_order', 'sketch.snap.hold']) expect(execute(command, {}).allow, command).toBe(false);
+  });
+
   it('takes a font by its family, not from a file', () => {
+    expect(execute('sketch.edit_text', { edits: [{ link: 1, font: 'Arial' }, { link: 2, text: 'B' }] })).toEqual({ allow: true });
+    expect(execute('sketch.edit_text', { edits: [{ link: 1, font: 'Arial' }, { link: 2, font: absolute('x.ttf') }] }).allow).toBe(false);
     // A family name of 64 signs passes, 65 do not.
     expect(execute('sketch.text', { text: 'A', font: 'F'.repeat(65) }).allow).toBe(false);
     for (const font of ['Arial', 'Segoe UI Semibold', 'DejaVu Sans', 'F'.repeat(64), '']) {
