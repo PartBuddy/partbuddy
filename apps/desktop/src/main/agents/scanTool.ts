@@ -58,7 +58,7 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
     '"deviation": how far the scan lies from the rebuilt `body`: what 95 % lie within, and the places that are off the most. ' +
     '"restore": ONLY when the user asked to have a missing or broken-off part put back: looks from a point on the break for its form in the rest of the part and shows the user up to three proposals; the user picks, you cannot. ' +
     '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. Say with `stands` and `down` how the holder is in use: PartBuddy stands it on the table itself when your turn ends. ' +
-    '"seat": shows the scanned thing sitting in `body`, a stand or holder that only bears it and has no pocket: name roughly how it sits with up, front and point, and with `stands` how the body is in use, and it sinks to rest there by its own weight. It changes no body; without `body` the thing is taken out again and lies as before. ' +
+    '"seat": shows the scanned thing sitting in `body`, a stand or holder with or without a pocket: name roughly how it sits with up, front and point, and with `stands` how the body is in use, and it sinks to rest there by its own weight. It changes no body; without `body` the thing is taken out again and lies as before. ' +
     'Build the body so it encloses the scan where it should hold it and stays open towards `opening`; make it before the pocket, as the pocket makes many small faces.',
   inputSchema: {
     type: 'object',
@@ -485,6 +485,7 @@ export const SCAN_GUIDANCE =
   `For a holder, a case or anything else that must fit a thing the user scanned, read the scan with ${SCAN_TOOL} instead of asking for its sizes, build the holder round it where it lies, ` +
   'and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured. ' +
   'A stand, hook or tray that only bears the thing gets no pocket: once it is built, call action "seat", so the user sees the thing sitting in it; again after you changed the shape of the body. ' +
+  'You can move the scan: when it lies beside or askew in a finished holder, one with a pocket too, or the user asks to see the thing in it, call "seat" with that body. Never build a body that stands in for the scanned thing to show it. ' +
   'Never turn the body before the pocket. Say in the call how the holder is in use (`stands`, `down`): PartBuddy stands it on the table itself at the end of your turn, with the thing in it. ' +
   `To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it. ` +
   'Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. ' +
