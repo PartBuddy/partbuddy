@@ -81,6 +81,7 @@ import { longPath, SolidCraftSupervisor } from './solidcraft/supervisor';
 import { ChatArchive } from './chat/chatArchive';
 import { withFactsTool } from './agents/factsTool';
 import { ScanDesk, withScanTool } from './agents/scanTool';
+import { withSlowCalls } from './agents/slowCalls';
 import { withTippingTool } from './agents/tippingTool';
 import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templateAssembly, templatePrintFaces, templateSteps } from '../shared/templates';
@@ -914,7 +915,7 @@ if (!app.requestSingleInstanceLock()) {
         steps.tools(
           withDesignTool(
             withAssemblyTool(
-              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withRangeCheck(withFactsTool(withTippingTool(withScanTool(upstream, scanTools), tippingTools), keepFacts), log), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
+              withViewTool(guardNotes(withStandardTool(withPlaceholderTool(withPrintFaces(withBlockTool(withMechanismTool(withDrawings(withResizeCheck(withRangeCheck(withFactsTool(withTippingTool(withScanTool(withSlowCalls(upstream, log), scanTools), tippingTools), keepFacts), log), log), drawings, () => printProfiles.part().printer, log, keepIntent), () => toolPrinter().nozzle, keepMechanismFace, () => toolPrinter().material?.overhang ?? DEFAULT_OVERHANG, () => toolPrinter().layer, () => toolPrinter().material ?? DEFAULT_MATERIAL, log, keepIntent), keepMechanismFace, log, toolPrinter, keepIntent), keepMechanismFace), (bodies, on) => {
               const known = new Set(viewState?.bodies.map((body) => body.name));
               const unknown = bodies.filter((body) => !known.has(body));
               if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}`);
