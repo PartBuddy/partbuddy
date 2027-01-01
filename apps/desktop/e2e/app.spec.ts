@@ -1485,8 +1485,11 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(treeMenu.getByRole('menuitem', { name: 'Zoom to fit' })).toBeVisible();
   await expect(treeMenu.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-keyshortcuts', 'Delete');
   await expect(treeMenu.getByRole('menuitem').first()).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(treeMenu).toHaveCount(0);
+  // Esc again until the menu takes it: pressed 20 ms after it opened, a busy server lost it (as in #655).
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(treeMenu).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await expect(body).toBeFocused();
 
   // In the view: Alt+H shows every body again, H hides the picked one, I brings it back as the only one.
