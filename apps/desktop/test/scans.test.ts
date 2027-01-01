@@ -77,13 +77,17 @@ it('gives a scan its own name back when what was merged into it is gone', async 
   const source = join(folder, 'Seite 1.ply');
   writeFileSync(source, 'ply');
   const scan = await addScan(folder, source);
-  renameScan(folder, scan.id, 'Merged scan', true);
+  renameScan(folder, scan.id, 'Merged scan', 'whole');
   expect(readScans(folder)).toEqual([{ ...scan, name: 'Merged scan', was: 'Seite 1' }]);
   await keepEdited(folder, scan.id, Buffer.from('ply'));
   expect(await keepEdited(folder, scan.id, null)).toEqual([scan]);
   // A name the user gives stays.
-  renameScan(folder, scan.id, 'Merged scan', true);
-  renameScan(folder, scan.id, 'Controller', false);
+  renameScan(folder, scan.id, 'Merged scan', 'whole');
+  renameScan(folder, scan.id, 'Controller');
+  // It is still the whole: another scan merged into it does not name it anew.
+  expect(readScans(folder)).toEqual([{ ...scan, name: 'Controller', was: '' }]);
+  renameScan(folder, scan.id, 'Controller', 'part');
+  expect(readScans(folder)).toEqual([{ ...scan, name: 'Controller' }]);
   expect(await keepEdited(folder, scan.id, null)).toEqual([{ ...scan, name: 'Controller' }]);
 });
 

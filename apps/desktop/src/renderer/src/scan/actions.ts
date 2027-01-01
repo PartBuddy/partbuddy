@@ -268,8 +268,8 @@ export function undoScan(id: string, t: TFunction): Promise<void> {
     const { step } = undone;
     if (step) setGuide({ at: SCAN_STEPS.indexOf(step), done: done.filter((entry) => entry !== step), did: did?.step === step && did.ids.length > 1 ? { step, ids: did.ids.slice(0, -1) } : null });
     for (const other of undone.unmerged ?? []) useStudio.getState().setScanShown(other, true);
-    const was = scans.find((scan) => scan.id === id)?.was;
-    if (undone.unmerged && was) await platform().scans.rename(id, was);
+    const scan = scans.find((entry) => entry.id === id);
+    if (undone.parted && scan) await platform().scans.rename(id, scan.was || scan.name, 'part');
     if (undone.unscaled) await platform().scans.control(id, null);
   });
 }

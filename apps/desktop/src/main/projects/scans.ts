@@ -73,7 +73,7 @@ export function findScan(folder: string, id: string): ScanEntry {
 /** An entry as it is written: what is not set is left out; a 3MF states its unit, so its scale is never open. */
 function without({ control, edited, hidden, follows, was, ...scan }: Omit<ScanEntry, 'control' | 'edited' | 'hidden' | 'follows' | 'was'> & { was?: string | undefined; follows?: ScanFollows | undefined; hidden?: boolean | undefined; control?: ScanControl | null | undefined; edited?: boolean | undefined }): ScanEntry {
   const scale = control ?? (scan.format === '3mf' ? 'stated' : null);
-  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(hidden ? { hidden: true as const } : {}), ...(scale ? { control: scale } : {}), ...(follows ? { follows } : {}), ...(was ? { was } : {}) };
+  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(hidden ? { hidden: true as const } : {}), ...(scale ? { control: scale } : {}), ...(follows ? { follows } : {}), ...(was === undefined ? {} : { was }) };
 }
 
 export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; part?: number | 'all'; control?: ScanControl | null; hidden?: boolean; follows?: ScanFollows }): ScanEntry[] {
@@ -82,10 +82,11 @@ export function changeScan(folder: string, id: string, change: { name?: string; 
   return readScans(folder);
 }
 
-/** Names a scan; `merged`: as the whole that others were merged into, so its own name comes back when they are taken apart. */
-export function renameScan(folder: string, id: string, name: string, merged: boolean): void {
-  const { name: was } = findScan(folder, id);
-  writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, name, was: merged ? was : undefined }) : entry)));
+/** Names a scan; `whole`: others were merged into it, so its own name comes back when they are taken apart (`part`). Without, the user does. */
+export function renameScan(folder: string, id: string, name: string, as?: 'whole' | 'part'): void {
+  const before = findScan(folder, id);
+  const was = as === 'whole' ? before.name : as === 'part' || before.was === undefined ? undefined : '';
+  writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, name, was }) : entry)));
 }
 
 /**
@@ -123,7 +124,7 @@ export async function keepEdited(folder: string, id: string, ply: Uint8Array | n
       // Brought to a measure and back again: the scale is as unknown as before.
       const scaled = typeof scan.control === 'object' && scan.control.scaled === true;
       // Nor does the body fitted to it as it was turned tell where the scanner's own places lie, and it is one side again.
-      return without({ ...scan, ...(ply === null ? { follows: undefined, was: undefined, name: scan.was ?? scan.name } : {}), edited: ply !== null, control: ply === null && scaled ? null : scan.control });
+      return without({ ...scan, ...(ply === null ? { follows: undefined, was: undefined, name: scan.was || scan.name } : {}), edited: ply !== null, control: ply === null && scaled ? null : scan.control });
     }),
   );
   if (!ply) await rm(file, { force: true });
