@@ -51,6 +51,8 @@ export function bestSide(place: MeasurePlaceOn, extent: Extent, view: Vector3, n
 
 /** Directions looked from, all round the size. */
 const LOOKS = 24;
+/** About 4 degrees. */
+const STEEP = 0.07;
 
 /**
  * From where (unit direction to the eye) a size is seen in its full length with both its places in sight; of such views the
@@ -61,10 +63,10 @@ export function bestLook({ from, to, along }: MeasurePlaceOn, now: Vector3, sees
   const [u, w] = sidesOf(way) as [Vector3, Vector3];
   let best = { look: now.clone(), score: -Infinity };
   for (let i = 0; i < LOOKS; i += 1) {
+    const turned = (turn: number) => u.clone().multiplyScalar(Math.cos(turn)).addScaledVector(w, Math.sin(turn));
     const turn = (2 * Math.PI * i) / LOOKS;
-    const look = u.clone().multiplyScalar(Math.cos(turn)).addScaledVector(w, Math.sin(turn));
-    // Straight down or up the camera has no upright.
-    if (Math.abs(look.z) > 0.97) continue;
+    // Straight down or up the camera has no upright; a hair beside it still sees the bottom of a deep hole.
+    const look = Math.abs(turned(turn).z) > 0.998 ? turned(turn + STEEP) : turned(turn);
     const seen = Number(sees(new Vector3(...from), look)) + Number(sees(new Vector3(...to), look));
     const score = 2 * seen + 0.6 * look.dot(now) + 0.4 * Math.min(look.z, 0.6);
     if (score > best.score) best = { look, score };

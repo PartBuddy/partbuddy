@@ -425,4 +425,20 @@ describe('sizes with their place on the model', () => {
     done([found]);
     expect((await asked).isError).toBeUndefined();
   });
+
+  it('a turn stopped while the places are looked for shows no question after it', async () => {
+    let done: (places: [typeof found]) => void = () => undefined;
+    const { questions, tools, shown } = withView(() => new Promise((resolve) => (done = resolve)));
+    const asked = tools.callTool(ASK_TOOL, sheet(place));
+    questions.stopped();
+    done([found]);
+    expect((await asked).isError).toBe(true);
+    expect(shown()).toHaveLength(0);
+    // One already shown stays open for its answer.
+    const again = tools.callTool(ASK_TOOL, sheet(place));
+    done([found]);
+    await again;
+    questions.stopped();
+    expect(questions.open).not.toBeNull();
+  });
 });

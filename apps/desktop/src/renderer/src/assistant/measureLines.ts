@@ -5,7 +5,7 @@ import type { BufferGeometry } from 'three';
 import { create } from 'zustand';
 
 import type { MeasurePlaceOn, PlaceWishOf } from '../../../shared/measurePlace';
-import { mirrored } from '../scan/actions';
+import { settled } from '../scan/follow';
 import { useStudio } from '../state/store';
 import { wrongSize, type MeasureQuestion, type Round } from './round';
 import { useAssistant } from './store';
@@ -55,8 +55,9 @@ const WHY: Record<PlaceMiss['miss'], (off: string) => string> = {
 
 /** Where the sizes of a sheet are on the bodies and scans in the view (the main process asks, questions.ts). */
 export async function findPlaces(wishes: PlaceWishOf[], revision: number): Promise<(MeasurePlaceOn | { miss: string })[]> {
-  return Promise.all(
-    wishes.map(async (wish) => {
+  // A body just made or renamed, and a scan that goes along with a moved one, as they are now.
+  await settled(revision);
+  return wishes.map((wish) => {
       const { scans, model } = useStudio.getState();
       const bodies = model.status === 'ready' ? model.bodies.map((body) => body.name) : [];
       const named = scans.filter((scan) => scan.id === wish.of || scan.name === wish.of);
@@ -66,13 +67,12 @@ export async function findPlaces(wishes: PlaceWishOf[], revision: number): Promi
         return { miss: named.length + Number(isBody) > 1 ? `more than one thing is called ${JSON.stringify(wish.of)}` : `nothing in the view is called ${JSON.stringify(wish.of)}; there is ${all || 'nothing'}` };
       }
       const [scan] = named;
-      const geometry = scan ? scan.geometry : (await mirrored(wish.of, revision))?.model.geometry;
+      const geometry = scan ? scan.geometry : model.status === 'ready' ? model.bodies.find((body) => body.name === wish.of)?.model.geometry : undefined;
       if (!geometry) return { miss: 'the view does not show it yet' };
       const found = placeOn(geometry, wish);
       if ('miss' in found) return { miss: WHY[found.miss](found.off === null ? 'too far' : `${found.off.toFixed(1)} mm`) };
       return { on: scan?.id ?? wish.of, ...(scan ? { scan: true as const } : {}), ...found, ...('axis' in wish ? { axis: wish.axis } : {}) };
-    }),
-  );
+  });
 }
 
 /** One size of the open sheet as its dimension line on the model. */

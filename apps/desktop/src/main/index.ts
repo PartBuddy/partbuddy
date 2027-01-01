@@ -794,8 +794,9 @@ if (!app.requestSingleInstanceLock()) {
     workLog = steps;
     // Questions and plans as cards (M2a); changes wait until the user answered.
     const questions = new Questions(emitEvent, (name) => supervisor.nameNewDesign(name), undefined, async (wishes) => {
+      const places = async () => scanDesk.ask({ ask: 'places', wishes, revision: (await supervisor.history()).revision });
       const late = new Promise<never>((_, fail) => setTimeout(() => fail(new Error('the view did not answer in time')), PLACES_WAIT_MS).unref());
-      return Promise.race([scanDesk.ask({ ask: 'places', wishes, revision: (await supervisor.history()).revision }), late]).catch((error: unknown) => {
+      return Promise.race([places(), late]).catch((error: unknown) => {
         log(`measuring sheet without lines on the model: ${(error as Error).message}`);
         throw error;
       });
@@ -1037,6 +1038,7 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.agentRefresh, () => agent.refresh());
     bridge.handle(invokeChannels.agentSelect, ({ agent: kind }) => {
       // The other route starts its own conversation, without the open question.
+      if (questions.open) emitEvent({ type: 'answered', id: questions.open.id, choice: null });
       questions.clear();
       return agent.select(kind);
     });
@@ -1155,6 +1157,7 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     bridge.handle(invokeChannels.agentStop, async () => {
+      questions.stopped();
       await agent.stop();
       return undefined;
     });

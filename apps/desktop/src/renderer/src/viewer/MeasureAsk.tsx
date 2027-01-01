@@ -1,12 +1,13 @@
 import { Html, Line, type CameraControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box3, DoubleSide, Ray, Vector3, type BufferGeometry, type Color, type OrthographicCamera, type PerspectiveCamera } from 'three';
+import { Box3, DoubleSide, Ray, Vector3, type BufferGeometry, type Color, type OrthographicCamera, type PerspectiveCamera, type Plane } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 
 import { useMeasureLines, useMeasureSheet, useOwnSize, type MeasureLine } from '../assistant/measureLines';
 import { wrongSize } from '../assistant/round';
+import { shownScans, useStudio, type BodyModel } from '../state/store';
 import { passKey, TextField } from '../ui/Field';
 import { MeasureNumber } from '../ui/MeasureNumber';
 import { Arrow, STYLE } from './DimensionLines';
@@ -14,6 +15,7 @@ import { overlayRects } from './Dimensions';
 import { leaderStart, stackLabels, type LabelBox, type Segment } from './labelLayout';
 import { bestLook, bestSide, lineBeside, sidesOf } from './measureDrawing';
 import { frameBoxes } from './motion';
+import { keeps } from './section';
 
 const noRaycast = () => null;
 /** A rim in the view's background colour, as round the measure tool's lines: they run over light and dark alike. */
@@ -22,13 +24,28 @@ const HALO = 1.5;
 const LIFT = 10;
 /** Clear (mm) of the surface a place lies on, to look from it to the eye. */
 const CLEAR = 0.3;
+/** Another thing this near (mm) to the place lies against it, as a part built from the scan does: it hides nothing. */
+const AGAINST = 1;
 
-/** Whether nothing of the thing lies between a place on its surface and an eye in that direction. */
-function seesFrom(geometry: BufferGeometry, along: Vector3, at: Vector3, eye: Vector3): boolean {
-  const tree = geometry.boundsTree as unknown as MeshBVH | undefined;
-  if (!tree) return true;
+/** What stands in the view: the thing measured, everything else, and the section that takes some of it away. */
+interface Around {
+  geometry: BufferGeometry;
+  others: readonly BufferGeometry[];
+  planes: readonly Plane[];
+}
+/** Whether nothing shown lies between a place on its surface and an eye in that direction. */
+function seesFrom({ geometry, others, planes }: Around, along: Vector3, at: Vector3, eye: Vector3): boolean {
+  const hidden = (thing: BufferGeometry, ray: Ray, near: number) => {
+    const tree = thing.boundsTree as unknown as MeshBVH | undefined;
+    if (!tree) return false;
+    if (planes.length === 0 && near === 0) return tree.raycastFirst(ray, DoubleSide) !== null;
+    return tree.raycast(ray, DoubleSide).some(({ point, distance }) => distance > near && keeps(planes, point));
+  };
   // On either side of the wall: one of them is the air the caliper's jaw stands in.
-  return [CLEAR, -CLEAR].some((aside) => !tree.raycastFirst(new Ray(at.clone().addScaledVector(along, aside).addScaledVector(eye, CLEAR), eye), DoubleSide));
+  return [CLEAR, -CLEAR].some((aside) => {
+    const ray = new Ray(at.clone().addScaledVector(along, aside).addScaledVector(eye, CLEAR), eye);
+    return !hidden(geometry, ray, 0) && !others.some((other) => other !== geometry && hidden(other, ray, AGAINST));
+  });
 }
 
 interface Seen {
@@ -48,14 +65,24 @@ interface Slot {
  * place while the view turns and changes to the side it is read best from; seen from behind it fades. Only places found on
  * the surface itself are drawn (measureLines.ts).
  */
-export function MeasureAsk({ color, halo, active: lit }: { color: Color; halo: Color; active: Color }) {
-  const lines = useMeasureLines();
+export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodies: readonly BodyModel[]; planes: readonly Plane[]; color: Color; halo: Color; active: Color }) {
+  const all = useMeasureLines();
+  // Cut away by the section, a place has nothing to stand on.
+  const lines = useMemo(() => all.filter(({ place }) => keeps(planes, place.from) && keeps(planes, place.to)), [all, planes]);
+  const scans = useStudio((s) => s.scans);
+  const scanHidden = useStudio((s) => s.scanHidden);
+  const others = useMemo(
+    () => [...bodies.map(({ model }) => model.geometry), ...shownScans({ scans, scanHidden }).flatMap((scan) => (scan.placed || scan.aside ? [] : [scan.geometry]))],
+    [bodies, scans, scanHidden],
+  );
+  const sizes = useMeasureSheet((s) => s.sizes);
   const active = useMeasureSheet((s) => s.active);
   const shown = useMeasureSheet((s) => s.shown);
   const [seen, setSeen] = useState<Record<string, Seen>>({});
   const invalidate = useThree((s) => s.invalidate);
   const controls = useThree((s) => s.controls) as CameraControls | null;
   const get = useThree((s) => s.get);
+  const canvas = useThree((s) => s.gl.domElement);
   const slots = useRef(new Map<string, Slot>());
   const inputs = useRef(new Map<string, HTMLInputElement>());
   const last = useRef('');
@@ -74,7 +101,18 @@ export function MeasureAsk({ color, halo, active: lit }: { color: Color; halo: C
     last.current = '';
     tries.current = 0;
     invalidate();
-  }, [lines, active, seen, attached, invalidate]);
+    // With a size filled in its label grows, so that counts too.
+  }, [lines, others, active, sizes, seen, attached, invalidate]);
+  // The browser scrolls a field it gives the focus into sight, and the whole view with it; the camera turns there instead.
+  useEffect(() => {
+    const back = ({ target }: Event) => {
+      if (target instanceof HTMLElement && target.contains(canvas)) target.scrollTo(0, 0);
+    };
+    document.addEventListener('scroll', back, true);
+    return () => {
+      document.removeEventListener('scroll', back, true);
+    };
+  }, [canvas]);
 
   const drawn = useMemo(
     () =>
@@ -100,7 +138,7 @@ export function MeasureAsk({ color, halo, active: lit }: { color: Color; halo: C
     const { camera } = get();
     const ends = [new Vector3(...line.place.from), new Vector3(...line.place.to)] as const;
     const eye = camera.getWorldDirection(new Vector3()).negate();
-    const sees = (at: Vector3, from: Vector3) => seesFrom(line.geometry, way, at, from);
+    const sees = (at: Vector3, from: Vector3) => seesFrom({ geometry: line.geometry, others, planes }, way, at, from);
     const inView = [...ends, a, b].every((at) => {
       const p = at.clone().project(camera);
       return Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.85 && p.z < 1;
@@ -109,7 +147,7 @@ export function MeasureAsk({ color, halo, active: lit }: { color: Color; halo: C
     const look = bestLook(line.place, eye, sees);
     const box = new Box3().setFromPoints([...ends, a, b]);
     frameBoxes(controls, [box.expandByScalar(Math.max(10, line.own * 0.25))], look);
-  }, [shown, controls, drawn, get]);
+  }, [shown, controls, drawn, others, planes, get]);
 
   useFrame(({ camera: any, size, gl }) => {
     if (drawn.length === 0) return;
@@ -135,7 +173,7 @@ export function MeasureAsk({ color, halo, active: lit }: { color: Color; halo: C
         side: bestSide(line.place, extent, eyeFrom(middle).negate(), seen[line.key] ? side : null),
         behind: [line.place.from, line.place.to].every((place) => {
           const at = new Vector3(...place);
-          return !seesFrom(line.geometry, way, at, eyeFrom(at));
+          return !seesFrom({ geometry: line.geometry, others, planes }, way, at, eyeFrom(at));
         }),
       };
       next[line.key] = now;
@@ -190,8 +228,10 @@ export function MeasureAsk({ color, halo, active: lit }: { color: Color; halo: C
       const at = lines.findIndex((line) => line.key === key);
       const empty = [...lines.slice(at + 1), ...lines.slice(0, at)].find(({ round, question, measure }) => !sizes.get(round)?.[question]?.[measure]?.trim());
       const input = empty ? inputs.current.get(empty.key) : undefined;
-      if (input) input.focus();
-      else inputs.current.get(key)?.blur();
+      if (empty && input) {
+        useMeasureSheet.getState().show(empty.key);
+        input.focus({ preventScroll: true });
+      } else inputs.current.get(key)?.blur();
     },
     [lines],
   );
@@ -272,6 +312,10 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
   const setActive = useMeasureSheet((s) => s.setActive);
   const own = useOwnSize()(line, text);
   const wrong = wrongSize(text);
+  const hint = useId();
+  const show = useMeasureSheet((s) => s.show);
+  /** A field clicked is in sight already; one come to with the keyboard may not be. */
+  const pressed = useRef(false);
   return (
     <div
       ref={label}
@@ -283,6 +327,7 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
       data-behind={behind || undefined}
       onPointerDown={(event) => {
         event.stopPropagation();
+        pressed.current = true;
       }}
     >
       {on ? <span className="px-1 text-xs font-semibold text-text">{asked.label}</span> : null}
@@ -294,10 +339,14 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
           onChange={(next) => {
             setSize(round, question, measure, next);
           }}
+          aria-describedby={hint}
           onFocus={() => {
-            setActive(key);
+            if (pressed.current) setActive(key);
+            else show(key);
+            pressed.current = false;
           }}
           onBlur={() => {
+            pressed.current = false;
             if (useMeasureSheet.getState().active === key) setActive(null);
           }}
           onKeyDown={(event) => {
@@ -318,16 +367,15 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
           inputTestId="measure-ask-input"
         />
       </div>
-      {on ? (
-        <span className={`px-1 text-xs ${wrong ? 'text-danger' : 'text-text-muted'}`} role={wrong ? 'alert' : undefined}>
-          {wrong ? t('assistant.question.wrongSize') : asked.how}
-        </span>
-      ) : null}
-      {on && own ? (
-        <span className="px-1 text-xs tabular-nums text-text" data-testid="measure-ask-own">
-          {own}
-        </span>
-      ) : null}
+      <span id={hint} hidden={!on} className={on ? 'flex flex-col gap-1 px-1 text-xs' : undefined}>
+        {/* The card in the chat speaks the error aloud; twice is once too often. */}
+        <span className={wrong ? 'text-danger' : 'text-text-muted'}>{wrong ? t('assistant.question.wrongSize') : asked.how}</span>
+        {on && own ? (
+          <span className="tabular-nums text-text" data-testid="measure-ask-own">
+            {own}
+          </span>
+        ) : null}
+      </span>
     </div>
   );
 }

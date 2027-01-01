@@ -1803,7 +1803,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <ScenePins bodies={bodies} />
           <FindingMarks bodies={shown} />
           <MeasureLayer bodies={bodies} color={colors.selection} halo={colors.background} />
-          <MeasureAsk color={colors.dimension} halo={colors.background} active={colors.selection} />
+          <MeasureAsk bodies={shown} planes={planes} color={colors.dimension} halo={colors.background} active={colors.selection} />
           <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
           <ParameterGhost color={colors.selection} />
           <Picker bodies={bodies} meshes={meshes} scanGroup={scanGroup} />

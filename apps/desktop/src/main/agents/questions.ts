@@ -292,6 +292,8 @@ export class Questions {
   private approved = false;
   /** The last sheet was refused for its places: the next one is shown, whatever becomes of them. */
   private misplaced = false;
+  /** A question whose places are still looked for: the user has not seen it yet. */
+  private looking: AgentQuestion | null = null;
   /** The `partbuddy_standard` topics read in this conversation. */
   private readonly read = new Set<string>();
 
@@ -401,6 +403,11 @@ export class Questions {
     return `[PartBuddy: this message answers your questions ${asked}.]`;
   }
 
+  /** The user stopped the turn: a question not shown yet does not come after it. */
+  stopped(): void {
+    if (this.looking && this.pending === this.looking) this.pending = null;
+  }
+
   /** Drops an open question and the flow, for example when the conversation starts anew. */
   clear(): void {
     this.pending = null;
@@ -438,6 +445,7 @@ export class Questions {
       this.pending = asked;
       const wished = parsed.data.questions.flatMap((entry, i) => (entry.measures ?? []).flatMap((measure, n) => (measure.place ? [{ i, n, label: measure.label, wish: measure.place }] : [])));
       if (wished.length > 0) {
+        this.looking = asked;
         const found = await this.find(wished.map(({ wish }) => wish)).catch(() => null);
         if (this.pending !== asked) return refusal('The conversation went on before your question was shown.');
         const missed = wished.flatMap(({ label }, k) => {

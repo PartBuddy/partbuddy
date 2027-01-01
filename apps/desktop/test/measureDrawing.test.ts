@@ -42,4 +42,11 @@ describe('a dimension line on the model', () => {
     expect(look.z).toBeLessThan(-0.5);
     expect(look.x).toBeCloseTo(0);
   });
+
+  it('of a deep hole is looked at from nearly straight above', () => {
+    // 5 mm wide and 30 mm deep: 10 degrees aside its wall hides the place.
+    const look = bestLook(across, new Vector3(0, -1, 0.5).normalize(), (_, eye) => eye.z > 0.985);
+    expect(look.z).toBeGreaterThan(0.985);
+    expect(Math.hypot(look.x, look.y)).toBeGreaterThan(0.01);
+  });
 });
