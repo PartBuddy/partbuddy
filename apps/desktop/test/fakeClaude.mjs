@@ -628,6 +628,15 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "ask this: {json}": asks exactly this round and tells what PartBuddy answered (sizes with their place on the model).
+    const round = /ask this: (\{.*\})/s.exec(content)?.[1];
+    if (round) {
+      const asked = await client.callTool({ name: 'partbuddy_ask', arguments: JSON.parse(round) });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: (asked.content ?? []).map((block) => block.text ?? '').join(' ') }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "phone holder" (question rounds, 2026-11-06): asks a round of two questions, then repeats
     // PartBuddy's note and the answer lines it got.
     if (content.includes('phone holder') || content.includes('mug') || content.includes('answered your questions')) {

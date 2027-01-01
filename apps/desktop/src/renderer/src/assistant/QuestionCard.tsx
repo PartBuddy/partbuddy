@@ -1,5 +1,6 @@
 import { IconCheck, IconHelpCircle, IconListCheck, IconPencil, IconPlayerPlay, IconX } from '@tabler/icons-react';
 import { useId, useState } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
 import type { MessageAnswer } from '../../../shared/contract';
@@ -8,6 +9,8 @@ import { card } from './Fold';
 import { measuredSizes, roundAnswers, roundMessage, wrongSize, type ChoiceQuestion, type MeasureQuestion, type Round } from './round';
 import { selectedStatus, useAssistant, type ConversationItem } from './store';
 import { TextField } from '../ui/Field';
+import { MeasureNumber } from '../ui/MeasureNumber';
+import { measureKey, useMeasureLines, useMeasureSheet, useOwnSize } from './measureLines';
 import { Checkbox, Radio, RadioGroup } from '../ui/Choice';
 
 export type QuestionItem = Extract<ConversationItem, { kind: 'question' }>;
@@ -138,31 +141,70 @@ function OptionText({ option }: { option: Option }) {
   );
 }
 
-/** The sizes to measure, each with where to take it and an empty field: never a value to nod through. */
-function MeasureFields({ entry, sizes, onChange }: { entry: MeasureQuestion; sizes: string[]; onChange: (sizes: string[]) => void }) {
+/**
+ * The sizes to measure, each with where to take it and an empty field: never a value to nod through. One drawn on the model
+ * bears the number of its line there; its field or number turns the view to it.
+ */
+function MeasureFields({ round, question, entry }: { round: Round; question: number; entry: MeasureQuestion }) {
   const { t } = useTranslation();
+  const sizes = useMeasureSheet((s) => s.sizes.get(round)?.[question]);
+  const { setSize, setActive, show } = useMeasureSheet.getState();
+  const active = useMeasureSheet((s) => s.active);
+  const lines = useMeasureLines();
+  const ownSize = useOwnSize();
   return (
     <div className="flex flex-col gap-3">
-      {entry.measures.map((measure, n) => (
-        <TextField
-          key={n}
-          label={measure.label}
-          hint={measure.how}
-          unit={measure.unit}
-          value={sizes[n] ?? ''}
-          onChange={(text) => {
-            onChange(entry.measures.map((_, k) => (k === n ? text : (sizes[k] ?? ''))));
-          }}
-          error={wrongSize(sizes[n] ?? '') ? t('assistant.question.wrongSize') : undefined}
-          size="sm"
-          testId="measure-field"
-        />
-      ))}
+      {entry.measures.map((measure, n) => {
+        const key = measureKey(question, n);
+        const text = sizes?.[n] ?? '';
+        const line = lines.find((one) => one.round === round && one.key === key);
+        const own = ownSize(line, text);
+        return (
+          <div
+            key={key}
+            className="flex items-start gap-2"
+            onFocus={(event) => {
+              // Once on the way in, from outside or from the line on the model.
+              if (line && !event.currentTarget.contains(event.relatedTarget)) show(key);
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget) && useMeasureSheet.getState().active === key) setActive(null);
+            }}
+          >
+            {line ? (
+              <AriaButton
+                aria-label={t('assistant.question.showPlace', { number: line.number, label: measure.label })}
+                onPress={() => {
+                  show(key);
+                }}
+                className="flex size-control-sm shrink-0 items-center justify-center rounded-full outline-none hover:bg-surface-hover focus-visible:focus-ring"
+                data-testid="measure-number"
+              >
+                <MeasureNumber number={line.number} active={active === key} />
+              </AriaButton>
+            ) : null}
+            <TextField
+              label={measure.label}
+              hint={own ? `${measure.how} · ${own}` : measure.how}
+              unit={measure.unit}
+              value={text}
+              onChange={(next) => {
+                setSize(round, question, n, next);
+              }}
+              error={wrongSize(text) ? t('assistant.question.wrongSize') : undefined}
+              size="sm"
+              className="flex-1"
+              testId="measure-field"
+            />
+          </div>
+        );
+      })}
       <span className="text-xs text-text-muted">{t('assistant.question.measureHint')}</span>
     </div>
   );
 }
 
+const NO_SIZES: string[][] = [];
 /** The radio of a value of one's own. */
 const OWN = 'own';
 
@@ -185,7 +227,7 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
   const [other, setOther] = useState<string[]>(() => round.questions.map(() => ''));
   // One answer only: "own value" chosen without words yet.
   const [own, setOwn] = useState<boolean[]>(() => round.questions.map(() => false));
-  const [sizes, setSizes] = useState<string[][]>(() => round.questions.map(() => []));
+  const sizes = useMeasureSheet((s) => s.sizes.get(round)) ?? NO_SIZES;
   const answers = roundAnswers(round, picks, other, sizes, t('assistant.question.notMeasured'));
   const complete = answers.every((text) => text.length > 0);
   const setAt = <T,>(list: T[], i: number, value: T) => list.map((entry, n) => (n === i ? value : entry));
@@ -205,13 +247,7 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
                 {entry.question}
               </p>
               {open ? (
-                <MeasureFields
-                  entry={entry}
-                  sizes={sizes[i] ?? []}
-                  onChange={(next) => {
-                    setSizes(setAt(sizes, i, next));
-                  }}
-                />
+                <MeasureFields round={round} question={i} entry={entry} />
               ) : // A chat read again no longer knows the sizes, so an empty sheet says nothing.
               sizes[i]?.some((size) => size.trim()) ? (
                 <p className="text-sm text-text" data-testid="question-chosen">

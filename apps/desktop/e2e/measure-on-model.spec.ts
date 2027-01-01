@@ -1,0 +1,144 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+import { FakeSolidCraft } from '../test/fakeSolidCraft';
+import { launchApp, lookAgain, projectTab } from './launch';
+import { cameraOf, cameraSettled } from './view';
+
+const ask = async (page: Page, round: unknown) => {
+  await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`ask this: ${JSON.stringify(round)}`);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByTestId('question-card').last()).toBeVisible({ timeout: 30_000 });
+};
+const turnView = async (page: Page, across: number, down: number) => {
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  const [x, y] = [view.x + view.width * 0.5, view.y + view.height * 0.9];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + view.width * across, y + view.height * down, { steps: 10 });
+  await page.mouse.up();
+  await cameraSettled(page);
+};
+
+test('sizes the assistant asks for stand as dimension lines on the model, filled in there or in the card', async () => {
+  const launched = await launchApp();
+  const fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  const { page } = launched;
+  try {
+    await fake.start();
+    await lookAgain(page);
+    await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+    await cameraSettled(page);
+    await ask(page, {
+      questions: [
+        {
+          question: 'Which sizes does your clip have?',
+          measures: [
+            { label: 'Overall width', how: 'Caliper across the outside', place: { of: 'CableClip', axis: 'x' } },
+            { label: 'Cable', how: 'Across the cable' },
+            { label: 'Overall height', how: 'Caliper from the bottom to the top', place: { of: 'CableClip', axis: 'z' } },
+          ],
+        },
+      ],
+    });
+    const card = page.getByTestId('question-card').last();
+    const labels = page.getByTestId('measure-ask-label');
+    // A size without a place stays a field of the card alone.
+    await expect(card.getByTestId('measure-field')).toHaveCount(3);
+    await expect(labels).toHaveCount(2);
+    await expect(card.getByTestId('measure-number')).toHaveCount(2);
+    await expect(labels.first()).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('lines.png') });
+
+    // Typed at the line, it stands in the card; typed in the card, at the line. Enter goes to the next one still empty.
+    const atLine = page.getByRole('textbox', { name: 'Size 1: Overall width (mm)' });
+    await atLine.fill('41,5');
+    await expect(card.getByRole('textbox', { name: 'Overall width' })).toHaveValue('41,5');
+    // What the model says comes only now.
+    await expect(page.getByTestId('measure-ask-own')).toHaveText(/^On the model: \d+\.\d mm$/);
+    await atLine.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Size 2: Overall height (mm)' })).toBeFocused();
+    await expect(page.getByTestId('measure-ask-own')).toHaveCount(0);
+    await card.getByRole('textbox', { name: 'Overall height' }).fill('12');
+    await expect(page.getByRole('textbox', { name: 'Size 2: Overall height (mm)' })).toHaveValue('12');
+    await page.screenshot({ path: test.info().outputPath('filled.png') });
+    const found = await new AxeBuilder({ page }).setLegacyMode().include('[data-testid="viewer"]').include('[data-testid="question-card"]').analyze();
+    expect(found.violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(' ')}`)).toEqual([]);
+
+    // The view turned, the lines stay and are still read; from straight along the width, its number in the card turns to it.
+    await turnView(page, 0.2, -0.1);
+    await expect(labels.first()).toBeVisible();
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('3');
+    await cameraSettled(page);
+    const before = await cameraOf(page);
+    await card.getByRole('button', { name: 'Show place 1 on the model: Overall width' }).click();
+    await cameraSettled(page);
+    expect(await cameraOf(page)).not.toEqual(before);
+    await expect(labels.first()).toHaveAttribute('data-active', 'true');
+    await page.screenshot({ path: test.info().outputPath('turned.png') });
+
+    // A changed part no longer has the size there: no line rather than a wrong one is measureLines' and measurePlace's test.
+    await card.getByRole('button', { name: 'Answer' }).click();
+    await expect(labels).toHaveCount(0);
+    await expect(card.getByTestId('question-chosen')).toHaveText('Overall width 41,5 mm; Cable not measured; Overall height 12 mm');
+  } finally {
+    await launched.close();
+    await fake.stop();
+  }
+});
+
+/**
+ * Pictures of a sheet on a scan of one's own: PARTBUDDY_MEASURE_SCAN (the file), PARTBUDDY_MEASURE_ASK (the round as JSON)
+ * and PARTBUDDY_MEASURE_OUT (a folder). Needs SolidCraft; the assistant is the tests' stand-in.
+ */
+test('pictures of the lines on a scan', async () => {
+  const scan = process.env.PARTBUDDY_MEASURE_SCAN ?? '';
+  test.skip(!existsSync(scan), 'set PARTBUDDY_MEASURE_SCAN');
+  test.setTimeout(5 * 60_000);
+  const out = process.env.PARTBUDDY_MEASURE_OUT ?? test.info().outputDir;
+  mkdirSync(out, { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-measure-'));
+  const launched = await launchApp({
+    isolated: false,
+    work,
+    args: ['--force-device-scale-factor=1.5'],
+    env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7941', PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]) },
+  });
+  const { page } = launched;
+  const shot = async (name: string) => {
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: join(out, `${name}-${colorScheme}.png`) });
+    }
+  };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
+    await projectTab(page, 'structure');
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), scan);
+    await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 90_000 });
+    await cameraSettled(page);
+    await ask(page, JSON.parse(process.env.PARTBUDDY_MEASURE_ASK ?? '{}'));
+    await page.waitForTimeout(1500);
+    await shot('1-ruhe');
+    const numbers = page.getByTestId('measure-number');
+    for (let i = 0; i < (await numbers.count()); i += 1) {
+      await numbers.nth(i).click();
+      await cameraSettled(page);
+      await shot(`2-stelle-${String(i + 1)}`);
+    }
+    await turnView(page, 0.18, -0.12);
+    await shot('3-gedreht');
+    await page.getByTestId('measure-ask-input').first().fill('154,8');
+    await shot('4-eingetragen');
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});

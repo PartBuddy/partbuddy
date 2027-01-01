@@ -1,0 +1,333 @@
+import { Html, Line, type CameraControls } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Box3, DoubleSide, Ray, Vector3, type BufferGeometry, type Color, type OrthographicCamera, type PerspectiveCamera } from 'three';
+import type { MeshBVH } from 'three-mesh-bvh';
+
+import { useMeasureLines, useMeasureSheet, useOwnSize, type MeasureLine } from '../assistant/measureLines';
+import { wrongSize } from '../assistant/round';
+import { passKey, TextField } from '../ui/Field';
+import { MeasureNumber } from '../ui/MeasureNumber';
+import { Arrow, STYLE } from './DimensionLines';
+import { overlayRects } from './Dimensions';
+import { leaderStart, stackLabels, type LabelBox, type Segment } from './labelLayout';
+import { bestLook, bestSide, lineBeside, sidesOf } from './measureDrawing';
+import { frameBoxes } from './motion';
+
+const noRaycast = () => null;
+/** A rim in the view's background colour, as round the measure tool's lines: they run over light and dark alike. */
+const HALO = 1.5;
+/** From the line to a label beside it, in CSS pixels. */
+const LIFT = 10;
+/** Clear (mm) of the surface a place lies on, to look from it to the eye. */
+const CLEAR = 0.3;
+
+/** Whether nothing of the thing lies between a place on its surface and an eye in that direction. */
+function seesFrom(geometry: BufferGeometry, along: Vector3, at: Vector3, eye: Vector3): boolean {
+  const tree = geometry.boundsTree as unknown as MeshBVH | undefined;
+  if (!tree) return true;
+  // On either side of the wall: one of them is the air the caliper's jaw stands in.
+  return [CLEAR, -CLEAR].some((aside) => !tree.raycastFirst(new Ray(at.clone().addScaledVector(along, aside).addScaledVector(eye, CLEAR), eye), DoubleSide));
+}
+
+interface Seen {
+  /** Which of the sides the line stands off to. */
+  side: number;
+  /** Both places are behind the thing. */
+  behind: boolean;
+}
+interface Slot {
+  label: HTMLElement | null;
+  leader: HTMLElement | null;
+}
+
+/**
+ * The sizes the assistant asks for as dimension lines on the model, each with its field (2027-01-01: from words alone
+ * users measured at the wrong spot): the numbers of the card in the chat, the same values, sent there. The line stays on its
+ * place while the view turns and changes to the side it is read best from; seen from behind it fades. Only places found on
+ * the surface itself are drawn (measureLines.ts).
+ */
+export function MeasureAsk({ color, halo, active: lit }: { color: Color; halo: Color; active: Color }) {
+  const lines = useMeasureLines();
+  const active = useMeasureSheet((s) => s.active);
+  const shown = useMeasureSheet((s) => s.shown);
+  const [seen, setSeen] = useState<Record<string, Seen>>({});
+  const invalidate = useThree((s) => s.invalidate);
+  const controls = useThree((s) => s.controls) as CameraControls | null;
+  const get = useThree((s) => s.get);
+  const slots = useRef(new Map<string, Slot>());
+  const inputs = useRef(new Map<string, HTMLInputElement>());
+  const last = useRef('');
+  const tries = useRef(0);
+  // Like the note pins: Html attaches one frame after the scene first mounts.
+  const [attached, setAttached] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setAttached(true);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  useEffect(() => {
+    last.current = '';
+    tries.current = 0;
+    invalidate();
+  }, [lines, active, seen, attached, invalidate]);
+
+  const drawn = useMemo(
+    () =>
+      lines.map((line) => {
+        const way = new Vector3(...line.place.along);
+        const extent = line.geometry.boundingBox ?? new Box3().setFromBufferAttribute(line.geometry.getAttribute('position') as never);
+        const { side = 0, behind = false } = seen[line.key] ?? {};
+        const out = sidesOf(way)[side] as Vector3;
+        const { a, b } = lineBeside(line.place, extent, out);
+        return { line, way, extent, side, behind, out, a, b, middle: a.clone().add(b).multiplyScalar(0.5) };
+      }),
+    [lines, seen],
+  );
+
+  // The card was asked to show a place: turn to it, unless it is in full sight already.
+  const turned = useRef(shown?.serial ?? 0);
+  useEffect(() => {
+    if (!shown || !controls || shown.serial === turned.current) return;
+    turned.current = shown.serial;
+    const entry = drawn.find(({ line }) => line.key === shown.key);
+    if (!entry) return;
+    const { line, way, a, b } = entry;
+    const { camera } = get();
+    const ends = [new Vector3(...line.place.from), new Vector3(...line.place.to)] as const;
+    const eye = camera.getWorldDirection(new Vector3()).negate();
+    const sees = (at: Vector3, from: Vector3) => seesFrom(line.geometry, way, at, from);
+    const inView = [...ends, a, b].every((at) => {
+      const p = at.clone().project(camera);
+      return Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.85 && p.z < 1;
+    });
+    if (inView && Math.abs(way.dot(eye)) < 0.5 && ends.every((at) => sees(at, eye))) return;
+    const look = bestLook(line.place, eye, sees);
+    const box = new Box3().setFromPoints([...ends, a, b]);
+    frameBoxes(controls, [box.expandByScalar(Math.max(10, line.own * 0.25))], look);
+  }, [shown, controls, drawn, get]);
+
+  useFrame(({ camera: any, size, gl }) => {
+    if (drawn.length === 0) return;
+    const camera = any as OrthographicCamera | PerspectiveCamera;
+    const blocked = overlayRects(gl.domElement);
+    const key = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, size.width, size.height, ...blocked.flatMap((r) => [r.left, r.top, r.right, r.bottom])].join();
+    if (key === last.current) return;
+    last.current = key;
+    const view = camera.getWorldDirection(new Vector3());
+    const next: Record<string, Seen> = {};
+    let changed = false;
+    const point = new Vector3();
+    const screen = (at: Vector3) => {
+      point.copy(at).project(camera);
+      return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height };
+    };
+    const boxes: LabelBox[] = [];
+    const segments: Segment[] = [];
+    for (const { line, way, extent, side, behind, a, b, middle } of drawn) {
+      const flat = (camera as OrthographicCamera).isOrthographicCamera;
+      const eyeFrom = (at: Vector3) => (flat ? view.clone().negate() : camera.position.clone().sub(at).normalize());
+      const now = {
+        side: bestSide(line.place, extent, eyeFrom(middle).negate(), seen[line.key] ? side : null),
+        behind: [line.place.from, line.place.to].every((place) => {
+          const at = new Vector3(...place);
+          return !seesFrom(line.geometry, way, at, eyeFrom(at));
+        }),
+      };
+      next[line.key] = now;
+      if (!seen[line.key] || now.side !== side || now.behind !== behind) changed = true;
+      const own: Segment = [screen(a), screen(b)];
+      segments.push(own);
+      const label = slots.current.get(line.key)?.label;
+      if (!label || label.offsetWidth === 0) {
+        if (tries.current < 30) {
+          tries.current += 1;
+          last.current = '';
+          invalidate();
+        }
+        continue;
+      }
+      const at = screen(middle);
+      const [width, height] = [label.offsetWidth, label.offsetHeight];
+      // On its line, which it breaks as in a drawing; with its words open, above it, so they do not cover what is measured.
+      const open = active === line.key || Math.hypot(own[0].x - own[1].x, own[0].y - own[1].y) < width + 4 * STYLE.arrowLength;
+      boxes.push({ id: line.key, x: at.x, y: open ? at.y - LIFT - height / 2 : at.y, width, height, anchor: at, along: [own], ...(open ? {} : { own: [own] }) });
+    }
+    if (changed) setSeen(next);
+    // The one being filled in keeps its place, the others make room.
+    boxes.sort((p, q) => Number(q.id === active) - Number(p.id === active));
+    const placed = stackLabels(boxes, segments, size, blocked);
+    for (const box of boxes) {
+      const slot = slots.current.get(box.id);
+      const shift = placed.get(box.id) ?? { dx: 0, dy: 0 };
+      if (!slot?.label || !slot.leader || !box.anchor) continue;
+      const rect = { left: box.x + shift.dx - box.width / 2, top: box.y + shift.dy - box.height / 2, right: box.x + shift.dx + box.width / 2, bottom: box.y + shift.dy + box.height / 2 };
+      slot.label.style.transform = `translate(${String(rect.left - box.anchor.x)}px, ${String(rect.top - box.anchor.y)}px)`;
+      slot.label.style.visibility = '';
+      const from = leaderStart(box, rect) ?? box.anchor;
+      const x = Math.min(Math.max(from.x, rect.left), rect.right) - from.x;
+      const y = Math.min(Math.max(from.y, rect.top), rect.bottom) - from.y;
+      const length = Math.hypot(x, y);
+      slot.leader.style.width = `${String(length)}px`;
+      slot.leader.style.transform = `translate(${String(from.x - box.anchor.x)}px, ${String(from.y - box.anchor.y)}px) translateY(-50%) rotate(${String(Math.atan2(y, x))}rad)`;
+      slot.leader.style.visibility = length < 4 ? 'hidden' : '';
+    }
+  });
+
+  const slot = (key: string): Slot => {
+    const found = slots.current.get(key) ?? { label: null, leader: null };
+    slots.current.set(key, found);
+    return found;
+  };
+  /** The next field still empty, as a sheet is filled in; after the last one the focus leaves the view's fields. */
+  const onward = useCallback(
+    (key: string) => {
+      const { sizes } = useMeasureSheet.getState();
+      const at = lines.findIndex((line) => line.key === key);
+      const empty = [...lines.slice(at + 1), ...lines.slice(0, at)].find(({ round, question, measure }) => !sizes.get(round)?.[question]?.[measure]?.trim());
+      const input = empty ? inputs.current.get(empty.key) : undefined;
+      if (input) input.focus();
+      else inputs.current.get(key)?.blur();
+    },
+    [lines],
+  );
+
+  if (!attached) return null;
+  return (
+    <group name="measure-ask">
+      {drawn.map(({ line, way, out, a, b, middle, behind }) => {
+        const on = active === line.key;
+        const shade = on ? lit : color;
+        const opacity = behind ? 0.35 : 1;
+        const width = on ? 2.5 : 1.75;
+        const order = on ? 5 : 3;
+        const over = out.clone().multiplyScalar(a.distanceTo(new Vector3(...line.place.from)) * 0.08);
+        const ends = [
+          [new Vector3(...line.place.from), a.clone().add(over)],
+          [new Vector3(...line.place.to), b.clone().add(over)],
+        ] as const;
+        const style = { depthTest: false, transparent: true, raycast: noRaycast } as const;
+        const [tipA, tipB, outward] = [a.toArray(), b.toArray(), out.toArray()];
+        return (
+          <group key={line.key}>
+            <Line points={[a, b]} color={halo} lineWidth={width + 2 * HALO} opacity={opacity} renderOrder={order} {...style} />
+            <Line points={ends.flat()} segments color={halo} lineWidth={STYLE.extensionWidth + 2 * HALO} opacity={opacity * 0.8} renderOrder={order} {...style} />
+            <Line points={ends.flat()} segments color={shade} lineWidth={on ? 1.5 : STYLE.extensionWidth} opacity={opacity * (on ? 1 : 0.8)} renderOrder={order + 1} {...style} />
+            <Line points={[a, b]} color={shade} lineWidth={width} opacity={opacity} renderOrder={order + 1} {...style} />
+            <group visible={!behind}>
+              <Arrow tip={tipA} direction={way.clone().negate().toArray()} side={outward} color={shade} onTop />
+              <Arrow tip={tipB} direction={way.toArray()} side={outward} color={shade} onTop />
+            </group>
+            {[line.place.from, line.place.to].map((at, i) => (
+              <Html key={`${String(i)}-${String(on)}`} position={at} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
+                <span
+                  className={`block rounded-full ${on ? 'size-3' : 'size-2'}`}
+                  style={{ background: `#${shade.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${halo.getHexString()}`, opacity }}
+                  data-testid="measure-ask-end"
+                  aria-hidden
+                />
+              </Html>
+            ))}
+            <Html position={middle} zIndexRange={on ? [19, 19] : [18, 13]} style={{ pointerEvents: 'none' }}>
+              <div className="relative">
+                <span
+                  className="absolute left-0 top-0 block"
+                  style={{ height: 1.5, background: `#${shade.getHexString()}`, transformOrigin: '0 50%', visibility: 'hidden', opacity }}
+                  ref={(leader) => {
+                    slot(line.key).leader = leader;
+                  }}
+                  aria-hidden
+                />
+                <AskLabel
+                  line={line}
+                  on={on}
+                  behind={behind}
+                  onward={onward}
+                  label={(element) => {
+                    slot(line.key).label = element;
+                  }}
+                  input={(element) => {
+                    if (element) inputs.current.set(line.key, element);
+                    else inputs.current.delete(line.key);
+                  }}
+                />
+              </div>
+            </Html>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLine; on: boolean; behind: boolean; onward: (key: string) => void; label: (element: HTMLElement | null) => void; input: (element: HTMLInputElement | null) => void }) {
+  const { t } = useTranslation();
+  const { key, round, question, measure, number, asked } = line;
+  const text = useMeasureSheet((s) => s.sizes.get(round)?.[question]?.[measure] ?? '');
+  const setSize = useMeasureSheet((s) => s.setSize);
+  const setActive = useMeasureSheet((s) => s.setActive);
+  const own = useOwnSize()(line, text);
+  const wrong = wrongSize(text);
+  return (
+    <div
+      ref={label}
+      style={{ visibility: 'hidden' }}
+      className={`pointer-events-auto absolute left-0 top-0 flex w-max flex-col gap-1 rounded-lg border bg-surface-raised p-1 shadow-2 transition-opacity ${on ? 'max-w-60 border-accent' : 'border-dimension/50 hover:border-dimension'} ${behind && !on ? 'opacity-70' : ''}`}
+      data-testid="measure-ask-label"
+      data-measure={key}
+      data-active={on || undefined}
+      data-behind={behind || undefined}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+      }}
+    >
+      {on ? <span className="px-1 text-xs font-semibold text-text">{asked.label}</span> : null}
+      <div className="flex items-center gap-1">
+        <MeasureNumber number={number} active={on} />
+        <TextField
+          aria-label={t('assistant.question.atLine', { number, label: asked.label, unit: asked.unit })}
+          value={text}
+          onChange={(next) => {
+            setSize(round, question, measure, next);
+          }}
+          onFocus={() => {
+            setActive(key);
+          }}
+          onBlur={() => {
+            if (useMeasureSheet.getState().active === key) setActive(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              onward(key);
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              (event.target as HTMLInputElement).blur();
+            } else passKey(event);
+          }}
+          isInvalid={wrong}
+          inputMode="decimal"
+          unit={asked.unit}
+          size="sm"
+          className="w-24"
+          inputRef={input}
+          inputTestId="measure-ask-input"
+        />
+      </div>
+      {on ? (
+        <span className={`px-1 text-xs ${wrong ? 'text-danger' : 'text-text-muted'}`} role={wrong ? 'alert' : undefined}>
+          {wrong ? t('assistant.question.wrongSize') : asked.how}
+        </span>
+      ) : null}
+      {on && own ? (
+        <span className="px-1 text-xs tabular-nums text-text" data-testid="measure-ask-own">
+          {own}
+        </span>
+      ) : null}
+    </div>
+  );
+}

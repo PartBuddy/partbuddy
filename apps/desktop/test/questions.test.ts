@@ -376,3 +376,53 @@ describe('a plan in the form a small model sends it (review of BC-18, S3)', () =
     expect((await tools.callTool(PLAN_TOOL, {})).isError).toBe(true);
   });
 });
+
+describe('sizes with their place on the model', () => {
+  const place = { of: 'Scan 1', axis: 'x' } as const;
+  const found = { on: 'scan-1', scan: true as const, from: [-10, 0, 0] as [number, number, number], to: [10, 0, 0] as [number, number, number], along: [1, 0, 0] as [number, number, number], axis: 'x' as const };
+  const sheet = (...places: unknown[]) => ({ questions: [{ question: 'Which sizes?', measures: places.map((one, i) => ({ label: `Size ${String(i)}`, how: 'Across', ...(one ? { place: one } : {}) })) }] });
+  const withView = (find: ConstructorParameters<typeof Questions>[3]) => {
+    const events: AgentEvent[] = [];
+    const callTool = vi.fn((): Promise<ToolResult> => Promise.resolve({ content: [{ type: 'text', text: 'ok' }] }));
+    const questions = new Questions((event) => events.push(agentEventSchema.parse(event)), undefined, false, find);
+    const shown = () => events.flatMap((event) => (event.type === 'question' && event.question.kind === 'ask' ? [event.question] : []));
+    return { questions, callTool, shown, tools: questions.tools({ instructions: () => undefined, listTools: () => Promise.resolve([]), callTool }) };
+  };
+
+  it('go to the card where the view found them, a size without one as before', async () => {
+    const { tools, shown } = withView(() => Promise.resolve([found]));
+    expect((await tools.callTool(ASK_TOOL, sheet(null, place))).isError).toBeUndefined();
+    expect(shown()[0]?.questions[0]).toMatchObject({ measures: [{ label: 'Size 0' }, { label: 'Size 1', place: found }] });
+    expect(JSON.stringify(shown()[0]?.questions[0])).not.toContain('"Size 0","how":"Across","unit":"mm","place"');
+  });
+
+  it('a wrong one is sent back once, then the sheet is shown without its line', async () => {
+    const { questions, tools, shown } = withView((wishes) => Promise.resolve(wishes.map((_, i) => (i === 0 ? found : { miss: '"to" is 12.0 mm off its surface' }))));
+    const refused = await tools.callTool(ASK_TOOL, sheet(place, place));
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused.content)).toContain('12.0 mm off');
+    expect(questions.open).toBeNull();
+    const again = await tools.callTool(ASK_TOOL, sheet(place, place));
+    expect(again.isError).toBeUndefined();
+    expect(JSON.stringify(again.content)).toContain('Without a dimension line');
+    const [entry] = shown()[0]?.questions ?? [];
+    expect(entry && 'measures' in entry ? entry.measures.map((measure) => measure.place !== undefined) : []).toEqual([true, false]);
+    expect(shown()).toHaveLength(1);
+  });
+
+  it('a view that does not answer holds no question back', async () => {
+    const { tools, shown } = withView(() => Promise.reject(new Error('the view did not answer in time')));
+    expect((await tools.callTool(ASK_TOOL, sheet(place))).isError).toBeUndefined();
+    expect(shown()).toHaveLength(1);
+  });
+
+  it('nothing is built while the places are still looked for', async () => {
+    let done: (places: [typeof found]) => void = () => undefined;
+    const { tools, callTool } = withView(() => new Promise((resolve) => (done = resolve)));
+    const asked = tools.callTool(ASK_TOOL, sheet(place));
+    expect((await tools.callTool('execute', { command: 'solid.box', params: {} })).isError).toBe(true);
+    expect(callTool).not.toHaveBeenCalled();
+    done([found]);
+    expect((await asked).isError).toBeUndefined();
+  });
+});

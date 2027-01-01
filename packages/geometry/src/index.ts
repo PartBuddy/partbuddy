@@ -118,6 +118,7 @@ export { sectionOf, type ScanOutline } from './scanSection';
 export { ScanSurfaceTree } from './scanSurface';
 export { arcCircle, curvePoints, sketchOf, type ScanCurve, type ScanSketch, type SketchLoop } from './scanSketch';
 export { seatScan, type Seat, type SeatWish } from './scanSeat';
+export { placeHolds, placeOn, type MeasurePlace, type PlaceMiss, type PlaceWish } from './measurePlace';
 export { seenInside, smoothAll, smoothPlace, trianglesRound, type SmoothScan } from './scanSmooth';
 export { scanShell, type ScanShell, type ShellOptions } from './scanShell';
 export { insertPlan, insertRoom, toolOutline, type InsertPlan, type InsertWish, type ToolOutline } from './scanOutline';

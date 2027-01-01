@@ -183,6 +183,8 @@ function launchPort(): number {
 
 /** Height of the integrated title bar; the renderer's token `--cs-titlebar-height` confirms it. */
 const TITLE_BAR_HEIGHT = 40;
+/** The view answers at once; a body still being mirrored may take a moment. The question must not wait longer. */
+const PLACES_WAIT_MS = 10_000;
 /** The system window buttons grow with the interface size, so they stay as high as the title bar. */
 const titleBarHeight = (zoom: number) => Math.round(TITLE_BAR_HEIGHT * zoom);
 
@@ -791,7 +793,13 @@ if (!app.requestSingleInstanceLock()) {
     });
     workLog = steps;
     // Questions and plans as cards (M2a); changes wait until the user answered.
-    const questions = new Questions(emitEvent, (name) => supervisor.nameNewDesign(name));
+    const questions = new Questions(emitEvent, (name) => supervisor.nameNewDesign(name), undefined, async (wishes) => {
+      const late = new Promise<never>((_, fail) => setTimeout(() => fail(new Error('the view did not answer in time')), PLACES_WAIT_MS).unref());
+      return Promise.race([scanDesk.ask({ ask: 'places', wishes, revision: (await supervisor.history()).revision }), late]).catch((error: unknown) => {
+        log(`measuring sheet without lines on the model: ${(error as Error).message}`);
+        throw error;
+      });
+    });
     // The assembly order (ADR 0026) lives in the open project's folder, next to the design.
     const assemblyFolder = (): string | null => {
       const project = supervisor.projectFile();
