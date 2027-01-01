@@ -83,7 +83,14 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     await expect(labels.first()).toHaveAttribute('data-active', 'true');
     await page.screenshot({ path: test.info().outputPath('turned.png') });
 
-    // A changed part no longer has the size there: no line rather than a wrong one is measureLines' and measurePlace's test.
+    // The part made taller no longer has that height there: no line rather than a wrong one, while the width keeps its own.
+    fake.taller = 1.5;
+    fake.change();
+    await expect(labels).toHaveCount(1, { timeout: 15_000 });
+    await expect(labels).toHaveAttribute('data-measure', '0.0');
+    // What was filled in there stays in the card.
+    await expect(card.getByRole('textbox', { name: 'Overall height' })).toHaveValue('12');
+
     await card.getByRole('button', { name: 'Answer' }).click();
     await expect(labels).toHaveCount(0);
     await expect(card.getByTestId('question-chosen')).toHaveText('Overall width 41,5 mm; Cable not measured; Overall height 12 mm');
@@ -124,8 +131,13 @@ test('pictures of the lines on a scan', async () => {
     await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), scan);
     await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 90_000 });
     await cameraSettled(page);
-    await ask(page, JSON.parse(process.env.PARTBUDDY_MEASURE_ASK ?? '{}'));
-    await page.waitForTimeout(1500);
+    const round = JSON.parse(process.env.PARTBUDDY_MEASURE_ASK ?? '{}') as { questions: { measures?: { place?: unknown }[] }[] };
+    // The same sheet without its places is the card of words alone, as before.
+    await ask(page, { questions: round.questions.map((entry) => ({ ...entry, measures: entry.measures?.map((measure) => ({ ...measure, place: undefined })) })) });
+    await shot('0-vorher');
+    await page.getByTestId('question-card').last().getByRole('button', { name: 'Answer' }).click();
+    await ask(page, round);
+    await expect(page.getByTestId('measure-ask-label').first()).toBeVisible();
     await shot('1-ruhe');
     const numbers = page.getByTestId('measure-number');
     for (let i = 0; i < (await numbers.count()); i += 1) {
