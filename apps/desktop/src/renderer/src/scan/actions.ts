@@ -6,6 +6,7 @@ import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
 import { SCAN_STEPS, useStudio, type BodyModel, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep } from '../state/store';
 import { failureNotice } from '../ui/failure';
+import { waiting } from '../ui/waiting';
 import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
 import { stopMerging } from './mergeWorker';
 import { scanGeometry } from './prepare';
@@ -116,16 +117,19 @@ export function endWork(): void {
   useStudio.setState({ scanBusy: false, scanCutting: null });
 }
 
-/** Holds the window open for the moment an edit on screen takes to be written; closed meanwhile, it goes right after. */
+/** Holds the window open for the moment an edit on screen takes to be written; closed meanwhile, it says so and goes right after. */
 async function beforeClosing(write: () => Promise<void>): Promise<void> {
   const asked = { closing: false };
+  const writing = write();
   const hold = (event: BeforeUnloadEvent) => {
-    asked.closing = true;
     event.preventDefault();
+    // Long where the assistant has the worker busy. A failure is told by whoever began the edit.
+    if (!asked.closing) waiting(writing, 'scanWrite').catch(() => undefined);
+    asked.closing = true;
   };
   window.addEventListener('beforeunload', hold);
   try {
-    await write();
+    await writing;
   } finally {
     window.removeEventListener('beforeunload', hold);
     if (asked.closing) window.close();

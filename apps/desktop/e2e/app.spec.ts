@@ -4942,6 +4942,14 @@ test('while scans are read the view says which one and how many follow, over a s
   await page.screenshot({ path: test.info().outputPath('working-line.png') });
   await letGo();
   await expect(reading).toHaveCount(0);
+  // Closed while it is written, the window says what it waits for and then goes by itself.
+  await page.getByTestId('scan-undo').click();
+  await expect(reading).toBeVisible();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+  await expect(page.getByTestId('notice')).toContainText('The scan is still being written, then the window closes');
+  const gone = page.waitForEvent('close');
+  await letGo();
+  await gone;
 });
 
 test('several files dropped at once all go into the project, and one that cannot is named (B4)', async () => {
