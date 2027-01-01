@@ -144,6 +144,7 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     ['canvas.insert', 'path'],
     ['canvas.decal', 'path'],
     ['component.insert_design', 'path'],
+    ['component.insert_design', 'document'],
     ['component.relink', 'path'],
     ['component.extract', 'path'],
     ['component.replace_with_link', 'path'],
@@ -165,6 +166,8 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     ['frame.profile_file.inspect', 'path'],
     ['frame.member', 'profile_file'],
     ['inspect.compare_picture', 'reference'],
+    ['inspect.compare_picture', 'overlay'],
+    ['inspect.parameter_variants', 'export'],
   ];
 
   it('refuses a file argument in any form: a list, a text that looks like a curve id, an object', () => {
@@ -203,6 +206,8 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
   });
 
   it('takes a font by its family, not from a file', () => {
+    expect(execute('sketch.edit_text', { edits: [{ link: 1, font: 'Arial' }, { link: 2, text: 'B' }] })).toEqual({ allow: true });
+    expect(execute('sketch.edit_text', { edits: [{ link: 1, font: 'Arial' }, { link: 2, font: absolute('x.ttf') }] }).allow).toBe(false);
     // A family name of 64 signs passes, 65 do not.
     expect(execute('sketch.text', { text: 'A', font: 'F'.repeat(65) }).allow).toBe(false);
     for (const font of ['Arial', 'Segoe UI Semibold', 'DejaVu Sans', 'F'.repeat(64), '']) {

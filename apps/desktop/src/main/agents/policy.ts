@@ -190,9 +190,9 @@ export const REFUSED_COMMANDS: Record<string, string> = {
   'assembly.drag_scope': WINDOW_REASON,
   // 0.79.0: the print check finds a part by its placement's name "<part>:<n>" (printCheck.ts `bodyOf`).
   'occurrence.rename': 'renames one placement of a part, and the print check no longer finds the part by it. Rename the part itself with component.rename.',
+  'sketch.snap.hold': WINDOW_REASON,
   // Saved without an undo step, so PartBuddy's step back would not take it back.
   'browser.name_order': WINDOW_REASON,
-  'sketch.snap.hold': WINDOW_REASON,
   'sketch.snap.next': WINDOW_REASON,
   'sketch.snap.previous': WINDOW_REASON,
   'sketch.line.segment_kind': WINDOW_REASON,
@@ -261,7 +261,8 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
   'sketch.edit_text': ['font'],
   'canvas.insert': ['path'],
   'canvas.decal': ['path'],
-  'component.insert_design': ['path'],
+  // `document` is a whole design as raw data, as timeline.add would take it.
+  'component.insert_design': ['path', 'document'],
   'component.relink': ['path'],
   'component.extract': ['path'],
   'component.replace_with_link': ['path'],
@@ -281,7 +282,9 @@ const FILE_ARGUMENTS: Record<string, readonly string[]> = {
   'frame.profile_file.inspect': ['path'],
   // An object with the file's `path` inside.
   'frame.member': ['profile_file'],
-  'inspect.compare_picture': ['reference'],
+  'inspect.compare_picture': ['reference', 'overlay'],
+  // `{variant, paths}` writes the variant as STL or 3MF.
+  'inspect.parameter_variants': ['export'],
 };
 
 /** A font family such as "Segoe UI", not a file: no dot, slash, colon or other sign a file name needs. */
@@ -383,7 +386,7 @@ function decideCommand(id: unknown, params: Record<string, unknown>): ToolDecisi
     // sheet.export_dxf takes its layer profile as an object, or as text the path of a DXF profile file.
     if (argument === 'profile' && isObject(value)) continue;
     // A photo the user sent (F6) may be laid out as a canvas or compared with the model; it is read, never written.
-    if ((command === 'canvas.insert' || command === 'inspect.compare_picture') && isKeptPhoto(value)) continue;
+    if ((command === 'canvas.insert' || (command === 'inspect.compare_picture' && argument === 'reference')) && isKeptPhoto(value)) continue;
     if (argument === 'font' && typeof value === 'string' && FONT_FAMILY.test(value)) continue;
     if (argument === 'reference') {
       return refuse(`${command} reads its reference from a file; PartBuddy allows only a photo the user sent in this session, at the path PartBuddy gave.`);
@@ -393,6 +396,10 @@ function decideCommand(id: unknown, params: Record<string, unknown>): ToolDecisi
       `${command} with ${argument} reads or writes a file; PartBuddy does not allow that for the assistant. Leave out ${argument} ` +
         'if the command can answer with its content, or continue without it.',
     );
+  }
+  // Several texts at once, each with a font of its own.
+  if (command === 'sketch.edit_text' && params.edits !== undefined && !(Array.isArray(params.edits) && params.edits.every((edit) => { const { font } = objectOr(edit); return font === undefined || (typeof font === 'string' && FONT_FAMILY.test(font)); }))) {
+    return refuse(`${command} takes an installed font by its family name in each of its edits, such as "Arial"; PartBuddy does not let the assistant read a font file.`);
   }
   // The net for a command FILE_ARGUMENTS does not list: a text in `file` or a `path` that is no curve id names a file.
   if (!fileArguments.includes('file') && typeof params.file === 'string') {
