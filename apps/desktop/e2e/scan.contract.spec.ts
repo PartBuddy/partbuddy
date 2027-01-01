@@ -727,6 +727,8 @@ test('a scanned thing is shown sitting in a stand without a pocket, goes along w
     await projectTab(page, 'structure');
     await scan.getByRole('button', { name: 'Hide Klotz' }).click();
     expect(await ask({ action: 'seat', body: 'Tray', up: [0, 0, 1], front: [0, -1, 0], point: [57, 2, 16] })).toContain('now sits in "Tray"');
+    // Put away before, the panel does not come back by itself.
+    await expect(page.getByTestId('scan-panel')).toHaveCount(0);
     const [x = 0, y = 0, z = 0] = await lies();
     expect(z).toBe(5);
     expect(x).toBeGreaterThanOrEqual(38);
@@ -1163,8 +1165,10 @@ test('the guided steps find two scans in one file of points, merge them, fill th
     await expect(panel).toHaveAttribute('data-step', 'use');
     await expect(page.getByTestId('scan-save-stl')).toBeVisible();
     await shot('ready');
-    // Handed to the chat it waits there for the user's words; nothing is sent by itself.
+    const steps = await page.getByTestId('scan-guide-steps').innerText();
+    // Handed to the chat it waits there for the user's words; nothing is sent by itself. The panel goes, the scan stays.
     await page.getByTestId('scan-guide-chat').click();
+    await expect(panel).toHaveCount(0);
     const along = page.getByTestId('composer-scan');
     await expect(along).toContainText('Punkte');
     await expect(page.getByTestId('composer').getByRole('textbox')).toBeFocused();
@@ -1175,10 +1179,16 @@ test('the guided steps find two scans in one file of points, merge them, fill th
     await page.keyboard.press('Enter');
     await expect(chat.getByText(/A holder for the wall/).first()).toContainText(/3D scan "Punkte", [\d.]+ × [\d.]+ × [\d.]+ mm\..*not measured/s);
     await expect(along).toHaveCount(0);
-    // Closed it stays away, a click on the scan in the list brings it back where it was.
+    await expect(panel).toHaveCount(0);
+    // In a narrow window the chat, opened for the scan, folded the list. A click on the scan there brings the panel back with all its steps.
+    await projectTab(page, 'structure');
+    await expect(scan).toHaveAttribute('data-visible', 'true');
+    await scan.click();
+    await expect(panel).toHaveAttribute('data-step', 'use');
+    expect(await page.getByTestId('scan-guide-steps').innerText()).toBe(steps);
+    // So it does once closed by hand.
     await page.getByTestId('scan-guide-close').click();
     await expect(panel).toHaveCount(0);
-    // In a narrow window the chat, opened for the scan, folded the list.
     await projectTab(page, 'structure');
     await scan.click();
     await expect(panel).toHaveAttribute('data-step', 'use');

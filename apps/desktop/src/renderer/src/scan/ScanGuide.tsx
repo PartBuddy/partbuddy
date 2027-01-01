@@ -320,6 +320,8 @@ export function ScanGuide() {
             isDisabled={!chat}
             disabledReason={t('scan.guide.use.noChat')}
             onPress={() => {
+              // The work goes on in the chat: the panel would only cover the part. A click on the scan brings it back.
+              closeGuide();
               useStudio.setState({ scanForChat: scan.id });
               useStudio.getState().requestAssistant('describe');
             }}
