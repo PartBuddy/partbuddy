@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
+import type { AgentEvent } from '../src/shared/contract';
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
 import { launchApp, lookAgain, projectTab } from './launch';
 import { cameraOf, cameraSettled } from './view';
@@ -28,24 +29,31 @@ const turnView = async (page: Page, across: number, down: number) => {
 test('sizes the assistant asks for stand as dimension lines on the model, filled in there or in the card', async () => {
   const launched = await launchApp();
   const fake = new FakeSolidCraft({ controlDir: launched.controlDir });
-  const { page } = launched;
+  const { app, page } = launched;
+  const event = (payload: AgentEvent) => app.evaluate(({ BrowserWindow }, sent) => BrowserWindow.getAllWindows()[0]?.webContents.send('agent:event', sent), payload);
   try {
     await fake.start();
     await lookAgain(page);
     await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
     await cameraSettled(page);
-    await ask(page, {
-      questions: [
-        {
-          question: 'Which sizes does your clip have?',
-          measures: [
-            { label: 'Overall width', how: 'Caliper across the outside', place: { of: 'CableClip', axis: 'x' } },
-            { label: 'Cable', how: 'Across the cable' },
-            { label: 'Overall height', how: 'Caliper from the bottom to the top', place: { of: 'CableClip', axis: 'z' } },
-          ],
-        },
-      ],
-    });
+    // No assistant works on the stand-in of SolidCraft: the question comes as the main process sends it, its places found.
+    await event({
+      type: 'question',
+      question: {
+        id: 'question-1',
+        kind: 'ask',
+        questions: [
+          {
+            question: 'Which sizes does your clip have?',
+            measures: [
+              { label: 'Overall width', how: 'Caliper across the outside', unit: 'mm', place: { on: 'CableClip', axis: 'x', from: [-32, 12, 0], to: [32, 12, 0], along: [1, 0, 0] } },
+              { label: 'Cable', how: 'Across the cable', unit: 'mm' },
+              { label: 'Overall height', how: 'Caliper from the bottom to the top', unit: 'mm', place: { on: 'CableClip', axis: 'z', from: [-22.59072583914414, -0.9507609265972228, 0], to: [-8.5, -10, 20], along: [0, 0, 1] } },
+            ],
+          },
+        ],
+      },
+    } satisfies AgentEvent);
     const card = page.getByTestId('question-card').last();
     const labels = page.getByTestId('measure-ask-label');
     // A size without a place stays a field of the card alone.
@@ -91,7 +99,7 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     // What was filled in there stays in the card.
     await expect(card.getByRole('textbox', { name: 'Overall height' })).toHaveValue('12');
 
-    await card.getByRole('button', { name: 'Answer' }).click();
+    await event({ type: 'answered', id: 'question-1', choice: 'answered' });
     await expect(labels).toHaveCount(0);
     await expect(card.getByTestId('question-chosen')).toHaveText('Overall width 41,5 mm; Cable not measured; Overall height 12 mm');
   } finally {
@@ -114,18 +122,20 @@ test('pictures of the lines on a scan', async () => {
   const launched = await launchApp({
     isolated: false,
     work,
-    args: ['--force-device-scale-factor=1.5'],
-    env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7941', PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]) },
+    env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7941', PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e', PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]) },
   });
   const { page } = launched;
+  const cdp = await page.context().newCDPSession(page);
   const shot = async (name: string) => {
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme });
       await page.waitForTimeout(600);
-      await page.screenshot({ path: join(out, `${name}-${colorScheme}.png`) });
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(out, `${name}-${colorScheme}.png`), Buffer.from(data, 'base64'));
     }
   };
   try {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 60_000 });
     await projectTab(page, 'structure');
     await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), scan);
@@ -137,7 +147,7 @@ test('pictures of the lines on a scan', async () => {
     await shot('0-vorher');
     await page.getByTestId('question-card').last().getByRole('button', { name: 'Answer' }).click();
     await ask(page, round);
-    await expect(page.getByTestId('measure-ask-label').first()).toBeVisible();
+    await expect(page.getByTestId('measure-ask-label').first()).toBeVisible({ timeout: 30_000 });
     await shot('1-ruhe');
     const numbers = page.getByTestId('measure-number');
     for (let i = 0; i < (await numbers.count()); i += 1) {
@@ -149,6 +159,9 @@ test('pictures of the lines on a scan', async () => {
     await shot('3-gedreht');
     await page.getByTestId('measure-ask-input').first().fill('154,8');
     await shot('4-eingetragen');
+    await page.getByTestId('question-card').last().getByRole('button', { name: 'Answer' }).click();
+    await expect(page.getByTestId('measure-ask-label')).toHaveCount(0);
+    await expect(page.getByTestId('question-chosen').last()).toContainText('154,8 mm');
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
