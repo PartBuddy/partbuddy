@@ -171,6 +171,10 @@ export function reduce(items: ConversationItem[], event: AgentEvent): Conversati
   }
 }
 
+/** Whether the assistant changed the design since the user's last message. */
+export const hasBuilt = (items: readonly ConversationItem[]): boolean =>
+  items.findLastIndex((item) => item.kind === 'step' && !item.archived && item.step.source === 'assistant') > items.findLastIndex((item) => item.kind === 'user');
+
 /** The conversation as it is kept with the design: what the chat shows, without tool details and pictures. */
 export function toStored(items: readonly ConversationItem[]): StoredChatItem[] {
   return items

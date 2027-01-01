@@ -1068,6 +1068,16 @@ test('the guided steps find two scans in one file of points, merge them, fill th
     await projectTab(page, 'structure');
     await scan.click();
     await expect(panel).toHaveAttribute('data-step', 'use');
+    // Once the assistant builds, the panel makes room for the part; a click on the scan brings it back.
+    await showAssistant(page);
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(chat.getByTestId('step-card')).toHaveCount(1, { timeout: 60_000 });
+    await expect(panel).toHaveCount(0);
+    await shot('building');
+    await projectTab(page, 'structure');
+    await scan.click();
+    await expect(panel).toHaveAttribute('data-step', 'use');
     await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(page.getByTestId('scan-undo')).toHaveCount(0, { timeout: 30_000 });
