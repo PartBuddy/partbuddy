@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { placeWishSchema, type MeasurePlaceOn, type PlaceWishOf } from '../../shared/measurePlace';
 import { parameterNameSchema, type AgentEvent, type AgentQuestion, type MessageAnswer } from '../../shared/contract';
 import { STANDARD_TOPICS } from '../../shared/standards';
 import { ASSEMBLY_TOOL } from './assemblyTool';
@@ -33,7 +34,7 @@ export const OPTIONS_OR_MEASURES = 'give each question either options (answers t
 /** Refusal of a sheet that would set an angle, or one parameter twice. */
 export const PARAMETER_IN_MM = 'parameter only for a size in mm, and each parameter for one size only';
 const measureInput = z
-  .object({ label: z.string().trim().min(1).max(60), how: z.string().trim().min(1).max(200), unit: z.string().trim().min(1).max(8).optional(), parameter: parameterNameSchema.optional() })
+  .object({ label: z.string().trim().min(1).max(60), how: z.string().trim().min(1).max(200), unit: z.string().trim().min(1).max(8).optional(), parameter: parameterNameSchema.optional(), place: placeWishSchema.optional() })
   .strict()
   .refine((measure) => measure.parameter === undefined || (measure.unit ?? 'mm') === 'mm', { error: PARAMETER_IN_MM });
 const questionInput = z
@@ -89,7 +90,7 @@ const askTool: UpstreamTool = {
     'recommended (it is preselected) and say why in its detail; every option must work as it is, without anything typed. ' +
     'Use multiSelect when several options can apply. For sizes the user has to measure use measures: a sheet with an empty ' +
     'field for each size. Never offer guessed or typical values for them, neither as options nor in the words of the sheet: ' +
-    'users confirm those unmeasured. ' +
+    'users confirm those unmeasured. Where the thing is a scan or body in the view, give each measure its place on it. ' +
     // audit R25: true on every route, whether research is on or not.
     'Ask what matters for the part and cannot be settled from the request, the picture, PartBuddy\'s tools or, where you ' +
     'may research, the web (what it attaches to and how, sizes of the objects involved, loads, cables and access, print ' +
@@ -139,6 +140,20 @@ const askTool: UpstreamTool = {
                     description:
                       'Name of the length parameter in the design that is exactly this size, e.g. one marked [assumed]: PartBuddy sets it to the measured value. ' +
                       'Leave it out when the parameter adds a clearance or is a formula, and set it yourself after the answer.',
+                  },
+                  place: {
+                    type: 'object',
+                    description:
+                      'Where the size is on a body or scan in the view: PartBuddy draws it there as a dimension line with its field, so the user measures at the right spot. ' +
+                      'Give it whenever the thing to measure is shown there. Either axis, for the whole size along it, or from and to. Take the coordinates from what your tools told you, never guess them; leave place out when you do not know it.',
+                    properties: {
+                      of: { type: 'string', maxLength: 200, description: 'The body or scan by name.' },
+                      axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'The whole size of it along this axis, at its outermost points.' },
+                      from: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'Where one jaw of the caliper touches the surface, within 1 to 2 mm.' },
+                      to: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'Where the other one touches. The line between both is the direction measured in, so keep the other coordinates alike for a size straight across.' },
+                    },
+                    required: ['of'],
+                    additionalProperties: false,
                   },
                 },
                 required: ['label', 'how'],
@@ -275,6 +290,10 @@ export class Questions {
   private hold: 'plan' | 'cancel' | null = null;
   /** A plan got Go in this conversation, so a new part may be built. */
   private approved = false;
+  /** The last sheet was refused for its places: the next one is shown, whatever becomes of them. */
+  private misplaced = false;
+  /** A question whose places are still looked for: the user has not seen it yet. */
+  private looking: AgentQuestion | null = null;
   /** The `partbuddy_standard` topics read in this conversation. */
   private readonly read = new Set<string>();
 
@@ -284,6 +303,8 @@ export class Questions {
     private readonly named: (name: string) => void = () => undefined,
     /** A new part only after a plan with Go; the test doubles of the E2E tests build at once (PARTBUDDY_PLAN_FIRST=0). */
     private readonly planFirst: boolean = process.env.PARTBUDDY_PLAN_FIRST !== '0',
+    /** Finds where on the model sizes are taken, in the order asked; `miss` says why there is no sure place. */
+    private readonly find: (wishes: PlaceWishOf[]) => Promise<(MeasurePlaceOn | { miss: string })[]> = () => Promise.reject(new Error('no view')),
   ) {}
 
   /** The open question or plan, if any. */
@@ -382,18 +403,25 @@ export class Questions {
     return `[PartBuddy: this message answers your questions ${asked}.]`;
   }
 
+  /** The user stopped the turn: a question not shown yet does not come after it. */
+  stopped(): void {
+    if (this.looking && this.pending === this.looking) this.pending = null;
+  }
+
   /** Drops an open question and the flow, for example when the conversation starts anew. */
   clear(): void {
     this.pending = null;
     this.hold = null;
     this.approved = false;
+    this.misplaced = false;
     this.read.clear();
   }
 
-  private show(name: string, args: Record<string, unknown>): ToolResult {
+  private async show(name: string, args: Record<string, unknown>): Promise<ToolResult> {
     if (this.pending) return refusal('A question or plan is already waiting for the user. End your turn now.');
     this.sequence += 1;
     const id = `question-${this.sequence}`;
+    let unplaced = '';
     if (name === ASK_TOOL) {
       // A model that still sends one question without the round around it gets a round of one.
       const parsed = askInput.safeParse(typeof args.question === 'string' && !('questions' in args) ? { questions: [args] } : args);
@@ -412,7 +440,41 @@ export class Questions {
               ...(entry.multiSelect ? { multiSelect: true as const } : {}),
             }),
       }));
-      this.pending = { id, kind: 'ask', questions };
+      const asked: AgentQuestion = { id, kind: 'ask', questions };
+      // Open already while the places are looked for, so nothing sent along with the question builds past it.
+      this.pending = asked;
+      const wished = parsed.data.questions.flatMap((entry, i) => (entry.measures ?? []).flatMap((measure, n) => (measure.place ? [{ i, n, label: measure.label, wish: measure.place }] : [])));
+      if (wished.length > 0) {
+        this.looking = asked;
+        const found = await this.find(wished.map(({ wish }) => wish)).catch(() => null);
+        if (this.pending !== asked) return refusal('The conversation went on before your question was shown.');
+        const missed = wished.flatMap(({ label }, k) => {
+          const place = found?.[k];
+          return place && 'miss' in place ? [`"${label}": ${place.miss}`] : [];
+        });
+        if (missed.length > 0 && !this.misplaced) {
+          this.misplaced = true;
+          this.pending = null;
+          return refusal(`Not shown yet: no sure place on the model for ${missed.join('; ')}. Call ${ASK_TOOL} again with the place put right, or without place for a size you do not know it of.`);
+        }
+        const placed = new Map(wished.map(({ i, n }, k) => [`${String(i)}.${String(n)}`, found?.[k]]));
+        this.pending = {
+          ...asked,
+          questions: questions.map((entry, i) =>
+            'measures' in entry
+              ? {
+                  ...entry,
+                  measures: entry.measures.map((measure, n) => {
+                    const place = placed.get(`${String(i)}.${String(n)}`);
+                    return place && !('miss' in place) ? { ...measure, place } : measure;
+                  }),
+                }
+              : entry,
+          ),
+        };
+        if (!found || missed.length > 0) unplaced = ` Without a dimension line on the model: ${found ? missed.join('; ') : 'the view did not answer'}. Leave that as it is.`;
+      }
+      this.misplaced = false;
     } else {
       const parsed = planInput.safeParse(fitPlan(args));
       if (!parsed.success) return refusal(`Invalid ${PLAN_TOOL} input: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`.slice(0, 500));
@@ -423,6 +485,6 @@ export class Questions {
       if (parsed.data.name) this.named(parsed.data.name);
     }
     this.emit({ type: 'question', question: this.pending });
-    return text(name === PLAN_TOOL ? `${SHOWN} ${STANDARD_REMINDER}` : SHOWN);
+    return text(name === PLAN_TOOL ? `${SHOWN} ${STANDARD_REMINDER}` : `${SHOWN}${unplaced}`);
   }
 }

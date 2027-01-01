@@ -147,6 +147,8 @@ function FieldLabel({ label, unit }: { label: ReactNode; unit?: string | undefin
 }
 
 export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className' | 'children' | 'style'>, FieldChromeProps {
+  /** With a unit: no frame of its own, where what it stands in draws one and shows the focus. */
+  bare?: boolean;
   placeholder?: string;
   /** Shown inside the frame on the right (a unit, a suffix); hidden from screen readers, so say it in the label. */
   unit?: string;
@@ -161,14 +163,14 @@ export interface TextFieldProps extends Omit<AriaTextFieldProps, 'className' | '
 }
 
 /** A one-line text field with its label, hint and error (UI 2027 concept, section 10). */
-export function TextField({ label, hint, error, disabledReason, size = 'md', inline, className, style, testId, inputTestId, errorTestId, inputRef, placeholder, unit, numeric, inputClassName = '', 'aria-keyshortcuts': keys, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, disabledReason, size = 'md', inline, className, style, testId, inputTestId, errorTestId, inputRef, placeholder, unit, numeric, bare, inputClassName = '', 'aria-keyshortcuts': keys, ...props }: TextFieldProps) {
   const align = numeric || unit ? `text-right ${figures(typeof props.value === 'string' && props.value.trimStart().startsWith('-'))}` : '';
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} inline={inline} className={className} style={style} testId={testId}>
       <AriaTextField {...props} isInvalid={Boolean(error) || props.isInvalid === true} className="contents">
         <FieldLabel label={label} unit={unit} />
         {unit ? (
-          <Group className={`flex items-center gap-1 pr-2 ${inline ? 'min-w-0 flex-1' : ''} ${boxSizes[size]} ${fieldBox}`}>
+          <Group className={`flex items-center gap-1 pr-2 ${inline ? 'min-w-0 flex-1' : ''} ${boxSizes[size]} ${bare ? 'text-text' : fieldBox}`}>
             <Input ref={inputRef} aria-keyshortcuts={keys} placeholder={placeholder ?? ''} className={`h-full w-full min-w-0 bg-transparent pl-2 outline-none placeholder:text-text-subtle ${align} ${inputClassName}`} data-testid={inputTestId} />
             <span aria-hidden className="shrink-0 text-xs text-text-subtle">
               {unit}

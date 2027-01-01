@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { measurePlaceSchema, placeWishSchema } from './measurePlace';
+
 /**
  * 3D scans of the open project: templates to look at, measure and fit parts to. A scan is a file of the project and
  * never a body of the design (main/projects/scans.ts).
@@ -157,6 +159,8 @@ export const scanAskSchema = z.discriminatedUnion('ask', [
   /** No scan either: how far the bodies reach each of these ways (unit directions), for standing.ts. */
   z.object({ ask: z.literal('reach'), bodies: z.array(z.string().max(200)).min(1).max(50), revision: z.number(), ways: z.array(vec3).min(1).max(20) }).strict(),
   z.object({ ask: z.literal('sizes') }).strict(),
+  /** No scan either: where on the bodies and scans the sizes of a measuring sheet are taken (questions.ts). */
+  z.object({ ask: z.literal('places'), wishes: z.array(placeWishSchema).min(1).max(32), revision: z.number() }).strict(),
   /** Waits until the scans lie where the design of this `revision` puts them. */
   z.object({ ask: z.literal('settled'), revision: z.number() }).strict(),
   z.object({ ask: z.literal('faces'), scan: scanIdSchema, point: vec3.optional() }).strict(),
@@ -188,6 +192,8 @@ export const scanAnswers = {
   standing: z.object({ base: z.array(point2).min(1), bottom: z.number(), bodies: z.array(z.object({ centre: vec3, volume: z.number().positive(), surface: z.number().positive() })).min(1).max(50) }),
   reach: z.array(z.number()).min(1).max(20),
   settled: z.null(),
+  /** In the order asked; `miss`: why there is none, for the assistant. */
+  places: z.array(z.union([measurePlaceSchema, z.object({ miss: z.string().max(1000) }).strict()])).max(32),
   /** `putBack`: where what broke off was put back, so the scan there was never scanned. `seated`: the body it is shown sitting in now. */
   sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })), seated: z.string().optional() })).max(MAX_SCANS),
   /** `open`: the side of the whole part nothing was scanned of. `designed`: the mesh of a CAD program, not a scan (scanCad.ts). */

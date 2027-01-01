@@ -1,0 +1,70 @@
+import { BoxGeometry, type BufferGeometry, CylinderGeometry } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { describe, expect, it } from 'vitest';
+
+import { placeHolds, placeOn, type MeasurePlace } from './measurePlace';
+
+const withTree = <G extends BufferGeometry>(geometry: G): G => {
+  geometry.boundsTree = new MeshBVH(geometry);
+  return geometry;
+};
+/** 40 × 20 × 10 mm round the origin. */
+const block = () => withTree(new BoxGeometry(40, 20, 10));
+const placed = (found: ReturnType<typeof placeOn>): MeasurePlace => {
+  if ('miss' in found) throw new Error(found.miss);
+  return found;
+};
+const near = (a: number[], b: number[]) => {
+  a.forEach((value, i) => {
+    expect(value).toBeCloseTo(b[i] ?? NaN, 3);
+  });
+};
+
+describe('the place of a size on the model', () => {
+  it('takes the whole size along an axis between two points opposite each other', () => {
+    const { from, to, along } = placed(placeOn(block(), { axis: 'x' }));
+    expect(from[0]).toBe(-20);
+    expect(to[0]).toBe(20);
+    expect(from.slice(1)).toEqual(to.slice(1));
+    expect(along).toEqual([1, 0, 0]);
+  });
+
+  it('moves roughly named ends along their line onto the surface', () => {
+    const { from, to } = placed(placeOn(block(), { from: [-22, 3, 1], to: [18.5, 3, 1] }));
+    near(from, [-20, 3, 1]);
+    near(to, [20, 3, 1]);
+  });
+
+  it('takes an edge, where the line only runs along the surface', () => {
+    const { from, to } = placed(placeOn(block(), { from: [-20, -10, 5], to: [20, -10, 5] }));
+    near(from, [-20, -10, 5]);
+    near(to, [20, -10, 5]);
+  });
+
+  it('takes a diameter', () => {
+    const { from, to } = placed(placeOn(withTree(new CylinderGeometry(15, 15, 30, 128)), { from: [-14, 2, 0], to: [14, 2, 0] }));
+    expect(to[0] - from[0]).toBeCloseTo(30, 1);
+  });
+
+  it('gives no place where the surface is too far, and says how far', () => {
+    expect(placeOn(block(), { from: [-30, 3, 1], to: [20, 3, 1] })).toEqual({ miss: 'from', off: 10 });
+    expect(placeOn(block(), { from: [-20, 3, 1], to: [0, 3, 1] })).toMatchObject({ miss: 'to' });
+    expect(placeOn(block(), { from: [1, 1, 1], to: [1, 1, 1] })).toMatchObject({ miss: 'short' });
+  });
+
+  it('gives no place between two walls about as near', () => {
+    // The wall is 2 mm thick and the place named in its middle.
+    expect(placeOn(withTree(new BoxGeometry(2, 40, 40)), { from: [-0.1, 0, 0], to: [30, 0, 0] })).toMatchObject({ miss: 'unsure' });
+  });
+
+  it('no longer holds once the body moved or grew', () => {
+    const place = placed(placeOn(block(), { from: [-20, 3, 1], to: [20, 3, 1] }));
+    expect(placeHolds(block(), place)).toBe(true);
+    const moved = new BoxGeometry(40, 20, 10);
+    moved.translate(3, 0, 0);
+    expect(placeHolds(withTree(moved), place)).toBe(false);
+    const all = placed(placeOn(block(), { axis: 'x' }));
+    expect(placeHolds(block(), all, 'x')).toBe(true);
+    expect(placeHolds(withTree(new BoxGeometry(44, 20, 10)), all, 'x')).toBe(false);
+  });
+});

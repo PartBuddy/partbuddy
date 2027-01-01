@@ -3,6 +3,7 @@ import { Box3 } from 'three';
 
 import type { FormAsk, ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
+import { findPlaces } from '../assistant/measureLines';
 import { attach, BUILT, mirrored, offerRestore } from './actions';
 import { seatedIn, seatInto, settled, unseat } from './follow';
 import { scanPicture } from './picture';
@@ -24,6 +25,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
     await settled(ask.revision);
     return null;
   }
+  if (ask.ask === 'places') return findPlaces(ask.wishes, ask.revision);
   const { scans } = useStudio.getState();
   if (ask.ask === 'sizes')
     return scans.flatMap((entry) => {

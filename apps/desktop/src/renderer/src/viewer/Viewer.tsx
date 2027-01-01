@@ -45,6 +45,7 @@ import { silhouetteMaterial } from './silhouette';
 import { faceGeometry, outlineLines, outlineMaskMaterial, outlineScene } from './selectionOutline';
 import { bodiesBox, keeps, useSectionPlanes } from './section';
 import { SectionHandle } from './SectionHandle';
+import { MeasureAsk } from './MeasureAsk';
 import { MeasureLayer, snapOfPick } from './MeasureTool';
 import { Printability, usePrintability, useWallTints } from './printability';
 import { beforeTone } from './wallTint';
@@ -1802,6 +1803,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <ScenePins bodies={bodies} />
           <FindingMarks bodies={shown} />
           <MeasureLayer bodies={bodies} color={colors.selection} halo={colors.background} />
+          <MeasureAsk bodies={shown} planes={planes} color={colors.dimension} halo={colors.background} active={colors.selection} />
           <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
           <ParameterGhost color={colors.selection} />
           <Picker bodies={bodies} meshes={meshes} scanGroup={scanGroup} />

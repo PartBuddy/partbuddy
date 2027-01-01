@@ -244,7 +244,7 @@ export function frameBoxes(controls: CameraControls, boxes: readonly Box3[], dir
   void controls.setFocalOffset(aside[0], -aside[1], 0, animate);
 }
 
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Glides every body group toward its target pose (about a third of a second), and keeps drawing

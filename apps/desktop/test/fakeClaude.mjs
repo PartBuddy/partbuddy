@@ -628,6 +628,18 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // PARTBUDDY_MEASURE_ASK (the round as JSON): every message but an answer asks it, "nur Worte" without the places
+    // (pictures of the sheet before and after, e2e/measure-on-model.spec.ts).
+    if (process.env.PARTBUDDY_MEASURE_ASK) {
+      const sheet = JSON.parse(process.env.PARTBUDDY_MEASURE_ASK, (key, value) => (key === 'place' && content.includes('nur Worte') ? undefined : value));
+      const answered = content.includes('answered your questions');
+      const asked = answered ? null : await client.callTool({ name: 'partbuddy_ask', arguments: sheet });
+      await client.close();
+      const failed = asked?.isError || asked?.content?.[0]?.text?.includes('Without a dimension line') ? asked.content[0].text : null;
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: failed ?? (answered ? 'Danke.' : 'Miss bitte nach, dann passt der Ständer.') }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "phone holder" (question rounds, 2026-11-06): asks a round of two questions, then repeats
     // PartBuddy's note and the answer lines it got.
     if (content.includes('phone holder') || content.includes('mug') || content.includes('answered your questions')) {

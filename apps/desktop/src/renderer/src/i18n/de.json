@@ -427,6 +427,10 @@
       "own": "Eigener Wert",
       "measureHint": "Was du gerade nicht messen kannst, lass leer. Der Assistent erfährt, dass es nicht gemessen ist.",
       "notMeasured": "nicht gemessen",
+      "atLine": "Maß {number}: {label} ({unit})",
+      "onScan": "Am Scan: {value} mm",
+      "onModel": "Am Modell: {value} mm",
+      "showPlace": "Stelle {number} am Modell zeigen: {label}",
       "wrongSize": "Eine Zahl über 0 eingeben."
     },
     "planCard": {

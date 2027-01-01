@@ -58,9 +58,9 @@ export function worldPerPixel(camera: PerspectiveCamera | OrthographicCamera, he
 /**
  * A filled arrowhead with its tip at `tip`, pointing along `direction`, lying in the plane of `side`; the same size on
  * screen at any zoom. `size`: a fixed scale instead, for a parent that already scales with the zoom (the angle's arc);
- * `onTop`: drawn over the part like the measure lines.
+ * `onTop`: drawn over the part like the measure lines; `order`: also over see-through lines and their rims, which come later.
  */
-export function Arrow({ tip, direction, side, color, size, onTop = false }: { tip: Vec3; direction: Vec3; side: Vec3; color: Color; size?: number; onTop?: boolean }) {
+export function Arrow({ tip, direction, side, color, size, onTop = false, order }: { tip: Vec3; direction: Vec3; side: Vec3; color: Color; size?: number; onTop?: boolean; order?: number }) {
   const mesh = useRef<Mesh>(null);
   const at = useMemo(() => new Vector3(...tip), [tip]);
   const quaternion = useMemo(() => {
@@ -74,8 +74,8 @@ export function Arrow({ tip, direction, side, color, size, onTop = false }: { ti
     if (mesh.current && size === undefined) mesh.current.scale.setScalar(STYLE.arrowLength * worldPerPixel(camera, height, at));
   });
   return (
-    <mesh ref={mesh} geometry={ARROW} position={tip} quaternion={quaternion} scale={size ?? 1} renderOrder={onTop ? 4 : 0} raycast={() => null}>
-      <meshBasicMaterial color={color} side={DoubleSide} depthTest={!onTop} />
+    <mesh ref={mesh} geometry={ARROW} position={tip} quaternion={quaternion} scale={size ?? 1} renderOrder={order ?? (onTop ? 4 : 0)} raycast={() => null}>
+      <meshBasicMaterial color={color} side={DoubleSide} depthTest={!onTop} transparent={order !== undefined} />
     </mesh>
   );
 }

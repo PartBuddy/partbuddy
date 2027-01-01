@@ -4,6 +4,7 @@ import { eventChannels, invokeChannels, type EventChannel, type InvokeChannel } 
 import { keptSketchSchema, sketchStateSchema } from './sketch';
 import { drawingSvg, naturalWidth, parseDrawing } from './svgDrawing';
 import { assemblyPlanSchema } from './assembly';
+import { measurePlaceSchema } from './measurePlace';
 import { MAX_HULL_BYTES, MAX_PIECE_BYTES, pieceResultSchema, pocketResultSchema, scanAnswerSchema, scanAskSchema, scanControlSchema, scanEntrySchema, scanFollowsSchema, scanFreeformResultSchema, scanFreeformSchema, scanIdSchema, scanInsertResultSchema, scanInsertSchema, scanListSchema, scanSettleSchema, scanSketchResultSchema, scanSketchSchema } from './scan';
 import { acceptedFindingSchema, acceptedFindingsSchema } from './acceptedFindings';
 import { LOGO_DEPTH_MAX, LOGO_WIDTH_MAX } from './drawingPlacement';
@@ -714,8 +715,8 @@ export const workStepSchema = z
 export const workStepStateSchema = z.enum(['applied', 'undone', 'discarded']);
 
 export const parameterNameSchema = z.string().regex(/^[\p{L}_][\p{L}\p{N}_]{0,99}$/u);
-/** A size the user is to measure: its name, how to take it, its unit, and the length parameter PartBuddy sets to it. */
-export const measureSchema = z.object({ label: z.string().max(60), how: z.string().max(200), unit: z.string().max(8), parameter: parameterNameSchema.optional() }).strict();
+/** A size the user is to measure: its name, how to take it, its unit, the length parameter PartBuddy sets to it, and where it is on the model. */
+export const measureSchema = z.object({ label: z.string().max(60), how: z.string().max(200), unit: z.string().max(8), parameter: parameterNameSchema.optional(), place: measurePlaceSchema.optional() }).strict();
 
 /**
  * One question of a round: 2 to 5 answers, the assistant's recommendation marked, one or several to pick; or a

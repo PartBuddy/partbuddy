@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { join, relative, resolve } from 'node:path';
+
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 /**
  * Test double for SolidCraft's control channel (SolidCraft 0.30.1 docs/control-protocol.md). It
@@ -46,6 +48,14 @@ function modelFaces(moved: Set<string>): { body: string; faces: Record<string, u
   };
 }
 
+/** The cable clip made `taller` times as high. */
+function clip(taller: number): Uint8Array {
+  const files = unzipSync(readFileSync(join(fixtureDir, 'cable-clip.3mf')));
+  const name = '3D/3dmodel.model';
+  const model = strFromU8(files[name] as Uint8Array).replace(/(<vertex [^>]*z=")([^"]+)/g, (_, start: string, z: string) => `${start}${String(Number(z) * taller)}`);
+  return zipSync({ ...files, [name]: strToU8(model) });
+}
+
 export interface FakeOptions {
   controlDir: string;
   /** Write the discovery files (`current.port`, token, pid). Default true. */
@@ -72,6 +82,8 @@ export class FakeSolidCraft {
   readonly methods: string[] = [];
   readonly exports: { path: string; format: string; bodies: unknown }[] = [];
   revision = 1;
+  /** Times the cable clip is as high as the fixture. */
+  taller = 1;
   bodies = ['CableClip'];
   /** Bodies and sketch ids `browser.visibility` hid. */
   hidden = new Set<string | number>();
@@ -268,7 +280,7 @@ export class FakeSolidCraft {
         const path = resolve(String(params.path));
         const inside = allowed.some((dir) => !relative(resolve(dir), path).startsWith('..'));
         if (allowed.length > 0 && !inside) throw new Error(`${path}: outside the folders this agent may use`);
-        if (params.format === '3mf-tagged') copyFileSync(join(fixtureDir, 'cable-clip.3mf'), path);
+        if (params.format === '3mf-tagged') writeFileSync(path, clip(this.taller));
         else if (params.format === '3mf' || params.format === 'stl' || params.format === 'step') writeFileSync(path, `fake ${params.format}`);
         else throw new Error(`fake does not export ${String(params.format)}`);
         this.exports.push({ path, format: params.format, bodies: params.bodies });
