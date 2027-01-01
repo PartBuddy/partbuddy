@@ -6,6 +6,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { crossingCorners } from './meshCrossings';
 import { movedScan } from './scanEdit';
 import type { ScanMesh } from './scan';
+import { distanceIn } from './scanNear';
 
 /**
  * The fit hull of a scan: a closed solid a little larger than the scanned thing, to cut a pocket with. A scan is open and
@@ -182,15 +183,16 @@ function distances(scan: ScanMesh, clearance: number, bridge: number): { grid: G
       for (let y = low[1] ?? 0; y <= (high[1] ?? -1); y += 1) near.fill(1, (low[0] ?? 0) + nx * (y + ny * z), (high[0] ?? -1) + 1 + nx * (y + ny * z));
   }
   const inside = new Float32Array(total).fill(FAR);
-  const point = new Vector3();
-  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  const distance = distanceIn(tree);
   for (let z = 0, i = 0; z < nz; z += 1)
-    for (let y = 0; y < ny; y += 1)
+    for (let y = 0; y < ny; y += 1) {
+      let last = Infinity;
       for (let x = 0; x < nx; x += 1, i += 1) {
-        if (!near[i]) continue;
-        const found = tree.closestPointToPoint(point.set(origin[0] + x * step, origin[1] + y * step, origin[2] + z * step), hit, 0, reach + step);
-        if (found) inside[i] = found.distance;
+        // One step on, the scan is at most a step further away.
+        last = near[i] ? distance(origin[0] + x * step, origin[1] + y * step, origin[2] + z * step, Math.min(reach + step, last + 1.001 * step)) : Infinity;
+        if (last < FAR) inside[i] = last;
       }
+    }
   // Closing: where the middle of a ball of `bridge` gets to from outside, without touching the scan.
   const wall = near;
   for (let i = 0; i < total; i += 1) wall[i] = (inside[i] ?? FAR) < 0.87 * step ? 1 : 0;
@@ -263,31 +265,26 @@ export function squares(marked: Uint8Array, [nx, ny, nz]: Vec3): Float32Array {
 
 /** Every point reached from the grid's corner over points that are `free`. */
 export function flood([nx, ny, nz]: Vec3, free: (i: number) => boolean): Uint8Array {
-  const total = nx * ny * nz;
-  const reached = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 1;
-  reached[0] = 1;
-  while (head < tail) {
-    const i = queue[head] ?? 0;
-    head += 1;
-    const x = i % nx;
-    const y = Math.floor(i / nx) % ny;
-    const visit = (j: number) => {
-      if (j < 0 || j >= total || reached[j] || !free(j)) return;
-      reached[j] = 1;
-      queue[tail] = j;
-      tail += 1;
-    };
-    if (x > 0) visit(i - 1);
-    if (x < nx - 1) visit(i + 1);
-    if (y > 0) visit(i - nx);
-    if (y < ny - 1) visit(i + nx);
-    visit(i - nx * ny);
-    visit(i + nx * ny);
+  const [layer, total] = [nx * ny, nx * ny * nz];
+  // 0 not reached yet, 1 reached, 2 not free: each point is asked once, and a whole run of a row is reached at a time.
+  const state = new Uint8Array(total);
+  for (let i = 1; i < total; i += 1) if (!free(i)) state[i] = 2;
+  const starts = [0];
+  for (let start = starts.pop(); start !== undefined; start = starts.pop()) {
+    if (state[start] !== 0) continue;
+    const row = start - (start % nx);
+    let [from, to] = [start, start];
+    while (from > row && state[from - 1] === 0) from -= 1;
+    while (to < row + nx - 1 && state[to + 1] === 0) to += 1;
+    state.fill(1, from, to + 1);
+    const y = (row / nx) % ny;
+    for (const beside of [y > 0 ? -nx : 0, y < ny - 1 ? nx : 0, -layer, layer]) {
+      if (beside === 0 || from + beside < 0 || from + beside >= total) continue;
+      for (let i = from + beside; i <= to + beside; i += 1) if (state[i] === 0 && (i === from + beside || state[i - 1] !== 0)) starts.push(i);
+    }
   }
-  return reached;
+  for (let i = 0; i < total; i += 1) if (state[i] === 2) state[i] = 0;
+  return state;
 }
 
 /** Closes the hull at the top of the grid and fills hollows nothing gets into. */

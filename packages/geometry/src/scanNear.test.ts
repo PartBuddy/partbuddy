@@ -1,0 +1,30 @@
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { describe, expect, it } from 'vitest';
+
+import { distanceIn } from './scanNear';
+import { random } from './scanSurface';
+
+describe('the distance to the nearest triangle', () => {
+  it('is the one the search tree finds itself, for triangles of every shape', () => {
+    const next = random(7);
+    // Slivers, points and triangles of up to 2 mm strewn over 20 mm.
+    const positions = Float32Array.from({ length: 900 * 9 }, () => 0);
+    for (let t = 0; t < 900; t += 1) {
+      const middle = [next() * 20, next() * 20, next() * 20];
+      const size = t % 10 === 0 ? 0 : 2 * next();
+      for (let k = 0; k < 9; k += 1) positions[t * 9 + k] = (middle[k % 3] ?? 0) + size * next();
+      if (t % 10 === 1) positions.copyWithin(t * 9 + 6, t * 9, t * 9 + 3);
+    }
+    const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(positions, 3)).setIndex(Array.from({ length: 2700 }, (_, i) => i));
+    const tree = new MeshBVH(geometry);
+    const distance = distanceIn(tree);
+    for (let i = 0; i < 3000; i += 1) {
+      const p = new Vector3(next() * 24 - 2, next() * 24 - 2, next() * 24 - 2);
+      const wanted = tree.closestPointToPoint(p)?.distance ?? NaN;
+      expect(Math.abs(distance(p.x, p.y, p.z, Infinity) - wanted)).toBeLessThan(1e-5);
+      expect(Math.abs(distance(p.x, p.y, p.z, wanted + 0.01) - wanted)).toBeLessThan(1e-5);
+      expect(distance(p.x, p.y, p.z, wanted * 0.99)).toBe(Infinity);
+    }
+  });
+});
