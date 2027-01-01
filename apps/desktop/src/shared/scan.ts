@@ -32,12 +32,18 @@ const vec3 = z.tuple([z.number(), z.number(), z.number()]);
  * The body a scan goes along with once it is turned or moved (scan/follow.ts): the faces of the one fitted to it as they lay
  * then (`FaceMark`), and where the scan lay at that moment, if not where its file puts it.
  */
-export const scanFollowsSchema = z
+const scanPlaceSchema = z
   .object({
     faces: z.array(z.object({ name: z.string().max(1000), area: z.number(), centroid: vec3, normal: vec3.optional() }).strict()).min(1).max(100),
     at: z.array(z.number()).length(16).optional(),
+    /** The body it was put into to be seen there (scanSeat.ts), by name; the user can take it out again. */
+    seated: z.string().max(200).optional(),
   })
   .strict();
+export const scanFollowsSchema = scanPlaceSchema.extend({
+  /** What held before it was put in, latest first: its places in that body as it was then, for undo, and what it goes along with once taken out. */
+  earlier: z.array(scanPlaceSchema).max(5).optional(),
+});
 export type ScanFollows = z.infer<typeof scanFollowsSchema>;
 
 export const scanEntrySchema = z
@@ -160,6 +166,8 @@ export const scanAskSchema = z.discriminatedUnion('ask', [
   z.object({ ask: z.literal('picture'), scan: scanIdSchema, side: z.enum(SCAN_SIDES).optional() }).strict(),
   /** Looks for what broke off at `at` and shows the proposals to the user. */
   z.object({ ask: z.literal('restore'), scan: scanIdSchema, at: vec3 }).strict(),
+  /** Puts the scan into `body` as it sits there, or, without one, back to where it was scanned. */
+  z.object({ ask: z.literal('seat'), scan: scanIdSchema, into: z.object({ body: z.string().max(200), revision: z.number(), up: vec3, front: vec3, point: vec3 }).strict().nullable() }).strict(),
   z.object({ ask: z.literal('hull'), scan: scanIdSchema, clearance: z.number().positive(), opening: vec3 }).strict(),
   /** `revision`: the design's with the pocket in it, which the view may show a moment later. */
   z.object({ ask: z.literal('room'), scan: scanIdSchema, body: z.string().max(200), clearance: z.number().positive(), revision: z.number() }).strict(),
@@ -177,8 +185,8 @@ const FORM_ENDS = ['ends', 'parts', 'step', 'hole', 'ring', 'cut'] as const;
 export const scanAnswers = {
   standing: z.object({ base: z.array(point2).min(1), bottom: z.number(), bodies: z.array(z.object({ centre: vec3, volume: z.number().positive(), surface: z.number().positive() })).min(1).max(50) }),
   settled: z.null(),
-  /** `putBack`: where what broke off was put back, so the scan there was never scanned. */
-  sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })) })).max(MAX_SCANS),
+  /** `putBack`: where what broke off was put back, so the scan there was never scanned. `seated`: the body it is shown sitting in now. */
+  sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })), seated: z.string().optional() })).max(MAX_SCANS),
   /** `open`: the side of the whole part nothing was scanned of. `designed`: the mesh of a CAD program, not a scan (scanCad.ts). */
   faces: z.object({
     faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional(), putBack: z.number() })).max(50),
@@ -204,6 +212,8 @@ export const scanAnswers = {
     .object({ middle: z.number(), usual: z.number(), within: z.object({ tenth: z.number(), quarter: z.number() }), apart: z.number(), worst: z.array(z.object({ at: vec3, off: z.number(), area: z.number(), facing: vec3 })).max(20) })
     .nullable(),
   picture: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 0 && bytes.length <= MAX_SCAN_PICTURE_BYTES, 'not a picture'),
+  /** The box it then has; null where it comes to rest nowhere near. */
+  seat: z.object({ min: vec3, max: vec3, moved: z.number(), turned: z.number(), least: z.number() }).nullable(),
   hull: z.object({ stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull'), step: z.number(), filled: z.number() }),
   room: z.object({ least: z.number(), low: z.number(), tight: z.number() }).nullable(),
 } as const;

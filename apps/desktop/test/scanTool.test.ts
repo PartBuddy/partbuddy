@@ -73,6 +73,21 @@ describe('partbuddy_scan', () => {
     expect(asked).toEqual([{ ask: 'settled', revision: 9 }, { ask: 'section', scan: 'scan-a1', axis: 'z', at: 5 }]);
   });
 
+  it('shows the thing sitting in a stand, says where it does not rest, and takes it out again', async () => {
+    const wish = { action: 'seat', body: 'Holder', up: [0, 1, 0.2], front: [0, 0, 1], point: [0, 10, 60] };
+    const seat = { min: [-30, -20, 5], max: [30, 40, 110], moved: 2.5, turned: 4, least: -0.1 };
+    const { asked, call } = setup([PLUG], { seat });
+    expect((await call(wish)).text).toContain('"Plug" now sits in "Holder" in the view: from [-30, -20, 5] to [30, 40, 110] mm, 2.5 mm and 4° from what you named.');
+    expect(asked).toEqual([{ ask: 'seat', scan: 'scan-a1', into: { body: 'Holder', revision: 9, up: wish.up, front: wish.front, point: wish.point } }]);
+    expect((await call({ action: 'seat' })).text).toContain('lies as before');
+    expect(asked.at(-1)).toEqual({ ask: 'seat', scan: 'scan-a1', into: null });
+    expect((await call({ action: 'seat', body: 'Holder' })).failed).toBe(true);
+    expect((await call({ ...wish, body: 'Nothing' })).text).toContain('No such body: "Nothing"');
+    expect((await setup([PLUG], { seat: null }).call(wish)).text).toContain('does not come to rest');
+    // Nothing of the design changes, so it is no step of it.
+    expect(changesDesign(SCAN_TOOL, wish)).toBe(false);
+  });
+
   it('cuts with the fit of the material and the extra for a scan, and says the room it measured', async () => {
     const { asked, cuts, call } = setup([PLUG], { hull: HULL, room: { least: 0.21, low: 0.38, tight: 0 } });
     const { text, failed } = await call(pocket);

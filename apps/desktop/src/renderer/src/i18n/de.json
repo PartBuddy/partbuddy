@@ -1102,6 +1102,7 @@
       "pocket": "SolidCraft schneidet die Tasche …",
       "outline": "Der Umriss wird berechnet …",
       "insert": "SolidCraft baut die Einlage …",
+      "seat": "Die Ruhelage im Teil wird gesucht …",
       "shell": "Der Scan bekommt eine Wand …",
       "smooth": "Der Scan wird geglättet …",
       "merge": "Die Scans werden zusammengeführt …",
@@ -1169,6 +1170,7 @@
       "smaller": "{from} → {to} Dreiecke. 95 % des Scans liegen höchstens {usual} mm daneben, keine Stelle mehr als {most} mm.",
       "save": "Als {format}"
     },
+    "unseatHint": "Legt den Scan wieder dorthin, wo er gescannt wurde. Am Teil ändert sich nichts.",
     "resetHint": "Verwirft Säubern und Hinstellen und zeigt wieder die Datei des Scanners.",
     "do": {
       "straight": "Von selbst gerade",
@@ -1178,6 +1180,7 @@
       "cut": "Entfernen",
       "unmark": "Markierung verwerfen",
       "undo": "Schritt zurück",
+      "unseat": "Aus „{body}“ nehmen",
       "reset": "Wie gescannt",
       "face": "Fläche messen",
       "section": "Schnitt als Skizze"

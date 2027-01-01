@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { allBut, beforeEdit, checkScan, faceAt, facetsOf, filledHoles, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, keptPiece, leanOf, likelyTable, loosePieces, mainFaces, markedWith, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, tableAndRests, takenBack, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanBefore, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
+import { allBut, beforeEdit, checkScan, faceAt, facetsOf, filledHoles, finer, freeformAt, halvesOf, holesOf, insertRoom, insideLoop, isDesigned, isPutBack, keptPiece, leanOf, likelyTable, loosePieces, mainFaces, markedWith, movedScan, openSide, parseScan, parseScan3mf, planeAt, pocketRoom, putBackBoxes, putBackOf, restorations, rightSized, scanDeviation, ScanError, scanHull, scanShell, ScanSurfaceTree, seatScan, sectionOf, seenInside, smallerScan, smoothAll, smoothPlace, sketchOf, standing, straight, tableAndRests, takenBack, toolOutline, trianglesRound, withoutTriangles, write3mf, writePly, writeStl, type Facets, type Freeform, type PutBackBox, type Restoration, type ScanBefore, type ScanCheck, type ScanDeviation, type ScanFace, type ScanFormat, type ScanMesh, type ScanPart, type ScanShell, type ScanSketch, type Seat, type SeatWish, type ShellOptions, type SmallerScan, type ToolOutline } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
 import type { FormAsk, ScanEntry } from '../../../shared/scan';
@@ -13,6 +13,7 @@ import type { ScanStep } from '../state/store';
  * `lasso` and `others` mark triangles to take away, `cut` takes the marked ones, `stand` turns the scan to a clicked face, `straight`
  * without one, `undo` takes the last `cut`, `stand`, `straight` or `scale` back. `face` measures the face around a clicked place.
  * `hull` builds the fit hull to cut a pocket with, `room` measures the scan against the body it was cut out of.
+ * `seat` finds where it sits in a holder that only bears it.
  * `deviation` measures how far it lies from the part rebuilt from it.
  * `smaller` thins the scan out for `export`, which writes it for other programs; the scan here stays as it is.
  * `freeform` follows a grip or another free form from a clicked place, as the rings to loft it through.
@@ -38,6 +39,8 @@ export type ScanCall =
   | { call: 'scale'; scan: string; layer: number; scale: number }
   | { call: 'hull'; scan: string; clearance: number; opening: [number, number, number] | null }
   | { call: 'room'; scan: string; positions: Float32Array; index: Uint32Array; clearance: number }
+  /** Where the scan sits in a body; `lay` puts it there. */
+  | ({ call: 'seat'; scan: string; positions: Float32Array; index: Uint32Array } & SeatWish)
   | { call: 'faces'; scan: string; most: number }
   | { call: 'restore'; scan: string; at: [number, number, number]; gap: number }
   /** Puts the proposal back that `restore` made last. */
@@ -102,6 +105,8 @@ export interface ScanAnswers {
   hull: { near: Float32Array; filled: Float32Array; stl: Uint8Array; step: number };
   /** `tight`: the corners of the scan's triangles with too little room. Null where the body lies nowhere near the scan. */
   room: { least: number; low: number; tight: Float32Array } | null;
+  /** `pose` as `lay` takes it. Null where it comes to rest nowhere near. */
+  seat: (Omit<Seat, 'motion'> & { pose: number[] }) | null;
   /** What may have broken off at the clicked place: each piece's corners to show, and the piece as an STL. */
   restore: (Pick<Restoration, 'source' | 'join'> & { corners: Float32Array; stl: Uint8Array })[];
   complete: ScanEdited;
@@ -354,6 +359,13 @@ async function answer(request: ScanCall): Promise<Answer> {
       if (!room) return { result: null };
       const tight = cornersOf(mesh, room.tight);
       return { result: { ...room, tight }, transfer: [tight.buffer] };
+    }
+    case 'seat': {
+      const { mesh, pose } = loadedOf(request.scan);
+      const seat = seatScan(mesh, request, request);
+      if (!seat) return { result: null };
+      const { motion, ...rest } = seat;
+      return { result: { ...rest, pose: motion.multiply(pose).toArray() } };
     }
     case 'outline':
       return { result: toolOutline(loadedOf(request.scan).mesh, request.room) };

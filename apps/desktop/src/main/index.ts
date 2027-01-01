@@ -1868,7 +1868,7 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     bridge.handle(invokeChannels.scanFollow, ({ id, follows }) => {
-      changeScan(scanFolder(), id, { follows });
+      changeScan(scanFolder(), id, { follows: follows ?? undefined });
       scansChanged();
       return undefined;
     });

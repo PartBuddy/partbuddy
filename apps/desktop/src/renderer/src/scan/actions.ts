@@ -1,4 +1,4 @@
-import { betweenFaces, DEVIATION_FAR, faceMarks, insertPlan, type Oversize, type SizeCheck } from '@partbuddy/geometry';
+import { betweenFaces, DEVIATION_FAR, faceMarks, insertPlan, type FaceMark, type Oversize, type SizeCheck } from '@partbuddy/geometry';
 import { Box3, BufferAttribute, BufferGeometry, Sphere } from 'three';
 import type { TFunction } from 'i18next';
 
@@ -551,13 +551,17 @@ export const mirrored = (name: string, revision: number): Promise<BodyModel | un
 
 /** A body whose surface lies within this (mm) for 95 % of the scan was built from it. */
 export const BUILT = 1;
+/** What tells later where `body` lies, those of its faces round the scan first. */
+export function marksOf(id: string, { model }: BodyModel): FaceMark[] | null {
+  const box = useStudio.getState().scans.find((entry) => entry.id === id)?.geometry?.boundingBox;
+  const faces = box ? faceMarks(model.table.faces, { min: box.min.toArray(), max: box.max.toArray() }) : [];
+  return faces.length > 0 ? faces : null;
+}
 /** Notes that `body` is fitted to the scan as both lie now, so the scan goes along when it is turned or moved (follow.ts). */
-export function attach(id: string, { model }: BodyModel): void {
+export function attach(id: string, body: BodyModel): void {
   const scan = useStudio.getState().scans.find((entry) => entry.id === id);
-  const box = scan?.geometry?.boundingBox;
-  if (!box) return;
-  const faces = faceMarks(model.table.faces, { min: box.min.toArray(), max: box.max.toArray() });
-  if (faces.length === 0) return;
+  const faces = marksOf(id, body);
+  if (!scan || !faces) return;
   void platform().scans.follow(id, { faces, ...(scan.pose ? { at: scan.pose.toArray() } : {}) }).catch((error: unknown) => {
     console.warn('PartBuddy: the body a scan belongs to was not kept', error);
   });

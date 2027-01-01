@@ -76,7 +76,7 @@ function without({ control, edited, hidden, follows, was, ...scan }: Omit<ScanEn
   return { ...scan, ...(edited ? { edited: true as const } : {}), ...(hidden ? { hidden: true as const } : {}), ...(scale ? { control: scale } : {}), ...(follows ? { follows } : {}), ...(was === undefined ? {} : { was }) };
 }
 
-export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; part?: number | 'all'; control?: ScanControl | null; hidden?: boolean; follows?: ScanFollows }): ScanEntry[] {
+export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; part?: number | 'all'; control?: ScanControl | null; hidden?: boolean; follows?: ScanFollows | undefined }): ScanEntry[] {
   findScan(folder, id);
   writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, ...change }) : entry)));
   return readScans(folder);

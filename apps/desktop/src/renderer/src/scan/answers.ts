@@ -4,7 +4,7 @@ import { Box3 } from 'three';
 import type { FormAsk, ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
 import { attach, BUILT, mirrored, offerRestore } from './actions';
-import { settled } from './follow';
+import { seatedIn, seatInto, settled, unseat } from './follow';
 import { scanPicture } from './picture';
 import { askScanWorker } from './worker';
 
@@ -26,7 +26,11 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
   }
   const { scans } = useStudio.getState();
   if (ask.ask === 'sizes')
-    return scans.flatMap(({ id, geometry, triangles, putBack }) => (geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles, putBack }] : []));
+    return scans.flatMap((entry) => {
+      const { id, geometry, triangles, putBack } = entry;
+      const seated = seatedIn(entry);
+      return geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles, putBack, ...(seated === undefined ? {} : { seated }) }] : [];
+    });
   if (ask.ask === 'standing') {
     const found = await Promise.all(ask.bodies.map(async (name) => ({ name, model: (await mirrored(name, ask.revision))?.model })));
     return standingOf(
@@ -78,6 +82,13 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       if (!found) return null;
       const { rings, length, from, to, ends, bridged, usual, worst, designed } = found;
       return { rings, length, from, to, ends, bridged, usual, worst: worst[0] ? { at: worst[0].at, off: worst[0].off } : null, designed };
+    }
+    case 'seat': {
+      const seat = ask.into ? await seatInto(scan, ask.into) : await unseat(scan).then(() => ({ moved: 0, turned: 0, least: 0 }));
+      const laid = useStudio.getState().scans.find((entry) => entry.id === scan);
+      const box = laid?.geometry?.boundingBox;
+      if (!seat || !box) return null;
+      return { ...seat, min: box.min.toArray(), max: box.max.toArray() };
     }
     case 'hull': {
       const { near, filled, stl, step } = await askScanWorker({ call: 'hull', scan, clearance: ask.clearance, opening: ask.opening });

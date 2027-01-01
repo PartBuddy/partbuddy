@@ -1,11 +1,13 @@
-import { IconArrowBackUp, IconBoxAlignBottom, IconBoxModel2, IconCircleDashedCheck, IconDownload, IconEraser, IconLasso, IconLayersSubtract, IconLayersUnion, IconPointer, IconPuzzle, IconRotate, IconRulerMeasure, IconSquareArrowDown, IconSquareArrowLeft, IconStack2, IconTableMinus, IconTemperature, IconTool, IconVectorSpline, IconWaveSine, type Icon } from '@tabler/icons-react';
+import { IconArrowBackUp, IconBoxAlignBottom, IconBoxModel2, IconBoxModel2Off, IconCircleDashedCheck, IconDownload, IconEraser, IconLasso, IconLayersSubtract, IconLayersUnion, IconPointer, IconPuzzle, IconRotate, IconRulerMeasure, IconSquareArrowDown, IconSquareArrowLeft, IconStack2, IconTableMinus, IconTemperature, IconTool, IconVectorSpline, IconWaveSine, type Icon } from '@tabler/icons-react';
 import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useStudio, type ScanModel, type ScanTool, type ScanToolView } from '../state/store';
 import { Button } from '../ui/Button';
+import { failureNotice } from '../ui/failure';
 import { cutThrough, fillScan, leaveScanTools, markScan, resetScan, setGuide, smoothScan, standScan, undoScan } from './actions';
+import { seatedIn, unseat } from './follow';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
@@ -63,6 +65,7 @@ export function ScanTools({ scan }: { scan: ScanModel }) {
     const box = scan.geometry?.boundingBox;
     if (view === 'section' && tool === 'cut' && useStudio.getState().scanCut === null && box) void cutThrough(scan.id, 2, Math.round((box.min.z + box.max.z) * 50) / 100, t);
   }, [view, tool, scan.id, scan.geometry, t]);
+  const seated = seatedIn(scan);
   const doing: Record<Doing, () => void> = {
     table: () => void markScan(scan.id, { call: 'table' }, t),
     loose: () => (tool === 'loose' ? useStudio.setState({ scanTool: null }) : void markScan(scan.id, { call: 'loose' }, t)),
@@ -143,8 +146,14 @@ export function ScanTools({ scan }: { scan: ScanModel }) {
           {t(`scan.hint.${tool}`)}
         </p>
       ) : null}
-      {(scan.undo || scan.edited) && !merging ? (
+      {(scan.undo || scan.edited || seated !== undefined) && !merging ? (
         <div className="flex flex-wrap gap-1 border-t border-border pt-2">
+          {seated !== undefined ? (
+            <Button size="sm" variant="quiet" isDisabled={busy} tooltip={t('scan.unseatHint')} onPress={() => void unseat(scan.id).catch((error: unknown) => useStudio.getState().setNotice(failureNotice(error, t)))} data-testid="scan-unseat">
+              <IconBoxModel2Off className="size-icon-sm" aria-hidden />
+              {t('scan.do.unseat', { body: seated })}
+            </Button>
+          ) : null}
           {scan.undo ? (
             <Button size="sm" variant="quiet" isDisabled={busy} onPress={() => void undoScan(scan.id, t)} data-testid="scan-undo">
               <IconArrowBackUp className="size-icon-sm" aria-hidden />
