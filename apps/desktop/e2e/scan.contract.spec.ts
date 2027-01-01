@@ -849,12 +849,12 @@ test('a scan finds its pocket again when one answer turned and reshaped the hold
 
     const faces = (await page.getByTestId('mesh-summary').textContent()) ?? '';
     // The pocket filled, the notches cut larger and the holder turned: it fits nowhere, so it stays where it was, and the user and the assistant are told.
-    await steps([box([-9, 83, -12], [17, 34, 24], 'join'), box([-20, 75, -20], [30, 7, 7], 'cut'), box([-20, 118, 13], [30, 7, 7], 'cut'), turn([0, 1, 0], [0, 0, 50])]);
+    await steps([box([-20, 75, 13], [30, 7, 7], 'cut'), box([-9, 83, -12], [17, 34, 24], 'join'), box([-20, 75, -20], [30, 7, 7], 'cut'), box([-20, 118, 13], [30, 7, 7], 'cut'), turn([0, 1, 0], [0, 0, 50])]);
     await expect(page.getByTestId('notice')).toContainText('no longer shows where it sits', { timeout: 60_000 });
     expect(await list()).toContain('LOST');
     expect(await lies()).toEqual(second);
     await shot('lost');
-    // The pocket is empty again once the body has its faces back.
+    // The first of these steps added two faces: once they are gone, all of them are undone and the pocket is empty again.
     await expect(async () => {
       if ((await page.getByTestId('mesh-summary').textContent()) !== faces) await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.undo());
       await expect(page.getByTestId('mesh-summary')).toHaveText(faces, { timeout: 2000 });
