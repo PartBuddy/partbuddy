@@ -261,7 +261,9 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
     } else frameBoxes(controls, boxes, look, covers.map(regionOf));
     // The short way round, also after the user turned more than half round.
     controls.normalizeRotations();
-  }, [shown, controls, drawn, others, planes, canvas, get]);
+    // A jump without motion calls for no frame of its own.
+    invalidate();
+  }, [shown, controls, drawn, others, planes, canvas, get, invalidate]);
 
   useFrame(({ camera: any, size, gl }) => {
     if (drawn.length === 0) return;

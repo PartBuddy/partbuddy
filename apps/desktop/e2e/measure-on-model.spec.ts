@@ -202,7 +202,13 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     await arrived(page);
     // Without motion it is there at once.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const still = await drawnFrom(page);
+    await heightHere.click();
+    await arrived(page);
+    await inFullSight(page, '0.2');
+    // Too near to see it whole, so it has to jump; the field has the focus already.
+    await page.getByTestId('viewport').hover();
+    for (let i = 0; i < 12; i += 1) await page.mouse.wheel(0, -240);
+    const still = await arrived(page);
     await heightHere.click();
     await page.waitForTimeout(100);
     const jumped = await drawnFrom(page);
