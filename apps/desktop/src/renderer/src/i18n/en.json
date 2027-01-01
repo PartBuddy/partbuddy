@@ -1369,6 +1369,7 @@
       "hull": "The hull encloses the scan. Exactly this shape is cut out.",
       "hullFilled": "Exactly this shape is cut out. Orange places were not scanned: they are closed over, or filled so the thing goes in.",
       "coarse": "The scan is large: the hull is only good to {step} mm, coarser than the room of {room} mm. Take more room or trim the scan.",
+      "heavy": "The hull is very detailed: SolidCraft will probably not finish cutting it. First remove the table and loose pieces from the scan, then show the hull again.",
       "body": "Cut out of",
       "noBody": "First build a body around the scan, a block for example. The pocket is cut out of it.",
       "drop": "Drop",

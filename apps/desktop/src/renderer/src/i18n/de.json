@@ -1369,6 +1369,7 @@
       "hull": "Die Hülle umschließt den Scan. Genau diese Form wird ausgeschnitten.",
       "hullFilled": "Genau diese Form wird ausgeschnitten. Orange Stellen sind nicht gescannt, sondern überbrückt oder zum Einschieben gefüllt.",
       "coarse": "Der Scan ist groß: Die Hülle ist nur auf {step} mm genau, gröber als das Spiel von {room} mm. Nimm mehr Spiel oder schneide den Scan zu.",
+      "heavy": "Die Hülle ist sehr fein: SolidCraft wird mit dem Schneiden vermutlich nicht fertig. Entferne zuerst Tisch und lose Stücke vom Scan und zeig die Hülle dann neu.",
       "body": "Ausschneiden aus",
       "noBody": "Bau zuerst einen Körper um den Scan, zum Beispiel einen Block. Daraus wird die Tasche geschnitten.",
       "drop": "Verwerfen",
