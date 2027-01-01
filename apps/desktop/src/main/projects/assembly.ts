@@ -105,6 +105,8 @@ export class PrintFaceKeeper {
 
   /** Keeps or clears (null) one body's print face, as it is set: by the user, the assistant, a mechanism or a template. */
   keep(body: string, face: string | null): void {
+    // Set anew and lost again: said again.
+    this.told.delete(body);
     this.set(withPrintFace(this.now(), body, face));
   }
 
@@ -141,6 +143,8 @@ export interface SavedPrintFace {
   point: Vec3;
   /** The face's outward normal where SolidCraft's certificate says it (a box face: `axis` and `high`). */
   normal?: Vec3;
+  /** The feature the face came from before a shell took it over (`source_producer`). */
+  from?: number;
 }
 
 const vec3 = (value: unknown): value is Vec3 => Array.isArray(value) && value.length === 3 && value.every((entry) => typeof entry === 'number' && Number.isFinite(entry));
@@ -170,9 +174,25 @@ export function savedPrintFaces(document: unknown): Record<string, SavedPrintFac
   for (const [body, entry] of Object.entries(entries as Record<string, { name?: unknown; point?: unknown; certificate?: unknown }>)) {
     if (typeof entry.name !== 'string' || entry.name === '' || !vec3(entry.point)) continue;
     const normal = certifiedNormal(entry.certificate);
-    faces[body] = { name: entry.name, point: entry.point, ...(normal ? { normal } : {}) };
+    const from = (entry.certificate as { source_producer?: unknown } | null | undefined)?.source_producer;
+    faces[body] = { name: entry.name, point: entry.point, ...(normal ? { normal } : {}), ...(typeof from === 'number' ? { from } : {}) };
   }
   return faces;
+}
+
+/**
+ * The names `model.faces` may use for a face SolidCraft saves under a name of its own (measured with 0.79.0): an extrude's
+ * ends are saved as "F2:cap:low:<hash>" and listed as "F2:bottom", "F2:start" or "F2:top", depending on the way it went; a
+ * shell's walls are saved as "F3:shell:outer:side:l3" and "F3:shell:inner:side:l3" and listed as "F2:side:l3" and "F3:inner(F2:side:l3)".
+ */
+function listedNames(name: string, from?: number): string[] {
+  const [, shell, wall, source] = /^(F\d+):shell:(outer|inner):(.+)$/.exec(name) ?? [];
+  if (shell && source && from !== undefined) {
+    const outer = listedNames(`F${String(from)}:${source}`);
+    return wall === 'inner' ? outer.map((entry) => `${shell}:inner(${entry})`) : outer;
+  }
+  const [, extrude] = /^(F\d+):cap:(?:low|high):/.exec(name) ?? [];
+  return extrude ? ['top', 'bottom', 'start'].map((end) => `${extrude}:${end}`) : [name];
 }
 
 /** How far a point may lie off a face's plane and still be on it, and two normals apart and still alike. */
@@ -191,7 +211,8 @@ const alike = (a: Vec3, b: Vec3) => Math.abs(dot(a, b) - 1) <= SAME_NORMAL;
  * 2. when SolidCraft kept a name the body no longer has because a cut split the face ("F1:+z" became
  *    "F1:+z#[F1:-x,F2:-x]" and "F1:+z#[F1:+x,F2:+x]", measured with 0.40.1), the piece nearest the saved point:
  *    pieces of one face share its normal;
- * 3. else a flat face whose plane holds the saved point, with the certified normal where SolidCraft saved one (a box
+ * 3. a face under the name `listedNames` gives it, on a plane that holds the saved point, which tells an extrude's ends apart;
+ * 4. else a flat face whose plane holds the saved point, with the certified normal where SolidCraft saved one (a box
  *    face), and only when all such faces point the same way: a face on the same plane facing the other way (a step's
  *    underside) would turn the body over.
  * `lost` names the bodies none of this finds: they lie as designed, as SolidCraft's slicer export lays them when the
@@ -214,9 +235,11 @@ export function resolvePrintFaces(saved: Readonly<Record<string, SavedPrintFace>
     const nearest = (candidates: typeof flat) => [...candidates].sort((a, b) => dot(minus(a.centroid, print.point), minus(a.centroid, print.point)) - dot(minus(b.centroid, print.point), minus(b.centroid, print.point)))[0];
     const named = flat.find((face) => face.name === print.name);
     const pieces = flat.filter((face) => face.name.startsWith(`${print.name}#`));
+    const names = listedNames(print.name, print.from);
     const onPlane = flat.filter((face) => Math.abs(dot(minus(print.point, face.centroid), face.planeNormal)) <= ON_PLANE_MM && (!print.normal || alike(face.planeNormal, print.normal)));
     const oneWay = onPlane.every((face) => alike(face.planeNormal, onPlane[0]?.planeNormal ?? face.planeNormal));
-    const face = named ?? nearest(pieces) ?? (oneWay ? nearest(onPlane) : undefined);
+    const listed = onPlane.filter((face) => names.some((name) => face.name === name || face.name.startsWith(`${name}#`)));
+    const face = named ?? nearest(pieces) ?? nearest(listed) ?? (oneWay ? nearest(onPlane) : undefined);
     if (face) faces[body] = face.name;
     else lost.push(body);
   }
