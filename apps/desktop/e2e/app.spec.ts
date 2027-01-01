@@ -1498,11 +1498,8 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(treeMenu.getByRole('menuitem', { name: 'Zoom to fit' })).toBeVisible();
   await expect(treeMenu.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-keyshortcuts', 'Delete');
   await expect(treeMenu.getByRole('menuitem').first()).toBeFocused();
-  // Esc again until the menu takes it: pressed 20 ms after it opened, a busy server lost it (as in #655).
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await expect(treeMenu).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await expect(treeMenu).toHaveCount(0);
   await expect(body).toBeFocused();
 
   // A symbol's tooltip is open: one Esc still closes the menu, not the tooltip alone.
