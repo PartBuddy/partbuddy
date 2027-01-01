@@ -1182,6 +1182,21 @@ test('the guided panel is worked with the keys alone and keeps the focus from st
     await expect(page.getByTestId('scan-guide-tool')).toBeFocused();
     await expect(panel.getByText('Click the place on the scan to cut through.')).toHaveCount(1);
     await expect(page.getByTestId('scan-cut-from')).not.toHaveValue(/^-0\b(?!\.)/);
+    // The one "All tools" leads back to the list and keeps the focus; pressed again it folds.
+    const tools = page.getByTestId('scan-guide-tools');
+    await expect(panel.getByText('All tools')).toHaveCount(1);
+    await tools.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('scan-tool-section')).toBeVisible();
+    await expect(tools).toBeFocused();
+    await expect(tools).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(tools).toHaveAttribute('aria-expanded', 'false');
+    await expect(step).toBeVisible();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('scan-tool-section').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('scan-guide-tool')).toBeFocused();
     // Who goes on in the view is not called back.
     await page.locator('[data-testid="viewport"] canvas').first().click({ position: { x: 600, y: 500 } });
     await page.keyboard.press('Escape');
