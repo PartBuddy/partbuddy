@@ -48,6 +48,9 @@ describe('holes of a scan', () => {
     const filled = filledHoles(open, holes);
     expect(putBackBoxes(filled)).toHaveLength(3);
     expect(putBackBoxes(parseScan(writePly(filled), 'ply'))).toHaveLength(3);
+    // Filled up to 0.3.19, in the lighter green of then.
+    const before = filled.colors?.map((value, i) => (i < open.positions.length ? value : ([0.05, 0.45, 0.15][i % 3] ?? 0))) ?? null;
+    expect(putBackBoxes({ ...filled, colors: before })).toHaveLength(3);
     // A photographed green part has that colour here and there by chance.
     const near = RESTORED.flatMap((value) => value + 0.01);
     const colors = Float32Array.from(ball.positions, (_, i) => (Math.floor(i / 3) % 50 === 0 ? RESTORED : near)[i % 3] ?? 0);

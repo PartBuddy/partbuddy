@@ -36,8 +36,8 @@ const APART = 0.1;
  */
 export function putBackBoxes({ positions, index, colors }: ScanMesh): PutBackBox[] {
   if (!colors) return [];
-  const [r, g, b] = RESTORED;
-  const off = (v: number) => Math.max(Math.abs((colors[v * 3] ?? 0) - r), Math.abs((colors[v * 3 + 1] ?? 0) - g), Math.abs((colors[v * 3 + 2] ?? 0) - b));
+  const from = ([r, g, b]: Vec3, v: number) => Math.max(Math.abs((colors[v * 3] ?? 0) - r), Math.abs((colors[v * 3 + 1] ?? 0) - g), Math.abs((colors[v * 3 + 2] ?? 0) - b));
+  const off = (v: number) => Math.min(from(RESTORED, v), from(RESTORED_BEFORE, v));
   const green = new Uint8Array(positions.length / 3);
   for (let v = 0; v < green.length; v += 1) if (off(v) < MOVED) green[v] = 1;
   const parent = new Map<number, number>();
