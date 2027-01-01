@@ -156,12 +156,13 @@ describe('questions and plans (M2a)', () => {
     expect(measuredSizes(round, [[], ['8,2 mm', '70', '']])).toEqual([{ question: 1, measure: 0, value: 8.2 }]);
   });
 
-  it('writes a measuring sheet as text once a size is in and none is wrong', () => {
+  it('writes a measuring sheet as text unless a size is wrong, also with none measured', () => {
     const round: Round = { id: 'q1', kind: 'ask', questions: [{ question: 'Mug?', measures: [{ label: 'Diameter', how: 'x', unit: 'mm' }, { label: 'Height', how: 'x', unit: 'mm' }] }] };
     const said = (...sizes: string[]) => roundAnswers(round, [[]], [''], [sizes], 'not measured')[0];
     expect(said('82,5 mm', '')).toBe('Diameter 82,5 mm; Height not measured');
     expect(said('82.5', '95')).toBe('Diameter 82.5 mm; Height 95 mm');
-    for (const sizes of [[], ['', ' '], ['82', 'about 90'], ['0', '95']]) expect(said(...sizes)).toBe('');
+    for (const sizes of [[], ['', ' ']]) expect(said(...sizes)).toBe('Diameter not measured; Height not measured');
+    for (const sizes of [['82', 'about 90'], ['0', '95']]) expect(said(...sizes)).toBe('');
   });
 
   it('refuses invalid input and a second open question', async () => {

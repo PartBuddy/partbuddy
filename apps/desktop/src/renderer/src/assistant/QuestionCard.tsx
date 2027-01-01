@@ -212,7 +212,8 @@ function RoundCard({ round, open, ready, reason, answer }: { round: Round; open:
                     setSizes(setAt(sizes, i, next));
                   }}
                 />
-              ) : answers[i] ? (
+              ) : // A chat read again no longer knows the sizes, so an empty sheet says nothing.
+              sizes[i]?.some((size) => size.trim()) ? (
                 <p className="text-sm text-text" data-testid="question-chosen">
                   {answers[i]}
                 </p>

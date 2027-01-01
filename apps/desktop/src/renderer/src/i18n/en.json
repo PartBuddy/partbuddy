@@ -425,7 +425,7 @@
       "incomplete": "Every question needs an answer.",
       "answered": "Answered",
       "own": "Own value",
-      "measureHint": "Fill in at least one size and leave empty what you cannot measure right now. If you cannot measure any, say so in the chat below.",
+      "measureHint": "Leave empty what you cannot measure right now. The assistant is told that it was not measured.",
       "notMeasured": "not measured",
       "wrongSize": "Enter a number above 0."
     },

@@ -425,7 +425,7 @@
       "incomplete": "Jede Frage braucht eine Antwort.",
       "answered": "Beantwortet",
       "own": "Eigener Wert",
-      "measureHint": "Mindestens ein Maß eintragen; was du gerade nicht messen kannst, bleibt leer. Geht gar keins, schreib das unten in den Chat.",
+      "measureHint": "Was du gerade nicht messen kannst, lass leer. Der Assistent erfährt, dass es nicht gemessen ist.",
       "notMeasured": "nicht gemessen",
       "wrongSize": "Eine Zahl über 0 eingeben."
     },

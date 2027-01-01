@@ -103,7 +103,8 @@ for (const size of WIDTHS) {
       const answerButton = sheet.getByRole('button', { name: 'Antworten' });
       await expect(sheet.getByTestId('measure-field')).toHaveCount(2, { timeout: 30_000 });
       await expect(sheet.getByRole('textbox', { name: 'Outer diameter' })).toHaveValue('');
-      await expect(answerButton).toBeDisabled();
+      // Nothing measured is an answer too; a word is none.
+      await expect(answerButton).toBeEnabled();
       await sheet.getByRole('textbox', { name: 'Outer diameter' }).fill('viel');
       await settled();
       await shot('05b-measures-wrong');

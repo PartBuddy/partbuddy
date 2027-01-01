@@ -376,7 +376,7 @@ export class Questions {
     }
     const asked = question.questions.map((entry) => `"${entry.question}"`).join(', ');
     if (choice === 'answered') {
-      const sheet = question.questions.some((entry) => 'measures' in entry) ? ' A size without a number was not measured: never guess it, ask again or build what does not depend on it. One just off a usual size (7.94, so 8 mm?) is a question too before you build on it, never rounded on your own.' : '';
+      const sheet = question.questions.some((entry) => 'measures' in entry) ? ' A size without a number was not measured, and the user cannot do it now: never guess it. Take it from a scan or the maker\'s data and say that it is not measured, or build what does not depend on it; ask again only when nothing can be built without it. One just off a usual size (7.94, so 8 mm?) is a question too before you build on it, never rounded on your own.' : '';
       return `[PartBuddy: the user answered your questions ${asked} on the card; the message has one line per question.${sheet}${measuredNote(sizes)}]`;
     }
     return `[PartBuddy: this message answers your questions ${asked}.]`;
