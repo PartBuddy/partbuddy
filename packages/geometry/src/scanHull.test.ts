@@ -7,7 +7,7 @@ import { facetsOf, findTable, withoutTriangles } from './scanEdit';
 import { CUBES, HULL_TRIANGLES, layered, pocketRoom, scanHull, writeStl } from './scanHull';
 import { crossingCorners } from './meshCrossings';
 import { random } from './scanSurface';
-import { boxOnTable, noisyLever } from './testShapes';
+import { boxOnTable, noisyLever, wavySheet } from './testShapes';
 
 /** Edges that do not lie between exactly two triangles which run along them opposite ways. */
 function openEdges({ index, positions }: ScanMesh): number {
@@ -110,6 +110,15 @@ describe('scanHull', () => {
     // 0.03 mm when the places kept fine had left only the coarsest step to the rest.
     expect(room(scan, mesh)[0]).toBeGreaterThan(0.2);
   }, 120_000);
+
+  it('is as coarse as it may be where even that leaves more triangles than wanted', async () => {
+    // Bumps all over: next to none were taken off, and 64,000 triangles were left, too many for SolidCraft.
+    const scan = wavySheet(260, 260, (u, v) => [u * 60, v * 60, 1.2 * Math.sin(u * 160) * Math.sin(v * 160)], false);
+    const { mesh } = await scanHull(scan, { clearance: 0.4, opening: [0, 0, 1], bridge: 1 });
+    expect(mesh.index.length / 3).toBeGreaterThan(HULL_TRIANGLES);
+    expect(mesh.index.length / 3).toBeLessThan(3 * HULL_TRIANGLES);
+    expect(openEdges(mesh)).toBe(0);
+  }, 60_000);
 
   it('measures the room in what was cut, and where the thing runs into it', async () => {
     const { mesh } = await scanHull(box, { clearance: 0.4, opening: null, bridge: 6 });

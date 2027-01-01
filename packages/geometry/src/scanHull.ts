@@ -73,7 +73,8 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
     const rough = fewerOf(fine.positions, fine.index, FIRST);
     if (slack !== SLACKS.at(-1) && (slack > FIRST ? fewerOf(fine.positions, rough, slack - FIRST) : rough).length / 3 > HULL_TRIANGLES) continue;
     const some = simplified(fine.positions, fine.index, FIRST, 4 * grid.step) ?? fine.index;
-    const fewer = slack > FIRST && some.length / 3 > HULL_TRIANGLES ? simplified(fine.positions, some, slack - FIRST, 4 * grid.step, HULL_TRIANGLES) : some;
+    // The last bound is taken whatever it leaves: a few more triangles than wanted, not hundreds of thousands.
+    const fewer = slack > FIRST && some.length / 3 > HULL_TRIANGLES ? simplified(fine.positions, some, slack - FIRST, 4 * grid.step, slack === SLACKS.at(-1) ? Infinity : HULL_TRIANGLES) : some;
     mesh = { ...fine, index: fewer ?? some };
     if (mesh.index.length / 3 <= HULL_TRIANGLES) break;
   }
