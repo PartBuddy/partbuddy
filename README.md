@@ -56,6 +56,11 @@ PartBuddy is a preview for Windows 10 and 11. The AppImage for Linux is experime
   attach a photo of the real object; the assistant asks for what neither shows.
 - **Build around real parts.** Import STEP, IGES, STL, 3MF and OBJ, for example a circuit board to
   build a housing around, and seat standard screws, nuts, washers, pins and bearings.
+- **Start from a 3D scan or a downloaded model (beta).** Load a scan (PLY, STL, OBJ) or a download (also
+  3MF) beside your design. One panel leads you through cleaning it, merging several scans of the part,
+  filling holes and standing it up, then hands it to the chat, where you say what should come of it. Or do
+  it yourself: measure it, cut a pocket or a drawer insert it fits into, or rebuild it as clean CAD, a grip
+  or knob as one smooth body.
 - **Pull it apart, watch it go together.** For prints of several parts: an exploded view, the
   assembly played step by step, and the parts laid out on the plate of your printer.
 - **Research with sources.** The assistant can search the web for data sheets and dimensions and
@@ -81,9 +86,15 @@ young. Known limits:
 - From 0.3.19 on, releases also carry an experimental AppImage for Linux x86_64; SolidCraft is installed
   separately. Broader desktop compatibility and AppImage updates still need real-world testing. To build
   it yourself, see the [Linux build and test instructions](CONTRIBUTING.md#linux-experimental).
-- 3D scans (PLY, STL, OBJ) are new in 0.3.19 and in beta: measure a scan, cut a pocket for it, rebuild it
-  or put back what broke off. Putting back has only been tried on scans broken on the computer, and no
-  pocket or glued piece has been test-printed yet; feedback from real scanners is welcome.
+- 3D scans are in beta. The guided panel, the way to the chat, merging, filling holes, smoothing, the
+  drawer insert, free forms, a wall for a thin scan, scans that hold only points and saving a scan as STL
+  or 3MF come with 0.3.20. Merging can leave the two sides slightly shifted, so check the thickness with a
+  caliper when PartBuddy warns. Free forms are rebuilt one at a time, with flat ends. The wall has only been
+  tried on half of a real scan, not on a part scanned from one side. Putting back what broke off has only
+  been tried on scans broken on the computer, and no scan result has been test-printed yet; feedback from
+  real scanners is welcome.
+- Downloaded models as templates (STL, OBJ, from 0.3.20 on also 3MF) are new too: rebuilding one with the
+  assistant has not been tried on a real download yet, and a rebuild stays under the licence of the original.
 - The ready-to-print light checks the part as designed, standing on its lowest point; supports,
   bridges and the orientation in detail stay with your slicer.
 - Hinges and guides the assistant builds are designed to print in one piece and are checked through
