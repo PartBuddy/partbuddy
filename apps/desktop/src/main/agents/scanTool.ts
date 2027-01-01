@@ -408,7 +408,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     if (hull.step > clearance) lines.push(`The scan is large: the pocket is only good to ${mm(hull.step)} mm, coarser than its clearance.`);
     if (hull.filled > 0) lines.push(`${String(Math.round(hull.filled * 100))} % of the hull's surface follows no scan (holes closed, undercuts filled): tell the user that the fit there is a guess.`);
     lines.push(...putBackLine(await putBackOf(scan)));
-    lines.push(`${scaleOf(scan)}. To take the pocket back, call undo three times (insert, convert, cut).`);
+    lines.push(`${scaleOf(scan)}. To take the pocket back, call undo three times (insert, convert, cut). When you turn or move "${args.body}" from now on, for printing or to stand it up, the scan goes along, and undoing that step takes both back.`);
     return lines.join('\n');
   };
 
@@ -420,6 +420,8 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       const parsed = input.safeParse(args);
       if (!parsed.success) return { content: [{ type: 'text', text: `Invalid ${SCAN_TOOL} input: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ').slice(0, 500)}` }], isError: true };
       try {
+        // Moved a moment ago, a body takes its scan along once the view shows it.
+        if (scans().some(({ follows }) => follows)) await desk.ask({ ask: 'settled', revision: await revisionNow() });
         return { content: parsed.data.action === 'picture' ? await picture(parsed.data) : [{ type: 'text', text: await run(parsed.data) }] };
       } catch (error) {
         return { content: [{ type: 'text', text: (error as Error).message.slice(0, 1000) }], isError: true };
@@ -432,6 +434,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
 export const SCAN_GUIDANCE =
   `For a holder, a case or anything else that must fit a thing the user scanned, read the scan with ${SCAN_TOOL} instead of asking for its sizes, build the holder round it where it lies, ` +
   'and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured. ' +
+  'Turn the finished body to its print or standing position after the pocket, never before: the scan then goes along. ' +
   `To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it. ` +
   'Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. ' +
   '"Drawer insert" (German: "Schubladeneinlage") makes a drawer or toolbox insert from the outline from above, with room per side, a finger trough and several scans in one. ' +

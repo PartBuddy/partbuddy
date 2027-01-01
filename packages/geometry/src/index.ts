@@ -95,6 +95,7 @@ export {
   type ResolvedAnchor,
 } from './noteAnchors';
 export { pocketsAsPrinted, type InsertPocket, type PrintedPocket } from './pockets';
+export { faceMarks, faceMotion, type FaceMark } from './bodyMotion';
 export { finer, isDesigned } from './scanCad';
 export { type ScanPart } from './scan3mf';
 export { parseScan, parseScan3mf, SCAN_FORMATS, ScanError, type ScanFormat, type ScanMesh } from './scan';

@@ -8,6 +8,7 @@ import { GUIDE_START, useStudio, type ScanModel } from '../state/store';
 import { failureNotice, noticeOfSeveral } from '../ui/failure';
 import { checkScan, endWork, setGuide } from './actions';
 import { answerScan } from './answers';
+import { keepFollowing } from './follow';
 import { scanGeometry } from './prepare';
 import { askScanWorker, ScanFailure } from './worker';
 
@@ -97,7 +98,7 @@ export function useScans(): void {
         scans: entries.map((entry) => {
           const known = scans.find((scan) => scan.id === entry.id);
           const edited = entry.edited ?? false;
-          return known ? { ...known, name: entry.name, edited, control: entry.control } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, download: false, edited, undo: false, putBack: [], control: entry.control };
+          return known ? { ...known, name: entry.name, edited, control: entry.control, follows: entry.follows } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, download: false, edited, undo: false, putBack: [], control: entry.control, follows: entry.follows };
         }),
         scanHidden: [...new Set([...scanHidden.filter((id) => ids.has(id)), ...added.flatMap(({ id, hidden }) => (hidden ? [id] : []))])],
         // What was done to a scan that is gone cannot be taken back.
@@ -124,6 +125,7 @@ export function useScans(): void {
         .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, message: (error instanceof Error ? error.message : String(error)).slice(0, 1000) }))
         .then((answer) => api.answer(id, answer));
     });
+    const offFollow = keepFollowing();
     void api.list().then(show, (error: unknown) => {
       console.warn('PartBuddy: the scans of the project were not read', error);
     });
@@ -132,6 +134,7 @@ export function useScans(): void {
       off();
       offShown();
       offAsk();
+      offFollow();
       for (const { geometry } of useStudio.getState().scans) geometry?.dispose();
       endWork();
       useStudio.setState({ scans: [], scanHidden: [], scanHover: null, scanChoices: [], scanGuide: GUIDE_START, scanForChat: null });

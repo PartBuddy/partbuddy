@@ -131,6 +131,7 @@ export const invokeChannels = {
   scanKeep: 'scan:keep',
   scanSave: 'scan:save',
   scanControl: 'scan:control',
+  scanFollow: 'scan:follow',
   scanPocket: 'scan:pocket',
   scanSketch: 'scan:sketch',
   scanFreeform: 'scan:freeform',

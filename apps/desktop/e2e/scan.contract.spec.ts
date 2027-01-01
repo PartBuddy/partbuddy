@@ -636,6 +636,35 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await ask({ action: 'pocket', body: 'Holder', opening: 'top' });
     await expect(page.getByText(/Measured: at least 0\.\d+ mm of room, 0\.\d+ mm or more at 99 %/)).toBeVisible({ timeout: 120_000 });
     await shot('assistant');
+
+    // Turned to print, the holder takes the scan along; undo brings both back, and a project opened again knows it still.
+    const lists = page.getByText(/^Scan: - "Kiste/);
+    const box = async () => {
+      const before = await lists.count();
+      await ask({ action: 'list' });
+      await expect(lists).toHaveCount(before + 1, { timeout: 60_000 });
+      const [, ...ends] = /from \[(.*?)\] to \[(.*?)\] mm/.exec((await lists.last().textContent()) ?? '') ?? [];
+      return ends.flatMap((end) => end.split(', ').map((value) => Math.round(Number(value))));
+    };
+    const home = await box();
+    const [x0 = 0, y0 = 0, z0 = 0, x1 = 0, y1 = 0, z1 = 0] = home;
+    // A quarter turn about X, then 100 mm along it.
+    const turned = [x0 + 100, -z1, y0, x1 + 100, -z0, y1].map((value) => value + 0);
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { applyAction(action: object): Promise<void> } } }).partbuddy.design.applyAction({ action: 'move', body: 'Holder', points: [[0, 0, 0]], translate: [100, 0, 0], axis: [1, 0, 0], angle: 90 }));
+    expect(await box()).toEqual(turned);
+    await shot('turned');
+    await undo();
+    expect(await box()).toEqual(home);
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { redo(): Promise<void> } } }).partbuddy.design.redo());
+    expect(await box()).toEqual(turned);
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { project: { duplicate(): Promise<void> } } }).partbuddy.project.duplicate());
+    await expect(page.getByTestId('design-name')).toHaveText(/copy$/, { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    // The stand-in would read the first command again out of the summary of the chat.
+    await showAssistant(page);
+    await page.getByTestId('chat-new').click();
+    expect(await box()).toEqual(turned);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

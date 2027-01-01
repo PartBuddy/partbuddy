@@ -29,6 +29,8 @@ export type ScanCall =
   | { call: 'cut' | 'undo' | 'write'; scan: string }
   | { call: 'stand'; scan: string; point: [number, number, number]; way: 'down' | 'front' }
   | { call: 'straight'; scan: string }
+  /** Lays the scan where `pose` (column by column, from where its file puts it) says; no edit, and `write` leaves it out. */
+  | { call: 'lay'; scan: string; pose: number[] }
   | { call: 'face'; scan: string; point: [number, number, number] }
   | { call: 'smaller'; scan: string; within: number }
   | { call: 'export'; scan: string; within: number; format: 'stl' | '3mf' }
@@ -90,6 +92,7 @@ export interface ScanAnswers {
   stand: ScanEdited | null;
   /** Null where it stands straight already. */
   straight: ScanEdited | null;
+  lay: ScanEdited;
   smaller: ScanSmaller;
   export: Uint8Array;
   /** Null where no plane, cylinder, sphere or cone fits. */
@@ -153,7 +156,10 @@ interface Loaded {
   restored: Restoration[];
   /** The scan thinned out last. */
   smaller: (SmallerScan & { within: number }) | null;
-  earlier: ({ before: ScanBefore } & EditNote)[];
+  /** `pose`: where the scan lay then. */
+  earlier: ({ before: ScanBefore; pose: Matrix4 } & EditNote)[];
+  /** Where it lies now, from where its file puts it. */
+  pose: Matrix4;
   /** For its free forms, and the last of them. */
   surface?: ScanSurfaceTree | undefined;
   form?: { key: string; form: Freeform | null } | undefined;
@@ -165,6 +171,9 @@ function loadedOf(scan: string): Loaded {
   if (!loaded) throw new Error('the scan is not loaded');
   return loaded;
 }
+
+/** `mesh`, which lies as `from` says, as it lies with `to`. */
+const laid = (mesh: ScanMesh, from: Matrix4, to: Matrix4): ScanMesh => (from.equals(to) ? mesh : movedScan(mesh, to.clone().multiply(from.clone().invert())));
 
 function show(loaded: Loaded, mesh: ScanMesh): Answer {
   loaded.mesh = mesh;
@@ -185,7 +194,7 @@ function show(loaded: Loaded, mesh: ScanMesh): Answer {
 
 function edit(loaded: Loaded, mesh: ScanMesh, note: EditNote = {}): Answer {
   if (mesh.index.length === 0) throw new ScanError('empty');
-  loaded.earlier.push({ before: beforeEdit(loaded.mesh, mesh), ...note });
+  loaded.earlier.push({ before: beforeEdit(loaded.mesh, mesh), pose: loaded.pose, ...note });
   const copies = loaded.earlier.flatMap(({ before }, i) => ('mesh' in before ? [i] : []));
   loaded.earlier.splice(0, (copies.at(-UNDO - 1) ?? -1) + 1);
   return show(loaded, mesh);
@@ -249,7 +258,7 @@ async function answer(request: ScanCall): Promise<Answer> {
     case 'read': {
       const { mesh, parts } = request.format === '3mf' ? parseScan3mf(request.bytes, request.part) : { mesh: parseScan(request.bytes, request.format), parts: [] };
       const designed = mesh.colors === null && isDesigned(mesh);
-      scans.set(request.scan, { mesh, designed, facets: null, marked: null, restored: [], smaller: null, earlier: [] });
+      scans.set(request.scan, { mesh, designed, facets: null, marked: null, restored: [], smaller: null, earlier: [], pose: new Matrix4() });
       return { result: { size: scanSize(mesh), triangles: mesh.index.length / 3, designed, parts } };
     }
     case 'prepare': {
@@ -304,12 +313,18 @@ async function answer(request: ScanCall): Promise<Answer> {
       const still = new Matrix4().elements.every((value, i) => Math.abs((by.elements[i] ?? 0) - value) < 0.001);
       return still ? { result: null } : edit(loaded, movedScan(loaded.mesh, by), { step: 'stand' });
     }
+    case 'lay': {
+      const loaded = loadedOf(request.scan);
+      const [from, to] = [loaded.pose, new Matrix4().fromArray(request.pose)];
+      loaded.pose = to;
+      return show(loaded, laid(loaded.mesh, from, to));
+    }
     case 'undo': {
       const loaded = loadedOf(request.scan);
       const last = loaded.earlier.pop();
       if (!last) throw new Error('nothing to take back');
-      const { before, ...note } = last;
-      const { result, transfer } = show(loaded, takenBack(loaded.mesh, before));
+      const { before, pose, ...note } = last;
+      const { result, transfer } = show(loaded, laid(takenBack(laid(loaded.mesh, loaded.pose, pose), before), pose, loaded.pose));
       return { result: { ...(result as ScanEdited), ...note }, ...(transfer ? { transfer } : {}) };
     }
     case 'face': {
@@ -444,7 +459,8 @@ async function answer(request: ScanCall): Promise<Answer> {
       return { result: bytes, transfer: [bytes.buffer] };
     }
     case 'write': {
-      const bytes = writePly(loadedOf(request.scan).mesh);
+      const { mesh, pose } = loadedOf(request.scan);
+      const bytes = writePly(laid(mesh, pose, new Matrix4()));
       return { result: bytes, transfer: [bytes.buffer] };
     }
     case 'drop':

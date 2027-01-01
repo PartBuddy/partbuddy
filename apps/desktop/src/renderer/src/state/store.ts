@@ -18,7 +18,7 @@ import { create } from 'zustand';
 import type { SnapKind } from '../viewer/measure';
 
 import type { AssemblyPlan } from '../../../shared/assembly';
-import type { FormAsk, ScanControl } from '../../../shared/scan';
+import type { FormAsk, ScanControl, ScanFollows } from '../../../shared/scan';
 import { apartAccepted, type AcceptedFinding } from '../../../shared/acceptedFindings';
 import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
 
@@ -85,6 +85,9 @@ export interface ScanModel {
   control: ScanControl | undefined;
   /** What it lacks (scanCheck.ts); undefined until that is looked for, null for a designed model. */
   check?: ScanCheck | null | undefined;
+  /** The body it goes along with (scan/follow.ts), and where that put it; undefined where its file does. */
+  follows?: ScanFollows | undefined;
+  pose?: Matrix4 | undefined;
   /** Where the view shows it while it is laid on another scan. */
   placed?: Matrix4 | undefined;
   /** Where the view shows it beside the others until they are joined; its own coordinates stay as they are. */
@@ -322,7 +325,7 @@ export interface Playback {
   playing: boolean;
 }
 
-interface StudioState {
+export interface StudioState {
   projection: Projection;
   /** The last standard view the user asked for; `serial` repeats the same view on request. */
   viewRequest: { view: StandardView; serial: number } | null;

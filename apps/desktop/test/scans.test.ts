@@ -61,6 +61,18 @@ it('keeps which scans are hidden, beside the list so an older version still read
   expect(changeScan(folder, scan.id, { hidden: false })).toEqual([{ ...scan, edited: true }, other]);
 });
 
+it('keeps the body a scan goes along with, until the scan is back as it was scanned', async () => {
+  const source = join(folder, 'a.ply');
+  writeFileSync(source, 'ply');
+  const scan = await addScan(folder, source);
+  const follows = { faces: [{ name: 'F1:+x', area: 12, centroid: [1, 2, 3] as [number, number, number] }] };
+  expect(changeScan(folder, scan.id, { follows })).toEqual([{ ...scan, follows }]);
+  expect(await keepEdited(folder, scan.id, Buffer.from('ply'))).toEqual([{ ...scan, edited: true, follows }]);
+  // An older PartBuddy drops an entry with a key it does not know.
+  expect(JSON.parse(readFileSync(join(folder, 'scans', 'scans.json'), 'utf8'))).toMatchObject({ scans: [{ ...scan, edited: true }], follows: { [scan.id]: follows } });
+  expect(await keepEdited(folder, scan.id, null)).toEqual([scan]);
+});
+
 it('never asks for the scale of a 3MF, which states its unit', async () => {
   const source = join(folder, 'a.3mf');
   writeFileSync(source, 'zip');
