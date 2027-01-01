@@ -23,6 +23,6 @@
 - **A clearer print check:** features that were moved or turned stay in the check, countersunk screws are no longer called out of reach when nothing is in the way, rounded corners are no longer called too thin when they are not, and the housing and wall holder templates open without a yellow hint. Without a body there is no print light. A lid you closed to look at it is still checked and exported for printing as designed.
 - **Named after your part:** a new part with a bought screw in it is no longer saved under the name of the screw.
 - **No photo gets lost:** two messages with a photo sent within the same second no longer share one file; before, the second photo replaced the first.
-- **Decimal point or comma:** number fields take both. Before, "20,5" in the English app was read as 205 without a word, and "20.5" in the German one.
+- **Decimal point or comma:** number fields take both, typed or pasted. Before, the English app read "20,5" as 205 and "0,125" as 125 without a word, and the German one did the same with a point.
 
 None of the scan results has been test-printed yet. Tell us what works with your scanner and what does not.

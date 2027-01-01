@@ -23,6 +23,6 @@
 - **Klarere Druckprüfung:** Verschobene oder gedrehte Merkmale bleiben in der Prüfung, Senkschrauben gelten nicht mehr als unerreichbar, wenn nichts im Weg ist, gerundete Ecken nicht mehr als zu dünn, wenn sie es nicht sind, und die Vorlagen Gehäuse und Wandhalter öffnen ohne gelben Hinweis. Ohne Körper gibt es keine Druckampel. Ein Deckel, den du zum Anschauen zugeklappt hast, wird trotzdem wie konstruiert geprüft und zum Drucken exportiert.
 - **Nach deinem Teil benannt:** Ein neues Teil mit einer gekauften Schraube wird nicht mehr unter dem Namen der Schraube gespeichert.
 - **Kein Foto geht verloren:** Zwei Nachrichten mit Foto in derselben Sekunde teilen sich keine Datei mehr; bisher ersetzte das zweite Foto das erste.
-- **Dezimalpunkt oder Komma:** Zahlenfelder verstehen beides. Bisher wurde „20.5“ in der deutschen App ohne ein Wort als 205 gelesen, in der englischen „20,5“.
+- **Dezimalpunkt oder Komma:** Zahlenfelder verstehen beides, getippt wie eingefügt. Bisher las die deutsche App „20.5“ ohne ein Wort als 205 und „0.125“ als 125, die englische ebenso mit Komma.
 
 Keines der Scan-Ergebnisse ist bisher probegedruckt. Sag uns, was mit deinem Scanner klappt und was nicht.
