@@ -655,6 +655,12 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await turn();
     expect(await box()).toEqual(turned);
     await shot('turned');
+    // A pocket cut before scans went along: nothing is noted, but the turn in the timeline and the fit tell.
+    await page.evaluate(async () => {
+      const { scans } = (globalThis as unknown as { partbuddy: { scans: { list(): Promise<{ id: string }[]>; follow(id: string, follows: null): Promise<void> } } }).partbuddy;
+      for (const { id } of await scans.list()) await scans.follow(id, null);
+    });
+    await expect.poll(box, { timeout: 60_000 }).toEqual(turned);
     await undo();
     expect(await box()).toEqual(home);
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { redo(): Promise<void> } } }).partbuddy.design.redo());
@@ -672,12 +678,6 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await showAssistant(page);
     await page.getByTestId('chat-new').click();
     expect(await box()).toEqual(turned);
-    // A pocket cut before scans went along: nothing is noted, but the turn in the timeline and the fit tell.
-    await page.evaluate(async () => {
-      const { scans } = (globalThis as unknown as { partbuddy: { scans: { list(): Promise<{ id: string }[]>; follow(id: string, follows: null): Promise<void> } } }).partbuddy;
-      for (const { id } of await scans.list()) await scans.follow(id, null);
-    });
-    await expect.poll(box, { timeout: 60_000 }).toEqual(turned);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -847,8 +847,8 @@ test('a scan finds its pocket again when one answer turned and reshaped the hold
     await expect.poll(lies, { timeout: 60_000 }).toEqual(second);
     expect(await list()).not.toContain('LOST');
 
-    // The pocket filled and the holder turned: it fits nowhere, so it stays where it was, and the user and the assistant are told.
-    await steps([box([-9, 83, -12], [17, 34, 24], 'join'), box([-20, 75, 14], [30, 6, 6], 'cut'), box([-20, 119, -20], [30, 6, 6], 'cut'), turn([0, 1, 0], [0, 0, 50])]);
+    // The pocket filled, the notches cut larger and the holder turned: it fits nowhere, so it stays where it was, and the user and the assistant are told.
+    await steps([box([-9, 83, -12], [17, 34, 24], 'join'), box([-20, 75, -20], [30, 7, 7], 'cut'), box([-20, 118, 13], [30, 7, 7], 'cut'), turn([0, 1, 0], [0, 0, 50])]);
     await expect(page.getByTestId('notice')).toContainText('no longer shows where it sits', { timeout: 60_000 });
     expect(await list()).toContain('LOST');
     expect(await lies()).toEqual(second);
