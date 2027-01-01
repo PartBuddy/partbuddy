@@ -27,7 +27,8 @@ interface Cluster {
   centre: Vec3;
   flow: Vec3;
   radius: number;
-  parts: Cluster[];
+  /** Made when a point first comes near: most of a scan is only ever seen from far away. */
+  parts: () => Cluster[];
   triangles: number[];
 }
 
@@ -218,7 +219,7 @@ export class ScanSurfaceTree {
       const away = sub(cluster.centre, p);
       const distance = norm(away);
       if (distance > cluster.radius * 1.6) sum += dot(cluster.flow, away) / distance ** 3;
-      else if (cluster.parts.length > 0) open.push(...cluster.parts);
+      else if (cluster.triangles.length === 0) open.push(...cluster.parts());
       else
         for (const t of cluster.triangles) {
           const [a, b, c] = this.corners(t).map((corner) => sub(corner, p)) as [Vec3, Vec3, Vec3];
@@ -251,10 +252,14 @@ export class ScanSurfaceTree {
     });
     centre = [centre[0] / (total || 1), centre[1] / (total || 1), centre[2] / (total || 1)];
     const radius = Math.hypot(...([0, 1, 2] as const).map((axis) => Math.max(high[axis] - centre[axis], centre[axis] - low[axis])));
-    if (triangles.length <= 12) return { centre, flow, radius, parts: [], triangles };
+    if (triangles.length <= 12) return { centre, flow, radius, parts: () => [], triangles };
     const longest = ([0, 1, 2] as const).reduce((best, axis) => (high[axis] - low[axis] > high[best] - low[best] ? axis : best));
-    const order = triangles.map((t, i) => ({ t, at: middles[i]?.[longest] ?? 0 })).sort((a, b) => a.at - b.at).map(({ t }) => t);
-    const half = order.length >> 1;
-    return { centre, flow, radius, parts: [this.cluster(order.slice(0, half)), this.cluster(order.slice(half))], triangles: [] };
+    let parts: Cluster[] | null = null;
+    const split = () => {
+      const order = triangles.map((t, i) => ({ t, at: middles[i]?.[longest] ?? 0 })).sort((a, b) => a.at - b.at).map(({ t }) => t);
+      const half = order.length >> 1;
+      return [this.cluster(order.slice(0, half)), this.cluster(order.slice(half))];
+    };
+    return { centre, flow, radius, parts: () => (parts ??= split()), triangles: [] };
   }
 }
