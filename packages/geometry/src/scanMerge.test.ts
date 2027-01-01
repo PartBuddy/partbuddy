@@ -27,7 +27,8 @@ const openEdges = ({ index }: ScanMesh) => {
   return open.size;
 };
 
-describe('two scans of one part', { timeout: 120_000 }, () => {
+// Only a guard against a hang: laying several scans in turn took 65 to 96 s in green CI runs and ran past 120 s beside another one.
+describe('two scans of one part', { timeout: 300_000 }, () => {
   it('finds the place of the second on the first and joins them without a double wall', () => {
     const { whole, top, under } = halves(bracket, [20, 11, 10]);
     const found = alignScans(top, under);
