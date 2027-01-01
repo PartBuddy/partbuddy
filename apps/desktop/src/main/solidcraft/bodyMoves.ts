@@ -21,6 +21,8 @@ const three = (value: unknown) => {
 export function bodyMove(read: unknown): BodyMove | null {
   const made = (read as { definition?: Record<string, unknown> } | null)?.definition;
   if (!made || !Array.isArray(made.bodies)) return null;
+  // The copies go, the bodies stay.
+  if (made.copy === true) return { bodies: [], motion: new Matrix4().toArray() };
   const bodies = made.bodies.filter((name): name is string => typeof name === 'string');
   const along = made.translate === undefined ? new Vector3() : three(made.translate);
   if (bodies.length === 0 || !along) return null;

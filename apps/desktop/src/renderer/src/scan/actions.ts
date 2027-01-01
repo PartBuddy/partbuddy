@@ -562,7 +562,7 @@ export function attach(id: string, body: BodyModel): void {
   const scan = useStudio.getState().scans.find((entry) => entry.id === id);
   const faces = marksOf(id, body);
   if (!scan || !faces) return;
-  void platform().scans.follow(id, { faces, ...(scan.pose ? { at: scan.pose.toArray() } : {}) }).catch((error: unknown) => {
+  void platform().scans.follow(id, { faces, body: body.name, ...(scan.pose ? { at: scan.pose.toArray() } : {}) }).catch((error: unknown) => {
     console.warn('PartBuddy: the body a scan belongs to was not kept', error);
   });
 }

@@ -20,4 +20,8 @@ describe('how a step of the timeline moved bodies', () => {
     expect(bodyMove({ definition: { ...made, translate: ['0', 'height / 2', '0'] } })).toBeNull();
     expect(bodyMove({})).toBeNull();
   });
+
+  it('moves no body where copies were made', () => {
+    expect(bodyMove({ definition: { ...made, copy: true } })?.bodies).toEqual([]);
+  });
 });

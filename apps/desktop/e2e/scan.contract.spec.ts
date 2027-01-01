@@ -847,7 +847,7 @@ test('a scan finds its pocket again when one answer turned and reshaped the hold
     await expect.poll(lies, { timeout: 60_000 }).toEqual(second);
     expect(await list()).not.toContain('LOST');
 
-    // The pocket filled and the holder turned: it fits nowhere, so it stays where it was, and both are told.
+    // The pocket filled and the holder turned: it fits nowhere, so it stays where it was, and the user and the assistant are told.
     await steps([box([-9, 83, -12], [17, 34, 24], 'join'), box([-20, 75, 14], [30, 6, 6], 'cut'), box([-20, 119, -20], [30, 6, 6], 'cut'), turn([0, 1, 0], [0, 0, 50])]);
     await expect(page.getByTestId('notice')).toContainText('no longer shows where it sits', { timeout: 60_000 });
     expect(await list()).toContain('LOST');

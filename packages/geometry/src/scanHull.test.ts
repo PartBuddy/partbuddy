@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 
@@ -143,6 +143,10 @@ describe('scanHull', () => {
     const turned = { ...holder, positions: new Float32Array(new BufferAttribute(holder.positions, 3).applyMatrix4(turn).array) };
     expect(fittingPlace(box, turned, [new Matrix4(), turn, new Matrix4().makeRotationX(0.436)])?.motion).toBe(1);
     expect(fittingPlace(box, turned, [new Matrix4()])).toBeNull();
+    // Lying on a plate it is held by nothing.
+    const { min } = new Box3().setFromBufferAttribute(new BufferAttribute(box.positions, 3));
+    const plate = { positions: corners.map((value, i) => (i % 3 === 2 && value > 0 ? min.z - 0.2 : value)), index: Uint32Array.from(sides) };
+    expect(fittingPlace(box, plate, [new Matrix4()])).toBeNull();
   });
 
   it('writes an STL that reads back the same', async () => {

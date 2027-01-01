@@ -42,6 +42,8 @@ const scanPlaceSchema = z
   .object({
     faces: z.array(z.object({ name: z.string().max(1000), area: z.number(), centroid: vec3, normal: vec3.optional() }).strict()).min(1).max(100),
     at: pose.optional(),
+    /** The body with the faces, by name: it may change so much that none of them is left. */
+    body: z.string().max(200).optional(),
     /** The body it was put into to be seen there (scanSeat.ts), by name; the user can take it out again. */
     seated: z.string().max(200).optional(),
   })

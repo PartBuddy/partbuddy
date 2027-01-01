@@ -223,7 +223,7 @@ export function insertPlan(outlines: ScanCurve[][], { size, grip }: InsertWish):
  * The room a scan moved by `offset` really has beside the walls of an insert, cut at `at` mm: from every corner of the scan,
  * however high, for it goes in from above. Null where the insert lies nowhere near.
  */
-export function insertRoom(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'index'>, at: number, [ox, oy]: Point, room: number): Omit<PocketRoom, 'held'> | null {
+export function insertRoom(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'index'>, at: number, [ox, oy]: Point, room: number): PocketRoom | null {
   const walls = sectionOf({ ...body, colors: null }, 2, at).flatMap(({ points }) => points.slice(1).map((to, i) => [...(points[i] ?? to), ...to] as const));
   const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [ax, ay, bx, by] of walls) {

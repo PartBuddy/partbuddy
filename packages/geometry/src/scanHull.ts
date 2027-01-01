@@ -438,8 +438,6 @@ export interface PocketRoom {
   low: number;
   /** The scan's triangles with less than half the clearance. */
   tight: Uint32Array;
-  /** The share of the scan's corners the body lies near to. */
-  held: number;
 }
 
 /** How much room the scanned thing really has in a body cut for it, from the scan's corners to the body's surface; null when none lies near it. */
@@ -468,26 +466,57 @@ export function pocketRoom(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'i
   const sorted = Float32Array.from(near).sort();
   const tight: number[] = [];
   for (let t = 0; t < scan.index.length / 3; t += 1) if ([0, 1, 2].some((k) => (room[scan.index[t * 3 + k] ?? 0] ?? Infinity) < clearance / 2)) tight.push(t);
-  return { least: sorted[0] ?? 0, low: sorted[Math.floor(sorted.length / 100)] ?? 0, tight: Uint32Array.from(tight), held: near.length / used.reduce((sum, one) => sum + one, 0) };
+  return { least: sorted[0] ?? 0, low: sorted[Math.floor(sorted.length / 100)] ?? 0, tight: Uint32Array.from(tight) };
 }
 
-/** So many triangles tell whether a scan fits. */
-const SAMPLE = 20_000;
+/** So many corners tell whether a scan fits. */
+const SAMPLE = 4_000;
 /** The body holds the thing when this share of it lies near a wall, and runs into none by more than this (mm). */
 const HELD = 0.2;
 const INTO = -0.1;
 /** The widest room a pocket is cut with (mm), and the steps of SolidCraft's meshes. */
 const WIDEST = 3.5;
+/** The thirteen ways through a cube's middle, and the share of the corners near a wall that has to find one on each side. */
+const AXES = Array.from({ length: 27 }, (_, i) => new Vector3((i % 3) - 1, (Math.floor(i / 3) % 3) - 1, Math.floor(i / 9) - 1)).slice(14).map((way) => way.normalize());
+const SIDES = 0.01;
 
-/** Of these motions of the scan the one that lays it into a pocket of the body best; null where it fits in none. */
+/**
+ * Of these motions of the scan the one that lays it into a pocket of the body best; null where it fits in none. In a pocket
+ * it has walls on both sides in two ways: what only lies on a plate or leans in a stand is in none.
+ */
 export function fittingPlace(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'index'>, motions: readonly Matrix4[]): { motion: number; held: number } | null {
-  const triangles = scan.index.length / 3;
-  const every = Math.max(1, Math.floor(triangles / SAMPLE));
-  const index = new Uint32Array(Math.ceil(triangles / every) * 3).map((_, i) => scan.index[Math.floor(i / 3) * every * 3 + (i % 3)] ?? 0);
+  const tree = new MeshBVH(new BufferGeometry().setAttribute('position', new BufferAttribute(body.positions, 3)).setIndex(new BufferAttribute(body.index.slice(), 1)));
+  const box = tree.getBoundingBox(new Box3());
+  const used = [...new Set(scan.index)];
+  const every = Math.max(1, used.length / SAMPLE);
+  const corners = Array.from({ length: Math.floor(used.length / every) }, (_, i) => new Vector3().fromArray(scan.positions, (used[Math.floor(i * every)] ?? 0) * 3));
+  const point = new Vector3();
+  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  // Off any grid the body is built on: a ray along one would run through edges.
+  const way = new Vector3(0.3141, 0.5926, 0.7413).normalize();
   let best: { motion: number; held: number } | null = null;
   for (const [motion, matrix] of motions.entries()) {
-    const room = pocketRoom({ ...movedScan(scan, matrix), index }, body, WIDEST / 4);
-    if (room && room.low >= INTO && room.held >= Math.max(HELD, (best?.held ?? 0) + 0.01)) best = { motion, held: room.held };
+    const room: number[] = [];
+    const sides = AXES.map(() => [0, 0] as [number, number]);
+    for (const corner of corners) {
+      point.copy(corner).applyMatrix4(matrix);
+      if (box.containsPoint(point) && tree.raycast(new Ray(point, way), DoubleSide).length % 2 === 1) room.push(-(tree.closestPointToPoint(point, hit)?.distance ?? 0));
+      else if ((tree.closestPointToPoint(point, hit, 0, WIDEST)?.distance ?? Infinity) < WIDEST) {
+        room.push(hit.distance);
+        if (hit.distance < 1e-6) continue;
+        const to = point.sub(hit.point).divideScalar(-hit.distance);
+        AXES.forEach((axis, i) => {
+          const along = to.dot(axis);
+          const side = sides[i];
+          if (side && Math.abs(along) > 0.9) side[along > 0 ? 0 : 1] += 1;
+        });
+      }
+    }
+    const held = room.length / corners.length;
+    room.sort((a, b) => a - b);
+    if (held < Math.max(HELD, (best?.held ?? 0) + 0.01) || (room[Math.floor(room.length / 100)] ?? 0) < INTO) continue;
+    const between = AXES.filter((_, i) => Math.min(...(sides[i] ?? [0])) > SIDES * room.length);
+    if (between.some((a) => between.some((b) => Math.abs(a.dot(b)) < 0.6))) best = { motion, held };
   }
   return best;
 }

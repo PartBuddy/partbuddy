@@ -1086,7 +1086,7 @@
   "scan": {
     "title": "3D-Scans",
     "count": "{count, plural, one {# 3D-Scan} other {# 3D-Scans}}",
-    "lost": "Beim Scan „{name}“ ist nach der Änderung nicht mehr sicher, wo er im Teil sitzt. Er bleibt liegen, wie er lag.",
+    "lost": "Beim Scan „{name}“ ist nach der Änderung nicht mehr sicher, wo er im Teil sitzt. Er liegt jetzt vielleicht falsch. Der Assistent kann ihn einsetzen.",
     "kind": "3D-Scan",
     "load": "Scan oder Modell als Vorlage laden …",
     "loaded": "Scan „{name}“ geladen: {size} mm, {triangles} Dreiecke. Er ist eine Vorlage zum Messen und wird nicht gedruckt.",
