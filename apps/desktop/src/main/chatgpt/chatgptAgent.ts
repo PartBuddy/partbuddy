@@ -40,6 +40,12 @@ export interface ChatGptAgentOptions {
 }
 
 /**
+ * Listed as efforts, but ways Codex itself works: it delegates to subagents, or keeps going on its own. PartBuddy does
+ * neither, and Codex never sends these names to the API (codex-rs/protocol/src/openai_models/reasoning_effort.rs).
+ */
+const CODEX_MODES = ['ultra', 'persistent'];
+
+/**
  * The models of the ChatGPT account from `/models` (B1): those listed for pickers, with their
  * names and reasoning levels as the Codex model list carries them (`display_name`,
  * `supported_reasoning_levels[].effort`, `default_reasoning_level`). Unknown fields are ignored.
@@ -52,7 +58,7 @@ export function modelsFromList(body: unknown): ModelOption[] {
   for (const raw of models as Record<string, unknown>[]) {
     if (raw.visibility !== 'list' || typeof raw.slug !== 'string' || raw.slug.length === 0 || raw.slug.length > 80) continue;
     const levels = Array.isArray(raw.supported_reasoning_levels) ? (raw.supported_reasoning_levels as { effort?: unknown }[]) : [];
-    const efforts = levels.map((level) => word(level.effort)).filter((effort): effort is string => effort !== null).slice(0, 12);
+    const efforts = levels.map((level) => word(level.effort)).filter((effort): effort is string => effort !== null && !CODEX_MODES.includes(effort)).slice(0, 12);
     const option: ModelOption = { id: raw.slug, name: typeof raw.display_name === 'string' ? raw.display_name.slice(0, 80) : raw.slug, efforts };
     if (typeof raw.description === 'string') option.description = raw.description.slice(0, 200);
     const fallback = word(raw.default_reasoning_level);

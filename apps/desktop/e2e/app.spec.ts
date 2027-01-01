@@ -4281,6 +4281,43 @@ test('model and effort are chosen at the chip and kept for new chats (B1)', asyn
   }
 });
 
+for (const [lang, names] of [
+  ['de-DE', ['Aus', 'Minimal', 'Niedrig', 'Mittel', 'Hoch', 'Sehr hoch', 'Maximum']],
+  ['en-US', ['Off', 'Minimal', 'Low', 'Medium', 'High', 'Extra high', 'Max']],
+] as const) {
+  test(`seven effort levels are all readable and chosen by mouse and keys in a narrow window (${lang})`, async () => {
+    launched = await launchApp({ args: [`--lang=${lang}`], env: { FAKE_CLAUDE_EFFORTS: 'none,minimal,low,medium,high,xhigh,max' } });
+    const { page } = launched;
+    await windowSize(launched, 1024, 768);
+    const chip = page.getByTestId('agent-status');
+    await chip.click();
+    const menu = page.getByTestId('agent-menu');
+    await menu.getByTestId('model-option').filter({ hasText: 'Sonnet 9' }).click();
+    const trigger = menu.getByTestId('effort-select').getByRole('button');
+    const cut = (element: { scrollWidth: number; clientWidth: number }) => element.scrollWidth - element.clientWidth;
+    await trigger.click();
+    const options = page.getByTestId('effort-option');
+    await expect(options).toHaveText([...names]);
+    for (const option of await options.all()) {
+      await expect(option).toBeInViewport({ ratio: 1 });
+      expect(await option.evaluate(cut)).toBeLessThanOrEqual(0);
+    }
+    await page.screenshot({ path: test.info().outputPath('effort-levels.png') });
+    await options.last().click();
+    await expect(chip).toHaveAttribute('data-label', `Claude Code · Sonnet 9 · ${names[6]}`);
+    expect(await menu.evaluate(cut)).toBeLessThanOrEqual(0);
+
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(options.last()).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect(chip).toHaveAttribute('data-label', `Claude Code · Sonnet 9 · ${names[5]}`);
+    await expect(trigger).toContainText(names[5]);
+    expect(await axeAtRest(page, '[data-testid="agent-menu"]')).toEqual([]);
+  });
+}
+
 test('Claude Code with an API key runs only when the user allows it', async () => {
   launched = await launchApp({ env: { FAKE_CLAUDE_API_KEY: '1' } });
   const { page } = launched;

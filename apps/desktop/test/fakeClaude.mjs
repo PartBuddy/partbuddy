@@ -101,7 +101,7 @@ if (args[0] === '--version') {
       const request = message.request;
       if (request.subtype === 'set_model') model = request.model;
       if (request.subtype === 'apply_flag_settings' && 'effortLevel' in request.settings) effort = request.settings.effortLevel ?? 'none';
-      const levels = ['low', 'medium', 'high', 'xhigh', 'max'];
+      const levels = process.env.FAKE_CLAUDE_EFFORTS?.split(',') ?? ['low', 'medium', 'high', 'xhigh', 'max'];
       const response =
         request.subtype === 'initialize'
           ? {
