@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
-import { launchApp, lookAgain, projectTab, type LaunchedApp } from './launch';
+import { holdStatus, launchApp, lookAgain, projectTab, type LaunchedApp } from './launch';
 
 // What runs is said where the user looks, not only greyed out (Manuel, 31.12.2026): one call per area whose answer is
 // held back here until the test lets it go.
@@ -38,16 +38,13 @@ test('opening a project is said on its tile and in the notice', async () => {
   writeFileSync(join(work, 'projects', 'Wall holder', 'Wall holder.sc'), 'design');
   try {
     launched = await launchApp({ work, env: { PARTBUDDY_START_PAGE: '1' } });
-    const { app, page } = launched;
+    const { page } = launched;
     const letGo = await hold(launched, 'project:open-folder', { opened: true });
     const tile = page.getByTestId('home-tile');
     await expect(tile).toBeVisible();
-    const status = await page.evaluate(() => (globalThis as unknown as { partbuddy: { solidcraft: { status: () => Promise<object> } } }).partbuddy.solidcraft.status());
-    // No SolidCraft runs here, and the app keeps saying so: told again until the click got through.
-    await expect(async () => {
-      await app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows()[0]?.webContents.send('solidcraft:status-changed', state), { ...status, state: 'connected', engine: 'headless' });
-      await tile.click({ timeout: 1000 });
-    }).toPass({ timeout: 45_000 });
+    // No SolidCraft runs here. Clicked once: every click opens the project again, and only the last call is let go.
+    await holdStatus(launched, { state: 'connected', engine: 'headless' });
+    await tile.click();
     await expect(tile).toContainText('Opening …');
     await expect(page.getByTestId('notice')).toHaveText('Opening the project …');
     await expect(page.getByTestId('notice')).toHaveText('Opening the project … This can take a while.');
