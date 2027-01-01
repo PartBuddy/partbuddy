@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconArrowLeft, IconBoxAlignBottom, IconBoxModel2, IconCircleDashedCheck, IconDownload, IconEraser, IconLasso, IconLayersSubtract, IconLayersUnion, IconPointer, IconPuzzle, IconRotate, IconRulerMeasure, IconSquareArrowDown, IconSquareArrowLeft, IconStack2, IconTableMinus, IconTemperature, IconTool, IconVectorSpline, IconWaveSine, type Icon } from '@tabler/icons-react';
+import { IconArrowBackUp, IconBoxAlignBottom, IconBoxModel2, IconCircleDashedCheck, IconDownload, IconEraser, IconLasso, IconLayersSubtract, IconLayersUnion, IconPointer, IconPuzzle, IconRotate, IconRulerMeasure, IconSquareArrowDown, IconSquareArrowLeft, IconStack2, IconTableMinus, IconTemperature, IconTool, IconVectorSpline, IconWaveSine, type Icon } from '@tabler/icons-react';
 import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -49,7 +49,7 @@ const GROUPS: [string, [Doing | ScanToolView, Icon][]][] = [
   ['use', [['pocket', IconBoxModel2], ['insert', IconTool], ['export', IconDownload]]],
 ];
 
-/** Every tool on its own, for what the guided steps leave open. One that has settings shows them in place of the others. */
+/** Every tool on its own, for what the guided steps leave open. One that has settings shows them in place of the others; "All tools" above leads back (ScanGuide.tsx). */
 export function ScanTools({ scan }: { scan: ScanModel }) {
   const { t, i18n } = useTranslation();
   const view = useStudio((s) => s.scanGuide.tool);
@@ -122,16 +122,7 @@ export function ScanTools({ scan }: { scan: ScanModel }) {
   return (
     <div className="flex flex-col gap-2 pt-1">
       {view ? (
-        <div className="flex flex-col gap-2">
-          {/* Alone while two scans are laid on each other: that has its own way out. */}
-          {merging ? null : (
-            <Button size="sm" variant="quiet" onPress={() => { leaveScanTools(); setGuide({ tool: null }); }} className="self-start" data-testid="scan-tools-back">
-              <IconArrowLeft className="size-icon-sm" aria-hidden />
-              {t('scan.guide.tools')}
-            </Button>
-          )}
-          {settings[view]()}
-        </div>
+        <div className="flex flex-col gap-2">{settings[view]()}</div>
       ) : (
         GROUPS.map(([group, entries]) => (
           <section key={group} aria-label={t(`scan.guide.group.${group}`)}>

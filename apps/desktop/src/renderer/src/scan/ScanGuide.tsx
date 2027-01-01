@@ -94,7 +94,7 @@ export function ScanGuide() {
   const busy = useStudio((s) => s.scanBusy);
   const tool = useStudio((s) => s.scanTool);
   const cutting = useStudio((s) => s.scanCutting);
-  const { at, done, skipped, did, tools } = useStudio((s) => s.scanGuide);
+  const { at, done, skipped, did, tools, tool: view } = useStudio((s) => s.scanGuide);
   /** The user marks what should go by hand: the step ends when they say so. */
   const [self, setSelf] = useState(false);
   const selected = useSelectedScan();
@@ -383,15 +383,16 @@ export function ScanGuide() {
         <Button
           size="sm"
           variant="quiet"
-          aria-expanded={tools}
+          // From the settings of one tool it leads back to the list of all, from there it folds.
+          {...(view ? {} : { 'aria-expanded': tools })}
           onPress={() => {
             leaveScanTools();
-            setGuide({ tools: !tools, tool: null });
+            setGuide({ tools: view !== null || !tools, tool: null });
           }}
           className="w-full justify-start"
           data-testid="scan-guide-tools"
         >
-          <IconChevronRight className={`size-icon-sm ${tools ? 'rotate-90' : ''}`} aria-hidden />
+          {view ? <IconArrowLeft className="size-icon-sm" aria-hidden /> : <IconChevronRight className={`size-icon-sm ${tools ? 'rotate-90' : ''}`} aria-hidden />}
           {t('scan.guide.tools')}
           {tools && count > 1 ? <span className="min-w-0 truncate text-text-muted">{scan.name}</span> : null}
         </Button>
