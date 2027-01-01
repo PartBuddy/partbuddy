@@ -114,6 +114,8 @@ async function inStep(page: Page, here: Locator, there: Locator): Promise<void> 
 }
 
 test('sizes the assistant asks for stand as dimension lines on the model, filled in there or in the card', async () => {
+  // One long way through the sheet: a single drag of the view took 27 s on a loaded CI runner that draws in software.
+  test.setTimeout(240_000);
   const launched = await launchApp();
   const fake = new FakeSolidCraft({ controlDir: launched.controlDir });
   const { app, page } = launched;

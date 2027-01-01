@@ -2902,6 +2902,8 @@ test('the playback stops where the check found parts in the joint\'s way, and go
 });
 
 test('a moving part is pulled in the view: it follows its joint, stops where parts touch, and the view still turns and picks (G4b)', async () => {
+  // Every pull is drawn in software on a CI runner: 41 to 84 s in green runs, past 90 s beside the other jobs.
+  test.setTimeout(240_000);
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
   hingedClips(fake);
