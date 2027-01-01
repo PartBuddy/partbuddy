@@ -270,6 +270,8 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
   const takeOwn = (event: SyntheticEvent, own: string | null) => {
     if (own === null) return;
     event.preventDefault();
+    // Before React Aria: into an empty or wholly selected field it reads the pasted text itself, "20.5" in German as 205.
+    if (event.type === 'paste') event.stopPropagation();
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- the one way in that keeps the browser's undo and is heard as typing; nothing replaces it
     document.execCommand('insertText', false, own);
   };
@@ -299,7 +301,7 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
       >
         <FieldLabel label={label} unit={unit} />
         <Group className={`group/number flex shrink-0 items-center overflow-hidden ${inline ? 'min-w-0 flex-1' : ''} ${boxSizes[size]} ${fieldBox}`}>
-          <Input onKeyDown={(event) => takeOwn(event, ownDecimalKey(event, locale))} onPaste={(event) => takeOwn(event, ownDecimal(event.clipboardData.getData('text'), locale))} placeholder={placeholder ?? ''} className={`h-full w-full min-w-0 bg-transparent pl-2 text-right outline-none placeholder:text-text-subtle ${figures(current < 0)}`} data-testid={inputTestId} />
+          <Input onKeyDown={(event) => takeOwn(event, ownDecimalKey(event, locale))} onPasteCapture={(event) => takeOwn(event, ownDecimal(event.clipboardData.getData('text'), locale))} placeholder={placeholder ?? ''} className={`h-full w-full min-w-0 bg-transparent pl-2 text-right outline-none placeholder:text-text-subtle ${figures(current < 0)}`} data-testid={inputTestId} />
           <span aria-hidden className={`shrink-0 text-xs text-text-subtle ${unit ? 'pl-1' : ''} ${stepper ? 'pr-1' : 'pr-2'}`}>
             {unit}
           </span>

@@ -1291,6 +1291,16 @@ test('a scan of one side gets a wall, its thinnest place named, and one step tak
     await page.getByTestId('scan-shell-thickness').fill('');
     await page.getByTestId('scan-shell-thickness').pressSequentially('2,4');
     await expect(page.getByTestId('scan-shell-thickness')).toHaveValue('2.4');
+    // Pasted over the whole value too; a made-up event leaves the clipboard of whoever runs this alone.
+    await page.getByTestId('scan-shell-thickness').evaluate((element) => {
+      const input = element as unknown as { select(): void; dispatchEvent(event: unknown): boolean };
+      const { DataTransfer: Data, ClipboardEvent: Paste } = globalThis as unknown as { DataTransfer: new () => { setData(type: string, text: string): void }; ClipboardEvent: new (type: string, init: object) => unknown };
+      const clipboardData = new Data();
+      clipboardData.setData('text/plain', '2,4');
+      input.select();
+      input.dispatchEvent(new Paste('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await expect(page.getByTestId('scan-shell-thickness')).toHaveValue('2.4');
     await page.keyboard.press('Tab');
     await cameraSettled(page);
     await shot('sheet');
