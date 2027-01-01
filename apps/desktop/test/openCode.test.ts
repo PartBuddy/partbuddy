@@ -190,7 +190,7 @@ describe('OpenCode agent with a fake OpenCode', { timeout: 30_000 }, () => {
 
   it('ends a turn only once the running check was waited for (review.ts)', async () => {
     let release: () => void = () => undefined;
-    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null };
+    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null, ended: () => Promise.resolve() };
     const { agent, events, ended } = setup({}, undefined, review);
     await agent.refresh();
     await agent.send('Look at it', [], null, [new Uint8Array([1, 2, 3])], 'photo');

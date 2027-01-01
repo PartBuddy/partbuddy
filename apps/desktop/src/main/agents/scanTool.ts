@@ -4,6 +4,7 @@ import { OPENINGS, POCKET_FITS, pocketClearance, type Opening, type PocketFit } 
 import { CONTROL_LIMIT, SCAN_SIDES, scanAnswers, type ScanAnswer, type ScanAsk, type ScanEntry, type ScanFreeformRequest, type ScanSketchRequest } from '../../shared/scan';
 import { arcCircle, DEVIATION_FAR } from '@partbuddy/geometry';
 import type { ToolPrinter } from '../../shared/toolFit';
+import type { Standing } from './standing';
 import type { ToolResult, UpstreamTool, UpstreamTools } from './gateProxy';
 
 /**
@@ -16,6 +17,9 @@ export const SCAN_TOOL = 'partbuddy_scan';
 
 const way = z.tuple([z.number(), z.number(), z.number()]).refine((v) => Math.hypot(...v) > 0.01, 'no direction');
 
+/** How a body that holds the thing is in use; a pocket names the way down too, since its body lies as the scan does. */
+const stands = { stands: z.enum(['table', 'elsewhere']).optional(), with: z.array(z.string().min(1).max(200)).max(50).optional() };
+
 const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list') }).strict(),
   z.object({ action: z.literal('faces'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]).optional() }).strict(),
@@ -25,7 +29,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('restore'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]) }).strict(),
   z.object({ action: z.literal('deviation'), scan: z.string().max(200).optional(), body: z.string().min(1).max(200) }).strict(),
   z.object({ action: z.literal('freeform'), scan: z.string().max(200).optional(), point: z.tuple([z.number(), z.number(), z.number()]), axis: z.enum(['x', 'y', 'z']).optional(), from: z.number().optional(), to: z.number().optional(), body: z.string().min(1).max(100).optional() }).strict(),
-  z.object({ action: z.literal('seat'), scan: z.string().max(200).optional(), body: z.string().min(1).max(200).optional(), up: way.optional(), front: way.optional(), point: z.tuple([z.number(), z.number(), z.number()]).optional() }).strict(),
+  z.object({ action: z.literal('seat'), scan: z.string().max(200).optional(), body: z.string().min(1).max(200).optional(), up: way.optional(), front: way.optional(), point: z.tuple([z.number(), z.number(), z.number()]).optional(), ...stands }).strict(),
   z
     .object({
       action: z.literal('pocket'),
@@ -34,6 +38,8 @@ const input = z.discriminatedUnion('action', [
       opening: z.enum(Object.keys(OPENINGS) as [Opening, ...Opening[]]),
       fit: z.enum(Object.keys(POCKET_FITS) as [PocketFit, ...PocketFit[]]).optional(),
       clearance: z.number().min(0.1).max(3).optional(),
+      down: way.optional(),
+      ...stands,
     })
     .strict(),
 ]);
@@ -51,8 +57,8 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
     '"freeform": follows a grip, a knob or another curved form both ways from a point on its side, square to its own course or across `axis`, and says where and why it ends and how far the scan would lie off; `from` and `to` (mm along it) take a stretch. With `body` it lofts that as a new solid of this name, one step to undo. ' +
     '"deviation": how far the scan lies from the rebuilt `body`: what 95 % lie within, and the places that are off the most. ' +
     '"restore": ONLY when the user asked to have a missing or broken-off part put back: looks from a point on the break for its form in the rest of the part and shows the user up to three proposals; the user picks, you cannot. ' +
-    '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. ' +
-    '"seat": shows the scanned thing sitting in `body`, a stand or holder that only bears it and has no pocket: name roughly how it sits with up, front and point, and it sinks to rest there by its own weight. It changes no body; without `body` the thing is taken out again and lies as before. ' +
+    '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. Say with `stands` and `down` how the holder is in use: PartBuddy stands it on the table itself when your turn ends. ' +
+    '"seat": shows the scanned thing sitting in `body`, a stand or holder that only bears it and has no pocket: name roughly how it sits with up, front and point, and with `stands` how the body is in use, and it sinks to rest there by its own weight. It changes no body; without `body` the thing is taken out again and lies as before. ' +
     'Build the body so it encloses the scan where it should hold it and stays open towards `opening`; make it before the pocket, as the pocket makes many small faces.',
   inputSchema: {
     type: 'object',
@@ -71,6 +77,9 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
       body: { type: 'string', maxLength: 200, description: 'pocket: the body to cut. deviation: the body rebuilt from the scan. freeform: the name of the new body; without it nothing is built. seat: the body it sits in.' },
       opening: { type: 'string', enum: Object.keys(OPENINGS), description: 'pocket: the side the thing goes in from.' },
       fit: { type: 'string', enum: Object.keys(POCKET_FITS), description: "pocket: tight, fitting (default) or loose: the material's clamp, push or slide fit plus an extra for the scan." },
+      stands: { type: 'string', enum: ['table', 'elsewhere'], description: 'pocket and seat with a body, always needed: "table" when the finished holder stands on a table or floor in use, "elsewhere" when it hangs on a wall, is held in the hand, or you do not know.' },
+      down: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'pocket with stands "table": the direction that points down in use, as the body lies NOW, square to the face it stands on: [0, -1, 0] when it stands on its side at -Y. In use, not in print: for printing set a print face.' },
+      with: { type: 'array', maxItems: 50, items: { type: 'string', maxLength: 200 }, description: 'pocket and seat with stands "table": the other bodies that are part of the holder and stand up with it.' },
       clearance: { type: 'number', minimum: 0.1, maximum: 3, description: 'pocket: room per side in mm instead of a fit, when the user names one.' },
     },
     required: ['action'],
@@ -147,6 +156,8 @@ export interface ScanToolOptions {
   freeform: (request: ScanFreeformRequest, name: string) => Promise<{ body: string; revision: number } | null>;
   revision: () => Promise<number>;
   pictures: () => boolean;
+  /** Stands the finished holder on the table once the turn is over (standing.ts). */
+  standing: Pick<Standing, 'plan' | 'forget'>;
 }
 
 const mm = (value: number) => String(Math.round(value * 100) / 100);
@@ -271,7 +282,7 @@ const NO_EVIDENCE =
   'then run the section close to the break on to them. Only if the user cannot give sizes and wants your proposal, draw one from its purpose, a photo or the part it fits, and call it a guess in its name and in your answer.';
 
 export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions): UpstreamTools {
-  const { scans, desk, printer, bodies, cut, sketch, freeform, revision: revisionNow, pictures } = options;
+  const { scans, desk, printer, bodies, cut, sketch, freeform, revision: revisionNow, pictures, standing } = options;
   const find = (wanted: string | undefined): ScanEntry => {
     const all = scans();
     if (all.length === 0) throw new Error('The project has no 3D scan. The user loads a scan or a downloaded model (PLY, STL, OBJ, 3MF) with "Load scan or model as template" in the project menu.');
@@ -284,6 +295,19 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     const found = all.filter((scan) => scan.id === wanted || scan.name === wanted);
     if (found.length !== 1 || !found[0]) throw new Error(`${found.length === 0 ? 'No such scan' : 'Several scans have that name; use the id'}: ${names}.`);
     return found[0];
+  };
+
+  /** Asked before anything is built: how the body stands at the end is known or the call is refused, never forgotten. */
+  const standOf = async (body: string, { stands: use, with: others }: { stands?: 'table' | 'elsewhere' | undefined; with?: string[] | undefined }, down: [number, number, number] | undefined) => {
+    if (!use) throw new Error('Say with `stands` whether the finished holder stands on a "table" in use or is used "elsewhere" (on a wall, in the hand, or you do not know).');
+    if (use === 'elsewhere') return null;
+    if (!down) throw new Error('Say with `down` which direction points down in use, as the body lies now, square to the face it stands on.');
+    return standing.plan(body, down, others);
+  };
+  const kept = (body: string, stand: Awaited<ReturnType<typeof standOf>>): string[] => {
+    if (stand) stand.keep();
+    else standing.forget(body);
+    return stand ? [stand.said] : [];
   };
 
   /** Said with every reading, so nothing put back passes for scanned. */
@@ -393,10 +417,13 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     if (args.action === 'seat') {
       const { body, up, front, point } = args;
       if (!up || !front || !point) throw new Error('Say with `up`, `front` and `point` roughly how it sits.');
+      // The thing sinks along -Z, so the body lies as in use already; it may still float or stand under the table.
+      const stand = await standOf(body, args, [0, 0, -1]);
       const seat = await desk.ask({ ask: 'seat', scan: scan.id, into: { body, revision: await revisionNow(), up, front, point } });
       if (!seat) return `"${scan.name}" does not come to rest in "${body}" within about 1 to 2 cm and 20° of that, and lies as before. Check \`up\` and \`front\` (directions of the scan as it lies now), its lean and \`point\`. If they are right, the body does not hold it: tell the user, or change the body.`;
       return [
         `"${scan.name}" now sits in "${body}" in the view: from ${at(seat.min)} to ${at(seat.max)} mm, ${mm(seat.moved)} mm and ${String(Math.round(seat.turned))}° from what you named. It rests there by its weight alone, without friction; it is not fixed.`,
+        ...kept(body, stand),
         ...(seat.turned > 10 ? ['That is well off: look at the view, and if it sits the wrong way, call again with a better `up`, `front` and `point`.'] : []),
         `When "${body}" is turned or moved it goes along; after a change of its shape call "seat" again, with directions of the scan as it then lies. Places and directions of the scan you read before no longer hold.`,
       ].join('\n');
@@ -414,6 +441,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
         ...putBackLine(putBack),
       ].join('\n');
     }
+    const stand = await standOf(args.body, args, args.down);
     const clearance = args.clearance ?? pocketClearance(args.fit ?? 'fitting', printer());
     const hull = await desk.ask({ ask: 'hull', scan: scan.id, clearance, opening: [...OPENINGS[args.opening]] });
     const revision = await cut(args.body, hull.stl);
@@ -428,8 +456,9 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     else lines.push(`Measured: at least ${mm(room.least)} mm of room, ${mm(room.low)} mm or more at 99 % of the places${room.tight > 0 ? `; ${String(room.tight)} triangles have less than half of what was wanted and may jam` : ''}.`);
     if (hull.step > clearance) lines.push(`The scan is large: the pocket is only good to ${mm(hull.step)} mm, coarser than its clearance.`);
     if (hull.filled > 0) lines.push(`${String(Math.round(hull.filled * 100))} % of the hull's surface follows no scan (holes closed, undercuts filled): tell the user that the fit there is a guess.`);
+    lines.push(...kept(args.body, stand));
     lines.push(...putBackLine(await putBackOf(scan)));
-    lines.push(`${scaleOf(scan)}. To take the pocket back, call undo three times (insert, convert, cut). When you turn or move "${args.body}" from now on, for printing or to stand it up, the scan goes along, and undoing that step takes both back.`);
+    lines.push(`${scaleOf(scan)}. To take the pocket back, call undo three times (insert, convert, cut). When "${args.body}" is turned or moved from now on, the scan goes along, and undoing that step takes both back.`);
     return lines.join('\n');
   };
 
@@ -456,7 +485,7 @@ export const SCAN_GUIDANCE =
   `For a holder, a case or anything else that must fit a thing the user scanned, read the scan with ${SCAN_TOOL} instead of asking for its sizes, build the holder round it where it lies, ` +
   'and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured. ' +
   'A stand, hook or tray that only bears the thing gets no pocket: once it is built, call action "seat", so the user sees the thing sitting in it; again after you changed the shape of the body. ' +
-  'Turn the finished body to its print or standing position after the pocket, never before: the scan then goes along. ' +
+  'Never turn the body before the pocket. Say in the call how the holder is in use (`stands`, `down`): PartBuddy stands it on the table itself at the end of your turn, with the thing in it. ' +
   `To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it. ` +
   'Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. ' +
   '"Drawer insert" (German: "Schubladeneinlage") makes a drawer or toolbox insert from the outline from above, with room per side, a finger trough and several scans in one. ' +

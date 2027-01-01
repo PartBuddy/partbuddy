@@ -48,7 +48,8 @@ When a part stands free in use (a stand, a holder on a desk, a lamp's foot), cal
 Bought parts you model only to show them (castors, motors, power supplies) you mark as placeholders with partbuddy_placeholder, so they stay in the view and the assembly but are not printed, checked or exported.
 For a holder, a case or anything else that must fit a thing the user scanned, read the scan with partbuddy_scan instead of asking for its sizes, build the holder round it where it lies, and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured.
 A stand, hook or tray that only bears the thing gets no pocket: once it is built, call action "seat", so the user sees the thing sitting in it; again after you changed the shape of the body.
-Turn the finished body to its print or standing position after the pocket, never before: the scan then goes along.
+Never turn the body before the pocket.
+Say in the call how the holder is in use (\`stands\`, \`down\`): PartBuddy stands it on the table itself at the end of your turn, with the thing in it.
 To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it.
 Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. "Drawer insert" (German: "Schubladeneinlage") makes a drawer or toolbox insert from the outline from above, with room per side, a finger trough and several scans in one.
 The body it builds ("Insert", "Einlage") stands on three sketches, block, outline and finger trough, which you may change like any other. "Wall thickness" ("Wandstärke") makes a thin part scanned from one side only a closed mesh to save and print, not a body of the design; the side it adds is PUT BACK, not scanned. "Smooth" ("Glätten") takes off burrs and the bumps of markers.
@@ -113,7 +114,8 @@ When a part stands free in use (a stand, a holder on a desk, a lamp's foot), cal
 Bought parts you model only to show them (castors, motors, power supplies) you mark as placeholders with partbuddy_placeholder, so they stay in the view and the assembly but are not printed, checked or exported.
 For a holder, a case or anything else that must fit a thing the user scanned, read the scan with partbuddy_scan instead of asking for its sizes, build the holder round it where it lies, and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured.
 A stand, hook or tray that only bears the thing gets no pocket: once it is built, call action "seat", so the user sees the thing sitting in it; again after you changed the shape of the body.
-Turn the finished body to its print or standing position after the pocket, never before: the scan then goes along.
+Never turn the body before the pocket.
+Say in the call how the holder is in use (\`stands\`, \`down\`): PartBuddy stands it on the table itself at the end of your turn, with the thing in it.
 To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it.
 Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. "Drawer insert" (German: "Schubladeneinlage") makes a drawer or toolbox insert from the outline from above, with room per side, a finger trough and several scans in one.
 The body it builds ("Insert", "Einlage") stands on three sketches, block, outline and finger trough, which you may change like any other. "Wall thickness" ("Wandstärke") makes a thin part scanned from one side only a closed mesh to save and print, not a body of the design; the side it adds is PUT BACK, not scanned. "Smooth" ("Glätten") takes off burrs and the bumps of markers.
@@ -180,7 +182,8 @@ When a part stands free in use (a stand, a holder on a desk, a lamp's foot), cal
 Bought parts you model only to show them (castors, motors, power supplies) you mark as placeholders with partbuddy_placeholder, so they stay in the view and the assembly but are not printed, checked or exported.
 For a holder, a case or anything else that must fit a thing the user scanned, read the scan with partbuddy_scan instead of asking for its sizes, build the holder round it where it lies, and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured.
 A stand, hook or tray that only bears the thing gets no pocket: once it is built, call action "seat", so the user sees the thing sitting in it; again after you changed the shape of the body.
-Turn the finished body to its print or standing position after the pocket, never before: the scan then goes along.
+Never turn the body before the pocket.
+Say in the call how the holder is in use (\`stands\`, \`down\`): PartBuddy stands it on the table itself at the end of your turn, with the thing in it.
 To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it.
 Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. "Drawer insert" (German: "Schubladeneinlage") makes a drawer or toolbox insert from the outline from above, with room per side, a finger trough and several scans in one.
 The body it builds ("Insert", "Einlage") stands on three sketches, block, outline and finger trough, which you may change like any other. "Wall thickness" ("Wandstärke") makes a thin part scanned from one side only a closed mesh to save and print, not a body of the design; the side it adds is PUT BACK, not scanned. "Smooth" ("Glätten") takes off burrs and the bumps of markers.
@@ -245,7 +248,8 @@ When a part stands free in use (a stand, a holder on a desk, a lamp's foot), cal
 Bought parts you model only to show them (castors, motors, power supplies) you mark as placeholders with partbuddy_placeholder, so they stay in the view and the assembly but are not printed, checked or exported.
 For a holder, a case or anything else that must fit a thing the user scanned, read the scan with partbuddy_scan instead of asking for its sizes, build the holder round it where it lies, and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured.
 A stand, hook or tray that only bears the thing gets no pocket: once it is built, call action "seat", so the user sees the thing sitting in it; again after you changed the shape of the body.
-Turn the finished body to its print or standing position after the pocket, never before: the scan then goes along.
+Never turn the body before the pocket.
+Say in the call how the holder is in use (\`stands\`, \`down\`): PartBuddy stands it on the table itself at the end of your turn, with the thing in it.
 To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it.
 Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. "Drawer insert" (German: "Schubladeneinlage") makes a drawer or toolbox insert from the outline from above, with room per side, a finger trough and several scans in one.
 The body it builds ("Insert", "Einlage") stands on three sketches, block, outline and finger trough, which you may change like any other. "Wall thickness" ("Wandstärke") makes a thin part scanned from one side only a closed mesh to save and print, not a body of the design; the side it adds is PUT BACK, not scanned. "Smooth" ("Glätten") takes off burrs and the bumps of markers.
@@ -312,7 +316,8 @@ When a part stands free in use (a stand, a holder on a desk, a lamp's foot), cal
 Bought parts you model only to show them (castors, motors, power supplies) you mark as placeholders with partbuddy_placeholder, so they stay in the view and the assembly but are not printed, checked or exported.
 For a holder, a case or anything else that must fit a thing the user scanned, read the scan with partbuddy_scan instead of asking for its sizes, build the holder round it where it lies, and cut the place for it with action "pocket" at the end, before details that touch it; say the room it measured.
 A stand, hook or tray that only bears the thing gets no pocket: once it is built, call action "seat", so the user sees the thing sitting in it; again after you changed the shape of the body.
-Turn the finished body to its print or standing position after the pocket, never before: the scan then goes along.
+Never turn the body before the pocket.
+Say in the call how the holder is in use (\`stands\`, \`down\`): PartBuddy stands it on the table itself at the end of your turn, with the thing in it.
 To rebuild a scanned part or a downloaded model loaded as a template, begin with "faces": its answer holds the rules for it.
 Three things are buttons in the panel of the selected scan, which you cannot press: name them to the user instead of rebuilding them. "Drawer insert" (German: "Schubladeneinlage") makes a drawer or toolbox insert from the outline from above, with room per side, a finger trough and several scans in one.
 The body it builds ("Insert", "Einlage") stands on three sketches, block, outline and finger trough, which you may change like any other. "Wall thickness" ("Wandstärke") makes a thin part scanned from one side only a closed mesh to save and print, not a body of the design; the side it adds is PUT BACK, not scanned. "Smooth" ("Glätten") takes off burrs and the bumps of markers.

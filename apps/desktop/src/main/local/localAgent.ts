@@ -425,7 +425,10 @@ export class LocalAgent implements AgentBackend {
         const roundsLeft = !repeatsItself({ steps }) && steps.length <= MAX_STEPS - 2;
         if (roundsLeft) await this.options.review?.settled(() => signal.aborted);
         const back = signal.aborted || !roundsLeft ? null : (this.options.review?.due() ?? null);
-        if (!back) break;
+        if (!back) {
+          if (!signal.aborted && !repeatsItself({ steps })) await this.options.review?.ended();
+          break;
+        }
         // The send-back line in the chat (review.ts) closes the first pass's words; the second pass gets its own bubble.
         this.history.push({ role: 'user', content: back });
       }

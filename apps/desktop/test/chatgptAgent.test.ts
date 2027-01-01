@@ -221,6 +221,10 @@ describe('ChatGPT agent', () => {
     const asked: string[] = [];
     const review: TurnReview = {
       settled: () => Promise.resolve(),
+      ended: () => {
+        asked.push('ended');
+        return Promise.resolve();
+      },
       due: () => {
         asked.push('due');
         return asked.length === 1 ? '[PartBuddy: review now]' : null;
@@ -233,7 +237,8 @@ describe('ChatGPT agent', () => {
     // Tool call and answer, then the send-back with the whole history and the model's second answer.
     expect(openai.bodies).toHaveLength(3);
     expect(JSON.stringify(openai.bodies[2]?.input)).toContain('[PartBuddy: review now]');
-    expect(asked).toHaveLength(2);
+    // What PartBuddy does itself at the end comes once, after the last pass.
+    expect(asked).toEqual(['due', 'due', 'ended']);
     expect(events.filter((e) => e.type === 'done')).toEqual([expect.objectContaining({ ok: true })]);
     expect(events.filter((e) => e.type === 'user')).toHaveLength(1);
     // No separator in the text: the send-back line of the review (store.ts) closes the first bubble.
@@ -242,7 +247,7 @@ describe('ChatGPT agent', () => {
 
   it('ends a turn only once the running check was waited for (review.ts)', async () => {
     let release: () => void = () => undefined;
-    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null };
+    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null, ended: () => Promise.resolve() };
     const { agent, events } = setup('measure', undefined, review);
     await agent.refresh();
     await agent.send('Make it taller');

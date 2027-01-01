@@ -334,7 +334,7 @@ export class OpenCodeAgent implements AgentBackend {
           this.phase = 'review';
           this.setStatus(this.current);
           next = [{ type: 'text', text: back }];
-        }
+        } else if (stopReason === 'end_turn' && !ended()) await this.options.review?.ended();
       }
       const ok = stopReason === 'end_turn';
       done = { type: 'done', ok, durationMs: Date.now() - started, detail: ok ? null : stopReason === 'cancelled' ? 'stopped' : 'failed', ...(ok || stopReason === 'cancelled' ? {} : { reason: `OpenCode stopped: ${stopReason}` }) };
