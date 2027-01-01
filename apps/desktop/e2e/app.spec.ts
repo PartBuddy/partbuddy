@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -62,6 +62,14 @@ async function connectedApp(): Promise<{ app: LaunchedApp; fake: FakeSolidCraft 
   await lookAgain(launched.page);
   return { app: launched, fake };
 }
+
+// The window's security policy refuses it there, and only the packaged app's test saw that (2027-01-01).
+test('the window starts without WebAssembly, which only the workers may load', () => {
+  const folder = join(__dirname, '..', 'out', 'renderer', 'assets');
+  const loads = readdirSync(folder).filter((file) => file.endsWith('.js') && readFileSync(join(folder, file), 'utf8').includes('WebAssembly.instantiate'));
+  expect(loads.length).toBeGreaterThan(0);
+  expect(loads.filter((file) => !file.includes('.worker-'))).toEqual([]);
+});
 
 test('the mirrored model appears and follows design changes', async () => {
   const { app, fake: solidcraft } = await connectedApp();
