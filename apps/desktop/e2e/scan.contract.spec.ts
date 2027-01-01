@@ -1286,7 +1286,10 @@ test('a scan of one side gets a wall, its thinnest place named, and one step tak
     await scan.click();
     const least = page.getByTestId('scan-shell-least');
     await scanTool(page, 'shell');
-    await page.getByTestId('scan-shell-thickness').fill('2.4');
+    // With a comma, as a German types it, in an English field.
+    await page.getByTestId('scan-shell-thickness').fill('');
+    await page.getByTestId('scan-shell-thickness').pressSequentially('2,4');
+    await expect(page.getByTestId('scan-shell-thickness')).toHaveValue('2.4');
     await page.keyboard.press('Tab');
     await cameraSettled(page);
     await shot('sheet');
