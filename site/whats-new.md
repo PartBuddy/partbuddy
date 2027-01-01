@@ -29,6 +29,7 @@
 - **Named after your part:** a new part with a bought screw in it is no longer saved under the name of the screw.
 - **No photo gets lost:** two messages with a photo sent within the same second no longer share one file; before, the second photo replaced the first.
 - **Decimal point or comma:** number fields take both, typed or pasted. Before, the English app read "20,5" as 205 and "0,125" as 125 without a word, and the German one did the same with a point.
+- **Effort levels you can read:** with a ChatGPT account the last effort levels were cut off in the menu. More than five now stand in a list, by mouse and keyboard. "ultra" and "persistent" are gone, because they are ways of working PartBuddy does not have; if you had chosen one, the model's default effort applies.
 - **SolidCraft 0.79.0:** recommended now. Many fillets, chamfers and shells it used to refuse or build wrong come out right. Versions from 0.40.1 on still work.
 
 None of the scan results has been test-printed yet. Tell us what works with your scanner and what does not.
