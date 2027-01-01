@@ -183,6 +183,8 @@ test('the settings say what the view draws with, and the frame counters show ove
 });
 
 test('the display quality picks a level from the graphics and changes resolution, smoothed edges and shadow of the view at once (issue 484)', async () => {
+  // Only against hanging: it builds the view anew for each level, and on a busy server every click took up to 12 s.
+  test.setTimeout(240_000);
   const { app } = await connectedApp();
   const { page } = app;
   await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
@@ -754,7 +756,7 @@ test('a new chat puts the conversation away with an undo, earlier chats bring on
   await expect(earlier).toHaveCount(0);
   await expect(page.getByTestId('notice')).toHaveText('New chat started');
   await expect(page.getByTestId('chat-new')).toHaveAttribute('aria-disabled', 'true');
-  await shots('chat-new-notice');
+  // Undo before the pictures: the notice goes after 10 s, and on a busy server two pictures took longer.
   await page.getByTestId('notice-undo').click();
   await expect(earlier).toBeVisible();
 
@@ -766,6 +768,15 @@ test('a new chat puts the conversation away with an undo, earlier chats bring on
   await entry.click();
   await expect(entry).toHaveCount(0);
   expect(await app.evaluate(() => (globalThis as unknown as { chatCalls: string[] }).chatCalls)).toEqual(['new', 'reopen chat-1764581400000', 'reopen chat-1764581400000']);
+  await expect(earlier).toBeVisible();
+
+  // The notice once more for its pictures; the chat comes back from the earlier ones.
+  await page.getByTestId('chat-new').click();
+  await expect(page.getByTestId('notice')).toHaveText('New chat started');
+  await shots('chat-new-notice');
+  await page.getByTestId('chat-history').click();
+  await entry.click();
+  await expect(earlier).toBeVisible();
 
   // While the assistant works a new chat waits, and a message written meanwhile waits too; discarded, Undo brings it back.
   const state = await page.evaluate(() => (globalThis as unknown as { partbuddy: { agent: { status: () => Promise<{ selected: string; agents: { agent: string; state: string }[] }> } } }).partbuddy.agent.status());
@@ -779,9 +790,11 @@ test('a new chat puts the conversation away with an undo, earlier chats bring on
   await page.getByTestId('chat-queued-drop').click();
   await expect(queued).toHaveCount(0);
   await expect(page.getByTestId('notice')).toHaveText('Waiting message discarded');
-  await shots('chat-queued-dropped');
   await page.getByTestId('notice-undo').click();
   await expect(queued).toContainText('Make it 2 mm thicker');
+  await page.getByTestId('chat-queued-drop').click();
+  await expect(page.getByTestId('notice')).toHaveText('Waiting message discarded');
+  await shots('chat-queued-dropped');
 });
 
 /**
