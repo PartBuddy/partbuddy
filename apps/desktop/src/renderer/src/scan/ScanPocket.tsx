@@ -1,3 +1,4 @@
+import { HULL_HEAVY } from '@partbuddy/geometry';
 import { IconAlertTriangle, IconBoxModel2 } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -63,10 +64,10 @@ export function ScanPocket({ scan }: { scan: ScanModel }) {
           <p className="text-xs text-text" role="status">
             {t(hull.filled ? 'scan.pocket.hullFilled' : 'scan.pocket.hull')}
           </p>
-          {hull.step > hull.clearance + 1e-6 ? (
+          {hull.triangles > HULL_HEAVY || hull.step > hull.clearance + 1e-6 ? (
             <p className="flex gap-1 text-xs text-text" data-testid="scan-hull-coarse">
               <IconAlertTriangle className="size-icon-sm shrink-0 text-warning" aria-hidden />
-              <span>{t('scan.pocket.coarse', { step: number(hull.step), room: number(hull.clearance) })}</span>
+              <span>{hull.triangles > HULL_HEAVY ? t('scan.pocket.heavy') : t('scan.pocket.coarse', { step: number(hull.step), room: number(hull.clearance) })}</span>
             </p>
           ) : null}
           {body === undefined ? (

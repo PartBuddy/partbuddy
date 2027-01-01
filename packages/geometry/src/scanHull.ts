@@ -36,6 +36,8 @@ export interface ScanHull {
 const POINTS = 24_000_000;
 /** SolidCraft cuts with a body of up to some 11,000 facets in seconds; with 46,000 it was not done after 100 s. */
 export const HULL_TRIANGLES = 9_000;
+/** A hull with more is likely not cut in the four minutes SolidCraft is given; said before the cut. */
+export const HULL_HEAVY = 40_000;
 /** How far the cutter reaches out of the opening, so a holder higher than the scan stays open. */
 const BEYOND = 20;
 const FAR = 1e3;
