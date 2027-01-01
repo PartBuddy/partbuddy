@@ -42,6 +42,19 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       }),
     );
   }
+  if (ask.ask === 'reach') {
+    const most = ask.ways.map(() => -Infinity);
+    for (const name of ask.bodies) {
+      const points = (await mirrored(name, ask.revision))?.model.geometry.getAttribute('position');
+      if (!points) throw new Error(`The view did not show "${name}" in time.`);
+      ask.ways.forEach(([x, y, z], way) => {
+        let far = most[way] ?? -Infinity;
+        for (let i = 0; i < points.count; i += 1) far = Math.max(far, points.getX(i) * x + points.getY(i) * y + points.getZ(i) * z);
+        most[way] = far;
+      });
+    }
+    return most;
+  }
   const { scan } = ask;
   if (scans.find((entry) => entry.id === scan)?.status !== 'ready') throw new Error('The scan is still being read, or could not be read; try again in a moment.');
   switch (ask.ask) {

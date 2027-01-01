@@ -16,12 +16,18 @@ interface Face {
 }
 interface Design {
   documentId: string;
+  /** The bodies in view; `structure` names the hidden ones too. */
+  structure: { bodies: readonly { name: string }[] };
   bodies: readonly { name: string; faces: { faces: readonly Face[] } }[];
 }
 
 export interface StandingOptions {
   /** The design as it is now, once it is read and the scans lie where it puts them. */
   design: () => Promise<Design | null>;
+  /** How far the bodies reach each of these ways (unit directions), by their meshes: a round side lies nowhere in the faces. */
+  reach: (bodies: string[], ways: Vec3[]) => Promise<number[]>;
+  /** The design as last read, at once. */
+  now: () => Design | null;
   /** Moves bodies in one step of the design, as the assistant's own. */
   move: (params: Record<string, unknown>) => Promise<ToolResult>;
   /** A question or a plan waits for the user: the turn ended, the work did not. */
@@ -51,20 +57,16 @@ function turnOf(from: Vec3, to: Vec3): { axis: Vec3; angle: number } {
 }
 const DOWN: Vec3 = [0, 0, -1];
 
-/** The largest flat face that looks along `way` with nothing of the bodies beyond it: what they can stand on. */
-function supportOf(faces: readonly Face[], way: Vec3, within: number): (Face & { planeNormal: Vec3 }) | null {
-  const flat = faces.filter((face): face is Face & { planeNormal: Vec3 } => face.planeNormal !== undefined && turnOf(unit(face.planeNormal), way).angle <= within);
-  return flat.sort((a, b) => b.area - a.area).find(({ planeNormal, centroid }) => faces.every((face) => dot(planeNormal, face.centroid) <= dot(planeNormal, centroid) + 0.05)) ?? null;
-}
-
 interface Wish {
   documentId: string;
   /** The bodies that stand as one; the first one holds the thing. */
   bodies: string[];
   face: string;
   way: Vec3;
-  /** All bodies there were: one built since in the same place goes along. */
+  /** All bodies there were, hidden ones too: one the model built since in the same place goes along. */
   known: string[];
+  /** The turn ended with a question: from then to the next message only the user builds. */
+  asked?: boolean;
 }
 
 export class Standing {
@@ -79,6 +81,34 @@ export class Standing {
     this.placed.add(`${documentId} ${body}`);
   }
 
+  /** The user took a step back or forward: the design is as they want it. */
+  drop(): void {
+    this.wishes.clear();
+  }
+
+  /** The user writes again: what they put in while a question was open is theirs and stays. */
+  newTurn(): void {
+    if (this.wishes.size === 0) return;
+    const design = this.options.now();
+    for (const wish of this.wishes.values()) {
+      if (wish.asked) wish.known = [...wish.known, ...(design?.structure.bodies ?? []).map(({ name }) => name)];
+      wish.asked = false;
+    }
+  }
+
+  /** The largest flat face that looks along `way` with nothing of the bodies beyond it: what they can stand on. */
+  private async supportOf(bodies: readonly Design['bodies'][number][], way: Vec3, within: number): Promise<(Face & { planeNormal: Vec3 }) | null> {
+    const flat = bodies
+      .flatMap((entry) => entry.faces.faces)
+      .filter((face): face is Face & { planeNormal: Vec3 } => face.area > 0 && face.planeNormal !== undefined && turnOf(unit(face.planeNormal), way).angle <= within)
+      .sort((a, b) => b.area - a.area)
+      .slice(0, 20);
+    if (flat.length === 0) return null;
+    const ways = flat.map(({ planeNormal }) => unit(planeNormal));
+    const most = await this.options.reach(bodies.map(({ name }) => name), ways);
+    return flat.find(({ centroid }, i) => (most[i] ?? Infinity) <= dot(ways[i] ?? way, centroid) + 0.05) ?? null;
+  }
+
   /** What `body` will stand on; `way` points down in use. Throws, for the model, where no face is sure. The returned function keeps it. */
   async plan(body: string, way: Vec3, others: readonly string[] | undefined): Promise<{ said: string; keep: () => void }> {
     const design = await this.options.design();
@@ -89,16 +119,17 @@ export class Standing {
     const unknown = (others ?? []).filter((name) => !known.includes(name));
     if (unknown.length > 0) throw new Error(`No such body: ${unknown.join(', ')}. Bodies of the design: ${known.join(', ')}.`);
     const bodies = [...new Set([body, ...(others ?? [])])];
-    const faces = design.bodies.filter(({ name }) => bodies.includes(name)).flatMap((entry) => entry.faces.faces);
-    const face = supportOf(faces, unit(way), NAMED_DEG);
+    const standing = design.bodies.filter(({ name }) => bodies.includes(name));
+    const face = await this.supportOf(standing, unit(way), NAMED_DEG);
     if (!face) {
+      const faces = standing.flatMap((entry) => entry.faces.faces);
       const flat = faces.filter((entry) => entry.planeNormal).sort((a, b) => b.area - a.area).slice(0, 6);
       throw new Error(`"${body}" has no flat face on its outside within ${String(NAMED_DEG)}° of \`down\` to stand on. Its largest flat faces look to ${flat.map(({ planeNormal }) => `[${(planeNormal ?? DOWN).map((value) => String(Math.round(value * 1000) / 1000)).join(', ')}]`).join(', ') || 'nowhere, it has none'}. Name the one it stands on as the body lies now, or \`stands\` "elsewhere" when it does not stand on a table.`);
     }
     const normal = unit(face.planeNormal);
     const mine = this.placed.has(`${design.documentId} ${body}`);
     const { angle } = turnOf(normal, DOWN);
-    const wish = { documentId: design.documentId, bodies, face: face.name, way: normal, known };
+    const wish = { documentId: design.documentId, bodies, face: face.name, way: normal, known: design.structure.bodies.map(({ name }) => name) };
     return {
       said: mine
         ? `The user placed "${body}" by hand, so it stays as it lies.`
@@ -116,27 +147,45 @@ export class Standing {
 
   /** The turn is over: stands up what was planned. Never fails the turn. */
   async finish(): Promise<void> {
-    if (this.wishes.size === 0 || this.options.waiting()) return;
+    if (this.wishes.size === 0) return;
+    if (this.options.waiting()) {
+      // What the model built up to its question belongs to the holder, what comes before its next turn does not.
+      for (const wish of this.wishes.values()) {
+        wish.bodies = [...wish.bodies, ...this.since(wish, this.options.now())];
+        wish.asked = true;
+      }
+      return;
+    }
     const wishes = [...this.wishes.values()];
+    const now = await this.options.design().catch(() => null);
+    const along = wishes.map((wish) => [...wish.bodies, ...this.since(wish, now)]);
     this.wishes.clear();
-    for (const wish of wishes) {
+    for (const [i, wish] of wishes.entries()) {
       try {
-        await this.stand(wish);
+        await this.stand({ ...wish, bodies: along[i] ?? wish.bodies });
       } catch (error) {
-        this.options.log(`"${wish.bodies[0] ?? ''}" was not stood up: ${(error as Error).message.slice(0, 300)}`);
+        const reason = (error as Error).message.slice(0, 300);
+        this.options.log(`"${wish.bodies[0] ?? ''}" was not stood up: ${reason}`);
+        this.options.tell(`PartBuddy could not stand "${wish.bodies[0] ?? ''}" on the table (${reason}): it lies as you built it. Tell the user, and turn it yourself if they want it to stand`);
       }
     }
   }
 
-  private async stand({ documentId, bodies, face: name, way, known }: Wish): Promise<void> {
+  /** Bodies built after the wish that are not another holder's. */
+  private since(wish: Wish, design: Design | null): string[] {
+    const others = [...this.wishes.values()].filter((other) => other !== wish).flatMap(({ bodies }) => bodies);
+    return (design?.structure.bodies ?? []).map(({ name }) => name).filter((name) => !wish.known.includes(name) && !wish.bodies.includes(name) && !others.includes(name));
+  }
+
+  private async stand({ documentId, bodies, face: name, way }: Wish): Promise<void> {
     const design = await this.options.design();
     const [body = ''] = bodies;
     if (design?.documentId !== documentId || !design.bodies.some((entry) => entry.name === body) || this.placed.has(`${documentId} ${body}`)) return;
-    const going = design.bodies.filter((entry) => bodies.includes(entry.name) || !known.includes(entry.name));
+    const going = design.bodies.filter((entry) => bodies.includes(entry.name));
     const faces = going.flatMap((entry) => entry.faces.faces);
     // Turned by the model meanwhile, the face known by its name tells how it lies now.
     const now = faces.find((face) => face.planeNormal && (face.name === name || face.name.startsWith(`${name}#`)))?.planeNormal;
-    const face = supportOf(faces, now ? unit(now) : way, KNOWN_DEG);
+    const face = await this.supportOf(going, now ? unit(now) : way, KNOWN_DEG);
     if (!face) throw new Error(`the face "${name}" it was to stand on is gone or no longer the lowest`);
     const { axis, angle } = turnOf(unit(face.planeNormal), DOWN);
     const turned = angle > STANDS_DEG;

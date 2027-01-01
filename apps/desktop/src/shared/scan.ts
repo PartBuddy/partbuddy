@@ -154,6 +154,8 @@ export type ScanSide = (typeof SCAN_SIDES)[number];
 export const scanAskSchema = z.discriminatedUnion('ask', [
   /** No scan: how bodies of the design stand, for `partbuddy_tipping`; the view has their meshes too. */
   z.object({ ask: z.literal('standing'), bodies: z.array(z.string().max(200)).min(1).max(50), revision: z.number() }).strict(),
+  /** No scan either: how far the bodies reach each of these ways (unit directions), for standing.ts. */
+  z.object({ ask: z.literal('reach'), bodies: z.array(z.string().max(200)).min(1).max(50), revision: z.number(), ways: z.array(vec3).min(1).max(20) }).strict(),
   z.object({ ask: z.literal('sizes') }).strict(),
   /** Waits until the scans lie where the design of this `revision` puts them. */
   z.object({ ask: z.literal('settled'), revision: z.number() }).strict(),
@@ -184,6 +186,7 @@ const surfaceSchema = z.discriminatedUnion('kind', [
 const FORM_ENDS = ['ends', 'parts', 'step', 'hole', 'ring', 'cut'] as const;
 export const scanAnswers = {
   standing: z.object({ base: z.array(point2).min(1), bottom: z.number(), bodies: z.array(z.object({ centre: vec3, volume: z.number().positive(), surface: z.number().positive() })).min(1).max(50) }),
+  reach: z.array(z.number()).min(1).max(20),
   settled: z.null(),
   /** `putBack`: where what broke off was put back, so the scan there was never scanned. `seated`: the body it is shown sitting in now. */
   sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })), seated: z.string().optional() })).max(MAX_SCANS),

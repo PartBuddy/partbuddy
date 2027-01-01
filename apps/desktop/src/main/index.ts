@@ -904,10 +904,15 @@ if (!app.requestSingleInstanceLock()) {
         await scanDesk.ask({ ask: 'settled', revision: (await supervisor.history()).revision });
         return supervisor.currentRevision();
       },
+      now: () => supervisor.currentRevision(),
+      reach: async (bodies, ways) => scanDesk.ask({ ask: 'reach', bodies, ways, revision: (await supervisor.history()).revision }),
       move: async (params) => {
         const upstream = await tools();
         if (!upstream) throw new Error('SolidCraft is not connected');
-        return upstream.callTool('execute', { command: 'solid.move', params });
+        const moved = await upstream.callTool('execute', { command: 'solid.move', params });
+        // The model never reads this answer, so the check in it is told with the next message.
+        checkTold.forget();
+        return moved;
       },
       waiting: () => questions.open !== null,
       tell: (text) => steps.tell(text),
@@ -1115,6 +1120,7 @@ if (!app.requestSingleInstanceLock()) {
       const checkKnown = current !== null && !conversation.fresh && checkTold.knows(current);
       checkTold.forget();
       review.newTurn();
+      standing.newTurn();
       const lines = [
         // Once after a restart: what the earlier conversation about this design was about.
         // A fresh conversation (after a restart, another route, a compacted one) goes on from a summary of this chat (issue #446).
@@ -1192,11 +1198,13 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.designUndo, async () => {
       assistantIdle();
       await steps.userHistory('undo', () => supervisor.undo());
+      standing.drop();
       return undefined;
     });
     bridge.handle(invokeChannels.designRedo, async () => {
       assistantIdle();
       await steps.userHistory('redo', () => supervisor.redo());
+      standing.drop();
       return undefined;
     });
     /** The view says what runs only from here on, not behind the open dialog. */
@@ -1507,6 +1515,7 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.designGoToStep, async ({ step }) => {
       assistantIdle();
       await steps.goTo(step);
+      standing.drop();
       log('went back to a step of the work log');
       return undefined;
     });
