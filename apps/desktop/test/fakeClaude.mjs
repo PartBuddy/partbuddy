@@ -298,7 +298,13 @@ if (args[0] === '--version') {
         reply = `Reviewed with ${String(pictures)} pictures${checklist ? ' and the checklist' : ''}: nothing to fix.`;
       }
       // FAKE_CLAUDE_ACCEPT=1: the open findings that came along are marked as not applicable (review.ts, findingsPrompt).
-      const ids = [...content.matchAll(/^- id "([^"]+)":/gm)].map((match) => match[1]);
+      // While the check still measures, the prompt sends the model to partbuddy_view for them, which waits for it.
+      let found = content;
+      if (process.env.FAKE_CLAUDE_ACCEPT === '1' && content.includes('Call partbuddy_view for it')) {
+        const view = await client.callTool({ name: 'partbuddy_view', arguments: {} });
+        found = (view.content ?? []).map((block) => block.text ?? '').join('\n');
+      }
+      const ids = [...found.matchAll(/^- id "([^"]+)":/gm)].map((match) => match[1]);
       if (process.env.FAKE_CLAUDE_ACCEPT === '1' && ids.length > 0) {
         const marked = await client.callTool({ name: 'partbuddy_accept_findings', arguments: { findings: ids.map((id) => ({ id, reason: 'Bewusst so gebaut' })) } });
         reply += ` ${marked.content?.[0]?.text ?? ''}`;
