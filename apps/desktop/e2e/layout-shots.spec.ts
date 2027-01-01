@@ -1783,12 +1783,10 @@ test('b6: tools, "More", the 3D view menu, the bar at the selection and the view
           at = { x: view.x + view.width * x, y: view.y + view.height * y };
           await page.mouse.click(at.x, at.y);
           await page.waitForTimeout(200);
-          if (/^Ebene/.test((await page.getByTestId('selected-face').textContent().catch(() => '')) ?? '')) return;
+          if (/ · Fläche /.test((await page.getByTestId('selected-face').textContent().catch(() => '')) ?? '')) return;
         }
         throw new Error('no flat face hit yet');
       }).toPass({ timeout: 45_000 });
-      // The dock folded, so the bar and the part are what the picture shows.
-      if ((await page.getByTestId('hud-fold').getAttribute('aria-expanded')) === 'true') await page.getByTestId('hud-fold').click();
       await page.mouse.move(view.x + 30, view.y + 170);
       await take(`${String(width)}-bar`);
       // Esc first: the dock of the pick may lie over the spot; the right click picks it again.

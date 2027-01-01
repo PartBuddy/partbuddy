@@ -124,7 +124,7 @@ test('inventory: real part, every state, light and dark', async () => {
       await shot(page, '06-face');
     });
     await step(report, '07-actions', async () => {
-      await page.getByTestId('hud-actions').click();
+      await page.getByTestId('action-extrude').click();
       await page.waitForTimeout(400);
       await shot(page, '07-actions');
       await page.keyboard.press('Escape');

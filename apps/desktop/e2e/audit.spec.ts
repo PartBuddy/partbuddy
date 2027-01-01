@@ -8,6 +8,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 
 import { forceRenderError } from './crash';
 import { launchApp, type LaunchedApp, projectTab } from './launch';
+import { openFaceTool } from './view';
 
 // UI/UX audit (2026-11-09): every surface of the inventory (docs/audits/ui-inventar-*.md) opened in
 // the real app with a headless SolidCraft and the fake Claude, pictured light and dark at 960×600
@@ -792,7 +793,7 @@ for (const run of RUNS) {
       });
       await page.getByTestId('dimensions').click().catch(() => undefined);
       await step('dock-hint', async () => {
-        await pick(page, 'face');
+        await pick(page, 'edge');
         await expect(page.getByTestId('dock-hint')).toBeVisible({ timeout: 3000 });
       });
       await page.getByTestId('dock-hint-ok').click().catch(() => undefined);
@@ -818,27 +819,24 @@ for (const run of RUNS) {
       });
       await step('hud-actions', async () => {
         await pick(page, 'face');
-        await page.getByTestId('hud-actions').click();
-        await page.waitForTimeout(300);
+        await expect(page.getByTestId('face-tools-list')).toBeVisible();
       });
       await step('action-extrude', async () => {
         await pick(page, 'face');
-        await page.getByTestId('hud-actions').click().catch(() => undefined);
         await page.getByTestId('action-extrude').click();
         await expect(page.getByTestId('action-field')).toBeVisible();
       });
       await step('block-panel', async () => {
         await pick(page, 'face');
-        await page.getByTestId('hud-actions').click().catch(() => undefined);
-        await page.getByTestId('action-block').click();
+        await page.getByTestId('block-tile-tappedHole').click();
         await expect(page.getByTestId('block-panel')).toBeVisible();
       });
       await step('block-screw-hole', async () => {
-        await page.getByTestId('block-tile-screwHole').click();
+        await openFaceTool(page, 'block-tile-screwHole');
         await page.waitForTimeout(1500);
       });
       await step('block-text-font', async () => {
-        await page.getByTestId('block-tile-text').click({ timeout: 3000 });
+        await openFaceTool(page, 'block-tile-text', 3000);
         await page.getByTestId('block-font').locator('button').first().click();
         await page.waitForTimeout(400);
       });
@@ -847,8 +845,7 @@ for (const run of RUNS) {
         await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
         await pick(page, 'face');
-        await page.getByTestId('action-block').click();
-        await page.getByTestId('block-tile-text').click();
+        await openFaceTool(page, 'block-tile-text');
         await page.getByTestId('block-text').getByRole('textbox').fill('PB');
         await page.getByTestId('block-apply').click();
         await projectTab(page, 'structure');

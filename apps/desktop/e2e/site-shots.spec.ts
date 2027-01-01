@@ -333,7 +333,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
       await panBesideDock(400);
       await shot('blocks');
-      await page.getByTestId('action-block').click();
+      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
     });
     await step('section', async () => {

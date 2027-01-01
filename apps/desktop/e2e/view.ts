@@ -11,6 +11,13 @@ interface CameraWindow {
   };
 }
 
+/** Opens a tool of the picked face in the project panel, from the list or from another tool's form. */
+export async function openFaceTool(page: Page, testId: string, timeout = 30_000): Promise<void> {
+  const back = page.getByTestId('face-tools-back');
+  if ((await back.count()) > 0) await back.click({ timeout });
+  await page.getByTestId(testId).click({ timeout });
+}
+
 /** Waits until the camera stands still, e.g. after it framed a part that just arrived (at most `timeoutMs`). */
 export async function cameraSettled(page: Page, timeoutMs = 5000): Promise<void> {
   const end = Date.now() + timeoutMs;

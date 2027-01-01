@@ -94,10 +94,7 @@ for (const size of WIDTHS) {
       await step('01-view', async () => {
         await page.waitForTimeout(1000);
       });
-      // The dock with its first-pick hint, read once; the later pictures show the dock without it.
       await step('02-face', () => pickFace(page));
-      await pickFace(page);
-      await page.getByTestId('dock-hint-ok').click();
       // A face offers extrude, hole and shell (fillet and chamfer belong to edges).
       await step('03-extrude', async () => {
         await pickFace(page);
@@ -118,7 +115,7 @@ for (const size of WIDTHS) {
       });
       await step('05-blocks', async () => {
         await pickFace(page);
-        await page.getByTestId('action-block').click();
+        await page.getByTestId('block-tile-tappedHole').click();
         await expect(page.getByTestId('block-panel')).toBeVisible();
       });
       // A row of screw holes on the face (standard parts show at a picked hole, which a spot click rarely finds).
